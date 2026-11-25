@@ -17,6 +17,7 @@ type LocaleRowViewProps = {
   tree: readonly TreeNode[];
   excluded: readonly string[];
   source: LocaleCode;
+  isAutoTranslateSource: boolean;
   labelOf: (locale: LocaleCode) => string;
   startBlocked: boolean;
   now: Date;
@@ -28,6 +29,7 @@ export function LocaleRowView({
   tree,
   excluded,
   source,
+  isAutoTranslateSource,
   labelOf,
   startBlocked,
   now,
@@ -72,6 +74,7 @@ export function LocaleRowView({
           </button>
         )}
         <span className={styles.name}>{label}</span>
+        {isAutoTranslateSource && <span className={styles.autoSource}>Auto-translate source</span>}
         <LocaleStatus row={row} labelOf={labelOf} now={now} />
         <LocaleActions
           document={document}

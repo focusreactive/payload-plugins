@@ -13,7 +13,7 @@ export function collectionFacts(
     collections.map((collection) => [
       collection.slug,
       {
-        autoTranslateTargets: resolveAutoTranslateSummary(collection, defaultLocale)?.targets ?? [],
+        autoTranslate: resolveAutoTranslateSummary(collection, defaultLocale),
       },
     ])
   );

@@ -19,7 +19,7 @@ const config: TranslateKitConfig = {
     staleness: true,
     translateField: true,
   },
-  collections: { posts: { autoTranslateTargets: ["de"] } },
+  collections: { posts: { autoTranslate: { source: "en", targets: ["de"] } } },
 };
 
 function ReadsConfig() {

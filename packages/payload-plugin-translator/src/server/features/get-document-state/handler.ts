@@ -54,7 +54,7 @@ export class GetDocumentStateHandler {
     const collection = isCollectionAvailable(collection_slug, this.config.availableCollections);
     if (!collection) return ServerResponse.badRequest(NOT_MANAGED);
 
-    const locales = readLocales(req, collection);
+    const locales = readLocales(req);
     if (!locales) return ServerResponse.badRequest(NO_LOCALIZATION);
 
     const found = await requireReadableDocument({

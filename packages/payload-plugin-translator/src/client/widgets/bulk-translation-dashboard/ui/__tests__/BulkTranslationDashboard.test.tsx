@@ -92,7 +92,7 @@ function show({
       config={{
         basePath: "/translate",
         abilities,
-        collections: { pages: { autoTranslateTargets: [] } },
+        collections: { pages: { autoTranslate: null } },
       }}
     >
       <TranslationRepositoryProvider repository={repository}>

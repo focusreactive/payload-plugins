@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CollectionSlug, PayloadRequest } from "payload";
 
+import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../../core/domain/auto-translate/index.js";
 import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index.js";
 import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
 import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
@@ -25,6 +26,7 @@ type World = {
   receipts?: ProvenanceReceipt[];
   rows?: ReturnType<typeof runRow>[];
   localization?: unknown;
+  collectionCustom?: Record<string, unknown>;
 };
 
 const requestFor = (world: World): PayloadRequest => {
@@ -36,7 +38,13 @@ const requestFor = (world: World): PayloadRequest => {
         world.localization === undefined
           ? { defaultLocale: "en", locales: ["en", "de"] }
           : world.localization,
-      collections: [{ slug: "posts", fields: [{ name: "title", type: "text" }] }],
+      collections: [
+        {
+          slug: "posts",
+          fields: [{ name: "title", type: "text" }],
+          ...(world.collectionCustom ? { custom: world.collectionCustom } : {}),
+        },
+      ],
       blocks: [],
     },
     find: vi.fn(async ({ locale, select }: { locale?: string; select?: unknown }) => {
@@ -123,6 +131,15 @@ describe("which rows a list answers about", () => {
     const { status } = await answer({ ids: `ids=${tooMany.join(",")}` });
 
     expect(status).toBe(400);
+  });
+
+  it("answers about every locale but the project default, whatever locale auto-translate reads from", async () => {
+    const { body } = await answer({
+      localization: { defaultLocale: "en", locales: ["en", "de", "fr"] },
+      collectionCustom: { [AUTO_TRANSLATE_CUSTOM_KEY]: { sourceLocale: "fr", targets: ["de"] } },
+    });
+
+    expect(body.docs[0]?.locales.map((one) => one.locale)).toStrictEqual(["de", "fr"]);
   });
 
   it("refuses a collection it does not manage, and a host with no localization", async () => {

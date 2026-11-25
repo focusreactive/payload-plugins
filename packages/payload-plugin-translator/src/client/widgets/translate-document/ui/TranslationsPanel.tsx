@@ -27,11 +27,13 @@ function Rows({
   document,
   state,
   source,
+  autoSource,
   labelOf,
 }: {
   document: DocumentAddress;
   state: DocumentTranslationState;
   source: LocaleCode;
+  autoSource: LocaleCode | null;
   labelOf: (locale: LocaleCode) => string;
 }) {
   const startBlocked = hasLiveRun(state.locales);
@@ -46,6 +48,7 @@ function Rows({
           tree={state.tree}
           excluded={state.excluded}
           source={source}
+          isAutoTranslateSource={locale.locale === autoSource}
           labelOf={labelOf}
           startBlocked={startBlocked}
           now={now}
@@ -59,8 +62,10 @@ function Body({
   read,
   document,
   source,
+  autoSource,
   labelOf,
 }: Pick<TranslationsPanelProps, "read" | "document" | "source"> & {
+  autoSource: LocaleCode | null;
   labelOf: (locale: LocaleCode) => string;
 }) {
   if (read.isError) {
@@ -96,7 +101,15 @@ function Body({
       </div>
     );
   }
-  return <Rows document={document} state={read.data} source={source} labelOf={labelOf} />;
+  return (
+    <Rows
+      document={document}
+      state={read.data}
+      source={source}
+      autoSource={autoSource}
+      labelOf={labelOf}
+    />
+  );
 }
 
 /** The drawer's content: the source, one row per target locale, and the whole-document actions. */
@@ -116,7 +129,7 @@ export function TranslationsPanel({
     read.data ? read.data.locales.map(({ locale }) => locale) : locales.map(({ code }) => code)
   ).filter((code) => code !== source);
   const hasTargets = read.isError || (read.data?.locales.length ?? 0) > 0;
-  const autoTargets = collections[document.collection]?.autoTranslateTargets ?? [];
+  const auto = collections[document.collection]?.autoTranslate ?? null;
 
   return (
     <>
@@ -131,11 +144,17 @@ export function TranslationsPanel({
       </header>
 
       <div className={styles.body}>
-        <Body read={read} document={document} source={source} labelOf={labelOf} />
-        {autoTargets.length > 0 && read.data && (
+        <Body
+          read={read}
+          document={document}
+          source={source}
+          autoSource={auto?.source ?? null}
+          labelOf={labelOf}
+        />
+        {auto && read.data && (
           <p className={styles.auto}>
-            Auto-translates into {autoTargets.join(" · ")} when {labelOf(read.data.sourceLocale)} is
-            published — and publishes those translations.
+            Auto-translates into {auto.targets.join(" · ")} when {labelOf(auto.source)} is published
+            — and publishes those translations.
           </p>
         )}
       </div>

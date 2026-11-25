@@ -8,8 +8,13 @@ export type Abilities = {
   translateField: boolean;
 };
 
+export type AutoTranslateFacts = {
+  source: LocaleCode;
+  targets: readonly LocaleCode[];
+};
+
 export type CollectionFacts = {
-  autoTranslateTargets: readonly LocaleCode[];
+  autoTranslate: AutoTranslateFacts | null;
 };
 
 export type TranslateKitConfig = {

@@ -170,13 +170,13 @@ describe("what the answer carries about the document", () => {
     expect(body.locales.map((one) => one.locale)).toStrictEqual(["de", "fr"]);
   });
 
-  it("translates from the locale the collection names, not the project default", async () => {
+  it("translates from the project default, whatever locale auto-translate reads from", async () => {
     const { body } = await answer({
       collectionCustom: { [AUTO_TRANSLATE_CUSTOM_KEY]: { sourceLocale: "fr", targets: ["de"] } },
     });
 
-    expect(body.sourceLocale).toBe("fr");
-    expect(body.locales.map((one) => one.locale)).toStrictEqual(["en", "de"]);
+    expect(body.sourceLocale).toBe("en");
+    expect(body.locales.map((one) => one.locale)).toStrictEqual(["de", "fr"]);
   });
 });
 

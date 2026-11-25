@@ -77,6 +77,12 @@
   font-weight: 500;
 }
 
+.autoSource {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: var(--theme-elevation-500);
+}
+
 .notice {
   display: flex;
   flex-direction: column;

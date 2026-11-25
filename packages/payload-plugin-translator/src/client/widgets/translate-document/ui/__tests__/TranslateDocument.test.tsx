@@ -74,9 +74,15 @@ const seeded = (run: SeededRun | null = null): WorldRules => ({
 
 function show({
   rules = seeded(),
+  autoTranslate = { source: "en", targets: ["de"] },
   abilities = EVERY_ABILITY,
   id = DOCUMENT.id,
-}: { rules?: WorldRules; abilities?: Abilities; id?: string } = {}) {
+}: {
+  rules?: WorldRules;
+  abilities?: Abilities;
+  id?: string;
+  autoTranslate?: { source: string; targets: string[] } | null;
+} = {}) {
   const repository = new InMemoryTranslationRepository([DOCUMENT], LOCALES, rules);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = (): ReactNode => (
@@ -84,7 +90,7 @@ function show({
       config={{
         basePath: "/translate",
         abilities,
-        collections: { pages: { autoTranslateTargets: ["de"] } },
+        collections: { pages: { autoTranslate } },
       }}
     >
       <TranslationRepositoryProvider repository={repository}>
@@ -129,6 +135,34 @@ describe("the document panel", () => {
     expect(
       within(dialog).getByText(/Auto-translates into de when English is published/u)
     ).toBeTruthy();
+  });
+
+  it("names the auto-translate source in the auto-translate line, not the panel's source", async () => {
+    show({ autoTranslate: { source: "fr", targets: ["de"] } });
+    const dialog = await openPanel();
+    await within(dialog).findByText("Deutsch", { selector: "span" });
+
+    expect(
+      within(dialog).getByText(/Auto-translates into de when Français is published/u)
+    ).toBeTruthy();
+  });
+
+  it("labels the auto-translate source row, and keeps its actions", async () => {
+    show({ autoTranslate: { source: "fr", targets: ["de"] } });
+    const dialog = await openPanel();
+    await within(dialog).findByText("Deutsch", { selector: "span" });
+
+    expect(rowOf(dialog, "Français").getByText("Auto-translate source")).toBeTruthy();
+    expect(rowOf(dialog, "Français").queryAllByRole("button").length).toBeGreaterThan(0);
+    expect(rowOf(dialog, "Deutsch").queryByText("Auto-translate source")).toBeNull();
+  });
+
+  it("labels no row where the auto-translate source is the panel's source", async () => {
+    show();
+    const dialog = await openPanel();
+    await within(dialog).findByText("Deutsch", { selector: "span" });
+
+    expect(within(dialog).queryByText("Auto-translate source")).toBeNull();
   });
 
   it("translates an empty locale whole, from the chosen source", async () => {

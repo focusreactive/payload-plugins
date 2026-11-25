@@ -120,7 +120,7 @@ describe("the admin is told what this installation can do", () => {
   });
 });
 
-describe("the admin is told each managed collection's auto-translate targets", () => {
+describe("the admin is told each managed collection's auto-translate source and targets", () => {
   const pages: CollectionConfig = { slug: "pages", fields: posts.fields };
 
   it("lists the targets without the source and without a locale the project does not have", async () => {
@@ -129,8 +129,18 @@ describe("the admin is told each managed collection's auto-translate targets", (
     });
 
     expect(adminConfigOf(config).collections).toEqual({
-      posts: { autoTranslateTargets: ["de"] },
-      pages: { autoTranslateTargets: [] },
+      posts: { autoTranslate: { source: "en", targets: ["de"] } },
+      pages: { autoTranslate: null },
+    });
+  });
+
+  it("names the locale auto-translate reads from, even where it is not the project default", async () => {
+    const config = await boot({
+      collections: [withAutoTranslate(posts, { sourceLocale: "de", targets: ["en"] })],
+    });
+
+    expect(adminConfigOf(config).collections).toEqual({
+      posts: { autoTranslate: { source: "de", targets: ["en"] } },
     });
   });
 
