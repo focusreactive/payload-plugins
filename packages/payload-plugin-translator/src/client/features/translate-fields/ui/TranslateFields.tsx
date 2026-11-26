@@ -89,6 +89,7 @@ function PickFields(props: PickingFields) {
         localeLabel={props.localeLabel}
         sourceLabel={props.sourceLabel}
         selection={selection}
+        verdicts={props.verdicts}
         disabled={props.startBlocked}
         onToggle={(node) => setSelection((current) => toggleNode(node, current))}
       />

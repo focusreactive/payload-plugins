@@ -39,6 +39,15 @@
   color: var(--theme-elevation-500);
 }
 
+.legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--theme-elevation-500);
+}
+
 .count {
   font-size: 0.75rem;
   color: var(--theme-elevation-500);

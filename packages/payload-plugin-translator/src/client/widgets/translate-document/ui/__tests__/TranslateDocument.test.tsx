@@ -127,8 +127,8 @@ describe("the document panel", () => {
     await within(dialog).findByText("Deutsch", { selector: "span" });
 
     expect(rowOf(dialog, "Deutsch").getByText(/Up to date/u)).toBeTruthy();
-    expect(rowOf(dialog, "Français").getByText("1 field behind")).toBeTruthy();
-    expect(rowOf(dialog, "Français").getByText(/2 came back empty/u)).toBeTruthy();
+    expect(rowOf(dialog, "Français").getByText("1 Changed")).toBeTruthy();
+    expect(rowOf(dialog, "Français").getByText(/2.*Empty/u)).toBeTruthy();
     expect(rowOf(dialog, "Español").getByText("Not translated")).toBeTruthy();
     expect(rowOf(dialog, "Nederlands").getByText(/Written by hand/u)).toBeTruthy();
     expect(within(dialog).getByText(/Saved as drafts/u)).toBeTruthy();
@@ -203,6 +203,24 @@ describe("the document panel", () => {
         ],
       })
     );
+  });
+
+  it("tags the fields of a behind locale with why each is ticked", async () => {
+    show();
+    const dialog = await openPanel();
+
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Show Français fields" }));
+
+    const summary = within(dialog).getByRole("checkbox", { name: "Summary" }).closest("li");
+    if (!summary) throw new Error("no Summary item");
+    expect(
+      within(summary).getByRole("img", { name: "The source changed since the translation" })
+    ).toBeTruthy();
+    const tree = within(dialog).getByRole("checkbox", { name: "Summary" }).closest("ul");
+    if (!tree) throw new Error("no tree");
+    expect(
+      within(tree).getAllByRole("img", { name: "The last translation came back empty" })
+    ).toHaveLength(2);
   });
 
   it("opens the picker for a locale written by hand, with nothing ticked", async () => {

@@ -57,3 +57,24 @@ describe("a locale whose run never started", () => {
     expect(sentence).not.toContain("Queued");
   });
 });
+
+describe("a locale behind its source", () => {
+  const textOf = (drift: { changed: number; empty: number; added: number }) => {
+    const { container } = render(
+      <LocaleStatus
+        row={{ kind: "behind", drift, translatedAt: STARTED }}
+        labelOf={(locale) => locale}
+        now={minutesAfterStart(1)}
+      />
+    );
+    return (container.textContent ?? "").replace(/\s+/gu, " ").trim();
+  };
+
+  it("summarises its fields by the tags the tree shows", () => {
+    expect(textOf({ changed: 2, empty: 1, added: 3 })).toBe("2 Changed · 1 ! Empty · 3 New");
+  });
+
+  it("summarises only the tags some field carries", () => {
+    expect(textOf({ changed: 0, empty: 2, added: 0 })).toBe("2 ! Empty");
+  });
+});
