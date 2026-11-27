@@ -31,9 +31,21 @@
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
     },
-    "./client/*": {
-      "import": "./dist/client/*.js",
-      "types": "./dist/client/*.d.ts"
+    "./client/app/cache/CacheProvider": {
+      "import": "./dist/client/app/cache/CacheProvider.js",
+      "types": "./dist/client/app/cache/CacheProvider.d.ts"
+    },
+    "./client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server": {
+      "import": "./dist/client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server.js",
+      "types": "./dist/client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server.d.ts"
+    },
+    "./client/widgets/translate-document/ui/TranslateDocument.server": {
+      "import": "./dist/client/widgets/translate-document/ui/TranslateDocument.server.js",
+      "types": "./dist/client/widgets/translate-document/ui/TranslateDocument.server.d.ts"
+    },
+    "./client/widgets/translate-field-control/ui/TranslateFieldControl": {
+      "import": "./dist/client/widgets/translate-field-control/ui/TranslateFieldControl.js",
+      "types": "./dist/client/widgets/translate-field-control/ui/TranslateFieldControl.d.ts"
     },
     "./testing": {
       "import": "./dist/testing/index.js",

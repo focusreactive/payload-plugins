@@ -917,3 +917,38 @@ hashed prose plus block, and no run could settle it.
 
 `POST {basePath}/field` is given the same resolved embed table as a document run, so translating one
 rich-text field reaches the blocks inside it.
+
+## 2026-11-27 — the admin components are reached by name, not by pattern
+
+`exports` published the admin half of the plugin through the pattern `"./client/*"`. A pattern key
+matches across `/`, so every one of the 127 built files under `dist/client/` was a resolvable entry
+point. Four of them are addresses the plugin actually hands out.
+
+### the-client-pattern-becomes-four-paths
+
+`"./client/*"` is replaced by the four subpaths `clientComponentPath` mints and writes into a host's
+generated import map:
+
+```
+@focus-reactive/payload-plugin-translator/client/app/cache/CacheProvider
+@focus-reactive/payload-plugin-translator/client/widgets/translate-document/ui/TranslateDocument.server
+@focus-reactive/payload-plugin-translator/client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server
+@focus-reactive/payload-plugin-translator/client/widgets/translate-field-control/ui/TranslateFieldControl
+```
+
+- **Nothing a host configures changes.** Payload writes these four strings into `importMap.js`
+  itself, from the `path` on each component the plugin registers. A host that has never typed one
+  of them — which is every host following the README — upgrades with no edit.
+- **Any other deep import under `client/` stops resolving**, with `ERR_PACKAGE_PATH_NOT_EXPORTED`
+  rather than a missing file. Nothing under there was ever documented; it was reachable because the
+  pattern reached everything. This is the same class of break as
+  [a deep import stops resolving](#the-guard-is-asked-about-an-action-and-only-true-allows), filed
+  once for the whole tree instead of once per file deleted.
+- **The remaining 123 files become internal.** Renaming, moving or deleting one is no longer a
+  breaking change and no longer earns an entry here.
+- **`files` is unchanged.** The tarball still carries all of `dist`; what changed is what resolves.
+
+`src/__tests__/the-client-surface-is-named.test.ts` holds the map and the four `clientComponentPath`
+call sites to each other, in both directions. Neither `check-types` nor `oxlint` can: the address is
+a string literal, and the defect the narrowing makes possible is an export that is missing rather
+than an import that is wrong.
