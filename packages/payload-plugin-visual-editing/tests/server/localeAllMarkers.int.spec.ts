@@ -1,4 +1,4 @@
-import { vercelStegaDecode, vercelStegaSplit } from "@vercel/stega";
+import { vercelStegaSplit } from "@vercel/stega";
 import { describe, expect, it } from "vitest";
 
 import type { Field } from "payload";
@@ -12,11 +12,13 @@ import { META_KEY } from "../../src/shared/shared";
 import { editorState } from "../support/editorState";
 import { configOf } from "../support/payloadConfig";
 import { draftReadRequest, readThroughPlugin } from "../support/pluginHooks";
+import { markerIn } from "../support/markedData";
 
 const LOCALE_CODES = ["en", "de"];
 
 const pageFields = [
   { localized: true, name: "title", type: "text" },
+  { localized: true, name: "summary", type: "textarea" },
   { name: "note", type: "text" },
   {
     fields: [
@@ -94,7 +96,7 @@ const markEveryLocale = <T extends object>(page: T) => readAsDraft(page, LOCALE_
 
 const markOneLocale = <T extends object>(page: T) => readAsDraft(page, []);
 
-const markerOf = (text: unknown) => vercelStegaDecode(String(text));
+const markerOf = (text: unknown) => markerIn(String(text));
 
 const textOf = (text: unknown) => vercelStegaSplit(String(text)).cleaned;
 
@@ -106,6 +108,17 @@ describe("a document read with every locale", () => {
     expect(markerOf(page.title.de)).toEqual({ ...inPageA, locale: "de", path: "title" });
     expect(textOf(page.title.de)).toBe("Start");
     expect(page.title).not.toHaveProperty(META_KEY);
+  });
+
+  it("says that a textarea keyed by locale holds several lines", () => {
+    const page = markEveryLocale({ summary: { de: "Zwei\nZeilen", en: "Two\nlines" } });
+
+    expect(markerOf(page.summary.de)).toEqual({
+      ...inPageA,
+      locale: "de",
+      multiline: true,
+      path: "summary",
+    });
   });
 
   it("marks the text of a group keyed by locale without the locale in its path", () => {

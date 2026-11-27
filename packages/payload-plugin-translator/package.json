@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-translator",
-  "version": "1.0.0-next.10",
+  "version": "1.0.0-next.12",
   "description": "Translation plugin for Payload CMS 3.x. Automatically translate your localized content using any translation provider.",
   "type": "module",
   "license": "MIT",
@@ -47,6 +47,10 @@
       "import": "./dist/client/widgets/translate-field-control/ui/TranslateFieldControl.js",
       "types": "./dist/client/widgets/translate-field-control/ui/TranslateFieldControl.d.ts"
     },
+    "./client/widgets/translation-status-column/ui/TranslationStatusCell": {
+      "import": "./dist/client/widgets/translation-status-column/ui/TranslationStatusCell.js",
+      "types": "./dist/client/widgets/translation-status-column/ui/TranslationStatusCell.d.ts"
+    },
     "./testing": {
       "import": "./dist/testing/index.js",
       "types": "./dist/testing/index.d.ts"
@@ -83,13 +87,10 @@
     "vitest": "^3.0.0"
   },
   "dependencies": {
-    "@hookform/resolvers": "^3.9.0",
     "@radix-ui/react-popover": "^1.1.0",
-    "@radix-ui/react-tooltip": "^1.2.8",
     "@tanstack/react-query": "^5.0.0",
     "classnames": "^2.5.0",
     "ofetch": "^1.4.0",
-    "react-hook-form": "^7.54.0",
     "zod": "^3.23.0"
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-visual-editing",
-  "version": "1.2.0",
+  "version": "1.7.2",
   "description": "Visual editing for Payload CMS — click-to-edit overlays on your frontend via Vercel stega and a postMessage bridge back to the admin.",
   "license": "MIT",
   "author": "FocusReactive <ship@focusreactive.com>",
@@ -46,6 +46,14 @@
     "./client": {
       "import": "./dist/client/index.js",
       "types": "./dist/client/index.d.ts"
+    },
+    "./dom": {
+      "import": "./dist/dom/index.js",
+      "types": "./dist/dom/index.d.ts"
+    },
+    "./rich-text": {
+      "import": "./dist/rich-text/index.js",
+      "types": "./dist/rich-text/index.d.ts"
     }
   },
   "typesVersions": {
@@ -55,11 +63,17 @@
       ],
       "client": [
         "./dist/client/index.d.ts"
+      ],
+      "dom": [
+        "./dist/dom/index.d.ts"
+      ],
+      "rich-text": [
+        "./dist/rich-text/index.d.ts"
       ]
     }
   },
   "scripts": {
-    "build": "bun run build:swc && bun run build:types",
+    "build": "bun run clean && bun run build:swc && bun run build:types",
     "build:swc": "swc ./src -d ./dist --config-file .swcrc --strip-leading-paths",
     "build:types": "tsc --emitDeclarationOnly --outDir dist",
     "clean": "rm -rf dist",
@@ -73,16 +87,28 @@
     "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/tsconfig.json"
   },
   "peerDependencies": {
+    "@lexical/history": "0.50.0",
+    "@lexical/list": "0.50.0",
+    "@lexical/rich-text": "0.50.0",
+    "@lexical/selection": "0.50.0",
+    "@lexical/utils": "0.50.0",
     "@payloadcms/ui": "^3.79.0",
+    "lexical": "0.50.0",
     "payload": "^3.79.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react": "^18.2.0 || ^19.0.0",
+    "react-dom": "^18.2.0 || ^19.0.0"
   },
   "dependencies": {
     "@vercel/stega": "^1.1.0"
   },
   "devDependencies": {
+    "@lexical/history": "0.50.0",
+    "@lexical/list": "0.50.0",
+    "@lexical/rich-text": "0.50.0",
+    "@lexical/selection": "0.50.0",
+    "@lexical/utils": "0.50.0",
     "@payloadcms/db-sqlite": "3.90.1",
+    "@payloadcms/graphql": "3.90.1",
     "@payloadcms/richtext-lexical": "3.90.1",
     "@payloadcms/translations": "3.90.1",
     "@payloadcms/ui": "3.90.1",
@@ -94,11 +120,44 @@
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "^4.3.0",
     "jsdom": "^25.0.0",
+    "lexical": "0.50.0",
     "next": "16.3.6",
     "payload": "3.90.1",
     "react": "19.2.1",
     "react-dom": "19.2.1",
     "typescript": "5.9.2",
     "vitest": "^2.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@lexical/history": {
+      "optional": true
+    },
+    "@lexical/list": {
+      "optional": true
+    },
+    "@lexical/rich-text": {
+      "optional": true
+    },
+    "@lexical/selection": {
+      "optional": true
+    },
+    "@lexical/utils": {
+      "optional": true
+    },
+    "@payloadcms/ui": {
+      "optional": true
+    },
+    "lexical": {
+      "optional": true
+    },
+    "payload": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
   }
 }

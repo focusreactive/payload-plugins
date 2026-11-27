@@ -3,9 +3,11 @@ import type { LinkProps } from "@/components/link/types";
 
 import { CUSTOM_PAGES_CONFIG } from "@/lib/config/customPages";
 import type { CustomPageKey } from "@/lib/config/customPages";
-import { shouldIncludeLocalePrefix } from "@/lib/utils/localePrefix";
+import { getDocumentPath } from "@/lib/utils/path/getDocumentPath";
+import { localizePath } from "@/lib/utils/path/localizePath";
 
-interface PayloadLink {
+/** The stored value of the standard `link` field (`lib/fields/link.ts`). */
+export interface LinkFieldValue {
   type?: "reference" | "custom" | "customPage" | null;
   url?: string | null;
   reference?: {
@@ -18,7 +20,10 @@ interface PayloadLink {
   newTab?: boolean | null;
 }
 
-export function prepareLinkProps(link: PayloadLink | null | undefined, locale: string): LinkProps {
+export function prepareLinkProps(
+  link: LinkFieldValue | null | undefined,
+  locale: string
+): LinkProps {
   if (!link) {
     return { href: "", text: "" };
   }
@@ -28,12 +33,8 @@ export function prepareLinkProps(link: PayloadLink | null | undefined, locale: s
   if (link.type === "custom" && link.url) {
     href = link.url;
   } else if (link.type === "reference" && link.reference) {
-    const value = link.reference.value as Record<string, unknown>;
-    if (typeof value === "object" && value !== null) {
-      const breadcrumbs = (value.breadcrumbs as { url?: string }[]) ?? [];
-      const path = breadcrumbs.at(-1)?.url ?? (value.slug as string) ?? "";
-      href = shouldIncludeLocalePrefix(locale) ? `/${locale}${path}` : path;
-    }
+    const path = getDocumentPath(link.reference);
+    href = path ? localizePath(path, locale) : "";
   } else if (link.type === "customPage" && link.customPage) {
     const entry = CUSTOM_PAGES_CONFIG[link.customPage as CustomPageKey];
 

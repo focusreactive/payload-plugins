@@ -1,14 +1,16 @@
 import { Footer as SharedFooter } from "./ui";
-import type { FooterLink, FooterLinkGroup, IFooterProps } from "./ui/types";
+import type { FooterLink, FooterLinkGroup, FooterSocialLink, IFooterProps } from "./ui/types";
 import React from "react";
 
 import { resolveLocale } from "@/lib/utils/resolveLocale";
+import { withoutVisualEditing } from "@/lib/utils/withoutVisualEditing";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
 import { prepareLinkProps } from "@/lib/adapters/prepareLinkProps";
 import type { Footer as FooterType, Media } from "@/payload-types";
 
 interface Props {
   data: FooterType;
+  editable?: boolean;
 }
 
 type PayloadLink = NonNullable<NonNullable<FooterType["legalLinks"]>[number]["link"]>;
@@ -34,10 +36,12 @@ function resolveFooterLink(
   };
 }
 
-export async function Footer({ data }: Props) {
-  if (!data) {
+export async function Footer({ data: rawData, editable = false }: Props) {
+  if (!rawData) {
     return null;
   }
+
+  const data = editable ? rawData : withoutVisualEditing(rawData);
 
   const locale = await resolveLocale();
 
@@ -56,6 +60,11 @@ export async function Footer({ data }: Props) {
     return resolved ? [resolved] : [];
   });
 
+  const socialLinks: FooterSocialLink[] = (data.socialLinks ?? []).flatMap((entry) => {
+    const href = entry.link ? prepareLinkProps(entry.link, locale).href : undefined;
+    return href ? [{ href, newTab: entry.link?.newTab ?? false, platform: entry.platform }] : [];
+  });
+
   const props: IFooterProps = {
     brand: {
       href: "/",
@@ -66,6 +75,7 @@ export async function Footer({ data }: Props) {
     description: data.description ?? undefined,
     legalLinks,
     linkGroups,
+    socialLinks,
   };
 
   return <SharedFooter {...props} />;

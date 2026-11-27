@@ -7,12 +7,12 @@ import { presetsPlugin } from "@focus-reactive/payload-plugin-presets";
 import { schedulePublicationPlugin } from "@focus-reactive/payload-plugin-scheduling";
 import {
   translatorPlugin,
-  documentTranslation,
-  fieldTranslation,
   translateDocumentControl,
   bulkTranslationDashboard,
+  translationStatusColumn,
   withAutoTranslate,
 } from "@focus-reactive/payload-plugin-translator";
+import { auditLogPlugin } from "@focus-reactive/payload-plugin-audit-log";
 import { analyticsPlugin } from "@focus-reactive/payload-plugin-analytics";
 import { seoPlugin } from "@focus-reactive/payload-plugin-seo";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
@@ -28,12 +28,19 @@ import { Header } from "./globals/Header";
 import { abAdapter } from "./lib/ab-testing/dbAdapter";
 import { resolveDbAdapter } from "./lib/database/resolveAdapter";
 import { loggingLifecycle } from "./lib/translator/lifecycleLogging";
-import { resolveTranslationProvider, resolveTranslatorRunner } from "./lib/translator/devToggles";
+import {
+  resolveTranslationProvider,
+  resolveTranslatorModules,
+  resolveTranslatorRunner,
+} from "./lib/translator/devToggles";
 
 const baseDir = path.dirname(fileURLToPath(import.meta.url));
 
 export default buildConfig({
   admin: {
+    components: {
+      providers: ["/lib/seo/SeoExtractorRegistrar"],
+    },
     importMap: {
       baseDir,
     },
@@ -97,13 +104,15 @@ export default buildConfig({
         withAutoTranslate(Articles, { targets: ["de", "fr", "es"], debounceMs: 2000 }),
         withAutoTranslate(Playground, { targets: ["de", "fr", "es"], debounceMs: 2000 }),
       ],
-      targetSelection: "multi",
       access: { check: ({ req }) => Boolean(req.user) },
       runner: resolveTranslatorRunner(),
       translationProvider: resolveTranslationProvider(),
-      modules: [documentTranslation(), fieldTranslation()],
-      components: [translateDocumentControl(), bulkTranslationDashboard()],
-      provenance: true,
+      ...resolveTranslatorModules(),
+      components: [
+        translateDocumentControl(),
+        bulkTranslationDashboard(),
+        translationStatusColumn(),
+      ],
       lifecycle: loggingLifecycle,
     }),
     analyticsPlugin({
@@ -160,8 +169,8 @@ export default buildConfig({
             seoTitle: "seoTitle",
             metaDescription: "metaDescription",
             slug: "slug",
-            content: "sections",
           },
+          extractContentPath: "@/lib/seo/extractPageContent#default",
         },
       ],
       site: {
@@ -169,7 +178,9 @@ export default buildConfig({
         baseUrl: process.env.NEXT_PUBLIC_SERVER_URL ?? "http://localhost:4040",
       },
       supportedLocales: ["en", "de", "fr", "es"],
+      keyphraseIndex: false,
     }),
+    auditLogPlugin(),
   ],
   secret: process.env.PAYLOAD_SECRET || "",
   serverURL: process.env.NEXT_PUBLIC_SERVER_URL ?? "http://localhost:4040",

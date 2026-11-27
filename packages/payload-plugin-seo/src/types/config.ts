@@ -2,15 +2,11 @@ import type { PayloadRequest } from "payload";
 import type { ContentNode, HeadingLevel } from "../content/schema/nodes";
 import type { Translations } from "../translations/types";
 
-/** Runtime context handed to a content extractor so it can resolve references and locale-correct hrefs. */
 export interface ExtractContext {
-  /** Payload locale code (e.g. "en", "es"); absent → extractor falls back to its own default. */
   locale?: string;
-  /** Payload REST API route (e.g. "/api") for client-side reference fetches. */
   apiRoute?: string;
 }
 
-/** Developer-authored extractor: raw form values + runtime ctx + injected toolkit → content schema (Intermediate Representation). */
 export type ContentExtractor = (
   values: Record<string, unknown>,
   ctx: ExtractContext,
@@ -18,14 +14,8 @@ export type ContentExtractor = (
 ) => ContentNode[] | Promise<ContentNode[]>;
 
 export interface SeoFieldPaths {
-  /** Dot-path to the SEO title. Falls back to `title` if absent. */
   seoTitle?: string;
-  /** Dot-path to the meta description. Absent → meta-desc checks disabled + snippet has no description. */
   metaDescription?: string;
-  /**
-   * Dot-path to the slug.
-   * @default "slug"
-   */
   slug?: string;
 }
 
@@ -37,21 +27,26 @@ export interface ResolveUrlArgs {
 
 export type ResolveUrl = (args: ResolveUrlArgs) => string | null | Promise<string | null>;
 
+export interface PreviewPathContext {
+  /** Locale the document is edited in, e.g. `es`. */
+  locale?: string;
+}
+
+/**
+ * Runs in the browser on the unsaved form values and returns the public path of the document
+ * (e.g. `/es/services/web`, `/blog/my-post`), shown after `site.baseUrl` in the search-result
+ * preview. Return `null` or `undefined` to fall back to `/<slug>`. It may return a promise (to read
+ * a parent document, for example); it runs on every analysis, so cache what it fetches.
+ */
+export type PreviewPathResolver = (
+  values: Record<string, unknown>,
+  ctx: PreviewPathContext
+) => string | null | undefined | Promise<string | null | undefined>;
+
 export interface SeoCollectionConfig {
   slug: string;
   fields?: SeoFieldPaths;
-  /**
-   * importMap path string used as the lookup key for a registered ContentExtractor.
-   * Register the function via registerContentExtractors from
-   * "@focus-reactive/payload-plugin-seo/content" in an admin-mounted client module.
-   */
   extractContentPath: string;
-  /**
-   * Server-side content extractor for on-publish generation. Same contract as the
-   * client ContentExtractor, but `toolkit.resolveDocs` is backed by the Payload Local API and
-   * `values` is the document being saved. May be the SAME function as the client extractor when
-   * it only reads ids + injected resolveDocs (it is runtime-agnostic).
-   */
   serverExtractContent?: ContentExtractor;
   resolveUrl?: ResolveUrl;
 }
@@ -63,23 +58,47 @@ export interface SeoSiteConfig {
 }
 
 export interface SeoGenerationConfig {
-  /** OpenAI chat model.
-   * @default "gpt-4o-mini"
-   */
   model?: string;
-  /** Explicit API key.
-   * @default process.env.OPENAI_API_KEY
-   */
   apiKey?: string;
-  /** Max chars of serialized page content sent to the model.
-   * @default 6000
-   */
   maxContentChars?: number;
-  /** Override the system prompt for title generation. */
   titlePrompt?: string;
-  /** Override the system prompt for description generation. */
   descriptionPrompt?: string;
 }
+
+export interface SeoThresholds {
+  keyphraseLength?: {
+    max?: number;
+    acceptableMax?: number;
+  };
+  keyphraseDensity?: {
+    min?: number;
+    max?: number;
+  };
+  metaDescriptionLength?: {
+    min?: number;
+    max?: number;
+  };
+  titleWidth?: {
+    max?: number;
+  };
+  textLength?: {
+    min?: number;
+    acceptableMin?: number;
+  };
+  textSentenceLength?: {
+    maxSentenceWords?: number;
+    max?: number;
+    acceptableMax?: number;
+  };
+  fleschReadingEase?: {
+    min?: number;
+    acceptableMin?: number;
+  };
+}
+
+export type ResolvedSeoThresholds = {
+  [Check in keyof SeoThresholds]-?: Required<NonNullable<SeoThresholds[Check]>>;
+};
 
 export interface SeoPluginConfig {
   disabled?: boolean;
@@ -89,16 +108,13 @@ export interface SeoPluginConfig {
   translations?: Translations;
   generation?: SeoGenerationConfig;
   keyphraseIndex?: boolean;
+  thresholds?: SeoThresholds;
 }
 
 export interface DocQuery {
   collection: string;
   ids: (string | number)[];
-  /** Payload field-projection: only these top-level fields are returned. */
   select?: string[];
-  /** Payload relationship-population depth.
-   * @default 0
-   */
   depth?: number;
 }
 
