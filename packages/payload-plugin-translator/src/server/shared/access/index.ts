@@ -1,2 +1,2 @@
-export type { AccessGuard, AccessGuardRequest } from "./types.js";
+export type { AccessGuard } from "./types.js";
 export { AnyAccessGuard } from "./AnyAccessGuard.js";

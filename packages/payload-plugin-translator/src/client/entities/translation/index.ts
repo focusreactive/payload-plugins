@@ -12,10 +12,7 @@ export { useTranslateField } from "./mutations/useTranslateField.js";
 export { useDocumentTranslationState } from "./queries/useDocumentTranslationState.js";
 export { useListTranslationState } from "./queries/useListTranslationState.js";
 
-export { AutoTranslateMarker } from "./ui/AutoTranslateMarker/index.js";
-
 export { describePanelStatus } from "./model/panelStatus.js";
-export type { PanelStatus, MarkerTone } from "./model/panelStatus.js";
 export { PanelStatusMarker } from "./ui/PanelStatusMarker/index.js";
 
 export type { DocumentAddress } from "./model/TranslationRepository.js";

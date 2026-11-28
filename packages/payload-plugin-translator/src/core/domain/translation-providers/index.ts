@@ -8,7 +8,6 @@ export type {
   TranslationFailureCode,
   TranslationInput,
   TranslationOutput,
-  TranslationIndex,
   TranslatableValue,
   TranslatedValue,
   Segment,
