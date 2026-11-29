@@ -16,7 +16,7 @@ import {
 } from "../../shared/protocol.js";
 import { OpenFormsContext } from "../openField/openForms.js";
 import { answerEndpointRequest, endpointRequestOf } from "./endpointProxy.js";
-import { editOfDocument, formEditOf } from "./formEdit.js";
+import { editOfAnotherDocument, editOfDocument, formEditOf } from "./formEdit.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 
 const PAGE_ANNOUNCEMENTS: ReadonlySet<unknown> = new Set([
@@ -48,6 +48,11 @@ export function InlineEditReceiver({ excludeFieldNames }: { excludeFieldNames?: 
     if (endpointRequest) {
       const apiUrl = `${config.serverURL}${config.routes.api}`;
       void answerEndpointRequest(endpointRequest, apiUrl, open.tell);
+      return;
+    }
+    const misdirected = editOfAnotherDocument(message, opened);
+    if (misdirected) {
+      open.refuse(misdirected, NOT_EDITABLE);
       return;
     }
     const edit = editOfDocument(message, opened);

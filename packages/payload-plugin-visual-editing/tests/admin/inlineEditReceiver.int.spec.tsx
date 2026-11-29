@@ -17,6 +17,7 @@ import {
   VE_FIELDS_RENDERED_TYPE,
   VE_FRAME_HELLO_TYPE,
   VE_OPEN_FORMS_TYPE,
+  VE_RICH_TEXT_EDIT_TYPE,
 } from "../../src/shared/protocol";
 
 const PREVIEW_ORIGIN = "http://localhost:3333";
@@ -285,14 +286,28 @@ describe("InlineEditReceiver", () => {
     );
   });
 
-  it("says nothing about an edit of another document, which another form may take", () => {
-    admin.postToPreview.mockClear();
+  it.each([VE_FIELD_EDIT_TYPE, VE_RICH_TEXT_EDIT_TYPE])(
+    "refuses a %s of another document, which the page pinned to a form that now holds another one",
+    (type) => {
+      admin.postToPreview.mockClear();
 
-    postEdit({ data: { ...EDIT, docId: "8" } });
+      postEdit({ data: { ...EDIT, docId: "8", type } });
 
-    expect(admin.dispatchFields).not.toHaveBeenCalled();
-    expect(admin.postToPreview).not.toHaveBeenCalled();
-  });
+      expect(admin.dispatchFields).not.toHaveBeenCalled();
+      expect(admin.postToPreview).toHaveBeenCalledWith(
+        {
+          collectionSlug: "page",
+          docId: "8",
+          key: "title",
+          kind: "collection",
+          locale: "en",
+          reason: "not-editable",
+          type: VE_FIELD_EDIT_REFUSED_TYPE,
+        },
+        PREVIEW_ORIGIN
+      );
+    }
+  );
 
   describe("calls an endpoint for the preview page", () => {
     const EDIT_OF_THE_HEADER = { ...EDIT, collectionSlug: "header", docId: "3" };
