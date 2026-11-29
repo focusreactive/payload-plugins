@@ -1,7 +1,11 @@
 import { DisplayHeading } from "@/components/DisplayHeading";
 import { Eyebrow } from "@/components/Eyebrow";
-import { withVisualEditingPath } from "@focus-reactive/payload-plugin-visual-editing/client";
+import {
+  visualEditingField,
+  withVisualEditingPath,
+} from "@focus-reactive/payload-plugin-visual-editing/client";
 import { getTranslations } from "next-intl/server";
+import { draftMode } from "next/headers";
 import NextImage from "next/image";
 
 import { BLOG_CONFIG } from "@/lib/config/blog";
@@ -24,6 +28,10 @@ function DotSeparator() {
 
 export async function PostHero({ post, locale }: PostHeroProps) {
   const t = await getTranslations("blog");
+  const { isEnabled: draft } = await draftMode();
+  const publishedAtField = draft
+    ? visualEditingField({ collection: "posts", id: post.id }, "publishedAt")
+    : {};
 
   const category = post.categories?.find(
     (entry): entry is Category => typeof entry === "object" && entry !== null
@@ -70,7 +78,11 @@ export async function PostHero({ post, locale }: PostHeroProps) {
               )}
               {author && publishedDate && <DotSeparator />}
               {publishedDate && (
-                <time dateTime={post.publishedAt ?? undefined} className="whitespace-nowrap">
+                <time
+                  dateTime={post.publishedAt ?? undefined}
+                  className="whitespace-nowrap"
+                  {...publishedAtField}
+                >
                   {publishedDate}
                 </time>
               )}
