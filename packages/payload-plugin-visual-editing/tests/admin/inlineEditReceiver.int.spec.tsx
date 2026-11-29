@@ -23,6 +23,8 @@ const admin = vi.hoisted(() => {
     isFormDisabled: false,
     isModified: false,
     holdsFiles: false,
+    autosaves: false,
+    isSavingInTheBackground: false,
     fields: { title: { value: "Title" } } as Record<string, { value: unknown }>,
     frame,
     iframeRef: { current: frame },
@@ -36,9 +38,11 @@ vi.mock("@payloadcms/ui", () => ({
     getEntityConfig: () => ({
       fields: [{ name: "title", type: "text" }],
       ...(admin.holdsFiles && { upload: true }),
+      ...(admin.autosaves && { versions: { drafts: { autosave: { interval: 300 } } } }),
     }),
   }),
   useDocumentInfo: () => ({ collectionSlug: "page", docPermissions: admin.permissions, id: 7 }),
+  useFormBackgroundProcessing: () => admin.isSavingInTheBackground,
   useFormModified: () => admin.isModified,
   useForm: () => ({
     disabled: admin.isFormDisabled,
@@ -96,6 +100,8 @@ describe("InlineEditReceiver", () => {
     admin.permissions = EVERY_FIELD;
     admin.isModified = false;
     admin.holdsFiles = false;
+    admin.autosaves = false;
+    admin.isSavingInTheBackground = false;
     admin.fields = { title: { value: "Title" } };
     vi.clearAllMocks();
   });
@@ -135,6 +141,48 @@ describe("InlineEditReceiver", () => {
       editTo("Title");
 
       expect(admin.setModified.mock.calls.map(([isModified]) => isModified)).toEqual([true, true]);
+    });
+
+    describe("of a document that autosaves its draft", () => {
+      const AUTOSAVE_INTERVAL_MS = 300;
+
+      beforeEach(() => {
+        vi.useFakeTimers();
+        admin.autosaves = true;
+        act(() => root.render(<InlineEditReceiver />));
+      });
+
+      afterEach(() => vi.useRealTimers());
+
+      const modifiedStates = () => admin.setModified.mock.calls.map(([isModified]) => isModified);
+
+      it("marks the form unchanged when the value comes back before an autosave could take the edited one", () => {
+        editTo("New title");
+        vi.advanceTimersByTime(AUTOSAVE_INTERVAL_MS / 3);
+
+        editTo("Title");
+
+        expect(modifiedStates()).toEqual([true, false]);
+      });
+
+      it("keeps the form changed when an autosave could have taken the edited value, so the value brought back is autosaved too", () => {
+        editTo("New title");
+        vi.advanceTimersByTime(AUTOSAVE_INTERVAL_MS + 100);
+
+        editTo("Title");
+
+        expect(modifiedStates()).toEqual([true, true]);
+      });
+
+      it("keeps the form changed when the value comes back while an autosave runs", () => {
+        editTo("New title");
+        admin.isSavingInTheBackground = true;
+        act(() => root.render(<InlineEditReceiver />));
+
+        editTo("Title");
+
+        expect(modifiedStates()).toEqual([true, true]);
+      });
     });
 
     it("keeps the form changed when it held other unsaved changes before the edits", () => {

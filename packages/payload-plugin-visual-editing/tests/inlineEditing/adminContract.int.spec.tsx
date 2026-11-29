@@ -87,6 +87,7 @@ vi.mock("@payloadcms/ui", async () => {
       }),
     }),
     useDocumentInfo: () => ({ collectionSlug: "page", docPermissions: admin.permissions, id: 7 }),
+    useFormBackgroundProcessing: () => false,
     useFormModified: () => false,
     useForm: () => ({
       disabled: admin.isFormDisabled,

@@ -684,7 +684,7 @@ Editing on the page then runs whenever the toggle is on **Hover** or **Always**;
 
 | The page is | The edit goes to | Saved by |
 |---|---|---|
-| in Live Preview, and the form of the document is open | the admin form, as if the editor had typed there or picked the image there; the status says **In the admin form, not saved yet** until the document is saved | Payload: autosave, or the editor's own **Save Draft** |
+| in Live Preview, and the form of the document is open | the admin form, as if the editor had typed there or picked the image there; the status says **In the admin form, not saved yet** until the document is saved | Payload: autosave, or the editor's own **Save Draft**. When an edit is taken back with Escape and the form holds what it held before, the form counts as unchanged again, unless an autosave may already have stored the edited value: then the form stays changed, so the autosave stores the value brought back as well |
 | in a tab of its own, in draft mode | `POST <payloadApi>/visual-editing/field-edit` with the editor's session | the endpoint, into the latest draft |
 | in a window the admin opened, such as the tab of Payload's **Preview** button | the endpoint, as in a tab of its own, until the admin sends that window the values of a form; the pop-up window of Live Preview gets them and writes into the form. An edit keeps the route it began with: one begun before the values arrived is saved through the endpoint to its end, and one begun in the form is saved through the endpoint once the window of the admin is closed | as in the row that applies |
 
