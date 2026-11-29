@@ -381,3 +381,9 @@ export type VeEndpointAnswerMessage = {
   ok: boolean;
   answer: unknown;
 };
+
+export const VE_DOCUMENT_WRITTEN_TYPE = "ve:document-written";
+
+export type VeDocumentWrittenMessage = VeLiveDocument & {
+  type: typeof VE_DOCUMENT_WRITTEN_TYPE;
+};

@@ -1,5 +1,6 @@
 import type { SaveRefusal } from "../../shared/fieldEdit.js";
 import type {
+  VeDocumentWrittenMessage,
   VeEdit,
   VeEditedField,
   VeEditorState,
@@ -19,6 +20,7 @@ import { answerOfReply, directEndpointCaller } from "../../shared/endpointCaller
 import { CHANGED_ELSEWHERE, isRichTextEdit, SAVE_FAILED } from "../../shared/fieldEdit.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import {
+  VE_DOCUMENT_WRITTEN_TYPE,
   VE_FIELD_EDIT_PATH,
   VE_FIELD_EDIT_TYPE,
   VE_PICK_MEDIA_TYPE,
@@ -27,7 +29,7 @@ import {
 } from "../../shared/protocol.js";
 import { readPostedEditorState } from "../../shared/richText/postedEditorState.js";
 import { isSameValue } from "../../shared/sameValue.js";
-import { documentAddressOf, editedFieldAddressOf } from "../../shared/veDocument.js";
+import { documentAddressOf, editedFieldAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 
 import { MEDIA_PICK_TIME_LIMIT_MS } from "./adminEditChannel.js";
 
@@ -159,10 +161,6 @@ export function createEditTransport(
 ): EditTransport {
   const { formOf } = routes;
   const endpointOfThePage = directEndpointCaller(() => getCtx().payloadApi, win);
-  const endpointOf = (field: VeEditedField): EndpointCaller => {
-    const proxy = routes.proxyOf(field);
-    return proxy ? channel.endpointOf(proxy) : endpointOfThePage;
-  };
   const waiting = new Map<string, WaitingEdit>();
   const failed = new Map<string, FailedEdit>();
   const postedToAdmin = new Map<string, VeEdit>();
@@ -244,6 +242,15 @@ export function createEditTransport(
       : rebased;
   };
 
+  const tellTheAdminItWasWritten = (proxy: Window, edit: VeEdit) => {
+    const written: VeDocumentWrittenMessage = {
+      ...veDocumentOf(edit),
+      ...(edit.locale !== undefined && { locale: edit.locale }),
+      type: VE_DOCUMENT_WRITTEN_TYPE,
+    };
+    channel.tell(proxy, written);
+  };
+
   const post = async (edit: VeEdit): Promise<PostedAnswer> => {
     const address = editedFieldAddressOf(edit);
     if (isChangedElsewhere(address)) return { isLatest: true, refusal: CHANGED_ELSEWHERE };
@@ -251,7 +258,9 @@ export function createEditTransport(
     const continued = continuesSaved(edit, saved) ? saved : null;
     const posted = startingValuesOf(edit, continued);
     latestPosted.set(address, edit);
-    const { autosaves, refusal, stored } = await postToEndpoint(endpointOf(edit), posted);
+    const proxy = routes.proxyOf(edit);
+    const endpoint = proxy ? channel.endpointOf(proxy) : endpointOfThePage;
+    const { autosaves, refusal, stored } = await postToEndpoint(endpoint, posted);
     if (!autosaves) savedWhenEditsEnd.add(documentAddressOf(edit));
     const isLatest = latestPosted.get(address) === edit;
     if (isLatest) latestPosted.delete(address);
@@ -260,6 +269,7 @@ export function createEditTransport(
       unsavedInForm.delete(address);
       postedToAdmin.delete(address);
       rememberSaved(edit, stored);
+      if (proxy) tellTheAdminItWasWritten(proxy, edit);
     }
     return { isLatest, refusal };
   };

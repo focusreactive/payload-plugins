@@ -23,6 +23,7 @@ import {
 import { KEEPALIVE_BODY_LIMIT } from "../../src/shared/endpointCaller";
 import {
   VE_DOCUMENT_SAVED_TYPE,
+  VE_DOCUMENT_WRITTEN_TYPE,
   VE_ENDPOINT_ANSWER_TYPE,
   VE_ENDPOINT_REQUEST_TYPE,
   VE_FIELD_EDIT_PATH,
@@ -1378,6 +1379,37 @@ describe("the transport of an edit", () => {
 
       expect(statuses.at(-1)).toBe("saved");
       expect(onEdited).toHaveBeenCalledTimes(1);
+    });
+
+    it("tells the admin which document it wrote once a save through it landed, so the admin reports it to Payload", async () => {
+      const edit = beginEdit({ ...HEADER_LABEL, locale: "en" }, "Docs");
+      edit.change("Guides");
+      edit.end();
+      await settle();
+      expect(posted().map(({ type }) => type)).toEqual([VE_ENDPOINT_REQUEST_TYPE]);
+
+      answerTheRequest(0, { saved: true });
+      await settle();
+
+      expect(posted().at(-1)).toEqual({
+        collectionSlug: "header",
+        docId: "3",
+        kind: "collection",
+        locale: "en",
+        type: VE_DOCUMENT_WRITTEN_TYPE,
+      });
+    });
+
+    it("tells the admin of nothing written when the endpoint refused the save", async () => {
+      const edit = beginEdit(HEADER_LABEL, "Docs");
+      edit.change("Guides");
+      edit.end();
+      await settle();
+
+      answerTheRequest(0, { reason: "locked", saved: false }, false);
+      await settle();
+
+      expect(posted().map(({ type }) => type)).toEqual([VE_ENDPOINT_REQUEST_TYPE]);
     });
 
     it("keeps the status of edits the form holds while a save of another document lands", async () => {

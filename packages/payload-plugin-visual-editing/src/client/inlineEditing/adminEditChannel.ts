@@ -3,6 +3,7 @@ import type { SaveRefusal } from "../../shared/fieldEdit.js";
 import type { MediaApi } from "../../shared/mediaApi.js";
 import type { PlainObject } from "../../shared/plainObject.js";
 import type {
+  VeDocumentWrittenMessage,
   VeEditedField,
   VeEditorState,
   VeEndpointRequestMessage,
@@ -54,6 +55,7 @@ export const MEDIA_API_TIME_LIMIT_MS = 60_000;
 export const CLOSED_ADMIN_CHECK_MS = 500;
 
 export type VeToldOfAnEdit =
+  | VeDocumentWrittenMessage
   | VeFieldEditMessage
   | VeRichTextEditMessage
   | VeRichTextEditEndedMessage;
