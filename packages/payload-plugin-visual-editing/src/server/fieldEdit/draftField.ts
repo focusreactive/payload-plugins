@@ -109,12 +109,15 @@ type DraftRead = {
   showHiddenFields: boolean;
 };
 
-const entityOf = (payload: Payload, document: DocumentToRead) =>
+export const entityOf = (payload: Payload, document: DocumentToRead) =>
   document.kind === "global"
     ? payload.config.globals.find(({ slug }) => slug === document.slug)
     : payload.collections[document.collection]?.config;
 
-const draftsOf = (payload: Payload, document: DocumentToRead): { autosave: boolean } | null => {
+export const draftsOf = (
+  payload: Payload,
+  document: DocumentToRead
+): { autosave: boolean } | null => {
   const entity = entityOf(payload, document);
   if (!entity || ("auth" in entity && entity.auth)) return null;
   const drafts = entity.versions ? entity.versions.drafts : undefined;
