@@ -3,6 +3,10 @@ import type { Comment, GlobalFieldLabelRegistry, Response, ServiceContext } from
 import { groupFieldPathsByDocument } from "./utils/groupFieldPathsByDocument";
 import { needsDocumentFetch } from "./utils/schemaUtils";
 import { resolveFieldPath } from "./utils/resolveFieldPath";
+import {
+  getEnabledCollectionSlugs,
+  getEnabledGlobalSlugs,
+} from "../../utils/access/getCommentsPluginConfig";
 
 type BasePayloadCollections = Record<
   string,
@@ -22,16 +26,24 @@ export interface FetchFieldLabelsArgs {
 }
 
 export async function fetchFieldLabels(
-  { payload }: ServiceContext,
-  { comments }: FetchFieldLabelsArgs
+  { payload, user }: ServiceContext,
+  { comments: rawComments }: FetchFieldLabelsArgs
 ): Promise<Response<GlobalFieldLabelRegistry>> {
   const registry: GlobalFieldLabelRegistry = {};
+  const comments = Array.isArray(rawComments) ? rawComments : [];
+
+  // Only collections/globals the plugin is configured for; document reads run
+  // with the caller's access.
+  const enabledCollections = getEnabledCollectionSlugs(payload);
+  const enabledGlobals = getEnabledGlobalSlugs(payload);
 
   // --- Collections branch ---
   const fieldPathsMap = groupFieldPathsByDocument(comments);
   const collections = payload.collections as BasePayloadCollections;
 
   for (const [slug, fieldPathsMapByDocument] of fieldPathsMap.entries()) {
+    if (!enabledCollections.has(slug)) continue;
+
     const collectionConfig = collections[slug]?.config;
     if (!collectionConfig) continue;
 
@@ -48,7 +60,8 @@ export async function fetchFieldLabels(
           const doc = await payload.findByID({
             collection: slug as CollectionSlug,
             id: documentId,
-            overrideAccess: true,
+            overrideAccess: false,
+            user,
             depth: 5,
           });
 
@@ -81,6 +94,8 @@ export async function fetchFieldLabels(
   const globals = (payload as any).globals as BaseGlobals;
 
   for (const [slug, fieldPathsSet] of globalFieldPathsMap.entries()) {
+    if (!enabledGlobals.has(slug)) continue;
+
     const globalConfig = globals?.[slug]?.config;
     if (!globalConfig) continue;
 
@@ -92,7 +107,12 @@ export async function fetchFieldLabels(
 
     if (needsDocumentFetch(fieldPaths, schemaFields)) {
       try {
-        const doc = await payload.findGlobal({ slug, overrideAccess: true, depth: 5 });
+        const doc = await payload.findGlobal({
+          slug,
+          overrideAccess: false,
+          user,
+          depth: 5,
+        });
         docData = doc as unknown as BaseDocumentData;
       } catch {}
     }

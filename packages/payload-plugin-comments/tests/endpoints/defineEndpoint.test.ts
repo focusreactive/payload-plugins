@@ -5,7 +5,10 @@ import { defineEndpoint } from "../../src/endpoints/defineEndpoint";
 const USER = { id: 7, collection: "users" };
 
 function makePayload(): Payload {
-  return { logger: { error: vi.fn() } } as unknown as Payload;
+  return {
+    config: { admin: { user: "users" } },
+    logger: { error: vi.fn() },
+  } as unknown as Payload;
 }
 
 function makeRequest(overrides: Partial<PayloadRequest> = {}): PayloadRequest {
@@ -34,6 +37,19 @@ describe("defineEndpoint", () => {
 
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ success: false, error: "Unauthorized" });
+    expect(service).not.toHaveBeenCalled();
+  });
+
+  it("rejects users from a non-admin auth collection without calling the service", async () => {
+    const service = vi.fn();
+    const endpoint = defineEndpoint("/comments-plugin/test", service);
+
+    const res = await endpoint.handler(
+      makeRequest({ user: { id: 7, collection: "customers" } as never })
+    );
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ success: false, error: "Forbidden" });
     expect(service).not.toHaveBeenCalled();
   });
 
