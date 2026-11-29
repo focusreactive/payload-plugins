@@ -192,6 +192,79 @@ describe("editing text on the page", () => {
       expect(label.getAttribute("contenteditable")).toBe("true");
     });
 
+    describe("inside a menu of the site that moves the focus with the keyboard", () => {
+      let menu: HTMLElement;
+      let features: HTMLAnchorElement;
+      let blog: HTMLAnchorElement;
+      let heardByTheMenu: string[];
+
+      beforeEach(() => {
+        menu = document.createElement("nav");
+        features = document.createElement("a");
+        features.href = "#features";
+        features.textContent = stega("Features", "features");
+        blog = document.createElement("a");
+        blog.href = "#blog";
+        blog.textContent = "Blog";
+        menu.append(features, blog);
+        main.append(menu);
+        heardByTheMenu = [];
+        const moveFocus = (event: KeyboardEvent) => {
+          heardByTheMenu.push(`${event.type} ${event.key}`);
+          if (event.type === "keydown" && event.key === "End") blog.focus();
+        };
+        for (const name of ["keydown", "keypress", "keyup"]) {
+          menu.addEventListener(name, moveFocus as EventListener);
+        }
+        overlay.dispose();
+        start();
+        click(features);
+      });
+
+      it.each(["End", "Home", "ArrowRight", "ArrowDown", "PageDown", " ", "a", "Tab"])(
+        "keeps %j from the handlers of the menu while the text is edited",
+        (key) => {
+          for (const type of ["keydown", "keypress", "keyup"]) {
+            features.dispatchEvent(
+              new KeyboardEvent(type, { bubbles: true, cancelable: true, key })
+            );
+          }
+
+          expect(heardByTheMenu).toEqual([]);
+          expect(document.activeElement).toBe(features);
+        }
+      );
+
+      it("keeps the keys from a handler of the whole document too", () => {
+        const heardByTheDocument = vi.fn();
+        document.addEventListener("keydown", heardByTheDocument);
+
+        press(features, "End");
+        document.removeEventListener("keydown", heardByTheDocument);
+
+        expect(heardByTheDocument).not.toHaveBeenCalled();
+      });
+
+      it("leaves a shortcut with Cmd or Ctrl to the page, and keeps Escape working for the edit", () => {
+        press(features, "s", { metaKey: true });
+        press(features, "s", { ctrlKey: true });
+        const escape = press(features, "Escape");
+
+        expect(heardByTheMenu).toEqual(["keydown s", "keydown s"]);
+        expect(escape.defaultPrevented).toBe(true);
+        expect(features.hasAttribute("contenteditable")).toBe(false);
+      });
+
+      it("leaves the keys to the menu again once the edit ended", () => {
+        press(features, "Enter");
+
+        press(features, "End");
+
+        expect(heardByTheMenu).toEqual(["keydown End"]);
+        expect(document.activeElement).toBe(blog);
+      });
+    });
+
     describe("beside an icon the editor cannot change", () => {
       let line: HTMLElement;
       let icon: SVGSVGElement;

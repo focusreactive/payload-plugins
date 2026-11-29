@@ -116,6 +116,32 @@ const GRANULARITY_OF_DELETION: ReadonlyMap<string, string> = new Map([
   ["deleteHardLineForward", "paragraphboundary"],
 ]);
 const DELETION_KEYS: ReadonlyMap<string, Direction> = new Map([
+const KEYS_OF_THE_EDIT: ReadonlySet<string> = new Set([
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "Backspace",
+  "Delete",
+  "End",
+  "Enter",
+  "Escape",
+  "Home",
+  "PageDown",
+  "PageUp",
+  "Tab",
+]);
+const KEY_EVENTS = ["keydown", "keypress", "keyup"] as const;
+
+const isKeyOfTheEdit = (event: KeyboardEvent): boolean =>
+  !event.metaKey &&
+  !event.ctrlKey &&
+  (KEYS_OF_THE_EDIT.has(event.key) || [...event.key].length === 1);
+
+const keepKeyInTheEdit = (event: KeyboardEvent): void => {
+  if (isKeyOfTheEdit(event)) event.stopPropagation();
+};
+
   ["Backspace", "backward"],
   ["Delete", "forward"],
 ]);
@@ -691,6 +717,7 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
     if (isOneLine(edit.match)) editedElement.addEventListener(FIRST_INPUT_EVENT, keepOneLine);
     doc.addEventListener("selectionchange", onSelection);
     return () => {
+    for (const name of KEY_EVENTS) editedElement.addEventListener(name, keepKeyInTheEdit);
       editedElement.removeEventListener("input", onInput);
       editedElement.removeEventListener("keydown", onKey);
       editedElement.removeEventListener("blur", commit);
@@ -699,6 +726,7 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
       editedElement.removeEventListener(FIRST_INPUT_EVENT, onBeforeInput, IN_CAPTURE_PHASE);
       doc.removeEventListener("selectionchange", onSelection);
     };
+      for (const name of KEY_EVENTS) editedElement.removeEventListener(name, keepKeyInTheEdit);
   };
 
   return {
