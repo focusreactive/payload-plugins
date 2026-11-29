@@ -14,7 +14,7 @@ import type { VeDocument } from "../../shared/protocol.js";
 import type { BuildImageUrl } from "./shownImage.js";
 
 import { directEndpointCaller } from "../../shared/endpointCaller.js";
-import { veDocumentOf } from "../../shared/veDocument.js";
+import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 import { createDocuments } from "../documents/documents.js";
 import { createOwners } from "../documents/owners.js";
 import { payloadMediaApi } from "../../shared/mediaApi.js";
@@ -104,6 +104,11 @@ export function createInlineEditing(
   });
   adminForms.onTold(documents.askWanted);
 
+  const shownDocuments = new Map<string, VeDocument>();
+  const askForShownDocuments = () => {
+    if (getCtx().inlineEditing) documents.want(shownDocuments.values());
+  };
+
   const owners = createOwners({
     documentOfTheForm: () => (routes.currentAdmin() ? adminForms.takesEdits() : null),
     getOptions: getCtx,
@@ -181,7 +186,10 @@ export function createInlineEditing(
       for (const match of matches) {
         if (match.holder && isPlainTextOfThePage(match)) fields.set(match.holder, match);
       }
-      if (getCtx().inlineEditing) documents.want(matches.map(veDocumentOf));
+      for (const match of matches) {
+        shownDocuments.set(documentAddressOf(match), veDocumentOf(match));
+      }
+      askForShownDocuments();
     },
     onContentRemoved: () => {
       textEditing.endIfRemoved();
@@ -290,6 +298,7 @@ export function createInlineEditing(
     ownerOf: (document) => (getCtx().inlineEditing ? owners.ownerOf(document) : null),
     sync() {
       if (!getCtx().inlineEditing) endEdits();
+      askForShownDocuments();
     },
   };
 }

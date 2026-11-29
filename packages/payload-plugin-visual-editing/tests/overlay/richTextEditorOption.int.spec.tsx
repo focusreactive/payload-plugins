@@ -10,8 +10,14 @@ import { STORAGE_KEY } from "../../src/client/visualEditingMode";
 import { identityAttrsOf } from "../../src/client/withVisualEditingPath";
 import { mountVisualEditing } from "../../src/dom";
 
+import { VE_RICH_TEXT_VALUE_PATH } from "../../src/shared/protocol";
+
 import { markedTextNode } from "../support/markedData";
+
 import { click } from "../support/overlay";
+
+const richTextValueRequests = () =>
+  vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith(VE_RICH_TEXT_VALUE_PATH));
 
 const PAYLOAD_API = "https://cms.example.com/api";
 
@@ -113,7 +119,7 @@ describe("the rich text editor a site hands the page", () => {
       await clickRichText();
 
       expect(richTextEditor).not.toHaveBeenCalled();
-      expect(fetch).not.toHaveBeenCalled();
+      expect(richTextValueRequests()).toEqual([]);
       expect(window.open).not.toHaveBeenCalled();
     });
 
@@ -122,7 +128,7 @@ describe("the rich text editor a site hands the page", () => {
 
       await clickRichText();
 
-      expect(fetch).not.toHaveBeenCalled();
+      expect(richTextValueRequests()).toEqual([]);
       expect(window.open).toHaveBeenCalledTimes(1);
     });
   });

@@ -1638,6 +1638,25 @@ describe("editing text on the page", () => {
     });
   });
 
+  describe("the documents the page shows", () => {
+    const documentRequests = () =>
+      fetchEndpoint.mock.calls
+        .filter(([url]) => String(url).endsWith(VE_DOCUMENTS_PATH))
+        .map(([, init]) => JSON.parse((init as RequestInit).body as string));
+
+    it("are asked about once editing on the page turns on, also when it was off as the page loaded", async () => {
+      start({ inlineEditing: false });
+      await flushMutations();
+      expect(documentRequests()).toEqual([]);
+
+      ctx.inlineEditing = true;
+      overlay.applyMode();
+      await flushMutations();
+
+      expect(documentRequests()).toEqual([{ documents: [PAGE], locale: "en" }]);
+    });
+  });
+
   describe("on a page next to an admin that told which forms are open", () => {
     const HEADER = { collectionSlug: "header", docId: "3", kind: "collection" } as const;
     const CATEGORY = { collectionSlug: "categories", docId: "7", kind: "collection" } as const;
