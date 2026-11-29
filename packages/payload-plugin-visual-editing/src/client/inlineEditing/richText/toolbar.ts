@@ -16,6 +16,7 @@ export type ToolbarEvents = {
   onBlockType(type: BlockType): void;
   onLink(link: ShownLink | null): void;
   onPopoverClosed(): void;
+  onBlocksShown(isShown: boolean): void;
 };
 
 export type ToolbarAnchors = {
@@ -248,10 +249,19 @@ export function createToolbar(
 
   let shown: EditorSelection | null = null;
   let isHeld = false;
+  let isDropdownPointed = false;
+  let areBlocksShown = false;
 
   const isMenuOpen = () => menu !== null && !menu.hidden;
   const isEditingLink = () => linkForm !== null && !linkForm.hidden;
   const hasFocus = () => shadow.activeElement !== null;
+
+  const showBlocks = () => {
+    const isShown = isMenuOpen() || isDropdownPointed;
+    if (isShown === areBlocksShown) return;
+    areBlocksShown = isShown;
+    events.onBlocksShown(isShown);
+  };
 
   const moveTo = (panel: HTMLElement, { left, top }: Position) => {
     const zoom = zoomOf(host);
@@ -333,6 +343,7 @@ export function createToolbar(
     menu.hidden = false;
     dropdown.setAttribute(EXPANDED_ATTR, "true");
     placeMenu();
+    showBlocks();
     if (isFromKeyboard) {
       const checked = menuItems().find((item) => item.getAttribute(CHECKED_ATTR) === "true");
       focusItem(checked ?? menuItems()[0]);
@@ -344,6 +355,7 @@ export function createToolbar(
     const wasFocused = menu.contains(shadow.activeElement);
     menu.hidden = true;
     dropdown.setAttribute(EXPANDED_ATTR, "false");
+    showBlocks();
     if (wasFocused) dropdown.focus();
   };
 
@@ -469,6 +481,11 @@ export function createToolbar(
     }
   };
 
+  const pointDropdown = (isPointed: boolean) => () => {
+    isDropdownPointed = isPointed;
+    showBlocks();
+  };
+
   shadow.addEventListener("click", runAction as EventListener);
   shadow.addEventListener("mousedown", keepSelectionOfThePage);
   shadow.addEventListener("keydown", handleKey as EventListener);
@@ -477,6 +494,8 @@ export function createToolbar(
     applyLink();
   });
   linkInput?.addEventListener("input", () => sayLinkProblem(null));
+  dropdown?.addEventListener("pointerenter", pointDropdown(true));
+  dropdown?.addEventListener("pointerleave", pointDropdown(false));
   doc.addEventListener("pointerdown", closeMenuOnPressElsewhere, IN_CAPTURE_PHASE);
 
   const show = (selection: EditorSelection) => {

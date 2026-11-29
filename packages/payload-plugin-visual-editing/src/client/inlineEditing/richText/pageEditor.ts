@@ -124,6 +124,7 @@ export interface PageEditor {
   shownSelection(): EditorSelection;
   selectionRect(): DOMRect | null;
   linkElement(): HTMLElement | null;
+  blocksToChange(): HTMLElement[];
   destroy(): void;
 }
 
@@ -963,6 +964,10 @@ export function createPageEditor(
       const shown = position && { ...position, offset: shownOffsetOf(shownTexts, position.offset) };
       editor.update(() => $placeCaret(shown), { discrete: true });
     },
+    blocksToChange: () =>
+      readShownRange((selection) =>
+        $blocksOf(selection).flatMap((block) => editor.getElementByKey(block.getKey()) ?? [])
+      ) ?? [],
     linkElement: () =>
       readShownRange((selection) => {
         const link = $linkNodeOf(selection);

@@ -28,7 +28,10 @@ import type {
 } from "../../src/client/inlineEditing/richTextEditor";
 import type { VeRichTextFormats } from "../../src/shared/richText/formats";
 
-import { startEditSession } from "../../src/client/inlineEditing/richText/editSession";
+import {
+  DATA_VE_BLOCK_TO_CHANGE_ATTR,
+  startEditSession,
+} from "../../src/client/inlineEditing/richText/editSession";
 import {
   DATA_VE_OPAQUE_ATTR,
   DATA_VE_OPAQUE_SELECTED_ATTR,
@@ -1721,6 +1724,70 @@ describe("one edit of rich text", () => {
 
         expect(twin.querySelector("a")?.hasAttribute("href")).toBe(false);
       });
+    });
+  });
+
+  describe("a block type change", () => {
+    const LINE_ONE = "We specialize in connecting Sanity with commerce engines.";
+    const LINE_TWO = "We handle the middleware and the API integrations.";
+    const lineBreak: Node = { type: "linebreak", version: 1 };
+
+    const markedBlocks = () =>
+      [...twin.querySelectorAll(`[${DATA_VE_BLOCK_TO_CHANGE_ATTR}]`)].map(
+        (block) => block.textContent
+      );
+
+    it("changes the whole paragraph that holds the selection, as Payload does, and marks it while the menu is open", () => {
+      start(stateOf(paragraph(text(`${LINE_ONE} ${LINE_TWO}`))));
+      select(0, LINE_ONE.length + 1, LINE_ONE.length + 13);
+
+      dropdown().click();
+      expect(markedBlocks()).toEqual([`${LINE_ONE} ${LINE_TWO}`]);
+
+      menuItem("h3").click();
+      expect(latest().root.children).toEqual([heading("h3", text(`${LINE_ONE} ${LINE_TWO}`))]);
+      expect(markedBlocks()).toEqual([]);
+    });
+
+    it("turns a paragraph with line breaks into one heading and leaves the paragraph before it", () => {
+      start(
+        stateOf(
+          paragraph(text("A paragraph of its own.")),
+          paragraph(text(LINE_ONE), lineBreak, text(LINE_TWO))
+        )
+      );
+      select(2, 0, 12);
+
+      dropdown().click();
+      expect(markedBlocks()).toEqual([`${LINE_ONE}${LINE_TWO}`]);
+
+      menuItem("h3").click();
+      expect(latest().root.children[0]).toEqual(paragraph(text("A paragraph of its own.")));
+      expect(latest().root.children[1]).toMatchObject({
+        children: [text(LINE_ONE), lineBreak, text(LINE_TWO)],
+        tag: "h3",
+        type: "heading",
+      });
+    });
+
+    it("marks the block while the pointer is over the dropdown", () => {
+      start(stateOf(paragraph(text("One")), paragraph(text("Two"))));
+      select(1, 0, 3);
+
+      dropdown().dispatchEvent(new MouseEvent("pointerenter"));
+      expect(markedBlocks()).toEqual(["Two"]);
+
+      dropdown().dispatchEvent(new MouseEvent("pointerleave"));
+      expect(markedBlocks()).toEqual([]);
+    });
+
+    it("marks every block a selection across blocks changes", () => {
+      start(stateOf(paragraph(text("One")), paragraph(text("Two")), paragraph(text("Three"))));
+      selectAcross(0, 1);
+
+      dropdown().click();
+
+      expect(markedBlocks()).toEqual(["One", "Two"]);
     });
   });
 
