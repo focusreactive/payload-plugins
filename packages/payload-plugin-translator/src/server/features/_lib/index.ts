@@ -1,8 +1,8 @@
 export * from "./collection-utils.js";
 export { reportRunOutcome } from "./reportRunOutcome.js";
 export type { SelectionEmptyBecause } from "./reportRunOutcome.js";
-export { collectionsThatCanHoldText, schemaLeaves } from "./schemaLeaves.js";
-export type { CollectionCanHoldText, SchemaLeaf } from "./schemaLeaves.js";
+export { collectionsThatCanHoldText } from "./schemaLeaves.js";
+export type { CollectionCanHoldText } from "./schemaLeaves.js";
 export { readLocales, refusalOfAnotherSource } from "./readLocales.js";
 export type { ReadLocales } from "./readLocales.js";
 export { readSourceFields } from "./readSourceFields.js";
