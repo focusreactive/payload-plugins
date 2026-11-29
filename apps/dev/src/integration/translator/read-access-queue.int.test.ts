@@ -81,7 +81,6 @@ describe("a queued translation reads as whoever asked for it", () => {
     const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
       user: user as never,
       body: {
-        source_lng: "en",
         target_lng: ["de"],
         collection_slug: "docs",
         collection_id: [id],

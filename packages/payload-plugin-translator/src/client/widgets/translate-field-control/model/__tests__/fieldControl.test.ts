@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { FieldTranslationNotice } from "../../../../../types/wire/field-translation.js";
-import type { ControlOutcome, SourceChoice } from "../fieldControl.js";
-import { fieldControlView, outcomeOf, showsSourceMenu, sourceChoicesOf } from "../fieldControl.js";
+import type { ControlOutcome } from "../fieldControl.js";
+import { fieldControlView, originalFor, outcomeOf } from "../fieldControl.js";
 
 const LOCALES = [
   { code: "en", label: "English" },
@@ -11,8 +11,7 @@ const LOCALES = [
   { code: "es", label: "Español" },
 ];
 
-const ENGLISH: SourceChoice = { code: "en", label: "English", panels: true };
-const TWO_SOURCES: SourceChoice[] = [ENGLISH, { code: "de", label: "Deutsch", panels: false }];
+const ENGLISH = { code: "en", label: "English" };
 
 const notice = (reason: FieldTranslationNotice["reason"]): FieldTranslationNotice => ({
   level: "info",
@@ -24,54 +23,39 @@ const view = (outcome: ControlOutcome, overrides: { allowed?: boolean; saved?: b
   fieldControlView({
     allowed: overrides.allowed ?? true,
     saved: overrides.saved ?? true,
-    sources: TWO_SOURCES,
+    original: ENGLISH,
     outcome,
   });
 
 const failure = new Error("provider down");
 
-describe("the source choices", () => {
-  it("list every other locale, the host default first and marked as the panel's", () => {
-    expect(sourceChoicesOf({ locales: LOCALES, defaultLocale: "en", target: "es" })).toEqual([
-      { code: "en", label: "English", panels: true },
-      { code: "de", label: "Deutsch", panels: false },
-      { code: "fr", label: "Français", panels: false },
-    ]);
+describe("the original a field is pulled from", () => {
+  it("is the project's default locale", () => {
+    expect(originalFor({ locales: LOCALES, defaultLocale: "fr", target: "es" })).toEqual({
+      code: "fr",
+      label: "Français",
+    });
   });
 
-  it("put the default first even when the host lists it later", () => {
-    const [first] = sourceChoicesOf({ locales: LOCALES, defaultLocale: "fr", target: "es" });
-    expect(first).toEqual({ code: "fr", label: "Français", panels: true });
+  it("is none when the editor stands in the original", () => {
+    expect(originalFor({ locales: LOCALES, defaultLocale: "en", target: "en" })).toBeNull();
   });
 
-  it("mark nothing when the editor stands in the default locale", () => {
-    const choices = sourceChoicesOf({ locales: LOCALES, defaultLocale: "en", target: "en" });
-    expect(choices.map((choice) => choice.code)).toEqual(["de", "fr", "es"]);
-    expect(choices.some((choice) => choice.panels)).toBe(false);
-  });
-
-  it("are empty with a single locale", () => {
-    expect(sourceChoicesOf({ locales: [LOCALES[0]!], defaultLocale: "en", target: "en" })).toEqual(
-      []
-    );
-  });
-
-  it("open a menu only with more than one other locale", () => {
-    expect(showsSourceMenu([ENGLISH])).toBe(false);
-    expect(showsSourceMenu(TWO_SOURCES)).toBe(true);
+  it("is none without a default locale", () => {
+    expect(originalFor({ locales: LOCALES, defaultLocale: undefined, target: "es" })).toBeNull();
   });
 });
 
 describe("the field control's state", () => {
   it("is hidden without the ability, whatever else holds", () => {
-    expect(view({ kind: "translated", source: "en", previous: "x" }, { allowed: false })).toEqual({
+    expect(view({ kind: "translated", previous: "x" }, { allowed: false })).toEqual({
       kind: "hidden",
     });
   });
 
-  it("is hidden with no locale to pull from", () => {
+  it("is hidden with no original to pull from", () => {
     expect(
-      fieldControlView({ allowed: true, saved: true, sources: [], outcome: { kind: "idle" } })
+      fieldControlView({ allowed: true, saved: true, original: null, outcome: { kind: "idle" } })
     ).toEqual({ kind: "hidden" });
   });
 
@@ -84,19 +68,19 @@ describe("the field control's state", () => {
   });
 
   it("is translating while the provider is asked", () => {
-    expect(view({ kind: "translating", source: "en", previous: "x" })).toEqual({
+    expect(view({ kind: "translating", previous: "x" })).toEqual({
       kind: "translating",
     });
   });
 
   it("is translated after a value came back", () => {
-    expect(view({ kind: "translated", source: "en", previous: "x" })).toEqual({
+    expect(view({ kind: "translated", previous: "x" })).toEqual({
       kind: "translated",
     });
   });
 
   it("is failed with the error after a failure", () => {
-    expect(view({ kind: "failed", source: "en", previous: "x", error: failure })).toEqual({
+    expect(view({ kind: "failed", previous: "x", error: failure })).toEqual({
       kind: "failed",
       error: failure,
     });
@@ -117,15 +101,16 @@ describe("the field control's state", () => {
 });
 
 describe("an answer's outcome", () => {
-  it("keeps the source and the earlier value when a value came back", () => {
-    expect(
-      outcomeOf({ status: "translated", value: "Hallo" }, { source: "en", previous: "Hello" })
-    ).toEqual({ kind: "translated", source: "en", previous: "Hello" });
+  it("keeps the earlier value when a value came back", () => {
+    expect(outcomeOf({ status: "translated", value: "Hallo" }, { previous: "Hello" })).toEqual({
+      kind: "translated",
+      previous: "Hello",
+    });
   });
 
   it("carries the notice of a noop answer", () => {
     expect(
-      outcomeOf({ status: "noop", notice: notice("excluded") }, { source: "en", previous: "Hello" })
+      outcomeOf({ status: "noop", notice: notice("excluded") }, { previous: "Hello" })
     ).toEqual({ kind: "noted", notice: notice("excluded") });
   });
 });

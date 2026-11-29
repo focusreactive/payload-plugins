@@ -85,7 +85,6 @@ describe("every Lexical container shape, translated independently", () => {
 
     await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: "de",
         collection_slug: "nested",
         collection_id: [id],

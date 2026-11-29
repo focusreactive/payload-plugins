@@ -1,0 +1,55 @@
+.tag {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 0 0.375rem;
+  border: 1px solid var(--theme-warning-650, var(--theme-warning-500));
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  white-space: pre;
+  color: var(--theme-warning-750, var(--theme-warning-650));
+}
+
+// Changed and Empty are owed work, so they fill; New is only unaccounted for, so it stays outlined.
+.changed,
+.empty {
+  background: var(--theme-warning-100, var(--theme-warning-50));
+}
+
+.added {
+  background: transparent;
+}
+
+.bang {
+  font-weight: 700;
+}
+
+.summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.separator {
+  color: var(--theme-elevation-400);
+}
+
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+}
+
+.entry {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+
+  dd {
+    margin: 0;
+  }
+}

@@ -96,7 +96,6 @@ describe("a task whose work succeeded and whose bookkeeping then failed", () => 
     const before = ctx.translateCount();
     await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: ["de"],
         collection_slug: "docs",
         collection_id: [id],

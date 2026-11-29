@@ -1034,3 +1034,31 @@ went with the old screens.
 - **The list route takes rules only.** `{ kind: "rule", name }` is a question the server answers
   for each document, so it travels across a list; `{ kind: "leaves", addresses }` is an answer
   already computed for one document, and the list route refuses it.
+
+### auto-translate-source-locale-removed
+
+- **Status:** removed
+- **Removed:** 2026-11-27 / PR pending
+- **What:** `sourceLocale` in `withAutoTranslate`, and the choice of source on the translation
+  routes. Every translation is made from the project's original locale,
+  `localization.defaultLocale`.
+- **Why:** a translation is measured against the text it was made from. When two locales may each
+  be the source of the other, each reads the other as behind forever, and nothing says which one is
+  right.
+- **Breaking, three ways.**
+  1. A collection whose `sourceLocale` names another locale than `localization.defaultLocale`
+     refuses to start (`TranslatorConfigError`). One that names the default locale starts with a
+     warning that the option is no longer needed.
+  2. `source_lng` is removed from `POST {basePath}/enqueue` and `/enqueue-list`: a request that
+     sends it, at any value, is refused with `400`. On `POST {basePath}/field` it is optional and,
+     when sent, must be the default locale, or the request is refused with `400`.
+  3. The bulk panel no longer offers a source, and the field control no longer offers "choose
+     another source locale".
+- **Migration:** remove `sourceLocale` from `withAutoTranslate`, and stop sending `source_lng` to
+  the enqueue routes. A project that translated from
+  another locale makes that locale `localization.defaultLocale`.
+- **Changing the default locale later:** the former original is not protected. Left in an
+  auto-translate collection's `targets`, its text is replaced by machine translation on the next
+  save of the new original. Remove it from `targets` first; the plugin warns at start when the
+  default locale itself is listed there, and refuses to start when it is the only target left. Translations made from a former original keep their
+  records, and the panel names the locale they were made from.

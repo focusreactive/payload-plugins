@@ -10,9 +10,6 @@ type Variables = {
   collectionSlug: CollectionSlug;
   fieldPath: string;
   targetLng: LocaleCode;
-  /** The server reads the field's saved value in this locale. */
-  sourceLng: LocaleCode;
-  /** The saved document the source value is read from. */
   docId: string | number;
 };
 
@@ -30,7 +27,6 @@ export function useTranslateField() {
         collection_slug: variables.collectionSlug,
         field_path: variables.fieldPath,
         target_lng: variables.targetLng,
-        source_lng: variables.sourceLng,
         doc_id: String(variables.docId),
       }),
     onSettled: () => refresh(),

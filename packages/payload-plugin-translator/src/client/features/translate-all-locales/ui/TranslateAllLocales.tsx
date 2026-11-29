@@ -14,19 +14,13 @@ import styles from "./styles.module.scss";
 
 type TranslateAllLocalesProps = {
   document: DocumentAddress;
-  source: LocaleCode;
   /** Every target locale; one written by hand is overwritten too. */
   targets: readonly LocaleCode[];
   startBlocked: boolean;
 };
 
 /** Translates the whole document into every target locale at once. */
-export function TranslateAllLocales({
-  document,
-  source,
-  targets,
-  startBlocked,
-}: TranslateAllLocalesProps) {
+export function TranslateAllLocales({ document, targets, startBlocked }: TranslateAllLocalesProps) {
   const { abilities } = useTranslateKitConfig();
   const queue = useQueueDocumentTranslation();
   const { error, run } = useActionError();
@@ -47,9 +41,7 @@ export function TranslateAllLocales({
         disabled={startBlocked || queue.isPending || targets.length === 0}
         onClick={() =>
           run(() =>
-            queue.mutateAsync(
-              documentEnqueue({ document, source, targets, scope: { kind: "whole" } })
-            )
+            queue.mutateAsync(documentEnqueue({ document, targets, scope: { kind: "whole" } }))
           )
         }
       >

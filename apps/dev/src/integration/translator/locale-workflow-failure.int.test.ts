@@ -45,7 +45,6 @@ describe("when one locale's provider fails", () => {
     const res = await callEndpoint(failing.payload, "post", "/translate/enqueue", {
       user: editor as never,
       body: {
-        source_lng: "en",
         target_lng: ["de", "fr", "es"],
         collection_slug: "docs",
         collection_id: [id],

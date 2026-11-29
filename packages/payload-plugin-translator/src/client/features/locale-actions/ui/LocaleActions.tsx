@@ -26,7 +26,6 @@ type RunStage = "waiting" | "running" | "ended";
 
 type LocaleActionsProps = {
   document: DocumentAddress;
-  source: LocaleCode;
   locale: LocaleCode;
   localeLabel: string;
   row: LocaleRow;
@@ -64,7 +63,6 @@ function DismissMenu({ disabled, onDismiss }: { disabled: boolean; onDismiss: ()
 /** The one action a locale's row offers for its state, and the run controls while it has a run. */
 export function LocaleActions({
   document,
-  source,
   locale,
   localeLabel,
   row,
@@ -81,7 +79,7 @@ export function LocaleActions({
   const startDisabled = startBlocked || pending;
 
   const translate = (scope: TranslationScope) =>
-    run(() => queue.mutateAsync(documentEnqueue({ document, source, targets: [locale], scope })));
+    run(() => queue.mutateAsync(documentEnqueue({ document, targets: [locale], scope })));
 
   const startButton = (label: string, scope: TranslationScope) =>
     abilities.translate && (

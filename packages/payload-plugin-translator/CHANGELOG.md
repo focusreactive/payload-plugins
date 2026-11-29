@@ -1,3 +1,38 @@
+# @focus-reactive/payload-plugin-translator [1.0.0-next.14](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.13...@focus-reactive/payload-plugin-translator@1.0.0-next.14) (2026-11-29)
+
+
+### Bug Fixes
+
+* **translator:** the panel translates from the project default, auto-translate from its own source ([1abacaa](https://github.com/focusreactive/payload-plugins/commit/1abacaa4197103decfcac789006655161ea97f9f))
+
+
+### Features
+
+* **translator:** every translation is made from the default locale ([9096329](https://github.com/focusreactive/payload-plugins/commit/90963296ca80996387a81ad0620072801fc54022))
+* **translator:** fields name why they are behind ([f2d0c1f](https://github.com/focusreactive/payload-plugins/commit/f2d0c1f967e19a807cea82d5c0f6913bfc7c7842))
+
+
+### BREAKING CHANGES
+
+* **translator:** `sourceLocale` is removed from `withAutoTranslate`.
+A collection whose `sourceLocale` names another locale than
+`localization.defaultLocale` refuses to start; one naming the default
+starts with a warning. `source_lng` is removed from
+`POST {basePath}/enqueue` and `/enqueue-list`: sent at any value, it
+is refused with 400. On `/field`, when sent, it must be the default
+locale or the request is refused with 400. The admin no longer offers
+a choice of source. To migrate, remove `sourceLocale` and stop sending
+`source_lng` to the enqueue routes; a project that translated from
+another locale makes that locale its `localization.defaultLocale`.
+
+# @focus-reactive/payload-plugin-translator [1.0.0-next.13](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.12...@focus-reactive/payload-plugin-translator@1.0.0-next.13) (2026-11-29)
+
+
+### Bug Fixes
+
+* **translator:** a locale shows the same run in the panel and the list ([d14ac8b](https://github.com/focusreactive/payload-plugins/commit/d14ac8bf2359de27755420d5099dc318e26fa8ca))
+* **translator:** a locale stands against the source it was translated from ([473edd0](https://github.com/focusreactive/payload-plugins/commit/473edd0e17c5677ad095cc17ade28d105d1f936e))
+
 # @focus-reactive/payload-plugin-translator [1.0.0-next.12](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.11...@focus-reactive/payload-plugin-translator@1.0.0-next.12) (2026-11-25)
 
 

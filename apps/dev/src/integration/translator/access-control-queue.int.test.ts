@@ -45,7 +45,6 @@ const enqueueAs = async (
   const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
     user,
     body: {
-      source_lng: "en",
       target_lng: ["de"],
       collection_slug: "docs",
       collection_id: [id],

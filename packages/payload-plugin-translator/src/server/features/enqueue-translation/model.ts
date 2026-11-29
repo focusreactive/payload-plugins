@@ -22,7 +22,9 @@ const ONE_DOCUMENT =
   "This route translates one document, because a leaf address names the one document it was read from. Send a list of documents to the list route.";
 
 const AskedOfEveryRoute = z.object({
-  source_lng: z.string().nonempty(),
+  source_lng: declaredToBeRefused(
+    "`source_lng` was removed. Every translation is made from localization.defaultLocale."
+  ),
   target_lng: z.union([z.string().nonempty(), z.array(z.string().nonempty()).min(1)]),
   collection_slug: z.string().nonempty(),
   publish_on_translation: z.boolean().optional().default(false),

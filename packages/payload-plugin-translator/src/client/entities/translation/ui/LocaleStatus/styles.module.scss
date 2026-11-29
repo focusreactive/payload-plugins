@@ -9,12 +9,6 @@
   color: var(--theme-elevation-650, var(--theme-elevation-600));
 }
 
-.part {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4375rem;
-}
-
 .warning {
   color: var(--theme-warning-650, var(--theme-warning-500));
 }
@@ -26,8 +20,4 @@
 .when {
   font-size: 0.75rem;
   color: var(--theme-elevation-500);
-}
-
-.bang {
-  font-weight: 700;
 }

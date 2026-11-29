@@ -19,7 +19,6 @@ import { useActionError } from "../../../shared/lib/utils/react/useActionError.j
 import Button from "../../../shared/ui/Button/index.js";
 import { Checkbox } from "../../../shared/ui/Checkbox/index.js";
 import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
-import Select from "../../../shared/ui/Select/index.js";
 
 import styles from "./styles.module.scss";
 
@@ -47,7 +46,6 @@ const toggled = <Item,>(set: ReadonlySet<Item>, item: Item): Set<Item> => {
   return next;
 };
 
-/** The drawer for many documents: the source, the target locales, the documents, then Translate. */
 export function CollectionPanel({
   headingId,
   collection,
@@ -63,7 +61,7 @@ export function CollectionPanel({
   const queue = useQueueListTranslation();
   const { error, run } = useActionError();
 
-  const [source, setSource] = useState<LocaleCode>(defaultLocale ?? locales[0]?.code ?? "");
+  const source = locales.find(({ code }) => code === defaultLocale);
   const [unticked, setUnticked] = useState<ReadonlySet<LocaleCode>>(new Set());
   const [removed, setRemoved] = useState<ReadonlySet<DocumentId>>(new Set());
   const [onlyBehind, setOnlyBehind] = useState(false);
@@ -72,11 +70,10 @@ export function CollectionPanel({
   const batch = batchOf(documents ?? [], removed, live);
   const kept = batch.queue.length + batch.skipped.length;
   const skipped = new Set(batch.skipped);
-  const candidates = locales.filter(({ code }) => code !== source);
+  const candidates = locales.filter(({ code }) => code !== defaultLocale);
   const targets = candidates.map(({ code }) => code).filter((code) => !unticked.has(code));
   const body = collectionEnqueue({
     collection,
-    source,
     targets,
     documents: batch.queue,
     onlyBehind: abilities.staleness && onlyBehind,
@@ -96,22 +93,7 @@ export function CollectionPanel({
         <h2 id={headingId} className={styles.heading}>
           {documents ? `Translate ${kept} ${kept === 1 ? "document" : "documents"}` : "Translate"}
         </h2>
-        <label htmlFor={`${headingId}-from`} className={styles.from}>
-          From
-        </label>
-        <Select
-          id={`${headingId}-from`}
-          $size="md"
-          $fullWidth={false}
-          value={source}
-          onChange={(event) => setSource(event.target.value)}
-        >
-          {locales.map(({ code, label }) => (
-            <option key={code} value={code}>
-              {label}
-            </option>
-          ))}
-        </Select>
+        {source && <span className={styles.from}>From {source.label}</span>}
         <button type="button" className={styles.close} aria-label="Close panel" onClick={onClose}>
           <CloseIcon />
         </button>

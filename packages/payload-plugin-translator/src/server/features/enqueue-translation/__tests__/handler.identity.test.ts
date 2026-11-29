@@ -11,7 +11,6 @@ const { EnqueueTranslationHandler } = await import("../handler.js");
 const LOCALIZATION = { defaultLocale: "en", locales: ["en", "de"] };
 
 const body = {
-  source_lng: "en",
   target_lng: ["de"],
   collection_slug: "posts",
   collection_id: ["doc-1"],

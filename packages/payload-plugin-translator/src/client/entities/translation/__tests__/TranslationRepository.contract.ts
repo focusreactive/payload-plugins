@@ -55,7 +55,6 @@ export function describeTranslationRepositoryContract(
       const { repository, locales, first } = await setUp();
 
       await repository.enqueueDocument({
-        source_lng: locales.source,
         target_lng: [first],
         collection_slug: COLLECTION,
         collection_id: [KNOWN[0]],
@@ -75,10 +74,9 @@ export function describeTranslationRepositoryContract(
     });
 
     it("queues a run on every document of a list", async () => {
-      const { repository, locales, first } = await setUp();
+      const { repository, first } = await setUp();
 
       await repository.enqueueList({
-        source_lng: locales.source,
         target_lng: [first],
         collection_slug: COLLECTION,
         collection_id: [KNOWN[0], KNOWN[1]],
@@ -91,10 +89,9 @@ export function describeTranslationRepositoryContract(
     });
 
     it("rejects a second enqueue for a document with a live run as busy and keeps the run", async () => {
-      const { repository, locales, first, second } = await setUp();
+      const { repository, first, second } = await setUp();
       const enqueueInto = (target: LocaleCode) =>
         repository.enqueueDocument({
-          source_lng: locales.source,
           target_lng: [target],
           collection_slug: COLLECTION,
           collection_id: [KNOWN[0]],
@@ -116,9 +113,8 @@ export function describeTranslationRepositoryContract(
     });
 
     it("cancels a run on every locale it covered", async () => {
-      const { repository, locales, first, second } = await setUp();
+      const { repository, first, second } = await setUp();
       await repository.enqueueDocument({
-        source_lng: locales.source,
         target_lng: [first, second],
         collection_slug: COLLECTION,
         collection_id: [KNOWN[0]],
@@ -147,13 +143,12 @@ export function describeTranslationRepositoryContract(
     });
 
     it("rejects a field translation of a missing document as not found", async () => {
-      const { repository, locales, first } = await setUp();
+      const { repository, first } = await setUp();
 
       const refusal = await repository
         .translateField({
           collection_slug: COLLECTION,
           field_path: "title",
-          source_lng: locales.source,
           target_lng: first,
           doc_id: UNKNOWN,
         })

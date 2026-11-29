@@ -37,7 +37,7 @@ describe("EnqueueTranslationHandler", () => {
           posts: { config: { versions: { drafts: true } } },
           pages: { config: { versions: { drafts: true } } },
         },
-        config: { localization: { locales: ["en", "de", "fr", "es"] } },
+        config: { localization: { defaultLocale: "en", locales: ["en", "de", "fr", "es"] } },
         logger: { warn },
       },
       json: vi.fn().mockResolvedValue(body),
@@ -70,40 +70,9 @@ describe("EnqueueTranslationHandler", () => {
     handler = new EnqueueTranslationHandler(config, mockTaskRunnerFactory, () => storeDouble());
   });
 
-  describe("locale validation", () => {
-    // `source_lng` is only ever used to exclude itself from the target list, so an unconfigured code
-    // used to travel straight through to `payload.findByID({ locale })` and read a locale the project
-    // does not have.
-    it("rejects a source locale the project does not have", async () => {
-      const req = createLocalizedRequest({
-        source_lng: "zz",
-        target_lng: "de",
-        collection_slug: "posts",
-        collection_id: ["doc-1"],
-      });
-
-      const response = await handler.handleDocument(req);
-
-      expect(response.status).toBe(400);
-      expect(mockTaskRunner.enqueue).not.toHaveBeenCalled();
-    });
-  });
-
   describe("validation", () => {
     it("returns validation error for missing required fields", async () => {
       const req = requestWithoutLocalization({});
-
-      const response = await handler.handleDocument(req);
-
-      expect(response.status).toBe(400);
-    });
-
-    it("returns validation error for missing source_lng", async () => {
-      const req = requestWithoutLocalization({
-        target_lng: "de",
-        collection_slug: "posts",
-        collection_id: ["doc-1"],
-      });
 
       const response = await handler.handleDocument(req);
 
@@ -114,7 +83,6 @@ describe("EnqueueTranslationHandler", () => {
   describe("collection availability", () => {
     it("returns bad request for unavailable collection", async () => {
       const req = requestWithoutLocalization({
-        source_lng: "en",
         target_lng: "de",
         collection_slug: "users",
         collection_id: ["doc-1"],
@@ -133,7 +101,6 @@ describe("EnqueueTranslationHandler", () => {
     // or, with no localization at all, overwrite the single unlocalized field — wiping the source.
     it("returns 400 and enqueues nothing when localization is not enabled", async () => {
       const req = requestWithoutLocalization({
-        source_lng: "en",
         target_lng: "de",
         collection_slug: "posts",
         collection_id: ["doc-1"],
@@ -151,7 +118,6 @@ describe("EnqueueTranslationHandler", () => {
   describe("success responses", () => {
     it("enqueues tasks for specific documents", async () => {
       const req = createLocalizedRequest({
-        source_lng: "en",
         target_lng: "de",
         collection_slug: "posts",
         collection_id: ["doc-1", "doc-2"],
@@ -166,7 +132,6 @@ describe("EnqueueTranslationHandler", () => {
 
     it("calls runner.enqueue with correct tasks", async () => {
       const req = createLocalizedRequest({
-        source_lng: "en",
         target_lng: "fr",
         collection_slug: "posts",
         collection_id: ["doc-123"],
@@ -195,11 +160,10 @@ describe("EnqueueTranslationHandler", () => {
     it("creates task runner with request payload", async () => {
       const mockPayload = {
         collections: {},
-        config: { localization: { locales: ["en", "de", "fr", "es"] } },
+        config: { localization: { defaultLocale: "en", locales: ["en", "de", "fr", "es"] } },
         logger: { warn },
       } as unknown as Payload;
       const req = createLocalizedRequest({
-        source_lng: "en",
         target_lng: "de",
         collection_slug: "posts",
         collection_id: ["doc-1"],
@@ -215,7 +179,6 @@ describe("EnqueueTranslationHandler", () => {
   describe("multi-target fan-out", () => {
     it("fans out one task per (document x target) — 2 docs x 2 targets = 4 (AC3)", async () => {
       const req = createLocalizedRequest({
-        source_lng: "en",
         target_lng: ["de", "fr"],
         collection_slug: "posts",
         collection_id: ["doc-1", "doc-2"],
@@ -237,7 +200,6 @@ describe("EnqueueTranslationHandler", () => {
 
     it("drops an unknown target locale, logs it, and still runs the valid one (AC4)", async () => {
       const req = createLocalizedRequest({
-        source_lng: "en",
         target_lng: ["de", "xx"],
         collection_slug: "posts",
         collection_id: ["doc-1"],
@@ -253,7 +215,6 @@ describe("EnqueueTranslationHandler", () => {
 
     it("de-dups duplicate targets to one task per locale (AC5)", async () => {
       const req = createLocalizedRequest({
-        source_lng: "en",
         target_lng: ["de", "de", "fr"],
         collection_slug: "posts",
         collection_id: ["doc-1"],
@@ -266,7 +227,6 @@ describe("EnqueueTranslationHandler", () => {
 
     it("excludes the source locale from targets (AC6)", async () => {
       const req = createLocalizedRequest({
-        source_lng: "en",
         target_lng: ["en", "de"],
         collection_slug: "posts",
         collection_id: ["doc-1"],
@@ -279,7 +239,6 @@ describe("EnqueueTranslationHandler", () => {
 
     it("returns 400 when every requested locale is the source or unknown", async () => {
       const req = createLocalizedRequest({
-        source_lng: "en",
         target_lng: ["en", "xx"],
         collection_slug: "posts",
         collection_id: ["doc-1"],
@@ -293,7 +252,6 @@ describe("EnqueueTranslationHandler", () => {
 
     it("keeps a scalar target working end-to-end when localization is configured (back-compat, AC1)", async () => {
       const req = createLocalizedRequest({
-        source_lng: "en",
         target_lng: "de",
         collection_slug: "posts",
         collection_id: ["doc-1"],
@@ -318,7 +276,6 @@ describe("EnqueueTranslationHandler", () => {
     const asked = (body: Record<string, unknown>) =>
       handler.handleDocument(
         createLocalizedRequest({
-          source_lng: "en",
           target_lng: "de",
           collection_slug: "posts",
           collection_id: ["doc-1"],
@@ -329,7 +286,6 @@ describe("EnqueueTranslationHandler", () => {
     const askedOfTheList = (body: Record<string, unknown>) =>
       handler.handleList(
         createLocalizedRequest({
-          source_lng: "en",
           target_lng: "de",
           collection_slug: "posts",
           collection_id: ["doc-1", "doc-2"],
@@ -407,14 +363,13 @@ describe("EnqueueTranslationHandler", () => {
       ({
         payload: {
           collections,
-          config: { localization: { locales: ["en", "de", "fr", "es"] } },
+          config: { localization: { defaultLocale: "en", locales: ["en", "de", "fr", "es"] } },
           logger: { warn },
           find: vi.fn(async ({ locale }: { locale: string }) => ({
             docs: holding.includes(locale) ? [{ id: "doc-1" }] : [],
           })),
         },
         json: vi.fn().mockResolvedValue({
-          source_lng: "en",
           target_lng: "de",
           collection_slug: "posts",
           collection_id: ["doc-1"],
@@ -502,7 +457,6 @@ describe("EnqueueTranslationHandler", () => {
     const asked = (names: string[]) =>
       handler.handleList(
         createLocalizedRequest({
-          source_lng: "en",
           target_lng: "de",
           collection_slug: "posts",
           collection_id: ["doc-1"],
