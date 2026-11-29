@@ -444,7 +444,6 @@ export const plugins: Plugin[] = [
       "users",
       "media",
       "authors",
-      "testimonials",
       "document-embeddings",
       "redirects",
       "presets",
