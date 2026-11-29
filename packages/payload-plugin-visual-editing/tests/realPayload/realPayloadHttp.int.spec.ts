@@ -176,6 +176,22 @@ describe("the plugin behind the REST and GraphQL layers of Payload", () => {
       expect(nodeMarkersOf(value)).not.toEqual([]);
     });
 
+    it("answers the preflight of a page on another origin, so the browser lets the page post", async () => {
+      const asked = new Headers({
+        "Access-Control-Request-Headers": "content-type, x-site-trace",
+        "Access-Control-Request-Method": "POST",
+        Origin: SITE_ORIGIN,
+      });
+
+      const answer = await rest(VE_UNSAVED_RICH_TEXT_PATH, { headers: asked, method: "OPTIONS" });
+
+      expect(answer.status).toBeLessThan(300);
+      expect(answer.headers.get("Access-Control-Allow-Origin")).toBe(SITE_ORIGIN);
+      expect(answer.headers.get("Access-Control-Allow-Methods")).toContain("POST");
+      expect(answer.headers.get("Access-Control-Allow-Headers")).toBe("content-type, x-site-trace");
+      expect(answer.headers.get("Access-Control-Allow-Credentials")).toBeNull();
+    });
+
     it("names no origin in the answer to a request without one", async () => {
       const grant = await grantFor(pages.landing);
 

@@ -37,6 +37,26 @@ const jsonToAnyOrigin = (body: unknown, status: number, req: PayloadRequest): Re
   return Response.json(body, { headers, status });
 };
 
+const PREFLIGHT_MAX_AGE_S = "600";
+
+const preflightOfAnyOrigin = (path: string): Endpoint => ({
+  handler: (req) => {
+    const headers = new Headers({
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Max-Age": PREFLIGHT_MAX_AGE_S,
+      "Cache-Control": "no-store",
+      Vary: "Origin, Access-Control-Request-Headers",
+    });
+    const origin = req.headers.get("Origin");
+    const askedHeaders = req.headers.get("Access-Control-Request-Headers");
+    if (origin) headers.set("Access-Control-Allow-Origin", origin);
+    if (askedHeaders) headers.set("Access-Control-Allow-Headers", askedHeaders);
+    return new Response(null, { headers, status: 204 });
+  },
+  method: "options",
+  path,
+});
+
 const grantEndpoint: Endpoint = {
   handler: async (req) => {
     const { user } = req;
@@ -119,6 +139,7 @@ export const visualEditingEndpoints = ({
 }: UnsavedRichTextEndpointOptions & { imageDescriptionField: string }): Endpoint[] => [
   grantEndpoint,
   unsavedRichTextEndpoint(options),
+  preflightOfAnyOrigin(VE_UNSAVED_RICH_TEXT_PATH),
   ...(inlineEditing
     ? [fieldEditEndpoint, mediaOptionsEndpoint(imageDescriptionField), richTextValueEndpoint]
     : []),
