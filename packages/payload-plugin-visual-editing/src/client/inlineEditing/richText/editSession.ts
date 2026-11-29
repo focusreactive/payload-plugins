@@ -25,6 +25,7 @@ const TWIN_STYLE = `[${DATA_VE_EDITING_ATTR}][role="${EDITOR_ROLE}"]{outline:2px
 const FORMAT_STYLE = `[${DATA_VE_EDITING_ATTR}] .${ITALIC_CLASS}{font-style:italic}[${DATA_VE_EDITING_ATTR}] .${UNDERLINE_CLASS}{text-decoration:underline}[${DATA_VE_EDITING_ATTR}] .${STRIKETHROUGH_CLASS}{text-decoration:line-through}[${DATA_VE_EDITING_ATTR}] .${UNDERLINE_STRIKETHROUGH_CLASS}{text-decoration:underline line-through}`;
 const BLOCK_TO_CHANGE_STYLE = `[${DATA_VE_EDITING_ATTR}] [${DATA_VE_BLOCK_TO_CHANGE_ATTR}]{outline:1px dashed var(${ACCENT_VAR}, ${DEFAULT_ACCENT});outline-offset:2px;background-color:color-mix(in srgb, var(${ACCENT_VAR}, ${DEFAULT_ACCENT}) 10%, transparent)}`;
 const IN_CAPTURE_PHASE = true;
+const EVENTS_THAT_END_A_PRESS = ["pointerup", "pointercancel", "contextmenu"] as const;
 const ATTRS_OF_AN_EDITOR: Readonly<Record<string, string>> = {
   "aria-multiline": "true",
   contenteditable: "true",
@@ -160,7 +161,9 @@ export function startEditSession({
   addEditingStyle(doc);
   addFormatStyle(doc);
   doc.addEventListener("pointerdown", commitOnPressOutside, IN_CAPTURE_PHASE);
-  doc.addEventListener("pointerup", releaseToolbar, IN_CAPTURE_PHASE);
+  for (const type of EVENTS_THAT_END_A_PRESS) {
+    doc.addEventListener(type, releaseToolbar, IN_CAPTURE_PHASE);
+  }
   twin.addEventListener("pointerdown", holdWhileSelecting);
   twin.addEventListener("focusout", commitWhenFocusLeaves);
   win.addEventListener("scroll", followSelection, IN_CAPTURE_PHASE);
@@ -173,7 +176,9 @@ export function startEditSession({
   return {
     end() {
       doc.removeEventListener("pointerdown", commitOnPressOutside, IN_CAPTURE_PHASE);
-      doc.removeEventListener("pointerup", releaseToolbar, IN_CAPTURE_PHASE);
+      for (const type of EVENTS_THAT_END_A_PRESS) {
+        doc.removeEventListener(type, releaseToolbar, IN_CAPTURE_PHASE);
+      }
       twin.removeEventListener("pointerdown", holdWhileSelecting);
       twin.removeEventListener("focusout", commitWhenFocusLeaves);
       win.removeEventListener("scroll", followSelection, IN_CAPTURE_PHASE);

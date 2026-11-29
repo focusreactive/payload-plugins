@@ -1181,6 +1181,30 @@ describe("one edit of rich text", () => {
       expect(isToolbarShown()).toBe(true);
     });
 
+    it.each(["pointercancel", "contextmenu"])(
+      "shows again after a press that ends in %s instead of a pointerup",
+      (ending) => {
+        twin.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+        document.dispatchEvent(new MouseEvent(ending, { bubbles: true }));
+
+        select(0, 0, 5);
+
+        expect(isToolbarShown()).toBe(true);
+      }
+    );
+
+    it("stops waiting for the end of a press once the edit ends", () => {
+      const removed = vi.spyOn(document, "removeEventListener");
+
+      session?.end();
+      session = null;
+
+      expect(removed.mock.calls.map(([type]) => type)).toEqual(
+        expect.arrayContaining(["pointerup", "pointercancel", "contextmenu"])
+      );
+      removed.mockRestore();
+    });
+
     it("holds Payload's controls in Payload's order, labelled, for a field that allows all of them", () => {
       const formatButtons = [...inlineToolbar().querySelectorAll("[aria-pressed]")];
       const items = [...menu().querySelectorAll('[role="menuitemradio"]')];
