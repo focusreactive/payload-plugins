@@ -11,8 +11,7 @@ export type NormalizedAutoTranslatePolicy = {
 };
 
 export type AutoTranslatePolicyResolver = (
-  collectionSlug: string,
-  doc: Record<string, unknown>
+  collectionSlug: string
 ) => NormalizedAutoTranslatePolicy | null;
 
 export function normalizeAutoTranslateConfig(
@@ -50,7 +49,7 @@ export function filterPolicyToKnownLocales(
 export function makeCollectionPolicyResolver(
   policies: Map<string, NormalizedAutoTranslatePolicy>
 ): AutoTranslatePolicyResolver {
-  return (collectionSlug, _doc) => policies.get(collectionSlug) ?? null;
+  return (collectionSlug) => policies.get(collectionSlug) ?? null;
 }
 
 export function passesPublishGate(doc: Record<string, unknown>, world: World<unknown>): boolean {

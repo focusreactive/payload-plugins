@@ -50,11 +50,11 @@ describe("normalizeAutoTranslateConfig", () => {
   });
 });
 
-describe("makeCollectionPolicyResolver (v1 — doc ignored)", () => {
-  it("resolves a configured slug, null otherwise, regardless of doc", () => {
+describe("makeCollectionPolicyResolver", () => {
+  it("resolves a configured slug, null otherwise", () => {
     const resolve = makeCollectionPolicyResolver(new Map([["posts", policy()]]));
-    expect(resolve("posts", { anything: true })).toEqual(policy());
-    expect(resolve("pages", {})).toBeNull();
+    expect(resolve("posts")).toEqual(policy());
+    expect(resolve("pages")).toBeNull();
   });
 });
 

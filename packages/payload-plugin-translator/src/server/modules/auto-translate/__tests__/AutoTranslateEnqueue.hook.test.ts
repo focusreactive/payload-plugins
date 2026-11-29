@@ -273,7 +273,7 @@ describe("makeAutoTranslateHook", () => {
     expect(findVersions).not.toHaveBeenCalled();
   });
 
-  it("no-ops (no enqueue, no throw, warns) when no source locale is resolvable (R2/AC14)", async () => {
+  it("no-ops (no enqueue, no throw, warns) when the project has localization disabled", async () => {
     const { hook, enqueue } = setup();
     await expect(hook(hookArgs({ localization: false }))).resolves.toBeDefined();
     expect(enqueue).not.toHaveBeenCalled();

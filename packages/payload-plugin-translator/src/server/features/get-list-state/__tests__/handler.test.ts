@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CollectionSlug, PayloadRequest } from "payload";
 
-import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../../core/domain/auto-translate/index.js";
 import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index.js";
 import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
 import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
@@ -26,7 +25,6 @@ type World = {
   receipts?: ProvenanceReceipt[];
   rows?: ReturnType<typeof runRow>[];
   localization?: unknown;
-  collectionCustom?: Record<string, unknown>;
 };
 
 const requestFor = (world: World): PayloadRequest => {
@@ -42,7 +40,6 @@ const requestFor = (world: World): PayloadRequest => {
         {
           slug: "posts",
           fields: [{ name: "title", type: "text" }],
-          ...(world.collectionCustom ? { custom: world.collectionCustom } : {}),
         },
       ],
       blocks: [],
@@ -133,13 +130,12 @@ describe("which rows a list answers about", () => {
     expect(status).toBe(400);
   });
 
-  it("answers about every locale but the project default, whatever locale auto-translate reads from", async () => {
+  it("answers about every locale but the project default, wherever it stands in the list", async () => {
     const { body } = await answer({
-      localization: { defaultLocale: "en", locales: ["en", "de", "fr"] },
-      collectionCustom: { [AUTO_TRANSLATE_CUSTOM_KEY]: { sourceLocale: "fr", targets: ["de"] } },
+      localization: { defaultLocale: "de", locales: ["en", "de", "fr"] },
     });
 
-    expect(body.docs[0]?.locales.map((one) => one.locale)).toStrictEqual(["de", "fr"]);
+    expect(body.docs[0]?.locales.map((one) => one.locale)).toStrictEqual(["en", "fr"]);
   });
 
   it("refuses a collection it does not manage, and a host with no localization", async () => {

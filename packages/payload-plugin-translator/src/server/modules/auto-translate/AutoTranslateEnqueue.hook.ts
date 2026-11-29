@@ -51,7 +51,7 @@ export function makeAutoTranslateHook(deps: AutoTranslateHookDeps): CollectionAf
 
         if (skipAutoTranslate) return;
 
-        const policy = resolvePolicy(collection.slug, doc);
+        const policy = resolvePolicy(collection.slug);
         if (!policy) return;
 
         if (!localization) {

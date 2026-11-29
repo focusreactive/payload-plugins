@@ -111,6 +111,10 @@ function refuseACollectionLeftWithNoTarget(
   );
 }
 
+/**
+ * A target the project does not declare would cost a paid provider call on every save, for text
+ * the database then refuses to store.
+ */
 function dropLocalesTheProjectDoesNotHave(
   config: { localization?: Locales.LocalizationLike },
   original: string | undefined,
