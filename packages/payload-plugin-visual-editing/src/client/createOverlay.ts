@@ -2,6 +2,7 @@ import type { VisualEditingMode } from "./visualEditingMode.js";
 import type { BuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
 import type { RichTextEditorLoader } from "./inlineEditing/richTextEditor.js";
 import type { KeepsShape } from "./instantPreview/liveFields.js";
+import type { OwnerOptions } from "./documents/owners.js";
 import type { OtherDocuments } from "./inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "./inlineEditing/shownImage.js";
 
@@ -11,7 +12,7 @@ import { cleanHeadOutside } from "./overlay/markerCleaner.js";
 import { createInlineEditing } from "./inlineEditing/inlineEditing.js";
 import { createInstantPreview } from "./instantPreview/instantPreview.js";
 
-export type OverlayCtx = {
+export type OverlayCtx = OwnerOptions & {
   buildAdminEditUrl: BuildAdminEditUrl;
   adminOrigin: string;
   adminBasePath: string;
@@ -42,6 +43,9 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
       const {
         adminOrigin,
         buildImageUrl,
+        document,
+        documentBadge,
+        documentLabel,
         inlineEditing: isOn = false,
         locale,
         onEdited,
@@ -52,6 +56,9 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
       return {
         adminOrigin,
         buildImageUrl,
+        document,
+        documentBadge,
+        documentLabel,
         inlineEditing: isOn,
         locale,
         onEdited,
@@ -80,6 +87,7 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
             actionOf: inlineEditing.actionOf,
             editInPlace: inlineEditing.editInPlace,
             mode,
+            ownerOf: inlineEditing.ownerOf,
           }));
   };
   applyMode();

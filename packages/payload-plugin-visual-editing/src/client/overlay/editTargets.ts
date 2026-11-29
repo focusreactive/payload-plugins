@@ -1,4 +1,4 @@
-import type { ActionOf } from "./editBadge.js";
+import type { ActionOf, OwnerOf } from "./editBadge.js";
 import type { FieldMatch, FieldTracker } from "./fieldTracker.js";
 import type { Marker } from "./markerExtractor.js";
 import type { Point } from "./targetsAtPoint.js";
@@ -25,6 +25,7 @@ export type EditTargetsCtx = TargetRegistryCtx & {
   mode: "always" | "hover";
   editInPlace?: (target: HTMLElement, event: MouseEvent, openField: () => void) => ClickTaken;
   actionOf?: ActionOf;
+  ownerOf?: OwnerOf;
 };
 
 const isPlainPrimaryClick = (event: MouseEvent) =>
@@ -174,7 +175,7 @@ export function createEditTargets(
   removeLabelsLeftBySkippedCleanup();
 
   const registry = createTargetRegistry();
-  const badge = createEditBadge();
+  const badge = createEditBadge((document) => getCtx().ownerOf?.(document) ?? null);
   const textsOfTargets = new WeakMap<HTMLElement, readonly Text[]>();
   const isShown = (target: HTMLElement): boolean => {
     const texts = textsOfTargets.get(target);

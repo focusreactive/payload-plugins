@@ -13,6 +13,12 @@ import {
 import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl.js";
 import type { AccentOptions } from "../accent.js";
 import type { RichTextEditorLoader } from "../inlineEditing/richTextEditor.js";
+import type {
+  DocumentBadge,
+  DocumentLabel,
+  OwnerOptions,
+  PageDocument,
+} from "../documents/owners.js";
 import type { OtherDocuments } from "../inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "../inlineEditing/shownImage.js";
 import type { RenderSources } from "../instantPreview/unsavedRender/renderSources.js";
@@ -33,14 +39,15 @@ import {
 } from "../session.js";
 import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
 
-type VisualEditingContextType = Session & {
-  setMode: (mode: VisualEditingMode) => void;
-  toggleEnabled: () => void;
-  onEdited?: () => void;
-  richTextEditor?: RichTextEditorLoader;
-  buildImageUrl?: BuildImageUrl;
-  otherDocuments?: OtherDocuments;
-};
+type VisualEditingContextType = Session &
+  OwnerOptions & {
+    setMode: (mode: VisualEditingMode) => void;
+    toggleEnabled: () => void;
+    onEdited?: () => void;
+    richTextEditor?: RichTextEditorLoader;
+    buildImageUrl?: BuildImageUrl;
+    otherDocuments?: OtherDocuments;
+  };
 
 const noop = (): void => undefined;
 
@@ -71,6 +78,9 @@ export function VisualEditingProvider({
   richTextEditor,
   buildImageUrl,
   otherDocuments,
+  documentBadge,
+  documentLabel,
+  document: pageDocument,
   children,
 }: AccentOptions & {
   available?: boolean;
@@ -85,6 +95,9 @@ export function VisualEditingProvider({
   richTextEditor?: RichTextEditorLoader;
   buildImageUrl?: BuildImageUrl;
   otherDocuments?: OtherDocuments;
+  documentBadge?: DocumentBadge;
+  documentLabel?: DocumentLabel;
+  document?: PageDocument;
   children: React.ReactNode;
 }) {
   const [pageStore] = useState(createPageStore);
@@ -98,6 +111,9 @@ export function VisualEditingProvider({
   const latestOnEdited = useRef(onEdited);
   const latestRichTextEditor = useRef(richTextEditor);
   const latestBuildImageUrl = useRef(buildImageUrl);
+  const latestDocumentLabel = useRef(documentLabel);
+  const hasDocumentLabel = documentLabel !== undefined;
+  const pageDocumentKey = pageDocument && JSON.stringify(pageDocument);
   const hasBuildImageUrl = buildImageUrl !== undefined;
   const hasRichTextEditor = richTextEditor !== undefined;
 
@@ -105,6 +121,7 @@ export function VisualEditingProvider({
     latestOnEdited.current = onEdited;
     latestRichTextEditor.current = richTextEditor;
     latestBuildImageUrl.current = buildImageUrl;
+    latestDocumentLabel.current = documentLabel;
   });
 
   const value = useMemo((): VisualEditingContextType => {
@@ -126,6 +143,11 @@ export function VisualEditingProvider({
       buildImageUrl: hasBuildImageUrl
         ? (media, size) => latestBuildImageUrl.current?.(media, size)
         : undefined,
+      document: pageDocumentKey ? (JSON.parse(pageDocumentKey) as PageDocument) : undefined,
+      documentBadge,
+      documentLabel: hasDocumentLabel
+        ? (info) => latestDocumentLabel.current?.(info) ?? null
+        : undefined,
       onEdited: () => latestOnEdited.current?.(),
       otherDocuments,
       richTextEditor: hasRichTextEditor
@@ -144,8 +166,11 @@ export function VisualEditingProvider({
     instantPreview,
     hasBuildImageUrl,
     hasRichTextEditor,
+    documentBadge,
+    hasDocumentLabel,
     namedPayloadApi,
     otherDocuments,
+    pageDocumentKey,
     page,
     pageStore,
   ]);

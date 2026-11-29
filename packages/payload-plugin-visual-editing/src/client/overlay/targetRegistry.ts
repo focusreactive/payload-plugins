@@ -1,9 +1,10 @@
 import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl.js";
+import type { VeDocument } from "../../shared/protocol.js";
 import type { Marker } from "./markerExtractor.js";
 
 import { adminUrlIn } from "../../shared/buildAdminEditUrl.js";
 import { spreadVeIdentity } from "../../shared/shared.js";
-import { documentAddressOf } from "../../shared/veDocument.js";
+import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 import { buildOverlayClickHandler } from "../overlayClickHandler.js";
 import { DATA_VE_TARGET_ATTR } from "./constants.js";
 
@@ -12,6 +13,7 @@ export type TargetConfig = {
   key?: string;
   locale?: string;
   documentAddress: string;
+  document: VeDocument;
   href: string;
   clickHandler: (event: MouseEvent) => void;
 };
@@ -68,6 +70,7 @@ export function createTargetRegistry(): TargetRegistry {
         key: marker.key,
         locale: marker.locale,
         documentAddress: documentAddressOf(marker),
+        document: veDocumentOf(marker),
         href,
         clickHandler,
       };

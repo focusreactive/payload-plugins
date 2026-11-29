@@ -68,6 +68,22 @@ export const LABEL_STYLES: Partial<CSSStyleDeclaration> = {
 
 export const DATA_VE_ACTION_ATTR = "data-ve-action";
 
+export const DATA_VE_OWNER_ATTR = "data-ve-owner";
+
+export const OWNER_STYLES: Partial<CSSStyleDeclaration> = {
+  display: "none",
+  maxWidth: "180px",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+  paddingRight: "6px",
+  marginRight: "1px",
+  borderRight: "1px solid currentColor",
+  opacity: "0.85",
+};
+
+export const OWNER_SHOWN_DISPLAY = "inline-block";
+
 export const ACTION_INSET_PX = 8;
 
 const ACTION_INSET = `${ACTION_INSET_PX}px`;

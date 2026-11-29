@@ -4,6 +4,8 @@ import type { VeEditedField } from "../../shared/protocol.js";
 import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker.js";
 import type { ClickTaken } from "../overlay/editTargets.js";
 import type { EditStatus } from "./editTransport.js";
+import type { OwnerOptions } from "../documents/owners.js";
+import type { OwnerOf } from "../overlay/editBadge.js";
 import type { OpenForms, OtherDocuments } from "./pageFields.js";
 import type { RichTextEditorLoader } from "./richTextEditor.js";
 import type { SaveStatus } from "./saveStatus.js";
@@ -12,6 +14,7 @@ import type { BuildImageUrl } from "./shownImage.js";
 import { directEndpointCaller } from "../../shared/endpointCaller.js";
 import { veDocumentOf } from "../../shared/veDocument.js";
 import { createDocuments } from "../documents/documents.js";
+import { createOwnerOf } from "../documents/owners.js";
 import { payloadMediaApi } from "../../shared/mediaApi.js";
 import { CLICK_LEFT_TO_THE_PAGE } from "../overlay/editTargets.js";
 import { createAdminEditChannel } from "./adminEditChannel.js";
@@ -25,7 +28,7 @@ import { createSaveStatus } from "./saveStatus.js";
 import { offsetOfTheSameText, textNodesIn, textPositionAtPoint } from "./caret.js";
 import { createTextEditing } from "./textEditing.js";
 
-export type InlineEditingCtx = {
+export type InlineEditingCtx = OwnerOptions & {
   adminOrigin: string;
   payloadApi: string;
   locale?: string;
@@ -43,6 +46,7 @@ const HIDDEN = "hidden";
 export interface InlineEditing {
   editInPlace(target: HTMLElement, event: MouseEvent, openField: () => void): ClickTaken;
   actionOf(target: HTMLElement): BadgeAction | null;
+  ownerOf: OwnerOf;
   sync(): void;
   dispose(): void;
 }
@@ -91,6 +95,12 @@ export function createInlineEditing(
     getLocale: () => getCtx().locale,
   });
   adminForms.onTold(documents.askWanted);
+
+  const ownerOf = createOwnerOf({
+    documentOfTheForm: () => (routes.currentAdmin() ? adminForms.takesEdits() : null),
+    getOptions: getCtx,
+    infoOf: documents.infoOf,
+  });
 
   const pageFields = createPageFields({
     getLocale: () => getCtx().locale,
@@ -256,6 +266,7 @@ export function createInlineEditing(
       }
       return richTextEditing.editInPlace(target, event, openField);
     },
+    ownerOf: (document) => (getCtx().inlineEditing ? ownerOf(document) : null),
     sync() {
       if (!getCtx().inlineEditing) endEdits();
     },

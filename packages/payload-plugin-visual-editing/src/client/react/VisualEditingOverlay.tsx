@@ -39,6 +39,9 @@ export function VisualEditingOverlay({
       () => latest.current.session,
       () => ({
         buildImageUrl: latest.current.session.buildImageUrl,
+        document: latest.current.session.document,
+        documentBadge: latest.current.session.documentBadge,
+        documentLabel: latest.current.session.documentLabel,
         onEdited: latest.current.session.onEdited,
         otherDocuments: latest.current.session.otherDocuments,
         richTextEditor: latest.current.session.richTextEditor,

@@ -6,6 +6,7 @@ import {
   DATA_VE_ACTION_ATTR,
   DATA_VE_FOR_ATTR,
   DATA_VE_LAYER_ATTR,
+  DATA_VE_OWNER_ATTR,
   DATA_VE_TARGET_ATTR,
   LABEL_CLASS,
   LABEL_ICON_SVG,
@@ -13,7 +14,10 @@ import {
   FRAME_ACTIVE_BORDER,
   FRAME_ACTIVE_WIDTH,
   FRAME_RADIUS,
+  OWNER_SHOWN_DISPLAY,
+  OWNER_STYLES,
 } from "./constants.js";
+import type { VeDocument } from "../../shared/protocol.js";
 import { measureCovers } from "./covers.js";
 import { boxOfTarget, placeFrame } from "./frameLayer.js";
 import { rectInZoomOf, zoomOf } from "./zoom.js";
@@ -21,7 +25,12 @@ import { rectInZoomOf, zoomOf } from "./zoom.js";
 type EditBadgeConfig = {
   href: string;
   clickHandler: (event: MouseEvent) => void;
+  document?: VeDocument;
 };
+
+export type OwnerOf = (document: VeDocument) => string | null;
+
+const noOwner: OwnerOf = () => null;
 
 export type BadgeAction = {
   label: string;
@@ -115,7 +124,7 @@ const insetInView = (start: number, size: number, actionSize: number): number =>
   return Math.max(ACTION_INSET_PX, Math.min(hiddenBeforeTheView + ACTION_INSET_PX, lastInset));
 };
 
-export function createEditBadge(): EditBadge {
+export function createEditBadge(ownerOf: OwnerOf = noOwner): EditBadge {
   const layer = document.createElement("div");
   layer.setAttribute(DATA_VE_LAYER_ATTR, "badge");
   Object.assign(layer.style, {
@@ -148,6 +157,10 @@ export function createEditBadge(): EditBadge {
 
   const label = document.createElement("a");
   label.innerHTML = `${LABEL_ICON_SVG}<span>Edit</span>`;
+  const owner = document.createElement("span");
+  owner.setAttribute(DATA_VE_OWNER_ATTR, "");
+  Object.assign(owner.style, OWNER_STYLES);
+  label.prepend(owner);
   label.className = LABEL_CLASS;
   label.target = "_blank";
   label.rel = "noopener noreferrer";
@@ -165,6 +178,12 @@ export function createEditBadge(): EditBadge {
   let currentClickHandler: ((event: MouseEvent) => void) | null = null;
   let offeredAction: BadgeAction | null = null;
   let openFieldOfTarget: ((event: MouseEvent) => void) | null = null;
+
+  const nameOwner = (named: string | null) => {
+    owner.textContent = named ?? "";
+    owner.title = named ?? "";
+    owner.style.display = named ? OWNER_SHOWN_DISPLAY : "none";
+  };
 
   const offer = (offered: BadgeAction | null) => {
     offeredAction = offered;
@@ -216,6 +235,7 @@ export function createEditBadge(): EditBadge {
     },
     show(target, config, offered = null) {
       offer(offered);
+      nameOwner(config.document ? ownerOf(config.document) : null);
       reposition(target);
       openFieldOfTarget = config.clickHandler;
       label.href = config.href;

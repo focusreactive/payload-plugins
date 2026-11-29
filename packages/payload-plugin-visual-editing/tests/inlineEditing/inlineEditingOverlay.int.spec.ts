@@ -8,6 +8,7 @@ import { createOverlay } from "../../src/client/createOverlay";
 import { EDIT_SAVE_PAUSE_MS } from "../../src/client/inlineEditing/editTransport";
 import { DATA_VE_SAVE_STATUS_ATTR } from "../../src/client/inlineEditing/saveStatus";
 import { DATA_VE_EDITING_ATTR } from "../../src/client/inlineEditing/textEditing";
+import { DATA_VE_OWNER_ATTR } from "../../src/client/overlay/constants";
 import {
   VE_DOCUMENTS_PATH,
   VE_DOCUMENT_SAVED_TYPE,
@@ -1709,6 +1710,16 @@ describe("editing text on the page", () => {
       await flushMutations();
 
       expect(statusLabel()).toMatch(/^Saved/u);
+    });
+
+    it("names the document of a target the open form does not hold on its badge", () => {
+      const owner = () => document.querySelector(`[${DATA_VE_OWNER_ATTR}]`);
+
+      headerLabel.dispatchEvent(new MouseEvent("mouseenter"));
+      expect(owner()?.textContent).toBe("Header");
+
+      heading.dispatchEvent(new MouseEvent("mouseenter"));
+      expect((owner() as HTMLElement | null)?.style.display).toBe("none");
     });
 
     it("opens a document without drafts in the admin", () => {

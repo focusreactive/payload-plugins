@@ -17,3 +17,6 @@ export {
 } from "../shared/buildAdminEditUrl.js";
 export type { LiveRichTextRequest, VePickedMedia as PickedMedia } from "../shared/protocol.js";
 export type { BuildImageUrl, ImageSize } from "../client/inlineEditing/shownImage.js";
+export type { DocumentBadge, DocumentLabel, PageDocument } from "../client/documents/owners.js";
+export type { OtherDocuments } from "../client/inlineEditing/pageFields.js";
+export type { VeDocumentInfo as DocumentInfo } from "../shared/protocol.js";

@@ -1,5 +1,6 @@
 import type { AccentOptions } from "../client/accent.js";
 import type { RichTextEditorLoader } from "../client/inlineEditing/richTextEditor.js";
+import type { OwnerOptions } from "../client/documents/owners.js";
 import type { OtherDocuments } from "../client/inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "../client/inlineEditing/shownImage.js";
 import type { OverlayScope } from "../client/overlayScope.js";
@@ -16,7 +17,8 @@ import { startSessionOverlay, startSessionToggle } from "../client/sessionOverla
 import { startLiveRichTextElements } from "./liveRichTextElements.js";
 
 export type MountVisualEditingOptions = SessionOptions &
-  AccentOptions & {
+  AccentOptions &
+  OwnerOptions & {
     root?: HTMLElement;
     locale?: string;
     toggle?: boolean;
@@ -69,6 +71,9 @@ export function mountVisualEditing({
   richTextEditor,
   buildImageUrl,
   otherDocuments,
+  documentBadge,
+  documentLabel,
+  document: pageDocument,
   accentColor,
   accentTextColor,
   ...sessionOptions
@@ -114,7 +119,15 @@ export function mountVisualEditing({
     () => listenToSaves(adminOrigin, () => onSave?.())
   );
 
-  const pageEditing = { buildImageUrl, onEdited, otherDocuments, richTextEditor };
+  const pageEditing = {
+    buildImageUrl,
+    document: pageDocument,
+    documentBadge,
+    documentLabel,
+    onEdited,
+    otherDocuments,
+    richTextEditor,
+  };
   const overlay = startSessionOverlay(
     root,
     () => scope,
