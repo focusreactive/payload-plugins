@@ -6,6 +6,7 @@ import { timeAgo } from "../../../../shared/lib/time/timeAgo.js";
 import ColorIndicator from "../../../../shared/ui/ColorIndicator/index.js";
 import InfoPopover from "../../../../shared/ui/InfoPopover/index.js";
 import type { LocaleRow } from "../../model/localeRow.js";
+import { DriftSummary } from "../DriftTag/index.js";
 
 import styles from "./styles.module.scss";
 
@@ -14,8 +15,6 @@ type LocaleStatusProps = {
   labelOf: (locale: LocaleCode) => string;
   now: Date;
 };
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 const NO_NEWS_AFTER_MS = 5 * 60 * 1000;
 
@@ -42,21 +41,8 @@ export function LocaleStatus({ row, labelOf, now }: LocaleStatusProps) {
       );
     case "behind":
       return (
-        <span className={`${styles.status} ${styles.warning}`}>
-          {row.behind > 0 && (
-            <span className={styles.part}>
-              <ColorIndicator $color="amber" />
-              {plural(row.behind, "field behind", "fields behind")}
-            </span>
-          )}
-          {row.cameBackEmpty > 0 && (
-            <span className={styles.part}>
-              <span className={styles.bang} aria-hidden="true">
-                !
-              </span>
-              {row.cameBackEmpty} came back empty
-            </span>
-          )}
+        <span className={styles.status}>
+          <DriftSummary counts={row.drift} />
         </span>
       );
     case "not-translated":

@@ -62,7 +62,6 @@ describe("a formatted paragraph in a nested collection", () => {
 
     await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: "de",
         collection_slug: "nested",
         collection_id: [id],

@@ -50,7 +50,6 @@ describe("cancelling announces what it stopped, to a host that registered nothin
     });
     const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: ["de", "fr", "es"],
         collection_slug: "docs",
         collection_id: [String(made.id)],

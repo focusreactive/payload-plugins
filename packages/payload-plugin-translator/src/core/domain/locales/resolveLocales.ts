@@ -1,8 +1,3 @@
-type SourceLocaleQuestion = {
-  configured: string | undefined;
-  localization: { defaultLocale?: string } | false | undefined;
-};
-
 type ResolvedTargets = {
   targets: string[];
   droppedUnknown: string[];
@@ -59,12 +54,4 @@ export function resolveTargets(args: {
   );
   const { kept: targets, dropped: droppedUnknown } = dropUnknown(withoutSource, knownLocales);
   return { targets, droppedUnknown, droppedSource };
-}
-
-export function resolveSource({
-  configured,
-  localization,
-}: SourceLocaleQuestion): string | undefined {
-  if (configured !== undefined) return configured;
-  return localization ? localization.defaultLocale : undefined;
 }

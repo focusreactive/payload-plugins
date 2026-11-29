@@ -39,7 +39,6 @@ export function batchSummary(documents: number, locales: number): string {
 
 type CollectionEnqueue = {
   collection: CollectionSlug;
-  source: LocaleCode;
   targets: readonly LocaleCode[];
   documents: readonly DocumentId[];
   onlyBehind: boolean;
@@ -48,7 +47,6 @@ type CollectionEnqueue = {
 /** A manual run saves drafts, so it never asks to publish. */
 export function collectionEnqueue({
   collection,
-  source,
   targets,
   documents,
   onlyBehind,
@@ -56,7 +54,6 @@ export function collectionEnqueue({
   const [first, ...rest] = documents;
   if (first === undefined || targets.length === 0) return null;
   return {
-    source_lng: source,
     target_lng: [...targets],
     collection_slug: collection,
     collection_id: [first, ...rest],

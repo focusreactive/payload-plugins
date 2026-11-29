@@ -9,7 +9,7 @@ const base = { locales: ["de", "fr"], queuedAt: AT };
 
 const tracked = (
   verdicts: Record<string, "current" | "drifted" | "unanswered" | "unrecorded">
-): ContentState => ({ kind: "tracked", verdicts, translatedAt: AT });
+): ContentState => ({ kind: "tracked", verdicts, translatedAt: AT, sourceLocale: "en" });
 
 const empty: ContentState = { kind: "empty" };
 
@@ -62,7 +62,7 @@ describe("a locale's row state", () => {
     });
   });
 
-  it("counts drifted and unrecorded leaves as behind and unanswered ones as come back empty", () => {
+  it("summarises drifted, unanswered and unrecorded leaves by their tags", () => {
     const content = tracked({
       a: "drifted",
       b: "unrecorded",
@@ -72,8 +72,7 @@ describe("a locale's row state", () => {
     });
     expect(localeRowOf({ content, run: null })).toEqual({
       kind: "behind",
-      behind: 2,
-      cameBackEmpty: 2,
+      drift: { changed: 1, empty: 2, added: 1 },
       translatedAt: AT,
     });
   });
@@ -82,9 +81,13 @@ describe("a locale's row state", () => {
 describe("which rows open, and how", () => {
   it("opens a locale that holds content for picking, whoever wrote it", () => {
     expect(treeModeOf({ kind: "up-to-date", translatedAt: AT })).toBe("pick");
-    expect(treeModeOf({ kind: "behind", behind: 1, cameBackEmpty: 0, translatedAt: AT })).toBe(
-      "pick"
-    );
+    expect(
+      treeModeOf({
+        kind: "behind",
+        drift: { changed: 1, empty: 0, added: 0 },
+        translatedAt: AT,
+      })
+    ).toBe("pick");
     expect(treeModeOf({ kind: "written-by-hand" })).toBe("pick");
     expect(treeModeOf({ kind: "translated" })).toBe("pick");
   });

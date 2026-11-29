@@ -35,7 +35,7 @@ describe("enqueue asks about every document it was named", () => {
     ({
       payload: {
         collections: {},
-        config: { localization: { locales: ["en", "de", "fr"] } },
+        config: { localization: { defaultLocale: "en", locales: ["en", "de", "fr"] } },
         logger: { warn: vi.fn() },
       } as unknown as Payload,
       user: ANNA,
@@ -43,7 +43,6 @@ describe("enqueue asks about every document it was named", () => {
     }) as unknown as PayloadRequest;
 
   const twoDocuments = {
-    source_lng: "en",
     target_lng: ["de"],
     collection_slug: "posts",
     collection_id: ["mine", "theirs"],
@@ -146,7 +145,7 @@ describe("a document the caller may not read, where the write is live", () => {
     ({
       payload: {
         collections: {},
-        config: { localization: { locales: ["en", "de", "fr"] } },
+        config: { localization: { defaultLocale: "en", locales: ["en", "de", "fr"] } },
         logger: { warn: vi.fn() },
         find: vi.fn(async ({ locale }: { locale: string }) => ({
           docs: holding.includes(locale) ? [{ id: "mine" }] : [],
@@ -179,7 +178,6 @@ describe("a document the caller may not read, where the write is live", () => {
 
     const response = await handler.handleDocument(
       requestHolding([], {
-        source_lng: "en",
         target_lng: ["de"],
         collection_slug: "posts",
         collection_id: ["theirs"],

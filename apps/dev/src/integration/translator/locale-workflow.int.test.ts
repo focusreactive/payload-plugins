@@ -33,7 +33,6 @@ const handleFor = new Map<string, string>();
 const enqueue = async (id: string, targets: string[]) => {
   const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
     body: {
-      source_lng: "en",
       target_lng: targets,
       collection_slug: "docs",
       collection_id: [id],

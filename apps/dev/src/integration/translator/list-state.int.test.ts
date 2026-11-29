@@ -91,7 +91,6 @@ describe("a page of list rows", () => {
   it("names when a run last wrote a locale it translated", async () => {
     const queued = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: "fr",
         collection_slug: "docs",
         collection_id: [ids[0]],

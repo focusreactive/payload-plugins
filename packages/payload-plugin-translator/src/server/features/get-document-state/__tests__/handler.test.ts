@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CollectionSlug, PayloadRequest } from "payload";
 
-import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../../core/domain/auto-translate/index.js";
 import { sourceFingerprinter } from "../../../../core/domain/content-projection/sourceFingerprinter.js";
 import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index.js";
 import type { FieldLike } from "../../../../core/kernel/field-traversal/index.js";
@@ -17,6 +16,7 @@ const fields: FieldLike[] = [
 
 const DOCUMENT = { id: "doc-1", title: "An English title", summary: "An English summary" };
 const AT = "2026-11-01T09:00:00.000Z";
+const WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
 const schemaMap = new Map([["posts" as CollectionSlug, fields]]);
 const fingerprintOf = sourceFingerprinter(schemaMap, translationLanguages());
@@ -33,11 +33,12 @@ const receipt = (over: Partial<ProvenanceReceipt> = {}): ProvenanceReceipt => ({
 
 type World = {
   document?: Record<string, unknown> | null;
+  /** The document as each locale other than the panel's source reads; `null` where it cannot be read. */
+  otherLocales?: Record<string, Record<string, unknown> | null>;
   holding?: readonly string[];
   receipts?: ProvenanceReceipt[];
   rows?: ReturnType<typeof runRow>[];
   localization?: unknown;
-  collectionCustom?: Record<string, unknown>;
 };
 
 const requestFor = (world: World): PayloadRequest => {
@@ -56,12 +57,15 @@ const requestFor = (world: World): PayloadRequest => {
             { name: "title", type: "text", label: "Title", required: true },
             { name: "summary", type: "text" },
           ],
-          ...(world.collectionCustom ? { custom: world.collectionCustom } : {}),
         },
       ],
       blocks: [],
     },
-    findByID: vi.fn().mockResolvedValue(document),
+    logger: { warn: vi.fn() },
+    findByID: vi.fn(async ({ locale }: { locale: string }) => {
+      const other = world.otherLocales?.[locale];
+      return other === undefined ? document : other;
+    }),
     find: vi.fn(async ({ locale }: { locale: string }) => ({
       docs: (world.holding ?? []).includes(locale) ? [{ id: "doc-1" }] : [],
     })),
@@ -80,6 +84,7 @@ const handlerFor = (world: World, keepsRecords = true) =>
       schemaMap,
       fingerprintOf,
       holdsText: () => true,
+      failedWindowMs: WINDOW_MS,
       ...(keepsRecords
         ? {
             provenance: {
@@ -92,7 +97,15 @@ const handlerFor = (world: World, keepsRecords = true) =>
           }
         : {}),
     },
-    () => storeDouble({ findByDocument: vi.fn().mockResolvedValue(world.rows ?? []) })
+    () =>
+      storeDouble({
+        findLiveOrUndeliveredSince: vi
+          .fn()
+          .mockResolvedValue((world.rows ?? []).filter((row) => row.outcome !== "delivered")),
+        findDeliveredSince: vi
+          .fn()
+          .mockResolvedValue((world.rows ?? []).filter((row) => row.outcome === "delivered")),
+      })
   );
 
 const answer = async (world: World, keepsRecords = true) => {
@@ -109,6 +122,7 @@ describe("refusing to answer", () => {
         schemaMap,
         fingerprintOf,
         holdsText: () => true,
+        failedWindowMs: WINDOW_MS,
       },
       () => storeDouble()
     );
@@ -152,15 +166,6 @@ describe("what the answer carries about the document", () => {
 
     expect(body.locales.map((one) => one.locale)).toStrictEqual(["de", "fr"]);
   });
-
-  it("translates from the locale the collection names, not the project default", async () => {
-    const { body } = await answer({
-      collectionCustom: { [AUTO_TRANSLATE_CUSTOM_KEY]: { sourceLocale: "fr", targets: ["de"] } },
-    });
-
-    expect(body.sourceLocale).toBe("fr");
-    expect(body.locales.map((one) => one.locale)).toStrictEqual(["en", "de"]);
-  });
 });
 
 describe("what the answer carries about each locale", () => {
@@ -183,6 +188,7 @@ describe("what the answer carries about each locale", () => {
       kind: "tracked",
       verdicts: { title: "current", summary: "current" },
       translatedAt: AT,
+      sourceLocale: "en",
     });
   });
 
@@ -192,10 +198,120 @@ describe("what the answer carries about each locale", () => {
     expect(body.locales[0]?.content).toStrictEqual({ kind: "filled" });
   });
 
+  it("carries a failure no later run replaced", async () => {
+    const { body } = await answer({
+      rows: [runRow({ targetLng: "de", outcome: "failed", settledAt: AT, error: "no answer" })],
+    });
+
+    expect(body.locales[0]?.run).toMatchObject({ status: "failed" });
+  });
+
+  it("carries no run once a later delivered run replaced a failure", async () => {
+    const { body } = await answer({
+      rows: [
+        runRow({
+          handle: "first",
+          targetLng: "de",
+          outcome: "failed",
+          queuedAt: "2026-11-01T09:00:00.000Z",
+          settledAt: "2026-11-01T09:01:00.000Z",
+        }),
+        runRow({
+          handle: "again",
+          targetLng: "de",
+          outcome: "delivered",
+          queuedAt: "2026-11-01T10:00:00.000Z",
+          settledAt: "2026-11-01T10:01:00.000Z",
+        }),
+      ],
+    });
+
+    expect(body.locales[0]?.run).toBeNull();
+  });
+
   it("carries the run a locale is waiting on, and nothing where none is", async () => {
     const { body } = await answer({ rows: [runRow({ targetLng: "de" })] });
 
     expect(body.locales[0]?.run).toMatchObject({ status: "queued", locales: ["de"] });
     expect(body.locales[1]?.run).toBeNull();
+  });
+});
+
+describe("a locale translated from another locale than the panel's source", () => {
+  const FRENCH = { id: "doc-1", title: "Un titre", summary: "Un résumé" };
+  const fromFrench = receipt({
+    sourceLocale: "fr",
+    sourceFingerprint: fingerprintOf("posts", FRENCH),
+  });
+
+  it("stands against the locale it was translated from, so a fresh translation reads current", async () => {
+    const { body } = await answer({
+      holding: ["de"],
+      receipts: [fromFrench],
+      otherLocales: { fr: FRENCH },
+    });
+
+    expect(body.locales[0]?.content).toStrictEqual({
+      kind: "tracked",
+      verdicts: { title: "current", summary: "current" },
+      translatedAt: AT,
+      sourceLocale: "fr",
+    });
+  });
+
+  it("drifts only the leaf its own source changed", async () => {
+    const { body } = await answer({
+      holding: ["de"],
+      receipts: [fromFrench],
+      otherLocales: { fr: { ...FRENCH, title: "Un nouveau titre" } },
+    });
+
+    expect(body.locales[0]?.content).toMatchObject({
+      verdicts: { title: "drifted", summary: "current" },
+    });
+  });
+
+  it("does not drift when only the panel's source changed", async () => {
+    const { body } = await answer({
+      document: { ...DOCUMENT, title: "A new English title" },
+      holding: ["de"],
+      receipts: [fromFrench],
+      otherLocales: { fr: FRENCH },
+    });
+
+    expect(body.locales[0]?.content).toMatchObject({
+      verdicts: { title: "current", summary: "current" },
+    });
+  });
+
+  it("owes every leaf the run covered, and says so in the log, when its source cannot be read", async () => {
+    const world: World = { holding: ["de"], receipts: [fromFrench], otherLocales: { fr: null } };
+    const request = requestFor(world);
+
+    const response = await handlerFor(world).handle(request);
+    const { data } = (await response.json()) as { data: DocumentTranslationState };
+
+    expect(data.locales[0]?.content).toMatchObject({
+      verdicts: { title: "unanswered", summary: "unanswered" },
+      sourceLocale: "fr",
+    });
+    expect(request.payload.logger.warn).toHaveBeenCalledOnce();
+  });
+
+  it("reads each source locale once, however many locales were translated from it", async () => {
+    const world: World = {
+      holding: ["de", "es"],
+      localization: { defaultLocale: "en", locales: ["en", "de", "fr", "es"] },
+      receipts: [fromFrench, { ...fromFrench, targetLocale: "es" }],
+      otherLocales: { fr: FRENCH },
+    };
+    const request = requestFor(world);
+
+    await handlerFor(world).handle(request);
+
+    const frenchReads = vi
+      .mocked(request.payload.findByID)
+      .mock.calls.filter(([query]) => query.locale === "fr");
+    expect(frenchReads).toHaveLength(1);
   });
 });

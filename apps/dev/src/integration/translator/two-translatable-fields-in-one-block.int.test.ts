@@ -96,7 +96,6 @@ describe("a block holding more than one translatable field", () => {
   it("reaches its own refusal for a run that names single leaves", async () => {
     const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: ["de"],
         collection_slug: "docs",
         collection_id: [id],
@@ -120,7 +119,6 @@ describe("a block holding more than one translatable field", () => {
 
     const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: ["de"],
         collection_slug: "docs",
         collection_id: [id],

@@ -33,10 +33,9 @@ const createDoc = async (ctx: TestPayload, title: string): Promise<string> => {
   return String(created.id);
 };
 
-const enqueue = (ctx: TestPayload, ids: string[], targetLng: string | string[], sourceLng = "en") =>
+const enqueue = (ctx: TestPayload, ids: string[], targetLng: string | string[]) =>
   callEndpoint(ctx.payload, "post", "/translate/enqueue-list", {
     body: {
-      source_lng: sourceLng,
       target_lng: targetLng,
       collection_slug: "docs",
       collection_id: ids,
@@ -108,7 +107,7 @@ describe("multi-target enqueue fan-out (#46)", () => {
   it("excludes the source locale from the targets (AC6)", async () => {
     const id = await createDoc(ctx, "Selfsrc");
 
-    const res = await enqueue(ctx, [id], ["en", "de"], "en");
+    const res = await enqueue(ctx, [id], ["en", "de"]);
 
     expect(queuedOf(res)).toBe(1); // "en" == source is dropped
     expect(await provTargets(ctx, id)).toEqual(["de"]);
@@ -117,7 +116,7 @@ describe("multi-target enqueue fan-out (#46)", () => {
   it("rejects a request whose only targets are the source or unknown (400)", async () => {
     const id = await createDoc(ctx, "Nothing valid");
 
-    const res = await enqueue(ctx, [id], ["en", "xx"], "en");
+    const res = await enqueue(ctx, [id], ["en", "xx"]);
 
     expect(res.status).toBe(400);
     expect(await provTargets(ctx, id)).toEqual([]); // nothing queued

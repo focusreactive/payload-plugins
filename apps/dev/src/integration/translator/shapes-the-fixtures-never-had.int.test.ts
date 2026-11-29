@@ -82,7 +82,6 @@ describe("shapes no fixture in the suite had", () => {
 
     const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: ["de"],
         collection_slug: "docs",
         collection_id: [id],

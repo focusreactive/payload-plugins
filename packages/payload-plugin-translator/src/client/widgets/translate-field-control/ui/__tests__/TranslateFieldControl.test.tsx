@@ -12,6 +12,7 @@ import { TranslateKitConfigProvider } from "../../../../shared/config/index.js";
 
 const host = vi.hoisted(() => ({
   id: "1" as string | undefined,
+  locale: "es",
   value: "Festival de verano" as unknown,
   dispatch: vi.fn<(action: { type: string; value: unknown }) => void>(),
   setModified: vi.fn(),
@@ -22,7 +23,7 @@ const host = vi.hoisted(() => ({
 // `@payloadcms/ui` ships CSS imports Vitest cannot load; the control reads only these hooks.
 vi.mock("@payloadcms/ui", () => ({
   useField: () => ({ value: host.value, path: "title" }),
-  useLocale: () => ({ code: "es" }),
+  useLocale: () => ({ code: host.locale }),
   useDocumentInfo: () => ({ collectionSlug: "pages", id: host.id }),
   useConfig: () => ({
     config: {
@@ -78,6 +79,7 @@ const writes = () => host.dispatch.mock.calls.map(([action]) => action.value);
 afterEach(() => {
   cleanup();
   host.id = "1";
+  host.locale = "es";
   host.value = "Festival de verano";
   vi.clearAllMocks();
 });
@@ -94,7 +96,6 @@ describe("the field control", () => {
       collection_slug: "pages",
       field_path: "title",
       target_lng: "es",
-      source_lng: "en",
       doc_id: "1",
     });
     expect(host.dispatch).toHaveBeenCalledWith({
@@ -109,7 +110,7 @@ describe("the field control", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Again" }));
     await waitFor(() => expect(translate).toHaveBeenCalledTimes(2));
-    expect(translate.mock.calls[1]?.[0].source_lng).toBe("en");
+    expect(translate.mock.calls[1]?.[0]).not.toHaveProperty("source_lng");
 
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     expect(writes().at(-1)).toBe("Festival de verano");
@@ -161,7 +162,9 @@ describe("the field control", () => {
       true
     );
     expect(
-      screen.getByRole("button", { name: "Save the document to pull from another locale." })
+      screen.getByRole("button", {
+        name: "Save the document to translate this field from the original.",
+      })
     ).toBeTruthy();
   });
 
@@ -180,19 +183,25 @@ describe("the field control", () => {
     );
   });
 
-  it("translates from the locale picked in the source menu", async () => {
+  it("translates from the original only, with no other source to choose", async () => {
     const { repository } = show();
-    const translate = answering(repository, { status: "translated", value: "[es] Sommer" });
+    const translate = answering(repository, { status: "translated", value: "[es] Summer" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Choose another source locale" }));
-    expect(
-      (await screen.findByRole("button", { name: "Translate from English" })).textContent
-    ).toContain("the panel’s");
-    fireEvent.click(screen.getByRole("button", { name: "Translate from Deutsch" }));
+    expect(screen.queryByRole("button", { name: "Choose another source locale" })).toBeNull();
+    const button = screen.getByRole("button", { name: "Translate" });
+    expect(button.getAttribute("title")).toBe("From English");
+    fireEvent.click(button);
 
-    await waitFor(() =>
-      expect(translate).toHaveBeenCalledWith(expect.objectContaining({ source_lng: "de" }))
-    );
+    await waitFor(() => expect(translate).toHaveBeenCalledTimes(1));
+    expect(translate.mock.calls[0]?.[0]).not.toHaveProperty("source_lng");
+  });
+
+  it("offers nothing on the original locale itself", () => {
+    host.locale = "en";
+
+    const { container } = show();
+
+    expect(container.innerHTML).toBe("");
   });
 
   it("renders nothing without the ability", () => {

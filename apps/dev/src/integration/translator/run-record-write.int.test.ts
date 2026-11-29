@@ -34,7 +34,6 @@ const create = async (ctx: TestPayload, title: string): Promise<string> => {
 const enqueue = (ctx: TestPayload, id: string, locales: string[]) =>
   callEndpoint(ctx.payload, "post", "/translate/enqueue", {
     body: {
-      source_lng: "en",
       target_lng: locales,
       collection_slug: "docs",
       collection_id: [id],

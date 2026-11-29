@@ -77,6 +77,12 @@
   font-weight: 500;
 }
 
+.formerOriginal {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: var(--theme-warning-650, var(--theme-warning-500));
+}
+
 .notice {
   display: flex;
   flex-direction: column;

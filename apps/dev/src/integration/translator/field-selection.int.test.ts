@@ -29,7 +29,6 @@ const create = async (data: Record<string, unknown>) => {
 const enqueue = (body: Record<string, unknown>) =>
   callEndpoint(ctx.payload, "post", "/translate/enqueue", {
     body: {
-      source_lng: "en",
       target_lng: "de",
       collection_slug: "docs",
       collection_id: [body.id],
@@ -122,7 +121,6 @@ describe("a run carries the fields it was asked for, through the stored job row"
 
     const response = await callEndpoint(ctx.payload, "post", "/translate/enqueue-list", {
       body: {
-        source_lng: "en",
         target_lng: "de",
         collection_slug: "docs",
         collection_id: [first, second],

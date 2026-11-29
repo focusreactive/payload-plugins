@@ -28,7 +28,7 @@ describe("one run per document, decided before the runner is asked", () => {
   const request = (body: Record<string, unknown>): PayloadRequest =>
     ({
       payload: {
-        config: { localization: { locales: ["en", "de", "fr"] } },
+        config: { localization: { defaultLocale: "en", locales: ["en", "de", "fr"] } },
         logger: { warn: vi.fn() },
         find: everyDocumentIsVisible(),
       },
@@ -38,7 +38,6 @@ describe("one run per document, decided before the runner is asked", () => {
 
   const ask = (ids: string[], over: Record<string, unknown> = {}) =>
     request({
-      source_lng: "en",
       target_lng: ["de"],
       collection_slug: "posts",
       collection_id: ids,

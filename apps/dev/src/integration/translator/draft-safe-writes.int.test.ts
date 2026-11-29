@@ -67,7 +67,6 @@ async function translate(
 ): Promise<void> {
   const res = await callEndpoint(payload, "post", "/translate/enqueue", {
     body: {
-      source_lng: "en",
       target_lng: "de",
       collection_slug: collection,
       collection_id: [id],

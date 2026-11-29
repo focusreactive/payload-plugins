@@ -17,15 +17,7 @@ describe("resolveAutoTranslateSummary", () => {
 
   it("resolves the source from the default locale and excludes it from the targets", () => {
     const result = resolveAutoTranslateSummary(withConfig({ targets: ["en", "de", "fr"] }), "en");
-    expect(result).toEqual({ targets: ["de", "fr"], sourceLocale: "en" });
-  });
-
-  it("honours a per-collection sourceLocale override", () => {
-    const result = resolveAutoTranslateSummary(
-      withConfig({ targets: ["en", "de"], sourceLocale: "de" }),
-      "en"
-    );
-    expect(result).toEqual({ targets: ["en"], sourceLocale: "de" });
+    expect(result).toEqual({ source: "en", targets: ["de", "fr"] });
   });
 
   it("returns null when no source locale is resolvable", () => {

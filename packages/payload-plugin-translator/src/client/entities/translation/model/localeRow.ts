@@ -1,17 +1,15 @@
-import type {
-  ContentState,
-  LeafVerdict,
-  LocaleState,
-} from "../../../../types/wire/DocumentTranslationState.js";
+import type { ContentState, LocaleState } from "../../../../types/wire/DocumentTranslationState.js";
 import type { IsoDateTime, LocaleCode } from "../../../../types/wire/primitives.js";
 import type { RunState } from "../../../../types/wire/RunState.js";
+import { driftCountsOf, hasDrift } from "./drift.js";
+import type { DriftCounts } from "./drift.js";
 
 type RunControls = { locales: readonly LocaleCode[] };
 
 /** What one target locale's row says, and what it needs to offer its action. */
 export type LocaleRow =
   | { kind: "up-to-date"; translatedAt: IsoDateTime }
-  | { kind: "behind"; behind: number; cameBackEmpty: number; translatedAt: IsoDateTime }
+  | { kind: "behind"; drift: DriftCounts; translatedAt: IsoDateTime }
   | { kind: "not-translated" }
   | { kind: "written-by-hand" }
   | { kind: "translated" }
@@ -22,13 +20,6 @@ export type LocaleRow =
 
 /** `pick`: choose fields; `whole`: the tree is shown, but the locale goes in whole. */
 export type TreeMode = "pick" | "whole";
-
-const BEHIND: ReadonlySet<LeafVerdict> = new Set(["drifted", "unrecorded"]);
-
-const countOf = (
-  verdicts: Readonly<Record<string, LeafVerdict>>,
-  wanted: (v: LeafVerdict) => boolean
-) => Object.values(verdicts).filter(wanted).length;
 
 function runRowOf(run: RunState): LocaleRow {
   const controls = { locales: run.locales };
@@ -54,12 +45,9 @@ function contentRowOf(content: ContentState): LocaleRow {
       return { kind: "translated" };
     case "tracked": {
       const { verdicts, translatedAt } = content;
-      const behind = countOf(verdicts, (v) => BEHIND.has(v));
-      const cameBackEmpty = countOf(verdicts, (v) => v === "unanswered");
-      if (behind + cameBackEmpty === 0) {
-        return { kind: "up-to-date", translatedAt };
-      }
-      return { kind: "behind", behind, cameBackEmpty, translatedAt };
+      const drift = driftCountsOf(Object.values(verdicts));
+      if (!hasDrift(drift)) return { kind: "up-to-date", translatedAt };
+      return { kind: "behind", drift, translatedAt };
     }
   }
 }

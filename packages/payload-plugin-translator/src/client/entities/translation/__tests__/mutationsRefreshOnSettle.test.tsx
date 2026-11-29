@@ -35,7 +35,6 @@ function setup() {
 }
 
 const enqueueDe = {
-  source_lng: "en",
   target_lng: "de",
   collection_slug: "pages",
   collection_id: ["1"],

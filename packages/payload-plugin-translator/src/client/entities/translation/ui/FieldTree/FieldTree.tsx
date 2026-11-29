@@ -1,16 +1,21 @@
 "use client";
 
-import type { TreeNode } from "../../../../../types/wire/DocumentTranslationState.js";
+import type { LeafVerdict, TreeNode } from "../../../../../types/wire/DocumentTranslationState.js";
+import type { LeafAddress } from "../../../../../types/wire/primitives.js";
 import { Checkbox } from "../../../../shared/ui/Checkbox/index.js";
 import InfoPopover from "../../../../shared/ui/InfoPopover/index.js";
+import { driftCountsOf, driftOf, hasDrift } from "../../model/drift.js";
 import { addressesOf, checkStateOf } from "../../model/fieldSelection.js";
 import type { FieldSelection } from "../../model/fieldSelection.js";
 import type { TreeMode } from "../../model/localeRow.js";
+import { DriftLegend, DriftSummary, DriftTag } from "../DriftTag/index.js";
 
 import styles from "./styles.module.scss";
 
 type Picking = {
   selection: FieldSelection;
+  /** Each leaf's standing against the source; a leaf with none carries no tag. */
+  verdicts: Readonly<Record<LeafAddress, LeafVerdict>>;
   onToggle: (node: TreeNode) => void;
   disabled: boolean;
 };
@@ -56,16 +61,21 @@ function NodeCheckbox({
 
 function TreeItem({ node, hint, picking }: NodeProps) {
   if (node.kind === "leaf") {
+    const drift = picking ? driftOf(picking.verdicts[node.address]) : null;
     return (
       <li className={styles.item}>
         {picking && <NodeCheckbox node={node} picking={picking} label={node.label} />}
         <span className={styles.name}>{node.label}</span>
+        {drift && <DriftTag drift={drift} />}
         {!picking && node.required && <span className={styles.muted}>required</span>}
       </li>
     );
   }
 
   if (node.kind === "whole-list") {
+    const drift = picking
+      ? driftCountsOf(node.addresses.map((address) => picking.verdicts[address]))
+      : null;
     return (
       <li className={styles.item}>
         {picking && (
@@ -80,6 +90,7 @@ function TreeItem({ node, hint, picking }: NodeProps) {
           <span className={styles.muted}>· replaced as a whole</span>
           <InfoPopover label={hint} content={hint} />
         </span>
+        {drift && hasDrift(drift) && <DriftSummary counts={drift} />}
         {!picking && <span className={styles.count}>{fieldCount(node.addresses.length)}</span>}
       </li>
     );
@@ -111,8 +122,17 @@ function TreeItem({ node, hint, picking }: NodeProps) {
 export function FieldTree(props: FieldTreeProps) {
   const picking = props.mode === "pick" ? props : null;
   const hint = `This list has its own blocks in every locale. Translating it replaces all of ${props.localeLabel}’s blocks with the ${props.sourceLabel} ones, translated.`;
+  const tagged =
+    picking !== null &&
+    Object.values(picking.verdicts).some((verdict) => driftOf(verdict) !== null);
   return (
     <div className={styles.tree}>
+      {tagged && (
+        <p className={styles.legend}>
+          Why fields are tagged
+          <InfoPopover label="What the tags mean" content={<DriftLegend />} />
+        </p>
+      )}
       <ul className={styles.list}>
         {props.tree.map((node, index) => (
           <TreeItem key={`${node.label}-${index}`} node={node} hint={hint} picking={picking} />

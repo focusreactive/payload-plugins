@@ -48,7 +48,6 @@ describe.skipIf(!SQLITE)("cancelling a run that is already translating", () => {
     });
     await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: ["de", "fr"],
         collection_slug: "docs",
         collection_id: [String(made.id)],
@@ -75,7 +74,6 @@ describe.skipIf(!SQLITE)("cancelling a run that is already translating", () => {
 
     const response = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: ["de"],
         collection_slug: "docs",
         collection_id: [cancelled],
