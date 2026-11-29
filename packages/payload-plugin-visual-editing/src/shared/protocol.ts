@@ -332,3 +332,23 @@ export type LiveRichTextRequest = {
   locale?: string;
   state: unknown;
 };
+
+export const VE_DOCUMENTS_PATH = "/visual-editing/documents";
+
+export const VE_DOCUMENTS_LIMIT = 50;
+
+export type VeEditedWhere = "inline" | "admin";
+
+export type VeOpensInAdminBecause = "no-drafts" | "read-only";
+
+export type VeDocumentInfo = VeDocument & {
+  label: string;
+  title?: string;
+  inline: VeEditedWhere;
+  reason?: VeOpensInAdminBecause;
+};
+
+export type VeDocumentsRequest = {
+  documents: VeDocument[];
+  locale?: string;
+};

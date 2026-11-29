@@ -178,6 +178,8 @@ export type RealPayloadOptions = {
   canReadMedia?: Access;
   canReadGuardedBody?: FieldAccess;
   userDepth?: number;
+  collections?: CollectionConfig[];
+  globals?: GlobalConfig[];
 };
 
 const ignoreReadPage: ReadPage = () => undefined;
@@ -189,6 +191,8 @@ export async function startRealPayload({
   canReadGuardedBody,
   canReadMedia,
   canUpdate,
+  collections = [],
+  globals = [],
   onPageReadBeforeThePlugin = ignoreReadPage,
   plugin = {},
   userDepth,
@@ -269,10 +273,11 @@ export async function startRealPayload({
         upload: { disableLocalStorage: true },
       },
       { slug: "documents", fields: uploadFields, upload: { disableLocalStorage: true } },
+      ...collections,
     ],
     db: sqliteAdapter({ client: { url: IN_MEMORY_DATABASE } }),
     editor: lexicalEditor(),
-    globals: [{ ...settings, access }, notice],
+    globals: [{ ...settings, access }, notice, ...globals],
     localization: { defaultLocale: "en", fallback: true, locales: ["en", "de"] },
     plugins: [
       visualEditingPlugin({

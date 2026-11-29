@@ -5,6 +5,7 @@ import type { UnsavedRichTextDepth } from "./unsavedRichText/readAsUser.js";
 
 import { readUnsavedRichTextFor } from "../readUnsavedRichText.js";
 import { bodyOf, json, jsonBodyOf } from "./endpointJson.js";
+import { documentInfoEndpoint } from "./fieldEdit/documentInfoEndpoint.js";
 import { fieldEditEndpoint } from "./fieldEdit/fieldEditEndpoint.js";
 import { mediaOptionsEndpoint } from "./fieldEdit/mediaOptionsEndpoint.js";
 import { richTextValueEndpoint } from "./fieldEdit/richTextValueEndpoint.js";
@@ -141,6 +142,11 @@ export const visualEditingEndpoints = ({
   unsavedRichTextEndpoint(options),
   preflightOfAnyOrigin(VE_UNSAVED_RICH_TEXT_PATH),
   ...(inlineEditing
-    ? [fieldEditEndpoint, mediaOptionsEndpoint(imageDescriptionField), richTextValueEndpoint]
+    ? [
+        fieldEditEndpoint,
+        mediaOptionsEndpoint(imageDescriptionField),
+        richTextValueEndpoint,
+        documentInfoEndpoint,
+      ]
     : []),
 ];
