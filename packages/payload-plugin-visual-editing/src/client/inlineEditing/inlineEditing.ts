@@ -108,20 +108,22 @@ export function createInlineEditing(
 
   const endpointOfThePage = directEndpointCaller(() => getCtx().payloadApi);
 
-  const startedAt = Date.now();
+  let isTheTurnOfTheAdminOver = false;
 
   const documents = createDocuments({
     callerOf: () => {
       const adminWindow = routes.currentAdmin();
       if (adminWindow) return adminForms.isKnown() ? channel.endpointOf(adminWindow) : null;
-      const mayStillBeTold =
-        findAdminWindow(window) !== null && Date.now() - startedAt < ADMIN_ANSWER_GRACE_MS;
+      const mayStillBeTold = findAdminWindow(window) !== null && !isTheTurnOfTheAdminOver;
       return mayStillBeTold ? null : endpointOfThePage;
     },
     getLocale: () => getCtx().locale,
   });
   adminForms.onTold(documents.askWanted);
-  const askOnceTheAdminHadItsTurn = setTimeout(documents.askWanted, ADMIN_ANSWER_GRACE_MS);
+  const askOnceTheAdminHadItsTurn = setTimeout(() => {
+    isTheTurnOfTheAdminOver = true;
+    documents.askWanted();
+  }, ADMIN_ANSWER_GRACE_MS);
 
   const shownDocuments = new Map<string, VeDocument>();
   const askForShownDocuments = () => {

@@ -1985,6 +1985,16 @@ describe("editing text on the page", () => {
 
       expect(documentFetches()).toHaveLength(1);
     });
+
+    it("asks the API of Payload itself once the time for the admin is over, also when the clock says a moment less", async () => {
+      const startedAt = Date.now();
+      const clock = vi.spyOn(Date, "now").mockReturnValue(startedAt);
+
+      await vi.advanceTimersByTimeAsync(ADMIN_ANSWER_GRACE_MS);
+      clock.mockRestore();
+
+      expect(documentFetches()).toHaveLength(1);
+    });
   });
 
   describe("a text alone in its element that the template indents, edited twice in a row", () => {
