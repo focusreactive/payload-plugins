@@ -3,7 +3,8 @@ import type { TargetRegistry } from "./targetRegistry.js";
 import type { IsShown } from "./targetSelector.js";
 import type { Point } from "./targetsAtPoint.js";
 
-import { areaOf, isWithin, rectOf } from "./targetArea.js";
+import { boxOfTarget } from "./frameLayer.js";
+import { areaOf, isWithin } from "./targetArea.js";
 import { findTargetAncestor } from "./targetSelector.js";
 import { holds, pointOf } from "./targetsAtPoint.js";
 
@@ -138,7 +139,7 @@ export function createHoverController(
   const scheduleClear = (): void => switchAfterGrace(null);
 
   const badgeRectsOnTheWay = (target: HTMLElement, at: Point): DOMRect[] => {
-    const area = rectOf(target);
+    const area = boxOfTarget(target);
     const isStillOverTheTarget = holds(area, at);
     return badgeElements
       .map((part) => part.getBoundingClientRect())

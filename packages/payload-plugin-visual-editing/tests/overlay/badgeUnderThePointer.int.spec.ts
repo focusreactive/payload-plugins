@@ -29,7 +29,8 @@ const editLabel = () => document.querySelector<HTMLElement>(`.${LABEL_CLASS}`) a
 const actionButton = () =>
   document.querySelector<HTMLButtonElement>(`[${DATA_VE_ACTION_ATTR}]`) as HTMLButtonElement;
 
-const isBadgeShown = () => editLabel().parentElement?.parentElement?.style.visibility === "visible";
+const isBadgeShown = () =>
+  editLabel().closest<HTMLElement>(`[${DATA_VE_LAYER_ATTR}]`)?.style.visibility === "visible";
 
 const badgeIsFor = () => editLabel().getAttribute(DATA_VE_FOR_ATTR);
 

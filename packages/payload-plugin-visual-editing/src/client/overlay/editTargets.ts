@@ -9,8 +9,8 @@ import { documentAddressOf } from "../../shared/veDocument.js";
 import { DATA_VE_LAYER_ATTR, LABEL_CLASS } from "./constants.js";
 import { isDrawnText } from "./drawnText.js";
 import { createEditBadge } from "./editBadge.js";
-import { createFrameLayer } from "./frameLayer.js";
-import { rectOf, shownRectsOfTexts } from "./targetArea.js";
+import { boxOfTarget, createFrameLayer } from "./frameLayer.js";
+import { shownRectsOfTexts } from "./targetArea.js";
 import { createHoverController } from "./hoverController.js";
 import { groupNodesByPath, readMarkerFromAttrs } from "./markerExtractor.js";
 import { createTargetRegistry } from "./targetRegistry.js";
@@ -186,7 +186,7 @@ export function createEditTargets(
     );
   const hitAreaOf = (target: HTMLElement): readonly DOMRect[] => {
     const textArea = textHitAreaOf(target);
-    return textArea.length > 0 ? textArea : [rectOf(target)];
+    return textArea.length > 0 ? textArea : [boxOfTarget(target)];
   };
   const isShownInThisFrame = shownOncePerFrame(isShown);
   const targetsAtPoint = createTargetsAtPoint(registry.targets, isShownInThisFrame, hitAreaOf);

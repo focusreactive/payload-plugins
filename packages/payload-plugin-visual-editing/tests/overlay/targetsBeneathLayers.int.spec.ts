@@ -8,6 +8,7 @@ import type { FieldTracker } from "../../src/client/overlay/fieldTracker";
 import {
   DATA_VE_ACTION_ATTR,
   DATA_VE_FOR_ATTR,
+  DATA_VE_LAYER_ATTR,
   LABEL_CLASS,
 } from "../../src/client/overlay/constants";
 import { createEditTargets } from "../../src/client/overlay/editTargets";
@@ -24,7 +25,8 @@ const editLabel = () => document.querySelector<HTMLElement>(`.${LABEL_CLASS}`) a
 const actionButton = () =>
   document.querySelector<HTMLButtonElement>(`[${DATA_VE_ACTION_ATTR}]`) as HTMLButtonElement;
 
-const isBadgeShown = () => editLabel().parentElement?.parentElement?.style.visibility === "visible";
+const isBadgeShown = () =>
+  editLabel().closest<HTMLElement>(`[${DATA_VE_LAYER_ATTR}]`)?.style.visibility === "visible";
 
 const badgeIsFor = () => editLabel().getAttribute(DATA_VE_FOR_ATTR);
 
@@ -872,7 +874,9 @@ describe("a target beneath a layer that takes the pointer", () => {
 
       for (const onResize of resized) onResize();
 
-      expect(editLabel().parentElement?.style.height).toBe(`${40 + 2 * 2}px`);
+      expect((editLabel().previousElementSibling as HTMLElement).style.height).toBe(
+        `${40 + 2 * 2}px`
+      );
     });
 
     it("stops watching the very element it watched once the pointer leaves, also when the area of the target changed", () => {
@@ -895,6 +899,32 @@ describe("a target beneath a layer that takes the pointer", () => {
 
       expect(watchedWhileOver).toContain(block);
       expect([...watched].filter((element) => element === block || element === line)).toEqual([]);
+    });
+  });
+
+  describe("under an empty link stretched over a fill image whose wrapper has no box of its own", () => {
+    let link: HTMLAnchorElement;
+
+    beforeEach(() => {
+      const card = document.createElement("article");
+      const wrapper = marked("span", "card.image");
+      const image = document.createElement("img");
+      wrapper.append(image);
+      link = document.createElement("a");
+      link.href = "#project";
+      card.append(wrapper, link);
+      main.append(card);
+      drawnAt(image, new DOMRect(0, 0, 400, 300));
+      start();
+    });
+
+    it("frames the image where it is drawn and opens it on a click on the link", () => {
+      pointerMovesOver(link);
+      const event = click(link, AT);
+
+      expect(badgeIsFor()).toBe("card.image");
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(event.defaultPrevented).toBe(true);
     });
   });
 
