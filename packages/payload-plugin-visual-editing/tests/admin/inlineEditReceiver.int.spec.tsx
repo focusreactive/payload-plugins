@@ -16,6 +16,7 @@ import {
   VE_FIELD_EDIT_TYPE,
   VE_FIELDS_RENDERED_TYPE,
   VE_FRAME_HELLO_TYPE,
+  VE_OPEN_FORMS_REQUEST_TYPE,
   VE_OPEN_FORMS_TYPE,
   VE_RICH_TEXT_EDIT_TYPE,
 } from "../../src/shared/protocol";
@@ -381,8 +382,9 @@ describe("InlineEditReceiver", () => {
 
       postEdit({ data: { pageId: "p-1", rendered: [], type: VE_FIELDS_RENDERED_TYPE } });
       postEdit({ data: { type: VE_FRAME_HELLO_TYPE } });
+      postEdit({ data: { type: VE_OPEN_FORMS_REQUEST_TYPE } });
 
-      expect(toldOpenForms()).toHaveLength(2);
+      expect(toldOpenForms()).toHaveLength(3);
     });
 
     it("again when a form of another document opens in a drawer and when it closes", () => {

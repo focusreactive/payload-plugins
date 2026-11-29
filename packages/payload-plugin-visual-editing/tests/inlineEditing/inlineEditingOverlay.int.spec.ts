@@ -6,7 +6,10 @@ import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
 
 import { createOverlay } from "../../src/client/createOverlay";
 import { EDIT_SAVE_PAUSE_MS } from "../../src/client/inlineEditing/editTransport";
-import { SAVES_ON_DISPOSE_TIME_LIMIT_MS } from "../../src/client/inlineEditing/inlineEditing";
+import {
+  ADMIN_ANSWER_GRACE_MS,
+  SAVES_ON_DISPOSE_TIME_LIMIT_MS,
+} from "../../src/client/inlineEditing/inlineEditing";
 import { DATA_VE_SAVE_STATUS_ATTR } from "../../src/client/inlineEditing/saveStatus";
 import { DATA_VE_EDITING_ATTR } from "../../src/client/inlineEditing/textEditing";
 import { DATA_VE_OWNER_ATTR } from "../../src/client/overlay/constants";
@@ -21,6 +24,7 @@ import {
   VE_FIELD_EDIT_TYPE,
   VE_FIELD_SNAPSHOT_TYPE,
   VE_MESSAGE_TYPE,
+  VE_OPEN_FORMS_REQUEST_TYPE,
   VE_OPEN_FORMS_TYPE,
 } from "../../src/shared/protocol";
 
@@ -1922,6 +1926,62 @@ describe("editing text on the page", () => {
 
       expect(headerLabel.hasAttribute("contenteditable")).toBe(false);
       expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toHaveLength(1);
+    });
+  });
+
+  describe("in the pop-up window of Live Preview, which the admin opened", () => {
+    const HEADER = { collectionSlug: "header", docId: "3", kind: "collection" } as const;
+    const postToOpener = vi.fn();
+
+    type Request = { type: string; path?: string; body?: unknown; requestId?: string };
+
+    const fromOpener = (data: unknown) => postFromAdmin(data, { source: window.opener });
+
+    const requestsFor = (path: string) =>
+      messagesOfType(postToOpener, VE_ENDPOINT_REQUEST_TYPE).filter(
+        (request) => (request as Request).path === path
+      ) as Request[];
+
+    const documentFetches = () =>
+      fetchEndpoint.mock.calls.filter(([url]) => String(url).endsWith(VE_DOCUMENTS_PATH));
+
+    let headerLabel: HTMLElement;
+
+    beforeEach(async () => {
+      postToOpener.mockClear();
+      stubOpenerWindow({ closed: false, postMessage: postToOpener });
+      headerLabel = render(stega("Docs", "label", HEADER), "a");
+      start();
+      await flushMutations();
+    });
+
+    it("asks the admin which forms are open, as it says no hello as a frame does", () => {
+      expect(messagesOfType(postToOpener, VE_OPEN_FORMS_REQUEST_TYPE)).toHaveLength(1);
+    });
+
+    it("asks about the documents it shows through the admin once the admin told its forms, never the API of a site it may not reach", async () => {
+      expect(documentFetches()).toEqual([]);
+
+      fromOpener({ open: [PAGE], takesEdits: { ...PAGE, locale: "en" }, type: VE_OPEN_FORMS_TYPE });
+      await flushMutations();
+      fromOpener({
+        answer: { documents: [{ ...HEADER, inline: "inline", label: "Header" }] },
+        ok: true,
+        requestId: requestsFor(VE_DOCUMENTS_PATH)[0]?.requestId,
+        type: VE_ENDPOINT_ANSWER_TYPE,
+      });
+      await flushMutations();
+      headerLabel.dispatchEvent(new MouseEvent("mouseenter"));
+
+      expect(documentFetches()).toEqual([]);
+      expect(requestsFor(VE_DOCUMENTS_PATH)).toHaveLength(1);
+      expect(document.querySelector(`[${DATA_VE_OWNER_ATTR}]`)?.textContent).toBe("Header");
+    });
+
+    it("asks the API of Payload itself when the window that opened it never tells of a form, as the tab of the Preview button", async () => {
+      await vi.advanceTimersByTimeAsync(ADMIN_ANSWER_GRACE_MS);
+
+      expect(documentFetches()).toHaveLength(1);
     });
   });
 });

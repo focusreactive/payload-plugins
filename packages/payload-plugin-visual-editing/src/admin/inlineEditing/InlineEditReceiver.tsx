@@ -12,6 +12,7 @@ import { isPlainObject } from "../../shared/plainObject.js";
 import {
   VE_FIELDS_RENDERED_TYPE,
   VE_FRAME_HELLO_TYPE,
+  VE_OPEN_FORMS_REQUEST_TYPE,
   VE_OPEN_FORMS_TYPE,
 } from "../../shared/protocol.js";
 import { OpenFormsContext } from "../openField/openForms.js";
@@ -22,6 +23,7 @@ import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 const PAGE_ANNOUNCEMENTS: ReadonlySet<unknown> = new Set([
   VE_FIELDS_RENDERED_TYPE,
   VE_FRAME_HELLO_TYPE,
+  VE_OPEN_FORMS_REQUEST_TYPE,
 ]);
 
 const isAnnouncedByThePage = (message: unknown): boolean =>

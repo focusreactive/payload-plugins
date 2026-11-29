@@ -28,6 +28,7 @@ import { createPageFields, isPageField } from "./pageFields.js";
 import { createRichTextEditing } from "./richTextEditing.js";
 import { createSaveStatus } from "./saveStatus.js";
 import { adminUrlIn } from "../../shared/buildAdminEditUrl.js";
+import { findAdminWindow } from "../adminWindow.js";
 import { buildOverlayClickHandler } from "../overlayClickHandler.js";
 import { opensInTheAdmin } from "../visualEditingField.js";
 import { offsetOfTheSameText, textNodesIn, textPositionAtPoint } from "./caret.js";
@@ -47,6 +48,8 @@ export type InlineEditingCtx = OwnerOptions & {
 };
 
 export const SAVES_ON_DISPOSE_TIME_LIMIT_MS = 10_000;
+
+export const ADMIN_ANSWER_GRACE_MS = 2000;
 
 const settledOrOverdue = async (saves: Promise<void>): Promise<void> => {
   let overdue: ReturnType<typeof setTimeout> | undefined;
@@ -105,15 +108,20 @@ export function createInlineEditing(
 
   const endpointOfThePage = directEndpointCaller(() => getCtx().payloadApi);
 
+  const startedAt = Date.now();
+
   const documents = createDocuments({
     callerOf: () => {
       const adminWindow = routes.currentAdmin();
-      if (!adminWindow) return endpointOfThePage;
-      return adminForms.isKnown() ? channel.endpointOf(adminWindow) : null;
+      if (adminWindow) return adminForms.isKnown() ? channel.endpointOf(adminWindow) : null;
+      const mayStillBeTold =
+        findAdminWindow(window) !== null && Date.now() - startedAt < ADMIN_ANSWER_GRACE_MS;
+      return mayStillBeTold ? null : endpointOfThePage;
     },
     getLocale: () => getCtx().locale,
   });
   adminForms.onTold(documents.askWanted);
+  const askOnceTheAdminHadItsTurn = setTimeout(documents.askWanted, ADMIN_ANSWER_GRACE_MS);
 
   const shownDocuments = new Map<string, VeDocument>();
   const askForShownDocuments = () => {
@@ -292,6 +300,7 @@ export function createInlineEditing(
       void disposeOnceSaved(transport.dispose());
       adminForms.dispose();
       documents.dispose();
+      clearTimeout(askOnceTheAdminHadItsTurn);
       window.removeEventListener(PAGE_LEFT_EVENT, saveBeforeThePageIsLeft);
       document.removeEventListener(VISIBILITY_EVENT, saveBeforeThePageIsHidden);
       stopTracking();

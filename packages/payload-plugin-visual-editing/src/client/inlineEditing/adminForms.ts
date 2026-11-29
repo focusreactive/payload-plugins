@@ -1,10 +1,14 @@
 import type { PlainObject } from "../../shared/plainObject.js";
-import type { VeDocument, VeLiveDocument } from "../../shared/protocol.js";
+import type {
+  VeDocument,
+  VeLiveDocument,
+  VeOpenFormsRequestMessage,
+} from "../../shared/protocol.js";
 
 import { isPlainObject } from "../../shared/plainObject.js";
-import { VE_OPEN_FORMS_TYPE } from "../../shared/protocol.js";
+import { VE_OPEN_FORMS_REQUEST_TYPE, VE_OPEN_FORMS_TYPE } from "../../shared/protocol.js";
 import { documentAddressOf, isVeDocument, veDocumentOf } from "../../shared/veDocument.js";
-import { hearTheAdmin } from "../adminWindow.js";
+import { adminOriginOf, findAdminWindow, hearTheAdmin, isFramedByAdmin } from "../adminWindow.js";
 
 export type AdminFormRoute = "form" | "endpoint" | "admin" | "unknown";
 
@@ -47,6 +51,10 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
     told = forms;
     for (const listener of listeners) listener();
   });
+
+  const opener = isFramedByAdmin(win) ? null : findAdminWindow(win);
+  const request: VeOpenFormsRequestMessage = { type: VE_OPEN_FORMS_REQUEST_TYPE };
+  opener?.postMessage(request, adminOriginOf(adminOrigin(), win));
 
   return {
     dispose() {
