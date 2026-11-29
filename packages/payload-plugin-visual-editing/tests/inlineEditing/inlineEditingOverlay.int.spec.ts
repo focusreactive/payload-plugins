@@ -224,9 +224,9 @@ describe("editing text on the page", () => {
       it.each(["End", "Home", "ArrowRight", "ArrowDown", "PageDown", " ", "a", "Tab"])(
         "keeps %j from the handlers of the menu while the text is edited",
         (key) => {
-          for (const type of ["keydown", "keypress", "keyup"]) {
+          for (const eventType of ["keydown", "keypress", "keyup"]) {
             features.dispatchEvent(
-              new KeyboardEvent(type, { bubbles: true, cancelable: true, key })
+              new KeyboardEvent(eventType, { bubbles: true, cancelable: true, key })
             );
           }
 
