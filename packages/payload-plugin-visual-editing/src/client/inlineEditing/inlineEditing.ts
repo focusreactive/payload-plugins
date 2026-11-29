@@ -282,6 +282,24 @@ export function createInlineEditing(
     channel.dispose();
   };
 
+  const takeTheClick = (
+    target: HTMLElement,
+    event: MouseEvent,
+    openField: () => void
+  ): ClickTaken => {
+    if (!getCtx().inlineEditing || opensInTheAdmin(target)) return false;
+    const match = fields.get(target);
+    const field = textFieldEditedHereOf(match);
+    if (match && field && isBesideTheTextOfAControl(match, event)) return CLICK_LEFT_TO_THE_PAGE;
+    if (textEditing.isEditing(target)) return true;
+    if (match && field) return editTextInPlace(match, field, event);
+    if (!match) {
+      const editedSplitText = editSplitTextInPlace(target, event);
+      if (editedSplitText !== null) return editedSplitText;
+    }
+    return richTextEditing.editInPlace(target, event, openField);
+  };
+
   return {
     actionOf(target) {
       const action = imageReplacement.actionOf(target);
@@ -290,6 +308,7 @@ export function createInlineEditing(
           label: action.label,
           run: (openField) => {
             endEdits();
+            saveStatus?.follow(target);
             action.run(openField);
           },
         }
@@ -309,17 +328,9 @@ export function createInlineEditing(
       saveStatus?.remove();
     },
     editInPlace(target, event, openField) {
-      if (!getCtx().inlineEditing || opensInTheAdmin(target)) return false;
-      const match = fields.get(target);
-      const field = textFieldEditedHereOf(match);
-      if (match && field && isBesideTheTextOfAControl(match, event)) return CLICK_LEFT_TO_THE_PAGE;
-      if (textEditing.isEditing(target)) return true;
-      if (match && field) return editTextInPlace(match, field, event);
-      if (!match) {
-        const editedSplitText = editSplitTextInPlace(target, event);
-        if (editedSplitText !== null) return editedSplitText;
-      }
-      return richTextEditing.editInPlace(target, event, openField);
+      const taken = takeTheClick(target, event, openField);
+      if (taken === true) saveStatus?.follow(target);
+      return taken;
     },
     ownerOf: (document) => (getCtx().inlineEditing ? owners.ownerOf(document) : null),
     sync() {

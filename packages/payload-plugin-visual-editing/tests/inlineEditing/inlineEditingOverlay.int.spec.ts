@@ -2043,4 +2043,25 @@ describe("editing text on the page", () => {
       ).toEqual(["Hello!", "Hello!!"]);
     });
   });
+
+  describe("the save status of an edit that ended with a click elsewhere", () => {
+    it("shows by the text that was edited, not by the element clicked", async () => {
+      start();
+      const elsewhere = render("Elsewhere");
+      vi.spyOn(heading, "getBoundingClientRect").mockReturnValue(new DOMRect(40, 100, 300, 30));
+      vi.spyOn(elsewhere, "getBoundingClientRect").mockReturnValue(new DOMRect(900, 600, 100, 20));
+
+      click(heading);
+      type(heading, "Hello world");
+      elsewhere.tabIndex = 0;
+      elsewhere.focus();
+      document.getSelection()?.collapse(elsewhere.firstChild, 2);
+      await flushMutations();
+
+      expect(statusLabel()).toBe("Saved");
+
+      const status = document.querySelector<HTMLElement>(`[${DATA_VE_SAVE_STATUS_ATTR}]`);
+      expect([status?.style.left, status?.style.top]).toEqual(["40px", "138px"]);
+    });
+  });
 });

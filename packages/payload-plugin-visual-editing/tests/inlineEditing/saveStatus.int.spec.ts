@@ -188,6 +188,7 @@ describe("the save status", () => {
       vi.spyOn(edited, "getBoundingClientRect").mockImplementation(() => drawn);
       edited.focus();
       document.getSelection()?.collapse(edited.firstChild, 3);
+      saveStatus.follow(edited);
     });
 
     afterEach(() => {
@@ -211,6 +212,34 @@ describe("the save status", () => {
       saveStatus.show("saving");
 
       expect(placedAt()).toEqual(["100px", "2648px"]);
+    });
+
+    it("stays by the edited text when the edit ended with a click on another element, which holds the focus and the caret then", () => {
+      const clicked = document.createElement("p");
+      clicked.contentEditable = "true";
+      clicked.textContent = "Clicked text";
+      document.body.append(clicked);
+      vi.spyOn(clicked, "getBoundingClientRect").mockImplementation(
+        () => new DOMRect(1300, 880, 200, 20)
+      );
+      saveStatus.show("unsaved");
+
+      clicked.focus();
+      document.getSelection()?.collapse(clicked.firstChild, 2);
+      saveStatus.show("saving");
+      saveStatus.show("saved");
+      clicked.remove();
+
+      expect(placedAt()).toEqual(["100px", "2648px"]);
+    });
+
+    it("goes back to its corner once the edited text left the page", () => {
+      saveStatus.show("unsaved");
+
+      edited.remove();
+      saveStatus.show("saved");
+
+      expect(placedAt()).toEqual(["", ""]);
     });
 
     it("shows above the edited text when there is no room below it", () => {

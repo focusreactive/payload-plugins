@@ -7,6 +7,7 @@ import { DATA_VE_LAYER_ATTR } from "../overlay/constants.js";
 export type SavedDocument = { name: string; href: string; open(event: MouseEvent): void };
 
 export interface SaveStatus {
+  follow(element: Element): void;
   show(status: EditStatus, refusal?: SaveRefusal, saved?: SavedDocument | null): void;
   remove(): void;
 }
@@ -118,18 +119,6 @@ const PLACED_PROPERTIES = ["top", "left", "right", "bottom"] as const;
 
 const AUTO = "auto";
 
-const isOfTheOverlay = (element: Element): boolean =>
-  element.closest(`[${DATA_VE_LAYER_ATTR}]`) !== null;
-
-const elementOf = (node: Node | null | undefined): Element | null =>
-  node instanceof Element ? node : (node?.parentElement ?? null);
-
-const placeOfTheEdit = (doc: Document): Element | null => {
-  const focused = elementOf(doc.getSelection()?.focusNode) ?? doc.activeElement;
-  if (!focused || focused === doc.body || focused === doc.documentElement) return null;
-  return isOfTheOverlay(focused) ? null : focused;
-};
-
 const isInView = (rect: DOMRect, view: Window): boolean =>
   (rect.width > 0 || rect.height > 0) && rect.bottom > 0 && rect.top < view.innerHeight;
 
@@ -200,10 +189,13 @@ export function createSaveStatus(
   };
 
   return {
+    follow(element) {
+      edited = element;
+      place();
+    },
     remove,
     show(status, refusal = SAVE_FAILED, saved = null) {
       stopHiding();
-      edited = placeOfTheEdit(doc) ?? edited;
       host ??= mount();
       const shadow = host.shadowRoot;
       const label = shadow?.querySelector("span");
