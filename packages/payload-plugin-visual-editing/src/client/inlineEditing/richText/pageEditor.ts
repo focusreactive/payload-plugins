@@ -29,7 +29,7 @@ import {
   QuoteNode,
   registerRichText,
 } from "@lexical/rich-text";
-import { $setBlocksType, createDOMRange } from "@lexical/selection";
+import { $isAtEdgeOfElement, $setBlocksType, createDOMRange } from "@lexical/selection";
 import { $findMatchingParent, $getNearestNodeOfType, mergeRegister } from "@lexical/utils";
 import {
   $addUpdateTag,
@@ -171,11 +171,27 @@ const $blockTypeOf = (block: ElementNode): BlockType | null => {
 const $isBlock = (node: LexicalNode): node is ElementNode =>
   $isElementNode(node) && !node.isInline() && !$isRootOrShadowRoot(node) && !$isListNode(node);
 
+const $blockAround = (node: LexicalNode): ElementNode | null => {
+  const block = $findMatchingParent(node, $isBlock);
+  return block && $isBlock(block) ? block : null;
+};
+
+const $focusBlockLeftOut = (selection: RangeSelection): ElementNode | null => {
+  const { anchor, focus } = selection;
+  const focusBlock = $blockAround(focus.getNode());
+  if (!focusBlock || focusBlock.is($blockAround(anchor.getNode()))) return null;
+  const focused = focus.getNode();
+  if ($isElementNode(focused) && focused.isEmpty()) return null;
+  const edge = selection.isBackward() ? "next" : "previous";
+  return $isAtEdgeOfElement(focus, focusBlock, edge) ? focusBlock : null;
+};
+
 const $blocksOf = (selection: RangeSelection): ElementNode[] => {
+  const leftOut = $focusBlockLeftOut(selection);
   const blocks = new Map<string, ElementNode>();
   for (const node of selection.getNodes()) {
-    const block = $findMatchingParent(node, $isBlock);
-    if (block && $isBlock(block)) blocks.set(block.getKey(), block);
+    const block = $blockAround(node);
+    if (block && !block.is(leftOut)) blocks.set(block.getKey(), block);
   }
   return [...blocks.values()];
 };

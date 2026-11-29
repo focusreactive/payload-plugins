@@ -1818,6 +1818,43 @@ describe("one edit of rich text", () => {
       });
     });
 
+    it("leaves out the next block when the selection ends at its very start, as a triple click does, as the change does", () => {
+      start(stateOf(paragraph(text("One")), heading("h2", text("Two"))));
+      update(() => {
+        const [first, second] = textNodesIn($getRoot());
+        if (!$isTextNode(first) || !$isTextNode(second)) return;
+        first.select(0, 0);
+        const selection = $getSelection();
+        if ($isRangeSelection(selection)) selection.focus.set(second.getKey(), 0, "text");
+      });
+
+      dropdown().click();
+      expect(markedBlocks()).toEqual(["One"]);
+      expect([shownBlockType(), checkedBlockTypes()]).toEqual(["Normal Text", ["paragraph"]]);
+
+      menuItem("h3").click();
+      expect(latest().root.children).toMatchObject([
+        { tag: "h3", type: "heading" },
+        { tag: "h2", type: "heading" },
+      ]);
+    });
+
+    it("leaves out the block before when a backward selection ends at its very end", () => {
+      start(stateOf(paragraph(text("One")), heading("h2", text("Two"))));
+      update(() => {
+        const [first, second] = textNodesIn($getRoot());
+        if (!$isTextNode(first) || !$isTextNode(second)) return;
+        second.select(3, 3);
+        const selection = $getSelection();
+        if ($isRangeSelection(selection)) selection.focus.set(first.getKey(), 3, "text");
+      });
+
+      dropdown().click();
+
+      expect(markedBlocks()).toEqual(["Two"]);
+      expect(shownBlockType()).toBe("Heading 2");
+    });
+
     it("marks the block while the pointer is over the dropdown", () => {
       start(stateOf(paragraph(text("One")), paragraph(text("Two"))));
       select(1, 0, 3);
