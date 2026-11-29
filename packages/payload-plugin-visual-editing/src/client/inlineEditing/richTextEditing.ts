@@ -26,6 +26,7 @@ import { isRichTextNodeKey } from "../../shared/richText/nodeKey.js";
 import { readPostedEditorState } from "../../shared/richText/postedEditorState.js";
 import { documentAddressOf, editedFieldAddressOf } from "../../shared/veDocument.js";
 import { readMarkerFromAttrs } from "../overlay/markerExtractor.js";
+import { opensInTheAdmin } from "../visualEditingField.js";
 import { RICH_TEXT_STATE_TIME_LIMIT_MS } from "./adminEditChannel.js";
 import { textPositionAtPoint } from "./caret.js";
 import { isPageField } from "./pageFields.js";
@@ -180,6 +181,7 @@ export function createRichTextEditing({
   };
 
   const fieldOf = (wrapper: HTMLElement): VeEditedField | null => {
+    if (opensInTheAdmin(wrapper)) return null;
     const marker = readMarkerFromAttrs(wrapper);
     const answer = marker && pageFields.editableFieldOf(marker, "rich-text");
     if (!answer || !isPageField(answer) || isRichTextNodeKey(answer.field.key)) return null;

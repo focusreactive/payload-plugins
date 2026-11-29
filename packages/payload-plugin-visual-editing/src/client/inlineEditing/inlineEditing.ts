@@ -29,6 +29,7 @@ import { createRichTextEditing } from "./richTextEditing.js";
 import { createSaveStatus } from "./saveStatus.js";
 import { adminUrlIn } from "../../shared/buildAdminEditUrl.js";
 import { buildOverlayClickHandler } from "../overlayClickHandler.js";
+import { opensInTheAdmin } from "../visualEditingField.js";
 import { offsetOfTheSameText, textNodesIn, textPositionAtPoint } from "./caret.js";
 import { createTextEditing } from "./textEditing.js";
 
@@ -274,7 +275,7 @@ export function createInlineEditing(
       saveStatus?.remove();
     },
     editInPlace(target, event, openField) {
-      if (!getCtx().inlineEditing) return false;
+      if (!getCtx().inlineEditing || opensInTheAdmin(target)) return false;
       const match = fields.get(target);
       const field = textFieldEditedHereOf(match);
       if (match && field && isBesideTheTextOfAControl(match, event)) return CLICK_LEFT_TO_THE_PAGE;

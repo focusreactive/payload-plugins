@@ -9,6 +9,7 @@ import type { BuildImageUrl } from "./shownImage.js";
 import { DATA_VE_LIVE_RICH_TEXT_ATTR, DATA_VE_VALUE_ID_ATTR } from "../../shared/protocol.js";
 
 import { readMarkerFromAttrs } from "../overlay/markerExtractor.js";
+import { opensInTheAdmin } from "../visualEditingField.js";
 import { createMediaLibrary } from "./mediaLibrary.js";
 import { createMediaPicker } from "./mediaPicker.js";
 import { isPageField } from "./pageFields.js";
@@ -81,6 +82,7 @@ export function createImageReplacement({
     [...trackedTexts].some((textNode) => target.contains(textNode));
 
   const replaceableImageOf = (target: HTMLElement): ReplaceableImage | null => {
+    if (opensInTheAdmin(target)) return null;
     const marker = readMarkerFromAttrs(target);
     const answer = marker && pageFields.editableFieldOf(marker, "image");
     if (!answer || !isPageField(answer)) return null;

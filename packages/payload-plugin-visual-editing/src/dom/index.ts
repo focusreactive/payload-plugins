@@ -9,6 +9,11 @@ export {
   richTextAttributes,
 } from "./liveRichTextElements.js";
 export { withVisualEditingPath } from "../client/withVisualEditingPath.js";
+export {
+  applyVisualEditingField,
+  type VisualEditingFieldOptions,
+  visualEditingField,
+} from "../client/visualEditingField.js";
 export { stripMarkers } from "../stripMarkers.js";
 export {
   type BuildAdminEditUrl,

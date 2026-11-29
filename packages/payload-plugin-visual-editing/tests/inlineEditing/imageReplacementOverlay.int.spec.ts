@@ -583,6 +583,15 @@ describe("replacing an image on the page", () => {
       expect(offersReplacement(image)).toBe(false);
     });
 
+    it("offers nothing for an image the page asks to open in the admin", async () => {
+      formOfThePage();
+      const opensInTheAdmin = mark(renderImage(), "logo");
+      opensInTheAdmin.setAttribute("data-ve-opens", "admin");
+      await render(opensInTheAdmin);
+
+      expect(offersReplacement(opensInTheAdmin)).toBe(false);
+    });
+
     it("offers to replace the image once the admin sent values of its document", () => {
       formOfThePage();
 

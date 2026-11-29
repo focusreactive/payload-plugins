@@ -9,6 +9,7 @@ import { EDIT_SAVE_PAUSE_MS } from "../../src/client/inlineEditing/editTransport
 import { DATA_VE_SAVE_STATUS_ATTR } from "../../src/client/inlineEditing/saveStatus";
 import { DATA_VE_EDITING_ATTR } from "../../src/client/inlineEditing/textEditing";
 import { DATA_VE_OWNER_ATTR } from "../../src/client/overlay/constants";
+import { applyVisualEditingField } from "../../src/client/visualEditingField";
 import {
   VE_DOCUMENTS_PATH,
   VE_DOCUMENT_SAVED_TYPE,
@@ -1728,6 +1729,23 @@ describe("editing text on the page", () => {
 
       heading.dispatchEvent(new MouseEvent("mouseenter"));
       expect((owner() as HTMLElement | null)?.style.display).toBe("none");
+    });
+
+    it("opens a field the page marked with visualEditingField in the admin, by the key of its row", async () => {
+      const style = document.createElement("div");
+      style.textContent = "Primary";
+      applyVisualEditingField(style, { collection: "header", id: 3 }, "nav.1.style", {
+        key: "nav.r2.style",
+      });
+      main.append(style);
+      await flushMutations();
+
+      click(style);
+
+      expect(style.hasAttribute("contenteditable")).toBe(false);
+      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([
+        expect.objectContaining({ ...HEADER, key: "nav.r2.style", path: "nav.1.style" }),
+      ]);
     });
 
     it("opens a document without drafts in the admin", () => {
