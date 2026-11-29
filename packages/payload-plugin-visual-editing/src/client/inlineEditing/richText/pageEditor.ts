@@ -111,6 +111,7 @@ export type PageEditorEvents = {
   onSelection(selection: EditorSelection): void;
   onCancel(): void;
   onLinkKey(): void;
+  onToolbarKey(): boolean;
   onError(): void;
 };
 
@@ -153,6 +154,7 @@ const PLACEHOLDER = `[${DATA_VE_OPAQUE_ATTR}]`;
 const DIRECTION_ATTR = "dir";
 const WITH_A_DIRECTION = `[${DIRECTION_ATTR}]`;
 const LINK_KEY = "k";
+const TOOLBAR_KEY = "F10";
 const PLAIN_TEXT = "text/plain";
 const NO_FORMATS: ShownFormats = { block: null, link: null, textFormats: NO_TEXT_FORMATS };
 
@@ -461,6 +463,9 @@ const stylesIn = (state: VeEditorState): Set<string> => {
 
 const isLinkKey = (event: KeyboardEvent): boolean =>
   event.key.toLowerCase() === LINK_KEY && (event.metaKey || event.ctrlKey) && !event.altKey;
+
+const isToolbarKey = (event: KeyboardEvent): boolean =>
+  event.key === TOOLBAR_KEY && event.altKey && !event.metaKey && !event.ctrlKey;
 
 const hasContent = (state: VeEditorState): boolean => {
   const root = rootOf(state);
@@ -962,6 +967,10 @@ export function createPageEditor(
     editor.registerCommand(
       KEY_DOWN_COMMAND,
       (event) => {
+        if (isToolbarKey(event) && events.onToolbarKey()) {
+          event.preventDefault();
+          return true;
+        }
         if (!isLinkKey(event)) return false;
         event.preventDefault();
         events.onLinkKey();

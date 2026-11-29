@@ -107,6 +107,7 @@ export function startEditSession({
       onChange,
       onError: onCommit,
       onLinkKey: editLink,
+      onToolbarKey: () => toolbar?.focus() ?? false,
       onSelection: showSelection,
     },
     look

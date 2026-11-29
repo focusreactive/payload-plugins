@@ -33,6 +33,7 @@ export interface Toolbar {
   editLink(): void;
   isEditingLink(): boolean;
   closePopover(): boolean;
+  focus(): boolean;
   remove(): void;
 }
 
@@ -83,6 +84,7 @@ const PREVIOUS_KEY = "ArrowUp";
 const FIRST_KEY = "Home";
 const LAST_KEY = "End";
 const TAB_KEY = "Tab";
+const CONTROLS = "button, input";
 const GAP_PX = 10;
 const VIEWPORT_MARGIN_PX = 8;
 const CARET_MARGIN_PX = 12;
@@ -444,6 +446,27 @@ export function createToolbar(
     }
   };
 
+  const controls = (): HTMLElement[] =>
+    [...shadow.querySelectorAll<HTMLElement>(CONTROLS)].filter(
+      (control) => control.closest("[hidden]") === null && !menu?.contains(control)
+    );
+
+  const focusControls = (): boolean => {
+    const [first] = controls();
+    first?.focus();
+    return first !== undefined;
+  };
+
+  const moveAmongControls = (event: KeyboardEvent) => {
+    const reachable = controls();
+    const at = reachable.indexOf(shadow.activeElement as HTMLElement);
+    const last = reachable.length - 1;
+    const previous = at <= 0 ? last : at - 1;
+    const next = at >= last ? 0 : at + 1;
+    event.preventDefault();
+    reachable[event.shiftKey ? previous : next]?.focus();
+  };
+
   const moveInMenu = (event: KeyboardEvent) => {
     const items = menuItems();
     const at = items.indexOf(shadow.activeElement as HTMLElement);
@@ -468,6 +491,10 @@ export function createToolbar(
     }
     if (isMenuOpen() && menu?.contains(shadow.activeElement)) {
       moveInMenu(event);
+      return;
+    }
+    if (event.key === TAB_KEY) {
+      moveAmongControls(event);
       return;
     }
     if (event.key === APPLY_KEY && event.target === linkInput) {
@@ -528,6 +555,7 @@ export function createToolbar(
       return false;
     },
     editLink,
+    focus: focusControls,
     follow: place,
     holdWhileSelecting() {
       isHeld = true;

@@ -172,6 +172,17 @@ const renderedBy = (html: string) => {
   return rendered;
 };
 
+const pressOn = (target: Element, key: string, init: KeyboardEventInit = {}) => {
+  const event = new KeyboardEvent("keydown", {
+    bubbles: true,
+    cancelable: true,
+    key,
+    ...init,
+  });
+  target.dispatchEvent(event);
+  return event;
+};
+
 describe("one edit of rich text", () => {
   let twin: HTMLElement;
   let session: EditSession | null;
@@ -1331,6 +1342,73 @@ describe("one edit of rich text", () => {
 
       expect(["bold", "italic", "underline"].map(isPressed)).toEqual([true, true, true]);
       expect(latest().root.children[0]!.children![0]).toEqual(text("Hello", 11));
+    });
+
+    describe("from the keyboard", () => {
+      it("takes the focus on Alt+F10 without ending the edit", () => {
+        select(0, 0, 5);
+
+        const key = pressInTwin("F10", { altKey: true });
+        twin.dispatchEvent(
+          new FocusEvent("focusout", { bubbles: true, relatedTarget: toolbarHost() })
+        );
+
+        expect(key.defaultPrevented).toBe(true);
+        expect(toolbar().activeElement).toBe(dropdown());
+        expect(onCommit).not.toHaveBeenCalled();
+      });
+
+      it("moves among its controls with Tab and Shift+Tab, round from one end to the other", () => {
+        select(0, 0, 5);
+        pressInTwin("F10", { altKey: true });
+
+        expect(pressOn(dropdown(), "Tab").defaultPrevented).toBe(true);
+        expect(toolbar().activeElement).toBe(button("bold"));
+
+        pressOn(button("bold"), "Tab", { shiftKey: true });
+        pressOn(dropdown(), "Tab", { shiftKey: true });
+        expect(toolbar().activeElement).toBe(button("link"));
+
+        pressOn(button("link"), "Tab");
+        expect(toolbar().activeElement).toBe(dropdown());
+      });
+
+      it("gives the focus back to the text, at the selection it had, on Escape", () => {
+        select(0, 0, 5);
+        pressInTwin("F10", { altKey: true });
+        update(() => $setSelection(null));
+
+        pressOn(dropdown(), "Escape");
+
+        expect(document.activeElement).toBe(twin);
+        expect(selectedText()).toBe("Hello");
+        expect(onCancel).not.toHaveBeenCalled();
+      });
+
+      it("formats the selected text from a focused button", () => {
+        select(0, 0, 5);
+        pressInTwin("F10", { altKey: true });
+        pressOn(dropdown(), "Tab");
+
+        button("bold").click();
+
+        expect(latest().root.children[0]!.children![0]).toEqual(text("Hello", BOLD));
+      });
+
+      it("takes the focus into the popover of the link the caret is in", () => {
+        select(4, 2, 2);
+
+        pressInTwin("F10", { altKey: true });
+
+        expect(toolbar().activeElement).toBe(button("edit-link"));
+      });
+
+      it("leaves Alt+F10 to the page when nothing of it is shown", () => {
+        select(0, 2, 2);
+
+        expect(pressInTwin("F10", { altKey: true }).defaultPrevented).toBe(false);
+        expect(toolbar().activeElement).toBeNull();
+      });
     });
 
     describe("block type dropdown", () => {
