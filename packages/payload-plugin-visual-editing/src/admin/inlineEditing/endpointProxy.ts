@@ -3,7 +3,7 @@ import type { VeEditedField, VeEndpointAnswerMessage } from "../../shared/protoc
 
 import { jsonOf } from "../../shared/endpointAnswer.js";
 import { NO_REPLY } from "../../shared/endpointCaller.js";
-import { NOT_EDITABLE, readEditedField } from "../../shared/fieldEdit.js";
+import { NOT_EDITABLE, readEditedField, REQUEST_UNREADABLE } from "../../shared/fieldEdit.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import {
   VE_DOCUMENTS_PATH,
@@ -38,6 +38,14 @@ const FIRST_PAGE = 1;
 
 const REFUSED: EndpointReply = { answer: { reason: NOT_EDITABLE }, ok: false };
 
+const TOO_LARGE: EndpointReply = { answer: { reason: REQUEST_UNREADABLE }, ok: false };
+
+export const PROXIED_BODY_LIMIT_BYTES = 4 * 1024 * 1024;
+
+export const PROXIED_UPLOAD_LIMIT_BYTES = 50 * 1024 * 1024;
+
+const bytesOf = (body: string): number => new TextEncoder().encode(body).length;
+
 const uploadRequestOf = (requestId: string, body: unknown, file: unknown) => {
   const field = readEditedField(body);
   if (!field || !isPlainObject(body) || typeof body.collection !== "string") return null;
@@ -61,15 +69,18 @@ const replyOf = async (sent: Promise<Response>): Promise<EndpointReply> => {
   }
 };
 
-const postJson = (fetchOf: Fetch, url: string, body: unknown) =>
-  replyOf(
+const postJson = async (fetchOf: Fetch, url: string, body: unknown): Promise<EndpointReply> => {
+  const sent = JSON.stringify(body) ?? "";
+  if (bytesOf(sent) > PROXIED_BODY_LIMIT_BYTES) return TOO_LARGE;
+  return replyOf(
     fetchOf(url, {
-      body: JSON.stringify(body),
+      body: sent,
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       method: "POST",
     })
   );
+};
 
 const uploadCollectionOf = async (
   fetchOf: Fetch,
@@ -86,6 +97,7 @@ const upload = async (
   apiUrl: string,
   { collection, field, file }: UploadRequest
 ): Promise<EndpointReply> => {
+  if (file.size > PROXIED_UPLOAD_LIMIT_BYTES) return TOO_LARGE;
   if ((await uploadCollectionOf(fetchOf, apiUrl, field)) !== collection) return REFUSED;
   const body = new FormData();
   body.append(UPLOADED_FILE_FIELD, file);

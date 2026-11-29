@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   answerEndpointRequest,
   endpointRequestOf,
+  PROXIED_BODY_LIMIT_BYTES,
+  PROXIED_UPLOAD_LIMIT_BYTES,
 } from "../../src/admin/inlineEditing/endpointProxy";
 import {
   VE_DOCUMENTS_PATH,
@@ -99,6 +101,24 @@ describe("the endpoints the admin calls for the preview page", () => {
     ]);
   });
 
+  it("posts no body larger than the limit and tells the page it could not be read", async () => {
+    const fetchOf = vi.fn(() => answered({ saved: true }));
+    const tell = tellOf();
+    const body = { ...HEADER_LABEL, value: "a".repeat(PROXIED_BODY_LIMIT_BYTES) };
+
+    await answerEndpointRequest(
+      endpointRequestOf(requestOf(VE_FIELD_EDIT_PATH, body))!,
+      API,
+      tell,
+      fetchOf
+    );
+
+    expect(fetchOf).not.toHaveBeenCalled();
+    expect(tell).toHaveBeenCalledWith(
+      expect.objectContaining({ answer: { reason: "unreadable" }, ok: false })
+    );
+  });
+
   describe("an upload", () => {
     const uploadRequest = (collection: string) =>
       endpointRequestOf(
@@ -133,6 +153,26 @@ describe("the endpoints the admin calls for the preview page", () => {
       expect(fetchOf).toHaveBeenCalledTimes(1);
       expect(tell).toHaveBeenCalledWith(
         expect.objectContaining({ answer: { reason: "not-editable" }, ok: false })
+      );
+    });
+
+    it("is not sent for a file larger than the limit", async () => {
+      const large = new File([new Uint8Array(PROXIED_UPLOAD_LIMIT_BYTES + 1)], "huge.png");
+      const fetchOf = vi.fn(() => answered({ collection: "media", documents: [] }));
+      const tell = tellOf();
+      const request = endpointRequestOf(
+        requestOf(
+          VE_MEDIA_UPLOAD_THROUGH_THE_ADMIN,
+          { ...IMAGE, collection: "media" },
+          { file: large }
+        )
+      )!;
+
+      await answerEndpointRequest(request, API, tell, fetchOf);
+
+      expect(fetchOf).not.toHaveBeenCalled();
+      expect(tell).toHaveBeenCalledWith(
+        expect.objectContaining({ answer: { reason: "unreadable" }, ok: false })
       );
     });
 
