@@ -686,6 +686,7 @@ Editing on the page then runs whenever the toggle is on **Hover** or **Always**;
 |---|---|---|
 | in Live Preview, and the form of the document is open | the admin form, as if the editor had typed there or picked the image there; the status says **In the admin form, not saved yet** until the document is saved | Payload: autosave, or the editor's own **Save Draft**. When an edit is taken back with Escape and the form holds what it held before, the form counts as unchanged again, unless an autosave may already have stored the edited value: then the form stays changed, so the autosave stores the value brought back as well |
 | in a tab of its own, in draft mode | `POST <payloadApi>/visual-editing/field-edit` with the editor's session | the endpoint, into the latest draft |
+| in Live Preview, a field of another document no open form takes, such as a header or a related document | `field-edit`, which the admin calls for the page on its own origin with the editor's session, see [Fields of other documents](#fields-of-other-documents) | the endpoint, into the latest draft of that document |
 | in a window the admin opened, such as the tab of Payload's **Preview** button | the endpoint, as in a tab of its own, until the admin sends that window the values of a form; the pop-up window of Live Preview gets them and writes into the form. An edit keeps the route it began with: one begun before the values arrived is saved through the endpoint to its end, and one begun in the form is saved through the endpoint once the window of the admin is closed | as in the row that applies |
 
 In the frame of Live Preview, **Replace image** opens the drawer of the admin that holds the form. In the pop-up window of Live Preview, which covers the admin, it opens the picker of the plugin in the pop-up itself, and the pop-up asks the API of Payload nothing across origins: it asks the admin that opened it for the list (`ve:media-options-request`) and sends it a new file (`ve:media-upload`), and the admin calls `media-options` and the upload of the collection on its own origin, with the editor's session, and answers (`ve:media-options-answer`, `ve:media-upload-answer`). The admin answers only its preview window, on the origin of the Live Preview URL, for a field of the open form that the editor may update and a file of the collection that field takes; it refuses any other field, and the pop-up then opens the field in the admin as the endpoint's refusal does. The pop-up waits a minute for an answer, and no longer once the window of the admin is closed, then says the media could not be loaded, or for an upload that the file could not be uploaded. The picked image is written into the form of the admin as in the frame.
@@ -729,7 +730,7 @@ return (
 )
 ```
 
-In Live Preview `onEdited` is not called: the admin saves, and the page follows it as it does for an edit made in the form. There a new paragraph, list or format shows on the page before the save only for rich text rendered through [`LiveRichText`](#unsaved-rich-text-structure) or `renderRichTextValue`; other rich text shows the typed text and gets its new structure with the render after the save.
+In Live Preview `onEdited` is called only after a save of [another document](#fields-of-other-documents); for the document of the open form the admin saves, and the page follows it as it does for an edit made in the form. There a new paragraph, list or format shows on the page before the save only for rich text rendered through [`LiveRichText`](#unsaved-rich-text-structure) or `renderRichTextValue`; other rich text shows the typed text and gets its new structure with the render after the save.
 
 Where the image is picked depends on the page too:
 
@@ -753,13 +754,48 @@ When the form cannot take an edit, for example because the row was removed in th
 
 In a tab of its own the request carries the editor's cookie, and so do the list of media and the upload of **Replace image** there. When the site and Payload are on different origins, list the origin of the site in `cors` and `csrf` of the Payload config, and the cookie must be sent cross-site. The endpoints read only a body sent as `application/json`, which another site cannot post without a CORS preflight.
 
+### Fields of other documents
+
+A page shows more than the document whose form is open: a header, a footer, a block of a global, the title of a related post. With an admin of this version, a text, a rich text or an image of such a document is edited on the page in Live Preview too:
+
+- The edit is saved at once as a **draft of that document**, through `field-edit`, as in a tab of its own. The admin calls the endpoint for the page on its own origin, so it works when the site runs on another origin than Payload and the page carries no session cookie. The page posts `ve:endpoint-request` to the admin, the admin answers `ve:endpoint-answer`, and it takes such a request only from the Live Preview window, on the origin of its URL, for `field-edit`, `rich-text-value`, `media-options` and `documents`, and an upload only into the collection `media-options` names for the field.
+- The draft is published on its own, in the admin. Publishing the page does not publish it. The status says **Saved as a draft of Header** with an **Open** link to that document.
+- The form of the page is not changed and is not marked as modified. After the save the admin reports the document to Payload as updated, as it does for a save in a drawer: Payload refreshes the preview (`RefreshRouteOnSave`), relationship fields that show that document update their label, and the page hears `ve:document-saved` for it.
+- The **Edit** badge names the document of a target that is not the document of the open form: **Header** or **Header · Main nav**, from the singular label of the collection or the global and the `useAsTitle` field.
+
+A click opens the field in the admin instead, as before, for a document of a collection or global without drafts, an auth collection, a document the editor may read but not update, and a document a drawer of the admin holds; in that drawer the field is focused instead of a new tab. The page learns which documents these are from `POST <payloadApi>/visual-editing/documents`, which takes `{ documents, locale }`, at most 50 documents, and answers for each document the user may read `{ collectionSlug, kind, docId, label, title, inline: "inline" | "admin", reason }`, where `reason` is `no-drafts` or `read-only`. It is added with `inlineEditing` and reads with the user's access. The admin tells the page which forms are open (`ve:open-forms`) when the page announces itself; an admin of an earlier version tells nothing, and the page then opens every other document in the admin, as before.
+
+In a tab of its own every document is edited through the endpoint already; there a document without drafts or one the editor may only read opens in the admin as well.
+
+Options of `VisualEditing.Provider` and `mountVisualEditing`:
+
+| Option | Default | Purpose |
+|---|---|---|
+| `otherDocuments` | `'inline'` | `'admin'` opens a field of a document no open form takes in the admin, as before this version. |
+| `documentBadge` | `'others'` | Which targets the **Edit** badge names the document of: `'others'` every document but the one of the open form (or of `document`), `'all'` every document, `'none'` none. |
+| `documentLabel` | label and title | `(info) => string \| null`, the name of a document on the badge and in the status. `info` is `{ collectionSlug, kind, docId, label, title, inline, reason }`; `null` names nothing. |
+| `document` | none | `{ collection, id }` or `{ global }`, the document the page is about, for a page of its own: its targets carry no name on the badge. Next to the admin the document of the open form is taken. |
+
+`onEdited` is called after every save through the endpoint, so in Live Preview a save of another document makes the page refresh twice, once through `onEdited` and once through Payload's `RefreshRouteOnSave`. Coalesce the two, for example with one `router.refresh()` per animation frame.
+
+A field the page shows without a text of its own, such as a select shown as a colour, a checkbox shown as a badge or a date formatted by the page, carries no marker. Mark its element so a click opens it in the admin:
+
+```tsx
+import { visualEditingField } from '@focus-reactive/payload-plugin-visual-editing/client'
+
+<time {...visualEditingField({ collection: 'posts', id: post.id }, 'publishedAt')}>{date}</time>
+<span {...visualEditingField({ global: 'header' }, 'navItems.1.style', { key: `navItems.${item.id}.style` })} />
+```
+
+Without React, `applyVisualEditingField(element, owner, path, options)` from `./dom` sets the same attributes. A field in a row passes `key`, the path with the row ids, so the admin finds the row once the rows moved. Such an element is never edited on the page, also when it holds text or an image.
+
 ### What can be edited on the page
 
 - `text`, `textarea` and `email` fields, also in arrays, groups, tabs and blocks. A line break in a `text` or `email` field is saved as a space, also a line or paragraph separator and the soft break a word processor puts into pasted text. The marker of a `textarea` says that the field holds several lines; a marker without it, also one written by an earlier version, is edited as one line.
 - Text that is the only text of its element. It may sit next to other elements, such as an icon or a tag with a field of its own: the text is edited on its own, the caret and a selection stay in it, and the elements beside it stay as they are, each field in its own edit. Typing over a selection that reaches beyond the text, and deleting a word or a line with Option, Ctrl or Cmd and Backspace or Delete, change the text up to its edge and no further. A deletion inside the text is the browser's own; one that reaches the edge of the text is made by the plugin, and undo does not bring it back; an undo of an earlier edit of the browser after such a deletion may land in the wrong place of the text. Text rendered next to other text in the same element opens the field in the admin; wrap the text in its own element to edit it in place.
 - An `upload` field of one collection that holds one document, also in arrays, groups, tabs and blocks, where the page marks its image: an `<img>` or a `<picture>` that carries `withVisualEditingPath(value)`, an element that carries it around exactly one `<img>` and no marked text, or an `<img>` whose `alt` is the description of the media read through the field (see [What gets a marker](#what-gets-a-marker)). The field must hold a document already. An image in an array row or a block is addressed by the id of its row: the `_meta` of the upload carries that key (`data-ve-key` on the element) only with `instantPreview` on, which `inlineEditing` needs anyway.
 - A `richText` field, also in arrays, groups, tabs and blocks of the document, where the page marks its wrapper with `withVisualEditingPath(value)` or `richTextAttributes(value)`. Paragraphs, headings, quotes, lists, links, line breaks and text with its formats are edited; every other node is kept as it is, or deleted as a whole.
-- In Live Preview, only fields of the document whose form is open. Text or an image of another document, such as a header or a related page, opens that document as before.
+- In Live Preview, the fields of the document whose form is open, and the fields of other documents the page shows, such as a header or a related page, as [Fields of other documents](#fields-of-other-documents) describes.
 
 The new image is shown by its `url`, resolved against the origin of `payloadApi`. The page sets `src`, removes `srcset` and `sizes` from the `<img>` and points every `<source>` of a `<picture>` around it at the same file, so the browser cannot keep an old variant; when the `<img>` has `width` and `height` attributes, `height` follows the proportions of the new file. The variants of the site and the `alt` of the new document come with the next render of the page from the server: after a save in Live Preview where the site reloads on it, or on a reload.
 
@@ -856,7 +892,8 @@ mountVisualEditing({
 | `toggle` | `true` | Shows the Off / Hover / Always toggle. |
 | `accentColor`, `accentTextColor` | violet, white | Colour of the frames, the **Edit** badge and the toggle's "on" dot, and of the badge text. Same as on `VisualEditing.Provider`. |
 | `onSave` | none | Called after the admin saves the document, autosave included. |
-| `onEdited` | none | Called after an edit made on the page in a tab of its own was saved, see [Where an edit is saved](#where-an-edit-is-saved). |
+| `onEdited` | none | Called after an edit saved through the endpoint: in a tab of its own, and in Live Preview for a field of another document, see [Where an edit is saved](#where-an-edit-is-saved). |
+| `otherDocuments`, `documentBadge`, `documentLabel`, `document` | as for `VisualEditing.Provider` | See [Fields of other documents](#fields-of-other-documents). |
 | `richTextEditor` | none | `() => import('@focus-reactive/payload-plugin-visual-editing/rich-text')`. With it and `inlineEditing`, rich text is edited on the page, see [Editing on the page](#editing-on-the-page). |
 | `buildImageUrl` | the URL of the media in the Payload API | `(media, size?) => string \| undefined`. The address a replaced image is shown at on the page, and the address of each thumbnail in the list of media the **Replace image** button opens, for a site that serves its images through its own path or image optimizer, such as `` (media, size) => `/images/${media.filename}?width=${size?.width ?? 1080}` ``. `media` holds the `url`, `width` and `height` of the picked media, and its `id`, `filename` and `alt` when the admin or the API gave them. For a thumbnail, `url` is the thumbnail of the media (its `thumbnailURL`, or its own `url` when it has none) and `size` is `{ width: 320 }`, the width in pixels a thumbnail is wanted at; for the image on the page, `size` is `undefined`. Without it, or when it returns `undefined`, the page shows the `url` of the media, resolved against the origin of `payloadApi`. A site whose media the browser cannot load from the origin of `payloadApi`, such as an admin behind a login, passes it so the thumbnails load too. |
 | `payloadApi` | `<adminOrigin>/api` when `adminOrigin` is set | URL of the Payload REST API, where the page asks the `unsaved-rich-text` endpoint for unsaved rich text. Set it when `routes.api` of your Payload config is not `/api` or the API is served from another origin than the admin; an empty string keeps the page from asking. The endpoint is read with a grant, without cookies, so it answers a page on any origin, also its CORS preflight, without `cors` in the Payload config. |
@@ -979,7 +1016,7 @@ A `beforeChange` hook removes intact markers from every write. It cannot recogni
 | `adminBasePath` | `string` | `/admin` | Admin base path. Reads from below it are not marked; the bridge uses it to recognise the open document. A slash at its end is ignored. |
 | `enrichment` | `'auto' \| 'explicit'` | `'auto'` | See [Enrichment modes](#enrichment-modes). |
 | `instantPreview` | `boolean` | `false` | See [Instant preview](#instant-preview). |
-| `inlineEditing` | `boolean` | `false` | Adds the receivers of edits, of media picks and of rich text edits to the admin and the `field-edit`, `media-options` and `rich-text-value` endpoints, see [Editing on the page](#editing-on-the-page). Needs `instantPreview`. |
+| `inlineEditing` | `boolean` | `false` | Adds the receivers of edits, of media picks and of rich text edits to the admin and the `field-edit`, `media-options`, `rich-text-value` and `documents` endpoints, see [Editing on the page](#editing-on-the-page). Needs `instantPreview`. |
 | `renderHtml` | `({ value, field, locale, req }) => string \| Promise<string>` | none | Renders unsaved rich text to HTML for a page without React, see [Pages without React](#unsaved-rich-text-on-a-page-without-react). |
 | `readWholeDocument` | `boolean` | `false` | The `unsaved-rich-text` endpoint reads every field of the document instead of the top-level field that holds the rich text. For `afterRead` hooks that need other fields, see [Upgrading from 1.2.0](#upgrading-from-120). |
 | `imageDescriptionField` | `string` | `'alt'` | The `text` or `textarea` field of a media document that describes its image; a field of another type describes nothing. Read through an `upload` field, it carries the marker of that field, so an `<img>` rendered with that `alt` is found as the image of the field. An image replaced on the page shows the picked media's value of this field in its `alt`. |
@@ -1006,10 +1043,11 @@ A `beforeChange` hook removes intact markers from every write. It cannot recogni
 | `adminOrigin` | the page's origin | Origin of the admin window, with its scheme: `https://cms.example.com`. A value that is no `http` or `https` URL is ignored: the page then talks to its own origin and asks no `payloadApi`. |
 | `instantPreview` | `true` | See [Instant preview](#instant-preview). `false` keeps the page from listening to the admin. |
 | `inlineEditing` | `false` | Turns on editing on the page in the **Hover** and **Always** modes, see [Editing on the page](#editing-on-the-page). |
-| `onEdited` | none | Called after an edit made on the page in a tab of its own was saved, see [Where an edit is saved](#where-an-edit-is-saved). The latest function passed is the one called. |
+| `onEdited` | none | Called after an edit saved through the endpoint: in a tab of its own, and in Live Preview for a field of another document, see [Where an edit is saved](#where-an-edit-is-saved). The latest function passed is the one called. |
 | `richTextEditor` | none | `() => import('@focus-reactive/payload-plugin-visual-editing/rich-text')`. With it and `inlineEditing`, rich text is edited on the page. The latest function passed is the one called. |
 | `buildImageUrl` | the URL of the media in the Payload API | `(media, size?) => string \| undefined`. The address a replaced image is shown at on the page, and the address of each thumbnail in the list of media the **Replace image** button opens, for a site that serves its images through its own path or image optimizer, such as `` (media, size) => `/images/${media.filename}?width=${size?.width ?? 1080}` ``. `media` holds the `url`, `width` and `height` of the picked media, and its `id`, `filename` and `alt` when the admin or the API gave them. For a thumbnail, `url` is the thumbnail of the media (its `thumbnailURL`, or its own `url` when it has none) and `size` is `{ width: 320 }`, the width in pixels a thumbnail is wanted at; for the image on the page, `size` is `undefined`. Without it, or when it returns `undefined`, the page shows the `url` of the media, resolved against the origin of `payloadApi`. A site whose media the browser cannot load from the origin of `payloadApi`, such as an admin behind a login, passes it so the thumbnails load too. The latest function passed is the one called. |
-| `buildAdminEditUrl` | built in | Builds the link used when the page was not opened from the admin. A link without an origin opens on `adminOrigin`. |
+| `otherDocuments`, `documentBadge`, `documentLabel`, `document` | `'inline'`, `'others'`, label and title, none | See [Fields of other documents](#fields-of-other-documents). |
+| `buildAdminEditUrl` | built in | Builds the link used when the page was not opened from the admin. A link without an origin opens on `adminOrigin`. It is given the `key` of a field in a row as well; the built-in one passes it to the admin as `veKey`. |
 | `payloadApi` | `<adminOrigin>/api` when `adminOrigin` is set | URL of the Payload REST API, such as `https://cms.example.com/api`. With `renderValue` on `LiveRichText`, unsaved rich text is checked through the `unsaved-rich-text` endpoint instead of the action. With `inlineEditing`, a page in a tab of its own saves edits there; without the option it uses `/api` of the page's own origin. |
 
 ## Reads with every locale
@@ -1017,6 +1055,15 @@ A `beforeChange` hook removes intact markers from every write. It cannot recogni
 A draft read with `locale: 'all'` returns localized values keyed by locale (`title: { en, de }`). Each value is marked with the path of its field and its locale, so a click on the German title opens `title` in German when it opens a new admin tab. The `_meta` of a localized rich text, upload or relationship sits on the value of each locale: `withVisualEditingPath(page.content.en)`. Instant preview does not touch these values.
 
 When the clicked document is already open in the admin, the bridge focuses the field in the locale the admin is showing. It does not switch the admin locale.
+
+## Upgrading from 1.7.1
+
+No config change is needed. What changes with `inlineEditing` on:
+
+- **In Live Preview a field of another document is edited on the page**, such as the header, the footer or a related document, and saved at once as a draft of that document, which is published on its own. Pass `otherDocuments: 'admin'` to keep opening such a field in the admin.
+- **The Edit badge names the document** of a target that is not the document of the open form. Pass `documentBadge: 'none'` to keep the badge as it was.
+- **`onEdited` is called in Live Preview too**, after a save of another document, and Payload refreshes the preview after it as well. Coalesce the two refreshes.
+- **A link to a field of a row** carries `veKey` beside `veFocus`, and a custom `buildAdminEditUrl` is given the `key`.
 
 ## Upgrading from 1.4.0
 
