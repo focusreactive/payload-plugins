@@ -1,205 +1,162 @@
 import type { VeRichTextFormats } from "../../../shared/richText/formats.js";
-import type { ShownFormats, ToolbarAction } from "./pageEditor.js";
+import type { BlockType, ShownLink, TextFormat } from "./formatting.js";
+import type { IconName } from "./icons.js";
+import type { EditorSelection } from "./pageEditor.js";
 
-import {
-  BOLD_FORMAT,
-  BULLET_LIST,
-  ITALIC_FORMAT,
-  NUMBERED_LIST,
-  UNDERLINE_FORMAT,
-} from "../../../shared/richText/formats.js";
 import { isAllowedLinkUrl, linkUrlOf } from "../../../shared/richText/linkUrls.js";
 import { DATA_VE_LAYER_ATTR } from "../../overlay/constants.js";
 import { zoomOf } from "../../overlay/zoom.js";
 import { DATA_VE_TOGGLE_ATTR } from "../../toggle.js";
+import { blockTypesOf, PARAGRAPH, textFormatsOf } from "./formatting.js";
+import { ICONS } from "./icons.js";
+import { TOOLBAR_STYLE } from "./toolbarStyle.js";
 
 export type ToolbarEvents = {
-  onToggle(action: ToolbarAction): void;
-  onLink(url: string | null): void;
-  onLinkClosed(): void;
+  onFormat(format: TextFormat): void;
+  onBlockType(type: BlockType): void;
+  onLink(link: ShownLink | null): void;
+  onPopoverClosed(): void;
+};
+
+export type ToolbarAnchors = {
+  selection(): DOMRect | null;
+  link(): DOMRect | null;
 };
 
 export interface Toolbar {
   readonly host: HTMLElement;
-  readonly hasControls: boolean;
-  show(formats: ShownFormats, edited: DOMRect): void;
-  follow(edited: DOMRect): void;
-  hide(): void;
+  show(selection: EditorSelection): void;
+  follow(): void;
+  holdWhileSelecting(): void;
+  release(): void;
   editLink(): void;
   isEditingLink(): boolean;
+  closePopover(): boolean;
   remove(): void;
 }
 
 export const DATA_VE_RICH_TEXT_TOOLBAR_ATTR = "data-ve-rich-text-toolbar";
 
+export const ACTION_ATTR = "data-action";
+export const BLOCK_TYPE_ATTR = "data-block-type";
 export const LINK_ACTION = "link";
+export const BLOCK_TYPE_ACTION = "block-type";
+export const EDIT_LINK_ACTION = "edit-link";
+export const REMOVE_LINK_ACTION = "remove-link";
+export const SAVE_LINK_ACTION = "save-link";
 
-const ACTION_ATTR = "data-action";
+export const BLOCK_LABELS: Readonly<Record<BlockType, string>> = {
+  bullet: "Unordered List",
+  check: "Check List",
+  h1: "Heading 1",
+  h2: "Heading 2",
+  h3: "Heading 3",
+  h4: "Heading 4",
+  h5: "Heading 5",
+  h6: "Heading 6",
+  number: "Ordered List",
+  paragraph: "Normal Text",
+  quote: "Blockquote",
+};
+
+export const FORMAT_LABELS: Readonly<Record<TextFormat, string>> = {
+  bold: "Bold",
+  code: "Inline code",
+  italic: "Italic",
+  strikethrough: "Strikethrough",
+  subscript: "Subscript",
+  superscript: "Superscript",
+  underline: "Underline",
+};
+
 const PRESSED_ATTR = "aria-pressed";
+const CHECKED_ATTR = "aria-checked";
+const EXPANDED_ATTR = "aria-expanded";
 const INVALID_ATTR = "aria-invalid";
+const BELOW_ATTR = "data-below";
+const CARET_LEFT_PROPERTY = "--ve-caret-left";
 const APPLY_KEY = "Enter";
 const CLOSE_KEY = "Escape";
-const GAP_PX = 8;
+const NEXT_KEY = "ArrowDown";
+const PREVIOUS_KEY = "ArrowUp";
+const FIRST_KEY = "Home";
+const LAST_KEY = "End";
+const TAB_KEY = "Tab";
+const GAP_PX = 10;
 const VIEWPORT_MARGIN_PX = 8;
+const CARET_MARGIN_PX = 12;
+const MENU_GAP_PX = 5;
 const LINK_PROBLEM_ID = "ve-link-problem";
 const LINK_PROBLEM =
   "Use an address that starts with http:, https:, mailto: or tel:, or a relative one.";
-const HIDDEN_DISPLAY = "none";
-const SHOWN_DISPLAY = "block";
+const ADDRESS_OF_A_DOCUMENT = "Link to a document";
 const OUT_OF_VIEW = "hidden";
-const TOGGLES: readonly ToolbarAction[] = [
-  "bold",
-  "italic",
-  "underline",
-  "h2",
-  "h3",
-  "bullet",
-  "number",
-];
+const IN_CAPTURE_PHASE = true;
+const KEYBOARD_CLICK = 0;
 
-const TEMPLATE = `
-<style>
-  :host {
-    all: initial;
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 2147483647;
-    box-sizing: border-box;
-    max-width: calc(100vw - ${2 * VIEWPORT_MARGIN_PX}px);
-    --ve-surface: #ffffff;
-    --ve-border: rgba(0, 0, 0, 0.12);
-    --ve-track: rgba(0, 0, 0, 0.06);
-    --ve-text: #141414;
-    --ve-on: var(--ve-accent, #7c3aed);
-    --ve-on-text: var(--ve-accent-text, #ffffff);
-    --ve-danger: #b91c1c;
-  }
-  @media (prefers-color-scheme: dark) {
-    :host {
-      --ve-surface: #222222;
-      --ve-border: rgba(255, 255, 255, 0.14);
-      --ve-track: rgba(255, 255, 255, 0.1);
-      --ve-text: #f5f5f5;
-      --ve-danger: #f87171;
-    }
-  }
-  [role="toolbar"] {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    box-sizing: border-box;
-    max-width: 100%;
-    padding: 4px;
-    background: var(--ve-surface);
-    border: 1px solid var(--ve-border);
-    border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04), 0 8px 24px -6px rgba(0, 0, 0, 0.2);
-    color: var(--ve-text);
-    font: 500 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    white-space: nowrap;
-  }
-  [role="group"] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 2px;
-  }
-  button {
-    appearance: none;
-    min-width: 28px;
-    height: 28px;
-    margin: 0;
-    padding: 0 7px;
-    background: transparent;
-    border: 0;
-    border-radius: 5px;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-  }
-  button:hover {
-    background: var(--ve-track);
-  }
-  button[${PRESSED_ATTR}="true"] {
-    background: var(--ve-on);
-    color: var(--ve-on-text);
-  }
-  button:focus-visible, input:focus-visible {
-    outline: 2px solid var(--ve-on);
-    outline-offset: 1px;
-  }
-  [${ACTION_ATTR}="bold"] { font-weight: 700; }
-  [${ACTION_ATTR}="italic"] { font-style: italic; }
-  [${ACTION_ATTR}="underline"] { text-decoration: underline; }
-  input {
-    box-sizing: border-box;
-    width: 0;
-    min-width: 100%;
-    flex: none;
-    height: 28px;
-    margin: 0;
-    padding: 0 8px;
-    background: var(--ve-surface);
-    border: 1px solid var(--ve-border);
-    border-radius: 5px;
-    color: inherit;
-    font: inherit;
-  }
-  input[${INVALID_ATTR}="true"] {
-    border-color: var(--ve-danger);
-  }
-  [role="alert"] {
-    width: 0;
-    min-width: 100%;
-    margin: 0;
-    padding: 0 4px 2px;
-    box-sizing: border-box;
-    color: var(--ve-danger);
-    font-weight: 500;
-    line-height: 1.3;
-    white-space: normal;
-  }
-  [hidden] {
-    display: none;
-  }
-</style>
-<div role="toolbar" aria-label="Text formatting">
-  <div role="group">
-    <button type="button" ${ACTION_ATTR}="bold" ${PRESSED_ATTR}="false" aria-label="Bold" title="Bold">B</button>
-    <button type="button" ${ACTION_ATTR}="italic" ${PRESSED_ATTR}="false" aria-label="Italic" title="Italic">I</button>
-    <button type="button" ${ACTION_ATTR}="underline" ${PRESSED_ATTR}="false" aria-label="Underline" title="Underline">U</button>
-    <button type="button" ${ACTION_ATTR}="${LINK_ACTION}" ${PRESSED_ATTR}="false" aria-label="Link" title="Link">Link</button>
-    <button type="button" ${ACTION_ATTR}="h2" ${PRESSED_ATTR}="false" aria-label="Heading 2" title="Heading 2">H2</button>
-    <button type="button" ${ACTION_ATTR}="h3" ${PRESSED_ATTR}="false" aria-label="Heading 3" title="Heading 3">H3</button>
-    <button type="button" ${ACTION_ATTR}="bullet" ${PRESSED_ATTR}="false" aria-label="Bullet list" title="Bullet list">&bull; List</button>
-    <button type="button" ${ACTION_ATTR}="number" ${PRESSED_ATTR}="false" aria-label="Numbered list" title="Numbered list">1. List</button>
+const iconOf = (name: IconName): string => ICONS[name];
+
+const formatButtonOf = (format: TextFormat): string =>
+  `<button type="button" class="button" ${ACTION_ATTR}="${format}" ${PRESSED_ATTR}="false" aria-label="${FORMAT_LABELS[format]}" title="${FORMAT_LABELS[format]}">${iconOf(format)}</button>`;
+
+const blockItemOf = (type: BlockType): string =>
+  `<button type="button" role="menuitemradio" class="dropdown-item" ${BLOCK_TYPE_ATTR}="${type}" ${CHECKED_ATTR}="false" tabindex="-1">${iconOf(type)}<span class="text">${BLOCK_LABELS[type]}</span></button>`;
+
+const blockGroupOf = (types: readonly BlockType[]): string =>
+  types.length === 0
+    ? ""
+    : `<div class="group" data-group="text">
+  <button type="button" class="dropdown" ${ACTION_ATTR}="${BLOCK_TYPE_ACTION}" aria-haspopup="menu" ${EXPANDED_ATTR}="false" aria-label="Block type" title="Turn the whole block into another type">
+    <span class="dropdown-icon">${iconOf(PARAGRAPH)}</span><span class="dropdown-label">${BLOCK_LABELS.paragraph}</span><i class="dropdown-caret"></i>
+  </button>
+  <div class="dropdown-items" role="menu" aria-label="Turn the whole block into" hidden>${types.map(blockItemOf).join("")}</div>
+</div>`;
+
+const formatGroupOf = (formats: readonly TextFormat[]): string =>
+  formats.length === 0
+    ? ""
+    : `<div class="group" data-group="format">${formats.map(formatButtonOf).join("")}</div>`;
+
+const linkGroupOf = (hasLinks: boolean): string =>
+  hasLinks
+    ? `<div class="group" data-group="features"><button type="button" class="button" ${ACTION_ATTR}="${LINK_ACTION}" ${PRESSED_ATTR}="false" aria-label="Link" title="Link">${iconOf("link")}</button></div>`
+    : "";
+
+const LINK_EDITOR = `<div class="link-editor" hidden>
+  <div class="link-preview">
+    <span class="new-tab" title="Opens in a new tab" hidden>${iconOf("newTab")}</span>
+    <a class="address" target="_blank" rel="noopener noreferrer"></a>
+    <button type="button" class="button" ${ACTION_ATTR}="${EDIT_LINK_ACTION}" aria-label="Edit link" title="Edit link">${iconOf("edit")}</button>
+    <button type="button" class="button" ${ACTION_ATTR}="${REMOVE_LINK_ACTION}" aria-label="Remove link" title="Remove link">${iconOf("remove")}</button>
   </div>
-  <input type="text" inputmode="url" aria-label="Link address" aria-describedby="${LINK_PROBLEM_ID}" placeholder="https://" hidden>
-  <p role="alert" id="${LINK_PROBLEM_ID}" hidden></p>
+  <form class="link-form" novalidate hidden>
+    <input type="text" inputmode="url" aria-label="Link address" aria-describedby="${LINK_PROBLEM_ID}" placeholder="https://">
+    <label class="choice"><input type="checkbox"> Open in new tab</label>
+    <button type="submit" class="save" ${ACTION_ATTR}="${SAVE_LINK_ACTION}">Save</button>
+    <p role="alert" id="${LINK_PROBLEM_ID}" hidden></p>
+  </form>
+</div>`;
+
+const templateOf = (formats: VeRichTextFormats): string => {
+  const groups = [
+    blockGroupOf(blockTypesOf(formats)),
+    formatGroupOf(textFormatsOf(formats)),
+    linkGroupOf(formats.hasLinks),
+  ].filter((group) => group !== "");
+  return `<style>${TOOLBAR_STYLE}</style>
+<div class="inline-toolbar" role="toolbar" aria-label="Text formatting" hidden>
+  <div class="caret"></div>
+  ${groups.join('<div class="divider"></div>')}
 </div>
-`;
-
-const allowedActionsOf = (formats: VeRichTextFormats): Record<string, boolean> => ({
-  bold: (formats.textFormats & BOLD_FORMAT) !== 0,
-  bullet: formats.lists.includes(BULLET_LIST),
-  h2: formats.headings.includes("h2"),
-  h3: formats.headings.includes("h3"),
-  italic: (formats.textFormats & ITALIC_FORMAT) !== 0,
-  [LINK_ACTION]: formats.hasLinks,
-  number: formats.lists.includes(NUMBERED_LIST),
-  underline: (formats.textFormats & UNDERLINE_FORMAT) !== 0,
-});
-
-const actionSelector = (action: string) => `[${ACTION_ATTR}="${action}"]`;
-
-const isToggle = (action: string | null): action is ToolbarAction =>
-  (TOGGLES as readonly string[]).includes(action ?? "");
+${formats.hasLinks ? LINK_EDITOR : ""}`;
+};
 
 const within = (value: number, min: number, max: number): number =>
   Math.max(min, Math.min(value, max));
 
 type Position = { left: number; top: number };
+
+type Placed = Position & { isBelow: boolean };
 
 const covers = ({ left, top }: Position, { height, width }: DOMRect, toggle: DOMRect): boolean =>
   left < toggle.right &&
@@ -210,67 +167,184 @@ const covers = ({ left, top }: Position, { height, width }: DOMRect, toggle: DOM
 const toggleRectIn = (doc: Document): DOMRect | null =>
   doc.querySelector(`[${DATA_VE_TOGGLE_ATTR}]`)?.getBoundingClientRect() ?? null;
 
-const positionOf = (host: HTMLElement, edited: DOMRect, win: Window): Position => {
-  const size = host.getBoundingClientRect();
-  const leftWithin = (left: number) =>
-    within(left, VIEWPORT_MARGIN_PX, win.innerWidth - size.width - VIEWPORT_MARGIN_PX);
-  const topWithin = (top: number) =>
-    within(top, VIEWPORT_MARGIN_PX, win.innerHeight - size.height - VIEWPORT_MARGIN_PX);
-  const topAbove = edited.top - size.height - GAP_PX;
+const leftWithin = (left: number, size: DOMRect, win: Window): number =>
+  within(left, VIEWPORT_MARGIN_PX, win.innerWidth - size.width - VIEWPORT_MARGIN_PX);
+
+const topWithin = (top: number, size: DOMRect, win: Window): number =>
+  within(top, VIEWPORT_MARGIN_PX, win.innerHeight - size.height - VIEWPORT_MARGIN_PX);
+
+const placeOver = (size: DOMRect, target: DOMRect, win: Window): Placed => {
+  const topAbove = target.top - size.height - GAP_PX;
   const isBelow =
     topAbove < VIEWPORT_MARGIN_PX &&
-    edited.bottom + GAP_PX + size.height <= win.innerHeight - VIEWPORT_MARGIN_PX;
+    target.bottom + GAP_PX + size.height <= win.innerHeight - VIEWPORT_MARGIN_PX;
   const placed = {
-    left: leftWithin(edited.left),
-    top: topWithin(isBelow ? edited.bottom + GAP_PX : topAbove),
+    left: leftWithin(target.left + target.width / 2 - size.width / 2, size, win),
+    top: topWithin(isBelow ? target.bottom + GAP_PX : topAbove, size, win),
   };
   const toggle = toggleRectIn(win.document);
-  if (!toggle || !covers(placed, size, toggle)) return placed;
-  const beside = { ...placed, left: leftWithin(toggle.left - size.width - GAP_PX) };
-  if (!covers(beside, size, toggle)) return beside;
-  const edge = isBelow ? edited.bottom : edited.top;
-  return { ...placed, top: topWithin(Math.max(edge, toggle.bottom) + GAP_PX) };
+  if (!toggle || !covers(placed, size, toggle)) return { ...placed, isBelow };
+  const beside = { ...placed, left: leftWithin(toggle.left - size.width - GAP_PX, size, win) };
+  if (!covers(beside, size, toggle)) return { ...beside, isBelow };
+  const edge = isBelow ? target.bottom : target.top;
+  return { ...placed, isBelow, top: topWithin(Math.max(edge, toggle.bottom) + GAP_PX, size, win) };
 };
 
-const isInView = (edited: DOMRect, win: Window): boolean =>
-  edited.bottom > 0 && edited.top < win.innerHeight;
+const placeUnder = (
+  size: DOMRect,
+  target: DOMRect,
+  toolbar: (Placed & { height: number }) | null,
+  win: Window
+): Position => {
+  const below = toolbar?.isBelow ? toolbar.top + toolbar.height + GAP_PX : target.bottom + GAP_PX;
+  const above = (toolbar && !toolbar.isBelow ? toolbar.top : target.top) - GAP_PX - size.height;
+  const fitsBelow = below + size.height <= win.innerHeight - VIEWPORT_MARGIN_PX;
+  return {
+    left: leftWithin(target.left, size, win),
+    top: topWithin(fitsBelow || above < VIEWPORT_MARGIN_PX ? below : above, size, win),
+  };
+};
+
+const isInView = (target: DOMRect, win: Window): boolean =>
+  target.bottom > 0 && target.top < win.innerHeight;
+
+const keepSelectionOfThePage = (event: Event): void => {
+  if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+};
+
+const actionOf = (event: Event): string | null => {
+  const button = event.target instanceof Element ? event.target.closest("button") : null;
+  return button?.getAttribute(ACTION_ATTR) ?? null;
+};
 
 export function createToolbar(
   doc: Document,
   formats: VeRichTextFormats,
+  anchors: ToolbarAnchors,
   events: ToolbarEvents
 ): Toolbar {
+  const win = doc.defaultView ?? window;
   const host = doc.createElement("div");
   host.setAttribute(DATA_VE_RICH_TEXT_TOOLBAR_ATTR, "");
   host.setAttribute(DATA_VE_LAYER_ATTR, "toolbar");
-  host.style.display = HIDDEN_DISPLAY;
   const shadow = host.attachShadow({ mode: "open" });
-  shadow.innerHTML = TEMPLATE;
+  shadow.innerHTML = templateOf(formats);
   doc.body.append(host);
 
-  const allowedActions = allowedActionsOf(formats);
-  for (const button of shadow.querySelectorAll("button")) {
-    button.hidden = allowedActions[button.getAttribute(ACTION_ATTR) ?? ""] !== true;
-  }
-  const hasControls = Object.values(allowedActions).includes(true);
-  const linkInput = shadow.querySelector("input");
+  const textFormats = textFormatsOf(formats);
+  const hasControls =
+    blockTypesOf(formats).length > 0 || textFormats.length > 0 || formats.hasLinks;
+  const inline = shadow.querySelector<HTMLElement>(".inline-toolbar") as HTMLElement;
+  const dropdown = shadow.querySelector<HTMLButtonElement>(".dropdown");
+  const menu = shadow.querySelector<HTMLElement>(".dropdown-items");
+  const linkEditor = shadow.querySelector<HTMLElement>(".link-editor");
+  const linkPreview = shadow.querySelector<HTMLElement>(".link-preview");
+  const linkAddress = shadow.querySelector<HTMLAnchorElement>(".address");
+  const newTabSign = shadow.querySelector<HTMLElement>(".new-tab");
+  const linkForm = shadow.querySelector<HTMLFormElement>(".link-form");
+  const linkInput = shadow.querySelector<HTMLInputElement>('input[type="text"]');
+  const newTabChoice = shadow.querySelector<HTMLInputElement>('input[type="checkbox"]');
   const linkProblem = shadow.querySelector<HTMLElement>(`#${LINK_PROBLEM_ID}`);
-  let shownLink: string | null = null;
-  let placedAt: DOMRect | null = null;
 
-  const isEditingLink = () => linkInput !== null && !linkInput.hidden;
+  let shown: EditorSelection | null = null;
+  let isHeld = false;
 
-  const place = (selection: DOMRect) => {
-    placedAt = selection;
-    const win = doc.defaultView ?? window;
-    host.style.visibility = isInView(selection, win) || isEditingLink() ? "" : OUT_OF_VIEW;
-    const { left, top } = positionOf(host, selection, win);
+  const isMenuOpen = () => menu !== null && !menu.hidden;
+  const isEditingLink = () => linkForm !== null && !linkForm.hidden;
+  const hasFocus = () => shadow.activeElement !== null;
+
+  const moveTo = (panel: HTMLElement, { left, top }: Position) => {
     const zoom = zoomOf(host);
-    host.style.transform = `translate(${left / zoom}px, ${top / zoom}px)`;
+    panel.style.transform = `translate(${left / zoom}px, ${top / zoom}px)`;
   };
 
-  const placeAgain = () => {
-    if (placedAt) place(placedAt);
+  const placeMenu = () => {
+    if (!menu || !dropdown || menu.hidden) return;
+    const button = dropdown.getBoundingClientRect();
+    const size = menu.getBoundingClientRect();
+    const fitsBelow = button.bottom + MENU_GAP_PX + size.height <= win.innerHeight;
+    menu.toggleAttribute(BELOW_ATTR, fitsBelow);
+  };
+
+  const placeInline = (target: DOMRect | null): (Placed & { height: number }) | null => {
+    if (inline.hidden || !target) return null;
+    const size = inline.getBoundingClientRect();
+    const placed = placeOver(size, target, win);
+    moveTo(inline, placed);
+    inline.toggleAttribute(BELOW_ATTR, placed.isBelow);
+    const zoom = zoomOf(host);
+    const caretLeft = within(
+      target.left + target.width / 2 - placed.left,
+      CARET_MARGIN_PX,
+      size.width - CARET_MARGIN_PX
+    );
+    inline.style.setProperty(CARET_LEFT_PROPERTY, `${caretLeft / zoom}px`);
+    inline.style.visibility = isInView(target, win) ? "" : OUT_OF_VIEW;
+    placeMenu();
+    return { ...placed, height: size.height };
+  };
+
+  const placeLinkEditor = (
+    target: DOMRect | null,
+    toolbar: (Placed & { height: number }) | null
+  ) => {
+    if (!linkEditor || linkEditor.hidden || !target) return;
+    const size = linkEditor.getBoundingClientRect();
+    moveTo(linkEditor, placeUnder(size, target, toolbar, win));
+    linkEditor.style.visibility = isInView(target, win) || isEditingLink() ? "" : OUT_OF_VIEW;
+  };
+
+  const place = () => {
+    const selection = anchors.selection();
+    const toolbar = placeInline(selection);
+    placeLinkEditor(anchors.link() ?? selection, toolbar);
+  };
+
+  const press = (action: string, isPressed: boolean) => {
+    shadow
+      .querySelector(`[${ACTION_ATTR}="${action}"]`)
+      ?.setAttribute(PRESSED_ATTR, String(isPressed));
+  };
+
+  const showBlockType = (type: BlockType | null) => {
+    if (!dropdown || !menu) return;
+    const icon = dropdown.querySelector(".dropdown-icon");
+    const label = dropdown.querySelector(".dropdown-label");
+    if (icon) icon.innerHTML = iconOf(type ?? PARAGRAPH);
+    if (label) {
+      label.textContent = type === null ? "" : BLOCK_LABELS[type];
+      label.toggleAttribute("hidden", type === null);
+    }
+    for (const item of menu.querySelectorAll(`[${BLOCK_TYPE_ATTR}]`)) {
+      item.setAttribute(CHECKED_ATTR, String(item.getAttribute(BLOCK_TYPE_ATTR) === type));
+    }
+  };
+
+  const menuItems = (): HTMLElement[] =>
+    menu ? [...menu.querySelectorAll<HTMLElement>(`[${BLOCK_TYPE_ATTR}]`)] : [];
+
+  const focusItem = (item: HTMLElement | undefined) => {
+    for (const other of menuItems()) other.tabIndex = other === item ? 0 : -1;
+    item?.focus();
+  };
+
+  const openMenu = (isFromKeyboard: boolean) => {
+    if (!menu || !dropdown) return;
+    menu.hidden = false;
+    dropdown.setAttribute(EXPANDED_ATTR, "true");
+    placeMenu();
+    if (isFromKeyboard) {
+      const checked = menuItems().find((item) => item.getAttribute(CHECKED_ATTR) === "true");
+      focusItem(checked ?? menuItems()[0]);
+    }
+  };
+
+  const closeMenu = () => {
+    if (!menu || !dropdown || menu.hidden) return;
+    const wasFocused = menu.contains(shadow.activeElement);
+    menu.hidden = true;
+    dropdown.setAttribute(EXPANDED_ATTR, "false");
+    if (wasFocused) dropdown.focus();
   };
 
   const sayLinkProblem = (problem: string | null) => {
@@ -280,25 +354,38 @@ export function createToolbar(
       linkProblem.textContent = problem ?? "";
       linkProblem.hidden = problem === null;
     }
-    placeAgain();
+    place();
   };
 
-  const press = (action: string, isPressed: boolean) => {
-    shadow.querySelector(actionSelector(action))?.setAttribute(PRESSED_ATTR, String(isPressed));
+  const showLinkPreview = (link: ShownLink | null) => {
+    if (!linkEditor || !linkPreview || !linkAddress || isEditingLink()) return;
+    linkEditor.hidden = link === null;
+    linkPreview.hidden = link === null;
+    if (!link) return;
+    linkAddress.textContent = link.url === "" ? ADDRESS_OF_A_DOCUMENT : link.url;
+    if (isAllowedLinkUrl(link.url)) linkAddress.setAttribute("href", link.url);
+    else linkAddress.removeAttribute("href");
+    if (newTabSign) newTabSign.hidden = !link.newTab;
   };
 
   const closeLink = () => {
-    if (!linkInput || linkInput.hidden) return;
-    linkInput.hidden = true;
+    if (!linkForm || linkForm.hidden) return;
+    linkForm.hidden = true;
     sayLinkProblem(null);
-    events.onLinkClosed();
+    if (linkEditor) linkEditor.hidden = true;
+    events.onPopoverClosed();
   };
 
   const editLink = () => {
-    if (!linkInput || !formats.hasLinks) return;
-    linkInput.hidden = false;
-    linkInput.value = shownLink ?? "";
-    placeAgain();
+    if (!linkEditor || !linkForm || !linkInput || !shown) return;
+    const link = shown.formats.link;
+    closeMenu();
+    linkEditor.hidden = false;
+    if (linkPreview) linkPreview.hidden = true;
+    linkForm.hidden = false;
+    linkInput.value = link?.url ?? "";
+    if (newTabChoice) newTabChoice.checked = link?.newTab ?? false;
+    place();
     linkInput.focus();
     linkInput.select();
   };
@@ -310,58 +397,131 @@ export function createToolbar(
       sayLinkProblem(LINK_PROBLEM);
       return;
     }
-    events.onLink(url === "" ? null : url);
+    events.onLink(url === "" ? null : { newTab: newTabChoice?.checked === true, url });
     closeLink();
   };
 
-  const runAction = (event: Event) => {
-    const button = event.target instanceof Element ? event.target.closest("button") : null;
-    const action = button?.getAttribute(ACTION_ATTR) ?? null;
-    if (isToggle(action)) events.onToggle(action);
-    else if (action === LINK_ACTION && isEditingLink()) closeLink();
-    else if (action === LINK_ACTION) editLink();
+  const chooseBlockType = (item: Element) => {
+    const type = item.getAttribute(BLOCK_TYPE_ATTR) as BlockType;
+    const wasFocused = hasFocus();
+    closeMenu();
+    events.onBlockType(type);
+    if (wasFocused) events.onPopoverClosed();
   };
 
-  const keepSelectionOfThePage = (event: Event) => {
-    if (event.target !== linkInput) event.preventDefault();
+  const runAction = (event: MouseEvent) => {
+    const item =
+      event.target instanceof Element ? event.target.closest(`[${BLOCK_TYPE_ATTR}]`) : null;
+    if (item) {
+      chooseBlockType(item);
+      return;
+    }
+    const action = actionOf(event);
+    if (action === BLOCK_TYPE_ACTION && isMenuOpen()) closeMenu();
+    else if (action === BLOCK_TYPE_ACTION) openMenu(event.detail === KEYBOARD_CLICK);
+    else if (action === LINK_ACTION && shown?.formats.link) events.onLink(null);
+    else if (action === LINK_ACTION || action === EDIT_LINK_ACTION) editLink();
+    else if (action === REMOVE_LINK_ACTION) events.onLink(null);
+    else if (action === SAVE_LINK_ACTION) applyLink();
+    else if (action && (textFormats as readonly string[]).includes(action)) {
+      events.onFormat(action as TextFormat);
+    }
   };
 
-  const handleLinkKey = (event: KeyboardEvent) => {
-    if (event.key !== APPLY_KEY && event.key !== CLOSE_KEY) return;
+  const moveInMenu = (event: KeyboardEvent) => {
+    const items = menuItems();
+    const at = items.indexOf(shadow.activeElement as HTMLElement);
+    const last = items.length - 1;
+    if (event.key === NEXT_KEY) focusItem(items[at >= last ? 0 : at + 1]);
+    else if (event.key === PREVIOUS_KEY) focusItem(items[at <= 0 ? last : at - 1]);
+    else if (event.key === FIRST_KEY) focusItem(items[0]);
+    else if (event.key === LAST_KEY) focusItem(items[last]);
+    else if (event.key === TAB_KEY) closeMenu();
+    else return;
     event.preventDefault();
-    event.stopPropagation();
-    if (event.key === APPLY_KEY) applyLink();
-    else closeLink();
   };
 
-  shadow.addEventListener("click", runAction);
+  const handleKey = (event: KeyboardEvent) => {
+    if (event.key === CLOSE_KEY) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (isMenuOpen()) closeMenu();
+      else if (isEditingLink()) closeLink();
+      else events.onPopoverClosed();
+      return;
+    }
+    if (isMenuOpen() && menu?.contains(shadow.activeElement)) {
+      moveInMenu(event);
+      return;
+    }
+    if (event.key === APPLY_KEY && event.target === linkInput) {
+      event.preventDefault();
+      event.stopPropagation();
+      applyLink();
+    }
+  };
+
+  const closeMenuOnPressElsewhere = (event: Event) => {
+    if (!isMenuOpen()) return;
+    const path = event.composedPath();
+    if (!path.includes(menu as HTMLElement) && !path.includes(dropdown as HTMLElement)) {
+      closeMenu();
+    }
+  };
+
+  shadow.addEventListener("click", runAction as EventListener);
   shadow.addEventListener("mousedown", keepSelectionOfThePage);
-  linkInput?.addEventListener("keydown", handleLinkKey);
+  shadow.addEventListener("keydown", handleKey as EventListener);
+  linkForm?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    applyLink();
+  });
   linkInput?.addEventListener("input", () => sayLinkProblem(null));
+  doc.addEventListener("pointerdown", closeMenuOnPressElsewhere, IN_CAPTURE_PHASE);
+
+  const show = (selection: EditorSelection) => {
+    shown = selection;
+    if (!hasControls) return;
+    const isShown = selection.hasText && !isHeld;
+    inline.hidden = !isShown;
+    if (!isShown) closeMenu();
+    for (const format of textFormats) press(format, selection.formats.textFormats[format]);
+    press(LINK_ACTION, selection.formats.link !== null);
+    showBlockType(selection.formats.block);
+    if (formats.hasLinks) showLinkPreview(selection.formats.link);
+    place();
+  };
 
   return {
-    editLink,
-    follow(selection) {
-      if (host.style.display === SHOWN_DISPLAY) place(selection);
+    closePopover() {
+      if (isMenuOpen()) {
+        closeMenu();
+        return true;
+      }
+      if (isEditingLink()) {
+        closeLink();
+        return true;
+      }
+      return false;
     },
-    hasControls,
-    hide() {
-      if (linkInput) linkInput.hidden = true;
-      if (linkProblem) linkProblem.hidden = true;
-      host.style.display = HIDDEN_DISPLAY;
+    editLink,
+    follow: place,
+    holdWhileSelecting() {
+      isHeld = true;
+      inline.hidden = true;
+      closeMenu();
     },
     host,
     isEditingLink,
+    release() {
+      if (!isHeld) return;
+      isHeld = false;
+      if (shown) show(shown);
+    },
     remove() {
+      doc.removeEventListener("pointerdown", closeMenuOnPressElsewhere, IN_CAPTURE_PHASE);
       host.remove();
     },
-    show(shown, selection) {
-      if (!hasControls) return;
-      for (const action of TOGGLES) press(action, shown[action]);
-      press(LINK_ACTION, shown.link !== null);
-      shownLink = shown.link;
-      host.style.display = SHOWN_DISPLAY;
-      place(selection);
-    },
+    show,
   };
 }

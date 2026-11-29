@@ -68,25 +68,29 @@ export function startEditSession({
   let toolbar: Toolbar | null = null;
   for (const [name, value] of Object.entries(ATTRS_OF_AN_EDITOR)) twin.setAttribute(name, value);
 
+  const look = lookOf(rendered, state);
+
   const showSelection = (selection: EditorSelection) => {
     shownSelection = selection;
-    if (!toolbar || toolbar.isEditingLink()) return;
-    toolbar.show(selection.formats, twin.getBoundingClientRect());
+    toolbar?.show(selection);
   };
 
   const editLink = () => {
-    if (!shownSelection?.isRange || !toolbar) return;
-    toolbar.show(shownSelection.formats, twin.getBoundingClientRect());
+    if (!shownSelection || !toolbar) return;
+    if (!shownSelection.hasText && !shownSelection.formats.link) return;
     toolbar.editLink();
   };
 
-  const look = lookOf(rendered, state);
+  const cancelUnlessAPopoverCloses = () => {
+    if (!toolbar?.closePopover()) onCancel();
+  };
+
   const editor = createPageEditor(
     twin,
     state,
     formats,
     {
-      onCancel,
+      onCancel: cancelUnlessAPopoverCloses,
       onChange,
       onError: onCommit,
       onLinkKey: editLink,
@@ -102,15 +106,24 @@ export function startEditSession({
     return null;
   }
 
-  const shownToolbar = createToolbar(doc, formats, {
-    onLink: (url) => editor.setLink(url),
-    onLinkClosed: () => {
-      twin.focus({ preventScroll: true });
-      editor.restoreSelection();
-      if (shownSelection) showSelection(shownSelection);
+  const shownToolbar = createToolbar(
+    doc,
+    formats,
+    {
+      link: () => editor.linkElement()?.getBoundingClientRect() ?? null,
+      selection: () => editor.selectionRect(),
     },
-    onToggle: (action) => editor.toggle(action),
-  });
+    {
+      onBlockType: (type) => editor.setBlockType(type),
+      onFormat: (format) => editor.toggleFormat(format),
+      onLink: (link) => editor.setLink(link),
+      onPopoverClosed: () => {
+        twin.focus({ preventScroll: true });
+        editor.restoreSelection();
+        if (shownSelection) showSelection(shownSelection);
+      },
+    }
+  );
   toolbar = shownToolbar;
 
   const isOutside = (target: EventTarget | null): boolean =>
@@ -124,29 +137,31 @@ export function startEditSession({
     if (isOutside(event.relatedTarget)) onCommit();
   };
 
-  const followTwin = () => {
-    shownToolbar.follow(twin.getBoundingClientRect());
-  };
+  const { follow: followSelection, holdWhileSelecting, release: releaseToolbar } = shownToolbar;
 
   showLookStyle(doc, look.style ?? "", rendered);
   addEditingStyle(doc);
   addFormatStyle(doc);
   doc.addEventListener("pointerdown", commitOnPressOutside, IN_CAPTURE_PHASE);
+  doc.addEventListener("pointerup", releaseToolbar, IN_CAPTURE_PHASE);
+  twin.addEventListener("pointerdown", holdWhileSelecting);
   twin.addEventListener("focusout", commitWhenFocusLeaves);
-  win.addEventListener("scroll", followTwin, IN_CAPTURE_PHASE);
-  win.addEventListener("resize", followTwin);
-  twin.addEventListener("input", followTwin);
+  win.addEventListener("scroll", followSelection, IN_CAPTURE_PHASE);
+  win.addEventListener("resize", followSelection);
+  twin.addEventListener("input", followSelection);
   twin.focus({ preventScroll: true });
   editor.placeCaret(caret);
-  if (!shownSelection) shownToolbar.show(editor.shownFormats(), twin.getBoundingClientRect());
+  if (!shownSelection) showSelection(editor.shownSelection());
 
   return {
     end() {
       doc.removeEventListener("pointerdown", commitOnPressOutside, IN_CAPTURE_PHASE);
+      doc.removeEventListener("pointerup", releaseToolbar, IN_CAPTURE_PHASE);
+      twin.removeEventListener("pointerdown", holdWhileSelecting);
       twin.removeEventListener("focusout", commitWhenFocusLeaves);
-      win.removeEventListener("scroll", followTwin, IN_CAPTURE_PHASE);
-      win.removeEventListener("resize", followTwin);
-      twin.removeEventListener("input", followTwin);
+      win.removeEventListener("scroll", followSelection, IN_CAPTURE_PHASE);
+      win.removeEventListener("resize", followSelection);
+      twin.removeEventListener("input", followSelection);
       editor.destroy();
       shownToolbar.remove();
     },

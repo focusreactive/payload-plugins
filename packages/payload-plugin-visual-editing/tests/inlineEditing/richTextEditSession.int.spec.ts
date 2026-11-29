@@ -230,14 +230,45 @@ describe("one edit of rich text", () => {
 
   const toolbar = () => toolbarHost().shadowRoot as ShadowRoot;
 
-  const isToolbarShown = () => toolbarHost().style.display !== "none";
+  const inlineToolbar = () => toolbar().querySelector('[role="toolbar"]') as HTMLElement;
+
+  const isToolbarShown = () => !inlineToolbar().hidden;
 
   const button = (action: string) =>
     toolbar().querySelector<HTMLButtonElement>(`[data-action="${action}"]`) as HTMLButtonElement;
 
   const isPressed = (action: string) => button(action).getAttribute("aria-pressed") === "true";
 
-  const linkInput = () => toolbar().querySelector("input") as HTMLInputElement;
+  const dropdown = () => button("block-type");
+
+  const menu = () => toolbar().querySelector('[role="menu"]') as HTMLElement;
+
+  const menuItem = (type: string) =>
+    toolbar().querySelector<HTMLButtonElement>(`[data-block-type="${type}"]`) as HTMLButtonElement;
+
+  const shownBlockType = () => dropdown().querySelector(".dropdown-label")?.textContent;
+
+  const checkedBlockTypes = () =>
+    [...menu().querySelectorAll('[aria-checked="true"]')].map((item) =>
+      item.getAttribute("data-block-type")
+    );
+
+  const chooseBlockType = (type: string) => {
+    dropdown().click();
+    menuItem(type).click();
+  };
+
+  const linkEditor = () => toolbar().querySelector(".link-editor") as HTMLElement;
+
+  const isLinkEditorShown = () => linkEditor() !== null && !linkEditor().hidden;
+
+  const shownAddress = () => toolbar().querySelector(".address") as HTMLAnchorElement;
+
+  const linkInput = () => toolbar().querySelector('input[type="text"]') as HTMLInputElement;
+
+  const newTabChoice = () => toolbar().querySelector('input[type="checkbox"]') as HTMLInputElement;
+
+  const isEditingLink = () => !(toolbar().querySelector(".link-form") as HTMLElement).hidden;
 
   const pressInLinkInput = (key: string) => {
     const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key });
@@ -1040,7 +1071,7 @@ describe("one edit of rich text", () => {
       await flushMutations();
 
       expect(changes).toEqual([]);
-      expect(linkInput().hidden).toBe(true);
+      expect(linkEditor()).toBeNull();
     });
 
     it("turns what a paste brings in and the field does not allow into paragraphs of plain text", () => {
@@ -1128,200 +1159,111 @@ describe("one edit of rich text", () => {
       );
     });
 
-    it("is shown for as long as the edit runs, with and without selected text", () => {
-      expect(isToolbarShown()).toBe(true);
+    it("floats over selected text and hides once the selection collapses", () => {
+      expect(isToolbarShown()).toBe(false);
 
       select(0, 0, 5);
       expect(isToolbarShown()).toBe(true);
 
       select(0, 2, 2);
+      expect(isToolbarShown()).toBe(false);
+    });
+
+    it("waits until the pointer that selects the text is released", () => {
+      twin.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      select(0, 0, 5);
+      expect(isToolbarShown()).toBe(false);
+
+      document.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
       expect(isToolbarShown()).toBe(true);
     });
 
-    describe("on a narrow screen", () => {
-      const VIEWPORT = { innerHeight: 600, innerWidth: 390 };
-      const TOOLBAR = { height: 90, width: 300 };
-      const real = { innerHeight: window.innerHeight, innerWidth: window.innerWidth };
+    it("holds Payload's controls in Payload's order, labelled, for a field that allows all of them", () => {
+      const formatButtons = [...inlineToolbar().querySelectorAll("[aria-pressed]")];
+      const items = [...menu().querySelectorAll('[role="menuitemradio"]')];
 
-      const editAt = (rect: DOMRect) => {
-        vi.spyOn(twin, "getBoundingClientRect").mockReturnValue(rect);
-        vi.spyOn(toolbarHost(), "getBoundingClientRect").mockReturnValue(
-          new DOMRect(0, 0, TOOLBAR.width, TOOLBAR.height)
-        );
-        select(0, 0, 5);
-      };
-
-      beforeEach(() => Object.assign(window, VIEWPORT));
-
-      afterEach(() => {
-        Object.assign(window, real);
-        vi.restoreAllMocks();
-      });
-
-      it.each<[string, DOMRect, string]>([
-        ["text at the right edge", new DOMRect(380, 300, 10, 200), "translate(82px, 202px)"],
-        ["text at the left edge", new DOMRect(0, 300, 300, 200), "translate(8px, 202px)"],
-        [
-          "text that begins above the viewport",
-          new DOMRect(40, -400, 300, 900),
-          "translate(40px, 8px)",
-        ],
-      ])(
-        "sits above the edited text and stays inside the viewport for %s",
-        (_name, rect, transform) => {
-          editAt(rect);
-
-          expect(toolbarHost().style.transform).toBe(transform);
-          expect(toolbarHost().style.visibility).toBe("");
-        }
-      );
-
-      it("sits below the edited text where there is no room above it", () => {
-        editAt(new DOMRect(40, 4, 300, 200));
-
-        expect(toolbarHost().style.transform).toBe("translate(40px, 212px)");
-      });
-
-      it.each<[string, DOMRect]>([
-        ["scrolled above the viewport", new DOMRect(40, -400, 300, 380)],
-        ["below the viewport", new DOMRect(40, 900, 300, 200)],
-      ])("is out of sight while the edited text is %s", (_name, rect) => {
-        editAt(rect);
-
-        expect(toolbarHost().style.visibility).toBe("hidden");
-      });
-
-      it("follows the edited text as the page scrolls and comes back with it", () => {
-        editAt(new DOMRect(40, 300, 300, 200));
-        const twinRect = vi.mocked(twin.getBoundingClientRect);
-
-        twinRect.mockReturnValue(new DOMRect(40, -250, 300, 200));
-        window.dispatchEvent(new Event("scroll"));
-
-        expect(toolbarHost().style.visibility).toBe("hidden");
-
-        twinRect.mockReturnValue(new DOMRect(40, 200, 300, 200));
-        window.dispatchEvent(new Event("scroll"));
-
-        expect(toolbarHost().style.visibility).toBe("");
-        expect(toolbarHost().style.transform).toBe("translate(40px, 102px)");
-      });
-
-      it("stays in sight while its address field is open, though the text scrolls away", () => {
-        editAt(new DOMRect(40, 300, 300, 200));
-        pressInTwin("k", { ctrlKey: true });
-
-        vi.mocked(twin.getBoundingClientRect).mockReturnValue(new DOMRect(40, -250, 300, 200));
-        window.dispatchEvent(new Event("scroll"));
-
-        expect(toolbarHost().style.visibility).toBe("");
-      });
-
-      describe("with the visual editing toggle in the corner", () => {
-        let toggle: HTMLElement;
-
-        const toggleAt = (rect: DOMRect) => {
-          toggle = document.createElement("div");
-          toggle.setAttribute(DATA_VE_TOGGLE_ATTR, "");
-          document.body.append(toggle);
-          vi.spyOn(toggle, "getBoundingClientRect").mockReturnValue(rect);
-        };
-
-        afterEach(() => toggle.remove());
-
-        it("moves beside the toggle where the toggle would cover it", () => {
-          toggleAt(new DOMRect(340, 16, 40, 30));
-
-          editAt(new DOMRect(380, 120, 10, 200));
-
-          expect(toolbarHost().style.transform).toBe("translate(32px, 22px)");
-        });
-
-        it("goes below the toggle where there is no room beside it nor below the text", () => {
-          toggleAt(new DOMRect(250, 16, 124, 36));
-
-          editAt(new DOMRect(40, 4, 300, 560));
-
-          expect(toolbarHost().style.transform).toBe("translate(40px, 60px)");
-        });
-
-        it("goes below a toggle in its way below the text where there is no room beside it", () => {
-          toggleAt(new DOMRect(250, 220, 124, 36));
-
-          editAt(new DOMRect(40, 4, 300, 200));
-
-          expect(toolbarHost().style.transform).toBe("translate(40px, 264px)");
-        });
-
-        it("stays above the text where the toggle is not in its way", () => {
-          toggleAt(new DOMRect(250, 16, 124, 36));
-
-          editAt(new DOMRect(40, 300, 300, 200));
-
-          expect(toolbarHost().style.transform).toBe("translate(40px, 202px)");
-        });
-      });
-
-      it("is never wider than the viewport less its margin, and wraps its buttons", () => {
-        const styles = toolbar().querySelector("style")?.textContent ?? "";
-
-        expect(styles).toContain("max-width: calc(100vw - 16px)");
-        expect(styles).toContain("flex-wrap: wrap");
-        expect(linkInput().parentElement?.getAttribute("role")).toBe("toolbar");
-        expect(button("bold").parentElement?.getAttribute("role")).toBe("group");
-      });
-
-      describe("on a page the site zoomed", () => {
-        const PAGE_ZOOM = 1.25;
-
-        beforeEach(() => zoomEveryElement(PAGE_ZOOM));
-
-        afterEach(zoomNoElement);
-
-        it.each<[string, DOMRect, string]>([
-          ["text in the middle", new DOMRect(50, 348, 300, 200), "translate(40px, 200px)"],
-          ["text at the right edge", new DOMRect(380, 348, 10, 200), "translate(65.6px, 200px)"],
-          ["text at the top", new DOMRect(50, 4, 300, 200), "translate(40px, 169.6px)"],
-        ])(
-          "sits by the edited text where it is drawn, not where the zoom would move it again, for %s",
-          (_name, rect, transform) => {
-            editAt(rect);
-
-            expect(toolbarHost().style.transform).toBe(transform);
-          }
-        );
-      });
-    });
-
-    it("holds a labelled toggle button for every format", () => {
-      const buttons = [...toolbar().querySelectorAll("button")];
-
-      expect(buttons.map((control) => control.getAttribute("aria-label"))).toEqual([
+      expect(inlineToolbar().getAttribute("aria-label")).toBe("Text formatting");
+      expect(dropdown().getAttribute("aria-haspopup")).toBe("menu");
+      expect(formatButtons.map((control) => control.getAttribute("aria-label"))).toEqual([
         "Bold",
         "Italic",
         "Underline",
+        "Strikethrough",
+        "Subscript",
+        "Superscript",
+        "Inline code",
         "Link",
+      ]);
+      expect(items.map((item) => item.textContent)).toEqual([
+        "Normal Text",
+        "Heading 1",
         "Heading 2",
         "Heading 3",
-        "Bullet list",
-        "Numbered list",
+        "Heading 4",
+        "Heading 5",
+        "Heading 6",
+        "Ordered List",
+        "Unordered List",
+        "Check List",
+        "Blockquote",
       ]);
-      expect(buttons.every((control) => control.type === "button")).toBe(true);
-      expect(buttons.every((control) => control.hasAttribute("aria-pressed"))).toBe(true);
-      expect(toolbar().querySelector('[role="toolbar"]')?.getAttribute("aria-label")).toBe(
-        "Text formatting"
-      );
+      expect(items.every((item) => item.querySelector("svg") !== null)).toBe(true);
+      expect(formatButtons.every((control) => control.querySelector("svg") !== null)).toBe(true);
+    });
+
+    describe("for a field that allows less", () => {
+      const offered = (formats: VeRichTextFormats) => {
+        session?.end();
+        start(stateOf(paragraph(text("Hello world"))), formats);
+        select(0, 0, 5);
+        return {
+          blockTypes: [...toolbar().querySelectorAll("[data-block-type]")].map((item) =>
+            item.getAttribute("data-block-type")
+          ),
+          buttons: [...inlineToolbar().querySelectorAll("[aria-pressed]")].map((control) =>
+            control.getAttribute("data-action")
+          ),
+        };
+      };
+
+      it("offers only its headings, lists, quote and formats", () => {
+        expect(
+          offered({
+            hasLinks: false,
+            hasQuotes: false,
+            headings: ["h2", "h3"],
+            lists: ["bullet"],
+            textFormats: BOLD | 2 | 4,
+          })
+        ).toEqual({
+          blockTypes: ["paragraph", "h2", "h3", "bullet"],
+          buttons: ["bold", "italic", "strikethrough"],
+        });
+      });
+
+      it("offers no block types when it has no block but the paragraph", () => {
+        expect(offered({ ...ONLY_BOLD, hasLinks: true })).toEqual({
+          blockTypes: [],
+          buttons: ["bold", "link"],
+        });
+        expect(dropdown()).toBeNull();
+      });
+
+      it("offers the block types alone when it allows no text format", () => {
+        expect(offered({ ...ONLY_BOLD, hasQuotes: true, textFormats: 0 })).toEqual({
+          blockTypes: ["paragraph", "quote"],
+          buttons: [],
+        });
+        expect(isToolbarShown()).toBe(true);
+      });
     });
 
     it("shows the formats of the selected text", () => {
       select(1, 0, 5);
-      expect(["bold", "h2", "h3", "link"].map(isPressed)).toEqual([true, false, false, false]);
-
-      select(2, 0, 4);
-      expect(["bold", "h2", "h3", "link"].map(isPressed)).toEqual([false, true, false, false]);
+      expect(["bold", "italic", "link"].map(isPressed)).toEqual([true, false, false]);
 
       select(4, 0, 3);
-      expect(["bold", "h2", "link"].map(isPressed)).toEqual([false, false, true]);
+      expect(["bold", "italic", "link"].map(isPressed)).toEqual([false, false, true]);
     });
 
     it("keeps the selection of the page when a button is pressed", () => {
@@ -1335,7 +1277,11 @@ describe("one edit of rich text", () => {
     it.each([
       ["bold", 1],
       ["italic", 2],
+      ["strikethrough", 4],
       ["underline", 8],
+      ["code", 16],
+      ["subscript", 32],
+      ["superscript", 64],
     ])("turns %s on and off for the selected text", (action, format) => {
       select(0, 0, 5);
 
@@ -1346,43 +1292,6 @@ describe("one edit of rich text", () => {
       button(action).click();
       expect(isPressed(action)).toBe(false);
       expect(latest().root.children[0]!.children![0]).toEqual(text("Hello "));
-    });
-
-    it("turns a paragraph into a heading, one heading into another and a heading into a paragraph", () => {
-      select(0, 0, 5);
-
-      button("h2").click();
-      expect(latest().root.children[0]).toMatchObject({ tag: "h2", type: "heading" });
-      expect([isPressed("h2"), isPressed("h3")]).toEqual([true, false]);
-
-      button("h3").click();
-      expect(latest().root.children[0]).toMatchObject({ tag: "h3", type: "heading" });
-      expect([isPressed("h2"), isPressed("h3")]).toEqual([false, true]);
-
-      button("h3").click();
-      expect(latest().root.children[0]).toMatchObject({ type: "paragraph" });
-      expect(isPressed("h3")).toBe(false);
-      expect(latest().root.children[0]!.children).toEqual([text("Hello "), text("world", BOLD)]);
-    });
-
-    it.each([
-      ["bullet", "bullet", "ul"],
-      ["number", "number", "ol"],
-    ])("turns a paragraph into a %s list and back", (action, listType, tag) => {
-      select(0, 0, 5);
-
-      button(action).click();
-      expect(latest().root.children[0]).toMatchObject({
-        children: [{ children: [text("Hello "), text("world", BOLD)], type: "listitem" }],
-        listType,
-        tag,
-        type: "list",
-      });
-      expect(isPressed(action)).toBe(true);
-
-      button(action).click();
-      expect(latest().root.children[0]).toMatchObject({ type: "paragraph" });
-      expect(isPressed(action)).toBe(false);
     });
 
     it("follows the keyboard for bold, italic and underline", async () => {
@@ -1397,25 +1306,249 @@ describe("one edit of rich text", () => {
       expect(latest().root.children[0]!.children![0]).toEqual(text("Hello", 11));
     });
 
-    describe("link", () => {
-      it("opens an address field, with the keyboard too", () => {
+    describe("block type dropdown", () => {
+      it("shows the type of the block that holds the selection", () => {
         select(0, 0, 5);
-        expect(linkInput().hidden).toBe(true);
+        expect([shownBlockType(), checkedBlockTypes()]).toEqual(["Normal Text", ["paragraph"]]);
+
+        select(2, 0, 5);
+        expect([shownBlockType(), checkedBlockTypes()]).toEqual(["Heading 2", ["h2"]]);
+
+        selectAcross(0, 2);
+        expect([shownBlockType(), checkedBlockTypes()]).toEqual(["", []]);
+      });
+
+      it("opens a menu of block types and closes it once one is chosen", () => {
+        select(0, 0, 5);
+        expect(menu().hidden).toBe(true);
+
+        dropdown().click();
+        expect(menu().hidden).toBe(false);
+        expect(dropdown().getAttribute("aria-expanded")).toBe("true");
+
+        menuItem("h3").click();
+        expect(menu().hidden).toBe(true);
+        expect(dropdown().getAttribute("aria-expanded")).toBe("false");
+        expect(shownBlockType()).toBe("Heading 3");
+      });
+
+      it.each<[string, object]>([
+        ["h1", { tag: "h1", type: "heading" }],
+        ["h6", { tag: "h6", type: "heading" }],
+        ["bullet", { listType: "bullet", tag: "ul", type: "list" }],
+        ["number", { listType: "number", tag: "ol", type: "list" }],
+        ["check", { listType: "check", tag: "ul", type: "list" }],
+        ["quote", { type: "quote" }],
+      ])("turns a paragraph into %s and back into a paragraph", (type, shape) => {
+        select(0, 0, 5);
+
+        chooseBlockType(type);
+        expect(latest().root.children[0]).toMatchObject(shape);
+        expect(checkedBlockTypes()).toEqual([type]);
+
+        chooseBlockType("paragraph");
+        expect(latest().root.children[0]).toEqual(paragraph(text("Hello "), text("world", BOLD)));
+        expect(shownBlockType()).toBe("Normal Text");
+      });
+
+      it("changes every block the selection touches", () => {
+        selectAcross(0, 2);
+
+        chooseBlockType("h3");
+
+        expect(latest().root.children.slice(0, 2)).toMatchObject([
+          { tag: "h3", type: "heading" },
+          { tag: "h3", type: "heading" },
+        ]);
+        expect(latest().root.children[2]).toMatchObject({ type: "paragraph" });
+      });
+
+      it("closes on a press elsewhere", () => {
+        select(0, 0, 5);
+        dropdown().click();
+
+        twin.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+
+        expect(menu().hidden).toBe(true);
+      });
+
+      it("closes on Escape before Escape cancels the edit", () => {
+        select(0, 0, 5);
+        dropdown().click();
+
+        pressInTwin("Escape");
+        expect(menu().hidden).toBe(true);
+        expect(onCancel).not.toHaveBeenCalled();
+
+        pressInTwin("Escape");
+        expect(onCancel).toHaveBeenCalledTimes(1);
+      });
+
+      it("is used from the keyboard: the chosen type takes the focus and the arrows move it", () => {
+        select(2, 0, 5);
+
+        dropdown().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+        expect(toolbar().activeElement).toBe(menuItem("h2"));
+
+        menuItem("h2").dispatchEvent(
+          new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "ArrowDown" })
+        );
+        expect(toolbar().activeElement).toBe(menuItem("h3"));
+
+        menuItem("h3").dispatchEvent(
+          new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" })
+        );
+        expect(menu().hidden).toBe(true);
+        expect(toolbar().activeElement).toBe(dropdown());
+        expect(onCancel).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("on a narrow screen", () => {
+      const VIEWPORT = { innerHeight: 600, innerWidth: 390 };
+      const TOOLBAR = { height: 40, width: 300 };
+      const real = { innerHeight: window.innerHeight, innerWidth: window.innerWidth };
+
+      const selectAt = (rect: DOMRect) => {
+        vi.spyOn(Range.prototype, "getBoundingClientRect").mockReturnValue(rect);
+        vi.spyOn(inlineToolbar(), "getBoundingClientRect").mockReturnValue(
+          new DOMRect(0, 0, TOOLBAR.width, TOOLBAR.height)
+        );
+        select(0, 0, 5);
+      };
+
+      beforeEach(() => Object.assign(window, VIEWPORT));
+
+      afterEach(() => {
+        Object.assign(window, real);
+        vi.restoreAllMocks();
+      });
+
+      it.each<[string, DOMRect, string, string]>([
+        ["text in the middle", new DOMRect(150, 300, 90, 20), "translate(45px, 250px)", "150px"],
+        [
+          "text at the right edge",
+          new DOMRect(360, 300, 20, 20),
+          "translate(82px, 250px)",
+          "288px",
+        ],
+        ["text at the left edge", new DOMRect(0, 300, 40, 20), "translate(8px, 250px)", "12px"],
+      ])(
+        "sits above the selected text, centred on it, inside the viewport, for %s",
+        (_name, rect, transform, caretLeft) => {
+          selectAt(rect);
+
+          expect(inlineToolbar().style.transform).toBe(transform);
+          expect(inlineToolbar().style.visibility).toBe("");
+          expect(inlineToolbar().style.getPropertyValue("--ve-caret-left")).toBe(caretLeft);
+          expect(inlineToolbar().hasAttribute("data-below")).toBe(false);
+        }
+      );
+
+      it("flips below the selected text where there is no room above it", () => {
+        selectAt(new DOMRect(40, 20, 300, 20));
+
+        expect(inlineToolbar().style.transform).toBe("translate(40px, 50px)");
+        expect(inlineToolbar().hasAttribute("data-below")).toBe(true);
+      });
+
+      it.each<[string, DOMRect]>([
+        ["scrolled above the viewport", new DOMRect(40, -100, 300, 20)],
+        ["below the viewport", new DOMRect(40, 900, 300, 20)],
+      ])("is out of sight while the selected text is %s", (_name, rect) => {
+        selectAt(rect);
+
+        expect(inlineToolbar().style.visibility).toBe("hidden");
+      });
+
+      it("follows the selected text as the page scrolls and comes back with it", () => {
+        selectAt(new DOMRect(150, 300, 90, 20));
+        const rangeRect = vi.mocked(Range.prototype.getBoundingClientRect);
+
+        rangeRect.mockReturnValue(new DOMRect(150, -250, 90, 20));
+        window.dispatchEvent(new Event("scroll"));
+        expect(inlineToolbar().style.visibility).toBe("hidden");
+
+        rangeRect.mockReturnValue(new DOMRect(150, 200, 90, 20));
+        window.dispatchEvent(new Event("scroll"));
+        expect(inlineToolbar().style.visibility).toBe("");
+        expect(inlineToolbar().style.transform).toBe("translate(45px, 150px)");
+      });
+
+      it("moves beside the visual editing toggle where the toggle would cover it", () => {
+        const toggle = document.createElement("div");
+        toggle.setAttribute(DATA_VE_TOGGLE_ATTR, "");
+        document.body.append(toggle);
+        vi.spyOn(toggle, "getBoundingClientRect").mockReturnValue(new DOMRect(340, 16, 40, 30));
+
+        selectAt(new DOMRect(300, 80, 80, 20));
+
+        expect(inlineToolbar().style.transform).toBe("translate(30px, 30px)");
+        toggle.remove();
+      });
+
+      it("is never wider than the viewport less its margin, and wraps its buttons", () => {
+        const styles = toolbar().querySelector("style")?.textContent ?? "";
+
+        expect(styles).toContain("max-width: calc(100vw - 16px)");
+        expect(styles).toContain("flex-wrap: wrap");
+      });
+
+      it("sits by the selected text where it is drawn on a page the site zoomed", () => {
+        zoomEveryElement(1.25);
+
+        selectAt(new DOMRect(150, 300, 90, 20));
+
+        expect(inlineToolbar().style.transform).toBe("translate(36px, 200px)");
+        zoomNoElement();
+      });
+
+      it("puts the link popover under the link", () => {
+        vi.spyOn(linkEditor(), "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 40));
+        vi.spyOn(twin.querySelector("a") as HTMLElement, "getBoundingClientRect").mockReturnValue(
+          new DOMRect(50, 300, 60, 20)
+        );
+
+        select(4, 2, 2);
+
+        expect(linkEditor().style.transform).toBe("translate(50px, 330px)");
+      });
+    });
+
+    describe("link", () => {
+      it("shows the address of the link the caret is in, and whether it opens a new tab", () => {
+        select(4, 2, 2);
+
+        expect(isLinkEditorShown()).toBe(true);
+        expect(isToolbarShown()).toBe(false);
+        expect(shownAddress().textContent).toBe("https://example.com/docs");
+        expect(shownAddress().getAttribute("href")).toBe("https://example.com/docs");
+        expect(shownAddress().target).toBe("_blank");
+        expect((toolbar().querySelector(".new-tab") as HTMLElement).hidden).toBe(false);
+
+        select(0, 2, 2);
+        expect(isLinkEditorShown()).toBe(false);
+      });
+
+      it("opens an address field for selected text, with the keyboard too", () => {
+        select(0, 0, 5);
+        expect(isLinkEditorShown()).toBe(false);
 
         const key = pressInTwin("k", { ctrlKey: true });
 
         expect(key.defaultPrevented).toBe(true);
-        expect(linkInput().hidden).toBe(false);
+        expect(isEditingLink()).toBe(true);
         expect(linkInput().getAttribute("aria-label")).toBe("Link address");
+        expect(newTabChoice().checked).toBe(false);
         expect(toolbar().activeElement).toBe(linkInput());
       });
 
-      it("does nothing without a selected range, by key or by button", () => {
+      it("does nothing on the key without selected text or a link", () => {
         select(0, 2, 2);
 
         pressInTwin("k", { ctrlKey: true });
 
-        expect(linkInput().hidden).toBe(true);
+        expect(isLinkEditorShown()).toBe(false);
         expect(changes).toEqual([]);
       });
 
@@ -1433,9 +1566,24 @@ describe("one edit of rich text", () => {
         });
         expect(linked!.id).toMatch(LINK_ID);
         expect(rest).toEqual(text(" "));
-        expect(linkInput().hidden).toBe(true);
+        expect(isEditingLink()).toBe(false);
         expect(isPressed("link")).toBe(true);
         expect(twin.querySelector("a")?.getAttribute("href")).toBe("https://example.com/new");
+      });
+
+      it("links the selected text to open in a new tab with Save", () => {
+        select(0, 0, 5);
+        button("link").click();
+        linkInput().value = "/new";
+        newTabChoice().click();
+
+        button("save-link").click();
+
+        expect(latest().root.children[0]!.children![0]!.fields).toEqual({
+          linkType: "custom",
+          newTab: true,
+          url: "/new",
+        });
       });
 
       it.each(["/about", "#section", "mailto:ada@example.com", "tel:+375291234567"])(
@@ -1457,7 +1605,7 @@ describe("one edit of rich text", () => {
           applyLink(url);
 
           expect(changes).toEqual([]);
-          expect(linkInput().hidden).toBe(false);
+          expect(isEditingLink()).toBe(true);
           expect(linkInput().getAttribute("aria-invalid")).toBe("true");
           expect(twin.querySelectorAll("a")).toHaveLength(1);
         }
@@ -1495,27 +1643,49 @@ describe("one edit of rich text", () => {
         }
       );
 
-      it("shows the address of a stored link and changes it alone", () => {
-        select(4, 0, 3);
+      it("edits the address and the new tab choice of the link the caret is in", () => {
+        select(4, 2, 2);
 
-        button("link").click();
+        button("edit-link").click();
+        expect(isEditingLink()).toBe(true);
         expect(linkInput().value).toBe("https://example.com/docs");
+        expect(newTabChoice().checked).toBe(true);
         linkInput().value = "/docs";
+        newTabChoice().click();
         pressInLinkInput("Enter");
 
         expect(latest().root.children[2]!.children![1]).toEqual({
           ...storedLink("/docs", text("the docs")),
-          fields: { credit: 7, linkType: "custom", newTab: true, url: "/docs" },
+          fields: { credit: 7, linkType: "custom", newTab: false, url: "/docs" },
         });
       });
 
-      it("removes the link when the address is emptied", () => {
+      it("removes the link from its popover", () => {
+        select(4, 2, 2);
+
+        button("remove-link").click();
+
+        expect(latest().root.children[2]!.children).toEqual([text("Read the docs")]);
+        expect(isLinkEditorShown()).toBe(false);
+      });
+
+      it("removes the link with the link button of selected linked text, as Payload does", () => {
         select(4, 0, 3);
 
-        applyLink("");
+        button("link").click();
 
         expect(latest().root.children[2]!.children).toEqual([text("Read the docs")]);
         expect(isPressed("link")).toBe(false);
+      });
+
+      it("removes the link when the address is emptied", () => {
+        select(4, 2, 2);
+        button("edit-link").click();
+        linkInput().value = "";
+
+        pressInLinkInput("Enter");
+
+        expect(latest().root.children[2]!.children).toEqual([text("Read the docs")]);
       });
 
       it("closes the field on Escape without a change and without ending the edit", () => {
@@ -1525,11 +1695,24 @@ describe("one edit of rich text", () => {
 
         const escape = pressInLinkInput("Escape");
 
-        expect(linkInput().hidden).toBe(true);
+        expect(isEditingLink()).toBe(false);
         expect(escape.defaultPrevented).toBe(true);
         expect(changes).toEqual([]);
         expect(onCancel).not.toHaveBeenCalled();
         expect(isToolbarShown()).toBe(true);
+      });
+
+      it("stays in sight while its address field is open, though the text scrolls away", () => {
+        select(0, 0, 5);
+        button("link").click();
+        vi.spyOn(Range.prototype, "getBoundingClientRect").mockReturnValue(
+          new DOMRect(40, -250, 300, 20)
+        );
+
+        window.dispatchEvent(new Event("scroll"));
+
+        expect(linkEditor().style.visibility).toBe("");
+        vi.restoreAllMocks();
       });
 
       it("writes no address the page may not follow into the twin", () => {
