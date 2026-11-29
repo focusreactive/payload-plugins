@@ -9,6 +9,9 @@ import type { VeOpenFormsMessage } from "../../src/shared/protocol";
 import { InlineEditReceiver } from "../../src/admin/inlineEditing/InlineEditReceiver";
 import { createOpenForms, OpenFormsContext } from "../../src/admin/openField/openForms";
 import {
+  VE_ENDPOINT_ANSWER_TYPE,
+  VE_ENDPOINT_REQUEST_TYPE,
+  VE_FIELD_EDIT_PATH,
   VE_FIELD_EDIT_REFUSED_TYPE,
   VE_FIELD_EDIT_TYPE,
   VE_OPEN_FORMS_REQUEST_TYPE,
@@ -42,7 +45,7 @@ const admin = vi.hoisted(() => {
 
 vi.mock("@payloadcms/ui", () => ({
   useConfig: () => ({
-    config: { blocksMap: {} },
+    config: { blocksMap: {}, routes: { api: "/api" }, serverURL: "https://cms.example.com" },
     getEntityConfig: () => ({
       fields: [{ name: "title", type: "text" }],
       ...(admin.holdsFiles && { upload: true }),
@@ -288,6 +291,57 @@ describe("InlineEditReceiver", () => {
 
     expect(admin.dispatchFields).not.toHaveBeenCalled();
     expect(admin.postToPreview).not.toHaveBeenCalled();
+  });
+
+  describe("calls an endpoint for the preview page", () => {
+    const EDIT_OF_THE_HEADER = { ...EDIT, collectionSlug: "header", docId: "3" };
+
+    const ask = (source: object = admin.frame.contentWindow) =>
+      postEdit({
+        data: {
+          body: EDIT_OF_THE_HEADER,
+          path: VE_FIELD_EDIT_PATH,
+          requestId: "r-1",
+          type: VE_ENDPOINT_REQUEST_TYPE,
+        },
+        source,
+      });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("with the session of the editor, and tells the page the answer", async () => {
+      const fetchEndpoint = vi.fn(() =>
+        Promise.resolve({ json: () => Promise.resolve({ saved: true }), ok: true } as Response)
+      );
+      vi.stubGlobal("fetch", fetchEndpoint);
+
+      ask();
+      await act(() => Promise.resolve());
+
+      expect(fetchEndpoint).toHaveBeenCalledWith(
+        `https://cms.example.com/api${VE_FIELD_EDIT_PATH}`,
+        expect.objectContaining({
+          body: JSON.stringify(EDIT_OF_THE_HEADER),
+          credentials: "include",
+        })
+      );
+      expect(admin.postToPreview).toHaveBeenCalledWith(
+        { answer: { saved: true }, ok: true, requestId: "r-1", type: VE_ENDPOINT_ANSWER_TYPE },
+        PREVIEW_ORIGIN
+      );
+      expect(admin.dispatchFields).not.toHaveBeenCalled();
+    });
+
+    it("only for the preview window", () => {
+      const fetchEndpoint = vi.fn();
+      vi.stubGlobal("fetch", fetchEndpoint);
+
+      ask({});
+
+      expect(fetchEndpoint).not.toHaveBeenCalled();
+    });
   });
 
   describe("tells the preview page which forms are open", () => {

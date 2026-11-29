@@ -19,14 +19,19 @@ import {
 } from "../../src/client/inlineEditing/adminEditChannel";
 import {
   VE_DOCUMENT_SAVED_TYPE,
+  VE_ENDPOINT_ANSWER_TYPE,
+  VE_ENDPOINT_REQUEST_TYPE,
+  VE_FIELD_EDIT_PATH,
   VE_FIELD_EDIT_REFUSED_TYPE,
   VE_FIELD_EDIT_TYPE,
   VE_FIELD_PATCH_TYPE,
   VE_MEDIA_OPTIONS_ANSWER_TYPE,
+  VE_MEDIA_OPTIONS_PATH,
   VE_MEDIA_OPTIONS_REQUEST_TYPE,
   VE_MEDIA_PICK_CANCELLED_TYPE,
   VE_MEDIA_PICKED_TYPE,
   VE_MEDIA_UPLOAD_ANSWER_TYPE,
+  VE_MEDIA_UPLOAD_THROUGH_THE_ADMIN,
   VE_MEDIA_UPLOAD_TYPE,
   VE_PICK_MEDIA_TYPE,
   VE_RICH_TEXT_STATE_REFUSED_TYPE,
@@ -441,6 +446,100 @@ describe("the channel of the page to the admin for edits", () => {
       });
 
       await expect(upload).resolves.toEqual({ answer: refused, ok: false });
+    });
+  });
+
+  describe("an endpoint called through the admin", () => {
+    const EDIT = { ...IMAGE, key: "title", value: "Header label" };
+    const file = new File(["pixels"], "lighthouse.jpg", { type: "image/jpeg" });
+
+    const sent = () => admin.postMessage.mock.calls.map(([message]) => message);
+
+    const requestIdOf = (index: number) =>
+      (sent()[index] as { requestId: string } | undefined)?.requestId;
+
+    it("asks the admin to post the body to the endpoint and takes its answer", async () => {
+      const reply = channel.endpointOf(adminWindow()).post(VE_FIELD_EDIT_PATH, EDIT);
+
+      expect(sent()).toEqual([
+        {
+          body: EDIT,
+          path: VE_FIELD_EDIT_PATH,
+          requestId: expect.any(String),
+          type: VE_ENDPOINT_REQUEST_TYPE,
+        },
+      ]);
+      expect(admin.postMessage).toHaveBeenCalledWith(expect.anything(), ADMIN_ORIGIN);
+
+      postFromAdmin({
+        answer: { saved: true },
+        ok: true,
+        requestId: requestIdOf(0),
+        type: VE_ENDPOINT_ANSWER_TYPE,
+      });
+
+      await expect(reply).resolves.toEqual({ answer: { saved: true }, ok: true });
+    });
+
+    it("takes a refusal of the endpoint as it was answered", async () => {
+      const reply = channel.endpointOf(adminWindow()).post(VE_FIELD_EDIT_PATH, EDIT);
+
+      postFromAdmin({
+        answer: { reason: "no-drafts", saved: false },
+        ok: false,
+        requestId: requestIdOf(0),
+        type: VE_ENDPOINT_ANSWER_TYPE,
+      });
+
+      await expect(reply).resolves.toEqual({
+        answer: { reason: "no-drafts", saved: false },
+        ok: false,
+      });
+    });
+
+    it("takes no answer of the media API for it", async () => {
+      const reply = channel.endpointOf(adminWindow()).post(VE_FIELD_EDIT_PATH, EDIT);
+      const answered = vi.fn();
+      void reply.then(answered);
+
+      postFromAdmin({
+        answer: "media",
+        ok: true,
+        requestId: requestIdOf(0),
+        type: VE_MEDIA_OPTIONS_ANSWER_TYPE,
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(answered).not.toHaveBeenCalled();
+    });
+
+    it("answers no answer once the admin window closed while it waits", async () => {
+      const reply = channel.endpointOf(adminWindow()).post(VE_FIELD_EDIT_PATH, EDIT);
+
+      admin.closed = true;
+      await vi.advanceTimersByTimeAsync(CLOSED_ADMIN_CHECK_MS);
+
+      await expect(reply).resolves.toEqual({ answer: null, ok: false });
+    });
+
+    it("lists media through the endpoint and uploads a file through the admin", async () => {
+      const api = channel.endpointMediaApiOf(adminWindow());
+      void api.list({ ...IMAGE, page: 1, search: "light" });
+      void api.upload(IMAGE, "media", file);
+
+      expect(sent()).toEqual([
+        expect.objectContaining({
+          body: { ...IMAGE, page: 1, search: "light" },
+          path: VE_MEDIA_OPTIONS_PATH,
+          type: VE_ENDPOINT_REQUEST_TYPE,
+        }),
+        expect.objectContaining({
+          body: { ...IMAGE, collection: "media" },
+          file,
+          path: VE_MEDIA_UPLOAD_THROUGH_THE_ADMIN,
+          type: VE_ENDPOINT_REQUEST_TYPE,
+        }),
+      ]);
     });
   });
 });

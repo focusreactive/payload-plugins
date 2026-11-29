@@ -366,3 +366,24 @@ export const VE_OPEN_FORMS_REQUEST_TYPE = "ve:open-forms-request";
 export type VeOpenFormsRequestMessage = {
   type: typeof VE_OPEN_FORMS_REQUEST_TYPE;
 };
+
+export const VE_ENDPOINT_REQUEST_TYPE = "ve:endpoint-request";
+
+export const VE_MEDIA_UPLOAD_THROUGH_THE_ADMIN = "media-upload";
+
+export type VeEndpointRequestMessage = {
+  type: typeof VE_ENDPOINT_REQUEST_TYPE;
+  requestId: string;
+  path: string;
+  body: unknown;
+  file?: File;
+};
+
+export const VE_ENDPOINT_ANSWER_TYPE = "ve:endpoint-answer";
+
+export type VeEndpointAnswerMessage = {
+  type: typeof VE_ENDPOINT_ANSWER_TYPE;
+  requestId: string;
+  ok: boolean;
+  answer: unknown;
+};

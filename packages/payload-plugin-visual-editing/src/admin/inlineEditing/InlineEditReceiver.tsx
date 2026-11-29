@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfig } from "@payloadcms/ui";
 import { useContext, useEffect } from "react";
 
 import type { VeLiveDocument } from "../../shared/protocol.js";
@@ -10,6 +11,7 @@ import { NOT_EDITABLE } from "../../shared/fieldEdit.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import { VE_OPEN_FORMS_REQUEST_TYPE, VE_OPEN_FORMS_TYPE } from "../../shared/protocol.js";
 import { OpenFormsContext } from "../openField/openForms.js";
+import { answerEndpointRequest, endpointRequestOf } from "./endpointProxy.js";
 import { editOfDocument, formEditOf } from "./formEdit.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 
@@ -26,10 +28,17 @@ const tellOpenForms = (
 
 export function InlineEditReceiver({ excludeFieldNames }: { excludeFieldNames?: string[] }) {
   const openForms = useContext(OpenFormsContext);
+  const { config } = useConfig();
 
   const { document, form } = useOpenDocumentForm(excludeFieldNames, (message, opened, open) => {
     if (isAskedForOpenForms(message)) {
       tellOpenForms(openForms, open, opened);
+      return;
+    }
+    const endpointRequest = endpointRequestOf(message);
+    if (endpointRequest) {
+      const apiUrl = `${config.serverURL}${config.routes.api}`;
+      void answerEndpointRequest(endpointRequest, apiUrl, open.tell);
       return;
     }
     const edit = editOfDocument(message, opened);

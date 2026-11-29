@@ -15,6 +15,7 @@ import type { EditableSchema } from "../../shared/editableSchema/editableSchema.
 import type { SaveRefusal } from "../../shared/fieldEdit.js";
 import type {
   VeEditedField,
+  VeEndpointAnswerMessage,
   VeFieldEditRefusedMessage,
   VeLiveDocument,
   VeMediaOptionsAnswerMessage,
@@ -36,6 +37,7 @@ import { usePreviewWindow } from "../instantPreview/usePreviewWindow.js";
 import { openDocumentOf } from "../openField/openDocument.js";
 
 export type VeToldToThePage =
+  | VeEndpointAnswerMessage
   | VeFieldEditRefusedMessage
   | VeMediaOptionsAnswerMessage
   | VeMediaPickCancelledMessage

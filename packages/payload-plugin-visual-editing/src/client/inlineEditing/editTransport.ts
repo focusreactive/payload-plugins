@@ -11,10 +11,11 @@ import type {
   VeRichTextEditMessage,
   VePickedMedia,
 } from "../../shared/protocol.js";
+import type { EndpointCaller } from "../../shared/endpointCaller.js";
 import type { AdminEditChannel, DocumentNews } from "./adminEditChannel.js";
 import type { EditRoutes } from "./editRoutes.js";
 
-import { endpointAnswerOf } from "../../shared/endpointAnswer.js";
+import { answerOfReply, directEndpointCaller } from "../../shared/endpointCaller.js";
 import { CHANGED_ELSEWHERE, isRichTextEdit, SAVE_FAILED } from "../../shared/fieldEdit.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import {
@@ -105,10 +106,6 @@ const isSavedWith = (edit: VeEditedField, saved: VeLiveDocument): boolean =>
   documentAddressOf(edit) === documentAddressOf(saved) &&
   (!edit.locale || !saved.locale || edit.locale === saved.locale);
 
-export const KEEPALIVE_BODY_LIMIT = 60_000;
-
-const bytesOf = (body: string): number => new TextEncoder().encode(body).length;
-
 const messageOf = ({
   base: _base,
   sentBefore: _sentBefore,
@@ -145,24 +142,12 @@ const continuesSaved = (edit: VeEdit, saved: SavedEdit | undefined): saved is Sa
   edit.base !== undefined &&
   (isSameValue(edit.base, saved.startedFrom) || isSameValue(edit.base, saved.sent));
 
-const postToEndpoint = async (win: Window, url: string, edit: VeEdit): Promise<EndpointAnswer> => {
-  try {
-    const body = JSON.stringify(edit);
-    const response = await win.fetch(url, {
-      body,
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      keepalive: bytesOf(body) <= KEEPALIVE_BODY_LIMIT,
-      method: "POST",
-    });
-    const { answer, refusal } = await endpointAnswerOf(response);
-    if (refusal || !isPlainObject(answer) || answer.saved !== true) {
-      return { autosaves: true, refusal: refusal ?? SAVE_FAILED, stored: undefined };
-    }
-    return { autosaves: answer.autosave !== false, refusal: null, stored: answer.value };
-  } catch {
-    return { autosaves: true, refusal: SAVE_FAILED, stored: undefined };
+const postToEndpoint = async (caller: EndpointCaller, edit: VeEdit): Promise<EndpointAnswer> => {
+  const { answer, refusal } = answerOfReply(await caller.post(VE_FIELD_EDIT_PATH, edit));
+  if (refusal || !isPlainObject(answer) || answer.saved !== true) {
+    return { autosaves: true, refusal: refusal ?? SAVE_FAILED, stored: undefined };
   }
+  return { autosaves: answer.autosave !== false, refusal: null, stored: answer.value };
 };
 
 export function createEditTransport(
@@ -173,6 +158,7 @@ export function createEditTransport(
   channel: AdminEditChannel
 ): EditTransport {
   const { adminOf } = routes;
+  const endpoint = directEndpointCaller(() => getCtx().payloadApi, win);
   const waiting = new Map<string, WaitingEdit>();
   const failed = new Map<string, FailedEdit>();
   const postedToAdmin = new Map<string, VeEdit>();
@@ -261,11 +247,7 @@ export function createEditTransport(
     const continued = continuesSaved(edit, saved) ? saved : null;
     const posted = startingValuesOf(edit, continued);
     latestPosted.set(address, edit);
-    const { autosaves, refusal, stored } = await postToEndpoint(
-      win,
-      `${getCtx().payloadApi}${VE_FIELD_EDIT_PATH}`,
-      posted
-    );
+    const { autosaves, refusal, stored } = await postToEndpoint(endpoint, posted);
     if (!autosaves) savedWhenEditsEnd.add(documentAddressOf(edit));
     const isLatest = latestPosted.get(address) === edit;
     if (isLatest) latestPosted.delete(address);

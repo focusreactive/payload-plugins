@@ -18,8 +18,8 @@ import {
   createEditTransport,
   EDIT_SAVE_PAUSE_MS,
   EDIT_SEND_PAUSE_MS,
-  KEEPALIVE_BODY_LIMIT,
 } from "../../src/client/inlineEditing/editTransport";
+import { KEEPALIVE_BODY_LIMIT } from "../../src/shared/endpointCaller";
 import {
   VE_DOCUMENT_SAVED_TYPE,
   VE_FIELD_EDIT_REFUSED_TYPE,
