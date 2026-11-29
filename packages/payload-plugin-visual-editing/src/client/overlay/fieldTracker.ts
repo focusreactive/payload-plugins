@@ -251,11 +251,14 @@ const WHITESPACE_RUN = /\s+/gu;
 
 const comparableText = (text: string): string => text.replaceAll(WHITESPACE_RUN, " ").trim();
 
-const showsOnlyText = (element: Element, text: string): boolean => {
-  const shown = withoutMarker(element.textContent ?? "");
-  if (shown === text) return true;
+const showsOnlyText = (element: Element, text: string): boolean =>
+  withoutMarker(element.textContent ?? "") === text;
+
+const showsOnlyTextBesideWhitespace = (element: Element, text: string): boolean => {
   const comparable = comparableText(text);
-  return comparable !== "" && comparableText(shown) === comparable;
+  return (
+    comparable !== "" && comparableText(withoutMarker(element.textContent ?? "")) === comparable
+  );
 };
 
 const NO_WHITESPACE_AROUND: WhitespaceAround = { after: "", before: "" };
@@ -455,6 +458,10 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
     const isStampedHere = holders.has(candidate);
     if (!isStampedHere && candidate.hasAttribute(DATA_VE_PATH_ATTR)) return null;
     if (showsOnlyText(candidate, textNode.data)) return candidate;
+    if (showsOnlyTextBesideWhitespace(candidate, textNode.data)) {
+      if (candidate.childElementCount > 0) sharedHolders.add(candidate);
+      return candidate;
+    }
     if (isTheOnlyTextOf(candidate, textNode)) {
       sharedHolders.add(candidate);
       return candidate;

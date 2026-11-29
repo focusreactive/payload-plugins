@@ -297,6 +297,27 @@ describe("createFieldTracker", () => {
       }
     );
 
+    it("keeps an icon beside the text when the page renders the text again without its marker", async () => {
+      const button = document.createElement("button");
+      button.innerHTML = `
+                <svg viewBox="0 0 16 16">
+                  <path d="M0 0h16v16H0z"></path>
+                </svg>
+                ${stega("Save", "actions.0.label")}
+              `;
+      const listener = subscribe();
+      main.append(button);
+      await flushMutations();
+      const matches = listener.onFields.mock.calls.flatMap(([, found]) => found as FieldMatch[]);
+      const match = matches.find(({ textNode }) => button.contains(textNode))!;
+
+      match.textNode.remove();
+      await flushMutations();
+      tracker.showTextInHolder(match, "Save now");
+
+      expect(button.querySelector("svg")).not.toBeNull();
+    });
+
     it("does not take a link that shows more text than the field, such as a badge", async () => {
       const control = indented("a", stega("Services", "navItems.0.label"));
       const badge = document.createElement("span");
