@@ -16,5 +16,3 @@ export type RunState =
   | RunOf<"running">
   | (RunOf<"failed"> & { message: string })
   | (RunOf<"not-started"> & { failedLocale: LocaleCode });
-
-export type RunStatus = RunState["status"];

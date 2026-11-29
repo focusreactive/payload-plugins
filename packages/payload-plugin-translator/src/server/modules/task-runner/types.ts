@@ -25,7 +25,7 @@ export type TaskStatus = "pending" | "running" | "completed" | "failed" | "aband
  * What a request asked a run to translate, for one target locale: the filters it carries, whose
  * answers the run intersects. **No filters means every translatable leaf of the document.**
  */
-export type RunAsk = {
+type RunAsk = {
   filters?: readonly TranslationFilter[];
 };
 

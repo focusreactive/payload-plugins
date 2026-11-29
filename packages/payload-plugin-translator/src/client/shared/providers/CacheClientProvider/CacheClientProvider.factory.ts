@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 
-export interface QueryClientConfig {
+interface QueryClientConfig {
   staleTime?: number;
   gcTime?: number;
   retry?: number | boolean;
@@ -10,7 +10,7 @@ export interface QueryClientConfig {
   retryDelay?: number | ((attemptIndex: number) => number);
 }
 
-export type QueryClientType = "server" | "client";
+type QueryClientType = "server" | "client";
 
 export class CacheClientProviderFactory {
   private clientQueryClient: QueryClient | null = null;

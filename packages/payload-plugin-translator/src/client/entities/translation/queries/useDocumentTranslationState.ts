@@ -7,7 +7,7 @@ import { pollWhileRunning } from "./polling.js";
 import { translationKeys } from "./translationKeys.js";
 
 /** A document view before its first save has no id yet. */
-export type MaybeSavedDocument = { collection: CollectionSlug; id: DocumentId | undefined };
+type MaybeSavedDocument = { collection: CollectionSlug; id: DocumentId | undefined };
 
 const UNSAVED_DOCUMENT: DocumentId = "";
 

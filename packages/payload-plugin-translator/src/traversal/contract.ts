@@ -134,7 +134,7 @@ export type TextLeaf = {
  *
  * @public
  */
-export type SentText = string;
+type SentText = string;
 
 /**
  * One piece of a unit. `text: null` holds a position with nothing to translate — not an empty
@@ -145,7 +145,7 @@ export type SentText = string;
  *
  * @public
  */
-export type UnitPiece = {
+type UnitPiece = {
   id: number;
   text: SentText | null;
 };

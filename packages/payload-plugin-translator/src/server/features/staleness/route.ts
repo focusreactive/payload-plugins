@@ -2,6 +2,7 @@ import type { Endpoint } from "payload";
 
 import { withErrorHandler, withAccessCheck } from "../../shared/index.js";
 import type { AccessGuard } from "../../shared/index.js";
+import { ENDPOINTS } from "../../../types/wire/endpoints.js";
 
 import type { StalenessConfig } from "./model.js";
 import { GetDocumentStalenessHandler } from "./getDocumentStaleness.handler.js";
@@ -33,8 +34,8 @@ export function createDismissStalenessRoute(
   const handler = new DismissStalenessHandler(config);
 
   return {
-    path: `${basePath}/stale/dismiss`,
-    method: "post",
+    path: `${basePath}${ENDPOINTS.dismissStaleness.path}`,
+    method: ENDPOINTS.dismissStaleness.method,
     handler: withAccessCheck(
       withErrorHandler(handler.handle.bind(handler)),
       access,

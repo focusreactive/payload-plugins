@@ -1,6 +1,13 @@
 /**
  * Every route the admin talks to, relative to the plugin's `basePath`. The one spelling of each
- * path: the client, the stub and the real routes all read it from here.
+ * path: the client, the stub and the real routes all read it from here, so a path exists in this
+ * file and nowhere else.
+ *
+ * It is not the whole HTTP surface. Three more routes are registered that the admin does not call
+ * — the two run-status reads and the staleness read, which the state reads replaced — and they
+ * stay out of this table because its keys are what the client's repository selects a route by.
+ * The complete registered set is pinned by `server/shared/access/__tests__/everyRegisteredRouteIsGuarded.test.ts`,
+ * which boots the plugin and lists every path.
  */
 export const ENDPOINTS = {
   documentState: { method: "get", path: "/document-state/:collection_slug/:collection_id" },

@@ -2,7 +2,7 @@ type CollectionSlug = string;
 type DocumentId = string;
 
 /** The ids of one list page, joined in page order; a different page is a different list. */
-export type IdsKey = string;
+type IdsKey = string;
 
 export type TranslationKey = readonly unknown[];
 

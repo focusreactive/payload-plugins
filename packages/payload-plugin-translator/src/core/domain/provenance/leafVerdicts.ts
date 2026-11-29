@@ -16,7 +16,7 @@ export type LeafVerdict = "current" | "drifted" | "unanswered" | "unrecorded";
 /**
  * One entry per translatable leaf the source has now.
  */
-export type LeafVerdicts = Readonly<Record<LeafAddress, LeafVerdict>>;
+type LeafVerdicts = Readonly<Record<LeafAddress, LeafVerdict>>;
 
 export const isOwed = (verdict: LeafVerdict): boolean => verdict !== "current";
 

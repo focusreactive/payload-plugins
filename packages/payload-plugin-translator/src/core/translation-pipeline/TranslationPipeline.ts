@@ -29,7 +29,7 @@ function leafOutcomes(
   );
 }
 
-export type TranslationPipelineOptions = {
+type TranslationPipelineOptions = {
   translationProvider: TranslationProvider;
 };
 

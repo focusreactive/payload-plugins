@@ -6,7 +6,7 @@ import type { LeafAddress, LocaleCode } from "../../../types/wire/primitives.js"
 
 export type SourcesAsTheyStand = ReadonlyMap<LocaleCode, FieldFingerprints | null>;
 
-export type LocaleContentQuestion = {
+type LocaleContentQuestion = {
   holdsContent: boolean;
   keepsRecords: boolean;
   receipt: ProvenanceReceipt | undefined;

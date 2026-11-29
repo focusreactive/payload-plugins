@@ -24,7 +24,7 @@ import {
 
 type ConfigurableCollection = { slug: string; custom?: Record<string, unknown> };
 
-export type AutoTranslateModule = {
+type AutoTranslateModule = {
   configure(managedSlugs: Set<string>): ConfigModifier;
 };
 

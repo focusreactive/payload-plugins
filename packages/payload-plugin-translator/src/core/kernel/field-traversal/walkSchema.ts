@@ -6,19 +6,16 @@ export const ARRAY_ELEMENT = "#item";
 
 export const blockElement = (slug: string): string => `#${slug}`;
 
-export const isElementToken = (token: string): boolean => token.startsWith("#");
+const isElementToken = (token: string): boolean => token.startsWith("#");
 
 export const elementName = (token: string): string =>
   isElementToken(token) ? token.slice(1) : token;
-
-export const dataPath = (path: SchemaPath): string[] =>
-  path.filter((token) => !isElementToken(token));
 
 /**
  * Generic over the caller's own field type, so a richer field survives the walk instead of being
  * flattened to {@link FieldLike}.
  */
-export type SchemaField<F> = FieldLike & {
+type SchemaField<F> = FieldLike & {
   fields?: F[];
   tabs?: (TabLike & { fields: F[] })[];
   blocks?: (BlockLike & { fields: F[] })[];
@@ -30,13 +27,13 @@ type BlockOf<F extends SchemaField<F>> = NonNullable<F["blocks"]>[number];
 /**
  * The field names down to a node, with an element token for every list crossed.
  */
-export type SchemaPath = readonly string[];
+type SchemaPath = readonly string[];
 
 /**
  * One position in a schema. A list is visited once, and then once per shape its elements may take:
  * a single shape for an array, one per block for a blocks list.
  */
-export type SchemaNode<F extends SchemaField<F>> =
+type SchemaNode<F extends SchemaField<F>> =
   | { kind: "group"; field: F; name: string; path: SchemaPath }
   | { kind: "tab"; tab: TabOf<F> & { name: string }; name: string; path: SchemaPath }
   | { kind: "list"; field: F; name: string; path: SchemaPath }
@@ -44,7 +41,7 @@ export type SchemaNode<F extends SchemaField<F>> =
   | { kind: "element"; field: F; block: BlockOf<F> | null; name: string; path: SchemaPath }
   | { kind: "leaf"; field: F; name: string; path: SchemaPath };
 
-export type SchemaWalk<F extends SchemaField<F>> = {
+type SchemaWalk<F extends SchemaField<F>> = {
   /**
    * A sanitized config keeps block slugs rather than the definitions, so the caller answers which
    * blocks a list offers ({@link inlineBlocks} where the snapshot carries them inline).

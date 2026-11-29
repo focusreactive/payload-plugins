@@ -20,7 +20,7 @@ type Picking = {
   disabled: boolean;
 };
 
-export type FieldTreeProps = {
+type FieldTreeProps = {
   tree: readonly TreeNode[];
   excluded: readonly string[];
   /** The target and source locales' names, for the whole-list hint. */

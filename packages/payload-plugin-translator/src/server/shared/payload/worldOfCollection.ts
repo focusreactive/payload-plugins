@@ -20,7 +20,7 @@ export type CollectionVersions = {
 };
 
 /** Why this plugin cannot serve a collection, in the sentence the refusal shows. */
-export type UnsupportedWorld = string;
+type UnsupportedWorld = string;
 
 /** The experiments a host opts into, of which only this one changes what a version means. */
 export type HostExperiments = {
@@ -59,7 +59,7 @@ const READS = {
   published: mintedRead(false),
 } as const;
 
-export type PreviousPublishedAsk = {
+type PreviousPublishedAsk = {
   payload: Payload;
   collection: CollectionSlug;
   id: DocumentId;

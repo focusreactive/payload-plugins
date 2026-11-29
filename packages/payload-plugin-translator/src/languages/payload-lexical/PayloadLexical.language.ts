@@ -20,7 +20,7 @@ import type { EmbedFlow, EmbedIdentity, EmbedResolver } from "../embedCrossing.j
  *
  * @public
  */
-export type LexicalNode = SerializedLexicalNode & {
+type LexicalNode = SerializedLexicalNode & {
   children?: SerializedLexicalNode[];
   fields?: unknown;
 };
@@ -31,7 +31,7 @@ export type LexicalNode = SerializedLexicalNode & {
  *
  * @public
  */
-export type RichTextContext = {
+type RichTextContext = {
   /**
    * The tree to walk when nothing was crossed in, as at a walk's entry. A context that names it
    * alongside a crossed-in value is refused.

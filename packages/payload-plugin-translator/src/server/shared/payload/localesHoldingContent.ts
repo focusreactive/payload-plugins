@@ -14,7 +14,7 @@ import { latestOf } from "./worldOfCollection.js";
  */
 const ON_DOCUMENTS_ALREADY_GRANTED = { overrideAccess: true } as const;
 
-export type LocaleContentQuery = {
+type LocaleContentQuery = {
   payload: Payload;
   collection: CollectionSlug;
   grantedIds: readonly DocumentId[];

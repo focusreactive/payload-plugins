@@ -22,7 +22,7 @@ export const DismissStalenessInputSchema = z.object({
 });
 
 /** One locale's staleness on the wire. `changed_leaves` is absent, not empty, when nothing is known about which leaves moved. */
-export type StalenessLocaleBody = {
+type StalenessLocaleBody = {
   target_lng: string;
   source_lng: string;
   is_stale: boolean;

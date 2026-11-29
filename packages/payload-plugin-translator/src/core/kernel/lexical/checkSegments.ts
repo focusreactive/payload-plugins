@@ -8,9 +8,9 @@ export type AnsweredSegment = {
   text: string;
 };
 
-export type SegmentFailure = "missing-segment" | "unknown-segment" | "repeated-segment" | "no-text";
+type SegmentFailure = "missing-segment" | "unknown-segment" | "repeated-segment" | "no-text";
 
-export type CheckResult =
+type CheckResult =
   | { ok: true; segments: AnsweredSegment[] }
   | { ok: false; reason: SegmentFailure };
 

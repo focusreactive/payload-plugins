@@ -37,7 +37,7 @@ export type ConfiguredField = {
   tabs?: LabelledTab[];
 };
 
-export type FieldPresentation = { label: string; required: boolean };
+type FieldPresentation = { label: string; required: boolean };
 
 export type CollectionPresentation = {
   /** What the config says about the field at this name path, or nothing where it has no such field. */

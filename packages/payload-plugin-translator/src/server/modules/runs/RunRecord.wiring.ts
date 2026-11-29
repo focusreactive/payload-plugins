@@ -10,9 +10,9 @@ import { PayloadRunRecordStore } from "./RunRecord.store.js";
 import type { RunRecordStoreFactory } from "./RunRecord.store.js";
 import { assertRunRecordSlugFree } from "./slugGuard.js";
 
-export type RunsOption = { slug?: string } | undefined;
+type RunsOption = { slug?: string } | undefined;
 
-export type RunRecordContribution = {
+type RunRecordContribution = {
   storeFactory: RunRecordStoreFactory;
   refuseACollidingSlug: ConfigModifier;
   addTheCollection: ConfigModifier;

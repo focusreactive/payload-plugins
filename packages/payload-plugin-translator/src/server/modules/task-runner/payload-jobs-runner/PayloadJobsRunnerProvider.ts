@@ -64,7 +64,7 @@ type TranslateLocaleTask = {
 
 const A_QUEUE_CAN_BE_REACHED: RunnerCapabilities = { stop: true, run: true };
 
-export class PayloadJobsRunnerProvider implements TaskRunnerProvider {
+class PayloadJobsRunnerProvider implements TaskRunnerProvider {
   readonly capabilities = A_QUEUE_CAN_BE_REACHED;
 
   private readonly config: PayloadJobsRunnerConfig;

@@ -17,10 +17,8 @@ export const GetDocumentStatusInputSchema = z.object({
   collection_slug: z.string().nonempty(),
 });
 
-export type GetDocumentStatusInput = z.infer<typeof GetDocumentStatusInputSchema>;
-
 /** What one status item is about: the document and the pair of locales. */
-export type DocumentStatusItemInput = {
+type DocumentStatusItemInput = {
   collection: {
     relationTo: CollectionSlug;
     value: string;
@@ -30,7 +28,7 @@ export type DocumentStatusItemInput = {
 };
 
 /** One target locale of one run, snake_case because the admin reads it off the wire. */
-export type DocumentStatusItem = {
+type DocumentStatusItem = {
   status: TaskStatus;
   created_at: string;
   updated_at: string;

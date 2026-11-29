@@ -167,7 +167,7 @@ export type TabScope<T extends TabLike = TabLike> =
  *
  * @public
  */
-export type WalkSignal = "skip" | "stop";
+type WalkSignal = "skip" | "stop";
 
 /**
  * One child to recurse under an array/blocks boundary. The caller derives these from its own
@@ -197,7 +197,7 @@ export interface ChildCursor<Cursor extends object> {
  * @see {@link FieldWalker.combine}
  * @public
  */
-export type ContainerInfo =
+type ContainerInfo =
   | { kind: "root"; field: null }
   | { kind: "object"; field: GroupFieldLike | (TabLike & { name: string }); key: string }
   | { kind: "list"; field: ArrayFieldLike | BlocksFieldLike; key: string }

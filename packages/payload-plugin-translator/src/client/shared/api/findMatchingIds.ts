@@ -3,7 +3,7 @@ import type { Where } from "payload";
 import type { DocumentId, LocaleCode } from "../../../types/wire/primitives.js";
 import type { ApiRequest } from "./createRequest.js";
 
-export type MatchingIdsQuery = {
+type MatchingIdsQuery = {
   collection: string;
   where: Where;
   locale?: LocaleCode;

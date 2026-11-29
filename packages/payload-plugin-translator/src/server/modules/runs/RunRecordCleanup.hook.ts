@@ -13,7 +13,7 @@ type MarkedHook = CollectionAfterDeleteHook & { __translatorRunRecordCleanup?: s
  * Best-effort: the store is opened with no scope, so the delete runs outside the caller's
  * transaction and a failure is logged rather than thrown — cleanup must never roll back the delete.
  */
-export function makeRunRecordCleanupHook(
+function makeRunRecordCleanupHook(
   storeFactory: RunRecordStoreFactory,
   runsSlug: string
 ): CollectionAfterDeleteHook {

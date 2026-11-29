@@ -28,7 +28,7 @@ const NoNews = ({ since }: { since: IsoDateTime }) => (
   </span>
 );
 
-export const WRITTEN_BY_HAND_WARNING = "Text with no record of a run. Translating replaces it.";
+const WRITTEN_BY_HAND_WARNING = "Text with no record of a run. Translating replaces it.";
 
 /** What a target locale holds, in the panel's words. */
 export function LocaleStatus({ row, labelOf, now }: LocaleStatusProps) {

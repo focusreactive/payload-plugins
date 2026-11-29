@@ -1,6 +1,6 @@
 import type { OurHandlerDid } from "./WhatOurHandlerDid.js";
 
-export type WhyTheLocaleThrew =
+type WhyTheLocaleThrew =
   | { kind: "the-queue-failed-before-us" }
   | { kind: "the-work-landed" }
   | { kind: "the-translation-failed"; error: unknown };

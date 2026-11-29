@@ -36,7 +36,7 @@ const noop = (
  * request was not run at all — malformed, refused (`403`, which only a named caller can be), or
  * the document is gone.
  */
-export type FieldTranslation = (req: PayloadRequest) => Promise<Response>;
+type FieldTranslation = (req: PayloadRequest) => Promise<Response>;
 
 export class TranslateFieldHandler {
   private readonly config: FieldTranslationConfig;

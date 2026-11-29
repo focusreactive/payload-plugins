@@ -1,5 +1,5 @@
-// zod in `core` relaxes its dependency-free rule — decided in
-// docs/plans/2026-10-02-per-field-fingerprints.task.md, "Deferred — validation in core".
+// One of the three places the core reaches for zod; what the core may depend on is scanned by
+// `core/__tests__/depends-on-zod-and-the-platform.test.ts`, which carries the reason.
 import { z } from "zod";
 
 import type { SourceHash } from "../content-projection/computeFieldFingerprints.js";

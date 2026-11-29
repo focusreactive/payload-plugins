@@ -1,6 +1,6 @@
 import type { DocumentRef, LanguageCode } from "../../core/domain/translation-providers/index.js";
 
-export type PromptAddition = string;
+type PromptAddition = string;
 
 /**
  * Context handed to a {@link SystemPromptBuilder}.

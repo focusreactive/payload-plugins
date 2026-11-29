@@ -2,7 +2,7 @@
  * Numeric index used as key in translation input and output.
  * Represents the position of text in the original document structure.
  */
-export type TranslationIndex = number;
+type TranslationIndex = number;
 
 /**
  * Identifies one segment of a rich-text paragraph, unique within its value.
@@ -26,10 +26,10 @@ export type TranslatableValue =
 export type TranslationInput = Readonly<Record<TranslationIndex, TranslatableValue>>;
 
 /** What a provider answers when it will not, or cannot, translate one value. */
-export type ProviderValueFailureCode = "malformed" | "refused" | "untranslatable";
+type ProviderValueFailureCode = "malformed" | "refused" | "untranslatable";
 
 /** What the plugin's own check of an answer concludes. */
-export type PluginValueFailureCode =
+type PluginValueFailureCode =
   | "missing-segment"
   | "unknown-segment"
   | "repeated-segment"

@@ -35,7 +35,7 @@ type CollectionComponent = {
   make: (collection: CollectionConfig) => RawPayloadComponentExport;
 };
 
-export type PluginConfigBuilderDeps = ConfigTimeContext;
+type PluginConfigBuilderDeps = ConfigTimeContext;
 
 /** `serverProps` is left out, so the same control registered twice collapses to one. */
 const componentKey = (slot: CollectionAdminSlot, component: RawPayloadComponentExport): string =>

@@ -8,7 +8,11 @@ import { DismissStalenessInputSchema } from "./model.js";
 import type { StalenessConfig } from "./model.js";
 
 export class DismissStalenessHandler {
-  constructor(private readonly config: StalenessConfig) {}
+  private readonly config: StalenessConfig;
+
+  constructor(config: StalenessConfig) {
+    this.config = config;
+  }
 
   async handle(req: PayloadRequest): Promise<Response> {
     const validationResult = DismissStalenessInputSchema.safeParse(await req.json?.());

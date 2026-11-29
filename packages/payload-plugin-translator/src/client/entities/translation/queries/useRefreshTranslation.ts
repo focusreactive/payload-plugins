@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { translationKeys } from "./translationKeys.js";
 import type { TranslationKey } from "./translationKeys.js";
 
-export type RefreshTranslation = (scope?: TranslationKey) => Promise<void>;
+type RefreshTranslation = (scope?: TranslationKey) => Promise<void>;
 
 /** Marks the translation reads under `scope` (every one by default) stale and refetches those on screen. */
 export function useRefreshTranslation(): RefreshTranslation {

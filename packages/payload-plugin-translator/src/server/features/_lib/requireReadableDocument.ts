@@ -4,7 +4,7 @@ import { ServerResponse } from "../../shared/http/ServerResponse.js";
 import { NOT_FOUND } from "../../shared/http/readRefusals.js";
 import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
 
-export type ReadableDocument =
+type ReadableDocument =
   | { readable: true; document: Record<string, unknown> }
   | { readable: false; refusal: Response };
 

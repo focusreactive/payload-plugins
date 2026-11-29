@@ -1034,7 +1034,6 @@ went with the old screens.
 - **The list route takes rules only.** `{ kind: "rule", name }` is a question the server answers
   for each document, so it travels across a list; `{ kind: "leaves", addresses }` is an answer
   already computed for one document, and the list route refuses it.
-
 ### auto-translate-source-locale-removed
 
 - **Status:** removed
@@ -1062,3 +1061,40 @@ went with the old screens.
   save of the new original. Remove it from `targets` first; the plugin warns at start when the
   default locale itself is listed there, and refuses to start when it is the only target left. Translations made from a former original keep their
   records, and the panel names the locale they were made from.
+
+## 2026-11-27 — the admin components are reached by name, not by pattern
+
+`exports` published the admin half of the plugin through the pattern `"./client/*"`. A pattern key
+matches across `/`, so every built file under `dist/client/` was a resolvable entry point. Five of
+them are addresses the plugin actually hands out.
+
+### the-client-pattern-becomes-named-paths
+
+`"./client/*"` is replaced by the subpaths `clientComponentPath` mints and writes into a host's
+generated import map:
+
+```
+@focus-reactive/payload-plugin-translator/client/app/cache/CacheProvider
+@focus-reactive/payload-plugin-translator/client/widgets/translate-document/ui/TranslateDocument.server
+@focus-reactive/payload-plugin-translator/client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server
+@focus-reactive/payload-plugin-translator/client/widgets/translate-field-control/ui/TranslateFieldControl
+@focus-reactive/payload-plugin-translator/client/widgets/translation-status-column/ui/TranslationStatusCell
+```
+
+- **Nothing a host configures changes.** Payload writes these strings into `importMap.js` itself,
+  from the `path` on each component the plugin registers. A host that has never typed one of
+  them — which is every host following the README — upgrades with no edit.
+- **Any other deep import under `client/` stops resolving**, with `ERR_PACKAGE_PATH_NOT_EXPORTED`
+  rather than a missing file. Nothing under there was ever documented; it was reachable because the
+  pattern reached everything. This is the same class of break as
+  [a deep import stops resolving](#the-guard-is-asked-about-an-action-and-only-true-allows), filed
+  once for the whole tree instead of once per file deleted.
+- **Every other file under `client/` becomes internal** — 94 of the 99 the build currently emits.
+  Renaming, moving or deleting one is no longer a breaking change and no longer earns an entry
+  here.
+- **`files` is unchanged.** The tarball still carries all of `dist`; what changed is what resolves.
+
+`src/__tests__/the-client-surface-is-named.test.ts` holds the map and the `clientComponentPath` call
+sites to each other, in both directions. Neither `check-types` nor `oxlint` can: the address is
+a string literal, and the defect the narrowing makes possible is an export that is missing rather
+than an import that is wrong.

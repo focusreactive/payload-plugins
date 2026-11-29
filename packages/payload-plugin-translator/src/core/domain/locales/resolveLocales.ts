@@ -1,4 +1,4 @@
-export type ResolvedTargets = {
+type ResolvedTargets = {
   targets: string[];
   droppedUnknown: string[];
   droppedSource: boolean;
