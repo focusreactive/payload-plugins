@@ -50,6 +50,7 @@ export type WhitespaceAround = { before: string; after: string };
 export interface FieldTracker {
   subscribe(listener: FieldListener): () => void;
   whitespaceAround(match: FieldMatch): WhitespaceAround;
+  whitespaceAroundTheValueOf(match: FieldMatch): WhitespaceAround;
   showText(node: Text, text: string): void;
   showTextInHolder(match: FieldMatch, text: string): boolean;
   splitFieldOf(holder: Element): FieldMatch | null;
@@ -306,14 +307,18 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
     }
   };
 
-  const whitespaceAround = (textNode: Text, editedElement: Element): WhitespaceAround => {
-    if (editedElement.childElementCount === 0) return NO_WHITESPACE_AROUND;
+  const whitespaceAroundTheValueIn = (textNode: Text): WhitespaceAround => {
     const tracked = texts.get(textNode);
     const original = tracked?.original ?? textNode.data;
     const leadingOfTheValue =
       tracked?.leadingWhitespaceOfTheValue ?? leadingWhitespaceOfPayload(payloadIn(original));
     return whitespaceAroundTheValue(textNode.data, original, leadingOfTheValue);
   };
+
+  const whitespaceAround = (textNode: Text, editedElement: Element): WhitespaceAround =>
+    editedElement.childElementCount === 0
+      ? NO_WHITESPACE_AROUND
+      : whitespaceAroundTheValueIn(textNode);
 
   const isSplitIntoPlainElements = (holder: Element, text: string): boolean => {
     if (holder.childElementCount === 0 || holder.querySelector(MARKED) !== null) return false;
@@ -739,6 +744,7 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
       holders.set(holder, { match, original: held.original });
       for (const listener of listeners) listener.onFields(holder, [match]);
     },
+    whitespaceAroundTheValueOf: ({ textNode }) => whitespaceAroundTheValueIn(textNode),
     whitespaceAround({ textNode }) {
       const editedElement = textNode.parentElement;
       return editedElement ? whitespaceAround(textNode, editedElement) : NO_WHITESPACE_AROUND;

@@ -1874,6 +1874,22 @@ describe("editing text on the page", () => {
       ]);
     });
 
+    it("saves a text of another document without the white space its template puts around it", async () => {
+      const indented = render(
+        `\n                    ${stega("Blog", "title", HEADER)}\n                  `,
+        "a"
+      );
+      await flushMutations();
+
+      click(indented);
+      type(indented, "\n                    Blog posts\n                  ");
+      await pause();
+
+      expect(requestsFor(VE_FIELD_EDIT_PATH).map(({ body }) => body)).toEqual([
+        { ...HEADER, base: "Blog", key: "title", locale: "en", value: "Blog posts" },
+      ]);
+    });
+
     it("opens a document without drafts in the admin", () => {
       click(categoryName);
 

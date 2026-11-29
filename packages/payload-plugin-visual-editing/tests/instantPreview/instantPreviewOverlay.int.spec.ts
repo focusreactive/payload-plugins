@@ -317,6 +317,7 @@ describe("instant preview in the overlay", () => {
         return vi.fn();
       },
       whitespaceAround: vi.fn(() => ({ after: "", before: "" })),
+      whitespaceAroundTheValueOf: vi.fn(() => ({ after: "", before: "" })),
     };
     const { stop } = createInstantPreview(tracker, () => ctx);
     postToAdmin.mockClear();

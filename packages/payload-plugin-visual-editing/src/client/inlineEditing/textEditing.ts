@@ -48,6 +48,7 @@ type Edit = {
   kept: Set<ChildNode>;
   before: string;
   after: string;
+  aroundTheValue: { before: string; after: string };
   keptAside: ReadonlyMap<Element, string | null>;
   childrenBeforeDeletion: readonly ChildNode[];
   keptAfterTheText: readonly ChildNode[];
@@ -115,7 +116,6 @@ const GRANULARITY_OF_DELETION: ReadonlyMap<string, string> = new Map([
   ["deleteHardLineBackward", "paragraphboundary"],
   ["deleteHardLineForward", "paragraphboundary"],
 ]);
-const DELETION_KEYS: ReadonlyMap<string, Direction> = new Map([
 const KEYS_OF_THE_EDIT: ReadonlySet<string> = new Set([
   "ArrowDown",
   "ArrowLeft",
@@ -142,6 +142,7 @@ const keepKeyInTheEdit = (event: KeyboardEvent): void => {
   if (isKeyOfTheEdit(event)) event.stopPropagation();
 };
 
+const DELETION_KEYS: ReadonlyMap<string, Direction> = new Map([
   ["Backspace", "backward"],
   ["Delete", "forward"],
 ]);
@@ -191,6 +192,11 @@ const withoutWhitespaceAround = (text: string, { after, before }: EditedText): s
   const end = text.endsWith(after) ? text.length - after.length : text.length;
   return text.slice(start, Math.max(start, end));
 };
+
+const valueOfText = (edit: Edit, text: string): string =>
+  sharesItsElement(edit)
+    ? text
+    : withoutWhitespaceAround(text, { ...edit, ...edit.aroundTheValue });
 
 const textOfEdit = (edit: EditedText): string =>
   sharesItsElement(edit)
@@ -632,7 +638,7 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
     edit.text = textOfEdit(edit);
     edit.caret = caretInTheText(edit);
     rememberTextState(edit, inputType);
-    edit.saving.change(edit.text);
+    edit.saving.change(valueOfText(edit, edit.text));
   };
 
   const stepThroughHistory = (edit: Edit, step: HistoryStep) => {
@@ -644,7 +650,7 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
     showTextState(edit, state);
     edit.text = state.text;
     edit.caret = state.caret;
-    edit.saving.change(edit.text);
+    edit.saving.change(valueOfText(edit, edit.text));
   };
 
   const followCaret = (edit: Edit) => {
@@ -711,22 +717,22 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
     };
     editedElement.addEventListener(FIRST_INPUT_EVENT, onBeforeInput, IN_CAPTURE_PHASE);
     editedElement.addEventListener("input", onInput);
+    for (const name of KEY_EVENTS) editedElement.addEventListener(name, keepKeyInTheEdit);
     editedElement.addEventListener("keydown", onKey);
     editedElement.addEventListener("blur", commit);
     if (!isPlainTextOnly || isOneLine(edit.match)) editedElement.addEventListener("paste", onPaste);
     if (isOneLine(edit.match)) editedElement.addEventListener(FIRST_INPUT_EVENT, keepOneLine);
     doc.addEventListener("selectionchange", onSelection);
     return () => {
-    for (const name of KEY_EVENTS) editedElement.addEventListener(name, keepKeyInTheEdit);
       editedElement.removeEventListener("input", onInput);
       editedElement.removeEventListener("keydown", onKey);
+      for (const name of KEY_EVENTS) editedElement.removeEventListener(name, keepKeyInTheEdit);
       editedElement.removeEventListener("blur", commit);
       editedElement.removeEventListener("paste", onPaste);
       editedElement.removeEventListener(FIRST_INPUT_EVENT, keepOneLine);
       editedElement.removeEventListener(FIRST_INPUT_EVENT, onBeforeInput, IN_CAPTURE_PHASE);
       doc.removeEventListener("selectionchange", onSelection);
     };
-      for (const name of KEY_EVENTS) editedElement.removeEventListener(name, keepKeyInTheEdit);
   };
 
   return {
@@ -752,8 +758,13 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
       const kept = keptBeside(editedElement, match.textNode);
       const { after, before } = tracker.whitespaceAround(match);
       const text = textOfEdit({ after, before, editedElement, kept });
+      const aroundTheValue = tracker.whitespaceAroundTheValueOf(match);
+      const valueOfTheEdit = sharesItsElement({ after, before, editedElement, kept })
+        ? text
+        : withoutWhitespaceAround(text, { ...aroundTheValue, editedElement, kept });
       const edit: Edit = {
         after,
+        aroundTheValue,
         before,
         caret: text.length,
         childrenBeforeDeletion: [],
@@ -775,7 +786,7 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
         keptAside: keepAside(kept),
         match,
         restored: new Map(EDITING_ATTRS.map((name) => [name, editedElement.getAttribute(name)])),
-        saving: beginEdit(field, text),
+        saving: beginEdit(field, valueOfTheEdit),
         stopListening: () => undefined,
         text,
       };
