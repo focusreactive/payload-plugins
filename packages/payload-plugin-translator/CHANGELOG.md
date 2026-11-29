@@ -1,3 +1,11 @@
+# @focus-reactive/payload-plugin-translator [1.0.0-next.13](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.12...@focus-reactive/payload-plugin-translator@1.0.0-next.13) (2026-11-29)
+
+
+### Bug Fixes
+
+* **translator:** a locale shows the same run in the panel and the list ([d14ac8b](https://github.com/focusreactive/payload-plugins/commit/d14ac8bf2359de27755420d5099dc318e26fa8ca))
+* **translator:** a locale stands against the source it was translated from ([473edd0](https://github.com/focusreactive/payload-plugins/commit/473edd0e17c5677ad095cc17ade28d105d1f936e))
+
 # @focus-reactive/payload-plugin-translator [1.0.0-next.12](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.11...@focus-reactive/payload-plugin-translator@1.0.0-next.12) (2026-11-25)
 
 
