@@ -4,8 +4,16 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { VeOpenFormsMessage } from "../../src/shared/protocol";
+
 import { InlineEditReceiver } from "../../src/admin/inlineEditing/InlineEditReceiver";
-import { VE_FIELD_EDIT_REFUSED_TYPE, VE_FIELD_EDIT_TYPE } from "../../src/shared/protocol";
+import { createOpenForms, OpenFormsContext } from "../../src/admin/openField/openForms";
+import {
+  VE_FIELD_EDIT_REFUSED_TYPE,
+  VE_FIELD_EDIT_TYPE,
+  VE_OPEN_FORMS_REQUEST_TYPE,
+  VE_OPEN_FORMS_TYPE,
+} from "../../src/shared/protocol";
 
 const PREVIEW_ORIGIN = "http://localhost:3333";
 
@@ -274,10 +282,62 @@ describe("InlineEditReceiver", () => {
   });
 
   it("says nothing about an edit of another document, which another form may take", () => {
+    admin.postToPreview.mockClear();
+
     postEdit({ data: { ...EDIT, docId: "8" } });
 
     expect(admin.dispatchFields).not.toHaveBeenCalled();
     expect(admin.postToPreview).not.toHaveBeenCalled();
+  });
+
+  describe("tells the preview page which forms are open", () => {
+    const PAGE = { collectionSlug: "page", docId: "7", kind: "collection" };
+    const HEADER = { collectionSlug: "header", docId: "3", kind: "collection" };
+
+    const toldOpenForms = () =>
+      admin.postToPreview.mock.calls
+        .map(([message]) => message as VeOpenFormsMessage)
+        .filter(({ type }) => type === VE_OPEN_FORMS_TYPE);
+
+    it("as soon as it hears the page, with the document whose form takes the edits", () => {
+      expect(toldOpenForms()).toEqual([
+        { open: [], takesEdits: { ...PAGE, locale: "en" }, type: VE_OPEN_FORMS_TYPE },
+      ]);
+      expect(admin.postToPreview).toHaveBeenCalledWith(expect.anything(), PREVIEW_ORIGIN);
+    });
+
+    it("again when the page asks", () => {
+      admin.postToPreview.mockClear();
+
+      postEdit({ data: { type: VE_OPEN_FORMS_REQUEST_TYPE } });
+
+      expect(toldOpenForms()).toHaveLength(1);
+    });
+
+    it("again when a form of another document opens in a drawer and when it closes", () => {
+      const openForms = createOpenForms();
+      act(() =>
+        root.render(
+          <OpenFormsContext.Provider value={openForms}>
+            <InlineEditReceiver />
+          </OpenFormsContext.Provider>
+        )
+      );
+      const closePageForm = openForms.announce({
+        document: PAGE as never,
+        readFormState: () => ({}),
+      });
+      admin.postToPreview.mockClear();
+
+      const closeDrawer = openForms.announce({
+        document: HEADER as never,
+        readFormState: () => ({}),
+      });
+      closeDrawer();
+      closePageForm();
+
+      expect(toldOpenForms().map(({ open }) => open)).toEqual([[PAGE, HEADER], [PAGE], []]);
+    });
   });
 
   it("stops listening when it unmounts", () => {

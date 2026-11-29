@@ -352,3 +352,17 @@ export type VeDocumentsRequest = {
   documents: VeDocument[];
   locale?: string;
 };
+
+export const VE_OPEN_FORMS_TYPE = "ve:open-forms";
+
+export type VeOpenFormsMessage = {
+  type: typeof VE_OPEN_FORMS_TYPE;
+  takesEdits: VeLiveDocument | null;
+  open: VeDocument[];
+};
+
+export const VE_OPEN_FORMS_REQUEST_TYPE = "ve:open-forms-request";
+
+export type VeOpenFormsRequestMessage = {
+  type: typeof VE_OPEN_FORMS_REQUEST_TYPE;
+};

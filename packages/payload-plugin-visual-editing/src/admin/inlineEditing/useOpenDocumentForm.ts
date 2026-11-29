@@ -21,6 +21,7 @@ import type {
   VeMediaPickCancelledMessage,
   VeMediaPickedMessage,
   VeMediaUploadAnswerMessage,
+  VeOpenFormsMessage,
   VeRichTextStateMessage,
   VeRichTextStateRefusedMessage,
 } from "../../shared/protocol.js";
@@ -40,6 +41,7 @@ export type VeToldToThePage =
   | VeMediaPickCancelledMessage
   | VeMediaPickedMessage
   | VeMediaUploadAnswerMessage
+  | VeOpenFormsMessage
   | VeRichTextStateMessage
   | VeRichTextStateRefusedMessage;
 

@@ -1,21 +1,56 @@
 "use client";
 
+import { useContext, useEffect } from "react";
+
+import type { VeLiveDocument } from "../../shared/protocol.js";
+import type { OpenForms } from "../openField/openForms.js";
+import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
+
 import { NOT_EDITABLE } from "../../shared/fieldEdit.js";
+import { isPlainObject } from "../../shared/plainObject.js";
+import { VE_OPEN_FORMS_REQUEST_TYPE, VE_OPEN_FORMS_TYPE } from "../../shared/protocol.js";
+import { OpenFormsContext } from "../openField/openForms.js";
 import { editOfDocument, formEditOf } from "./formEdit.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 
+const isAskedForOpenForms = (message: unknown): boolean =>
+  isPlainObject(message) && message.type === VE_OPEN_FORMS_REQUEST_TYPE;
+
+const tellOpenForms = (
+  openForms: OpenForms,
+  form: OpenDocumentForm,
+  document: VeLiveDocument | null
+) => {
+  form.tell({ open: openForms.documents(), takesEdits: document, type: VE_OPEN_FORMS_TYPE });
+};
+
 export function InlineEditReceiver({ excludeFieldNames }: { excludeFieldNames?: string[] }) {
-  useOpenDocumentForm(excludeFieldNames, (message, document, form) => {
-    const edit = editOfDocument(message, document);
-    if (!edit) return;
-    const formEdit = form.held((open) => formEditOf(edit, open));
-    if (!formEdit) {
-      const { value: _value, ...refused } = edit;
-      form.refuse(refused, NOT_EDITABLE);
+  const openForms = useContext(OpenFormsContext);
+
+  const { document, form } = useOpenDocumentForm(excludeFieldNames, (message, opened, open) => {
+    if (isAskedForOpenForms(message)) {
+      tellOpenForms(openForms, open, opened);
       return;
     }
-    form.write(formEdit);
+    const edit = editOfDocument(message, opened);
+    if (!edit) return;
+    const formEdit = open.held((held) => formEditOf(edit, held));
+    if (!formEdit) {
+      const { value: _value, ...refused } = edit;
+      open.refuse(refused, NOT_EDITABLE);
+      return;
+    }
+    open.write(formEdit);
   });
+
+  const documentKey = document && JSON.stringify(document);
+
+  useEffect(() => {
+    if (!documentKey) return;
+    const tell = () => tellOpenForms(openForms, form, form.document());
+    tell();
+    return openForms.subscribe(tell);
+  }, [documentKey, form, openForms]);
 
   return null;
 }

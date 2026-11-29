@@ -227,7 +227,7 @@ export function VisualEditingBridgeProvider({
 
   return (
     <PreviewPagesContext.Provider value={announcePreviewPage}>
-      <OpenFormsContext.Provider value={openForms.announce}>{children}</OpenFormsContext.Provider>
+      <OpenFormsContext.Provider value={openForms}>{children}</OpenFormsContext.Provider>
     </PreviewPagesContext.Provider>
   );
 }
