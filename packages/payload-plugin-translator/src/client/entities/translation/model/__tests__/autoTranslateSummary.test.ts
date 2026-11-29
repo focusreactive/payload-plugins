@@ -20,14 +20,6 @@ describe("resolveAutoTranslateSummary", () => {
     expect(result).toEqual({ source: "en", targets: ["de", "fr"] });
   });
 
-  it("honours a per-collection sourceLocale override", () => {
-    const result = resolveAutoTranslateSummary(
-      withConfig({ targets: ["en", "de"], sourceLocale: "de" }),
-      "en"
-    );
-    expect(result).toEqual({ source: "de", targets: ["en"] });
-  });
-
   it("returns null when no source locale is resolvable", () => {
     expect(resolveAutoTranslateSummary(withConfig({ targets: ["de"] }), undefined)).toBeNull();
   });

@@ -134,16 +134,6 @@ describe("the admin is told each managed collection's auto-translate source and 
     });
   });
 
-  it("names the locale auto-translate reads from, even where it is not the project default", async () => {
-    const config = await boot({
-      collections: [withAutoTranslate(posts, { sourceLocale: "de", targets: ["en"] })],
-    });
-
-    expect(adminConfigOf(config).collections).toEqual({
-      posts: { autoTranslate: { source: "de", targets: ["en"] } },
-    });
-  });
-
   it("leaves out a collection the plugin does not manage", async () => {
     const unmanaged: CollectionConfig = { slug: "users", fields: [] };
     const config = await boot({}, { collections: [posts, unmanaged] });

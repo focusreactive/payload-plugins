@@ -61,7 +61,6 @@ describe("a run that broke part way through, as the list shows it", () => {
 
     await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: ["de", "fr"],
         collection_slug: "docs",
         collection_id: [id],

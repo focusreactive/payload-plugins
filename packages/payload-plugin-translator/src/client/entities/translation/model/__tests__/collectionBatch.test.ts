@@ -68,11 +68,10 @@ describe("the queued-count line", () => {
 });
 
 describe("the collection's enqueue body", () => {
-  const base = { collection: "pages", source: "en", targets: ["de", "fr"], documents: ["1", "4"] };
+  const base = { collection: "pages", targets: ["de", "fr"], documents: ["1", "4"] };
 
   it("translates the documents whole into the chosen locales, without publishing", () => {
     expect(collectionEnqueue({ ...base, onlyBehind: false })).toEqual({
-      source_lng: "en",
       target_lng: ["de", "fr"],
       collection_slug: "pages",
       collection_id: ["1", "4"],
@@ -81,7 +80,6 @@ describe("the collection's enqueue body", () => {
 
   it("asks for only what is behind with the stale rule", () => {
     expect(collectionEnqueue({ ...base, onlyBehind: true })).toEqual({
-      source_lng: "en",
       target_lng: ["de", "fr"],
       collection_slug: "pages",
       collection_id: ["1", "4"],

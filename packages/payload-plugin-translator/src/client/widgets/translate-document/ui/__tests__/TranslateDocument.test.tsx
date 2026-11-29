@@ -137,35 +137,24 @@ describe("the document panel", () => {
     ).toBeTruthy();
   });
 
-  it("names the auto-translate source in the auto-translate line, not the panel's source", async () => {
-    show({ autoTranslate: { source: "fr", targets: ["de"] } });
+  it("says which locale a translation was made from when it is a former original", async () => {
+    show({
+      rules: {
+        ...SCENARIOS.empty,
+        seed: () => ({
+          contents: { ...CONTENTS, de: { ...tracked({}), sourceLocale: "fr" } },
+          run: null,
+        }),
+      },
+    });
     const dialog = await openPanel();
     await within(dialog).findByText("Deutsch", { selector: "span" });
 
-    expect(
-      within(dialog).getByText(/Auto-translates into de when Français is published/u)
-    ).toBeTruthy();
+    expect(rowOf(dialog, "Deutsch").getByText("from Français — former original")).toBeTruthy();
+    expect(rowOf(dialog, "Français").queryByText(/former original/u)).toBeNull();
   });
 
-  it("labels the auto-translate source row, and keeps its actions", async () => {
-    show({ autoTranslate: { source: "fr", targets: ["de"] } });
-    const dialog = await openPanel();
-    await within(dialog).findByText("Deutsch", { selector: "span" });
-
-    expect(rowOf(dialog, "Français").getByText("Auto-translate source")).toBeTruthy();
-    expect(rowOf(dialog, "Français").queryAllByRole("button").length).toBeGreaterThan(0);
-    expect(rowOf(dialog, "Deutsch").queryByText("Auto-translate source")).toBeNull();
-  });
-
-  it("labels no row where the auto-translate source is the panel's source", async () => {
-    show();
-    const dialog = await openPanel();
-    await within(dialog).findByText("Deutsch", { selector: "span" });
-
-    expect(within(dialog).queryByText("Auto-translate source")).toBeNull();
-  });
-
-  it("translates an empty locale whole, from the chosen source", async () => {
+  it("translates an empty locale whole, from the original", async () => {
     const { repository } = show();
     const enqueue = vi.spyOn(repository, "enqueueDocument");
     const dialog = await openPanel();
@@ -174,7 +163,6 @@ describe("the document panel", () => {
 
     await waitFor(() =>
       expect(enqueue).toHaveBeenCalledWith({
-        source_lng: "en",
         target_lng: ["es"],
         collection_slug: "pages",
         collection_id: ["1"],
@@ -194,7 +182,6 @@ describe("the document panel", () => {
 
     await waitFor(() =>
       expect(enqueue).toHaveBeenCalledWith({
-        source_lng: "en",
         target_lng: ["fr"],
         collection_slug: "pages",
         collection_id: ["1"],
@@ -304,7 +291,6 @@ describe("the document panel", () => {
     const translate = await within(dialog).findByRole("button", { name: "Translate Español" });
 
     await repository.enqueueDocument({
-      source_lng: "en",
       target_lng: "es",
       collection_slug: "pages",
       collection_id: ["1"],

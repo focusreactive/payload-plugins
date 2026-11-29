@@ -87,7 +87,6 @@ describe("reading the state as someone who may not read every translatable field
       callEndpoint(ctx.payload, "post", "/translate/enqueue", {
         user: reader,
         body: {
-          source_lng: "en",
           target_lng: "de",
           collection_slug: "docs",
           collection_id: [id],

@@ -5,7 +5,12 @@ import { useState } from "react";
 import type { LocaleState, TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
 import type { LocaleCode } from "../../../../types/wire/primitives.js";
 import type { DocumentAddress } from "../../../entities/translation/index.js";
-import { LocaleStatus, localeRowOf, treeModeOf } from "../../../entities/translation/index.js";
+import {
+  LocaleStatus,
+  formerOriginalOf,
+  localeRowOf,
+  treeModeOf,
+} from "../../../entities/translation/index.js";
 import { LocaleActions } from "../../../features/locale-actions/index.js";
 import { TranslateFields } from "../../../features/translate-fields/index.js";
 
@@ -17,7 +22,6 @@ type LocaleRowViewProps = {
   tree: readonly TreeNode[];
   excluded: readonly string[];
   source: LocaleCode;
-  isAutoTranslateSource: boolean;
   labelOf: (locale: LocaleCode) => string;
   startBlocked: boolean;
   now: Date;
@@ -29,7 +33,6 @@ export function LocaleRowView({
   tree,
   excluded,
   source,
-  isAutoTranslateSource,
   labelOf,
   startBlocked,
   now,
@@ -39,10 +42,10 @@ export function LocaleRowView({
   const mode = treeModeOf(row);
   const label = labelOf(state.locale);
   const isOpen = expanded && mode !== null;
+  const formerOriginal = formerOriginalOf(state.content, source);
 
   const common = {
     document,
-    source,
     locale: state.locale,
     localeLabel: label,
     sourceLabel: labelOf(source),
@@ -74,11 +77,14 @@ export function LocaleRowView({
           </button>
         )}
         <span className={styles.name}>{label}</span>
-        {isAutoTranslateSource && <span className={styles.autoSource}>Auto-translate source</span>}
         <LocaleStatus row={row} labelOf={labelOf} now={now} />
+        {formerOriginal && (
+          <span className={styles.formerOriginal}>
+            from {labelOf(formerOriginal)} — former original
+          </span>
+        )}
         <LocaleActions
           document={document}
-          source={source}
           locale={state.locale}
           localeLabel={label}
           row={row}

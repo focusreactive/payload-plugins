@@ -13,7 +13,6 @@ import type { SourceFingerprinter } from "../../../core/domain/content-projectio
 import type { TaskRunnerFactory } from "../task-runner/index.js";
 import type { RunRecordStoreFactory } from "../runs/index.js";
 import { admitWork } from "../../../core/domain/runs/index.js";
-import { Locales } from "../../../core/domain/locales/index.js";
 
 import type {
   AutoTranslatePolicyResolver,
@@ -55,15 +54,12 @@ export function makeAutoTranslateHook(deps: AutoTranslateHookDeps): CollectionAf
         const policy = resolvePolicy(collection.slug, doc);
         if (!policy) return;
 
-        const sourceLocale = Locales.resolveSource({
-          configured: policy.sourceLocale,
-          localization,
-        });
-        if (!sourceLocale) {
+        if (!localization) {
           return skipBecause(
-            "translator: auto-translate skipped — no source locale resolvable (set localization.defaultLocale or a per-collection sourceLocale)"
+            "translator: auto-translate skipped — localization is disabled, so there is no original to translate from"
           );
         }
+        const sourceLocale = localization.defaultLocale;
 
         if (req.locale !== sourceLocale) return;
 

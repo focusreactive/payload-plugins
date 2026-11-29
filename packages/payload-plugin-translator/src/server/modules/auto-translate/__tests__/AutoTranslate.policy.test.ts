@@ -28,7 +28,6 @@ describe("normalizeAutoTranslateConfig", () => {
     expect(normalizeAutoTranslateConfig({ targets: ["de"] })).toEqual({
       targets: ["de"],
       debounceMs: 0,
-      sourceLocale: undefined,
     });
   });
 
@@ -37,9 +36,8 @@ describe("normalizeAutoTranslateConfig", () => {
       normalizeAutoTranslateConfig({
         targets: ["de"],
         debounceMs: 1000,
-        sourceLocale: "en",
       })
-    ).toEqual({ targets: ["de"], debounceMs: 1000, sourceLocale: "en" });
+    ).toEqual({ targets: ["de"], debounceMs: 1000 });
   });
 
   // Guards the call site (not just the shared primitive): a duplicate in config.targets must collapse
@@ -76,27 +74,25 @@ describe("filterPolicyToKnownLocales", () => {
   const known = new Set(["en", "de", "fr"]);
 
   it("keeps configured targets and reports the unknown ones", () => {
-    const result = filterPolicyToKnownLocales(policy({ targets: ["de", "xx", "fr"] }), known);
+    const result = filterPolicyToKnownLocales(policy({ targets: ["de", "xx", "fr"] }), known, "en");
     expect(result.policy.targets).toEqual(["de", "fr"]);
     expect(result.droppedTargets).toEqual(["xx"]);
-    expect(result.droppedSourceLocale).toBeNull();
+    expect(result.droppedOriginal).toBe(false);
   });
 
-  it("drops an unknown sourceLocale override so it falls back to the default", () => {
-    const result = filterPolicyToKnownLocales(
-      policy({ targets: ["de"], sourceLocale: "zz" }),
-      known
-    );
-    expect(result.policy.sourceLocale).toBeUndefined();
-    expect(result.droppedSourceLocale).toBe("zz");
+  it("drops the original from the targets and reports it", () => {
+    const result = filterPolicyToKnownLocales(policy({ targets: ["en", "de"] }), known, "en");
+    expect(result.policy.targets).toEqual(["de"]);
+    expect(result.droppedTargets).toEqual([]);
+    expect(result.droppedOriginal).toBe(true);
   });
 
   it("leaves a fully-valid policy untouched (no drops)", () => {
-    const p = policy({ targets: ["de", "fr"], sourceLocale: "en" });
-    const result = filterPolicyToKnownLocales(p, known);
+    const p = policy({ targets: ["de", "fr"] });
+    const result = filterPolicyToKnownLocales(p, known, "en");
     expect(result.policy).toEqual(p);
     expect(result.droppedTargets).toEqual([]);
-    expect(result.droppedSourceLocale).toBeNull();
+    expect(result.droppedOriginal).toBe(false);
   });
 });
 

@@ -55,7 +55,6 @@ describe("HttpTranslationRepository", () => {
   it("answers a cancel the server took whole as nothing refused", async () => {
     const repository = overStub();
     await repository.enqueueDocument({
-      source_lng: "en",
       target_lng: ["de"],
       collection_slug: "pages",
       collection_id: ["1"],
@@ -66,7 +65,6 @@ describe("HttpTranslationRepository", () => {
   it("rejects running a run that is already running as busy, and a document with no run as not found", async () => {
     const repository = overStub();
     await repository.enqueueDocument({
-      source_lng: "en",
       target_lng: ["de"],
       collection_slug: "pages",
       collection_id: ["1"],
@@ -90,7 +88,6 @@ describe("HttpTranslationRepository", () => {
       repository.translateField({
         collection_slug: "pages",
         field_path: "title",
-        source_lng: "en",
         target_lng: "de",
         doc_id: "1",
       })
@@ -123,7 +120,6 @@ describe("the two enqueue routes", () => {
     const { paths, fetch } = recordingFetch();
 
     await overFetch(fetch).enqueueDocument({
-      source_lng: "en",
       target_lng: ["de"],
       collection_slug: "pages",
       collection_id: ["1"],
@@ -136,7 +132,6 @@ describe("the two enqueue routes", () => {
     const { paths, fetch } = recordingFetch();
 
     await overFetch(fetch).enqueueList({
-      source_lng: "en",
       target_lng: ["de"],
       collection_slug: "pages",
       collection_id: ["1", "2"],

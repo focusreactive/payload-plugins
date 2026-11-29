@@ -5,15 +5,12 @@ import type {
 import type { LocaleCode } from "../../../../types/wire/primitives.js";
 import type { LocaleChoice } from "../../../entities/translation/index.js";
 
-/** A locale the field can be pulled from; `panels` marks the document panel's own source. */
-export type SourceChoice = LocaleChoice & { panels: boolean };
-
 /** What the last press led to. `previous` is the value from before the first translation of a series. */
 export type ControlOutcome =
   | { kind: "idle" }
-  | { kind: "translating"; source: LocaleCode; previous: unknown }
-  | { kind: "translated"; source: LocaleCode; previous: unknown }
-  | { kind: "failed"; source: LocaleCode; previous: unknown; error: Error }
+  | { kind: "translating"; previous: unknown }
+  | { kind: "translated"; previous: unknown }
+  | { kind: "failed"; previous: unknown; error: Error }
   | { kind: "noted"; notice: FieldTranslationNotice };
 
 export type FieldControlView =
@@ -28,35 +25,32 @@ export type FieldControlView =
 type ViewInput = {
   allowed: boolean;
   saved: boolean;
-  sources: readonly SourceChoice[];
+  original: LocaleChoice | null;
   outcome: ControlOutcome;
 };
 
-type SourceInput = {
+type OriginalInput = {
   locales: readonly LocaleChoice[];
   defaultLocale: LocaleCode | undefined;
   target: LocaleCode;
 };
 
-export function sourceChoicesOf({ locales, defaultLocale, target }: SourceInput): SourceChoice[] {
-  const others = locales
-    .filter((locale) => locale.code !== target)
-    .map((locale) => ({ ...locale, panels: locale.code === defaultLocale }));
-  return [
-    ...others.filter((choice) => choice.panels),
-    ...others.filter((choice) => !choice.panels),
-  ];
+export function originalFor({
+  locales,
+  defaultLocale,
+  target,
+}: OriginalInput): LocaleChoice | null {
+  if (target === defaultLocale) return null;
+  return locales.find((locale) => locale.code === defaultLocale) ?? null;
 }
-
-export const showsSourceMenu = (sources: readonly SourceChoice[]): boolean => sources.length > 1;
 
 export function fieldControlView({
   allowed,
   saved,
-  sources,
+  original,
   outcome,
 }: ViewInput): FieldControlView {
-  if (!allowed || sources.length === 0) return { kind: "hidden" };
+  if (!allowed || !original) return { kind: "hidden" };
   if (!saved) return { kind: "unsaved" };
   switch (outcome.kind) {
     case "idle":
@@ -80,7 +74,7 @@ export function fieldControlView({
 
 export function outcomeOf(
   answer: FieldTranslationResult,
-  request: { source: LocaleCode; previous: unknown }
+  request: { previous: unknown }
 ): ControlOutcome {
   if (answer.status === "translated") return { kind: "translated", ...request };
   return { kind: "noted", notice: answer.notice };

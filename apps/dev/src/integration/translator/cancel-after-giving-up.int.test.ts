@@ -49,7 +49,6 @@ describe("cancelling a run that has already given up", () => {
     });
     await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: ["de", "fr"],
         collection_slug: "docs",
         collection_id: [String(made.id)],

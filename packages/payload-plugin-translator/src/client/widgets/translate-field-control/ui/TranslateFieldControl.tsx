@@ -8,75 +8,24 @@ import {
   useFormFields,
   useLocale,
 } from "@payloadcms/ui";
-import * as Popover from "@radix-ui/react-popover";
 import { useMemo, useState } from "react";
 
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
 import { localeChoicesOf, useTranslateField } from "../../../entities/translation/index.js";
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
 import { LanguageTranslateIcon } from "../../../shared/lib/assets/icons/LanguageTranslateIcon.js";
 import Button from "../../../shared/ui/Button/index.js";
 import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
-import type { ControlOutcome, SourceChoice } from "../model/fieldControl.js";
-import {
-  fieldControlView,
-  outcomeOf,
-  showsSourceMenu,
-  sourceChoicesOf,
-} from "../model/fieldControl.js";
+import type { ControlOutcome } from "../model/fieldControl.js";
+import { fieldControlView, originalFor, outcomeOf } from "../model/fieldControl.js";
 
 import styles from "./styles.module.scss";
 
-const SAVE_HINT = "Save the document to pull from another locale.";
+const SAVE_HINT = "Save the document to translate this field from the original.";
 const LOCALIZED_LIST_HINT =
   "Every locale has its own blocks here, so this block cannot be traced to an English one. Translate the whole document from the panel.";
 
 const asError = (reason: unknown): Error =>
   reason instanceof Error ? reason : new Error(String(reason));
-
-function SourceMenu({
-  sources,
-  onPick,
-}: {
-  sources: readonly SourceChoice[];
-  onPick: (source: LocaleCode) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
-        <button
-          type="button"
-          className={`${styles.part} ${styles.caret}`}
-          aria-label="Choose another source locale"
-        >
-          <svg width="9" height="9" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-            <path d="M1 3l4 4 4-4" stroke="currentColor" strokeWidth="1.5" />
-          </svg>
-        </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content className={styles.menu} align="end" sideOffset={4} aria-label="Pull from">
-          {sources.map((source) => (
-            <button
-              key={source.code}
-              type="button"
-              className={styles.menuItem}
-              aria-label={`Translate from ${source.label}`}
-              onClick={() => {
-                setOpen(false);
-                onPick(source.code);
-              }}
-            >
-              <span className={source.panels ? styles.panels : undefined}>{source.label}</span>
-              {source.panels && <span className={styles.panelsMark}> · the panel&rsquo;s</span>}
-            </button>
-          ))}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
-  );
-}
 
 function DisabledTranslate({ hint }: { hint: string }) {
   return (
@@ -90,9 +39,9 @@ function DisabledTranslate({ hint }: { hint: string }) {
 }
 
 /**
- * Per-field Translate control, injected into the field's `admin.components.beforeInput`. It pulls
- * the field's saved value from another locale into the locale being edited and writes the answer
- * into the form only: Payload's own Save persists it.
+ * Per-field Translate control, injected into the field's `admin.components.beforeInput`. It
+ * translates the field's saved value in the original into the locale being edited and writes the
+ * answer into the form only: Payload's own Save persists it.
  *
  * Write-back is a form `UPDATE` of both `value` and `initialValue`: a Lexical editor re-reads only on
  * `initialValue` change, so it re-mounts with the new content; plain inputs re-render from `value`.
@@ -110,41 +59,40 @@ const TranslateFieldControl = () => {
 
   const target = locale?.code ?? "";
   const { localization } = config;
-  const sources = useMemo(
+  const original = useMemo(
     () =>
       localization
-        ? sourceChoicesOf({
+        ? originalFor({
             locales: localeChoicesOf(localization.locales),
             defaultLocale: localization.defaultLocale,
             target,
           })
-        : [],
+        : null,
     [localization, target]
   );
   const saved = collectionSlug !== undefined && id !== undefined && id !== null;
-  const view = fieldControlView({ allowed: abilities.translateField, saved, sources, outcome });
+  const view = fieldControlView({ allowed: abilities.translateField, saved, original, outcome });
 
   const writeFieldValue = (next: unknown) => {
     dispatchFields({ type: "UPDATE", path, value: next, initialValue: next });
     setModified(true);
   };
 
-  const translate = async (source: LocaleCode, previous: unknown) => {
+  const translate = async (previous: unknown) => {
     if (!saved) return;
-    setOutcome({ kind: "translating", source, previous });
+    setOutcome({ kind: "translating", previous });
     setProcessing(true);
     try {
       const answer = await mutateAsync({
         collectionSlug,
         fieldPath: path,
         targetLng: target,
-        sourceLng: source,
         docId: id,
       });
       if (answer.status === "translated") writeFieldValue(answer.value);
-      setOutcome(outcomeOf(answer, { source, previous }));
+      setOutcome(outcomeOf(answer, { previous }));
     } catch (reason) {
-      setOutcome({ kind: "failed", source, previous, error: asError(reason) });
+      setOutcome({ kind: "failed", previous, error: asError(reason) });
     } finally {
       setProcessing(false);
     }
@@ -152,7 +100,7 @@ const TranslateFieldControl = () => {
 
   const repeat = () => {
     if (outcome.kind === "translated" || outcome.kind === "failed") {
-      void translate(outcome.source, outcome.previous);
+      void translate(outcome.previous);
     }
   };
 
@@ -199,9 +147,7 @@ const TranslateFieldControl = () => {
             </Button>
           </>
         );
-      case "ready": {
-        const [primary] = sources;
-        if (!primary) return null;
+      case "ready":
         return (
           <>
             {view.notice && (
@@ -212,23 +158,17 @@ const TranslateFieldControl = () => {
                 {view.notice.message}
               </span>
             )}
-            <span className={styles.split}>
-              <button
-                type="button"
-                className={`${styles.part} ${styles.main}`}
-                title={`From ${primary.label}`}
-                onClick={() => void translate(primary.code, value)}
-              >
-                <LanguageTranslateIcon />
-                Translate
-              </button>
-              {showsSourceMenu(sources) && (
-                <SourceMenu sources={sources} onPick={(source) => void translate(source, value)} />
-              )}
-            </span>
+            <button
+              type="button"
+              className={styles.translate}
+              title={original ? `From ${original.label}` : undefined}
+              onClick={() => void translate(value)}
+            >
+              <LanguageTranslateIcon />
+              Translate
+            </button>
           </>
         );
-      }
       default: {
         const exhaustive: never = view;
         return exhaustive;

@@ -134,12 +134,20 @@ describe("the collection panel", () => {
 
     await waitFor(() =>
       expect(enqueue).toHaveBeenCalledWith({
-        source_lng: "en",
         target_lng: ["de", "fr"],
         collection_slug: "pages",
         collection_id: ["1"],
       })
     );
+  });
+
+  it("translates from the original, named as text, with no other source to choose", async () => {
+    show({ selected: [3] });
+    const panel = await openPanel(/^Translate · 1$/u);
+
+    expect(panel.queryByRole("combobox")).toBeNull();
+    expect(panel.getByText("From English")).toBeTruthy();
+    expect(panel.queryByRole("checkbox", { name: "English" })).toBeNull();
   });
 
   it("drops a document removed from the selection", async () => {
@@ -192,7 +200,6 @@ describe("the collection panel", () => {
     const { repository } = show({ selected: [1] });
     const panel = await openPanel(/^Translate · 1$/u);
     await repository.enqueueList({
-      source_lng: "en",
       target_lng: ["de"],
       collection_slug: "pages",
       collection_id: ["1"],

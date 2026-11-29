@@ -27,13 +27,11 @@ function Rows({
   document,
   state,
   source,
-  autoSource,
   labelOf,
 }: {
   document: DocumentAddress;
   state: DocumentTranslationState;
   source: LocaleCode;
-  autoSource: LocaleCode | null;
   labelOf: (locale: LocaleCode) => string;
 }) {
   const startBlocked = hasLiveRun(state.locales);
@@ -48,7 +46,6 @@ function Rows({
           tree={state.tree}
           excluded={state.excluded}
           source={source}
-          isAutoTranslateSource={locale.locale === autoSource}
           labelOf={labelOf}
           startBlocked={startBlocked}
           now={now}
@@ -62,10 +59,8 @@ function Body({
   read,
   document,
   source,
-  autoSource,
   labelOf,
 }: Pick<TranslationsPanelProps, "read" | "document" | "source"> & {
-  autoSource: LocaleCode | null;
   labelOf: (locale: LocaleCode) => string;
 }) {
   if (read.isError) {
@@ -101,15 +96,7 @@ function Body({
       </div>
     );
   }
-  return (
-    <Rows
-      document={document}
-      state={read.data}
-      source={source}
-      autoSource={autoSource}
-      labelOf={labelOf}
-    />
-  );
+  return <Rows document={document} state={read.data} source={source} labelOf={labelOf} />;
 }
 
 /** The drawer's content: the source, one row per target locale, and the whole-document actions. */
@@ -144,13 +131,7 @@ export function TranslationsPanel({
       </header>
 
       <div className={styles.body}>
-        <Body
-          read={read}
-          document={document}
-          source={source}
-          autoSource={auto?.source ?? null}
-          labelOf={labelOf}
-        />
+        <Body read={read} document={document} source={source} labelOf={labelOf} />
         {auto && read.data && (
           <p className={styles.auto}>
             Auto-translates into {auto.targets.join(" · ")} when {labelOf(auto.source)} is published
@@ -164,7 +145,6 @@ export function TranslationsPanel({
           <span className={styles.drafts}>Saved as drafts — publish with Payload’s Publish.</span>
           <TranslateAllLocales
             document={document}
-            source={source}
             targets={targets}
             startBlocked={read.data ? hasLiveRun(read.data.locales) : false}
           />

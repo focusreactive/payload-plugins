@@ -17,17 +17,16 @@ export const MAX_FIELD_VALUE_BYTES = 256 * 1024;
 /**
  * Request body for `POST {basePath}/field`. Snake_case to match the other translator routes.
  *
- * Single mode — **from locale**: the server reads the saved document (`doc_id`) in `source_lng`,
- * takes its value at `field_path`, and translates it into `target_lng`. Both `source_lng` and
- * `doc_id` are therefore required (a saved document). `doc_id` reuses {@link DocumentIdSchema} — the
- * canonical id guard, ID-format-agnostic (string UUID/ObjectId or numeric autoincrement),
- * normalized to a string.
+ * The server reads `field_path` from the saved document `doc_id` in the project's default locale;
+ * `source_lng` may be left out, and when sent must be that locale. `doc_id` reuses
+ * {@link DocumentIdSchema} — the canonical id guard, ID-format-agnostic (string UUID/ObjectId or
+ * numeric autoincrement), normalized to a string.
  */
 export const FieldTranslationInputSchema = z.object({
   collection_slug: z.string().nonempty(),
   field_path: z.string().nonempty(),
   target_lng: z.string().nonempty(),
-  source_lng: z.string().nonempty(),
+  source_lng: z.string().nonempty().optional(),
   doc_id: DocumentIdSchema,
 });
 

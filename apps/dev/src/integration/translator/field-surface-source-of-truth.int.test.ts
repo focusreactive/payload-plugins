@@ -4,9 +4,6 @@ import { bootTestPayload } from "./bootTestPayload";
 import type { TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
-// The standing guarantees of `POST /translate/field`: the value translated is the one saved in
-// `source_lng`, an occupied target is translated again anyway, and the document is left as it was.
-
 type Reply = { status: string; value: unknown };
 
 /**
@@ -36,7 +33,7 @@ describe("per-field translation — where the value comes from and what it leave
   let ctx: TestPayload;
   let id: string;
   let fromEnglish: { status: number; reply: Reply };
-  let fromFrench: { status: number; reply: Reply };
+  let fromFrench: { status: number; reply: Reply | undefined };
   let ontoOccupiedTarget: { status: number; reply: Reply };
 
   beforeAll(async () => {
@@ -53,22 +50,22 @@ describe("per-field translation — where the value comes from and what it leave
     await update({ collection: "docs", id, locale: "de", data: { title: "Vorhandener Titel" } });
     await update({ collection: "docs", id, locale: "fr", data: { title: "Titre source" } });
 
-    const send = async (sourceLng: string, targetLng: string) => {
+    const send = async (targetLng: string, asked: { source_lng?: string } = {}) => {
       const res = await callEndpoint(ctx.payload, "post", "/translate/field", {
         body: {
           collection_slug: "docs",
           field_path: "title",
           target_lng: targetLng,
-          source_lng: sourceLng,
+          ...asked,
           doc_id: id,
         },
       });
       return { status: res.status, reply: (res.data as { data: Reply }).data };
     };
 
-    fromEnglish = await send("en", "es");
-    fromFrench = await send("fr", "es");
-    ontoOccupiedTarget = await send("en", "de");
+    fromEnglish = await send("es");
+    fromFrench = await send("es", { source_lng: "fr" });
+    ontoOccupiedTarget = await send("de");
   });
 
   afterAll(async () => {
@@ -80,9 +77,8 @@ describe("per-field translation — where the value comes from and what it leave
     expect(fromEnglish.reply).toEqual({ status: "translated", value: "es:Saved title" });
   });
 
-  it("reads the locale named by source_lng, not the default one", () => {
-    expect(fromFrench.status).toBe(200);
-    expect(fromFrench.reply).toEqual({ status: "translated", value: "es:Titre source" });
+  it("refuses a source that is not the original", () => {
+    expect(fromFrench.status).toBe(400);
   });
 
   it("always overwrites — a target locale that already holds a value is translated again", () => {
@@ -91,13 +87,10 @@ describe("per-field translation — where the value comes from and what it leave
   });
 
   it("writes nothing — the document is unchanged in every locale", async () => {
-    // First that all three translations actually happened: a handler that answers nothing also
-    // leaves the document untouched, and without this the check cannot tell the two apart.
     expect(
-      [fromEnglish, fromFrench, ontoOccupiedTarget].map(
-        (r) => (r.reply as { status: string }).status
-      )
-    ).toEqual(["translated", "translated", "translated"]);
+      [fromEnglish, ontoOccupiedTarget].map((r) => r.reply.status),
+      "both requests must have translated — a handler that does nothing also leaves the document unchanged"
+    ).toEqual(["translated", "translated"]);
 
     const find = ctx.payload.findByID.bind(ctx.payload) as unknown as FindDoc;
 

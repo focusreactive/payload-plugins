@@ -55,7 +55,6 @@ describe("reading a document whose run record outlived its work", () => {
 
     await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: ["de", "fr"],
         collection_slug: "docs",
         collection_id: [id],

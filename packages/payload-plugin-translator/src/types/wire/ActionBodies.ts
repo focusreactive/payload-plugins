@@ -5,7 +5,6 @@ export type RuleFilterBody = { kind: "rule"; name: string };
 export type TranslationFilterBody = { kind: "leaves"; addresses: LeafAddress[] } | RuleFilterBody;
 
 type EnqueueCommon = {
-  source_lng: LocaleCode;
   target_lng: LocaleCode | LocaleCode[];
   collection_slug: string;
   publish_on_translation?: boolean;
@@ -51,6 +50,5 @@ export type FieldTranslationRequest = {
   collection_slug: string;
   field_path: string;
   target_lng: LocaleCode;
-  source_lng: LocaleCode;
   doc_id: DocumentId;
 };

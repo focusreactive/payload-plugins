@@ -49,7 +49,6 @@ describe("a run that spends its attempts across more than one locale", () => {
     });
     await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: ["fr", "de"],
         collection_slug: "docs",
         collection_id: [String(made.id)],

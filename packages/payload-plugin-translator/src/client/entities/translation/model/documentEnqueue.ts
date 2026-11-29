@@ -9,7 +9,6 @@ export type TranslationScope =
 
 type DocumentEnqueue = {
   document: DocumentAddress;
-  source: LocaleCode;
   targets: readonly LocaleCode[];
   scope: TranslationScope;
 };
@@ -23,12 +22,10 @@ function filtersOf(scope: TranslationScope): Pick<EnqueueDocumentRequest, "filte
 
 export function documentEnqueue({
   document,
-  source,
   targets,
   scope,
 }: DocumentEnqueue): Omit<EnqueueDocumentRequest, "publish_on_translation"> {
   return {
-    source_lng: source,
     target_lng: [...targets],
     collection_slug: document.collection,
     collection_id: [document.id],

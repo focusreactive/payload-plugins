@@ -33,12 +33,14 @@ const twoAuthCollections = [
 const request = (user: unknown, body: Record<string, unknown> = {}): PayloadRequest =>
   ({
     payload: {
-      config: { localization: { locales: ["en", "de"] }, collections: twoAuthCollections },
+      config: {
+        localization: { defaultLocale: "en", locales: ["en", "de"] },
+        collections: twoAuthCollections,
+      },
       logger: { warn: vi.fn() },
     } as unknown as Payload,
     user,
     json: vi.fn().mockResolvedValue({
-      source_lng: "en",
       target_lng: ["de"],
       collection_slug: "posts",
       collection_id: ["d1"],

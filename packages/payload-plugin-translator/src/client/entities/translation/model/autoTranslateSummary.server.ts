@@ -1,5 +1,4 @@
 import { getAutoTranslateConfig } from "../../../../core/domain/auto-translate/index.js";
-import { Locales } from "../../../../core/domain/locales/index.js";
 import type { AutoTranslateFacts } from "../../../../types/wire/TranslateKitConfig.js";
 
 export function resolveAutoTranslateSummary(
@@ -11,14 +10,10 @@ export function resolveAutoTranslateSummary(
   const config = getAutoTranslateConfig(collection);
   if (!config) return null;
 
-  const source = Locales.resolveSource({
-    configured: config.sourceLocale,
-    localization: defaultLocale === undefined ? undefined : { defaultLocale },
-  });
-  if (!source) return null;
+  if (defaultLocale === undefined) return null;
 
-  const targets = config.targets.filter((target) => target !== source);
+  const targets = config.targets.filter((target) => target !== defaultLocale);
   if (targets.length === 0) return null;
 
-  return { source, targets };
+  return { source: defaultLocale, targets };
 }

@@ -25,15 +25,11 @@ function queueing(
     const parsed = schema.safeParse(await req.json?.());
     if (parsed.error) return ServerResponse.validationError(parsed.error.issues);
 
-    const { collection_slug, collection_id, source_lng, target_lng } = parsed.data;
+    const { collection_slug, collection_id, target_lng } = parsed.data;
     if (!managed.has(collection_slug)) return ServerResponse.badRequest(NOT_MANAGED);
     const locales = localesOf(req);
     if (!locales) return ServerResponse.badRequest(NO_LOCALIZATION);
-    if (source_lng !== locales.source && !locales.targets.includes(source_lng)) {
-      return ServerResponse.badRequest(
-        `source_lng "${source_lng}" is not one of this project's configured locales`
-      );
-    }
+    const source_lng = locales.source;
 
     const targets = [...new Set(asked(target_lng))].filter(
       (locale) => locale !== source_lng && locales.targets.includes(locale)

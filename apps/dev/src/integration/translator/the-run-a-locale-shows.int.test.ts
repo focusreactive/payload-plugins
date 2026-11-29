@@ -42,7 +42,7 @@ describe("the run a locale shows is the same in the document and in the list", (
 
   const translateIntoGerman = (id: string) =>
     callEndpoint(ctx.payload, "post", "/translate/enqueue", {
-      body: { source_lng: "en", target_lng: "de", collection_slug: "docs", collection_id: [id] },
+      body: { target_lng: "de", collection_slug: "docs", collection_id: [id] },
     });
 
   beforeAll(async () => {
