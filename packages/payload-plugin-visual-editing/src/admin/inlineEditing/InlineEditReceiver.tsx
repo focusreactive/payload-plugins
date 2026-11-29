@@ -9,14 +9,23 @@ import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
 
 import { NOT_EDITABLE } from "../../shared/fieldEdit.js";
 import { isPlainObject } from "../../shared/plainObject.js";
-import { VE_OPEN_FORMS_REQUEST_TYPE, VE_OPEN_FORMS_TYPE } from "../../shared/protocol.js";
+import {
+  VE_FIELDS_RENDERED_TYPE,
+  VE_FRAME_HELLO_TYPE,
+  VE_OPEN_FORMS_TYPE,
+} from "../../shared/protocol.js";
 import { OpenFormsContext } from "../openField/openForms.js";
 import { answerEndpointRequest, endpointRequestOf } from "./endpointProxy.js";
 import { editOfDocument, formEditOf } from "./formEdit.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 
-const isAskedForOpenForms = (message: unknown): boolean =>
-  isPlainObject(message) && message.type === VE_OPEN_FORMS_REQUEST_TYPE;
+const PAGE_ANNOUNCEMENTS: ReadonlySet<unknown> = new Set([
+  VE_FIELDS_RENDERED_TYPE,
+  VE_FRAME_HELLO_TYPE,
+]);
+
+const isAnnouncedByThePage = (message: unknown): boolean =>
+  isPlainObject(message) && PAGE_ANNOUNCEMENTS.has(message.type);
 
 const tellOpenForms = (
   openForms: OpenForms,
@@ -31,7 +40,7 @@ export function InlineEditReceiver({ excludeFieldNames }: { excludeFieldNames?: 
   const { config } = useConfig();
 
   const { document, form } = useOpenDocumentForm(excludeFieldNames, (message, opened, open) => {
-    if (isAskedForOpenForms(message)) {
+    if (isAnnouncedByThePage(message)) {
       tellOpenForms(openForms, open, opened);
       return;
     }

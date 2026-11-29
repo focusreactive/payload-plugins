@@ -9,9 +9,11 @@ import type { RichTextEditorLoader } from "./richTextEditor.js";
 import type { SaveStatus } from "./saveStatus.js";
 import type { BuildImageUrl } from "./shownImage.js";
 
+import { directEndpointCaller } from "../../shared/endpointCaller.js";
 import { payloadMediaApi } from "../../shared/mediaApi.js";
 import { CLICK_LEFT_TO_THE_PAGE } from "../overlay/editTargets.js";
 import { createAdminEditChannel } from "./adminEditChannel.js";
+import { createAdminForms } from "./adminForms.js";
 import { createEditRoutes } from "./editRoutes.js";
 import { createEditTransport } from "./editTransport.js";
 import { createImageReplacement } from "./imageReplacement.js";
@@ -63,7 +65,10 @@ export function createInlineEditing(
     saveStatus?.show(status, refusal);
   };
 
+  const adminForms = createAdminForms(window, () => getCtx().adminOrigin);
+
   const routes = createEditRoutes({
+    adminForms,
     holdsAnyForm: () => openForms?.holdsAnyForm() ?? false,
     win: window,
   });
@@ -88,11 +93,17 @@ export function createInlineEditing(
 
   const textEditing = createTextEditing({ beginEdit: transport.beginEdit, tracker });
 
+  const endpointOfThePage = directEndpointCaller(() => getCtx().payloadApi);
+
   const richTextEditing = createRichTextEditing({
     beginEdit: transport.beginEdit,
     channel,
-    currentAdmin: routes.currentAdmin,
     endOtherEdits: () => textEditing.commit(),
+    endpointOf: (field) => {
+      const proxy = routes.proxyOf(field);
+      return proxy ? channel.endpointOf(proxy) : endpointOfThePage;
+    },
+    formOf: routes.formOf,
     getCtx,
     pageFields,
     tracker,
@@ -103,8 +114,10 @@ export function createInlineEditing(
     getCtx,
     isInsideRichText: richTextEditing.isInsideRichText,
     mediaApiOf: (field) => {
-      const adminWindow = routes.adminOf(field);
-      return adminWindow ? channel.mediaApiOf(adminWindow) : mediaApiOfThePage;
+      const form = routes.formOf(field);
+      if (form) return channel.mediaApiOf(form);
+      const proxy = routes.proxyOf(field);
+      return proxy ? channel.endpointMediaApiOf(proxy) : mediaApiOfThePage;
     },
     pageFields,
     tracker,
@@ -206,6 +219,7 @@ export function createInlineEditing(
       textEditing.dispose();
       transport.dispose();
       channel.dispose();
+      adminForms.dispose();
       window.removeEventListener(PAGE_LEFT_EVENT, saveBeforeThePageIsLeft);
       document.removeEventListener(VISIBILITY_EVENT, saveBeforeThePageIsHidden);
       stopTracking();

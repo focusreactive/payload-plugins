@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AdminForms } from "../../src/client/inlineEditing/adminForms";
 
 import { createAdminForms } from "../../src/client/inlineEditing/adminForms";
-import { VE_OPEN_FORMS_REQUEST_TYPE, VE_OPEN_FORMS_TYPE } from "../../src/shared/protocol";
+import { VE_OPEN_FORMS_TYPE } from "../../src/shared/protocol";
 import { createWindowPair } from "../support/windowPair";
 
 const ADMIN_ORIGIN = "http://admin.test";
@@ -33,19 +33,6 @@ describe("the forms the admin told the page of", () => {
     forms?.dispose();
     forms = null;
     vi.restoreAllMocks();
-  });
-
-  it("asks the admin which forms are open as it starts", async () => {
-    const heard = vi.fn();
-    window.addEventListener("message", heard);
-
-    start();
-    await settled();
-    window.removeEventListener("message", heard);
-
-    expect(heard.mock.calls.map(([event]) => (event as MessageEvent).data)).toEqual([
-      { type: VE_OPEN_FORMS_REQUEST_TYPE },
-    ]);
   });
 
   it("knows no route of any document before the admin told", () => {

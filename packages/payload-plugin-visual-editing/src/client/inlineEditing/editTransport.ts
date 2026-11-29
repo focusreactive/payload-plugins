@@ -157,8 +157,12 @@ export function createEditTransport(
   routes: EditRoutes,
   channel: AdminEditChannel
 ): EditTransport {
-  const { adminOf } = routes;
-  const endpoint = directEndpointCaller(() => getCtx().payloadApi, win);
+  const { formOf } = routes;
+  const endpointOfThePage = directEndpointCaller(() => getCtx().payloadApi, win);
+  const endpointOf = (field: VeEditedField): EndpointCaller => {
+    const proxy = routes.proxyOf(field);
+    return proxy ? channel.endpointOf(proxy) : endpointOfThePage;
+  };
   const waiting = new Map<string, WaitingEdit>();
   const failed = new Map<string, FailedEdit>();
   const postedToAdmin = new Map<string, VeEdit>();
@@ -247,7 +251,7 @@ export function createEditTransport(
     const continued = continuesSaved(edit, saved) ? saved : null;
     const posted = startingValuesOf(edit, continued);
     latestPosted.set(address, edit);
-    const { autosaves, refusal, stored } = await postToEndpoint(endpoint, posted);
+    const { autosaves, refusal, stored } = await postToEndpoint(endpointOf(edit), posted);
     if (!autosaves) savedWhenEditsEnd.add(documentAddressOf(edit));
     const isLatest = latestPosted.get(address) === edit;
     if (isLatest) latestPosted.delete(address);
@@ -286,7 +290,7 @@ export function createEditTransport(
   };
 
   const deliver = (edit: VeEdit) => {
-    const adminWindow = adminOf(edit);
+    const adminWindow = formOf(edit);
     if (!adminWindow) {
       saves = saveAfter(saves, edit);
       return;
@@ -307,10 +311,10 @@ export function createEditTransport(
   };
 
   const pauseBeforeSending = (edit: VeEdit): number =>
-    adminOf(edit) ? EDIT_SEND_PAUSE_MS : EDIT_SAVE_PAUSE_MS;
+    formOf(edit) ? EDIT_SEND_PAUSE_MS : EDIT_SAVE_PAUSE_MS;
 
   const isSavedWhenTheEditEnds = (edit: VeEdit): boolean =>
-    !adminOf(edit) && savedWhenEditsEnd.has(documentAddressOf(edit));
+    !formOf(edit) && savedWhenEditsEnd.has(documentAddressOf(edit));
 
   const isIdle = (): boolean =>
     waiting.size === 0 && savesOnTheWay.size === 0 && unsavedInForm.size === 0;
@@ -320,7 +324,7 @@ export function createEditTransport(
     if (!held) return;
     held.onDelivered?.();
     deliver(held.edit);
-    if (adminOf(held.edit)) report(statusAfterASave());
+    if (formOf(held.edit)) report(statusAfterASave());
   };
 
   const supersede = (address: string) => {
@@ -405,7 +409,7 @@ export function createEditTransport(
   };
 
   const tellTheAdminTheEditEnded = (field: VeEditedField) => {
-    const adminWindow = adminOf(field);
+    const adminWindow = formOf(field);
     const message: VeRichTextEditEndedMessage = { ...field, type: VE_RICH_TEXT_EDIT_ENDED_TYPE };
     if (adminWindow) channel.tell(adminWindow, message);
   };
@@ -452,7 +456,7 @@ export function createEditTransport(
   };
 
   const useMedia = (field: VeEditedField, image: ShownImage, media: VeMediaOption) => {
-    const adminWindow = adminOf(field);
+    const adminWindow = formOf(field);
     const useAgain = () => useMedia(field, image, media);
     if (adminWindow) askAdmin(adminWindow, field, image, { media, useAgain });
     else saveMediaThroughEndpoint(field, image, media);
@@ -469,7 +473,7 @@ export function createEditTransport(
       let wasChanged = false;
       let wasDelivered = false;
 
-      const goesToTheAdmin = () => adminOf(field) !== null;
+      const goesToTheAdmin = () => formOf(field) !== null;
 
       const change = (value: EditValue) => {
         wasChanged = true;

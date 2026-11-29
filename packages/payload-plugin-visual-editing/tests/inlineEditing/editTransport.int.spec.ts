@@ -13,6 +13,7 @@ import {
   createAdminEditChannel,
   MEDIA_PICK_TIME_LIMIT_MS,
 } from "../../src/client/inlineEditing/adminEditChannel";
+import { createAdminForms } from "../../src/client/inlineEditing/adminForms";
 import { createEditRoutes } from "../../src/client/inlineEditing/editRoutes";
 import {
   createEditTransport,
@@ -22,10 +23,14 @@ import {
 import { KEEPALIVE_BODY_LIMIT } from "../../src/shared/endpointCaller";
 import {
   VE_DOCUMENT_SAVED_TYPE,
+  VE_ENDPOINT_ANSWER_TYPE,
+  VE_ENDPOINT_REQUEST_TYPE,
+  VE_FIELD_EDIT_PATH,
   VE_FIELD_EDIT_REFUSED_TYPE,
   VE_FIELD_EDIT_TYPE,
   VE_MEDIA_PICK_CANCELLED_TYPE,
   VE_MEDIA_PICKED_TYPE,
+  VE_OPEN_FORMS_TYPE,
   VE_PICK_MEDIA_TYPE,
   VE_RICH_TEXT_EDIT_ENDED_TYPE,
   VE_RICH_TEXT_EDIT_TYPE,
@@ -473,7 +478,7 @@ describe("the transport of an edit", () => {
         endThePick();
         stubAdminWindow(replacement);
 
-        expect(routes.adminOf(IMAGE)).toBe(replacement);
+        expect(routes.formOf(IMAGE)).toBe(replacement);
       });
 
       it("picked on the page is written by the admin and counted unsaved until the admin saved its document", () => {
@@ -547,7 +552,7 @@ describe("the transport of an edit", () => {
 
       holdsAnyForm = true;
 
-      expect(routes.adminOf(TITLE)).toBeNull();
+      expect(routes.formOf(TITLE)).toBeNull();
     });
 
     it("releases the route of an edit once it ended and its save is done", async () => {
@@ -556,7 +561,7 @@ describe("the transport of an edit", () => {
 
       await settle();
 
-      expect(routes.adminOf(TITLE)).toBe(admin);
+      expect(routes.formOf(TITLE)).toBe(admin);
     });
 
     it("keeps the route of an ended edit while its save failed, and releases it once Retry saves it", async () => {
@@ -564,13 +569,13 @@ describe("the transport of an edit", () => {
       save(TITLE, "Shown", "Hello");
       await settle();
       holdsAnyForm = true;
-      expect(routes.adminOf(TITLE)).toBeNull();
+      expect(routes.formOf(TITLE)).toBeNull();
 
       transport.retry();
       await settle();
 
       expect(admin.postMessage).not.toHaveBeenCalled();
-      expect(routes.adminOf(TITLE)).toBe(admin);
+      expect(routes.formOf(TITLE)).toBe(admin);
     });
 
     it("sends an edit begun in the form to the endpoint once that window closed, naming the value the form was given", async () => {
@@ -1300,6 +1305,140 @@ describe("the transport of an edit", () => {
 
       expect(fetchEndpoint).toHaveBeenCalledTimes(1);
       expect(statuses).toEqual(["unsaved"]);
+    });
+  });
+
+  describe("of a page next to an admin that told which forms are open", () => {
+    const HEADER_LABEL = {
+      collectionSlug: "header",
+      docId: "3",
+      key: "nav.row-1.label",
+      kind: "collection",
+    } as const;
+
+    const postToAdmin = vi.fn();
+
+    type Posted = { type: string; requestId?: string; path?: string; body?: unknown };
+
+    const posted = () => postToAdmin.mock.calls.map(([message]) => message as Posted);
+
+    const endpointRequests = () => posted().filter(({ type }) => type === VE_ENDPOINT_REQUEST_TYPE);
+
+    const answerTheRequest = (index: number, answer: object, ok = true) =>
+      postFromAdmin({
+        answer,
+        ok,
+        requestId: endpointRequests()[index]?.requestId,
+        type: VE_ENDPOINT_ANSWER_TYPE,
+      });
+
+    let forms: ReturnType<typeof createAdminForms>;
+
+    beforeEach(() => {
+      postToAdmin.mockClear();
+      stubAdminWindow({ postMessage: postToAdmin });
+      forms = createAdminForms(window, () => ctx.adminOrigin);
+      routes = createEditRoutes({ adminForms: forms, holdsAnyForm: () => false, win: window });
+      channel = createAdminEditChannel(window, () => ctx.adminOrigin);
+      transport = createEditTransport(
+        () => ctx,
+        (status, refusal) => {
+          statuses.push(status);
+          refusals.push(refusal);
+        },
+        window,
+        routes,
+        channel
+      );
+      postFromAdmin({
+        open: [TITLE],
+        takesEdits: { ...TITLE, locale: undefined },
+        type: VE_OPEN_FORMS_TYPE,
+      });
+    });
+
+    afterEach(() => {
+      forms.dispose();
+    });
+
+    it("saves an edit of a document no form takes through the endpoint the admin calls, never as an edit of the form", async () => {
+      const edit = beginEdit(HEADER_LABEL, "Docs");
+      edit.change("Guides");
+      await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
+
+      expect(posted().map(({ type }) => type)).toEqual([VE_ENDPOINT_REQUEST_TYPE]);
+      expect(endpointRequests()[0]).toMatchObject({
+        body: { ...HEADER_LABEL, base: "Docs", value: "Guides" },
+        path: VE_FIELD_EDIT_PATH,
+      });
+      expect(fetchEndpoint).not.toHaveBeenCalled();
+
+      answerTheRequest(0, { saved: true });
+      await settle();
+
+      expect(statuses.at(-1)).toBe("saved");
+      expect(onEdited).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the status of edits the form holds while a save of another document lands", async () => {
+      beginEdit(TITLE, "Title").change("New title");
+      await vi.advanceTimersByTimeAsync(EDIT_SEND_PAUSE_MS);
+      const edit = beginEdit(HEADER_LABEL, "Docs");
+      edit.change("Guides");
+      edit.end();
+      await settle();
+
+      answerTheRequest(0, { saved: true });
+      await settle();
+
+      expect(posted()[0]).toMatchObject({ type: VE_FIELD_EDIT_TYPE, value: "New title" });
+      expect(statuses.at(-1)).toBe("in-form");
+    });
+
+    it("shows a refusal of the endpoint with its reason", async () => {
+      const edit = beginEdit(HEADER_LABEL, "Docs");
+      edit.change("Guides");
+      edit.end();
+      await settle();
+
+      answerTheRequest(0, { reason: "no-drafts", saved: false }, false);
+      await settle();
+
+      expect(statuses.at(-1)).toBe("failed");
+      expect(refusals.at(-1)).toBe("no-drafts");
+    });
+
+    it("saves the latest value of a document whose drafts do not autosave only when the edit ends", async () => {
+      const edit = beginEdit(HEADER_LABEL, "Docs");
+      edit.change("G");
+      await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
+      answerTheRequest(0, { autosave: false, saved: true });
+      await settle();
+
+      edit.change("Guides");
+      await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS * 2);
+      expect(endpointRequests()).toHaveLength(1);
+
+      edit.end();
+      await settle();
+
+      expect(endpointRequests()).toHaveLength(2);
+      expect(endpointRequests()[1]?.body).toMatchObject({ value: "Guides" });
+    });
+
+    it("keeps calling the endpoint through the admin for an edit begun so when the admin tells that a form of its document opened", async () => {
+      const edit = beginEdit(HEADER_LABEL, "Docs");
+      postFromAdmin({
+        open: [HEADER_LABEL],
+        takesEdits: { ...HEADER_LABEL, key: undefined },
+        type: VE_OPEN_FORMS_TYPE,
+      });
+
+      edit.change("Guides");
+      edit.end();
+      await settle();
+
+      expect(posted().map(({ type }) => type)).toEqual([VE_ENDPOINT_REQUEST_TYPE]);
     });
   });
 });

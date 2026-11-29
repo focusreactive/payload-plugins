@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import type { AdminFormRoute, AdminForms } from "../../src/client/inlineEditing/adminForms";
+import type { VeDocument } from "../../src/shared/protocol";
+
 import { createEditRoutes } from "../../src/client/inlineEditing/editRoutes";
 
 const TITLE = { collectionSlug: "page", docId: "1", key: "title", kind: "collection" } as const;
@@ -24,6 +27,16 @@ const routesOf = (page: PageWindow, holdsAnyForm = () => false) =>
   createEditRoutes({ holdsAnyForm, win: page as unknown as Window });
 
 const isTitle = (field: { key: string }) => field.key === TITLE.key;
+
+const toldForms = (routeOf: (document: VeDocument) => AdminFormRoute): AdminForms => ({
+  dispose: () => undefined,
+  isKnown: () => true,
+  routeOf,
+  takesEdits: () => null,
+});
+
+const headerThroughTheEndpoint = (document: VeDocument): AdminFormRoute =>
+  document.collectionSlug === "header" ? "endpoint" : "form";
 
 describe("the routes of the edits of a page", () => {
   describe("the admin a new edit goes to", () => {
@@ -59,7 +72,7 @@ describe("the routes of the edits of a page", () => {
     it("of a field that began no edit goes where a new edit goes", () => {
       const admin = adminWindow();
 
-      expect(routesOf(framedPage(admin)).adminOf(TITLE)).toBe(admin);
+      expect(routesOf(framedPage(admin)).formOf(TITLE)).toBe(admin);
     });
 
     it("begun through the endpoint stays there once the admin told of a form", () => {
@@ -69,8 +82,8 @@ describe("the routes of the edits of a page", () => {
 
       holdsAnyForm = true;
 
-      expect(routes.adminOf(TITLE)).toBeNull();
-      expect(routes.adminOf(BODY)).not.toBeNull();
+      expect(routes.formOf(TITLE)).toBeNull();
+      expect(routes.formOf(BODY)).not.toBeNull();
     });
 
     it("begun in the admin goes to the endpoint once that window is replaced", () => {
@@ -80,7 +93,7 @@ describe("the routes of the edits of a page", () => {
 
       page.parent = adminWindow();
 
-      expect(routes.adminOf(TITLE)).toBeNull();
+      expect(routes.formOf(TITLE)).toBeNull();
     });
 
     it("begun in the admin goes to the endpoint once that window is closed", () => {
@@ -90,7 +103,7 @@ describe("the routes of the edits of a page", () => {
 
       Object.assign(admin, { closed: true });
 
-      expect(routes.adminOf(TITLE)).toBeNull();
+      expect(routes.formOf(TITLE)).toBeNull();
     });
 
     it("takes the route of the moment it begins again", () => {
@@ -102,7 +115,7 @@ describe("the routes of the edits of a page", () => {
 
       routes.pin(TITLE);
 
-      expect(routes.adminOf(TITLE)).toBe(admin);
+      expect(routes.formOf(TITLE)).toBe(admin);
     });
   });
 
@@ -116,7 +129,7 @@ describe("the routes of the edits of a page", () => {
 
       routes.releaseFinished(isTitle);
 
-      expect(routes.adminOf(TITLE)).toBe(admin);
+      expect(routes.formOf(TITLE)).toBe(admin);
     });
 
     it("keeps the route of an edit that is not finished", () => {
@@ -128,7 +141,7 @@ describe("the routes of the edits of a page", () => {
 
       routes.releaseFinished(isTitle);
 
-      expect(routes.adminOf(BODY)).toBeNull();
+      expect(routes.formOf(BODY)).toBeNull();
     });
   });
 
@@ -151,6 +164,90 @@ describe("the routes of the edits of a page", () => {
       routes.pin(TITLE);
 
       expect(routes.drawerOf(TITLE)).toBeNull();
+    });
+  });
+
+  describe("next to an admin that told which forms are open", () => {
+    const HEADER_LABEL = {
+      collectionSlug: "header",
+      docId: "3",
+      key: "label",
+      kind: "collection",
+    } as const;
+
+    const routesTold = (page: PageWindow, forms: AdminForms) =>
+      createEditRoutes({
+        adminForms: forms,
+        holdsAnyForm: () => false,
+        win: page as unknown as Window,
+      });
+
+    it("sends an edit of the document of the form to the form and calls the endpoint for no other", () => {
+      const admin = adminWindow();
+      const routes = routesTold(framedPage(admin), toldForms(headerThroughTheEndpoint));
+
+      expect(routes.formOf(TITLE)).toBe(admin);
+      expect(routes.proxyOf(TITLE)).toBeNull();
+    });
+
+    it("calls the endpoint through the admin for a document no form takes", () => {
+      const admin = adminWindow();
+      const routes = routesTold(framedPage(admin), toldForms(headerThroughTheEndpoint));
+
+      expect(routes.formOf(HEADER_LABEL)).toBeNull();
+      expect(routes.proxyOf(HEADER_LABEL)).toBe(admin);
+      expect(routes.drawerOf(HEADER_LABEL)).toBeNull();
+    });
+
+    it("calls the endpoint through the admin for a document a drawer holds", () => {
+      const admin = adminWindow();
+      const routes = routesTold(
+        framedPage(admin),
+        toldForms(() => "admin")
+      );
+
+      expect(routes.formOf(HEADER_LABEL)).toBeNull();
+      expect(routes.proxyOf(HEADER_LABEL)).toBe(admin);
+    });
+
+    it("takes a window the admin opened as next to the admin once it told of its forms", () => {
+      const admin = adminWindow();
+      const routes = routesTold(pageOpenedBy(admin), toldForms(headerThroughTheEndpoint));
+
+      expect(routes.currentAdmin()).toBe(admin);
+      expect(routes.proxyOf(HEADER_LABEL)).toBe(admin);
+    });
+
+    it("keeps the route an edit began with when the admin tells of other forms meanwhile", () => {
+      const admin = adminWindow();
+      let route: AdminFormRoute = "endpoint";
+      const routes = routesTold(
+        framedPage(admin),
+        toldForms(() => route)
+      );
+      routes.pin(HEADER_LABEL);
+
+      route = "form";
+
+      expect(routes.formOf(HEADER_LABEL)).toBeNull();
+      expect(routes.proxyOf(HEADER_LABEL)).toBe(admin);
+    });
+
+    it("calls the endpoint of the page itself once the admin window that took the call is replaced", () => {
+      const page = framedPage(adminWindow());
+      const routes = routesTold(page, toldForms(headerThroughTheEndpoint));
+      routes.pin(HEADER_LABEL);
+
+      page.parent = adminWindow();
+
+      expect(routes.proxyOf(HEADER_LABEL)).toBeNull();
+    });
+
+    it("calls the endpoint of the page itself in a page of its own", () => {
+      const routes = routesTold(pageOfItsOwn(), toldForms(headerThroughTheEndpoint));
+
+      expect(routes.formOf(HEADER_LABEL)).toBeNull();
+      expect(routes.proxyOf(HEADER_LABEL)).toBeNull();
     });
   });
 });

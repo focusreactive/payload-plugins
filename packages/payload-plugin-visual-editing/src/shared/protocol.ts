@@ -361,12 +361,6 @@ export type VeOpenFormsMessage = {
   open: VeDocument[];
 };
 
-export const VE_OPEN_FORMS_REQUEST_TYPE = "ve:open-forms-request";
-
-export type VeOpenFormsRequestMessage = {
-  type: typeof VE_OPEN_FORMS_REQUEST_TYPE;
-};
-
 export const VE_ENDPOINT_REQUEST_TYPE = "ve:endpoint-request";
 
 export const VE_MEDIA_UPLOAD_THROUGH_THE_ADMIN = "media-upload";

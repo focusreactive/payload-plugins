@@ -14,7 +14,8 @@ import {
   VE_FIELD_EDIT_PATH,
   VE_FIELD_EDIT_REFUSED_TYPE,
   VE_FIELD_EDIT_TYPE,
-  VE_OPEN_FORMS_REQUEST_TYPE,
+  VE_FIELDS_RENDERED_TYPE,
+  VE_FRAME_HELLO_TYPE,
   VE_OPEN_FORMS_TYPE,
 } from "../../src/shared/protocol";
 
@@ -360,12 +361,13 @@ describe("InlineEditReceiver", () => {
       expect(admin.postToPreview).toHaveBeenCalledWith(expect.anything(), PREVIEW_ORIGIN);
     });
 
-    it("again when the page asks", () => {
+    it("again when the page announces its fields or a frame says hello, as a page that loaded again forgot them", () => {
       admin.postToPreview.mockClear();
 
-      postEdit({ data: { type: VE_OPEN_FORMS_REQUEST_TYPE } });
+      postEdit({ data: { pageId: "p-1", rendered: [], type: VE_FIELDS_RENDERED_TYPE } });
+      postEdit({ data: { type: VE_FRAME_HELLO_TYPE } });
 
-      expect(toldOpenForms()).toHaveLength(1);
+      expect(toldOpenForms()).toHaveLength(2);
     });
 
     it("again when a form of another document opens in a drawer and when it closes", () => {

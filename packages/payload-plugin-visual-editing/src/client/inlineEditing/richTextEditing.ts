@@ -3,6 +3,7 @@ import type {
   VeEditorState,
   VeRichTextStateRequestMessage,
 } from "../../shared/protocol.js";
+import type { EndpointCaller } from "../../shared/endpointCaller.js";
 import type { VeRichTextFormats } from "../../shared/richText/formats.js";
 import type { FieldTracker } from "../overlay/fieldTracker.js";
 import type { AdminEditChannel, DocumentNews } from "./adminEditChannel.js";
@@ -11,7 +12,7 @@ import type { FieldEdit } from "./editTransport.js";
 import type { PageFields } from "./pageFields.js";
 import type { EditSession, RichTextEditor, RichTextEditorLoader } from "./richTextEditor.js";
 
-import { endpointAnswerOf } from "../../shared/endpointAnswer.js";
+import { answerOfReply } from "../../shared/endpointCaller.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import {
   DATA_VE_LIVE_RICH_TEXT_ATTR,
@@ -51,7 +52,8 @@ export type RichTextEditingDeps = {
   pageFields: PageFields;
   channel: AdminEditChannel;
   beginEdit(field: VeEditedField, startedFrom: VeEditorState): FieldEdit<VeEditorState>;
-  currentAdmin(): Window | null;
+  formOf(field: VeEditedField): Window | null;
+  endpointOf(field: VeEditedField): EndpointCaller;
   endOtherEdits(): void;
 };
 
@@ -138,8 +140,9 @@ const clickWrapperInstead = (wrapper: HTMLElement, event: MouseEvent) => {
 export function createRichTextEditing({
   beginEdit,
   channel,
-  currentAdmin,
   endOtherEdits,
+  endpointOf,
+  formOf,
   getCtx,
   pageFields,
   tracker,
@@ -211,10 +214,11 @@ export function createRichTextEditing({
     channel.richTextStates.forget(field);
   };
 
-  const freshlyHeld = (address: string): Held | null => {
+  const freshlyHeld = (field: VeEditedField): Held | null => {
+    const address = editedFieldAddressOf(field);
     const at = heldAt.get(address);
     const isFresh =
-      currentAdmin() !== null || (at !== undefined && Date.now() - at < RICH_TEXT_STATE_FRESH_MS);
+      formOf(field) !== null || (at !== undefined && Date.now() - at < RICH_TEXT_STATE_FRESH_MS);
     return isFresh ? (held.get(address) ?? null) : null;
   };
 
@@ -416,23 +420,14 @@ export function createRichTextEditing({
   };
 
   const askEndpoint = async (field: VeEditedField) => {
-    try {
-      const response = await window.fetch(`${getCtx().payloadApi}${VE_RICH_TEXT_VALUE_PATH}`, {
-        body: JSON.stringify(field),
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        method: "POST",
-      });
-      const { answer, refusal } = await endpointAnswerOf(response);
-      hold(field, refusal === null ? heldOf(field, answer) : null);
-    } catch {
-      hold(field, null);
-    }
+    const reply = await endpointOf(field).post(VE_RICH_TEXT_VALUE_PATH, field);
+    const { answer, refusal } = answerOfReply(reply);
+    hold(field, refusal === null ? heldOf(field, answer) : null);
   };
 
   const ask = (field: VeEditedField) => {
     loadEditor();
-    const adminWindow = currentAdmin();
+    const adminWindow = formOf(field);
     if (adminWindow) {
       askAdmin(adminWindow, field);
       return;
@@ -557,7 +552,7 @@ export function createRichTextEditing({
       const field = isOffered() ? fieldOf(target) : null;
       if (!field) return false;
       if (waitingClick) return true;
-      const ready = freshlyHeld(editedFieldAddressOf(field));
+      const ready = freshlyHeld(field);
       if (ready && editor) return begin(target, ready, caretAt(target, pointOf(event)), null);
       if (!ready) forget(field);
       waitForState(target, field, event, openField);
