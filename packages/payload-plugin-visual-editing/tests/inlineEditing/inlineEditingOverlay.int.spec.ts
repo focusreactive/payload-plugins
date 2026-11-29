@@ -9,10 +9,15 @@ import { EDIT_SAVE_PAUSE_MS } from "../../src/client/inlineEditing/editTransport
 import { DATA_VE_SAVE_STATUS_ATTR } from "../../src/client/inlineEditing/saveStatus";
 import { DATA_VE_EDITING_ATTR } from "../../src/client/inlineEditing/textEditing";
 import {
+  VE_DOCUMENTS_PATH,
   VE_DOCUMENT_SAVED_TYPE,
+  VE_ENDPOINT_ANSWER_TYPE,
+  VE_ENDPOINT_REQUEST_TYPE,
+  VE_FIELD_EDIT_PATH,
   VE_FIELD_EDIT_TYPE,
   VE_FIELD_SNAPSHOT_TYPE,
   VE_MESSAGE_TYPE,
+  VE_OPEN_FORMS_TYPE,
 } from "../../src/shared/protocol";
 
 import { markedText, markedTextNode } from "../support/markedData";
@@ -106,7 +111,9 @@ describe("editing text on the page", () => {
   };
 
   const sentToEndpoint = () =>
-    fetchEndpoint.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string));
+    fetchEndpoint.mock.calls
+      .filter(([url]) => String(url).endsWith(VE_FIELD_EDIT_PATH))
+      .map(([, init]) => JSON.parse((init as RequestInit).body as string));
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -1220,7 +1227,7 @@ describe("editing text on the page", () => {
 
       expect(heading.textContent).toBe("Hello");
       expect(heading.hasAttribute("contenteditable")).toBe(false);
-      expect(fetchEndpoint).not.toHaveBeenCalled();
+      expect(sentToEndpoint()).toEqual([]);
     });
 
     it("sends the text the edit began with on Escape once a typed text was sent", async () => {
@@ -1257,7 +1264,7 @@ describe("editing text on the page", () => {
       press(heading, "Escape");
       await pause();
 
-      expect(fetchEndpoint).not.toHaveBeenCalled();
+      expect(sentToEndpoint()).toEqual([]);
     });
 
     it("keeps a click inside the text it edits to the browser", () => {
@@ -1544,7 +1551,7 @@ describe("editing text on the page", () => {
       expect(messagesOfType(postToAdmin, VE_FIELD_EDIT_TYPE)).toEqual([
         { ...PAGE, key: "title", locale: "en", type: VE_FIELD_EDIT_TYPE, value: "Hello world" },
       ]);
-      expect(fetchEndpoint).not.toHaveBeenCalled();
+      expect(sentToEndpoint()).toEqual([]);
     });
 
     it("keeps the typed text when the form answers with an older value", async () => {
@@ -1626,6 +1633,116 @@ describe("editing text on the page", () => {
       postFromAdmin({ ...PAGE, locale: "en", type: VE_DOCUMENT_SAVED_TYPE });
 
       expect(statusLabel()).toBe("Saved");
+    });
+  });
+
+  describe("on a page next to an admin that told which forms are open", () => {
+    const HEADER = { collectionSlug: "header", docId: "3", kind: "collection" } as const;
+    const CATEGORY = { collectionSlug: "categories", docId: "7", kind: "collection" } as const;
+
+    const postToAdmin = vi.fn();
+
+    type Request = { type: string; path?: string; body?: unknown; requestId?: string };
+
+    const requestsFor = (path: string) =>
+      messagesOfType(postToAdmin, VE_ENDPOINT_REQUEST_TYPE).filter(
+        (request) => (request as Request).path === path
+      ) as Request[];
+
+    const answer = (request: Request | undefined, answered: unknown, ok = true) =>
+      postFromAdmin({
+        answer: answered,
+        ok,
+        requestId: request?.requestId,
+        type: VE_ENDPOINT_ANSWER_TYPE,
+      });
+
+    let headerLabel: HTMLElement;
+    let categoryName: HTMLElement;
+
+    beforeEach(async () => {
+      postToAdmin.mockClear();
+      stubAdminWindow({ postMessage: postToAdmin });
+      headerLabel = render(stega("Docs", "label", HEADER), "a");
+      categoryName = render(stega("News", "name", CATEGORY), "span");
+      start();
+      await flushMutations();
+      postFromAdmin({
+        open: [PAGE],
+        takesEdits: { ...PAGE, locale: "en" },
+        type: VE_OPEN_FORMS_TYPE,
+      });
+      await flushMutations();
+      answer(requestsFor(VE_DOCUMENTS_PATH)[0], {
+        documents: [
+          { ...HEADER, inline: "inline", label: "Header" },
+          { ...CATEGORY, inline: "admin", label: "Category", reason: "no-drafts" },
+        ],
+      });
+      await flushMutations();
+    });
+
+    it("asks the admin which of the documents of the page are edited here", () => {
+      expect(requestsFor(VE_DOCUMENTS_PATH)).toEqual([
+        expect.objectContaining({
+          body: { documents: expect.arrayContaining([PAGE, HEADER, CATEGORY]), locale: "en" },
+        }),
+      ]);
+    });
+
+    it("edits a text of a document no form takes and saves it through the endpoint the admin calls", async () => {
+      click(headerLabel);
+      typeInto(headerLabel, "Guides");
+      await pause();
+
+      expect(headerLabel.getAttribute("contenteditable")).toBe("true");
+      expect(messagesOfType(postToAdmin, VE_FIELD_EDIT_TYPE)).toEqual([]);
+      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([]);
+      expect(requestsFor(VE_FIELD_EDIT_PATH)).toEqual([
+        expect.objectContaining({
+          body: { ...HEADER, base: "Docs", key: "label", locale: "en", value: "Guides" },
+        }),
+      ]);
+      expect(sentToEndpoint()).toEqual([]);
+
+      answer(requestsFor(VE_FIELD_EDIT_PATH)[0], { saved: true });
+      await flushMutations();
+
+      expect(statusLabel()).toMatch(/^Saved/u);
+    });
+
+    it("opens a document without drafts in the admin", () => {
+      click(categoryName);
+
+      expect(categoryName.hasAttribute("contenteditable")).toBe(false);
+      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([
+        expect.objectContaining({ ...CATEGORY, path: "name" }),
+      ]);
+    });
+
+    it("opens a document a drawer of the admin holds in the admin", async () => {
+      postFromAdmin({
+        open: [PAGE, HEADER],
+        takesEdits: { ...PAGE, locale: "en" },
+        type: VE_OPEN_FORMS_TYPE,
+      });
+      await flushMutations();
+
+      click(headerLabel);
+
+      expect(headerLabel.hasAttribute("contenteditable")).toBe(false);
+      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([
+        expect.objectContaining({ ...HEADER, path: "label" }),
+      ]);
+    });
+
+    it("opens every other document in the admin when the site asks for it", () => {
+      ctx.otherDocuments = "admin";
+
+      click(headerLabel);
+
+      expect(headerLabel.hasAttribute("contenteditable")).toBe(false);
+      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toHaveLength(1);
     });
   });
 });

@@ -38,18 +38,21 @@ import { identityAttrsOf } from "../../src/client/withVisualEditingPath";
 import {
   DATA_VE_LOCALE_ATTR,
   DATA_VE_PATH_ATTR,
+  VE_DOCUMENT_SAVED_TYPE,
+  VE_ENDPOINT_ANSWER_TYPE,
+  VE_ENDPOINT_REQUEST_TYPE,
   VE_FIELD_EDIT_PATH,
   VE_FIELD_EDIT_REFUSED_TYPE,
+  VE_FIELD_PATCH_TYPE,
   VE_FIELD_SNAPSHOT_TYPE,
   VE_MESSAGE_TYPE,
-  VE_DOCUMENT_SAVED_TYPE,
-  VE_FIELD_PATCH_TYPE,
+  VE_OPEN_FORMS_TYPE,
   VE_RICH_TEXT_EDIT_ENDED_TYPE,
   VE_RICH_TEXT_EDIT_TYPE,
   VE_RICH_TEXT_STATE_REFUSED_TYPE,
-  VE_RICH_TEXT_STRUCTURE_TYPE,
   VE_RICH_TEXT_STATE_REQUEST_TYPE,
   VE_RICH_TEXT_STATE_TYPE,
+  VE_RICH_TEXT_STRUCTURE_TYPE,
   VE_RICH_TEXT_VALUE_PATH,
 } from "../../src/shared/protocol";
 
@@ -1204,6 +1207,36 @@ describe("editing rich text on the page", () => {
       expect(messagesOfType(postToAdmin, VE_RICH_TEXT_STATE_REQUEST_TYPE)).toEqual([
         { ...BODY, type: VE_RICH_TEXT_STATE_REQUEST_TYPE },
       ]);
+      expect(fetchApi).not.toHaveBeenCalled();
+    });
+
+    it("asks the endpoint through the admin for the state of a document no form takes, and edits it here", async () => {
+      const other = renderRichText();
+      other.setAttribute("data-ve-doc-id", "2");
+      postFromAdmin({
+        open: [PAGE],
+        takesEdits: { ...PAGE, locale: "en" },
+        type: VE_OPEN_FORMS_TYPE,
+      });
+      await settle();
+
+      await hoverUntilReady(other);
+      type Request = { path: string; body: unknown; requestId: string };
+      const [request] = (
+        messagesOfType(postToAdmin, VE_ENDPOINT_REQUEST_TYPE) as unknown as Request[]
+      ).filter(({ path }) => path === VE_RICH_TEXT_VALUE_PATH);
+      postFromAdmin({
+        answer: { formats: FORMATS, value: STATE },
+        ok: true,
+        requestId: request?.requestId,
+        type: VE_ENDPOINT_ANSWER_TYPE,
+      });
+      await settle();
+      click(other);
+
+      expect(request?.body).toEqual({ ...BODY, docId: "2" });
+      expect(messagesOfType(postToAdmin, VE_RICH_TEXT_STATE_REQUEST_TYPE)).toEqual([]);
+      expect(twinOf(other)?.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
       expect(fetchApi).not.toHaveBeenCalled();
     });
 

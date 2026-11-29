@@ -21,14 +21,20 @@ import {
   DATA_VE_LOCALE_ATTR,
   DATA_VE_PATH_ATTR,
   DATA_VE_VALUE_ID_ATTR,
+  VE_DOCUMENTS_PATH,
+  VE_ENDPOINT_ANSWER_TYPE,
+  VE_ENDPOINT_REQUEST_TYPE,
+  VE_FIELD_EDIT_PATH,
   VE_FIELD_EDIT_REFUSED_TYPE,
   VE_FIELD_EDIT_TYPE,
   VE_FIELD_SNAPSHOT_TYPE,
   VE_MEDIA_OPTIONS_ANSWER_TYPE,
+  VE_MEDIA_OPTIONS_PATH,
   VE_MEDIA_OPTIONS_REQUEST_TYPE,
-  VE_MEDIA_PICK_CANCELLED_TYPE,
   VE_MEDIA_PICKED_TYPE,
+  VE_MEDIA_PICK_CANCELLED_TYPE,
   VE_MESSAGE_TYPE,
+  VE_OPEN_FORMS_TYPE,
   VE_PICK_MEDIA_TYPE,
 } from "../../src/shared/protocol";
 
@@ -590,6 +596,57 @@ describe("replacing an image on the page", () => {
       await render(ofHeader);
 
       expect(offersReplacement(ofHeader)).toBe(false);
+    });
+
+    it("replaces an image of a document no form takes with the picker of the page, through the endpoints the admin calls", async () => {
+      formOfThePage();
+      postFromAdmin({
+        open: [PAGE],
+        takesEdits: { ...PAGE, locale: "en" },
+        type: VE_OPEN_FORMS_TYPE,
+      });
+      const ofHeader = mark(renderImage(), "logo");
+      ofHeader.setAttribute(DATA_VE_COLLECTION_ATTR, "header");
+      await render(ofHeader);
+      type Request = { path: string; body: Record<string, unknown>; requestId: string };
+      const requestsFor = (path: string) =>
+        (messagesOfType(postToAdmin, VE_ENDPOINT_REQUEST_TYPE) as unknown as Request[]).filter(
+          (request) => request.path === path
+        );
+      const answer = (request: Request | undefined, answered: unknown) =>
+        postFromAdmin({
+          answer: answered,
+          ok: true,
+          requestId: request?.requestId,
+          type: VE_ENDPOINT_ANSWER_TYPE,
+        });
+
+      expect(offersReplacement(ofHeader)).toBe(true);
+      click(actionButton());
+      await flushMutations();
+      answer(requestsFor(VE_MEDIA_OPTIONS_PATH)[0], {
+        collection: "media",
+        documents: [LIGHTHOUSE],
+        hasNextPage: false,
+      });
+      await flushMutations();
+      picker()?.querySelector<HTMLButtonElement>(".grid button")?.click();
+      picker()?.querySelector<HTMLButtonElement>('[data-action="use"]')?.click();
+      await flushMutations();
+
+      expect(messagesOfType(postToAdmin, VE_PICK_MEDIA_TYPE)).toEqual([]);
+      expect(requestsFor(VE_MEDIA_OPTIONS_PATH)[0]?.body).toMatchObject({
+        collectionSlug: "header",
+        key: "logo",
+      });
+      expect(requestsFor(VE_FIELD_EDIT_PATH)[0]?.body).toMatchObject({
+        collectionSlug: "header",
+        key: "logo",
+        value: "9",
+      });
+      expect(
+        fetchApi.mock.calls.filter(([url]) => !String(url).endsWith(VE_DOCUMENTS_PATH))
+      ).toEqual([]);
     });
 
     it("asks the admin to pick media for the field and draws no picker of its own", async () => {

@@ -12,6 +12,7 @@ export interface AdminForms {
   routeOf(document: VeDocument): AdminFormRoute;
   isKnown(): boolean;
   takesEdits(): VeLiveDocument | null;
+  onTold(listener: () => void): () => void;
   dispose(): void;
 }
 
@@ -37,20 +38,33 @@ const readToldForms = (message: PlainObject): ToldForms | null => {
 };
 
 export function createAdminForms(win: Window, adminOrigin: () => string): AdminForms {
+  const listeners = new Set<() => void>();
   let told: ToldForms | null = null;
 
   const stopHearing = hearTheAdmin(win, adminOrigin, (message) => {
-    told = readToldForms(message) ?? told;
+    const forms = readToldForms(message);
+    if (!forms) return;
+    told = forms;
+    for (const listener of listeners) listener();
   });
 
   return {
-    dispose: stopHearing,
+    dispose() {
+      stopHearing();
+      listeners.clear();
+    },
     isKnown: () => told !== null,
     routeOf(document) {
       if (!told) return "unknown";
       const address = documentAddressOf(document);
       if (told.takesEdits && documentAddressOf(told.takesEdits) === address) return "form";
       return told.open.has(address) ? "admin" : "endpoint";
+    },
+    onTold(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
     takesEdits: () => told?.takesEdits ?? null,
   };

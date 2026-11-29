@@ -83,4 +83,16 @@ describe("the forms the admin told the page of", () => {
 
     expect(started.isKnown()).toBe(false);
   });
+
+  it("tells its listeners each time the admin told of its forms", async () => {
+    const started = start();
+    const listener = vi.fn();
+    started.onTold(listener);
+
+    await tell({ open: [PAGE], takesEdits: PAGE, type: VE_OPEN_FORMS_TYPE });
+    await tell({ open: [], takesEdits: PAGE, type: VE_OPEN_FORMS_TYPE });
+    await tell({ open: "everything", type: VE_OPEN_FORMS_TYPE });
+
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
 });

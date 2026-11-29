@@ -31,6 +31,7 @@ const isTitle = (field: { key: string }) => field.key === TITLE.key;
 const toldForms = (routeOf: (document: VeDocument) => AdminFormRoute): AdminForms => ({
   dispose: () => undefined,
   isKnown: () => true,
+  onTold: () => () => undefined,
   routeOf,
   takesEdits: () => null,
 });

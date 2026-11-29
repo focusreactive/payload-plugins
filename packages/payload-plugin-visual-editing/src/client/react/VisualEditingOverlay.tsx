@@ -40,6 +40,7 @@ export function VisualEditingOverlay({
       () => ({
         buildImageUrl: latest.current.session.buildImageUrl,
         onEdited: latest.current.session.onEdited,
+        otherDocuments: latest.current.session.otherDocuments,
         richTextEditor: latest.current.session.richTextEditor,
       })
     );

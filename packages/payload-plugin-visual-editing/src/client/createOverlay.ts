@@ -2,6 +2,7 @@ import type { VisualEditingMode } from "./visualEditingMode.js";
 import type { BuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
 import type { RichTextEditorLoader } from "./inlineEditing/richTextEditor.js";
 import type { KeepsShape } from "./instantPreview/liveFields.js";
+import type { OtherDocuments } from "./inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "./inlineEditing/shownImage.js";
 
 import { createEditTargets } from "./overlay/editTargets.js";
@@ -23,6 +24,7 @@ export type OverlayCtx = {
   onEdited?: () => void;
   richTextEditor?: RichTextEditorLoader;
   buildImageUrl?: BuildImageUrl;
+  otherDocuments?: OtherDocuments;
 };
 
 export interface Overlay {
@@ -43,6 +45,7 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
         inlineEditing: isOn = false,
         locale,
         onEdited,
+        otherDocuments,
         payloadApi = "",
         richTextEditor,
       } = getCtx();
@@ -52,6 +55,7 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
         inlineEditing: isOn,
         locale,
         onEdited,
+        otherDocuments,
         payloadApi,
         richTextEditor,
       };

@@ -9,6 +9,7 @@ import { createOverlay } from "../../src/client/createOverlay";
 import {
   DATA_VE_COLLECTION_ATTR,
   DATA_VE_PATH_ATTR,
+  VE_FIELD_EDIT_PATH,
   VE_IDENTITY_ATTRS,
 } from "../../src/shared/protocol";
 
@@ -228,7 +229,9 @@ describe("a heading a site script splits into an element per letter, edited on t
   let fetchEndpoint: ReturnType<typeof vi.fn>;
 
   const sentToEndpoint = () =>
-    fetchEndpoint.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string));
+    fetchEndpoint.mock.calls
+      .filter(([url]) => String(url).endsWith(VE_FIELD_EDIT_PATH))
+      .map(([, init]) => JSON.parse((init as RequestInit).body as string));
 
   beforeEach(async () => {
     document.body.innerHTML = "";

@@ -1,5 +1,6 @@
-import type { VeDocument, VeEditedField } from "../../shared/protocol.js";
+import type { VeDocument, VeDocumentInfo, VeEditedField } from "../../shared/protocol.js";
 import type { VeIdentity } from "../../shared/shared.js";
+import type { AdminFormRoute } from "./adminForms.js";
 
 import { fieldKeyOfMarker } from "../../shared/fieldKey.js";
 import { editedFieldAddressOf, veDocumentOf } from "../../shared/veDocument.js";
@@ -12,7 +13,13 @@ export type OpenForms = {
 
 export type PageFieldKind = "text" | "image" | "rich-text";
 
-export type NotEditableHere = "no-field-key" | "read-in-every-locale" | "form-not-open";
+export type NotEditableHere =
+  | "no-field-key"
+  | "read-in-every-locale"
+  | "form-not-open"
+  | "opens-in-admin";
+
+export type OtherDocuments = "inline" | "admin";
 
 export type PageField = { field: VeEditedField; address: string };
 
@@ -22,6 +29,9 @@ export type PageFieldsDeps = {
   getLocale(): string | undefined;
   openForms: OpenForms | null;
   isNextToAdmin(): boolean;
+  routeOf?(document: VeDocument): AdminFormRoute;
+  infoOf?(document: VeDocument): VeDocumentInfo | undefined;
+  otherDocuments?(): OtherDocuments;
 };
 
 export interface PageFields {
@@ -31,10 +41,20 @@ export interface PageFields {
 
 export const isPageField = (answer: PageFieldAnswer): answer is PageField => "field" in answer;
 
+const OPENS_IN_ADMIN = { notEditable: "opens-in-admin" } as const;
+
+const FORM_NOT_OPEN = { notEditable: "form-not-open" } as const;
+
+const isRoutedToTheForm = (route: AdminFormRoute): boolean =>
+  route === "form" || route === "unknown";
+
 export function createPageFields({
   getLocale,
+  infoOf = () => undefined,
   isNextToAdmin,
   openForms,
+  otherDocuments = () => "inline",
+  routeOf = () => "unknown",
 }: PageFieldsDeps): PageFields {
   const fieldOf = (marker: VeIdentity): PageFieldAnswer => {
     const key = fieldKeyOfMarker(marker);
@@ -53,11 +73,23 @@ export function createPageFields({
       : openForms.holdsFormOf(document);
   };
 
+  const opensInTheAdmin = (field: VeEditedField): boolean => infoOf(field)?.inline === "admin";
+
+  const nextToTheAdmin = (answer: PageField, kind: PageFieldKind): PageFieldAnswer => {
+    const route = routeOf(answer.field);
+    if (isRoutedToTheForm(route)) return holdsTheFormOf(answer, kind) ? answer : FORM_NOT_OPEN;
+    if (route === "admin" || otherDocuments() === "admin" || opensInTheAdmin(answer.field)) {
+      return OPENS_IN_ADMIN;
+    }
+    return answer;
+  };
+
   return {
     editableFieldOf(marker, kind) {
       const answer = fieldOf(marker);
-      if (!isPageField(answer) || !isNextToAdmin() || holdsTheFormOf(answer, kind)) return answer;
-      return { notEditable: "form-not-open" };
+      if (!isPageField(answer)) return answer;
+      if (isNextToAdmin()) return nextToTheAdmin(answer, kind);
+      return opensInTheAdmin(answer.field) ? OPENS_IN_ADMIN : answer;
     },
     fieldOf,
   };

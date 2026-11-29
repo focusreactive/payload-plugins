@@ -4,12 +4,14 @@ import type { VeEditedField } from "../../shared/protocol.js";
 import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker.js";
 import type { ClickTaken } from "../overlay/editTargets.js";
 import type { EditStatus } from "./editTransport.js";
-import type { OpenForms } from "./pageFields.js";
+import type { OpenForms, OtherDocuments } from "./pageFields.js";
 import type { RichTextEditorLoader } from "./richTextEditor.js";
 import type { SaveStatus } from "./saveStatus.js";
 import type { BuildImageUrl } from "./shownImage.js";
 
 import { directEndpointCaller } from "../../shared/endpointCaller.js";
+import { veDocumentOf } from "../../shared/veDocument.js";
+import { createDocuments } from "../documents/documents.js";
 import { payloadMediaApi } from "../../shared/mediaApi.js";
 import { CLICK_LEFT_TO_THE_PAGE } from "../overlay/editTargets.js";
 import { createAdminEditChannel } from "./adminEditChannel.js";
@@ -31,6 +33,7 @@ export type InlineEditingCtx = {
   onEdited?: () => void;
   richTextEditor?: RichTextEditorLoader;
   buildImageUrl?: BuildImageUrl;
+  otherDocuments?: OtherDocuments;
 };
 
 const PAGE_LEFT_EVENT = "pagehide";
@@ -77,10 +80,25 @@ export function createInlineEditing(
 
   const transport = createEditTransport(getCtx, showStatus, window, routes, channel);
 
+  const endpointOfThePage = directEndpointCaller(() => getCtx().payloadApi);
+
+  const documents = createDocuments({
+    callerOf: () => {
+      const adminWindow = routes.currentAdmin();
+      if (!adminWindow) return endpointOfThePage;
+      return adminForms.isKnown() ? channel.endpointOf(adminWindow) : null;
+    },
+    getLocale: () => getCtx().locale,
+  });
+  adminForms.onTold(documents.askWanted);
+
   const pageFields = createPageFields({
     getLocale: () => getCtx().locale,
+    infoOf: documents.infoOf,
     isNextToAdmin: () => routes.currentAdmin() !== null,
     openForms,
+    otherDocuments: () => getCtx().otherDocuments ?? "inline",
+    routeOf: adminForms.routeOf,
   });
 
   const editedFieldOf = (match: FieldMatch): VeEditedField | null => {
@@ -92,8 +110,6 @@ export function createInlineEditing(
     match.richText === undefined && editedFieldOf(match) !== null;
 
   const textEditing = createTextEditing({ beginEdit: transport.beginEdit, tracker });
-
-  const endpointOfThePage = directEndpointCaller(() => getCtx().payloadApi);
 
   const richTextEditing = createRichTextEditing({
     beginEdit: transport.beginEdit,
@@ -134,6 +150,7 @@ export function createInlineEditing(
       for (const match of matches) {
         if (match.holder && isPlainTextOfThePage(match)) fields.set(match.holder, match);
       }
+      if (getCtx().inlineEditing) documents.want(matches.map(veDocumentOf));
     },
     onContentRemoved: () => {
       textEditing.endIfRemoved();
@@ -220,6 +237,7 @@ export function createInlineEditing(
       transport.dispose();
       channel.dispose();
       adminForms.dispose();
+      documents.dispose();
       window.removeEventListener(PAGE_LEFT_EVENT, saveBeforeThePageIsLeft);
       document.removeEventListener(VISIBILITY_EVENT, saveBeforeThePageIsHidden);
       stopTracking();

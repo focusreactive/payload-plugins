@@ -1,5 +1,6 @@
 import type { Overlay } from "./createOverlay.js";
 import type { RichTextEditorLoader } from "./inlineEditing/richTextEditor.js";
+import type { OtherDocuments } from "./inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "./inlineEditing/shownImage.js";
 import type { MarkerCleaner } from "./overlay/markerCleaner.js";
 import type { OverlayScope, ScopedOverlayCtx } from "./overlayScope.js";
@@ -24,6 +25,7 @@ export type PageEditing = {
   onEdited?: () => void;
   richTextEditor?: RichTextEditorLoader;
   buildImageUrl?: BuildImageUrl;
+  otherDocuments?: OtherDocuments;
 };
 
 const overlayCtxOf = (session: Session, pageEditing: PageEditing): ScopedOverlayCtx => ({
