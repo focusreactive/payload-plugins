@@ -93,7 +93,7 @@ type SavedEdit = { startedFrom: EditValue; sent: EditValue; stored: EditValue };
 
 type EndpointAnswer = { refusal: SaveRefusal | null; stored: unknown; autosaves: boolean };
 
-type PostedAnswer = { refusal: SaveRefusal | null; isLatest: boolean };
+type PostedAnswer = { refusal: SaveRefusal | null; isLatest: boolean; isReported: boolean };
 
 type PageLeave = { left: Promise<void>; leave: () => void };
 
@@ -259,7 +259,9 @@ export function createEditTransport(
 
   const post = async (edit: VeEdit): Promise<PostedAnswer> => {
     const address = editedFieldAddressOf(edit);
-    if (isChangedElsewhere(address)) return { isLatest: true, refusal: CHANGED_ELSEWHERE };
+    if (isChangedElsewhere(address)) {
+      return { isLatest: true, isReported: false, refusal: CHANGED_ELSEWHERE };
+    }
     const saved = savedEdits.get(address);
     const continued = continuesSaved(edit, saved) ? saved : null;
     const posted = startingValuesOf(edit, continued);
@@ -277,13 +279,13 @@ export function createEditTransport(
       rememberSaved(edit, stored);
       if (proxy) tellTheAdminItWasWritten(proxy, edit);
     }
-    return { isLatest, refusal };
+    return { isLatest, isReported: proxy !== null, refusal };
   };
 
   const saveThroughEndpoint = async (edit: VeEdit) => {
     countSaveOnTheWay(editedFieldAddressOf(edit), 1);
     report("saving");
-    const { isLatest, refusal } = await post(edit);
+    const { isLatest, isReported, refusal } = await post(edit);
     const isSaved = refusal === null;
     countSaveOnTheWay(editedFieldAddressOf(edit), -1);
     if (isLatest && isSaved) failed.delete(editedFieldAddressOf(edit));
@@ -291,7 +293,7 @@ export function createEditTransport(
     report(statusAfterASave(), isLatest && isSaved ? veDocumentOf(edit) : undefined);
     if (isDisposed || !isLatest) return;
     watchedSaves.get(editedFieldAddressOf(edit))?.(isSaved);
-    if (isSaved) getCtx().onEdited?.();
+    if (isSaved && !isReported) getCtx().onEdited?.();
   };
 
   const saveAfter = async (earlierSaves: Promise<void>, edit: VeEdit) => {

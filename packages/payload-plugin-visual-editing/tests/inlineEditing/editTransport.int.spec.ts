@@ -1378,7 +1378,19 @@ describe("the transport of an edit", () => {
       await settle();
 
       expect(statuses.at(-1)).toBe("saved");
-      expect(onEdited).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves the refresh after a save through the admin to Payload, which the admin tells of it, so the page refreshes once", async () => {
+      const edit = beginEdit(HEADER_LABEL, "Docs");
+      edit.change("Guides");
+      edit.end();
+      await settle();
+
+      answerTheRequest(0, { saved: true });
+      await settle();
+
+      expect(statuses.at(-1)).toBe("saved");
+      expect(onEdited).not.toHaveBeenCalled();
     });
 
     it("tells the admin which document it wrote once a save through it landed, so the admin reports it to Payload", async () => {

@@ -730,7 +730,7 @@ return (
 )
 ```
 
-In Live Preview `onEdited` is called only after a save of [another document](#fields-of-other-documents); for the document of the open form the admin saves, and the page follows it as it does for an edit made in the form. There a new paragraph, list or format shows on the page before the save only for rich text rendered through [`LiveRichText`](#unsaved-rich-text-structure) or `renderRichTextValue`; other rich text shows the typed text and gets its new structure with the render after the save.
+In Live Preview `onEdited` is not called: the admin saves the document of the open form, and reports a save of [another document](#fields-of-other-documents) to Payload, and the page follows it as it does for an edit made in the form. There a new paragraph, list or format shows on the page before the save only for rich text rendered through [`LiveRichText`](#unsaved-rich-text-structure) or `renderRichTextValue`; other rich text shows the typed text and gets its new structure with the render after the save.
 
 Where the image is picked depends on the page too:
 
@@ -776,7 +776,7 @@ Options of `VisualEditing.Provider` and `mountVisualEditing`:
 | `documentLabel` | label and title | `(info) => string \| null`, the name of a document on the badge and in the status. `info` is `{ collectionSlug, kind, docId, label, title, inline, reason }`; `null` names nothing. |
 | `document` | none | `{ collection, id }` or `{ global }`, the document the page is about, for a page of its own: its targets carry no name on the badge. Next to the admin the document of the open form is taken. |
 
-`onEdited` is called after every save through the endpoint, so in Live Preview a save of another document makes the page refresh twice, once through `onEdited` and once through Payload's `RefreshRouteOnSave`. Coalesce the two, for example with one `router.refresh()` per animation frame.
+In Live Preview `onEdited` is not called after a save of another document. The admin reports that save to Payload as an update, as it does for a save in a drawer, and Payload refreshes the preview once (`RefreshRouteOnSave`, `useLivePreview`); `onSave` of `mountVisualEditing` is called for it as for any save the admin reports. A site that refreshed on `onEdited` alone refreshes the same way it does after a save in the admin.
 
 A field the page shows without a text of its own, such as a select shown as a colour, a checkbox shown as a badge or a date formatted by the page, carries no marker. Mark its element so a click opens it in the admin:
 
@@ -892,7 +892,7 @@ mountVisualEditing({
 | `toggle` | `true` | Shows the Off / Hover / Always toggle. |
 | `accentColor`, `accentTextColor` | violet, white | Colour of the frames, the **Edit** badge and the toggle's "on" dot, and of the badge text. Same as on `VisualEditing.Provider`. |
 | `onSave` | none | Called after the admin saves the document, autosave included. |
-| `onEdited` | none | Called after an edit saved through the endpoint: in a tab of its own, and in Live Preview for a field of another document, see [Where an edit is saved](#where-an-edit-is-saved). |
+| `onEdited` | none | Called after an edit made on the page in a tab of its own was saved, see [Where an edit is saved](#where-an-edit-is-saved). |
 | `otherDocuments`, `documentBadge`, `documentLabel`, `document` | as for `VisualEditing.Provider` | See [Fields of other documents](#fields-of-other-documents). |
 | `richTextEditor` | none | `() => import('@focus-reactive/payload-plugin-visual-editing/rich-text')`. With it and `inlineEditing`, rich text is edited on the page, see [Editing on the page](#editing-on-the-page). |
 | `buildImageUrl` | the URL of the media in the Payload API | `(media, size?) => string \| undefined`. The address a replaced image is shown at on the page, and the address of each thumbnail in the list of media the **Replace image** button opens, for a site that serves its images through its own path or image optimizer, such as `` (media, size) => `/images/${media.filename}?width=${size?.width ?? 1080}` ``. `media` holds the `url`, `width` and `height` of the picked media, and its `id`, `filename` and `alt` when the admin or the API gave them. For a thumbnail, `url` is the thumbnail of the media (its `thumbnailURL`, or its own `url` when it has none) and `size` is `{ width: 320 }`, the width in pixels a thumbnail is wanted at; for the image on the page, `size` is `undefined`. Without it, or when it returns `undefined`, the page shows the `url` of the media, resolved against the origin of `payloadApi`. A site whose media the browser cannot load from the origin of `payloadApi`, such as an admin behind a login, passes it so the thumbnails load too. |
@@ -1043,7 +1043,7 @@ A `beforeChange` hook removes intact markers from every write. It cannot recogni
 | `adminOrigin` | the page's origin | Origin of the admin window, with its scheme: `https://cms.example.com`. A value that is no `http` or `https` URL is ignored: the page then talks to its own origin and asks no `payloadApi`. |
 | `instantPreview` | `true` | See [Instant preview](#instant-preview). `false` keeps the page from listening to the admin. |
 | `inlineEditing` | `false` | Turns on editing on the page in the **Hover** and **Always** modes, see [Editing on the page](#editing-on-the-page). |
-| `onEdited` | none | Called after an edit saved through the endpoint: in a tab of its own, and in Live Preview for a field of another document, see [Where an edit is saved](#where-an-edit-is-saved). The latest function passed is the one called. |
+| `onEdited` | none | Called after an edit made on the page in a tab of its own was saved, see [Where an edit is saved](#where-an-edit-is-saved). The latest function passed is the one called. |
 | `richTextEditor` | none | `() => import('@focus-reactive/payload-plugin-visual-editing/rich-text')`. With it and `inlineEditing`, rich text is edited on the page. The latest function passed is the one called. |
 | `buildImageUrl` | the URL of the media in the Payload API | `(media, size?) => string \| undefined`. The address a replaced image is shown at on the page, and the address of each thumbnail in the list of media the **Replace image** button opens, for a site that serves its images through its own path or image optimizer, such as `` (media, size) => `/images/${media.filename}?width=${size?.width ?? 1080}` ``. `media` holds the `url`, `width` and `height` of the picked media, and its `id`, `filename` and `alt` when the admin or the API gave them. For a thumbnail, `url` is the thumbnail of the media (its `thumbnailURL`, or its own `url` when it has none) and `size` is `{ width: 320 }`, the width in pixels a thumbnail is wanted at; for the image on the page, `size` is `undefined`. Without it, or when it returns `undefined`, the page shows the `url` of the media, resolved against the origin of `payloadApi`. A site whose media the browser cannot load from the origin of `payloadApi`, such as an admin behind a login, passes it so the thumbnails load too. The latest function passed is the one called. |
 | `otherDocuments`, `documentBadge`, `documentLabel`, `document` | `'inline'`, `'others'`, label and title, none | See [Fields of other documents](#fields-of-other-documents). |
@@ -1062,7 +1062,7 @@ No config change is needed. What changes with `inlineEditing` on:
 
 - **In Live Preview a field of another document is edited on the page**, such as the header, the footer or a related document, and saved at once as a draft of that document, which is published on its own. Pass `otherDocuments: 'admin'` to keep opening such a field in the admin.
 - **The Edit badge names the document** of a target that is not the document of the open form. Pass `documentBadge: 'none'` to keep the badge as it was.
-- **`onEdited` is called in Live Preview too**, after a save of another document, and Payload refreshes the preview after it as well. Coalesce the two refreshes.
+- **A save of another document in Live Preview refreshes the preview through Payload**, as a save in a drawer does: the admin reports it, and `onEdited` is not called for it, so the page refreshes once.
 - **A link to a field of a row** carries `veKey` beside `veFocus`, and a custom `buildAdminEditUrl` is given the `key`.
 
 ## Upgrading from 1.4.0
