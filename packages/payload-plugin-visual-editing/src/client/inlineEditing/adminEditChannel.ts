@@ -227,6 +227,7 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
   );
 
   const askedOfTheAdmin = new Map<string, AskedOfTheAdmin>();
+  let isDisposed = false;
   const requestIdPrefix = Math.random().toString(36).slice(2);
   let requestCount = 0;
 
@@ -240,7 +241,7 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
 
   const askTheAdmin = (adminWindow: Window, request: RequestOfTheAdmin) =>
     new Promise<PlainObject | null>((resolve) => {
-      if (adminWindow.closed) {
+      if (isDisposed || adminWindow.closed) {
         resolve(null);
         return;
       }
@@ -318,6 +319,7 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
 
   return {
     dispose() {
+      isDisposed = true;
       stopHearing();
       for (const requestId of askedOfTheAdmin.keys()) settleRequest(requestId, null);
       refusedEditListeners.clear();

@@ -72,7 +72,7 @@ export interface EditTransport {
   beginImageEdit(field: VeEditedField, image: ShownImage): ImageEdit;
   retry(): void;
   leavePage(): void;
-  dispose(): void;
+  dispose(): Promise<void>;
 }
 
 export const EDIT_SEND_PAUSE_MS = 400;
@@ -549,6 +549,7 @@ export function createEditTransport(
       isDisposed = true;
       stopHearingRefusals();
       stopHearingNews();
+      return saves;
     },
     leavePage() {
       flush();

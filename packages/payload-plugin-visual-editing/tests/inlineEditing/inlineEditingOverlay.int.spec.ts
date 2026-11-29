@@ -6,6 +6,7 @@ import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
 
 import { createOverlay } from "../../src/client/createOverlay";
 import { EDIT_SAVE_PAUSE_MS } from "../../src/client/inlineEditing/editTransport";
+import { SAVES_ON_DISPOSE_TIME_LIMIT_MS } from "../../src/client/inlineEditing/inlineEditing";
 import { DATA_VE_SAVE_STATUS_ATTR } from "../../src/client/inlineEditing/saveStatus";
 import { DATA_VE_EDITING_ATTR } from "../../src/client/inlineEditing/textEditing";
 import { DATA_VE_OWNER_ATTR } from "../../src/client/overlay/constants";
@@ -13,6 +14,7 @@ import { applyVisualEditingField } from "../../src/client/visualEditingField";
 import {
   VE_DOCUMENTS_PATH,
   VE_DOCUMENT_SAVED_TYPE,
+  VE_DOCUMENT_WRITTEN_TYPE,
   VE_ENDPOINT_ANSWER_TYPE,
   VE_ENDPOINT_REQUEST_TYPE,
   VE_FIELD_EDIT_PATH,
@@ -1738,6 +1740,38 @@ describe("editing text on the page", () => {
       expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([
         expect.objectContaining({ ...HEADER, path: "" }),
       ]);
+    });
+
+    describe("when the overlay is disposed while a save of another document waits", () => {
+      const editHeaderAndDispose = () => {
+        click(headerLabel);
+        typeInto(headerLabel, "Guides");
+        overlay.dispose();
+        overlay = { applyMode: () => undefined, dispose: () => undefined };
+      };
+
+      it("still hears the answer of the admin and tells it which document was written", async () => {
+        editHeaderAndDispose();
+        await flushMutations();
+        const [request] = requestsFor(VE_FIELD_EDIT_PATH);
+        expect(request?.body).toMatchObject({ ...HEADER, value: "Guides" });
+
+        answer(request, { saved: true });
+        await flushMutations();
+
+        expect(messagesOfType(postToAdmin, VE_DOCUMENT_WRITTEN_TYPE)).toEqual([
+          { ...HEADER, locale: "en", type: VE_DOCUMENT_WRITTEN_TYPE },
+        ]);
+      });
+
+      it("stops waiting for the admin once the time limit passed", async () => {
+        editHeaderAndDispose();
+        await flushMutations();
+
+        await vi.advanceTimersByTimeAsync(SAVES_ON_DISPOSE_TIME_LIMIT_MS);
+
+        expect(vi.getTimerCount()).toBe(0);
+      });
     });
 
     it("names the document of a target the open form does not hold on its badge", () => {

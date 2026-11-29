@@ -513,6 +513,16 @@ describe("the channel of the page to the admin for edits", () => {
       expect(answered).not.toHaveBeenCalled();
     });
 
+    it("answers no answer at once once the channel is disposed, and asks the admin nothing", async () => {
+      channel.dispose();
+
+      const reply = channel.endpointOf(adminWindow()).post(VE_FIELD_EDIT_PATH, EDIT);
+
+      await expect(reply).resolves.toEqual({ answer: null, ok: false });
+      expect(sent()).toEqual([]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
     it("answers no answer once the admin window closed while it waits", async () => {
       const reply = channel.endpointOf(adminWindow()).post(VE_FIELD_EDIT_PATH, EDIT);
 
