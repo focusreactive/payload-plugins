@@ -5,7 +5,7 @@ import { freshReq } from "./RequestScope.shapes.js";
 import { enforcedAtTheRead } from "./enforcedAtTheRead.js";
 import type { VersionRead } from "./worldOfCollection.js";
 
-export type DocumentLocaleQuery = {
+type DocumentLocaleQuery = {
   payload: Payload;
   collection: CollectionSlug;
   id: string;

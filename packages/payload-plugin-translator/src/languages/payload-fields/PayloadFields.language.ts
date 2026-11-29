@@ -35,7 +35,7 @@ import type {
  * Two `Record<string, unknown>` the type cannot tell apart: `data` is the working copy — it decides
  * what is walked and receives every write; `source` supplies the text and each element's `id`.
  */
-export type PayloadFieldsCursor = {
+type PayloadFieldsCursor = {
   data: Record<string, unknown>;
   source: Record<string, unknown>;
 };
@@ -93,7 +93,7 @@ const intoList = (
  *
  * @public
  */
-export type PayloadFieldsConfig = {
+type PayloadFieldsConfig = {
   /** Asked in order; the first that does not answer `null` takes the value. */
   crossings?: readonly ContentCrossing[];
   /**

@@ -15,7 +15,7 @@ type Logs = {
 
 type ReportedTarget = Pick<RunTarget, "collection" | "documentId" | "targetLocale">;
 
-export type RunOutcome =
+type RunOutcome =
   | { sent: false; because: NothingSentBecause }
   | { sent: true; leaves: readonly LeafOutcome[] };
 

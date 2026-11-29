@@ -2,7 +2,7 @@
 // declarations and force every consumer to install the SDK to type-check. Chat Completions rather
 // than the Responses API — that is what Azure, OpenRouter and LiteLLM gateways implement.
 
-export type OpenAIChatMessage = {
+type OpenAIChatMessage = {
   role: "system" | "user";
   content: string;
 };
@@ -32,7 +32,7 @@ export type OpenAIChatResult = {
   choices: Array<{ message?: { content?: string | null } }>;
 };
 
-export type OpenAIRequestOptions = {
+type OpenAIRequestOptions = {
   signal?: AbortSignal;
 };
 

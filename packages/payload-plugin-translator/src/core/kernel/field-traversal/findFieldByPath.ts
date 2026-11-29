@@ -19,7 +19,7 @@ import type { FieldLike, LeafField } from "./types.js";
  *
  * @public
  */
-export type FieldPathResult =
+type FieldPathResult =
   | { status: "leaf"; field: LeafField }
   | { status: "container" }
   | { status: "inside-blocks" }

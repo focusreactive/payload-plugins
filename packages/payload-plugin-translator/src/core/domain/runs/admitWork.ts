@@ -1,9 +1,9 @@
-export type OnADocument = {
+type OnADocument = {
   collectionSlug: string;
   collectionId: string;
 };
 
-export type Admission<Work> = {
+type Admission<Work> = {
   admitted: Work[];
   busyDocumentIds: string[];
 };

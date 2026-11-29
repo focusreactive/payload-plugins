@@ -196,7 +196,7 @@ describe("RunTranslationHandler", () => {
   describe("a runner that cannot start a run on demand", () => {
     it("is answered rather than called, although this route is not registered for one", async () => {
       const cannotRun = { enqueue: vi.fn() } as unknown as TaskRunner;
-      const handler = new RunTranslationHandler(
+      const handlerOnACannotRunRunner = new RunTranslationHandler(
         AVAILABLE,
         {
           create: vi.fn().mockReturnValue(cannotRun),
@@ -206,7 +206,7 @@ describe("RunTranslationHandler", () => {
         () => runs
       );
 
-      const response = await handler.handle(
+      const response = await handlerOnACannotRunRunner.handle(
         createMockRequest({ collection_slug: "posts", collection_id: "42" })
       );
 

@@ -7,7 +7,7 @@ import type { ProvenanceReceipt } from "./ProvenanceStore.interface.js";
 import type { RecordedFingerprints } from "./SourceFingerprint.js";
 
 /** One entry per translatable leaf the source has now. */
-export type ChangedLeaves = Readonly<Record<LeafAddress, boolean>>;
+type ChangedLeaves = Readonly<Record<LeafAddress, boolean>>;
 
 const sameFields = (stored: RecordedFingerprints, current: FieldFingerprints): boolean => {
   const addresses = Object.keys(stored);

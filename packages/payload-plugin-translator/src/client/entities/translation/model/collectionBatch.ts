@@ -4,7 +4,7 @@ import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.j
 import { hasLiveRun } from "./documentPanelStatus.js";
 import type { CollectionSlug } from "./TranslationRepository.js";
 
-export type Batch = { queue: readonly DocumentId[]; skipped: readonly DocumentId[] };
+type Batch = { queue: readonly DocumentId[]; skipped: readonly DocumentId[] };
 
 /** Unknown until the list state is read: then nothing is marked, and the server answers `busy`. */
 export function liveDocumentsOf(state: ListTranslationState | undefined): ReadonlySet<DocumentId> {

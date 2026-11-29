@@ -19,7 +19,7 @@ import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
  *   whose per-locale order/content is independent, so a positional path can't be matched across
  *   locales → caller no-ops (translate the whole document instead).
  */
-export type FieldSubtreeResolution =
+type FieldSubtreeResolution =
   | {
       status: "resolved";
       schema: FieldLike[];

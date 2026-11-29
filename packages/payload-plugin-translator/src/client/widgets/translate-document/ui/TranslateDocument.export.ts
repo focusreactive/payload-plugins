@@ -8,10 +8,12 @@ import { clientComponentPath } from "../../../shared/utils/componentPath.js";
 export class TranslateDocumentExport implements RawPayloadComponentExport {
   serverProps?: object | Record<string, any> | undefined;
 
-  constructor(
-    readonly collection: CollectionConfig,
-    readonly access: AccessGuard = new AnyAccessGuard()
-  ) {
+  readonly collection: CollectionConfig;
+  readonly access: AccessGuard;
+
+  constructor(collection: CollectionConfig, access: AccessGuard = new AnyAccessGuard()) {
+    this.collection = collection;
+    this.access = access;
     this.serverProps = { collection, access };
   }
   path = clientComponentPath("widgets/translate-document/ui/TranslateDocument.server");

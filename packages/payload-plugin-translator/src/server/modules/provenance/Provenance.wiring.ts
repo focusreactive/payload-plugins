@@ -27,7 +27,7 @@ import { injectProvenanceCleanup } from "./ProvenanceCleanup.hook.js";
 import { assertProvenanceSlugFree } from "./slugGuard.js";
 
 /** The opt-in `provenance` plugin option (kept local so this module doesn't depend on plugin.ts). */
-export type ProvenanceOption = boolean | { slug?: string } | undefined;
+type ProvenanceOption = boolean | { slug?: string } | undefined;
 
 /**
  * Resolve the opt-in `provenance` config to a sidecar slug, or `null` when disabled.
@@ -74,7 +74,7 @@ export type DocumentStalenessFactory = (
   scope?: RequestScope
 ) => DocumentStaleness;
 
-export type ProvenanceContribution = {
+type ProvenanceContribution = {
   module: TranslationModule;
   criteria: Criteria;
   storeFactory: ProvenanceStoreFactory;

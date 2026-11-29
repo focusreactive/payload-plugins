@@ -11,7 +11,7 @@ const RUNS_MARKER = "translatorRuns";
  * `(handle, targetLng)` — not the handle — names a row, and that unique index is the upsert key.
  * `settledAt` carries its own index: "still owed" is the question these rows are read with.
  */
-export function makeRunRecordCollection(slug: string = DEFAULT_RUNS_SLUG): CollectionConfig {
+function makeRunRecordCollection(slug: string = DEFAULT_RUNS_SLUG): CollectionConfig {
   return {
     slug,
     admin: { hidden: true },

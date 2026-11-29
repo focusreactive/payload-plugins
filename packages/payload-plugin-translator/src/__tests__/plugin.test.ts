@@ -422,6 +422,13 @@ describe("translatorPlugin — auto-translate (opt-in wiring)", () => {
   });
 });
 
+const handlerInput = (overrides: Record<string, unknown> = {}) => ({
+  handle: "run-1",
+  targetLng: "de",
+  previousAttempts: 0,
+  ...overrides,
+});
+
 describe("translatorPlugin — lifecycle callbacks", () => {
   // The runner's execution handler is what the plugin wraps for completed/failed. It is handed to
   // `runner.configure(context)` at init, so we capture it from the configure mock and invoke it.
@@ -430,13 +437,6 @@ describe("translatorPlugin — lifecycle callbacks", () => {
       payload: Payload,
       input: Record<string, unknown>
     ) => Promise<void>;
-
-  const handlerInput = (overrides: Record<string, unknown> = {}) => ({
-    handle: "run-1",
-    targetLng: "de",
-    previousAttempts: 0,
-    ...overrides,
-  });
 
   const theRecordedRun = {
     id: "row-1",

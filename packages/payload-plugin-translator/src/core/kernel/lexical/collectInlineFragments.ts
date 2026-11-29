@@ -23,7 +23,7 @@ export type InlineFragment = { id: number; top: SerializedLexicalNode } & (
 /** A fragment that carries text, so `node` is present — what `glueWhitespace` can append to. */
 type TextFragment = Extract<InlineFragment, { text: string }>;
 
-export type ContainerSkipReason =
+type ContainerSkipReason =
   /** Nothing to reorder, so sending segments would be pure cost — not a failure. */
   | "single-leaf"
   | "no-translatable-text"
@@ -37,7 +37,7 @@ export type ContainerSkipReason =
  * `node` is the node whose `children` the caller rebuilds. `fragments` is populated even when
  * `skip` is set.
  */
-export type InlineContainer = {
+type InlineContainer = {
   node: SerializedLexicalNode;
   fragments: InlineFragment[];
   skip?: ContainerSkipReason;

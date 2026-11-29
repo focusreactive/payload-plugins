@@ -5,7 +5,7 @@ import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
 import { inlineBlocks, walkSchema } from "../../../core/kernel/field-traversal/index.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 
-export type SchemaLeaf = { field: FieldLike; path: readonly string[] };
+type SchemaLeaf = { field: FieldLike; path: readonly string[] };
 
 export function schemaLeaves(schema: readonly FieldLike[]): SchemaLeaf[] {
   const found: SchemaLeaf[] = [];

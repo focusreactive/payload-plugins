@@ -2,13 +2,13 @@ import type { AnsweredSegment } from "./checkSegments.js";
 import type { InlineFragment } from "./collectInlineFragments.js";
 import type { SerializedLexicalNode, SerializedTextNode } from "./types.js";
 
-export type FoldedText = { node: SerializedTextNode; text: string };
+type FoldedText = { node: SerializedTextNode; text: string };
 
 /**
  * The order of `replacementChildren` is what carries a mark's formatting to the word it now
  * belongs to.
  */
-export type ContainerFold = {
+type ContainerFold = {
   texts: readonly FoldedText[];
   replacementChildren: readonly SerializedLexicalNode[];
 };

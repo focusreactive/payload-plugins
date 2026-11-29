@@ -41,7 +41,7 @@ type PickingFields = Common & {
 
 type WholeDocumentFields = Common & { mode: "whole" };
 
-export type TranslateFieldsProps = PickingFields | WholeDocumentFields;
+type TranslateFieldsProps = PickingFields | WholeDocumentFields;
 
 const REQUIRED_REASON =
   "Payload will not save a locale with its required fields left empty, so a first translation cannot be partial.";

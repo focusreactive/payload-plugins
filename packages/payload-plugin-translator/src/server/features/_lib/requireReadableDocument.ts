@@ -5,7 +5,7 @@ import { NOT_FOUND } from "../../shared/http/readRefusals.js";
 import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
 import { latestOf } from "../../shared/payload/worldOfCollection.js";
 
-export type ReadableDocument =
+type ReadableDocument =
   | { readable: true; document: Record<string, unknown> }
   | { readable: false; refusal: Response };
 

@@ -14,7 +14,7 @@ import {
 import { createRegistry } from "./registry.js";
 import type { Registry } from "./registry.js";
 
-export type LeafVisit = {
+type LeafVisit = {
   language: RegisteredLanguage;
   node: unknown;
   cursor: unknown;
@@ -26,18 +26,18 @@ export type LeafVisit = {
   cross(crossing: Crossing): void;
 };
 
-export type Visitor = {
+type Visitor = {
   leaf(visit: LeafVisit): void;
 };
 
-export type WalkOptions = {
+type WalkOptions = {
   languages: readonly RegisteredLanguage[];
   entry: Crossing;
   visit: Visitor;
   maxCrossings?: number;
 };
 
-export const DEFAULT_MAX_CROSSINGS = 8;
+const DEFAULT_MAX_CROSSINGS = 8;
 
 const extend = (path: IdPath, segments: PathSegments): IdPath =>
   segments.length === 0 ? path : [...path, ...segments];

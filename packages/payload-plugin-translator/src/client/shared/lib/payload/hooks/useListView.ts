@@ -7,7 +7,7 @@ import type { DocumentId } from "../../../../../types/wire/primitives.js";
 
 export type ListRow = { id: DocumentId; title: string };
 
-export type ListView = {
+type ListView = {
   collection: string;
   /** The rows of the page on screen, in their order. */
   rows: readonly ListRow[];

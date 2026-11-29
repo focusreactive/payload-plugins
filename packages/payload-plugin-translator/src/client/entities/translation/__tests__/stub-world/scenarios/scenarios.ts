@@ -77,7 +77,3 @@ export const SCENARIOS: Readonly<Record<ScenarioName, StubScenario>> = {
   "abilities-limited": { ...MIXED, servesCancelAndRunNow: false },
   "provenance-off": { ...MIXED, seed: spread(["empty", "filled"], SOME_RUNS), keepsRecords: false },
 };
-
-export function isScenarioName(name: string): name is ScenarioName {
-  return Object.hasOwn(SCENARIOS, name);
-}

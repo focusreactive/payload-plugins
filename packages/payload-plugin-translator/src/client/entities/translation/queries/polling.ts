@@ -4,7 +4,7 @@ import { hasLiveRun } from "../model/documentPanelStatus.js";
 export const POLL_INTERVAL_MS = 20_000;
 
 /** What `refetchInterval` takes: milliseconds, or `false` to stop. */
-export type PollInterval = number | false;
+type PollInterval = number | false;
 
 type RunCarrier = { run: RunState | null };
 

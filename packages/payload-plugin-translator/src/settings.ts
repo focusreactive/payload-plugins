@@ -33,7 +33,7 @@ export type TranslatorSettings = {
   failedWindowMs: number;
 };
 
-export const DEFAULT_BASE_PATH = "/translate";
+const DEFAULT_BASE_PATH = "/translate";
 export const DEFAULT_FAILED_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
 const failedWindowOf = (failedWindowMs: number | undefined): number => {

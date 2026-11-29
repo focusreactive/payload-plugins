@@ -4,7 +4,7 @@ import type { LeafAddress } from "../../../../types/wire/primitives.js";
 /** The leaves picked for a partial run. */
 export type FieldSelection = ReadonlySet<LeafAddress>;
 
-export type CheckState = "checked" | "unchecked" | "mixed";
+type CheckState = "checked" | "unchecked" | "mixed";
 
 export function addressesOf(node: TreeNode): LeafAddress[] {
   if (node.kind === "leaf") return [node.address];

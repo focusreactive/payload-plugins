@@ -1,9 +1,9 @@
-export type SourceLocaleQuestion = {
+type SourceLocaleQuestion = {
   configured: string | undefined;
   localization: { defaultLocale?: string } | false | undefined;
 };
 
-export type ResolvedTargets = {
+type ResolvedTargets = {
   targets: string[];
   droppedUnknown: string[];
   droppedSource: boolean;

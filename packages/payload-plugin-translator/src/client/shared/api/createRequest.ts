@@ -12,7 +12,7 @@ export type ApiBase = string;
 
 export const REQUEST_TIMEOUT_MS = 15_000;
 
-export type CreateRequestOptions = {
+type CreateRequestOptions = {
   baseURL: ApiBase;
   fetch?: typeof globalThis.fetch;
 };

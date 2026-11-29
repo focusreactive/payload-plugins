@@ -41,7 +41,7 @@ const failureOf = (run: ReportedRun): { message: string } => ({
   message: toClientErrorMessage(run.row.error ?? undefined),
 });
 
-export type RunStateQuestion = {
+type RunStateQuestion = {
   runs: readonly ReportedRun[];
   locale: LocaleCode;
   configuredLocales: readonly LocaleCode[];

@@ -3,7 +3,7 @@ import type { CollectionSlug, Payload } from "payload";
 import { mayInitiate } from "./permission.js";
 import type { RebuiltRequester } from "./permission.js";
 
-export type DocumentIds = readonly string[];
+type DocumentIds = readonly string[];
 
 type BulkQuery = {
   payload: Payload;

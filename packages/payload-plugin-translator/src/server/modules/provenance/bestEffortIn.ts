@@ -3,7 +3,7 @@ import { swallowOrThrow } from "../../shared/payload/swallowOrThrow.js";
 import type { ProvenanceLogger } from "./Provenance.shapes.js";
 
 /** What a failed best-effort step names in the log, beyond the error and the message. */
-export type AboutTheReceipt = {
+type AboutTheReceipt = {
   collection: string;
   documentId: string;
   targetLocale?: string;

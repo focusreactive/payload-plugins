@@ -5,7 +5,7 @@ import type { CollectionAfterDeleteHook, CollectionSlug } from "payload";
  * `CollectionConfig` is structurally assignable, so call sites pass the live collection and tests
  * pass `{ slug: "posts" }`.
  */
-export type ManagedCollectionEntry = {
+type ManagedCollectionEntry = {
   slug: string;
   custom?: unknown;
   hooks?: { afterDelete?: CollectionAfterDeleteHook[] };

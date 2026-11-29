@@ -16,7 +16,7 @@ export type ControlOutcome =
   | { kind: "failed"; source: LocaleCode; previous: unknown; error: Error }
   | { kind: "noted"; notice: FieldTranslationNotice };
 
-export type FieldControlView =
+type FieldControlView =
   | { kind: "hidden" }
   | { kind: "unsaved" }
   | { kind: "localized-list" }

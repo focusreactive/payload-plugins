@@ -157,7 +157,7 @@ export class StubWorld {
       }
 
       this.supersedeFailures(key, runTargets);
-      const run = this.admit(document, { status: "queued", locales: runTargets });
+      this.admit(document, { status: "queued", locales: runTargets });
       outcome.queued += runTargets.length;
       outcome.assignments.push(
         ...runTargets.map((target) => ({

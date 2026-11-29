@@ -13,7 +13,7 @@ import type { IdPath, PathSegment } from "./idPath.js";
 import { elementSegment, makeIdPath } from "./idPath.js";
 import { isTranslatableLeaf, leafSourceText } from "./translatableLeaf.js";
 
-export interface ProjectionEntry {
+interface ProjectionEntry {
   idPath: IdPath;
   text: string;
 }

@@ -4,7 +4,7 @@ import type { TaskInputSchema, WorkflowInputSchema } from "./jobInput.schema.js"
 
 type TaskSlug = string;
 /** Payload keys each task of a run by the id it ran under, which for this plugin is the locale. */
-export type LocaleCode = string;
+type LocaleCode = string;
 
 export type StoredWorkflowInput = z.infer<typeof WorkflowInputSchema>;
 export type StoredTaskInput = z.infer<typeof TaskInputSchema>;

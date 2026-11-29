@@ -14,7 +14,7 @@ export type Identity =
  * An identity a scope can be built from, named rather than subtracted: a kind added later is not
  * placeable until someone says it is.
  */
-export type PlaceableIdentity = Extract<Identity, { kind: "named" | "nobody" }>;
+type PlaceableIdentity = Extract<Identity, { kind: "named" | "nobody" }>;
 
 function named(userId: string | number, collection: string): Extract<Identity, { kind: "named" }> {
   return { kind: "named", requester: asRequester(userId, collection) };

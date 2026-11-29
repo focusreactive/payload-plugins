@@ -14,7 +14,7 @@ export type LeafAnswer = readonly LeafAddress[];
  * No answers leaves `start` itself; an answer accepting nothing empties the run, which is an answer
  * rather than a mistake — it says every leaf is already current.
  */
-export type NarrowSelection = (
+type NarrowSelection = (
   start: readonly LeafAddress[],
   answers: readonly LeafAnswer[]
 ) => LeafAddress[];

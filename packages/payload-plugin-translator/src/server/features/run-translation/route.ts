@@ -4,6 +4,7 @@ import { withErrorHandler, withAccessCheck } from "../../shared/index.js";
 import type { AccessGuard } from "../../shared/index.js";
 import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
 import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
+import { ENDPOINTS } from "../../../types/wire/endpoints.js";
 
 import { RunTranslationHandler } from "./handler.js";
 import type { RunConfig } from "./model.js";
@@ -21,8 +22,8 @@ export function createRunRoute(
   const handler = new RunTranslationHandler(config, taskRunnerFactory, runRecordStoreFactory);
 
   return {
-    path: `${basePath}/run/:collection_slug/:collection_id`,
-    method: "post",
+    path: `${basePath}${ENDPOINTS.runNow.path}`,
+    method: ENDPOINTS.runNow.method,
     handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access, "run"),
   };
 }

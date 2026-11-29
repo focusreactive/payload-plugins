@@ -27,7 +27,7 @@ export type TranslateContentArgs = {
   hostLanguageId: string;
 };
 
-export type TranslatedContent = PipelineResult;
+type TranslatedContent = PipelineResult;
 
 /**
  * Translate a content object over a schema subtree — pure: no DB, no document.

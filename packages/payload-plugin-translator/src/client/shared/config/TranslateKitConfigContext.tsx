@@ -16,7 +16,7 @@ export class TranslateKitConfigMissingError extends Error {
 
 const TranslateKitConfigContext = createContext<TranslateKitConfig | null>(null);
 
-export type TranslateKitConfigProviderProps = PropsWithChildren<{ config: TranslateKitConfig }>;
+type TranslateKitConfigProviderProps = PropsWithChildren<{ config: TranslateKitConfig }>;
 
 export function TranslateKitConfigProvider({ config, children }: TranslateKitConfigProviderProps) {
   return (

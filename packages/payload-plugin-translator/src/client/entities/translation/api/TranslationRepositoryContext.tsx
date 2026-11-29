@@ -16,7 +16,7 @@ export class TranslationRepositoryMissingError extends Error {
 
 const TranslationRepositoryContext = createContext<TranslationRepository | null>(null);
 
-export type TranslationRepositoryProviderProps = PropsWithChildren<{
+type TranslationRepositoryProviderProps = PropsWithChildren<{
   repository: TranslationRepository;
 }>;
 

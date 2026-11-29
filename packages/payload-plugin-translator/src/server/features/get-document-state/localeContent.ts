@@ -3,7 +3,7 @@ import type { ProvenanceReceipt } from "../../../core/domain/provenance/index.js
 import { leafVerdicts } from "../../../core/domain/provenance/index.js";
 import type { ContentState } from "../../../types/wire/DocumentTranslationState.js";
 
-export type LocaleContentQuestion = {
+type LocaleContentQuestion = {
   holdsContent: boolean;
   keepsRecords: boolean;
   receipt: ProvenanceReceipt | undefined;

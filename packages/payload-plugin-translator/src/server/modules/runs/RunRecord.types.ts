@@ -17,7 +17,7 @@ export type RunIdentity = {
   queuedAt: string;
 };
 
-export type RunProgress = {
+type RunProgress = {
   startedAt: string | null;
   settledAt: string | null;
   outcome: RunOutcome | null;

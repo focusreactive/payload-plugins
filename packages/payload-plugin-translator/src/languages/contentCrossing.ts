@@ -20,7 +20,7 @@ export type ContentOffer = {
 /**
  * @public
  */
-export type OpenedCrossing = {
+type OpenedCrossing = {
   context: unknown;
   /**
    * The copy this format walks. The host places it where it keeps translations, which need not be
