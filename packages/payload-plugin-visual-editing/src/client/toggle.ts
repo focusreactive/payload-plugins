@@ -69,6 +69,9 @@ const TEMPLATE = `
   }
   .card {
     display: inline-flex;
+    flex-wrap: wrap;
+    box-sizing: border-box;
+    max-width: calc(100vw - ${EDGE_GAP * 2}px);
     align-items: center;
     gap: 8px;
     padding: 4px;
@@ -121,6 +124,7 @@ const TEMPLATE = `
   }
   [role="radiogroup"] {
     display: inline-flex;
+    flex-wrap: wrap;
     gap: 2px;
     padding: 2px;
     background: var(--ve-track);
@@ -187,6 +191,8 @@ const readStoredPosition = (win: Window): TogglePosition | null => {
   }
   return null;
 };
+
+const sticksOutOnTheLeft = ({ left, width }: DOMRect): boolean => width > 0 && left < EDGE_GAP;
 
 const storePosition = (win: Window, position: TogglePosition): void => {
   try {
@@ -297,6 +303,7 @@ export function createToggle(doc: Document, onSelect: (mode: VisualEditingMode) 
   doc.body.append(host);
   const stored = readStoredPosition(win);
   if (stored) place(clampPosition(win, stored, host));
+  else if (sticksOutOnTheLeft(host.getBoundingClientRect())) keepInView();
 
   return {
     remove() {

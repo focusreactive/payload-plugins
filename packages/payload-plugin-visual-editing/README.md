@@ -203,7 +203,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
 }
 ```
 
-- `VisualEditing.Toggle` is the floating Off / Hover / Always control. It starts on **Off**: a page shows no outlines until the editor picks **Hover** or **Always**. With [editing on the page](#editing-on-the-page) it starts on **Hover** instead. A mode the editor picked, **Off** too, is used from then on. The chosen mode is kept in `localStorage` under the key `visual-editing`, per origin of the page. It starts in the top right corner and can be dragged anywhere in the window; the place it was dropped is kept in `localStorage` under `visual-editing-toggle-position`. It stays in view all the time, also while the editor hovers editable text.
+- `VisualEditing.Toggle` is the floating Off / Hover / Always control. It starts on **Off**: a page shows no outlines until the editor picks **Hover** or **Always**. With [editing on the page](#editing-on-the-page) it starts on **Hover** instead. A mode the editor picked, **Off** too, is used from then on. The chosen mode is kept in `localStorage` under the key `visual-editing`, per origin of the page. It starts in the top right corner and can be dragged anywhere in the window; the place it was dropped is kept in `localStorage` under `visual-editing-toggle-position`. It stays in view all the time, also while the editor hovers editable text. In a window too narrow for it, such as a very narrow preview, it moves in from the right edge and wraps its modes onto more lines.
 - `VisualEditing.Overlay` scans its children for markers. Content outside it is not touched.
 
 ### 7. Mark rich text, uploads and relationships

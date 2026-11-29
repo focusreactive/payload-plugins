@@ -139,6 +139,28 @@ describe("toggle", () => {
     localStorage.removeItem(TOGGLE_POSITION_STORAGE_KEY);
   });
 
+  it("moves into a window too narrow for its place in the top right corner, and wraps its parts to fit", () => {
+    const width = { innerWidth: window.innerWidth };
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 170 });
+    const measured = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue(new DOMRect(-40, 16, 194, 40));
+    const sized = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(146);
+
+    try {
+      toggle = createToggle(document, vi.fn());
+      const style = host()?.shadowRoot?.querySelector("style")?.textContent ?? "";
+
+      expect(host()?.style.right).toBe("12px");
+      expect(style).toContain("max-width: calc(100vw - 24px)");
+      expect(style).toContain("flex-wrap: wrap");
+    } finally {
+      measured.mockRestore();
+      sized.mockRestore();
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: width.innerWidth });
+    }
+  });
+
   it("comes back where it was dropped on a page the site zoomed", () => {
     zoomEveryElement(PAGE_ZOOM);
     localStorage.setItem(TOGGLE_POSITION_STORAGE_KEY, JSON.stringify({ right: 50, top: 75 }));
