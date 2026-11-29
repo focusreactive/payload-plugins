@@ -8,13 +8,15 @@ import type { OwnerOptions } from "../documents/owners.js";
 import type { OwnerOf } from "../overlay/editBadge.js";
 import type { OpenForms, OtherDocuments } from "./pageFields.js";
 import type { RichTextEditorLoader } from "./richTextEditor.js";
-import type { SaveStatus } from "./saveStatus.js";
+import type { SavedDocument, SaveStatus } from "./saveStatus.js";
+import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl.js";
+import type { VeDocument } from "../../shared/protocol.js";
 import type { BuildImageUrl } from "./shownImage.js";
 
 import { directEndpointCaller } from "../../shared/endpointCaller.js";
 import { veDocumentOf } from "../../shared/veDocument.js";
 import { createDocuments } from "../documents/documents.js";
-import { createOwnerOf } from "../documents/owners.js";
+import { createOwners } from "../documents/owners.js";
 import { payloadMediaApi } from "../../shared/mediaApi.js";
 import { CLICK_LEFT_TO_THE_PAGE } from "../overlay/editTargets.js";
 import { createAdminEditChannel } from "./adminEditChannel.js";
@@ -25,11 +27,15 @@ import { createImageReplacement } from "./imageReplacement.js";
 import { createPageFields, isPageField } from "./pageFields.js";
 import { createRichTextEditing } from "./richTextEditing.js";
 import { createSaveStatus } from "./saveStatus.js";
+import { adminUrlIn } from "../../shared/buildAdminEditUrl.js";
+import { buildOverlayClickHandler } from "../overlayClickHandler.js";
 import { offsetOfTheSameText, textNodesIn, textPositionAtPoint } from "./caret.js";
 import { createTextEditing } from "./textEditing.js";
 
 export type InlineEditingCtx = OwnerOptions & {
   adminOrigin: string;
+  adminBasePath: string;
+  buildAdminEditUrl: BuildAdminEditUrl;
   payloadApi: string;
   locale?: string;
   inlineEditing: boolean;
@@ -67,9 +73,10 @@ export function createInlineEditing(
 ): InlineEditing {
   const fields = new Map<Element, FieldMatch>();
   let saveStatus: SaveStatus | null = null;
+  let savedDocumentOf: ((document: VeDocument) => SavedDocument | null) | null = null;
 
-  const showStatus = (status: EditStatus, refusal?: SaveRefusal) => {
-    saveStatus?.show(status, refusal);
+  const showStatus = (status: EditStatus, refusal?: SaveRefusal, saved?: VeDocument) => {
+    saveStatus?.show(status, refusal, saved && savedDocumentOf?.(saved));
   };
 
   const adminForms = createAdminForms(window, () => getCtx().adminOrigin);
@@ -96,11 +103,24 @@ export function createInlineEditing(
   });
   adminForms.onTold(documents.askWanted);
 
-  const ownerOf = createOwnerOf({
+  const owners = createOwners({
     documentOfTheForm: () => (routes.currentAdmin() ? adminForms.takesEdits() : null),
     getOptions: getCtx,
     infoOf: documents.infoOf,
   });
+
+  savedDocumentOf = (document) => {
+    const name = owners.isPrimary(document) ? null : owners.nameOf(document);
+    if (!name) return null;
+    const { adminBasePath, adminOrigin, buildAdminEditUrl, locale } = getCtx();
+    const identity = { ...document, path: "" };
+    const href = adminUrlIn(adminOrigin, buildAdminEditUrl({ ...identity, adminBasePath, locale }));
+    return {
+      href,
+      name,
+      open: buildOverlayClickHandler({ ...identity, adminOrigin, href, locale }),
+    };
+  };
 
   const pageFields = createPageFields({
     getLocale: () => getCtx().locale,
@@ -266,7 +286,7 @@ export function createInlineEditing(
       }
       return richTextEditing.editInPlace(target, event, openField);
     },
-    ownerOf: (document) => (getCtx().inlineEditing ? ownerOf(document) : null),
+    ownerOf: (document) => (getCtx().inlineEditing ? owners.ownerOf(document) : null),
     sync() {
       if (!getCtx().inlineEditing) endEdits();
     },

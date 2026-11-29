@@ -1709,7 +1709,15 @@ describe("editing text on the page", () => {
       answer(requestsFor(VE_FIELD_EDIT_PATH)[0], { saved: true });
       await flushMutations();
 
-      expect(statusLabel()).toMatch(/^Saved/u);
+      expect(statusLabel()).toBe("Saved as a draft of Header");
+      const openLink = document
+        .querySelector(`[${DATA_VE_SAVE_STATUS_ATTR}]`)
+        ?.shadowRoot?.querySelector("a");
+      openLink?.click();
+      expect(openLink?.hidden).toBe(false);
+      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([
+        expect.objectContaining({ ...HEADER, path: "" }),
+      ]);
     });
 
     it("names the document of a target the open form does not hold on its badge", () => {

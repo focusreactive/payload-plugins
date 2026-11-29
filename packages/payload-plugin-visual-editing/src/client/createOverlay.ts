@@ -41,7 +41,9 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
     tracker,
     () => {
       const {
+        adminBasePath,
         adminOrigin,
+        buildAdminEditUrl,
         buildImageUrl,
         document,
         documentBadge,
@@ -54,7 +56,9 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
         richTextEditor,
       } = getCtx();
       return {
+        adminBasePath,
         adminOrigin,
+        buildAdminEditUrl,
         buildImageUrl,
         document,
         documentBadge,

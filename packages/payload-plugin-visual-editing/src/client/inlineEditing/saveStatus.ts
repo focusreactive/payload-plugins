@@ -4,14 +4,22 @@ import type { EditStatus } from "./editTransport.js";
 import { CHANGED_ELSEWHERE, SAVE_FAILED } from "../../shared/fieldEdit.js";
 import { DATA_VE_LAYER_ATTR } from "../overlay/constants.js";
 
+export type SavedDocument = { name: string; href: string; open(event: MouseEvent): void };
+
 export interface SaveStatus {
-  show(status: EditStatus, refusal?: SaveRefusal): void;
+  show(status: EditStatus, refusal?: SaveRefusal, saved?: SavedDocument | null): void;
   remove(): void;
 }
 
 export const DATA_VE_SAVE_STATUS_ATTR = "data-ve-save-status";
 
 export const SAVED_SHOWN_MS = 2000;
+
+export const SAVED_DOCUMENT_SHOWN_MS = SAVED_SHOWN_MS * 3;
+
+const SAVED_DOCUMENT_LABEL = "Saved as a draft of";
+
+const OPEN_LABEL = "Open";
 
 const LABELS: Record<EditStatus, string> = {
   failed: "Not saved",
@@ -87,12 +95,19 @@ const TEMPLATE = `
     font-weight: 600;
     cursor: pointer;
   }
-  button:focus-visible {
+  button:focus-visible,
+  a:focus-visible {
     outline: 2px solid var(--ve-text);
     outline-offset: 1px;
   }
+  a {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
 </style>
-<div role="status"><span></span><button type="button" hidden></button></div>
+<div role="status"><span></span><a target="_blank" rel="noopener noreferrer" hidden></a><button type="button" hidden></button></div>
 `;
 
 const reloadThePage = (doc: Document) => () => doc.defaultView?.location.reload();
@@ -105,6 +120,7 @@ export function createSaveStatus(
   let host: HTMLElement | null = null;
   let hiding: ReturnType<typeof setTimeout> | null = null;
   let isReloadAsked = false;
+  let shownDocument: SavedDocument | null = null;
 
   const stopHiding = () => {
     if (hiding !== null) clearTimeout(hiding);
@@ -127,26 +143,43 @@ export function createSaveStatus(
       if (isReloadAsked) onReload();
       else onRetry();
     });
+    shadow.querySelector("a")?.addEventListener("click", (event) => {
+      shownDocument?.open(event);
+    });
     doc.body.append(mounted);
     return mounted;
   };
 
   return {
     remove,
-    show(status, refusal = SAVE_FAILED) {
+    show(status, refusal = SAVE_FAILED, saved = null) {
       stopHiding();
       host ??= mount();
       const shadow = host.shadowRoot;
       const label = shadow?.querySelector("span");
       const retry = shadow?.querySelector("button");
+      const link = shadow?.querySelector("a");
+      shownDocument = status === "saved" ? saved : null;
       shadow?.querySelector('[role="status"]')?.setAttribute("data-status", status);
-      if (label) label.textContent = labelOf(status, refusal);
+      if (label) {
+        label.textContent = shownDocument
+          ? `${SAVED_DOCUMENT_LABEL} ${shownDocument.name}`
+          : labelOf(status, refusal);
+      }
+      if (link) {
+        link.hidden = shownDocument === null;
+        link.textContent = OPEN_LABEL;
+        if (shownDocument) link.href = shownDocument.href;
+        else link.removeAttribute("href");
+      }
       isReloadAsked = asksToReload(status, refusal);
       if (retry) {
         retry.hidden = status !== "failed";
         retry.textContent = isReloadAsked ? RELOAD_LABEL : RETRY_LABEL;
       }
-      if (status === "saved") hiding = setTimeout(remove, SAVED_SHOWN_MS);
+      if (status === "saved") {
+        hiding = setTimeout(remove, shownDocument ? SAVED_DOCUMENT_SHOWN_MS : SAVED_SHOWN_MS);
+      }
     },
   };
 }

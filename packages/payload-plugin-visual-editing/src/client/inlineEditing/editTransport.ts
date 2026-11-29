@@ -1,5 +1,6 @@
 import type { SaveRefusal } from "../../shared/fieldEdit.js";
 import type {
+  VeDocument,
   VeDocumentWrittenMessage,
   VeEdit,
   VeEditedField,
@@ -37,7 +38,11 @@ export type EditStatus = "failed" | "in-form" | "saved" | "saving" | "unsaved";
 
 export type EditTransportCtx = { payloadApi: string; onEdited?: () => void };
 
-export type OnStatus = (status: EditStatus, refusal?: SaveRefusal) => void;
+export type OnStatus = (
+  status: EditStatus,
+  refusal?: SaveRefusal,
+  savedDocument?: VeDocument
+) => void;
 
 export type EditValue = string | VeEditorState;
 
@@ -194,11 +199,12 @@ export function createEditTransport(
 
   const releaseFinishedRoutes = () => routes.releaseFinished(isFinished);
 
-  const report = (status: EditStatus) => {
+  const report = (status: EditStatus, savedDocument?: VeDocument) => {
     if (isDisposed) return;
     const refusal = latestRefusal();
-    if (refusal === undefined) onStatus(status);
-    else onStatus("failed", refusal);
+    if (refusal !== undefined) onStatus("failed", refusal);
+    else if (status === "saved" && savedDocument) onStatus(status, undefined, savedDocument);
+    else onStatus(status);
     releaseFinishedRoutes();
   };
 
@@ -282,7 +288,7 @@ export function createEditTransport(
     countSaveOnTheWay(editedFieldAddressOf(edit), -1);
     if (isLatest && isSaved) failed.delete(editedFieldAddressOf(edit));
     else if (isLatest && refusal) fail(edit, { edit, refusal });
-    report(statusAfterASave());
+    report(statusAfterASave(), isLatest && isSaved ? veDocumentOf(edit) : undefined);
     if (isDisposed || !isLatest) return;
     watchedSaves.get(editedFieldAddressOf(edit))?.(isSaved);
     if (isSaved) getCtx().onEdited?.();

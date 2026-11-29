@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { OwnerOptions } from "../../src/client/documents/owners";
 import type { VeDocument, VeDocumentInfo } from "../../src/shared/protocol";
 
-import { createOwnerOf } from "../../src/client/documents/owners";
+import { createOwners } from "../../src/client/documents/owners";
 import { createEditBadge } from "../../src/client/overlay/editBadge";
 import { DATA_VE_OWNER_ATTR } from "../../src/client/overlay/constants";
 
@@ -23,7 +23,8 @@ const infoOf = (document: VeDocument) =>
   );
 
 const ownerOfWith = (options: OwnerOptions = {}, documentOfTheForm: VeDocument | null = PAGE) =>
-  createOwnerOf({ documentOfTheForm: () => documentOfTheForm, getOptions: () => options, infoOf });
+  createOwners({ documentOfTheForm: () => documentOfTheForm, getOptions: () => options, infoOf })
+    .ownerOf;
 
 describe("the document a badge names", () => {
   it("is every document but the one of the open form, by its label and title", () => {

@@ -30,7 +30,13 @@ export const veDocumentOfPage = (document: PageDocument): VeDocument =>
     ? { collectionSlug: document.global, kind: "global" }
     : collectionDocumentOf(document.collection, document.id);
 
-export function createOwnerOf({ documentOfTheForm, getOptions, infoOf }: OwnersDeps) {
+export interface Owners {
+  ownerOf(document: VeDocument): string | null;
+  nameOf(document: VeDocument): string | null;
+  isPrimary(document: VeDocument): boolean;
+}
+
+export function createOwners({ documentOfTheForm, getOptions, infoOf }: OwnersDeps): Owners {
   const primaryDocument = (): VeDocument | null => {
     const ofTheForm = documentOfTheForm();
     if (ofTheForm) return ofTheForm;
@@ -43,11 +49,20 @@ export function createOwnerOf({ documentOfTheForm, getOptions, infoOf }: OwnersD
     return primary !== null && documentAddressOf(primary) === documentAddressOf(document);
   };
 
-  return (document: VeDocument): string | null => {
-    const { documentBadge = "others", documentLabel = defaultDocumentLabel } = getOptions();
-    if (documentBadge === "none") return null;
-    if (documentBadge === "others" && isPrimary(document)) return null;
+  const nameOf = (document: VeDocument): string | null => {
+    const { documentLabel = defaultDocumentLabel } = getOptions();
     const info = infoOf(document);
     return info ? documentLabel(info) : null;
+  };
+
+  return {
+    isPrimary,
+    nameOf,
+    ownerOf(document) {
+      const { documentBadge = "others" } = getOptions();
+      if (documentBadge === "none") return null;
+      if (documentBadge === "others" && isPrimary(document)) return null;
+      return nameOf(document);
+    },
   };
 }
