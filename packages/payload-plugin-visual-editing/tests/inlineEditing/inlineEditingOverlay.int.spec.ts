@@ -91,6 +91,8 @@ const flushMutations = () => vi.advanceTimersByTimeAsync(0);
 
 const pause = () => vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
 
+const indentedText = (edited: string) => `\n                    ${edited}\n                  `;
+
 describe("editing text on the page", () => {
   let main: HTMLElement;
   let heading: HTMLElement;
@@ -1982,6 +1984,53 @@ describe("editing text on the page", () => {
       await vi.advanceTimersByTimeAsync(ADMIN_ANSWER_GRACE_MS);
 
       expect(documentFetches()).toHaveLength(1);
+    });
+  });
+
+  describe("a text alone in its element that the template indents, edited twice in a row", () => {
+    const editTwice = async (paragraph: HTMLElement) => {
+      click(paragraph);
+      type(paragraph, indentedText("Hello!"));
+      await flushMutations();
+      press(paragraph, "Enter");
+      await flushMutations();
+      click(paragraph);
+      type(paragraph, indentedText("Hello!!"));
+      await flushMutations();
+      press(paragraph, "Enter");
+      await pause();
+    };
+
+    it("saves each value without the indentation through the endpoint", async () => {
+      const paragraph = render(indentedText(stega("Hello", "lead")));
+      start();
+      await flushMutations();
+
+      await editTwice(paragraph);
+
+      expect(sentToEndpoint().map(({ value }) => value)).toEqual(["Hello!", "Hello!!"]);
+    });
+
+    it("writes each value without the indentation into the form", async () => {
+      const postToAdmin = vi.fn();
+      stubAdminWindow({ postMessage: postToAdmin });
+      const paragraph = render(indentedText(stega("Hello", "lead")));
+      start();
+      await flushMutations();
+      postFromAdmin({
+        ...PAGE,
+        fields: [{ key: "lead", saved: "Hello", value: "Hello" }],
+        locale: "en",
+        type: VE_FIELD_SNAPSHOT_TYPE,
+      });
+
+      await editTwice(paragraph);
+
+      expect(
+        messagesOfType(postToAdmin, VE_FIELD_EDIT_TYPE).map(
+          (edit) => (edit as unknown as { value: string }).value
+        )
+      ).toEqual(["Hello!", "Hello!!"]);
     });
   });
 });

@@ -218,6 +218,7 @@ type TextEdit = FieldEdit & {
   nextSibling: ChildNode | null;
   before: string;
   after: string;
+  indentedBy: string;
 };
 
 const showOnlyEditedText = (edit: TextEdit, textNode: Text) => {
@@ -715,6 +716,8 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
         ...edit,
         ...whitespaceAround(textNode, editedElement),
         editedElement,
+        indentedBy:
+          editedElement.childElementCount === 0 ? whitespaceAroundTheValueIn(textNode).before : "",
         nextSibling: textNode.nextSibling,
       });
       return editedElement;
@@ -738,7 +741,8 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
         ownWritesToObserve: 0,
       };
       const shown = `${edit.before}${text}${edit.after}`;
-      tracked.leadingWhitespaceOfTheValue = leadingWhitespaceOf(text).length;
+      const value = text.startsWith(edit.indentedBy) ? text.slice(edit.indentedBy.length) : text;
+      tracked.leadingWhitespaceOfTheValue = leadingWhitespaceOf(value).length;
       if (textNode.data !== shown) {
         tracked.ownWritesToObserve += 1;
         textNode.data = shown;
