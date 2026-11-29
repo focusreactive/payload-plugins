@@ -22,6 +22,7 @@ import {
   postFromAdmin,
   restorePreviewWindow,
   stubAdminWindow,
+  stubOpenerWindow,
   stubFrameElement,
 } from "../support/previewWindow";
 import { flushMutations, settleStructure } from "../support/time";
@@ -443,6 +444,26 @@ describe("mountVisualEditing", () => {
     expect(onSave).not.toHaveBeenCalled();
 
     postFromAdmin({ type: VE_DOCUMENT_SAVED_TYPE });
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls onSave once in the pop-up window of Live Preview when the admin reports a save of another document", () => {
+    stubAdminWindow(window);
+    stubOpenerWindow({ closed: false, postMessage: vi.fn() });
+    const onSave = vi.fn();
+    mount({ framedOnly: true, onSave });
+
+    postFromAdmin(
+      {
+        collectionSlug: "header",
+        docId: "3",
+        kind: "collection",
+        locale: "en",
+        type: VE_DOCUMENT_SAVED_TYPE,
+      },
+      { source: window.opener }
+    );
+
     expect(onSave).toHaveBeenCalledTimes(1);
   });
 
