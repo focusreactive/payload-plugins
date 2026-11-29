@@ -112,6 +112,30 @@ const TEMPLATE = `
 
 const reloadThePage = (doc: Document) => () => doc.defaultView?.location.reload();
 
+const GAP_PX = 8;
+
+const PLACED_PROPERTIES = ["top", "left", "right", "bottom"] as const;
+
+const AUTO = "auto";
+
+const isOfTheOverlay = (element: Element): boolean =>
+  element.closest(`[${DATA_VE_LAYER_ATTR}]`) !== null;
+
+const elementOf = (node: Node | null | undefined): Element | null =>
+  node instanceof Element ? node : (node?.parentElement ?? null);
+
+const placeOfTheEdit = (doc: Document): Element | null => {
+  const focused = elementOf(doc.getSelection()?.focusNode) ?? doc.activeElement;
+  if (!focused || focused === doc.body || focused === doc.documentElement) return null;
+  return isOfTheOverlay(focused) ? null : focused;
+};
+
+const isInView = (rect: DOMRect, view: Window): boolean =>
+  (rect.width > 0 || rect.height > 0) && rect.bottom > 0 && rect.top < view.innerHeight;
+
+const within = (value: number, min: number, max: number): number =>
+  Math.min(Math.max(value, min), Math.max(min, max));
+
 export function createSaveStatus(
   doc: Document,
   onRetry: () => void,
@@ -121,6 +145,27 @@ export function createSaveStatus(
   let hiding: ReturnType<typeof setTimeout> | null = null;
   let isReloadAsked = false;
   let shownDocument: SavedDocument | null = null;
+  let edited: Element | null = null;
+  const view = doc.defaultView ?? window;
+
+  const placeInTheCorner = (placed: HTMLElement) => {
+    for (const property of PLACED_PROPERTIES) placed.style.removeProperty(property);
+  };
+
+  const place = () => {
+    if (!host) return;
+    const rect = edited?.isConnected ? edited.getBoundingClientRect() : null;
+    if (!rect || !isInView(rect, view)) {
+      placeInTheCorner(host);
+      return;
+    }
+    const box = host.getBoundingClientRect();
+    const below = rect.bottom + GAP_PX;
+    const fitsBelow = below + box.height <= view.innerHeight - GAP_PX;
+    const top = fitsBelow ? below : Math.max(GAP_PX, rect.top - GAP_PX - box.height);
+    const left = within(rect.left, GAP_PX, view.innerWidth - box.width - GAP_PX);
+    Object.assign(host.style, { bottom: AUTO, left: `${left}px`, right: AUTO, top: `${top}px` });
+  };
 
   const stopHiding = () => {
     if (hiding !== null) clearTimeout(hiding);
@@ -129,6 +174,8 @@ export function createSaveStatus(
 
   const remove = () => {
     stopHiding();
+    view.removeEventListener("scroll", place, true);
+    view.removeEventListener("resize", place);
     host?.remove();
     host = null;
   };
@@ -147,6 +194,8 @@ export function createSaveStatus(
       shownDocument?.open(event);
     });
     doc.body.append(mounted);
+    view.addEventListener("scroll", place, { capture: true, passive: true });
+    view.addEventListener("resize", place, { passive: true });
     return mounted;
   };
 
@@ -154,6 +203,7 @@ export function createSaveStatus(
     remove,
     show(status, refusal = SAVE_FAILED, saved = null) {
       stopHiding();
+      edited = placeOfTheEdit(doc) ?? edited;
       host ??= mount();
       const shadow = host.shadowRoot;
       const label = shadow?.querySelector("span");
@@ -177,6 +227,7 @@ export function createSaveStatus(
         retry.hidden = status !== "failed";
         retry.textContent = isReloadAsked ? RELOAD_LABEL : RETRY_LABEL;
       }
+      place();
       if (status === "saved") {
         hiding = setTimeout(remove, shownDocument ? SAVED_DOCUMENT_SHOWN_MS : SAVED_SHOWN_MS);
       }
