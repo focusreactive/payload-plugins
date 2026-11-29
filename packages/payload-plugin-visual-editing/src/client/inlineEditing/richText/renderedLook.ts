@@ -147,10 +147,9 @@ const COPIED_FROM_A_DECORATION = [
   "opacity",
 ] as const;
 
-const decorationOf = (rendered: Rendered, list: string): Element | null => {
-  const item = firstOf(rendered, `${list} > ${LIST_ITEM}`);
-  const first = item?.firstElementChild;
-  if (!item || !first || item.firstChild !== first || !first.matches(DECORATION)) return null;
+const decorationOfItem = (item: Element): Element | null => {
+  const first = item.firstElementChild;
+  if (!first || item.firstChild !== first || !first.matches(DECORATION)) return null;
   return (first.textContent ?? "").trim() === "" ? first : null;
 };
 
@@ -167,15 +166,15 @@ const drawingOf = (decoration: Element, color: string): string | null => {
   return `data:image/svg+xml,${encodeURIComponent(drawn)}`;
 };
 
-const markerRuleOf = (rendered: Rendered, list: string): string => {
-  const decoration = decorationOf(rendered, list);
+const markerOf = (item: Element): string | null => {
+  const decoration = decorationOfItem(item);
   const shown = decoration?.ownerDocument.defaultView?.getComputedStyle(decoration);
   const drawing = decoration && shown && drawingOf(decoration, shown.color);
-  if (!shown || !drawing) return "";
+  if (!shown || !drawing) return null;
   const copied = COPIED_FROM_A_DECORATION.map(
     (property) => `${property}:${shown.getPropertyValue(property)}`
   );
-  const declarations = [
+  return [
     'content:""',
     `display:${shown.display === INLINE ? INLINE_BLOCK : shown.display}`,
     ...copied,
@@ -184,13 +183,38 @@ const markerRuleOf = (rendered: Rendered, list: string): string => {
     "background-position:center",
     "background-size:contain",
     "background-origin:content-box",
-  ];
+  ].join(";");
+};
+
+const itemsOf = (rendered: Rendered, list: string): Element[] => {
+  const shown = firstOf(rendered, list);
+  return shown ? [...shown.children].filter((child) => child.matches(LIST_ITEM)) : [];
+};
+
+const repeatOf = (markers: readonly (string | null)[]): number => {
+  const period = markers.findIndex(
+    (_unused, length) =>
+      length > 0 && markers.every((marker, position) => marker === markers[position % length])
+  );
+  return period === -1 ? markers.length : period;
+};
+
+const markerRulesOf = (rendered: Rendered, list: string): string => {
+  const markers = itemsOf(rendered, list).map(markerOf);
+  if (!markers[0]) return "";
+  const repeat = repeatOf(markers);
   const item = `:is([${DATA_VE_EDITING_ATTR}], [${DATA_VE_EDITED_ATTR}]) ${list} > ${LIST_ITEM}:not(:has(> ${BULLET_LIST}, > ${NUMBERED_LIST}))`;
-  return `${item}::before{${declarations.join(";")}}`;
+  if (repeat === 1) return `${item}::before{${markers[0]}}`;
+  return markers
+    .slice(0, repeat)
+    .map((marker, position) =>
+      marker ? `${item}:nth-child(${repeat}n + ${position + 1})::before{${marker}}` : ""
+    )
+    .join("");
 };
 
 const styleOf = (rendered: Rendered): string =>
-  [BULLET_LIST, NUMBERED_LIST].map((list) => markerRuleOf(rendered, list)).join("");
+  [BULLET_LIST, NUMBERED_LIST].map((list) => markerRulesOf(rendered, list)).join("");
 
 const cleanAttributes = (element: Element): void => {
   for (const name of element.getAttributeNames()) {
