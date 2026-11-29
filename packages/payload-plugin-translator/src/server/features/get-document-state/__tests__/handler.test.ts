@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CollectionSlug, PayloadRequest } from "payload";
 
-import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../../core/domain/auto-translate/index.js";
 import { sourceFingerprinter } from "../../../../core/domain/content-projection/sourceFingerprinter.js";
 import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index.js";
 import type { FieldLike } from "../../../../core/kernel/field-traversal/index.js";
@@ -40,7 +39,6 @@ type World = {
   receipts?: ProvenanceReceipt[];
   rows?: ReturnType<typeof runRow>[];
   localization?: unknown;
-  collectionCustom?: Record<string, unknown>;
 };
 
 const requestFor = (world: World): PayloadRequest => {
@@ -59,7 +57,6 @@ const requestFor = (world: World): PayloadRequest => {
             { name: "title", type: "text", label: "Title", required: true },
             { name: "summary", type: "text" },
           ],
-          ...(world.collectionCustom ? { custom: world.collectionCustom } : {}),
         },
       ],
       blocks: [],
@@ -168,15 +165,6 @@ describe("what the answer carries about the document", () => {
     const { body } = await answer({});
 
     expect(body.locales.map((one) => one.locale)).toStrictEqual(["de", "fr"]);
-  });
-
-  it("translates from the locale the collection names, not the project default", async () => {
-    const { body } = await answer({
-      collectionCustom: { [AUTO_TRANSLATE_CUSTOM_KEY]: { sourceLocale: "fr", targets: ["de"] } },
-    });
-
-    expect(body.sourceLocale).toBe("fr");
-    expect(body.locales.map((one) => one.locale)).toStrictEqual(["en", "de"]);
   });
 });
 

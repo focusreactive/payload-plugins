@@ -53,7 +53,7 @@ export class GetListStateHandler {
     );
     if (!collection) return ServerResponse.badRequest(NOT_MANAGED);
 
-    const locales = readLocales(req, collection);
+    const locales = readLocales(req);
     if (!locales) return ServerResponse.badRequest(NO_LOCALIZATION);
 
     const visible = await visibleIds(req.payload, collection, asked.data, req.user);

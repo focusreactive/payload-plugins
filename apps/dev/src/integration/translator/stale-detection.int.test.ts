@@ -14,7 +14,6 @@ type StaleLocale = { target_lng: string; is_stale: boolean };
 const enqueue = (ctx: TestPayload, id: string, opts: { publish: boolean; slug?: string }) =>
   callEndpoint(ctx.payload, "post", "/translate/enqueue", {
     body: {
-      source_lng: "en",
       target_lng: "de",
       collection_slug: opts.slug ?? "docs",
       collection_id: [id],

@@ -36,7 +36,12 @@ const requestFor = (world: World): PayloadRequest => {
         world.localization === undefined
           ? { defaultLocale: "en", locales: ["en", "de"] }
           : world.localization,
-      collections: [{ slug: "posts", fields: [{ name: "title", type: "text" }] }],
+      collections: [
+        {
+          slug: "posts",
+          fields: [{ name: "title", type: "text" }],
+        },
+      ],
       blocks: [],
     },
     find: vi.fn(async ({ locale, select }: { locale?: string; select?: unknown }) => {
@@ -123,6 +128,14 @@ describe("which rows a list answers about", () => {
     const { status } = await answer({ ids: `ids=${tooMany.join(",")}` });
 
     expect(status).toBe(400);
+  });
+
+  it("answers about every locale but the project default, wherever it stands in the list", async () => {
+    const { body } = await answer({
+      localization: { defaultLocale: "de", locales: ["en", "de", "fr"] },
+    });
+
+    expect(body.docs[0]?.locales.map((one) => one.locale)).toStrictEqual(["en", "fr"]);
   });
 
   it("refuses a collection it does not manage, and a host with no localization", async () => {

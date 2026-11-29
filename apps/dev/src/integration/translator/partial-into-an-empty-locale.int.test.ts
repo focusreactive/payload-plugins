@@ -19,7 +19,6 @@ let id: string;
 const translate = async (addresses: string[]) =>
   await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
     body: {
-      source_lng: "en",
       target_lng: "de",
       collection_slug: "docs",
       collection_id: [id],

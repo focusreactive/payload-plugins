@@ -38,7 +38,6 @@ describe("document translation (manual enqueue, en -> de/fr)", () => {
     for (const target of ["de", "fr"]) {
       const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
         body: {
-          source_lng: "en",
           target_lng: target,
           collection_slug: "docs",
           collection_id: [id],

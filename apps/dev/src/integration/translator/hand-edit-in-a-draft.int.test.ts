@@ -11,7 +11,6 @@ const ruleFilters = (rules?: string[]) => rules?.map((name) => ({ kind: "rule", 
 const translate = (id: string, { publish, rules }: { publish: boolean; rules?: string[] }) =>
   callEndpoint(ctx.payload, "post", "/translate/enqueue", {
     body: {
-      source_lng: "en",
       target_lng: "de",
       collection_slug: "docs",
       collection_id: [id],

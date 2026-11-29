@@ -95,7 +95,7 @@ export class EnqueueTranslationHandler {
     ask: EnqueueAsk,
     which: WhichDocuments
   ): Promise<Response> {
-    const { source_lng: sourceLng, publish_on_translation: publishOnTranslation } = ask;
+    const { publish_on_translation: publishOnTranslation } = ask;
     const asked = ask.filters ?? [];
 
     const collectionSlug = isCollectionAvailable(
@@ -108,18 +108,15 @@ export class EnqueueTranslationHandler {
       );
     }
 
-    const knownLocales = Locales.knownCodes(req.payload.config?.localization);
-    if (!knownLocales) {
+    const localization = req.payload.config?.localization;
+    const knownLocales = Locales.knownCodes(localization);
+    if (!localization || !knownLocales) {
       return ServerResponse.badRequest(
         "Localization is not enabled in this Payload config; there are no target locales to translate into"
       );
     }
 
-    if (!knownLocales.has(sourceLng)) {
-      return ServerResponse.badRequest(
-        `source_lng "${sourceLng}" is not one of this project's configured locales`
-      );
-    }
+    const sourceLng = localization.defaultLocale;
 
     const { targets, droppedUnknown } = Locales.resolveTargets({
       target_lng: ask.target_lng,

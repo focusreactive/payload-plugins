@@ -68,7 +68,6 @@ describe("a run told to go again after it had already failed for good", () => {
     await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
       user: editor as never,
       body: {
-        source_lng: "en",
         target_lng: ["de"],
         collection_slug: "docs",
         collection_id: [id],

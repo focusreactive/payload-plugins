@@ -366,3 +366,32 @@ describe("TranslateFieldHandler", () => {
     expect(arg).not.toHaveProperty("targetData");
   });
 });
+
+describe("a field is translated from the original", () => {
+  const { source_lng: _named, ...withoutSource } = baseBody;
+
+  it("reads the original when the request names no source", async () => {
+    const findByID = vi.fn().mockResolvedValue({ id: "p1", title: "Hello" });
+
+    const response = await handler.handle(makeReqWithPayload(withoutSource, findByID));
+
+    expect(response.status).toBe(200);
+    expect(findByID).toHaveBeenCalledWith(expect.objectContaining({ locale: "en" }));
+    expect((await importTranslateContent()).mock.calls[0]?.[0]).toMatchObject({
+      sourceLng: "en",
+    });
+  });
+
+  it("refuses a configured locale that is not the original, before reading or translating", async () => {
+    const findByID = vi.fn().mockResolvedValue({ id: "p1", title: "Hallo" });
+
+    const response = await handler.handle(
+      makeReqWithPayload({ ...baseBody, source_lng: "de", target_lng: "de" }, findByID)
+    );
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).message).toContain('original locale "en"');
+    expect(findByID).not.toHaveBeenCalled();
+    expect(await importTranslateContent()).not.toHaveBeenCalled();
+  });
+});

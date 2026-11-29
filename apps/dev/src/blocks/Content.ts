@@ -1,3 +1,4 @@
+import { editorWithBlocks } from "./RichTextBlocks";
 import type { Block, Field } from "payload";
 import { withSectionVisibility } from "../lib/section-visibility/withSectionVisibility";
 
@@ -7,6 +8,7 @@ const contentFields: Field[] = [
     name: "content",
     required: true,
     type: "richText",
+    editor: editorWithBlocks,
   },
   {
     name: "image",

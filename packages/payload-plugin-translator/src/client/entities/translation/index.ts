@@ -20,6 +20,7 @@ export { PanelStatusMarker } from "./ui/PanelStatusMarker/index.js";
 
 export type { DocumentAddress } from "./model/TranslationRepository.js";
 export { localeRowOf, treeModeOf } from "./model/localeRow.js";
+export { formerOriginalOf } from "./model/formerOriginal.js";
 export type { LocaleRow } from "./model/localeRow.js";
 export { documentPanelStatus, hasLiveRun } from "./model/documentPanelStatus.js";
 export { documentEnqueue } from "./model/documentEnqueue.js";

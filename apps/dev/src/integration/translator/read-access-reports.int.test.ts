@@ -114,7 +114,6 @@ describe("a report shows only what its caller may read", () => {
         collection_slug: "docs",
         collection_id: [docId],
         select_all: true,
-        source_lng: "en",
         target_lng: ["de"],
       },
     });

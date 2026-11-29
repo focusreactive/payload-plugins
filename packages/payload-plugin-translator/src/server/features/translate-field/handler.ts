@@ -13,7 +13,7 @@ import type {
 import { FieldTranslationInputSchema, MAX_FIELD_VALUE_BYTES } from "./model.js";
 import type { FieldTranslationConfig } from "./model.js";
 import { resolveFieldSubtree } from "./resolveFieldSubtree.js";
-import { reportRunOutcome } from "../_lib/index.js";
+import { refusalOfAnotherSource, reportRunOutcome } from "../_lib/index.js";
 import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
 import { mayInitiate } from "../../shared/access/permission.js";
 
@@ -30,7 +30,7 @@ const noop = (
 });
 
 /**
- * `POST {basePath}/field`. Translates the **saved** value at `doc_id` in `source_lng` — the request
+ * `POST {basePath}/field`. Translates the **saved** value at `doc_id` in the original — the request
  * carries no value, so unsaved form edits are invisible — and writes nothing; the caller persists.
  * "Cannot translate" answers `200` with `status: "noop"` and a `reason`; a non-2xx status means the
  * request was not run at all — malformed, refused (`403`, which only a named caller can be), or
@@ -49,7 +49,7 @@ export class TranslateFieldHandler {
     const parsed = FieldTranslationInputSchema.safeParse(await req.json?.());
     if (parsed.error) return ServerResponse.validationError(parsed.error.issues);
 
-    const { collection_slug, field_path, target_lng, source_lng, doc_id } = parsed.data;
+    const { collection_slug, field_path, target_lng, doc_id } = parsed.data;
 
     const fields = this.config.schemaMap.get(collection_slug);
     if (!fields) {
@@ -58,22 +58,22 @@ export class TranslateFieldHandler {
       );
     }
 
-    const known = Locales.knownCodes(req.payload?.config?.localization);
-    if (!known) {
+    const localization = req.payload?.config?.localization;
+    const known = Locales.knownCodes(localization);
+    if (!localization || !known) {
       return ServerResponse.badRequest(
         "Localization is not enabled in this Payload config; there is nothing to translate between"
       );
     }
 
-    for (const [name, code] of [
-      ["source_lng", source_lng],
-      ["target_lng", target_lng],
-    ]) {
-      if (!known.has(code)) {
-        return ServerResponse.badRequest(
-          `${name} "${code}" is not one of this project's configured locales`
-        );
-      }
+    const original = localization.defaultLocale;
+    const anotherSource = refusalOfAnotherSource(parsed.data.source_lng, original);
+    if (anotherSource) return ServerResponse.badRequest(anotherSource);
+
+    if (!known.has(target_lng)) {
+      return ServerResponse.badRequest(
+        `target_lng "${target_lng}" is not one of this project's configured locales`
+      );
     }
 
     const mayTranslate = await mayInitiate({
@@ -88,7 +88,7 @@ export class TranslateFieldHandler {
       payload: req.payload,
       collection: collection_slug,
       id: doc_id,
-      locale: source_lng,
+      locale: original,
       user: req.user,
     });
 
@@ -146,7 +146,7 @@ export class TranslateFieldHandler {
       selection: translatableFields(resolution.sourceData, resolution.schema, walk).map(
         (field) => field.address
       ),
-      sourceLng: source_lng,
+      sourceLng: original,
       targetLng: target_lng,
       document: { collection: collection_slug, id: doc_id },
       translationProvider: this.config.translationProvider,

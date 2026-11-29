@@ -33,7 +33,6 @@ const german = async (id: string): Promise<Record<string, unknown>> =>
 type EnqueueBody = Record<string, unknown>;
 
 const common = {
-  source_lng: "en",
   target_lng: "de",
   collection_slug: "docs",
   publish_on_translation: true,

@@ -74,9 +74,15 @@ const seeded = (run: SeededRun | null = null): WorldRules => ({
 
 function show({
   rules = seeded(),
+  autoTranslate = { source: "en", targets: ["de"] },
   abilities = EVERY_ABILITY,
   id = DOCUMENT.id,
-}: { rules?: WorldRules; abilities?: Abilities; id?: string } = {}) {
+}: {
+  rules?: WorldRules;
+  abilities?: Abilities;
+  id?: string;
+  autoTranslate?: { source: string; targets: string[] } | null;
+} = {}) {
   const repository = new InMemoryTranslationRepository([DOCUMENT], LOCALES, rules);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = (): ReactNode => (
@@ -84,7 +90,7 @@ function show({
       config={{
         basePath: "/translate",
         abilities,
-        collections: { pages: { autoTranslateTargets: ["de"] } },
+        collections: { pages: { autoTranslate } },
       }}
     >
       <TranslationRepositoryProvider repository={repository}>
@@ -121,8 +127,8 @@ describe("the document panel", () => {
     await within(dialog).findByText("Deutsch", { selector: "span" });
 
     expect(rowOf(dialog, "Deutsch").getByText(/Up to date/u)).toBeTruthy();
-    expect(rowOf(dialog, "Français").getByText("1 field behind")).toBeTruthy();
-    expect(rowOf(dialog, "Français").getByText(/2 came back empty/u)).toBeTruthy();
+    expect(rowOf(dialog, "Français").getByText("1 Changed")).toBeTruthy();
+    expect(rowOf(dialog, "Français").getByText(/2.*Empty/u)).toBeTruthy();
     expect(rowOf(dialog, "Español").getByText("Not translated")).toBeTruthy();
     expect(rowOf(dialog, "Nederlands").getByText(/Written by hand/u)).toBeTruthy();
     expect(within(dialog).getByText(/Saved as drafts/u)).toBeTruthy();
@@ -131,7 +137,24 @@ describe("the document panel", () => {
     ).toBeTruthy();
   });
 
-  it("translates an empty locale whole, from the chosen source", async () => {
+  it("says which locale a translation was made from when it is a former original", async () => {
+    show({
+      rules: {
+        ...SCENARIOS.empty,
+        seed: () => ({
+          contents: { ...CONTENTS, de: { ...tracked({}), sourceLocale: "fr" } },
+          run: null,
+        }),
+      },
+    });
+    const dialog = await openPanel();
+    await within(dialog).findByText("Deutsch", { selector: "span" });
+
+    expect(rowOf(dialog, "Deutsch").getByText("from Français — former original")).toBeTruthy();
+    expect(rowOf(dialog, "Français").queryByText(/former original/u)).toBeNull();
+  });
+
+  it("translates an empty locale whole, from the original", async () => {
     const { repository } = show();
     const enqueue = vi.spyOn(repository, "enqueueDocument");
     const dialog = await openPanel();
@@ -140,7 +163,6 @@ describe("the document panel", () => {
 
     await waitFor(() =>
       expect(enqueue).toHaveBeenCalledWith({
-        source_lng: "en",
         target_lng: ["es"],
         collection_slug: "pages",
         collection_id: ["1"],
@@ -160,7 +182,6 @@ describe("the document panel", () => {
 
     await waitFor(() =>
       expect(enqueue).toHaveBeenCalledWith({
-        source_lng: "en",
         target_lng: ["fr"],
         collection_slug: "pages",
         collection_id: ["1"],
@@ -169,6 +190,24 @@ describe("the document panel", () => {
         ],
       })
     );
+  });
+
+  it("tags the fields of a behind locale with why each is ticked", async () => {
+    show();
+    const dialog = await openPanel();
+
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Show Français fields" }));
+
+    const summary = within(dialog).getByRole("checkbox", { name: "Summary" }).closest("li");
+    if (!summary) throw new Error("no Summary item");
+    expect(
+      within(summary).getByRole("img", { name: "The source changed since the translation" })
+    ).toBeTruthy();
+    const tree = within(dialog).getByRole("checkbox", { name: "Summary" }).closest("ul");
+    if (!tree) throw new Error("no tree");
+    expect(
+      within(tree).getAllByRole("img", { name: "The last translation came back empty" })
+    ).toHaveLength(2);
   });
 
   it("opens the picker for a locale written by hand, with nothing ticked", async () => {
@@ -252,7 +291,6 @@ describe("the document panel", () => {
     const translate = await within(dialog).findByRole("button", { name: "Translate Español" });
 
     await repository.enqueueDocument({
-      source_lng: "en",
       target_lng: "es",
       collection_slug: "pages",
       collection_id: ["1"],

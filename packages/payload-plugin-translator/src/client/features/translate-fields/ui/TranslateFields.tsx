@@ -24,7 +24,6 @@ import styles from "./styles.module.scss";
 
 type Common = {
   document: DocumentAddress;
-  source: LocaleCode;
   locale: LocaleCode;
   localeLabel: string;
   sourceLabel: string;
@@ -46,11 +45,11 @@ export type TranslateFieldsProps = PickingFields | WholeDocumentFields;
 const REQUIRED_REASON =
   "Payload will not save a locale with its required fields left empty, so a first translation cannot be partial.";
 
-function useTranslate({ document, source, locale }: Common) {
+function useTranslate({ document, locale }: Common) {
   const queue = useQueueDocumentTranslation();
   const { error, run } = useActionError();
   const translate = (scope: TranslationScope) =>
-    run(() => queue.mutateAsync(documentEnqueue({ document, source, targets: [locale], scope })));
+    run(() => queue.mutateAsync(documentEnqueue({ document, targets: [locale], scope })));
   return { translate, error, pending: queue.isPending };
 }
 
@@ -89,6 +88,7 @@ function PickFields(props: PickingFields) {
         localeLabel={props.localeLabel}
         sourceLabel={props.sourceLabel}
         selection={selection}
+        verdicts={props.verdicts}
         disabled={props.startBlocked}
         onToggle={(node) => setSelection((current) => toggleNode(node, current))}
       />

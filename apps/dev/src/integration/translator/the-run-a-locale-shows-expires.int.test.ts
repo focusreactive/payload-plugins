@@ -30,7 +30,7 @@ describe("a failure older than the failure window shows nowhere", () => {
       (await ctx.payload.create({ collection: "docs", locale: "en", data: { title: "Old" } })).id
     );
     await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
-      body: { source_lng: "en", target_lng: "de", collection_slug: "docs", collection_id: [id] },
+      body: { target_lng: "de", collection_slug: "docs", collection_id: [id] },
     });
     await new Promise((resolve) => setTimeout(resolve, WINDOW_MS * 3));
   });

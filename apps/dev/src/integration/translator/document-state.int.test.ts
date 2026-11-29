@@ -134,7 +134,6 @@ describe("the document state of a document only its source locale holds", () => 
     });
     const queued = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: "de",
         collection_slug: "docs",
         collection_id: [id],

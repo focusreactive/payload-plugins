@@ -35,12 +35,14 @@ describe("POST /enqueue and an actor the project cannot name", () => {
   const request = (user: unknown): PayloadRequest =>
     ({
       payload: {
-        config: { localization: { locales: ["en", "de"] }, collections: TWO_AUTH_COLLECTIONS },
+        config: {
+          localization: { defaultLocale: "en", locales: ["en", "de"] },
+          collections: TWO_AUTH_COLLECTIONS,
+        },
         logger: { warn },
       } as unknown as Payload,
       user,
       json: vi.fn().mockResolvedValue({
-        source_lng: "en",
         target_lng: ["de"],
         collection_slug: "posts",
         collection_id: ["d1"],

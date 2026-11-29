@@ -116,7 +116,7 @@ export function TranslationsPanel({
     read.data ? read.data.locales.map(({ locale }) => locale) : locales.map(({ code }) => code)
   ).filter((code) => code !== source);
   const hasTargets = read.isError || (read.data?.locales.length ?? 0) > 0;
-  const autoTargets = collections[document.collection]?.autoTranslateTargets ?? [];
+  const auto = collections[document.collection]?.autoTranslate ?? null;
 
   return (
     <>
@@ -132,10 +132,10 @@ export function TranslationsPanel({
 
       <div className={styles.body}>
         <Body read={read} document={document} source={source} labelOf={labelOf} />
-        {autoTargets.length > 0 && read.data && (
+        {auto && read.data && (
           <p className={styles.auto}>
-            Auto-translates into {autoTargets.join(" · ")} when {labelOf(read.data.sourceLocale)} is
-            published — and publishes those translations.
+            Auto-translates into {auto.targets.join(" · ")} when {labelOf(auto.source)} is published
+            — and publishes those translations.
           </p>
         )}
       </div>
@@ -145,7 +145,6 @@ export function TranslationsPanel({
           <span className={styles.drafts}>Saved as drafts — publish with Payload’s Publish.</span>
           <TranslateAllLocales
             document={document}
-            source={source}
             targets={targets}
             startBlocked={read.data ? hasLiveRun(read.data.locales) : false}
           />

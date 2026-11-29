@@ -3,7 +3,6 @@ import { describe, it, expect } from "vitest";
 import { EnqueueDocumentInputSchema } from "../model.js";
 
 const base = {
-  source_lng: "en",
   collection_slug: "posts",
   collection_id: ["doc-1"],
 };
@@ -50,13 +49,20 @@ describe("EnqueueDocumentInputSchema — members that narrowed a run and no long
     expect(result.error?.issues[0]?.message).toContain("filters");
   });
 
+  it("refuses `source_lng` at any value, saying every translation is made from the default locale", () => {
+    const result = asked({ source_lng: "en" });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toContain("`source_lng` was removed");
+    expect(result.error?.issues[0]?.message).toContain("localization.defaultLocale");
+  });
+
   it("accepts the shape that replaced them", () => {
     expect(asked({ filters: [{ kind: "leaves", addresses: ["title"] }] }).success).toBe(true);
   });
 
   it("refuses an empty document id, which Payload would load as nothing and a role-based update rule would then grant", () => {
     const parsed = EnqueueDocumentInputSchema.safeParse({
-      source_lng: "en",
       target_lng: ["de"],
       collection_slug: "posts",
       collection_id: [""],
