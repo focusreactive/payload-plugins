@@ -9,12 +9,27 @@ import { isVeDocument, veDocumentOf } from "../shared/veDocument.js";
 
 type Fetch = typeof fetch;
 
+export type KnownEntities = { collections: readonly string[]; globals: readonly string[] };
+
 const AS_THE_DRAFT = "depth=0&draft=true";
 
-export function writtenDocumentOf(message: unknown): VeLiveDocument | null {
+const PATH_SEGMENTS_OF_THEIR_OWN: ReadonlySet<string> = new Set(["", ".", ".."]);
+
+const isKnownDocument = (
+  { collectionSlug, docId, kind }: { collectionSlug: string; docId?: string; kind: string },
+  { collections, globals }: KnownEntities
+): boolean => {
+  if (kind === "global") return docId === undefined && globals.includes(collectionSlug);
+  return (
+    collections.includes(collectionSlug) &&
+    docId !== undefined &&
+    !PATH_SEGMENTS_OF_THEIR_OWN.has(docId)
+  );
+};
+
+export function writtenDocumentOf(message: unknown, known: KnownEntities): VeLiveDocument | null {
   if (!isPlainObject(message) || message.type !== VE_DOCUMENT_WRITTEN_TYPE) return null;
-  if (!isVeDocument(message)) return null;
-  if (message.kind === "collection" && message.docId === undefined) return null;
+  if (!isVeDocument(message) || !isKnownDocument(message, known)) return null;
   const locale = typeof message.locale === "string" ? { locale: message.locale } : {};
   return { ...veDocumentOf(message), ...locale };
 }

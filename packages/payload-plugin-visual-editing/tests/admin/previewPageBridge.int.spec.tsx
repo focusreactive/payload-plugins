@@ -23,7 +23,14 @@ const admin = vi.hoisted(() => {
 });
 
 vi.mock("@payloadcms/ui", () => ({
-  useConfig: () => ({ config: { routes: { api: "/api" }, serverURL: "https://cms.example.com" } }),
+  useConfig: () => ({
+    config: {
+      collections: [{ slug: "header" }, { slug: "pages" }],
+      globals: [{ slug: "footer" }],
+      routes: { api: "/api" },
+      serverURL: "https://cms.example.com",
+    },
+  }),
   useDocumentEvents: () => ({
     mostRecentUpdate: admin.mostRecentUpdate,
     reportUpdate: admin.reportUpdate,
@@ -185,6 +192,20 @@ describe("a document the preview page wrote through the admin", () => {
 
     await written({ ...HEADER, type: VE_DOCUMENT_WRITTEN_TYPE });
 
+    expect(admin.reportUpdate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a collection the admin does not have", { ...HEADER, collectionSlug: ".." }],
+    ["an id that is a path segment of its own", { ...HEADER, docId: ".." }],
+    ["a global the admin does not have", { collectionSlug: "..", kind: "global" }],
+    ["a collection named as a global", { collectionSlug: "header", kind: "global" }],
+  ])("is not read for %s", async (_case, document) => {
+    const fetchDocument = fetchOf({ id: 3 });
+
+    await written({ ...document, type: VE_DOCUMENT_WRITTEN_TYPE });
+
+    expect(fetchDocument).not.toHaveBeenCalled();
     expect(admin.reportUpdate).not.toHaveBeenCalled();
   });
 

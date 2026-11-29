@@ -32,6 +32,7 @@ export function PreviewPageBridge() {
   const { mostRecentUpdate, reportUpdate } = useDocumentEvents();
   const { config } = useConfig();
   const apiUrl = `${config.serverURL}${config.routes.api}`;
+  const { collections, globals } = config;
   const { code: locale } = useLocale();
   const announcePreviewPage = useContext(PreviewPagesContext);
   const reportedUpdate = useRef(mostRecentUpdate);
@@ -44,10 +45,14 @@ export function PreviewPageBridge() {
   useEffect(
     () =>
       hear((message) => {
-        const written = writtenDocumentOf(message);
+        const known = {
+          collections: collections.map(({ slug }) => slug),
+          globals: globals.map(({ slug }) => slug),
+        };
+        const written = writtenDocumentOf(message, known);
         if (written) void reportWrittenDocument(apiUrl, written, reportUpdate);
       }),
-    [apiUrl, hear, reportUpdate]
+    [apiUrl, collections, globals, hear, reportUpdate]
   );
 
   useEffect(() => {
