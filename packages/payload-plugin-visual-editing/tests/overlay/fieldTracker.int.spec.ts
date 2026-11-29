@@ -274,6 +274,40 @@ describe("createFieldTracker", () => {
     expect(tracker.isIdentifiedByThePage(main)).toBe(false);
   });
 
+  describe("a control whose text sits in elements its template indents", () => {
+    const indented = (tag: string, inside: string) => {
+      const control = document.createElement(tag);
+      control.innerHTML = `
+                <span class="roll__box">
+                  <span data-text="Services">${inside}</span>
+                </span>
+              `;
+      main.append(control);
+      return control;
+    };
+
+    it.each(["a", "button"])(
+      "takes the whole %s as the element that holds the text",
+      async (tag) => {
+        const control = indented(tag, stega("Services", "navItems.0.label"));
+        await flushMutations();
+
+        expect(control.getAttribute(DATA_VE_PATH_ATTR)).toBe("navItems.0.label");
+        expect(control.getAttribute("data-ve-collection")).toBe("page");
+      }
+    );
+
+    it("does not take a link that shows more text than the field, such as a badge", async () => {
+      const control = indented("a", stega("Services", "navItems.0.label"));
+      const badge = document.createElement("span");
+      badge.textContent = "New";
+      control.append(badge);
+      await flushMutations();
+
+      expect(control.hasAttribute(DATA_VE_PATH_ATTR)).toBe(false);
+    });
+  });
+
   describe("when the page renders an attribute again", () => {
     it("strips the markers of the new value", async () => {
       await flushMutations();

@@ -235,9 +235,6 @@ const holderCandidateOf = (textNode: Text): Element | null => {
   return parent?.closest(CLICKABLE) ?? parent;
 };
 
-const showsOnlyText = (element: Element, text: string) =>
-  withoutMarker(element.textContent ?? "") === text;
-
 const isBlankText = (node: ChildNode): boolean => node instanceof Text && node.data.trim() === "";
 
 const holdsOnlyElementsAndBlankText = (element: Element): boolean =>
@@ -252,6 +249,13 @@ const isTheOnlyTextOf = (element: Element, textNode: Text): boolean =>
 const WHITESPACE_RUN = /\s+/gu;
 
 const comparableText = (text: string): string => text.replaceAll(WHITESPACE_RUN, " ").trim();
+
+const showsOnlyText = (element: Element, text: string): boolean => {
+  const shown = withoutMarker(element.textContent ?? "");
+  if (shown === text) return true;
+  const comparable = comparableText(text);
+  return comparable !== "" && comparableText(shown) === comparable;
+};
 
 const NO_WHITESPACE_AROUND: WhitespaceAround = { after: "", before: "" };
 
