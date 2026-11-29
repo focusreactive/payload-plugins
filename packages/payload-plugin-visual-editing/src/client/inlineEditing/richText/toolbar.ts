@@ -380,12 +380,16 @@ export function createToolbar(
     if (newTabSign) newTabSign.hidden = !link.newTab;
   };
 
-  const closeLink = () => {
-    if (!linkForm || linkForm.hidden) return;
+  const dismissLink = (): boolean => {
+    if (!linkForm || linkForm.hidden) return false;
     linkForm.hidden = true;
     sayLinkProblem(null);
     if (linkEditor) linkEditor.hidden = true;
-    events.onPopoverClosed();
+    return true;
+  };
+
+  const closeLink = () => {
+    if (dismissLink()) events.onPopoverClosed();
   };
 
   const editLink = () => {
@@ -529,6 +533,7 @@ export function createToolbar(
       isHeld = true;
       inline.hidden = true;
       closeMenu();
+      if (dismissLink() && shown) showLinkPreview(shown.formats.link);
     },
     host,
     isEditingLink,

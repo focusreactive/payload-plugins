@@ -1705,6 +1705,30 @@ describe("one edit of rich text", () => {
         expect(isToolbarShown()).toBe(true);
       });
 
+      it("closes the field without a change when the text is pressed again, so it links no other range", () => {
+        select(0, 0, 5);
+        pressInTwin("k", { ctrlKey: true });
+        linkInput().value = "https://example.com/new";
+
+        twin.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+        select(2, 0, 5);
+        document.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+
+        expect(isEditingLink()).toBe(false);
+        expect(isLinkEditorShown()).toBe(false);
+        expect(changes).toEqual([]);
+      });
+
+      it("shows the popover of the link again when the text in it is pressed while its field is open", () => {
+        select(4, 2, 2);
+        button("edit-link").click();
+
+        twin.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+
+        expect(isEditingLink()).toBe(false);
+        expect(isLinkEditorShown()).toBe(true);
+      });
+
       it("stays in sight while its address field is open, though the text scrolls away", () => {
         select(0, 0, 5);
         button("link").click();
