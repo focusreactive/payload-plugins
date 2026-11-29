@@ -110,4 +110,29 @@ describe("defaultBuildAdminEditUrl — empty path", () => {
     });
     expect(url).toBe("/admin/collections/media/m-1?locale=fr");
   });
+
+  it("names the key of a field in a row, so the admin finds the row once the rows moved", () => {
+    const url = defaultBuildAdminEditUrl({
+      collectionSlug: "header",
+      docId: "3",
+      key: "nav.r2.label",
+      kind: "collection",
+      locale: "en",
+      path: "nav.1.label",
+    });
+    expect(url).toBe(
+      "/admin/collections/header/3?veFocus=nav.1.label&veKey=nav.r2.label&locale=en"
+    );
+  });
+
+  it("names no key that is the path itself", () => {
+    const url = defaultBuildAdminEditUrl({
+      collectionSlug: "pages",
+      docId: "1",
+      key: "title",
+      kind: "collection",
+      path: "title",
+    });
+    expect(url).toBe("/admin/collections/pages/1?veFocus=title");
+  });
 });

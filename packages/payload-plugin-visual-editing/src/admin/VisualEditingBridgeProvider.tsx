@@ -7,7 +7,8 @@ import type { VeDocument } from "../shared/protocol.js";
 
 import { adminBaseOf, defaultBuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
 import { announceOpenField } from "../shared/openFieldEvent.js";
-import { VE_FOCUS_PARAM, VE_MESSAGE_TYPE } from "../shared/protocol.js";
+import { VE_FOCUS_KEY_PARAM, VE_FOCUS_PARAM, VE_MESSAGE_TYPE } from "../shared/protocol.js";
+import { documentAddressOf } from "../shared/veDocument.js";
 import type { DocKind } from "../shared/protocol.js";
 import type { VeOpenFieldMessage } from "../shared/protocol.js";
 import { expandAndFocus, expandAndShow } from "./expandAndFocus.js";
@@ -54,6 +55,7 @@ const makeLocators = (adminBasePath: string) => {
       adminBasePath,
       collectionSlug: message.collectionSlug,
       docId: message.docId,
+      key: message.key,
       kind: message.kind,
       locale: message.locale,
       path: message.path,
@@ -100,22 +102,33 @@ const focusFieldPath = async (
   await reveal(resolved.chain, resolved.fieldId);
 };
 
+const FOCUS_PARAMS = [VE_FOCUS_PARAM, VE_FOCUS_KEY_PARAM];
+
 const forgetFocusParam = (): void => {
   const url = new URL(window.location.href);
-  if (!url.searchParams.has(VE_FOCUS_PARAM)) return;
-  url.searchParams.delete(VE_FOCUS_PARAM);
+  if (!FOCUS_PARAMS.some((param) => url.searchParams.has(param))) return;
+  for (const param of FOCUS_PARAMS) url.searchParams.delete(param);
   window.history.replaceState(null, "", url.toString());
 };
+
+type LinkedField = { path: string; key?: string };
 
 const focusFieldOnceFormIsOpen = async (
   openForms: OpenForms,
   document: VeDocument,
-  path: string,
+  { key, path }: LinkedField,
   getFields: EntityFieldsLookup
 ): Promise<void> => {
   try {
     await openForms.whenOpen(document);
-    await focusFieldPath(path, document.kind, document.collectionSlug, getFields, {
+    const message: VeOpenFieldMessage = {
+      ...document,
+      ...(key !== undefined && { key }),
+      path,
+      type: VE_MESSAGE_TYPE,
+    };
+    const formPath = currentFormPathOf(message, openForms.forms);
+    await focusFieldPath(formPath, document.kind, document.collectionSlug, getFields, {
       ...(document.docId === undefined ? {} : { docId: document.docId }),
     });
   } finally {
@@ -168,13 +181,34 @@ export function VisualEditingBridgeProvider({
       }
     };
 
-    const focusPath = new URL(window.location.href).searchParams.get(VE_FOCUS_PARAM);
+    const focusParams = new URL(window.location.href).searchParams;
+    const focusPath = focusParams.get(VE_FOCUS_PARAM);
+    const focusKey = focusParams.get(VE_FOCUS_KEY_PARAM) ?? undefined;
     const linked = documentOfLocation();
     if (focusPath && !linked) forgetFocusParam();
     if (focusPath && linked && !linkedFocus.started) {
       linkedFocus.started = true;
-      void focusFieldOnceFormIsOpen(openForms, linked, focusPath, getFields);
+      const field = { path: focusPath, ...(focusKey !== undefined && { key: focusKey }) };
+      void focusFieldOnceFormIsOpen(openForms, linked, field, getFields);
     }
+
+    const isOpenInADrawer = (message: VeOpenFieldMessage): boolean => {
+      const address = documentAddressOf(message);
+      return [...openForms.forms].some(({ document }) => documentAddressOf(document) === address);
+    };
+
+    const focusInTheDrawer = (message: VeOpenFieldMessage, takesFocus: boolean) =>
+      focusFieldPath(
+        currentFormPathOf(message, openForms.forms),
+        message.kind,
+        message.collectionSlug,
+        getFields,
+        {
+          ...(message.docId === undefined ? {} : { docId: message.docId }),
+          locale: message.locale,
+          takesFocus,
+        }
+      );
 
     const handle = (event: MessageEvent) => {
       if (!isFromAdminOrPreviewPage(event, window.location.origin, previewPages)) return;
@@ -182,7 +216,11 @@ export function VisualEditingBridgeProvider({
       if (!data || data.type !== VE_MESSAGE_TYPE) return;
       const takesFocus = data.focus !== false;
       const openElsewhere = () => {
-        if (takesFocus) navigateAndFocus(data);
+        if (!isOpenInADrawer(data)) {
+          if (takesFocus) navigateAndFocus(data);
+        } else if (data.path) {
+          void focusInTheDrawer(data, takesFocus);
+        }
       };
 
       if (data.kind === "collection") {

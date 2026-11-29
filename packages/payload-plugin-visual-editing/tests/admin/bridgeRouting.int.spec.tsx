@@ -1,8 +1,9 @@
-import { act } from "react";
+import { act, useContext, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { OpenFormsContext } from "../../src/admin/openField/openForms";
 import { VisualEditingBridgeProvider } from "../../src/admin/VisualEditingBridgeProvider";
 import { OPEN_FIELD_EVENT } from "../../src/shared/openFieldEvent";
 import type { OpenFieldEventDetail } from "../../src/shared/openFieldEvent";
@@ -264,6 +265,66 @@ describe("VisualEditingBridgeProvider — payload:open-field", () => {
     });
     stop();
     expect(seen).toEqual([]);
+    expect(openSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("VisualEditingBridgeProvider — a document open in a drawer", () => {
+  const HEADER = { collectionSlug: "header", docId: "3", kind: "collection" } as const;
+
+  function HeaderDrawer() {
+    const { announce } = useContext(OpenFormsContext);
+    useEffect(() => announce({ document: HEADER, readFormState: () => ({}) }), [announce]);
+    return null;
+  }
+
+  const mountWithDrawer = () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        <VisualEditingBridgeProvider>
+          <HeaderDrawer />
+        </VisualEditingBridgeProvider>
+      );
+    });
+    currentRoot = root;
+  };
+
+  it("focuses the field in the drawer instead of opening a tab", () => {
+    setLocation("/admin/collections/pages/1");
+    mountWithDrawer();
+    const opened = vi.fn();
+    window.addEventListener(OPEN_FIELD_EVENT, opened);
+
+    postMessageAct({ ...HEADER, path: "label", type: VE_MESSAGE_TYPE });
+    window.removeEventListener(OPEN_FIELD_EVENT, opened);
+
+    expect(openSpy).not.toHaveBeenCalled();
+    const [[event]] = opened.mock.calls as [[CustomEvent<OpenFieldEventDetail>]];
+    expect(event.detail).toMatchObject({
+      collectionSlug: "header",
+      docId: "3",
+      path: "label",
+    });
+  });
+
+  it("opens nothing for a link to the whole document, which the drawer shows", () => {
+    setLocation("/admin/collections/pages/1");
+    mountWithDrawer();
+
+    postMessageAct({ ...HEADER, path: "", type: VE_MESSAGE_TYPE });
+
+    expect(openSpy).not.toHaveBeenCalled();
+  });
+
+  it("still opens a tab for a document no drawer holds", () => {
+    setLocation("/admin/collections/pages/1");
+    mountWithDrawer();
+
+    postMessageAct({ ...HEADER, docId: "4", path: "label", type: VE_MESSAGE_TYPE });
+
     expect(openSpy).toHaveBeenCalledTimes(1);
   });
 });

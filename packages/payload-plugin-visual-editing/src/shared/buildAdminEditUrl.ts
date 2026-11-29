@@ -1,8 +1,8 @@
 import type { VeIdentity } from "./shared.js";
 
-import { VE_FOCUS_PARAM } from "./protocol.js";
+import { VE_FOCUS_KEY_PARAM, VE_FOCUS_PARAM } from "./protocol.js";
 
-export type BuildAdminEditUrlArgs = Omit<VeIdentity, "key"> & {
+export type BuildAdminEditUrlArgs = VeIdentity & {
   locale?: string;
   adminBasePath?: string;
 };
@@ -22,6 +22,7 @@ export const defaultBuildAdminEditUrl: BuildAdminEditUrl = ({
   collectionSlug,
   kind,
   path,
+  key,
   locale,
   adminBasePath = "/admin",
 }) => {
@@ -33,6 +34,7 @@ export const defaultBuildAdminEditUrl: BuildAdminEditUrl = ({
       : `${admin}/collections/${slug}/${encodeURIComponent(String(docId))}`;
   const parts: string[] = [];
   if (path) parts.push(`${VE_FOCUS_PARAM}=${encodeURIComponent(path)}`);
+  if (path && key && key !== path) parts.push(`${VE_FOCUS_KEY_PARAM}=${encodeURIComponent(key)}`);
   if (locale) parts.push(`locale=${encodeURIComponent(locale)}`);
   return parts.length ? `${base}?${parts.join("&")}` : base;
 };

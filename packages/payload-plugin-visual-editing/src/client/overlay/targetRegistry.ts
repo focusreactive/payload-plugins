@@ -43,6 +43,7 @@ export function createTargetRegistry(): TargetRegistry {
       ctx.adminOrigin,
       ctx.buildAdminEditUrl({
         ...spreadVeIdentity(marker),
+        ...(marker.key !== undefined && { key: marker.key }),
         locale,
         adminBasePath: ctx.adminBasePath,
       })

@@ -19,6 +19,8 @@ export const VE_IDENTITY_ATTRS: readonly string[] = [
 
 export const VE_FOCUS_PARAM = "veFocus";
 
+export const VE_FOCUS_KEY_PARAM = "veKey";
+
 export type DocKind = "collection" | "global";
 
 export const VE_READ_HEADER = "x-visual-editing";
