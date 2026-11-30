@@ -466,6 +466,65 @@ describe("a target beneath a layer that takes the pointer", () => {
     });
   });
 
+  describe("of a header link laid over a hero image, whose label rolls out of its box on hover", () => {
+    const ON_THE_LABEL = { clientX: 490, clientY: 53 };
+    let label: HTMLElement;
+
+    beforeEach(() => {
+      const image = marked("img", "heroAsset");
+      const header = document.createElement("header");
+      const link = document.createElement("a");
+      link.href = "/";
+      const rollBox = document.createElement("span");
+      rollBox.style.overflowX = "hidden";
+      rollBox.style.overflowY = "hidden";
+      label = document.createElement("span");
+      label.textContent = markedText("Home", {
+        collectionSlug: "headers-v2",
+        docId: "1",
+        kind: "collection",
+        path: "menu.0.title",
+      });
+      rollBox.append(label);
+      link.append(rollBox);
+      header.append(link);
+      main.append(image, header);
+      drawnAt(image, new DOMRect(0, 0, 1440, 720));
+      drawnAt(link, new DOMRect(475, 43, 48, 23));
+      drawnAt(rollBox, new DOMRect(475, 43, 48, 22));
+      drawnAt(label, new DOMRect(475, 65, 48, 22));
+      textDrawnAt(new DOMRect(475, 65, 48, 21));
+      start();
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(Range.prototype, "getClientRects");
+    });
+
+    it("frames the link, not the image beneath, while its label is rolled out of sight", () => {
+      pointerMovesOver(label, ON_THE_LABEL);
+
+      expect(badgeIsFor()).toBe("menu.0.title");
+    });
+
+    it("gives a click on the label to the link, not to the image beneath", () => {
+      const clicked: string[] = [];
+      removeEditTargets();
+      removeEditTargets = createEditTargets(main, tracker, () => ({
+        ...overlayCtx({ mode: "hover" }),
+        editInPlace: (target) => {
+          clicked.push(target.tagName);
+          return true;
+        },
+        mode: "hover",
+      }));
+
+      click(label, ON_THE_LABEL);
+
+      expect(clicked).toEqual(["A"]);
+    });
+  });
+
   describe("under a layer drawn over an image", () => {
     beforeEach(() => {
       const figure = document.createElement("figure");

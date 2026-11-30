@@ -164,8 +164,8 @@ const isDrawnText = (
   return !hasLettersTooSmall(textNode, measure);
 };
 
-const nearestClipOf = (target: HTMLElement, measure: Measure): DOMRect | null => {
-  for (let element: Element | null = target; element; element = element.parentElement) {
+const nearestClipOf = (from: Element, measure: Measure): DOMRect | null => {
+  for (let element: Element | null = from; element; element = element.parentElement) {
     if (clipsItsContent(element, measure)) return measure.boxOf(element);
   }
   return null;
@@ -563,11 +563,12 @@ export const measureTargets = (
     },
     shownTextRectsOf(target, texts) {
       if (!measure.measuresText(target.ownerDocument)) return [];
-      const rects = texts.flatMap((text) =>
-        text.isConnected ? (measure.rectsOf(text) ?? []).filter(hasArea) : []
-      );
-      const clip = nearestClipOf(target, measure);
-      return clip ? rects.map((rect) => overlapOf(rect, clip)).filter(hasArea) : rects;
+      return texts.flatMap((text) => {
+        if (!text.isConnected) return [];
+        const rects = (measure.rectsOf(text) ?? []).filter(hasArea);
+        const clip = nearestClipOf(text.parentElement ?? target, measure);
+        return clip ? rects.map((rect) => overlapOf(rect, clip)).filter(hasArea) : rects;
+      });
     },
     topmostAt: (hits, point) => topmostOf(hits, point, measure),
     visibleAreaOf,
