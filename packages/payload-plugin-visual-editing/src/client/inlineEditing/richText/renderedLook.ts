@@ -72,6 +72,34 @@ const firstOf = (rendered: Rendered, selector: string): Element | null =>
 const classOf = (rendered: Rendered, selector: string): string =>
   classesOfTheSite(firstOf(rendered, selector));
 
+const HEADINGS = "h1, h2, h3, h4, h5, h6";
+
+const HIDDEN = "true";
+
+const isHiddenByStyle = (element: Element): boolean => {
+  const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+  return (
+    style !== undefined &&
+    (style.display === "none" || style.visibility === "hidden" || style.opacity === "0")
+  );
+};
+
+const isPermalinkOfAHeading = (link: Element): boolean =>
+  (link.getAttribute("href") ?? "").startsWith("#") && link.closest(HEADINGS) !== null;
+
+const isLinkOfTheText = (link: Element): boolean =>
+  link.getAttribute("aria-hidden") !== HIDDEN &&
+  (link.textContent ?? "").trim() !== "" &&
+  !isPermalinkOfAHeading(link) &&
+  !isHiddenByStyle(link);
+
+const classOfTheLinks = (rendered: Rendered): string =>
+  classesOfTheSite(
+    [...rendered.element.querySelectorAll(LINK)].find(
+      (link) => isEdited(rendered, link) && isLinkOfTheText(link)
+    )
+  );
+
 const joined = (...classes: string[]): string => classes.filter(Boolean).join(" ");
 
 const withoutEmpty = <Classes extends Record<string, string>>(classes: Classes): Partial<Classes> =>
@@ -96,7 +124,7 @@ const themeOf = (rendered: Rendered): EditorThemeClasses => {
     firstOf(rendered, `${INSIDE_A_LIST_ITEM}${NUMBERED_LIST}`);
   return {
     ...withoutEmpty({
-      link: classOf(rendered, LINK),
+      link: classOfTheLinks(rendered),
       paragraph: classOf(rendered, PARAGRAPH),
       quote: classOf(rendered, QUOTE),
     }),

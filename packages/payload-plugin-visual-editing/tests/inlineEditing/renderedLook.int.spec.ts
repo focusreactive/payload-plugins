@@ -69,3 +69,43 @@ describe("the look of the list icons the site renders", () => {
     ]);
   });
 });
+
+const articleWith = (html: string) => {
+  const rendered = document.createElement("div");
+  rendered.innerHTML = html;
+  document.body.append(rendered);
+  return rendered;
+};
+
+describe("the look of links the site renders", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("takes the class of a link of the text, not of a permalink of a heading before it", () => {
+    const rendered = articleWith(`
+      <h2 id="intro">Intro <a class="hash-link" href="#intro" aria-hidden="true">#</a></h2>
+      <p>Read <a class="text-link" href="/docs">the docs</a> first.</p>
+    `);
+
+    expect(lookOf(rendered, NO_STATE).theme.link).toBe("text-link");
+  });
+
+  it("takes the class of no link the site hides", () => {
+    const rendered = articleWith(`
+      <p><a class="ghost" href="/hidden" style="opacity: 0">hidden</a></p>
+      <p><a class="skip" href="/none" style="display: none">none</a></p>
+      <p><a class="empty" href="/empty"></a></p>
+    `);
+
+    expect(lookOf(rendered, NO_STATE).theme.link).toBeUndefined();
+  });
+
+  it("takes the class of the first link of the text when there is no other kind", () => {
+    const rendered = articleWith(
+      `<p><a class="text-link" href="/a">A</a> and <a class="other" href="/b">B</a></p>`
+    );
+
+    expect(lookOf(rendered, NO_STATE).theme.link).toBe("text-link");
+  });
+});
