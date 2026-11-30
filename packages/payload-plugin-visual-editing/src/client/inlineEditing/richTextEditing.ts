@@ -330,8 +330,7 @@ export function createRichTextEditing({
     previous: ReadOnlyTwin | null
   ): boolean => {
     const marker = readMarkerFromAttrs(wrapper);
-    if (!marker || (!previous && !rendersTheState(wrapper, ready.state, richTextLeaves)))
-      return false;
+    if (!marker || (!previous && !rendersTheState(wrapper, ready.state))) return false;
     endOtherEdits();
     commit();
     forget(ready.field);

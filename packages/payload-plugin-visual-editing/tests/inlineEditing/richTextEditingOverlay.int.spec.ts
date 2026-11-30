@@ -376,6 +376,82 @@ describe("editing rich text on the page", () => {
     });
   });
 
+  describe("of rich text the site renders with the markers of its text", () => {
+    const markedLine = (tag: string, value: string, address: string) => {
+      const line = document.createElement(tag);
+      line.textContent = markedTextNode(value, address, SHAPE);
+      return line;
+    };
+
+    const renderMarked = (...lines: HTMLElement[]) => {
+      wrapper.remove();
+      const rendered = document.createElement("article");
+      for (const [name, value] of Object.entries(identityAttrsOf({ ...PAGE, path: "body" }))) {
+        rendered.setAttribute(name, value);
+      }
+      rendered.append(...lines);
+      main.append(rendered);
+      return rendered;
+    };
+
+    const clickOn = async (shown: HTMLElement, line: HTMLElement) => {
+      start({ instantPreview: false });
+      await settle();
+      hover(shown);
+      await settle();
+      click(line);
+      await settle();
+    };
+
+    it("opens the field in the admin when the stored text holds Markdown the site renders as a link and a heading", async () => {
+      storedState = stateOf(
+        paragraph(text("[TakeShape](https://takeshape.io) is a CMS.")),
+        paragraph(text("## Conclusion"))
+      );
+      const link = document.createElement("a");
+      link.href = "https://takeshape.io";
+      link.textContent = markedTextNode("TakeShape", "0.0", SHAPE);
+      const first = document.createElement("p");
+      first.append(link, markedTextNode(" is a CMS.", "0.1", SHAPE));
+      const shown = renderMarked(first, markedLine("h2", "Conclusion", "1.0"));
+
+      await clickOn(shown, first);
+
+      expect(main.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).toBeNull();
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens the field in the admin when a paragraph of Markdown is rendered as a table", async () => {
+      storedState = stateOf(
+        paragraph(text("| Plan | Price |\n| --- | --- |\n| Free | $0 |")),
+        paragraph(text("After the table"))
+      );
+      const table = document.createElement("table");
+      table.innerHTML = "<tr><th>Plan</th><th>Price</th></tr><tr><td>Free</td><td>$0</td></tr>";
+      const after = markedLine("p", "After the table", "1.0");
+      const shown = renderMarked(table, after);
+
+      await clickOn(shown, after);
+
+      expect(main.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).toBeNull();
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it("edits in place rich text rendered as it is stored", async () => {
+      storedState = stateOf(
+        element("heading", [text("Conclusion")], { tag: "h2" }),
+        paragraph(text("It fits."))
+      );
+      const last = markedLine("p", "It fits.", "1.0");
+      const shown = renderMarked(markedLine("h2", "Conclusion", "0.0"), last);
+
+      await clickOn(shown, last);
+
+      expect(main.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).not.toBeNull();
+      expect(open).not.toHaveBeenCalled();
+    });
+  });
+
   describe("on a page of its own", () => {
     beforeEach(() => start());
 
@@ -1074,7 +1150,7 @@ describe("editing rich text on the page", () => {
       });
     });
 
-    it("asks for the state again when the edit begins from a state it held too long", async () => {
+    it("asks for the state again when the edit begins from a state it held too long, and opens the field in the admin when the page has not rendered that newer state yet", async () => {
       await hoverUntilReady();
       storedState = stateOf(paragraph(text("Changed in the admin")));
       await vi.advanceTimersByTimeAsync(RICH_TEXT_STATE_FRESH_MS);
@@ -1083,7 +1159,8 @@ describe("editing rich text on the page", () => {
       await settle();
 
       expect(requestsTo(VE_RICH_TEXT_VALUE_PATH)).toHaveLength(2);
-      expect(twinOf(wrapper).textContent).toBe("Changed in the admin");
+      expect(main.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).toBeNull();
+      expect(open).toHaveBeenCalledTimes(1);
     });
 
     it("begins at once from a state it was given a moment ago", async () => {

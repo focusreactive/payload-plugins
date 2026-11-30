@@ -264,12 +264,7 @@ const renderedTextOf = (block: Element): string => {
 const isComparedByText = (node: StateNode): boolean =>
   isEditableNode(node) && !holdsAFixedNode(node) && comparableOf(storedTextOf(node)) !== "";
 
-export const rendersTheState = (
-  wrapper: HTMLElement,
-  state: VeEditorState,
-  leaves: ReadonlySet<Text>
-): boolean => {
-  if ([...leaves].some((leaf) => wrapper.contains(leaf))) return true;
+export const rendersTheState = (wrapper: HTMLElement, state: VeEditorState): boolean => {
   const root = rootOf(state);
   if (!root) return false;
   const content = contentOf(wrapper, state);

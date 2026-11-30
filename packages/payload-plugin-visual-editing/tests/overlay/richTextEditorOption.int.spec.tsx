@@ -26,7 +26,35 @@ const PAGE = { collectionSlug: "page", docId: "1", kind: "collection" } as const
 const BODY = markedTextNode("Hello", "0.0", "shape");
 
 const STATE = {
-  root: { children: [], direction: null, format: "", indent: 0, type: "root", version: 1 },
+  root: {
+    children: [
+      {
+        children: [
+          {
+            detail: 0,
+            format: 0,
+            mode: "normal",
+            style: "",
+            text: "Hello",
+            type: "text",
+            version: 1,
+          },
+        ],
+        direction: null,
+        format: "",
+        indent: 0,
+        textFormat: 0,
+        textStyle: "",
+        type: "paragraph",
+        version: 1,
+      },
+    ],
+    direction: null,
+    format: "",
+    indent: 0,
+    type: "root",
+    version: 1,
+  },
 };
 
 const FORMATS = { hasLinks: false, hasQuotes: false, headings: [], lists: [], textFormats: 0 };
