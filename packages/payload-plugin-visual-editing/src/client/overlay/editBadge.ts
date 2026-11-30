@@ -118,11 +118,50 @@ const coversOutside = (target: HTMLElement): Box[] =>
     .filter(([cover]) => !cover.contains(target) && !target.contains(cover))
     .map(([, rect]) => rect);
 
-const insetInView = (start: number, size: number, actionSize: number): number => {
-  const hiddenBeforeTheView = Math.max(0, -start);
+const insetInView = (start: number, size: number, actionSize: number, firstShown = 0): number => {
+  const hiddenBeforeTheView = Math.max(0, firstShown - start);
   const lastInset = size - actionSize - ACTION_INSET_PX;
   return Math.max(ACTION_INSET_PX, Math.min(hiddenBeforeTheView + ACTION_INSET_PX, lastInset));
 };
+
+const PINNED_POSITIONS: ReadonlySet<string> = new Set(["fixed", "sticky"]);
+
+const PROBE_INSET_PX = 12;
+
+const MAX_PROBES = 4;
+
+const isOfTheOverlay = (element: Element): boolean =>
+  element.closest(`[${DATA_VE_LAYER_ATTR}]`) !== null;
+
+const pinnedAncestorOf = (element: Element): Element | null => {
+  const view = element.ownerDocument.defaultView;
+  if (!view) return null;
+  for (let at: Element | null = element; at; at = at.parentElement) {
+    if (PINNED_POSITIONS.has(view.getComputedStyle(at).position)) return at;
+  }
+  return null;
+};
+
+const pinnedCoversOver = (target: HTMLElement, rect: DOMRect): Box[] => {
+  const doc = target.ownerDocument;
+  if (typeof doc.elementsFromPoint !== "function") return [];
+  const covers: Box[] = [];
+  for (const x of [rect.left + PROBE_INSET_PX, rect.right - PROBE_INSET_PX]) {
+    let y = Math.max(rect.top, 0) + PROBE_INSET_PX;
+    for (let probe = 0; probe < MAX_PROBES && y < rect.bottom; probe += 1) {
+      const topmost = doc.elementsFromPoint(x, y).find((element) => !isOfTheOverlay(element));
+      if (!topmost || target.contains(topmost) || topmost.contains(target)) break;
+      const pinned = pinnedAncestorOf(topmost);
+      if (!pinned || pinned.contains(target)) break;
+      const box = pinned.getBoundingClientRect();
+      covers.push(box);
+      y = box.bottom + PROBE_INSET_PX;
+    }
+  }
+  return covers;
+};
+
+const widthOfTheViewport = (): number => document.documentElement.clientWidth || window.innerWidth;
 
 export function createEditBadge(ownerOf: OwnerOf = noOwner): EditBadge {
   const layer = document.createElement("div");
@@ -199,15 +238,18 @@ export function createEditBadge(ownerOf: OwnerOf = noOwner): EditBadge {
   };
   action.addEventListener("click", runOfferedAction);
 
-  const keepActionInView = ({ height, left, top, width }: DOMRect) => {
+  const keepActionInView = ({ height, left, top, width }: DOMRect, firstShownTop: number) => {
     action.style.left = `${insetInView(left, width, action.offsetWidth)}px`;
-    action.style.top = `${insetInView(top, height, action.offsetHeight)}px`;
+    action.style.top = `${insetInView(top, height, action.offsetHeight, firstShownTop)}px`;
   };
 
   const reposition = (target: HTMLElement) => {
     placeFrame(anchor, target, FRAME_ACTIVE_WIDTH);
     const rect = boxOfTarget(target);
-    keepActionInView(rectInZoomOf(anchor, rect));
+    const covers = [...coversOutside(target), ...pinnedCoversOver(target, rect)];
+    const shownRect = rectInZoomOf(anchor, rect);
+    const zoomOfTheAnchor = zoomOf(anchor);
+    keepActionInView(shownRect, visibleTopFor(rect, covers) / zoomOfTheAnchor);
     const hidden = rect.width === 0 && rect.height === 0;
     label.style.display = hidden ? "none" : "inline-flex";
     if (hidden) return;
@@ -215,10 +257,10 @@ export function createEditBadge(ownerOf: OwnerOf = noOwner): EditBadge {
     const size = label.getBoundingClientRect();
     const { left, side, top } = placeBadge({
       badge: { height: size.height, width: size.width },
-      covers: coversOutside(target),
+      covers,
       frameWidth: FRAME_ACTIVE_WIDTH,
       target: rect,
-      viewport: { height: window.innerHeight, width: window.innerWidth },
+      viewport: { height: window.innerHeight, width: widthOfTheViewport() },
     });
     const zoom = zoomOf(label);
     label.style.transform = `translate(${left / zoom}px, ${top / zoom}px)`;

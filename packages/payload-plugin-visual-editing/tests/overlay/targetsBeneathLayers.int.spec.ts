@@ -52,6 +52,9 @@ const textDrawnAt = (rect: DOMRect) =>
     value: () => [rect],
   });
 
+const translatedTop = (element: HTMLElement) =>
+  Number(/translate\([^,]+,\s*(-?[\d.]+)px\)/u.exec(element.style.transform)?.[1]);
+
 const paintedFromTheTop = (...elements: HTMLElement[]) =>
   Object.defineProperty(document, "elementsFromPoint", {
     configurable: true,
@@ -348,6 +351,59 @@ describe("a target beneath a layer that takes the pointer", () => {
       pointerMovesOver(below);
 
       expect(badgeIsFor()).toBe("navItems.0.label");
+    });
+  });
+
+  describe("of an image whose top a sticky header covers", () => {
+    let image: HTMLElement;
+    let header: HTMLElement;
+
+    beforeEach(() => {
+      header = document.createElement("header");
+      header.style.position = "sticky";
+      const logo = document.createElement("span");
+      header.append(logo);
+      image = marked("img", "hero.image");
+      main.append(header, image);
+      drawnAt(header, new DOMRect(0, 0, 1200, 80));
+      drawnAt(image, new DOMRect(0, 40, 1200, 600));
+      Object.defineProperty(document, "elementsFromPoint", {
+        configurable: true,
+        value: (_x: number, y: number) => (y < 80 ? [logo, header] : [image]),
+      });
+      start();
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(document, "elementsFromPoint");
+    });
+
+    it("puts Replace image below the header, where it can be reached", () => {
+      image.dispatchEvent(new MouseEvent("mouseenter"));
+
+      expect(actionButton().textContent).toBe("Replace image");
+      expect(Number.parseFloat(actionButton().style.top)).toBeGreaterThanOrEqual(80 - 40);
+    });
+
+    it("keeps the Edit badge left of the scrollbar of the page", () => {
+      Object.defineProperty(document.documentElement, "clientWidth", {
+        configurable: true,
+        value: 1000,
+      });
+
+      image.dispatchEvent(new MouseEvent("mouseenter"));
+      Reflect.deleteProperty(document.documentElement, "clientWidth");
+
+      const translatedLeft = Number(
+        /translate\((-?[\d.]+)px/u.exec(editLabel().style.transform)?.[1]
+      );
+      expect(translatedLeft).toBeLessThanOrEqual(1000);
+    });
+
+    it("puts the Edit badge below the header", () => {
+      image.dispatchEvent(new MouseEvent("mouseenter"));
+
+      expect(translatedTop(editLabel())).toBeGreaterThanOrEqual(80);
     });
   });
 
