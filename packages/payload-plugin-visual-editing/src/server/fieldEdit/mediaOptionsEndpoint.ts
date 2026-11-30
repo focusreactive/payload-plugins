@@ -51,14 +51,18 @@ const imagesNamedLike = (search: string): Where =>
   search === "" ? IMAGES : { and: [IMAGES, { filename: { contains: search } }] };
 
 const mayUpdate = async (req: PayloadRequest, document: DocumentToRead): Promise<boolean> => {
-  if (document.kind === "collection") {
-    const collection = req.payload.collections[document.collection];
-    return Boolean(
-      collection && (await docAccessOperation({ collection, id: document.id, req })).update
-    );
+  try {
+    if (document.kind === "collection") {
+      const collection = req.payload.collections[document.collection];
+      return Boolean(
+        collection && (await docAccessOperation({ collection, id: document.id, req })).update
+      );
+    }
+    const globalConfig = req.payload.config.globals.find(({ slug }) => slug === document.slug);
+    return Boolean(globalConfig && (await docAccessOperationGlobal({ globalConfig, req })).update);
+  } catch {
+    return false;
   }
-  const globalConfig = req.payload.config.globals.find(({ slug }) => slug === document.slug);
-  return Boolean(globalConfig && (await docAccessOperationGlobal({ globalConfig, req })).update);
 };
 
 const listMedia = async (

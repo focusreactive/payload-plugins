@@ -27,6 +27,8 @@ const NOTHING_LISTED: VeMediaOptions = {
 
 const LIBRARIAN = { email: "librarian@example.com", password: "librarian-password" };
 
+const AUDITOR = { email: "auditor@example.com", password: "auditor-password" };
+
 const failsToReadADocumentFor =
   (email: string, access: Access): Access =>
   (args) => {
@@ -41,7 +43,10 @@ const everyoneButTheOutsider = failsToReadADocumentFor(
   ({ req }) => req.user?.email !== OUTSIDER.email
 );
 
-const everyoneButTheReader: Access = ({ req }) => req.user?.email !== READER.email;
+const everyoneButTheReader: Access = failsToReadADocumentFor(
+  AUDITOR.email,
+  ({ req }) => req.user?.email !== READER.email
+);
 
 const whatIsNotPrivate = failsToReadADocumentFor(LIBRARIAN.email, () => ({
   alt: { not_equals: PRIVATE_ALT },
@@ -57,6 +62,7 @@ describe("replacing an image through the endpoints", () => {
   let writer: Headers;
   let librarian: Headers;
   let reader: Headers;
+  let auditor: Headers;
   let harbour: string;
   let lighthouse: string;
   let secretPhoto: string;
@@ -142,6 +148,7 @@ describe("replacing an image through the endpoints", () => {
     writer = await signIn(payload, WRITER);
     librarian = await signIn(payload, LIBRARIAN);
     reader = await signIn(payload, READER);
+    auditor = await signIn(payload, AUDITOR);
     harbour = await upload("media", "harbour.txt", "A harbour");
     lighthouse = await upload("media", "lighthouse.txt", "A lighthouse");
     secretPhoto = await upload("media", "secret.txt", PRIVATE_ALT);
@@ -417,6 +424,13 @@ describe("replacing an image through the endpoints", () => {
 
       it("for a user who may read the document and not update it", async () => {
         expect(await options({ ...page(docId), key: "image" }, reader)).toEqual({
+          body: { ...NOTHING_LISTED, reason: "not-editable" },
+          status: 403,
+        });
+      });
+
+      it("for a user whose right to update the document cannot be checked", async () => {
+        expect(await options({ ...page(docId), key: "image" }, auditor)).toEqual({
           body: { ...NOTHING_LISTED, reason: "not-editable" },
           status: 403,
         });
