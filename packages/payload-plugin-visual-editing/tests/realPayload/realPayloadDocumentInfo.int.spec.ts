@@ -74,6 +74,17 @@ describe("the documents endpoint", () => {
           versions: { drafts: true },
         },
       ],
+      globals: [
+        {
+          access: { update: ({ data }) => data?.status === "open" },
+          fields: [
+            { name: "headline", type: "text" },
+            { name: "status", type: "text" },
+          ],
+          slug: "bulletin",
+          versions: { drafts: true },
+        },
+      ],
       name: "document-info",
       plugin: { inlineEditing: true, instantPreview: true },
     });
@@ -155,6 +166,18 @@ describe("the documents endpoint", () => {
     expect(await ask([globalDocument("notice"), globalDocument("settings")])).toEqual([
       { ...globalDocument("notice"), inline: "inline", label: "Notice" },
       { ...globalDocument("settings"), inline: "admin", label: "Settings", reason: "no-drafts" },
+    ]);
+  });
+
+  it("lets the update access of a global read the whole global", async () => {
+    await payload.updateGlobal({
+      data: { headline: "Today", status: "open" },
+      locale: "en",
+      slug: "bulletin",
+    });
+
+    expect(await ask([globalDocument("bulletin")])).toEqual([
+      { ...globalDocument("bulletin"), inline: "inline", label: "Bulletin" },
     ]);
   });
 
