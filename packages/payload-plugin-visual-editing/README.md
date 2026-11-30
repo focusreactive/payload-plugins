@@ -812,6 +812,7 @@ Rich text is not edited on the page, and a click on it opens the field in the ad
 - the stored state is not a valid editor state, or holds a node where Lexical cannot hold it;
 - it is the rich text of a block inside another rich text: that block is a placeholder of the outer one;
 - it holds no value yet in any locale, or it shows a fallback locale that holds a node the page cannot edit: the locale of the page stores no such node, so the save is refused.
+- the site transforms it as it renders it, for example as Markdown that turns a paragraph into a table or a line into an image, and renders it without the markers of its text: the page edits it only when its rendered blocks follow the stored blocks in order and each one shows the text the stored block holds, whitespace and text hidden from readers, such as the permalink of a heading, set aside. Otherwise the **Edit** badge stays and a click opens the field in the admin.
 
 Known limits of an edit that does run:
 
