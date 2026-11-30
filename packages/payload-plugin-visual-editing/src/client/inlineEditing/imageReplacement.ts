@@ -111,7 +111,7 @@ export function createImageReplacement({
         image.isConnected ? showMedia(image, media, srcOf(media), isDescribedByTheField) : null,
       shownMediaId,
     });
-    if (!edit.pickInTheDrawer()) picker.open(field, edit.use, openField);
+    picker.open(field, edit.use, openField);
   };
 
   return {

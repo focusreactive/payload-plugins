@@ -568,9 +568,39 @@ describe("replacing an image on the page", () => {
       ...overrides,
     });
 
-    const ask = () => {
+    const openThePicker = async () => {
       offersReplacement(image);
       click(actionButton());
+      await flushMutations();
+    };
+
+    const answerTheListOf = (admin: ReturnType<typeof vi.fn>, answer: unknown, ok = true) => {
+      const [request] = messagesOfType(admin, VE_MEDIA_OPTIONS_REQUEST_TYPE).slice(-1) as {
+        requestId?: string;
+      }[];
+      postFromAdmin({
+        answer,
+        ok,
+        requestId: request?.requestId,
+        type: VE_MEDIA_OPTIONS_ANSWER_TYPE,
+      });
+    };
+
+    const listLighthouse = async (admin = postToAdmin) => {
+      await openThePicker();
+      answerTheListOf(admin, { collection: "media", documents: [LIGHTHOUSE], hasNextPage: false });
+      await flushMutations();
+    };
+
+    const useListed = async () => {
+      picker()?.querySelector<HTMLButtonElement>(".grid button")?.click();
+      picker()?.querySelector<HTMLButtonElement>('[data-action="use"]')?.click();
+      await flushMutations();
+    };
+
+    const ask = async (admin = postToAdmin) => {
+      await listLighthouse(admin);
+      await useListed();
     };
 
     beforeEach(() => {
@@ -658,24 +688,44 @@ describe("replacing an image on the page", () => {
       ).toEqual([]);
     });
 
-    it("asks the admin to pick media for the field and draws no picker of its own", async () => {
+    it("opens the picker of the page for an image of the document of the form and lists its media through the admin, asking for no drawer", async () => {
       formOfThePage();
 
-      ask();
-      await flushMutations();
+      await openThePicker();
 
-      expect(messagesOfType(postToAdmin, VE_PICK_MEDIA_TYPE)).toEqual([
-        { ...IMAGE_FIELD, type: VE_PICK_MEDIA_TYPE },
+      expect(picker()).not.toBeNull();
+      expect(messagesOfType(postToAdmin, VE_MEDIA_OPTIONS_REQUEST_TYPE)).toEqual([
+        {
+          ...IMAGE_FIELD,
+          page: 1,
+          requestId: expect.any(String),
+          search: "",
+          type: VE_MEDIA_OPTIONS_REQUEST_TYPE,
+        },
       ]);
+      expect(messagesOfType(postToAdmin, VE_PICK_MEDIA_TYPE)).toEqual([]);
       expect(postToAdmin.mock.calls.every(([, origin]) => origin === ADMIN_ORIGIN)).toBe(true);
       expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([]);
-      expect(picker()).toBeNull();
       expect(fetchApi).not.toHaveBeenCalled();
     });
 
-    it("shows the media the admin picked and says the form holds unsaved changes", () => {
+    it("asks the form of the admin to take the media picked on the page and says the form holds unsaved changes", async () => {
       formOfThePage();
-      ask();
+
+      await ask();
+
+      expect(picker()).toBeNull();
+      expect(messagesOfType(postToAdmin, VE_PICK_MEDIA_TYPE)).toEqual([
+        { ...IMAGE_FIELD, mediaId: 9, type: VE_PICK_MEDIA_TYPE },
+      ]);
+      expect(messagesOfType(postToAdmin, VE_FIELD_EDIT_TYPE)).toEqual([]);
+      expect(statusLabel()).toBe("In the admin form, not saved yet");
+      expect(fetchApi).not.toHaveBeenCalled();
+    });
+
+    it("shows the media the admin picked and says the form holds unsaved changes", async () => {
+      formOfThePage();
+      await ask();
 
       postFromAdmin(picked());
 
@@ -684,11 +734,11 @@ describe("replacing an image on the page", () => {
       expect(statusLabel()).toBe("In the admin form, not saved yet");
     });
 
-    it("shows the media the admin picked at the address the site gives for it", () => {
+    it("shows the media the admin picked at the address the site gives for it", async () => {
       const buildImageUrl = vi.fn(({ filename }: { filename?: string }) => `/images/${filename}`);
       ctx = { ...ctx, buildImageUrl };
       formOfThePage();
-      ask();
+      await ask();
 
       postFromAdmin(picked({ alt: "A lighthouse", filename: "lighthouse.jpg", id: 9 }));
 
@@ -703,43 +753,43 @@ describe("replacing an image on the page", () => {
       });
     });
 
-    it("asks a new admin window again, whatever the window that was asked first never answered", () => {
+    it("asks a new admin window again, whatever the window that was asked first never answered", async () => {
       formOfThePage();
-      ask();
+      await ask();
       const otherAdmin = vi.fn();
       stubAdminWindow({ postMessage: otherAdmin });
 
-      ask();
+      await ask(otherAdmin);
 
       expect(messagesOfType(otherAdmin, VE_PICK_MEDIA_TYPE)).toHaveLength(1);
     });
 
-    it("asks again once the admin window that was asked is closed", () => {
+    it("asks again once the admin window that was asked is closed", async () => {
       const closing = { closed: false, postMessage: postToAdmin };
       stubAdminWindow(closing);
       formOfThePage();
-      ask();
+      await ask();
 
+      await listLighthouse();
       closing.closed = true;
-      ask();
+      await useListed();
 
       expect(messagesOfType(postToAdmin, VE_PICK_MEDIA_TYPE)).toHaveLength(2);
     });
 
-    it("forgets a pick the editor cancelled in the admin and says nothing about it", () => {
+    it("forgets a pick the admin cancelled and shows nothing it posts later", async () => {
       formOfThePage();
-      ask();
+      await ask();
 
       postFromAdmin({ ...IMAGE_FIELD, type: VE_MEDIA_PICK_CANCELLED_TYPE });
       postFromAdmin(picked());
 
       expect(image.getAttribute("src")).toBe("/old.jpg");
-      expect(statusLabel()).toBeUndefined();
     });
 
-    it("ignores picked media that is not from the admin", () => {
+    it("ignores picked media that is not from the admin", async () => {
       formOfThePage();
-      ask();
+      await ask();
 
       postFromAdmin(picked(), { origin: "https://elsewhere.example" });
       postFromAdmin(picked(), { source: {} });
@@ -747,9 +797,9 @@ describe("replacing an image on the page", () => {
       expect(image.getAttribute("src")).toBe("/old.jpg");
     });
 
-    it("ignores picked media of a field it did not ask for", () => {
+    it("ignores picked media of a field it did not ask for", async () => {
       formOfThePage();
-      ask();
+      await ask();
 
       postFromAdmin(picked({ key: "cover" }));
       postFromAdmin(picked({ url: undefined }));
@@ -757,9 +807,9 @@ describe("replacing an image on the page", () => {
       expect(image.getAttribute("src")).toBe("/old.jpg");
     });
 
-    it("shows picked media once, not again for a later message", () => {
+    it("shows picked media once, not again for a later message", async () => {
       formOfThePage();
-      ask();
+      await ask();
       postFromAdmin(picked());
 
       postFromAdmin(picked({ url: "/api/media/file/other.jpg" }));
@@ -767,28 +817,36 @@ describe("replacing an image on the page", () => {
       expect(image.getAttribute("src")).toBe(`${CMS}/api/media/file/lighthouse.jpg`);
     });
 
-    it("opens the field instead when the form cannot take the request, and offers no Retry, as the endpoint does", () => {
+    it("closes the picker and opens the field when the form refuses to list media for the field", async () => {
       formOfThePage();
-      ask();
+      await openThePicker();
 
-      postFromAdmin({ ...IMAGE_FIELD, type: VE_FIELD_EDIT_REFUSED_TYPE });
+      answerTheListOf(postToAdmin, { reason: "not-editable" }, false);
+      await flushMutations();
 
+      expect(picker()).toBeNull();
       expect(statusLabel()).toBeUndefined();
       expect(retryButton()).toBeNull();
-      expect(image.getAttribute("src")).toBe("/old.jpg");
+      expect(messagesOfType(postToAdmin, VE_PICK_MEDIA_TYPE)).toEqual([]);
       expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toMatchObject([{ path: "image" }]);
     });
 
-    it("asks the admin for no drawer again after a refusal", () => {
+    it("opens the field when the form refuses the picked media, keeps the image the page had and asks the form again on Retry", async () => {
       formOfThePage();
-      ask();
-      postFromAdmin({ ...IMAGE_FIELD, type: VE_FIELD_EDIT_REFUSED_TYPE });
+      await ask();
+
+      postFromAdmin({ ...IMAGE_FIELD, reason: "not-editable", type: VE_FIELD_EDIT_REFUSED_TYPE });
+
+      expect(image.getAttribute("src")).toBe("/old.jpg");
+      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toMatchObject([{ path: "image" }]);
 
       retry();
-      postFromAdmin({ ...IMAGE_FIELD, type: VE_FIELD_EDIT_REFUSED_TYPE });
 
-      expect(messagesOfType(postToAdmin, VE_PICK_MEDIA_TYPE)).toHaveLength(1);
-      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toHaveLength(1);
+      expect(messagesOfType(postToAdmin, VE_PICK_MEDIA_TYPE)).toEqual([
+        { ...IMAGE_FIELD, mediaId: 9, type: VE_PICK_MEDIA_TYPE },
+        { ...IMAGE_FIELD, mediaId: 9, type: VE_PICK_MEDIA_TYPE },
+      ]);
+      expect(fetchApi).not.toHaveBeenCalled();
     });
   });
 
