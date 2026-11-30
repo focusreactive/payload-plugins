@@ -837,6 +837,26 @@ describe("editing text on the page", () => {
           ]);
         });
 
+        it.each([
+          ["Delete", "before", "deleteContentForward", () => 1, startOfTheText],
+          ["Backspace", "after", "deleteContentBackward", () => endOfTheText() + 1, endOfTheText],
+        ])(
+          "lets %s with the caret in the whitespace the page puts %s the value delete from the edge of the value",
+          (key, _, inputType, caret, edge) => {
+            putCaretAt(caret());
+
+            const keyEvent = press(line, key);
+            const inputEvent = withoutTargetRanges(inputType);
+
+            const selection = document.getSelection() as Selection;
+            expect([keyEvent.defaultPrevented, inputEvent.defaultPrevented]).toEqual([
+              false,
+              false,
+            ]);
+            expect([selection.focusNode, selection.focusOffset]).toEqual([textIn(line), edge()]);
+          }
+        );
+
         it("lets Backspace and Delete in the middle of the text happen", () => {
           putCaretAt(startOfTheText() + 3);
 
@@ -2106,6 +2126,29 @@ describe("editing text on the page", () => {
 
       expect(press(link, "Delete").defaultPrevented).toBe(true);
     });
+
+    it.each([
+      ["Delete", "before", "deleteContentForward", 3, 21],
+      [
+        "Backspace",
+        "after",
+        "deleteContentBackward",
+        21 + "Headless CMS".length + 1,
+        21 + "Headless CMS".length,
+      ],
+    ])(
+      "lets %s with the caret in the whitespace of the template %s the value delete from the edge of the value",
+      (key, _, inputType, caret, edge) => {
+        caretAt(caret);
+
+        const keyEvent = press(link, key);
+        const inputEvent = inputBefore(link, { inputType });
+
+        const selection = document.getSelection() as Selection;
+        expect([keyEvent.defaultPrevented, inputEvent.defaultPrevented]).toEqual([false, false]);
+        expect([selection.focusNode, selection.focusOffset]).toEqual([link.firstChild, edge]);
+      }
+    );
 
     it("leaves Backspace inside the value to the browser", () => {
       caretAt(23);

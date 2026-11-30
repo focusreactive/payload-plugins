@@ -360,6 +360,15 @@ const changedByDeletion = (
   return reachOfTheBrowser(edit, direction, granularity) ?? selected;
 };
 
+const movesCaretIntoTheValue = (edit: EditedText): boolean => {
+  const caret = selectedRangeOf(edit);
+  const text = textRangeOf(edit);
+  if (!caret?.collapsed || !text || isInside(text, caret)) return false;
+  const edge = clampedTo(text, caret);
+  edit.editedElement.ownerDocument.getSelection()?.collapse(edge.startContainer, edge.startOffset);
+  return true;
+};
+
 const keepDeletionInTheText = (
   edit: EditedText,
   direction: Direction,
@@ -367,8 +376,14 @@ const keepDeletionInTheText = (
   target?: AbstractRange
 ): void => {
   if (!event.cancelable || event.isComposing) return;
+  const isTargetLeftBehind = movesCaretIntoTheValue(edit);
   const text = textRangeOf(edit);
-  const changed = changedByDeletion(edit, direction, event, target);
+  const changed = changedByDeletion(
+    edit,
+    direction,
+    event,
+    isTargetLeftBehind ? undefined : target
+  );
   if (!text || !changed) return;
   if (changed.collapsed) {
     if (isCaretAtTheEdge(edit, direction)) event.preventDefault();
