@@ -10,6 +10,11 @@ import {
 const RICH_TEXT_EDITOR_SELECTOR = '[data-lexical-editor="true"]';
 const FOCUS_SELECTOR = `${RICH_TEXT_EDITOR_SELECTOR}, input:not([type="hidden"]), textarea`;
 const RICH_TEXT_FIELD_SELECTOR = ".rich-text-lexical";
+const REACHABLE_CONTROL_SELECTORS = [
+  'button:not([tabindex^="-"])',
+  'a[href]:not([tabindex^="-"])',
+  '[tabindex]:not([tabindex^="-"])',
+];
 
 const FIELD_WRAPPER_SELECTOR = ".field-type";
 const BLOCK_NAME_INPUT_SELECTOR = ".section-title__input";
@@ -288,6 +293,21 @@ const focusableOf = async (fieldEl: HTMLElement, walk: Walk): Promise<HTMLElemen
   return editorOf();
 };
 
+const isReachable = (el: HTMLElement): boolean =>
+  !el.matches(":disabled") &&
+  el.closest("[hidden], [inert]") === null &&
+  (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true }));
+
+const reachableControlOf = (fieldEl: HTMLElement): HTMLElement | null => {
+  if (fieldEl.matches(RICH_TEXT_FIELD_SELECTOR)) return null;
+  for (const selector of REACHABLE_CONTROL_SELECTORS) {
+    const controls = Array.from(fieldEl.querySelectorAll<HTMLElement>(selector));
+    const reachable = controls.find(isReachable);
+    if (reachable) return reachable;
+  }
+  return null;
+};
+
 const scrollSmoothlyIntoView = (el: HTMLElement): void => {
   if (typeof el.scrollIntoView === "function") {
     el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -305,7 +325,7 @@ const focusAndReveal = async (
   }
 
   const focusable = await focusableOf(fieldEl, walk);
-  if (takesFocus) focusable?.focus({ preventScroll: true });
+  if (takesFocus) (focusable ?? reachableControlOf(fieldEl))?.focus({ preventScroll: true });
   if (isOutOfView(fieldEl)) scrollSmoothlyIntoView(fieldEl);
 
   revealField(focusable ?? fieldEl);
