@@ -180,6 +180,8 @@ export type RealPayloadOptions = {
   userDepth?: number;
   collections?: CollectionConfig[];
   globals?: GlobalConfig[];
+  cors?: string[];
+  withoutLocales?: boolean;
 };
 
 const ignoreReadPage: ReadPage = () => undefined;
@@ -192,10 +194,12 @@ export async function startRealPayload({
   canReadMedia,
   canUpdate,
   collections = [],
+  cors,
   globals = [],
   onPageReadBeforeThePlugin = ignoreReadPage,
   plugin = {},
   userDepth,
+  withoutLocales = false,
 }: RealPayloadOptions): Promise<Payload> {
   const access = (canRead || canUpdate) && {
     ...(canRead && { read: canRead }),
@@ -254,6 +258,7 @@ export async function startRealPayload({
   };
   const config = await buildConfig({
     blocks: [quoteBlock],
+    ...(cors && { cors }),
     collections: [
       pages,
       {
@@ -278,7 +283,9 @@ export async function startRealPayload({
     db: sqliteAdapter({ client: { url: IN_MEMORY_DATABASE } }),
     editor: lexicalEditor(),
     globals: [{ ...settings, access }, notice, ...globals],
-    localization: { defaultLocale: "en", fallback: true, locales: ["en", "de"] },
+    ...(!withoutLocales && {
+      localization: { defaultLocale: "en", fallback: true, locales: ["en", "de"] },
+    }),
     plugins: [
       visualEditingPlugin({
         excludeFieldNames: EXCLUDED_FIELD_NAMES,

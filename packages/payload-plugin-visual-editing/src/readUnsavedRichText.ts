@@ -89,7 +89,7 @@ const readSignedInAsUser = async <Content>(
   const logFailure = (err: unknown) =>
     payload.logger.error({ err, msg: UNSAVED_READ_FAILURE_MESSAGE });
   const readOnce = () =>
-    nullOnFailure(() => readAsUser<Content>(payload, user, unsaved, options), logFailure);
+    nullOnFailure(() => readAsUser<Content>(user, unsaved, options), logFailure);
   return latestReadsOf(payload).read(readKeyOf(user, unsaved), readOnce, {
     signal: options.signal,
     staleAfterMs: options.timeLimitMs * RUNNING_READ_STALE_AFTER_TIME_LIMITS,

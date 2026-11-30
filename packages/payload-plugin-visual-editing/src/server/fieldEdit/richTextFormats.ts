@@ -3,7 +3,7 @@ import type { Payload } from "payload";
 import type { FieldStep } from "../../shared/fieldKey.js";
 import type { PlainObject } from "../../shared/plainObject.js";
 import type { VeRichTextFormats } from "../../shared/richText/formats.js";
-import type { DocumentToRead } from "../unsavedRichText/postedRequest.js";
+import type { StoredDocument } from "../storedDocument.js";
 
 import { isPlainObject } from "../../shared/plainObject.js";
 import {
@@ -45,14 +45,6 @@ const BLOCKS_FIELD_TYPE = "blocks";
 
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
-const fieldsOfEntity = (payload: Payload, document: DocumentToRead): unknown[] => {
-  const entity =
-    document.kind === "global"
-      ? payload.config.globals.find(({ slug }) => slug === document.slug)
-      : payload.collections[document.collection]?.config;
-  return listOf(entity?.flattenedFields);
-};
-
 const blockOf = (payload: Payload, field: PlainObject, blockType: string): unknown => {
   const blocks = [...listOf(field.blockReferences), ...listOf(field.blocks)].map((block) =>
     typeof block === "string" ? payload.blocks[block] : block
@@ -68,10 +60,10 @@ const fieldsOfRow = (payload: Payload, field: PlainObject, blockType: string | u
 
 const fieldAt = (
   payload: Payload,
-  document: DocumentToRead,
+  document: StoredDocument,
   steps: readonly FieldStep[]
 ): PlainObject | null => {
-  let fields = fieldsOfEntity(payload, document);
+  let fields = document.fields();
   let field: PlainObject | null = null;
   for (const step of steps) {
     if ("name" in step) {
@@ -120,7 +112,7 @@ const formatsOf = (features: Features): VeRichTextFormats => ({
 
 export const formatsOfField = (
   payload: Payload,
-  document: DocumentToRead,
+  document: StoredDocument,
   steps: readonly FieldStep[]
 ): VeRichTextFormats | null => {
   const field = fieldAt(payload, document, steps);
