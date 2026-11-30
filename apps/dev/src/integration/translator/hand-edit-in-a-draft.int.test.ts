@@ -27,7 +27,7 @@ const germanDraft = (id: string) =>
     draft: true,
   }) as Promise<Record<string, unknown>>;
 
-describe("a hand edit saved as a draft, then re-translated with skip_existing", () => {
+describe("a hand edit saved as a draft, then re-translated with the `stale` rule", () => {
   beforeAll(async () => {
     ctx = await bootTestPayload();
   });

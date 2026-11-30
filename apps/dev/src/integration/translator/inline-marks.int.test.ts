@@ -8,9 +8,8 @@ import type { TestPayload } from "./bootTestPayload";
  * document read back out of the database.
  *
  * The fake reverses mark order, which is what a language with different word order does and what
- * the marked format exists to survive. With the flag off the same reply cannot be produced at all —
- * each node is translated alone — so every assertion here fails, which is how these specs were
- * first run.
+ * the marked format exists to survive. Node-by-node translation cannot produce that reply, so
+ * every assertion here fails against it.
  */
 
 const text = (value: string, format = 0) => ({

@@ -23,8 +23,8 @@ export class SyncRunnerProvider implements TaskRunnerProvider {
 
 /**
  * Creates a synchronous task runner: translations run inline on enqueue, with no Payload Jobs
- * queue — for development, tests and single-process hosts, not serverless.
- * result as `translatorPlugin({ runner })`.
+ * queue — for development, tests and single-process hosts, not serverless. Pass the result as
+ * `translatorPlugin({ runner })`.
  *
  * The cancel and run-now routes are **not registered** with this runner, and the admin draws no
  * control for them: a translation is already over by the time the request that asked for it answers.

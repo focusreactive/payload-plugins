@@ -76,7 +76,7 @@ describe("createRequest", () => {
   });
 
   it("maps a 400 to rejected with the fields it got wrong", async () => {
-    const details = [{ code: "invalid_type", path: ["source_lng"], message: "Required" }];
+    const details = [{ code: "invalid_type", path: ["target_lng"], message: "Required" }];
 
     const failure = await failureOf(answering(json(400, { message: "Validation error", details })));
 

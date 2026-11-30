@@ -33,6 +33,8 @@ the single source of truth — code annotations link here by anchor instead of d
 - `planned` — agreed to deprecate, not yet annotated in code.
 - `removed` — gone from the code. The entry stays, because it is what tells an upgrading host
   what used to be there and what replaced it; the `Removed:` line says when.
+- `added` — new surface in this major, recorded so an upgrading host can find it.
+- `changed` — surface that keeps its name but changes its shape or behaviour in this major.
 
 ---
 
@@ -43,8 +45,10 @@ the single source of truth — code annotations link here by anchor instead of d
 - **What:** the `collection` field (Payload `relationship`) in the translate task `inputSchema`.
 - **Status:** removed
 - **Deprecated:** 2026-06-05 / PR #18 (shipped in 0.3.0)
-- **Removed:** 2026-11-17 / PR #TBD
-- **Replacement:** flat text reference — `collection_slug` + `collection_id`.
+- **Removed:** 2026-11-17 / PR #254
+- **Replacement:** flat text reference — `collection_slug` + `collection_id`. That reference itself
+  gave way to a pointer when the plugin began keeping its own run record: a job row now carries
+  only `handle` and `locales`.
 - ~~**What removal takes with it:** the flag is also the only way to turn the behaviour off, so an
   install that adopted it to guard against a misbehaving provider has no code-level guard after the
   next major — pinning the previous major is the only remaining step-back. Say so before an install
@@ -83,9 +87,9 @@ the single source of truth — code annotations link here by anchor instead of d
   input) rather than as the locale-walking workflow.
 - **Status:** removed
 - **Deprecated:** 2026-09-04 / PR #133
-- **Removed:** 2026-11-17 / PR #TBD
-- **Replacement:** one workflow job per document (`workflowSlug: 'translate_document_locales'`,
-  `target_lngs` list).
+- **Removed:** 2026-11-17 / PR #254
+- **Replacement:** one workflow job per document (`workflowSlug: 'translate_document_locales'`),
+  whose input is the run's `handle` and the `locales` it walks.
 - **Why:** a job per locale meant Payload ran a document's locales through `Promise.all`, and every
   write it makes is a whole-document version snapshot — so the second locale's snapshot dropped the
   first's work. See [locale workflow](./plans/2026-09-04-locale-workflow.task.md).
@@ -153,8 +157,10 @@ the single source of truth — code annotations link here by anchor instead of d
   `ModelRequest` object. Only a host that implements `TranslationProvider.translate` by hand has
   to change. `TranslationRequestOptions` is gone: its `document` half is on `TranslationRequest`;
   `inlineMarks` left with the experimental option.
-- **Note:** `docs/plans/2026-08-21-translation-mechanism-kernel-extraction.md` reshapes this port
-  anyway. Doing it before that lands would be the same work twice, which is why it waits.
+- ~~**Note:** `docs/plans/2026-08-21-translation-mechanism-kernel-extraction.md` reshapes this port
+  anyway. Doing it before that lands would be the same work twice, which is why it waits.~~
+- **Struck above, 2026-11-30:** the port was reshaped and this signature removed with it; nothing
+  waits.
 
 ### find-by-collection-document-ids-array
 
@@ -165,16 +171,18 @@ the single source of truth — code annotations link here by anchor instead of d
 - **Removed:** 2026-10-27 — with `findByCollection` itself; see
   [the-runner-only-accepts-work](#the-runner-only-accepts-work).
 - **Replacement:** nothing on the runner. The plugin answers about a collection from its own record.
-- **Remove in:** next major
+- ~~**Remove in:** next major~~
 - **Why:** a positional argument cannot grow. The second filter this method needed —
   `excludeCompleted`, which bounds the read on the enqueue path (#108) — had nowhere to go without
   either a third positional parameter or an object. The object also lets the type say which fields
   reach the database and which are matched in memory, a distinction that is invisible at the call
   site and was previously carried only by a comment.
-- **Migration:** the parameter is a union, so both forms compile and behave identically;
+- ~~**Migration:** the parameter is a union, so both forms compile and behave identically;
   `toTaskFilter` normalizes them at the top of each implementation. Removing the array form is a
-  one-line change to that helper plus the two runner signatures.
-- **Code refs:**
+  one-line change to that helper plus the two runner signatures.~~
+- **Struck above, 2026-11-30:** they describe the transition, which ended when the method itself
+  went; the code refs below are as of the removal.
+- **Code refs (at removal):**
   - `src/server/modules/task-runner/TaskRunner.interface.ts` (the union, `TaskFilter`, `toTaskFilter`)
   - `src/server/modules/task-runner/payload-jobs-runner/PayloadJobsTaskRunner.ts`
   - `src/server/modules/task-runner/sync-runner/SyncTaskRunner.ts`
@@ -185,8 +193,8 @@ the single source of truth — code annotations link here by anchor instead of d
 - **What:** the `cancel-by-collection` endpoint.
 - ~~**What:** `POST {basePath}/cancel-by-collection` endpoint.~~
 - **Status:** removed
-- **Deprecated:** 2026-06-05 / PR #TBD
-- **Removed:** 2026-11-17 / PR #TBD
+- **Deprecated:** 2026-06-05 / PR #18
+- **Removed:** 2026-11-17 / PR #254
 - **Replacement:** `DELETE {basePath}/cancel`, taking
   `{ collection_slug, collection_id, select_all? }` — the field names the enqueue route already
   uses. `select_all` is how a caller says "everything queued here" without listing what it cannot
@@ -408,7 +416,7 @@ the single source of truth — code annotations link here by anchor instead of d
   the flag, and survives it. A third-party `TranslationProvider` that never declares the capability
   therefore keeps translating node by node indefinitely — the mode this entry calls a defect — with
   no warning surface. Provider authors need telling, separately from this flag's own removal.
-- **Code refs:**
+- **Code refs (at removal):**
   - `src/core/translation-pipeline/translateContent.ts` (the one condition that now decides)
   - `src/core/translation-pipeline/stages/text-expander/RichContainerExpander.ts`
   - `docs/plans/2026-09-08-richtext-container-granularity-design.md` (D8, D8a)
@@ -417,24 +425,27 @@ the single source of truth — code annotations link here by anchor instead of d
 
 - **What:** `TaskRunner.enqueue` resolving with nothing.
 - **Status:** removed
-- **Deprecated:** 2026-10-07 / PR pending (issues #107, #110)
+- **Deprecated:** 2026-10-07 / PR #177 (issues #107, #110)
 - **Removed:** 2026-10-27 — `enqueue` now answers `EnqueueAssignment[]`, and the plugin writes a
   row of its own against each handle, so a runner that answered with nothing would leave work it
   accepted unrecorded.
 - **Replacement:** resolve with one assignment per requested locale — the shape `TaskRunnerProvider`
   infers for `enqueue`; an implementation returns it as an object literal and needs no import.
-- **Remove in:** next major
+- ~~**Remove in:** next major~~
 - **Why:** the handle is what every later message about the work is keyed by — `onCompleted`,
   `onFailed`, `onCancelled`, the enqueue answer and the cancel route all name it. A runner that
   answers with nothing leaves its host unable to connect any of them to the request it made.
-- **Why the return type widened instead of changing:** `enqueue` is implemented outside this
+- ~~**Why the return type widened instead of changing:** `enqueue` is implemented outside this
   package. Narrowing it to `EnqueueAssignment[]` would break every third-party runner on upgrade,
   and a pair of overloads cannot express the transition — an implementation must satisfy every
-  overload, so the old shape would stop compiling just the same.
-- **What a `void` runner loses today:** nothing throws and nothing is logged. The enqueue response
+  overload, so the old shape would stop compiling just the same.~~
+- ~~**What a `void` runner loses today:** nothing throws and nothing is logged. The enqueue response
   reports no handles, and the lifecycle callbacks arrive without one. Both degrade silently and on
-  purpose: the alternative is a warning on a path the host cannot fix from where it sees it.
-- **Code refs:**
+  purpose: the alternative is a warning on a path the host cannot fix from where it sees it.~~
+- **Struck above, 2026-11-30:** they describe the transition. `enqueue` now answers
+  `Promise<EnqueueAssignment[]>` only, so a runner resolving with nothing does not compile; the code
+  refs below are as of the deprecation.
+- **Code refs (at deprecation):**
   - `src/server/modules/task-runner/TaskRunner.interface.ts` (the widened return)
   - `src/server/modules/task-runner/__tests__/TaskRunner.conformance.types.ts` (a `void` runner
     still compiles; narrowing the contract fails the build)
@@ -444,7 +455,7 @@ the single source of truth — code annotations link here by anchor instead of d
 
 - **What:** `lifecycle.onFailed` firing once per execution attempt.
 - **Status:** removed (behaviour change, not an annotated symbol)
-- **Changed:** 2026-10-07 / PR pending (issue #110)
+- **Changed:** 2026-10-07 / PR #177 (issue #110)
 - **Replacement:** `onFailed` fires once per target locale, and only when that locale will not be
   translated. A runner that retries decides when that is and says so itself, by reporting the
   `failed` event of `TaskRunnerContext.report`.
@@ -486,10 +497,9 @@ the single source of truth — code annotations link here by anchor instead of d
   hearing about the abandoned ones. Add `onAbandoned` wherever `onFailed` was used to mean "this
   locale will not be translated".
 - **What else changed with it:** the run record stores `outcome: "abandoned"` with no error, the
-  status route answers `abandoned`, and the admin's per-locale list shows such a row as
-  "Not attempted" — with its Retry action, which is what a person looking at one wants. The
-  collection-wide progress counts do **not** yet carry it; they still report only queued, running
-  and recently failed work.
+  status route answers `abandoned`, and the admin shows such a locale as `Not started — fr failed
+  first`, with its Retry action, which is what a person looking at one wants. The list's
+  per-locale marks count it with the failures.
 - **Code refs:**
   - `src/server/modules/task-runner/payload-jobs-runner/PayloadJobsRunnerProvider.ts` (which ending each owed locale gets)
   - `src/server/modules/task-runner/types.ts` (`TaskEvent`, `TaskStatus`)
@@ -525,7 +535,7 @@ the single source of truth — code annotations link here by anchor instead of d
 
 ## 2026-10-22 — `skip_existing` refreshes on drift, whoever wrote the target
 
-**Status:** live · **Removal target:** next major (this one)
+**Status:** removed — the strategy itself left the next day, see `the-strategy-leaves-the-run`
 
 A run used to record `null` against every leaf it saw and did not send, and both readers took that
 as *claim nothing*. The leaf then never read as out of date and `skip_existing` never selected it
@@ -541,7 +551,7 @@ copy — the `skip_existing` strategy fills only empty target fields", and a hos
 relying on a guarantee the plugin no longer makes. Same precedent as `on-failed-per-attempt`.
 
 **What to do instead.** `withFieldTranslation(field, { exclude: true })` keeps a field out of every
-run. Per-document, per-field control arrives with the field picker (#48).
+run. Per document, the field picker in the document panel chooses the fields of one run (#48).
 
 **Stored receipts** written before this date are read leaf by leaf as before; a `null` in one is
 taken as *revisit this leaf*, and the first run that translates that leaf records a hash in its
@@ -645,7 +655,7 @@ keeps flagging until the source has text again.
   `payload-jobs-runner/legacy/` — a row carrying this shape is adopted on first encounter and is a
   pointer from that moment on.~~
 - **Changed:** 2026-10-23 / #208
-- **Removed:** 2026-11-17 / PR #TBD — the shim lived inside the adoption folder and went with it.
+- **Removed:** 2026-11-17 / PR #254 — the shim lived inside the adoption folder and went with it.
 - **Replacement:** `targets: [{ lng, filters }]`.
 - **What happens to such a row now:** nothing reads it. `pointerOf` finds no pointer, the workflow
   handler logs the row against its job id and skips it, and the job completes without translating
@@ -746,8 +756,13 @@ keeps flagging until the source has text again.
 
 ## 2026-10-25 — one permission decision point
 
-**Status:** live · **Removal target:** n/a — nothing is named for removal, but one name is newly
-**required**: `TaskRunner.assignmentsOf`, below.
+**Status:** changed · **Removal target:** n/a.
+
+**Superseded in part.** `TaskRunner.assignmentsOf`, required below, was removed on 2026-10-27 — see
+[the-runner-only-accepts-work](#the-runner-only-accepts-work); the plugin places a handle from its
+own run record. The routes and runner members are named as they stood on this date: `run` is now
+`POST {basePath}/run/:collection_slug/:collection_id`, `cancel-by-collection` is gone into
+`DELETE {basePath}/cancel`, and the runner's `cancel` is the optional `stop`.
 
 The plugin stopped deciding who has access. It now asks twice, and never answers itself: the host's
 `AccessGuard` is asked whether this **kind** of request is allowed at all, and Payload's own
@@ -881,7 +896,7 @@ walk, which crosses into the rich text and back out into each embedded block.
 consumer could name one.
 
 - **The pipeline context loses `fieldChunks` and `textChunks`** and carries `collected` and
-  `sentTargets` instead — what the walk found, and the subset the run asked for.
+  `sentAddresses` instead — what the walk found, and the address each target sent folds onto.
 - **`translateContent` requires `languages` and `hostLanguageId`.** `src/core` may not reach into
   `src/languages`, so the walk is handed in rather than imported. The server layer builds it.
 
@@ -898,6 +913,9 @@ below a crossing at that address.
   own prose being empty.
 
 ### the-admin-panel-and-the-run-measure-one-text
+
+Since 2026-11-12 `ProvenanceService` is two services, `ProvenanceRecorder` (built by `recorderIo`)
+and `DocumentStaleness` (built by `documentStalenessIo`); what follows holds for both.
 
 `ProvenanceService` is constructed with one bound measurement of a source document, and both the
 hash a run records and the hash the panel recomputes go through it. Without that, a document holding
@@ -989,18 +1007,16 @@ went with the old screens.
 
 ### admin-read-routes
 
-- **Status:** live (added)
+- **Status:** added
 - **What:** `GET {basePath}/document-state/:collection_slug/:collection_id` and
   `GET {basePath}/list-state/:collection_slug?ids=…` answer what the panels show.
 - **Access:** they are guarded by the existing actions — `document-status` for the document read,
   `collection-status` for the list read. No new `TranslatorAction` member; a guard that already
   answers those two needs no change.
-- **Not served yet by the real modules.** On this branch only the in-memory stub answers them. The
-  real read modules land before 1.0.0 is published.
 
 ### translation-status-column
 
-- **Status:** live (added)
+- **Status:** added
 - **What:** `translationStatusColumn()`, a new component for `components`, adds a "Translations"
   column to every managed collection's list, showing per locale whether it is translated, queued,
   translating or failed. It is a `ui` field named `translatorStatus`, so it stores nothing; a
@@ -1009,7 +1025,7 @@ went with the old screens.
 
 ### enqueue-splits-into-two-routes
 
-- **Status:** live (changed)
+- **Status:** changed
 - **What:** `POST {basePath}/enqueue` now takes exactly one document. A request naming several
   documents goes to the new `POST {basePath}/enqueue-list`, guarded by the new action
   `enqueue-list`.
@@ -1034,10 +1050,11 @@ went with the old screens.
 - **The list route takes rules only.** `{ kind: "rule", name }` is a question the server answers
   for each document, so it travels across a list; `{ kind: "leaves", addresses }` is an answer
   already computed for one document, and the list route refuses it.
+
 ### auto-translate-source-locale-removed
 
 - **Status:** removed
-- **Removed:** 2026-11-27 / PR pending
+- **Removed:** 2026-11-27 / PR #271
 - **What:** `sourceLocale` in `withAutoTranslate`, and the choice of source on the translation
   routes. Every translation is made from the project's original locale,
   `localization.defaultLocale`.
@@ -1054,13 +1071,14 @@ went with the old screens.
   3. The bulk panel no longer offers a source, and the field control no longer offers "choose
      another source locale".
 - **Migration:** remove `sourceLocale` from `withAutoTranslate`, and stop sending `source_lng` to
-  the enqueue routes. A project that translated from
-  another locale makes that locale `localization.defaultLocale`.
+  the enqueue routes. A project that translated from another locale makes that locale
+  `localization.defaultLocale`.
 - **Changing the default locale later:** the former original is not protected. Left in an
   auto-translate collection's `targets`, its text is replaced by machine translation on the next
   save of the new original. Remove it from `targets` first; the plugin warns at start when the
-  default locale itself is listed there, and refuses to start when it is the only target left. Translations made from a former original keep their
-  records, and the panel names the locale they were made from.
+  default locale itself is listed there, and refuses to start when it is the only target left.
+  Translations made from a former original keep their records, and the panel names the locale they
+  were made from.
 
 ## 2026-11-27 — the admin components are reached by name, not by pattern
 
