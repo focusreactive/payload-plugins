@@ -180,6 +180,8 @@ A global is read the same way, `payload.findGlobal({ slug: 'header', draft })`, 
 
 A global or another document that the site reads on its own and renders into the page, such as a header or a list of partners, gets markers only when the site reads it in the same preview as a draft read that asks for markers: with `draft` (and `context: { visualEditing: draft }` under `'explicit'`) in the Local API, or with the `x-visual-editing` header over REST or GraphQL. Read in another way, for example published, cached for every visitor or by a layout that does not know the preview is on, it shows no frames and cannot be edited from the page.
 
+The plugin marks only draft reads, also of a collection or global without `versions.drafts` (in the Local API, `context: { visualEditing: true }` marks any read). Read such a document with `draft: true` as well, `payload.findGlobal({ slug: 'footer', draft: true })` in the Local API or `?draft=true` over REST, and Payload answers it as it is stored, since it keeps no drafts. Its targets are framed, and a click or **Edit** opens the field in the admin, as for a document the editor may only read.
+
 ### 6. Wrap the frontend layout
 
 ```tsx
@@ -860,7 +862,7 @@ const response = await fetch(`${CMS_URL}/api/pages?where[slug][equals]=home&draf
 })
 ```
 
-A published read, a read without the header and an anonymous read get no markers. Leave the header out of production builds.
+A published read, a read without the header and an anonymous read get no markers. A read without `draft=true` is a published read, also of a collection or global without drafts: send `draft=true` for it too. Leave the header out of production builds.
 
 A build or a preview function has no browser session, so it signs in as a user of its own, best a service user that may read drafts and nothing else. Any way Payload authenticates a request works:
 
