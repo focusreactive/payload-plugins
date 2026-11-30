@@ -1,6 +1,6 @@
 import type { RichTextNodeMarker } from "../../shared/richText/nodeKey.js";
 import type { VeIdentity } from "../../shared/shared.js";
-import type { TemplateEdges } from "../../shared/shownValue.js";
+import type { EditEdges, TemplateEdges } from "../../shared/shownValue.js";
 
 import {
   DATA_VE_LOCALE_ATTR,
@@ -13,8 +13,7 @@ import { fromRichTextNodeMarker, richTextNodeKeyOf } from "../../shared/richText
 import { fromStegaPayload } from "../../shared/shared.js";
 import {
   comparableText,
-  edgesOutsideTheEditOf,
-  indentInsideTheEditOf,
+  edgesOfAnEditIn,
   leadingOfTheValueEditedIn,
   shownTextOf,
   templateEdgesOf,
@@ -48,15 +47,16 @@ export type FieldEdit = {
   isMadeByTheEdit(node: ChildNode): boolean;
 };
 
+export type BegunEdit = { element: HTMLElement; edges: EditEdges };
+
 export interface FieldTracker {
   subscribe(listener: FieldListener): () => void;
-  templateEdgesOf(match: FieldMatch): TemplateEdges;
   showText(node: Text, text: string): void;
   showTextInHolder(match: FieldMatch, text: string): boolean;
   splitFieldOf(holder: Element): FieldMatch | null;
   joinSplitText(holder: Element): FieldMatch | null;
   giveBackSplitText(holder: Element): void;
-  beginEdit(match: FieldMatch, edit: FieldEdit): HTMLElement | null;
+  beginEdit(match: FieldMatch, edit: FieldEdit): BegunEdit | null;
   endEdit(match: FieldMatch, text: string): void;
   isIdentifiedByThePage(element: Element): boolean;
   namesUploadOf(element: Element): boolean;
@@ -680,15 +680,15 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
       const isHeld = holder !== undefined && holders.get(holder)?.match === match;
       const editedElement = textNode.parentElement;
       if (!isHeld || !editedElement || texts.get(textNode)?.match !== match) return null;
-      const edges = templateEdgesOfText(textNode);
+      const edges = edgesOfAnEditIn(templateEdgesOfText(textNode), editedElement);
       edits.set(textNode, {
         ...edit,
-        ...edgesOutsideTheEditOf(edges, editedElement),
+        ...edges.outside,
         editedElement,
-        indentedBy: indentInsideTheEditOf(edges, editedElement),
+        indentedBy: edges.indentedBy,
         nextSibling: textNode.nextSibling,
       });
-      return editedElement;
+      return { edges, element: editedElement };
     },
     endEdit(match, text) {
       const { holder, textNode } = match;
@@ -719,7 +719,6 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
       holders.set(holder, { match, original: held.original });
       for (const listener of listeners) listener.onFields(holder, [match]);
     },
-    templateEdgesOf: ({ textNode }) => templateEdgesOfText(textNode),
     isIdentifiedByThePage,
     namesUploadOf: (element) => attrOriginals.get(element)?.get(DATA_VE_VALUE_ID_ATTR) === null,
     dispose() {

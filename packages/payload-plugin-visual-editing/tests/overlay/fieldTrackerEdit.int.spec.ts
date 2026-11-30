@@ -42,7 +42,7 @@ describe("a field the editor types into", () => {
       onSetAside: vi.fn(),
       onShownAgain,
       shownText: () => shown,
-    });
+    })?.element;
 
   beforeEach(() => {
     document.body.innerHTML = "";
@@ -181,7 +181,7 @@ describe("a field the editor types into", () => {
       onSetAside: vi.fn(),
       onShownAgain,
       shownText: () => shown,
-    });
+    })?.element;
     (label.firstChild as Text).data = "Changed";
     await flushMutations();
     tracker.endEdit(cta, "Changed");
@@ -320,7 +320,7 @@ describe("a field the editor types into", () => {
         onSetAside: vi.fn(),
         onShownAgain,
         shownText: () => shown,
-      });
+      })?.element;
       lineText.textNode.data = "OUR NEXT RELEASE";
       await flushMutations();
 
@@ -341,7 +341,7 @@ describe("a field the editor types into", () => {
         onSetAside: vi.fn(),
         onShownAgain,
         shownText: () => shown,
-      });
+      })?.element;
 
       expect(tagText.holder).toBe(tag);
       expect(editedElement).toBe(tag);

@@ -3,7 +3,13 @@ import { payloadOf, textAfterMarker, withoutMarker } from "./stegaText.js";
 
 export type TemplateEdges = { before: string; after: string };
 
-export const NO_EDGES: TemplateEdges = { after: "", before: "" };
+export type EditEdges = {
+  aroundTheValue: TemplateEdges;
+  outside: TemplateEdges;
+  indentedBy: string;
+};
+
+const NO_EDGES: TemplateEdges = { after: "", before: "" };
 
 const LEADING_WHITESPACE = /^\s*/u;
 
@@ -18,7 +24,7 @@ const trailingWhitespaceOf = (text: string): string => TRAILING_WHITESPACE.exec(
 export const leadingWhitespaceCountOf = (value: string): number =>
   leadingWhitespaceOf(value).length;
 
-export const leadingOfTheValueMarkedIn = (original: string): number =>
+const leadingOfTheValueMarkedIn = (original: string): number =>
   leadingWhitespaceOfPayload(payloadOf(original));
 
 export const templateEdgesOf = (
@@ -53,13 +59,10 @@ export const valueIn = (text: string, edges: TemplateEdges): string => {
 export const shownTextOf = (value: string, { after, before }: TemplateEdges): string =>
   `${before}${value}${after}`;
 
-export const edgesOutsideTheEditOf = (
-  edges: TemplateEdges,
-  editedElement: Element
-): TemplateEdges => (editedElement.childElementCount === 0 ? NO_EDGES : edges);
-
-export const indentInsideTheEditOf = (edges: TemplateEdges, editedElement: Element): string =>
-  editedElement.childElementCount === 0 ? edges.before : "";
+export const edgesOfAnEditIn = (aroundTheValue: TemplateEdges, editedElement: Element): EditEdges =>
+  editedElement.childElementCount === 0
+    ? { aroundTheValue, indentedBy: aroundTheValue.before, outside: NO_EDGES }
+    : { aroundTheValue, indentedBy: "", outside: aroundTheValue };
 
 export const leadingOfTheValueEditedIn = (text: string, indent: string): number =>
   leadingWhitespaceCountOf(text.startsWith(indent) ? text.slice(indent.length) : text);

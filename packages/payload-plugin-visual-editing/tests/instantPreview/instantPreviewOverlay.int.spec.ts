@@ -316,7 +316,6 @@ describe("instant preview in the overlay", () => {
         fieldListener = listener;
         return vi.fn();
       },
-      templateEdgesOf: vi.fn(() => ({ after: "", before: "" })),
     };
     const { stop } = createInstantPreview(tracker, () => ctx);
     postToAdmin.mockClear();

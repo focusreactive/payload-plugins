@@ -6,17 +6,16 @@ import { toStegaPayload } from "../../src/shared/shared";
 import {
   comparableText,
   edgesLeftIn,
-  edgesOutsideTheEditOf,
-  indentInsideTheEditOf,
+  edgesOfAnEditIn,
   leadingOfTheValueEditedIn,
-  leadingOfTheValueMarkedIn,
-  NO_EDGES,
   shownTextOf,
   templateEdgesOf,
   valueIn,
   valueShownIn,
 } from "../../src/shared/shownValue";
 import { withMarker, withoutMarker } from "../../src/shared/stegaText";
+
+const NO_EDGES = { after: "", before: "" };
 
 const title: VeIdentity = {
   collectionSlug: "pages",
@@ -44,7 +43,6 @@ describe("the shown value of a marked text", () => {
     const original = renderedIn("\n  ", marked("  Indented", 2), "");
     const shown = withoutMarker(original);
 
-    expect(leadingOfTheValueMarkedIn(original)).toBe(2);
     expect(templateEdgesOf(shown, original)).toEqual({ after: "", before: "\n  " });
     expect(valueShownIn(original)).toBe("  Indented");
   });
@@ -64,7 +62,7 @@ describe("the shown value of a marked text", () => {
 
   it("takes the trailing whitespace of an unmarked text as its trailing edge", () => {
     expect(templateEdgesOf("Plain  ", "Plain  ")).toEqual({ after: "  ", before: "" });
-    expect(leadingOfTheValueMarkedIn("Plain")).toBe(0);
+    expect(templateEdgesOf("  Plain", "  Plain")).toEqual({ after: "", before: "  " });
   });
 
   it("strips only the part of the edges an edit left of the text", () => {
@@ -88,10 +86,16 @@ describe("the shown value of a marked text", () => {
     const shared = document.createElement("p");
     shared.append("Text", document.createElement("span"));
 
-    expect(edgesOutsideTheEditOf(edges, alone)).toBe(NO_EDGES);
-    expect(indentInsideTheEditOf(edges, alone)).toBe("\n  ");
-    expect(edgesOutsideTheEditOf(edges, shared)).toBe(edges);
-    expect(indentInsideTheEditOf(edges, shared)).toBe("");
+    expect(edgesOfAnEditIn(edges, alone)).toEqual({
+      aroundTheValue: edges,
+      indentedBy: "\n  ",
+      outside: NO_EDGES,
+    });
+    expect(edgesOfAnEditIn(edges, shared)).toEqual({
+      aroundTheValue: edges,
+      indentedBy: "",
+      outside: edges,
+    });
   });
 
   it("counts the leading whitespace of an edited value after the indent of the template", () => {

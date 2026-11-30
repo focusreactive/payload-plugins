@@ -5,12 +5,7 @@ import type { Point } from "./caret.js";
 import type { FieldEdit } from "./editTransport.js";
 
 import { holdsLineBreak, oneLineOf } from "../../shared/fieldEdit.js";
-import {
-  edgesLeftIn,
-  edgesOutsideTheEditOf,
-  shownTextOf,
-  valueIn,
-} from "../../shared/shownValue.js";
+import { edgesLeftIn, shownTextOf, valueIn } from "../../shared/shownValue.js";
 import { caretOffsetIn, placeCaret, placeCaretAtPoint, textNodesIn } from "./caret.js";
 import { showEditingFrame } from "./editingFrame.js";
 
@@ -747,7 +742,7 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
       commit();
 
       const madeByTheEdit = new Set<ChildNode>();
-      const editedElement = tracker.beginEdit(match, {
+      const begun = tracker.beginEdit(match, {
         isMadeByTheEdit: (node) => madeByTheEdit.has(node),
         onSetAside: (nodes) => {
           for (const node of nodes) editing?.kept.add(node);
@@ -757,13 +752,18 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
         },
         shownText: () => editing?.text ?? "",
       });
-      if (!editedElement) return false;
+      if (!begun) return false;
 
+      const {
+        edges: {
+          aroundTheValue,
+          outside: { after, before },
+        },
+        element: editedElement,
+      } = begun;
       const doc = editedElement.ownerDocument;
       const isPlainTextOnly = takesPlainTextOnly(doc);
       const kept = keptBeside(editedElement, match.textNode);
-      const aroundTheValue = tracker.templateEdgesOf(match);
-      const { after, before } = edgesOutsideTheEditOf(aroundTheValue, editedElement);
       const text = textOfEdit({ after, before, editedElement, kept });
       const valueOfTheEdit = sharesItsElement({ after, before, editedElement, kept })
         ? text
