@@ -51,7 +51,7 @@ const MULTILINE = 1;
 
 type Absent = typeof ABSENT;
 
-export type StegaPayload = [
+type IdentitySlots = [
   kind: number,
   collectionSlug: string,
   docId: string | Absent,
@@ -62,6 +62,10 @@ export type StegaPayload = [
   valueId?: string | Absent,
   leadingWhitespace?: number | Absent,
 ];
+
+export type StegaPayload = IdentitySlots | [...IdentitySlots, negatedValueLength: number];
+
+export type MarkedValue = { leadingWhitespace: number; length?: number };
 
 const segmentsOf = (path: string): string[] => path.split(FIELD_PATH_SEPARATOR);
 
@@ -82,18 +86,20 @@ const rowIdsOf = (path: string, key: string): string[] | null => {
   return keyOfRowIds(path, rowIds) === key ? rowIds : null;
 };
 
-const withoutAbsentTail = (payload: StegaPayload): StegaPayload => {
-  const last = payload.at(-1);
+const withoutAbsentTail = (slots: IdentitySlots): IdentitySlots => {
+  const last = slots.at(-1);
   return last === ABSENT || last === undefined
-    ? withoutAbsentTail(payload.slice(0, -1) as StegaPayload)
-    : payload;
+    ? withoutAbsentTail(slots.slice(0, -1) as IdentitySlots)
+    : slots;
 };
+
+const NO_MARKED_VALUE: MarkedValue = { leadingWhitespace: 0 };
 
 export const toStegaPayload = (
   { collectionSlug, docId, key, kind, locale, multiline, path, valueId }: VeIdentity,
-  leadingWhitespace = 0
-): StegaPayload =>
-  withoutAbsentTail([
+  { leadingWhitespace, length }: MarkedValue = NO_MARKED_VALUE
+): StegaPayload => {
+  const slots = withoutAbsentTail([
     DOC_KINDS.indexOf(kind),
     collectionSlug,
     docId ?? ABSENT,
@@ -104,11 +110,26 @@ export const toStegaPayload = (
     valueId ?? ABSENT,
     leadingWhitespace,
   ]);
+  return length !== undefined && length > 0 ? [...slots, -length] : slots;
+};
+
+const isNegatedValueLength = (slot: unknown): slot is number =>
+  typeof slot === "number" && Number.isInteger(slot) && slot < 0;
+
+const identitySlotsOf = (payload: readonly unknown[]): readonly unknown[] =>
+  isNegatedValueLength(payload.at(-1)) ? payload.slice(0, -1) : payload;
+
+export const valueLengthOfPayload = (payload: unknown): number | null => {
+  const last: unknown = Array.isArray(payload) ? payload.at(-1) : undefined;
+  return isNegatedValueLength(last) ? -last : null;
+};
 
 const LEADING_WHITESPACE_OF_PAYLOAD = 8;
 
 export const leadingWhitespaceOfPayload = (payload: unknown): number => {
-  const leading: unknown = Array.isArray(payload) ? payload[LEADING_WHITESPACE_OF_PAYLOAD] : 0;
+  const leading: unknown = Array.isArray(payload)
+    ? identitySlotsOf(payload)[LEADING_WHITESPACE_OF_PAYLOAD]
+    : 0;
   return typeof leading === "number" && Number.isInteger(leading) && leading > 0 ? leading : 0;
 };
 
@@ -140,7 +161,7 @@ const identityOfPayload = ([
 });
 
 export const fromStegaPayload = (payload: unknown): VeIdentity | null => {
-  const decoded = Array.isArray(payload) ? identityOfPayload(payload) : payload;
+  const decoded = Array.isArray(payload) ? identityOfPayload(identitySlotsOf(payload)) : payload;
   if (!isPlainObject(decoded) || typeof decoded.path !== "string" || !isVeDocument(decoded)) {
     return null;
   }

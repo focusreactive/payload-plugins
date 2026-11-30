@@ -25,7 +25,7 @@ const title: VeIdentity = {
 };
 
 const marked = (value: string, leading = 0): string =>
-  withMarker(value, toStegaPayload(title, leading));
+  withMarker(value, toStegaPayload(title, { leadingWhitespace: leading }));
 
 const renderedIn = (before: string, original: string, after: string): string =>
   `${before}${original}${after}`;

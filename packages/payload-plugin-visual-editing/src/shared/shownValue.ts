@@ -1,3 +1,5 @@
+import type { MarkedValue } from "./shared.js";
+
 import { leadingWhitespaceOfPayload } from "./shared.js";
 import { payloadOf, textAfterMarker, withoutMarker } from "./stegaText.js";
 
@@ -16,6 +18,10 @@ const LEADING_WHITESPACE = /^\s*/u;
 const TRAILING_WHITESPACE = /\s*$/u;
 
 const WHITESPACE_RUN = /\s+/gu;
+
+const CARRIAGE_RETURN = /\r\n?/gu;
+
+const LINE_FEED = "\n";
 
 const leadingWhitespaceOf = (text: string): string => LEADING_WHITESPACE.exec(text)?.[0] ?? "";
 
@@ -45,6 +51,14 @@ export const valueShownIn = (original: string): string => {
   const { after, before } = templateEdgesOf(shown, original);
   return shown.slice(before.length, shown.length - after.length);
 };
+
+const lengthAsTheBrowserParsesIt = (value: string): number =>
+  value.replaceAll(CARRIAGE_RETURN, LINE_FEED).length;
+
+export const markedValueOf = (value: string): MarkedValue => ({
+  leadingWhitespace: leadingWhitespaceCountOf(value),
+  length: lengthAsTheBrowserParsesIt(value),
+});
 
 export const edgesLeftIn = (text: string, { after, before }: TemplateEdges): TemplateEdges => ({
   after: trailingWhitespaceOf(text).slice(0, after.length),

@@ -10,7 +10,12 @@ import { defaultExcludeValues, isUrl } from "../../src/excludeValues";
 import { markRead } from "../../src/server/markRead";
 import { buildEditableSchema } from "../../src/shared/editableSchema/editableSchema";
 import { isPlainObject } from "../../src/shared/plainObject";
-import { leadingWhitespaceOfPayload, META_KEY, toStegaPayload } from "../../src/shared/shared";
+import {
+  leadingWhitespaceOfPayload,
+  META_KEY,
+  toStegaPayload,
+  valueLengthOfPayload,
+} from "../../src/shared/shared";
 import { withMarker, withoutMarker } from "../../src/shared/stegaText";
 
 import { paragraphsOf } from "../support/editorState";
@@ -78,9 +83,25 @@ describe("a marked read", () => {
     expect(leadingWhitespaceOfPayload(vercelStegaDecode(page.title))).toBe(2);
     expect(leadingWhitespaceOfPayload(vercelStegaDecode(page.subtitle))).toBe(0);
     expect(vercelStegaDecode(page.subtitle)).toEqual(
-      toStegaPayload({ ...inPage, path: "subtitle" })
+      toStegaPayload({ ...inPage, path: "subtitle" }, { leadingWhitespace: 0, length: 5 })
     );
     expect(withoutMarker(page.title)).toBe("  Read more ");
+  });
+
+  it("says how long each text is as the browser reads it, so the page tells a part of it from the whole", () => {
+    const page = markPage({
+      description: "Two\r\nlines\rand more",
+      subtitle: "Every campaign on *one calendar*.",
+      title: "  Read more ",
+    });
+
+    expect(valueLengthOfPayload(vercelStegaDecode(page.subtitle))).toBe(
+      "Every campaign on *one calendar*.".length
+    );
+    expect(valueLengthOfPayload(vercelStegaDecode(page.title))).toBe("  Read more ".length);
+    expect(valueLengthOfPayload(vercelStegaDecode(page.description))).toBe(
+      "Two\nlines\nand more".length
+    );
   });
 
   it("leaves blank text without a marker", () => {
