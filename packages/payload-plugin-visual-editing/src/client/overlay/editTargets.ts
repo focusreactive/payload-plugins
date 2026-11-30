@@ -10,7 +10,7 @@ import { DATA_VE_LAYER_ATTR, LABEL_CLASS } from "./constants.js";
 import { isDrawnText } from "./drawnText.js";
 import { createEditBadge } from "./editBadge.js";
 import { boxOfTarget, createFrameLayer } from "./frameLayer.js";
-import { shownRectsOfTexts } from "./targetArea.js";
+import { rectOf, shownRectsOfTexts } from "./targetArea.js";
 import { createHoverController } from "./hoverController.js";
 import { groupNodesByPath, readMarkerFromAttrs } from "./markerExtractor.js";
 import { createTargetRegistry } from "./targetRegistry.js";
@@ -61,19 +61,43 @@ const holdsContent = (element: Element): boolean =>
 const mediaOf = (control: Element): Element[] =>
   control.matches(MEDIA) ? [control] : Array.from(control.querySelectorAll(MEDIA));
 
-const drawsTextAt = (control: Element, point: Point): boolean => {
+type TextRectsOf = (element: Element) => readonly DOMRect[];
+
+const drawnTextRectsOf: TextRectsOf = (control) => {
   const doc = control.ownerDocument;
   const texts = doc.createTreeWalker(control, NodeFilter.SHOW_TEXT);
   const range = doc.createRange();
-  if (typeof range.getClientRects !== "function") return false;
+  if (typeof range.getClientRects !== "function") return [];
+  const rects: DOMRect[] = [];
   while (texts.nextNode()) {
     const text = texts.currentNode as Text;
     if (!isDrawnText(text, control, control)) continue;
     range.selectNodeContents(text);
-    if ([...range.getClientRects()].some((rect) => holds(rect, point))) return true;
+    rects.push(...range.getClientRects());
   }
-  return false;
+  return rects;
 };
+
+const textRectsOncePerFrame = (): TextRectsOf => {
+  let measured = new WeakMap<Element, readonly DOMRect[]>();
+  let frameRequest = 0;
+  return (element) => {
+    const known = measured.get(element);
+    if (known) return known;
+    const rects = drawnTextRectsOf(element);
+    measured.set(element, rects);
+    if (frameRequest === 0) {
+      frameRequest = requestAnimationFrame(() => {
+        measured = new WeakMap();
+        frameRequest = 0;
+      });
+    }
+    return rects;
+  };
+};
+
+const drawsTextAt = (control: Element, point: Point, textRectsOf: TextRectsOf): boolean =>
+  textRectsOf(control).some((rect) => holds(rect, point));
 
 const NONE: ReadonlySet<string> = new Set(["", "none", "normal"]);
 
@@ -129,10 +153,10 @@ const paintsItself = (control: Element): boolean => {
   );
 };
 
-const drawsAt = (control: Element, point: Point): boolean =>
+const drawsAt = (control: Element, point: Point, textRectsOf: TextRectsOf): boolean =>
   (paintsItself(control) && holds(control.getBoundingClientRect(), point)) ||
   mediaOf(control).some((media) => holds(media.getBoundingClientRect(), point)) ||
-  drawsTextAt(control, point);
+  drawsTextAt(control, point, textRectsOf);
 
 const IMAGE_OF_ITS_OWN = /url\(/u;
 
@@ -144,13 +168,55 @@ const paintsAnImageOfItsOwn = (element: Element): boolean => {
 const measuresText = (element: Element): boolean =>
   typeof element.ownerDocument.createRange().getClientRects === "function";
 
-const drawsContentAt = (element: Element, point: Point): boolean =>
+const PINNED: ReadonlySet<string> = new Set(["fixed", "sticky"]);
+
+const EDGE_TOLERANCE_PX = 1;
+
+const isPinned = (element: Element): boolean => {
+  const view = element.ownerDocument.defaultView;
+  if (!view) return false;
+  for (let at: Element | null = element; at; at = at.parentElement) {
+    if (PINNED.has(view.getComputedStyle(at).position)) return true;
+  }
+  return false;
+};
+
+const liesWithin = (inner: DOMRect, outer: DOMRect): boolean =>
+  inner.left >= outer.left - EDGE_TOLERANCE_PX &&
+  inner.top >= outer.top - EDGE_TOLERANCE_PX &&
+  inner.right <= outer.right + EDGE_TOLERANCE_PX &&
+  inner.bottom <= outer.bottom + EDGE_TOLERANCE_PX;
+
+const coversWithAColourAt = (layer: Element, point: Point, target: HTMLElement): boolean => {
+  const view = layer.ownerDocument.defaultView;
+  if (!view || !isVisibleColor(view.getComputedStyle(layer).backgroundColor)) return false;
+  const box = layer.getBoundingClientRect();
+  if (!holds(box, point)) return false;
+  return isPinned(layer) || !liesWithin(box, rectOf(target));
+};
+
+const drawsContentAt = (element: Element, point: Point, textRectsOf: TextRectsOf): boolean =>
   (paintsAnImageOfItsOwn(element) && holds(element.getBoundingClientRect(), point)) ||
   mediaOf(element).some((media) => holds(media.getBoundingClientRect(), point)) ||
-  (measuresText(element) ? drawsTextAt(element, point) : holdsContent(element));
+  (measuresText(element) ? drawsTextAt(element, point, textRectsOf) : holdsContent(element));
 
-const isPassedThrough = (element: Element, target: HTMLElement, point: Point): boolean =>
-  element.contains(target) || !drawsContentAt(element, point);
+const layersAbove = (element: Element, target: HTMLElement): Element[] => {
+  const layers: Element[] = [];
+  for (let at: Element | null = element; at && !at.contains(target); at = at.parentElement) {
+    layers.push(at);
+  }
+  return layers;
+};
+
+const isPassedThrough = (
+  element: Element,
+  target: HTMLElement,
+  point: Point,
+  textRectsOf: TextRectsOf
+): boolean =>
+  element.contains(target) ||
+  (!drawsContentAt(element, point, textRectsOf) &&
+    !layersAbove(element, target).some((layer) => coversWithAColourAt(layer, point, target)));
 
 const TEXT_HIT_MARGIN_PX = 4;
 
@@ -222,10 +288,12 @@ export function createEditTargets(
   const frames = getCtx().mode === "always" ? createFrameLayer(main, isShownInThisFrame) : null;
   const wrapperTargets = new Set<HTMLElement>();
 
+  const textRectsOf = textRectsOncePerFrame();
+
   const targetBeneath = (element: Element, point: Point): HTMLElement | null => {
     if (element.closest(INTERACTIVE)) return null;
     const target = targetsAtPoint.innermostAt(point);
-    return target && isPassedThrough(element, target, point) ? target : null;
+    return target && isPassedThrough(element, target, point, textRectsOf) ? target : null;
   };
 
   const hoveredTarget = (element: Element, point: Point): HTMLElement | null => {
@@ -233,7 +301,7 @@ export function createEditTargets(
     if (ancestor) return pointedTarget(ancestor, point);
     const control = element.closest(INTERACTIVE);
     if (!control) return targetBeneath(element, point);
-    return drawsAt(control, point) ? null : targetsAtPoint.innermostAt(point);
+    return drawsAt(control, point, textRectsOf) ? null : targetsAtPoint.innermostAt(point);
   };
 
   const targetUnder = (event: MouseEvent): HTMLElement | null => {

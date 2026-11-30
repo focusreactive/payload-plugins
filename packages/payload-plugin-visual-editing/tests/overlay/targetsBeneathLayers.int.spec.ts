@@ -243,6 +243,68 @@ describe("a target beneath a layer that takes the pointer", () => {
     });
   });
 
+  describe("under a surface of the page with a colour of its own", () => {
+    let title: HTMLElement;
+
+    const surface = (backgroundColor: string, position = "static") => {
+      const layer = document.createElement("div");
+      layer.style.backgroundColor = backgroundColor;
+      layer.style.position = position;
+      main.append(layer);
+      return layer;
+    };
+
+    beforeEach(() => {
+      title = marked("h2", "section.title");
+      title.textContent = "Hidden under the header";
+      main.append(title);
+      drawnAt(title, new DOMRect(0, 0, 800, 60));
+      start();
+    });
+
+    it("leaves the padding of a sticky header the text scrolled under to the page", () => {
+      const header = surface("rgb(255, 255, 255)", "sticky");
+      drawnAt(header, new DOMRect(0, 0, 1200, 80));
+
+      pointerMovesOver(header);
+      const event = click(header, AT);
+
+      expect(isBadgeShown()).toBe(false);
+      expect(open).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it("leaves the inner container of a header whose colour is on the header to the page", () => {
+      const header = surface("rgb(255, 255, 255)", "sticky");
+      const inner = document.createElement("div");
+      header.append(inner);
+      drawnAt(header, new DOMRect(0, 0, 1200, 80));
+      drawnAt(inner, new DOMRect(0, 0, 1200, 80));
+
+      pointerMovesOver(inner);
+
+      expect(isBadgeShown()).toBe(false);
+    });
+
+    it("leaves a backdrop that dims the page under a dialog to the page", () => {
+      const backdrop = surface("rgba(0, 0, 0, 0.5)", "fixed");
+      drawnAt(backdrop, new DOMRect(0, 0, 1200, 900));
+
+      pointerMovesOver(backdrop);
+
+      expect(isBadgeShown()).toBe(false);
+    });
+
+    it("finds the target beneath a tint that sits within the box of the target", () => {
+      const tint = surface("rgba(0, 0, 0, 0.4)");
+      drawnAt(tint, new DOMRect(0, 0, 800, 60));
+
+      pointerMovesOver(tint);
+
+      expect(badgeIsFor()).toBe("section.title");
+    });
+  });
+
   describe("under a layer drawn over an image", () => {
     beforeEach(() => {
       const figure = document.createElement("figure");
