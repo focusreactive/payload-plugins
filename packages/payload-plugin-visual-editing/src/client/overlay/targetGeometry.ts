@@ -1,6 +1,13 @@
 import { DATA_VE_PATH_ATTR } from "../../shared/protocol.js";
 import { DATA_VE_LAYER_ATTR, DATA_VE_TARGET_ATTR } from "./constants.js";
 import { hidesItsContent, hidesItsText, isAtMostAPixel, isSqueezedToAPixel } from "./drawnText.js";
+import {
+  PSEUDO_ELEMENTS,
+  isVisibleColor,
+  paints,
+  paintsAnImageOfItsOwn,
+  pseudoElementPaints,
+} from "./paint.js";
 
 export const DATA_VE_COVER_ATTR = "data-ve-cover";
 
@@ -56,6 +63,9 @@ export const isWithin = (rect: DOMRect, box: DOMRect): boolean =>
   rect.right <= box.right &&
   rect.top >= box.top &&
   rect.bottom <= box.bottom;
+
+export const grownBy = (margin: number, { height, left, top, width }: DOMRect): DOMRect =>
+  new DOMRect(left - margin, top - margin, width + margin * 2, height + margin * 2);
 
 export const hasArea = ({ height, width }: DOMRect): boolean => width > 0 && height > 0;
 
@@ -134,11 +144,11 @@ const hasLettersTooSmall = (textNode: Text, measure: Measure): boolean => {
   return rects !== null && rects.length > 0 && rects.every(isAtMostAPixel);
 };
 
-export const isDrawnText = (
+const isDrawnText = (
   textNode: Text,
   target: Element,
   boundary: Element,
-  measure: Measure = liveMeasure
+  measure: Measure
 ): boolean => {
   const parent = textNode.parentElement;
   const styleOf = (element: Element) => measure.styleOf(element) as CSSStyleDeclaration;
@@ -238,7 +248,7 @@ const PROBE_INSET_PX = 12;
 
 const MAX_PROBES = 4;
 
-const isOfTheOverlay = (element: Element): boolean =>
+export const isOfTheOverlay = (element: Element): boolean =>
   element.closest(`[${DATA_VE_LAYER_ATTR}]`) !== null;
 
 const pinnedAncestorOf = (element: Element, measure: Measure): Element | null => {
@@ -267,6 +277,109 @@ const pinnedCoversOver = (target: HTMLElement, rect: DOMRect, measure: Measure):
   }
   return covers;
 };
+
+const isPinned = (element: Element, measure: Measure): boolean =>
+  pinnedAncestorOf(element, measure) !== null;
+
+const MEDIA = "audio, canvas, iframe, img, object, picture, svg, video";
+
+const holdsContent = (element: Element): boolean =>
+  (element.textContent ?? "").trim() !== "" ||
+  element.matches(MEDIA) ||
+  element.querySelector(MEDIA) !== null;
+
+const mediaOf = (control: Element): Element[] =>
+  control.matches(MEDIA) ? [control] : Array.from(control.querySelectorAll(MEDIA));
+
+const drawnTextRectsOf = (control: Element, measure: Measure): readonly DOMRect[] => {
+  const doc = control.ownerDocument;
+  const texts = doc.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+  if (!measure.measuresText(doc)) return [];
+  const rects: DOMRect[] = [];
+  while (texts.nextNode()) {
+    const text = texts.currentNode as Text;
+    if (!isDrawnText(text, control, control, measure)) continue;
+    rects.push(...(measure.rectsOf(text) ?? []));
+  }
+  return rects;
+};
+
+type TextRectsOf = (element: Element) => readonly DOMRect[];
+
+type Measuring = { measure: Measure; textRectsOf: TextRectsOf };
+
+const drawsTextAt = (control: Element, point: Point, textRectsOf: TextRectsOf): boolean =>
+  textRectsOf(control).some((rect) => holds(rect, point));
+
+const paintsItself = (control: Element, measure: Measure): boolean => {
+  const style = measure.styleOf(control);
+  if (!style) return false;
+  return (
+    paints(style) ||
+    PSEUDO_ELEMENTS.some((pseudo) =>
+      pseudoElementPaints(measure.styleOf(control, pseudo) as CSSStyleDeclaration)
+    )
+  );
+};
+
+const drawsAt = (control: Element, point: Point, { measure, textRectsOf }: Measuring): boolean =>
+  (paintsItself(control, measure) && holds(measure.boxOf(control), point)) ||
+  mediaOf(control).some((media) => holds(measure.boxOf(media), point)) ||
+  drawsTextAt(control, point, textRectsOf);
+
+const showsAnImageOfItsOwn = (element: Element, measure: Measure): boolean => {
+  const style = measure.styleOf(element);
+  return style !== null && paintsAnImageOfItsOwn(style);
+};
+
+const EDGE_TOLERANCE_PX = 1;
+
+const liesWithin = (inner: DOMRect, outer: DOMRect): boolean =>
+  isWithin(inner, grownBy(EDGE_TOLERANCE_PX, outer));
+
+const coversWithAColourAt = (
+  layer: Element,
+  point: Point,
+  target: HTMLElement,
+  measure: Measure
+): boolean => {
+  const style = measure.styleOf(layer);
+  if (!style || !isVisibleColor(style.backgroundColor)) return false;
+  const box = measure.boxOf(layer);
+  if (!holds(box, point)) return false;
+  return isPinned(layer, measure) || !liesWithin(box, rectOf(target, measure));
+};
+
+const drawsContentAt = (
+  element: Element,
+  point: Point,
+  { measure, textRectsOf }: Measuring
+): boolean =>
+  (showsAnImageOfItsOwn(element, measure) && holds(measure.boxOf(element), point)) ||
+  mediaOf(element).some((media) => holds(measure.boxOf(media), point)) ||
+  (measure.measuresText(element.ownerDocument)
+    ? drawsTextAt(element, point, textRectsOf)
+    : holdsContent(element));
+
+const layersAbove = (element: Element, target: HTMLElement): Element[] => {
+  const layers: Element[] = [];
+  for (let at: Element | null = element; at && !at.contains(target); at = at.parentElement) {
+    layers.push(at);
+  }
+  return layers;
+};
+
+const isPassedThrough = (
+  element: Element,
+  target: HTMLElement,
+  point: Point,
+  measuring: Measuring
+): boolean =>
+  element.contains(target) ||
+  (!drawsContentAt(element, point, measuring) &&
+    !layersAbove(element, target).some((layer) =>
+      coversWithAColourAt(layer, point, target, measuring.measure)
+    ));
 
 const POSITIONED: ReadonlySet<string> = new Set(["absolute", "fixed", "relative", "sticky"]);
 
@@ -360,6 +473,9 @@ export interface TargetGeometry {
   coversOutside(target: HTMLElement): DOMRect[];
   coversOver(target: HTMLElement): DOMRect[];
   topmostAt(hits: readonly HTMLElement[], point: Point): HTMLElement | null;
+  isDrawnText(text: Text, target: Element, boundary: Element): boolean;
+  drawsAt(control: Element, point: Point): boolean;
+  isPassedThrough(element: Element, target: HTMLElement, point: Point): boolean;
 }
 
 export const measureTargets = (
@@ -369,6 +485,7 @@ export const measureTargets = (
   const boxes = new Map<HTMLElement, DOMRect>();
   const clips = new Map<Element, DOMRect | null>();
   const coversOfDocuments = new Map<Document, ReadonlyMap<Element, DOMRect>>();
+  const drawnTextRects = new Map<Element, readonly DOMRect[]>();
 
   const boxOf = (target: HTMLElement): DOMRect => {
     const known = boxes.get(target);
@@ -410,6 +527,15 @@ export const measureTargets = (
     return found;
   };
 
+  const textRectsOf = (element: Element): readonly DOMRect[] => {
+    const known = drawnTextRects.get(element);
+    if (known) return known;
+    const rects = drawnTextRectsOf(element, measure);
+    drawnTextRects.set(element, rects);
+    return rects;
+  };
+  const measuring: Measuring = { measure, textRectsOf };
+
   const coversOutside = (target: HTMLElement): DOMRect[] =>
     [...coversIn(target.ownerDocument)]
       .filter(([cover]) => isOutside(target)(cover))
@@ -418,6 +544,9 @@ export const measureTargets = (
   return {
     boxOf,
     coversOutside,
+    drawsAt: (control, point) => drawsAt(control, point, measuring),
+    isDrawnText: (text, target, boundary) => isDrawnText(text, target, boundary, measure),
+    isPassedThrough: (element, target, point) => isPassedThrough(element, target, point, measuring),
     coversOver: (target) => [
       ...coversOutside(target),
       ...pinnedCoversOver(target, boxOf(target), measure),
@@ -437,4 +566,27 @@ export const measureTargets = (
     topmostAt: (hits, point) => topmostOf(hits, point, measure),
     visibleAreaOf,
   };
+};
+
+export type GeometryOfAFrame = (() => TargetGeometry) & { dispose(): void };
+
+export const geometryOncePerFrame = (measureNow: () => TargetGeometry): GeometryOfAFrame => {
+  let geometry: TargetGeometry | null = null;
+  let frameRequest = 0;
+  const forget = () => {
+    geometry = null;
+    frameRequest = 0;
+  };
+  const geometryOfThisFrame = () => {
+    if (geometry) return geometry;
+    geometry = measureNow();
+    frameRequest = requestAnimationFrame(forget);
+    return geometry;
+  };
+  return Object.assign(geometryOfThisFrame, {
+    dispose() {
+      if (frameRequest !== 0) cancelAnimationFrame(frameRequest);
+      forget();
+    },
+  });
 };
