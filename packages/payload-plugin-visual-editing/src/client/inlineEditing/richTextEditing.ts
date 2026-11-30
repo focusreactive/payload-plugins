@@ -28,12 +28,11 @@ import { documentAddressOf, editedFieldAddressOf } from "../../shared/veDocument
 import { readMarkerFromAttrs } from "../overlay/markerExtractor.js";
 import { opensInTheAdmin } from "../visualEditingField.js";
 import { RICH_TEXT_STATE_TIME_LIMIT_MS } from "./adminEditChannel.js";
-import { textPositionAtPoint } from "./caret.js";
 import { isPageField } from "./pageFields.js";
 import { editorOf } from "./richTextEditor.js";
 import {
   contentOf,
-  editableTextsIn,
+  readPositionAtPoint,
   hide,
   readOnlyCopyOf,
   showAsStarting,
@@ -294,7 +293,7 @@ export function createRichTextEditing({
   const cancel = () => end(false);
 
   const caretAt = (shown: HTMLElement, point: Point): TextPosition | null =>
-    textPositionAtPoint(shown.ownerDocument, editableTextsIn(shown, richTextLeaves), point);
+    readPositionAtPoint(shown, richTextLeaves, point);
 
   const startSession = (
     twin: HTMLElement,

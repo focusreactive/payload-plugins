@@ -1,8 +1,11 @@
 import type { VeEditorState } from "../../shared/protocol.js";
 
+import type { LengthOf, Point, TextPosition } from "./caret.js";
+
 import { isEditableNode } from "../../shared/richText/editableNodes.js";
 import { childrenOf, rootOf } from "../../shared/richText/editorNodes.js";
 import { ACCENT_VAR, DEFAULT_ACCENT } from "../overlay/constants.js";
+import { textPositionAtPoint } from "./caret.js";
 import { DATA_VE_EDITING_ATTR } from "./textEditing.js";
 
 export const DATA_VE_EDITED_ATTR = "data-ve-edited";
@@ -194,6 +197,42 @@ export const editableTextsIn = (shown: HTMLElement, leaves: ReadonlySet<Text>): 
     (text) => text.parentElement?.closest(`[${DATA_VE_OPAQUE_ATTR}]`) === null && isReadText(text)
   );
 };
+
+const ENDS_WITH_WHITESPACE = /\s$/u;
+
+const blockOf = (text: Text): Element | null => {
+  for (let element = text.parentElement; element; element = element.parentElement) {
+    if (BLOCK_TAGS.has(element.tagName)) return element;
+  }
+  return text.parentElement;
+};
+
+const precedesOnlyTextHiddenFromReaders = (text: Text): boolean => {
+  const block = blockOf(text);
+  if (!block) return false;
+  const walker = text.ownerDocument.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  walker.currentNode = text;
+  let isHiddenTextAfter = false;
+  while (walker.nextNode()) {
+    const next = walker.currentNode as Text;
+    if (next.data.trim() === "") continue;
+    if (isReadText(next)) return false;
+    isHiddenTextAfter = true;
+  }
+  return isHiddenTextAfter;
+};
+
+const readLengthOf: LengthOf = (text) =>
+  ENDS_WITH_WHITESPACE.test(text.data) && precedesOnlyTextHiddenFromReaders(text)
+    ? text.data.trimEnd().length
+    : text.length;
+
+export const readPositionAtPoint = (
+  shown: HTMLElement,
+  leaves: ReadonlySet<Text>,
+  point: Point
+): TextPosition | null =>
+  textPositionAtPoint(shown.ownerDocument, editableTextsIn(shown, leaves), point, readLengthOf);
 
 export const readOnlyCopyOf = (twin: HTMLElement): HTMLElement => {
   const copy = twin.cloneNode(true) as HTMLElement;

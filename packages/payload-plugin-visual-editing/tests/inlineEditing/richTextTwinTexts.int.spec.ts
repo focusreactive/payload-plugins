@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { editableTextsIn } from "../../src/client/inlineEditing/richTextTwin";
+import { editableTextsIn, readPositionAtPoint } from "../../src/client/inlineEditing/richTextTwin";
 
 const NO_TRACKED_LEAVES: ReadonlySet<Text> = new Set();
 
@@ -16,6 +16,12 @@ const renderedArticle = () => {
       `;
   document.body.append(wrapper);
   return wrapper;
+};
+
+const clickedAt = (text: Text, offset: number) => {
+  const range = document.createRange();
+  range.setStart(text, offset);
+  Object.assign(document, { caretRangeFromPoint: () => range });
 };
 
 describe("the texts of rendered rich text a click is counted in", () => {
@@ -36,5 +42,42 @@ describe("the texts of rendered rich text a click is counted in", () => {
       "short",
       " note.",
     ]);
+  });
+
+  describe("the first click, on the text the site rendered", () => {
+    afterEach(() => {
+      Reflect.deleteProperty(document, "caretRangeFromPoint");
+    });
+
+    it("counts no space the site puts before the permalink of a heading, which the stored heading does not hold", () => {
+      const wrapper = renderedArticle();
+      const different = [...wrapper.querySelectorAll("strong")][0]!.firstChild as Text;
+      clickedAt(different, 3);
+
+      const position = readPositionAtPoint(wrapper, NO_TRACKED_LEAVES, { x: 0, y: 0 });
+
+      expect(position?.offset).toBe(
+        "TL;DR".length + "WordPress is an all-in-one CMS.".length + "Cost sits in ".length + 3
+      );
+    });
+
+    it("counts a space between words that the site renders", () => {
+      const wrapper = renderedArticle();
+      const short = wrapper.querySelector("em")!.firstChild as Text;
+      clickedAt(short, 0);
+
+      const position = readPositionAtPoint(wrapper, NO_TRACKED_LEAVES, { x: 0, y: 0 });
+
+      expect(position?.offset).toBe(
+        [
+          "TL;DR",
+          "WordPress is an all-in-one CMS.",
+          "Cost sits in ",
+          "different",
+          " places.",
+          "A ",
+        ].join("").length
+      );
+    });
   });
 });

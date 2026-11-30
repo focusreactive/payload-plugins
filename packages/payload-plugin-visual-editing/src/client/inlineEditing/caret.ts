@@ -66,11 +66,20 @@ const caretAtPoint = (doc: DocumentWithCaretFromPoint, { x, y }: Point): CaretPo
   return range ? { offset: range.startOffset, offsetNode: range.startContainer } : null;
 };
 
-const positionIn = (texts: readonly Text[], textNode: Text, offset: number): TextPosition => {
+export type LengthOf = (text: Text) => number;
+
+const lengthOfTheNode: LengthOf = (text) => text.length;
+
+const positionIn = (
+  texts: readonly Text[],
+  textNode: Text,
+  offset: number,
+  lengthOf: LengthOf
+): TextPosition => {
   const before = texts
     .slice(0, texts.indexOf(textNode))
-    .reduce((length, text) => length + text.length, 0);
-  return { isAtStart: offset === 0, offset: before + offset };
+    .reduce((length, text) => length + lengthOf(text), 0);
+  return { isAtStart: offset === 0, offset: before + Math.min(offset, lengthOf(textNode)) };
 };
 
 const rectsOf = (textNode: Text): TextRect[] => {
@@ -106,19 +115,22 @@ const nearestTextRect = (texts: readonly Text[], point: Point): TextRect | null 
 export const textPositionAtPoint = (
   doc: Document,
   texts: readonly Text[],
-  point: Point
+  point: Point,
+  lengthOf: LengthOf = lengthOfTheNode
 ): TextPosition | null => {
   const hit = caretAtPoint(doc, point);
   if (hit && texts.includes(hit.offsetNode as Text)) {
-    return positionIn(texts, hit.offsetNode as Text, hit.offset);
+    return positionIn(texts, hit.offsetNode as Text, hit.offset, lengthOf);
   }
   const nearest = nearestTextRect(texts, point);
   if (!nearest) return null;
   const { rect, textNode } = nearest;
   const nearby = caretAtPoint(doc, pointIn(rect, point));
-  if (nearby?.offsetNode === textNode) return positionIn(texts, textNode, nearby.offset);
+  if (nearby?.offsetNode === textNode) {
+    return positionIn(texts, textNode, nearby.offset, lengthOf);
+  }
   const isBeforeTheText = point.y < rect.top || (point.y <= rect.bottom && point.x < rect.left);
-  return positionIn(texts, textNode, isBeforeTheText ? 0 : textNode.length);
+  return positionIn(texts, textNode, isBeforeTheText ? 0 : textNode.length, lengthOf);
 };
 
 const WHITESPACE = /\s/u;
