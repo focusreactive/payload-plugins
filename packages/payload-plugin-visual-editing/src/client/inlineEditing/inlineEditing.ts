@@ -13,22 +13,19 @@ import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl.js";
 import type { VeDocument } from "../../shared/protocol.js";
 import type { BuildImageUrl } from "./shownImage.js";
 
-import { directEndpointCaller } from "../../shared/endpointCaller.js";
 import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 import { createDocuments } from "../documents/documents.js";
 import { createOwners } from "../documents/owners.js";
-import { payloadMediaApi } from "../../shared/mediaApi.js";
 import { CLICK_LEFT_TO_THE_PAGE } from "../overlay/editTargets.js";
 import { createAdminEditChannel } from "./adminEditChannel.js";
 import { createAdminForms } from "./adminForms.js";
-import { createEditRoutes } from "./editRoutes.js";
+import { createEditRoutes, endpointsOf } from "./editRoutes.js";
 import { createEditTransport } from "./editTransport.js";
 import { createImageReplacement } from "./imageReplacement.js";
 import { createPageFields, isPageField } from "./pageFields.js";
 import { createRichTextEditing } from "./richTextEditing.js";
 import { createSaveStatus } from "./saveStatus.js";
 import { adminUrlIn } from "../../shared/buildAdminEditUrl.js";
-import { findAdminWindow } from "../adminWindow.js";
 import { buildOverlayClickHandler } from "../overlayClickHandler.js";
 import { opensInTheAdmin } from "../visualEditingField.js";
 import { offsetOfTheSameText, textNodesIn, textPositionAtPoint } from "./caret.js";
@@ -96,27 +93,21 @@ export function createInlineEditing(
 
   const adminForms = createAdminForms(window, () => getCtx().adminOrigin);
 
+  const channel = createAdminEditChannel(window, () => getCtx().adminOrigin);
+
   const routes = createEditRoutes({
     adminForms,
+    endpoints: endpointsOf(channel, () => getCtx().payloadApi, window),
     holdsAnyForm: () => openForms?.holdsAnyForm() ?? false,
     win: window,
   });
 
-  const channel = createAdminEditChannel(window, () => getCtx().adminOrigin);
-
-  const transport = createEditTransport(getCtx, showStatus, window, routes, channel);
-
-  const endpointOfThePage = directEndpointCaller(() => getCtx().payloadApi);
+  const transport = createEditTransport(getCtx, showStatus, routes, channel);
 
   let isTheTurnOfTheAdminOver = false;
 
   const documents = createDocuments({
-    callerOf: () => {
-      const adminWindow = routes.currentAdmin();
-      if (adminWindow) return adminForms.isKnown() ? channel.endpointOf(adminWindow) : null;
-      const mayStillBeTold = findAdminWindow(window) !== null && !isTheTurnOfTheAdminOver;
-      return mayStillBeTold ? null : endpointOfThePage;
-    },
+    callerOf: () => routes.endpointOfDocuments(isTheTurnOfTheAdminOver),
     getLocale: () => getCtx().locale,
   });
   adminForms.onTold(documents.askWanted);
@@ -172,26 +163,17 @@ export function createInlineEditing(
     beginEdit: transport.beginEdit,
     channel,
     endOtherEdits: () => textEditing.commit(),
-    endpointOf: (field) => {
-      const proxy = routes.proxyOf(field);
-      return proxy ? channel.endpointOf(proxy) : endpointOfThePage;
-    },
+    endpointOf: routes.endpointOf,
     formOf: routes.formOf,
     getCtx,
     pageFields,
     tracker,
   });
-  const mediaApiOfThePage = payloadMediaApi(() => getCtx().payloadApi);
   const imageReplacement = createImageReplacement({
     beginImageEdit: transport.beginImageEdit,
     getCtx,
     isInsideRichText: richTextEditing.isInsideRichText,
-    mediaApiOf: (field) => {
-      const form = routes.formOf(field);
-      if (form) return channel.mediaApiOf(form);
-      const proxy = routes.proxyOf(field);
-      return proxy ? channel.endpointMediaApiOf(proxy) : mediaApiOfThePage;
-    },
+    mediaApiOf: routes.mediaApiOf,
     pageFields,
     tracker,
   });

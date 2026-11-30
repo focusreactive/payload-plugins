@@ -4,6 +4,7 @@ import type { AdminFormRoute } from "./adminForms.js";
 
 import { fieldKeyOfMarker } from "../../shared/fieldKey.js";
 import { editedFieldAddressOf, veDocumentOf } from "../../shared/veDocument.js";
+import { isRoutedToTheForm } from "./editRoutes.js";
 
 export type OpenForms = {
   holdsValueOf(document: VeDocument, key: string): boolean;
@@ -44,9 +45,6 @@ export const isPageField = (answer: PageFieldAnswer): answer is PageField => "fi
 const OPENS_IN_ADMIN = { notEditable: "opens-in-admin" } as const;
 
 const FORM_NOT_OPEN = { notEditable: "form-not-open" } as const;
-
-const isRoutedToTheForm = (route: AdminFormRoute): boolean =>
-  route === "form" || route === "unknown";
 
 export function createPageFields({
   getLocale,

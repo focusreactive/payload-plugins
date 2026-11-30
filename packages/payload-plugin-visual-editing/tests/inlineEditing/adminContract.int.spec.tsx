@@ -13,7 +13,7 @@ import { InlineEditReceiver } from "../../src/admin/inlineEditing/InlineEditRece
 import { MediaPickReceiver } from "../../src/admin/inlineEditing/MediaPickReceiver";
 import { RichTextEditReceiver } from "../../src/admin/inlineEditing/RichTextEditReceiver";
 import { createAdminEditChannel } from "../../src/client/inlineEditing/adminEditChannel";
-import { createEditRoutes } from "../../src/client/inlineEditing/editRoutes";
+import { createEditRoutes, endpointsOf } from "../../src/client/inlineEditing/editRoutes";
 import { createEditTransport } from "../../src/client/inlineEditing/editTransport";
 import { createMediaLibrary, FIELD_REFUSED } from "../../src/client/inlineEditing/mediaLibrary";
 import {
@@ -181,8 +181,11 @@ describe("the page and the admin, wired through their windows", () => {
     transport = createEditTransport(
       () => ({ payloadApi: API }),
       (status, refusal) => statuses.push([status, refusal]),
-      pair.page,
-      createEditRoutes({ holdsAnyForm: () => true, win: pair.page }),
+      createEditRoutes({
+        endpoints: endpointsOf(channel, () => API, pair.page),
+        holdsAnyForm: () => true,
+        win: pair.page,
+      }),
       channel
     );
     act(() =>

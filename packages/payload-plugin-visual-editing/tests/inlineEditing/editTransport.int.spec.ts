@@ -14,7 +14,7 @@ import {
   MEDIA_PICK_TIME_LIMIT_MS,
 } from "../../src/client/inlineEditing/adminEditChannel";
 import { createAdminForms } from "../../src/client/inlineEditing/adminForms";
-import { createEditRoutes } from "../../src/client/inlineEditing/editRoutes";
+import { createEditRoutes, endpointsOf } from "../../src/client/inlineEditing/editRoutes";
 import {
   createEditTransport,
   EDIT_SAVE_PAUSE_MS,
@@ -105,15 +105,18 @@ describe("the transport of an edit", () => {
   let fetchEndpoint: ReturnType<typeof vi.fn>;
 
   const start = () => {
-    routes = createEditRoutes({ holdsAnyForm: () => holdsAnyForm, win: window });
     channel = createAdminEditChannel(window, () => ctx.adminOrigin);
+    routes = createEditRoutes({
+      endpoints: endpointsOf(channel, () => ctx.payloadApi, window),
+      holdsAnyForm: () => holdsAnyForm,
+      win: window,
+    });
     transport = createEditTransport(
       () => ctx,
       (status, refusal) => {
         statuses.push(status);
         refusals.push(refusal);
       },
-      window,
       routes,
       channel
     );
@@ -1339,15 +1342,19 @@ describe("the transport of an edit", () => {
       postToAdmin.mockClear();
       stubAdminWindow({ postMessage: postToAdmin });
       forms = createAdminForms(window, () => ctx.adminOrigin);
-      routes = createEditRoutes({ adminForms: forms, holdsAnyForm: () => false, win: window });
       channel = createAdminEditChannel(window, () => ctx.adminOrigin);
+      routes = createEditRoutes({
+        adminForms: forms,
+        endpoints: endpointsOf(channel, () => ctx.payloadApi, window),
+        holdsAnyForm: () => false,
+        win: window,
+      });
       transport = createEditTransport(
         () => ctx,
         (status, refusal) => {
           statuses.push(status);
           refusals.push(refusal);
         },
-        window,
         routes,
         channel
       );

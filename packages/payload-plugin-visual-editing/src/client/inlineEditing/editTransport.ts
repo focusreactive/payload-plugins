@@ -17,7 +17,7 @@ import type { EndpointCaller } from "../../shared/endpointCaller.js";
 import type { AdminEditChannel, DocumentNews } from "./adminEditChannel.js";
 import type { EditRoutes } from "./editRoutes.js";
 
-import { answerOfReply, directEndpointCaller } from "../../shared/endpointCaller.js";
+import { answerOfReply } from "../../shared/endpointCaller.js";
 import { CHANGED_ELSEWHERE, isRichTextEdit, SAVE_FAILED } from "../../shared/fieldEdit.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import {
@@ -160,12 +160,10 @@ const postToEndpoint = async (caller: EndpointCaller, edit: VeEdit): Promise<End
 export function createEditTransport(
   getCtx: () => EditTransportCtx,
   onStatus: OnStatus,
-  win: Window,
   routes: EditRoutes,
   channel: AdminEditChannel
 ): EditTransport {
   const { formOf } = routes;
-  const endpointOfThePage = directEndpointCaller(() => getCtx().payloadApi, win);
   const waiting = new Map<string, WaitingEdit>();
   const failed = new Map<string, FailedEdit>();
   const postedToAdmin = new Map<string, VeEdit>();
@@ -267,8 +265,7 @@ export function createEditTransport(
     const posted = startingValuesOf(edit, continued);
     latestPosted.set(address, edit);
     const proxy = routes.proxyOf(edit);
-    const endpoint = proxy ? channel.endpointOf(proxy) : endpointOfThePage;
-    const { autosaves, refusal, stored } = await postToEndpoint(endpoint, posted);
+    const { autosaves, refusal, stored } = await postToEndpoint(routes.endpointOf(edit), posted);
     if (!autosaves) savedWhenEditsEnd.add(documentAddressOf(edit));
     const isLatest = latestPosted.get(address) === edit;
     if (isLatest) latestPosted.delete(address);

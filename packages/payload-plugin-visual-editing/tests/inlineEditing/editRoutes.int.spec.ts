@@ -5,6 +5,8 @@ import type { VeDocument } from "../../src/shared/protocol";
 
 import { createEditRoutes } from "../../src/client/inlineEditing/editRoutes";
 
+import { endpointsInMemory } from "../support/endpoints";
+
 const TITLE = { collectionSlug: "page", docId: "1", key: "title", kind: "collection" } as const;
 
 const BODY = { ...TITLE, key: "body" };
@@ -23,8 +25,8 @@ const pageOfItsOwn = () => pageOpenedBy(null);
 
 const framedPage = (admin: Window): PageWindow => ({ opener: null, parent: admin });
 
-const routesOf = (page: PageWindow, holdsAnyForm = () => false) =>
-  createEditRoutes({ holdsAnyForm, win: page as unknown as Window });
+const routesOf = (page: PageWindow, holdsAnyForm = () => false, endpoints = endpointsInMemory()) =>
+  createEditRoutes({ endpoints, holdsAnyForm, win: page as unknown as Window });
 
 const isTitle = (field: { key: string }) => field.key === TITLE.key;
 
@@ -179,6 +181,7 @@ describe("the routes of the edits of a page", () => {
     const routesTold = (page: PageWindow, forms: AdminForms) =>
       createEditRoutes({
         adminForms: forms,
+        endpoints: endpointsInMemory(),
         holdsAnyForm: () => false,
         win: page as unknown as Window,
       });
@@ -249,6 +252,76 @@ describe("the routes of the edits of a page", () => {
 
       expect(routes.formOf(HEADER_LABEL)).toBeNull();
       expect(routes.proxyOf(HEADER_LABEL)).toBeNull();
+    });
+  });
+
+  describe("the endpoint an edit is sent through", () => {
+    const HEADER = {
+      collectionSlug: "header",
+      docId: "3",
+      key: "label",
+      kind: "collection",
+    } as const;
+
+    it("is the endpoint of the page itself in a page of its own", async () => {
+      const endpoints = endpointsInMemory();
+      const routes = routesOf(pageOfItsOwn(), () => false, endpoints);
+
+      await routes.endpointOf(TITLE).post("edit", TITLE);
+
+      expect(routes.mediaApiOf(TITLE)).toBe(endpoints.mediaApiOfThePage);
+      expect(endpoints.posted).toEqual([{ body: TITLE, path: "edit", through: "page" }]);
+    });
+
+    it("is the admin for a document no form takes, and its form for the document of the form", async () => {
+      const admin = adminWindow();
+      const endpoints = endpointsInMemory();
+      const routes = createEditRoutes({
+        adminForms: toldForms(headerThroughTheEndpoint),
+        endpoints,
+        holdsAnyForm: () => false,
+        win: framedPage(admin) as unknown as Window,
+      });
+
+      await routes.endpointOf(HEADER).post("edit", HEADER);
+
+      expect(endpoints.posted).toEqual([{ body: HEADER, path: "edit", through: "admin 1" }]);
+      expect(routes.mediaApiOf(HEADER)).toBe(endpoints.mediaApiThroughTheAdmin(admin));
+      expect(routes.mediaApiOf(TITLE)).toBe(endpoints.mediaApiOfTheForm(admin));
+    });
+  });
+
+  describe("the endpoint the documents of the page are asked of", () => {
+    it("is the endpoint of the page itself in a page of its own", () => {
+      const endpoints = endpointsInMemory();
+
+      expect(routesOf(pageOfItsOwn(), () => false, endpoints).endpointOfDocuments(false)).toBe(
+        endpoints.ofThePage
+      );
+    });
+
+    it("is none while the admin that opened the page may still tell of its forms", () => {
+      const endpoints = endpointsInMemory();
+      const routes = routesOf(pageOpenedBy(adminWindow()), () => false, endpoints);
+
+      expect(routes.endpointOfDocuments(false)).toBeNull();
+      expect(routes.endpointOfDocuments(true)).toBe(endpoints.ofThePage);
+    });
+
+    it("is the admin once it told of its forms, and none before", () => {
+      const admin = adminWindow();
+      const endpoints = endpointsInMemory();
+      const page = framedPage(admin) as unknown as Window;
+      const untold = createEditRoutes({ endpoints, holdsAnyForm: () => false, win: page });
+      const told = createEditRoutes({
+        adminForms: toldForms(() => "form"),
+        endpoints,
+        holdsAnyForm: () => false,
+        win: page,
+      });
+
+      expect(untold.endpointOfDocuments(true)).toBeNull();
+      expect(told.endpointOfDocuments(false)).toBe(endpoints.throughTheAdmin(admin));
     });
   });
 });
