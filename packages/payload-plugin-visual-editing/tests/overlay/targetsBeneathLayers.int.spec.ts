@@ -190,6 +190,72 @@ describe("a target beneath a layer that takes the pointer", () => {
     });
   });
 
+  describe("stacked above a background image the pointer is let through to", () => {
+    const TAG_AT = { clientX: 120, clientY: 60 };
+    let background: HTMLElement;
+    let content: HTMLElement;
+
+    beforeEach(() => {
+      const section = document.createElement("section");
+      section.style.position = "relative";
+      background = document.createElement("div");
+      Object.assign(background.style, {
+        backgroundImage: 'url("/section-bg.png")',
+        inset: "0",
+        pointerEvents: "auto",
+        position: "absolute",
+      });
+      content = document.createElement("div");
+      content.style.pointerEvents = "none";
+      const heading = document.createElement("h2");
+      const line = marked("span", "blocks.5.items.0.heading");
+      line.textContent = "Grow your content";
+      const tag = marked("span", "blocks.5.items.0.tag.text");
+      tag.textContent = "SCALE EASILY";
+      Object.assign(tag.style, {
+        position: "absolute",
+        transform: "translateY(-50%)",
+        zIndex: "1",
+      });
+      heading.append(line, tag);
+      content.append(heading);
+      section.append(background, content);
+      main.append(section);
+      drawnAt(background, new DOMRect(0, 0, 1200, 600));
+      drawnAt(line, new DOMRect(0, 100, 600, 60));
+      drawnAt(tag, new DOMRect(100, 40, 160, 40));
+      start();
+    });
+
+    it("frames the target stacked above the background", () => {
+      pointerMovesOver(background, TAG_AT);
+
+      expect(isBadgeShown()).toBe(true);
+      expect(badgeIsFor()).toBe("blocks.5.items.0.tag.text");
+    });
+
+    it("opens the target stacked above the background on a click", () => {
+      const event = click(background, TAG_AT);
+
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it("frames a target of content the page stacks above the background", () => {
+      content.style.position = "relative";
+
+      pointerMovesOver(background, { clientX: 50, clientY: 120 });
+
+      expect(badgeIsFor()).toBe("blocks.5.items.0.heading");
+    });
+
+    it("leaves a target the background is stacked above to the page", () => {
+      pointerMovesOver(background, { clientX: 50, clientY: 120 });
+
+      expect(isBadgeShown()).toBe(false);
+    });
+  });
+
   describe("under the content of a hero laid over its image, with a gradient that darkens it", () => {
     let content: HTMLElement;
     let shade: HTMLElement;

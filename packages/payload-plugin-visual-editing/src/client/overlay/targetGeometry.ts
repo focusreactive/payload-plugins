@@ -369,18 +369,6 @@ const layersAbove = (element: Element, target: HTMLElement): Element[] => {
   return layers;
 };
 
-const isPassedThrough = (
-  element: Element,
-  target: HTMLElement,
-  point: Point,
-  measuring: Measuring
-): boolean =>
-  element.contains(target) ||
-  (!drawsContentAt(element, point, measuring) &&
-    !layersAbove(element, target).some((layer) =>
-      coversWithAColourAt(layer, point, target, measuring.measure)
-    ));
-
 const POSITIONED: ReadonlySet<string> = new Set(["absolute", "fixed", "relative", "sticky"]);
 
 type Stacking = readonly [zIndex: number, isPositioned: number];
@@ -436,15 +424,33 @@ const stackingOf = (element: Element, below: Element | null, measure: Measure): 
   return stacking;
 };
 
-const stackedAbove = (one: HTMLElement, other: HTMLElement, measure: Measure): number => {
+const stackedAbove = (one: Element, other: Element, measure: Measure): number => {
   const below = commonAncestorOf(one, other);
   const [oneZIndex, oneIsPositioned] = stackingOf(one, below, measure);
   const [otherZIndex, otherIsPositioned] = stackingOf(other, below, measure);
   return oneZIndex - otherZIndex || oneIsPositioned - otherIsPositioned;
 };
 
-const isAfter = (one: HTMLElement, other: HTMLElement): boolean =>
+const isAfter = (one: Element, other: Element): boolean =>
   (other.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+const isStackedOver = (target: HTMLElement, layer: Element, measure: Measure): boolean => {
+  const stacking = stackedAbove(target, layer, measure);
+  return stacking > 0 || (stacking === 0 && isAfter(target, layer));
+};
+
+const isPassedThrough = (
+  element: Element,
+  target: HTMLElement,
+  point: Point,
+  measuring: Measuring
+): boolean =>
+  element.contains(target) ||
+  (!drawsContentAt(element, point, measuring) &&
+    !layersAbove(element, target).some((layer) =>
+      coversWithAColourAt(layer, point, target, measuring.measure)
+    )) ||
+  isStackedOver(target, element, measuring.measure);
 
 const topmostOf = (
   hits: readonly HTMLElement[],
