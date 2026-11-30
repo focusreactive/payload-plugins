@@ -2113,6 +2113,49 @@ describe("editing text on the page", () => {
       expect(press(link, "Backspace").defaultPrevented).toBe(false);
     });
 
+    it("narrows a selection of the whole element to the value", () => {
+      document.getSelection()?.selectAllChildren(link);
+
+      document.dispatchEvent(new Event("selectionchange"));
+
+      expect(document.getSelection()?.toString()).toBe("Headless CMS");
+    });
+
+    it("types over the value alone when the selection takes the whitespace of the template too", () => {
+      const replaced: string[] = [];
+      Object.assign(document, {
+        execCommand: vi.fn(() => {
+          replaced.push(document.getSelection()?.toString() ?? "");
+          return true;
+        }),
+      });
+      const whole = document.createRange();
+      whole.selectNodeContents(link.firstChild as Text);
+      document.getSelection()?.removeAllRanges();
+      document.getSelection()?.addRange(whole);
+      const event = new InputEvent("beforeinput", {
+        bubbles: true,
+        cancelable: true,
+        data: "  yo",
+        inputType: "insertText",
+      });
+      Object.defineProperty(event, "getTargetRanges", { value: () => [whole] });
+
+      link.dispatchEvent(event);
+      Reflect.deleteProperty(document, "execCommand");
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(replaced).toEqual(["Headless CMS"]);
+    });
+
+    it("saves the spaces the editor typed at the edges of the value", async () => {
+      type(link, indentedTo("  yo ", 20));
+      press(link, "Enter");
+      await flushMutations();
+
+      expect(sentToEndpoint().map(({ value }) => value)).toEqual(["  yo "]);
+    });
+
     it("never saves the whitespace of the template once a deletion took part of it", async () => {
       type(link, indentedTo("HeXadless CMS", 19));
       press(link, "Enter");

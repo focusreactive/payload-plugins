@@ -666,7 +666,7 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
   };
 
   const followCaret = (edit: Edit) => {
-    if (sharesItsElement(edit)) keepSelectionInTheText(edit);
+    keepSelectionInTheText(valueEdgesOf(edit));
     const caret = caretInTheText(edit);
     if (caret !== edit.caret) edit.lastInputType = null;
     edit.caret = caret;
@@ -698,7 +698,7 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
 
   const pastePlainText = (edit: Edit, event: ClipboardEvent) => {
     event.preventDefault();
-    if (sharesItsElement(edit)) keepSelectionInTheText(edit);
+    keepSelectionInTheText(valueEdgesOf(edit));
     insertText(
       edit.editedElement.ownerDocument,
       typedTextOf(edit.match)(event.clipboardData?.getData(PLAIN_TEXT_FORMAT) ?? "")
@@ -715,7 +715,11 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
     const onSelection = () => followCaret(edit);
     const onBeforeInput = (event: InputEvent) => {
       edit.childrenBeforeInput = new Set(editedElement.childNodes);
-      if (!sharesItsElement(edit)) return;
+      if (!sharesItsElement(edit)) {
+        const isOfTheValue = !event.isComposing && event.inputType !== PARAGRAPH_INPUT;
+        if (isOfTheValue) keepInputInTheText(valueEdgesOf(edit), event);
+        return;
+      }
       const historyStep = HISTORY_STEPS_OF_INPUTS.get(event.inputType);
       if (historyStep && !event.isComposing) {
         event.preventDefault();
