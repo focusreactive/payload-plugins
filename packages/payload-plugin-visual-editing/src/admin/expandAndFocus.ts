@@ -17,6 +17,9 @@ const REACHABLE_CONTROL_SELECTORS = [
 ];
 const FIELD_VALUE_SELECTOR = ".upload__dropzoneAndUpload, .relationship__wrap, .field-type__wrap";
 const FIELD_DECORATION_SELECTOR = ".field-label, .field-description";
+const VALUE_LOADING_SELECTOR = ".shimmer-effect";
+const VALUE_RENDER_BUDGET_MS = 3000;
+const USER_INPUT_EVENTS = ["pointerdown", "keydown"] as const;
 
 const FIELD_WRAPPER_SELECTOR = ".field-type";
 const BLOCK_NAME_INPUT_SELECTOR = ".section-title__input";
@@ -305,16 +308,53 @@ const reachableControlsIn = (scope: HTMLElement): HTMLElement[] =>
     Array.from(scope.querySelectorAll<HTMLElement>(selector)).filter(isReachable)
   );
 
-const reachableControlOf = (fieldEl: HTMLElement): HTMLElement | null => {
-  if (fieldEl.matches(RICH_TEXT_FIELD_SELECTOR)) return null;
+const valueControlOf = (fieldEl: HTMLElement): HTMLElement | null => {
   const valueContainers = Array.from(fieldEl.querySelectorAll<HTMLElement>(FIELD_VALUE_SELECTOR));
-  const valueControl = valueContainers.flatMap(reachableControlsIn).at(0);
-  if (valueControl) return valueControl;
+  return valueContainers.flatMap(reachableControlsIn).at(0) ?? null;
+};
+
+const fallbackControlOf = (fieldEl: HTMLElement): HTMLElement | null => {
   const fieldControls = reachableControlsIn(fieldEl);
   const undecoratedControl = fieldControls.find(
     (control) => control.closest(FIELD_DECORATION_SELECTOR) === null
   );
   return undecoratedControl ?? fieldControls.at(0) ?? null;
+};
+
+const rendersValue = (fieldEl: HTMLElement): boolean =>
+  fieldEl.querySelector(`${FIELD_VALUE_SELECTOR}, ${VALUE_LOADING_SELECTOR}`) !== null;
+
+const watchUserInput = (): { hasActed: () => boolean; stopWatching: () => void } => {
+  let acted = false;
+  const markActed = (): void => {
+    acted = true;
+  };
+  for (const type of USER_INPUT_EVENTS) document.addEventListener(type, markActed, true);
+  return {
+    hasActed: () => acted,
+    stopWatching: () => {
+      for (const type of USER_INPUT_EVENTS) document.removeEventListener(type, markActed, true);
+    },
+  };
+};
+
+const waitForValueControl = async (fieldEl: HTMLElement, walk: Walk): Promise<boolean> => {
+  const deadline = Date.now() + VALUE_RENDER_BUDGET_MS;
+  const userInput = watchUserInput();
+  await waitFor(() => valueControlOf(fieldEl) !== null || Date.now() >= deadline, walk);
+  userInput.stopWatching();
+  return !userInput.hasActed() && !walk.isOver();
+};
+
+const reachableControlOf = async (
+  fieldEl: HTMLElement,
+  walk: Walk
+): Promise<HTMLElement | null> => {
+  if (fieldEl.matches(RICH_TEXT_FIELD_SELECTOR)) return null;
+  const valueControl = valueControlOf(fieldEl);
+  if (valueControl) return valueControl;
+  if (rendersValue(fieldEl) && !(await waitForValueControl(fieldEl, walk))) return null;
+  return valueControlOf(fieldEl) ?? fallbackControlOf(fieldEl);
 };
 
 const scrollSmoothlyIntoView = (el: HTMLElement): void => {
@@ -334,7 +374,10 @@ const focusAndReveal = async (
   }
 
   const focusable = await focusableOf(fieldEl, walk);
-  if (takesFocus) (focusable ?? reachableControlOf(fieldEl))?.focus({ preventScroll: true });
+  if (takesFocus) {
+    const target = focusable ?? (await reachableControlOf(fieldEl, walk));
+    target?.focus({ preventScroll: true });
+  }
   if (isOutOfView(fieldEl)) scrollSmoothlyIntoView(fieldEl);
 
   revealField(focusable ?? fieldEl);

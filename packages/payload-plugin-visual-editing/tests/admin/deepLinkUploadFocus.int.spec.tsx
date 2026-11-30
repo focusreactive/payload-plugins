@@ -24,6 +24,8 @@ vi.mock("@payloadcms/ui", () => ({
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const WALK_MS = 1000;
+const VALUE_LOADS_MS = 1500;
+const VALUE_NEVER_LOADS_MS = 4000;
 
 const FILLED_UPLOAD = `
   <div class="upload-relationship-details">
@@ -110,6 +112,10 @@ const renderAdminWithUploadField = (upload: string, label = PAYLOAD_LABEL): HTML
   return form.querySelector<HTMLElement>("#field-items__0__image")!;
 };
 
+const loadValue = (field: HTMLElement, upload: string): void => {
+  field.querySelector(".upload__dropzoneAndUpload")!.innerHTML = upload;
+};
+
 beforeEach(() => {
   vi.useFakeTimers();
 });
@@ -161,10 +167,47 @@ describe("a link to the admin with an upload field to focus", () => {
     expect(document.activeElement).toBe(field.querySelector(".upload__createNewToggler"));
   });
 
-  it("focuses a button beside the label when the value of the field holds none", async () => {
+  it("focuses a button beside the label once the value of the field rendered no control for a while", async () => {
     const field = renderAdminWithUploadField(LOADING_UPLOAD, LABEL_WITH_A_COMMENT_BUTTON);
     await act(() => vi.advanceTimersByTimeAsync(WALK_MS));
 
+    expect(document.activeElement).toBe(document.body);
+
+    await act(() => vi.advanceTimersByTimeAsync(VALUE_NEVER_LOADS_MS));
+
     expect(document.activeElement).toBe(field.querySelector(".comment-button"));
+  });
+});
+
+describe("a link to the admin with an upload field whose value loads after the field", () => {
+  it("focuses the first button of the file card of a filled upload once it mounts", async () => {
+    const field = renderAdminWithUploadField(LOADING_UPLOAD, LABEL_WITH_A_COMMENT_BUTTON);
+    await act(() => vi.advanceTimersByTimeAsync(VALUE_LOADS_MS));
+    loadValue(field, FILLED_UPLOAD);
+    await act(() => vi.advanceTimersByTimeAsync(WALK_MS));
+
+    expect(document.activeElement).toBe(field.querySelector(".upload-relationship-details__edit"));
+  });
+
+  it("focuses the first button of an empty upload once it mounts", async () => {
+    const field = renderAdminWithUploadField(LOADING_UPLOAD, LABEL_WITH_A_COMMENT_BUTTON);
+    await act(() => vi.advanceTimersByTimeAsync(VALUE_LOADS_MS));
+    loadValue(field, EMPTY_UPLOAD);
+    await act(() => vi.advanceTimersByTimeAsync(WALK_MS));
+
+    expect(document.activeElement).toBe(field.querySelector(".upload__createNewToggler"));
+  });
+
+  it("leaves the focus where the user put it while the value loads", async () => {
+    const field = renderAdminWithUploadField(LOADING_UPLOAD, LABEL_WITH_A_COMMENT_BUTTON);
+    const search = document.createElement("input");
+    document.body.append(search);
+    await act(() => vi.advanceTimersByTimeAsync(WALK_MS));
+    search.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    search.focus();
+    loadValue(field, FILLED_UPLOAD);
+    await act(() => vi.advanceTimersByTimeAsync(VALUE_NEVER_LOADS_MS));
+
+    expect(document.activeElement).toBe(search);
   });
 });
