@@ -59,16 +59,6 @@ export const placeFrame = (
   clipUnderCovers(box, target, origin, covers);
 };
 
-export interface FrameLayer {
-  add(target: HTMLElement): void;
-  remove(target: HTMLElement): void;
-  dispose(): void;
-}
-
-/**
- * The resting frames of "always" mode: one dashed rectangle per edit target, kept in place on
- * scroll, resize and layout changes. Frames never take pointer events.
- */
 const overlapOf = (one: DOMRect, other: DOMRect): DOMRect => {
   const left = Math.max(one.left, other.left);
   const top = Math.max(one.top, other.top);
@@ -89,6 +79,16 @@ const hasAreaInView = (target: HTMLElement, root: Element): boolean => {
   return visible.width > 0 && visible.height > 0;
 };
 
+export interface FrameLayer {
+  add(target: HTMLElement): void;
+  remove(target: HTMLElement): void;
+  dispose(): void;
+}
+
+/**
+ * The resting frames of "always" mode: one dashed rectangle per edit target, kept in place on
+ * scroll, resize and layout changes. Frames never take pointer events.
+ */
 export function createFrameLayer(root: Element, isShown: ShownInAFrame): FrameLayer {
   const layer = document.createElement("div");
   layer.setAttribute(DATA_VE_LAYER_ATTR, "frames");
