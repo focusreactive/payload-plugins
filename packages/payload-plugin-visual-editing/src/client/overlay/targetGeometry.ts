@@ -179,9 +179,18 @@ const overlapOf = (one: DOMRect, other: DOMRect): DOMRect => {
   return new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
 };
 
+const LEAST_SHOWN_SHARE_OF_A_LINE = 0.25;
+
+const showsItsLetters = (shown: DOMRect, line: DOMRect): boolean =>
+  hasArea(shown) && shown.height >= line.height * LEAST_SHOWN_SHARE_OF_A_LINE;
+
 const shownRectsOfText = (text: Text, rects: readonly DOMRect[], measure: Measure): DOMRect[] => {
   const clip = nearestClipOf(text.parentElement, measure);
-  return clip ? rects.map((rect) => overlapOf(rect, clip)).filter(hasArea) : [...rects];
+  if (!clip) return [...rects];
+  return rects.flatMap((line) => {
+    const shown = overlapOf(line, clip);
+    return showsItsLetters(shown, line) ? [shown] : [];
+  });
 };
 
 function* textsIn(target: HTMLElement): Generator<Text> {

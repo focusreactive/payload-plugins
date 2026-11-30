@@ -507,7 +507,7 @@ describe("a target beneath a layer that takes the pointer", () => {
       expect(badgeIsFor()).toBe("menu.0.title");
     });
 
-    it("gives a click on the label to the link, not to the image beneath", () => {
+    const clickedTargets = (): string[] => {
       const clicked: string[] = [];
       removeEditTargets();
       removeEditTargets = createEditTargets(main, tracker, () => ({
@@ -518,6 +518,33 @@ describe("a target beneath a layer that takes the pointer", () => {
         },
         mode: "hover",
       }));
+      return clicked;
+    };
+
+    it("gives a click on the label to the link, not to the image beneath", () => {
+      const clicked = clickedTargets();
+
+      click(label, ON_THE_LABEL);
+
+      expect(clicked).toEqual(["A"]);
+    });
+
+    it("keeps the link framed and clicked when only a strip of the line box of its label stays in the box that clips it", () => {
+      const clicked = clickedTargets();
+      textDrawnAt(new DOMRect(475, 44, 48, 21));
+      pointerMovesOver(label, ON_THE_LABEL);
+
+      textDrawnAt(new DOMRect(475, 64, 48, 21));
+      pointerMovesOver(label, { clientX: 491, clientY: 53 });
+      click(label, ON_THE_LABEL);
+
+      expect(badgeIsFor()).toBe("menu.0.title");
+      expect(clicked).toEqual(["A"]);
+    });
+
+    it("gives a click to the link while half of its label still shows in the box mid-roll", () => {
+      const clicked = clickedTargets();
+      textDrawnAt(new DOMRect(475, 54, 48, 21));
 
       click(label, ON_THE_LABEL);
 
