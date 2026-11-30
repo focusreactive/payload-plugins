@@ -45,9 +45,9 @@ export const placeFrame = (
   box: HTMLElement,
   target: HTMLElement,
   borderWidth: number,
-  covers: ReadonlyMap<Element, DOMRect> = measureCovers()
+  covers: ReadonlyMap<Element, DOMRect> = measureCovers(),
+  rect: DOMRect = boxOfTarget(target)
 ): void => {
-  const rect = boxOfTarget(target);
   const hidden = rect.width === 0 && rect.height === 0;
   box.style.display = hidden ? "none" : "block";
   if (hidden) return;
@@ -67,14 +67,27 @@ const overlapOf = (one: DOMRect, other: DOMRect): DOMRect => {
   return new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
 };
 
-const hasAreaInView = (target: HTMLElement, root: Element): boolean => {
-  let visible = boxOfTarget(target);
+type ClipOf = (element: Element) => DOMRect | null;
+
+const clipsOncePerRedraw = (): ClipOf => {
+  const clips = new Map<Element, DOMRect | null>();
+  return (element) => {
+    if (clips.has(element)) return clips.get(element) ?? null;
+    const clip = clipsItsContent(element) ? element.getBoundingClientRect() : null;
+    clips.set(element, clip);
+    return clip;
+  };
+};
+
+const hasAreaInView = (box: DOMRect, target: HTMLElement, root: Element, clipOf: ClipOf) => {
+  let visible = box;
   for (
     let element = target.parentElement;
     element && visible.width > 0 && visible.height > 0;
     element = element === root ? null : element.parentElement
   ) {
-    if (clipsItsContent(element)) visible = overlapOf(visible, element.getBoundingClientRect());
+    const clip = clipOf(element);
+    if (clip) visible = overlapOf(visible, clip);
   }
   return visible.width > 0 && visible.height > 0;
 };
@@ -109,10 +122,12 @@ export function createFrameLayer(root: Element, isShown: ShownInAFrame): FrameLa
   const place = (
     frame: HTMLElement,
     target: HTMLElement,
-    covers?: ReadonlyMap<Element, DOMRect>
+    covers: ReadonlyMap<Element, DOMRect>,
+    clipOf: ClipOf
   ) => {
-    if (isShown(target) && hasAreaInView(target, root)) {
-      placeFrame(frame, target, FRAME_IDLE_WIDTH, covers);
+    const box = boxOfTarget(target);
+    if (isShown(target) && hasAreaInView(box, target, root, clipOf)) {
+      placeFrame(frame, target, FRAME_IDLE_WIDTH, covers, box);
     } else frame.style.display = "none";
   };
 
@@ -120,8 +135,9 @@ export function createFrameLayer(root: Element, isShown: ShownInAFrame): FrameLa
     frameRequest = 0;
     isShown.forget();
     const covers = measureCovers();
+    const clipOf = clipsOncePerRedraw();
     for (const [target, frame] of frames) {
-      place(frame, target, covers);
+      place(frame, target, covers, clipOf);
     }
   };
 
@@ -158,7 +174,7 @@ export function createFrameLayer(root: Element, isShown: ShownInAFrame): FrameLa
         pointerEvents: "none",
       } as Partial<CSSStyleDeclaration>);
       layer.append(frame);
-      place(frame, target);
+      place(frame, target, measureCovers(), clipsOncePerRedraw());
       frames.set(target, frame);
       resizes?.observe(areaOf(target));
     },

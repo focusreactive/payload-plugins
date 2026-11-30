@@ -62,11 +62,18 @@ export const isWithin = (rect: DOMRect, box: DOMRect): boolean =>
   rect.top >= box.top &&
   rect.bottom <= box.bottom;
 
+const PAINT_CONTAINMENTS: ReadonlySet<string> = new Set(["paint", "strict", "content"]);
+
+const containsItsPaint = (style: CSSStyleDeclaration): boolean =>
+  (style.contain ?? "").split(/\s+/u).some((value) => PAINT_CONTAINMENTS.has(value));
+
 export const clipsItsContent = (element: Element): boolean => {
   const style = element.ownerDocument.defaultView?.getComputedStyle(element);
   return (
     style !== undefined &&
-    (CLIPPING_OVERFLOWS.has(style.overflowX) || CLIPPING_OVERFLOWS.has(style.overflowY))
+    (CLIPPING_OVERFLOWS.has(style.overflowX) ||
+      CLIPPING_OVERFLOWS.has(style.overflowY) ||
+      containsItsPaint(style))
   );
 };
 

@@ -247,6 +247,39 @@ describe("resting frames", () => {
       overlay.dispose();
     });
 
+    it("draws no frame while a part that contains its paint is collapsed", () => {
+      collapsible.style.overflowX = "visible";
+      collapsible.style.overflowY = "visible";
+      collapsible.style.contain = "paint";
+
+      const overlay = createOverlay(main, () => overlayCtx({ mode: "always" }));
+
+      expect(shownFrames()).toBe(1);
+      overlay.dispose();
+    });
+
+    it("measures a part that clips several framed texts once per redraw", async () => {
+      const second = document.createElement("p");
+      second.textContent = markedText("No, it is not.", {
+        collectionSlug: "page",
+        docId: "1",
+        kind: "collection",
+        path: "faq.1.answer",
+      });
+      collapsible.append(second);
+      vi.spyOn(second, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 348, 600, 48));
+      collapsibleRect = new DOMRect(0, 300, 600, 96);
+      const overlay = createOverlay(main, () => overlayCtx({ mode: "always" }));
+      const measuredPart = vi.mocked(collapsible.getBoundingClientRect);
+      measuredPart.mockClear();
+
+      collapsible.className = "open";
+      await nextFrame();
+
+      expect(measuredPart).toHaveBeenCalledTimes(1);
+      overlay.dispose();
+    });
+
     it("draws no frame of a target with no height of its own", () => {
       vi.spyOn(answer, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 300, 600, 0));
       collapsibleRect = new DOMRect(0, 300, 600, 48);
