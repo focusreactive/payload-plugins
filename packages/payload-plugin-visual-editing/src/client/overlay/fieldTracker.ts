@@ -17,6 +17,7 @@ import {
   edgesOfAnEditIn,
   leadingOfTheValueEditedIn,
   shownTextOf,
+  showsTheWholeValue,
   templateEdgesOf,
   valueShownIn,
 } from "../../shared/shownValue.js";
@@ -34,6 +35,7 @@ export type FieldMatch = VeIdentity & {
   textNode: Text;
   richText?: RichTextShape;
   holder?: Element;
+  showsPartOfTheValue?: true;
 };
 
 export type FieldListener = {
@@ -310,6 +312,7 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
     const held = holders.get(holder);
     if (!held || sharedHolders.has(holder) || edits.has(held.match.textNode)) return null;
     if (main.contains(held.match.textNode) || !main.contains(holder)) return null;
+    if (!showsTheWholeValue(held.original)) return null;
     return isSplitIntoPlainElements(holder, withoutMarker(held.original)) ? held : null;
   };
 
@@ -473,7 +476,12 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
     if (!field && !nodeMarker) return null;
     textNode.data = withoutMarker(original);
     const holder = field && !nodeMarker ? holderOf(textNode) : null;
-    const match = field && { ...field, textNode, ...(holder && { holder }) };
+    const match = field && {
+      ...field,
+      textNode,
+      ...(holder && { holder }),
+      ...(!showsTheWholeValue(original, payload) && { showsPartOfTheValue: true as const }),
+    };
     if (holder && match) stamp(holder, { match, original });
     const tracked = { match, original, ownWritesToObserve: 1, nodeMarker };
     texts.set(textNode, tracked);
@@ -714,6 +722,7 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
       const isHeld = holder !== undefined && holders.get(holder)?.match === match;
       const editedElement = textNode.parentElement;
       if (!isHeld || !editedElement || texts.get(textNode)?.match !== match) return null;
+      if (match.showsPartOfTheValue) return null;
       const edges = edgesOfAnEditIn(templateEdgesOfText(textNode), editedElement);
       edits.set(textNode, {
         ...edit,

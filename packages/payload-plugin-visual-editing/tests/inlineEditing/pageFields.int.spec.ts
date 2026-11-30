@@ -81,6 +81,21 @@ describe("the fields of the page", () => {
         field: TITLE_FIELD,
       });
     });
+
+    it("edits no text here that the page shows only part of, next to the admin either", () => {
+      const partOfTheTitle = { ...TITLE, showsPartOfTheValue: true as const };
+      const openForm = formsOf(PAGE, ["title"]);
+
+      expect(pageFieldsWith().editableFieldOf(partOfTheTitle, "text")).toEqual({
+        notEditable: "shows-part-of-the-value",
+      });
+      expect(
+        pageFieldsWith({ isNextToAdmin: () => true, openForms: openForm }).editableFieldOf(
+          partOfTheTitle,
+          "text"
+        )
+      ).toEqual({ notEditable: "shows-part-of-the-value" });
+    });
   });
 
   describe("on a page next to the admin", () => {

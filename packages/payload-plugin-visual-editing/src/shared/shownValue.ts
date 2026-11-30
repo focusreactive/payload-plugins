@@ -1,6 +1,6 @@
 import type { MarkedValue } from "./shared.js";
 
-import { leadingWhitespaceOfPayload } from "./shared.js";
+import { leadingWhitespaceOfPayload, valueLengthOfPayload } from "./shared.js";
 import { payloadOf, textAfterMarker, withoutMarker } from "./stegaText.js";
 
 export type TemplateEdges = { before: string; after: string };
@@ -46,10 +46,12 @@ export const templateEdgesOf = (
   return { after: isBesideTheValue ? trailing : "", before };
 };
 
+const valueBetween = (shown: string, { after, before }: TemplateEdges): string =>
+  shown.slice(before.length, shown.length - after.length);
+
 export const valueShownIn = (original: string): string => {
   const shown = withoutMarker(original);
-  const { after, before } = templateEdgesOf(shown, original);
-  return shown.slice(before.length, shown.length - after.length);
+  return valueBetween(shown, templateEdgesOf(shown, original));
 };
 
 const lengthAsTheBrowserParsesIt = (value: string): number =>
@@ -59,6 +61,14 @@ export const markedValueOf = (value: string): MarkedValue => ({
   leadingWhitespace: leadingWhitespaceCountOf(value),
   length: lengthAsTheBrowserParsesIt(value),
 });
+
+export const showsTheWholeValue = (original: string, payload = payloadOf(original)): boolean => {
+  const length = valueLengthOfPayload(payload);
+  if (length === null) return true;
+  const shown = withoutMarker(original);
+  const edges = templateEdgesOf(shown, original, leadingWhitespaceOfPayload(payload));
+  return lengthAsTheBrowserParsesIt(valueBetween(shown, edges)) === length;
+};
 
 export const edgesLeftIn = (text: string, { after, before }: TemplateEdges): TemplateEdges => ({
   after: trailingWhitespaceOf(text).slice(0, after.length),

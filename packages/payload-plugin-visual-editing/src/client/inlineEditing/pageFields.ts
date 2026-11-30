@@ -18,11 +18,14 @@ export type NotEditableHere =
   | "no-field-key"
   | "read-in-every-locale"
   | "form-not-open"
-  | "opens-in-admin";
+  | "opens-in-admin"
+  | "shows-part-of-the-value";
 
 export type OtherDocuments = "inline" | "admin";
 
 export type PageField = { field: VeEditedField; address: string };
+
+export type MarkerShown = VeIdentity & { showsPartOfTheValue?: true };
 
 export type PageFieldAnswer = PageField | { notEditable: NotEditableHere };
 
@@ -37,7 +40,7 @@ export type PageFieldsDeps = {
 
 export interface PageFields {
   fieldOf(marker: VeIdentity): PageFieldAnswer;
-  editableFieldOf(marker: VeIdentity, kind: PageFieldKind): PageFieldAnswer;
+  editableFieldOf(marker: MarkerShown, kind: PageFieldKind): PageFieldAnswer;
 }
 
 export const isPageField = (answer: PageFieldAnswer): answer is PageField => "field" in answer;
@@ -45,6 +48,8 @@ export const isPageField = (answer: PageFieldAnswer): answer is PageField => "fi
 const OPENS_IN_ADMIN = { notEditable: "opens-in-admin" } as const;
 
 const FORM_NOT_OPEN = { notEditable: "form-not-open" } as const;
+
+const SHOWS_PART_OF_THE_VALUE = { notEditable: "shows-part-of-the-value" } as const;
 
 export function createPageFields({
   getLocale,
@@ -84,6 +89,7 @@ export function createPageFields({
 
   return {
     editableFieldOf(marker, kind) {
+      if (marker.showsPartOfTheValue) return SHOWS_PART_OF_THE_VALUE;
       const answer = fieldOf(marker);
       if (!isPageField(answer)) return answer;
       if (isNextToAdmin()) return nextToTheAdmin(answer, kind);

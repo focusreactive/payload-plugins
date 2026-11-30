@@ -8,7 +8,9 @@ import {
   edgesLeftIn,
   edgesOfAnEditIn,
   leadingOfTheValueEditedIn,
+  markedValueOf,
   shownTextOf,
+  showsTheWholeValue,
   templateEdgesOf,
   valueIn,
   valueShownIn,
@@ -107,5 +109,44 @@ describe("the shown value of a marked text", () => {
   it("compares texts with each run of whitespace as one space and no edges", () => {
     expect(comparableText("\n  Two \t words\n")).toBe("Two words");
     expect(comparableText("Two words")).toBe(comparableText("  Two\n\nwords "));
+  });
+});
+
+describe("whether a marked text shows the whole value", () => {
+  const markedWhole = (value: string): string =>
+    withMarker(value, toStegaPayload(title, markedValueOf(value)));
+
+  it("says so when the text between the edges of the template is as long as the marker says", () => {
+    expect(showsTheWholeValue(renderedIn("\n    ", markedWhole("Hello"), "\n  "))).toBe(true);
+    expect(showsTheWholeValue(renderedIn("\n  ", markedWhole("  Indented "), "\n"))).toBe(true);
+    expect(showsTheWholeValue(markedWhole("Two\nlines"))).toBe(true);
+  });
+
+  it("counts a carriage return before a line feed, or alone, as the one line feed the browser reads", () => {
+    const value = "Two\r\nlines\rof text";
+    const read = markedWhole(value).replaceAll(/\r\n?/gu, "\n");
+
+    expect(markedValueOf(value)).toEqual({
+      leadingWhitespace: 0,
+      length: "Two\nlines\nof text".length,
+    });
+    expect(showsTheWholeValue(read)).toBe(true);
+  });
+
+  it("says not when the text shows part of the value, or more than it", () => {
+    const marker = markedWhole("Every campaign on *one calendar*.").slice(
+      "Every campaign on *one calendar*.".length
+    );
+
+    expect(showsTheWholeValue(marker)).toBe(false);
+    expect(showsTheWholeValue(`.${marker}`)).toBe(false);
+    expect(showsTheWholeValue(`© ${markedWhole("Example Inc.")}`)).toBe(false);
+  });
+
+  it("takes a marker that does not say the length as showing the whole value", () => {
+    expect(
+      showsTheWholeValue(`.${marked("Every campaign.").slice("Every campaign.".length)}`)
+    ).toBe(true);
+    expect(showsTheWholeValue(marked("Every campaign.").slice("Every campaign".length))).toBe(true);
   });
 });
