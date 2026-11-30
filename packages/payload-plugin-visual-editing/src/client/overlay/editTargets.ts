@@ -7,10 +7,17 @@ import type { TargetConfig, TargetRegistryCtx } from "./targetRegistry.js";
 import { DATA_VE_PATH_ATTR } from "../../shared/protocol.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
 import { DATA_VE_LAYER_ATTR, LABEL_CLASS } from "./constants.js";
-import { isDrawnText } from "./drawnText.js";
 import { createEditBadge } from "./editBadge.js";
 import { createFrameLayer } from "./frameLayer.js";
-import { hasArea, holds, liveMeasure, measureTargets, pointOf, rectOf } from "./targetGeometry.js";
+import {
+  hasArea,
+  holds,
+  isDrawnText,
+  liveMeasure,
+  measureTargets,
+  pointOf,
+  rectOf,
+} from "./targetGeometry.js";
 import { createHoverController } from "./hoverController.js";
 import { groupNodesByPath, readMarkerFromAttrs } from "./markerExtractor.js";
 import { createTargetRegistry } from "./targetRegistry.js";

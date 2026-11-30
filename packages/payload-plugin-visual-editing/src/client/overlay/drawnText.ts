@@ -1,7 +1,3 @@
-import type { Measure } from "./targetGeometry.js";
-
-import { clipsItsContent, liveMeasure } from "./targetGeometry.js";
-
 const HIDDEN_VISIBILITIES: ReadonlySet<string> = new Set(["hidden", "collapse"]);
 const NO_FONT_SIZE = "0px";
 const NO_OPACITY = "0";
@@ -36,40 +32,14 @@ const isInsetAway = (clipPath: string): boolean => {
   return top + bottom >= WHOLE_PERCENT || left + right >= WHOLE_PERCENT;
 };
 
-const isAtMostAPixel = ({ height, width }: DOMRect): boolean => width <= PIXEL || height <= PIXEL;
+export const hidesItsText = (style: CSSStyleDeclaration): boolean =>
+  HIDDEN_VISIBILITIES.has(style.visibility) || style.fontSize === NO_FONT_SIZE;
 
-const hidesItsContent = (style: CSSStyleDeclaration): boolean =>
+export const hidesItsContent = (style: CSSStyleDeclaration): boolean =>
   style.opacity === NO_OPACITY || isClippedAway(style.clip) || isInsetAway(style.clipPath);
 
-const squeezesItsContent = (element: Element, measure: Measure): boolean => {
-  if (!clipsItsContent(element, measure)) return false;
-  const { height, width } = measure.boxOf(element);
-  return width <= PIXEL && height <= PIXEL;
-};
+export const isSqueezedToAPixel = ({ height, width }: DOMRect): boolean =>
+  width <= PIXEL && height <= PIXEL;
 
-const hasLettersTooSmall = (textNode: Text, measure: Measure): boolean => {
-  const rects = measure.rectsOf(textNode);
-  return rects !== null && rects.length > 0 && rects.every(isAtMostAPixel);
-};
-
-export const isDrawnText = (
-  textNode: Text,
-  target: Element,
-  boundary: Element,
-  measure: Measure = liveMeasure
-): boolean => {
-  const parent = textNode.parentElement;
-  const styleOf = (element: Element) => measure.styleOf(element) as CSSStyleDeclaration;
-  if (!parent || !textNode.ownerDocument.defaultView) return true;
-  const parentStyle = styleOf(parent);
-  if (HIDDEN_VISIBILITIES.has(parentStyle.visibility) || parentStyle.fontSize === NO_FONT_SIZE)
-    return false;
-  let isInsideTarget = true;
-  for (let element: Element | null = parent; element && boundary.contains(element); ) {
-    if (hidesItsContent(styleOf(element))) return false;
-    if (isInsideTarget && squeezesItsContent(element, measure)) return false;
-    if (element === target) isInsideTarget = false;
-    element = element.parentElement;
-  }
-  return !hasLettersTooSmall(textNode, measure);
-};
+export const isAtMostAPixel = ({ height, width }: DOMRect): boolean =>
+  width <= PIXEL || height <= PIXEL;

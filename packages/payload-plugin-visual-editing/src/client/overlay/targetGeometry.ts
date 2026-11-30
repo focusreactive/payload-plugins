@@ -1,5 +1,6 @@
 import { DATA_VE_PATH_ATTR } from "../../shared/protocol.js";
 import { DATA_VE_LAYER_ATTR, DATA_VE_TARGET_ATTR } from "./constants.js";
+import { hidesItsContent, hidesItsText, isAtMostAPixel, isSqueezedToAPixel } from "./drawnText.js";
 
 export const DATA_VE_COVER_ATTR = "data-ve-cover";
 
@@ -123,6 +124,34 @@ export const clipsItsContent = (element: Element, measure: Measure = liveMeasure
       CLIPPING_OVERFLOWS.has(style.overflowY) ||
       containsItsPaint(style))
   );
+};
+
+const squeezesItsContent = (element: Element, measure: Measure): boolean =>
+  clipsItsContent(element, measure) && isSqueezedToAPixel(measure.boxOf(element));
+
+const hasLettersTooSmall = (textNode: Text, measure: Measure): boolean => {
+  const rects = measure.rectsOf(textNode);
+  return rects !== null && rects.length > 0 && rects.every(isAtMostAPixel);
+};
+
+export const isDrawnText = (
+  textNode: Text,
+  target: Element,
+  boundary: Element,
+  measure: Measure = liveMeasure
+): boolean => {
+  const parent = textNode.parentElement;
+  const styleOf = (element: Element) => measure.styleOf(element) as CSSStyleDeclaration;
+  if (!parent || !textNode.ownerDocument.defaultView) return true;
+  if (hidesItsText(styleOf(parent))) return false;
+  let isInsideTarget = true;
+  for (let element: Element | null = parent; element && boundary.contains(element); ) {
+    if (hidesItsContent(styleOf(element))) return false;
+    if (isInsideTarget && squeezesItsContent(element, measure)) return false;
+    if (element === target) isInsideTarget = false;
+    element = element.parentElement;
+  }
+  return !hasLettersTooSmall(textNode, measure);
 };
 
 const nearestClipOf = (target: HTMLElement, measure: Measure): DOMRect | null => {
