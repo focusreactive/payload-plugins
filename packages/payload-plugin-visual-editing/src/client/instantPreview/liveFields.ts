@@ -8,6 +8,7 @@ import type { FieldMatch, RichTextShape } from "../overlay/fieldTracker.js";
 
 import { DATA_VE_LIVE_ATTR, VE_FIELD_SNAPSHOT_TYPE, VE_LIVE_OFF } from "../../shared/protocol.js";
 import { fieldKeyOfMarker } from "../../shared/fieldKey.js";
+import { comparableText } from "../../shared/shownValue.js";
 import { documentAddressOf, fieldAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 
 export const REMEMBERED_SAVED_VALUES = 8;
@@ -58,15 +59,9 @@ const isRawRender = (values: KnownValues, node: Text): boolean => {
   return renderedText === values.unsaved || values.saved.includes(renderedText);
 };
 
-const WHITESPACE_RUN = /\s+/gu;
-
-const collapsedWhitespace = (text: string) => text.replaceAll(WHITESPACE_RUN, " ").trim();
-
 const showsRawRenderIn = (values: KnownValues, holder: Element): boolean => {
-  const shownText = collapsedWhitespace(holder.textContent ?? "");
-  return [values.unsaved, ...values.saved].some(
-    (value) => collapsedWhitespace(value) === shownText
-  );
+  const shownText = comparableText(holder.textContent ?? "");
+  return [values.unsaved, ...values.saved].some((value) => comparableText(value) === shownText);
 };
 
 export const renderedByDocument = (fields: readonly LiveField[]): VeRenderedFields[] => {
@@ -114,8 +109,7 @@ export function createLiveFields(
         onPage.emptiedHolders.delete(match);
         continue;
       }
-      const isShown =
-        collapsedWhitespace(holder.textContent ?? "") === collapsedWhitespace(unsaved);
+      const isShown = comparableText(holder.textContent ?? "") === comparableText(unsaved);
       if (isShown || !showsRawRenderIn(values, holder)) continue;
       onPage.emptiedHolders.delete(match);
       writeTextInHolder(match, unsaved);

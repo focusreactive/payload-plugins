@@ -1,3 +1,4 @@
+import { comparableText } from "../../shared/shownValue.js";
 import { DATA_VE_TARGET_ATTR } from "./constants.js";
 import { targetWithArea } from "./targetArea.js";
 
@@ -93,10 +94,6 @@ function expandLabelToFormFieldContainer(lca: Element, boundary: Element): Eleme
   }
   return null;
 }
-
-const WHITESPACE_RUN = /\s+/gu;
-
-const comparableText = (text: string): string => text.replaceAll(WHITESPACE_RUN, " ").trim();
 
 const showsOnlyTheTextsOf = (control: Element, nodes: readonly Text[]): boolean =>
   comparableText(control.textContent ?? "") ===

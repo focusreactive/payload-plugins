@@ -1,7 +1,6 @@
 import type { RichTextNodeMarker } from "../../shared/richText/nodeKey.js";
 import type { VeIdentity } from "../../shared/shared.js";
-
-import { vercelStegaDecode } from "@vercel/stega";
+import type { TemplateEdges } from "../../shared/shownValue.js";
 
 import {
   DATA_VE_LOCALE_ATTR,
@@ -11,13 +10,17 @@ import {
 } from "../../shared/protocol.js";
 import { fieldKeyOfMarker } from "../../shared/fieldKey.js";
 import { fromRichTextNodeMarker, richTextNodeKeyOf } from "../../shared/richText/nodeKey.js";
-import { fromStegaPayload, leadingWhitespaceOfPayload } from "../../shared/shared.js";
+import { fromStegaPayload } from "../../shared/shared.js";
 import {
-  hasMarker,
-  leadingWhitespaceOf,
-  textAfterMarker,
-  withoutMarker,
-} from "../../shared/stegaText.js";
+  comparableText,
+  edgesOutsideTheEditOf,
+  indentInsideTheEditOf,
+  leadingOfTheValueEditedIn,
+  shownTextOf,
+  templateEdgesOf,
+  valueShownIn,
+} from "../../shared/shownValue.js";
+import { hasMarker, payloadOf, withoutMarker } from "../../shared/stegaText.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
 import { identityAttrsOf } from "../withVisualEditingPath.js";
 import { readMarkerFromAttrs } from "./markerExtractor.js";
@@ -45,12 +48,9 @@ export type FieldEdit = {
   isMadeByTheEdit(node: ChildNode): boolean;
 };
 
-export type WhitespaceAround = { before: string; after: string };
-
 export interface FieldTracker {
   subscribe(listener: FieldListener): () => void;
-  whitespaceAround(match: FieldMatch): WhitespaceAround;
-  whitespaceAroundTheValueOf(match: FieldMatch): WhitespaceAround;
+  templateEdgesOf(match: FieldMatch): TemplateEdges;
   showText(node: Text, text: string): void;
   showTextInHolder(match: FieldMatch, text: string): boolean;
   splitFieldOf(holder: Element): FieldMatch | null;
@@ -137,15 +137,6 @@ const CLICKABLE = "a, button";
 
 const RICH_TEXT_WRAPPER = `[${DATA_VE_PATH_ATTR}]`;
 
-const payloadIn = (text: string): unknown => {
-  if (!hasMarker(text)) return undefined;
-  try {
-    return vercelStegaDecode(text);
-  } catch {
-    return undefined;
-  }
-};
-
 const richTextMatchOf = (
   textNode: Text,
   { node, shape }: RichTextNodeMarker
@@ -188,7 +179,7 @@ const restoreAttrs = (element: Element, originals: ReadonlyMap<string, string | 
 };
 
 const identityOfDescription = (value: string): Record<string, string | undefined> => {
-  const field = fromStegaPayload(payloadIn(value));
+  const field = fromStegaPayload(payloadOf(value));
   if (!field) return {};
   return {
     ...identityAttrsOf(field),
@@ -213,13 +204,12 @@ const LINE_BREAK_TAG = "BR";
 const isLeftByAnEdit = (child: ChildNode): boolean =>
   child instanceof Text || (child instanceof Element && child.tagName === LINE_BREAK_TAG);
 
-type TextEdit = FieldEdit & {
-  editedElement: HTMLElement;
-  nextSibling: ChildNode | null;
-  before: string;
-  after: string;
-  indentedBy: string;
-};
+type TextEdit = FieldEdit &
+  TemplateEdges & {
+    editedElement: HTMLElement;
+    nextSibling: ChildNode | null;
+    indentedBy: string;
+  };
 
 const showOnlyEditedText = (edit: TextEdit, textNode: Text) => {
   const { editedElement, nextSibling } = edit;
@@ -247,10 +237,6 @@ const isTheOnlyTextOf = (element: Element, textNode: Text): boolean =>
     (child) => child === textNode || child instanceof Element || isBlankText(child)
   );
 
-const WHITESPACE_RUN = /\s+/gu;
-
-const comparableText = (text: string): string => text.replaceAll(WHITESPACE_RUN, " ").trim();
-
 const showsOnlyText = (element: Element, text: string): boolean =>
   withoutMarker(element.textContent ?? "") === text;
 
@@ -259,33 +245,6 @@ const showsOnlyTextBesideWhitespace = (element: Element, text: string): boolean 
   return (
     comparable !== "" && comparableText(withoutMarker(element.textContent ?? "")) === comparable
   );
-};
-
-const NO_WHITESPACE_AROUND: WhitespaceAround = { after: "", before: "" };
-
-const TRAILING_WHITESPACE = /\s*$/u;
-
-const whitespaceAroundTheValue = (
-  shown: string,
-  original: string,
-  leadingOfTheValue: number
-): WhitespaceAround => {
-  const leading = leadingWhitespaceOf(shown);
-  const before = leading.slice(0, Math.max(0, leading.length - leadingOfTheValue));
-  const [trailing = ""] = TRAILING_WHITESPACE.exec(textAfterMarker(original) ?? shown) ?? [];
-  const isBesideTheValue =
-    shown.endsWith(trailing) && shown.length - trailing.length >= before.length;
-  return { after: isBesideTheValue ? trailing : "", before };
-};
-
-const valueShownIn = (original: string): string => {
-  const shown = withoutMarker(original);
-  const { after, before } = whitespaceAroundTheValue(
-    shown,
-    original,
-    leadingWhitespaceOfPayload(payloadIn(original))
-  );
-  return shown.slice(before.length, shown.length - after.length);
 };
 
 export function createFieldTracker(main: HTMLElement): FieldTracker {
@@ -315,18 +274,11 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
     }
   };
 
-  const whitespaceAroundTheValueIn = (textNode: Text): WhitespaceAround => {
+  const templateEdgesOfText = (textNode: Text): TemplateEdges => {
     const tracked = texts.get(textNode);
     const original = tracked?.original ?? textNode.data;
-    const leadingOfTheValue =
-      tracked?.leadingWhitespaceOfTheValue ?? leadingWhitespaceOfPayload(payloadIn(original));
-    return whitespaceAroundTheValue(textNode.data, original, leadingOfTheValue);
+    return templateEdgesOf(textNode.data, original, tracked?.leadingWhitespaceOfTheValue);
   };
-
-  const whitespaceAround = (textNode: Text, editedElement: Element): WhitespaceAround =>
-    editedElement.childElementCount === 0
-      ? NO_WHITESPACE_AROUND
-      : whitespaceAroundTheValueIn(textNode);
 
   const isSplitIntoPlainElements = (holder: Element, text: string): boolean => {
     if (holder.childElementCount === 0 || holder.querySelector(MARKED) !== null) return false;
@@ -481,7 +433,7 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
 
   const record = (textNode: Text): TrackedText | null => {
     const original = textNode.data;
-    const payload = payloadIn(original);
+    const payload = payloadOf(original);
     const field = fromStegaPayload(payload);
     const nodeMarker = fromRichTextNodeMarker(payload);
     if (!field && !nodeMarker) return null;
@@ -573,7 +525,7 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
     const holder = tracked.match?.holder;
     if (holder && tracked.match) holders.set(holder, { match: tracked.match, original: rendered });
     showOnlyEditedText(edit, textNode);
-    const shown = `${edit.before}${edit.shownText()}${edit.after}`;
+    const shown = shownTextOf(edit.shownText(), edit);
     if (textNode.data !== shown) {
       tracked.ownWritesToObserve += 1;
       textNode.data = shown;
@@ -583,7 +535,7 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
 
   const isRenderOf = (tracked: TrackedText, child: ChildNode): child is Text => {
     if (!(child instanceof Text) || texts.has(child)) return false;
-    const field = fromStegaPayload(payloadIn(child.data));
+    const field = fromStegaPayload(payloadOf(child.data));
     return field !== null && tracked.match !== null && isSameField(tracked.match, field);
   };
 
@@ -609,7 +561,7 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
   ): boolean => {
     const { editedElement } = edit;
     if (tracked.match?.holder !== editedElement || sharedHolders.has(editedElement)) return false;
-    const shown = `${edit.before}${edit.shownText()}${edit.after}`;
+    const shown = shownTextOf(edit.shownText(), edit);
     const isSplit =
       isSplitIntoPlainElements(editedElement, withoutMarker(tracked.original)) ||
       isSplitIntoPlainElements(editedElement, shown);
@@ -728,12 +680,12 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
       const isHeld = holder !== undefined && holders.get(holder)?.match === match;
       const editedElement = textNode.parentElement;
       if (!isHeld || !editedElement || texts.get(textNode)?.match !== match) return null;
+      const edges = templateEdgesOfText(textNode);
       edits.set(textNode, {
         ...edit,
-        ...whitespaceAround(textNode, editedElement),
+        ...edgesOutsideTheEditOf(edges, editedElement),
         editedElement,
-        indentedBy:
-          editedElement.childElementCount === 0 ? whitespaceAroundTheValueIn(textNode).before : "",
+        indentedBy: indentInsideTheEditOf(edges, editedElement),
         nextSibling: textNode.nextSibling,
       });
       return editedElement;
@@ -756,9 +708,8 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
         original: held.original,
         ownWritesToObserve: 0,
       };
-      const shown = `${edit.before}${text}${edit.after}`;
-      const value = text.startsWith(edit.indentedBy) ? text.slice(edit.indentedBy.length) : text;
-      tracked.leadingWhitespaceOfTheValue = leadingWhitespaceOf(value).length;
+      const shown = shownTextOf(text, edit);
+      tracked.leadingWhitespaceOfTheValue = leadingOfTheValueEditedIn(text, edit.indentedBy);
       if (textNode.data !== shown) {
         tracked.ownWritesToObserve += 1;
         textNode.data = shown;
@@ -768,11 +719,7 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
       holders.set(holder, { match, original: held.original });
       for (const listener of listeners) listener.onFields(holder, [match]);
     },
-    whitespaceAroundTheValueOf: ({ textNode }) => whitespaceAroundTheValueIn(textNode),
-    whitespaceAround({ textNode }) {
-      const editedElement = textNode.parentElement;
-      return editedElement ? whitespaceAround(textNode, editedElement) : NO_WHITESPACE_AROUND;
-    },
+    templateEdgesOf: ({ textNode }) => templateEdgesOfText(textNode),
     isIdentifiedByThePage,
     namesUploadOf: (element) => attrOriginals.get(element)?.get(DATA_VE_VALUE_ID_ATTR) === null,
     dispose() {
