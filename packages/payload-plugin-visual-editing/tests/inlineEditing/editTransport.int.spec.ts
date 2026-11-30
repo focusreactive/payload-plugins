@@ -421,6 +421,34 @@ describe("the transport of an edit", () => {
       expect(statuses).toEqual(["unsaved", "in-form"]);
     });
 
+    it("keeps an edit the form holds when another edit ends, so a refusal of the form still fails it", () => {
+      const edit = beginEdit(TITLE, "Shown");
+      edit.change("Hello");
+      vi.advanceTimersByTime(EDIT_SEND_PAUSE_MS);
+      const lead = beginEdit(LEAD, "Shown");
+      lead.change("Lead");
+      lead.cancel();
+
+      expect(edit.isUnsaved()).toBe(true);
+      refusedByTheForm(TITLE, "not-editable");
+
+      expect(statuses.at(-1)).toBe("failed");
+      expect(refusals.at(-1)).toBe("not-editable");
+    });
+
+    it("keeps a pick the form holds when another edit ends, so the status says saved only once the admin saved it", () => {
+      transport.beginImageEdit(IMAGE, pageImage()).use(LIGHTHOUSE);
+      const lead = beginEdit(LEAD, "Shown");
+      lead.change("Lead");
+      lead.cancel();
+
+      expect(statuses).toEqual(["in-form", "unsaved"]);
+
+      savedInTheAdmin(TITLE);
+
+      expect(statuses).toEqual(["in-form", "unsaved", "saved"]);
+    });
+
     describe("an image", () => {
       it("is picked in the drawer of the admin that frames the page", () => {
         const image = pageImage();
@@ -618,6 +646,23 @@ describe("the transport of an edit", () => {
         { ...TITLE, base: "Shown", sentBefore: "Shown c", value: "Shown cd" },
       ]);
       expect(statuses.at(-1)).toBe("saved");
+    });
+
+    it("names the value the form was given after the admin saved its document, once that window closed", async () => {
+      holdsAnyForm = true;
+      const edit = beginEdit(TITLE, "Shown");
+      edit.change("Shown c");
+      vi.advanceTimersByTime(EDIT_SEND_PAUSE_MS);
+      postFromAdmin({ ...TITLE, type: VE_DOCUMENT_SAVED_TYPE }, { source: admin });
+
+      admin.closed = true;
+      edit.change("Shown cd");
+      edit.end();
+      await settle();
+
+      expect(sentBodies()).toEqual([
+        { ...TITLE, base: "Shown", sentBefore: "Shown c", value: "Shown cd" },
+      ]);
     });
 
     it("forgets the value the form was given once the endpoint saved the field", async () => {
@@ -1254,6 +1299,55 @@ describe("the transport of an edit", () => {
       expect(image.putBack).toHaveBeenCalledTimes(1);
     });
 
+    describe("the edits of a field while another field ends its edit", () => {
+      it("keep a failed edit, which the status still names and Retry saves", async () => {
+        answerOnce(refusalOf("locked"));
+        save(TITLE, "Shown", "Title");
+        await settle();
+
+        save(LEAD, "Shown", "Lead");
+        await settle();
+
+        expect(statuses.at(-1)).toBe("failed");
+        expect(refusals.at(-1)).toBe("locked");
+
+        transport.retry();
+        await settle();
+
+        expect(sentBodies().map(({ key }) => key)).toEqual(["title", "lead", "title"]);
+        expect(statuses.at(-1)).toBe("saved");
+      });
+
+      it("keep a save on the way unsaved, and never say saved before it lands", async () => {
+        endpoints.replyOnce(() => new Promise<EndpointReply>(() => {}));
+        const edit = beginEdit(TITLE, "Shown");
+        edit.change("Title");
+        edit.end();
+        await settle();
+
+        const lead = beginEdit(LEAD, "Shown");
+        lead.change("Lead");
+        lead.cancel();
+
+        expect(edit.isUnsaved()).toBe(true);
+        expect(statuses).not.toContain("saved");
+      });
+
+      it("keep a waiting edit, which is saved when its edit ends", async () => {
+        const edit = beginEdit(TITLE, "Shown");
+        edit.change("Title");
+        const lead = beginEdit(LEAD, "Shown");
+        lead.change("Lead");
+        lead.cancel();
+
+        expect(edit.isUnsaved()).toBe(true);
+        edit.end();
+        await settle();
+
+        expect(sentBodies()).toEqual([{ ...TITLE, base: "Shown", value: "Title" }]);
+      });
+    });
+
     it("sends what is waiting when it is disposed and reports nothing after", async () => {
       beginEdit(TITLE, "Shown").change("Hello");
 
@@ -1512,6 +1606,25 @@ describe("the transport of an edit", () => {
       await settle();
 
       expect(posted().map(({ type }) => type)).toEqual([VE_ENDPOINT_REQUEST_TYPE]);
+    });
+
+    it("shows a picked image again when Retry saves it through the endpoint after a pick of the form was asked again", async () => {
+      const LOGO = { ...HEADER_LABEL, key: "logo" };
+      const logo = pageImage();
+      transport.beginImageEdit(IMAGE, pageImage()).use(LIGHTHOUSE);
+      postFromAdmin({ ...IMAGE, type: VE_FIELD_EDIT_REFUSED_TYPE });
+      transport.beginImageEdit(LOGO, logo).use(LIGHTHOUSE);
+      await settle();
+      answerTheRequest(0, { reason: "locked", saved: false }, false);
+      await settle();
+      expect(logo.putBack).toHaveBeenCalledTimes(1);
+
+      transport.retry();
+      await settle();
+      answerTheRequest(1, { saved: true });
+      await settle();
+
+      expect(logo.show).toHaveBeenCalledTimes(2);
     });
   });
 });
