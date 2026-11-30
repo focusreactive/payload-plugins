@@ -11,7 +11,6 @@ import {
 } from "./editableSchema/editableSchema.js";
 import { editedTextOf } from "./fieldEdit.js";
 import { editedStateOf } from "./richText/editedState.js";
-import { allowedFormatsOf } from "./richText/formats.js";
 import { rootOf } from "./richText/editorNodes.js";
 import { isEditorStateTree } from "./richText/editorStateTree.js";
 import { idOf } from "./veDocument.js";
@@ -113,7 +112,7 @@ export const richTextWrittenInto = <Held extends HeldField, Written>(
   const shownState = shown ?? held?.value;
   if (!held || !shownState) return null;
   const edited = editedStateOf(state, {
-    formats: allowedFormatsOf(formats, held.field.value),
+    formats,
     shown: shownState,
     stored: held.field.value,
     ...(remembered && { remembered }),

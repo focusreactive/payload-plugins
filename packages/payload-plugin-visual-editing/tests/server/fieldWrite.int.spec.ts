@@ -248,10 +248,16 @@ describe.each([storedDocument, openForm])(
         ).toEqual(edited);
       });
 
-      it("writes a format the value of the field holds", () => {
+      it("writes a format the state the editor was shown holds", () => {
         const bold = stateOf(paragraphOf(text("Bold", BOLD)));
 
-        expect(writtenRichText(bold, { values: { body: bold } })).toEqual(bold);
+        expect(writtenRichText(bold, { shown: bold })).toEqual(bold);
+      });
+
+      it("refuses a format only the value of the field holds, as the editor was not shown it", () => {
+        const bold = stateOf(paragraphOf(text("Bold", BOLD)));
+
+        expect(writtenRichText(bold, { values: { body: bold } })).toBeNull();
       });
 
       it("refuses a format neither the editor nor the value allows", () => {

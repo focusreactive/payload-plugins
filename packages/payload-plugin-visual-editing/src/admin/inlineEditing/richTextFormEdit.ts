@@ -8,7 +8,7 @@ import { isPlainObject } from "../../shared/plainObject.js";
 import { VE_RICH_TEXT_VALUE_PATH } from "../../shared/protocol.js";
 import { withoutBlockFields } from "../../shared/richText/blockNodes.js";
 import { fixedNodesOf } from "../../shared/richText/editableNodes.js";
-import { NO_FORMATS, readFormats } from "../../shared/richText/formats.js";
+import { allowedFormatsOf, readFormats } from "../../shared/richText/formats.js";
 import { editedFieldAddressOf } from "../../shared/veDocument.js";
 import { fieldsOfForm } from "./formEdit.js";
 
@@ -51,8 +51,9 @@ export function richTextFormEditOf(
   begun: BegunEdit | null = null
 ): RichTextOfForm | null {
   if (!state) return null;
-  const written = richTextWrittenInto(fieldsOfForm(openForm), field, {
-    formats: begun?.formats ?? NO_FORMATS,
+  const holder = fieldsOfForm(openForm);
+  const written = richTextWrittenInto(holder, field, {
+    formats: allowedFormatsOf(begun?.formats ?? null, richTextOf(holder, field)?.field.value),
     shown: begun?.state ?? null,
     state,
     ...(begun && { remembered: fixedNodesOf(begun.state) }),
