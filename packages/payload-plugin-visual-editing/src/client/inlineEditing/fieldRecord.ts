@@ -1,10 +1,13 @@
 import type { SaveRefusal } from "../../shared/fieldEdit.js";
-import type { VeEdit, VeEditedField } from "../../shared/protocol.js";
-import type { EditStatus, EditValue } from "./editTransport.js";
+import type { VeEdit, VeEditedField, VeEditorState } from "../../shared/protocol.js";
 
 import { CHANGED_ELSEWHERE, isRichTextEdit } from "../../shared/fieldEdit.js";
 import { readPostedEditorState } from "../../shared/richText/postedEditorState.js";
 import { isSameValue } from "../../shared/sameValue.js";
+
+export type EditStatus = "failed" | "in-form" | "saved" | "saving" | "unsaved";
+
+export type EditValue = string | VeEditorState;
 
 export type OnSaveEnded = (isSaved: boolean) => void;
 

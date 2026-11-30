@@ -17,6 +17,8 @@ import type { EndpointCaller } from "../../shared/endpointCaller.js";
 import type { AdminEditChannel, DocumentNews } from "./adminEditChannel.js";
 import type { AdminOfThePage, EditRoutes } from "./editRoutes.js";
 import type {
+  EditStatus,
+  EditValue,
   EndpointAnswer,
   FieldRecord,
   FieldState,
@@ -60,7 +62,7 @@ import {
   takeTurn,
 } from "./fieldRecord.js";
 
-export type EditStatus = "failed" | "in-form" | "saved" | "saving" | "unsaved";
+export type { EditStatus, EditValue } from "./fieldRecord.js";
 
 export type EditTransportCtx = { payloadApi: string; onEdited?: () => void };
 
@@ -69,8 +71,6 @@ export type OnStatus = (
   refusal?: SaveRefusal,
   savedDocument?: VeDocument
 ) => void;
-
-export type EditValue = string | VeEditorState;
 
 export interface FieldEdit<Value extends EditValue> {
   change(value: Value): void;
