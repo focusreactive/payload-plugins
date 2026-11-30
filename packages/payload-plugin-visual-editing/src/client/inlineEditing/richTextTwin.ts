@@ -144,6 +144,43 @@ export const showAsStarting = (wrapper: HTMLElement): (() => void) => {
   return () => wrapper.removeAttribute(DATA_VE_EDIT_STARTING_ATTR);
 };
 
+const BLOCK_TAGS: ReadonlySet<string> = new Set([
+  "ADDRESS",
+  "ARTICLE",
+  "ASIDE",
+  "BLOCKQUOTE",
+  "DIV",
+  "DL",
+  "FIGURE",
+  "FOOTER",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "HEADER",
+  "HR",
+  "LI",
+  "OL",
+  "P",
+  "PRE",
+  "SECTION",
+  "TABLE",
+  "UL",
+]);
+
+const HIDDEN_FROM_READERS = '[aria-hidden="true"]';
+
+const isBlockOrEdge = (node: ChildNode | null): boolean =>
+  node === null || (node instanceof Element && BLOCK_TAGS.has(node.tagName));
+
+const isBetweenBlocks = (text: Text): boolean =>
+  text.data.trim() === "" && isBlockOrEdge(text.previousSibling) && isBlockOrEdge(text.nextSibling);
+
+const isReadText = (text: Text): boolean =>
+  text.parentElement?.closest(HIDDEN_FROM_READERS) === null && !isBetweenBlocks(text);
+
 export const editableTextsIn = (shown: HTMLElement, leaves: ReadonlySet<Text>): Text[] => {
   const walker = shown.ownerDocument.createTreeWalker(shown, NodeFilter.SHOW_TEXT);
   const texts: Text[] = [];
@@ -153,7 +190,9 @@ export const editableTextsIn = (shown: HTMLElement, leaves: ReadonlySet<Text>): 
   }
   const tracked = texts.filter((text) => leaves.has(text));
   if (tracked.length > 0) return tracked;
-  return texts.filter((text) => text.parentElement?.closest(`[${DATA_VE_OPAQUE_ATTR}]`) === null);
+  return texts.filter(
+    (text) => text.parentElement?.closest(`[${DATA_VE_OPAQUE_ATTR}]`) === null && isReadText(text)
+  );
 };
 
 export const readOnlyCopyOf = (twin: HTMLElement): HTMLElement => {
