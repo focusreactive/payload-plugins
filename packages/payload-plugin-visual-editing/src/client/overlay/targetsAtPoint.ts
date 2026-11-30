@@ -19,22 +19,15 @@ export function createTargetsAtPoint(
   targets: () => HTMLElement[],
   isShown: IsShown,
   hitAreaOf: HitAreaOf,
-  measureNow: () => TargetGeometry
+  geometryOfTheFrame: () => TargetGeometry
 ): TargetsAtPoint {
   let measured: Measured | null = null;
-  let frameRequest = 0;
-
-  const forget = () => {
-    measured = null;
-    frameRequest = 0;
-  };
 
   const measure = (): Measured => {
-    if (measured) return measured;
-    const geometry = measureNow();
+    const geometry = geometryOfTheFrame();
+    if (measured?.geometry === geometry) return measured;
     const areas = targets().map((target) => [target, hitAreaOf(target, geometry)] as const);
     measured = { areas, geometry };
-    frameRequest = requestAnimationFrame(forget);
     return measured;
   };
 
@@ -50,8 +43,7 @@ export function createTargetsAtPoint(
       );
     },
     dispose() {
-      if (frameRequest !== 0) cancelAnimationFrame(frameRequest);
-      forget();
+      measured = null;
     },
   };
 }

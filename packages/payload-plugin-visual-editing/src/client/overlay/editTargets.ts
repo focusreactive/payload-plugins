@@ -116,14 +116,19 @@ export function createEditTargets(
   };
 
   const isShownInThisFrame = shownOncePerFrame(isShown);
+  const geometryOfTheFrame = geometryOncePerFrame(measureNow);
   const targetsAtPoint = createTargetsAtPoint(
     registry.targets,
     isShownInThisFrame,
     hitAreaOf,
-    measureNow
+    geometryOfTheFrame
   );
-  const pointedTarget = (target: HTMLElement, point: Point): HTMLElement => {
-    const textArea = textHitAreaOf(target, measureNow());
+  const pointedTarget = (
+    target: HTMLElement,
+    point: Point,
+    geometry: TargetGeometry
+  ): HTMLElement => {
+    const textArea = textHitAreaOf(target, geometry);
     if (textArea.length === 0 || textArea.some((rect) => holds(rect, point))) return target;
     const beneath = targetsAtPoint.innermostAt(point);
     return beneath && !beneath.contains(target) ? beneath : target;
@@ -133,14 +138,12 @@ export function createEditTargets(
     registry,
     (target) => getCtx().actionOf?.(target) ?? null,
     isShown,
-    pointedTarget,
+    (target, at) => pointedTarget(target, at, measureNow()),
     measure
   );
   const frames =
     getCtx().mode === "always" ? createFrameLayer(main, isShownInThisFrame, measure) : null;
   const wrapperTargets = new Set<HTMLElement>();
-
-  const geometryOfTheFrame = geometryOncePerFrame(measureNow);
 
   const targetBeneath = (element: Element, point: Point): HTMLElement | null => {
     if (element.closest(INTERACTIVE)) return null;
@@ -148,18 +151,22 @@ export function createEditTargets(
     return target && geometryOfTheFrame().isPassedThrough(element, target, point) ? target : null;
   };
 
-  const hoveredTarget = (element: Element, point: Point): HTMLElement | null => {
+  const hoveredTarget = (
+    element: Element,
+    point: Point,
+    geometry: TargetGeometry
+  ): HTMLElement | null => {
     const ancestor = findTargetAncestor(element, isShown);
-    if (ancestor) return pointedTarget(ancestor, point);
+    if (ancestor) return pointedTarget(ancestor, point, geometry);
     const control = element.closest(INTERACTIVE);
     if (!control) return targetBeneath(element, point);
     return geometryOfTheFrame().drawsAt(control, point) ? null : targetsAtPoint.innermostAt(point);
   };
 
-  const targetUnder = (event: MouseEvent): HTMLElement | null => {
+  const targetUnder = (event: MouseEvent, geometry: TargetGeometry): HTMLElement | null => {
     const element = elementOf(event);
     if (!element || isOfTheOverlay(element)) return null;
-    return hoveredTarget(element, pointOf(event));
+    return hoveredTarget(element, pointOf(event), geometry);
   };
 
   const hoverTargetBeneath = (event: MouseEvent) => {
@@ -170,7 +177,7 @@ export function createEditTargets(
       return;
     }
     const point = pointOf(event);
-    hover.point(hoveredTarget(element, point), point);
+    hover.point(hoveredTarget(element, point, measureNow()), point);
   };
 
   const registerTarget = (target: HTMLElement, marker: Marker) => {
@@ -230,10 +237,11 @@ export function createEditTargets(
 
   const openFieldOnTargetClick = (event: MouseEvent) => {
     if (!isPlainPrimaryClick(event) || isActivatedByTheKeyboard(event)) return;
-    const target = targetUnder(event);
+    const geometry = measureNow();
+    const target = targetUnder(event, geometry);
     const config = target ? registry.get(target) : undefined;
     const isHitByTheBrowser = event.target instanceof Node && target?.contains(event.target);
-    if (!target || !config || (!isHitByTheBrowser && measureNow().isClippedAway(target))) return;
+    if (!target || !config || (!isHitByTheBrowser && geometry.isClippedAway(target))) return;
     const taken = getCtx().editInPlace?.(target, event, () => config.clickHandler(event));
     if (taken === CLICK_LEFT_TO_THE_PAGE) return;
     if (taken) {
