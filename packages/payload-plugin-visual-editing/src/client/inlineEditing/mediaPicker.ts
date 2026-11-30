@@ -27,6 +27,7 @@ const LOAD_MORE = "more";
 const UPLOAD_NEW = "upload";
 const CANCEL = "cancel";
 const USE_SELECTED = "use";
+const SHOWN_BY_THE_PICKER_ALONE = "manual";
 
 const actionSelector = (action: string) => `[data-action="${action}"]`;
 
@@ -429,6 +430,7 @@ export function createMediaPicker(
     const host = doc.createElement("div");
     host.setAttribute(DATA_VE_MEDIA_PICKER_ATTR, "");
     host.setAttribute(DATA_VE_LAYER_ATTR, "media-picker");
+    host.setAttribute("popover", SHOWN_BY_THE_PICKER_ALONE);
     const shadow = host.attachShadow({ mode: "open" });
     shadow.innerHTML = TEMPLATE;
     const open: OpenPick = {
@@ -460,6 +462,7 @@ export function createMediaPicker(
     file.addEventListener("change", () => void uploadChosenFile(open));
     doc.addEventListener(KEY_PRESSED, hearKey, IN_CAPTURE_PHASE);
     doc.body.append(host);
+    if (typeof host.showPopover === "function") host.showPopover();
     search.focus();
     return open;
   };

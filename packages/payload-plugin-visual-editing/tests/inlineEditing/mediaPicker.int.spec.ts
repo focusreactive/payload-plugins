@@ -107,6 +107,23 @@ const loseFocus = () => {
   expect(host()?.shadowRoot?.activeElement).toBeNull();
 };
 
+const siteWidgetAbove = () => {
+  const widget = document.createElement("div");
+  widget.style.cssText = "position: fixed; right: 0; bottom: 0; z-index: 2147483647";
+  document.documentElement.append(widget);
+  return widget;
+};
+
+const siteWidgetInAStackingContext = () => {
+  const context = document.createElement("div");
+  context.style.cssText = "transform: translateZ(0); position: relative; z-index: 2147483647";
+  const widget = document.createElement("div");
+  widget.style.cssText = "position: fixed; inset: 0; z-index: 2147483647";
+  context.append(widget);
+  document.body.append(context);
+  return context;
+};
+
 describe("the media picker of a page of its own", () => {
   let list: ReturnType<typeof vi.fn<MediaLibrary["list"]>>;
   let upload: ReturnType<typeof vi.fn<MediaLibrary["upload"]>>;
@@ -364,6 +381,41 @@ describe("the media picker of a page of its own", () => {
       "height: min(640px, calc(100vh - 32px))"
     );
     expect(declarationsFor(host(), ".grid")).toContain("flex: 1");
+  });
+
+  describe("above the page", () => {
+    afterEach(() => {
+      Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
+    });
+
+    it("is shown in the top layer, above a site element of the highest z-index after the body and one in a stacking context", async () => {
+      const shownInTheTopLayer: Element[] = [];
+      Object.defineProperty(HTMLElement.prototype, "showPopover", {
+        configurable: true,
+        value(this: HTMLElement) {
+          shownInTheTopLayer.push(this);
+        },
+      });
+      const widget = siteWidgetAbove();
+      const stacked = siteWidgetInAStackingContext();
+
+      await open();
+
+      expect(host()?.getAttribute("popover")).toBe("manual");
+      expect(shownInTheTopLayer).toEqual([host()]);
+      expect(widget.isConnected && stacked.isConnected).toBe(true);
+      expect(host()?.shadowRoot?.activeElement).toBe(part('input[type="search"]'));
+    });
+
+    it("keeps the highest z-index on its host where the browser has no top layer", async () => {
+      siteWidgetAbove();
+
+      await open();
+
+      expect(declarationsFor(host(), ":host")).toContain("z-index: 2147483647");
+      expect(declarationsFor(host(), ":host")).toContain("position: fixed");
+      expect(host()?.parentElement).toBe(document.body);
+    });
   });
 
   it("shows the answer of the search the editor typed last, whichever arrives last", async () => {
