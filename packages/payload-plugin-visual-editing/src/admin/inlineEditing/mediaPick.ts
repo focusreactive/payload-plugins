@@ -2,6 +2,7 @@ import type { VeEditedField, VeLiveDocument } from "../../shared/protocol.js";
 import type { OpenForm } from "./formEdit.js";
 
 import { uploadOf } from "../../shared/fieldWrite.js";
+import { mediaDocumentAddressOf } from "../../shared/mediaApi.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import { VE_PICK_MEDIA_TYPE } from "../../shared/protocol.js";
 import { idOf } from "../../shared/veDocument.js";
@@ -10,8 +11,6 @@ import { fieldOfDocument, fieldsOfForm } from "./formEdit.js";
 export type MediaPick = { collection: string; field: VeEditedField; path: string };
 
 type FetchMedia = (url: string, init: RequestInit) => Promise<Response>;
-
-const WITHOUT_RELATED_DOCUMENTS = "depth=0";
 
 export const pickOfDocument = (data: unknown, document: VeLiveDocument): VeEditedField | null =>
   fieldOfDocument(data, VE_PICK_MEDIA_TYPE, document);
@@ -31,10 +30,9 @@ export async function fetchPickedMedia(
   fetchMedia: FetchMedia = fetch
 ): Promise<unknown> {
   try {
-    const response = await fetchMedia(
-      `${apiUrl}/${collection}/${encodeURIComponent(id)}?${WITHOUT_RELATED_DOCUMENTS}`,
-      { credentials: "include" }
-    );
+    const response = await fetchMedia(mediaDocumentAddressOf(apiUrl, collection, id), {
+      credentials: "include",
+    });
     return response.ok ? await response.json() : null;
   } catch {
     return null;

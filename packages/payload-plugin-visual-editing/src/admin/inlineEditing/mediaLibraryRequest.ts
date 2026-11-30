@@ -9,7 +9,8 @@ import type {
 } from "../../shared/protocol.js";
 import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
 
-import { NOT_EDITABLE, readEditedField } from "../../shared/fieldEdit.js";
+import { readEditedField } from "../../shared/fieldEdit.js";
+import { MEDIA_REFUSED, uploadingOnlyIntoTheCollectionOfTheField } from "../../shared/mediaApi.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import {
   VE_MEDIA_OPTIONS_ANSWER_TYPE,
@@ -25,8 +26,6 @@ type Asked = { requestId: string; field: VeEditedField };
 export type MediaLibraryRequest =
   | (Asked & { type: typeof VE_MEDIA_OPTIONS_REQUEST_TYPE; options: VeMediaOptionsRequest })
   | (Asked & { type: typeof VE_MEDIA_UPLOAD_TYPE; collection: string; file: File });
-
-const REFUSED: VeMediaApiAnswer = { answer: { reason: NOT_EDITABLE }, ok: false };
 
 const UNANSWERED: VeMediaApiAnswer = { answer: null, ok: false };
 
@@ -79,8 +78,14 @@ export async function answerMediaLibraryRequest(
     form.tell(message);
   };
   const collection = form.held((open) => mediaPickOf(request.field, open))?.collection;
-  const isTaken =
-    collection !== undefined &&
-    (request.type !== VE_MEDIA_UPLOAD_TYPE || request.collection === collection);
-  tell(isTaken ? await askedOf(request, api) : REFUSED);
+  if (collection === undefined) {
+    tell(MEDIA_REFUSED);
+    return;
+  }
+  tell(
+    await askedOf(
+      request,
+      uploadingOnlyIntoTheCollectionOfTheField(api, () => Promise.resolve(collection))
+    )
+  );
 }

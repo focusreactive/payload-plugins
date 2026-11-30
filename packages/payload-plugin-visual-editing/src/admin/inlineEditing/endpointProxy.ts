@@ -3,7 +3,11 @@ import type { VeEditedField, VeEndpointAnswerMessage } from "../../shared/protoc
 
 import { jsonOf } from "../../shared/endpointAnswer.js";
 import { NO_REPLY } from "../../shared/endpointCaller.js";
-import { NOT_EDITABLE, readEditedField, REQUEST_UNREADABLE } from "../../shared/fieldEdit.js";
+import { readEditedField, REQUEST_UNREADABLE } from "../../shared/fieldEdit.js";
+import {
+  payloadMediaApi,
+  uploadingOnlyIntoTheCollectionOfTheField,
+} from "../../shared/mediaApi.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import {
   VE_DOCUMENTS_PATH,
@@ -30,13 +34,7 @@ const PROXIED_PATHS: ReadonlySet<unknown> = new Set([
   VE_RICH_TEXT_VALUE_PATH,
 ]);
 
-const UPLOADED_FILE_FIELD = "file";
-
-const WITHOUT_RELATED_DOCUMENTS = "depth=0";
-
 const FIRST_PAGE = 1;
-
-const REFUSED: EndpointReply = { answer: { reason: NOT_EDITABLE }, ok: false };
 
 const TOO_LARGE: EndpointReply = { answer: { reason: REQUEST_UNREADABLE }, ok: false };
 
@@ -98,11 +96,15 @@ const upload = async (
   { collection, field, file }: UploadRequest
 ): Promise<EndpointReply> => {
   if (file.size > PROXIED_UPLOAD_LIMIT_BYTES) return TOO_LARGE;
-  if ((await uploadCollectionOf(fetchOf, apiUrl, field)) !== collection) return REFUSED;
-  const body = new FormData();
-  body.append(UPLOADED_FILE_FIELD, file);
-  const url = `${apiUrl}/${encodeURIComponent(collection)}?${WITHOUT_RELATED_DOCUMENTS}`;
-  return replyOf(fetchOf(url, { body, credentials: "include", method: "POST" }));
+  const api = uploadingOnlyIntoTheCollectionOfTheField(
+    payloadMediaApi(() => apiUrl, { fetch: (input, init) => fetchOf(input, init) }),
+    (asked) => uploadCollectionOf(fetchOf, apiUrl, asked)
+  );
+  try {
+    return await api.upload(field, collection, file);
+  } catch {
+    return NO_REPLY;
+  }
 };
 
 export async function answerEndpointRequest(
