@@ -77,6 +77,16 @@ describe("an edit of the preview page, written into the form", () => {
     );
   });
 
+  it.each([
+    ["no value", {}],
+    ["a value of null", { value: null }],
+  ])("writes an edit of a text field that holds %s, as the endpoint does", (_name, entry) => {
+    const emptied = { ...openForm, formState: { ...formState, title: entry } as FormState };
+    const edited = editOfDocument(edit({ locale: "en" }), openForm.document);
+
+    expect(edited && formEditOf(edited, emptied)).toEqual({ path: "title", value: "New title" });
+  });
+
   it("takes an edit without a locale when the admin has none", () => {
     const edited = editOfDocument(edit(), PAGE);
 

@@ -52,11 +52,14 @@ export function editOfAnotherDocument(
   return field && documentAddressOf(field) !== documentAddressOf(document) ? field : null;
 }
 
+const mayHoldText = (value: unknown): boolean =>
+  typeof value === "string" || value === null || value === undefined;
+
 export function formEditOf(edit: VeFieldEdit, openForm: OpenForm): FormEdit | null {
   if (isOfAnotherLocale(edit.locale, openForm.document.locale)) return null;
 
   const field = updatableFormFieldOf(edit.key, openForm);
   const fieldType = field && textFieldTypeAt(openForm.editableSchema, field.steps);
-  if (!field || !fieldType || typeof field.value !== "string") return null;
+  if (!field || !fieldType || !mayHoldText(field.value)) return null;
   return { path: field.formPath, value: editedTextOf(fieldType, edit.value) };
 }

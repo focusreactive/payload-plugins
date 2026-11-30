@@ -581,6 +581,25 @@ describe("RichTextEditReceiver", () => {
         }
       );
 
+      it("writes it into a field the form emptied since, as the endpoint does", async () => {
+        await post();
+        admin.fields.body = { value: null };
+
+        await post({ data: editOf(edited()) });
+
+        expect(admin.dispatchFields).toHaveBeenCalledWith(
+          expect.objectContaining({
+            path: "body",
+            value: stateOf(
+              paragraphOf(text("Changed", BOLD)),
+              block(HELD_BLOCK),
+              paragraphOf(HELD_LINK)
+            ),
+          })
+        );
+        expect(admin.postToPreview).toHaveBeenCalledTimes(1);
+      });
+
       it.each<[string, object]>([
         ["a text format", paragraphOf(text("Struck", STRIKETHROUGH))],
         ["a heading", element("heading", [text("Title")], { tag: "h3" })],

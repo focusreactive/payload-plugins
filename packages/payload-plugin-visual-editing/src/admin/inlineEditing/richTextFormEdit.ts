@@ -56,12 +56,25 @@ export function richTextEditOfDocument(
   return field && { field, state: readRichTextEdit(data)?.state ?? null };
 }
 
-export function richTextOfForm(field: VeEditedField, openForm: OpenForm): RichTextOfForm | null {
+type RichTextFieldOfForm = { path: string; value: unknown };
+
+const richTextFieldOfForm = (
+  field: VeEditedField,
+  openForm: OpenForm
+): RichTextFieldOfForm | null => {
   if (isOfAnotherLocale(field.locale, openForm.document.locale)) return null;
 
   const formField = updatableFormFieldOf(field.key, openForm, isRichTextAt);
-  if (!formField || !isEditorStateTree(formField.value)) return null;
-  return { path: formField.formPath, value: formField.value };
+  return formField && { path: formField.formPath, value: formField.value };
+};
+
+const mayHoldRichText = (value: unknown): boolean =>
+  isEditorStateTree(value) || value === null || value === undefined;
+
+export function richTextOfForm(field: VeEditedField, openForm: OpenForm): RichTextOfForm | null {
+  const held = richTextFieldOfForm(field, openForm);
+  if (!held || !isEditorStateTree(held.value)) return null;
+  return { path: held.path, value: held.value };
 }
 
 export const stateForThePage = ({ value }: RichTextOfForm): VeEditorState =>
@@ -96,11 +109,13 @@ export function richTextFormEditOf(
   openForm: OpenForm,
   begun: BegunEdit | null = null
 ): RichTextOfForm | null {
-  const held = richTextOfForm(field, openForm);
-  if (!held || !state) return null;
+  const held = richTextFieldOfForm(field, openForm);
+  if (!held || !mayHoldRichText(held.value) || !state) return null;
+  const shown = begun?.state ?? (isEditorStateTree(held.value) ? held.value : null);
+  if (!shown) return null;
   const value = editedStateOf(state, {
-    formats: allowedFormatsOf(held, begun?.formats ?? null),
-    shown: begun?.state ?? held.value,
+    formats: withFormats(begun?.formats ?? NO_FORMATS, formatsIn(held.value)),
+    shown,
     stored: held.value,
     ...(begun && { remembered: fixedNodesOf(begun.state) }),
   });
