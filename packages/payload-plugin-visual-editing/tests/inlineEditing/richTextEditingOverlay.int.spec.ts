@@ -289,6 +289,93 @@ describe("editing rich text on the page", () => {
     vi.useRealTimers();
   });
 
+  describe("of rich text the site renders without markers, transformed or as it is stored", () => {
+    const heading = (value: string) => element("heading", [text(value)], { tag: "h2" });
+    const bulletList = (...items: string[]) =>
+      element(
+        "list",
+        items.map((item, index) => element("listitem", [text(item)], { value: index + 1 })),
+        { listType: "bullet", start: 1, tag: "ul" }
+      );
+
+    const renderUnmarked = (html: string) => {
+      wrapper.remove();
+      const rendered = document.createElement("article");
+      for (const [name, value] of Object.entries(identityAttrsOf({ ...PAGE, path: "body" }))) {
+        rendered.setAttribute(name, value);
+      }
+      rendered.setAttribute("data-ve-live-rich-text", "");
+      rendered.innerHTML = html;
+      main.append(rendered);
+      return rendered;
+    };
+
+    const clickOn = async (shown: HTMLElement, inside: string) => {
+      start({ instantPreview: false });
+      await settle();
+      hover(shown);
+      await settle();
+      click(shown.querySelector(inside) ?? shown);
+      await settle();
+    };
+
+    const isEditedInPlace = (shown: HTMLElement) =>
+      shown.nextElementSibling?.hasAttribute(DATA_VE_EDITING_ATTR) ??
+      shown.parentElement?.querySelector(`[${DATA_VE_EDITING_ATTR}]`) !== null;
+
+    it("opens the field in the admin when a paragraph is rendered as a table, as Markdown does", async () => {
+      storedState = stateOf(
+        heading("At a Glance"),
+        paragraph(text("| Plan | Price |\n| --- | --- |\n| Free | $0 |")),
+        paragraph(text("After the table"))
+      );
+      const shown = renderUnmarked(`
+        <h2>At a Glance <a class="hash-link" href="#glance" aria-hidden="true">#</a></h2>
+        <table><tr><th>Plan</th><th>Price</th></tr><tr><td>Free</td><td>$0</td></tr></table>
+        <p>After the table</p>
+      `);
+
+      await clickOn(shown, "p");
+
+      expect(main.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).toBeNull();
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it("edits in place the same body without the table", async () => {
+      storedState = stateOf(heading("At a Glance"), paragraph(text("After the table")));
+      const shown = renderUnmarked(`
+        <h2>At a Glance <a class="hash-link" href="#glance" aria-hidden="true">#</a></h2>
+        <p>After the table</p>
+      `);
+
+      await clickOn(shown, "p");
+
+      expect(isEditedInPlace(shown)).toBe(true);
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it("edits in place a heading, a list and a paragraph rendered as they are stored", async () => {
+      storedState = stateOf(
+        heading("Features"),
+        bulletList("Fast", "Typed"),
+        paragraph(text("Read on."))
+      );
+      const shown = renderUnmarked(`
+        <h2>Features</h2>
+        <ul>
+          <li>Fast</li>
+          <li>Typed</li>
+        </ul>
+        <p>Read on.</p>
+      `);
+
+      await clickOn(shown, "p");
+
+      expect(isEditedInPlace(shown)).toBe(true);
+      expect(open).not.toHaveBeenCalled();
+    });
+  });
+
   describe("on a page of its own", () => {
     beforeEach(() => start());
 

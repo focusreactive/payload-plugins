@@ -3,6 +3,7 @@ import type { VeEditorState } from "../../shared/protocol.js";
 import type { LengthOf, Point, TextPosition } from "./caret.js";
 
 import { isEditableNode } from "../../shared/richText/editableNodes.js";
+import { withoutMarker } from "../../shared/stegaText.js";
 import { childrenOf, rootOf } from "../../shared/richText/editorNodes.js";
 import { ACCENT_VAR, DEFAULT_ACCENT } from "../overlay/constants.js";
 import { textPositionAtPoint } from "./caret.js";
@@ -233,6 +234,65 @@ export const readPositionAtPoint = (
   point: Point
 ): TextPosition | null =>
   textPositionAtPoint(shown.ownerDocument, editableTextsIn(shown, leaves), point, readLengthOf);
+
+const ANY_WHITESPACE = /\s+/gu;
+
+const TEXT_TYPE = "text";
+
+const comparableOf = (text: string): string => withoutMarker(text).replaceAll(ANY_WHITESPACE, "");
+
+type StateNode = Parameters<typeof isEditableNode>[0];
+
+const holdsAFixedNode = (node: StateNode): boolean =>
+  childrenOf(node).some((child) => !isEditableNode(child) || holdsAFixedNode(child));
+
+const storedTextOf = (node: StateNode): string =>
+  node.type === TEXT_TYPE && typeof node.text === "string"
+    ? node.text
+    : childrenOf(node).map(storedTextOf).join("");
+
+const renderedTextOf = (block: Element): string => {
+  const walker = block.ownerDocument.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  let text = "";
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (isReadText(node)) text += node.data;
+  }
+  return comparableOf(text);
+};
+
+const isComparedByText = (node: StateNode): boolean =>
+  isEditableNode(node) && !holdsAFixedNode(node) && comparableOf(storedTextOf(node)) !== "";
+
+export const rendersTheState = (
+  wrapper: HTMLElement,
+  state: VeEditorState,
+  leaves: ReadonlySet<Text>
+): boolean => {
+  if ([...leaves].some((leaf) => wrapper.contains(leaf))) return true;
+  const root = rootOf(state);
+  if (!root) return false;
+  const content = contentOf(wrapper, state);
+  const loose = [...content.childNodes].some(
+    (node) => node instanceof Text && isReadText(node) && node.data.trim() !== ""
+  );
+  if (loose) return false;
+  const blocks = [...content.children].map(renderedTextOf);
+  let at = 0;
+  let unmatched = 0;
+  for (const node of childrenOf(root)) {
+    if (!isComparedByText(node)) {
+      unmatched += 1;
+      continue;
+    }
+    const wanted = comparableOf(storedTextOf(node));
+    const found = blocks.slice(at, at + unmatched + 1).indexOf(wanted);
+    if (found < 0) return false;
+    at += found + 1;
+    unmatched = 0;
+  }
+  return blocks.length - at <= unmatched;
+};
 
 export const readOnlyCopyOf = (twin: HTMLElement): HTMLElement => {
   const copy = twin.cloneNode(true) as HTMLElement;

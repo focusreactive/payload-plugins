@@ -33,6 +33,7 @@ import { editorOf } from "./richTextEditor.js";
 import {
   contentOf,
   readPositionAtPoint,
+  rendersTheState,
   hide,
   readOnlyCopyOf,
   showAsStarting,
@@ -329,7 +330,8 @@ export function createRichTextEditing({
     previous: ReadOnlyTwin | null
   ): boolean => {
     const marker = readMarkerFromAttrs(wrapper);
-    if (!marker) return false;
+    if (!marker || (!previous && !rendersTheState(wrapper, ready.state, richTextLeaves)))
+      return false;
     endOtherEdits();
     commit();
     forget(ready.field);
