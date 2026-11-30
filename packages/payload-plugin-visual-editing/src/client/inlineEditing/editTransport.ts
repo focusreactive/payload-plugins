@@ -37,6 +37,7 @@ import {
   VE_RICH_TEXT_EDIT_ENDED_TYPE,
   VE_RICH_TEXT_EDIT_TYPE,
 } from "../../shared/protocol.js";
+import { isSameValue } from "../../shared/sameValue.js";
 import { documentAddressOf, editedFieldAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 
 import { MEDIA_PICK_TIME_LIMIT_MS } from "./adminEditChannel.js";
@@ -261,13 +262,13 @@ export function createEditTransport(
     if (takeTurn(record, edit)) await saveThroughEndpoint(edit);
   };
 
-  const deliver = (edit: VeEdit, isUndo = false): boolean => {
+  const deliver = (edit: VeEdit, isGivenBack = false): boolean => {
     const form = senderOf(edit).form();
     if (!form) {
       saves = saveAfter(saves, edit);
       return false;
     }
-    (isUndo ? giveBackToTheForm : deliverToTheForm)(recordOf(edit), edit);
+    (isGivenBack ? giveBackToTheForm : deliverToTheForm)(recordOf(edit), edit);
     form.tell(messageOf(edit));
     return true;
   };
@@ -289,7 +290,7 @@ export function createEditTransport(
     const held = stopWaitingAt(address);
     if (!held) return;
     held.onDelivered?.();
-    if (deliver(held.edit, held.isUndo)) report(statusAfterASave());
+    if (deliver(held.edit, held.isGivenBack)) report(statusAfterASave());
   };
 
   const flush = () => {
@@ -316,7 +317,8 @@ export function createEditTransport(
   const send = (edit: VeEdit, onDelivered?: () => void) =>
     wait({ edit, onDelivered }, !isSavedWhenTheEditEnds(edit));
 
-  const undo = (edit: VeEdit) => wait({ edit, isUndo: true }, !isSavedWhenTheEditEnds(edit));
+  const giveBack = (edit: VeEdit, onDelivered?: () => void) =>
+    wait({ edit, isGivenBack: true, onDelivered }, !isSavedWhenTheEditEnds(edit));
 
   const hold = (edit: VeEdit) => wait({ edit }, false);
 
@@ -437,9 +439,15 @@ export function createEditTransport(
       const sender = senderOf(field);
       const goesToTheAdmin = () => sender.form() !== null;
 
+      const isGivenBack = (value: EditValue): boolean =>
+        isSameValue(value, startedFrom) && !wasHeldByTheForm && savesHeard === savesHeardAtTheStart;
+
+      const sendValue = (value: EditValue, onDelivered?: () => void) =>
+        (isGivenBack(value) ? giveBack : send)(editOf(field, startedFrom, value), onDelivered);
+
       const change = (value: EditValue) => {
         wasChanged = true;
-        send(editOf(field, startedFrom, value), () => {
+        sendValue(value, () => {
           wasDelivered = true;
         });
       };
@@ -454,11 +462,7 @@ export function createEditTransport(
         cancel() {
           if (wasChanged) {
             drop(address);
-            if (wasDelivered || (isRichText && goesToTheAdmin())) {
-              const restored = editOf(field, startedFrom, startedFrom);
-              if (wasHeldByTheForm || savesHeard !== savesHeardAtTheStart) send(restored);
-              else undo(restored);
-            }
+            if (wasDelivered || (isRichText && goesToTheAdmin())) sendValue(startedFrom);
           }
           end();
         },

@@ -1757,6 +1757,64 @@ describe("editing text on the page", () => {
     });
   });
 
+  describe("on a page next to the admin, an edit that ends with the text it began with", () => {
+    const postToAdmin = vi.fn();
+
+    const typeAndTakeBack = async () => {
+      postFromAdmin({
+        ...PAGE,
+        fields: [{ key: "title", saved: "Hello", value: "Hello" }],
+        locale: "en",
+        type: VE_FIELD_SNAPSHOT_TYPE,
+      });
+      click(heading);
+      type(heading, "HelloZ");
+      await pause();
+      type(heading, "Hello");
+      await flushMutations();
+    };
+
+    beforeEach(() => {
+      postToAdmin.mockClear();
+      stubAdminWindow({ postMessage: postToAdmin });
+      start();
+    });
+
+    it("says it is saved once the editor clicked elsewhere", async () => {
+      const elsewhere = render("Elsewhere");
+      await typeAndTakeBack();
+
+      elsewhere.tabIndex = 0;
+      elsewhere.focus();
+      document.getSelection()?.collapse(elsewhere.firstChild, 2);
+      await flushMutations();
+
+      expect(heading.hasAttribute("contenteditable")).toBe(false);
+      expect(statusLabel()).toBe("Saved");
+    });
+
+    it("says it is saved once the text lost the focus", async () => {
+      await typeAndTakeBack();
+
+      heading.dispatchEvent(new FocusEvent("blur"));
+      await flushMutations();
+
+      expect(heading.hasAttribute("contenteditable")).toBe(false);
+      expect(statusLabel()).toBe("Saved");
+    });
+
+    it("says it is in the admin form once it ended with another text", async () => {
+      await typeAndTakeBack();
+      type(heading, "Hello world");
+      await flushMutations();
+
+      heading.dispatchEvent(new FocusEvent("blur"));
+      await flushMutations();
+
+      expect(statusLabel()).toBe("In the admin form, not saved yet");
+    });
+  });
+
   describe("the documents the page shows", () => {
     const documentRequests = () =>
       fetchEndpoint.mock.calls

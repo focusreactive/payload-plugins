@@ -449,6 +449,72 @@ describe("the transport of an edit", () => {
       expect(statuses).toEqual(["in-form", "unsaved", "saved"]);
     });
 
+    describe("an edit that ends with the value it began with", () => {
+      it("is no longer in the form once a value of it went to the form", () => {
+        const edit = beginEdit(TITLE, "Shown");
+        edit.change("Shown Z");
+        vi.advanceTimersByTime(EDIT_SEND_PAUSE_MS);
+        edit.change("Shown");
+
+        edit.end();
+
+        expect(posted().at(-1)).toEqual({ ...TITLE, type: VE_FIELD_EDIT_TYPE, value: "Shown" });
+        expect(edit.isUnsaved()).toBe(false);
+        expect(statuses.at(-1)).toBe("saved");
+      });
+
+      it("is no longer in the form when it went back before any value of it went to the form", () => {
+        const edit = beginEdit(TITLE, "Shown");
+        edit.change("Shown Z");
+        edit.change("Shown");
+
+        edit.end();
+
+        expect(edit.isUnsaved()).toBe(false);
+        expect(statuses.at(-1)).toBe("saved");
+      });
+
+      it("of rich text is no longer in the form", () => {
+        const edit = beginRichTextEdit(BODY, STATE);
+        edit.change(CHANGED_STATE);
+        vi.advanceTimersByTime(EDIT_SEND_PAUSE_MS);
+        edit.change(STATE);
+
+        edit.end();
+
+        expect(edit.isUnsaved()).toBe(false);
+        expect(statuses.at(-1)).toBe("saved");
+      });
+
+      it("stays in the form once the admin saved one of its values, until the admin saves again", () => {
+        const edit = beginEdit(TITLE, "Shown");
+        edit.change("Shown Z");
+        vi.advanceTimersByTime(EDIT_SEND_PAUSE_MS);
+        savedInTheAdmin(TITLE);
+        edit.change("Shown");
+
+        edit.end();
+
+        expect(statuses.at(-1)).toBe("in-form");
+
+        savedInTheAdmin(TITLE);
+
+        expect(statuses.at(-1)).toBe("saved");
+      });
+    });
+
+    it("keeps an edit that ends with another value than it began with in the form", () => {
+      const edit = beginEdit(TITLE, "Shown");
+      edit.change("Shown Z");
+      edit.change("Shown");
+      edit.change("Shown Y");
+
+      edit.end();
+
+      expect(edit.isUnsaved()).toBe(true);
+      expect(statuses.at(-1)).toBe("in-form");
+    });
+
     describe("an image", () => {
       it("is picked in the drawer of the admin that frames the page", () => {
         const image = pageImage();

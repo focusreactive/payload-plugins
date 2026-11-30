@@ -15,7 +15,7 @@ export type WaitingEdit = {
   edit: VeEdit;
   timer: ReturnType<typeof setTimeout> | null;
   onDelivered?: () => void;
-  isUndo?: boolean;
+  isGivenBack?: boolean;
 };
 
 export type FailedEdit = { refusal: SaveRefusal } & ({ edit: VeEdit } | { askAgain: () => void });
