@@ -338,13 +338,6 @@ describe("a target beneath a layer that takes the pointer", () => {
       expect(event.defaultPrevented).toBe(false);
     });
 
-    it("opens nothing on a click the page sends to an item it clips away", () => {
-      const event = click(menu.querySelector("a") as HTMLElement, AT);
-
-      expect(open).not.toHaveBeenCalled();
-      expect(event.defaultPrevented).toBe(false);
-    });
-
     it("shows the item once the part opens", () => {
       menuBox = new DOMRect(0, 0, 400, 56);
 

@@ -397,7 +397,8 @@ export function createEditTargets(
     if (!isPlainPrimaryClick(event) || isActivatedByTheKeyboard(event)) return;
     const target = targetUnder(event);
     const config = target ? registry.get(target) : undefined;
-    if (!target || !config || isClippedAway(target)) return;
+    const isHitByTheBrowser = event.target instanceof Node && target?.contains(event.target);
+    if (!target || !config || (!isHitByTheBrowser && isClippedAway(target))) return;
     const taken = getCtx().editInPlace?.(target, event, () => config.clickHandler(event));
     if (taken === CLICK_LEFT_TO_THE_PAGE) return;
     if (taken) {

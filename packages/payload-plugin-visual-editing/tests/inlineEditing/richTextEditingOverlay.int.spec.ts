@@ -376,6 +376,47 @@ describe("editing rich text on the page", () => {
     });
   });
 
+  describe("on the first click right after the page loaded", () => {
+    const startsOrOpens = () =>
+      wrapper.style.outline !== "" ||
+      main.querySelector(`[${DATA_VE_EDITING_ATTR}]`) !== null ||
+      open.mock.calls.length > 0;
+
+    beforeEach(() => {
+      vi.spyOn(wrapper, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 900, 600, 80));
+    });
+
+    it("begins the edit before the state and the editor arrived, when the page clips with a box measured smaller than what it shows", async () => {
+      document.body.style.overflowX = "hidden";
+      document.body.style.overflowY = "auto";
+      vi.spyOn(document.body, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 600, 300));
+      main.style.display = "contents";
+      main.style.overflowX = "hidden";
+      main.style.overflowY = "hidden";
+      start();
+
+      click(wrapper.querySelector("p") ?? wrapper);
+      const tookTheClick = startsOrOpens() || requestsTo(VE_RICH_TEXT_VALUE_PATH).length > 0;
+      await settle();
+      document.body.style.overflowX = "";
+      document.body.style.overflowY = "";
+
+      expect(tookTheClick).toBe(true);
+      expect(main.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).not.toBeNull();
+    });
+
+    it("opens the field in the admin when the edit cannot begin once the state arrived", async () => {
+      storedState = stateOf(paragraph(text("A text the page does not show")));
+      start();
+
+      click(wrapper.querySelector("p") ?? wrapper);
+      await settle();
+
+      expect(main.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).toBeNull();
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("of rich text the site renders with the markers of its text", () => {
     const markedLine = (tag: string, value: string, address: string) => {
       const line = document.createElement(tag);

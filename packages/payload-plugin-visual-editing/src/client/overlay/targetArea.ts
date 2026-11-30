@@ -67,10 +67,19 @@ const PAINT_CONTAINMENTS: ReadonlySet<string> = new Set(["paint", "strict", "con
 const containsItsPaint = (style: CSSStyleDeclaration): boolean =>
   (style.contain ?? "").split(/\s+/u).some((value) => PAINT_CONTAINMENTS.has(value));
 
+const BOXES_THAT_CLIP_NOTHING: ReadonlySet<string> = new Set(["contents", "inline"]);
+
+const passesItsOverflowOn = (element: Element): boolean => {
+  const doc = element.ownerDocument;
+  return element === doc.body || element === doc.documentElement;
+};
+
 export const clipsItsContent = (element: Element): boolean => {
+  if (passesItsOverflowOn(element)) return false;
   const style = element.ownerDocument.defaultView?.getComputedStyle(element);
   return (
     style !== undefined &&
+    !BOXES_THAT_CLIP_NOTHING.has(style.display) &&
     (CLIPPING_OVERFLOWS.has(style.overflowX) ||
       CLIPPING_OVERFLOWS.has(style.overflowY) ||
       containsItsPaint(style))
