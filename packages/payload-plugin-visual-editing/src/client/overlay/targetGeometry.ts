@@ -124,7 +124,7 @@ const passesItsOverflowOn = (element: Element): boolean => {
   return element === doc.body || element === doc.documentElement;
 };
 
-export const clipsItsContent = (element: Element, measure: Measure = liveMeasure): boolean => {
+const clipsItsContent = (element: Element, measure: Measure = liveMeasure): boolean => {
   if (passesItsOverflowOn(element)) return false;
   const style = measure.styleOf(element) ?? undefined;
   return (
@@ -568,7 +568,7 @@ export const measureTargets = (
   };
 };
 
-export type GeometryOfAFrame = (() => TargetGeometry) & { dispose(): void };
+type GeometryOfAFrame = (() => TargetGeometry) & { dispose(): void };
 
 export const geometryOncePerFrame = (measureNow: () => TargetGeometry): GeometryOfAFrame => {
   let geometry: TargetGeometry | null = null;
