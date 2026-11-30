@@ -46,6 +46,12 @@ const textOfLinksDrawnAt = (rect: DOMRect) =>
     },
   });
 
+const textDrawnAt = (rect: DOMRect) =>
+  Object.defineProperty(Range.prototype, "getClientRects", {
+    configurable: true,
+    value: () => [rect],
+  });
+
 const paintedFromTheTop = (...elements: HTMLElement[]) =>
   Object.defineProperty(document, "elementsFromPoint", {
     configurable: true,
@@ -178,6 +184,62 @@ describe("a target beneath a layer that takes the pointer", () => {
 
       expect(open).not.toHaveBeenCalled();
       expect(event.defaultPrevented).toBe(false);
+    });
+  });
+
+  describe("under the content of a hero laid over its image, with a gradient that darkens it", () => {
+    let content: HTMLElement;
+    let shade: HTMLElement;
+
+    beforeEach(() => {
+      const hero = document.createElement("section");
+      const background = document.createElement("div");
+      const image = marked("img", "heroImage");
+      background.append(image);
+      shade = document.createElement("div");
+      shade.style.backgroundImage = "linear-gradient(rgba(0, 0, 0, 0.6), transparent)";
+      content = document.createElement("div");
+      const title = document.createElement("h1");
+      title.textContent = "Sanity vs WordPress";
+      content.append(title);
+      hero.append(background, shade, content);
+      main.append(hero);
+      drawnAt(image, new DOMRect(0, 0, 1200, 600));
+      drawnAt(shade, new DOMRect(0, 0, 1200, 600));
+      drawnAt(content, new DOMRect(0, 0, 1200, 600));
+      textDrawnAt(new DOMRect(40, 400, 600, 60));
+      start();
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(Range.prototype, "getClientRects");
+    });
+
+    it("offers the action of the image where the content draws no text", () => {
+      pointerMovesOver(content, { clientX: 900, clientY: 100 });
+
+      expect(badgeIsFor()).toBe("heroImage");
+      expect(actionButton().textContent).toBe("Replace image");
+    });
+
+    it("offers the action of the image over the gradient", () => {
+      pointerMovesOver(shade, { clientX: 900, clientY: 100 });
+
+      expect(badgeIsFor()).toBe("heroImage");
+    });
+
+    it("leaves the text of the content to the page", () => {
+      pointerMovesOver(content, { clientX: 100, clientY: 420 });
+
+      expect(isBadgeShown()).toBe(false);
+    });
+
+    it("leaves a layer that paints an image of its own to the page", () => {
+      shade.style.backgroundImage = 'url("/pattern.png")';
+
+      pointerMovesOver(shade, { clientX: 900, clientY: 100 });
+
+      expect(isBadgeShown()).toBe(false);
     });
   });
 

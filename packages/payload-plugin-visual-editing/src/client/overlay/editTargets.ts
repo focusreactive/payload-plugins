@@ -58,9 +58,6 @@ const holdsContent = (element: Element): boolean =>
   element.matches(MEDIA) ||
   element.querySelector(MEDIA) !== null;
 
-const isPassedThrough = (element: Element, target: HTMLElement): boolean =>
-  element.contains(target) || !holdsContent(element);
-
 const mediaOf = (control: Element): Element[] =>
   control.matches(MEDIA) ? [control] : Array.from(control.querySelectorAll(MEDIA));
 
@@ -137,6 +134,24 @@ const drawsAt = (control: Element, point: Point): boolean =>
   mediaOf(control).some((media) => holds(media.getBoundingClientRect(), point)) ||
   drawsTextAt(control, point);
 
+const IMAGE_OF_ITS_OWN = /url\(/u;
+
+const paintsAnImageOfItsOwn = (element: Element): boolean => {
+  const view = element.ownerDocument.defaultView;
+  return view !== null && IMAGE_OF_ITS_OWN.test(view.getComputedStyle(element).backgroundImage);
+};
+
+const measuresText = (element: Element): boolean =>
+  typeof element.ownerDocument.createRange().getClientRects === "function";
+
+const drawsContentAt = (element: Element, point: Point): boolean =>
+  (paintsAnImageOfItsOwn(element) && holds(element.getBoundingClientRect(), point)) ||
+  mediaOf(element).some((media) => holds(media.getBoundingClientRect(), point)) ||
+  (measuresText(element) ? drawsTextAt(element, point) : holdsContent(element));
+
+const isPassedThrough = (element: Element, target: HTMLElement, point: Point): boolean =>
+  element.contains(target) || !drawsContentAt(element, point);
+
 const TEXT_HIT_MARGIN_PX = 4;
 
 const grownBy = (margin: number, { height, left, top, width }: DOMRect): DOMRect =>
@@ -210,7 +225,7 @@ export function createEditTargets(
   const targetBeneath = (element: Element, point: Point): HTMLElement | null => {
     if (element.closest(INTERACTIVE)) return null;
     const target = targetsAtPoint.innermostAt(point);
-    return target && isPassedThrough(element, target) ? target : null;
+    return target && isPassedThrough(element, target, point) ? target : null;
   };
 
   const hoveredTarget = (element: Element, point: Point): HTMLElement | null => {
