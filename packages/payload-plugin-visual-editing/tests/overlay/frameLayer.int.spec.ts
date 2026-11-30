@@ -198,6 +198,66 @@ describe("resting frames", () => {
     });
   });
 
+  describe("of a text in a collapsed part of the page, such as the answer of a closed question", () => {
+    let answer: HTMLElement;
+    let collapsible: HTMLElement;
+    let collapsibleRect: DOMRect;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+      collapsible = document.createElement("div");
+      collapsible.style.overflowX = "hidden";
+      collapsible.style.overflowY = "hidden";
+      answer = document.createElement("p");
+      answer.textContent = markedText("Yes, it is.", {
+        collectionSlug: "page",
+        docId: "1",
+        kind: "collection",
+        path: "faq.0.answer",
+      });
+      collapsible.append(answer);
+      main.append(collapsible);
+      collapsibleRect = new DOMRect(0, 300, 600, 0);
+      vi.spyOn(collapsible, "getBoundingClientRect").mockImplementation(() => collapsibleRect);
+      vi.spyOn(answer, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 300, 600, 48));
+      vi.spyOn(main.querySelector("h1") as HTMLElement, "getBoundingClientRect").mockReturnValue(
+        new DOMRect(0, 0, 400, 40)
+      );
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    const nextFrame = () => vi.advanceTimersByTimeAsync(20);
+
+    const shownFrames = () =>
+      [...framesOnPage()].filter(({ style }) => style.display === "block").length;
+
+    it("draws no frame while the part is collapsed, and draws it once the part opens", async () => {
+      const overlay = createOverlay(main, () => overlayCtx({ mode: "always" }));
+      const shownWhileCollapsed = shownFrames();
+
+      collapsibleRect = new DOMRect(0, 300, 600, 48);
+      collapsible.className = "open";
+      await nextFrame();
+
+      expect([shownWhileCollapsed, shownFrames()]).toEqual([1, 2]);
+      overlay.dispose();
+    });
+
+    it("draws no frame of a target with no height of its own", () => {
+      vi.spyOn(answer, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 300, 600, 0));
+      collapsibleRect = new DOMRect(0, 300, 600, 48);
+
+      const overlay = createOverlay(main, () => overlayCtx({ mode: "always" }));
+
+      expect(shownFrames()).toBe(1);
+      overlay.dispose();
+    });
+  });
+
   it("draws no resting frames in hover mode", () => {
     const overlay = createOverlay(main, () => overlayCtx({ mode: "hover" }));
 

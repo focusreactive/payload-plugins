@@ -8,7 +8,7 @@ import {
   FRAME_RADIUS,
 } from "./constants.js";
 import { clipUnderCovers, measureCovers } from "./covers.js";
-import { areaOf, rectOf } from "./targetArea.js";
+import { areaOf, clipsItsContent, rectOf } from "./targetArea.js";
 import { rectInZoomOf } from "./zoom.js";
 
 const MAX_MEASURED_DESCENDANTS = 64;
@@ -69,6 +69,26 @@ export interface FrameLayer {
  * The resting frames of "always" mode: one dashed rectangle per edit target, kept in place on
  * scroll, resize and layout changes. Frames never take pointer events.
  */
+const overlapOf = (one: DOMRect, other: DOMRect): DOMRect => {
+  const left = Math.max(one.left, other.left);
+  const top = Math.max(one.top, other.top);
+  const right = Math.min(one.right, other.right);
+  const bottom = Math.min(one.bottom, other.bottom);
+  return new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
+};
+
+const hasAreaInView = (target: HTMLElement, root: Element): boolean => {
+  let visible = boxOfTarget(target);
+  for (
+    let element = target.parentElement;
+    element && visible.width > 0 && visible.height > 0;
+    element = element === root ? null : element.parentElement
+  ) {
+    if (clipsItsContent(element)) visible = overlapOf(visible, element.getBoundingClientRect());
+  }
+  return visible.width > 0 && visible.height > 0;
+};
+
 export function createFrameLayer(root: Element, isShown: ShownInAFrame): FrameLayer {
   const layer = document.createElement("div");
   layer.setAttribute(DATA_VE_LAYER_ATTR, "frames");
@@ -91,8 +111,9 @@ export function createFrameLayer(root: Element, isShown: ShownInAFrame): FrameLa
     target: HTMLElement,
     covers?: ReadonlyMap<Element, DOMRect>
   ) => {
-    if (isShown(target)) placeFrame(frame, target, FRAME_IDLE_WIDTH, covers);
-    else frame.style.display = "none";
+    if (isShown(target) && hasAreaInView(target, root)) {
+      placeFrame(frame, target, FRAME_IDLE_WIDTH, covers);
+    } else frame.style.display = "none";
   };
 
   const repositionAll = () => {
