@@ -93,6 +93,8 @@ const pause = () => vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
 
 const indentedText = (edited: string) => `\n                    ${edited}\n                  `;
 
+const indentedTo = (edited: string, indent: number) => `\n${" ".repeat(indent)}${edited}\n  `;
+
 describe("editing text on the page", () => {
   let main: HTMLElement;
   let heading: HTMLElement;
@@ -368,6 +370,22 @@ describe("editing text on the page", () => {
           [" Read more ", " Read on "],
         ]);
         expect(line.textContent).toBe("\n   Read on \n");
+      });
+
+      it("never saves the whitespace of the page around the value once a deletion took part of it", async () => {
+        line = document.createElement("h2");
+        icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        line.append(icon, `\n    ${stega("Headless CMS", "line")}\n  `);
+        main.append(line);
+        overlay.dispose();
+        start();
+        click(line);
+
+        typeInto(line, "\n   HeXadless CMS\n  ");
+        press(line, "Enter");
+        await flushMutations();
+
+        expect(sentToEndpoint().map(({ value }) => value)).toEqual(["HeXadless CMS"]);
       });
 
       it("leaves in place a text a script of the page adds beside the edited text, and removes the text the editor typed apart", async () => {
@@ -2062,6 +2080,45 @@ describe("editing text on the page", () => {
 
       const status = document.querySelector<HTMLElement>(`[${DATA_VE_SAVE_STATUS_ATTR}]`);
       expect([status?.style.left, status?.style.top]).toEqual(["40px", "138px"]);
+    });
+  });
+
+  describe("a deletion at the edge of a text alone in its element that the template indents", () => {
+    let link: HTMLElement;
+
+    beforeEach(async () => {
+      link = render(indentedTo(stega("Headless CMS", "lead"), 20), "a");
+      start();
+      await flushMutations();
+      click(link);
+    });
+
+    const caretAt = (offset: number) => document.getSelection()?.collapse(link.firstChild, offset);
+
+    it("does nothing on Backspace at the start of the value", () => {
+      caretAt(21);
+
+      expect(press(link, "Backspace").defaultPrevented).toBe(true);
+    });
+
+    it("does nothing on Delete at the end of the value", () => {
+      caretAt(21 + "Headless CMS".length);
+
+      expect(press(link, "Delete").defaultPrevented).toBe(true);
+    });
+
+    it("leaves Backspace inside the value to the browser", () => {
+      caretAt(23);
+
+      expect(press(link, "Backspace").defaultPrevented).toBe(false);
+    });
+
+    it("never saves the whitespace of the template once a deletion took part of it", async () => {
+      type(link, indentedTo("HeXadless CMS", 19));
+      press(link, "Enter");
+      await flushMutations();
+
+      expect(sentToEndpoint().map(({ value }) => value)).toEqual(["HeXadless CMS"]);
     });
   });
 });

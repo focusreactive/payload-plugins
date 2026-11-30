@@ -1,9 +1,10 @@
 import type { VeEditedField } from "../../shared/protocol.js";
-import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker.js";
+import type { FieldMatch, FieldTracker, WhitespaceAround } from "../overlay/fieldTracker.js";
 import type { Point } from "./caret.js";
 import type { FieldEdit } from "./editTransport.js";
 
 import { holdsLineBreak, oneLineOf } from "../../shared/fieldEdit.js";
+import { leadingWhitespaceOf } from "../../shared/stegaText.js";
 import { caretOffsetIn, placeCaret, placeCaretAtPoint, textNodesIn } from "./caret.js";
 import { showEditingFrame } from "./editingFrame.js";
 
@@ -187,16 +188,27 @@ const textsOf = (edit: EditedText): Text[] =>
     ? ownNodesOf(edit).filter((node): node is Text => node instanceof Text)
     : textNodesIn(edit.editedElement);
 
-const withoutWhitespaceAround = (text: string, { after, before }: EditedText): string => {
-  const start = text.startsWith(before) ? before.length : 0;
-  const end = text.endsWith(after) ? text.length - after.length : text.length;
-  return text.slice(start, Math.max(start, end));
+const TRAILING_WHITESPACE = /\s*$/u;
+
+const trailingWhitespaceOf = (text: string): string => TRAILING_WHITESPACE.exec(text)?.[0] ?? "";
+
+const whitespaceLeftAround = (text: string, { after, before }: WhitespaceAround) => ({
+  after: trailingWhitespaceOf(text).slice(0, after.length),
+  before: leadingWhitespaceOf(text).slice(0, before.length),
+});
+
+const withoutWhitespaceAround = (text: string, around: WhitespaceAround): string => {
+  const { after, before } = whitespaceLeftAround(text, around);
+  return text.slice(before.length, Math.max(before.length, text.length - after.length));
 };
 
 const valueOfText = (edit: Edit, text: string): string =>
+  sharesItsElement(edit) ? text : withoutWhitespaceAround(text, edit.aroundTheValue);
+
+const valueEdgesOf = (edit: Edit): EditedText =>
   sharesItsElement(edit)
-    ? text
-    : withoutWhitespaceAround(text, { ...edit, ...edit.aroundTheValue });
+    ? edit
+    : { ...edit, ...whitespaceLeftAround(textOf(edit.editedElement), edit.aroundTheValue) };
 
 const textOfEdit = (edit: EditedText): string =>
   sharesItsElement(edit)
@@ -679,7 +691,7 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
     } else if (event.key === SPACE_KEY && isInsideButton(edit.editedElement)) {
       event.preventDefault();
       insertText(edit.editedElement.ownerDocument, SPACE_KEY);
-    } else if (direction && sharesItsElement(edit) && isCaretAtTheEdge(edit, direction)) {
+    } else if (direction && isCaretAtTheEdge(valueEdgesOf(edit), direction)) {
       event.preventDefault();
     }
   };
@@ -761,7 +773,7 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
       const aroundTheValue = tracker.whitespaceAroundTheValueOf(match);
       const valueOfTheEdit = sharesItsElement({ after, before, editedElement, kept })
         ? text
-        : withoutWhitespaceAround(text, { ...aroundTheValue, editedElement, kept });
+        : withoutWhitespaceAround(text, aroundTheValue);
       const edit: Edit = {
         after,
         aroundTheValue,
