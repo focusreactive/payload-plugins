@@ -6,12 +6,15 @@ import { createFrameLayer } from "../../src/client/overlay/frameLayer";
 import { shownOncePerFrame } from "../../src/client/overlay/targetSelector";
 
 import { markedText } from "../support/markedData";
+import { measuredPage } from "../support/measuredPage";
 import { overlayCtx } from "../support/overlay";
 import { zoomEveryElement, zoomNoElement } from "../support/zoom";
 
 const PAGE_ZOOM = 1.25;
 
 const framesOnPage = () => document.querySelectorAll<HTMLElement>(`[${DATA_VE_FRAME_ATTR}]`);
+
+const everyTargetShown = () => shownOncePerFrame(() => true);
 
 const markedHeading = (): HTMLElement => {
   const heading = document.createElement("h1");
@@ -50,11 +53,11 @@ describe("resting frames", () => {
 
   it("draws a frame where its target is drawn on a page the site zoomed", () => {
     zoomEveryElement(PAGE_ZOOM);
-    vi.spyOn(main.querySelector("h1") as HTMLElement, "getBoundingClientRect").mockReturnValue(
-      new DOMRect(500, 250, 400, 200)
-    );
+    const heading = main.querySelector("h1") as HTMLElement;
+    const page = measuredPage({ boxes: [[heading, new DOMRect(500, 250, 400, 200)]] });
 
-    const overlay = createOverlay(main, () => overlayCtx({ mode: "always" }));
+    const frames = createFrameLayer(main, everyTargetShown(), page);
+    frames.add(heading);
 
     const frame = framesOnPage()[0] as HTMLElement;
     expect([frame.style.transform, frame.style.width, frame.style.height]).toEqual([
@@ -63,21 +66,21 @@ describe("resting frames", () => {
       "163px",
     ]);
 
-    overlay.dispose();
+    frames.dispose();
     zoomNoElement();
-    vi.restoreAllMocks();
   });
 
   it("draws the frame around the glyphs of a heading whose line height is smaller than its text", () => {
-    vi.spyOn(main.querySelector("h1") as HTMLElement, "getBoundingClientRect").mockReturnValue(
-      new DOMRect(0, 40, 400, 40)
-    );
-    Object.defineProperty(Range.prototype, "getClientRects", {
-      configurable: true,
-      value: () => [new DOMRect(0, 20, 380, 30), new DOMRect(0, 50, 200, 40)],
+    const heading = main.querySelector("h1") as HTMLElement;
+    const page = measuredPage({
+      boxes: [[heading, new DOMRect(0, 40, 400, 40)]],
+      texts: [
+        [heading.firstChild as Text, [new DOMRect(0, 20, 380, 30), new DOMRect(0, 50, 200, 40)]],
+      ],
     });
 
-    const overlay = createOverlay(main, () => overlayCtx({ mode: "always" }));
+    const frames = createFrameLayer(main, everyTargetShown(), page);
+    frames.add(heading);
 
     const frame = framesOnPage()[0] as HTMLElement;
     expect([frame.style.transform, frame.style.width, frame.style.height]).toEqual([
@@ -86,9 +89,7 @@ describe("resting frames", () => {
       "73px",
     ]);
 
-    overlay.dispose();
-    Reflect.deleteProperty(Range.prototype, "getClientRects");
-    vi.restoreAllMocks();
+    frames.dispose();
   });
 
   describe("when the page reveals its text later without changing its size", () => {
@@ -199,30 +200,51 @@ describe("resting frames", () => {
   });
 
   describe("of a text in a collapsed part of the page, such as the answer of a closed question", () => {
+    const COLLAPSED = new DOMRect(0, 300, 600, 0);
+    let heading: HTMLElement;
     let answer: HTMLElement;
     let collapsible: HTMLElement;
-    let collapsibleRect: DOMRect;
+    let clipsItsOverflow: boolean;
 
-    beforeEach(() => {
-      vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
-      collapsible = document.createElement("div");
-      collapsible.style.overflowX = "hidden";
-      collapsible.style.overflowY = "hidden";
-      answer = document.createElement("p");
-      answer.textContent = markedText("Yes, it is.", {
+    const marked = (text: string, path: string) => {
+      const paragraph = document.createElement("p");
+      paragraph.textContent = markedText(text, {
         collectionSlug: "page",
         docId: "1",
         kind: "collection",
-        path: "faq.0.answer",
+        path,
       });
-      collapsible.append(answer);
+      collapsible.append(paragraph);
+      return paragraph;
+    };
+
+    const pageOf = (...framed: HTMLElement[]) => {
+      const page = measuredPage({
+        boxes: [
+          [collapsible, COLLAPSED],
+          [answer, new DOMRect(0, 300, 600, 48)],
+          [heading, new DOMRect(0, 0, 400, 40)],
+        ],
+        styles: [
+          [
+            collapsible,
+            clipsItsOverflow
+              ? { overflowX: "hidden", overflowY: "hidden" }
+              : { contain: "paint", overflowX: "visible", overflowY: "visible" },
+          ],
+        ],
+      });
+      const frames = createFrameLayer(main, everyTargetShown(), page);
+      return { frames, page, show: () => [heading, ...framed].forEach(frames.add) };
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+      heading = main.querySelector("h1") as HTMLElement;
+      collapsible = document.createElement("div");
       main.append(collapsible);
-      collapsibleRect = new DOMRect(0, 300, 600, 0);
-      vi.spyOn(collapsible, "getBoundingClientRect").mockImplementation(() => collapsibleRect);
-      vi.spyOn(answer, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 300, 600, 48));
-      vi.spyOn(main.querySelector("h1") as HTMLElement, "getBoundingClientRect").mockReturnValue(
-        new DOMRect(0, 0, 400, 40)
-      );
+      answer = marked("Yes, it is.", "faq.0.answer");
+      clipsItsOverflow = true;
     });
 
     afterEach(() => {
@@ -236,58 +258,52 @@ describe("resting frames", () => {
       [...framesOnPage()].filter(({ style }) => style.display === "block").length;
 
     it("draws no frame while the part is collapsed, and draws it once the part opens", async () => {
-      const overlay = createOverlay(main, () => overlayCtx({ mode: "always" }));
+      const { frames, page, show } = pageOf(answer);
+      show();
       const shownWhileCollapsed = shownFrames();
 
-      collapsibleRect = new DOMRect(0, 300, 600, 48);
+      page.draw(collapsible, new DOMRect(0, 300, 600, 48));
       collapsible.className = "open";
       await nextFrame();
 
       expect([shownWhileCollapsed, shownFrames()]).toEqual([1, 2]);
-      overlay.dispose();
+      frames.dispose();
     });
 
     it("draws no frame while a part that contains its paint is collapsed", () => {
-      collapsible.style.overflowX = "visible";
-      collapsible.style.overflowY = "visible";
-      collapsible.style.contain = "paint";
+      clipsItsOverflow = false;
+      const { frames, show } = pageOf(answer);
 
-      const overlay = createOverlay(main, () => overlayCtx({ mode: "always" }));
+      show();
 
       expect(shownFrames()).toBe(1);
-      overlay.dispose();
+      frames.dispose();
     });
 
     it("measures a part that clips several framed texts once per redraw", async () => {
-      const second = document.createElement("p");
-      second.textContent = markedText("No, it is not.", {
-        collectionSlug: "page",
-        docId: "1",
-        kind: "collection",
-        path: "faq.1.answer",
-      });
-      collapsible.append(second);
-      vi.spyOn(second, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 348, 600, 48));
-      collapsibleRect = new DOMRect(0, 300, 600, 96);
-      const overlay = createOverlay(main, () => overlayCtx({ mode: "always" }));
-      const measuredPart = vi.mocked(collapsible.getBoundingClientRect);
-      measuredPart.mockClear();
+      const second = marked("No, it is not.", "faq.1.answer");
+      const { frames, page, show } = pageOf(answer, second);
+      page.draw(second, new DOMRect(0, 348, 600, 48));
+      page.draw(collapsible, new DOMRect(0, 300, 600, 96));
+      show();
+      const measured = vi.spyOn(page, "boxOf");
 
       collapsible.className = "open";
       await nextFrame();
 
-      expect(measuredPart).toHaveBeenCalledTimes(1);
-      overlay.dispose();
+      expect(measured.mock.calls.filter(([element]) => element === collapsible)).toHaveLength(1);
+      frames.dispose();
     });
 
     it("draws no frame of a target with no height of its own", () => {
-      vi.spyOn(answer, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 300, 600, 0));
-      collapsibleRect = new DOMRect(0, 300, 600, 48);
+      const { frames, page, show } = pageOf(answer);
+      page.draw(answer, new DOMRect(0, 300, 600, 0));
+      page.draw(collapsible, new DOMRect(0, 300, 600, 48));
 
-      const overlay = createOverlay(main, () => overlayCtx({ mode: "always" }));
+      show();
 
       expect(shownFrames()).toBe(1);
-      overlay.dispose();
+      frames.dispose();
     });
   });
 

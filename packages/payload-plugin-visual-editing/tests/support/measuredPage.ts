@@ -15,6 +15,8 @@ export type PageOfRects = {
   paintedAt?: (point: Point) => readonly Element[];
 };
 
+export type MeasuredPage = Measure & { draw(element: Element, box: DOMRect): void };
+
 const NO_BOX = new DOMRect(0, 0, 0, 0);
 
 const styleOfAnElement = (style: Style = {}): CSSStyleDeclaration =>
@@ -40,7 +42,7 @@ export const measuredPage = ({
   paintedAt = () => [],
   styles = [],
   texts = [],
-}: PageOfRects = {}): Measure => {
+}: PageOfRects = {}): MeasuredPage => {
   const boxOfElement = new Map(boxes);
   const rectsOfText = new Map(texts);
   const styleOfElement = new Map(styles);
@@ -51,6 +53,9 @@ export const measuredPage = ({
     paintedAt,
     rectsOf: (node) =>
       [...rectsOfText].flatMap(([text, rects]) => (node.contains(text) ? rects : [])),
+    draw: (element, box) => {
+      boxOfElement.set(element, box);
+    },
     styleOf: (element) => styleOfAnElement(styleOfElement.get(element)),
   };
 };

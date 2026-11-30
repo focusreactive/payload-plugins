@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DATA_VE_COVER_ATTR } from "../../src/client/overlay/targetGeometry";
 import { createEditBadge, placeBadge } from "../../src/client/overlay/editBadge";
 
+import { measuredPage } from "../support/measuredPage";
+
 const box = (left: number, top: number, width: number, height: number) => ({
   bottom: top + height,
   left,
@@ -116,12 +118,17 @@ describe("the edit badge", () => {
   it("is not clipped with the frame and moves out from under a sticky header", () => {
     const cover = document.createElement("header");
     cover.setAttribute(DATA_VE_COVER_ATTR, "");
-    cover.getBoundingClientRect = () => domRect(0, 0, 1024, 80);
     const target = document.createElement("h2");
-    target.getBoundingClientRect = () => domRect(40, 90, 600, 200);
     document.body.append(cover, target);
+    const page = measuredPage({
+      boxes: [
+        [cover, domRect(0, 0, 1024, 80)],
+        [target, domRect(40, 90, 600, 200)],
+      ],
+      covers: [cover],
+    });
 
-    const editBadge = createEditBadge();
+    const editBadge = createEditBadge(undefined, page);
     editBadge.show(target, { clickHandler: () => undefined, href: "/admin" });
 
     const label = editBadge.labelElement;
