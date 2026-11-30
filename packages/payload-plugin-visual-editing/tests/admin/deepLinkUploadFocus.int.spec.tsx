@@ -55,11 +55,24 @@ const EMPTY_UPLOAD = `
   </div>
 `;
 
+const LOADING_UPLOAD = '<div class="shimmer-effect"></div>';
+
+const PAYLOAD_LABEL = '<label class="field-label" for="field-items__0__image">Image</label>';
+
+const LABEL_WITH_A_COMMENT_BUTTON = `
+  <div class="flex items-center gap-1.5 group">
+    <label class="field-label" for="field-items__0__image">Image</label>
+    <div class="relative flex items-center">
+      <button type="button" class="comment-button" title="Add comment">+</button>
+    </div>
+  </div>
+`;
+
 const originalLocation = window.location;
 
 let root: Root | null = null;
 
-const renderAdminWithUploadField = (upload: string): HTMLElement => {
+const renderAdminWithUploadField = (upload: string, label = PAYLOAD_LABEL): HTMLElement => {
   const url = new URL(
     "http://localhost:3000/admin/globals/global-why-us?veFocus=items.0.image&veKey=items.r1.image"
   );
@@ -77,7 +90,7 @@ const renderAdminWithUploadField = (upload: string): HTMLElement => {
     <div id="items-row-0">
       <button type="button" class="collapsible__toggle">Item 01</button>
       <div class="field-type upload" id="field-items__0__image">
-        <label class="field-label" for="field-items__0__image">Image</label>
+        ${label}
         <div class="upload__wrap"></div>
         <div class="upload__dropzoneAndUpload">${upload}</div>
       </div>
@@ -132,5 +145,26 @@ describe("a link to the admin with an upload field to focus", () => {
     await act(() => vi.advanceTimersByTimeAsync(WALK_MS));
 
     expect(document.activeElement).toBe(field.querySelector(".upload__listToggler"));
+  });
+
+  it("focuses the button of a filled upload, not a button another plugin renders beside its label", async () => {
+    const field = renderAdminWithUploadField(FILLED_UPLOAD, LABEL_WITH_A_COMMENT_BUTTON);
+    await act(() => vi.advanceTimersByTimeAsync(WALK_MS));
+
+    expect(document.activeElement).toBe(field.querySelector(".upload-relationship-details__edit"));
+  });
+
+  it("focuses the button of an empty upload, not a button another plugin renders beside its label", async () => {
+    const field = renderAdminWithUploadField(EMPTY_UPLOAD, LABEL_WITH_A_COMMENT_BUTTON);
+    await act(() => vi.advanceTimersByTimeAsync(WALK_MS));
+
+    expect(document.activeElement).toBe(field.querySelector(".upload__createNewToggler"));
+  });
+
+  it("focuses a button beside the label when the value of the field holds none", async () => {
+    const field = renderAdminWithUploadField(LOADING_UPLOAD, LABEL_WITH_A_COMMENT_BUTTON);
+    await act(() => vi.advanceTimersByTimeAsync(WALK_MS));
+
+    expect(document.activeElement).toBe(field.querySelector(".comment-button"));
   });
 });

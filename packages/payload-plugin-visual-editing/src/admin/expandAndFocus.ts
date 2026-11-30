@@ -15,6 +15,8 @@ const REACHABLE_CONTROL_SELECTORS = [
   'a[href]:not([tabindex^="-"])',
   '[tabindex]:not([tabindex^="-"])',
 ];
+const FIELD_VALUE_SELECTOR = ".upload__dropzoneAndUpload, .relationship__wrap, .field-type__wrap";
+const FIELD_DECORATION_SELECTOR = ".field-label, .field-description";
 
 const FIELD_WRAPPER_SELECTOR = ".field-type";
 const BLOCK_NAME_INPUT_SELECTOR = ".section-title__input";
@@ -298,14 +300,21 @@ const isReachable = (el: HTMLElement): boolean =>
   el.closest("[hidden], [inert]") === null &&
   (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true }));
 
+const reachableControlsIn = (scope: HTMLElement): HTMLElement[] =>
+  REACHABLE_CONTROL_SELECTORS.flatMap((selector) =>
+    Array.from(scope.querySelectorAll<HTMLElement>(selector)).filter(isReachable)
+  );
+
 const reachableControlOf = (fieldEl: HTMLElement): HTMLElement | null => {
   if (fieldEl.matches(RICH_TEXT_FIELD_SELECTOR)) return null;
-  for (const selector of REACHABLE_CONTROL_SELECTORS) {
-    const controls = Array.from(fieldEl.querySelectorAll<HTMLElement>(selector));
-    const reachable = controls.find(isReachable);
-    if (reachable) return reachable;
-  }
-  return null;
+  const valueContainers = Array.from(fieldEl.querySelectorAll<HTMLElement>(FIELD_VALUE_SELECTOR));
+  const valueControl = valueContainers.flatMap(reachableControlsIn).at(0);
+  if (valueControl) return valueControl;
+  const fieldControls = reachableControlsIn(fieldEl);
+  const undecoratedControl = fieldControls.find(
+    (control) => control.closest(FIELD_DECORATION_SELECTOR) === null
+  );
+  return undecoratedControl ?? fieldControls.at(0) ?? null;
 };
 
 const scrollSmoothlyIntoView = (el: HTMLElement): void => {
