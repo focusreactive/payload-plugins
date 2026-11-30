@@ -141,7 +141,7 @@ export function createHoverController(
     const area = measureTargets(null, measure).boxOf(target);
     const isStillOverTheTarget = holds(area, at);
     return badgeElements
-      .map((part) => part.getBoundingClientRect())
+      .map((part) => measure.boxOf(part))
       .filter(
         (rect) =>
           rect.width > 0 && rect.height > 0 && (isStillOverTheTarget || !isWithin(rect, area))

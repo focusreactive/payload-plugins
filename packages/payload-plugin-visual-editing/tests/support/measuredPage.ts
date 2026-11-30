@@ -13,6 +13,7 @@ export type PageOfRects = {
   styles?: Iterable<readonly [Element, Style]>;
   covers?: readonly Element[];
   paintedAt?: (point: Point) => readonly Element[];
+  measuresText?: boolean;
 };
 
 export type MeasuredPage = Measure & { draw(element: Element, box: DOMRect): void };
@@ -21,16 +22,25 @@ const NO_BOX = new DOMRect(0, 0, 0, 0);
 
 const styleOfAnElement = (style: Style = {}): CSSStyleDeclaration =>
   Object.assign(Object.create(null) as CSSStyleDeclaration, {
+    backgroundColor: "rgba(0, 0, 0, 0)",
+    backgroundImage: "none",
+    boxShadow: "none",
+    clip: "auto",
+    clipPath: "none",
     contain: "",
+    content: "none",
     display: "block",
     filter: "none",
+    fontSize: "16px",
     getPropertyValue: () => "",
     isolation: "auto",
+    maskImage: "none",
     opacity: "1",
     overflowX: "visible",
     overflowY: "visible",
     position: "static",
     transform: "none",
+    visibility: "visible",
     willChange: "auto",
     zIndex: "auto",
     ...style,
@@ -39,6 +49,7 @@ const styleOfAnElement = (style: Style = {}): CSSStyleDeclaration =>
 export const measuredPage = ({
   boxes = [],
   covers = [],
+  measuresText = true,
   paintedAt = () => [],
   styles = [],
   texts = [],
@@ -49,7 +60,7 @@ export const measuredPage = ({
   return {
     boxOf: (element) => boxOfElement.get(element) ?? NO_BOX,
     coversIn: (doc) => covers.filter((cover) => cover.ownerDocument === doc),
-    measuresText: () => true,
+    measuresText: () => measuresText,
     paintedAt,
     rectsOf: (node) =>
       [...rectsOfText].flatMap(([text, rects]) => (node.contains(text) ? rects : [])),

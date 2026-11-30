@@ -16,7 +16,10 @@ import { createFieldTracker } from "../../src/client/overlay/fieldTracker";
 import { holds } from "../../src/client/overlay/targetGeometry";
 import { DATA_VE_COLLECTION_ATTR, DATA_VE_PATH_ATTR } from "../../src/shared/protocol";
 
+import type { MeasuredPage } from "../support/measuredPage";
+
 import { markedText } from "../support/markedData";
+import { measuredPage } from "../support/measuredPage";
 import { click, overlayCtx } from "../support/overlay";
 
 const CLEAR_GRACE_MS = 250;
@@ -34,9 +37,6 @@ const isBadgeShown = () =>
 
 const badgeIsFor = () => editLabel().getAttribute(DATA_VE_FOR_ATTR);
 
-const drawnAt = (element: Element, rect: DOMRect) =>
-  vi.spyOn(element, "getBoundingClientRect").mockReturnValue(rect);
-
 describe("the badge of a target on a page whose overlay root is the body", () => {
   let photo: HTMLElement;
   let caption: HTMLElement;
@@ -44,8 +44,11 @@ describe("the badge of a target on a page whose overlay root is the body", () =>
   let removeEditTargets: () => void;
   let open: MockInstance<typeof window.open>;
   let under: Element;
+  let page: MeasuredPage;
   const run = vi.fn();
   const replacePhoto: BadgeAction = { label: "Replace image", run };
+
+  const drawnAt = (element: Element, rect: DOMRect) => page.draw(element, rect);
 
   const marked = (tag: string, path: string) => {
     const element = document.createElement(tag);
@@ -79,6 +82,7 @@ describe("the badge of a target on a page whose overlay root is the body", () =>
     vi.useFakeTimers();
     document.body.innerHTML = "";
     under = document.body;
+    page = measuredPage({ measuresText: false });
     open = vi.spyOn(window, "open").mockImplementation(() => null);
     caption = marked("p", "caption");
     caption.textContent = "Caption";
@@ -86,11 +90,16 @@ describe("the badge of a target on a page whose overlay root is the body", () =>
     drawnAt(caption, new DOMRect(300, 50, 200, 46));
     drawnAt(photo, new DOMRect(100, 100, 300, 200));
     tracker = createFieldTracker(document.body);
-    removeEditTargets = createEditTargets(document.body, tracker, () => ({
-      ...overlayCtx({ mode: "hover" }),
-      actionOf: (target) => (target === photo ? replacePhoto : null),
-      mode: "hover",
-    }));
+    removeEditTargets = createEditTargets(
+      document.body,
+      tracker,
+      () => ({
+        ...overlayCtx({ mode: "hover" }),
+        actionOf: (target) => (target === photo ? replacePhoto : null),
+        mode: "hover",
+      }),
+      page
+    );
     drawnAt(editLabel(), new DOMRect(350, 70, 52, 24));
     drawnAt(actionButton(), new DOMRect(108, 108, 100, 24));
   });
@@ -201,11 +210,16 @@ describe("the badge of a target on a page whose overlay root is the body", () =>
     removeEditTargets();
     tracker.dispose();
     tracker = createFieldTracker(document.body);
-    removeEditTargets = createEditTargets(document.body, tracker, () => ({
-      ...overlayCtx({ mode: "hover" }),
-      actionOf: (target) => (target === photo ? replacePhoto : null),
-      mode: "hover",
-    }));
+    removeEditTargets = createEditTargets(
+      document.body,
+      tracker,
+      () => ({
+        ...overlayCtx({ mode: "hover" }),
+        actionOf: (target) => (target === photo ? replacePhoto : null),
+        mode: "hover",
+      }),
+      page
+    );
     drawnAt(editLabel(), new DOMRect(350, 70, 52, 24));
     drawnAt(actionButton(), new DOMRect(108, 108, 100, 24));
     movePointer(photo, { x: 300, y: 200 });
@@ -291,11 +305,16 @@ describe("the badge of a target on a page whose overlay root is the body", () =>
       drawnAt(heading, headingRect);
       drawnAt(line, lineRect);
       tracker = createFieldTracker(document.body);
-      removeEditTargets = createEditTargets(document.body, tracker, () => ({
-        ...overlayCtx({ mode: "hover" }),
-        actionOf: () => null,
-        mode: "hover",
-      }));
+      removeEditTargets = createEditTargets(
+        document.body,
+        tracker,
+        () => ({
+          ...overlayCtx({ mode: "hover" }),
+          actionOf: () => null,
+          mode: "hover",
+        }),
+        page
+      );
       drawnAt(editLabel(), label);
       drawnAt(actionButton(), new DOMRect(0, 0, 0, 0));
     };

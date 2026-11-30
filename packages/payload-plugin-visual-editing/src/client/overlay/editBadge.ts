@@ -216,7 +216,7 @@ export function createEditBadge(
     const hidden = rect.width === 0 && rect.height === 0;
     label.style.display = hidden ? "none" : "inline-flex";
     if (hidden) return;
-    const size = label.getBoundingClientRect();
+    const size = measure.boxOf(label);
     const { left, side, top } = placeBadge({
       badge: { height: size.height, width: size.width },
       covers,
