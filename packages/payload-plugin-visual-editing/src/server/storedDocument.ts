@@ -118,7 +118,8 @@ const globalOf = (payload: Payload, slug: string): Kind => {
   return {
     entity,
     find: (options) => payload.findGlobal({ ...options, slug }),
-    findVersions: (options) => payload.findGlobalVersions({ ...options, slug }),
+    findVersions: ({ select: _select, ...options }) =>
+      payload.findGlobalVersions({ ...options, slug }),
     mayUpdate(req) {
       const globalConfig = entity();
       return globalConfig

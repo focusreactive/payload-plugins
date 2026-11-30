@@ -14,6 +14,9 @@ type User = NonNullable<PayloadRequest["user"]>;
 
 const IN_ENGLISH = { depth: 0, locale: "en" };
 
+const holdsHeadline = (headline: string) => (version: unknown) =>
+  (version as { headline?: unknown }).headline === headline;
+
 const holdsTitle = (title: string) => (version: unknown) =>
   (version as { title?: unknown }).title === title;
 
@@ -246,5 +249,24 @@ describe("a stored document", () => {
     expect(await bulletin.readAsTheEditor({ ...IN_ENGLISH, user: editor })).toMatchObject({
       headline: "Announced",
     });
+  });
+
+  it("tells whether one of the latest versions of a global holds a value", async () => {
+    const bulletin = storedDocumentOf(payload, {
+      collectionSlug: "bulletin",
+      kind: "global",
+    }) as StoredDocument;
+    await bulletin.saveDraft({
+      autosave: false,
+      data: { headline: "Versioned" },
+      locale: "en",
+      user: editor,
+    });
+    expect(await bulletin.anyLatestVersionHolds("en", "headline", holdsHeadline("Versioned"))).toBe(
+      true
+    );
+    expect(await bulletin.anyLatestVersionHolds("en", "headline", holdsHeadline("Never"))).toBe(
+      false
+    );
   });
 });
