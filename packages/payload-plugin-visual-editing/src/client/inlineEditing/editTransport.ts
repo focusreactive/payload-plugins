@@ -46,6 +46,7 @@ import {
   endInTheForm,
   fail,
   forgetFailure,
+  giveBackToTheForm,
   holdInTheForm,
   isChangedElsewhere,
   isSettled,
@@ -160,6 +161,7 @@ export function createEditTransport(
   const records = new Map<string, FieldRecord>();
   const savedWhenEditsEnd = new Set<string>();
   let changes = 0;
+  let savesHeard = 0;
   let saves: Promise<void> = Promise.resolve();
   let pageLeave = nextPageLeave();
   let openEdit: OpenEdit | null = null;
@@ -259,13 +261,13 @@ export function createEditTransport(
     if (takeTurn(record, edit)) await saveThroughEndpoint(edit);
   };
 
-  const deliver = (edit: VeEdit): boolean => {
+  const deliver = (edit: VeEdit, isUndo = false): boolean => {
     const form = senderOf(edit).form();
     if (!form) {
       saves = saveAfter(saves, edit);
       return false;
     }
-    deliverToTheForm(recordOf(edit), edit);
+    (isUndo ? giveBackToTheForm : deliverToTheForm)(recordOf(edit), edit);
     form.tell(messageOf(edit));
     return true;
   };
@@ -287,7 +289,7 @@ export function createEditTransport(
     const held = stopWaitingAt(address);
     if (!held) return;
     held.onDelivered?.();
-    if (deliver(held.edit)) report(statusAfterASave());
+    if (deliver(held.edit, held.isUndo)) report(statusAfterASave());
   };
 
   const flush = () => {
@@ -301,20 +303,22 @@ export function createEditTransport(
     if (stopWaitingAt(address) && isIdle()) report("saved");
   };
 
-  const wait = (edit: VeEdit, isPaused: boolean, onDelivered?: () => void) => {
-    const record = recordOf(edit);
+  const wait = (waiting: Omit<WaitingEdit, "timer">, isPaused: boolean) => {
+    const record = recordOf(waiting.edit);
     supersede(record, null);
     const timer = isPaused
-      ? setTimeout(deliverWaiting, pauseBeforeSending(edit), record.address)
+      ? setTimeout(deliverWaiting, pauseBeforeSending(waiting.edit), record.address)
       : null;
-    startWaiting(record, { edit, onDelivered, timer }, ++changes);
+    startWaiting(record, { ...waiting, timer }, ++changes);
     report("unsaved");
   };
 
   const send = (edit: VeEdit, onDelivered?: () => void) =>
-    wait(edit, !isSavedWhenTheEditEnds(edit), onDelivered);
+    wait({ edit, onDelivered }, !isSavedWhenTheEditEnds(edit));
 
-  const hold = (edit: VeEdit) => wait(edit, false);
+  const undo = (edit: VeEdit) => wait({ edit, isUndo: true }, !isSavedWhenTheEditEnds(edit));
+
+  const hold = (edit: VeEdit) => wait({ edit }, false);
 
   const saveAtOnce = (edit: VeEdit, onSaveEnded: OnSaveEnded) => {
     supersede(recordOf(edit), onSaveEnded);
@@ -341,6 +345,7 @@ export function createEditTransport(
   };
 
   const settle = ({ document: saved, isSave }: DocumentNews) => {
+    if (isSave) savesHeard += 1;
     const heldByTheForm = [...records.values()].filter((record) => record.heldByTheForm);
     if (!isSave || heldByTheForm.length === 0) return;
     for (const record of heldByTheForm) {
@@ -426,6 +431,8 @@ export function createEditTransport(
       const isRichText = typeof startedFrom !== "string";
       let wasChanged = false;
       let wasDelivered = false;
+      const wasHeldByTheForm = Boolean(records.get(address)?.heldByTheForm);
+      const savesHeardAtTheStart = savesHeard;
 
       const sender = senderOf(field);
       const goesToTheAdmin = () => sender.form() !== null;
@@ -448,7 +455,9 @@ export function createEditTransport(
           if (wasChanged) {
             drop(address);
             if (wasDelivered || (isRichText && goesToTheAdmin())) {
-              send(editOf(field, startedFrom, startedFrom));
+              const restored = editOf(field, startedFrom, startedFrom);
+              if (wasHeldByTheForm || savesHeard !== savesHeardAtTheStart) send(restored);
+              else undo(restored);
             }
           }
           end();

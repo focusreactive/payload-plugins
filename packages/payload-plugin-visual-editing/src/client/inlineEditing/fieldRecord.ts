@@ -15,6 +15,7 @@ export type WaitingEdit = {
   edit: VeEdit;
   timer: ReturnType<typeof setTimeout> | null;
   onDelivered?: () => void;
+  isUndo?: boolean;
 };
 
 export type FailedEdit = { refusal: SaveRefusal } & ({ edit: VeEdit } | { askAgain: () => void });
@@ -140,6 +141,11 @@ export const deliverToTheForm = (record: FieldRecord, edit: VeEdit) => {
   forgetFailure(record);
   record.postedToTheForm = edit;
   record.heldByTheForm = edit;
+};
+
+export const giveBackToTheForm = (record: FieldRecord, edit: VeEdit) => {
+  deliverToTheForm(record, edit);
+  record.heldByTheForm = null;
 };
 
 export const holdInTheForm = (record: FieldRecord, field: VeEditedField) => {

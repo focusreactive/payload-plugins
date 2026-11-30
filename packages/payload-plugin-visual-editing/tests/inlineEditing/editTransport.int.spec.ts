@@ -1443,6 +1443,117 @@ describe("the transport of an edit", () => {
     });
   });
 
+  describe("of a window the admin opened that told which forms are open", () => {
+    const HEADER_LABEL = {
+      collectionSlug: "header",
+      docId: "3",
+      key: "nav.row-1.label",
+      kind: "collection",
+    } as const;
+
+    const admin = { closed: false, postMessage: vi.fn() };
+
+    const fromTheAdmin = (message: object) => postFromAdmin(message, { source: admin });
+
+    const endpointRequests = () =>
+      admin.postMessage.mock.calls
+        .map(([message]) => message as { type: string; requestId?: string })
+        .filter(({ type }) => type === VE_ENDPOINT_REQUEST_TYPE);
+
+    const answerTheRequest = (index: number, answer: object) =>
+      fromTheAdmin({
+        answer,
+        ok: true,
+        requestId: endpointRequests()[index]?.requestId,
+        type: VE_ENDPOINT_ANSWER_TYPE,
+      });
+
+    const editTheHeader = async () => {
+      const header = beginEdit(HEADER_LABEL, "Docs");
+      header.change("Guides");
+      header.end();
+      await settle();
+      answerTheRequest(0, { saved: true });
+      await settle();
+    };
+
+    let forms: ReturnType<typeof createAdminForms>;
+
+    beforeEach(() => {
+      admin.closed = false;
+      admin.postMessage.mockClear();
+      stubOpenerWindow(admin);
+      forms = createAdminForms(window, () => ctx.adminOrigin);
+      start({ adminForms: forms });
+      fromTheAdmin({
+        open: [TITLE],
+        takesEdits: { ...TITLE, locale: undefined },
+        type: VE_OPEN_FORMS_TYPE,
+      });
+    });
+
+    afterEach(() => {
+      forms.dispose();
+    });
+
+    it("says an edit undone with Escape is no longer in the form, once its value went to the form", async () => {
+      const edit = beginEdit(TITLE, "Good to know");
+      edit.change("Good to know x");
+      vi.advanceTimersByTime(EDIT_SEND_PAUSE_MS);
+
+      edit.cancel();
+
+      expect(edit.isUnsaved()).toBe(false);
+      expect(statuses.at(-1)).toBe("saved");
+
+      await editTheHeader();
+
+      expect(statuses.at(-1)).toBe("saved");
+    });
+
+    it("says a rich text edit undone with Escape is no longer in the form, though none of its states went to the form", async () => {
+      const edit = beginRichTextEdit(BODY, STATE);
+      edit.change(CHANGED_STATE);
+
+      edit.cancel();
+
+      expect(edit.isUnsaved()).toBe(false);
+
+      await editTheHeader();
+
+      expect(statuses.at(-1)).toBe("saved");
+    });
+
+    it("keeps an edit undone with Escape in the form once the admin saved one of its values, until the admin saves again", async () => {
+      const edit = beginEdit(TITLE, "Good to know");
+      edit.change("Good to know x");
+      vi.advanceTimersByTime(EDIT_SEND_PAUSE_MS);
+      fromTheAdmin({ ...TITLE, type: VE_DOCUMENT_SAVED_TYPE });
+
+      edit.cancel();
+
+      expect(statuses.at(-1)).toBe("in-form");
+
+      fromTheAdmin({ ...TITLE, type: VE_DOCUMENT_SAVED_TYPE });
+
+      expect(statuses.at(-1)).toBe("saved");
+    });
+
+    it("keeps an earlier edit of the field in the form when a later edit of it is undone with Escape", () => {
+      const earlier = beginEdit(TITLE, "Good to know");
+      earlier.change("Good to know x");
+      earlier.end();
+
+      const later = beginEdit(TITLE, "Good to know x");
+      later.change("Good to know xy");
+      vi.advanceTimersByTime(EDIT_SEND_PAUSE_MS);
+      later.cancel();
+
+      expect(later.isUnsaved()).toBe(true);
+      expect(statuses.at(-1)).toBe("in-form");
+    });
+  });
+
   describe("of a page next to an admin that told which forms are open", () => {
     const HEADER_LABEL = {
       collectionSlug: "header",
