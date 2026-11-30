@@ -452,22 +452,31 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
     holders.set(holder, held);
   };
 
-  const holderOf = (textNode: Text): Element | null => {
-    const candidate = holderCandidateOf(textNode);
-    if (!candidate || candidate === main || !main.contains(candidate)) return null;
-    const isStampedHere = holders.has(candidate);
-    if (!isStampedHere && candidate.hasAttribute(DATA_VE_PATH_ATTR)) return null;
-    if (showsOnlyText(candidate, textNode.data)) return candidate;
+  const holdsText = (candidate: Element, textNode: Text): boolean => {
+    if (showsOnlyText(candidate, textNode.data)) return true;
     if (showsOnlyTextBesideWhitespace(candidate, textNode.data)) {
       if (candidate.childElementCount > 0) sharedHolders.add(candidate);
-      return candidate;
+      return true;
     }
-    if (isTheOnlyTextOf(candidate, textNode)) {
-      sharedHolders.add(candidate);
-      return candidate;
-    }
-    if (isStampedHere) unstamp(candidate);
-    return null;
+    if (!isTheOnlyTextOf(candidate, textNode)) return false;
+    sharedHolders.add(candidate);
+    return true;
+  };
+
+  const isHolderAt = (candidate: Element | null): candidate is Element =>
+    candidate !== null && candidate !== main && main.contains(candidate);
+
+  const mayHold = (candidate: Element): boolean =>
+    holders.has(candidate) || !candidate.hasAttribute(DATA_VE_PATH_ATTR);
+
+  const holderOf = (textNode: Text): Element | null => {
+    const candidate = holderCandidateOf(textNode);
+    if (!isHolderAt(candidate) || !mayHold(candidate)) return null;
+    if (holdsText(candidate, textNode)) return candidate;
+    if (holders.has(candidate)) unstamp(candidate);
+    const parent = textNode.parentElement;
+    const isInsideTheControl = parent !== candidate && isHolderAt(parent) && mayHold(parent);
+    return isInsideTheControl && holdsText(parent, textNode) ? parent : null;
   };
 
   const record = (textNode: Text): TrackedText | null => {

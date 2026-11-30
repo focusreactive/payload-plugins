@@ -94,10 +94,18 @@ function expandLabelToFormFieldContainer(lca: Element, boundary: Element): Eleme
   return null;
 }
 
+const WHITESPACE_RUN = /\s+/gu;
+
+const comparableText = (text: string): string => text.replaceAll(WHITESPACE_RUN, " ").trim();
+
+const showsOnlyTheTextsOf = (control: Element, nodes: readonly Text[]): boolean =>
+  comparableText(control.textContent ?? "") ===
+  comparableText(nodes.map(({ data }) => data).join(""));
+
 export function pickTargetForGroup(nodes: readonly Text[], boundary: Element): Element | null {
   const buttonOrAnchor = findButtonOrAnchor(nodes[0]?.parentElement ?? null, boundary);
   const inside = buttonOrAnchor && nodes.every((n) => buttonOrAnchor.contains(n));
-  if (inside) return buttonOrAnchor;
+  if (inside && showsOnlyTheTextsOf(buttonOrAnchor, nodes)) return buttonOrAnchor;
 
   const lca = lowestCommonAncestor(nodes);
   if (!lca) return null;

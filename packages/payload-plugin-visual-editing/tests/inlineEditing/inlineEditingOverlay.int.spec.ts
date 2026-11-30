@@ -2121,4 +2121,50 @@ describe("editing text on the page", () => {
       expect(sentToEndpoint().map(({ value }) => value)).toEqual(["HeXadless CMS"]);
     });
   });
+
+  describe("texts of fields in a link that shows other text too, such as an author card", () => {
+    let card: HTMLAnchorElement;
+    let name: HTMLElement;
+    let role: HTMLElement;
+    let badge: HTMLElement;
+    let avatar: HTMLImageElement;
+
+    beforeEach(async () => {
+      card = document.createElement("a");
+      card.href = "/team/anton";
+      avatar = document.createElement("img");
+      avatar.src = "/anton.jpg";
+      name = document.createElement("span");
+      name.textContent = stega("Anton Meleshkin", "name");
+      role = document.createElement("span");
+      role.textContent = stega("CTO", "role");
+      badge = document.createElement("span");
+      badge.textContent = "Expert";
+      card.append(avatar, "\n  ", name, "\n  ", role, "\n  ", badge);
+      main.append(card);
+      start();
+      await flushMutations();
+    });
+
+    it.each([
+      ["name", () => name, "Anton M.", "name"],
+      ["role", () => role, "CEO", "role"],
+    ])(
+      "edits the %s on its own, and the link does not navigate",
+      async (_part, shown, typed, key) => {
+        const event = click(shown());
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(shown().getAttribute("contenteditable")).toBe("true");
+        type(shown(), typed);
+        press(shown(), "Enter");
+        await flushMutations();
+
+        expect(sentToEndpoint()).toEqual([expect.objectContaining({ key, value: typed })]);
+        expect(card.contains(avatar)).toBe(true);
+        expect(badge.textContent).toBe("Expert");
+        expect(card.hasAttribute("contenteditable")).toBe(false);
+      }
+    );
+  });
 });
