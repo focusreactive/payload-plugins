@@ -91,57 +91,6 @@ type FailedEdit = { refusal: SaveRefusal } & ({ edit: VeEdit } | { askAgain: () 
 
 type SavedEdit = { startedFrom: EditValue; sent: EditValue; stored: EditValue };
 
-type FieldState = "waiting" | "in-form" | "on-the-way" | "failed" | "saved";
-
-type FieldRecord = {
-  address: string;
-  waiting: WaitingEdit | null;
-  waitingSince: number;
-  failure: FailedEdit | null;
-  failedAt: number;
-  heldByTheForm: VeEditedField | null;
-  postedToTheForm: VeEdit | null;
-  givenToTheForm: EditValue | undefined;
-  savesOnTheWay: number;
-  latestQueued: VeEdit | null;
-  latestPosted: VeEdit | null;
-  storedByTheEndpoint: SavedEdit | null;
-  onSaveEnded: OnSaveEnded | null;
-};
-
-const newRecord = (address: string): FieldRecord => ({
-  address,
-  failedAt: 0,
-  failure: null,
-  givenToTheForm: undefined,
-  heldByTheForm: null,
-  latestPosted: null,
-  latestQueued: null,
-  onSaveEnded: null,
-  postedToTheForm: null,
-  savesOnTheWay: 0,
-  storedByTheEndpoint: null,
-  waiting: null,
-  waitingSince: 0,
-});
-
-const stateOf = (record: FieldRecord): FieldState => {
-  if (record.waiting) return "waiting";
-  if (record.heldByTheForm) return "in-form";
-  if (record.savesOnTheWay > 0) return "on-the-way";
-  return record.failure ? "failed" : "saved";
-};
-
-const STATUS_OF_THE_STATE: Record<FieldState, EditStatus> = {
-  failed: "saved",
-  "in-form": "in-form",
-  "on-the-way": "saving",
-  saved: "saved",
-  waiting: "unsaved",
-};
-
-const ORDER_OF_THE_STATES: readonly FieldState[] = ["waiting", "in-form", "on-the-way"];
-
 type EndpointAnswer = { refusal: SaveRefusal | null; stored: unknown; autosaves: boolean };
 
 type PostedAnswer = { refusal: SaveRefusal | null; isLatest: boolean; isReported: boolean };
@@ -200,6 +149,160 @@ const continuesSaved = (edit: VeEdit, saved: SavedEdit | undefined): saved is Sa
   edit.base !== undefined &&
   (isSameValue(edit.base, saved.startedFrom) || isSameValue(edit.base, saved.sent));
 
+type FieldState = "waiting" | "in-form" | "on-the-way" | "failed" | "saved";
+
+type FieldRecord = {
+  address: string;
+  waiting: WaitingEdit | null;
+  waitingSince: number;
+  failure: FailedEdit | null;
+  failedAt: number;
+  heldByTheForm: VeEditedField | null;
+  postedToTheForm: VeEdit | null;
+  givenToTheForm: EditValue | undefined;
+  savesOnTheWay: number;
+  latestQueued: VeEdit | null;
+  latestPosted: VeEdit | null;
+  storedByTheEndpoint: SavedEdit | null;
+  onSaveEnded: OnSaveEnded | null;
+};
+
+const newRecord = (address: string): FieldRecord => ({
+  address,
+  failedAt: 0,
+  failure: null,
+  givenToTheForm: undefined,
+  heldByTheForm: null,
+  latestPosted: null,
+  latestQueued: null,
+  onSaveEnded: null,
+  postedToTheForm: null,
+  savesOnTheWay: 0,
+  storedByTheEndpoint: null,
+  waiting: null,
+  waitingSince: 0,
+});
+
+const stateOf = (record: FieldRecord): FieldState => {
+  if (record.waiting) return "waiting";
+  if (record.heldByTheForm) return "in-form";
+  if (record.savesOnTheWay > 0) return "on-the-way";
+  return record.failure ? "failed" : "saved";
+};
+
+const STATUS_OF_THE_STATES: readonly (readonly [FieldState, EditStatus])[] = [
+  ["waiting", "unsaved"],
+  ["in-form", "in-form"],
+  ["on-the-way", "saving"],
+];
+
+const isSettled = (record: FieldRecord): boolean =>
+  stateOf(record) === "saved" &&
+  record.postedToTheForm === null &&
+  record.givenToTheForm === undefined &&
+  record.latestQueued === null &&
+  record.latestPosted === null &&
+  record.storedByTheEndpoint === null &&
+  record.onSaveEnded === null;
+
+const isChangedElsewhere = (record: FieldRecord): boolean =>
+  record.failure?.refusal === CHANGED_ELSEWHERE;
+
+const startWaiting = (record: FieldRecord, waiting: WaitingEdit, order: number) => {
+  record.waiting = waiting;
+  record.waitingSince = order;
+};
+
+const stopWaiting = (record: FieldRecord): WaitingEdit | null => {
+  const held = record.waiting;
+  if (held?.timer) clearTimeout(held.timer);
+  record.waiting = null;
+  return held;
+};
+
+const supersede = (record: FieldRecord, onSaveEnded: OnSaveEnded | null) => {
+  stopWaiting(record);
+  if (!isChangedElsewhere(record)) record.failure = null;
+  record.onSaveEnded = onSaveEnded;
+};
+
+const fail = (record: FieldRecord, failure: FailedEdit, order: number) => {
+  record.failure = failure;
+  record.failedAt = order;
+};
+
+const forgetFailure = (record: FieldRecord) => {
+  record.failure = null;
+};
+
+const takeFailure = (record: FieldRecord): FailedEdit => {
+  const failure = record.failure as FailedEdit;
+  forgetFailure(record);
+  return failure;
+};
+
+const deliverToTheForm = (record: FieldRecord, edit: VeEdit) => {
+  record.storedByTheEndpoint = null;
+  record.givenToTheForm = valueOf(edit);
+  forgetFailure(record);
+  record.postedToTheForm = edit;
+  record.heldByTheForm = edit;
+};
+
+const holdInTheForm = (record: FieldRecord, field: VeEditedField) => {
+  forgetFailure(record);
+  record.heldByTheForm = field;
+};
+
+const endInTheForm = (record: FieldRecord) => {
+  record.heldByTheForm = null;
+  record.postedToTheForm = null;
+};
+
+const countSaveOnTheWay = (record: FieldRecord, change: number) => {
+  record.savesOnTheWay = Math.max(0, record.savesOnTheWay + change);
+};
+
+const queue = (record: FieldRecord, edit: VeEdit) => {
+  record.latestQueued = edit;
+  countSaveOnTheWay(record, 1);
+};
+
+const takeTurn = (record: FieldRecord, edit: VeEdit): boolean => {
+  countSaveOnTheWay(record, -1);
+  if (record.latestQueued !== edit) return false;
+  record.latestQueued = null;
+  return true;
+};
+
+const startPosting = (record: FieldRecord, edit: VeEdit): VeEdit => {
+  const saved = record.storedByTheEndpoint ?? undefined;
+  const rebased = continuesSaved(edit, saved)
+    ? withStartingValue(edit, "base", saved.stored)
+    : edit;
+  const sentBefore = record.latestPosted ? valueOf(record.latestPosted) : record.givenToTheForm;
+  record.latestPosted = edit;
+  return sentBefore !== undefined && edit.base !== undefined
+    ? withStartingValue(rebased, "sentBefore", sentBefore)
+    : rebased;
+};
+
+const takeAnswer = (record: FieldRecord, edit: VeEdit, answer: EndpointAnswer): boolean => {
+  if (record.latestPosted !== edit) return false;
+  record.latestPosted = null;
+  if (answer.refusal !== null) return true;
+  record.givenToTheForm = undefined;
+  endInTheForm(record);
+  if (edit.base !== undefined) {
+    record.storedByTheEndpoint = {
+      sent: valueOf(edit),
+      startedFrom: edit.base,
+      stored: storedValueOf(edit, answer.stored),
+    };
+  }
+  return true;
+};
+
 const postToEndpoint = async (caller: EndpointCaller, edit: VeEdit): Promise<EndpointAnswer> => {
   const { answer, refusal } = answerOfReply(await caller.post(VE_FIELD_EDIT_PATH, edit));
   if (refusal || !isPlainObject(answer) || answer.saved !== true) {
@@ -223,15 +326,14 @@ export function createEditTransport(
   let openEdit: OpenEdit | null = null;
   let isDisposed = false;
 
-  const recordAt = (address: string): FieldRecord => {
+  const recordOf = (field: VeEditedField): FieldRecord => {
+    const address = editedFieldAddressOf(field);
     const known = records.get(address);
     if (known) return known;
     const record = newRecord(address);
     records.set(address, record);
     return record;
   };
-
-  const recordOf = (field: VeEditedField): FieldRecord => recordAt(editedFieldAddressOf(field));
 
   const recordsIn = (state: FieldState): FieldRecord[] =>
     [...records.values()].filter((record) => stateOf(record) === state);
@@ -243,7 +345,10 @@ export function createEditTransport(
 
   const latestRefusal = (): SaveRefusal | undefined => failedInOrder().at(-1)?.failure?.refusal;
 
-  const isUnsaved = (address: string): boolean => stateOf(recordAt(address)) !== "saved";
+  const isUnsaved = (address: string): boolean => {
+    const record = records.get(address);
+    return record !== undefined && stateOf(record) !== "saved";
+  };
 
   const isFinished = (field: VeEditedField): boolean => {
     const address = editedFieldAddressOf(field);
@@ -252,7 +357,12 @@ export function createEditTransport(
     );
   };
 
-  const releaseFinishedRoutes = () => routes.releaseFinished(isFinished);
+  const releaseFinished = () => {
+    routes.releaseFinished(isFinished);
+    for (const [address, record] of records) {
+      if (isSettled(record)) records.delete(address);
+    }
+  };
 
   const report = (status: EditStatus, savedDocument?: VeDocument) => {
     if (isDisposed) return;
@@ -260,46 +370,11 @@ export function createEditTransport(
     if (refusal !== undefined) onStatus("failed", refusal);
     else if (status === "saved" && savedDocument) onStatus(status, undefined, savedDocument);
     else onStatus(status);
-    releaseFinishedRoutes();
+    releaseFinished();
   };
 
-  const statusAfterASave = (): EditStatus => {
-    const state = ORDER_OF_THE_STATES.find((each) => recordsIn(each).length > 0) ?? "saved";
-    return STATUS_OF_THE_STATE[state];
-  };
-
-  const fail = (field: VeEditedField, failure: FailedEdit) => {
-    const record = recordOf(field);
-    record.failure = failure;
-    record.failedAt = ++changes;
-  };
-
-  const countSaveOnTheWay = (address: string, change: number) => {
-    const record = recordAt(address);
-    record.savesOnTheWay = Math.max(0, record.savesOnTheWay + change);
-  };
-
-  const isChangedElsewhere = (address: string): boolean =>
-    recordAt(address).failure?.refusal === CHANGED_ELSEWHERE;
-
-  const rememberSaved = (edit: VeEdit, stored: unknown) => {
-    if (edit.base === undefined) return;
-    recordOf(edit).storedByTheEndpoint = {
-      sent: valueOf(edit),
-      startedFrom: edit.base,
-      stored: storedValueOf(edit, stored),
-    };
-  };
-
-  const startingValuesOf = (edit: VeEdit, continued: SavedEdit | null): VeEdit => {
-    const record = recordOf(edit);
-    const rebased = continued ? withStartingValue(edit, "base", continued.stored) : edit;
-    const earlier = record.latestPosted;
-    const sentBefore = earlier ? valueOf(earlier) : record.givenToTheForm;
-    return sentBefore !== undefined && edit.base !== undefined
-      ? withStartingValue(rebased, "sentBefore", sentBefore)
-      : rebased;
-  };
+  const statusAfterASave = (): EditStatus =>
+    STATUS_OF_THE_STATES.find(([state]) => recordsIn(state).length > 0)?.[1] ?? "saved";
 
   const tellTheAdminItWasWritten = (admin: AdminOfThePage, edit: VeEdit) => {
     const written: VeDocumentWrittenMessage = {
@@ -310,54 +385,39 @@ export function createEditTransport(
     admin.tell(written);
   };
 
-  const post = async (edit: VeEdit): Promise<PostedAnswer> => {
-    const address = editedFieldAddressOf(edit);
-    if (isChangedElsewhere(address)) {
+  const post = async (record: FieldRecord, edit: VeEdit): Promise<PostedAnswer> => {
+    if (isChangedElsewhere(record)) {
       return { isLatest: true, isReported: false, refusal: CHANGED_ELSEWHERE };
     }
-    const record = recordAt(address);
-    const saved = record.storedByTheEndpoint ?? undefined;
-    const continued = continuesSaved(edit, saved) ? saved : null;
-    const posted = startingValuesOf(edit, continued);
-    record.latestPosted = edit;
+    const sent = startPosting(record, edit);
     const { admin, caller } = senderOf(edit).endpoint();
-    const { autosaves, refusal, stored } = await postToEndpoint(caller, posted);
-    if (!autosaves) savedWhenEditsEnd.add(documentAddressOf(edit));
-    const isLatest = record.latestPosted === edit;
-    if (isLatest) record.latestPosted = null;
-    if (isLatest && refusal === null) {
-      record.givenToTheForm = undefined;
-      record.heldByTheForm = null;
-      record.postedToTheForm = null;
-      rememberSaved(edit, stored);
-      if (admin) tellTheAdminItWasWritten(admin, edit);
-    }
-    return { isLatest, isReported: admin !== null, refusal };
+    const answer = await postToEndpoint(caller, sent);
+    if (!answer.autosaves) savedWhenEditsEnd.add(documentAddressOf(edit));
+    const isLatest = takeAnswer(record, edit, answer);
+    if (isLatest && answer.refusal === null && admin) tellTheAdminItWasWritten(admin, edit);
+    return { isLatest, isReported: admin !== null, refusal: answer.refusal };
   };
 
   const saveThroughEndpoint = async (edit: VeEdit) => {
-    countSaveOnTheWay(editedFieldAddressOf(edit), 1);
+    const record = recordOf(edit);
+    countSaveOnTheWay(record, 1);
     report("saving");
-    const { isLatest, isReported, refusal } = await post(edit);
+    const { isLatest, isReported, refusal } = await post(record, edit);
     const isSaved = refusal === null;
-    countSaveOnTheWay(editedFieldAddressOf(edit), -1);
-    if (isLatest && isSaved) recordOf(edit).failure = null;
-    else if (isLatest && refusal) fail(edit, { edit, refusal });
+    countSaveOnTheWay(record, -1);
+    if (isLatest && isSaved) forgetFailure(record);
+    else if (isLatest && refusal) fail(record, { edit, refusal }, ++changes);
     report(statusAfterASave(), isLatest && isSaved ? veDocumentOf(edit) : undefined);
     if (isDisposed || !isLatest) return;
-    recordOf(edit).onSaveEnded?.(isSaved);
+    record.onSaveEnded?.(isSaved);
     if (isSaved && !isReported) getCtx().onEdited?.();
   };
 
   const saveAfter = async (earlierSaves: Promise<void>, edit: VeEdit) => {
     const record = recordOf(edit);
-    record.latestQueued = edit;
-    countSaveOnTheWay(record.address, 1);
+    queue(record, edit);
     await Promise.race([earlierSaves, pageLeave.left]);
-    countSaveOnTheWay(record.address, -1);
-    if (record.latestQueued !== edit) return;
-    record.latestQueued = null;
-    await saveThroughEndpoint(edit);
+    if (takeTurn(record, edit)) await saveThroughEndpoint(edit);
   };
 
   const deliver = (edit: VeEdit): boolean => {
@@ -366,28 +426,14 @@ export function createEditTransport(
       saves = saveAfter(saves, edit);
       return false;
     }
-    const record = recordOf(edit);
-    record.storedByTheEndpoint = null;
-    record.givenToTheForm = valueOf(edit);
-    record.failure = null;
-    record.postedToTheForm = edit;
-    record.heldByTheForm = edit;
+    deliverToTheForm(recordOf(edit), edit);
     form.tell(messageOf(edit));
     return true;
   };
 
-  const stopWaiting = (address: string): WaitingEdit | null => {
-    const record = recordAt(address);
-    const held = record.waiting;
-    if (held?.timer) clearTimeout(held.timer);
-    record.waiting = null;
-    return held;
-  };
-
-  const wait = (address: string, held: WaitingEdit) => {
-    const record = recordAt(address);
-    record.waiting = held;
-    record.waitingSince = ++changes;
+  const stopWaitingAt = (address: string): WaitingEdit | null => {
+    const record = records.get(address);
+    return record ? stopWaiting(record) : null;
   };
 
   const pauseBeforeSending = (edit: VeEdit): number =>
@@ -399,15 +445,10 @@ export function createEditTransport(
   const isIdle = (): boolean => statusAfterASave() === "saved";
 
   const deliverWaiting = (address: string) => {
-    const held = stopWaiting(address);
+    const held = stopWaitingAt(address);
     if (!held) return;
     held.onDelivered?.();
     if (deliver(held.edit)) report(statusAfterASave());
-  };
-
-  const supersede = (address: string) => {
-    stopWaiting(address);
-    if (!isChangedElsewhere(address)) recordAt(address).failure = null;
   };
 
   const flush = () => {
@@ -418,52 +459,45 @@ export function createEditTransport(
   };
 
   const drop = (address: string) => {
-    if (stopWaiting(address) && isIdle()) report("saved");
+    if (stopWaitingAt(address) && isIdle()) report("saved");
   };
 
-  const send = (edit: VeEdit, onDelivered?: () => void) => {
-    const address = editedFieldAddressOf(edit);
-    supersede(address);
-    recordAt(address).onSaveEnded = null;
-    const timer = isSavedWhenTheEditEnds(edit)
-      ? null
-      : setTimeout(deliverWaiting, pauseBeforeSending(edit), address);
-    wait(address, { edit, onDelivered, timer });
+  const wait = (edit: VeEdit, isPaused: boolean, onDelivered?: () => void) => {
+    const record = recordOf(edit);
+    supersede(record, null);
+    const timer = isPaused
+      ? setTimeout(deliverWaiting, pauseBeforeSending(edit), record.address)
+      : null;
+    startWaiting(record, { edit, onDelivered, timer }, ++changes);
     report("unsaved");
   };
 
-  const hold = (edit: VeEdit) => {
-    const address = editedFieldAddressOf(edit);
-    supersede(address);
-    recordAt(address).onSaveEnded = null;
-    wait(address, { edit, timer: null });
-    report("unsaved");
-  };
+  const send = (edit: VeEdit, onDelivered?: () => void) =>
+    wait(edit, !isSavedWhenTheEditEnds(edit), onDelivered);
+
+  const hold = (edit: VeEdit) => wait(edit, false);
 
   const saveAtOnce = (edit: VeEdit, onSaveEnded: OnSaveEnded) => {
-    const address = editedFieldAddressOf(edit);
-    supersede(address);
-    recordAt(address).onSaveEnded = onSaveEnded;
+    supersede(recordOf(edit), onSaveEnded);
     deliver(edit);
     report(statusAfterASave());
   };
 
   const holdInForm = (field: VeEditedField) => {
-    const record = recordOf(field);
-    record.failure = null;
-    record.heldByTheForm = field;
+    holdInTheForm(recordOf(field), field);
     report(statusAfterASave());
   };
 
   const refuse = (field: VeEditedField, refusal: SaveRefusal) => {
-    const edit = recordOf(field).postedToTheForm;
-    if (!edit) return;
-    fail(edit, { edit, refusal });
+    const record = records.get(editedFieldAddressOf(field));
+    const edit = record?.postedToTheForm;
+    if (!record || !edit) return;
+    fail(record, { edit, refusal }, ++changes);
     report("failed");
   };
 
   const refuseAsked = (field: VeEditedField, refusal: SaveRefusal, askAgain: () => void) => {
-    fail(field, { askAgain, refusal });
+    fail(recordOf(field), { askAgain, refusal }, ++changes);
     report("failed");
   };
 
@@ -472,8 +506,7 @@ export function createEditTransport(
     if (!isSave || heldByTheForm.length === 0) return;
     for (const record of heldByTheForm) {
       if (saved && record.heldByTheForm && !isSavedWith(record.heldByTheForm, saved)) continue;
-      record.heldByTheForm = null;
-      record.postedToTheForm = null;
+      endInTheForm(record);
     }
     if (heldByTheForm.every((record) => !record.heldByTheForm)) report(statusAfterASave());
   };
@@ -481,14 +514,14 @@ export function createEditTransport(
   const open = (field: VeEditedField): OpenEdit => {
     const opened = { address: editedFieldAddressOf(field) };
     openEdit = opened;
-    releaseFinishedRoutes();
+    releaseFinished();
     routes.pin(field);
     return opened;
   };
 
   const close = (opened: OpenEdit) => {
     if (openEdit === opened) openEdit = null;
-    releaseFinishedRoutes();
+    releaseFinished();
   };
 
   const tellTheAdminTheEditEnded = (field: VeEditedField) => {
@@ -512,14 +545,14 @@ export function createEditTransport(
         image.show(picked);
         holdInForm(field);
       },
-      cancelled: releaseFinishedRoutes,
+      cancelled: releaseFinished,
       refused(refusal) {
         if (chosen) refuseAsked(field, refusal, chosen.useAgain);
         image.openField();
       },
     });
     if (!isNewlyAsked) return;
-    setTimeout(releaseFinishedRoutes, MEDIA_PICK_TIME_LIMIT_MS);
+    setTimeout(releaseFinished, MEDIA_PICK_TIME_LIMIT_MS);
     if (chosen) holdInForm(field);
   };
 
@@ -624,11 +657,7 @@ export function createEditTransport(
       pageLeave = nextPageLeave();
     },
     retry() {
-      const refused = failedInOrder().map((record) => {
-        const failure = record.failure as FailedEdit;
-        record.failure = null;
-        return failure;
-      });
+      const refused = failedInOrder().map(takeFailure);
       for (const failure of refused) {
         if ("edit" in failure) deliver(failure.edit);
         else failure.askAgain();
