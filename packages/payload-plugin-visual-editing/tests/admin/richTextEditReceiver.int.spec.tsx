@@ -137,6 +137,8 @@ vi.mock("@payloadcms/ui", () => ({
     }),
   }),
   useDocumentInfo: () => ({ collectionSlug: "page", docPermissions: admin.permissions, id: 7 }),
+  useFormBackgroundProcessing: () => false,
+  useFormModified: () => false,
   useForm: () => ({
     disabled: admin.isFormDisabled,
     dispatchFields: admin.dispatchFields,
@@ -255,6 +257,10 @@ describe("RichTextEditReceiver", () => {
       ["refuses", () => answerOfTheEndpoint({ formats: null, value: null }, false)],
       ["cannot be reached", () => Promise.reject(new TypeError("Failed to fetch"))],
       ["answers no formats", () => answerOfTheEndpoint({ value: null })],
+      [
+        "says the field is not saved yet",
+        () => answerOfTheEndpoint({ formats: null, value: null }),
+      ],
     ])("offers the formats the form holds when the endpoint %s", async (_name, answer) => {
       askEndpoint.mockImplementation(answer);
 
@@ -574,6 +580,25 @@ describe("RichTextEditReceiver", () => {
           expect(admin.postToPreview).toHaveBeenCalledTimes(1);
         }
       );
+
+      it("writes it into a field the form emptied since, as the endpoint does", async () => {
+        await post();
+        admin.fields.body = { value: null };
+
+        await post({ data: editOf(edited()) });
+
+        expect(admin.dispatchFields).toHaveBeenCalledWith(
+          expect.objectContaining({
+            path: "body",
+            value: stateOf(
+              paragraphOf(text("Changed", BOLD)),
+              block(HELD_BLOCK),
+              paragraphOf(HELD_LINK)
+            ),
+          })
+        );
+        expect(admin.postToPreview).toHaveBeenCalledTimes(1);
+      });
 
       it.each<[string, object]>([
         ["a text format", paragraphOf(text("Struck", STRIKETHROUGH))],

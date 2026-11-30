@@ -5,6 +5,8 @@ import {
   ACTION_STYLES,
   DATA_VE_ACTION_ATTR,
   DATA_VE_FOR_ATTR,
+  DATA_VE_LAYER_ATTR,
+  DATA_VE_OWNER_ATTR,
   DATA_VE_TARGET_ATTR,
   LABEL_CLASS,
   LABEL_ICON_SVG,
@@ -12,15 +14,24 @@ import {
   FRAME_ACTIVE_BORDER,
   FRAME_ACTIVE_WIDTH,
   FRAME_RADIUS,
+  OWNER_SHOWN_DISPLAY,
+  OWNER_STYLES,
 } from "./constants.js";
-import { measureCovers } from "./covers.js";
-import { boxOfTarget, placeFrame } from "./frameLayer.js";
+import type { VeDocument } from "../../shared/protocol.js";
+import { placeFrame } from "./frameLayer.js";
+import type { Measure } from "./targetGeometry.js";
+import { liveMeasure, measureTargets } from "./targetGeometry.js";
 import { rectInZoomOf, zoomOf } from "./zoom.js";
 
 type EditBadgeConfig = {
   href: string;
   clickHandler: (event: MouseEvent) => void;
+  document?: VeDocument;
 };
+
+export type OwnerOf = (document: VeDocument) => string | null;
+
+const noOwner: OwnerOf = () => null;
 
 export type BadgeAction = {
   label: string;
@@ -103,20 +114,20 @@ const RADIUS_BY_SIDE: Record<BadgeSide, string> = {
   inside: "0 0 0 4px",
 };
 
-const coversOutside = (target: HTMLElement): Box[] =>
-  [...measureCovers()]
-    .filter(([cover]) => !cover.contains(target) && !target.contains(cover))
-    .map(([, rect]) => rect);
-
-const insetInView = (start: number, size: number, actionSize: number): number => {
-  const hiddenBeforeTheView = Math.max(0, -start);
+const insetInView = (start: number, size: number, actionSize: number, firstShown = 0): number => {
+  const hiddenBeforeTheView = Math.max(0, firstShown - start);
   const lastInset = size - actionSize - ACTION_INSET_PX;
   return Math.max(ACTION_INSET_PX, Math.min(hiddenBeforeTheView + ACTION_INSET_PX, lastInset));
 };
 
-export function createEditBadge(): EditBadge {
+const widthOfTheViewport = (): number => document.documentElement.clientWidth || window.innerWidth;
+
+export function createEditBadge(
+  ownerOf: OwnerOf = noOwner,
+  measure: Measure = liveMeasure
+): EditBadge {
   const layer = document.createElement("div");
-  layer.dataset.veLayer = "true";
+  layer.setAttribute(DATA_VE_LAYER_ATTR, "badge");
   Object.assign(layer.style, {
     position: "fixed",
     top: "0",
@@ -147,6 +158,10 @@ export function createEditBadge(): EditBadge {
 
   const label = document.createElement("a");
   label.innerHTML = `${LABEL_ICON_SVG}<span>Edit</span>`;
+  const owner = document.createElement("span");
+  owner.setAttribute(DATA_VE_OWNER_ATTR, "");
+  Object.assign(owner.style, OWNER_STYLES);
+  label.prepend(owner);
   label.className = LABEL_CLASS;
   label.target = "_blank";
   label.rel = "noopener noreferrer";
@@ -165,6 +180,12 @@ export function createEditBadge(): EditBadge {
   let offeredAction: BadgeAction | null = null;
   let openFieldOfTarget: ((event: MouseEvent) => void) | null = null;
 
+  const nameOwner = (named: string | null) => {
+    owner.textContent = named ?? "";
+    owner.title = named ?? "";
+    owner.style.display = named ? OWNER_SHOWN_DISPLAY : "none";
+  };
+
   const offer = (offered: BadgeAction | null) => {
     offeredAction = offered;
     action.textContent = offered?.label ?? "";
@@ -179,26 +200,29 @@ export function createEditBadge(): EditBadge {
   };
   action.addEventListener("click", runOfferedAction);
 
-  const keepActionInView = ({ height, left, top, width }: DOMRect) => {
+  const keepActionInView = ({ height, left, top, width }: DOMRect, firstShownTop: number) => {
     action.style.left = `${insetInView(left, width, action.offsetWidth)}px`;
-    action.style.top = `${insetInView(top, height, action.offsetHeight)}px`;
+    action.style.top = `${insetInView(top, height, action.offsetHeight, firstShownTop)}px`;
   };
 
   const reposition = (target: HTMLElement) => {
-    placeFrame(anchor, target, FRAME_ACTIVE_WIDTH);
-    const rect = boxOfTarget(target);
-    keepActionInView(rectInZoomOf(anchor, rect));
+    const geometry = measureTargets(null, measure);
+    placeFrame(anchor, target, FRAME_ACTIVE_WIDTH, geometry);
+    const rect = geometry.boxOf(target);
+    const covers = geometry.coversOver(target);
+    const shownRect = rectInZoomOf(anchor, rect);
+    const zoomOfTheAnchor = zoomOf(anchor);
+    keepActionInView(shownRect, visibleTopFor(rect, covers) / zoomOfTheAnchor);
     const hidden = rect.width === 0 && rect.height === 0;
     label.style.display = hidden ? "none" : "inline-flex";
     if (hidden) return;
-    // Placed in viewport pixels, as measured; a page with CSS zoom draws the layer zoomed too.
-    const size = label.getBoundingClientRect();
+    const size = measure.boxOf(label);
     const { left, side, top } = placeBadge({
       badge: { height: size.height, width: size.width },
-      covers: coversOutside(target),
+      covers,
       frameWidth: FRAME_ACTIVE_WIDTH,
       target: rect,
-      viewport: { height: window.innerHeight, width: window.innerWidth },
+      viewport: { height: window.innerHeight, width: widthOfTheViewport() },
     });
     const zoom = zoomOf(label);
     label.style.transform = `translate(${left / zoom}px, ${top / zoom}px)`;
@@ -215,6 +239,7 @@ export function createEditBadge(): EditBadge {
     },
     show(target, config, offered = null) {
       offer(offered);
+      nameOwner(config.document ? ownerOf(config.document) : null);
       reposition(target);
       openFieldOfTarget = config.clickHandler;
       label.href = config.href;

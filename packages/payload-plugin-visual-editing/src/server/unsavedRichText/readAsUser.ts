@@ -1,4 +1,4 @@
-import type { Payload, SelectType } from "payload";
+import type { SelectType } from "payload";
 
 import type { LiveRichTextField, VeEditorState } from "../../shared/protocol.js";
 import type { Unsaved, User } from "./postedRequest.js";
@@ -36,7 +36,6 @@ const placementOf = (field: LiveRichTextField, state: VeEditorState | null) =>
 
 const readDocumentAs = (
   user: User,
-  payload: Payload,
   { document, field, fieldPath, locale, state }: Unsaved,
   { depth, readWholeDocument, savedReferencesOnly }: ReadAsUserOptions
 ): {
@@ -46,24 +45,17 @@ const readDocumentAs = (
 } => {
   const placed = placementOf(field, state);
   const restricted = savedReferencesOnly ? { field, isApplied: false } : null;
-  const options = {
+  const read = document.readAsTheEditor({
     context: {
       ...(placed && { [UNSAVED_RICH_TEXT_CONTEXT_KEY]: placed }),
       ...(restricted && { [SAVED_REFERENCES_ONLY_CONTEXT_KEY]: restricted }),
       visualEditing: true,
     },
     depth: depthOf(depth, field),
-    disableErrors: true,
-    draft: true,
     locale,
-    overrideAccess: false,
     ...(!readWholeDocument && { select: selectOf(fieldPath) }),
     user,
-  };
-  const read =
-    document.kind === "global"
-      ? payload.findGlobal({ ...options, slug: document.slug })
-      : payload.findByID({ ...options, collection: document.collection, id: document.id });
+  });
   return { placed, read, restricted };
 };
 
@@ -88,12 +80,11 @@ export const readKeyOf = (user: NonNullable<User>, unsaved: Unsaved): string =>
   JSON.stringify([user.collection, user.id, unsaved.locale ?? null, ...readTargetOf(unsaved)]);
 
 export const readAsUser = async <Content>(
-  payload: Payload,
   user: NonNullable<User>,
   unsaved: Unsaved,
   options: ReadAsUserOptions
 ): Promise<Content | null> => {
-  const { placed, read, restricted } = readDocumentAs(user, payload, unsaved, options);
+  const { placed, read, restricted } = readDocumentAs(user, unsaved, options);
   const document = await read;
   if (placed && !placed.isPlaced) return null;
   if (restricted && !restricted.isApplied) return null;

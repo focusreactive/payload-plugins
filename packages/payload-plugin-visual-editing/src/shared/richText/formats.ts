@@ -91,3 +91,8 @@ export const formatsIn = (state: unknown): VeRichTextFormats => {
   });
   return formats;
 };
+
+export const allowedFormatsOf = (
+  ofEditor: VeRichTextFormats | null,
+  value: unknown
+): VeRichTextFormats => withFormats(ofEditor ?? NO_FORMATS, formatsIn(value));

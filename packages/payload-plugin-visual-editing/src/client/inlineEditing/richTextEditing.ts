@@ -6,11 +6,13 @@ import type {
 import type { VeRichTextFormats } from "../../shared/richText/formats.js";
 import type { FieldTracker } from "../overlay/fieldTracker.js";
 import type { AdminEditChannel, DocumentNews } from "./adminEditChannel.js";
-import type { Point, TextPosition } from "./caret.js";
+import type { Point, TextPosition } from "../caret.js";
+import type { AdminOfThePage, EditSender } from "./editRoutes.js";
 import type { FieldEdit } from "./editTransport.js";
 import type { PageFields } from "./pageFields.js";
 import type { EditSession, RichTextEditor, RichTextEditorLoader } from "./richTextEditor.js";
 
+import { answerOfReply } from "../../shared/endpointCaller.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import {
   DATA_VE_LIVE_RICH_TEXT_ATTR,
@@ -24,19 +26,12 @@ import { isRichTextNodeKey } from "../../shared/richText/nodeKey.js";
 import { readPostedEditorState } from "../../shared/richText/postedEditorState.js";
 import { documentAddressOf, editedFieldAddressOf } from "../../shared/veDocument.js";
 import { readMarkerFromAttrs } from "../overlay/markerExtractor.js";
+import { opensInTheAdmin } from "../visualEditingField.js";
 import { RICH_TEXT_STATE_TIME_LIMIT_MS } from "./adminEditChannel.js";
-import { textPositionAtPoint } from "./caret.js";
-import { endpointAnswerOf } from "./endpointAnswer.js";
 import { isPageField } from "./pageFields.js";
 import { editorOf } from "./richTextEditor.js";
-import {
-  contentOf,
-  editableTextsIn,
-  hide,
-  readOnlyCopyOf,
-  showAsStarting,
-  twinOf,
-} from "./richTextTwin.js";
+import { readPositionAtPoint, rendersTheState } from "./readText.js";
+import { contentOf, hide, readOnlyCopyOf, showAsStarting, twinOf } from "./richTextTwin.js";
 
 export type RichTextEditingCtx = {
   payloadApi: string;
@@ -51,7 +46,7 @@ export type RichTextEditingDeps = {
   pageFields: PageFields;
   channel: AdminEditChannel;
   beginEdit(field: VeEditedField, startedFrom: VeEditorState): FieldEdit<VeEditorState>;
-  currentAdmin(): Window | null;
+  senderOf(field: VeEditedField): EditSender;
   endOtherEdits(): void;
 };
 
@@ -124,18 +119,24 @@ const holdsEveryFixedNode = ({ held }: Edit, state: VeEditorState): boolean =>
   fixedNodesOf(state).length === fixedNodesOf(held.state).length;
 
 const clickWrapperInstead = (wrapper: HTMLElement, event: MouseEvent) => {
-  const { clientX, clientY } = event;
-  const click = new MouseEvent("click", { bubbles: true, cancelable: true, clientX, clientY });
+  const { clientX, clientY, detail } = event;
+  const click = new MouseEvent("click", {
+    bubbles: true,
+    cancelable: true,
+    clientX,
+    clientY,
+    detail,
+  });
   if (!wrapper.dispatchEvent(click)) event.preventDefault();
 };
 
 export function createRichTextEditing({
   beginEdit,
   channel,
-  currentAdmin,
   endOtherEdits,
   getCtx,
   pageFields,
+  senderOf,
   tracker,
 }: RichTextEditingDeps): RichTextEditing {
   const richTextLeaves = new Set<Text>();
@@ -171,6 +172,7 @@ export function createRichTextEditing({
   };
 
   const fieldOf = (wrapper: HTMLElement): VeEditedField | null => {
+    if (opensInTheAdmin(wrapper)) return null;
     const marker = readMarkerFromAttrs(wrapper);
     const answer = marker && pageFields.editableFieldOf(marker, "rich-text");
     if (!answer || !isPageField(answer) || isRichTextNodeKey(answer.field.key)) return null;
@@ -205,10 +207,12 @@ export function createRichTextEditing({
     channel.richTextStates.forget(field);
   };
 
-  const freshlyHeld = (address: string): Held | null => {
+  const freshlyHeld = (field: VeEditedField): Held | null => {
+    const address = editedFieldAddressOf(field);
     const at = heldAt.get(address);
     const isFresh =
-      currentAdmin() !== null || (at !== undefined && Date.now() - at < RICH_TEXT_STATE_FRESH_MS);
+      senderOf(field).form() !== null ||
+      (at !== undefined && Date.now() - at < RICH_TEXT_STATE_FRESH_MS);
     return isFresh ? (held.get(address) ?? null) : null;
   };
 
@@ -282,7 +286,7 @@ export function createRichTextEditing({
   const cancel = () => end(false);
 
   const caretAt = (shown: HTMLElement, point: Point): TextPosition | null =>
-    textPositionAtPoint(shown.ownerDocument, editableTextsIn(shown, richTextLeaves), point);
+    readPositionAtPoint(shown, richTextLeaves, point);
 
   const startSession = (
     twin: HTMLElement,
@@ -318,7 +322,7 @@ export function createRichTextEditing({
     previous: ReadOnlyTwin | null
   ): boolean => {
     const marker = readMarkerFromAttrs(wrapper);
-    if (!marker) return false;
+    if (!marker || (!previous && !rendersTheState(wrapper, ready.state))) return false;
     endOtherEdits();
     commit();
     forget(ready.field);
@@ -398,37 +402,28 @@ export function createRichTextEditing({
     beginWaitingEdit();
   };
 
-  const askAdmin = (adminWindow: Window, field: VeEditedField) => {
+  const askAdmin = (admin: AdminOfThePage, field: VeEditedField) => {
     const request: VeRichTextStateRequestMessage = {
       ...field,
       type: VE_RICH_TEXT_STATE_REQUEST_TYPE,
     };
-    channel.richTextStates.ask(adminWindow, request, {
+    admin.askForTheState(request, {
       answered: (answer) => hold(field, { ...answer, field }),
       refused: () => hold(field, null),
     });
   };
 
   const askEndpoint = async (field: VeEditedField) => {
-    try {
-      const response = await window.fetch(`${getCtx().payloadApi}${VE_RICH_TEXT_VALUE_PATH}`, {
-        body: JSON.stringify(field),
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        method: "POST",
-      });
-      const { answer, refusal } = await endpointAnswerOf(response);
-      hold(field, refusal === null ? heldOf(field, answer) : null);
-    } catch {
-      hold(field, null);
-    }
+    const reply = await senderOf(field).endpoint().caller.post(VE_RICH_TEXT_VALUE_PATH, field);
+    const { answer, refusal } = answerOfReply(reply);
+    hold(field, refusal === null ? heldOf(field, answer) : null);
   };
 
   const ask = (field: VeEditedField) => {
     loadEditor();
-    const adminWindow = currentAdmin();
-    if (adminWindow) {
-      askAdmin(adminWindow, field);
+    const form = senderOf(field).form();
+    if (form) {
+      askAdmin(form, field);
       return;
     }
     askedOfEndpointAt.set(editedFieldAddressOf(field), Date.now());
@@ -551,7 +546,7 @@ export function createRichTextEditing({
       const field = isOffered() ? fieldOf(target) : null;
       if (!field) return false;
       if (waitingClick) return true;
-      const ready = freshlyHeld(editedFieldAddressOf(field));
+      const ready = freshlyHeld(field);
       if (ready && editor) return begin(target, ready, caretAt(target, pointOf(event)), null);
       if (!ready) forget(field);
       waitForState(target, field, event, openField);

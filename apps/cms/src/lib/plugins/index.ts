@@ -443,9 +443,7 @@ export const plugins: Plugin[] = [
     skipCollections: [
       "users",
       "media",
-      "categories",
       "authors",
-      "testimonials",
       "document-embeddings",
       "redirects",
       "presets",

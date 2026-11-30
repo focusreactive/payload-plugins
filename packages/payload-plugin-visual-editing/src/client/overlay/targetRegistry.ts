@@ -1,8 +1,10 @@
 import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl.js";
+import type { VeDocument } from "../../shared/protocol.js";
 import type { Marker } from "./markerExtractor.js";
 
+import { adminUrlIn } from "../../shared/buildAdminEditUrl.js";
 import { spreadVeIdentity } from "../../shared/shared.js";
-import { documentAddressOf } from "../../shared/veDocument.js";
+import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 import { buildOverlayClickHandler } from "../overlayClickHandler.js";
 import { DATA_VE_TARGET_ATTR } from "./constants.js";
 
@@ -11,6 +13,7 @@ export type TargetConfig = {
   key?: string;
   locale?: string;
   documentAddress: string;
+  document: VeDocument;
   href: string;
   clickHandler: (event: MouseEvent) => void;
 };
@@ -36,11 +39,15 @@ export function createTargetRegistry(): TargetRegistry {
 
   const buildBindings = (marker: Marker, ctx: TargetRegistryCtx) => {
     const locale = marker.locale ?? ctx.locale;
-    const href = ctx.buildAdminEditUrl({
-      ...spreadVeIdentity(marker),
-      locale,
-      adminBasePath: ctx.adminBasePath,
-    });
+    const href = adminUrlIn(
+      ctx.adminOrigin,
+      ctx.buildAdminEditUrl({
+        ...spreadVeIdentity(marker),
+        ...(marker.key !== undefined && { key: marker.key }),
+        locale,
+        adminBasePath: ctx.adminBasePath,
+      })
+    );
     const clickHandler = buildOverlayClickHandler({
       ...spreadVeIdentity(marker),
       key: marker.key,
@@ -64,6 +71,7 @@ export function createTargetRegistry(): TargetRegistry {
         key: marker.key,
         locale: marker.locale,
         documentAddress: documentAddressOf(marker),
+        document: veDocumentOf(marker),
         href,
         clickHandler,
       };

@@ -1,18 +1,15 @@
 import type { FormState, SanitizedDocumentPermissions } from "payload";
 
 import type { EditableSchema } from "../../shared/editableSchema/editableSchema.js";
+import type { FieldHolder, IsOfKind } from "../../shared/fieldWrite.js";
 import type { VeFieldEdit, VeLiveDocument } from "../../shared/protocol.js";
 import type { FormField } from "../instantPreview/formFields.js";
 
-import { textFieldTypeAt } from "../../shared/editableSchema/editableSchema.js";
-import { editedTextOf, readFieldEdit } from "../../shared/fieldEdit.js";
-import { isPlainObject } from "../../shared/plainObject.js";
-import { VE_FIELD_EDIT_TYPE } from "../../shared/protocol.js";
-import { documentAddressOf } from "../../shared/veDocument.js";
+import { textWrittenInto } from "../../shared/fieldWrite.js";
 import { readFormFields } from "../instantPreview/formFields.js";
 import { mayUpdateFieldAt } from "./fieldPermissions.js";
 
-export type FormEdit = { path: string; value: string };
+export type FormEdit = { path: string; value: unknown };
 
 export type OpenForm = {
   document: VeLiveDocument;
@@ -21,31 +18,24 @@ export type OpenForm = {
   permissions: SanitizedDocumentPermissions | undefined;
 };
 
-export const isOfAnotherLocale = (editLocale: string | undefined, formLocale: string | undefined) =>
-  Boolean(formLocale) && editLocale !== formLocale;
-
-export function updatableFormFieldOf(
+const updatableFormFieldOf = (
   key: string,
   { editableSchema, formState, permissions }: OpenForm,
-  lists?: Parameters<typeof readFormFields>[2]
-): FormField | null {
-  const field = readFormFields(formState, editableSchema, lists).find(
+  isOfKind: IsOfKind
+): FormField | null => {
+  const field = readFormFields(formState, editableSchema, isOfKind).find(
     (candidate) => candidate.key === key
   );
   return field && mayUpdateFieldAt(permissions, field.steps) ? field : null;
-}
+};
 
-export function editOfDocument(data: unknown, document: VeLiveDocument): VeFieldEdit | null {
-  if (!isPlainObject(data) || data.type !== VE_FIELD_EDIT_TYPE) return null;
-  const edit = readFieldEdit(data);
-  return edit && documentAddressOf(edit) === documentAddressOf(document) ? edit : null;
-}
+export const fieldsOfForm = (openForm: OpenForm): FieldHolder<FormField, FormEdit> => ({
+  fieldAt: (key, isOfKind) => updatableFormFieldOf(key, openForm, isOfKind),
+  locale: openForm.document.locale,
+  schema: openForm.editableSchema,
+  takesEveryDocument: ({ formPath }) => openForm.formState[formPath]?.filterOptions === undefined,
+  written: ({ formPath }, value) => ({ path: formPath, value }),
+});
 
-export function formEditOf(edit: VeFieldEdit, openForm: OpenForm): FormEdit | null {
-  if (isOfAnotherLocale(edit.locale, openForm.document.locale)) return null;
-
-  const field = updatableFormFieldOf(edit.key, openForm);
-  const fieldType = field && textFieldTypeAt(openForm.editableSchema, field.steps);
-  if (!field || !fieldType || typeof field.value !== "string") return null;
-  return { path: field.formPath, value: editedTextOf(fieldType, edit.value) };
-}
+export const formEditOf = (edit: VeFieldEdit, openForm: OpenForm): FormEdit | null =>
+  textWrittenInto(fieldsOfForm(openForm), edit, edit.value);

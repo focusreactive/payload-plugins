@@ -1,12 +1,15 @@
-import type { VeEditedField } from "../../shared/protocol.js";
+import type { VeEditedField, VeMediaOption, VePickedMedia } from "../../shared/protocol.js";
 import type { BadgeAction } from "../overlay/editBadge.js";
 import type { FieldTracker } from "../overlay/fieldTracker.js";
 import type { ImageEdit, ShownImage } from "./editTransport.js";
+import type { MediaApiOf } from "./mediaLibrary.js";
 import type { PageFields } from "./pageFields.js";
+import type { BuildImageUrl } from "./shownImage.js";
 
 import { DATA_VE_LIVE_RICH_TEXT_ATTR, DATA_VE_VALUE_ID_ATTR } from "../../shared/protocol.js";
 
 import { readMarkerFromAttrs } from "../overlay/markerExtractor.js";
+import { opensInTheAdmin } from "../visualEditingField.js";
 import { createMediaLibrary } from "./mediaLibrary.js";
 import { createMediaPicker } from "./mediaPicker.js";
 import { isPageField } from "./pageFields.js";
@@ -15,6 +18,7 @@ import { absoluteUrlOf, showMedia } from "./shownImage.js";
 export type ImageReplacementCtx = {
   payloadApi: string;
   inlineEditing: boolean;
+  buildImageUrl?: BuildImageUrl;
 };
 
 export type ImageReplacementOptions = {
@@ -22,6 +26,7 @@ export type ImageReplacementOptions = {
   getCtx: () => ImageReplacementCtx;
   pageFields: PageFields;
   isInsideRichText: (target: Element) => boolean;
+  mediaApiOf: MediaApiOf;
   beginImageEdit(field: VeEditedField, image: ShownImage): ImageEdit;
 };
 
@@ -32,10 +37,13 @@ export interface ImageReplacement {
 
 export const REPLACE_IMAGE_LABEL = "Replace image";
 
+export const THUMBNAIL_SIZE = { width: 320 } as const;
+
 type ReplaceableImage = {
   field: VeEditedField;
   image: HTMLImageElement;
   shownMediaId: string | null;
+  isDescribedByTheField: boolean;
 };
 
 const IMAGES = "img";
@@ -50,16 +58,16 @@ export function createImageReplacement({
   beginImageEdit,
   getCtx,
   isInsideRichText,
+  mediaApiOf,
   pageFields,
   tracker,
 }: ImageReplacementOptions): ImageReplacement {
   const trackedTexts = new Set<Text>();
   const urlOf = (url: string) => absoluteUrlOf(url, getCtx().payloadApi);
-  const picker = createMediaPicker(
-    document,
-    createMediaLibrary(() => getCtx().payloadApi),
-    urlOf
-  );
+  const thumbnailSrcOf = (media: VeMediaOption) =>
+    getCtx().buildImageUrl?.({ ...media, url: media.thumbnailUrl }, THUMBNAIL_SIZE) ??
+    urlOf(media.thumbnailUrl);
+  const picker = createMediaPicker(document, createMediaLibrary(mediaApiOf), thumbnailSrcOf);
 
   const stopTracking = tracker.subscribe({
     onFields: (_root, matches) => {
@@ -74,27 +82,36 @@ export function createImageReplacement({
     [...trackedTexts].some((textNode) => target.contains(textNode));
 
   const replaceableImageOf = (target: HTMLElement): ReplaceableImage | null => {
+    if (opensInTheAdmin(target)) return null;
     const marker = readMarkerFromAttrs(target);
     const answer = marker && pageFields.editableFieldOf(marker, "image");
     if (!answer || !isPageField(answer)) return null;
-    if (!tracker.isIdentifiedByThePage(target)) return null;
+    const isDescribedByTheField = tracker.namesUploadOf(target);
+    if (!tracker.isIdentifiedByThePage(target) && !isDescribedByTheField) return null;
     if (target.hasAttribute(DATA_VE_LIVE_RICH_TEXT_ATTR) || isInsideRichText(target)) return null;
     const image = onlyImageOf(target);
     if (!image || showsTrackedText(target)) return null;
     return {
       field: answer.field,
       image,
+      isDescribedByTheField,
       shownMediaId: target.getAttribute(DATA_VE_VALUE_ID_ATTR),
     };
   };
 
-  const replace = ({ field, image, shownMediaId }: ReplaceableImage, openField: () => void) => {
+  const srcOf = (media: VePickedMedia) => getCtx().buildImageUrl?.(media) ?? urlOf(media.url);
+
+  const replace = (
+    { field, image, isDescribedByTheField, shownMediaId }: ReplaceableImage,
+    openField: () => void
+  ) => {
     const edit = beginImageEdit(field, {
       openField,
-      show: (media) => (image.isConnected ? showMedia(image, media, urlOf(media.url)) : null),
+      show: (media) =>
+        image.isConnected ? showMedia(image, media, srcOf(media), isDescribedByTheField) : null,
       shownMediaId,
     });
-    if (!edit.pickInTheDrawer()) picker.open(field, edit.use, openField);
+    picker.open(field, edit.use, openField);
   };
 
   return {

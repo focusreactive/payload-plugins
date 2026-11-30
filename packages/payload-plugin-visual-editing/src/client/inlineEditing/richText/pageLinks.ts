@@ -21,17 +21,21 @@ export const $removeLinks = (selection: RangeSelection): void => {
   for (const link of links) $unwrapLink(link);
 };
 
-export const $setLink = (selection: RangeSelection, url: string): void => {
+export const $setLink = (selection: RangeSelection, url: string, newTab: boolean): void => {
+  if (selection.isCollapsed()) {
+    $linkAround(selection.anchor.getNode())?.setUrl(url, newTab);
+    return;
+  }
   let wrappedParent: ElementNode | null = null;
   let wrapper: PageLinkNode | null = null;
   for (const node of selection.extract()) {
     const parent = node.getParent();
     const around = $linkAround(node);
     if (around) {
-      around.setUrl(url);
+      around.setUrl(url, newTab);
     } else if (parent && $isTextNode(node)) {
       if (!wrapper || !parent.is(wrappedParent) || !wrapper.is(node.getPreviousSibling())) {
-        wrapper = PageLinkNode.$create(url);
+        wrapper = PageLinkNode.$create(url, newTab);
         wrappedParent = parent;
         node.insertBefore(wrapper);
       }

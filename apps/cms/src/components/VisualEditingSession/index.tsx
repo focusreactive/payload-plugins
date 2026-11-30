@@ -14,6 +14,7 @@ export const VisualEditingSession: React.FC<{ children: React.ReactNode }> = ({ 
   return (
     <VisualEditing.Provider
       available
+      framedOnly
       instantPreview
       inlineEditing
       adminBasePath="/admin"

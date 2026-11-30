@@ -210,6 +210,46 @@ describe("createFieldTracker", () => {
     expect(logo.getAttribute("data-ve-collection")).toBe("page");
   });
 
+  it("names the media an image of an upload field shows, until it stops", async () => {
+    const photo = document.createElement("img");
+    photo.setAttribute(
+      "alt",
+      markedText("Photo", {
+        collectionSlug: "page",
+        docId: "1",
+        kind: "collection",
+        path: "image",
+        valueId: "9",
+      })
+    );
+    main.append(photo);
+    await flushMutations();
+
+    expect(photo.getAttribute("data-ve-path")).toBe("image");
+    expect(photo.getAttribute("data-ve-value-id")).toBe("9");
+    expect(tracker.namesUploadOf(photo)).toBe(true);
+    expect(tracker.namesUploadOf(image)).toBe(false);
+
+    tracker.dispose();
+
+    expect(photo.hasAttribute("data-ve-value-id")).toBe(false);
+    expect(photo.hasAttribute("data-ve-path")).toBe(false);
+  });
+
+  it("leaves an image in an element the page marked around it to that element", async () => {
+    const figure = document.createElement("figure");
+    figure.setAttribute("data-ve-path", "cover");
+    figure.setAttribute("data-ve-collection", "page");
+    const photo = document.createElement("img");
+    photo.setAttribute("alt", stega("Photo", "alt"));
+    figure.append(photo);
+    main.append(figure);
+    await flushMutations();
+
+    expect(photo.hasAttribute("data-ve-path")).toBe(false);
+    expect(photo.getAttribute("alt")).toBe("Photo");
+  });
+
   it("leaves an image that already names its field as it is", async () => {
     const photo = document.createElement("img");
     photo.setAttribute("data-ve-path", "gallery");
@@ -232,6 +272,61 @@ describe("createFieldTracker", () => {
     expect(tracker.isIdentifiedByThePage(image)).toBe(false);
     expect(tracker.isIdentifiedByThePage(heading)).toBe(false);
     expect(tracker.isIdentifiedByThePage(main)).toBe(false);
+  });
+
+  describe("a control whose text sits in elements its template indents", () => {
+    const indented = (tag: string, inside: string) => {
+      const control = document.createElement(tag);
+      control.innerHTML = `
+                <span class="roll__box">
+                  <span data-text="Services">${inside}</span>
+                </span>
+              `;
+      main.append(control);
+      return control;
+    };
+
+    it.each(["a", "button"])(
+      "takes the whole %s as the element that holds the text",
+      async (tag) => {
+        const control = indented(tag, stega("Services", "navItems.0.label"));
+        await flushMutations();
+
+        expect(control.getAttribute(DATA_VE_PATH_ATTR)).toBe("navItems.0.label");
+        expect(control.getAttribute("data-ve-collection")).toBe("page");
+      }
+    );
+
+    it("keeps an icon beside the text when the page renders the text again without its marker", async () => {
+      const button = document.createElement("button");
+      button.innerHTML = `
+                <svg viewBox="0 0 16 16">
+                  <path d="M0 0h16v16H0z"></path>
+                </svg>
+                ${stega("Save", "actions.0.label")}
+              `;
+      const listener = subscribe();
+      main.append(button);
+      await flushMutations();
+      const matches = listener.onFields.mock.calls.flatMap(([, found]) => found as FieldMatch[]);
+      const match = matches.find(({ textNode }) => button.contains(textNode))!;
+
+      match.textNode.remove();
+      await flushMutations();
+      tracker.showTextInHolder(match, "Save now");
+
+      expect(button.querySelector("svg")).not.toBeNull();
+    });
+
+    it("does not take a link that shows more text than the field, such as a badge", async () => {
+      const control = indented("a", stega("Services", "navItems.0.label"));
+      const badge = document.createElement("span");
+      badge.textContent = "New";
+      control.append(badge);
+      await flushMutations();
+
+      expect(control.hasAttribute(DATA_VE_PATH_ATTR)).toBe(false);
+    });
   });
 
   describe("when the page renders an attribute again", () => {

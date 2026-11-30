@@ -1,21 +1,72 @@
 "use client";
 
+import { useConfig } from "@payloadcms/ui";
+import { useContext, useEffect } from "react";
+
+import type { VeLiveDocument } from "../../shared/protocol.js";
+import type { OpenForms } from "../openField/openForms.js";
+import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
+
 import { NOT_EDITABLE } from "../../shared/fieldEdit.js";
-import { editOfDocument, formEditOf } from "./formEdit.js";
+import { VE_OPEN_FORMS_TYPE } from "../../shared/protocol.js";
+import { OpenFormsContext } from "../openField/openForms.js";
+import { answerEndpointRequest } from "./endpointProxy.js";
+import { formEditOf } from "./formEdit.js";
+import {
+  editOfAnotherDocument,
+  editOfDocument,
+  endpointRequestOf,
+  isAnnouncedByThePage,
+} from "./pageMessages.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 
+const tellOpenForms = (
+  openForms: OpenForms,
+  form: OpenDocumentForm,
+  document: VeLiveDocument | null
+) => {
+  form.tell({ open: openForms.documents(), takesEdits: document, type: VE_OPEN_FORMS_TYPE });
+};
+
 export function InlineEditReceiver({ excludeFieldNames }: { excludeFieldNames?: string[] }) {
-  useOpenDocumentForm(excludeFieldNames, (message, document, form) => {
-    const edit = editOfDocument(message, document);
-    if (!edit) return;
-    const formEdit = form.held((open) => formEditOf(edit, open));
-    if (!formEdit) {
-      const { value: _value, ...refused } = edit;
-      form.refuse(refused, NOT_EDITABLE);
+  const openForms = useContext(OpenFormsContext);
+  const { config } = useConfig();
+
+  const { document, form } = useOpenDocumentForm(excludeFieldNames, (message, opened, open) => {
+    if (isAnnouncedByThePage(message)) {
+      tellOpenForms(openForms, open, opened);
       return;
     }
-    form.write(formEdit);
+    const endpointRequest = endpointRequestOf(message);
+    if (endpointRequest) {
+      const apiUrl = `${config.serverURL}${config.routes.api}`;
+      void answerEndpointRequest(endpointRequest, apiUrl, open.tell);
+      return;
+    }
+    const misdirected = editOfAnotherDocument(message, opened);
+    if (misdirected) {
+      open.refuse(misdirected, NOT_EDITABLE);
+      return;
+    }
+    const edit = editOfDocument(message, opened);
+    if (!edit) return;
+    const formEdit = open.held((held) => formEditOf(edit, held));
+    if (!formEdit) {
+      const { value: _value, ...refused } = edit;
+      open.refuse(refused, NOT_EDITABLE);
+      return;
+    }
+    open.write(formEdit);
   });
+
+  const documentKey = document && JSON.stringify(document);
+
+  useEffect(() => {
+    if (!documentKey) return;
+    const tell = () => tellOpenForms(openForms, form, form.document());
+    tell();
+    return openForms.subscribe(tell);
+  }, [documentKey, form, openForms]);
 
   return null;
 }
