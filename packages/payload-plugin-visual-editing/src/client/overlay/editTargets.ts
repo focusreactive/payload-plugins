@@ -10,7 +10,13 @@ import { DATA_VE_LAYER_ATTR, LABEL_CLASS } from "./constants.js";
 import { isDrawnText } from "./drawnText.js";
 import { createEditBadge } from "./editBadge.js";
 import { boxOfTarget, createFrameLayer } from "./frameLayer.js";
-import { rectOf, shownRectsOfTexts } from "./targetArea.js";
+import {
+  clipsOncePerRedraw,
+  hasArea,
+  rectOf,
+  shownRectsOfTexts,
+  visibleRectOf,
+} from "./targetArea.js";
 import { createHoverController } from "./hoverController.js";
 import { groupNodesByPath, readMarkerFromAttrs } from "./markerExtractor.js";
 import { createTargetRegistry } from "./targetRegistry.js";
@@ -268,7 +274,18 @@ export function createEditTargets(
     );
   const hitAreaOf = (target: HTMLElement): readonly DOMRect[] => {
     const textArea = textHitAreaOf(target);
-    return textArea.length > 0 ? textArea : [boxOfTarget(target)];
+    const area = textArea.length > 0 ? textArea : [boxOfTarget(target)];
+    const clipOf = clipsOncePerRedraw();
+    return area.flatMap((rect) => {
+      if (!hasArea(rect)) return [rect];
+      const visible = visibleRectOf(rect, target, main, clipOf);
+      return hasArea(visible) ? [visible] : [];
+    });
+  };
+
+  const isClippedAway = (target: HTMLElement): boolean => {
+    const box = boxOfTarget(target);
+    return hasArea(box) && !hasArea(visibleRectOf(box, target, main, clipsOncePerRedraw()));
   };
   const isShownInThisFrame = shownOncePerFrame(isShown);
   const targetsAtPoint = createTargetsAtPoint(registry.targets, isShownInThisFrame, hitAreaOf);
@@ -380,7 +397,7 @@ export function createEditTargets(
     if (!isPlainPrimaryClick(event) || isActivatedByTheKeyboard(event)) return;
     const target = targetUnder(event);
     const config = target ? registry.get(target) : undefined;
-    if (!target || !config) return;
+    if (!target || !config || isClippedAway(target)) return;
     const taken = getCtx().editInPlace?.(target, event, () => config.clickHandler(event));
     if (taken === CLICK_LEFT_TO_THE_PAGE) return;
     if (taken) {

@@ -305,6 +305,52 @@ describe("a target beneath a layer that takes the pointer", () => {
     });
   });
 
+  describe("in a collapsed part of the page that clips what it holds, such as a closed mobile menu", () => {
+    let menu: HTMLElement;
+    let menuBox: DOMRect;
+    let below: HTMLElement;
+
+    beforeEach(() => {
+      menu = document.createElement("nav");
+      menu.style.overflowX = "hidden";
+      menu.style.overflowY = "hidden";
+      const item = marked("a", "navItems.0.label");
+      item.textContent = "Product";
+      menu.append(item);
+      below = document.createElement("section");
+      main.append(menu, below);
+      menuBox = new DOMRect(0, 0, 400, 0);
+      vi.spyOn(menu, "getBoundingClientRect").mockImplementation(() => menuBox);
+      drawnAt(item, new DOMRect(0, 0, 400, 56));
+      drawnAt(below, new DOMRect(0, 0, 400, 600));
+      start();
+    });
+
+    it("shows no target and opens nothing where its items would be", () => {
+      pointerMovesOver(below);
+      const event = click(below, AT);
+
+      expect(isBadgeShown()).toBe(false);
+      expect(open).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it("opens nothing on a click the page sends to an item it clips away", () => {
+      const event = click(menu.querySelector("a") as HTMLElement, AT);
+
+      expect(open).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it("shows the item once the part opens", () => {
+      menuBox = new DOMRect(0, 0, 400, 56);
+
+      pointerMovesOver(below);
+
+      expect(badgeIsFor()).toBe("navItems.0.label");
+    });
+  });
+
   describe("under a layer drawn over an image", () => {
     beforeEach(() => {
       const figure = document.createElement("figure");

@@ -8,7 +8,9 @@ import {
   FRAME_RADIUS,
 } from "./constants.js";
 import { clipUnderCovers, measureCovers } from "./covers.js";
-import { areaOf, clipsItsContent, rectOf } from "./targetArea.js";
+import type { ClipOf } from "./targetArea.js";
+
+import { areaOf, clipsOncePerRedraw, hasArea, rectOf, visibleRectOf } from "./targetArea.js";
 import { rectInZoomOf } from "./zoom.js";
 
 const MAX_MEASURED_DESCENDANTS = 64;
@@ -59,38 +61,8 @@ export const placeFrame = (
   clipUnderCovers(box, target, origin, covers);
 };
 
-const overlapOf = (one: DOMRect, other: DOMRect): DOMRect => {
-  const left = Math.max(one.left, other.left);
-  const top = Math.max(one.top, other.top);
-  const right = Math.min(one.right, other.right);
-  const bottom = Math.min(one.bottom, other.bottom);
-  return new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
-};
-
-type ClipOf = (element: Element) => DOMRect | null;
-
-const clipsOncePerRedraw = (): ClipOf => {
-  const clips = new Map<Element, DOMRect | null>();
-  return (element) => {
-    if (clips.has(element)) return clips.get(element) ?? null;
-    const clip = clipsItsContent(element) ? element.getBoundingClientRect() : null;
-    clips.set(element, clip);
-    return clip;
-  };
-};
-
-const hasAreaInView = (box: DOMRect, target: HTMLElement, root: Element, clipOf: ClipOf) => {
-  let visible = box;
-  for (
-    let element = target.parentElement;
-    element && visible.width > 0 && visible.height > 0;
-    element = element === root ? null : element.parentElement
-  ) {
-    const clip = clipOf(element);
-    if (clip) visible = overlapOf(visible, clip);
-  }
-  return visible.width > 0 && visible.height > 0;
-};
+const hasAreaInView = (box: DOMRect, target: HTMLElement, root: Element, clipOf: ClipOf) =>
+  hasArea(visibleRectOf(box, target, root, clipOf));
 
 export interface FrameLayer {
   add(target: HTMLElement): void;

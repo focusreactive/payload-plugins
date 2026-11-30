@@ -138,3 +138,43 @@ export const targetWithArea = (area: Element): HTMLElement | null => {
   while (inside && !inside.hasAttribute(DATA_VE_TARGET_ATTR)) inside = onlyElementOf(inside);
   return inside instanceof HTMLElement && areaOf(inside) === area ? inside : null;
 };
+
+const overlapOf = (one: DOMRect, other: DOMRect): DOMRect => {
+  const left = Math.max(one.left, other.left);
+  const top = Math.max(one.top, other.top);
+  const right = Math.min(one.right, other.right);
+  const bottom = Math.min(one.bottom, other.bottom);
+  return new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
+};
+
+export type ClipOf = (element: Element) => DOMRect | null;
+
+export const clipsOncePerRedraw = (): ClipOf => {
+  const clips = new Map<Element, DOMRect | null>();
+  return (element) => {
+    if (clips.has(element)) return clips.get(element) ?? null;
+    const clip = clipsItsContent(element) ? element.getBoundingClientRect() : null;
+    clips.set(element, clip);
+    return clip;
+  };
+};
+
+export const hasArea = ({ height, width }: DOMRect): boolean => width > 0 && height > 0;
+
+export const visibleRectOf = (
+  rect: DOMRect,
+  target: Element,
+  root: Element,
+  clipsOf: ClipOf
+): DOMRect => {
+  let visible = rect;
+  for (
+    let element = target.parentElement;
+    element && hasArea(visible);
+    element = element === root ? null : element.parentElement
+  ) {
+    const clip = clipsOf(element);
+    if (clip) visible = overlapOf(visible, clip);
+  }
+  return visible;
+};
