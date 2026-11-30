@@ -1,47 +1,22 @@
-import type { VeEditedField, VeEditorState, VeLiveDocument } from "../../shared/protocol.js";
+import type { VeEditedField, VeEditorState } from "../../shared/protocol.js";
 import type { VeRichTextFormats } from "../../shared/richText/formats.js";
 import type { OpenForm } from "./formEdit.js";
+import type { PostedRichTextEdit } from "./pageMessages.js";
 
-import { readRichTextEdit } from "../../shared/fieldEdit.js";
 import { richTextOf, richTextWrittenInto } from "../../shared/fieldWrite.js";
 import { isPlainObject } from "../../shared/plainObject.js";
-import {
-  VE_RICH_TEXT_EDIT_ENDED_TYPE,
-  VE_RICH_TEXT_EDIT_TYPE,
-  VE_RICH_TEXT_STATE_REQUEST_TYPE,
-  VE_RICH_TEXT_VALUE_PATH,
-} from "../../shared/protocol.js";
+import { VE_RICH_TEXT_VALUE_PATH } from "../../shared/protocol.js";
 import { withoutBlockFields } from "../../shared/richText/blockNodes.js";
 import { fixedNodesOf } from "../../shared/richText/editableNodes.js";
 import { NO_FORMATS, readFormats } from "../../shared/richText/formats.js";
 import { editedFieldAddressOf } from "../../shared/veDocument.js";
-import { fieldOfDocument, fieldsOfForm } from "./formEdit.js";
+import { fieldsOfForm } from "./formEdit.js";
 
 export type RichTextOfForm = { path: string; value: VeEditorState };
-
-export type PostedRichTextEdit = { field: VeEditedField; state: VeEditorState | null };
 
 export type BegunEdit = { formats: VeRichTextFormats; state: VeEditorState };
 
 export type FetchEditorFormats = (field: VeEditedField) => Promise<VeRichTextFormats | null>;
-
-export const stateRequestOfDocument = (
-  data: unknown,
-  document: VeLiveDocument
-): VeEditedField | null => fieldOfDocument(data, VE_RICH_TEXT_STATE_REQUEST_TYPE, document);
-
-export const endedEditOfDocument = (
-  data: unknown,
-  document: VeLiveDocument
-): VeEditedField | null => fieldOfDocument(data, VE_RICH_TEXT_EDIT_ENDED_TYPE, document);
-
-export function richTextEditOfDocument(
-  data: unknown,
-  document: VeLiveDocument
-): PostedRichTextEdit | null {
-  const field = fieldOfDocument(data, VE_RICH_TEXT_EDIT_TYPE, document);
-  return field && { field, state: readRichTextEdit(data)?.state ?? null };
-}
 
 export function richTextOfForm(field: VeEditedField, openForm: OpenForm): RichTextOfForm | null {
   const held = richTextOf(fieldsOfForm(openForm), field);

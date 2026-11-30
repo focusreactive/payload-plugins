@@ -1,38 +1,18 @@
 import type { EndpointReply } from "../../shared/endpointCaller.js";
 import type { VeEditedField, VeEndpointAnswerMessage } from "../../shared/protocol.js";
+import type { EndpointRequest, UploadRequest } from "./pageMessages.js";
 
 import { jsonOf } from "../../shared/endpointAnswer.js";
 import { NO_REPLY } from "../../shared/endpointCaller.js";
-import { readEditedField, REQUEST_UNREADABLE } from "../../shared/fieldEdit.js";
+import { REQUEST_UNREADABLE } from "../../shared/fieldEdit.js";
 import {
   payloadMediaApi,
   uploadingOnlyIntoTheCollectionOfTheField,
 } from "../../shared/mediaApi.js";
 import { isPlainObject } from "../../shared/plainObject.js";
-import {
-  VE_DOCUMENTS_PATH,
-  VE_ENDPOINT_ANSWER_TYPE,
-  VE_ENDPOINT_REQUEST_TYPE,
-  VE_FIELD_EDIT_PATH,
-  VE_MEDIA_OPTIONS_PATH,
-  VE_MEDIA_UPLOAD_THROUGH_THE_ADMIN,
-  VE_RICH_TEXT_VALUE_PATH,
-} from "../../shared/protocol.js";
+import { VE_ENDPOINT_ANSWER_TYPE, VE_MEDIA_OPTIONS_PATH } from "../../shared/protocol.js";
 
 type Fetch = typeof fetch;
-
-type JsonRequest = { requestId: string; path: string; body: unknown };
-
-type UploadRequest = { requestId: string; field: VeEditedField; collection: string; file: File };
-
-export type EndpointRequest = JsonRequest | UploadRequest;
-
-const PROXIED_PATHS: ReadonlySet<unknown> = new Set([
-  VE_DOCUMENTS_PATH,
-  VE_FIELD_EDIT_PATH,
-  VE_MEDIA_OPTIONS_PATH,
-  VE_RICH_TEXT_VALUE_PATH,
-]);
 
 const FIRST_PAGE = 1;
 
@@ -43,20 +23,6 @@ export const PROXIED_BODY_LIMIT_BYTES = 4 * 1024 * 1024;
 export const PROXIED_UPLOAD_LIMIT_BYTES = 50 * 1024 * 1024;
 
 const bytesOf = (body: string): number => new TextEncoder().encode(body).length;
-
-const uploadRequestOf = (requestId: string, body: unknown, file: unknown) => {
-  const field = readEditedField(body);
-  if (!field || !isPlainObject(body) || typeof body.collection !== "string") return null;
-  return file instanceof File ? { collection: body.collection, field, file, requestId } : null;
-};
-
-export function endpointRequestOf(data: unknown): EndpointRequest | null {
-  if (!isPlainObject(data) || data.type !== VE_ENDPOINT_REQUEST_TYPE) return null;
-  const { body, file, path, requestId } = data;
-  if (typeof requestId !== "string") return null;
-  if (path === VE_MEDIA_UPLOAD_THROUGH_THE_ADMIN) return uploadRequestOf(requestId, body, file);
-  return typeof path === "string" && PROXIED_PATHS.has(path) ? { body, path, requestId } : null;
-}
 
 const replyOf = async (sent: Promise<Response>): Promise<EndpointReply> => {
   try {

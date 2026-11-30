@@ -8,26 +8,17 @@ import type { OpenForms } from "../openField/openForms.js";
 import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
 
 import { NOT_EDITABLE } from "../../shared/fieldEdit.js";
-import { isPlainObject } from "../../shared/plainObject.js";
-import {
-  VE_FIELDS_RENDERED_TYPE,
-  VE_FRAME_HELLO_TYPE,
-  VE_OPEN_FORMS_REQUEST_TYPE,
-  VE_OPEN_FORMS_TYPE,
-} from "../../shared/protocol.js";
+import { VE_OPEN_FORMS_TYPE } from "../../shared/protocol.js";
 import { OpenFormsContext } from "../openField/openForms.js";
-import { answerEndpointRequest, endpointRequestOf } from "./endpointProxy.js";
-import { editOfAnotherDocument, editOfDocument, formEditOf } from "./formEdit.js";
+import { answerEndpointRequest } from "./endpointProxy.js";
+import { formEditOf } from "./formEdit.js";
+import {
+  editOfAnotherDocument,
+  editOfDocument,
+  endpointRequestOf,
+  isAnnouncedByThePage,
+} from "./pageMessages.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
-
-const PAGE_ANNOUNCEMENTS: ReadonlySet<unknown> = new Set([
-  VE_FIELDS_RENDERED_TYPE,
-  VE_FRAME_HELLO_TYPE,
-  VE_OPEN_FORMS_REQUEST_TYPE,
-]);
-
-const isAnnouncedByThePage = (message: unknown): boolean =>
-  isPlainObject(message) && PAGE_ANNOUNCEMENTS.has(message.type);
 
 const tellOpenForms = (
   openForms: OpenForms,

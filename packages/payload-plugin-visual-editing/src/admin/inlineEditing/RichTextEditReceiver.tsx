@@ -4,7 +4,7 @@ import { useConfig } from "@payloadcms/ui";
 import { useEffect, useRef } from "react";
 
 import type { VeEditedField } from "../../shared/protocol.js";
-import type { PostedRichTextEdit } from "./richTextFormEdit.js";
+import type { PostedRichTextEdit } from "./pageMessages.js";
 import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
 
 import { NOT_EDITABLE } from "../../shared/fieldEdit.js";
@@ -12,14 +12,16 @@ import { VE_RICH_TEXT_STATE_REFUSED_TYPE, VE_RICH_TEXT_STATE_TYPE } from "../../
 import { documentAddressOf } from "../../shared/veDocument.js";
 import { allowedFormatsOf } from "../../shared/richText/formats.js";
 import {
-  createRunningEdits,
   endedEditOfDocument,
-  fetchEditorFormatsFrom,
   richTextEditOfDocument,
+  stateRequestOfDocument,
+} from "./pageMessages.js";
+import {
+  createRunningEdits,
+  fetchEditorFormatsFrom,
   richTextFormEditOf,
   richTextOfForm,
   stateForThePage,
-  stateRequestOfDocument,
 } from "./richTextFormEdit.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 

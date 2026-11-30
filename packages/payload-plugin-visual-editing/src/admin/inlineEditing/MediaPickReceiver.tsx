@@ -16,7 +16,8 @@ import {
 import { VE_MEDIA_PICK_CANCELLED_TYPE, VE_MEDIA_PICKED_TYPE } from "../../shared/protocol.js";
 import { idOf } from "../../shared/veDocument.js";
 import { MediaLibraryReceiver } from "./MediaLibraryReceiver.js";
-import { chosenMediaOf, fetchPickedMedia, mediaPickOf, pickOfDocument } from "./mediaPick.js";
+import { fetchPickedMedia, mediaPickOf } from "./mediaPick.js";
+import { chosenMediaOf, pickOfDocument } from "./pageMessages.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 
 type AskedPick = MediaPick & { request: number };

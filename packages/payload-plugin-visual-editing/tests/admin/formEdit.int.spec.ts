@@ -2,7 +2,8 @@ import type { Field, FormState, SanitizedDocumentPermissions } from "payload";
 
 import { describe, expect, it } from "vitest";
 
-import { editOfDocument, formEditOf } from "../../src/admin/inlineEditing/formEdit";
+import { formEditOf } from "../../src/admin/inlineEditing/formEdit";
+import { editOfDocument } from "../../src/admin/inlineEditing/pageMessages";
 import { buildEditableSchema } from "../../src/shared/editableSchema/editableSchema";
 import { VE_FIELD_EDIT_TYPE } from "../../src/shared/protocol";
 

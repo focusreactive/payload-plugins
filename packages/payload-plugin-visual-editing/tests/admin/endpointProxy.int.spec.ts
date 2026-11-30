@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   answerEndpointRequest,
-  endpointRequestOf,
   PROXIED_BODY_LIMIT_BYTES,
   PROXIED_UPLOAD_LIMIT_BYTES,
 } from "../../src/admin/inlineEditing/endpointProxy";
+import { endpointRequestOf } from "../../src/admin/inlineEditing/pageMessages";
 import {
   VE_DOCUMENTS_PATH,
   VE_ENDPOINT_ANSWER_TYPE,

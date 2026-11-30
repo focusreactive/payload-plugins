@@ -3,7 +3,8 @@
 import { useConfig } from "@payloadcms/ui";
 
 import { payloadMediaApi } from "../../shared/mediaApi.js";
-import { answerMediaLibraryRequest, mediaLibraryRequestOf } from "./mediaLibraryRequest.js";
+import { answerMediaLibraryRequest } from "./mediaLibraryRequest.js";
+import { mediaLibraryRequestOf } from "./pageMessages.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 
 export function MediaLibraryReceiver({ excludeFieldNames }: { excludeFieldNames?: string[] }) {
