@@ -1,3 +1,4 @@
+import type { Point } from "../caret.js";
 import type { RichTextNodeMarker } from "../../shared/richText/nodeKey.js";
 import type { VeIdentity } from "../../shared/shared.js";
 import type { EditEdges, TemplateEdges } from "../../shared/shownValue.js";
@@ -21,6 +22,7 @@ import {
 } from "../../shared/shownValue.js";
 import { hasMarker, payloadOf, withoutMarker } from "../../shared/stegaText.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
+import { offsetOfTheSameText, textNodesIn, textPositionAtPoint } from "../caret.js";
 import { identityAttrsOf } from "../withVisualEditingPath.js";
 import { readMarkerFromAttrs } from "./markerExtractor.js";
 import { createMutationPipeline } from "./mutationPipeline.js";
@@ -49,13 +51,17 @@ export type FieldEdit = {
 
 export type BegunEdit = { element: HTMLElement; edges: EditEdges };
 
+export type JoinedTextEdit = (joined: FieldMatch, caret: number | undefined) => boolean;
+
 export interface FieldTracker {
   subscribe(listener: FieldListener): () => void;
   showText(node: Text, text: string): void;
   showTextInHolder(match: FieldMatch, text: string): boolean;
-  splitFieldOf(holder: Element): FieldMatch | null;
-  joinSplitText(holder: Element): FieldMatch | null;
-  giveBackSplitText(holder: Element): void;
+  editSplitText(
+    holder: Element,
+    point: Point,
+    editOf: (match: FieldMatch) => JoinedTextEdit | null
+  ): boolean | null;
   beginEdit(match: FieldMatch, edit: FieldEdit): BegunEdit | null;
   endEdit(match: FieldMatch, text: string): void;
   isIdentifiedByThePage(element: Element): boolean;
@@ -247,6 +253,18 @@ const showsOnlyTextBesideWhitespace = (element: Element, text: string): boolean 
   );
 };
 
+const textBeforeThePoint = (holder: Element, point: Point): string | null => {
+  const pieces = textNodesIn(holder);
+  const position = textPositionAtPoint(holder.ownerDocument, pieces, point);
+  return (
+    position &&
+    pieces
+      .map(({ data }) => data)
+      .join("")
+      .slice(0, position.offset)
+  );
+};
+
 export function createFieldTracker(main: HTMLElement): FieldTracker {
   const texts = new Map<Text, TrackedText>();
   const attrOriginals = new Map<Element, Map<string, string | null>>();
@@ -371,6 +389,22 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
     const match = texts.get(textNode)?.match;
     texts.delete(textNode);
     if (match) release([match]);
+  };
+
+  const joinSplitText = (holder: Element): FieldMatch | null => {
+    const held = splitHeldFieldOf(holder);
+    return (
+      held &&
+      showFieldInHolder(holder, held, valueShownIn(held.original), (textNode) =>
+        setAside(holder, textNode)
+      )
+    );
+  };
+
+  const giveBackSplitText = (holder: Element) => {
+    const shown = setAsideIn.get(holder)?.shown;
+    if (!shown || edits.has(shown) || !putBackWhatWasSetAside(holder)) return;
+    letGoOfTheJoinedText(shown);
   };
 
   const forget = (textNode: Text) => {
@@ -658,22 +692,22 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
       showFieldInHolder(holder, held, text, (textNode) => showOnlyText(holder, textNode));
       return true;
     },
-    splitFieldOf(holder) {
-      return splitHeldFieldOf(holder)?.match ?? null;
-    },
-    joinSplitText(holder) {
-      const held = splitHeldFieldOf(holder);
-      return (
-        held &&
-        showFieldInHolder(holder, held, valueShownIn(held.original), (textNode) =>
-          setAside(holder, textNode)
-        )
-      );
-    },
-    giveBackSplitText(holder) {
-      const shown = setAsideIn.get(holder)?.shown;
-      if (!shown || edits.has(shown) || !putBackWhatWasSetAside(holder)) return;
-      letGoOfTheJoinedText(shown);
+    editSplitText(holder, point, editOf) {
+      const split = splitHeldFieldOf(holder);
+      const edit = split && editOf(split.match);
+      if (!edit) return null;
+      const textBefore = textBeforeThePoint(holder, point);
+      const joined = joinSplitText(holder);
+      if (!joined) return null;
+      const caret =
+        textBefore === null ? undefined : offsetOfTheSameText(textBefore, joined.textNode.data);
+      let isEdited = false;
+      try {
+        isEdited = edit(joined, caret);
+      } finally {
+        if (!isEdited) giveBackSplitText(holder);
+      }
+      return isEdited;
     },
     beginEdit(match, edit) {
       const { holder, textNode } = match;

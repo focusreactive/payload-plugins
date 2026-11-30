@@ -1,12 +1,12 @@
 import type { VeEditedField } from "../../shared/protocol.js";
 import type { TemplateEdges } from "../../shared/shownValue.js";
 import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker.js";
-import type { Point } from "./caret.js";
+import type { Point } from "../caret.js";
 import type { FieldEdit } from "./editTransport.js";
 
 import { holdsLineBreak, oneLineOf } from "../../shared/fieldEdit.js";
 import { edgesLeftIn, shownTextOf, valueIn } from "../../shared/shownValue.js";
-import { caretOffsetIn, placeCaret, placeCaretAtPoint, textNodesIn } from "./caret.js";
+import { caretOffsetIn, placeCaret, placeCaretAtPoint, textNodesIn } from "../caret.js";
 import { showEditingFrame } from "./editingFrame.js";
 
 export const DATA_VE_EDITING_ATTR = "data-ve-editing";

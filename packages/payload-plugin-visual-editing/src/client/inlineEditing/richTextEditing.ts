@@ -6,7 +6,7 @@ import type {
 import type { VeRichTextFormats } from "../../shared/richText/formats.js";
 import type { FieldTracker } from "../overlay/fieldTracker.js";
 import type { AdminEditChannel, DocumentNews } from "./adminEditChannel.js";
-import type { Point, TextPosition } from "./caret.js";
+import type { Point, TextPosition } from "../caret.js";
 import type { AdminOfThePage, EditSender } from "./editRoutes.js";
 import type { FieldEdit } from "./editTransport.js";
 import type { PageFields } from "./pageFields.js";

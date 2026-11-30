@@ -404,19 +404,25 @@ describe("a heading split into elements and edited as one text", () => {
     heading.replaceChildren(words[0] as Node, " ", words[1] as Node);
     await flushMutations();
     onNodesReleased.mockClear();
-    const joined = tracker.joinSplitText(heading) as FieldMatch;
-    tracker.beginEdit(joined, {
-      isMadeByTheEdit: madeFromNowOn(),
-      onSetAside: vi.fn(),
-      onShownAgain: vi.fn(),
-      shownText: () => "How We",
+    let joined = {} as FieldMatch;
+    tracker.editSplitText(heading, { x: 0, y: 0 }, () => (match) => {
+      joined = match;
+      tracker.beginEdit(joined, {
+        isMadeByTheEdit: madeFromNowOn(),
+        onSetAside: vi.fn(),
+        onShownAgain: vi.fn(),
+        shownText: () => "How We",
+      });
+      return true;
     });
 
     tracker.endEdit(joined, "How We");
 
     expect(onNodesReleased).toHaveBeenCalledWith([joined]);
     expect(joined.textNode.isConnected).toBe(false);
-    expect(tracker.splitFieldOf(heading)).toBe(joined);
+    const splitAgain = vi.fn(() => null);
+    expect(tracker.editSplitText(heading, { x: 0, y: 0 }, splitAgain)).toBeNull();
+    expect(splitAgain).toHaveBeenCalledWith(joined);
     tracker.dispose();
   });
 });

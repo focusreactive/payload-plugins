@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { offsetOfTheSameText } from "../../src/client/inlineEditing/caret";
+import { offsetOfTheSameText } from "../../src/client/caret";
 
 describe("the offset of a click in a text split into pieces, found again in the joined text", () => {
   it("lands after the same letters when the pieces drop or add spaces", () => {

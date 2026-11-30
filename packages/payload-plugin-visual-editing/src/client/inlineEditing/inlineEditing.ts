@@ -28,7 +28,6 @@ import { createSaveStatus } from "./saveStatus.js";
 import { adminUrlIn } from "../../shared/buildAdminEditUrl.js";
 import { buildOverlayClickHandler } from "../overlayClickHandler.js";
 import { opensInTheAdmin } from "../visualEditingField.js";
-import { offsetOfTheSameText, textNodesIn, textPositionAtPoint } from "./caret.js";
 import { createTextEditing } from "./textEditing.js";
 
 export type InlineEditingCtx = OwnerOptions & {
@@ -229,34 +228,11 @@ export function createInlineEditing(
     return textEditing.begin(match, field, { x: event.clientX, y: event.clientY }, caret);
   };
 
-  const textBeforeTheClick = (target: HTMLElement, event: MouseEvent): string | null => {
-    const pieces = textNodesIn(target);
-    const clicked = textPositionAtPoint(document, pieces, { x: event.clientX, y: event.clientY });
-    return (
-      clicked &&
-      pieces
-        .map(({ data }) => data)
-        .join("")
-        .slice(0, clicked.offset)
-    );
-  };
-
-  const editSplitTextInPlace = (target: HTMLElement, event: MouseEvent): boolean | null => {
-    const field = textFieldEditedHereOf(tracker.splitFieldOf(target) ?? undefined);
-    if (!field) return null;
-    const textBefore = textBeforeTheClick(target, event);
-    const joined = tracker.joinSplitText(target);
-    if (!joined) return null;
-    const caret =
-      textBefore === null ? undefined : offsetOfTheSameText(textBefore, joined.textNode.data);
-    let isEdited = false;
-    try {
-      isEdited = editTextInPlace(joined, field, event, caret);
-    } finally {
-      if (!isEdited) tracker.giveBackSplitText(target);
-    }
-    return isEdited;
-  };
+  const editSplitTextInPlace = (target: HTMLElement, event: MouseEvent): boolean | null =>
+    tracker.editSplitText(target, { x: event.clientX, y: event.clientY }, (match) => {
+      const field = textFieldEditedHereOf(match);
+      return field && ((joined, caret) => editTextInPlace(joined, field, event, caret));
+    });
 
   const disposeOnceSaved = async (saves: Promise<void>) => {
     await settledOrOverdue(saves);

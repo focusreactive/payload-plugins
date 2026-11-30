@@ -1,12 +1,12 @@
 import type { VeEditorState } from "../../shared/protocol.js";
 
-import type { LengthOf, Point, TextPosition } from "./caret.js";
+import type { LengthOf, Point, TextPosition } from "../caret.js";
 
 import { isEditableNode } from "../../shared/richText/editableNodes.js";
 import { withoutMarker } from "../../shared/stegaText.js";
 import { childrenOf, rootOf } from "../../shared/richText/editorNodes.js";
 import { ACCENT_VAR, DEFAULT_ACCENT } from "../overlay/constants.js";
-import { textPositionAtPoint } from "./caret.js";
+import { textPositionAtPoint } from "../caret.js";
 import { DATA_VE_EDITING_ATTR } from "./textEditing.js";
 
 export const DATA_VE_EDITED_ATTR = "data-ve-edited";

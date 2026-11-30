@@ -76,7 +76,7 @@ import {
 import type { VeEditorState } from "../../../shared/protocol.js";
 import type { EditorNode } from "../../../shared/richText/editorNodes.js";
 import type { VeRichTextFormats } from "../../../shared/richText/formats.js";
-import type { TextPosition } from "../caret.js";
+import type { TextPosition } from "../../caret.js";
 import type { BlockType, ShownFormats, ShownLink, TextFormat } from "./formatting.js";
 
 import { DATA_VE_CARET_ON_ADDED_LINE_ATTR, DATA_VE_RENDERED_EMPTY_ATTR } from "../richTextTwin.js";
