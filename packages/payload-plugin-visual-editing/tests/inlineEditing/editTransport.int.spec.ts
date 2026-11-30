@@ -516,72 +516,60 @@ describe("the transport of an edit", () => {
     });
 
     describe("an image", () => {
-      it("is picked in the drawer of the admin that frames the page", () => {
+      it("is picked on the page and asked of the form of the admin that frames the page with its media", () => {
         const image = pageImage();
 
-        expect(transport.beginImageEdit(IMAGE, image).pickInTheDrawer()).toBe(true);
+        transport.beginImageEdit(IMAGE, image).use(LIGHTHOUSE);
 
-        expect(posted()).toEqual([{ ...IMAGE, type: VE_PICK_MEDIA_TYPE }]);
-        expect(statuses).toEqual([]);
+        expect(posted()).toEqual([{ ...IMAGE, mediaId: 9, type: VE_PICK_MEDIA_TYPE }]);
+        expect(statuses).toEqual(["in-form"]);
       });
 
-      it("picked in the drawer is shown and counted unsaved until the admin saved its document", () => {
+      it("picked on the page is shown as the form answers and counted unsaved until the admin saved its document", () => {
         const image = pageImage();
-        transport.beginImageEdit(IMAGE, image).pickInTheDrawer();
+        transport.beginImageEdit(IMAGE, image).use(LIGHTHOUSE);
 
         postFromAdmin({ ...IMAGE, type: VE_MEDIA_PICKED_TYPE, url: LIGHTHOUSE.url, width: 640 });
 
         expect(image.show).toHaveBeenCalledWith({ url: LIGHTHOUSE.url, width: 640 });
-        expect(statuses).toEqual(["in-form"]);
+        expect(statuses).toEqual(["in-form", "in-form"]);
 
         savedInTheAdmin(TITLE);
 
-        expect(statuses).toEqual(["in-form", "saved"]);
+        expect(statuses).toEqual(["in-form", "in-form", "saved"]);
       });
 
       it("picked while text waits to be posted leaves the status unsaved", () => {
         beginEdit(TITLE, "Shown").change("Hello");
-        transport.beginImageEdit(IMAGE, pageImage()).pickInTheDrawer();
+        transport.beginImageEdit(IMAGE, pageImage()).use(LIGHTHOUSE);
 
         postFromAdmin({ ...IMAGE, type: VE_MEDIA_PICKED_TYPE, url: LIGHTHOUSE.url, width: 640 });
 
-        expect(statuses).toEqual(["unsaved", "unsaved"]);
+        expect(statuses).toEqual(["unsaved", "unsaved", "unsaved"]);
       });
 
-      it("refused by the drawer opens the field and holds no failure", () => {
-        const image = pageImage();
-        transport.beginImageEdit(IMAGE, image).pickInTheDrawer();
+      it("is asked of the form once per field while its pick is open", () => {
+        transport.beginImageEdit(IMAGE, pageImage()).use(LIGHTHOUSE);
 
-        refusedByTheForm(IMAGE, "not-editable");
-        transport.retry();
-
-        expect(image.openField).toHaveBeenCalledTimes(1);
-        expect(statuses).toEqual([]);
-        expect(picks()).toHaveLength(1);
-      });
-
-      it("is asked of the drawer once per field while its pick is open", () => {
-        transport.beginImageEdit(IMAGE, pageImage()).pickInTheDrawer();
-
-        transport.beginImageEdit(IMAGE, pageImage()).pickInTheDrawer();
+        transport.beginImageEdit(IMAGE, pageImage()).use(LIGHTHOUSE);
 
         expect(picks()).toHaveLength(1);
       });
 
-      it("is asked of the drawer again once the pick was cancelled", () => {
-        transport.beginImageEdit(IMAGE, pageImage()).pickInTheDrawer();
+      it("is asked of the form again once the pick was cancelled", () => {
+        transport.beginImageEdit(IMAGE, pageImage()).use(LIGHTHOUSE);
         postFromAdmin({ ...IMAGE, type: VE_MEDIA_PICK_CANCELLED_TYPE });
 
-        transport.beginImageEdit(IMAGE, pageImage()).pickInTheDrawer();
+        transport.beginImageEdit(IMAGE, pageImage()).use(LIGHTHOUSE);
 
         expect(picks()).toHaveLength(2);
       });
 
-      it("is asked of the drawer again once the pick took too long", () => {
-        transport.beginImageEdit(IMAGE, pageImage()).pickInTheDrawer();
+      it("is asked of the form again once the pick took too long", () => {
+        transport.beginImageEdit(IMAGE, pageImage()).use(LIGHTHOUSE);
         vi.advanceTimersByTime(MEDIA_PICK_TIME_LIMIT_MS);
 
-        transport.beginImageEdit(IMAGE, pageImage()).pickInTheDrawer();
+        transport.beginImageEdit(IMAGE, pageImage()).use(LIGHTHOUSE);
 
         expect(picks()).toHaveLength(2);
       });
@@ -589,15 +577,19 @@ describe("the transport of an edit", () => {
       it.each([
         ["was cancelled", () => postFromAdmin({ ...IMAGE, type: VE_MEDIA_PICK_CANCELLED_TYPE })],
         ["took too long", () => vi.advanceTimersByTime(MEDIA_PICK_TIME_LIMIT_MS)],
-      ])("releases the route of an image once its pick in the drawer %s", (_name, endThePick) => {
-        const replacement = { postMessage: vi.fn() };
-        transport.beginImageEdit(IMAGE, pageImage()).pickInTheDrawer();
+      ])(
+        "releases the route of an image once its pick in the form %s and the admin saved its document",
+        (_name, endThePick) => {
+          const replacement = { postMessage: vi.fn() };
+          transport.beginImageEdit(IMAGE, pageImage()).use(LIGHTHOUSE);
 
-        endThePick();
-        stubAdminWindow(replacement);
+          endThePick();
+          savedInTheAdmin(TITLE);
+          stubAdminWindow(replacement);
 
-        expect(formOf(IMAGE)).toBe(replacement);
-      });
+          expect(formOf(IMAGE)).toBe(replacement);
+        }
+      );
 
       it("picked on the page is written by the admin and counted unsaved until the admin saved its document", () => {
         transport.beginImageEdit(IMAGE, pageImage("3")).use(LIGHTHOUSE);
@@ -805,13 +797,6 @@ describe("the transport of an edit", () => {
       expect(admin.postMessage).not.toHaveBeenCalled();
       expect(endpoints.posted).toHaveLength(2);
       expect(statuses.at(-1)).toBe("saved");
-    });
-
-    it("asks no drawer of the admin that opened it, which the window covers", () => {
-      holdsAnyForm = true;
-
-      expect(transport.beginImageEdit(IMAGE, pageImage()).pickInTheDrawer()).toBe(false);
-      expect(admin.postMessage).not.toHaveBeenCalled();
     });
   });
 

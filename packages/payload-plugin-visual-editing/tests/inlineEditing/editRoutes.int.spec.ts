@@ -29,7 +29,6 @@ const framedPage = (admin: Window): PageWindow => ({ opener: null, parent: admin
 
 const windowsOf = (routes: EditRoutes, endpoints: EndpointsInMemory) => ({
   ...routes,
-  drawerOf: (field: VeEditedField) => endpoints.windowOf(routes.senderOf(field).drawer()),
   formOf: (field: VeEditedField) => endpoints.windowOf(routes.senderOf(field).form()),
   proxyOf: (field: VeEditedField) => endpoints.windowOf(routes.senderOf(field).endpoint().admin),
 });
@@ -160,25 +159,28 @@ describe("the routes of the edits of a page", () => {
     });
   });
 
-  describe("the drawer of the admin", () => {
-    it("is the window that frames the page, as the edit began with it", () => {
-      const page = framedPage(adminWindow());
-      const routes = routesOf(page);
+  describe("the media of the form of the admin", () => {
+    it("are listed through the window that frames the page, as the edit began with it", () => {
+      const endpoints = endpointsInMemory();
+      const admin = adminWindow();
+      const page = framedPage(admin);
+      const routes = routesOf(page, () => false, endpoints);
       routes.pin(TITLE);
-      const admin = page.parent;
 
-      expect(routes.drawerOf(TITLE)).toBe(admin);
+      expect(routes.senderOf(TITLE).mediaApi()).toBe(endpoints.adminAt(admin).formMediaApi);
 
       page.parent = adminWindow();
 
-      expect(routes.drawerOf(TITLE)).toBeNull();
+      expect(routes.senderOf(TITLE).mediaApi()).toBe(endpoints.mediaApiOfThePage);
     });
 
-    it("is none in a window the admin opened", () => {
-      const routes = routesOf(pageOpenedBy(adminWindow()), () => true);
+    it("are listed through the admin that opened the window, as in the frame", () => {
+      const endpoints = endpointsInMemory();
+      const admin = adminWindow();
+      const routes = routesOf(pageOpenedBy(admin), () => true, endpoints);
       routes.pin(TITLE);
 
-      expect(routes.drawerOf(TITLE)).toBeNull();
+      expect(routes.senderOf(TITLE).mediaApi()).toBe(endpoints.adminAt(admin).formMediaApi);
     });
   });
 
@@ -207,7 +209,6 @@ describe("the routes of the edits of a page", () => {
 
       expect(routes.formOf(HEADER_LABEL)).toBeNull();
       expect(routes.proxyOf(HEADER_LABEL)).toBe(admin);
-      expect(routes.drawerOf(HEADER_LABEL)).toBeNull();
     });
 
     it("calls the endpoint through the admin for a document a drawer holds", () => {

@@ -5,8 +5,9 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminEditChannel } from "../../src/client/inlineEditing/adminEditChannel";
+import type { EditRoutes } from "../../src/client/inlineEditing/editRoutes";
 import type { EditTransport, ShownImage } from "../../src/client/inlineEditing/editTransport";
-import type { VeRichTextStateRequestMessage } from "../../src/shared/protocol";
+import type { VePickMediaMessage, VeRichTextStateRequestMessage } from "../../src/shared/protocol";
 import type { WindowPair } from "../support/windowPair";
 
 import { InlineEditReceiver } from "../../src/admin/inlineEditing/InlineEditReceiver";
@@ -18,6 +19,7 @@ import { createEditTransport } from "../../src/client/inlineEditing/editTranspor
 import { createMediaLibrary, FIELD_REFUSED } from "../../src/client/inlineEditing/mediaLibrary";
 import {
   VE_MEDIA_OPTIONS_PATH,
+  VE_PICK_MEDIA_TYPE,
   VE_RICH_TEXT_STATE_REQUEST_TYPE,
   VE_RICH_TEXT_VALUE_PATH,
 } from "../../src/shared/protocol";
@@ -167,6 +169,7 @@ describe("the page and the admin, wired through their windows", () => {
   let container: HTMLElement;
   let pair: WindowPair;
   let channel: AdminEditChannel;
+  let routes: EditRoutes;
   let transport: EditTransport;
   let statuses: [string, string | undefined][];
   let fetchOfTheAdmin: ReturnType<typeof vi.fn>;
@@ -178,14 +181,15 @@ describe("the page and the admin, wired through their windows", () => {
     admin.previewWindow = pair.page;
     admin.previewWindowType = isPopup ? "popup" : "iframe";
     channel = createAdminEditChannel(pair.page, () => ADMIN_ORIGIN);
+    routes = createEditRoutes({
+      endpoints: endpointsOf(channel, () => API, pair.page),
+      holdsAnyForm: () => true,
+      win: pair.page,
+    });
     transport = createEditTransport(
       () => ({ payloadApi: API }),
       (status, refusal) => statuses.push([status, refusal]),
-      createEditRoutes({
-        endpoints: endpointsOf(channel, () => API, pair.page),
-        holdsAnyForm: () => true,
-        win: pair.page,
-      }),
+      routes,
       channel
     );
     act(() =>
@@ -298,19 +302,23 @@ describe("the page and the admin, wired through their windows", () => {
     expect(refused).toHaveBeenCalledWith("not-editable");
   });
 
-  it("shows an image picked in the drawer of the admin", async () => {
+  it("picks an image of the document of the form on the page in the frame, listing through the admin, and the form holds the pick", async () => {
     open();
     const image = pageImage();
+    const library = createMediaLibrary((field) => routes.senderOf(field).mediaApi());
 
-    expect(transport.beginImageEdit(IMAGE, image).pickInTheDrawer()).toBe(true);
-
+    const listing = library.list({ ...IMAGE, page: 1, search: "" });
     await delivered();
-    await act(async () => {
-      admin.drawer?.onSelect({ doc: { id: 9 } });
-      await vi.advanceTimersByTimeAsync(0);
-    });
     await delivered();
 
+    expect(await listing).toMatchObject({ collection: "media", documents: [{ id: 9 }] });
+    expect(fetchOfThePage).not.toHaveBeenCalled();
+
+    transport.beginImageEdit(IMAGE, image).use({ ...LIGHTHOUSE, filename: "", thumbnailUrl: "" });
+    await delivered();
+    await delivered();
+
+    expect(admin.drawer).toBeNull();
     expect(admin.dispatchFields).toHaveBeenCalledWith({ path: "image", type: "UPDATE", value: 9 });
     expect(image.show).toHaveBeenCalledWith({
       height: 600,
@@ -318,35 +326,68 @@ describe("the page and the admin, wired through their windows", () => {
       url: LIGHTHOUSE.url,
       width: 800,
     });
-    expect(statuses).toEqual([["in-form", undefined]]);
+    expect(statuses.at(-1)).toEqual(["in-form", undefined]);
+    expect(fetchOfThePage).not.toHaveBeenCalled();
   });
 
-  it("opens the field of an image the form refuses to pick for", async () => {
-    admin.permissions = { fields: { image: { read: true } }, read: true, update: true };
-    open();
-    const image = pageImage();
-    transport.beginImageEdit(IMAGE, image).pickInTheDrawer();
-    await delivered();
+  describe("for a page of an earlier version, which asks the admin for its drawer", () => {
+    const askForTheDrawer = () => {
+      const answers = { answered: vi.fn(), cancelled: vi.fn(), refused: vi.fn() };
+      const request: VePickMediaMessage = { ...IMAGE, type: VE_PICK_MEDIA_TYPE };
+      channel.mediaPicks.ask(pair.admin, request, answers);
+      return answers;
+    };
 
-    expect(admin.drawer).toBeNull();
-    expect(image.openField).toHaveBeenCalledTimes(1);
-    expect(channel.mediaPicks.isAsked(IMAGE)).toBe(false);
-  });
+    it("shows an image picked in the drawer of the admin", async () => {
+      open();
+      const answers = askForTheDrawer();
 
-  it("frees the image of a drawer closed without a pick", async () => {
-    open();
-    const image = pageImage();
-    transport.beginImageEdit(IMAGE, image).pickInTheDrawer();
-    await delivered();
+      await delivered();
+      await act(async () => {
+        admin.drawer?.onSelect({ doc: { id: 9 } });
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      await delivered();
 
-    expect(channel.mediaPicks.isAsked(IMAGE)).toBe(true);
+      expect(admin.dispatchFields).toHaveBeenCalledWith({
+        path: "image",
+        type: "UPDATE",
+        value: 9,
+      });
+      expect(answers.answered).toHaveBeenCalledWith({
+        height: 600,
+        id: 9,
+        url: LIGHTHOUSE.url,
+        width: 800,
+      });
+    });
 
-    act(() => admin.closeDrawer());
-    await delivered();
+    it("refuses an image the form may not pick for and opens no drawer", async () => {
+      admin.permissions = { fields: { image: { read: true } }, read: true, update: true };
+      open();
+      const answers = askForTheDrawer();
+      await delivered();
 
-    expect(channel.mediaPicks.isAsked(IMAGE)).toBe(false);
-    expect(image.show).not.toHaveBeenCalled();
-    expect(image.openField).not.toHaveBeenCalled();
+      expect(admin.drawer).toBeNull();
+      expect(answers.refused).toHaveBeenCalledWith("not-editable");
+      expect(channel.mediaPicks.isAsked(IMAGE)).toBe(false);
+    });
+
+    it("frees the image of a drawer closed without a pick", async () => {
+      open();
+      const answers = askForTheDrawer();
+      await delivered();
+
+      expect(channel.mediaPicks.isAsked(IMAGE)).toBe(true);
+
+      act(() => admin.closeDrawer());
+      await delivered();
+
+      expect(channel.mediaPicks.isAsked(IMAGE)).toBe(false);
+      expect(answers.cancelled).toHaveBeenCalledTimes(1);
+      expect(answers.answered).not.toHaveBeenCalled();
+      expect(answers.refused).not.toHaveBeenCalled();
+    });
   });
 
   it("lists the media of a page in a pop-up through the admin, which refuses a field it may not update", async () => {

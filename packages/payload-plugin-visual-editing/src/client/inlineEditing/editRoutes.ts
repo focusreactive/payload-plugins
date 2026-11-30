@@ -75,7 +75,6 @@ export type EndpointOfAnEdit = { caller: EndpointCaller; admin: AdminOfThePage |
 
 export interface EditSender {
   form(): AdminOfThePage | null;
-  drawer(): AdminOfThePage | null;
   endpoint(): EndpointOfAnEdit;
   mediaApi(): MediaApi;
 }
@@ -133,7 +132,6 @@ export function createEditRoutes({
   const senderOf = (field: VeEditedField): EditSender => {
     const form = () => adminOrNone(routeOf(field).form);
     return {
-      drawer: () => (isFramedByAdmin(win) ? form() : null),
       endpoint() {
         const admin = adminOrNone(routeOf(field).proxy);
         return { admin, caller: admin ? admin.endpoint : endpoints.ofThePage };

@@ -90,7 +90,6 @@ export type ShownImage = {
 };
 
 export interface ImageEdit {
-  pickInTheDrawer(): boolean;
   use(media: VeMediaOption): void;
 }
 
@@ -379,11 +378,11 @@ export function createEditTransport(
     admin: AdminOfThePage,
     field: VeEditedField,
     image: ShownImage,
-    chosen?: ChosenOnThePage
+    chosen: ChosenOnThePage
   ) => {
     const request: VePickMediaMessage = {
       ...field,
-      ...(chosen && { mediaId: chosen.media.id }),
+      mediaId: chosen.media.id,
       type: VE_PICK_MEDIA_TYPE,
     };
     const isNewlyAsked = admin.pickMedia(request, {
@@ -393,13 +392,13 @@ export function createEditTransport(
       },
       cancelled: releaseFinished,
       refused(refusal) {
-        if (chosen) refuseAsked(field, refusal, chosen.useAgain);
+        refuseAsked(field, refusal, chosen.useAgain);
         image.openField();
       },
     });
     if (!isNewlyAsked) return;
     setTimeout(releaseFinished, MEDIA_PICK_TIME_LIMIT_MS);
-    if (chosen) holdInForm(field);
+    holdInForm(field);
   };
 
   const saveMediaThroughEndpoint = (
@@ -483,13 +482,6 @@ export function createEditTransport(
     beginImageEdit(field, image) {
       const opened = open(field);
       return {
-        pickInTheDrawer() {
-          const drawer = senderOf(field).drawer();
-          if (!drawer) return false;
-          askAdmin(drawer, field, image);
-          close(opened);
-          return true;
-        },
         use(media) {
           useMedia(field, image, media);
           close(opened);
