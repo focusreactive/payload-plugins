@@ -139,6 +139,44 @@ describe("the rect of an edit target", () => {
     expect(boxOf(rectOf(title, page))).toEqual([0, -5, 200, 30]);
   });
 
+  it("keeps to its own box while the label of a link rolls out of a box inside it that clips", () => {
+    const link = document.createElement("a");
+    link.setAttribute(DATA_VE_TARGET_ATTR, "menu.0.title");
+    const rollBox = document.createElement("span");
+    const label = document.createElement("span");
+    label.textContent = "Home";
+    rollBox.append(label);
+    link.append(rollBox);
+    title.replaceWith(link);
+    const page = measuredPage({
+      boxes: [
+        [link, new DOMRect(475, 43, 48, 23)],
+        [rollBox, new DOMRect(475, 43, 48, 22)],
+      ],
+      styles: [[rollBox, { overflowY: "hidden" }]],
+      texts: [[textOf(label), [new DOMRect(475, 65, 48, 21)]]],
+    });
+
+    expect(boxOf(rectOf(link, page))).toEqual([475, 43, 48, 23]);
+  });
+
+  it("holds the letters of a text that an element inside the target draws past its box when nothing between them clips", () => {
+    const words = document.createElement("span");
+    words.textContent = "A title longer than its card";
+    const line = document.createElement("span");
+    line.append(words);
+    title.replaceChildren(line);
+    const page = measuredPage({
+      boxes: [
+        [title, titleBox],
+        [line, titleBox],
+      ],
+      texts: [[textOf(words), [new DOMRect(0, 0, 260, 20)]]],
+    });
+
+    expect(boxOf(rectOf(title, page))).toEqual([0, 0, 260, 20]);
+  });
+
   it("measures no text of a target that holds none of its own", () => {
     title.replaceChildren(document.createElement("img"));
     const page = measuredPage({ boxes: [[title, titleBox]] });

@@ -164,7 +164,7 @@ const isDrawnText = (
   return !hasLettersTooSmall(textNode, measure);
 };
 
-const nearestClipOf = (from: Element, measure: Measure): DOMRect | null => {
+const nearestClipOf = (from: Element | null, measure: Measure): DOMRect | null => {
   for (let element: Element | null = from; element; element = element.parentElement) {
     if (clipsItsContent(element, measure)) return measure.boxOf(element);
   }
@@ -179,21 +179,27 @@ const overlapOf = (one: DOMRect, other: DOMRect): DOMRect => {
   return new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
 };
 
-const holdsText = (target: HTMLElement): boolean => {
-  const texts = target.ownerDocument.createTreeWalker(target, NodeFilter.SHOW_TEXT);
-  while (texts.nextNode()) {
-    if (!isBlank(texts.currentNode)) return true;
-  }
-  return false;
+const shownRectsOfText = (text: Text, rects: readonly DOMRect[], measure: Measure): DOMRect[] => {
+  const clip = nearestClipOf(text.parentElement, measure);
+  return clip ? rects.map((rect) => overlapOf(rect, clip)).filter(hasArea) : [...rects];
 };
+
+function* textsIn(target: HTMLElement): Generator<Text> {
+  const walker = target.ownerDocument.createTreeWalker(target, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    if (!isBlank(walker.currentNode)) yield walker.currentNode as Text;
+  }
+}
+
+const holdsText = (target: HTMLElement): boolean => !textsIn(target).next().done;
 
 const textRectsPastTheBoxOf = (target: HTMLElement, box: DOMRect, measure: Measure) => {
   if (!holdsText(target)) return [];
   const rects = (measure.rectsOf(target) ?? []).filter(isDrawn);
   if (rects.every((rect) => isWithin(rect, box))) return [];
-  const clip = nearestClipOf(target, measure);
-  if (!clip) return rects;
-  return rects.map((rect) => overlapOf(rect, clip)).filter(hasArea);
+  return [...textsIn(target)].flatMap((text) =>
+    shownRectsOfText(text, (measure.rectsOf(text) ?? []).filter(isDrawn), measure)
+  );
 };
 
 const unionOf = ([first, ...rest]: readonly DOMRect[]): DOMRect => {
@@ -563,12 +569,11 @@ export const measureTargets = (
     },
     shownTextRectsOf(target, texts) {
       if (!measure.measuresText(target.ownerDocument)) return [];
-      return texts.flatMap((text) => {
-        if (!text.isConnected) return [];
-        const rects = (measure.rectsOf(text) ?? []).filter(hasArea);
-        const clip = nearestClipOf(text.parentElement ?? target, measure);
-        return clip ? rects.map((rect) => overlapOf(rect, clip)).filter(hasArea) : rects;
-      });
+      return texts.flatMap((text) =>
+        text.isConnected
+          ? shownRectsOfText(text, (measure.rectsOf(text) ?? []).filter(hasArea), measure)
+          : []
+      );
     },
     topmostAt: (hits, point) => topmostOf(hits, point, measure),
     visibleAreaOf,
