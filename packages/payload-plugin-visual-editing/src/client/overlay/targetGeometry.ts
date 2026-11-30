@@ -328,7 +328,6 @@ export interface TargetGeometry {
   visibleAreaOf(rect: DOMRect, target: Element): DOMRect;
   isClippedAway(target: HTMLElement): boolean;
   shownTextRectsOf(target: HTMLElement, texts: readonly Text[]): DOMRect[];
-  covers(): ReadonlyMap<Element, DOMRect>;
   coversOutside(target: HTMLElement): DOMRect[];
   coversOver(target: HTMLElement): DOMRect[];
   topmostAt(hits: readonly HTMLElement[], point: Point): HTMLElement | null;
@@ -340,7 +339,7 @@ export const measureTargets = (
 ): TargetGeometry => {
   const boxes = new Map<HTMLElement, DOMRect>();
   const clips = new Map<Element, DOMRect | null>();
-  let measuredCovers: ReadonlyMap<Element, DOMRect> | null = null;
+  const coversOfDocuments = new Map<Document, ReadonlyMap<Element, DOMRect>>();
 
   const boxOf = (target: HTMLElement): DOMRect => {
     const known = boxes.get(target);
@@ -370,23 +369,25 @@ export const measureTargets = (
     return visible;
   };
 
-  const covers = (): ReadonlyMap<Element, DOMRect> => {
-    if (measuredCovers) return measuredCovers;
+  const coversIn = (doc: Document): ReadonlyMap<Element, DOMRect> => {
+    const known = coversOfDocuments.get(doc);
+    if (known) return known;
     const found = new Map<Element, DOMRect>();
-    for (const cover of measure.coversIn(document)) {
+    for (const cover of measure.coversIn(doc)) {
       const rect = measure.boxOf(cover);
       if (rect.width > 0 && rect.height > 0) found.set(cover, rect);
     }
-    measuredCovers = found;
+    coversOfDocuments.set(doc, found);
     return found;
   };
 
   const coversOutside = (target: HTMLElement): DOMRect[] =>
-    [...covers()].filter(([cover]) => isOutside(target)(cover)).map(([, rect]) => rect);
+    [...coversIn(target.ownerDocument)]
+      .filter(([cover]) => isOutside(target)(cover))
+      .map(([, rect]) => rect);
 
   return {
     boxOf,
-    covers,
     coversOutside,
     coversOver: (target) => [
       ...coversOutside(target),

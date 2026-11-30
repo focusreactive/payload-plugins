@@ -278,6 +278,27 @@ describe("the geometry of the targets of one redraw", () => {
     ]);
   });
 
+  it("finds the covers of the page that holds the target, as a page in a frame does", () => {
+    const framed = document.implementation.createHTMLDocument("framed");
+    const coverOfTheFrame = framed.createElement("header");
+    coverOfTheFrame.setAttribute(DATA_VE_COVER_ATTR, "");
+    const heading = framed.createElement("h2");
+    framed.body.append(coverOfTheFrame, heading);
+    const coverAroundTheFrame = document.createElement("header");
+    coverAroundTheFrame.setAttribute(DATA_VE_COVER_ATTR, "");
+    main.append(coverAroundTheFrame);
+    const page = measuredPage({
+      boxes: [
+        [coverOfTheFrame, new DOMRect(0, 0, 800, 60)],
+        [coverAroundTheFrame, new DOMRect(0, 0, 1024, 120)],
+        [heading, new DOMRect(40, 90, 600, 200)],
+      ],
+      covers: [coverOfTheFrame, coverAroundTheFrame],
+    });
+
+    expect(measureTargets(null, page).coversOutside(heading).map(boxOf)).toEqual([[0, 0, 800, 60]]);
+  });
+
   it("takes the topmost of the targets at a point in the order the page paints them", () => {
     const below = document.createElement("p");
     const above = document.createElement("p");

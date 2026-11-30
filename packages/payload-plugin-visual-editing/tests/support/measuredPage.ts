@@ -46,7 +46,7 @@ export const measuredPage = ({
   const styleOfElement = new Map(styles);
   return {
     boxOf: (element) => boxOfElement.get(element) ?? NO_BOX,
-    coversIn: () => covers,
+    coversIn: (doc) => covers.filter((cover) => cover.ownerDocument === doc),
     measuresText: () => true,
     paintedAt,
     rectsOf: (node) =>
