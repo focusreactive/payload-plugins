@@ -183,6 +183,23 @@ describe("VisualEditingBridgeProvider — collection routing", () => {
     expect(openSpy.mock.calls[0]![0]).toBe("/admin/collections/media/m-9");
   });
 
+  it("opens a field in a row of a global in a new tab with its path and the key of its row", () => {
+    setLocation("/admin/collections/pages-v2/5");
+    mountBridge();
+    postMessageAct({
+      type: VE_MESSAGE_TYPE,
+      path: "items.0.title",
+      key: "items.r1.title",
+      collectionSlug: "global-why-us",
+      kind: "global",
+      locale: "en",
+    });
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy.mock.calls[0]![0]).toBe(
+      "/admin/globals/global-why-us?veFocus=items.0.title&veKey=items.r1.title&locale=en"
+    );
+  });
+
   it("falls back to same-tab navigation when window.open is blocked (returns null)", () => {
     setLocation("/admin/collections/pages/1");
     openSpy.mockReturnValueOnce(null);
