@@ -30,15 +30,8 @@ import { opensInTheAdmin } from "../visualEditingField.js";
 import { RICH_TEXT_STATE_TIME_LIMIT_MS } from "./adminEditChannel.js";
 import { isPageField } from "./pageFields.js";
 import { editorOf } from "./richTextEditor.js";
-import {
-  contentOf,
-  readPositionAtPoint,
-  rendersTheState,
-  hide,
-  readOnlyCopyOf,
-  showAsStarting,
-  twinOf,
-} from "./richTextTwin.js";
+import { readPositionAtPoint, rendersTheState } from "./readText.js";
+import { contentOf, hide, readOnlyCopyOf, showAsStarting, twinOf } from "./richTextTwin.js";
 
 export type RichTextEditingCtx = {
   payloadApi: string;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { editableTextsIn, readPositionAtPoint } from "../../src/client/inlineEditing/richTextTwin";
+import { readPositionAtPoint } from "../../src/client/inlineEditing/readText";
 
 const NO_TRACKED_LEAVES: ReadonlySet<Text> = new Set();
 
@@ -24,13 +24,26 @@ const clickedAt = (text: Text, offset: number) => {
   Object.assign(document, { caretRangeFromPoint: () => range });
 };
 
+const textsAClickIsCountedIn = (wrapper: HTMLElement): string[] => {
+  const walker = document.createTreeWalker(wrapper, NodeFilter.SHOW_TEXT);
+  const texts: Text[] = [];
+  while (walker.nextNode()) texts.push(walker.currentNode as Text);
+  return texts
+    .filter((text) => {
+      clickedAt(text, 0);
+      return readPositionAtPoint(wrapper, NO_TRACKED_LEAVES, { x: 0, y: 0 }) !== null;
+    })
+    .map(({ data }) => data);
+};
+
 describe("the texts of rendered rich text a click is counted in", () => {
   afterEach(() => {
     document.body.innerHTML = "";
+    Reflect.deleteProperty(document, "caretRangeFromPoint");
   });
 
   it("leaves out the white space between blocks and a text hidden from readers, such as the permalink of a heading", () => {
-    const texts = editableTextsIn(renderedArticle(), NO_TRACKED_LEAVES).map(({ data }) => data);
+    const texts = textsAClickIsCountedIn(renderedArticle());
 
     expect(texts).toEqual([
       "TL;DR ",
