@@ -5,7 +5,7 @@ import type { DraftField } from "./draftField.js";
 
 import { readEditedField } from "../../shared/fieldEdit.js";
 import { VE_RICH_TEXT_VALUE_PATH } from "../../shared/protocol.js";
-import { formatsIn, NO_FORMATS, withFormats } from "../../shared/richText/formats.js";
+import { allowedFormatsOf } from "../../shared/richText/formats.js";
 import { draftFieldEndpoint, FIELD_NOT_EDITABLE } from "./draftField.js";
 import { missingRowOf, shownRichTextOf } from "./editedField.js";
 import { formatsOfField } from "./richTextFormats.js";
@@ -28,9 +28,11 @@ export const richTextValueEndpoint: Endpoint = draftFieldEndpoint({
     if (!shownRichText) {
       return (await isRowNotSavedYet(field, asked.key)) ? NOTHING_TO_EDIT : FIELD_NOT_EDITABLE;
     }
-    const ofEditor = formatsOfField(payload, document, shownRichText.steps) ?? NO_FORMATS;
-    const formats = withFormats(ofEditor, formatsIn(shownRichText.value));
-    return { formats, value: shownRichText.value };
+    const ofEditor = formatsOfField(payload, document, shownRichText.steps);
+    return {
+      formats: allowedFormatsOf(ofEditor, shownRichText.value),
+      value: shownRichText.value,
+    };
   },
   path: VE_RICH_TEXT_VALUE_PATH,
   readAsked: readEditedField,

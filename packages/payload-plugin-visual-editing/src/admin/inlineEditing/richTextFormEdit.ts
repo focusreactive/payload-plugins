@@ -1,8 +1,9 @@
 import type { VeEditedField, VeEditorState, VeLiveDocument } from "../../shared/protocol.js";
+import type { VeRichTextFormats } from "../../shared/richText/formats.js";
 import type { OpenForm } from "./formEdit.js";
 
-import { isRichTextAt } from "../../shared/editableSchema/editableSchema.js";
-import { readEditedField, readRichTextEdit } from "../../shared/fieldEdit.js";
+import { readRichTextEdit } from "../../shared/fieldEdit.js";
+import { richTextOf, richTextWrittenInto } from "../../shared/fieldWrite.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import {
   VE_RICH_TEXT_EDIT_ENDED_TYPE,
@@ -10,15 +11,11 @@ import {
   VE_RICH_TEXT_STATE_REQUEST_TYPE,
   VE_RICH_TEXT_VALUE_PATH,
 } from "../../shared/protocol.js";
-import type { VeRichTextFormats } from "../../shared/richText/formats.js";
-
 import { withoutBlockFields } from "../../shared/richText/blockNodes.js";
 import { fixedNodesOf } from "../../shared/richText/editableNodes.js";
-import { editedStateOf } from "../../shared/richText/editedState.js";
-import { isEditorStateTree } from "../../shared/richText/editorStateTree.js";
-import { formatsIn, NO_FORMATS, readFormats, withFormats } from "../../shared/richText/formats.js";
-import { documentAddressOf, editedFieldAddressOf } from "../../shared/veDocument.js";
-import { isOfAnotherLocale, updatableFormFieldOf } from "./formEdit.js";
+import { NO_FORMATS, readFormats } from "../../shared/richText/formats.js";
+import { editedFieldAddressOf } from "../../shared/veDocument.js";
+import { fieldOfDocument, fieldsOfForm } from "./formEdit.js";
 
 export type RichTextOfForm = { path: string; value: VeEditorState };
 
@@ -27,16 +24,6 @@ export type PostedRichTextEdit = { field: VeEditedField; state: VeEditorState | 
 export type BegunEdit = { formats: VeRichTextFormats; state: VeEditorState };
 
 export type FetchEditorFormats = (field: VeEditedField) => Promise<VeRichTextFormats | null>;
-
-const fieldOfDocument = (
-  data: unknown,
-  type: string,
-  document: VeLiveDocument
-): VeEditedField | null => {
-  if (!isPlainObject(data) || data.type !== type) return null;
-  const field = readEditedField(data);
-  return field && documentAddressOf(field) === documentAddressOf(document) ? field : null;
-};
 
 export const stateRequestOfDocument = (
   data: unknown,
@@ -56,34 +43,13 @@ export function richTextEditOfDocument(
   return field && { field, state: readRichTextEdit(data)?.state ?? null };
 }
 
-type RichTextFieldOfForm = { path: string; value: unknown };
-
-const richTextFieldOfForm = (
-  field: VeEditedField,
-  openForm: OpenForm
-): RichTextFieldOfForm | null => {
-  if (isOfAnotherLocale(field.locale, openForm.document.locale)) return null;
-
-  const formField = updatableFormFieldOf(field.key, openForm, isRichTextAt);
-  return formField && { path: formField.formPath, value: formField.value };
-};
-
-const mayHoldRichText = (value: unknown): boolean =>
-  isEditorStateTree(value) || value === null || value === undefined;
-
 export function richTextOfForm(field: VeEditedField, openForm: OpenForm): RichTextOfForm | null {
-  const held = richTextFieldOfForm(field, openForm);
-  if (!held || !isEditorStateTree(held.value)) return null;
-  return { path: held.path, value: held.value };
+  const held = richTextOf(fieldsOfForm(openForm), field);
+  return held?.value ? { path: held.field.formPath, value: held.value } : null;
 }
 
 export const stateForThePage = ({ value }: RichTextOfForm): VeEditorState =>
   withoutBlockFields(value);
-
-export const allowedFormatsOf = (
-  { value }: RichTextOfForm,
-  ofEditor: VeRichTextFormats | null
-): VeRichTextFormats => withFormats(ofEditor ?? NO_FORMATS, formatsIn(value));
 
 const formatsOfAnswer = (answer: unknown): VeRichTextFormats | null =>
   isPlainObject(answer) ? readFormats(answer.formats) : null;
@@ -109,17 +75,14 @@ export function richTextFormEditOf(
   openForm: OpenForm,
   begun: BegunEdit | null = null
 ): RichTextOfForm | null {
-  const held = richTextFieldOfForm(field, openForm);
-  if (!held || !mayHoldRichText(held.value) || !state) return null;
-  const shown = begun?.state ?? (isEditorStateTree(held.value) ? held.value : null);
-  if (!shown) return null;
-  const value = editedStateOf(state, {
-    formats: withFormats(begun?.formats ?? NO_FORMATS, formatsIn(held.value)),
-    shown,
-    stored: held.value,
+  if (!state) return null;
+  const written = richTextWrittenInto(fieldsOfForm(openForm), field, {
+    formats: begun?.formats ?? NO_FORMATS,
+    shown: begun?.state ?? null,
+    state,
     ...(begun && { remembered: fixedNodesOf(begun.state) }),
   });
-  return value && { path: held.path, value };
+  return written && { path: written.path, value: written.value as VeEditorState };
 }
 
 export type RunningEdits = {
