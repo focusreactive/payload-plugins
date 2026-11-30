@@ -1,13 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminEditChannel } from "../../src/client/inlineEditing/adminEditChannel";
+import type { AdminForms } from "../../src/client/inlineEditing/adminForms";
 import type { EditRoutes } from "../../src/client/inlineEditing/editRoutes";
 import type {
   EditTransport,
   FieldEdit,
   ShownImage,
 } from "../../src/client/inlineEditing/editTransport";
+import type { EndpointReply } from "../../src/shared/endpointCaller";
 import type { VeEditedField, VeEditorState } from "../../src/shared/protocol";
+import type { EndpointsInMemory } from "../support/endpoints";
 
 import {
   createAdminEditChannel,
@@ -38,6 +41,7 @@ import {
 } from "../../src/shared/protocol";
 
 import { editorState, paragraph, textNode } from "../support/editorState";
+import { endpointsInMemory } from "../support/endpoints";
 
 import {
   ADMIN_ORIGIN,
@@ -72,17 +76,25 @@ const onEdited = vi.fn();
 
 const ctx = { adminOrigin: ADMIN_ORIGIN, onEdited, payloadApi: PAYLOAD_API };
 
-const answerOf = (saved: boolean, ok = true) =>
-  ({ json: () => Promise.resolve({ saved }), ok }) as Response;
+const answerOf = (saved: boolean, ok = true): EndpointReply => ({ answer: { saved }, ok });
 
-const storedAnswerOf = (value: unknown) =>
-  ({ json: () => Promise.resolve({ saved: true, value }), ok: true }) as Response;
+const storedAnswerOf = (value: unknown): EndpointReply => ({
+  answer: { saved: true, value },
+  ok: true,
+});
 
-const withoutAutosave = () =>
-  ({ json: () => Promise.resolve({ autosave: false, saved: true }), ok: true }) as Response;
+const withoutAutosave = (): EndpointReply => ({
+  answer: { autosave: false, saved: true },
+  ok: true,
+});
 
-const refusalOf = (reason: unknown) =>
-  ({ json: () => Promise.resolve({ reason, saved: false }), ok: false }) as Response;
+const refusalOf = (reason: unknown): EndpointReply => ({
+  answer: { reason, saved: false },
+  ok: false,
+});
+
+const savedResponse = () =>
+  ({ json: () => Promise.resolve({ saved: true }), ok: true }) as Response;
 
 type PageImage = ShownImage & {
   show: ReturnType<typeof vi.fn>;
@@ -95,6 +107,8 @@ const pageImage = (shownMediaId: string | null = null): PageImage => {
   return { openField: vi.fn(), putBack, show: vi.fn(() => putBack), shownMediaId };
 };
 
+type Start = { adminForms?: AdminForms; throughFetch?: boolean };
+
 describe("the transport of an edit", () => {
   let transport: EditTransport;
   let routes: EditRoutes;
@@ -102,12 +116,15 @@ describe("the transport of an edit", () => {
   let holdsAnyForm: boolean;
   let statuses: string[];
   let refusals: (string | undefined)[];
-  let fetchEndpoint: ReturnType<typeof vi.fn>;
+  let endpoints: EndpointsInMemory;
 
-  const start = () => {
+  const start = ({ adminForms, throughFetch = false }: Start = {}) => {
     channel = createAdminEditChannel(window, () => ctx.adminOrigin);
+    const live = endpointsOf(channel, () => ctx.payloadApi, window);
+    endpoints = endpointsInMemory(live.adminAt);
     routes = createEditRoutes({
-      endpoints: endpointsOf(channel, () => ctx.payloadApi, window),
+      adminForms,
+      endpoints: throughFetch ? { ...endpoints, ofThePage: live.ofThePage } : endpoints,
       holdsAnyForm: () => holdsAnyForm,
       win: window,
     });
@@ -144,9 +161,14 @@ describe("the transport of an edit", () => {
   const settle = () => vi.advanceTimersByTimeAsync(0);
 
   const sentBodies = () =>
-    fetchEndpoint.mock.calls.map(
-      ([, init]) => JSON.parse((init as RequestInit).body as string) as Record<string, unknown>
-    );
+    endpoints.posted.map(({ body }) => JSON.parse(JSON.stringify(body)) as Record<string, unknown>);
+
+  const answerOnce = (reply: EndpointReply) => endpoints.replyOnce(() => Promise.resolve(reply));
+
+  const answerAlways = (reply: EndpointReply) =>
+    endpoints.replyAlways(() => Promise.resolve(reply));
+
+  const formOf = (field: VeEditedField) => endpoints.windowOf(routes.senderOf(field).form());
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -154,8 +176,6 @@ describe("the transport of an edit", () => {
     statuses = [];
     refusals = [];
     onEdited.mockClear();
-    fetchEndpoint = vi.fn(() => Promise.resolve(answerOf(true)));
-    vi.stubGlobal("fetch", fetchEndpoint);
   });
 
   afterEach(() => {
@@ -197,7 +217,7 @@ describe("the transport of an edit", () => {
 
       expect(posted()).toEqual([{ ...TITLE, type: VE_FIELD_EDIT_TYPE, value: "Hello" }]);
       expect(postToAdmin).toHaveBeenCalledWith(expect.anything(), ADMIN_ORIGIN);
-      expect(fetchEndpoint).not.toHaveBeenCalled();
+      expect(endpoints.posted).toEqual([]);
     });
 
     it("posts an edited rich text state as a message of its own", () => {
@@ -482,7 +502,7 @@ describe("the transport of an edit", () => {
         endThePick();
         stubAdminWindow(replacement);
 
-        expect(routes.formOf(IMAGE)).toBe(replacement);
+        expect(formOf(IMAGE)).toBe(replacement);
       });
 
       it("picked on the page is written by the admin and counted unsaved until the admin saved its document", () => {
@@ -495,7 +515,7 @@ describe("the transport of an edit", () => {
         savedInTheAdmin(TITLE);
         expect(statuses).toEqual(["in-form", "saved"]);
         expect(posted()).toEqual([{ ...IMAGE, mediaId: 9, type: VE_PICK_MEDIA_TYPE }]);
-        expect(fetchEndpoint).not.toHaveBeenCalled();
+        expect(endpoints.posted).toEqual([]);
       });
 
       it("picked on the page and refused by the form is not saved, and asked for again on Retry", () => {
@@ -548,7 +568,7 @@ describe("the transport of an edit", () => {
       await settle();
 
       expect(admin.postMessage).not.toHaveBeenCalled();
-      expect(fetchEndpoint).toHaveBeenCalledTimes(1);
+      expect(endpoints.posted).toHaveLength(1);
     });
 
     it("keeps the route of an edit while it runs", () => {
@@ -556,7 +576,7 @@ describe("the transport of an edit", () => {
 
       holdsAnyForm = true;
 
-      expect(routes.formOf(TITLE)).toBeNull();
+      expect(formOf(TITLE)).toBeNull();
     });
 
     it("releases the route of an edit once it ended and its save is done", async () => {
@@ -565,21 +585,21 @@ describe("the transport of an edit", () => {
 
       await settle();
 
-      expect(routes.formOf(TITLE)).toBe(admin);
+      expect(formOf(TITLE)).toBe(admin);
     });
 
     it("keeps the route of an ended edit while its save failed, and releases it once Retry saves it", async () => {
-      fetchEndpoint.mockImplementationOnce(() => Promise.resolve(answerOf(false)));
+      answerOnce(answerOf(false));
       save(TITLE, "Shown", "Hello");
       await settle();
       holdsAnyForm = true;
-      expect(routes.formOf(TITLE)).toBeNull();
+      expect(formOf(TITLE)).toBeNull();
 
       transport.retry();
       await settle();
 
       expect(admin.postMessage).not.toHaveBeenCalled();
-      expect(routes.formOf(TITLE)).toBe(admin);
+      expect(formOf(TITLE)).toBe(admin);
     });
 
     it("sends an edit begun in the form to the endpoint once that window closed, naming the value the form was given", async () => {
@@ -617,7 +637,7 @@ describe("the transport of an edit", () => {
     });
 
     it("bases an edit on what it began from once an edit of the field went to the admin in between", async () => {
-      fetchEndpoint.mockImplementationOnce(() => Promise.resolve(storedAnswerOf("Typed")));
+      answerOnce(storedAnswerOf("Typed"));
       save(TITLE, "Shown", " Typed ");
       await settle();
 
@@ -663,7 +683,7 @@ describe("the transport of an edit", () => {
     });
 
     it("saves a picked image again through the endpoint on Retry once the admin told of a form", async () => {
-      fetchEndpoint.mockImplementationOnce(() => Promise.resolve(answerOf(false)));
+      answerOnce(answerOf(false));
       transport.beginImageEdit(IMAGE, pageImage()).use(LIGHTHOUSE);
       await settle();
       holdsAnyForm = true;
@@ -672,7 +692,7 @@ describe("the transport of an edit", () => {
       await settle();
 
       expect(admin.postMessage).not.toHaveBeenCalled();
-      expect(fetchEndpoint).toHaveBeenCalledTimes(2);
+      expect(endpoints.posted).toHaveLength(2);
       expect(statuses.at(-1)).toBe("saved");
     });
 
@@ -687,41 +707,6 @@ describe("the transport of an edit", () => {
   describe("of a page on its own", () => {
     beforeEach(start);
 
-    it("posts the value to the endpoint with the session of the editor", async () => {
-      beginEdit({ ...TITLE, locale: "en" }, "Shown").change("Hello");
-
-      await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
-
-      expect(fetchEndpoint).toHaveBeenCalledWith(`${PAYLOAD_API}/visual-editing/field-edit`, {
-        body: JSON.stringify({ ...TITLE, locale: "en", base: "Shown", value: "Hello" }),
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        keepalive: true,
-        method: "POST",
-      });
-      expect(statuses).toEqual(["unsaved", "saving", "saved"]);
-    });
-
-    it("posts an edited rich text state to the same endpoint and says when it is saved", async () => {
-      const edit = beginRichTextEdit(BODY, STATE);
-      edit.change(CHANGED_STATE);
-      expect(edit.isUnsaved()).toBe(true);
-      expect(edit.goesToTheAdmin()).toBe(false);
-
-      await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
-
-      const [url, init] = fetchEndpoint.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe(`${PAYLOAD_API}/visual-editing/field-edit`);
-      expect(JSON.parse(init.body as string)).toEqual({
-        ...BODY,
-        base: STATE,
-        state: CHANGED_STATE,
-      });
-      expect(init.keepalive).toBe(true);
-      expect(onEdited).toHaveBeenCalledTimes(1);
-      expect(edit.isUnsaved()).toBe(false);
-    });
-
     describe("the base of an edit", () => {
       const basesSent = () => sentBodies().map(({ base }) => base);
 
@@ -733,7 +718,7 @@ describe("the transport of an edit", () => {
       });
 
       it("is the value the field holds after the last save of the same edit", async () => {
-        fetchEndpoint.mockImplementationOnce(() => Promise.resolve(storedAnswerOf("Typed")));
+        answerOnce(storedAnswerOf("Typed"));
         save(TITLE, "Shown", " Typed ");
         await settle();
 
@@ -744,7 +729,7 @@ describe("the transport of an edit", () => {
       });
 
       it("is the value the field holds after the last save when an edit begins from what it sent", async () => {
-        fetchEndpoint.mockImplementationOnce(() => Promise.resolve(storedAnswerOf("Typed")));
+        answerOnce(storedAnswerOf("Typed"));
         save(TITLE, "Shown", " Typed ");
         await settle();
 
@@ -755,13 +740,13 @@ describe("the transport of an edit", () => {
       });
 
       describe("of an edit begun from what an earlier edit of the field saved", () => {
-        const storedAsSent = (_url: string, init: RequestInit) => {
-          const { state, value } = JSON.parse(init.body as string) as Record<string, unknown>;
+        const storedAsSent = ({ body }: { body: unknown }) => {
+          const { state, value } = body as Record<string, unknown>;
           return Promise.resolve(storedAnswerOf(state ?? value));
         };
 
         beforeEach(() => {
-          fetchEndpoint.mockImplementation(storedAsSent);
+          endpoints.replyAlways(storedAsSent);
         });
 
         it("is the text the field holds after each save of it", async () => {
@@ -833,7 +818,7 @@ describe("the transport of an edit", () => {
 
     describe("of a document whose drafts do not autosave", () => {
       beforeEach(async () => {
-        fetchEndpoint.mockImplementation(() => Promise.resolve(withoutAutosave()));
+        answerAlways(withoutAutosave());
         beginEdit(TITLE, "Shown").change("First");
         await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
       });
@@ -848,7 +833,7 @@ describe("the transport of an edit", () => {
         beginEdit(LEAD, "Shown").change("Lead");
         await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS * 10);
 
-        expect(fetchEndpoint).toHaveBeenCalledTimes(1);
+        expect(endpoints.posted).toHaveLength(1);
         expect(statuses.at(-1)).toBe("unsaved");
       });
 
@@ -860,7 +845,7 @@ describe("the transport of an edit", () => {
         edit.end();
         await settle();
 
-        expect(fetchEndpoint).toHaveBeenCalledTimes(2);
+        expect(endpoints.posted).toHaveLength(2);
         expect(statuses.at(-1)).toBe("saved");
       });
 
@@ -868,13 +853,13 @@ describe("the transport of an edit", () => {
         beginEdit({ ...TITLE, docId: "2" }, "Shown").change("Other");
         await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
 
-        expect(fetchEndpoint).toHaveBeenCalledTimes(2);
+        expect(endpoints.posted).toHaveLength(2);
       });
     });
 
     describe("a field changed elsewhere", () => {
       beforeEach(async () => {
-        fetchEndpoint.mockImplementationOnce(() => Promise.resolve(refusalOf("changed")));
+        answerOnce(refusalOf("changed"));
         save(TITLE, "Shown", "Typed");
         await settle();
       });
@@ -889,7 +874,7 @@ describe("the transport of an edit", () => {
         edit.change("Typed on");
         await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
 
-        expect(fetchEndpoint).toHaveBeenCalledTimes(1);
+        expect(endpoints.posted).toHaveLength(1);
         expect(statuses.at(-1)).toBe("failed");
         expect(refusals.at(-1)).toBe("changed");
         expect(edit.isUnsaved()).toBe(true);
@@ -899,33 +884,13 @@ describe("the transport of an edit", () => {
         save(LEAD, "", "Lead");
         await settle();
 
-        expect(fetchEndpoint).toHaveBeenCalledTimes(2);
+        expect(endpoints.posted).toHaveLength(2);
         expect(refusals.at(-1)).toBe("changed");
       });
     });
 
-    it("does not ask the browser to keep a request alive that is too long for it", async () => {
-      const long = editorState(paragraph(textNode("a".repeat(KEEPALIVE_BODY_LIMIT))));
-
-      saveRichText(BODY, STATE, long);
-      await settle();
-
-      const [, init] = fetchEndpoint.mock.calls[0] as [string, RequestInit];
-      expect(init.keepalive).toBe(false);
-    });
-
-    it("measures the body in bytes, as the browser does, before it asks to keep a request alive", async () => {
-      const cyrillic = editorState(paragraph(textNode("я".repeat(KEEPALIVE_BODY_LIMIT / 2))));
-
-      saveRichText(BODY, STATE, cyrillic);
-      await settle();
-
-      const [, init] = fetchEndpoint.mock.calls[0] as [string, RequestInit];
-      expect(init.keepalive).toBe(false);
-    });
-
     it("counts an edit the endpoint refused as unsaved and tells no one that it was saved", async () => {
-      fetchEndpoint.mockImplementationOnce(() => Promise.resolve(answerOf(false)));
+      answerOnce(answerOf(false));
 
       const edit = saveRichText(BODY, STATE, CHANGED_STATE);
       await settle();
@@ -935,31 +900,29 @@ describe("the transport of an edit", () => {
     });
 
     it("saves one edit after the other", async () => {
-      const answers: ((answer: Response) => void)[] = [];
-      fetchEndpoint.mockImplementationOnce(
-        () => new Promise<Response>((resolve) => answers.push(resolve))
-      );
+      const answers: ((answer: EndpointReply) => void)[] = [];
+      endpoints.replyOnce(() => new Promise<EndpointReply>((resolve) => answers.push(resolve)));
       save(TITLE, "Shown", "First");
       await settle();
       save(TITLE, "Shown", "Second");
       await settle();
-      expect(fetchEndpoint).toHaveBeenCalledTimes(1);
+      expect(endpoints.posted).toHaveLength(1);
 
       answers[0]?.(answerOf(true));
       await settle();
 
-      expect(fetchEndpoint).toHaveBeenCalledTimes(2);
+      expect(endpoints.posted).toHaveLength(2);
     });
 
     it("starts every save at once when the page is left, without waiting for the one on the way", async () => {
-      fetchEndpoint.mockImplementationOnce(() => new Promise<Response>(() => {}));
+      endpoints.replyOnce(() => new Promise<EndpointReply>(() => {}));
       save(TITLE, "Shown", "First");
       const body = beginRichTextEdit(BODY, STATE);
       body.hold(CHANGED_STATE);
       body.end();
       beginEdit(LEAD, "Shown").change("Lead");
       await settle();
-      expect(fetchEndpoint).toHaveBeenCalledTimes(1);
+      expect(endpoints.posted).toHaveLength(1);
 
       transport.leavePage();
       await settle();
@@ -968,14 +931,12 @@ describe("the transport of an edit", () => {
     });
 
     describe("a save of a field whose earlier save is still on the way when the page is left", () => {
-      let answers: ((answer: Response) => void)[];
+      let answers: ((answer: EndpointReply) => void)[];
       let edit: FieldEdit<string>;
 
       beforeEach(async () => {
         answers = [];
-        fetchEndpoint.mockImplementation(
-          () => new Promise<Response>((resolve) => answers.push(resolve))
-        );
+        endpoints.replyAlways(() => new Promise<EndpointReply>((resolve) => answers.push(resolve)));
         save(TITLE, "Shown", "First");
         await settle();
         edit = beginEdit(TITLE, "Shown");
@@ -1003,10 +964,8 @@ describe("the transport of an edit", () => {
     });
 
     it("skips a save that a newer save of the same field replaced before its turn came", async () => {
-      const answers: ((answer: Response) => void)[] = [];
-      fetchEndpoint.mockImplementation(
-        () => new Promise<Response>((resolve) => answers.push(resolve))
-      );
+      const answers: ((answer: EndpointReply) => void)[] = [];
+      endpoints.replyAlways(() => new Promise<EndpointReply>((resolve) => answers.push(resolve)));
       save(LEAD, "Shown", "Lead");
       save(TITLE, "Shown", "First");
       save(TITLE, "Shown", "Second");
@@ -1022,7 +981,7 @@ describe("the transport of an edit", () => {
     });
 
     it("saves one edit after the other again once the page is shown after it was left", async () => {
-      fetchEndpoint.mockImplementation(() => new Promise<Response>(() => {}));
+      endpoints.replyAlways(() => new Promise<EndpointReply>(() => {}));
       beginEdit(TITLE, "Shown").change("First");
       transport.leavePage();
       await settle();
@@ -1030,14 +989,12 @@ describe("the transport of an edit", () => {
       save(TITLE, "Shown", "Second");
       await settle();
 
-      expect(fetchEndpoint).toHaveBeenCalledTimes(1);
+      expect(endpoints.posted).toHaveLength(1);
     });
 
     it("says the edits are saved only once nothing waits and nothing is on the way", async () => {
-      const answers: ((answer: Response) => void)[] = [];
-      fetchEndpoint.mockImplementation(
-        () => new Promise<Response>((resolve) => answers.push(resolve))
-      );
+      const answers: ((answer: EndpointReply) => void)[] = [];
+      endpoints.replyAlways(() => new Promise<EndpointReply>((resolve) => answers.push(resolve)));
       transport.beginImageEdit(IMAGE, pageImage()).use(LIGHTHOUSE);
       beginEdit(TITLE, "Shown").change("Hello");
       await settle();
@@ -1055,10 +1012,8 @@ describe("the transport of an edit", () => {
     });
 
     it("keeps saying it saves while a later save is still on the way", async () => {
-      const answers: ((answer: Response) => void)[] = [];
-      fetchEndpoint.mockImplementation(
-        () => new Promise<Response>((resolve) => answers.push(resolve))
-      );
+      const answers: ((answer: EndpointReply) => void)[] = [];
+      endpoints.replyAlways(() => new Promise<EndpointReply>((resolve) => answers.push(resolve)));
       transport.beginImageEdit(IMAGE, pageImage()).use(LIGHTHOUSE);
       save(TITLE, "Shown", "Hello");
       await settle();
@@ -1075,9 +1030,8 @@ describe("the transport of an edit", () => {
     it.each([
       ["refuses the edit", () => Promise.resolve(answerOf(false))],
       ["answers an error", () => Promise.resolve(answerOf(true, false))],
-      ["cannot be reached", () => Promise.reject(new Error("offline"))],
     ])("says the value is not saved when the endpoint %s", async (_name, answer) => {
-      fetchEndpoint.mockImplementationOnce(answer);
+      endpoints.replyOnce(answer);
       beginEdit(TITLE, "Shown").change("Hello");
 
       await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
@@ -1086,19 +1040,19 @@ describe("the transport of an edit", () => {
     });
 
     it("sends the edit that failed again when asked to", async () => {
-      fetchEndpoint.mockImplementationOnce(() => Promise.resolve(answerOf(false)));
+      answerOnce(answerOf(false));
       beginEdit(TITLE, "Shown").change("Hello");
       await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
 
       transport.retry();
       await settle();
 
-      expect(fetchEndpoint).toHaveBeenCalledTimes(2);
+      expect(endpoints.posted).toHaveLength(2);
       expect(statuses.at(-1)).toBe("saved");
     });
 
     it("keeps saying an edit is not saved while another field saves", async () => {
-      fetchEndpoint.mockImplementationOnce(() => Promise.resolve(answerOf(false)));
+      answerOnce(answerOf(false));
       beginEdit(TITLE, "Shown").change("Title");
       await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
 
@@ -1109,7 +1063,7 @@ describe("the transport of an edit", () => {
     });
 
     it("keeps saying an edit is not saved while the editor types in another field", async () => {
-      fetchEndpoint.mockImplementationOnce(() => Promise.resolve(refusalOf("locked")));
+      answerOnce(refusalOf("locked"));
       beginEdit(TITLE, "Shown").change("Title");
       await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
 
@@ -1120,7 +1074,7 @@ describe("the transport of an edit", () => {
     });
 
     it("says changes are unsaved as soon as the editor types in the field that failed", async () => {
-      fetchEndpoint.mockImplementationOnce(() => Promise.resolve(answerOf(false)));
+      answerOnce(answerOf(false));
       const edit = beginEdit(TITLE, "Shown");
       edit.change("First");
       await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
@@ -1134,7 +1088,7 @@ describe("the transport of an edit", () => {
     it.each(["locked", "no-drafts", "not-editable", "signed-out", "failed"])(
       "tells why the endpoint refused an edit: %s",
       async (reason) => {
-        fetchEndpoint.mockImplementationOnce(() => Promise.resolve(refusalOf(reason)));
+        answerOnce(refusalOf(reason));
 
         save(TITLE, "Shown", "Hello");
         await settle();
@@ -1147,9 +1101,8 @@ describe("the transport of an edit", () => {
     it.each([
       ["a reason it does not know", () => Promise.resolve(refusalOf("on-fire"))],
       ["no reason", () => Promise.resolve(answerOf(false))],
-      ["no answer", () => Promise.reject(new Error("offline"))],
     ])("says no more than that the edit is not saved for %s", async (_name, answer) => {
-      fetchEndpoint.mockImplementationOnce(answer);
+      endpoints.replyOnce(answer);
 
       save(TITLE, "Shown", "Hello");
       await settle();
@@ -1166,7 +1119,7 @@ describe("the transport of an edit", () => {
         edit.cancel();
         await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
 
-        expect(fetchEndpoint).not.toHaveBeenCalled();
+        expect(endpoints.posted).toEqual([]);
         expect(statuses).toEqual(["unsaved", "saved"]);
       });
 
@@ -1191,7 +1144,7 @@ describe("the transport of an edit", () => {
         edit.cancel();
         await settle();
 
-        expect(fetchEndpoint).not.toHaveBeenCalled();
+        expect(endpoints.posted).toEqual([]);
         expect(statuses).toEqual(["unsaved", "saved"]);
         expect(edit.isUnsaved()).toBe(false);
       });
@@ -1210,22 +1163,22 @@ describe("the transport of an edit", () => {
     });
 
     it("sends every edit that failed again", async () => {
-      fetchEndpoint.mockImplementation(() => Promise.resolve(answerOf(false)));
+      answerAlways(answerOf(false));
       beginEdit(TITLE, "Shown").change("Title");
       beginEdit(LEAD, "Shown").change("Lead");
       await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
-      fetchEndpoint.mockClear();
-      fetchEndpoint.mockImplementation(() => Promise.resolve(answerOf(true)));
+      endpoints.posted.splice(0);
+      answerAlways(answerOf(true));
 
       transport.retry();
       await settle();
 
-      expect(fetchEndpoint).toHaveBeenCalledTimes(2);
+      expect(endpoints.posted).toHaveLength(2);
       expect(statuses.at(-1)).toBe("saved");
     });
 
     it("forgets a failure of a field once a newer edit of it saves", async () => {
-      fetchEndpoint.mockImplementationOnce(() => Promise.resolve(answerOf(false)));
+      answerOnce(answerOf(false));
       const edit = beginEdit(TITLE, "Shown");
       edit.change("First");
       await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
@@ -1243,7 +1196,7 @@ describe("the transport of an edit", () => {
       transport.retry();
       await settle();
 
-      expect(fetchEndpoint).toHaveBeenCalledTimes(1);
+      expect(endpoints.posted).toHaveLength(1);
     });
 
     it("holds a rich text state unsaved for as long as it takes, and saves it when the edit ends", async () => {
@@ -1251,14 +1204,14 @@ describe("the transport of an edit", () => {
       edit.hold(CHANGED_STATE);
       await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS * 10);
 
-      expect(fetchEndpoint).not.toHaveBeenCalled();
+      expect(endpoints.posted).toEqual([]);
       expect(statuses).toEqual(["unsaved"]);
       expect(edit.isUnsaved()).toBe(true);
 
       edit.end();
       await settle();
 
-      expect(fetchEndpoint).toHaveBeenCalledTimes(1);
+      expect(endpoints.posted).toHaveLength(1);
       expect(statuses.at(-1)).toBe("saved");
       expect(edit.isUnsaved()).toBe(false);
     });
@@ -1282,11 +1235,11 @@ describe("the transport of an edit", () => {
       expect(sentBodies()).toEqual([{ ...IMAGE, value: "9" }]);
 
       await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
-      expect(fetchEndpoint).toHaveBeenCalledTimes(2);
+      expect(endpoints.posted).toHaveLength(2);
     });
 
     it("shows a picked image at once, puts the shown one back when its save fails, and shows it again when Retry saves it", async () => {
-      fetchEndpoint.mockImplementationOnce(() => Promise.resolve(answerOf(false)));
+      answerOnce(answerOf(false));
       const image = pageImage("3");
 
       transport.beginImageEdit(IMAGE, image).use(LIGHTHOUSE);
@@ -1307,8 +1260,92 @@ describe("the transport of an edit", () => {
       transport.dispose();
       await settle();
 
-      expect(fetchEndpoint).toHaveBeenCalledTimes(1);
+      expect(endpoints.posted).toHaveLength(1);
       expect(statuses).toEqual(["unsaved"]);
+    });
+  });
+
+  describe("of a page on its own, through the fetch of the page", () => {
+    let fetchEndpoint: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      fetchEndpoint = vi.fn(() => Promise.resolve(savedResponse()));
+      vi.stubGlobal("fetch", fetchEndpoint);
+      start({ throughFetch: true });
+    });
+
+    it("posts the value to the endpoint with the session of the editor", async () => {
+      beginEdit({ ...TITLE, locale: "en" }, "Shown").change("Hello");
+
+      await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
+
+      expect(fetchEndpoint).toHaveBeenCalledWith(`${PAYLOAD_API}/visual-editing/field-edit`, {
+        body: JSON.stringify({ ...TITLE, locale: "en", base: "Shown", value: "Hello" }),
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        keepalive: true,
+        method: "POST",
+      });
+      expect(statuses).toEqual(["unsaved", "saving", "saved"]);
+    });
+
+    it("posts an edited rich text state to the same endpoint and says when it is saved", async () => {
+      const edit = beginRichTextEdit(BODY, STATE);
+      edit.change(CHANGED_STATE);
+      expect(edit.isUnsaved()).toBe(true);
+      expect(edit.goesToTheAdmin()).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
+
+      const [url, init] = fetchEndpoint.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe(`${PAYLOAD_API}/visual-editing/field-edit`);
+      expect(JSON.parse(init.body as string)).toEqual({
+        ...BODY,
+        base: STATE,
+        state: CHANGED_STATE,
+      });
+      expect(init.keepalive).toBe(true);
+      expect(onEdited).toHaveBeenCalledTimes(1);
+      expect(edit.isUnsaved()).toBe(false);
+    });
+
+    it("does not ask the browser to keep a request alive that is too long for it", async () => {
+      const long = editorState(paragraph(textNode("a".repeat(KEEPALIVE_BODY_LIMIT))));
+
+      saveRichText(BODY, STATE, long);
+      await settle();
+
+      const [, init] = fetchEndpoint.mock.calls[0] as [string, RequestInit];
+      expect(init.keepalive).toBe(false);
+    });
+
+    it("measures the body in bytes, as the browser does, before it asks to keep a request alive", async () => {
+      const cyrillic = editorState(paragraph(textNode("я".repeat(KEEPALIVE_BODY_LIMIT / 2))));
+
+      saveRichText(BODY, STATE, cyrillic);
+      await settle();
+
+      const [, init] = fetchEndpoint.mock.calls[0] as [string, RequestInit];
+      expect(init.keepalive).toBe(false);
+    });
+
+    it("says the value is not saved when the endpoint cannot be reached", async () => {
+      fetchEndpoint.mockImplementationOnce(() => Promise.reject(new Error("offline")));
+      beginEdit(TITLE, "Shown").change("Hello");
+
+      await vi.advanceTimersByTimeAsync(EDIT_SAVE_PAUSE_MS);
+
+      expect(statuses).toEqual(["unsaved", "saving", "failed"]);
+    });
+
+    it("says no more than that the edit is not saved for no answer", async () => {
+      fetchEndpoint.mockImplementationOnce(() => Promise.reject(new Error("offline")));
+
+      save(TITLE, "Shown", "Hello");
+      await settle();
+
+      expect(statuses.at(-1)).toBe("failed");
+      expect(refusals.at(-1)).toBe("failed");
     });
   });
 
@@ -1342,22 +1379,7 @@ describe("the transport of an edit", () => {
       postToAdmin.mockClear();
       stubAdminWindow({ postMessage: postToAdmin });
       forms = createAdminForms(window, () => ctx.adminOrigin);
-      channel = createAdminEditChannel(window, () => ctx.adminOrigin);
-      routes = createEditRoutes({
-        adminForms: forms,
-        endpoints: endpointsOf(channel, () => ctx.payloadApi, window),
-        holdsAnyForm: () => false,
-        win: window,
-      });
-      transport = createEditTransport(
-        () => ctx,
-        (status, refusal) => {
-          statuses.push(status);
-          refusals.push(refusal);
-        },
-        routes,
-        channel
-      );
+      start({ adminForms: forms });
       postFromAdmin({
         open: [TITLE],
         takesEdits: { ...TITLE, locale: undefined },
@@ -1379,7 +1401,7 @@ describe("the transport of an edit", () => {
         body: { ...HEADER_LABEL, base: "Docs", value: "Guides" },
         path: VE_FIELD_EDIT_PATH,
       });
-      expect(fetchEndpoint).not.toHaveBeenCalled();
+      expect(endpoints.posted).toEqual([]);
 
       answerTheRequest(0, { saved: true });
       await settle();

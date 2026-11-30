@@ -3,11 +3,11 @@ import type {
   VeEditorState,
   VeRichTextStateRequestMessage,
 } from "../../shared/protocol.js";
-import type { EndpointCaller } from "../../shared/endpointCaller.js";
 import type { VeRichTextFormats } from "../../shared/richText/formats.js";
 import type { FieldTracker } from "../overlay/fieldTracker.js";
 import type { AdminEditChannel, DocumentNews } from "./adminEditChannel.js";
 import type { Point, TextPosition } from "./caret.js";
+import type { AdminOfThePage, EditSender } from "./editRoutes.js";
 import type { FieldEdit } from "./editTransport.js";
 import type { PageFields } from "./pageFields.js";
 import type { EditSession, RichTextEditor, RichTextEditorLoader } from "./richTextEditor.js";
@@ -53,8 +53,7 @@ export type RichTextEditingDeps = {
   pageFields: PageFields;
   channel: AdminEditChannel;
   beginEdit(field: VeEditedField, startedFrom: VeEditorState): FieldEdit<VeEditorState>;
-  formOf(field: VeEditedField): Window | null;
-  endpointOf(field: VeEditedField): EndpointCaller;
+  senderOf(field: VeEditedField): EditSender;
   endOtherEdits(): void;
 };
 
@@ -142,10 +141,9 @@ export function createRichTextEditing({
   beginEdit,
   channel,
   endOtherEdits,
-  endpointOf,
-  formOf,
   getCtx,
   pageFields,
+  senderOf,
   tracker,
 }: RichTextEditingDeps): RichTextEditing {
   const richTextLeaves = new Set<Text>();
@@ -220,7 +218,8 @@ export function createRichTextEditing({
     const address = editedFieldAddressOf(field);
     const at = heldAt.get(address);
     const isFresh =
-      formOf(field) !== null || (at !== undefined && Date.now() - at < RICH_TEXT_STATE_FRESH_MS);
+      senderOf(field).form() !== null ||
+      (at !== undefined && Date.now() - at < RICH_TEXT_STATE_FRESH_MS);
     return isFresh ? (held.get(address) ?? null) : null;
   };
 
@@ -410,28 +409,28 @@ export function createRichTextEditing({
     beginWaitingEdit();
   };
 
-  const askAdmin = (adminWindow: Window, field: VeEditedField) => {
+  const askAdmin = (admin: AdminOfThePage, field: VeEditedField) => {
     const request: VeRichTextStateRequestMessage = {
       ...field,
       type: VE_RICH_TEXT_STATE_REQUEST_TYPE,
     };
-    channel.richTextStates.ask(adminWindow, request, {
+    admin.askForTheState(request, {
       answered: (answer) => hold(field, { ...answer, field }),
       refused: () => hold(field, null),
     });
   };
 
   const askEndpoint = async (field: VeEditedField) => {
-    const reply = await endpointOf(field).post(VE_RICH_TEXT_VALUE_PATH, field);
+    const reply = await senderOf(field).endpoint().caller.post(VE_RICH_TEXT_VALUE_PATH, field);
     const { answer, refusal } = answerOfReply(reply);
     hold(field, refusal === null ? heldOf(field, answer) : null);
   };
 
   const ask = (field: VeEditedField) => {
     loadEditor();
-    const adminWindow = formOf(field);
-    if (adminWindow) {
-      askAdmin(adminWindow, field);
+    const form = senderOf(field).form();
+    if (form) {
+      askAdmin(form, field);
       return;
     }
     askedOfEndpointAt.set(editedFieldAddressOf(field), Date.now());

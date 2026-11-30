@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { AdminFormRoute, AdminForms } from "../../src/client/inlineEditing/adminForms";
-import type { VeDocument } from "../../src/shared/protocol";
+import type { EditRoutes, EditRoutesDeps } from "../../src/client/inlineEditing/editRoutes";
+import type { VeDocument, VeEditedField } from "../../src/shared/protocol";
+import type { EndpointsInMemory } from "../support/endpoints";
 
 import { createEditRoutes } from "../../src/client/inlineEditing/editRoutes";
 
@@ -25,8 +27,18 @@ const pageOfItsOwn = () => pageOpenedBy(null);
 
 const framedPage = (admin: Window): PageWindow => ({ opener: null, parent: admin });
 
+const windowsOf = (routes: EditRoutes, endpoints: EndpointsInMemory) => ({
+  ...routes,
+  drawerOf: (field: VeEditedField) => endpoints.windowOf(routes.senderOf(field).drawer()),
+  formOf: (field: VeEditedField) => endpoints.windowOf(routes.senderOf(field).form()),
+  proxyOf: (field: VeEditedField) => endpoints.windowOf(routes.senderOf(field).endpoint().admin),
+});
+
+const routesWith = (deps: Omit<EditRoutesDeps, "endpoints">, endpoints = endpointsInMemory()) =>
+  windowsOf(createEditRoutes({ ...deps, endpoints }), endpoints);
+
 const routesOf = (page: PageWindow, holdsAnyForm = () => false, endpoints = endpointsInMemory()) =>
-  createEditRoutes({ endpoints, holdsAnyForm, win: page as unknown as Window });
+  routesWith({ holdsAnyForm, win: page as unknown as Window }, endpoints);
 
 const isTitle = (field: { key: string }) => field.key === TITLE.key;
 
@@ -179,12 +191,7 @@ describe("the routes of the edits of a page", () => {
     } as const;
 
     const routesTold = (page: PageWindow, forms: AdminForms) =>
-      createEditRoutes({
-        adminForms: forms,
-        endpoints: endpointsInMemory(),
-        holdsAnyForm: () => false,
-        win: page as unknown as Window,
-      });
+      routesWith({ adminForms: forms, holdsAnyForm: () => false, win: page as unknown as Window });
 
     it("sends an edit of the document of the form to the form and calls the endpoint for no other", () => {
       const admin = adminWindow();
@@ -267,9 +274,9 @@ describe("the routes of the edits of a page", () => {
       const endpoints = endpointsInMemory();
       const routes = routesOf(pageOfItsOwn(), () => false, endpoints);
 
-      await routes.endpointOf(TITLE).post("edit", TITLE);
+      await routes.senderOf(TITLE).endpoint().caller.post("edit", TITLE);
 
-      expect(routes.mediaApiOf(TITLE)).toBe(endpoints.mediaApiOfThePage);
+      expect(routes.senderOf(TITLE).mediaApi()).toBe(endpoints.mediaApiOfThePage);
       expect(endpoints.posted).toEqual([{ body: TITLE, path: "edit", through: "page" }]);
     });
 
@@ -283,11 +290,11 @@ describe("the routes of the edits of a page", () => {
         win: framedPage(admin) as unknown as Window,
       });
 
-      await routes.endpointOf(HEADER).post("edit", HEADER);
+      await routes.senderOf(HEADER).endpoint().caller.post("edit", HEADER);
 
       expect(endpoints.posted).toEqual([{ body: HEADER, path: "edit", through: "admin 1" }]);
-      expect(routes.mediaApiOf(HEADER)).toBe(endpoints.mediaApiThroughTheAdmin(admin));
-      expect(routes.mediaApiOf(TITLE)).toBe(endpoints.mediaApiOfTheForm(admin));
+      expect(routes.senderOf(HEADER).mediaApi()).toBe(endpoints.adminAt(admin).endpointMediaApi);
+      expect(routes.senderOf(TITLE).mediaApi()).toBe(endpoints.adminAt(admin).formMediaApi);
     });
   });
 
@@ -321,7 +328,7 @@ describe("the routes of the edits of a page", () => {
       });
 
       expect(untold.endpointOfDocuments(true)).toBeNull();
-      expect(told.endpointOfDocuments(false)).toBe(endpoints.throughTheAdmin(admin));
+      expect(told.endpointOfDocuments(false)).toBe(endpoints.adminAt(admin).endpoint);
     });
   });
 });

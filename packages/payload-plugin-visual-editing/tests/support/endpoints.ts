@@ -1,15 +1,28 @@
 import type { EndpointCaller, EndpointReply } from "../../src/shared/endpointCaller";
-import type { Endpoints } from "../../src/client/inlineEditing/editRoutes";
+import type { AdminOfThePage, Endpoints } from "../../src/client/inlineEditing/editRoutes";
 import type { MediaApi } from "../../src/shared/mediaApi";
 
 export type Posted = { through: string; path: string; body: unknown };
 
-export type EndpointsInMemory = Endpoints & { posted: Posted[] };
+export type Told = { through: string; message: unknown };
 
-const SAVED: EndpointReply = { answer: { saved: true }, ok: true };
+export type Reply = (posted: Posted) => Promise<EndpointReply>;
 
-export const endpointsInMemory = (): EndpointsInMemory => {
+export type EndpointsInMemory = Endpoints & {
+  posted: Posted[];
+  told: Told[];
+  replyOnce(reply: Reply): void;
+  replyAlways(reply: Reply): void;
+  windowOf(admin: AdminOfThePage | null): Window | null;
+};
+
+export const SAVED: EndpointReply = { answer: { saved: true }, ok: true };
+
+export const endpointsInMemory = (adminAtOf?: (adminWindow: Window) => AdminOfThePage) => {
   const posted: Posted[] = [];
+  const told: Told[] = [];
+  const replies: Reply[] = [];
+  let lastingReply: Reply = () => Promise.resolve(SAVED);
   const callers = new Map<string, EndpointCaller>();
   const mediaApis = new Map<string, MediaApi>();
   const callerThrough = (through: string): EndpointCaller => {
@@ -17,8 +30,9 @@ export const endpointsInMemory = (): EndpointsInMemory => {
     if (known) return known;
     const caller: EndpointCaller = {
       post: (path, body) => {
-        posted.push({ body, path, through });
-        return Promise.resolve(SAVED);
+        const call = { body, path, through };
+        posted.push(call);
+        return (replies.shift() ?? lastingReply)(call);
       },
     };
     callers.set(through, caller);
@@ -35,18 +49,44 @@ export const endpointsInMemory = (): EndpointsInMemory => {
     mediaApis.set(through, mediaApi);
     return mediaApi;
   };
-  const admins = new Map<Window, string>();
-  const nameOf = (adminWindow: Window): string => {
-    const name = admins.get(adminWindow) ?? `admin ${admins.size + 1}`;
-    admins.set(adminWindow, name);
-    return name;
+  const adminInMemory = (name: string): AdminOfThePage => ({
+    askForTheState: (request) => {
+      told.push({ message: request, through: `form of ${name}` });
+    },
+    endpoint: callerThrough(name),
+    endpointMediaApi: mediaApiThrough(name),
+    formMediaApi: mediaApiThrough(`form of ${name}`),
+    pickMedia: (request) => {
+      told.push({ message: request, through: `form of ${name}` });
+      return true;
+    },
+    tell: (message) => {
+      told.push({ message, through: name });
+    },
+  });
+  const admins = new Map<Window, AdminOfThePage>();
+  const adminAt = (adminWindow: Window): AdminOfThePage => {
+    const known = admins.get(adminWindow);
+    if (known) return known;
+    const admin = adminAtOf?.(adminWindow) ?? adminInMemory(`admin ${admins.size + 1}`);
+    admins.set(adminWindow, admin);
+    return admin;
   };
-  return {
-    mediaApiOfTheForm: (adminWindow) => mediaApiThrough(`form of ${nameOf(adminWindow)}`),
+  const windowOf = (admin: AdminOfThePage | null): Window | null =>
+    [...admins].find(([, known]) => known === admin)?.[0] ?? null;
+  const endpoints: EndpointsInMemory = {
+    adminAt,
     mediaApiOfThePage: mediaApiThrough("page"),
-    mediaApiThroughTheAdmin: (adminWindow) => mediaApiThrough(nameOf(adminWindow)),
     ofThePage: callerThrough("page"),
     posted,
-    throughTheAdmin: (adminWindow) => callerThrough(nameOf(adminWindow)),
+    replyAlways(reply) {
+      lastingReply = reply;
+    },
+    replyOnce(reply) {
+      replies.push(reply);
+    },
+    told,
+    windowOf,
   };
+  return endpoints;
 };

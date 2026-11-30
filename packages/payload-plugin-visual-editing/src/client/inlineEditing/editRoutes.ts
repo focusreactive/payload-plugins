@@ -1,7 +1,17 @@
 import type { EndpointCaller } from "../../shared/endpointCaller.js";
 import type { MediaApi } from "../../shared/mediaApi.js";
-import type { VeEditedField } from "../../shared/protocol.js";
-import type { AdminEditChannel } from "./adminEditChannel.js";
+import type {
+  VeEditedField,
+  VePickedMedia,
+  VePickMediaMessage,
+  VeRichTextStateRequestMessage,
+} from "../../shared/protocol.js";
+import type {
+  AdminAnswers,
+  AdminEditChannel,
+  AnsweredRichText,
+  VeToldOfAnEdit,
+} from "./adminEditChannel.js";
 import type { AdminFormRoute, AdminForms } from "./adminForms.js";
 
 import { directEndpointCaller } from "../../shared/endpointCaller.js";
@@ -10,12 +20,22 @@ import { editedFieldAddressOf } from "../../shared/veDocument.js";
 
 import { findAdminWindow, isFramedByAdmin } from "../adminWindow.js";
 
+export interface AdminOfThePage {
+  readonly endpoint: EndpointCaller;
+  readonly endpointMediaApi: MediaApi;
+  readonly formMediaApi: MediaApi;
+  tell(message: VeToldOfAnEdit): void;
+  pickMedia(request: VePickMediaMessage, answers: AdminAnswers<VePickedMedia>): boolean;
+  askForTheState(
+    request: VeRichTextStateRequestMessage,
+    answers: AdminAnswers<AnsweredRichText>
+  ): void;
+}
+
 export interface Endpoints {
   readonly ofThePage: EndpointCaller;
   readonly mediaApiOfThePage: MediaApi;
-  throughTheAdmin(adminWindow: Window): EndpointCaller;
-  mediaApiThroughTheAdmin(adminWindow: Window): MediaApi;
-  mediaApiOfTheForm(adminWindow: Window): MediaApi;
+  adminAt(adminWindow: Window): AdminOfThePage;
 }
 
 export const endpointsOf = (
@@ -23,11 +43,20 @@ export const endpointsOf = (
   payloadApi: () => string,
   win: Window
 ): Endpoints => ({
-  mediaApiOfTheForm: channel.mediaApiOf,
+  adminAt: (adminWindow) => ({
+    askForTheState: (request, answers) => channel.richTextStates.ask(adminWindow, request, answers),
+    endpoint: channel.endpointOf(adminWindow),
+    endpointMediaApi: channel.endpointMediaApiOf(adminWindow),
+    formMediaApi: channel.mediaApiOf(adminWindow),
+    pickMedia(request, answers) {
+      if (channel.mediaPicks.isAsked(request, adminWindow)) return false;
+      channel.mediaPicks.ask(adminWindow, request, answers);
+      return true;
+    },
+    tell: (message) => channel.tell(adminWindow, message),
+  }),
   mediaApiOfThePage: payloadMediaApi(payloadApi, win),
-  mediaApiThroughTheAdmin: channel.endpointMediaApiOf,
   ofThePage: directEndpointCaller(payloadApi, win),
-  throughTheAdmin: channel.endpointOf,
 });
 
 export const isRoutedToTheForm = (route: AdminFormRoute): boolean =>
@@ -42,15 +71,20 @@ export type EditRoutesDeps = {
 
 export type IsFinished = (field: VeEditedField) => boolean;
 
+export type EndpointOfAnEdit = { caller: EndpointCaller; admin: AdminOfThePage | null };
+
+export interface EditSender {
+  form(): AdminOfThePage | null;
+  drawer(): AdminOfThePage | null;
+  endpoint(): EndpointOfAnEdit;
+  mediaApi(): MediaApi;
+}
+
 export interface EditRoutes {
   currentAdmin(): Window | null;
   pin(field: VeEditedField): void;
   releaseFinished(isFinished: IsFinished): void;
-  formOf(field: VeEditedField): Window | null;
-  proxyOf(field: VeEditedField): Window | null;
-  drawerOf(field: VeEditedField): Window | null;
-  endpointOf(field: VeEditedField): EndpointCaller;
-  mediaApiOf(field: VeEditedField): MediaApi;
+  senderOf(field: VeEditedField): EditSender;
   endpointOfDocuments(hasTheAdminHadItsTurn: boolean): EndpointCaller | null;
 }
 
@@ -93,42 +127,44 @@ export function createEditRoutes({
     };
   };
 
-  const formOf = (field: VeEditedField): Window | null => routeOf(field).form;
+  const adminOrNone = (adminWindow: Window | null): AdminOfThePage | null =>
+    adminWindow ? endpoints.adminAt(adminWindow) : null;
 
-  const proxyOf = (field: VeEditedField): Window | null => routeOf(field).proxy;
+  const senderOf = (field: VeEditedField): EditSender => {
+    const form = () => adminOrNone(routeOf(field).form);
+    return {
+      drawer: () => (isFramedByAdmin(win) ? form() : null),
+      endpoint() {
+        const admin = adminOrNone(routeOf(field).proxy);
+        return { admin, caller: admin ? admin.endpoint : endpoints.ofThePage };
+      },
+      form,
+      mediaApi() {
+        const { form: formWindow, proxy } = routeOf(field);
+        if (formWindow) return endpoints.adminAt(formWindow).formMediaApi;
+        return proxy ? endpoints.adminAt(proxy).endpointMediaApi : endpoints.mediaApiOfThePage;
+      },
+    };
+  };
 
   return {
     currentAdmin,
-    drawerOf(field) {
-      return isFramedByAdmin(win) ? formOf(field) : null;
-    },
-    endpointOf(field) {
-      const proxy = proxyOf(field);
-      return proxy ? endpoints.throughTheAdmin(proxy) : endpoints.ofThePage;
-    },
     endpointOfDocuments(hasTheAdminHadItsTurn) {
       const adminWindow = currentAdmin();
       if (adminWindow) {
-        return adminForms?.isKnown() ? endpoints.throughTheAdmin(adminWindow) : null;
+        return adminForms?.isKnown() ? endpoints.adminAt(adminWindow).endpoint : null;
       }
       const mayStillBeTold = findAdminWindow(win) !== null && !hasTheAdminHadItsTurn;
       return mayStillBeTold ? null : endpoints.ofThePage;
     },
-    formOf,
-    mediaApiOf(field) {
-      const form = formOf(field);
-      if (form) return endpoints.mediaApiOfTheForm(form);
-      const proxy = proxyOf(field);
-      return proxy ? endpoints.mediaApiThroughTheAdmin(proxy) : endpoints.mediaApiOfThePage;
-    },
     pin(field) {
       pinnedRoutes.set(editedFieldAddressOf(field), { ...newRouteOf(field), field });
     },
-    proxyOf,
     releaseFinished(isFinished) {
       for (const [address, pinned] of pinnedRoutes) {
         if (isFinished(pinned.field)) pinnedRoutes.delete(address);
       }
     },
+    senderOf,
   };
 }

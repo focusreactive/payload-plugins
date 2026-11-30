@@ -163,17 +163,16 @@ export function createInlineEditing(
     beginEdit: transport.beginEdit,
     channel,
     endOtherEdits: () => textEditing.commit(),
-    endpointOf: routes.endpointOf,
-    formOf: routes.formOf,
     getCtx,
     pageFields,
+    senderOf: routes.senderOf,
     tracker,
   });
   const imageReplacement = createImageReplacement({
     beginImageEdit: transport.beginImageEdit,
     getCtx,
     isInsideRichText: richTextEditing.isInsideRichText,
-    mediaApiOf: routes.mediaApiOf,
+    mediaApiOf: (field) => routes.senderOf(field).mediaApi(),
     pageFields,
     tracker,
   });

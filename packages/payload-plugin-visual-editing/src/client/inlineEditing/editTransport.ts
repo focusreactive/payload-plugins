@@ -15,7 +15,7 @@ import type {
 } from "../../shared/protocol.js";
 import type { EndpointCaller } from "../../shared/endpointCaller.js";
 import type { AdminEditChannel, DocumentNews } from "./adminEditChannel.js";
-import type { EditRoutes } from "./editRoutes.js";
+import type { AdminOfThePage, EditRoutes } from "./editRoutes.js";
 
 import { answerOfReply } from "../../shared/endpointCaller.js";
 import { CHANGED_ELSEWHERE, isRichTextEdit, SAVE_FAILED } from "../../shared/fieldEdit.js";
@@ -214,7 +214,7 @@ export function createEditTransport(
   routes: EditRoutes,
   channel: AdminEditChannel
 ): EditTransport {
-  const { formOf } = routes;
+  const { senderOf } = routes;
   const records = new Map<string, FieldRecord>();
   const savedWhenEditsEnd = new Set<string>();
   let changes = 0;
@@ -301,13 +301,13 @@ export function createEditTransport(
       : rebased;
   };
 
-  const tellTheAdminItWasWritten = (proxy: Window, edit: VeEdit) => {
+  const tellTheAdminItWasWritten = (admin: AdminOfThePage, edit: VeEdit) => {
     const written: VeDocumentWrittenMessage = {
       ...veDocumentOf(edit),
       ...(edit.locale !== undefined && { locale: edit.locale }),
       type: VE_DOCUMENT_WRITTEN_TYPE,
     };
-    channel.tell(proxy, written);
+    admin.tell(written);
   };
 
   const post = async (edit: VeEdit): Promise<PostedAnswer> => {
@@ -320,8 +320,8 @@ export function createEditTransport(
     const continued = continuesSaved(edit, saved) ? saved : null;
     const posted = startingValuesOf(edit, continued);
     record.latestPosted = edit;
-    const proxy = routes.proxyOf(edit);
-    const { autosaves, refusal, stored } = await postToEndpoint(routes.endpointOf(edit), posted);
+    const { admin, caller } = senderOf(edit).endpoint();
+    const { autosaves, refusal, stored } = await postToEndpoint(caller, posted);
     if (!autosaves) savedWhenEditsEnd.add(documentAddressOf(edit));
     const isLatest = record.latestPosted === edit;
     if (isLatest) record.latestPosted = null;
@@ -330,9 +330,9 @@ export function createEditTransport(
       record.heldByTheForm = null;
       record.postedToTheForm = null;
       rememberSaved(edit, stored);
-      if (proxy) tellTheAdminItWasWritten(proxy, edit);
+      if (admin) tellTheAdminItWasWritten(admin, edit);
     }
-    return { isLatest, isReported: proxy !== null, refusal };
+    return { isLatest, isReported: admin !== null, refusal };
   };
 
   const saveThroughEndpoint = async (edit: VeEdit) => {
@@ -360,11 +360,11 @@ export function createEditTransport(
     await saveThroughEndpoint(edit);
   };
 
-  const deliver = (edit: VeEdit) => {
-    const adminWindow = formOf(edit);
-    if (!adminWindow) {
+  const deliver = (edit: VeEdit): boolean => {
+    const form = senderOf(edit).form();
+    if (!form) {
       saves = saveAfter(saves, edit);
-      return;
+      return false;
     }
     const record = recordOf(edit);
     record.storedByTheEndpoint = null;
@@ -372,7 +372,8 @@ export function createEditTransport(
     record.failure = null;
     record.postedToTheForm = edit;
     record.heldByTheForm = edit;
-    channel.tell(adminWindow, messageOf(edit));
+    form.tell(messageOf(edit));
+    return true;
   };
 
   const stopWaiting = (address: string): WaitingEdit | null => {
@@ -390,10 +391,10 @@ export function createEditTransport(
   };
 
   const pauseBeforeSending = (edit: VeEdit): number =>
-    formOf(edit) ? EDIT_SEND_PAUSE_MS : EDIT_SAVE_PAUSE_MS;
+    senderOf(edit).form() ? EDIT_SEND_PAUSE_MS : EDIT_SAVE_PAUSE_MS;
 
   const isSavedWhenTheEditEnds = (edit: VeEdit): boolean =>
-    !formOf(edit) && savedWhenEditsEnd.has(documentAddressOf(edit));
+    !senderOf(edit).form() && savedWhenEditsEnd.has(documentAddressOf(edit));
 
   const isIdle = (): boolean => statusAfterASave() === "saved";
 
@@ -401,8 +402,7 @@ export function createEditTransport(
     const held = stopWaiting(address);
     if (!held) return;
     held.onDelivered?.();
-    deliver(held.edit);
-    if (formOf(held.edit)) report(statusAfterASave());
+    if (deliver(held.edit)) report(statusAfterASave());
   };
 
   const supersede = (address: string) => {
@@ -492,24 +492,22 @@ export function createEditTransport(
   };
 
   const tellTheAdminTheEditEnded = (field: VeEditedField) => {
-    const adminWindow = formOf(field);
     const message: VeRichTextEditEndedMessage = { ...field, type: VE_RICH_TEXT_EDIT_ENDED_TYPE };
-    if (adminWindow) channel.tell(adminWindow, message);
+    senderOf(field).form()?.tell(message);
   };
 
   const askAdmin = (
-    adminWindow: Window,
+    admin: AdminOfThePage,
     field: VeEditedField,
     image: ShownImage,
     chosen?: ChosenOnThePage
   ) => {
-    if (channel.mediaPicks.isAsked(field, adminWindow)) return;
     const request: VePickMediaMessage = {
       ...field,
       ...(chosen && { mediaId: chosen.media.id }),
       type: VE_PICK_MEDIA_TYPE,
     };
-    channel.mediaPicks.ask(adminWindow, request, {
+    const isNewlyAsked = admin.pickMedia(request, {
       answered(picked) {
         image.show(picked);
         holdInForm(field);
@@ -520,6 +518,7 @@ export function createEditTransport(
         image.openField();
       },
     });
+    if (!isNewlyAsked) return;
     setTimeout(releaseFinishedRoutes, MEDIA_PICK_TIME_LIMIT_MS);
     if (chosen) holdInForm(field);
   };
@@ -539,9 +538,9 @@ export function createEditTransport(
   };
 
   const useMedia = (field: VeEditedField, image: ShownImage, media: VeMediaOption) => {
-    const adminWindow = formOf(field);
+    const form = senderOf(field).form();
     const useAgain = () => useMedia(field, image, media);
-    if (adminWindow) askAdmin(adminWindow, field, image, { media, useAgain });
+    if (form) askAdmin(form, field, image, { media, useAgain });
     else saveMediaThroughEndpoint(field, image, media);
   };
 
@@ -556,7 +555,8 @@ export function createEditTransport(
       let wasChanged = false;
       let wasDelivered = false;
 
-      const goesToTheAdmin = () => formOf(field) !== null;
+      const sender = senderOf(field);
+      const goesToTheAdmin = () => sender.form() !== null;
 
       const change = (value: EditValue) => {
         wasChanged = true;
@@ -599,9 +599,9 @@ export function createEditTransport(
       const opened = open(field);
       return {
         pickInTheDrawer() {
-          const drawerWindow = routes.drawerOf(field);
-          if (!drawerWindow) return false;
-          askAdmin(drawerWindow, field, image);
+          const drawer = senderOf(field).drawer();
+          if (!drawer) return false;
+          askAdmin(drawer, field, image);
           close(opened);
           return true;
         },
