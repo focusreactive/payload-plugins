@@ -13,7 +13,7 @@ import {
 } from "../../src/client/overlay/constants";
 import { createEditTargets } from "../../src/client/overlay/editTargets";
 import { createFieldTracker } from "../../src/client/overlay/fieldTracker";
-import { holds } from "../../src/client/overlay/targetsAtPoint";
+import { holds } from "../../src/client/overlay/targetGeometry";
 import { DATA_VE_COLLECTION_ATTR, DATA_VE_PATH_ATTR } from "../../src/shared/protocol";
 
 import { markedText } from "../support/markedData";

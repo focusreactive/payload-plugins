@@ -18,8 +18,9 @@ import {
   OWNER_STYLES,
 } from "./constants.js";
 import type { VeDocument } from "../../shared/protocol.js";
-import { measureCovers } from "./covers.js";
-import { boxOfTarget, placeFrame } from "./frameLayer.js";
+import { placeFrame } from "./frameLayer.js";
+import type { Measure } from "./targetGeometry.js";
+import { liveMeasure, measureTargets } from "./targetGeometry.js";
 import { rectInZoomOf, zoomOf } from "./zoom.js";
 
 type EditBadgeConfig = {
@@ -113,57 +114,18 @@ const RADIUS_BY_SIDE: Record<BadgeSide, string> = {
   inside: "0 0 0 4px",
 };
 
-const coversOutside = (target: HTMLElement): Box[] =>
-  [...measureCovers()]
-    .filter(([cover]) => !cover.contains(target) && !target.contains(cover))
-    .map(([, rect]) => rect);
-
 const insetInView = (start: number, size: number, actionSize: number, firstShown = 0): number => {
   const hiddenBeforeTheView = Math.max(0, firstShown - start);
   const lastInset = size - actionSize - ACTION_INSET_PX;
   return Math.max(ACTION_INSET_PX, Math.min(hiddenBeforeTheView + ACTION_INSET_PX, lastInset));
 };
 
-const PINNED_POSITIONS: ReadonlySet<string> = new Set(["fixed", "sticky"]);
-
-const PROBE_INSET_PX = 12;
-
-const MAX_PROBES = 4;
-
-const isOfTheOverlay = (element: Element): boolean =>
-  element.closest(`[${DATA_VE_LAYER_ATTR}]`) !== null;
-
-const pinnedAncestorOf = (element: Element): Element | null => {
-  const view = element.ownerDocument.defaultView;
-  if (!view) return null;
-  for (let at: Element | null = element; at; at = at.parentElement) {
-    if (PINNED_POSITIONS.has(view.getComputedStyle(at).position)) return at;
-  }
-  return null;
-};
-
-const pinnedCoversOver = (target: HTMLElement, rect: DOMRect): Box[] => {
-  const doc = target.ownerDocument;
-  if (typeof doc.elementsFromPoint !== "function") return [];
-  const covers: Box[] = [];
-  for (const x of [rect.left + PROBE_INSET_PX, rect.right - PROBE_INSET_PX]) {
-    let y = Math.max(rect.top, 0) + PROBE_INSET_PX;
-    for (let probe = 0; probe < MAX_PROBES && y < rect.bottom; probe += 1) {
-      const topmost = doc.elementsFromPoint(x, y).find((element) => !isOfTheOverlay(element));
-      if (!topmost || target.contains(topmost) || topmost.contains(target)) break;
-      const pinned = pinnedAncestorOf(topmost);
-      if (!pinned || pinned.contains(target)) break;
-      const box = pinned.getBoundingClientRect();
-      covers.push(box);
-      y = box.bottom + PROBE_INSET_PX;
-    }
-  }
-  return covers;
-};
-
 const widthOfTheViewport = (): number => document.documentElement.clientWidth || window.innerWidth;
 
-export function createEditBadge(ownerOf: OwnerOf = noOwner): EditBadge {
+export function createEditBadge(
+  ownerOf: OwnerOf = noOwner,
+  measure: Measure = liveMeasure
+): EditBadge {
   const layer = document.createElement("div");
   layer.setAttribute(DATA_VE_LAYER_ATTR, "badge");
   Object.assign(layer.style, {
@@ -244,16 +206,16 @@ export function createEditBadge(ownerOf: OwnerOf = noOwner): EditBadge {
   };
 
   const reposition = (target: HTMLElement) => {
-    placeFrame(anchor, target, FRAME_ACTIVE_WIDTH);
-    const rect = boxOfTarget(target);
-    const covers = [...coversOutside(target), ...pinnedCoversOver(target, rect)];
+    const geometry = measureTargets(null, measure);
+    placeFrame(anchor, target, FRAME_ACTIVE_WIDTH, geometry);
+    const rect = geometry.boxOf(target);
+    const covers = geometry.coversOver(target);
     const shownRect = rectInZoomOf(anchor, rect);
     const zoomOfTheAnchor = zoomOf(anchor);
     keepActionInView(shownRect, visibleTopFor(rect, covers) / zoomOfTheAnchor);
     const hidden = rect.width === 0 && rect.height === 0;
     label.style.display = hidden ? "none" : "inline-flex";
     if (hidden) return;
-    // Placed in viewport pixels, as measured; a page with CSS zoom draws the layer zoomed too.
     const size = label.getBoundingClientRect();
     const { left, side, top } = placeBadge({
       badge: { height: size.height, width: size.width },

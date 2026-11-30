@@ -1,3 +1,4 @@
+import type { Measure, TargetGeometry } from "./targetGeometry.js";
 import type { ShownInAFrame } from "./targetSelector.js";
 
 import {
@@ -7,49 +8,17 @@ import {
   FRAME_IDLE_WIDTH,
   FRAME_RADIUS,
 } from "./constants.js";
-import { clipUnderCovers, measureCovers } from "./covers.js";
-import type { ClipOf } from "./targetArea.js";
-
-import { areaOf, clipsOncePerRedraw, hasArea, rectOf, visibleRectOf } from "./targetArea.js";
+import { clipUnderCovers } from "./covers.js";
+import { areaOf, hasArea, liveMeasure, measureTargets } from "./targetGeometry.js";
 import { rectInZoomOf } from "./zoom.js";
-
-const MAX_MEASURED_DESCENDANTS = 64;
-
-/**
- * The box a target takes on screen: the area it fills (`rectOf`). A wrapper around a `fill`
- * image (absolutely positioned inside a parent that gives it its size) has no height of its own,
- * so it is measured by what it holds: without that its frame and badge would never show, though
- * a click on the image still opens it.
- */
-export const boxOfTarget = (target: HTMLElement): DOMRect => {
-  const own = rectOf(target);
-  if (own.width > 0 && own.height > 0) return own;
-
-  let left = Infinity;
-  let top = Infinity;
-  let right = -Infinity;
-  let bottom = -Infinity;
-  const descendants = areaOf(target).querySelectorAll("*");
-  const count = Math.min(descendants.length, MAX_MEASURED_DESCENDANTS);
-  for (let index = 0; index < count; index += 1) {
-    const rect = (descendants[index] as Element).getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) continue;
-    left = Math.min(left, rect.left);
-    top = Math.min(top, rect.top);
-    right = Math.max(right, rect.right);
-    bottom = Math.max(bottom, rect.bottom);
-  }
-  if (left === Infinity) return own;
-  return new DOMRect(left, top, right - left, bottom - top);
-};
 
 export const placeFrame = (
   box: HTMLElement,
   target: HTMLElement,
   borderWidth: number,
-  covers: ReadonlyMap<Element, DOMRect> = measureCovers(),
-  rect: DOMRect = boxOfTarget(target)
+  geometry: TargetGeometry = measureTargets(null)
 ): void => {
+  const rect = geometry.boxOf(target);
   const hidden = rect.width === 0 && rect.height === 0;
   box.style.display = hidden ? "none" : "block";
   if (hidden) return;
@@ -58,11 +27,8 @@ export const placeFrame = (
   box.style.transform = `translate(${origin.x}px, ${origin.y}px)`;
   box.style.width = `${width + borderWidth * 2}px`;
   box.style.height = `${height + borderWidth * 2}px`;
-  clipUnderCovers(box, target, origin, covers);
+  clipUnderCovers(box, origin, geometry.coversOutside(target));
 };
-
-const hasAreaInView = (box: DOMRect, target: HTMLElement, root: Element, clipOf: ClipOf) =>
-  hasArea(visibleRectOf(box, target, root, clipOf));
 
 export interface FrameLayer {
   add(target: HTMLElement): void;
@@ -70,11 +36,11 @@ export interface FrameLayer {
   dispose(): void;
 }
 
-/**
- * The resting frames of "always" mode: one dashed rectangle per edit target, kept in place on
- * scroll, resize and layout changes. Frames never take pointer events.
- */
-export function createFrameLayer(root: Element, isShown: ShownInAFrame): FrameLayer {
+export function createFrameLayer(
+  root: Element,
+  isShown: ShownInAFrame,
+  measure: Measure = liveMeasure
+): FrameLayer {
   const layer = document.createElement("div");
   layer.setAttribute(DATA_VE_LAYER_ATTR, "frames");
   Object.assign(layer.style, {
@@ -91,25 +57,19 @@ export function createFrameLayer(root: Element, isShown: ShownInAFrame): FrameLa
   const frames = new Map<HTMLElement, HTMLElement>();
   let frameRequest = 0;
 
-  const place = (
-    frame: HTMLElement,
-    target: HTMLElement,
-    covers: ReadonlyMap<Element, DOMRect>,
-    clipOf: ClipOf
-  ) => {
-    const box = boxOfTarget(target);
-    if (isShown(target) && hasAreaInView(box, target, root, clipOf)) {
-      placeFrame(frame, target, FRAME_IDLE_WIDTH, covers, box);
+  const place = (frame: HTMLElement, target: HTMLElement, geometry: TargetGeometry) => {
+    const box = geometry.boxOf(target);
+    if (isShown(target) && hasArea(geometry.visibleAreaOf(box, target))) {
+      placeFrame(frame, target, FRAME_IDLE_WIDTH, geometry);
     } else frame.style.display = "none";
   };
 
   const repositionAll = () => {
     frameRequest = 0;
     isShown.forget();
-    const covers = measureCovers();
-    const clipOf = clipsOncePerRedraw();
+    const geometry = measureTargets(root, measure);
     for (const [target, frame] of frames) {
-      place(frame, target, covers, clipOf);
+      place(frame, target, geometry);
     }
   };
 
@@ -146,16 +106,16 @@ export function createFrameLayer(root: Element, isShown: ShownInAFrame): FrameLa
         pointerEvents: "none",
       } as Partial<CSSStyleDeclaration>);
       layer.append(frame);
-      place(frame, target, measureCovers(), clipsOncePerRedraw());
+      place(frame, target, measureTargets(root, measure));
       frames.set(target, frame);
-      resizes?.observe(areaOf(target));
+      resizes?.observe(areaOf(target, measure));
     },
     remove(target) {
       const frame = frames.get(target);
       if (!frame) return;
       frame.remove();
       frames.delete(target);
-      resizes?.unobserve(areaOf(target));
+      resizes?.unobserve(areaOf(target, measure));
     },
     dispose() {
       if (frameRequest !== 0) cancelAnimationFrame(frameRequest);

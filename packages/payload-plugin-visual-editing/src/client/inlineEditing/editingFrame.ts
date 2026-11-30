@@ -1,6 +1,6 @@
 import { FRAME_ACTIVE_BORDER, FRAME_ACTIVE_WIDTH, FRAME_RADIUS } from "../overlay/constants.js";
 import { placeFrame } from "../overlay/frameLayer.js";
-import { areaOf } from "../overlay/targetArea.js";
+import { areaOf } from "../overlay/targetGeometry.js";
 
 export const DATA_VE_EDITING_FRAME_ATTR = "data-ve-editing-frame";
 

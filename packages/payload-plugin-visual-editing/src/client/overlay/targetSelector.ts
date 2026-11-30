@@ -1,6 +1,6 @@
 import { comparableText } from "../../shared/shownValue.js";
 import { DATA_VE_TARGET_ATTR } from "./constants.js";
-import { targetWithArea } from "./targetArea.js";
+import { targetWithArea } from "./targetGeometry.js";
 
 function walkAncestors<T>(
   start: Element | null,

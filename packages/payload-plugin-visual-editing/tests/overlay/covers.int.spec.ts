@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { DATA_VE_COVER_ATTR } from "../../src/client/overlay/covers";
+import { DATA_VE_COVER_ATTR } from "../../src/client/overlay/targetGeometry";
 import { placeFrame } from "../../src/client/overlay/frameLayer";
 
 const rect = (left: number, top: number, width: number, height: number): DOMRect =>

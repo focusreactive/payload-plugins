@@ -1,12 +1,10 @@
 import type { ActionOf, EditBadge } from "./editBadge.js";
 import type { TargetRegistry } from "./targetRegistry.js";
 import type { IsShown } from "./targetSelector.js";
-import type { Point } from "./targetsAtPoint.js";
+import type { Measure, Point } from "./targetGeometry.js";
 
-import { boxOfTarget } from "./frameLayer.js";
-import { areaOf, isWithin } from "./targetArea.js";
+import { areaOf, holds, isWithin, liveMeasure, measureTargets, pointOf } from "./targetGeometry.js";
 import { findTargetAncestor } from "./targetSelector.js";
-import { holds, pointOf } from "./targetsAtPoint.js";
 
 export type PointedTarget = (target: HTMLElement, at: Point) => HTMLElement;
 
@@ -82,7 +80,8 @@ export function createHoverController(
   registry: TargetRegistry,
   actionOf: ActionOf,
   isShown: IsShown,
-  pointedTarget: PointedTarget
+  pointedTarget: PointedTarget,
+  measure: Measure = liveMeasure
 ): HoverController {
   const badgeElements: HTMLElement[] = [badge.labelElement, badge.actionElement];
   const isOfBadge = (element: Element): boolean =>
@@ -121,7 +120,7 @@ export function createHoverController(
     if (next) {
       const config = registry.get(next);
       if (config) badge.show(next, config, actionOf(next));
-      observedArea = areaOf(next);
+      observedArea = areaOf(next, measure);
       resizes?.observe(observedArea);
     }
     activeTarget = next;
@@ -139,7 +138,7 @@ export function createHoverController(
   const scheduleClear = (): void => switchAfterGrace(null);
 
   const badgeRectsOnTheWay = (target: HTMLElement, at: Point): DOMRect[] => {
-    const area = boxOfTarget(target);
+    const area = measureTargets(null, measure).boxOf(target);
     const isStillOverTheTarget = holds(area, at);
     return badgeElements
       .map((part) => part.getBoundingClientRect())
@@ -172,7 +171,7 @@ export function createHoverController(
   const onBadgeLeave = (event: MouseEvent) => {
     if (!activeTarget) return;
     const related = event.relatedTarget as Element | null;
-    if (related && areaOf(activeTarget).contains(related)) return;
+    if (related && areaOf(activeTarget, measure).contains(related)) return;
     if (related && isOfBadge(related)) return;
     const nextTarget = related ? findTargetAncestor(related, isShown) : null;
     if (nextTarget) setActive(pointedTarget(nextTarget, pointOf(event)));
@@ -211,7 +210,7 @@ export function createHoverController(
         const next = related ? findTargetAncestor(related, isShown) : null;
         request(next && pointedTarget(next, at), at);
       };
-      const area = areaOf(target);
+      const area = areaOf(target, measure);
       area.addEventListener("mouseenter", enter);
       area.addEventListener("mouseleave", leave);
       targetListeners.set(target, { area, enter, leave });

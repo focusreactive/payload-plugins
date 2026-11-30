@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { DATA_VE_COVER_ATTR } from "../../src/client/overlay/covers";
+import { DATA_VE_COVER_ATTR } from "../../src/client/overlay/targetGeometry";
 import { createEditBadge, placeBadge } from "../../src/client/overlay/editBadge";
-import { boxOfTarget } from "../../src/client/overlay/frameLayer";
 
 const box = (left: number, top: number, width: number, height: number) => ({
   bottom: top + height,
@@ -106,33 +105,6 @@ describe("placeBadge", () => {
     expect(
       placeBadge({ badge, covers: [], frameWidth: 2, target: box(0, 300, 1300, 50), viewport })
     ).toMatchObject({ left: 1140 });
-  });
-});
-
-describe("boxOfTarget", () => {
-  afterEach(() => {
-    document.body.innerHTML = "";
-  });
-
-  it("measures a wrapper without height of its own by the fill image it holds", () => {
-    const wrapper = document.createElement("div");
-    wrapper.getBoundingClientRect = () => domRect(40, 300, 392, 0);
-    const picture = document.createElement("picture");
-    picture.getBoundingClientRect = () => domRect(0, 0, 0, 0);
-    const image = document.createElement("img");
-    image.getBoundingClientRect = () => domRect(40, 300, 392, 260);
-    picture.append(image);
-    wrapper.append(picture);
-    document.body.append(wrapper);
-
-    expect(boxOfTarget(wrapper)).toMatchObject({ height: 260, left: 40, top: 300, width: 392 });
-  });
-
-  it("keeps the box of a target that has one", () => {
-    const heading = document.createElement("h2");
-    heading.getBoundingClientRect = () => domRect(10, 20, 300, 40);
-
-    expect(boxOfTarget(heading)).toMatchObject({ height: 40, width: 300 });
   });
 });
 
