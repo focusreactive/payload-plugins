@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { DATA_VE_COVER_ATTR } from "../../src/client/overlay/targetGeometry";
+import type { MeasuredPage } from "../support/measuredPage";
+
+import {
+  DATA_VE_COVER_ATTR,
+  liveMeasure,
+  measureTargets,
+} from "../../src/client/overlay/targetGeometry";
 import { placeFrame } from "../../src/client/overlay/frameLayer";
+
+import { measuredPage } from "../support/measuredPage";
 
 const rect = (left: number, top: number, width: number, height: number): DOMRect =>
   ({
@@ -16,16 +24,19 @@ const rect = (left: number, top: number, width: number, height: number): DOMRect
     toJSON: () => ({}),
   }) as DOMRect;
 
-const placedAt = (element: Element, box: DOMRect) => {
-  element.getBoundingClientRect = () => box;
-};
-
 describe("covers of the page", () => {
   let header: HTMLElement;
   let section: HTMLElement;
   let frame: HTMLElement;
+  let page: MeasuredPage;
+
+  const placedAt = (element: Element, box: DOMRect) => page.draw(element, box);
+
+  const placeFrameAround = (target: HTMLElement) =>
+    placeFrame(frame, target, 2, measureTargets(null, { ...page, coversIn: liveMeasure.coversIn }));
 
   beforeEach(() => {
+    page = measuredPage();
     header = document.createElement("header");
     header.setAttribute(DATA_VE_COVER_ATTR, "");
     placedAt(header, rect(0, 0, 1024, 80));
@@ -42,7 +53,7 @@ describe("covers of the page", () => {
   });
 
   it("hides the part of a frame that lies under a cover", () => {
-    placeFrame(frame, section, 2);
+    placeFrameAround(section);
 
     expect(frame.style.clipPath).toContain("evenodd");
     expect(frame.style.clipPath).toContain("-38px -48px, 986px -48px, 986px 32px, -38px 32px");
@@ -51,7 +62,7 @@ describe("covers of the page", () => {
   it("leaves a frame whole when no cover overlaps the page", () => {
     header.removeAttribute(DATA_VE_COVER_ATTR);
 
-    placeFrame(frame, section, 2);
+    placeFrameAround(section);
 
     expect(frame.style.clipPath).toBe("");
   });
@@ -61,7 +72,7 @@ describe("covers of the page", () => {
     header.append(logo);
     placedAt(logo, rect(16, 16, 120, 40));
 
-    placeFrame(frame, logo, 2);
+    placeFrameAround(logo);
 
     expect(frame.style.clipPath).toBe("");
   });
@@ -69,7 +80,7 @@ describe("covers of the page", () => {
   it("ignores a cover that is not rendered", () => {
     placedAt(header, rect(0, 0, 0, 0));
 
-    placeFrame(frame, section, 2);
+    placeFrameAround(section);
 
     expect(frame.style.clipPath).toBe("");
   });
