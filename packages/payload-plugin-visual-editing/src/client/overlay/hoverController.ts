@@ -3,7 +3,15 @@ import type { TargetRegistry } from "./targetRegistry.js";
 import type { IsShown } from "./targetSelector.js";
 import type { Measure, Point } from "./targetGeometry.js";
 
-import { areaOf, holds, isWithin, liveMeasure, measureTargets, pointOf } from "./targetGeometry.js";
+import {
+  areaOf,
+  hasArea,
+  holds,
+  isWithin,
+  liveMeasure,
+  measureTargets,
+  pointOf,
+} from "./targetGeometry.js";
 import { findTargetAncestor } from "./targetSelector.js";
 
 export type PointedTarget = (target: HTMLElement, at: Point) => HTMLElement;
@@ -70,6 +78,17 @@ const isOnTheWay = (from: Point, rect: DOMRect, at: Point): boolean => {
     (corner, index) =>
       isInTriangle(at, from, corner, corners[(index + 1) % corners.length] as Point) ||
       distanceToSegment(at, from, corner) <= margin
+  );
+};
+
+const spanOf = (one: DOMRect, other: DOMRect): DOMRect => {
+  const left = Math.min(one.left, other.left);
+  const top = Math.min(one.top, other.top);
+  return new DOMRect(
+    left,
+    top,
+    Math.max(one.right, other.right) - left,
+    Math.max(one.bottom, other.bottom) - top
   );
 };
 
@@ -148,6 +167,14 @@ export function createHoverController(
       );
   };
 
+  const isBetweenTheTargetAndItsBadge = (target: HTMLElement, at: Point | null): boolean => {
+    if (!at) return false;
+    const area = measureTargets(null, measure).boxOf(target);
+    return badgeElements
+      .map((part) => measure.boxOf(part))
+      .some((rect) => hasArea(rect) && holds(spanOf(area, rect), at));
+  };
+
   const isOnTheWayToBadge = (target: HTMLElement, at: Point | null): boolean => {
     const from = lastPointOnTarget;
     if (!from || !at || isSamePoint(from, at)) return false;
@@ -157,6 +184,10 @@ export function createHoverController(
   const request = (next: HTMLElement | null, at: Point | null): void => {
     if (next === activeTarget) {
       setActive(next);
+      return;
+    }
+    if (!next && activeTarget && isBetweenTheTargetAndItsBadge(activeTarget, at)) {
+      cancelPendingSwitch();
       return;
     }
     if (activeTarget && isOnTheWayToBadge(activeTarget, at)) {

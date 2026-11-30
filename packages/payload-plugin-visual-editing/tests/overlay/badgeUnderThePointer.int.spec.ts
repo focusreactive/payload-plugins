@@ -373,6 +373,54 @@ describe("the badge of a target on a page whose overlay root is the body", () =>
     });
   });
 
+  describe("of a short text inside a control of the page, such as the question of an accordion", () => {
+    let trigger: HTMLButtonElement;
+    let question: HTMLElement;
+
+    beforeEach(() => {
+      removeEditTargets();
+      tracker.dispose();
+      trigger = document.createElement("button");
+      trigger.type = "button";
+      question = marked("span", "blocks.0.items.2.question");
+      question.textContent = "Is there an API?";
+      trigger.append(question);
+      document.body.append(trigger);
+      drawnAt(trigger, new DOMRect(60, 570, 700, 90));
+      drawnAt(question, new DOMRect(140, 608, 531, 21));
+      tracker = createFieldTracker(document.body);
+      removeEditTargets = createEditTargets(
+        document.body,
+        tracker,
+        () => ({ ...overlayCtx({ mode: "hover" }), mode: "hover" }),
+        page
+      );
+      drawnAt(editLabel(), new DOMRect(640, 583, 60, 24));
+      drawnAt(actionButton(), new DOMRect(0, 0, 0, 0));
+    });
+
+    it("keeps the badge while the pointer rests above the text on its way to the badge", () => {
+      movePointer(question, { x: 300, y: 618 });
+      movePointer(trigger, { x: 395, y: 607 });
+      movePointer(trigger, { x: 575, y: 603 });
+      vi.advanceTimersByTime(CLEAR_GRACE_MS * 4);
+      movePointer(editLabel(), { x: 650, y: 599 });
+
+      expect(isBadgeShown()).toBe(true);
+      expect(badgeIsFor()).toBe("blocks.0.items.2.question");
+      click(editLabel(), { clientX: 655, clientY: 594 });
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it("hides the badge once the pointer rests on the control away from the text and the badge", () => {
+      movePointer(question, { x: 300, y: 618 });
+      movePointer(trigger, { x: 300, y: 650 });
+      vi.advanceTimersByTime(CLEAR_GRACE_MS);
+
+      expect(isBadgeShown()).toBe(false);
+    });
+  });
+
   describe("under another layer of the overlay", () => {
     let status: HTMLElement;
 
