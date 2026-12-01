@@ -6,6 +6,7 @@ import {
   DATA_VE_ROW_COLLECTION_ATTR,
   DATA_VE_ROW_DOC_ID_ATTR,
   DATA_VE_ROW_HIDDEN_ATTR,
+  DATA_VE_ROW_KEY_ATTR,
   DATA_VE_ROW_KIND_ATTR,
   DATA_VE_ROW_LOCALE_ATTR,
   DATA_VE_ROW_PATH_ATTR,
@@ -18,11 +19,16 @@ import {
 } from "../shared/protocol.js";
 import { veDocumentOfPage } from "./documents/owners.js";
 
-export type VisualEditingRowOptions = { locale?: string; hidden?: boolean };
+export type VisualEditingRowOptions = { locale?: string; hidden?: boolean; key?: string };
 
 export type VisualEditingRowAttrs = Record<string, string>;
 
-export type MarkedRow = VeDocument & { path: string; rowId: string; readInLocale?: string };
+export type MarkedRow = VeDocument & {
+  path: string;
+  rowId: string;
+  key?: string;
+  readInLocale?: string;
+};
 
 const DOC_KINDS: readonly string[] = ["collection", "global"] satisfies DocKind[];
 
@@ -30,7 +36,7 @@ export const visualEditingRow = (
   owner: PageDocument,
   path: string,
   rowId: string | number,
-  { hidden = false, locale }: VisualEditingRowOptions = {}
+  { hidden = false, key, locale }: VisualEditingRowOptions = {}
 ): VisualEditingRowAttrs => {
   const { collectionSlug, docId, kind } = veDocumentOfPage(owner);
   return {
@@ -41,6 +47,7 @@ export const visualEditingRow = (
     ...(docId !== undefined && { [DATA_VE_ROW_DOC_ID_ATTR]: docId }),
     ...(locale !== undefined && { [DATA_VE_ROW_LOCALE_ATTR]: locale }),
     ...(hidden && { [DATA_VE_ROW_HIDDEN_ATTR]: "" }),
+    ...(key !== undefined && { [DATA_VE_ROW_KEY_ATTR]: key }),
   };
 };
 
@@ -52,6 +59,7 @@ export const applyVisualEditingRow = (
   options?: VisualEditingRowOptions
 ): void => {
   if (!options?.hidden) element.removeAttribute(DATA_VE_ROW_HIDDEN_ATTR);
+  if (options?.key === undefined) element.removeAttribute(DATA_VE_ROW_KEY_ATTR);
   for (const [name, value] of Object.entries(visualEditingRow(owner, path, rowId, options))) {
     element.setAttribute(name, value);
   }
@@ -65,11 +73,13 @@ export const readMarkedRow = (element: Element): MarkedRow | null => {
   if (!rowId || !path || !collectionSlug || !DOC_KINDS.includes(kind ?? "")) return null;
   const docId = element.getAttribute(DATA_VE_ROW_DOC_ID_ATTR);
   const readInLocale = element.getAttribute(DATA_VE_ROW_LOCALE_ATTR);
+  const key = element.getAttribute(DATA_VE_ROW_KEY_ATTR);
   return {
     collectionSlug,
     kind: kind as DocKind,
     path,
     rowId,
+    ...(key !== null && { key }),
     ...(docId !== null && { docId }),
     ...(readInLocale !== null && { readInLocale }),
   };

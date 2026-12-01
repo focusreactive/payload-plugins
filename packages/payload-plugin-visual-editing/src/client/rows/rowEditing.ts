@@ -98,6 +98,8 @@ const EDITED_TEXT = `[${DATA_VE_EDITING_ATTR}]`;
 
 const addressOf = (row: PageRow): string => rowAddressOf(row, row.rowId);
 
+const isARow = (target: PageRow | PageRows): target is PageRow => "rowId" in target;
+
 const isInTheOrderOfThePage = (roots: readonly HTMLElement[]): boolean =>
   roots.every((root, position) => {
     const next = roots[position + 1];
@@ -437,8 +439,8 @@ export function createRowEditing(
     const target = activeRow() ?? activeEmptyRows();
     const options = target && optionsOf(target);
     if (!target || !options || !takesNewRow(options) || isWaitingForTemplates) return;
-    const beside = "rowId" in target ? target.rowId : (options.rowIds.at(-1) ?? null);
-    const sideOfTheRow = "rowId" in target || beside === null ? side : SIDE_AT_THE_END;
+    const beside = isARow(target) ? target.rowId : (options.rowIds.at(-1) ?? null);
+    const sideOfTheRow = isARow(target) || beside === null ? side : SIDE_AT_THE_END;
     const addRow = (blockType?: string, templateId?: string) =>
       runOn(target, {
         beside,

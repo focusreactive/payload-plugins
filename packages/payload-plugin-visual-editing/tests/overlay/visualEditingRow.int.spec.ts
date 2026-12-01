@@ -36,6 +36,26 @@ describe("visualEditingRow", () => {
     expect(attrs["data-ve-row-locale"]).toBe("de");
   });
 
+  it("carries the key of a list inside a row, the ids of the rows around it, and reads it back", () => {
+    const owner = { global: "header" };
+    const element = document.createElement("li");
+
+    applyVisualEditingRow(element, owner, "navItems.1.links", "link-3", {
+      key: "navItems.item-2.links",
+    });
+
+    expect(element.getAttribute("data-ve-row-key")).toBe("navItems.item-2.links");
+    expect(readMarkedRow(element)).toMatchObject({
+      key: "navItems.item-2.links",
+      path: "navItems.1.links",
+      rowId: "link-3",
+    });
+
+    applyVisualEditingRow(element, owner, "navItems.1.links", "link-3");
+    expect(element.hasAttribute("data-ve-row-key")).toBe(false);
+    expect(readMarkedRow(element)).not.toHaveProperty("key");
+  });
+
   it("never makes the root of a row an edit target of a field", () => {
     expect(visualEditingRow({ global: "header" }, "navItems", "item-2")).not.toHaveProperty(
       DATA_VE_PATH_ATTR

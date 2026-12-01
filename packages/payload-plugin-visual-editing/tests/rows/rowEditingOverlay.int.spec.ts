@@ -319,6 +319,19 @@ describe("row operations on the page", () => {
       expect(button(ROW_ACTIONS.up).disabled).toBe(false);
     });
 
+    it("asking the rows of a field inside a row by the ids of the rows around it, not by an index that may be of another row by now", async () => {
+      start();
+      tellForms();
+
+      pointAt(firstItem);
+      await settle();
+
+      expect(posted(VE_ROW_OPTIONS_REQUEST_TYPE)).toMatchObject([
+        { key: "layout.grid.items", path: ITEMS, rowId: "one" },
+        { key: "layout", path: "layout", rowId: "grid" },
+      ]);
+    });
+
     it("for the innermost row under the pointer, asking the rows of every field around it", async () => {
       start();
       tellForms();
@@ -601,6 +614,7 @@ describe("row operations on the page", () => {
       expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE)).toEqual([
         {
           ...LAYOUT,
+          key: "layout",
           operation: { by: -1, rowId: "grid", type: "move" },
           requestId: expect.any(String),
           type: VE_ROW_OPERATION_TYPE,
@@ -1221,7 +1235,7 @@ describe("row operations on the page", () => {
         start();
         await pointAtRowOfAnOpenForm(grid);
 
-        expect(templatesAsked().map(({ body }) => body)).toEqual([LAYOUT]);
+        expect(templatesAsked().map(({ body }) => body)).toEqual([{ ...LAYOUT, key: "layout" }]);
       });
 
       it("asking for none for an array, a full field or a field the editor may not change", async () => {
