@@ -5,6 +5,7 @@ import type { RowOperations, RowsDone } from "./rowOperations.js";
 import type { PageRow } from "./rowTargets.js";
 
 import { rowAddressOf, rowsFieldAddressOf } from "../../shared/rowOperation.js";
+import { DATA_VE_EDITING_ATTR } from "../inlineEditing/textEditing.js";
 import { isOfTheOverlay, liveMeasure } from "../overlay/targetGeometry.js";
 import { availabilityOf } from "./rowAvailability.js";
 import { createRowTargets } from "./rowTargets.js";
@@ -23,11 +24,16 @@ export const ROW_CLEAR_GRACE_MS = 250;
 
 export const ROW_FOLLOWED_MS = 10_000;
 
-type Followed = { address: string; until: number };
+type Followed = {
+  address: string;
+  until: number;
+  root: HTMLElement | null;
+  before: Element | null;
+};
 
 const TOOLBAR_KEY = "F10";
 
-const EDITED_TEXT = '[contenteditable]:not([contenteditable="false"])';
+const EDITED_TEXT = `[${DATA_VE_EDITING_ATTR}]`;
 
 const addressOf = (row: PageRow): string => rowAddressOf(row, row.rowId);
 
@@ -48,10 +54,7 @@ export function createRowEditing(
 
   const activeRow = (): PageRow | null => chain[Math.min(level, chain.length - 1)] ?? null;
 
-  const isTextEdited = (): boolean => {
-    const focused = document.activeElement;
-    return focused !== null && main.contains(focused) && focused.closest(EDITED_TEXT) !== null;
-  };
+  const isTextEdited = (): boolean => main.querySelector(EDITED_TEXT) !== null;
 
   const stopClearing = () => {
     if (clearing !== null) clearTimeout(clearing);
@@ -182,8 +185,12 @@ export function createRowEditing(
   const showFollowedRow = (): boolean => {
     const row = followed && Date.now() <= followed.until ? targets.rowAt(followed.address) : null;
     if (!row || !followed) return false;
+    const isWhereItWas =
+      row.root === followed.root && row.root.previousElementSibling === followed.before;
+    if (isWhereItWas) return false;
     const rows = offeredRowsAt(row.root);
     activate(rows.slice(levelOf(rows, followed.address)));
+    followed = null;
     row.root.scrollIntoView?.({ block: "nearest" });
     return true;
   };
@@ -203,10 +210,17 @@ export function createRowEditing(
   };
 
   const followDoneRow = ({ field, rowId }: RowsDone) => {
+    const address = rowId === null ? null : rowAddressOf(field, rowId);
+    const root = address === null ? null : (targets.rowAt(address)?.root ?? null);
     followed =
-      rowId === null
+      address === null
         ? null
-        : { address: rowAddressOf(field, rowId), until: Date.now() + ROW_FOLLOWED_MS };
+        : {
+            address,
+            before: root?.previousElementSibling ?? null,
+            root,
+            until: Date.now() + ROW_FOLLOWED_MS,
+          };
     void askForOptions();
   };
 

@@ -6,6 +6,7 @@ import type { VeRowOperationMessage, VeRowOptions } from "../../src/shared/proto
 import { createOverlay } from "../../src/client/createOverlay";
 import { ROW_ANSWER_TIME_LIMIT_MS } from "../../src/client/inlineEditing/adminEditChannel";
 import { DATA_VE_SAVE_STATUS_ATTR } from "../../src/client/inlineEditing/saveStatus";
+import { DATA_VE_EDITING_ATTR } from "../../src/client/inlineEditing/textEditing";
 import { ROW_CLEAR_GRACE_MS } from "../../src/client/rows/rowEditing";
 import {
   DATA_VE_ROW_ACTION_ATTR,
@@ -34,6 +35,7 @@ const LAYOUT = { ...PAGE, locale: "en", path: "layout" };
 
 const OPTIONS: VeRowOptions = {
   canUpdate: true,
+  isSortable: true,
   kind: "blocks",
   maxRows: null,
   minRows: 0,
@@ -390,22 +392,24 @@ describe("row operations on the page", () => {
       expect(isToolbarShown()).toBe(true);
     });
 
-    it("while a text of the page is edited", async () => {
+    it("while a text of the page is edited, also with the focus in the toolbar of that edit", async () => {
+      const outside = element("input");
+      document.body.append(outside);
       start();
       await pointAtRowOfAnOpenForm(hero);
-      const edited = element("p", "typed");
-      edited.setAttribute("contenteditable", "plaintext-only");
-      edited.tabIndex = 0;
-      hero.append(edited);
+      const edited = hero.querySelector("h2") as HTMLElement;
 
-      edited.focus();
+      edited.setAttribute(DATA_VE_EDITING_ATTR, "");
+      pointAt(hero);
+      await settle();
       expect(isToolbarShown()).toBe(false);
 
+      outside.focus();
       pointAt(grid);
       await settle();
       expect(isToolbarShown()).toBe(false);
 
-      edited.blur();
+      edited.removeAttribute(DATA_VE_EDITING_ATTR);
       pointAt(grid);
       await settle();
       expect(isToolbarShown()).toBe(true);
@@ -507,8 +511,7 @@ describe("row operations on the page", () => {
       expect(statusButton().hidden).toBe(true);
     });
 
-    it("as a removal only after the editor confirmed it, undone with the value the form answered", async () => {
-      const removed = { beside: "hero", row: { state: {} }, side: "after" };
+    it("as a removal only after the editor confirmed it, undone by the token the form answered", async () => {
       start();
       await pointAtRowOfAnOpenForm(grid);
 
@@ -521,14 +524,24 @@ describe("row operations on the page", () => {
         type: "remove",
       });
 
-      await answerOperation({ ok: true, removed });
+      await answerOperation({ ok: true, restoreToken: "t-1" });
       expect(statusLabel()).toBe("Removed");
 
       statusButton().click();
       expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1)?.operation).toEqual({
-        ...removed,
-        type: "add",
+        token: "t-1",
+        type: "restore",
       });
+    });
+
+    it("without the arrows for a field whose rows cannot be sorted", async () => {
+      start();
+
+      await pointAtRowOfAnOpenForm(grid, { ...OPTIONS, isSortable: false });
+
+      expect(button(ROW_ACTIONS.up).disabled).toBe(true);
+      expect(button(ROW_ACTIONS.down).disabled).toBe(true);
+      expect(button(ROW_ACTIONS.duplicate).disabled).toBe(false);
     });
 
     it("as a duplication that follows the copy once the page rendered it", async () => {
@@ -565,6 +578,29 @@ describe("row operations on the page", () => {
 
       expect(grid.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
       expect(isToolbarShown()).toBe(true);
+    });
+
+    it("scrolling to the row once, not each time the page renders after that", async () => {
+      grid.scrollIntoView = vi.fn();
+      start();
+      await pointAtRowOfAnOpenForm(grid);
+      button(ROW_ACTIONS.down).click();
+      await answerOperation();
+
+      hero.append(element("p", "Rendered before the move shows"));
+      await settle();
+      await settle();
+      expect(grid.scrollIntoView).not.toHaveBeenCalled();
+
+      cta.after(grid);
+      await settle();
+      await settle();
+      main.append(element("section", "Rendered later"));
+      hero.after(grid);
+      await settle();
+      await settle();
+
+      expect(grid.scrollIntoView).toHaveBeenCalledOnce();
     });
 
     it("no longer following the row once the editor points at another one", async () => {
@@ -608,7 +644,7 @@ describe("row operations on the page", () => {
     it("are shown for the row that holds the focus", async () => {
       const link = element("a", "More");
       link.setAttribute("href", "#more");
-      cta.append(link);
+      cta.querySelector("p")?.append(link);
       start();
       tellForms();
 
@@ -622,7 +658,7 @@ describe("row operations on the page", () => {
     it("take the focus on Alt+F10 and hand it back to the page on Escape", async () => {
       const link = element("a", "More");
       link.setAttribute("href", "#more");
-      cta.append(link);
+      cta.querySelector("p")?.append(link);
       start();
       tellForms();
       link.focus();
