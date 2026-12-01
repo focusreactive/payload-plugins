@@ -40,15 +40,19 @@ const allowedBlockSlugsOf = async (
   { data, id, req }: Asked
 ): Promise<string[] | undefined> => {
   if (config.filterOptions === undefined) return undefined;
-  const { allowedBlockSlugs } = await validateBlocksFilterOptions({
-    data: data as never,
-    filterOptions: config.filterOptions as FilterOptions,
-    id: id as never,
-    req,
-    siblingData: (isPlainObject(siblingData) ? siblingData : {}) as never,
-    value: [],
-  });
-  return allowedBlockSlugs;
+  try {
+    const { allowedBlockSlugs } = await validateBlocksFilterOptions({
+      data: data as never,
+      filterOptions: config.filterOptions as FilterOptions,
+      id: id as never,
+      req,
+      siblingData: (isPlainObject(siblingData) ? siblingData : {}) as never,
+      value: [],
+    });
+    return allowedBlockSlugs;
+  } catch {
+    return undefined;
+  }
 };
 
 const hidableSlugsOf = async (held: StoredRows, asked: Asked): Promise<string[]> => {

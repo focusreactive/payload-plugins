@@ -90,6 +90,15 @@ const sites: CollectionConfig = {
       fields: [{ name: "label", type: "text" }],
     },
     { name: "filtered", type: "blocks", blocks: [noteBlock, plainBlock], filterOptions: ["plain"] },
+    {
+      name: "filteredOnTheClient",
+      type: "blocks",
+      blocks: [noteBlock, plainBlock],
+      filterOptions: ({ id }) => {
+        if (id !== undefined) throw new Error("This filter fails for a stored document");
+        return true;
+      },
+    },
     { name: "sealedRows", type: "blocks", blocks: [sealedBlock] },
     {
       access: { update: everyoneButTheWriter },
@@ -526,6 +535,20 @@ describe("row operations on a document without an open form", () => {
       expect(filteredOut.status).toBe(422);
       expect(allowed.body).toMatchObject({ ok: true });
       expect((await draft()).filtered).toHaveLength(2);
+    });
+
+    it("offers and takes every block of a field whose filter cannot be evaluated on the server", async () => {
+      const { body } = await post(VE_ROW_OPTIONS_PATH, fieldOf("filteredOnTheClient"));
+      const added = await operate(
+        { beside: null, blockType: "note", side: "after", type: "add" },
+        fieldOf("filteredOnTheClient")
+      );
+
+      expect(
+        (body.options as { blocks: { slug: string }[] }).blocks.map(({ slug }) => slug)
+      ).toEqual(["note", "plain"]);
+      expect(added.body).toMatchObject({ ok: true });
+      expect((await draft()).filteredOnTheClient).toHaveLength(1);
     });
 
     it("tells a user who may not update the field that its rows cannot be changed, and refuses before it writes", async () => {
