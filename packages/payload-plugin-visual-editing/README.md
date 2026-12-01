@@ -911,8 +911,8 @@ visualEditingPlugin({
 })
 ```
 
-- The button is offered for a row whose block (or array) has a `checkbox` field of that name, directly or inside a row, a collapsible or a group without a name, that is not `admin.readOnly` and that the editor may update. Other rows have no such button. The page learns this from the form with the options of the field, never from its own markup.
-- **Hide** sets the field to `true` in the form of the admin, through Payload's form, so the autosave or **Save draft** stores it as any other change; the status says **Hidden** with **Undo**. A hidden row offers **Show**, which sets it to `false` and says **Shown**. Both wait for the form to settle and take their turn as the other row operations do.
+- The button is offered for a row whose block (or array) has a `checkbox` field of that name, directly or inside a row, a collapsible or a group without a name, that is not `admin.readOnly` and that the editor may update. A field that an `admin.condition` hides for that row is not offered either. Other rows have no such button. The page learns this from the form with the options of the field, never from its own markup.
+- **Hide** sets the field to `true` in the form of the admin, through Payload's form, so the autosave or **Save draft** stores it as any other change; the status says **Hidden** with **Undo**. A hidden row offers **Show**, which sets it to `false` and says **Shown**. The copy of a hidden row is hidden too, so the status of **Duplicate** says **Duplicated, hidden** when the page may show nothing new. Both wait for the form to settle and take their turn as the other row operations do.
 - A site usually does not render a hidden row, so there is nothing on the page to press **Show** on: the row comes back with **Undo** right after it was hidden, or in the admin. To bring it back from the page at any time, render a placeholder for it in draft mode and mark it as the row it stands for:
 
   ```tsx
@@ -930,7 +930,7 @@ visualEditingPlugin({
   ```
 
   `{ hidden: true }` adds `data-ve-row-hidden` to the attributes, for the styles of the site; without React, `applyVisualEditingRow(element, owner, path, rowId, { hidden: true })`. The placeholder is a row as any other: it can be moved, duplicated and deleted, and its frame is dotted and hatched while the form holds the row as hidden. A site that keeps rendering a hidden row in the preview without a placeholder gets the same frame and **Show** on the row itself.
-- The element marked with `visualEditingRows` counts the rows of the form, not the ones the page shows. When the page renders none of them inside it, as when every row is hidden and the site draws no placeholder, the element still shows its **+**, and the new row goes after the last row of the field.
+- The element marked with `visualEditingRows` shows its **+** when the page renders no row inside it and the field holds none, or holds only hidden ones: with every row hidden and no placeholder drawn, the new row goes after the last row of the field. A field that holds rows which are not hidden gets no **+** on that element, also when the plugin finds none of them on the page, as with rows rendered without a marker or a list the site filters.
 
 ### What can be edited on the page
 
@@ -1212,7 +1212,7 @@ No config change is needed. What changes with `inlineEditing` on:
 - **In Live Preview the sections and rows of the open document get a toolbar** that moves, duplicates and deletes them, see [Moving, duplicating and deleting rows](#moving-duplicating-and-deleting-rows). Pass `rowOperations: false` to the plugin or to the page to keep the page as it was.
 - A row that shows no text of its own gets its toolbar once the page marks its root with `visualEditingRow`.
 - **A row gets a + above and below it that adds a row**, from a picker of the blocks of the field or at once in an array, see [Adding a row](#adding-a-row). An empty field gets its first row once the page marks the element of its rows with `visualEditingRows`.
-- **A row can be hidden and shown from the page** once the project names the field that hides it with `rowVisibilityField`, see [Hiding and showing a row](#hiding-and-showing-a-row). The element marked with `visualEditingRows` now shows its **+** whenever the page renders no row inside it, also for a field whose rows are all hidden; the new row then goes to the end of the field.
+- **A row can be hidden and shown from the page** once the project names the field that hides it with `rowVisibilityField`, see [Hiding and showing a row](#hiding-and-showing-a-row). The element marked with `visualEditingRows` now shows its **+** also for a field whose rows are all hidden and not rendered; the new row then goes to the end of the field.
 - **The picker of a new block gets a Presets tab when the project offers templates**, through the `blockTemplates` option or a plugin that provides them, such as `@focus-reactive/payload-plugin-presets` from the version that registers them; see [Templates in the picker](#templates-in-the-picker). Without templates the picker is unchanged.
 
 ## Upgrading from 1.7.1
