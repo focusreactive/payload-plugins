@@ -32,6 +32,7 @@ vi.mock("@payloadcms/ui", () => ({
   useConfig: () => ({ getEntityConfig: () => null }),
   useDocumentInfo: () => admin.documentInfo,
   useFormBackgroundProcessing: () => false,
+  useFormProcessing: () => false,
   useFormModified: () => false,
   useForm: () => ({ getFields: () => admin.formState as FormState }),
 }));

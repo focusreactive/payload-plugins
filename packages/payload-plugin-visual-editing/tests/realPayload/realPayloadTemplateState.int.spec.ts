@@ -185,6 +185,7 @@ describe("a row added from a template, with the state Payload builds for its blo
         slug: LANDINGS,
       },
       isDisabled: false,
+      isSaving: () => false,
       languages: ["en"],
       permissions: EVERY_FIELD,
       readFormState: payloadForm.read,

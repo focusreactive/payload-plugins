@@ -1,6 +1,4 @@
-import type { FormState } from "payload";
-
-import { useConfig, useDocumentInfo, useServerFunctions } from "@payloadcms/ui";
+import { useConfig } from "@payloadcms/ui";
 import { useMemo } from "react";
 
 import type { VeBlockTemplateData } from "../../shared/protocol.js";
@@ -9,12 +7,7 @@ import type { RowTemplates } from "./rowOperation.js";
 import { directEndpointCaller } from "../../shared/endpointCaller.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import { VE_BLOCK_TEMPLATE_PATH } from "../../shared/protocol.js";
-
-type BuiltFormState = { state?: FormState | null };
-
-const EVERY_FIELD = { fields: true } as const;
-
-const NO_PREFERENCES = { fields: {} };
+import { useRowStateBuilder } from "./useRowStateBuilder.js";
 
 export const readTemplateData = (answer: unknown): VeBlockTemplateData | null => {
   const template = isPlainObject(answer) ? answer.template : null;
@@ -25,8 +18,7 @@ export const readTemplateData = (answer: unknown): VeBlockTemplateData | null =>
 
 export function useRowTemplates(): RowTemplates {
   const { config } = useConfig();
-  const { getFormState } = useServerFunctions();
-  const { id, collectionSlug, globalSlug } = useDocumentInfo();
+  const { stateOf } = useRowStateBuilder();
   const apiUrl = `${config.serverURL}${config.routes.api}`;
 
   return useMemo(
@@ -36,24 +28,8 @@ export function useRowTemplates(): RowTemplates {
         const { answer, ok } = await caller.post(VE_BLOCK_TEMPLATE_PATH, { ...field, templateId });
         return ok ? readTemplateData(answer) : null;
       },
-      async stateOf(schemaPath, data) {
-        const built = (await getFormState({
-          collectionSlug,
-          data,
-          docPermissions: EVERY_FIELD,
-          docPreferences: NO_PREFERENCES,
-          globalSlug,
-          id,
-          initialBlockData: data,
-          mockRSCs: true,
-          operation: "update",
-          renderAllFields: false,
-          schemaPath,
-          skipValidation: true,
-        } as Parameters<typeof getFormState>[0])) as BuiltFormState;
-        return built.state ?? null;
-      },
+      stateOf,
     }),
-    [apiUrl, collectionSlug, getFormState, globalSlug, id]
+    [apiUrl, stateOf]
   );
 }

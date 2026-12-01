@@ -54,6 +54,7 @@ export type RowsForm = {
   entity: { slug: string; fields: readonly SchemaField[] } | null;
   referencedBlocks: ReferencedBlocks;
   isDisabled: boolean;
+  isSaving(): boolean;
   permissions: SanitizedDocumentPermissions | undefined;
   readFormState(): FormState;
   actions: RowActions;
@@ -61,9 +62,12 @@ export type RowsForm = {
   languages: readonly string[];
 };
 
-export type RowTemplates = {
-  dataOf(field: VeRowsField, templateId: string): Promise<VeBlockTemplateData | null>;
+export type RowStateBuilder = {
   stateOf(schemaPath: string, data: Record<string, unknown>): Promise<FormState | null>;
+};
+
+export type RowTemplates = RowStateBuilder & {
+  dataOf(field: VeRowsField, templateId: string): Promise<VeBlockTemplateData | null>;
 };
 
 type HeldRows = {
@@ -363,19 +367,37 @@ const placeOfANewRow = (
   return isFull(held) ? refusing(ROW_LIMIT_REACHED) : { held, rowIndex };
 };
 
+const NOTHING_HELD_YET = {};
+
+const schemaPathOfARow = ({ schemaPath }: RowsFieldConfig, blockType: string | undefined) =>
+  blockType === undefined ? schemaPath : pathOf([schemaPath, blockType]);
+
+const stateOfAnEmptyRow = async (
+  templates: RowTemplates | null,
+  { config }: HeldRows,
+  blockType: string | undefined
+): Promise<StateOfANewRow> => {
+  if (!templates) return {};
+  try {
+    const built = await templates.stateOf(schemaPathOfARow(config, blockType), NOTHING_HELD_YET);
+    return built ? { subFieldState: stateOfANewRow(built) } : {};
+  } catch {
+    return {};
+  }
+};
+
 const stateOfTemplate = async (
   templates: RowTemplates | null,
   field: VeRowsField,
-  { config }: HeldRows,
+  held: HeldRows,
   { blockType, templateId }: AddedRow
 ): Promise<StateOfANewRow | Refused> => {
-  if (templateId === undefined) return {};
+  if (templateId === undefined) return stateOfAnEmptyRow(templates, held, blockType);
   if (!templates || blockType === undefined) return refusing(ROWS_NOT_EDITABLE);
   const template = await templates.dataOf(field, templateId);
   if (!template) return refusing(ROW_OPERATION_FAILED);
   if (template.blockType !== blockType) return refusing(ROWS_NOT_EDITABLE);
-  const schemaPath = [config.schemaPath, blockType].join(FIELD_PATH_SEPARATOR);
-  const built = await templates.stateOf(schemaPath, template.data);
+  const built = await templates.stateOf(schemaPathOfARow(held.config, blockType), template.data);
   return built ? { subFieldState: stateOfANewRow(built) } : refusing(ROW_OPERATION_FAILED);
 };
 
@@ -389,7 +411,7 @@ const add = async (
   if ("refused" in asked) return asked.refused;
   const built = await stateOfTemplate(templates, field, asked.held, operation);
   if ("refused" in built) return built.refused;
-  if (built.subFieldState && !(await haveRowsSettled(form.readFormState))) {
+  if (built.subFieldState && !(await haveRowsSettled(form))) {
     return refusedRows(ROWS_STILL_LOADING);
   }
   const place = built.subFieldState ? placeOfANewRow(form, field, operation) : asked;
@@ -438,7 +460,7 @@ export async function operateOnRows(
   templates: RowTemplates | null = null
 ): Promise<VeRowOperationAnswer> {
   if (isOfAnotherLocale(field, form)) return refusedRows(ROWS_NOT_EDITABLE);
-  if (!(await haveRowsSettled(form.readFormState))) return refusedRows(ROWS_STILL_LOADING);
+  if (!(await haveRowsSettled(form))) return refusedRows(ROWS_STILL_LOADING);
   if (operation.type === "restore") return restore(form, operation.token);
   if (operation.type === "setVisibility") return refusedRows(ROWS_NOT_EDITABLE);
   if (operation.type === "add") return add(form, field, operation, templates);

@@ -5,6 +5,7 @@ import {
   useDocumentInfo,
   useForm,
   useFormBackgroundProcessing,
+  useFormProcessing,
   useFormModified,
   useLocale,
 } from "@payloadcms/ui";
@@ -66,6 +67,7 @@ export interface OpenDocumentForm {
   isOpen(): boolean;
   held<Held>(read: (form: OpenForm) => Held | null): Held | null;
   rows(): RowsForm | null;
+  isSaving(): boolean;
   write(update: FormUpdate): void;
   tell(message: VeToldToThePage): void;
   refuse(field: VeEditedField, reason: SaveRefusal): void;
@@ -76,6 +78,7 @@ export type OpenDocument = { form: OpenDocumentForm; document: VeLiveDocument | 
 type OfTheLatestRender = {
   document: VeLiveDocument | null;
   isFormDisabled: boolean;
+  isSaving: boolean;
   editableSchema: EditableSchema;
   permissions: SanitizedDocumentPermissions | undefined;
   getFields(): FormState;
@@ -118,6 +121,7 @@ export function useOpenDocumentForm(
   } = useForm();
   const isModified = useFormModified();
   const isSavingInTheBackground = useFormBackgroundProcessing();
+  const isSubmitting = useFormProcessing();
   const valuesBeforeTheEdits = useRef<FormValues | null>(null);
   const lastWriteAt = useRef(0);
   const mayHaveBeenAutosaved = useRef(false);
@@ -146,6 +150,7 @@ export function useOpenDocumentForm(
       getFields,
       hear,
       isFormDisabled: Boolean(isFormDisabled),
+      isSaving: Boolean(isSavingInTheBackground || isSubmitting),
       permissions: docPermissions,
       previewWindow,
       rows: {
@@ -210,6 +215,7 @@ export function useOpenDocumentForm(
           permissions: current.permissions,
         });
       },
+      isSaving: () => latest.current?.isSaving ?? false,
       isOpen: () => isHearing.current && Boolean(latest.current?.previewWindow.origin),
       rows() {
         const current = latest.current;
@@ -218,6 +224,7 @@ export function useOpenDocumentForm(
           ...current.rows,
           document: current.document,
           isDisabled: current.isFormDisabled,
+          isSaving: () => latest.current?.isSaving ?? false,
           permissions: current.permissions,
           languages: [window.document.documentElement.lang, DEFAULT_LANGUAGE],
           readFormState: () => latest.current?.getFields() ?? {},

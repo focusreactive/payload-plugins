@@ -272,6 +272,19 @@ export function createSaveStatus(
     hiding = null;
   };
 
+  const remove = () => {
+    stopHiding();
+    leftToShowMs = null;
+    isUnderThePointer = false;
+    view.removeEventListener("scroll", place, true);
+    view.removeEventListener("resize", placeAnew);
+    host?.remove();
+    host = null;
+    shownSave = null;
+    placedAt = null;
+    keepsItsPlace = false;
+  };
+
   const isHeldByTheEditor = (): boolean =>
     isUnderThePointer || Boolean(host?.shadowRoot?.activeElement);
 
@@ -298,19 +311,6 @@ export function createSaveStatus(
     isUnderThePointer = isUnder;
     if (isUnder) keepWhileHeld();
     else hideOnceLetGo();
-  };
-
-  const remove = () => {
-    stopHiding();
-    leftToShowMs = null;
-    isUnderThePointer = false;
-    view.removeEventListener("scroll", place, true);
-    view.removeEventListener("resize", placeAnew);
-    host?.remove();
-    host = null;
-    shownSave = null;
-    placedAt = null;
-    keepsItsPlace = false;
   };
 
   const mount = (): HTMLElement => {

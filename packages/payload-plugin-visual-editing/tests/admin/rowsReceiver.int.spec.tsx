@@ -80,6 +80,7 @@ vi.mock("@payloadcms/ui", () => ({
     setModified: admin.setModified,
   }),
   useFormBackgroundProcessing: () => false,
+  useFormProcessing: () => false,
   useFormModified: () => false,
   useLivePreviewContext: () => ({
     iframeRef: admin.iframeRef,
@@ -347,6 +348,30 @@ describe("the rows of the open form asked by the preview page", () => {
       expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([
         { newRowId: "added", ok: true },
       ]);
+    });
+
+    it("has Payload build the state of an empty row first and adds the row with it, so nothing of it is left to arrive later", async () => {
+      admin.getFormState.mockResolvedValue({
+        state: {
+          id: { initialValue: "built", valid: true, value: "built" },
+          title: { initialValue: "Default", valid: true, value: "Default" },
+        },
+      });
+
+      await post({
+        data: operation({ beside: "hero", blockType: "hero", side: "after", type: "add" }),
+      });
+
+      expect(admin.getFormState).toHaveBeenCalledWith(
+        expect.objectContaining({ data: {}, schemaPath: "pages.layout.hero" })
+      );
+      expect(admin.addFieldRow).toHaveBeenCalledWith({
+        blockType: "hero",
+        path: "layout",
+        rowIndex: 1,
+        schemaPath: "pages.layout",
+        subFieldState: { title: { initialValue: "Default", valid: true, value: "Default" } },
+      });
     });
 
     describe("from a template", () => {

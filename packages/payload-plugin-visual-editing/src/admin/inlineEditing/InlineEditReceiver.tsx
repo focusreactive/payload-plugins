@@ -84,7 +84,10 @@ export function InlineEditReceiver({
     if (!edit) return;
     const { value: _value, ...edited } = edit;
     writeOnceSettled(
-      () => open.held(({ formState }) => formState) ?? NO_FORM_STATE,
+      {
+        isSaving: () => false,
+        readFormState: () => open.held(({ formState }) => formState) ?? NO_FORM_STATE,
+      },
       () => {
         const formEdit = open.held((held) => formEditOf(edit, held));
         if (formEdit) open.write(formEdit);
