@@ -219,7 +219,9 @@ bun add @focus-reactive/payload-plugin-audit-log
 
 ## Workflows Plugin for Payload CMS
 
-The editorial process as code, next to the content: stages with actions, transitions, guards and effects in TypeScript, following Sanity Workflows. Editors see where a document is from one compact indicator next to Save and Publish, and open a drawer that mirrors Payload's document view: the stage stepper, whose turn it is and the actions they may take, with the key facts and a timeline of who (a person, an agent or the workflow) did what beside them. A dashboard widget shows what waits on them and a board per workflow; the full list is a read-only Workflows collection in the admin. Guards hold publishing for every writer until review is done, and agents move runs with the same operations and permissions as people.
+![Workflow drawer](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-workflows/docs/drawer.png)
+
+The editorial process as code, next to the content: stages, actions, transitions and guards in TypeScript. An indicator next to Save and Publish opens a drawer with whose turn it is, the actions they may take and the history, and a dashboard widget shows what waits on each editor. Guards hold publishing until review is done, for the admin and every API, and AI agents move workflows through MCP or AI SDK tools with the same permissions as the user behind them.
 
 ```bash
 npm install @focus-reactive/payload-plugin-workflows

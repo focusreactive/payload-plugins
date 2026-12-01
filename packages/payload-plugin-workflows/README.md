@@ -4,6 +4,120 @@
 
 Editorial workflows for [Payload CMS](https://payloadcms.com/), defined in TypeScript next to your collections and run by editors and AI agents alike.
 
+![Workflow drawer on a page in review: the reviewer's turn, publishing on hold, Approve and Request changes, and a history with a step taken by an AI agent](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-workflows/docs/drawer.png)
+
+![The author starts Editorial review and submits the page; the reviewer takes the review, Publish is refused while it is on hold, the reviewer approves and Publish goes through](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-workflows/docs/flow.gif)
+
+| Stage indicator next to Save Draft and Publish | Dashboard widget: waiting on you, and a board per workflow |
+| --- | --- |
+| ![Page edit screen with the workflow indicator showing the Review stage](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-workflows/docs/indicator.png) | ![Admin dashboard with the Workflows widget listing documents waiting on the user and a board of open documents by stage](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-workflows/docs/dashboard.png) |
+
+## AI Integration Prompt
+
+> Copy and paste this prompt into your AI assistant (Cursor, Claude, etc.) to integrate the plugin into an existing Payload project.
+
+```
+Add editorial workflows to my Payload CMS v3 project with @focus-reactive/payload-plugin-workflows.
+
+What it does: a workflow is written in TypeScript as stages (Draft → Review → Approved), each with the
+actions people may take (Submit, Approve, Request changes) and transitions between stages. Editors get
+an indicator next to Save / Publish that opens a drawer: the stages, whose turn it is, their action
+buttons and a history. A "Workflows" dashboard widget shows what waits on each user. A stage's guard can
+hold publishing until review is done (in the admin, REST, GraphQL and the Local API). Nothing is added
+to your collections; the plugin adds two: "workflow-instances" (runs, the read-only Workflows list in
+the nav) and "workflow-events" (their history). AI agents can act through tools, with the permissions
+of the user behind them.
+
+1. Install: pnpm add @focus-reactive/payload-plugin-workflows   (or the project's package manager)
+   (payload and @payloadcms/ui 3.84+, react 19; zod 3.25+ or 4 only for the agent tools)
+
+2. Create src/workflows/editorialReview.ts. Replace 'posts' with the collection to review; if it is not
+   obvious which collections and stages the user wants, ask before writing it.
+
+   import { defineWorkflow, type CallerCondition } from '@focus-reactive/payload-plugin-workflows'
+
+   const notAuthor: CallerCondition = ({ actor, fields }) => actor.id !== fields.author // no self-review
+
+   export const editorialReview = defineWorkflow({
+     name: 'editorial-review',
+     title: 'Editorial review',
+     collections: ['posts'],
+     initialStage: 'draft',            // no `start`: someone starts it from the drawer
+     fields: [
+       { name: 'author', type: 'user', initialValue: ({ actor }) => actor.id },
+       { name: 'decision', type: 'string' },
+       { name: 'reason', type: 'text' },
+     ],
+     stages: [
+       {
+         name: 'draft',
+         title: 'Draft',
+         assignee: 'author',           // only whoever started the run
+         actions: [{ name: 'submit', title: 'Submit for review', status: 'done' }],
+         transitions: [{ name: 'to-review', to: 'review' }], // no `when`: once submitted
+       },
+       {
+         name: 'review',
+         title: 'Review',
+         // roles: ['editor'],         // if users have roles: only they may act here
+         guards: [{ name: 'hold', title: 'A reviewer must approve this first.', operations: ['publish'] }],
+         actions: [
+           { name: 'reset', when: () => true, set: { decision: null, reason: null } }, // automatic, on entry
+           { name: 'approve', title: 'Approve', status: 'done', filter: notAuthor, set: { decision: 'approved' } },
+           { name: 'reject', title: 'Request changes', status: 'done', filter: notAuthor,
+             params: [{ name: 'reason', type: 'text', required: true }],
+             set: ({ params }) => ({ decision: 'rejected', reason: params.reason }) },
+         ],
+         transitions: [
+           { name: 'approved', to: 'approved', when: ({ fields }) => fields.decision === 'approved' },
+           { name: 'back', to: 'draft', when: ({ fields }) => fields.decision === 'rejected' },
+         ],
+       },
+       { name: 'approved', title: 'Approved' }, // no transitions: entering it completes the run
+     ],
+   })
+
+   defineWorkflow throws one error listing every problem with its path.
+
+3. In payload.config.ts, add it after any plugin that creates the collections it names:
+
+   import { workflowsPlugin } from '@focus-reactive/payload-plugin-workflows'
+   import { editorialReview } from './workflows/editorialReview'
+
+   plugins: [workflowsPlugin({ workflows: [editorialReview] })]
+
+   A guard on 'publish' needs drafts on the collection (versions: { drafts: true }); without them the
+   plugin refuses the config. Enable drafts, or guard 'update' instead.
+
+4. Run: payload generate:importmap
+
+5. Postgres / SQLite with migrations: the plugin adds the two collections and two jobs tasks, so run
+   payload migrate:create add_workflows && payload migrate
+   With push (the default in development) the schema syncs on the next start; production still needs
+   the migration.
+
+6. Only if an action names effects (effects: ['notify-author'], handlers registered as
+   workflowsPlugin({ effects: { 'notify-author': async ({ payload, instance, doc }) => { ... } } })):
+   they run as Payload jobs on the "workflows-plugin" queue. Add
+   jobs: { autoRun: [{ queue: 'workflows-plugin' }] } to the Payload config, or run that queue from a
+   cron; the plugin warns at startup when nothing covers it.
+
+Optional:
+- MCP (@payloadcms/plugin-mcp): calls act as the API key's user, recorded as an AI agent. No order needed.
+  import { workflowMcpTools } from '@focus-reactive/payload-plugin-workflows/agent'
+  mcpPlugin({ mcp: { tools: workflowMcpTools() } })
+- payload-content-agent: contentAgentPlugin({ customTools: (ctx) => workflowAgentTools(ctx) }),
+  workflowAgentTools from the same /agent import. Both need zod.
+- Require an approved run for every publish: add requiredToPublish: 'approved' to the definition.
+- Multi-tenant projects: pass visibility: { fields, fromDocument, read } so runs follow the tenant; see
+  "Visibility and multi-tenancy" in the plugin README.
+
+Check: as one user open a document of the collection, press Workflow next to Save, Start workflow, then
+Submit for review. As another user press Publish: it is refused ("Publishing is on hold. A reviewer must
+approve this first."). Approve in the drawer and Publish goes through. The dashboard shows the
+Workflows widget with the documents waiting on you.
+```
+
 ## The model
 
 1. A **workflow** is a list of **stages**. Each stage has **actions** and **transitions**.
@@ -95,7 +209,7 @@ export default buildConfig({
 });
 ```
 
-Then run `pnpm payload generate:importmap`, and on SQL databases without `push` create a migration (the plugin adds the `workflow-instances` and `workflow-events` collections).
+Then run `pnpm payload generate:importmap`, and on SQL databases without `push` create a migration (the plugin adds the `workflow-instances` and `workflow-events` collections and two jobs tasks).
 
 The plugin adds, to each collection a workflow names, the indicator (`admin.components.edit.beforeDocumentControls`) and the hooks; it adds no fields to them. It also adds the runs collection, the endpoints, two jobs tasks, a dashboard widget and the admin strings. The components are referenced through the import map (`/client` for client components, `/rsc` for server ones), hence `generate:importmap`.
 
@@ -103,7 +217,7 @@ The plugin adds, to each collection a workflow names, the indicator (`admin.comp
 
 **The full list** is Payload's own list view of the runs collection, **Workflows** in the nav (for users of the admin user collection, each seeing only workflows on documents they may read): document, workflow, stage, status, who it waits on, last change, with Payload's filters and sorting. It is read-only (nobody can create, edit or delete a run) and a row opens its document, where the drawer shows and moves the workflow. The widget's *View all* opens it filtered to open workflows (`?where[status][equals]=active`).
 
-To try it: save a page, press **Workflow** next to Save, start **Editorial review** and **Submit for review**; as another user, **Take this review** and press Publish: it is refused ("Publishing is on hold. A reviewer must approve this page first."). **Approve** completes the run and publishing goes through.
+To try it: save a page, press **Workflow** next to Save, **Start workflow** and **Submit for review**; as another user, **Take this review** and press Publish: it is refused ("Publishing is on hold. A reviewer must approve this page first."). **Approve** completes the run and publishing goes through.
 
 ## Concepts
 
