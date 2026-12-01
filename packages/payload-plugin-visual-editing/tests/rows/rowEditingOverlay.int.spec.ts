@@ -581,6 +581,53 @@ describe("row operations on the page", () => {
       });
     });
 
+    const clickOnTheToolbarByThePointer = () => {
+      const click = new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
+      (layer() as Element).dispatchEvent(click);
+      return click;
+    };
+
+    const moveOnto = (target: Element) =>
+      target.dispatchEvent(new MouseEvent("pointermove", { bubbles: true }));
+
+    it("take a click on the toolbar the pointer came to from its row, over the badge of a field as well", async () => {
+      start();
+      await enterTheRowAt(FROM);
+      const badge = element("div");
+      badge.setAttribute("data-ve-layer", "badge");
+      document.body.append(badge);
+
+      moveOnto(badge);
+      moveOnto(layer() as Element);
+
+      expect(clickOnTheToolbarByThePointer().defaultPrevented).toBe(false);
+      badge.remove();
+    });
+
+    it("leave a click on the toolbar the pointer jumped onto after a press elsewhere, as on Undo, and take the row under the pointer", async () => {
+      start();
+      await enterTheRowAt(FROM);
+      const chip = element("div");
+      chip.setAttribute("data-ve-layer", "status");
+      document.body.append(chip);
+      Object.defineProperty(document, "elementsFromPoint", {
+        configurable: true,
+        value: () => [layer(), hero],
+      });
+
+      chip.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      moveOnto(layer() as Element);
+      const click = clickOnTheToolbarByThePointer();
+      await settle();
+      await answerOptions();
+
+      Reflect.deleteProperty(document, "elementsFromPoint");
+      chip.remove();
+      expect(click.defaultPrevented).toBe(true);
+      expect(posted(VE_ROW_OPERATION_TYPE)).toEqual([]);
+      expect(hero.hasAttribute("data-ve-row-active")).toBe(true);
+    });
+
     it("move to the other row when the pointer stops on it for a while", async () => {
       start();
       await enterTheRowAt(FROM);
