@@ -1,5 +1,5 @@
 import type { BadgeSide } from "../overlay/editBadge.js";
-import type { Measure, Point } from "../overlay/targetGeometry.js";
+import type { Measure } from "../overlay/targetGeometry.js";
 import type { RowAvailability, RowVisibilityChange } from "./rowAvailability.js";
 
 import {
@@ -11,7 +11,7 @@ import {
 } from "../overlay/constants.js";
 import { placeFrame } from "../overlay/frameLayer.js";
 import { DATA_VE_TOGGLE_ATTR } from "../toggle.js";
-import { grownBy, hasArea, holds, liveMeasure, measureTargets } from "../overlay/targetGeometry.js";
+import { hasArea, liveMeasure, measureTargets } from "../overlay/targetGeometry.js";
 import type { VeRowSide } from "../../shared/protocol.js";
 import type { EdgeOfTheFrame } from "./rowToolbarPlace.js";
 
@@ -43,7 +43,8 @@ export interface RowToolbar {
   hide(): void;
   holds(node: unknown): boolean;
   setBusy(isBusy: boolean): void;
-  isNear(point: Point, margin: number): boolean;
+  rect(): DOMRect | null;
+  followTheBadge(isPointerOnTheRow: boolean): void;
   placeAgain(): void;
   taken(): DOMRect[];
   onPlaced(listener: () => void): void;
@@ -211,7 +212,7 @@ const TEMPLATE = `
     gap: 2px;
   }
   [${DATA_VE_ROW_OWNER_ATTR}] {
-    max-width: 160px;
+    max-width: 120px;
     padding: 0 6px;
     overflow: hidden;
     font: 600 11px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -283,9 +284,9 @@ const TEMPLATE = `
 </style>
 <div ${DATA_VE_ROW_FRAME_ATTR}></div>
 <div role="toolbar" aria-label="${TOOLBAR_LABEL}">
-  <span ${DATA_VE_ROW_OWNER_ATTR} hidden></span>
   <div role="group">${iconButton("parent")}${iconButton("up")}${iconButton("down")}${iconButton("duplicate")}${iconButton("visibility")}${iconButton("remove")}</div>
   <div role="group" hidden><span>${CONFIRM_QUESTION}</span>${textButton("confirm-removal")}${textButton("keep-row")}</div>
+  <span ${DATA_VE_ROW_OWNER_ATTR} hidden></span>
 </div>
 ${plusButton("add-before")}${plusButton("add-after")}
 `;
@@ -345,6 +346,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
   let hidesTheRow = true;
   let placedAt: DOMRect | null = null;
   let watchedBadges: readonly HTMLElement[] = [];
+  let followsTheBadge = true;
   let placedListener: (() => void) | null = null;
   let shownPluses: readonly Plus[] = [];
   let plusesAt: DOMRect[] = [];
@@ -425,7 +427,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       .filter(hasArea);
 
   const obstaclesKeptClear = (): DOMRect[] => {
-    const ofTheBadge = obstaclesOfTheBadge();
+    const ofTheBadge = followsTheBadge ? obstaclesOfTheBadge() : [];
     if (ofTheBadge.length > 0) avoidedForTheRow = ofTheBadge;
     return [...avoidedForTheRow, ...obstaclesOfTheToggle()];
   };
@@ -611,7 +613,10 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       if (isBusy) toolbar.setAttribute("aria-busy", "true");
       else toolbar.removeAttribute("aria-busy");
     },
-    isNear: (point, margin) => placedAt !== null && holds(grownBy(margin, placedAt), point),
+    rect: () => placedAt,
+    followTheBadge(isPointerOnTheRow) {
+      followsTheBadge = isPointerOnTheRow;
+    },
     onPlaced(listener) {
       placedListener = listener;
     },

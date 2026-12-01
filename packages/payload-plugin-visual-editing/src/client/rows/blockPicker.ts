@@ -305,6 +305,8 @@ const cardInTheRowBeside = (
 const shownSourceOf = (open: OpenPick): PickerSource | undefined =>
   open.sources.find(({ id }) => id === open.shownSourceId);
 
+const isTheRestOfADoubleClick = ({ detail }: MouseEvent): boolean => detail > 1;
+
 export function createBlockPicker(doc: Document): BlockPicker {
   let pick: OpenPick | null = null;
 
@@ -522,7 +524,9 @@ export function createBlockPicker(doc: Document): BlockPicker {
       doc.removeEventListener(KEY_PRESSED, hearKey, IN_CAPTURE_PHASE);
     const { backdrop, cancel, grid, search, tabs } = open.parts;
     tabs.replaceChildren(...sources.map(tabOf));
-    backdrop.addEventListener("click", close);
+    backdrop.addEventListener("click", (event) => {
+      if (!isTheRestOfADoubleClick(event)) close();
+    });
     cancel.addEventListener("click", close);
     search.addEventListener("input", () => list(open));
     tabs.addEventListener("click", (event) => showSource(open, event));

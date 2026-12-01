@@ -510,7 +510,7 @@ describe("the toolbar of a row", () => {
     expect(frameElement().style.width).toBe("602px");
   });
 
-  it("names the document of the row before its buttons, and no document for a row of the page itself or an empty field", () => {
+  it("names the document of the row after its buttons, so the buttons sit at the row, and no document for a row of the page itself or an empty field", () => {
     const owner = () =>
       shadowOfTheLayer().querySelector<HTMLElement>(`[${DATA_VE_ROW_OWNER_ATTR}]`) as HTMLElement;
 
@@ -518,7 +518,7 @@ describe("the toolbar of a row", () => {
     expect(owner().hidden).toBe(false);
     expect(owner().textContent).toBe("Header");
     expect(owner().compareDocumentPosition(button(ROW_ACTIONS.up))).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_PRECEDING
     );
 
     toolbar.show(section, EVERY_ACTION);
@@ -1090,15 +1090,39 @@ describe("the toolbar of a row", () => {
       toggle.remove();
     });
 
-    it("so that a point just beside it counts as near, and one far from it does not", () => {
+    it("telling where it lies, and nowhere while it is hidden", () => {
       drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
       toolbar.show(section, EVERY_ACTION);
 
-      expect(toolbar.isNear({ x: 30, y: 60 }, 24)).toBe(true);
-      expect(toolbar.isNear({ x: 400, y: 300 }, 24)).toBe(false);
+      expect(toolbar.rect()).toMatchObject({ left: 39, top: 71 });
 
       toolbar.hide();
-      expect(toolbar.isNear({ x: 30, y: 60 }, 24)).toBe(false);
+      expect(toolbar.rect()).toBeNull();
+    });
+
+    it("where it is while the pointer is off its row, though the badge of another row shows up meanwhile", async () => {
+      const { badgeLayer, labelElement } = badgeOver(new DOMRect(60, 72, 60, 24));
+      badgeLayer.style.visibility = "hidden";
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(labelElement, new DOMRect(60, 72, 60, 24));
+      toolbar.show(section, EVERY_ACTION);
+      const placed = transformOf();
+
+      toolbar.followTheBadge(false);
+      badgeLayer.style.visibility = "visible";
+      toolbar.placeAgain();
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+
+      expect(transformOf()).toBe(placed);
+
+      toolbar.followTheBadge(true);
+      toolbar.placeAgain();
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+      expect(transformOf()).not.toBe(placed);
     });
   });
 
