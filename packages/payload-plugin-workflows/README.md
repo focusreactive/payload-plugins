@@ -409,6 +409,8 @@ One action, from the button to the database: the drawer posts to `/workflow-inst
 
 ## Upgrading
 
+1.0.0 is the first version on npm and already includes every change below; they matter only if you ran a build of the plugin from this repository before it.
+
 Changes to the plugin's collections need a migration on Postgres and SQLite when you do not use schema push (`payload migrate:create`, then `payload migrate`):
 
 - **Visibility, one locale, admin users, `requiredToPublish` (unreleased, before 1.0).** Stored shape: the runs collection gains `publishedAt` and the `visibility.fields` you configure; the events collection's `run` is a relationship to the run (`run_id`, a foreign key, instead of the text column `run`) and loses `actorCollection`. API: actors are `{ id, via }` and causes' `by` is `{ id }` (no `collection`: every actor is a user of the admin user collection); users of other auth collections are refused every operation, read and agent tool (`not-allowed`), whatever `access` says, and `access` callbacks no longer default to that check themselves; `workflows_list_definitions` needs a user too. New option `visibility`; new definition key `requiredToPublish` (the approving terminal stage name or names; `InstanceView.requiredToPublish` and `available[].requiredToPublish` are those names); new event type `published`; `InstanceState.publishedAt`; `InstanceView.publishedAt`; `WorkflowState.publish` and `available[].requiredToPublish`. Conditions always see the default locale (they saw the saving request's locale on saves). An event's `run` is the run's id as stored (a number on SQL), not text.
