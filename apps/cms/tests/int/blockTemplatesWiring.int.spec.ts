@@ -1,5 +1,9 @@
+import { buildFieldSchemaMap } from "@payloadcms/ui/utilities/buildFieldSchemaMap/index";
+import { initI18n } from "@payloadcms/translations";
 import type { PayloadRequest, SanitizedConfig } from "payload";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+
+import { rowsFieldConfigAt } from "../../../../packages/payload-plugin-visual-editing/dist/admin/inlineEditing/rowsFieldConfig.js";
 
 const TEMPLATES_PATH = "/visual-editing/block-templates";
 const TEMPLATE_PATH = "/visual-editing/block-template";
@@ -99,4 +103,44 @@ describe("the sections of a new page", () => {
     expect(sectionsHook()({ operation: "update", value: undefined })).toBeUndefined();
     expect(sectionsHook()({ operation: "update", value: [] })).toEqual([]);
   });
+});
+
+describe("the sections of a page, as visual editing asks Payload for the state of a new one", () => {
+  const PAGE = "page";
+
+  const pageFields = () => {
+    const page = config.collections.find(({ slug }) => slug === PAGE);
+    if (!page) throw new Error("the page collection is not configured");
+    return page.fields;
+  };
+
+  const schemaMapOfThePage = async () => {
+    const i18n = await initI18n({ config: config.i18n, context: "client", language: "en" });
+    return buildFieldSchemaMap({ collectionSlug: PAGE, config, i18n: i18n as never })
+      .fieldSchemaMap;
+  };
+
+  it.each(["blocks", "hero"])(
+    "has %s under the schema path Payload keeps, with each of its blocks",
+    async (path) => {
+      const schemaMap = await schemaMapOfThePage();
+      const referencedBlocks = Object.fromEntries(
+        config.blocks.map((block) => [block.slug, block])
+      );
+
+      const rows = rowsFieldConfigAt(
+        { fields: pageFields() as never, slug: PAGE },
+        path,
+        { [path]: { rows: [], value: 0 } },
+        referencedBlocks as never
+      );
+
+      expect(schemaMap.get(String(rows?.schemaPath))).toMatchObject({ name: path, type: "blocks" });
+      expect(rows?.blocks.length).toBeGreaterThan(0);
+      for (const { slug } of rows?.blocks ?? []) {
+        expect(schemaMap.get(`${rows?.schemaPath}.${String(slug)}`)).toMatchObject({ slug });
+      }
+      expect(schemaMap.has(`${PAGE}.${path}`)).toBe(false);
+    }
+  );
 });

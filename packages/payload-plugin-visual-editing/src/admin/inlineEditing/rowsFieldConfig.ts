@@ -11,8 +11,8 @@ import {
   holdsNamedFields,
   holdsRows,
   listOf,
-  namedFieldIn,
 } from "../../shared/rowsFieldSchema.js";
+import { namedFieldAt } from "./fieldInTheSchema.js";
 
 export type RowsFieldConfig = {
   kind: VeRowsKind;
@@ -28,7 +28,7 @@ type Walked = {
   fields: readonly unknown[];
   rowsField: PlainObject | null;
   readOnly: boolean;
-  schemaSegments: readonly string[];
+  schemaPath: string;
 };
 
 const isReadOnly = ({ admin }: PlainObject): boolean =>
@@ -67,12 +67,12 @@ export function rowsFieldConfigAt(
     fields: entity.fields,
     readOnly: false,
     rowsField: null,
-    schemaSegments: [entity.slug],
+    schemaPath: entity.slug,
   };
 
   for (const [position, segment] of segments.entries()) {
     if (!walked) return null;
-    const { fields, readOnly, rowsField, schemaSegments }: Walked = walked;
+    const { fields, readOnly, rowsField, schemaPath }: Walked = walked;
     if (rowsField) {
       const rows = formState[pathOf(segments.slice(0, position))]?.rows;
       const blockType = isRowIndex(segment) ? rows?.[Number(segment)]?.blockType : undefined;
@@ -81,20 +81,24 @@ export function rowsFieldConfigAt(
         fields: rowFields,
         readOnly,
         rowsField: null,
-        schemaSegments: blockType === undefined ? schemaSegments : [...schemaSegments, blockType],
+        schemaPath: blockType === undefined ? schemaPath : pathOf([schemaPath, blockType]),
       };
       continue;
     }
-    const field = namedFieldIn(fields, segment);
+    const found = namedFieldAt(fields, segment, {
+      parentIndexPath: "",
+      parentSchemaPath: schemaPath,
+    });
+    const field = found?.field ?? null;
     const holdsFields = field !== null && holdsNamedFields(field);
     const isRowsField = field !== null && holdsRows(field);
     walked =
-      field && (holdsFields || isRowsField)
+      found && field && (holdsFields || isRowsField)
         ? {
             fields: holdsFields ? listOf(field.fields) : [],
             readOnly: readOnly || isReadOnly(field),
             rowsField: isRowsField ? field : null,
-            schemaSegments: [...schemaSegments, segment],
+            schemaPath: found.schemaPath,
           }
         : null;
   }
@@ -108,6 +112,6 @@ export function rowsFieldConfigAt(
     maxRows: limitOf(rowsField.maxRows),
     minRows: limitOf(rowsField.minRows) ?? 0,
     readOnly: walked.readOnly,
-    schemaPath: pathOf(walked.schemaSegments),
+    schemaPath: walked.schemaPath,
   };
 }

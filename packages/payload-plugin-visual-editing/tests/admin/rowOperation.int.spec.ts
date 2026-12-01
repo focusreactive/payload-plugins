@@ -192,7 +192,7 @@ describe("the config of a field of rows in the open form", () => {
       maxRows: 4,
       minRows: 1,
       readOnly: false,
-      schemaPath: "pages.layout",
+      schemaPath: "pages._index-1-0.layout",
     });
   });
 
@@ -220,7 +220,7 @@ describe("the config of a field of rows in the open form", () => {
       maxRows: null,
       minRows: 0,
       readOnly: false,
-      schemaPath: "pages.layout.grid.items",
+      schemaPath: "pages._index-1-0.layout.grid._index-1.items",
     });
   });
 
@@ -693,7 +693,10 @@ describe("row operations in the open form", () => {
       await addFromTemplate(templates);
 
       expect(templates.dataOf).toHaveBeenCalledWith(LAYOUT, "t-grid");
-      expect(templates.stateOf).toHaveBeenCalledWith("pages.layout.grid", GRID_TEMPLATE.data);
+      expect(templates.stateOf).toHaveBeenCalledWith(
+        "pages._index-1-0.layout.grid",
+        GRID_TEMPLATE.data
+      );
     });
 
     it("adds a row of the block of the template with what the template holds, rows inside it included", async () => {
