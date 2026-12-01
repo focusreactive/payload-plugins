@@ -83,6 +83,8 @@ const removeLabelsLeftBySkippedCleanup = () => {
   }
 };
 
+export const TARGET_REGISTERED_WITHIN_MS = 50;
+
 export function createEditTargets(
   main: HTMLElement,
   tracker: FieldTracker,
@@ -235,13 +237,25 @@ export function createEditTargets(
     onFields: registerTargetsIn,
   });
 
+  const editOnceRegistered = (event: MouseEvent) => {
+    setTimeout(() => {
+      const target = targetUnder(event, measureNow());
+      const config = target ? registry.get(target) : undefined;
+      if (target && config) getCtx().editInPlace?.(target, event, () => config.clickHandler(event));
+    }, TARGET_REGISTERED_WITHIN_MS);
+  };
+
   const openFieldOnTargetClick = (event: MouseEvent) => {
     if (!isPlainPrimaryClick(event) || isActivatedByTheKeyboard(event)) return;
     const geometry = measureNow();
     const target = targetUnder(event, geometry);
     const config = target ? registry.get(target) : undefined;
     const isHitByTheBrowser = event.target instanceof Node && target?.contains(event.target);
-    if (!target || !config || (!isHitByTheBrowser && geometry.isClippedAway(target))) return;
+    if (!target || !config) {
+      if (event.target instanceof Node && main.contains(event.target)) editOnceRegistered(event);
+      return;
+    }
+    if (!isHitByTheBrowser && geometry.isClippedAway(target)) return;
     const taken = getCtx().editInPlace?.(target, event, () => config.clickHandler(event));
     if (taken === CLICK_LEFT_TO_THE_PAGE) return;
     if (taken) {
