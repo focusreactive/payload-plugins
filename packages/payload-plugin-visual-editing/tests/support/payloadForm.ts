@@ -4,7 +4,18 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import type { RowActions } from "../../src/admin/inlineEditing/rowOperation";
+import type {
+  RowActions,
+  RowStateBuilder,
+  TurnOfARowOperation,
+} from "../../src/admin/inlineEditing/rowOperation";
+
+import { turnOfARowOperation } from "../../src/admin/inlineEditing/rowOperation";
+
+export const emptyRowBuilder: RowStateBuilder = { stateOf: async () => ({}) };
+
+export const turnOf = (builder: RowStateBuilder = emptyRowBuilder): TurnOfARowOperation =>
+  turnOfARowOperation(builder);
 
 type FieldReducer = (state: FormState, action: object) => FormState;
 
@@ -70,6 +81,7 @@ export const payloadFormOf = async (initialState: FormState): Promise<PayloadFor
         dispatch({ moveFromIndex, moveToIndex, path: formPath, type: "MOVE_ROW" }),
       remove: ({ path: formPath, rowIndex }) =>
         dispatch({ path: formPath, rowIndex, type: "REMOVE_ROW" }),
+      set: ({ path: formPath, value }) => dispatch({ path: formPath, type: "UPDATE", value }),
     },
     applyLater(ms) {
       appliedAfterMs = ms;

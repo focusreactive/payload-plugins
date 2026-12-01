@@ -20,6 +20,7 @@ import { FIELD_PATH_SEPARATOR, isRowIndex, pathOf } from "../../shared/fieldKey.
 import {
   refusedRows,
   ROW_AT_THE_EDGE,
+  ROW_OPERATION_FAILED,
   ROW_LIMIT_REACHED,
   ROWS_CHANGED,
   ROWS_NOT_EDITABLE,
@@ -30,11 +31,28 @@ import { isPlainObject } from "../../shared/plainObject.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
 import { formPathOfKey } from "../openField/formPathOfKey.js";
 import { mayUpdateFieldAt } from "./fieldPermissions.js";
-import { RENDERED_STATE, stateOfANewRow, withoutWhatTheAdminRendered } from "./newRowState.js";
+import {
+  isRichText,
+  RENDERED_STATE,
+  stateOfANewRow,
+  withFreshNodeIds,
+  withoutWhatTheAdminRendered,
+} from "./newRowState.js";
 import { rowsFieldConfigAt } from "./rowsFieldConfig.js";
-import { haveRowsSettled } from "./settlingRows.js";
+import type { Deadline } from "./settlingRows.js";
+
+import {
+  deadlineIn,
+  haveRowsSettled,
+  isPast,
+  ROW_ANSWER_TOLD_WITHIN_MS,
+  ROW_OPERATION_TIME_LIMIT_MS,
+  TIMED_OUT,
+  withinDeadline,
+} from "./settlingRows.js";
 
 export type RowActions = {
+  set(args: { path: string; value: unknown }): void;
   move(args: { path: string; moveFromIndex: number; moveToIndex: number }): void;
   remove(args: { path: string; rowIndex: number }): void;
   duplicate(args: { path: string; rowIndex: number }): void;
@@ -61,8 +79,27 @@ export type RowsForm = {
 };
 
 export type RowStateBuilder = {
-  stateOf(schemaPath: string, data: Record<string, unknown>): Promise<FormState | null>;
+  stateOf(
+    schemaPath: string,
+    data: Record<string, unknown>,
+    signal?: AbortSignal
+  ): Promise<FormState | null>;
 };
+
+export type TurnOfARowOperation = {
+  builder: RowStateBuilder;
+  mutatesBefore: Deadline;
+  answersBefore: Deadline;
+};
+
+export const turnOfARowOperation = (
+  builder: RowStateBuilder,
+  arrivedAt: number = Date.now()
+): TurnOfARowOperation => ({
+  answersBefore: deadlineIn(ROW_ANSWER_TOLD_WITHIN_MS, arrivedAt),
+  builder,
+  mutatesBefore: deadlineIn(ROW_OPERATION_TIME_LIMIT_MS, arrivedAt),
+});
 
 type HeldRows = {
   formPath: string;
@@ -71,8 +108,6 @@ type HeldRows = {
   canUpdate: boolean;
   offeredBlocks: readonly PlainObject[];
 };
-
-export const NEW_ROW_TIME_LIMIT_MS = 2000;
 
 export const NEW_ROW_CHECK_MS = 20;
 
@@ -275,14 +310,14 @@ const waitFor = (ms: number) =>
 const newRowAt = async (
   form: RowsForm,
   { formPath, rows }: HeldRows,
-  rowIndex: number
+  rowIndex: number,
+  { answersBefore }: TurnOfARowOperation
 ): Promise<string | undefined> => {
   const knownIds = idsOf(rows);
-  const startedAt = Date.now();
   for (;;) {
     const row = form.readFormState()[formPath]?.rows?.[rowIndex];
     const newRowId = row && !knownIds.includes(String(row.id)) ? String(row.id) : undefined;
-    if (newRowId !== undefined || Date.now() - startedAt >= NEW_ROW_TIME_LIMIT_MS) return newRowId;
+    if (newRowId !== undefined || isPast(answersBefore)) return newRowId;
     await waitFor(NEW_ROW_CHECK_MS);
   }
 };
@@ -303,14 +338,25 @@ const move = (
   return DONE;
 };
 
+const giveTheCopyItsOwnNodeIds = (form: RowsForm, { formPath }: HeldRows, rowIndex: number) => {
+  const prefix = pathOf([formPath, String(rowIndex), ""]);
+  for (const [path, { value }] of Object.entries(form.readFormState())) {
+    if (path.startsWith(prefix) && isRichText(value)) {
+      form.actions.set({ path, value: withFreshNodeIds(value) });
+    }
+  }
+};
+
 const duplicate = async (
   form: RowsForm,
   held: HeldRows,
-  rowIndex: number
+  rowIndex: number,
+  turn: TurnOfARowOperation
 ): Promise<VeRowOperationAnswer> => {
   if (isFull(held)) return refusedRows(ROW_LIMIT_REACHED);
   form.actions.duplicate({ path: held.formPath, rowIndex });
-  const newRowId = await newRowAt(form, held, rowIndex + 1);
+  const newRowId = await newRowAt(form, held, rowIndex + 1, turn);
+  if (newRowId !== undefined) giveTheCopyItsOwnNodeIds(form, held, rowIndex + 1);
   return { ok: true, ...(newRowId !== undefined && { newRowId }) };
 };
 
@@ -362,19 +408,25 @@ const placeOfANewRow = (
 
 const NOTHING_HELD_YET = {};
 
+const schemaPathOfARow = ({ schemaPath }: RowsFieldConfig, blockType: string | undefined) =>
+  blockType === undefined ? schemaPath : pathOf([schemaPath, blockType]);
+
+type BuiltRow = { subFieldState: FormState };
+
 const stateOfAnEmptyRow = async (
-  builder: RowStateBuilder | null,
+  { builder, mutatesBefore }: TurnOfARowOperation,
   { config }: HeldRows,
   blockType: string | undefined
-): Promise<FormState | undefined> => {
-  if (!builder) return undefined;
-  const schemaPath =
-    blockType === undefined ? config.schemaPath : pathOf([config.schemaPath, blockType]);
+): Promise<BuiltRow | Refused> => {
   try {
-    const built = await builder.stateOf(schemaPath, NOTHING_HELD_YET);
-    return built ? stateOfANewRow(built) : undefined;
+    const built = await withinDeadline(
+      (signal) => builder.stateOf(schemaPathOfARow(config, blockType), NOTHING_HELD_YET, signal),
+      mutatesBefore
+    );
+    if (built === TIMED_OUT) return refusing(ROWS_STILL_LOADING);
+    return built ? { subFieldState: stateOfANewRow(built) } : refusing(ROW_OPERATION_FAILED);
   } catch {
-    return undefined;
+    return refusing(ROW_OPERATION_FAILED);
   }
 };
 
@@ -382,23 +434,24 @@ const add = async (
   form: RowsForm,
   field: VeRowsField,
   operation: AddedRow,
-  builder: RowStateBuilder | null
+  turn: TurnOfARowOperation
 ): Promise<VeRowOperationAnswer> => {
   const asked = placeOfANewRow(form, field, operation);
   if ("refused" in asked) return asked.refused;
-  const subFieldState = await stateOfAnEmptyRow(builder, asked.held, operation.blockType);
-  if (subFieldState && !(await haveRowsSettled(form))) return refusedRows(ROWS_STILL_LOADING);
-  const place = subFieldState ? placeOfANewRow(form, field, operation) : asked;
+  const built = await stateOfAnEmptyRow(turn, asked.held, operation.blockType);
+  if ("refused" in built) return built.refused;
+  if (!(await haveRowsSettled(form, turn.mutatesBefore))) return refusedRows(ROWS_STILL_LOADING);
+  const place = placeOfANewRow(form, field, operation);
   if ("refused" in place) return place.refused;
   const { held, rowIndex } = place;
   form.actions.add({
     path: held.formPath,
     rowIndex,
     schemaPath: held.config.schemaPath,
+    subFieldState: built.subFieldState,
     ...(operation.blockType !== undefined && { blockType: operation.blockType }),
-    ...(subFieldState && { subFieldState }),
   });
-  const newRowId = await newRowAt(form, held, rowIndex);
+  const newRowId = await newRowAt(form, held, rowIndex, turn);
   return { ok: true, ...(newRowId !== undefined && { newRowId }) };
 };
 
@@ -431,19 +484,19 @@ export async function operateOnRows(
   form: RowsForm,
   field: VeRowsField,
   operation: VeRowOperation,
-  builder: RowStateBuilder | null = null
+  turn: TurnOfARowOperation
 ): Promise<VeRowOperationAnswer> {
   if (isOfAnotherLocale(field, form)) return refusedRows(ROWS_NOT_EDITABLE);
-  if (!(await haveRowsSettled(form))) return refusedRows(ROWS_STILL_LOADING);
+  if (!(await haveRowsSettled(form, turn.mutatesBefore))) return refusedRows(ROWS_STILL_LOADING);
   if (operation.type === "restore") return restore(form, operation.token);
   if (operation.type === "setVisibility") return refusedRows(ROWS_NOT_EDITABLE);
-  if (operation.type === "add") return add(form, field, operation, builder);
+  if (operation.type === "add") return add(form, field, operation, turn);
   const held = heldRowsOf(form, field, operation.rowId);
   if (!held) return refusedRows(ROWS_CHANGED);
   if (!mayChange(form, held)) return refusedRows(ROWS_NOT_EDITABLE);
   const rowIndex = idsOf(held.rows).indexOf(operation.rowId);
   if (rowIndex === ROW_IS_GONE) return refusedRows(ROWS_CHANGED);
   if (operation.type === "move") return move(form, held, rowIndex, operation.by);
-  if (operation.type === "duplicate") return duplicate(form, held, rowIndex);
+  if (operation.type === "duplicate") return duplicate(form, held, rowIndex, turn);
   return remove(form, held, rowIndex);
 }

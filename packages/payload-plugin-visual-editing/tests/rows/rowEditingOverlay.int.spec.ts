@@ -692,6 +692,7 @@ describe("row operations on the page", () => {
       await answerOperation();
 
       statusButton().click();
+      await settle();
 
       expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1)).toMatchObject({
         ...LAYOUT,
@@ -720,6 +721,7 @@ describe("row operations on the page", () => {
       expect(statusLabel()).toBe("Removed");
 
       statusButton().click();
+      await settle();
       expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1)?.operation).toEqual({
         token: "t-1",
         type: "restore",

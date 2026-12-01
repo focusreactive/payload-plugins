@@ -17,6 +17,7 @@ const ROOT_NODE_TYPE = "root";
 const NODES_WITH_FIELDS_OF_THEIR_OWN: ReadonlySet<unknown> = new Set(["block", "inlineBlock"]);
 
 export const RENDERED_STATE: ReadonlySet<string> = new Set([
+  "addedByServer",
   "customComponents",
   "lastRenderedPath",
   "validate",
@@ -39,10 +40,10 @@ const idOf = (id: string): FormState[string] => ({
   value: id,
 });
 
-const isRichText = (value: unknown): value is { root: EditorNode } =>
+export const isRichText = (value: unknown): value is { root: EditorNode } =>
   rootOf(value)?.type === ROOT_NODE_TYPE;
 
-const withFreshNodeIds = (value: unknown): unknown => {
+export const withFreshNodeIds = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(withFreshNodeIds);
   if (!isPlainObject(value)) return value;
   if (!isRichText(value)) {

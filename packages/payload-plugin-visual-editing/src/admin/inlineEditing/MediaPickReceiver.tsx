@@ -86,7 +86,13 @@ export function MediaPickReceiver({
     media: unknown
   ) => {
     if (!form.isOpen()) return;
-    form.write({ path, value: mediaId });
+    form.writeInTurn(
+      () => {
+        form.write({ path, value: mediaId });
+        return true;
+      },
+      () => tellPickCancelled(form, field)
+    );
     const describedBy = descriptionFieldOf(
       getEntityConfig({ collectionSlug: collection })?.fields ?? [],
       imageDescriptionField

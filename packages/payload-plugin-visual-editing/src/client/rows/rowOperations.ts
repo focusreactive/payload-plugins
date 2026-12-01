@@ -122,15 +122,28 @@ export function createRowOperations({
     };
   };
 
-  const operate = async (
+  let earlierAnswer: Promise<unknown> = Promise.resolve();
+
+  const operateAfter = async (
+    earlier: Promise<unknown>,
     field: VeRowsField,
     operation: VeRowOperation
   ): Promise<VeRowOperationAnswer> => {
+    await earlier;
     try {
       return (await executorOf(field)?.operate(field, operation)) ?? NO_ROW_ANSWER;
     } catch {
       return NO_ROW_ANSWER;
     }
+  };
+
+  const operate = (
+    field: VeRowsField,
+    operation: VeRowOperation
+  ): Promise<VeRowOperationAnswer> => {
+    const answer = operateAfter(earlierAnswer, field, operation);
+    earlierAnswer = answer;
+    return answer;
   };
 
   const tellRefusal = (refusal: VeRowRefusal = "failed") => {

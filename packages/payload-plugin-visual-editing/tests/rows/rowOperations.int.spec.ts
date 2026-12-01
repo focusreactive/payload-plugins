@@ -322,6 +322,37 @@ describe("row operations of the page", () => {
     expect(done).toHaveLength(1);
   });
 
+  it("run one after the other, an Undo pressed while another operation runs as well", async () => {
+    const asked: string[] = [];
+    const answerOf: Record<string, (answer: VeRowOperationAnswer) => void> = {};
+    executor = {
+      operate: (_field, operation) => {
+        asked.push(operation.type);
+        return new Promise<VeRowOperationAnswer>((resolve) => {
+          answerOf[operation.type] = resolve;
+        });
+      },
+      optionsOf: () => Promise.resolve(null),
+    };
+    const moved = operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    await vi.waitFor(() => expect(asked).toEqual(["move"]));
+    answerOf.move?.({ ok: true });
+    await moved;
+    const undoTheMove = lastNotice().action;
+
+    const removed = operations.run(LAYOUT, { rowId: "b", type: "remove" });
+    await vi.waitFor(() => expect(asked).toEqual(["move", "remove"]));
+    undoTheMove?.run();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
+    expect(asked).toEqual(["move", "remove"]);
+
+    answerOf.remove?.({ ok: true, restoreToken: "t-1" });
+    await removed;
+    await vi.waitFor(() => expect(asked).toEqual(["move", "remove", "move"]));
+  });
+
   it("fail without a word to the owner when nothing executes for the document", async () => {
     executor = null;
 
