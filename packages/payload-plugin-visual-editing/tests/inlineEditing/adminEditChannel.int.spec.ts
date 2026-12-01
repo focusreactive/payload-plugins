@@ -20,6 +20,7 @@ import {
 } from "../../src/client/inlineEditing/adminEditChannel";
 import {
   VE_DOCUMENT_SAVED_TYPE,
+  VE_BLOCK_TEMPLATES_PATH,
   VE_ENDPOINT_ANSWER_TYPE,
   VE_ENDPOINT_REQUEST_TYPE,
   VE_FIELD_EDIT_PATH,
@@ -707,6 +708,73 @@ describe("the channel of the page to the admin for edits", () => {
           type: VE_ROW_OPTIONS_REQUEST_TYPE,
         },
       ]);
+    });
+
+    it("asks the admin to call the templates endpoint for a field, and reads them without what a template holds", async () => {
+      const answered = channel.rowsOf(adminWindow()).templatesOf(LAYOUT);
+
+      expect(sent()).toEqual([
+        {
+          body: LAYOUT,
+          path: VE_BLOCK_TEMPLATES_PATH,
+          requestId: expect.any(String),
+          type: VE_ENDPOINT_REQUEST_TYPE,
+        },
+      ]);
+
+      postFromAdmin({
+        answer: {
+          templates: [
+            {
+              blockType: "hero",
+              data: { title: "Launch" },
+              id: "t-1",
+              imageAltText: "A launch",
+              imageURL: "/launch.png",
+              label: "Launch hero",
+            },
+            { blockType: "hero", id: "t-2", label: "" },
+            { blockType: "hero", label: "No id" },
+            { id: "t-3", label: "No block" },
+            "t-4",
+          ],
+        },
+        ok: true,
+        requestId: requestId(),
+        type: VE_ENDPOINT_ANSWER_TYPE,
+      });
+
+      await expect(answered).resolves.toEqual([
+        {
+          blockType: "hero",
+          id: "t-1",
+          imageAltText: "A launch",
+          imageURL: "/launch.png",
+          label: "Launch hero",
+        },
+        { blockType: "hero", id: "t-2", label: "t-2" },
+      ]);
+    });
+
+    it("offers no templates when the endpoint refuses or answers something else", async () => {
+      const rows = channel.rowsOf(adminWindow());
+      const refused = rows.templatesOf(LAYOUT);
+      postFromAdmin({
+        answer: { templates: [{ blockType: "hero", id: "t-1", label: "Launch hero" }] },
+        ok: false,
+        requestId: requestId(),
+        type: VE_ENDPOINT_ANSWER_TYPE,
+      });
+      const unreadable = rows.templatesOf(LAYOUT);
+      postFromAdmin({
+        answer: { templates: "t-1" },
+        ok: true,
+        requestId: requestId(),
+        type: VE_ENDPOINT_ANSWER_TYPE,
+      });
+
+      await expect(refused).resolves.toEqual([]);
+      await expect(unreadable).resolves.toEqual([]);
     });
 
     it("answers no options for an answer it cannot read or one of another kind", async () => {

@@ -30,9 +30,24 @@ const PRESETS: PickerSource = {
   label: "Presets",
 };
 
+const GROUPED_PRESETS: PickerSource = {
+  id: "presets",
+  items: [
+    { group: "Hero", id: "p-1", label: "Launch hero" },
+    { group: "Hero", id: "p-2", label: "Sale hero" },
+    { group: "Hero", id: "p-3", label: "Plain hero" },
+    { group: "Cards", id: "p-4", label: "Three features" },
+    { group: "Cards", id: "p-5", label: "Team" },
+  ],
+  label: "Presets",
+};
+
 const host = () => document.querySelector<HTMLElement>(`[${DATA_VE_BLOCK_PICKER_ATTR}]`);
 
 const shadow = () => host()?.shadowRoot as ShadowRoot;
+
+const headings = (className: string) =>
+  [...shadow().querySelectorAll(`.grid h3.${className}`)].map((heading) => heading.textContent);
 
 const cards = () => [...shadow().querySelectorAll<HTMLButtonElement>(".grid button")];
 
@@ -305,6 +320,157 @@ describe("the picker of a block for a new row", () => {
 
     cards()[0]?.click();
     expect(onPick).toHaveBeenCalledWith({ item: PRESETS.items[0], sourceId: "presets" });
+  });
+
+  describe("with the items of a source in groups", () => {
+    const inRowsOfGroups = () => {
+      const places = [
+        [0, 30],
+        [160, 30],
+        [0, 130],
+        [0, 260],
+        [160, 260],
+      ] as const;
+      for (const [position, card] of cards().entries()) {
+        const [left, top] = places[position] ?? [0, 0];
+        card.getBoundingClientRect = () => new DOMRect(left, top, 150, 90);
+      }
+    };
+
+    const openOnThePresets = () => {
+      picker.open([BLOCKS, GROUPED_PRESETS], onPick);
+      tabs()[1]?.click();
+    };
+
+    it("heads every group with its name, in the order the source gives", () => {
+      openOnThePresets();
+
+      expect(headings("group")).toEqual(["Hero", "Cards"]);
+      expect(
+        [...shadow().querySelectorAll(".grid > *")].map((child) => child.tagName.toLowerCase())
+      ).toEqual(["h3", "button", "button", "button", "h3", "button", "button"]);
+    });
+
+    it("heads nothing for a source without groups", () => {
+      picker.open([BLOCKS, GROUPED_PRESETS], onPick);
+
+      expect(headings("group")).toEqual([]);
+    });
+
+    it("finds an item by the name of its group, and drops the heading of a group nothing is found in", () => {
+      picker.open([GROUPED_PRESETS], onPick);
+
+      type("cards");
+
+      expect(labels()).toEqual(["Three features", "Team"]);
+      expect(headings("group")).toEqual(["Cards"]);
+    });
+
+    it("goes down and up from one group into the next, to the card nearest in the row", () => {
+      openOnThePresets();
+      inRowsOfGroups();
+      cards()[1]?.focus();
+
+      press("ArrowDown");
+      expect(shadow().activeElement).toBe(cards()[2]);
+
+      press("ArrowDown");
+      expect(shadow().activeElement).toBe(cards()[3]);
+
+      press("ArrowRight");
+      expect(shadow().activeElement).toBe(cards()[4]);
+
+      press("ArrowUp");
+      expect(shadow().activeElement).toBe(cards()[2]);
+
+      press("ArrowUp");
+      expect(shadow().activeElement).toBe(cards()[0]);
+    });
+
+    it("goes left and right across the end of a group", () => {
+      openOnThePresets();
+      inRowsOfGroups();
+      cards()[2]?.focus();
+
+      press("ArrowRight");
+      expect(shadow().activeElement).toBe(cards()[3]);
+
+      press("ArrowLeft");
+      expect(shadow().activeElement).toBe(cards()[2]);
+    });
+  });
+
+  describe("with a search across several sources", () => {
+    it("lists what it finds in every source under the name of the source, with no tab selected", () => {
+      picker.open([BLOCKS, GROUPED_PRESETS], onPick);
+
+      type("hero");
+
+      expect(headings("source")).toEqual(["Blocks", "Presets"]);
+      expect(labels()).toEqual(["Hero", "Launch hero", "Sale hero", "Plain hero"]);
+      expect(tabs().map((tab) => tab.getAttribute("aria-selected"))).toEqual(["false", "false"]);
+    });
+
+    it("leaves out a source nothing is found in, and says when nothing is found at all", () => {
+      picker.open([BLOCKS, GROUPED_PRESETS], onPick);
+
+      type("team");
+      expect(headings("source")).toEqual(["Presets"]);
+      expect(labels()).toEqual(["Team"]);
+
+      type("zzz");
+      expect(cards()).toEqual([]);
+      expect(shadow().querySelector('[role="status"]')?.textContent).toBe(NOTHING_FOUND);
+    });
+
+    it("picks a found item with the source it is from", () => {
+      picker.open([BLOCKS, GROUPED_PRESETS], onPick);
+      type("hero");
+
+      cards()[1]?.click();
+
+      expect(onPick).toHaveBeenCalledWith({ item: GROUPED_PRESETS.items[0], sourceId: "presets" });
+    });
+
+    it("tells apart two items of one id in two sources", () => {
+      const sameId: PickerSource = {
+        id: "presets",
+        items: [{ id: "hero", label: "Hero of a launch" }],
+        label: "Presets",
+      };
+      picker.open([BLOCKS, sameId], onPick);
+      type("hero");
+
+      cards()[1]?.click();
+
+      expect(onPick).toHaveBeenCalledWith({ item: sameId.items[0], sourceId: "presets" });
+    });
+
+    it("goes back to the selected tab when the search is cleared, and to another on a click on its tab", () => {
+      picker.open([BLOCKS, GROUPED_PRESETS], onPick);
+      type("hero");
+
+      type("");
+      expect(labels()).toEqual(["Hero", "Cards", "Call to action"]);
+      expect(tabs()[0]?.getAttribute("aria-selected")).toBe("true");
+
+      type("hero");
+      tabs()[1]?.click();
+      expect(headings("source")).toEqual(["Blocks", "Presets"]);
+
+      type("");
+      expect(labels()).toHaveLength(5);
+      expect(tabs()[1]?.getAttribute("aria-selected")).toBe("true");
+    });
+
+    it("searches one source alone as before, with no heading of the source", () => {
+      picker.open([BLOCKS], onPick);
+
+      type("hero");
+
+      expect(headings("source")).toEqual([]);
+      expect(labels()).toEqual(["Hero"]);
+    });
   });
 
   it("is one dialog at a time", () => {

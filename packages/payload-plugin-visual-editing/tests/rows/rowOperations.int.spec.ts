@@ -63,6 +63,8 @@ describe("the operation that takes one back", () => {
   });
 });
 
+const LAUNCH_HERO = { blockType: "hero", id: "t-1", label: "Launch hero" };
+
 describe("row operations of the page", () => {
   let answers: VeRowOperationAnswer[];
   let operated: { field: object; operation: VeRowOperation }[];
@@ -84,6 +86,7 @@ describe("row operations of the page", () => {
         return Promise.resolve(answers.shift() ?? { ok: true });
       },
       optionsOf: vi.fn(() => Promise.resolve(null)),
+      templatesOf: vi.fn(() => Promise.resolve([LAUNCH_HERO])),
     };
     operations = createRowOperations({
       executorOf: () => executor,
@@ -113,6 +116,11 @@ describe("row operations of the page", () => {
     await operations.optionsOf(LAYOUT, "a");
 
     expect(executor?.optionsOf).toHaveBeenCalledWith(LAYOUT_IN_ENGLISH, "a");
+  });
+
+  it("ask the templates of a field in the locale of the page", async () => {
+    expect(await operations.templatesOf(LAYOUT)).toEqual([LAUNCH_HERO]);
+    expect(executor?.templatesOf).toHaveBeenCalledWith(LAYOUT_IN_ENGLISH);
   });
 
   it("say what was done, offer Undo and tell which row to follow", async () => {
@@ -330,15 +338,18 @@ describe("row operations of the page", () => {
     expect(isDone).toBe(false);
     expect(lastNotice().label).toBe("Not done");
     expect(await operations.optionsOf(LAYOUT, "a")).toBeNull();
+    expect(await operations.templatesOf(LAYOUT)).toEqual([]);
   });
 
   it("fail when the executor throws", async () => {
     executor = {
       operate: () => Promise.reject(new Error("closed")),
       optionsOf: () => Promise.reject(new Error("closed")),
+      templatesOf: () => Promise.reject(new Error("closed")),
     };
 
     expect(await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" })).toBe(false);
     expect(await operations.optionsOf(LAYOUT, "a")).toBeNull();
+    expect(await operations.templatesOf(LAYOUT)).toEqual([]);
   });
 });

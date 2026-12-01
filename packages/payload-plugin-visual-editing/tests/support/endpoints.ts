@@ -66,6 +66,7 @@ export const endpointsInMemory = (adminAtOf?: (adminWindow: Window) => AdminOfTh
         return Promise.resolve({ ok: true });
       },
       optionsOf: () => Promise.resolve(null),
+      templatesOf: () => Promise.resolve([]),
     },
     tell: (message) => {
       told.push({ message, through: name });

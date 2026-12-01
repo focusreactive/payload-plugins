@@ -1,13 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
-import type { VeRowOperationMessage, VeRowOptions } from "../../src/shared/protocol";
+import type {
+  VeBlockTemplateOption,
+  VeRowOperationMessage,
+  VeRowOptions,
+} from "../../src/shared/protocol";
 
 import { createOverlay } from "../../src/client/createOverlay";
 import { ROW_ANSWER_TIME_LIMIT_MS } from "../../src/client/inlineEditing/adminEditChannel";
 import { DATA_VE_SAVE_STATUS_ATTR } from "../../src/client/inlineEditing/saveStatus";
 import { DATA_VE_EDITING_ATTR } from "../../src/client/inlineEditing/textEditing";
-import { ROW_CLEAR_GRACE_MS, ROW_FOLLOWED_MS } from "../../src/client/rows/rowEditing";
+import {
+  ROW_CLEAR_GRACE_MS,
+  ROW_FOLLOWED_MS,
+  TEMPLATES_KEPT_MS,
+  TEMPLATES_WAIT_MS,
+} from "../../src/client/rows/rowEditing";
 import {
   DATA_VE_ROW_ACTION_ATTR,
   DATA_VE_ROW_FRAME_ATTR,
@@ -17,6 +26,9 @@ import {
 import { DATA_VE_BLOCK_PICKER_ATTR } from "../../src/client/rows/blockPicker";
 import { applyVisualEditingRow, applyVisualEditingRows } from "../../src/client/visualEditingRow";
 import {
+  VE_BLOCK_TEMPLATES_PATH,
+  VE_ENDPOINT_ANSWER_TYPE,
+  VE_ENDPOINT_REQUEST_TYPE,
   VE_OPEN_FORMS_TYPE,
   VE_ROW_OPERATION_ANSWER_TYPE,
   VE_ROW_OPERATION_TYPE,
@@ -146,6 +158,22 @@ describe("row operations on the page", () => {
       .filter((message) => message.type === type);
 
   const answeredRequests = new Set<string>();
+  let templates: VeBlockTemplateOption[] = [];
+
+  const answerTemplates = async () => {
+    const asked = posted<{ type: string; path: string; body: unknown }>(VE_ENDPOINT_REQUEST_TYPE);
+    for (const { path, requestId } of asked) {
+      if (answeredRequests.has(requestId) || path !== VE_BLOCK_TEMPLATES_PATH) continue;
+      answeredRequests.add(requestId);
+      postFromAdmin({
+        answer: { templates },
+        ok: true,
+        requestId,
+        type: VE_ENDPOINT_ANSWER_TYPE,
+      });
+    }
+    await settle();
+  };
 
   const answerOptions = async (
     options: VeRowOptions | null = OPTIONS,
@@ -162,6 +190,7 @@ describe("row operations on the page", () => {
       });
     }
     await settle();
+    await answerTemplates();
   };
 
   const press = async (action: string) => {
@@ -219,6 +248,7 @@ describe("row operations on the page", () => {
     );
     main.append(hero, grid, cta);
     answeredRequests.clear();
+    templates = [];
     postToAdmin = vi.fn();
     stubAdminWindow({ closed: false, postMessage: postToAdmin });
   });
@@ -962,6 +992,231 @@ describe("row operations on the page", () => {
       });
     });
 
+    describe("from a template of the project", () => {
+      const LAUNCH_HERO: VeBlockTemplateOption = {
+        blockType: "hero",
+        id: "t-1",
+        imageURL: "https://cms.example.com/launch.png",
+        label: "Launch hero",
+      };
+
+      const TEAM_CARDS: VeBlockTemplateOption = { blockType: "cards", id: "t-2", label: "Team" };
+
+      const SALE_HERO: VeBlockTemplateOption = { blockType: "hero", id: "t-3", label: "Sale hero" };
+
+      const OF_A_BLOCK_NOT_OFFERED: VeBlockTemplateOption = {
+        blockType: "banner",
+        id: "t-4",
+        label: "Banner",
+      };
+
+      const pickerShadow = () =>
+        document.querySelector(`[${DATA_VE_BLOCK_PICKER_ATTR}]`)?.shadowRoot as ShadowRoot;
+
+      const pickerTabs = () => [
+        ...pickerShadow().querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+      ];
+
+      const namesOfCards = () =>
+        pickerCards().map((card) => card.querySelector("span")?.textContent);
+
+      const templatesAsked = () =>
+        posted<{ type: string; path: string; body: unknown }>(VE_ENDPOINT_REQUEST_TYPE).filter(
+          ({ path }) => path === VE_BLOCK_TEMPLATES_PATH
+        );
+
+      it("asking the admin for the templates of the field as soon as the field takes a row", async () => {
+        start();
+        await pointAtRowOfAnOpenForm(grid);
+
+        expect(templatesAsked().map(({ body }) => body)).toEqual([LAYOUT]);
+      });
+
+      it("asking for none for an array, a full field or a field the editor may not change", async () => {
+        start();
+        await pointAtRowOfAnOpenForm(firstItem, { ...OPTIONS, maxRows: 3 });
+
+        expect(templatesAsked()).toEqual([]);
+      });
+
+      it("offering them on a second tab, each under the name of its block, in the order of the blocks", async () => {
+        templates = [TEAM_CARDS, LAUNCH_HERO, SALE_HERO];
+        start();
+        await pointAtRowOfAnOpenForm(grid);
+
+        await press(ROW_ACTIONS.addAfter);
+
+        expect(pickerTabs().map((tab) => tab.textContent)).toEqual(["Blocks", "Presets"]);
+        expect(pickerShadow().querySelector<HTMLElement>('[role="tablist"]')?.hidden).toBe(false);
+        expect(namesOfCards()).toEqual(["Hero", "Cards"]);
+
+        pickerTabs()[1]?.click();
+
+        expect(namesOfCards()).toEqual(["Launch hero", "Sale hero", "Team"]);
+        expect(
+          [...pickerShadow().querySelectorAll(".grid h3")].map((heading) => heading.textContent)
+        ).toEqual(["Hero", "Cards"]);
+        expect(pickerCards()[0]?.querySelector("img")?.getAttribute("src")).toBe(
+          "https://cms.example.com/launch.png"
+        );
+      });
+
+      it("adding the row of a picked template with its id and its block", async () => {
+        templates = [LAUNCH_HERO, TEAM_CARDS];
+        start();
+        await pointAtRowOfAnOpenForm(grid);
+        await press(ROW_ACTIONS.addBefore);
+        pickerTabs()[1]?.click();
+
+        pickerCards()[1]?.click();
+        await settle();
+
+        expect(lastOperation()).toMatchObject({
+          ...LAYOUT,
+          operation: {
+            beside: "grid",
+            blockType: "cards",
+            side: "before",
+            templateId: "t-2",
+            type: "add",
+          },
+        });
+      });
+
+      it("adding a plain block from the first tab with no template", async () => {
+        templates = [LAUNCH_HERO];
+        start();
+        await pointAtRowOfAnOpenForm(grid);
+        await press(ROW_ACTIONS.addAfter);
+
+        pickerCards()[0]?.click();
+        await settle();
+
+        expect(lastOperation()?.operation).toEqual({
+          beside: "grid",
+          blockType: "hero",
+          side: "after",
+          type: "add",
+        });
+      });
+
+      it("leaving out the templates of a block the form does not offer here", async () => {
+        templates = [OF_A_BLOCK_NOT_OFFERED, LAUNCH_HERO];
+        start();
+        await pointAtRowOfAnOpenForm(grid);
+        await press(ROW_ACTIONS.addAfter);
+        pickerTabs()[1]?.click();
+
+        expect(namesOfCards()).toEqual(["Launch hero"]);
+      });
+
+      it("showing the picker as before, with no tabs, when no template fits the field", async () => {
+        templates = [OF_A_BLOCK_NOT_OFFERED];
+        start();
+        await pointAtRowOfAnOpenForm(grid);
+
+        await press(ROW_ACTIONS.addAfter);
+
+        expect(pickerShadow().querySelector<HTMLElement>('[role="tablist"]')?.hidden).toBe(true);
+        expect(namesOfCards()).toEqual(["Hero", "Cards"]);
+      });
+
+      it("opening the picker for the only block of a field when it has templates", async () => {
+        templates = [LAUNCH_HERO];
+        start();
+        await pointAtRowOfAnOpenForm(grid, { ...OPTIONS, blocks: [HERO_BLOCK] });
+
+        await press(ROW_ACTIONS.addBefore);
+
+        expect(posted(VE_ROW_OPERATION_TYPE)).toEqual([]);
+        expect(pickerTabs().map((tab) => tab.textContent)).toEqual(["Blocks", "Presets"]);
+      });
+
+      it("finding blocks and templates in one search", async () => {
+        templates = [LAUNCH_HERO, TEAM_CARDS];
+        start();
+        await pointAtRowOfAnOpenForm(grid);
+        await press(ROW_ACTIONS.addAfter);
+        const search = pickerShadow().querySelector("input") as HTMLInputElement;
+
+        search.value = "hero";
+        search.dispatchEvent(new Event("input", { bubbles: true }));
+
+        expect(namesOfCards()).toEqual(["Hero", "Launch hero"]);
+      });
+
+      it("with a status that says Added and an Undo that removes the row", async () => {
+        templates = [LAUNCH_HERO];
+        start();
+        await pointAtRowOfAnOpenForm(grid);
+        await press(ROW_ACTIONS.addAfter);
+        pickerTabs()[1]?.click();
+        pickerCards()[0]?.click();
+        await settle();
+        await answerOperation({ newRowId: "added", ok: true });
+
+        expect(statusLabel()).toBe("Added");
+
+        statusButton().click();
+        await settle();
+
+        expect(lastOperation()?.operation).toEqual({ rowId: "added", type: "remove" });
+      });
+
+      it("adding nothing and saying so when the admin refuses the template", async () => {
+        templates = [LAUNCH_HERO];
+        start();
+        await pointAtRowOfAnOpenForm(grid);
+        await press(ROW_ACTIONS.addAfter);
+        pickerTabs()[1]?.click();
+        pickerCards()[0]?.click();
+        await settle();
+
+        await answerOperation({ ok: false, refusal: "failed" });
+
+        expect(statusLabel()).toBe("Not done");
+        expect(statusButton().hidden).toBe(true);
+      });
+
+      it("waiting a moment for templates still on their way, and opening without them when they are late", async () => {
+        start();
+        tellForms();
+        pointAt(grid);
+        await settle();
+        const asked = posted<{ type: string; path: string }>(VE_ROW_OPTIONS_REQUEST_TYPE).at(-1);
+        postFromAdmin({
+          options: OPTIONS,
+          requestId: asked?.requestId,
+          type: VE_ROW_OPTIONS_ANSWER_TYPE,
+        });
+        await settle();
+
+        await press(ROW_ACTIONS.addAfter);
+        expect(document.querySelector(`[${DATA_VE_BLOCK_PICKER_ATTR}]`)).toBeNull();
+
+        await vi.advanceTimersByTimeAsync(TEMPLATES_WAIT_MS);
+
+        expect(namesOfCards()).toEqual(["Hero", "Cards"]);
+        expect(pickerShadow().querySelector<HTMLElement>('[role="tablist"]')?.hidden).toBe(true);
+      });
+
+      it("asking again only after a while, not on every look at the field", async () => {
+        start();
+        await pointAtRowOfAnOpenForm(grid);
+        pointAt(hero);
+        await settle();
+        await answerOptions();
+        expect(templatesAsked()).toHaveLength(1);
+
+        await vi.advanceTimersByTimeAsync(TEMPLATES_KEPT_MS + 1);
+        pointAt(cta);
+        await settle();
+        await answerOptions();
+
+        expect(templatesAsked()).toHaveLength(2);
+      });
+    });
+
     it("with a status that says Added and an Undo that removes the new row", async () => {
       start();
       await pointAtRowOfAnOpenForm(firstItem);
@@ -1176,6 +1431,7 @@ describe("row operations on the page", () => {
           type: VE_ROW_OPTIONS_ANSWER_TYPE,
         });
         await settle();
+        await answerTemplates();
       };
 
       it("asks the form for the field by its path and key, without a row", async () => {

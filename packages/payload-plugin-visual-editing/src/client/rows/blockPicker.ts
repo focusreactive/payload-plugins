@@ -6,6 +6,7 @@ export type PickerItem = {
   label: string;
   imageURL?: string;
   imageAltText?: string;
+  group?: string;
 };
 
 export type PickerSource = {
@@ -166,6 +167,17 @@ const TEMPLATE = `
     font-size: 22px;
     font-weight: 600;
   }
+  .grid h3 {
+    grid-column: 1 / -1;
+    margin: 6px 0 0;
+    color: var(--ve-muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .grid h3.source {
+    color: var(--ve-text);
+    font-size: 13px;
+  }
   .grid span {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -243,10 +255,16 @@ const partsOf = (shadow: ShadowRoot): Parts => ({
   tabs: shadow.querySelector('[role="tablist"]') as HTMLElement,
 });
 
-const matches = ({ id, label }: PickerItem, search: string): boolean => {
+const matches = ({ group = "", id, label }: PickerItem, search: string): boolean => {
   const sought = search.trim().toLowerCase();
-  return label.toLowerCase().includes(sought) || id.toLowerCase().includes(sought);
+  return [label, id, group].some((text) => text.toLowerCase().includes(sought));
 };
+
+const NO_SOURCE: PickerSource = { id: "", items: [], label: "" };
+
+const GROUP_CLASS = "group";
+
+const SOURCE_CLASS = "source";
 
 const initialOf = (label: string): string => label.trim().charAt(0).toUpperCase();
 
@@ -254,17 +272,31 @@ const NOT_A_CARD = -1;
 
 const DOWN_KEY = "ArrowDown";
 
-const columnsOf = (cards: readonly HTMLElement[]): number => {
-  const firstTop = cards[0]?.getBoundingClientRect().top;
-  const inTheFirstRow = cards.filter((card) => card.getBoundingClientRect().top === firstTop);
-  return Math.max(1, inTheFirstRow.length);
-};
+const UP_KEY = "ArrowUp";
 
-const stepOf = (key: string, columns: number): number | null => {
-  if (key === "ArrowRight") return 1;
-  if (key === "ArrowLeft") return -1;
-  if (key === DOWN_KEY) return columns;
-  return key === "ArrowUp" ? -columns : null;
+const STEPS_ALONG_THE_ROW: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1 };
+
+const ROW_OUTWEIGHS_COLUMN = 10_000;
+
+const cardInTheRowBeside = (
+  cards: readonly HTMLElement[],
+  from: HTMLElement,
+  isBelow: boolean
+): HTMLElement | undefined => {
+  const { left, top } = from.getBoundingClientRect();
+  const distanceOf = (card: HTMLElement): number => {
+    const box = card.getBoundingClientRect();
+    return Math.abs(box.top - top) * ROW_OUTWEIGHS_COLUMN + Math.abs(box.left - left);
+  };
+  const isBeyond = (card: HTMLElement): boolean => {
+    const box = card.getBoundingClientRect();
+    return isBelow ? box.top > top : box.top < top;
+  };
+  let nearest: HTMLElement | undefined;
+  for (const card of cards.filter(isBeyond)) {
+    if (!nearest || distanceOf(card) < distanceOf(nearest)) nearest = card;
+  }
+  return nearest;
 };
 
 const shownSourceOf = (open: OpenPick): PickerSource | undefined =>
@@ -309,13 +341,46 @@ export function createBlockPicker(doc: Document): BlockPicker {
     return card;
   };
 
+  const headingOf = (text: string, className: string): HTMLElement => {
+    const heading = doc.createElement("h3");
+    heading.className = className;
+    heading.textContent = text;
+    return heading;
+  };
+
+  const cardsOf = ({ id: sourceId, items }: PickerSource, search: string): HTMLElement[] => {
+    const cards: HTMLElement[] = [];
+    let group: string | undefined;
+    for (const item of items.filter((candidate) => matches(candidate, search))) {
+      if (item.group !== undefined && item.group !== group) {
+        cards.push(headingOf(item.group, GROUP_CLASS));
+      }
+      ({ group } = item);
+      const card = cardOf(item);
+      card.setAttribute(SOURCE_ID_ATTR, sourceId);
+      cards.push(card);
+    }
+    return cards;
+  };
+
+  const cardsOfEverySource = (open: OpenPick, search: string): HTMLElement[] =>
+    open.sources.flatMap((source) => {
+      const cards = cardsOf(source, search);
+      return cards.length > 0 ? [headingOf(source.label, SOURCE_CLASS), ...cards] : [];
+    });
+
   const list = (open: OpenPick) => {
     const { grid, search, status, tabs } = open.parts;
-    const items = (shownSourceOf(open)?.items ?? []).filter((item) => matches(item, search.value));
-    grid.replaceChildren(...items.map(cardOf));
-    status.textContent = items.length === 0 ? NOTHING_FOUND : "";
+    const searchesEverySource = search.value.trim() !== "" && open.sources.length > 1;
+    const shown = shownSourceOf(open);
+    const cards = searchesEverySource
+      ? cardsOfEverySource(open, search.value)
+      : cardsOf(shown ?? NO_SOURCE, search.value);
+    grid.replaceChildren(...cards);
+    status.textContent = cards.length === 0 ? NOTHING_FOUND : "";
     for (const tab of tabs.querySelectorAll("button")) {
-      const isShown = tab.getAttribute(SOURCE_ID_ATTR) === open.shownSourceId;
+      const isShown =
+        !searchesEverySource && tab.getAttribute(SOURCE_ID_ATTR) === open.shownSourceId;
       tab.setAttribute(SELECTED_TAB_ATTR, String(isShown));
     }
   };
@@ -340,11 +405,13 @@ export function createBlockPicker(doc: Document): BlockPicker {
   const pickCard = (open: OpenPick, event: Event) => {
     const card = event.target instanceof Element ? event.target.closest("button") : null;
     const itemId = card?.getAttribute(ITEM_ID_ATTR);
-    const item = shownSourceOf(open)?.items.find(({ id }) => id === itemId);
-    if (!item) return;
-    const { onPick, shownSourceId } = open;
+    const sourceId = card?.getAttribute(SOURCE_ID_ATTR);
+    const source = open.sources.find(({ id }) => id === sourceId);
+    const item = source?.items.find(({ id }) => id === itemId);
+    if (!item || !source) return;
+    const { onPick } = open;
     close();
-    onPick({ item, sourceId: shownSourceId });
+    onPick({ item, sourceId: source.id });
   };
 
   const focusableIn = (open: OpenPick): HTMLElement[] =>
@@ -375,13 +442,21 @@ export function createBlockPicker(doc: Document): BlockPicker {
 
   const moveAmongCards = (open: OpenPick, event: KeyboardEvent): boolean => {
     const cards = [...open.parts.grid.querySelectorAll<HTMLButtonElement>("button")];
-    const focused = cards.indexOf(open.host.shadowRoot?.activeElement as HTMLButtonElement);
-    const step = stepOf(event.key, columnsOf(cards));
-    const isInTheSearch = open.host.shadowRoot?.activeElement === open.parts.search;
-    if (step === null || (focused === NOT_A_CARD && !(isInTheSearch && event.key === DOWN_KEY))) {
-      return false;
+    const focused = open.host.shadowRoot?.activeElement;
+    const position = cards.indexOf(focused as HTMLButtonElement);
+    if (position === NOT_A_CARD) {
+      if (focused !== open.parts.search || event.key !== DOWN_KEY) return false;
+      event.preventDefault();
+      cards[0]?.focus();
+      return true;
     }
-    const next = focused === NOT_A_CARD ? cards[0] : cards[focused + step];
+    const alongTheRow = STEPS_ALONG_THE_ROW[event.key];
+    if (alongTheRow === undefined && event.key !== DOWN_KEY && event.key !== UP_KEY) return false;
+    const from = cards[position] as HTMLButtonElement;
+    const next =
+      alongTheRow === undefined
+        ? cardInTheRowBeside(cards, from, event.key === DOWN_KEY)
+        : cards[position + alongTheRow];
     event.preventDefault();
     next?.focus();
     return true;

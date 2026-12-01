@@ -26,6 +26,7 @@ import { NO_REPLY } from "../../shared/endpointCaller.js";
 import { readEditedField, readRichTextEdit, readSaveRefusal } from "../../shared/fieldEdit.js";
 import { readPickedMediaAnswer } from "../../shared/mediaOption.js";
 import {
+  VE_BLOCK_TEMPLATES_PATH,
   VE_DOCUMENT_SAVED_TYPE,
   VE_ENDPOINT_ANSWER_TYPE,
   VE_ENDPOINT_REQUEST_TYPE,
@@ -48,7 +49,11 @@ import {
   VE_ROW_OPTIONS_ANSWER_TYPE,
   VE_ROW_OPTIONS_REQUEST_TYPE,
 } from "../../shared/protocol.js";
-import { readRowOperationAnswer, readRowOptions } from "../../shared/rowOperation.js";
+import {
+  readBlockTemplateOptions,
+  readRowOperationAnswer,
+  readRowOptions,
+} from "../../shared/rowOperation.js";
 import { readFormats } from "../../shared/richText/formats.js";
 import { editedFieldAddressOf } from "../../shared/veDocument.js";
 import { adminOriginOf, hearTheAdmin } from "../adminWindow.js";
@@ -333,6 +338,10 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
         ROW_ANSWER_TIME_LIMIT_MS
       );
       return readRowOptions(answer?.options);
+    },
+    async templatesOf(field) {
+      const { answer, ok } = await endpointOf(adminWindow).post(VE_BLOCK_TEMPLATES_PATH, field);
+      return ok ? readBlockTemplateOptions(answer) : [];
     },
   });
 
