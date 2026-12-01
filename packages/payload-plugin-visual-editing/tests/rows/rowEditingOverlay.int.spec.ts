@@ -1195,6 +1195,19 @@ describe("row operations on the page", () => {
         });
       });
 
+      it("offers no parent row for a field at the top of its document, though the element lies inside a row of another field", async () => {
+        hero.append(sections);
+        start();
+        tellForms();
+        pointAt(sections);
+        await settle();
+        await answerFeatures(EMPTY);
+
+        expect(button(ROW_ACTIONS.addBefore).style.display).toBe("inline-flex");
+        expect(toolbar().style.display).toBe("none");
+        expect(button(ROW_ACTIONS.parent).hidden).toBe(true);
+      });
+
       it("shows one button inside it and adds the first row beside no row", async () => {
         start();
         tellForms();
