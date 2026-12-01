@@ -528,6 +528,45 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
     }
   });
 
+  it("offers nothing and says the rows were changed elsewhere when the document no longer holds a row the page shows, though the endpoint was asked only now", async () => {
+    await start();
+    rowIds = ["links"];
+
+    await pointAtARow(links);
+
+    expect(isToolbarShown()).toBe(false);
+    expect(statusLabel()).toBe("Changed elsewhere, reload the page");
+    expect(operations()).toEqual([]);
+  });
+
+  it("offers nothing when the document holds the rows the page shows in another order", async () => {
+    await start();
+    rowIds = ["links", "promo"];
+
+    await pointAtARow(links);
+
+    expect(isToolbarShown()).toBe(false);
+    expect(statusLabel()).toBe("Changed elsewhere, reload the page");
+  });
+
+  it("goes on after its own addition of a row the site renders nothing of", async () => {
+    await start();
+    await pointAtARow(links);
+    operationReply = () => done({ newRowId: "empty", rowsLeft: ["promo", "empty", "links"] });
+    await press(ROW_ACTIONS.addBefore);
+    pickerCards()[0]?.click();
+    await settle();
+    await settle();
+
+    operationReply = () => done({ rowsLeft: ["promo", "links", "empty"] });
+    await press(ROW_ACTIONS.up);
+
+    expect(operations().at(-1)).toMatchObject({
+      base: ["promo", "empty", "links"],
+      operation: { by: -1, rowId: "links", type: "move" },
+    });
+  });
+
   it("shows no toolbar when the page leaves other documents to the admin", async () => {
     await start();
     ctx.otherDocuments = "admin";
