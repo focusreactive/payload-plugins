@@ -1,15 +1,6 @@
-export const DATA_VE_COVER_ATTR = "data-ve-cover";
+import { rectInZoomOf, zoomOf } from "./zoom.js";
 
-type Point = { x: number; y: number };
-
-export const measureCovers = (): ReadonlyMap<Element, DOMRect> => {
-  const covers = new Map<Element, DOMRect>();
-  for (const cover of document.querySelectorAll(`[${DATA_VE_COVER_ATTR}]`)) {
-    const rect = cover.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) covers.set(cover, rect);
-  }
-  return covers;
-};
+import type { Point } from "./targetGeometry.js";
 
 const rectPath = (left: number, top: number, right: number, bottom: number, origin: Point) => {
   const x1 = left - origin.x;
@@ -21,23 +12,27 @@ const rectPath = (left: number, top: number, right: number, bottom: number, orig
 
 export const clipUnderCovers = (
   box: HTMLElement,
-  target: HTMLElement,
   boxOriginInViewport: Point,
-  covers: ReadonlyMap<Element, DOMRect>
+  coversOutside: readonly DOMRect[]
 ): void => {
-  const holes: string[] = [];
-  for (const [cover, rect] of covers) {
-    const isPartOfTarget = cover.contains(target) || target.contains(cover);
-    if (isPartOfTarget) continue;
-    holes.push(rectPath(rect.left, rect.top, rect.right, rect.bottom, boxOriginInViewport));
-  }
+  const holes = coversOutside.map((rect) => {
+    const { bottom, left, right, top } = rectInZoomOf(box, rect);
+    return rectPath(left, top, right, bottom, boxOriginInViewport);
+  });
 
   if (holes.length === 0) {
     box.style.clipPath = "";
     return;
   }
 
-  const viewport = rectPath(0, 0, window.innerWidth, window.innerHeight, boxOriginInViewport);
+  const zoom = zoomOf(box);
+  const viewport = rectPath(
+    0,
+    0,
+    window.innerWidth / zoom,
+    window.innerHeight / zoom,
+    boxOriginInViewport
+  );
   const backToStart = `${-boxOriginInViewport.x}px ${-boxOriginInViewport.y}px`;
   box.style.clipPath = `polygon(evenodd, ${[viewport, ...holes].join(`, ${backToStart}, `)})`;
 };

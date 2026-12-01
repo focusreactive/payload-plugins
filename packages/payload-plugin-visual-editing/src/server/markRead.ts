@@ -14,11 +14,13 @@ import {
   pathOf,
   valueAtPath,
 } from "../shared/fieldKey.js";
+import { DEFAULT_IMAGE_DESCRIPTION_FIELD } from "../shared/mediaOption.js";
 import { isPlainObject } from "../shared/plainObject.js";
 import { rootOf } from "../shared/richText/editorNodes.js";
 import { isRichTextNodeKey } from "../shared/richText/nodeKey.js";
 import { fieldReferenceOf, META_KEY, toStegaPayload } from "../shared/shared.js";
-import { withMarker } from "../shared/stegaText.js";
+import { markedValueOf } from "../shared/shownValue.js";
+import { withMarker, withoutMarker } from "../shared/stegaText.js";
 import { fieldAddressOf, idOf } from "../shared/veDocument.js";
 import { markTextLeaves } from "../shared/richText/markTextLeaves.js";
 
@@ -28,6 +30,9 @@ export type ReadOfDocument = {
   excludeValues?: readonly ValueExcludePredicate[];
   localeCodesKeyingValues?: readonly string[];
   instantPreview?: boolean;
+  imageDescriptionField?: string;
+  excludeFieldNames?: readonly string[];
+  unmarkedCollections?: ReadonlySet<string>;
 };
 
 type KeyStep = FieldStep | null;
@@ -50,6 +55,9 @@ type Marking = {
   localeKeys: ReadonlySet<string>;
   keyOf: (steps: readonly KeyStep[]) => string | undefined;
   markRichText: (value: PlainObject, place: Place) => string | undefined;
+  imageDescriptionField: string;
+  excludeFieldNames: ReadonlySet<string>;
+  unmarkedCollections: ReadonlySet<string>;
 };
 
 const NO_KEY = () => undefined;
@@ -144,7 +152,12 @@ const markedPropertiesOf = (
   const keySteps = withoutIndexes(steps, field.localeSegmentIndexes);
 
   if (field.holdsValuePerLocale && field.kind === "text") {
-    const marker = { ...identity, key: keyOf(keySteps), path: pathOf(pathSegments) };
+    const marker = {
+      ...identity,
+      key: keyOf(keySteps),
+      path: pathOf(pathSegments),
+      ...(field.isMultiline() && { multiline: true as const }),
+    };
     return Object.keys(object)
       .filter((property) => localeKeys.has(property))
       .map((locale) => ({ marker: { ...marker, locale }, property: locale }));
@@ -156,6 +169,7 @@ const markedPropertiesOf = (
       key: keyOf([...keySteps, { name }]),
       locale: field.locale,
       path: pathOf([...pathSegments, name]),
+      ...(field.isMultiline(name) && { multiline: true as const }),
     },
     property: name,
   }));
@@ -168,7 +182,7 @@ const embedText = (marking: Marking, holder: Holder, field: HolderField): boolea
     if (typeof current !== "string") continue;
     if (current.trim() === "") continue;
     if (marking.excludeValues.some((match) => match(current))) continue;
-    holder.object[property] = withMarker(current, toStegaPayload(marker));
+    holder.object[property] = withMarker(current, toStegaPayload(marker, markedValueOf(current)));
     isEmbedded = true;
   }
   return isEmbedded;
@@ -197,21 +211,47 @@ const valuesOfField = (value: unknown): PlainObject[] => {
   return isValueOfSeveralCollections(value) ? [value, value.value as PlainObject] : [value];
 };
 
-const withoutRowOfManyValues = (segments: readonly string[]): readonly string[] =>
-  isRowIndex(segments.at(-1) ?? "") ? segments.slice(0, -1) : segments;
+const isRowOfManyValues = ({ segments }: Place): boolean => isRowIndex(segments.at(-1) ?? "");
 
-const referenceField = (marking: Marking, { field, ...place }: ValueField): void => {
-  const fieldPath = pathOf(
-    withoutRowOfManyValues(withoutIndexes(place.segments, field.localeSegmentIndexes))
+const placeOfField = ({ field, ...place }: ValueField): Place => {
+  const segments = withoutIndexes(place.segments, field.localeSegmentIndexes);
+  const steps = withoutIndexes(place.steps, field.localeSegmentIndexes);
+  return isRowOfManyValues({ segments, steps })
+    ? { segments: segments.slice(0, -1), steps: steps.slice(0, -1) }
+    : { segments, steps };
+};
+
+const describesTheImage = (marking: Marking, description: unknown): description is string =>
+  typeof description === "string" &&
+  description.trim() !== "" &&
+  !marking.excludeFieldNames.has(marking.imageDescriptionField) &&
+  !marking.excludeValues.some((match) => match(withoutMarker(description)));
+
+const describeImageAsField = (marking: Marking, media: PlainObject, field: VeIdentity): void => {
+  const description = media[marking.imageDescriptionField];
+  const mediaId = idOf(media.id);
+  if (mediaId === null || !describesTheImage(marking, description)) return;
+  media[marking.imageDescriptionField] = withMarker(
+    withoutMarker(description),
+    toStegaPayload({ ...field, valueId: String(mediaId) })
   );
+};
+
+const referenceField = (marking: Marking, valueField: ValueField): void => {
+  const { field, ...place } = valueField;
+  const { segments, steps } = placeOfField(valueField);
   for (const value of valuesOfField(valueAtPath(marking.root, place.segments)?.value)) {
-    const key = field.kind === "richText" ? marking.markRichText(value, place) : undefined;
-    value[META_KEY] = fieldReferenceOf({
+    const key =
+      field.kind === "richText" ? marking.markRichText(value, place) : marking.keyOf(steps);
+    const reference = fieldReferenceOf({
       ...marking.identity,
       key,
       locale: field.locale,
-      path: fieldPath,
+      path: pathOf(segments),
     });
+    value[META_KEY] = reference;
+    if (field.uploadCollection !== null && !marking.unmarkedCollections.has(field.uploadCollection))
+      describeImageAsField(marking, value, reference);
   }
 };
 
@@ -251,6 +291,9 @@ export const markRead = <Document extends PlainObject>(
     excludeValues = [],
     localeCodesKeyingValues = [],
     instantPreview = false,
+    imageDescriptionField = DEFAULT_IMAGE_DESCRIPTION_FIELD,
+    excludeFieldNames = [],
+    unmarkedCollections = new Set(),
   }: ReadOfDocument
 ): Document => {
   const holders: Holders = new Map();
@@ -260,12 +303,15 @@ export const markRead = <Document extends PlainObject>(
   const localeKeys = new Set(localeCodesKeyingValues);
   const marking: Marking = {
     identity,
+    excludeFieldNames: new Set(excludeFieldNames),
     excludeValues,
+    imageDescriptionField,
     keyOf: instantPreview ? stableKeyOf : NO_KEY,
     localeKeys,
     markRichText: instantPreview && localeKeys.size === 0 ? richTextMarker(identity) : NO_KEY,
     root,
     schema,
+    unmarkedCollections,
   };
   for (const holder of holders.values()) resolveHolder(marking, holder);
   return root;

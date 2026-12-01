@@ -1,6 +1,7 @@
 import type { Payload } from "payload";
 
 import type { LiveRichTextField, VeEditorState } from "../../shared/protocol.js";
+import type { StoredDocument } from "../storedDocument.js";
 
 import { schemaPathOfRichText } from "../../shared/editableSchema/editableSchema.js";
 import { isPlainObject } from "../../shared/plainObject.js";
@@ -8,8 +9,9 @@ import { isRichTextNodeKey } from "../../shared/richText/nodeKey.js";
 import { isVeDocument, veDocumentOf } from "../../shared/veDocument.js";
 import { isLocaleOf } from "../localeCodesKeyingValues.js";
 import { schemaCacheOf } from "../schemaCache.js";
+import { storedDocumentOf } from "../storedDocument.js";
 import { readJsonBody } from "./jsonBody.js";
-import { readPostedEditorState } from "./postedEditorState.js";
+import { readPostedEditorState } from "../../shared/richText/postedEditorState.js";
 
 const MAX_BYTES_PER_CHARACTER = 3;
 const MAX_REQUEST_ENVELOPE_BYTES = 4096;
@@ -20,12 +22,8 @@ export type PostedRequest =
   | { headers: Headers; request: unknown }
   | { headers?: never; request: Request };
 
-type DocumentToRead =
-  | { collection: string; id: number | string; kind: "collection" }
-  | { kind: "global"; slug: string };
-
 export type Unsaved = {
-  document: DocumentToRead;
+  document: StoredDocument;
   field: LiveRichTextField;
   fieldPath: string;
   locale: string | undefined;
@@ -38,32 +36,10 @@ export type SignedIn = { unsaved: Unsaved; user: NonNullable<User> };
 
 export type PostedReadLimits = { maxStateLength: number; signal: AbortSignal };
 
-const NUMBER_ID_TYPE = "number";
-
 const readField = (field: unknown): LiveRichTextField | null => {
   if (!isPlainObject(field) || !isVeDocument(field) || typeof field.key !== "string") return null;
   if (isRichTextNodeKey(field.key)) return null;
   return { ...veDocumentOf(field as LiveRichTextField), key: field.key };
-};
-
-const idOfCollection = (payload: Payload, collection: string, docId: string) => {
-  const idType = payload.collections[collection]?.customIDType ?? payload.db.defaultIDType;
-  if (idType !== NUMBER_ID_TYPE) return docId === "" ? null : docId;
-  const id = Number(docId);
-  return Number.isSafeInteger(id) && String(id) === docId ? id : null;
-};
-
-const documentOf = (
-  payload: Payload,
-  { collectionSlug, docId, kind }: LiveRichTextField
-): DocumentToRead | null => {
-  if (kind === "global") {
-    const isGlobal = payload.config.globals.some(({ slug }) => slug === collectionSlug);
-    return isGlobal && docId === undefined ? { kind, slug: collectionSlug } : null;
-  }
-  if (docId === undefined || !Object.hasOwn(payload.collections, collectionSlug)) return null;
-  const id = idOfCollection(payload, collectionSlug, docId);
-  return id === null ? null : { collection: collectionSlug, id, kind };
 };
 
 const warnedOfMissingSchemaCache = new WeakSet<Payload>();
@@ -102,7 +78,7 @@ export const readUnsaved = (
 ): Unsaved | null => {
   if (!isPlainObject(body)) return null;
   const field = readField(body.field);
-  const document = field && documentOf(payload, field);
+  const document = field && storedDocumentOf(payload, field);
   const fieldPath = document && fieldPathOf(payload, field);
   const posted = fieldPath && postedStateOf(body.state, maxStateLength);
   if (!field || !document || !fieldPath || !posted || !isLocaleOf(payload, body.locale))

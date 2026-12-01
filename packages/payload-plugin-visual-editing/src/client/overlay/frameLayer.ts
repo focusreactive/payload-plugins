@@ -1,26 +1,33 @@
+import type { Measure, TargetGeometry } from "./targetGeometry.js";
+import type { ShownInAFrame } from "./targetSelector.js";
+
 import {
   DATA_VE_FRAME_ATTR,
+  DATA_VE_LAYER_ATTR,
   FRAME_IDLE_BORDER,
   FRAME_IDLE_WIDTH,
   FRAME_RADIUS,
 } from "./constants.js";
-import { clipUnderCovers, measureCovers } from "./covers.js";
+import { clipUnderCovers } from "./covers.js";
+import { areaOf, hasArea, liveMeasure, measureTargets } from "./targetGeometry.js";
+import { rectInZoomOf } from "./zoom.js";
 
 export const placeFrame = (
   box: HTMLElement,
   target: HTMLElement,
   borderWidth: number,
-  covers: ReadonlyMap<Element, DOMRect> = measureCovers()
+  geometry: TargetGeometry = measureTargets(null)
 ): void => {
-  const rect = target.getBoundingClientRect();
+  const rect = geometry.boxOf(target);
   const hidden = rect.width === 0 && rect.height === 0;
   box.style.display = hidden ? "none" : "block";
   if (hidden) return;
-  const origin = { x: rect.left - borderWidth, y: rect.top - borderWidth };
+  const { height, left, top, width } = rectInZoomOf(box, rect);
+  const origin = { x: left - borderWidth, y: top - borderWidth };
   box.style.transform = `translate(${origin.x}px, ${origin.y}px)`;
-  box.style.width = `${rect.width + borderWidth * 2}px`;
-  box.style.height = `${rect.height + borderWidth * 2}px`;
-  clipUnderCovers(box, target, origin, covers);
+  box.style.width = `${width + borderWidth * 2}px`;
+  box.style.height = `${height + borderWidth * 2}px`;
+  clipUnderCovers(box, origin, geometry.coversOutside(target));
 };
 
 export interface FrameLayer {
@@ -29,13 +36,13 @@ export interface FrameLayer {
   dispose(): void;
 }
 
-/**
- * The resting frames of "always" mode: one dashed rectangle per edit target, kept in place on
- * scroll, resize and layout changes. Frames never take pointer events.
- */
-export function createFrameLayer(): FrameLayer {
+export function createFrameLayer(
+  root: Element,
+  isShown: ShownInAFrame,
+  measure: Measure = liveMeasure
+): FrameLayer {
   const layer = document.createElement("div");
-  layer.dataset.veLayer = "frames";
+  layer.setAttribute(DATA_VE_LAYER_ATTR, "frames");
   Object.assign(layer.style, {
     position: "fixed",
     top: "0",
@@ -50,11 +57,19 @@ export function createFrameLayer(): FrameLayer {
   const frames = new Map<HTMLElement, HTMLElement>();
   let frameRequest = 0;
 
+  const place = (frame: HTMLElement, target: HTMLElement, geometry: TargetGeometry) => {
+    const box = geometry.boxOf(target);
+    if (isShown(target) && hasArea(geometry.visibleAreaOf(box, target))) {
+      placeFrame(frame, target, FRAME_IDLE_WIDTH, geometry);
+    } else frame.style.display = "none";
+  };
+
   const repositionAll = () => {
     frameRequest = 0;
-    const covers = measureCovers();
+    isShown.forget();
+    const geometry = measureTargets(root, measure);
     for (const [target, frame] of frames) {
-      placeFrame(frame, target, FRAME_IDLE_WIDTH, covers);
+      place(frame, target, geometry);
     }
   };
 
@@ -67,6 +82,14 @@ export function createFrameLayer(): FrameLayer {
   resizes?.observe(document.documentElement);
   window.addEventListener("scroll", schedule, { capture: true, passive: true });
   window.addEventListener("resize", schedule, { passive: true });
+  window.addEventListener("transitionend", schedule, { capture: true, passive: true });
+  window.addEventListener("animationend", schedule, { capture: true, passive: true });
+  const movesAFrame = (restyled: Node): boolean =>
+    [...frames.keys()].some((target) => restyled.contains(target) || target.contains(restyled));
+  const restyles = new MutationObserver((records) => {
+    if ([...new Set(records.map(({ target }) => target))].some(movesAFrame)) schedule();
+  });
+  restyles.observe(root, { attributeFilter: ["class", "style"], subtree: true });
 
   return {
     add(target) {
@@ -82,23 +105,26 @@ export function createFrameLayer(): FrameLayer {
         borderRadius: FRAME_RADIUS,
         pointerEvents: "none",
       } as Partial<CSSStyleDeclaration>);
-      placeFrame(frame, target, FRAME_IDLE_WIDTH);
       layer.append(frame);
+      place(frame, target, measureTargets(root, measure));
       frames.set(target, frame);
-      resizes?.observe(target);
+      resizes?.observe(areaOf(target, measure));
     },
     remove(target) {
       const frame = frames.get(target);
       if (!frame) return;
       frame.remove();
       frames.delete(target);
-      resizes?.unobserve(target);
+      resizes?.unobserve(areaOf(target, measure));
     },
     dispose() {
       if (frameRequest !== 0) cancelAnimationFrame(frameRequest);
       resizes?.disconnect();
+      restyles.disconnect();
       window.removeEventListener("scroll", schedule, true);
       window.removeEventListener("resize", schedule);
+      window.removeEventListener("transitionend", schedule, true);
+      window.removeEventListener("animationend", schedule, true);
       frames.clear();
       layer.remove();
     },

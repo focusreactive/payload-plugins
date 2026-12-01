@@ -1,6 +1,7 @@
 import type { VisualEditingMode } from "./visualEditingMode.js";
 
-import { DATA_VE_HOVERING_ATTR } from "./overlay/constants.js";
+import { DATA_VE_LAYER_ATTR } from "./overlay/constants.js";
+import { zoomOf } from "./overlay/zoom.js";
 import { VISUAL_EDITING_MODES } from "./visualEditingMode.js";
 
 export interface Toggle {
@@ -10,7 +11,6 @@ export interface Toggle {
 
 export const DATA_VE_TOGGLE_ATTR = "data-ve-toggle";
 
-const HIDDEN_ATTR = "data-hidden";
 const DRAGGING_ATTR = "data-dragging";
 const ON_ATTR = "data-on";
 
@@ -45,7 +45,6 @@ const TEMPLATE = `
     top: ${DEFAULT_POSITION.top}px;
     right: ${DEFAULT_POSITION.right}px;
     z-index: 2147483646;
-    transition: opacity 140ms ease, transform 140ms ease;
     --ve-surface: #ffffff;
     --ve-border: rgba(0, 0, 0, 0.1);
     --ve-track: rgba(0, 0, 0, 0.05);
@@ -68,13 +67,11 @@ const TEMPLATE = `
       --ve-focus: #f5f5f5;
     }
   }
-  :host([${HIDDEN_ATTR}]:not([${DRAGGING_ATTR}])) {
-    opacity: 0;
-    transform: translateY(-6px);
-    pointer-events: none;
-  }
   .card {
     display: inline-flex;
+    flex-wrap: wrap;
+    box-sizing: border-box;
+    max-width: calc(100vw - ${EDGE_GAP * 2}px);
     align-items: center;
     gap: 8px;
     padding: 4px;
@@ -127,6 +124,7 @@ const TEMPLATE = `
   }
   [role="radiogroup"] {
     display: inline-flex;
+    flex-wrap: wrap;
     gap: 2px;
     padding: 2px;
     background: var(--ve-track);
@@ -157,7 +155,7 @@ const TEMPLATE = `
     outline-offset: 1px;
   }
   @media (prefers-reduced-motion: reduce) {
-    :host, .card, button, .dot { transition: none; }
+    .card, button, .dot { transition: none; }
   }
 </style>
 <div class="card" title="Drag to move">
@@ -194,6 +192,8 @@ const readStoredPosition = (win: Window): TogglePosition | null => {
   return null;
 };
 
+const sticksOutOnTheLeft = ({ left, width }: DOMRect): boolean => width > 0 && left < EDGE_GAP;
+
 const storePosition = (win: Window, position: TogglePosition): void => {
   try {
     win.localStorage.setItem(TOGGLE_POSITION_STORAGE_KEY, JSON.stringify(position));
@@ -204,8 +204,9 @@ const storePosition = (win: Window, position: TogglePosition): void => {
 
 /** Keeps the whole control inside the viewport. */
 const clampPosition = (win: Window, position: TogglePosition, el: HTMLElement): TogglePosition => {
-  const maxRight = Math.max(EDGE_GAP, win.innerWidth - el.offsetWidth - EDGE_GAP);
-  const maxTop = Math.max(EDGE_GAP, win.innerHeight - el.offsetHeight - EDGE_GAP);
+  const zoom = zoomOf(el);
+  const maxRight = Math.max(EDGE_GAP, win.innerWidth - el.offsetWidth * zoom - EDGE_GAP);
+  const maxTop = Math.max(EDGE_GAP, win.innerHeight - el.offsetHeight * zoom - EDGE_GAP);
   return {
     right: Math.min(maxRight, Math.max(EDGE_GAP, position.right)),
     top: Math.min(maxTop, Math.max(EDGE_GAP, position.top)),
@@ -232,6 +233,7 @@ const isMode = (value: string | undefined): value is VisualEditingMode =>
 export function createToggle(doc: Document, onSelect: (mode: VisualEditingMode) => void): Toggle {
   const host = doc.createElement("div");
   host.setAttribute(DATA_VE_TOGGLE_ATTR, "");
+  host.setAttribute(DATA_VE_LAYER_ATTR, "toggle");
   const shadow = host.attachShadow({ mode: "open" });
   shadow.innerHTML = TEMPLATE;
   const buttons = [...shadow.querySelectorAll<HTMLButtonElement>("button")];
@@ -256,8 +258,9 @@ export function createToggle(doc: Document, onSelect: (mode: VisualEditingMode) 
 
   const win = doc.defaultView ?? window;
   const place = (position: TogglePosition) => {
-    host.style.top = `${position.top}px`;
-    host.style.right = `${position.right}px`;
+    const zoom = zoomOf(host);
+    host.style.top = `${position.top / zoom}px`;
+    host.style.right = `${position.right / zoom}px`;
   };
 
   const card = shadow.querySelector<HTMLElement>(".card");
@@ -297,17 +300,13 @@ export function createToggle(doc: Document, onSelect: (mode: VisualEditingMode) 
   };
   win.addEventListener("resize", keepInView);
 
-  const followHovering = () =>
-    host.toggleAttribute(HIDDEN_ATTR, doc.body.hasAttribute(DATA_VE_HOVERING_ATTR));
-  const hovering = new MutationObserver(followHovering);
-  hovering.observe(doc.body, { attributeFilter: [DATA_VE_HOVERING_ATTR] });
   doc.body.append(host);
   const stored = readStoredPosition(win);
   if (stored) place(clampPosition(win, stored, host));
+  else if (sticksOutOnTheLeft(host.getBoundingClientRect())) keepInView();
 
   return {
     remove() {
-      hovering.disconnect();
       win.removeEventListener("resize", keepInView);
       host.remove();
     },

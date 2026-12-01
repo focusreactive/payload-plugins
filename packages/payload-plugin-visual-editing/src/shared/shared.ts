@@ -13,6 +13,8 @@ export type VeIdentity = {
   docId?: string;
   key?: string;
   locale?: string;
+  multiline?: true;
+  valueId?: string;
 };
 
 export type MetaInfo = VeIdentity & { terminal?: true };
@@ -45,16 +47,25 @@ const DOC_KINDS: readonly DocKind[] = ["collection", "global"];
 
 const ABSENT = 0;
 
+const MULTILINE = 1;
+
 type Absent = typeof ABSENT;
 
-export type StegaPayload = [
+type IdentitySlots = [
   kind: number,
   collectionSlug: string,
   docId: string | Absent,
   path: string,
   rowIdsOrKey?: readonly string[] | string | Absent,
-  locale?: string,
+  locale?: string | Absent,
+  multiline?: typeof MULTILINE | Absent,
+  valueId?: string | Absent,
+  leadingWhitespace?: number | Absent,
 ];
+
+export type StegaPayload = IdentitySlots | [...IdentitySlots, negatedValueLength: number];
+
+export type MarkedValue = { leadingWhitespace: number; length?: number };
 
 const segmentsOf = (path: string): string[] => path.split(FIELD_PATH_SEPARATOR);
 
@@ -75,29 +86,52 @@ const rowIdsOf = (path: string, key: string): string[] | null => {
   return keyOfRowIds(path, rowIds) === key ? rowIds : null;
 };
 
-const withoutAbsentTail = (payload: StegaPayload): StegaPayload => {
-  const last = payload.at(-1);
+const withoutAbsentTail = (slots: IdentitySlots): IdentitySlots => {
+  const last = slots.at(-1);
   return last === ABSENT || last === undefined
-    ? withoutAbsentTail(payload.slice(0, -1) as StegaPayload)
-    : payload;
+    ? withoutAbsentTail(slots.slice(0, -1) as IdentitySlots)
+    : slots;
 };
 
-export const toStegaPayload = ({
-  collectionSlug,
-  docId,
-  key,
-  kind,
-  locale,
-  path,
-}: VeIdentity): StegaPayload =>
-  withoutAbsentTail([
+const NO_MARKED_VALUE: MarkedValue = { leadingWhitespace: 0 };
+
+export const toStegaPayload = (
+  { collectionSlug, docId, key, kind, locale, multiline, path, valueId }: VeIdentity,
+  { leadingWhitespace, length }: MarkedValue = NO_MARKED_VALUE
+): StegaPayload => {
+  const slots = withoutAbsentTail([
     DOC_KINDS.indexOf(kind),
     collectionSlug,
     docId ?? ABSENT,
     path,
     key === undefined ? ABSENT : (rowIdsOf(path, key) ?? key),
-    locale,
+    locale ?? ABSENT,
+    multiline ? MULTILINE : ABSENT,
+    valueId ?? ABSENT,
+    leadingWhitespace,
   ]);
+  return length !== undefined && length > 0 ? [...slots, -length] : slots;
+};
+
+const isNegatedValueLength = (slot: unknown): slot is number =>
+  typeof slot === "number" && Number.isInteger(slot) && slot < 0;
+
+const identitySlotsOf = (payload: readonly unknown[]): readonly unknown[] =>
+  isNegatedValueLength(payload.at(-1)) ? payload.slice(0, -1) : payload;
+
+export const valueLengthOfPayload = (payload: unknown): number | null => {
+  const last: unknown = Array.isArray(payload) ? payload.at(-1) : undefined;
+  return isNegatedValueLength(last) ? -last : null;
+};
+
+const LEADING_WHITESPACE_OF_PAYLOAD = 8;
+
+export const leadingWhitespaceOfPayload = (payload: unknown): number => {
+  const leading: unknown = Array.isArray(payload)
+    ? identitySlotsOf(payload)[LEADING_WHITESPACE_OF_PAYLOAD]
+    : 0;
+  return typeof leading === "number" && Number.isInteger(leading) && leading > 0 ? leading : 0;
+};
 
 const keyOfPayload = (path: string, rowIdsOrKey: unknown): string | undefined => {
   if (!Array.isArray(rowIdsOrKey)) return optionalString(rowIdsOrKey);
@@ -113,24 +147,34 @@ const identityOfPayload = ([
   path,
   rowIdsOrKey,
   locale,
+  multiline,
+  valueId,
 ]: readonly unknown[]): unknown => ({
   collectionSlug,
   docId: optionalString(docId),
   key: typeof path === "string" ? keyOfPayload(path, rowIdsOrKey) : undefined,
   kind: typeof kindCode === "number" ? DOC_KINDS[kindCode] : undefined,
   locale,
+  multiline: multiline === MULTILINE,
   path,
+  valueId,
 });
 
 export const fromStegaPayload = (payload: unknown): VeIdentity | null => {
-  const decoded = Array.isArray(payload) ? identityOfPayload(payload) : payload;
+  const decoded = Array.isArray(payload) ? identityOfPayload(identitySlotsOf(payload)) : payload;
   if (!isPlainObject(decoded) || typeof decoded.path !== "string" || !isVeDocument(decoded)) {
     return null;
   }
-  return veIdentityOf({
+  const identity = veIdentityOf({
     ...veDocumentOf(decoded),
     key: optionalString(decoded.key),
     locale: optionalString(decoded.locale),
     path: decoded.path,
   });
+  const valueId = optionalString(decoded.valueId);
+  return {
+    ...identity,
+    ...(decoded.multiline === true && { multiline: true }),
+    ...(valueId !== undefined && { valueId }),
+  };
 };

@@ -7,10 +7,12 @@ import type { VeDocument } from "../shared/protocol.js";
 
 import { adminBaseOf, defaultBuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
 import { announceOpenField } from "../shared/openFieldEvent.js";
-import { VE_FOCUS_PARAM, VE_MESSAGE_TYPE } from "../shared/protocol.js";
+import { VE_FOCUS_KEY_PARAM, VE_FOCUS_PARAM, VE_MESSAGE_TYPE } from "../shared/protocol.js";
+import { documentAddressOf } from "../shared/veDocument.js";
 import type { DocKind } from "../shared/protocol.js";
 import type { VeOpenFieldMessage } from "../shared/protocol.js";
-import { expandAndFocus } from "./expandAndFocus.js";
+import { expandAndFocus, expandAndShow } from "./expandAndFocus.js";
+import { answerFrameHellos } from "./frameSettings.js";
 import { openDocumentOf } from "./openField/openDocument.js";
 import { createOpenForms, currentFormPathOf, OpenFormsContext } from "./openField/openForms.js";
 import type { OpenForms } from "./openField/openForms.js";
@@ -53,6 +55,7 @@ const makeLocators = (adminBasePath: string) => {
       adminBasePath,
       collectionSlug: message.collectionSlug,
       docId: message.docId,
+      key: message.key,
       kind: message.kind,
       locale: message.locale,
       path: message.path,
@@ -76,7 +79,7 @@ const fallbackResolution = (
 
 type EntityFieldsLookup = (kind: DocKind, slug: string) => ResolverField[] | null;
 
-type FocusTarget = { docId?: string; locale?: string };
+type FocusTarget = { docId?: string; locale?: string; takesFocus?: boolean };
 
 const focusFieldPath = async (
   path: string,
@@ -95,25 +98,37 @@ const focusFieldPath = async (
   const fields = getFields(kind, slug);
   const chainResult = fields !== null ? resolveContainerChain(path, fields) : null;
   const resolved = chainResult ?? fallbackResolution(path);
-  await expandAndFocus(resolved.chain, resolved.fieldId);
+  const reveal = target.takesFocus === false ? expandAndShow : expandAndFocus;
+  await reveal(resolved.chain, resolved.fieldId);
 };
+
+const FOCUS_PARAMS = [VE_FOCUS_PARAM, VE_FOCUS_KEY_PARAM];
 
 const forgetFocusParam = (): void => {
   const url = new URL(window.location.href);
-  if (!url.searchParams.has(VE_FOCUS_PARAM)) return;
-  url.searchParams.delete(VE_FOCUS_PARAM);
+  if (!FOCUS_PARAMS.some((param) => url.searchParams.has(param))) return;
+  for (const param of FOCUS_PARAMS) url.searchParams.delete(param);
   window.history.replaceState(null, "", url.toString());
 };
+
+type LinkedField = { path: string; key?: string };
 
 const focusFieldOnceFormIsOpen = async (
   openForms: OpenForms,
   document: VeDocument,
-  path: string,
+  { key, path }: LinkedField,
   getFields: EntityFieldsLookup
 ): Promise<void> => {
   try {
     await openForms.whenOpen(document);
-    await focusFieldPath(path, document.kind, document.collectionSlug, getFields, {
+    const message: VeOpenFieldMessage = {
+      ...document,
+      ...(key !== undefined && { key }),
+      path,
+      type: VE_MESSAGE_TYPE,
+    };
+    const formPath = currentFormPathOf(message, openForms.forms);
+    await focusFieldPath(formPath, document.kind, document.collectionSlug, getFields, {
       ...(document.docId === undefined ? {} : { docId: document.docId }),
     });
   } finally {
@@ -166,25 +181,54 @@ export function VisualEditingBridgeProvider({
       }
     };
 
-    const focusPath = new URL(window.location.href).searchParams.get(VE_FOCUS_PARAM);
+    const focusParams = new URL(window.location.href).searchParams;
+    const focusPath = focusParams.get(VE_FOCUS_PARAM);
+    const focusKey = focusParams.get(VE_FOCUS_KEY_PARAM) ?? undefined;
     const linked = documentOfLocation();
     if (focusPath && !linked) forgetFocusParam();
     if (focusPath && linked && !linkedFocus.started) {
       linkedFocus.started = true;
-      void focusFieldOnceFormIsOpen(openForms, linked, focusPath, getFields);
+      const field = { path: focusPath, ...(focusKey !== undefined && { key: focusKey }) };
+      void focusFieldOnceFormIsOpen(openForms, linked, field, getFields);
     }
+
+    const isOpenInADrawer = (message: VeOpenFieldMessage): boolean => {
+      const address = documentAddressOf(message);
+      return [...openForms.forms].some(({ document }) => documentAddressOf(document) === address);
+    };
+
+    const focusInTheDrawer = (message: VeOpenFieldMessage, takesFocus: boolean) =>
+      focusFieldPath(
+        currentFormPathOf(message, openForms.forms),
+        message.kind,
+        message.collectionSlug,
+        getFields,
+        {
+          ...(message.docId === undefined ? {} : { docId: message.docId }),
+          locale: message.locale,
+          takesFocus,
+        }
+      );
 
     const handle = (event: MessageEvent) => {
       if (!isFromAdminOrPreviewPage(event, window.location.origin, previewPages)) return;
       const data = event.data as VeOpenFieldMessage | undefined;
       if (!data || data.type !== VE_MESSAGE_TYPE) return;
+      const takesFocus = data.focus !== false;
+      const openElsewhere = () => {
+        if (!isOpenInADrawer(data)) {
+          if (takesFocus) navigateAndFocus(data);
+        } else if (data.path) {
+          void focusInTheDrawer(data, takesFocus);
+        }
+      };
 
       if (data.kind === "collection") {
         const current = currentCollectionLocation();
         const wrongCollection = current?.slug !== data.collectionSlug;
         const wrongDoc = data.docId !== undefined && current?.id !== data.docId;
         if (!current || wrongCollection || wrongDoc) {
-          navigateAndFocus(data);
+          openElsewhere();
           return;
         }
         void focusFieldPath(
@@ -192,7 +236,7 @@ export function VisualEditingBridgeProvider({
           "collection",
           data.collectionSlug,
           getFields,
-          { docId: current.id, locale: data.locale }
+          { docId: current.id, locale: data.locale, takesFocus }
         );
         return;
       }
@@ -200,7 +244,7 @@ export function VisualEditingBridgeProvider({
       if (data.kind === "global") {
         const slug = currentGlobalSlug();
         if (slug !== data.collectionSlug) {
-          navigateAndFocus(data);
+          openElsewhere();
           return;
         }
         void focusFieldPath(
@@ -208,7 +252,7 @@ export function VisualEditingBridgeProvider({
           "global",
           data.collectionSlug,
           getFields,
-          { locale: data.locale }
+          { locale: data.locale, takesFocus }
         );
       }
     };
@@ -217,9 +261,11 @@ export function VisualEditingBridgeProvider({
     return () => window.removeEventListener("message", handle);
   }, [getEntityConfig, adminBasePath, openForms, previewPages, linkedFocus]);
 
+  useEffect(() => answerFrameHellos(window), []);
+
   return (
     <PreviewPagesContext.Provider value={announcePreviewPage}>
-      <OpenFormsContext.Provider value={openForms.announce}>{children}</OpenFormsContext.Provider>
+      <OpenFormsContext.Provider value={openForms}>{children}</OpenFormsContext.Provider>
     </PreviewPagesContext.Provider>
   );
 }

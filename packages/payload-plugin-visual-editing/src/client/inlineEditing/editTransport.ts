@@ -1,0 +1,514 @@
+import type { SaveRefusal } from "../../shared/fieldEdit.js";
+import type {
+  VeDocument,
+  VeDocumentWrittenMessage,
+  VeEdit,
+  VeEditedField,
+  VeEditorState,
+  VeFieldEditMessage,
+  VeLiveDocument,
+  VeMediaOption,
+  VePickMediaMessage,
+  VeRichTextEditEndedMessage,
+  VeRichTextEditMessage,
+  VePickedMedia,
+} from "../../shared/protocol.js";
+import type { EndpointCaller } from "../../shared/endpointCaller.js";
+import type { AdminEditChannel, DocumentNews } from "./adminEditChannel.js";
+import type { AdminOfThePage, EditRoutes } from "./editRoutes.js";
+import type {
+  EditStatus,
+  EditValue,
+  EndpointAnswer,
+  FieldRecord,
+  FieldState,
+  OnSaveEnded,
+  WaitingEdit,
+} from "./fieldRecord.js";
+
+import { answerOfReply } from "../../shared/endpointCaller.js";
+import { CHANGED_ELSEWHERE, SAVE_FAILED } from "../../shared/fieldEdit.js";
+import { isPlainObject } from "../../shared/plainObject.js";
+import {
+  VE_DOCUMENT_WRITTEN_TYPE,
+  VE_FIELD_EDIT_PATH,
+  VE_FIELD_EDIT_TYPE,
+  VE_PICK_MEDIA_TYPE,
+  VE_RICH_TEXT_EDIT_ENDED_TYPE,
+  VE_RICH_TEXT_EDIT_TYPE,
+} from "../../shared/protocol.js";
+import { isSameValue } from "../../shared/sameValue.js";
+import { documentAddressOf, editedFieldAddressOf, veDocumentOf } from "../../shared/veDocument.js";
+
+import { MEDIA_PICK_TIME_LIMIT_MS } from "./adminEditChannel.js";
+import {
+  countSaveOnTheWay,
+  deliverToTheForm,
+  endInTheForm,
+  fail,
+  forgetFailure,
+  giveBackToTheForm,
+  holdInTheForm,
+  isChangedElsewhere,
+  isSettled,
+  newRecord,
+  queue,
+  startPosting,
+  startWaiting,
+  stateOf,
+  STATUS_OF_THE_STATES,
+  stopWaiting,
+  supersede,
+  takeAnswer,
+  takeFailure,
+  takeTurn,
+} from "./fieldRecord.js";
+
+export type { EditStatus, EditValue } from "./fieldRecord.js";
+
+export type EditTransportCtx = { payloadApi: string; onEdited?: () => void };
+
+export type OnStatus = (
+  status: EditStatus,
+  refusal?: SaveRefusal,
+  savedDocument?: VeDocument
+) => void;
+
+export interface FieldEdit<Value extends EditValue> {
+  change(value: Value): void;
+  hold(value: Value): void;
+  goesToTheAdmin(): boolean;
+  isUnsaved(): boolean;
+  cancel(): void;
+  end(): void;
+}
+
+export type ShownImage = {
+  shownMediaId: string | null;
+  show(media: VePickedMedia): (() => void) | null;
+  openField(): void;
+};
+
+export interface ImageEdit {
+  use(media: VeMediaOption): void;
+}
+
+export interface EditTransport {
+  beginEdit(field: VeEditedField, startedFrom: string): FieldEdit<string>;
+  beginEdit(field: VeEditedField, startedFrom: VeEditorState): FieldEdit<VeEditorState>;
+  beginImageEdit(field: VeEditedField, image: ShownImage): ImageEdit;
+  retry(): void;
+  leavePage(): void;
+  dispose(): Promise<void>;
+}
+
+export const EDIT_SEND_PAUSE_MS = 400;
+
+export const EDIT_SAVE_PAUSE_MS = 2000;
+
+type PostedAnswer = { refusal: SaveRefusal | null; isLatest: boolean; isReported: boolean };
+
+type PageLeave = { left: Promise<void>; leave: () => void };
+
+type OpenEdit = { address: string };
+
+type ChosenOnThePage = { media: VeMediaOption; useAgain(): void };
+
+const nextPageLeave = (): PageLeave => {
+  let leave: PageLeave["leave"] | undefined;
+  const left = new Promise<void>((resolve) => {
+    leave = resolve;
+  });
+  return { leave: () => leave?.(), left };
+};
+
+const isSavedWith = (edit: VeEditedField, saved: VeLiveDocument): boolean =>
+  documentAddressOf(edit) === documentAddressOf(saved) &&
+  (!edit.locale || !saved.locale || edit.locale === saved.locale);
+
+const messageOf = ({
+  base: _base,
+  sentBefore: _sentBefore,
+  ...edit
+}: VeEdit): VeFieldEditMessage | VeRichTextEditMessage =>
+  "state" in edit
+    ? { ...edit, type: VE_RICH_TEXT_EDIT_TYPE }
+    : { ...edit, type: VE_FIELD_EDIT_TYPE };
+
+const editOf = (field: VeEditedField, startedFrom: EditValue | null, value: EditValue): VeEdit => {
+  if (typeof value === "string") {
+    return { ...field, ...(typeof startedFrom === "string" && { base: startedFrom }), value };
+  }
+  const base = startedFrom === null || typeof startedFrom === "string" ? {} : { base: startedFrom };
+  return { ...field, ...base, state: value };
+};
+
+const postToEndpoint = async (caller: EndpointCaller, edit: VeEdit): Promise<EndpointAnswer> => {
+  const { answer, refusal } = answerOfReply(await caller.post(VE_FIELD_EDIT_PATH, edit));
+  if (refusal || !isPlainObject(answer) || answer.saved !== true) {
+    return { autosaves: true, refusal: refusal ?? SAVE_FAILED, stored: undefined };
+  }
+  return { autosaves: answer.autosave !== false, refusal: null, stored: answer.value };
+};
+
+export function createEditTransport(
+  getCtx: () => EditTransportCtx,
+  onStatus: OnStatus,
+  routes: EditRoutes,
+  channel: AdminEditChannel
+): EditTransport {
+  const { senderOf } = routes;
+  const records = new Map<string, FieldRecord>();
+  const savedWhenEditsEnd = new Set<string>();
+  let changes = 0;
+  let savesHeard = 0;
+  let saves: Promise<void> = Promise.resolve();
+  let pageLeave = nextPageLeave();
+  let openEdit: OpenEdit | null = null;
+  let isDisposed = false;
+
+  const recordOf = (field: VeEditedField): FieldRecord => {
+    const address = editedFieldAddressOf(field);
+    const known = records.get(address);
+    if (known) return known;
+    const record = newRecord(address);
+    records.set(address, record);
+    return record;
+  };
+
+  const recordsIn = (state: FieldState): FieldRecord[] =>
+    [...records.values()].filter((record) => stateOf(record) === state);
+
+  const failedInOrder = (): FieldRecord[] =>
+    [...records.values()]
+      .filter((record) => record.failure !== null)
+      .sort((one, other) => one.failedAt - other.failedAt);
+
+  const latestRefusal = (): SaveRefusal | undefined => failedInOrder().at(-1)?.failure?.refusal;
+
+  const isUnsaved = (address: string): boolean => {
+    const record = records.get(address);
+    return record !== undefined && stateOf(record) !== "saved";
+  };
+
+  const isFinished = (field: VeEditedField): boolean => {
+    const address = editedFieldAddressOf(field);
+    return (
+      address !== openEdit?.address && !isUnsaved(address) && !channel.mediaPicks.isAsked(field)
+    );
+  };
+
+  const releaseFinished = () => {
+    routes.releaseFinished(isFinished);
+    for (const [address, record] of records) {
+      if (isSettled(record)) records.delete(address);
+    }
+  };
+
+  const report = (status: EditStatus, savedDocument?: VeDocument) => {
+    if (isDisposed) return;
+    const refusal = latestRefusal();
+    if (refusal !== undefined) onStatus("failed", refusal);
+    else if (status === "saved" && savedDocument) onStatus(status, undefined, savedDocument);
+    else onStatus(status);
+    releaseFinished();
+  };
+
+  const statusAfterASave = (): EditStatus =>
+    STATUS_OF_THE_STATES.find(([state]) => recordsIn(state).length > 0)?.[1] ?? "saved";
+
+  const tellTheAdminItWasWritten = (admin: AdminOfThePage, edit: VeEdit) => {
+    const written: VeDocumentWrittenMessage = {
+      ...veDocumentOf(edit),
+      ...(edit.locale !== undefined && { locale: edit.locale }),
+      type: VE_DOCUMENT_WRITTEN_TYPE,
+    };
+    admin.tell(written);
+  };
+
+  const post = async (record: FieldRecord, edit: VeEdit): Promise<PostedAnswer> => {
+    if (isChangedElsewhere(record)) {
+      return { isLatest: true, isReported: false, refusal: CHANGED_ELSEWHERE };
+    }
+    const sent = startPosting(record, edit);
+    const { admin, caller } = senderOf(edit).endpoint();
+    const answer = await postToEndpoint(caller, sent);
+    if (!answer.autosaves) savedWhenEditsEnd.add(documentAddressOf(edit));
+    const isLatest = takeAnswer(record, edit, answer);
+    if (isLatest && answer.refusal === null && admin) tellTheAdminItWasWritten(admin, edit);
+    return { isLatest, isReported: admin !== null, refusal: answer.refusal };
+  };
+
+  const saveThroughEndpoint = async (edit: VeEdit) => {
+    const record = recordOf(edit);
+    countSaveOnTheWay(record, 1);
+    report("saving");
+    const { isLatest, isReported, refusal } = await post(record, edit);
+    const isSaved = refusal === null;
+    countSaveOnTheWay(record, -1);
+    if (isLatest && isSaved) forgetFailure(record);
+    else if (isLatest && refusal) fail(record, { edit, refusal }, ++changes);
+    report(statusAfterASave(), isLatest && isSaved ? veDocumentOf(edit) : undefined);
+    if (isDisposed || !isLatest) return;
+    record.onSaveEnded?.(isSaved);
+    if (isSaved && !isReported) getCtx().onEdited?.();
+  };
+
+  const saveAfter = async (earlierSaves: Promise<void>, edit: VeEdit) => {
+    const record = recordOf(edit);
+    queue(record, edit);
+    await Promise.race([earlierSaves, pageLeave.left]);
+    if (takeTurn(record, edit)) await saveThroughEndpoint(edit);
+  };
+
+  const deliver = (edit: VeEdit, isGivenBack = false): boolean => {
+    const form = senderOf(edit).form();
+    if (!form) {
+      saves = saveAfter(saves, edit);
+      return false;
+    }
+    (isGivenBack ? giveBackToTheForm : deliverToTheForm)(recordOf(edit), edit);
+    form.tell(messageOf(edit));
+    return true;
+  };
+
+  const stopWaitingAt = (address: string): WaitingEdit | null => {
+    const record = records.get(address);
+    return record ? stopWaiting(record) : null;
+  };
+
+  const pauseBeforeSending = (edit: VeEdit): number =>
+    senderOf(edit).form() ? EDIT_SEND_PAUSE_MS : EDIT_SAVE_PAUSE_MS;
+
+  const isSavedWhenTheEditEnds = (edit: VeEdit): boolean =>
+    !senderOf(edit).form() && savedWhenEditsEnd.has(documentAddressOf(edit));
+
+  const isIdle = (): boolean => statusAfterASave() === "saved";
+
+  const deliverWaiting = (address: string) => {
+    const held = stopWaitingAt(address);
+    if (!held) return;
+    held.onDelivered?.();
+    if (deliver(held.edit, held.isGivenBack)) report(statusAfterASave());
+  };
+
+  const flush = () => {
+    const waitingInOrder = recordsIn("waiting").sort(
+      (one, other) => one.waitingSince - other.waitingSince
+    );
+    for (const { address } of waitingInOrder) deliverWaiting(address);
+  };
+
+  const drop = (address: string) => {
+    if (stopWaitingAt(address) && isIdle()) report("saved");
+  };
+
+  const wait = (waiting: Omit<WaitingEdit, "timer">, isPaused: boolean) => {
+    const record = recordOf(waiting.edit);
+    supersede(record, null);
+    const timer = isPaused
+      ? setTimeout(deliverWaiting, pauseBeforeSending(waiting.edit), record.address)
+      : null;
+    startWaiting(record, { ...waiting, timer }, ++changes);
+    report("unsaved");
+  };
+
+  const send = (edit: VeEdit, onDelivered?: () => void) =>
+    wait({ edit, onDelivered }, !isSavedWhenTheEditEnds(edit));
+
+  const giveBack = (edit: VeEdit, onDelivered?: () => void) =>
+    wait({ edit, isGivenBack: true, onDelivered }, !isSavedWhenTheEditEnds(edit));
+
+  const hold = (edit: VeEdit) => wait({ edit }, false);
+
+  const saveAtOnce = (edit: VeEdit, onSaveEnded: OnSaveEnded) => {
+    supersede(recordOf(edit), onSaveEnded);
+    deliver(edit);
+    report(statusAfterASave());
+  };
+
+  const holdInForm = (field: VeEditedField) => {
+    holdInTheForm(recordOf(field), field);
+    report(statusAfterASave());
+  };
+
+  const refuse = (field: VeEditedField, refusal: SaveRefusal) => {
+    const record = records.get(editedFieldAddressOf(field));
+    const edit = record?.postedToTheForm;
+    if (!record || !edit) return;
+    fail(record, { edit, refusal }, ++changes);
+    report("failed");
+  };
+
+  const refuseAsked = (field: VeEditedField, refusal: SaveRefusal, askAgain: () => void) => {
+    fail(recordOf(field), { askAgain, refusal }, ++changes);
+    report("failed");
+  };
+
+  const settle = ({ document: saved, isSave }: DocumentNews) => {
+    if (isSave) savesHeard += 1;
+    const heldByTheForm = [...records.values()].filter((record) => record.heldByTheForm);
+    if (!isSave || heldByTheForm.length === 0) return;
+    for (const record of heldByTheForm) {
+      if (saved && record.heldByTheForm && !isSavedWith(record.heldByTheForm, saved)) continue;
+      endInTheForm(record);
+    }
+    if (heldByTheForm.every((record) => !record.heldByTheForm)) report(statusAfterASave());
+  };
+
+  const open = (field: VeEditedField): OpenEdit => {
+    const opened = { address: editedFieldAddressOf(field) };
+    openEdit = opened;
+    releaseFinished();
+    routes.pin(field);
+    return opened;
+  };
+
+  const close = (opened: OpenEdit) => {
+    if (openEdit === opened) openEdit = null;
+    releaseFinished();
+  };
+
+  const tellTheAdminTheEditEnded = (field: VeEditedField) => {
+    const message: VeRichTextEditEndedMessage = { ...field, type: VE_RICH_TEXT_EDIT_ENDED_TYPE };
+    senderOf(field).form()?.tell(message);
+  };
+
+  const askAdmin = (
+    admin: AdminOfThePage,
+    field: VeEditedField,
+    image: ShownImage,
+    chosen: ChosenOnThePage
+  ) => {
+    const request: VePickMediaMessage = {
+      ...field,
+      mediaId: chosen.media.id,
+      type: VE_PICK_MEDIA_TYPE,
+    };
+    const isNewlyAsked = admin.pickMedia(request, {
+      answered(picked) {
+        image.show(picked);
+        holdInForm(field);
+      },
+      cancelled: releaseFinished,
+      refused(refusal) {
+        refuseAsked(field, refusal, chosen.useAgain);
+        image.openField();
+      },
+    });
+    if (!isNewlyAsked) return;
+    setTimeout(releaseFinished, MEDIA_PICK_TIME_LIMIT_MS);
+    holdInForm(field);
+  };
+
+  const saveMediaThroughEndpoint = (
+    field: VeEditedField,
+    image: ShownImage,
+    media: VeMediaOption
+  ) => {
+    let putBack = image.show(media);
+    const followTheSave = (isSaved: boolean) => {
+      if (isSaved) putBack ??= image.show(media);
+      else putBack?.();
+      if (!isSaved) putBack = null;
+    };
+    saveAtOnce(editOf(field, image.shownMediaId, String(media.id)), followTheSave);
+  };
+
+  const useMedia = (field: VeEditedField, image: ShownImage, media: VeMediaOption) => {
+    const form = senderOf(field).form();
+    const useAgain = () => useMedia(field, image, media);
+    if (form) askAdmin(form, field, image, { media, useAgain });
+    else saveMediaThroughEndpoint(field, image, media);
+  };
+
+  const stopHearingRefusals = channel.onRefusedEdit(refuse);
+  const stopHearingNews = channel.onDocumentNews(settle);
+
+  return {
+    beginEdit(field: VeEditedField, startedFrom: EditValue): FieldEdit<EditValue> {
+      const opened = open(field);
+      const address = editedFieldAddressOf(field);
+      const isRichText = typeof startedFrom !== "string";
+      let wasChanged = false;
+      let wasDelivered = false;
+      const wasHeldByTheForm = Boolean(records.get(address)?.heldByTheForm);
+      const savesHeardAtTheStart = savesHeard;
+
+      const sender = senderOf(field);
+      const goesToTheAdmin = () => sender.form() !== null;
+
+      const isGivenBack = (value: EditValue): boolean =>
+        isSameValue(value, startedFrom) && !wasHeldByTheForm && savesHeard === savesHeardAtTheStart;
+
+      const sendValue = (value: EditValue, onDelivered?: () => void) =>
+        (isGivenBack(value) ? giveBack : send)(editOf(field, startedFrom, value), onDelivered);
+
+      const change = (value: EditValue) => {
+        wasChanged = true;
+        sendValue(value, () => {
+          wasDelivered = true;
+        });
+      };
+
+      const end = () => {
+        deliverWaiting(address);
+        if (isRichText) tellTheAdminTheEditEnded(field);
+        close(opened);
+      };
+
+      return {
+        cancel() {
+          if (wasChanged) {
+            drop(address);
+            if (wasDelivered || (isRichText && goesToTheAdmin())) sendValue(startedFrom);
+          }
+          end();
+        },
+        change,
+        end,
+        goesToTheAdmin,
+        hold(value) {
+          if (goesToTheAdmin()) {
+            change(value);
+            return;
+          }
+          wasChanged = true;
+          hold(editOf(field, startedFrom, value));
+        },
+        isUnsaved: () => isUnsaved(address),
+      };
+    },
+    beginImageEdit(field, image) {
+      const opened = open(field);
+      return {
+        use(media) {
+          useMedia(field, image, media);
+          close(opened);
+        },
+      };
+    },
+    dispose() {
+      flush();
+      isDisposed = true;
+      stopHearingRefusals();
+      stopHearingNews();
+      return saves;
+    },
+    leavePage() {
+      flush();
+      pageLeave.leave();
+      pageLeave = nextPageLeave();
+    },
+    retry() {
+      const refused = failedInOrder().map(takeFailure);
+      for (const failure of refused) {
+        if ("edit" in failure) deliver(failure.edit);
+        else failure.askAgain();
+      }
+      if ([...records.values()].some((record) => record.heldByTheForm)) {
+        report(statusAfterASave());
+      }
+    },
+  };
+}

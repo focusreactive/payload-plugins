@@ -1,9 +1,14 @@
 import type { AccentOptions } from "../client/accent.js";
+import type { RichTextEditorLoader } from "../client/inlineEditing/richTextEditor.js";
+import type { OwnerOptions } from "../client/documents/owners.js";
+import type { OtherDocuments } from "../client/inlineEditing/pageFields.js";
+import type { BuildImageUrl } from "../client/inlineEditing/shownImage.js";
 import type { OverlayScope } from "../client/overlayScope.js";
 import type { SessionOptions } from "../client/session.js";
 import type { RenderRichTextHtml, RenderRichTextValue } from "./liveRichTextElements.js";
 
 import { applyAccent } from "../client/accent.js";
+import { hearNothing } from "../client/frameSettings.js";
 import { listenToRenderSources } from "../client/instantPreview/unsavedRender/renderSources.js";
 import { savedShapesWithin } from "../client/overlayScope.js";
 import { listenToSaves } from "../client/saveEvents.js";
@@ -12,7 +17,8 @@ import { startSessionOverlay, startSessionToggle } from "../client/sessionOverla
 import { startLiveRichTextElements } from "./liveRichTextElements.js";
 
 export type MountVisualEditingOptions = SessionOptions &
-  AccentOptions & {
+  AccentOptions &
+  OwnerOptions & {
     root?: HTMLElement;
     locale?: string;
     toggle?: boolean;
@@ -21,10 +27,35 @@ export type MountVisualEditingOptions = SessionOptions &
     renderRichTextValue?: RenderRichTextValue;
     optimistic?: boolean;
     onSave?: () => void;
+    onEdited?: () => void;
+    richTextEditor?: RichTextEditorLoader;
+    buildImageUrl?: BuildImageUrl;
+    otherDocuments?: OtherDocuments;
   };
 
 export interface VisualEditing {
   destroy(): void;
+}
+
+interface RunWhile {
+  sync(): void;
+  stop(): void;
+}
+
+function runWhile(shouldRun: () => boolean, start: () => () => void): RunWhile {
+  let stopRunning: (() => void) | null = null;
+  const stop = () => {
+    stopRunning?.();
+    stopRunning = null;
+  };
+  return {
+    sync() {
+      const runs = shouldRun();
+      if (runs && !stopRunning) stopRunning = start();
+      if (!runs) stop();
+    },
+    stop,
+  };
 }
 
 export function mountVisualEditing({
@@ -36,6 +67,13 @@ export function mountVisualEditing({
   renderRichTextValue,
   optimistic = true,
   onSave,
+  onEdited,
+  richTextEditor,
+  buildImageUrl,
+  otherDocuments,
+  documentBadge,
+  documentLabel,
+  document: pageDocument,
   accentColor,
   accentTextColor,
   ...sessionOptions
@@ -46,39 +84,75 @@ export function mountVisualEditing({
     payloadApi: namedPayloadApi,
   });
   const pageStore = createPageStore();
-  pageStore.attach(window);
-  const session = () => sessionOf({ available: true, ...sessionOptions }, pageStore.read());
+  const session = () =>
+    sessionOf(
+      { available: true, ...sessionOptions, payloadApi: namedPayloadApi },
+      pageStore.read()
+    );
   const adminOrigin = () => session().adminOrigin;
+  pageStore.attach(window);
+  const stopHearingTheFrame = session().isDraft
+    ? pageStore.hearItsFrame(window, adminOrigin)
+    : hearNothing;
   const scope: OverlayScope = { locale, savedShapes: savedShapesWithin(null) };
 
-  const renderSources = session().isInstantPreviewOn
-    ? listenToRenderSources({ adminOrigin, payloadApi, rendersOnThePage: optimistic })
-    : null;
-  const stopLiveRichTexts =
-    renderSources &&
-    startLiveRichTextElements(root, scope, adminOrigin, renderSources, {
-      render: renderRichText ?? renderSources.htmlOfPayload,
-      renderValue: renderRichTextValue,
-    });
+  const instantPreview = runWhile(
+    () => session().isInstantPreviewOn,
+    () => {
+      const renderSources = listenToRenderSources({
+        adminOrigin,
+        payloadApi,
+        rendersOnThePage: optimistic,
+      });
+      const stopLiveRichTexts = startLiveRichTextElements(root, scope, adminOrigin, renderSources, {
+        render: renderRichText ?? renderSources.htmlOfPayload,
+        renderValue: renderRichTextValue,
+      });
+      return () => {
+        stopLiveRichTexts();
+        renderSources.stop();
+      };
+    }
+  );
+  const saves = runWhile(
+    () => Boolean(onSave) && session().available,
+    () => listenToSaves(adminOrigin, () => onSave?.())
+  );
 
-  const overlay = startSessionOverlay(root, () => scope, session);
+  const pageEditing = {
+    buildImageUrl,
+    document: pageDocument,
+    documentBadge,
+    documentLabel,
+    onEdited,
+    otherDocuments,
+    richTextEditor,
+  };
+  const overlay = startSessionOverlay(
+    root,
+    () => scope,
+    session,
+    () => pageEditing
+  );
   const toggle = showsToggle ? startSessionToggle(document, session, pageStore.setMode) : null;
   const followSession = () => {
+    instantPreview.sync();
+    saves.sync();
     overlay.sync();
     toggle?.sync();
   };
 
   const stopFollowing = pageStore.subscribe(followSession);
-  const stopListeningToSaves =
-    onSave && session().available ? listenToSaves(adminOrigin, () => onSave()) : null;
+  instantPreview.sync();
+  saves.sync();
 
   return {
     destroy() {
       removeAccent();
       stopFollowing();
-      stopListeningToSaves?.();
-      stopLiveRichTexts?.();
-      renderSources?.stop();
+      stopHearingTheFrame();
+      saves.stop();
+      instantPreview.stop();
       overlay.dispose();
       toggle?.dispose();
     },

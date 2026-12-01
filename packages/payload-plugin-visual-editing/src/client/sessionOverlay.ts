@@ -1,4 +1,8 @@
 import type { Overlay } from "./createOverlay.js";
+import type { RichTextEditorLoader } from "./inlineEditing/richTextEditor.js";
+import type { OwnerOptions } from "./documents/owners.js";
+import type { OtherDocuments } from "./inlineEditing/pageFields.js";
+import type { BuildImageUrl } from "./inlineEditing/shownImage.js";
 import type { MarkerCleaner } from "./overlay/markerCleaner.js";
 import type { OverlayScope, ScopedOverlayCtx } from "./overlayScope.js";
 import type { Session } from "./session.js";
@@ -14,20 +18,33 @@ export interface FollowingSession {
   dispose(): void;
 }
 
+const NO_PAGE_EDITING: PageEditing = {};
+
 type RunningOverlay = { overlay: Overlay; hasInstantPreview: boolean };
 
-const overlayCtxOf = (session: Session): ScopedOverlayCtx => ({
+export type PageEditing = OwnerOptions & {
+  onEdited?: () => void;
+  richTextEditor?: RichTextEditorLoader;
+  buildImageUrl?: BuildImageUrl;
+  otherDocuments?: OtherDocuments;
+};
+
+const overlayCtxOf = (session: Session, pageEditing: PageEditing): ScopedOverlayCtx => ({
+  ...pageEditing,
   adminBasePath: session.adminBasePath,
   adminOrigin: session.adminOrigin,
   buildAdminEditUrl: session.buildAdminEditUrl,
+  inlineEditing: session.isInlineEditingOn,
   instantPreview: session.isInstantPreviewOn,
   mode: session.enabled ? session.mode : "off",
+  payloadApi: session.payloadApi,
 });
 
 export function startSessionOverlay(
   root: HTMLElement,
   scope: () => OverlayScope,
-  session: () => Session
+  session: () => Session,
+  pageEditing: () => PageEditing = () => NO_PAGE_EDITING
 ): FollowingSession {
   let running: RunningOverlay | null = null;
   let cleaner: MarkerCleaner | null = null;
@@ -46,7 +63,7 @@ export function startSessionOverlay(
     if (running?.hasInstantPreview === hasInstantPreview) return;
     stopCleaner();
     stopOverlay();
-    const overlay = startOverlay(scope, root, () => overlayCtxOf(session()));
+    const overlay = startOverlay(scope, root, () => overlayCtxOf(session(), pageEditing()));
     running = { hasInstantPreview, overlay };
   };
 

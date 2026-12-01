@@ -8,6 +8,7 @@ import type { FieldMatch, RichTextShape } from "../overlay/fieldTracker.js";
 
 import { DATA_VE_LIVE_ATTR, VE_FIELD_SNAPSHOT_TYPE, VE_LIVE_OFF } from "../../shared/protocol.js";
 import { fieldKeyOfMarker } from "../../shared/fieldKey.js";
+import { comparableText } from "../../shared/shownValue.js";
 import { documentAddressOf, fieldAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 
 export const REMEMBERED_SAVED_VALUES = 8;
@@ -26,6 +27,9 @@ export interface LiveFields {
   apply(message: VeFieldSnapshotMessage | VeFieldPatchMessage): void;
   takeNewlyRendered(): VeRenderedFields[];
   takeAllRendered(): VeRenderedFields[];
+  holdsValueOf(document: VeDocument, key: string): boolean;
+  holdsFormOf(document: VeDocument): boolean;
+  holdsAnyForm(): boolean;
 }
 
 type KnownValues = { unsaved: string; saved: readonly string[] };
@@ -55,15 +59,9 @@ const isRawRender = (values: KnownValues, node: Text): boolean => {
   return renderedText === values.unsaved || values.saved.includes(renderedText);
 };
 
-const WHITESPACE_RUN = /\s+/gu;
-
-const collapsedWhitespace = (text: string) => text.replaceAll(WHITESPACE_RUN, " ").trim();
-
 const showsRawRenderIn = (values: KnownValues, holder: Element): boolean => {
-  const shownText = collapsedWhitespace(holder.textContent ?? "");
-  return [values.unsaved, ...values.saved].some(
-    (value) => collapsedWhitespace(value) === shownText
-  );
+  const shownText = comparableText(holder.textContent ?? "");
+  return [values.unsaved, ...values.saved].some((value) => comparableText(value) === shownText);
 };
 
 export const renderedByDocument = (fields: readonly LiveField[]): VeRenderedFields[] => {
@@ -86,6 +84,7 @@ export function createLiveFields(
   const unannounced = new Set<string>();
   const shapesByRichText = new Map<string, ShapesOfField>();
   const richTextsWithEarlierShapes = new Set<string>();
+  const documentsWithValues = new Set<string>();
 
   const show = (node: Text, value: string) => {
     if (node.textContent !== value) writeText(node, value);
@@ -110,8 +109,7 @@ export function createLiveFields(
         onPage.emptiedHolders.delete(match);
         continue;
       }
-      const isShown =
-        collapsedWhitespace(holder.textContent ?? "") === collapsedWhitespace(unsaved);
+      const isShown = comparableText(holder.textContent ?? "") === comparableText(unsaved);
       if (isShown || !showsRawRenderIn(values, holder)) continue;
       onPage.emptiedHolders.delete(match);
       writeTextInHolder(match, unsaved);
@@ -199,7 +197,9 @@ export function createLiveFields(
       if (message.type === VE_FIELD_SNAPSHOT_TYPE) {
         for (const { key, saved, value } of message.fields) {
           const onPage = fieldsOnPage.get(fieldAddressOf(message, key));
-          if (onPage) showUnsaved(onPage, withSavedValue(onPage.values, saved), value);
+          if (!onPage) continue;
+          showUnsaved(onPage, withSavedValue(onPage.values, saved), value);
+          documentsWithValues.add(documentAddressOf(message));
         }
         return;
       }
@@ -216,6 +216,15 @@ export function createLiveFields(
     takeAllRendered() {
       unannounced.clear();
       return renderedByDocument(fieldsOf(fieldsOnPage.keys()));
+    },
+    holdsValueOf(document, key) {
+      return Boolean(fieldsOnPage.get(fieldAddressOf(document, key))?.values);
+    },
+    holdsFormOf(document) {
+      return documentsWithValues.has(documentAddressOf(document));
+    },
+    holdsAnyForm() {
+      return documentsWithValues.size > 0;
     },
   };
 }

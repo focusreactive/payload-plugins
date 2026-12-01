@@ -29,6 +29,7 @@ export const GlobalBlockRenderer = async ({
 
   const globalBlock = await payload.findByID({
     collection: "globalBlock",
+    context: { visualEditing: draft },
     depth: PAGE_RENDER_DEPTH,
     disableErrors: true,
     draft,

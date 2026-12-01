@@ -2,13 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Toggle } from "../../src/client/toggle";
 
-import { DATA_VE_HOVERING_ATTR } from "../../src/client/overlay/constants";
 import {
   createToggle,
   DATA_VE_TOGGLE_ATTR,
   TOGGLE_POSITION_STORAGE_KEY,
 } from "../../src/client/toggle";
-import { flushMutations } from "../support/time";
+import { zoomEveryElement, zoomNoElement } from "../support/zoom";
+
+const PAGE_ZOOM = 1.25;
 
 const host = () => document.querySelector<HTMLElement>(`[${DATA_VE_TOGGLE_ATTR}]`);
 
@@ -25,7 +26,6 @@ describe("toggle", () => {
   afterEach(() => {
     toggle?.remove();
     toggle = null;
-    document.body.removeAttribute(DATA_VE_HOVERING_ATTR);
   });
 
   it("offers every mode and marks the one it shows", () => {
@@ -51,18 +51,6 @@ describe("toggle", () => {
 
     expect(document.querySelector("style, button")).toBeNull();
     expect(host()?.shadowRoot?.querySelector("style")).not.toBeNull();
-  });
-
-  it("steps aside while the editor hovers editable text", async () => {
-    toggle = createToggle(document, vi.fn());
-
-    document.body.setAttribute(DATA_VE_HOVERING_ATTR, "true");
-    await flushMutations();
-    expect(host()?.hasAttribute("data-hidden")).toBe(true);
-
-    document.body.removeAttribute(DATA_VE_HOVERING_ATTR);
-    await flushMutations();
-    expect(host()?.hasAttribute("data-hidden")).toBe(false);
   });
 
   describe("as a radio group on the keyboard", () => {
@@ -149,6 +137,39 @@ describe("toggle", () => {
     expect(host()?.style.top).toBe("60px");
     expect(host()?.style.right).toBe("40px");
     localStorage.removeItem(TOGGLE_POSITION_STORAGE_KEY);
+  });
+
+  it("moves into a window too narrow for its place in the top right corner, and wraps its parts to fit", () => {
+    const width = { innerWidth: window.innerWidth };
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 170 });
+    const measured = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue(new DOMRect(-40, 16, 194, 40));
+    const sized = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(146);
+
+    try {
+      toggle = createToggle(document, vi.fn());
+      const style = host()?.shadowRoot?.querySelector("style")?.textContent ?? "";
+
+      expect(host()?.style.right).toBe("12px");
+      expect(style).toContain("max-width: calc(100vw - 24px)");
+      expect(style).toContain("flex-wrap: wrap");
+    } finally {
+      measured.mockRestore();
+      sized.mockRestore();
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: width.innerWidth });
+    }
+  });
+
+  it("comes back where it was dropped on a page the site zoomed", () => {
+    zoomEveryElement(PAGE_ZOOM);
+    localStorage.setItem(TOGGLE_POSITION_STORAGE_KEY, JSON.stringify({ right: 50, top: 75 }));
+
+    toggle = createToggle(document, vi.fn());
+
+    expect([host()?.style.right, host()?.style.top]).toEqual(["40px", "60px"]);
+    localStorage.removeItem(TOGGLE_POSITION_STORAGE_KEY);
+    zoomNoElement();
   });
 
   it("lights its dot while visual editing is on", () => {

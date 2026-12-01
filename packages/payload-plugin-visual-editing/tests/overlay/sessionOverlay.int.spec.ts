@@ -11,14 +11,25 @@ import { startSessionOverlay, startSessionToggle } from "../../src/client/sessio
 import { DATA_VE_TOGGLE_ATTR } from "../../src/client/toggle";
 import { VE_FIELDS_RENDERED_TYPE } from "../../src/shared/protocol";
 import { markedText } from "../support/markedData";
+import { click } from "../support/overlay";
 import { ADMIN_ORIGIN, restorePreviewWindow, stubAdminWindow } from "../support/previewWindow";
 import { flushMutations } from "../support/time";
 
 const PAGE = { collectionSlug: "page", docId: "1", kind: "collection" } as const;
 const MARKED_TITLE = markedText("Hello", { ...PAGE, path: "title" });
 const SITE_ORIGIN = "https://site.example";
-const FRAMED: PageState = { isFramed: true, mode: "off", pageOrigin: SITE_ORIGIN };
+const FRAMED: PageState = {
+  isFramed: true,
+  isTurnedOffByFrame: false,
+  chosenMode: "off",
+  pageOrigin: SITE_ORIGIN,
+};
 const STANDALONE: PageState = { ...FRAMED, isFramed: false };
+const TURNED_OFF_BY_FRAME: PageState = {
+  ...FRAMED,
+  chosenMode: "always",
+  isTurnedOffByFrame: true,
+};
 const DRAFT: SessionOptions = { adminOrigin: ADMIN_ORIGIN, available: true };
 
 describe("the session of a page, followed", () => {
@@ -65,7 +76,7 @@ describe("the session of a page, followed", () => {
     };
 
     it("outlines editable text in the mode of the session", async () => {
-      page = { ...FRAMED, mode: "always" };
+      page = { ...FRAMED, chosenMode: "always" };
 
       start();
       await flushMutations();
@@ -86,7 +97,7 @@ describe("the session of a page, followed", () => {
     it("follows the mode the editor picks", async () => {
       const overlay = start();
 
-      page = { ...FRAMED, mode: "always" };
+      page = { ...FRAMED, chosenMode: "always" };
       overlay.sync();
       await flushMutations();
       expect(targets()).toHaveLength(1);
@@ -101,7 +112,7 @@ describe("the session of a page, followed", () => {
       const overlay = start();
       await flushMutations();
 
-      page = { ...FRAMED, mode: "always" };
+      page = { ...FRAMED, chosenMode: "always" };
       overlay.sync();
       overlay.sync();
       await flushMutations();
@@ -111,7 +122,7 @@ describe("the session of a page, followed", () => {
 
     it("announces no fields without instant preview", async () => {
       options = { ...DRAFT, instantPreview: false };
-      page = { ...FRAMED, mode: "always" };
+      page = { ...FRAMED, chosenMode: "always" };
 
       start();
       await flushMutations();
@@ -122,7 +133,7 @@ describe("the session of a page, followed", () => {
 
     it("starts to announce fields when instant preview is turned on", async () => {
       options = { ...DRAFT, instantPreview: false };
-      page = { ...FRAMED, mode: "always" };
+      page = { ...FRAMED, chosenMode: "always" };
       const overlay = start();
       await flushMutations();
 
@@ -167,7 +178,7 @@ describe("the session of a page, followed", () => {
         const overlay = start();
 
         options = DRAFT;
-        page = { ...FRAMED, mode: "always" };
+        page = { ...FRAMED, chosenMode: "always" };
         overlay.sync();
         await flushMutations();
 
@@ -177,7 +188,7 @@ describe("the session of a page, followed", () => {
 
       it("takes the page back from the overlay", async () => {
         options = { ...DRAFT, instantPreview: false };
-        page = { ...FRAMED, mode: "always" };
+        page = { ...FRAMED, chosenMode: "always" };
         const overlay = start();
         await flushMutations();
 
@@ -197,6 +208,50 @@ describe("the session of a page, followed", () => {
         expect(heading.textContent).toBe(MARKED_TITLE);
         expect(document.title).toBe(MARKED_TITLE);
       });
+    });
+
+    it("draws nothing and announces nothing in a frame that turns visual editing off", async () => {
+      page = TURNED_OFF_BY_FRAME;
+
+      start();
+      await flushMutations();
+
+      expect(targets()).toHaveLength(0);
+      expect(heading.textContent).toBe("Hello");
+      expect(announcedFields()).toHaveLength(0);
+    });
+
+    it("tears the overlay down when the frame turns visual editing off later", async () => {
+      page = { ...FRAMED, chosenMode: "always" };
+      const overlay = start();
+      await flushMutations();
+
+      page = TURNED_OFF_BY_FRAME;
+      overlay.sync();
+      await flushMutations();
+
+      expect(targets()).toHaveLength(0);
+      expect(heading.textContent).toBe("Hello");
+    });
+
+    it("leaves a click on a link stretched over a target to the page once the frame turns visual editing off", async () => {
+      vi.spyOn(heading, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 60));
+      const link = document.createElement("a");
+      link.href = "#case";
+      main.append(link);
+      const clickTheLink = () => click(link, { clientX: 50, clientY: 30 });
+      page = { ...FRAMED, chosenMode: "always" };
+      const overlay = start();
+      await flushMutations();
+      const whileOn = clickTheLink();
+
+      page = TURNED_OFF_BY_FRAME;
+      overlay.sync();
+      await flushMutations();
+      const whenTurnedOff = clickTheLink();
+
+      expect(whileOn.defaultPrevented).toBe(true);
+      expect(whenTurnedOff.defaultPrevented).toBe(false);
     });
 
     it("leaves a page read without drafts alone", () => {
@@ -234,11 +289,24 @@ describe("the session of a page, followed", () => {
       const toggle = start();
       expect(checkedLabels()).toEqual(["Off"]);
 
-      page = { ...FRAMED, mode: "hover" };
+      page = { ...FRAMED, chosenMode: "hover" };
       toggle.sync();
 
       expect(checkedLabels()).toEqual(["Hover"]);
       expect(document.querySelectorAll(`[${DATA_VE_TOGGLE_ATTR}]`)).toHaveLength(1);
+    });
+
+    it("stays in view while the editor hovers editable text", async () => {
+      page = { ...FRAMED, chosenMode: "always" };
+      start();
+      startSessionOverlay(main, () => scope, session);
+      await flushMutations();
+
+      heading.dispatchEvent(new MouseEvent("mouseenter"));
+      await flushMutations();
+
+      expect(host()?.isConnected).toBe(true);
+      expect(host()?.getAttributeNames()).not.toContain("data-hidden");
     });
 
     it("reports the mode the editor picks", () => {
@@ -266,11 +334,29 @@ describe("the session of a page, followed", () => {
       expect(host()).toBeNull();
     });
 
+    it("leaves as soon as the frame turns visual editing off", () => {
+      const toggle = start();
+      expect(host()).not.toBeNull();
+
+      page = TURNED_OFF_BY_FRAME;
+      toggle.sync();
+
+      expect(host()).toBeNull();
+    });
+
     it("is removed when it is disposed of", () => {
       start().dispose();
       following = null;
 
       expect(host()).toBeNull();
+    });
+
+    it("offers only its modes where the site turned editing on the page on", () => {
+      options = { ...DRAFT, inlineEditing: true };
+
+      start();
+
+      expect(buttons().map((button) => button.textContent)).toEqual(["Off", "Hover", "Always"]);
     });
   });
 });

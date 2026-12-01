@@ -1,6 +1,6 @@
 import { SectionHeading } from "@/components/SectionHeading";
 import { CardsGrid } from "./ui";
-import type { IDefaultCardProps } from "./ui/types";
+import type { ICardContent } from "./ui/types";
 import {
   Activity,
   BarChart3,
@@ -31,60 +31,72 @@ import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
 import { prepareLinkProps } from "@/lib/adapters/prepareLinkProps";
 import type { CardsGridBlock } from "@/payload-types";
 
+import {
+  HourglassIcon,
+  LightbulbIcon,
+  LightningIcon,
+  MonitorIcon,
+  NotificationBoxIcon,
+  StarIcon,
+} from "./cadenceIcons";
+import { prepareCardsGridSettings } from "./gridSettings";
 import type { CardIcon } from "./icons";
 
 const ICON_MAP: Record<CardIcon, React.ReactElement> = {
-  activity: <Activity size={22} strokeWidth={1.8} />,
-  "bar-chart-3": <BarChart3 size={22} strokeWidth={1.8} />,
-  bell: <Bell size={22} strokeWidth={1.8} />,
-  calendar: <Calendar size={22} strokeWidth={1.8} />,
-  clock: <Clock size={22} strokeWidth={1.8} />,
-  compass: <Compass size={22} strokeWidth={1.8} />,
-  "file-text": <FileText size={22} strokeWidth={1.8} />,
-  gauge: <Gauge size={22} strokeWidth={1.8} />,
-  "git-branch": <GitBranch size={22} strokeWidth={1.8} />,
-  layers: <Layers size={22} strokeWidth={1.8} />,
-  "layout-grid": <LayoutGrid size={22} strokeWidth={1.8} />,
-  map: <Map size={22} strokeWidth={1.8} />,
-  plug: <Plug size={22} strokeWidth={1.8} />,
-  shield: <Shield size={22} strokeWidth={1.8} />,
-  sparkles: <Sparkles size={22} strokeWidth={1.8} />,
-  target: <Target size={22} strokeWidth={1.8} />,
-  users: <Users size={22} strokeWidth={1.8} />,
-  "wand-2": <Wand2 size={22} strokeWidth={1.8} />,
-  workflow: <Workflow size={22} strokeWidth={1.8} />,
-  zap: <Zap size={22} strokeWidth={1.8} />,
+  activity: <Activity size={32} strokeWidth={1.5} />,
+  "bar-chart-3": <BarChart3 size={32} strokeWidth={1.5} />,
+  bell: <Bell size={32} strokeWidth={1.5} />,
+  calendar: <Calendar size={32} strokeWidth={1.5} />,
+  clock: <Clock size={32} strokeWidth={1.5} />,
+  compass: <Compass size={32} strokeWidth={1.5} />,
+  "file-text": <FileText size={32} strokeWidth={1.5} />,
+  gauge: <Gauge size={32} strokeWidth={1.5} />,
+  "git-branch": <GitBranch size={32} strokeWidth={1.5} />,
+  layers: <Layers size={32} strokeWidth={1.5} />,
+  "layout-grid": <LayoutGrid size={32} strokeWidth={1.5} />,
+  map: <Map size={32} strokeWidth={1.5} />,
+  plug: <Plug size={32} strokeWidth={1.5} />,
+  shield: <Shield size={32} strokeWidth={1.5} />,
+  sparkles: <Sparkles size={32} strokeWidth={1.5} />,
+  target: <Target size={32} strokeWidth={1.5} />,
+  users: <Users size={32} strokeWidth={1.5} />,
+  "wand-2": <Wand2 size={32} strokeWidth={1.5} />,
+  workflow: <Workflow size={32} strokeWidth={1.5} />,
+  zap: <Zap size={32} strokeWidth={1.5} />,
+  star: <StarIcon />,
+  hourglass: <HourglassIcon />,
+  lightning: <LightningIcon />,
+  lightbulb: <LightbulbIcon />,
+  monitor: <MonitorIcon />,
+  "notification-box": <NotificationBoxIcon />,
 };
 
 export async function CardsGridBlockComponent({
   heading,
   items,
-  columns,
   section,
   id,
+  ...settings
 }: CardsGridBlock) {
   const locale = await resolveLocale();
 
-  const cards: IDefaultCardProps[] = (items ?? []).map((item) => {
+  const cards: ICardContent[] = (items ?? []).map((item) => {
     const iconKey = item.icon as CardIcon | null | undefined;
     const icon = iconKey ? (ICON_MAP[iconKey] ?? null) : undefined;
 
     return {
-      alignVariant: (item.alignVariant as IDefaultCardProps["alignVariant"]) ?? "center",
-      backgroundColor: (item.backgroundColor as IDefaultCardProps["backgroundColor"]) ?? "none",
       description: item.description ?? undefined,
       icon,
       image: prepareMediaProps(item.image ?? null),
       link: prepareLinkProps(item.link, locale),
-      rounded: (item.rounded as IDefaultCardProps["rounded"]) ?? "none",
       title: item.title,
     };
   });
 
   return (
     <SectionContainer sectionData={{ ...section, id }}>
-      <SectionHeading {...heading} className="mb-12" />
-      <CardsGrid items={cards} columns={columns ?? 3} />
+      <SectionHeading {...heading} align="split" className="mb-sectionGap" />
+      <CardsGrid items={cards} {...prepareCardsGridSettings(settings)} />
     </SectionContainer>
   );
 }

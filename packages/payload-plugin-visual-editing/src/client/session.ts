@@ -3,15 +3,18 @@ import type { VisualEditingMode } from "./visualEditingMode.js";
 
 import { defaultBuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
 import { findAdminWindow } from "./adminWindow.js";
+import { hearFrameSettings, isTurnedOffByItsFrame } from "./frameSettings.js";
 import { STORAGE_KEY } from "./visualEditingMode.js";
 
 export type SessionOptions = {
   available?: boolean;
   framedOnly?: boolean;
   instantPreview?: boolean;
+  inlineEditing?: boolean;
   buildAdminEditUrl?: BuildAdminEditUrl;
   adminOrigin?: string;
   adminBasePath?: string;
+  payloadApi?: string;
 };
 
 export type Session = {
@@ -20,22 +23,36 @@ export type Session = {
   enabled: boolean;
   instantPreview: boolean;
   isInstantPreviewOn: boolean;
+  inlineEditing: boolean;
+  isInlineEditingOn: boolean;
   mode: VisualEditingMode;
   buildAdminEditUrl: BuildAdminEditUrl;
   adminOrigin: string;
   adminBasePath: string;
+  payloadApi: string;
 };
 
-export type PageState = { mode: VisualEditingMode; isFramed: boolean; pageOrigin: string };
+export type PageState = {
+  chosenMode: VisualEditingMode | null;
+  isFramed: boolean;
+  isTurnedOffByFrame: boolean;
+  pageOrigin: string;
+};
 
 export interface PageStore {
   read(): PageState;
   subscribe(listener: () => void): () => void;
   attach(win: Window): void;
+  hearItsFrame(win: Window, adminOrigin: () => string): () => void;
   setMode(mode: VisualEditingMode): void;
 }
 
-export const DETACHED_PAGE: PageState = { isFramed: false, mode: "off", pageOrigin: "" };
+export const DETACHED_PAGE: PageState = {
+  chosenMode: "off",
+  isFramed: false,
+  isTurnedOffByFrame: false,
+  pageOrigin: "",
+};
 
 const DEFAULT_ADMIN_BASE_PATH = "/admin";
 
@@ -65,28 +82,31 @@ export const payloadApiOf = ({
   return origin && new URL(DEFAULT_API_PATH, origin).href;
 };
 
-const storedModeOf = (win: Window): string | null => {
+const storedUnder = (win: Window, key: string): string | null => {
   try {
-    return win.localStorage.getItem(STORAGE_KEY);
+    return win.localStorage.getItem(key);
   } catch {
     return null;
   }
 };
 
-const readStoredMode = (win: Window): VisualEditingMode => {
-  const stored = storedModeOf(win);
-  if (stored === "always" || stored === "hover" || stored === "off") return stored;
-  if (stored === "true") return "always";
-  return "off";
-};
-
-const storeMode = (win: Window, mode: VisualEditingMode): void => {
+const store = (win: Window, key: string, value: string): void => {
   try {
-    win.localStorage.setItem(STORAGE_KEY, mode);
+    win.localStorage.setItem(key, value);
   } catch {
     return;
   }
 };
+
+const readStoredMode = (win: Window): VisualEditingMode | null => {
+  const stored = storedUnder(win, STORAGE_KEY);
+  if (stored === "always" || stored === "hover" || stored === "off") return stored;
+  if (stored === "true") return "always";
+  return null;
+};
+
+const modeOf = (chosenMode: VisualEditingMode | null, inlineEditing: boolean): VisualEditingMode =>
+  chosenMode ?? (inlineEditing ? "hover" : "off");
 
 export const toggledMode = (mode: VisualEditingMode): VisualEditingMode =>
   mode === "off" ? "always" : "off";
@@ -112,31 +132,44 @@ export function createPageStore(): PageStore {
     attach(win) {
       attachedWindow = win;
       change({
+        chosenMode: readStoredMode(win),
         isFramed: win.self !== win.top || findAdminWindow(win) !== null,
-        mode: readStoredMode(win),
+        isTurnedOffByFrame: isTurnedOffByItsFrame(win),
         pageOrigin: win.location.origin,
       });
     },
+    hearItsFrame(win, adminOrigin) {
+      return hearFrameSettings(win, adminOrigin, (isTurnedOffByFrame) =>
+        change({ ...state, isTurnedOffByFrame })
+      );
+    },
     setMode(mode) {
-      change({ ...state, mode });
-      if (attachedWindow) storeMode(attachedWindow, mode);
+      change({ ...state, chosenMode: mode });
+      if (attachedWindow) store(attachedWindow, STORAGE_KEY, mode);
     },
   };
 }
 
 export const sessionOf = (options: SessionOptions, page: PageState): Session => {
   const isDraft = Boolean(options.available);
-  const available = isDraft && (!options.framedOnly || page.isFramed);
+  const available = isDraft && !page.isTurnedOffByFrame && (!options.framedOnly || page.isFramed);
   const instantPreview = options.instantPreview ?? true;
+  const adminOrigin = originOf(options.adminOrigin) ?? page.pageOrigin;
+  const inlineEditing = available && Boolean(options.inlineEditing);
+  const mode = modeOf(page.chosenMode, inlineEditing);
+  const enabled = available && mode !== "off";
   return {
     adminBasePath: options.adminBasePath ?? DEFAULT_ADMIN_BASE_PATH,
-    adminOrigin: originOf(options.adminOrigin) ?? page.pageOrigin,
+    adminOrigin,
     available,
     buildAdminEditUrl: options.buildAdminEditUrl ?? defaultBuildAdminEditUrl,
-    enabled: available && page.mode !== "off",
+    enabled,
+    inlineEditing,
     instantPreview,
     isDraft,
+    isInlineEditingOn: enabled && inlineEditing,
     isInstantPreviewOn: available && instantPreview,
-    mode: page.mode,
+    mode,
+    payloadApi: options.payloadApi ?? `${adminOrigin}${DEFAULT_API_PATH}`,
   };
 };

@@ -2,6 +2,64 @@
 
 Click-to-edit for Payload CMS. On draft reads the plugin writes an invisible marker into every text value. The frontend overlay finds those markers in the rendered page, frames the elements and adds an **Edit** badge. A click focuses the field in the Payload admin. With the optional instant preview, text typed in the admin form appears in the Live Preview before it is saved.
 
+## AI Integration Prompt
+
+> Copy and paste this prompt into your AI assistant (Cursor, Claude, etc.) to integrate the plugin into an existing Payload project.
+
+```
+Add click-to-edit to my Payload CMS v3 project with @focus-reactive/payload-plugin-visual-editing.
+
+What it does: draft reads get invisible markers in their text values. An overlay on the frontend frames
+the marked elements with an Edit badge, and a click focuses that field in the admin (in Live Preview or
+in a new admin tab). Markers are removed from every write, and published reads stay clean.
+First find out how my frontend renders: React / Next.js (step 4a) or no React, such as a static site
+generator, server templates, Vue or Svelte (step 4b).
+
+1. Install: bun add @focus-reactive/payload-plugin-visual-editing
+   (payload and @payloadcms/ui 3.79+, react 19 in the admin; a React frontend needs react 18.2+,
+   a frontend without React needs nothing)
+
+2. In payload.config.ts:
+
+   import { visualEditingPlugin } from '@focus-reactive/payload-plugin-visual-editing'
+
+   visualEditingPlugin({ enrichment: 'explicit' })   // optionally: instantPreview: true
+
+3. Editable collections and globals need versions: { drafts: true } and admin.livePreview.url pointing
+   at the preview of the page. On Next.js that is a route that enables draft mode and redirects to the
+   page (/next/preview?path=/<slug>), plus /next/exit-preview. Accept only paths that start with one "/".
+   Then run: payload generate:importmap
+
+4a. React / Next.js frontend:
+   - Read with the draft mode flag:
+     const { isEnabled: draft } = await draftMode()
+     payload.find({ collection: 'pages', draft, depth: 1, context: { visualEditing: draft }, where: ... })
+   - Wrap the layout:
+     import { VisualEditing } from '@focus-reactive/payload-plugin-visual-editing/client'
+     <VisualEditing.Provider available={isEnabled} framedOnly adminBasePath="/admin">
+       <VisualEditing.Toggle />
+       <VisualEditing.Overlay>{children}</VisualEditing.Overlay>
+     </VisualEditing.Provider>
+   - Rich text, uploads and relationships: spread withVisualEditingPath(value) from /client on the
+     element that renders them, e.g. <img {...withVisualEditingPath(page.image)} />
+
+4b. Frontend without React:
+   - Read drafts over REST or GraphQL with draft=true, the x-visual-editing header and the session of a
+     Payload user (a service user that may only read drafts: Authorization: JWT <token>, or
+     users API-Key <key>). Leave the header out of production builds.
+   - In the preview only, after the page has rendered:
+     import { mountVisualEditing } from '@focus-reactive/payload-plugin-visual-editing/dom'
+     mountVisualEditing({ adminOrigin: 'https://cms.example.com', framedOnly: true,
+                          onSave: () => location.reload() })
+   - Rich text, uploads and relationships: print the attributes of withVisualEditingPath(value) from
+     /dom on the element that renders them. Where a template turns text into an id, slug or selector,
+     clean it with stripMarkers(value) first.
+
+Check: open a page in the admin, open Live Preview, set the toggle to Always, click a heading and see
+its field focused in the form. Instant preview of rich text structure, editing on the page and the
+options: see the plugin README.
+```
+
 ## Installation
 
 ```bash
@@ -13,6 +71,7 @@ Peer dependencies, all optional: `payload ^3.79`, `@payloadcms/ui ^3.79`, `react
 - The Payload app (the plugin and its admin components) needs `payload`, `@payloadcms/ui` and React 19, which Payload 3 requires anyway.
 - A React frontend that imports `./client` needs `react` and `react-dom` 18.2 or newer.
 - A site that imports only `./dom` needs none of them.
+- A site that lets its editors write rich text on the page imports `./rich-text` and needs Lexical: `lexical`, `@lexical/rich-text`, `@lexical/list`, `@lexical/history`, `@lexical/selection` and `@lexical/utils`, all `0.50.0`, the version `@payloadcms/richtext-lexical` 3.90 uses. Before 3.90 it uses Lexical 0.41, so a site on Payload 3.79 to 3.89 installs 0.50 next to it. No other entry of the package imports them, see [The Lexical packages](#the-lexical-packages).
 
 The plugin does not import `next`; the setup below uses Next.js because the Payload admin runs on it. It is built and tested against Payload `3.90.1`.
 
@@ -119,6 +178,10 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
 
 A global is read the same way, `payload.findGlobal({ slug: 'header', draft })`, and is marked at every `depth`. With `enrichment: 'explicit'`, also pass `context: { visualEditing: draft }`, see [Enrichment modes](#enrichment-modes).
 
+A global or another document that the site reads on its own and renders into the page, such as a header or a list of partners, gets markers only when the site reads it in the same preview as a draft read that asks for markers: with `draft` (and `context: { visualEditing: draft }` under `'explicit'`) in the Local API, or with the `x-visual-editing` header over REST or GraphQL. Read in another way, for example published, cached for every visitor or by a layout that does not know the preview is on, it shows no frames and cannot be edited from the page.
+
+The plugin marks only draft reads, also of a collection or global without `versions.drafts` (in the Local API, `context: { visualEditing: true }` marks any read). Read such a document with `draft: true` as well, `payload.findGlobal({ slug: 'footer', draft: true })` in the Local API or `?draft=true` over REST, and Payload answers it as it is stored, since it keeps no drafts. Its targets are framed, and a click or **Edit** opens the field in the admin, as for a document the editor may only read.
+
 ### 6. Wrap the frontend layout
 
 ```tsx
@@ -142,7 +205,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
 }
 ```
 
-- `VisualEditing.Toggle` is the floating Off / Hover / Always control. It starts on **Off**: a page shows no outlines until the editor picks **Hover** or **Always**. The chosen mode is kept in `localStorage` under the key `visual-editing`, per origin of the page. It starts in the top right corner and can be dragged anywhere in the window; the place it was dropped is kept in `localStorage` under `visual-editing-toggle-position`.
+- `VisualEditing.Toggle` is the floating Off / Hover / Always control. It starts on **Off**: a page shows no outlines until the editor picks **Hover** or **Always**. With [editing on the page](#editing-on-the-page) it starts on **Hover** instead. A mode the editor picked, **Off** too, is used from then on. The chosen mode is kept in `localStorage` under the key `visual-editing`, per origin of the page. It starts in the top right corner and can be dragged anywhere in the window; the place it was dropped is kept in `localStorage` under `visual-editing-toggle-position`. It stays in view all the time, also while the editor hovers editable text. In a window too narrow for it, such as a very narrow preview, it moves in from the right edge and wraps its modes onto more lines.
 - `VisualEditing.Overlay` scans its children for markers. Content outside it is not touched.
 
 ### 7. Mark rich text, uploads and relationships
@@ -157,11 +220,11 @@ bunx payload generate:importmap
 
 ### Using it
 
-Open a document in the admin, open **Live Preview** and set the toggle to **Always** or **Hover**. Editable text gets a frame and an **Edit** badge. The frame is one rectangle around the element, also when its text wraps, and it is drawn above the page, so the page's own styles are not changed. A click on the badge or anywhere inside the frame focuses the field in the admin form; the field's border turns blue and pulses briefly, then the field keeps Payload's normal focus style. A click with a modifier key and a text selection keep the page's own behaviour; a double click does nothing. A click on text of another document opens that document in a new admin tab.
+Open a document in the admin, open **Live Preview** and set the toggle to **Always** or **Hover**. Editable text gets a frame and an **Edit** badge. The frame is one rectangle around the element and its text, also when its text wraps or its letters are taller than its line height, and it is drawn above the page, so the page's own styles are not changed. On a page that sets CSS `zoom` on an ancestor, such as `body { zoom: 1.25 }`, the frames, the badge, the toolbar of rich text and the toggle sit where the zoomed content is drawn, in a browser that reports the zoom of an element (`currentCSSZoom`); elsewhere they are placed as without a zoom. A click on the badge or anywhere inside the frame focuses the field in the admin form; the field's border turns blue and pulses briefly, then the field keeps Payload's normal focus style. The frame and the badge stay while the pointer moves from the frame onto the badge, across the gap between them or over another target on the way, also along a path that bows a little off the straight line, and while it rests on the badge or its **Replace image** button; another target on the way takes them only once the pointer rests on it for a quarter of a second; the pointer over the toggle, the status or the toolbar of rich text changes no frame, and a click there opens no field. A click with a modifier key and a text selection keep the page's own behaviour; a double click does nothing. Text or an image beneath an empty layer of the page, such as a decorative layer over an image, or inside a container with `pointer-events: none`, is found where it is drawn: the frame, the badge and a click work as over the text or the image itself, but not over a layer that holds text, an icon or other media and is stacked above the text or the image. A layer stacked below a target, such as the background image of a section under text the page raises with `position` and `z-index`, never hides it. Over a control of the page, such as a link, a button, a form control, a video or an element with `role="button"`, `role="link"` or a `tabindex`, the frame and the badge of what is drawn beneath still show where the control draws none of its own text or media, and over none of a control that paints itself, or its `::before` or `::after`, with a `background-image`, a `mask-image`, a background colour that is not fully transparent, a visible border or a `box-shadow`, or that shows text in `::before` or `::after`, such as the icon font of a carousel arrow, so a link laid over a whole card still offers **Replace image** for the card's image, while the text or logo of a link in a header shows nothing beneath it. A click goes where the frame is: where the control draws nothing of its own, the click opens or edits what is drawn beneath and the page does not follow the link; on its own text, icon or media the click goes to the control. A click the keyboard makes, such as Enter on a focused link, always goes to the page. Text the page renders for screen readers only, hidden with `clip`, `clip-path: inset(50%)`, a box of one pixel, `opacity: 0`, `visibility: hidden` or a font size of `0`, gets no frame, so a link over a whole card that names the card only in such text still offers the image beneath it, and a click there opens the image. This is checked while the pointer is over the text, not once when the page loads, so text the page shows later, such as text that fades in on scroll or the panel of a tab or an accordion, can be edited as soon as it is shown. Where targets are drawn over each other, the one painted on top is taken; a target the browser does not hit, such as one with `pointer-events: none`, is taken over one it hits when its `position` and `z-index` stack it higher, and left below it when they are stacked alike; of two targets the browser does not hit, the later one in the page is taken. The frame and the hit area hold only the text an element shows: text cut off by `overflow`, an ellipsis or a line clamp is left out. Where a text is drawn over another target, only its letters and 4 pixels around them take the pointer from the target beneath: over the empty part of a wide card title laid over an image, the frame, the badge and a click are the image's; where nothing is beneath, the whole block of the text is the text's. A click on text of another document opens that document in a new admin tab.
 
 To leave draft mode in a normal browser tab, open `/next/exit-preview`.
 
-Frames and the badge are drawn above the whole page, so they would also cross a sticky header or another bar that stays over the content while it scrolls. Mark such an element with `data-ve-cover` and the part of every frame and badge that lies under it is hidden:
+Frames and the badge are drawn above the whole page, so they would also cross a sticky header or another bar that stays over the content while it scrolls. Mark such an element with `data-ve-cover` and the part of every frame that lies under it is hidden. The badge always stays in sight: it sits on the top right corner of the frame like a tab, and when a cover pinned to the top of the window or the top of the window itself takes that room (a heading right under a sticky header, a tall image scrolled half out of view), it hangs inside the top of the visible part of the frame, or below a frame too short for that:
 
 ```tsx
 <header className="sticky top-0" data-ve-cover>
@@ -169,7 +232,15 @@ Frames and the badge are drawn above the whole page, so they would also cross a 
 
 The cover hides nothing of its own content: a field rendered inside it keeps its whole frame.
 
-On a draft page where the overlay does not run (the toggle is **Off** and the page passes `instantPreview={false}`, or `framedOnly` outside the Live Preview), the markers are still removed from the text, every attribute, the title and the meta tags of `<head>`, also from content rendered later. There are no outlines and no instant preview there.
+Inside the admin, visual editing runs only in the Live Preview iframe. A page shown in any other iframe of the admin, such as a card that previews the document in a custom field, shows no toggle, no outlines, no instant preview and no editing on the page. The `data-visual-editing` attribute of the iframe decides instead, when it is there: `"on"` turns visual editing on in another iframe, `"off"` turns it off in the Live Preview:
+
+```tsx
+<iframe src={previewUrl} data-visual-editing="on" />
+```
+
+A page of the admin's origin reads its iframe before it shows anything. A page of another origin asks the admin when it loads and turns off when the answer comes.
+
+On a draft page where the overlay does not run (the toggle is **Off** and the page passes `instantPreview={false}`, `framedOnly` outside the Live Preview, or an iframe of the admin other than the Live Preview), the markers are still removed from the text, every attribute, the title and the meta tags of `<head>`, also from content rendered later. There are no outlines and no instant preview there.
 
 ### Handing the field to another admin component
 
@@ -194,19 +265,19 @@ and the `OpenFieldEventDetail` type are exported for components that want to rai
 
 - Fields of type `text`, `textarea` and `email`, at any depth: in groups, tabs, rows, collapsibles, array rows and blocks (declared inline or through `blockReferences`).
 - The name of a block (`blockName`), unless the block sets `admin.disableBlockName`. A click on a rendered block name focuses the name input in the block header.
-- Not: empty values, and values that match `excludeValues` (by default URLs, slugs like `hello-world`, `#fragments` and ISO dates). A range of numbers such as `8-10` and a text that starts with a hash, such as `#1 in the ranking`, are marked.
+- Not: empty values, and values that match `excludeValues` (by default URLs, slugs like `hello-world`, `#fragments` and ISO dates; a URL has no white space, so an eyebrow such as `New: Insights 2.0` is marked). A range of numbers such as `8-10` and a text that starts with a hash, such as `#1 in the ranking`, are marked.
 - Not: fields named `slug`, `folder`, `_status`, `apiKey` or anything in `excludeFieldNames`.
 - Not: fields the editor cannot change in the admin, that is `hidden: true`, `admin.hidden`, `admin.readOnly` or `admin.disabled`, and everything inside a group, array or blocks field that has one of them.
 - Not: `text` fields with `hasMany`, numbers, selects, dates and other non-text fields.
 - With `instantPreview` only: every text node of a Lexical rich text field, see [Markers in rich text](#markers-in-rich-text).
 
-A populated document (a relationship or an upload read with `depth ≥ 1`) is marked as itself: its text carries its own collection, id and paths, wherever it appears. A populated document of a collection listed in `skipCollections` gets no markers.
+A populated document (a relationship or an upload read with `depth ≥ 1`) is marked as itself: its text carries its own collection, id and paths, wherever it appears. A populated document of a collection listed in `skipCollections` gets no markers. One exception: the description of the media document of an `upload` field that holds one document of one collection, `alt` by default (`imageDescriptionField` names another field), carries the marker of that upload field instead, with the id of the media, so an image rendered with `alt` alone is found as the image of the field. A click on such an image, or on a caption that a template renders from the same `alt`, opens that upload field of the page, not the `alt` of the media document; edit the description in the media document itself. An empty or missing description gets no marker, since a marker would make it a non-empty string and change checks such as `alt || filename` or `{alt && <figcaption>}` in drafts: an image with an empty description is found only when the page marks it with `withVisualEditingPath` or the `data-ve-*` attributes. A description left out by `excludeFieldNames` or matched by `excludeValues` stays as the media document has it.
 
-If you render a marked value into an attribute, the overlay removes the marker from it: `alt`, `aria-label`, an `href`, a `style`, an `id`, a `data-*` attribute. It also cleans `document.title`. An image whose `alt` carries the marker of a field becomes the edit target of that field, usually the `alt` of the media document, unless the image already names its field with `withVisualEditingPath`. An element whose whole text is one marked field, such as a heading, gets the `data-ve-*` attributes of that field while the overlay runs, so it stays the edit target when a script of your site splits its text into words or characters after the overlay found it. The overlay cleans the page in the browser, so a value the template transforms before the browser sees it (a slug, a hash, a number it parses) keeps the invisible characters inside the transform: clean it first with `stripMarkers` or keep the field away with `excludeFieldNames`.
+If you render a marked value into an attribute, the overlay removes the marker from it: `alt`, `aria-label`, an `href`, a `style`, an `id`, a `data-*` attribute. It also cleans `document.title`. An image whose `alt` carries the marker of a field becomes the edit target of that field, usually the upload field that shows it, unless the image already names its field with `withVisualEditingPath` or sits in an element marked with it that holds no other image. An element whose whole text is one marked field, such as a heading, gets the `data-ve-*` attributes of that field while the overlay runs, so it stays the edit target when a script of your site splits its text into words or characters after the overlay found it. The overlay cleans the page in the browser, so a value the template transforms before the browser sees it (a slug, a hash, a number it parses) keeps the invisible characters inside the transform: clean it first with `stripMarkers` or keep the field away with `excludeFieldNames`.
 
 ## Rich text, uploads and relationships
 
-The text of a rich text field belongs to its renderer, and an image has no text node to carry a marker. For these values the plugin leaves a `_meta` object on the value that says which field of which document holds it. Spread `withVisualEditingPath(value)` on the element that should become the edit target:
+The text of a rich text field belongs to its renderer, and an image has no text node to carry a marker. For these values the plugin leaves a `_meta` object on the value that says which field of which document holds it. Spread `withVisualEditingPath(value)` on the element that should become the edit target. For a value that holds a document, such as an upload, it also writes the id of that document as `data-ve-value-id`, so a replaced image is refused as **Changed elsewhere** when the field was given other media after the page showed it:
 
 ```tsx
 import { withVisualEditingPath } from '@focus-reactive/payload-plugin-visual-editing/client'
@@ -545,6 +616,237 @@ A render can transform a value and still output the stored text for some inputs,
 - The popup keeps unsaved text on screen after you leave the document without saving. It shows the saved content again when it reloads.
 - While the preview shows fields of the open document, every change in the form reads the whole form state before the admin paints. On a form with several thousand fields this costs a few milliseconds per keystroke. With Live Preview closed it costs nothing.
 
+## Editing on the page
+
+With it the editor types into plain text on the page itself, writes and formats rich text in place and replaces an image from the page. The text, the rich text and the image go into the draft; the published document changes only on publish. It needs [instant preview](#instant-preview) and is off by default.
+
+Turn it on in the plugin, regenerate the import map, and offer it on the page:
+
+```ts
+// payload.config.ts
+visualEditingPlugin({ instantPreview: true, inlineEditing: true })
+```
+
+```tsx
+<VisualEditing.Provider available={isEnabled} inlineEditing adminBasePath="/admin">
+```
+
+Without React pass `inlineEditing: true` to `mountVisualEditing`.
+
+Rich text is edited on the page only when the site also hands the page its editor, from a Client Component or from the script that mounts the page:
+
+```tsx
+<VisualEditing.Provider
+  available={isEnabled}
+  inlineEditing
+  richTextEditor={() => import('@focus-reactive/payload-plugin-visual-editing/rich-text')}
+>
+```
+
+```ts
+mountVisualEditing({
+  inlineEditing: true,
+  richTextEditor: () => import('@focus-reactive/payload-plugin-visual-editing/rich-text'),
+})
+```
+
+Without `richTextEditor` a click on rich text opens the field in the admin, and the page loads nothing of Lexical.
+
+Editing on the page then runs whenever the toggle is on **Hover** or **Always**; there is nothing more to turn on. The toggle starts on **Hover** for an editor who has not picked a mode on the site yet, so the page can be edited at once. On **Off** the page shows no frames and edits nothing, as without visual editing; an editor who picked **Off** keeps it.
+
+### Using it
+
+- An edit on the page leaves the form of the admin where it is: it is not scrolled to the field and nothing in it takes the focus, so the Live Preview frame does not move under the pointer. A click that opens the field in the admin still shows it there.
+- A click on plain text puts the caret into it. Enter ends the edit, Escape brings back the text the edit began with, and a click elsewhere ends the edit. Escape saves that text only when a typed one was already sent; a typed text that still waited is dropped, and nothing is saved. In a `textarea` field Shift+Enter starts a new line in a browser that supports `contenteditable="plaintext-only"`; elsewhere it ends the edit. A `text` or `email` field stays one line on the page as it is saved: Shift+Enter ends the edit as Enter does, and a line break in pasted, dropped or dictated text shows as a space.
+- With `richTextEditor` set, a click into rich text is taken by the page at once. The page asks for the state of the field (it already does when the pointer moves over the rich text) and puts the caret at the text position that was clicked as soon as the state is there; a click beside the text, or on a block, puts it at the nearest text. While the page waits for the state, the rich text shows a dashed outline in the accent colour (`data-ve-edit-starting`). When the field cannot be edited on the page, or no answer comes within four seconds, the field opens in the admin instead; in a tab of its own a browser may block that late tab as a pop-up, and the **Edit** badge opens it. The text is edited in the styles of the site. Enter starts a paragraph, Escape brings back the state the edit began with, a click outside the rich text and its toolbar ends the edit, and Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z undo and redo inside the edit.
+- The toolbars follow Payload's rich text editor, with its icons (from `@payloadcms/richtext-lexical`, MIT). A selection of text shows an inline toolbar above it, centred on it, with an arrow that points at it, as Payload's inline toolbar does. Where there is no room above the selection, as at the top of the window, the toolbar sits below it. It stays inside the window, follows the selection as the page scrolls, is hidden while the selection is out of the window, and waits while the pointer is still selecting. Where the visual editing toggle would cover it, it moves to the left of the toggle, or below it when there is no room beside it. A caret without a selection shows no toolbar. The toolbar holds, in Payload's order, what the field's editor config allows: a block type dropdown, then **Bold**, **Italic**, **Underline**, **Strikethrough**, **Subscript**, **Superscript** and **Inline code**, then **Link**. Each button shows whether the selection has the format and turns it on or off; Cmd/Ctrl+B, I and U do the same from the keyboard. The toolbar is never wider than the window less 8 px on each side: its buttons wrap.
+- The block type dropdown shows the type of the block that holds the selection, with Payload's labels: **Normal Text**, **Heading 1** to **Heading 6**, **Ordered List**, **Unordered List**, **Check List** and **Blockquote**, as many of them as the field allows; it shows no label when the selection spans blocks of different types. A type always applies to the whole block, as in Payload: a paragraph whose lines are separated by line breaks (Shift+Enter) becomes one heading, and a selection across several blocks changes all of them. While the menu is open, or the pointer is over the dropdown, every block it will change carries `data-ve-block-to-change` and shows a dashed outline in the accent colour. The menu is used with the pointer or the keyboard (the arrow keys, Home, End, Escape).
+- With the caret or a selection in a link, a popover under the link shows its address, a sign when it opens in a new tab, a button that edits it and one that removes it, as Payload's link editor does. **Link** on selected text that is not linked, Cmd/Ctrl+K, or the edit button opens a form with the address and **Open in new tab**: Enter or **Save** links the selection or changes the link, an empty address removes the link, Escape closes the form, and both leave the text selected that was selected when the form opened. **Link** on selected linked text removes the link, as in Payload. An address must start with `http:`, `https:`, `mailto:` or `tel:`, be relative, or name a host and a port without a scheme, such as `localhost:3000/docs`; anything else is refused, and the form says so in words under the field. Without selected text or a link, Cmd/Ctrl+K does nothing. The new tab choice is saved in the `newTab` field Payload stores for a link.
+- Escape closes an open block type menu or link form first; only an Escape with neither open brings back the state the edit began with.
+- Alt+F10 moves the focus from the text into the toolbar, or into the link popover when only that is shown; it is left to the page when neither is shown. Tab and Shift+Tab move among the controls and wrap around at either end, Enter or Space presses the focused one, and Escape gives the focus back to the text with the selection it had. Moving the focus into the toolbar does not end the edit.
+- A paragraph that begins with `# ` to `###### `, `- `, `* `, `+ `, `1. ` or `> ` becomes a heading, a bullet list, a numbered list or a quote as soon as the space is typed, when the field allows that block.
+- An icon the site renders as the first element of a list item (an `<svg>` or an `<img>`) is drawn in the edited list as well, from the first item of each kind of list.
+- Spaces are shown as the site shows them. Where the first element the site rendered collapses white space (`white-space: normal` or `nowrap`), runs of spaces, spaces at the start and end of a line and spaces around a line break are dropped from the text when the edit begins, so the lines stay where they were; text formatted as code keeps its spaces. The first change you make saves the text that way. Where the site keeps white space (`pre`, `pre-wrap`, `pre-line`, `break-spaces`), nothing is dropped. A line break that ends a paragraph or a list item adds no empty line, as on the site, until the caret is put after it. An empty heading or paragraph the site renders with nothing inside, so that it takes no height, takes none in the twin either, until the caret is put in it. The twin also takes the `word-break`, `overflow-wrap` and `line-break` of that element, which the editor and the browser would otherwise replace.
+- The text keeps the direction of the site. The edited elements carry no `dir` of their own, so `direction`, `unicode-bidi` and `text-align` come from the styles of the site, and a `dir` the site wrote on the element that holds the rich text is kept. The `direction` the state stores is saved as it is, as the admin saves it.
+- A paste keeps what the field allows. A heading of a size the field does not have, a quote or a list in a field without them becomes paragraphs, a format the field does not have is dropped, and a pasted link arrives as its text.
+- A block, an inline block, an upload, a relationship, a horizontal rule, a table and every other node the page cannot edit is fixed: its content is never changed on the page. At the top level it shows as a copy of what the site rendered for it, which takes no click and no focus; where the page cannot tell which element that is, and inside a paragraph, it shows as a dashed placeholder with the name of its type.
+- A fixed node can be deleted, in two steps. A click on it, or Backspace or Delete with the caret next to it, selects it, with an outline in the accent colour; Backspace or Delete then removes it. Cmd/Ctrl+Z and Escape bring it back. Nothing else removes it: a selection that spans it and is deleted, cut or typed over loses its text and keeps the node, and it cannot be cut, copied in, dragged or moved past another one. Backspace at the start of the paragraph after it never touches the text before it. Add and reorder blocks in the admin.
+- A line of text that is all its block holds, such as a `<span>` in a heading, is framed and edited as that block: a click anywhere in the block puts the caret at the nearest text, and the frame is one rectangle while the text wraps over several lines.
+- A text a script of the site splits into an element per line, word or letter, such as GSAP SplitText, is edited as one text when the elements of the split hold nothing but the text of the field: a click puts the caret at the letter clicked, the elements stay where they are, hidden with `display: none`, while the text is edited in a text node beside them. When the edit ends, the text node is removed and the elements are shown again as they were, so React or the script that owns them can still move or remove them; they show the saved text once the page renders it again. When the script splits the text again during the edit, the text and the caret stay. Loose text between the elements of the split may only be whitespace. The overlay must have found the text before the split, since a split made earlier takes the marker of the field apart; a split whose text is not the text of the field, or of a text that showed only a part of the value, opens the field in the admin.
+- A text is edited on the page only where it shows the whole value of its field. A template that splits the value as it renders it, such as a heading that puts the words between `*` into an `<em>` (`Every campaign on *one calendar*.` as `<span>Every campaign on </span><em>one calendar</em><span>.</span>`), renders the invisible marker, which ends the value, into its last piece only: a click there, or on a value rendered with other text in the same text node (`© {company}` built as one string), opens the field in the admin instead of saving that piece as the whole field. The marker says how long the value is, and the page compares it with the text the element was rendered with, without the whitespace the template puts around it. A value the template changes in length as it renders it, such as a truncation, opens in the admin too. A change that keeps the length, such as `toUpperCase()` in the template, is not noticed, and an edit saves the text the page shows; style it with CSS such as `text-transform` instead, which changes nothing in the text. A marker written by an older version of the plugin does not say the length, and such a text is edited as before.
+- In a button or a link that holds more than the text, such as an accordion header with an icon, only a click on the text edits it. A click beside the text is left to the page, so the accordion still opens.
+- Text beside other elements, such as the label of a link next to its icon, keeps the spaces its value starts and ends with, so it does not stick to the icon or the next word after a save. Whitespace the template of the page puts around the value stays out of it: a selection of the whole line, and typing over it, take the value only, and only the value is saved. The marker of a value that starts with whitespace says how much of it the value holds; markers written by an older version of the plugin do not, and that whitespace is then taken as the page's.
+- In such a text Cmd/Ctrl+Z undoes, and Cmd/Ctrl+Shift+Z or Ctrl+Y redoes, the typing and the deletions of the edit one step at a time, also a deletion that was stopped at the icon or the element beside the text. The page keeps this history itself, since the browser does not record a deletion the page made, and the admin gets the text shown after each step.
+- The lines of the text stay as the page broke them until the first key press, paste, cut, drop or typed text. A long word breaks where the page broke it for the whole edit. From the first change on the browser keeps every space and line break of the text, so a text with two spaces in a row, or with a line break the page does not show, can wrap at another place while it is edited.
+- The **Edit** badge still opens the field in the admin form.
+- A pasted text arrives without its formatting.
+- An image that names a single upload field shows a **Replace image** button while the pointer is over it, in its top left corner, or in the top left corner of the part of it in the window when the image is scrolled past its top or its left. The button opens a list of the images of that field's collection, the documents whose `mimeType` starts with `image/`, where a new file can be uploaded too; other files of the collection, such as a PDF or a JSON file, are not listed, since the button replaces an image; its thumbnails load from the address `buildImageUrl` gives for them when the page passes that option. The picked image shows on the page at once, at the address `buildImageUrl` gives for it when the page passes that option; an image found by its description (see [What gets a marker](#what-gets-a-marker)) also shows the description of the picked media in its `alt`, read from the field `imageDescriptionField` names, or an empty `alt` when the picked media has none; when its save fails, the page shows the image it had again, and a **Retry** that saves shows the picked one. A click on the image itself still opens the field in the admin form, and so does the button when the field turns out to take no media from the page.
+- A status says **Unsaved changes**, **In the admin form, not saved yet**, **Saving…**, **Saved** or, with a **Retry** button, why a save was refused: **Locked by another editor**, **This content has no drafts**, **This field cannot be edited here**, **Sign in to the admin to edit**, or **Not saved** for anything else. It shows right below the text or image the editor edits, or above it where there is no room below, and follows it as the page scrolls; it goes to the bottom right corner while that element is out of view. A preview frame can be taller than the part of it the admin shows, as when Live Preview sizes it to a device, so the bottom of the frame may be out of sight while the edited element is where the editor looks. The form of the admin gives the same reasons: **This field cannot be edited here** for an edit or a pick it cannot write, **Not saved** for a pick while its drawer is open or of an image it could not read. A refusal stays on screen while other fields are edited and saved, until a **Retry** saves the edit or a newer edit of the same field replaces it. **Changed elsewhere, reload the page** comes with a **Reload** button instead: the field was saved somewhere else after the page showed it, see [Limits](#limits). Nothing more of that field is sent until the page is reloaded, and a newer edit of it does not clear the status.
+
+### Where an edit is saved
+
+| The page is | The edit goes to | Saved by |
+|---|---|---|
+| in Live Preview, and the form of the document is open | the admin form, as if the editor had typed there or picked the image there; the status says **In the admin form, not saved yet** until the document is saved | Payload: autosave, or the editor's own **Save Draft**. When an edit is taken back with Escape and the form holds what it held before, the form counts as unchanged again, unless an autosave may already have stored the edited value: then the form stays changed, so the autosave stores the value brought back as well |
+| in a tab of its own, in draft mode | `POST <payloadApi>/visual-editing/field-edit` with the editor's session | the endpoint, into the latest draft |
+| in Live Preview, a field of another document no open form takes, such as a header or a related document | `field-edit`, which the admin calls for the page on its own origin with the editor's session, see [Fields of other documents](#fields-of-other-documents) | the endpoint, into the latest draft of that document |
+| in a window the admin opened, such as the tab of Payload's **Preview** button | the endpoint, as in a tab of its own, until the admin sends that window the values of a form; the pop-up window of Live Preview gets them and writes into the form. An edit keeps the route it began with: one begun before the values arrived is saved through the endpoint to its end, and one begun in the form is saved through the endpoint once the window of the admin is closed | as in the row that applies |
+
+In Live Preview, in the frame and in the pop-up window alike, **Replace image** opens the picker of the plugin on the page, and for the document of the open form the page asks the API of Payload nothing across origins: it asks the admin that frames it or opened it for the list (`ve:media-options-request`) and sends it a new file (`ve:media-upload`), and the admin calls `media-options` and the upload of the collection on its own origin, with the editor's session, and answers (`ve:media-options-answer`, `ve:media-upload-answer`). The admin answers only its preview window, on the origin of the Live Preview URL, for a field of the open form that the editor may update and a file of the collection that field takes; it refuses any other field, and the pop-up then opens the field in the admin as the endpoint's refusal does. The page waits a minute for an answer, and no longer once the window of the admin is closed, then says the media could not be loaded, or for an upload that the file could not be uploaded. The picked image is written into the form of the admin (`ve:pick-media` with its `mediaId`), which holds it until the editor saves the document.
+
+The endpoint takes `{ collectionSlug, kind, docId, key, locale, value }` for text and for an image, and `{ …, state }` with a serialised Lexical editor state for rich text. Text and rich text also carry `base`, the text or the state the edit began from, and an image the id of the media the page showed when its element carries `data-ve-value-id`. Text and rich text may carry `sentBefore` too, the value of an earlier save of the same edit that is still on the way when the tab is hidden or closed and may land first; the endpoint saves when the draft holds either. The endpoint saves the edits of one document one after the other, so two saves of rows of one list or blocks of one layout that arrive together keep both. It reads the latest draft with the user's access, changes the one field and saves a draft with `overrideAccess: false`. It answers `{ saved: true, autosave }`, with `autosave` whether the drafts of the document autosave, and with `value`, what the field holds after the save, when the edit carried a `base`; or `{ saved: false, reason }` with a status: `401` and `signed-out` without a user, `409` and `no-drafts` for a collection or global without `versions.drafts`, `412` and `changed` when the draft no longer holds the `base` of the edit, `422` and `not-editable` for a field the editor cannot reach (also `403` and `404`), `423` and `locked` for a document another editor holds a lock on, `400` and `unreadable` for a body it cannot read (a `state` sent as a JSON string, or a body sent with another `Content-Type` than `application/json`, for example), and `failed` for everything else, also a read or save that throws. It never publishes. For an upload field the value is the id of a media document; the endpoint takes it only when the user can read that document in the collection of the field.
+
+Rich text needs the stored state of the field before it can be edited, and where it comes from depends on the page as well:
+
+| The page is | The state comes from | With |
+|---|---|---|
+| in Live Preview, and the form of the document is open | the form: the page posts `ve:rich-text-state-request`, the admin answers `ve:rich-text-state` | the fields of blocks left out, as in [what is sent to the preview](#what-is-sent-to-the-preview) |
+| in a tab of its own, in draft mode | `POST <payloadApi>/visual-editing/rich-text-value` with the editor's session | the value of the draft, read with the user's access at depth 0 |
+
+`rich-text-value` takes the document, the field and the locale, runs the checks of `field-edit` and answers `{ value, formats }`, or `{ value: null, formats: null, reason }` with the status and the reason `field-edit` would answer. For a field of a row or a block that neither the draft nor one of the latest 20 versions of the document holds, it answers `200` with `{ value: null, formats: null }` and no reason; a row another editor removed, or a group or a row the user may not read, is refused. `formats` are the formats the editor of the field allows (`textFormats` as Lexical's bit mask, `headings`, `lists`, `hasLinks`, `hasQuotes`), read from the field's Lexical editor config, plus every format the stored value already holds. The form answers the same formats: the admin asks `rich-text-value` for them when the page asks for the state, and adds every format the form holds. When the endpoint answers no formats, for a field of a row that is not saved yet for example, or cannot answer, the form offers only the formats its state holds. A request the form cannot answer, also for a field whose `access.update` refuses the user, gets `ve:rich-text-state-refused` with `reason: "not-editable"`.
+
+Neither path trusts what the page sends back; the endpoint and the form apply the same rules, and an edit that breaks one is refused whole (`422`, or `ve:field-edit-refused` with `reason: "not-editable"`):
+
+- The state is valid JSON of at most 1,000,000 characters, holds a `root` and nothing beside it, and no key named `__proto__`, `constructor` or `prototype`.
+- **The nodes the page cannot edit are fixed, and may only be left out.** Their sequence in the posted state must be a part of their sequence in what the user was shown, in the same order: each posted node must equal a shown one that comes after the one matched before it, with the fields of blocks left out on both sides, and sit in a parent of the same type. Nodes are compared as the JSON they serialise to, so a key the admin holds with the value `undefined` counts as missing. The stored node of the matched one is then written, when its `type`, `id` and block type match: so the fields of a block, of an upload or of a relationship never come from the page, and no such node can be added, doubled, swapped, moved into another kind of parent or given another id, collection or document. A node that is not posted is removed.
+- **A removed node comes back only inside the edit that removed it.** In a tab of its own what is typed is saved after each pause, but from the moment a fixed node is removed nothing more is saved until the edit ends, so an undo or Escape still has the node to bring back. In Live Preview the admin keeps the state it answered when the edit began until the page posts `ve:rich-text-edit-ended` (on a commit and on Escape) or the document or the locale of the form changes; a posted state may hold any part of the fixed nodes of that state, and gets the node the form holds now, or else the one it held when the edit began, with its fields. After that a node the form no longer holds is refused.
+- **Every other node is one the page can edit**: a paragraph, heading, quote, list, list item, link, line break, text or tab, in a place Lexical allows it, with exactly the keys Lexical writes for it and values of their type and range. A text `style` and a node state (`$`) are taken only when the stored value already holds them.
+- **Only formats of the field**: a heading size, list type, quote, link or text format outside `formats` is refused.
+- **Links**: `url` is a string and, on a custom link, not empty. An address outside the kinds above is taken only on the link that already holds exactly that address in the stored value, by its `id`, and once. Fields of a link other than `linkType`, `url`, `newTab` and `doc` come from the stored link of that `id`.
+
+The admin writes the state into the form as its value and its initial value, so Payload's editor shows it; the endpoint writes it only into a field the plugin lists as rich text, and tells a save Payload dropped from one that landed by comparing what the field stores, whatever order the database keeps its keys in.
+
+After an edit in a tab of its own nothing renders the page again by itself. The page keeps what the editor typed on screen, as a read-only copy in place of the rich text the site rendered, until the site renders that rich text again. A click on that copy edits it again, or, on **Off**, does what a click on the rich text does. Pass `onEdited` to render it: it is called after every save of an edit made on the page in a tab of its own, of text, rich text or an image.
+
+```tsx
+'use client'
+const router = useRouter()
+return (
+  <VisualEditing.Provider
+    available
+    inlineEditing
+    onEdited={() => router.refresh()}
+    richTextEditor={() => import('@focus-reactive/payload-plugin-visual-editing/rich-text')}
+  >
+    {children}
+  </VisualEditing.Provider>
+)
+```
+
+In Live Preview `onEdited` is not called: the admin saves the document of the open form, and reports a save of [another document](#fields-of-other-documents) to Payload, and the page follows it as it does for an edit made in the form. There a new paragraph, list or format shows on the page before the save only for rich text rendered through [`LiveRichText`](#unsaved-rich-text-structure) or `renderRichTextValue`; other rich text shows the typed text and gets its new structure with the render after the save.
+
+Where the image is picked depends on the page too:
+
+| The page is | The media is picked in | Listed by |
+|---|---|---|
+| in the frame or the pop-up window of Live Preview, and the form of the document is open | the picker the plugin draws on the page, as in a tab of its own | `media-options`, asked by the admin on its own origin |
+| in a tab of its own, in draft mode | a picker the plugin draws on the page: thumbnails, a search by file name, **Upload new** | `POST <payloadApi>/visual-editing/media-options` with the editor's session |
+
+The page asks the form once per image while a pick is on its way; it asks again when the admin went to another document, when the window it asked was closed or replaced, or a minute after a request the admin never answered. A pick written into the form counts as unsaved until the admin saves that document; a save of another document does not settle it. When the form refuses to list media for the field, the picker closes and the page opens the field in the admin with no status, as it does when `media-options` refuses the field. A pick the form refuses shows **Not saved**, and **Retry** asks the admin again for the same image. The admin still opens Payload's own list drawer for a page of an earlier version that asks it for one.
+
+`media-options` takes the document, the field, the locale, a search and a page number. It checks the field as `field-edit` does, refuses a user who may not update the document with `403` and `not-editable` before anything can be uploaded, lists the collection of the field with the user's access (`overrideAccess: false`), 24 documents a page, and answers `{ collection, documents, hasNextPage }`; a document is `{ id, filename, url, thumbnailUrl, width, height, alt }`, with `alt` only when the collection has a text field of that name. A refusal is `{ collection: null, documents: [], hasNextPage: false, reason }` with the status and `reason` `field-edit` would answer; the picker opens the field in the admin for `not-editable`. **Upload new** posts the file to Payload's own REST API, `POST <payloadApi>/<collection>`, so the access, the hooks and the validation of the collection apply. The picker posts the file and no other field, no `alt` either: a collection whose required fields are filled by a hook or a default value takes the file (a `beforeValidate` hook that writes the file name into `alt`, for example), and when Payload refuses it, because nothing fills a required field, the picker shows Payload's message and the file is uploaded in the admin instead. After **Load more** the focus is on the first document that was added, after an upload on the uploaded one, and the picker keeps its size whatever it lists.
+
+In a tab of its own every save of a text or rich text edit names what it began from: the first save the value the page showed, or the state `rich-text-value` answered when the edit began, every later save of the same edit the `value` the endpoint answered for the last one. A replaced image names the media the page showed, which `withVisualEditingPath` writes as `data-ve-value-id`. When the draft holds something else, because the field was saved in the admin or in another tab meanwhile, the endpoint saves nothing and the status says **Changed elsewhere, reload the page**. A text the page shows from a fallback locale counts as what it began from. A state of a rich text the page was given more than two seconds before the click is asked for again, so a page that stayed open does not begin from an old one.
+
+In a tab of its own a text edit is saved two seconds after the last keystroke, when the edit ends, and when the tab is hidden, closed or navigated away before that. A rich text edit is saved the same way, two seconds after the last keystroke, when it ends by a click outside, and when the tab is hidden, closed or navigated away, which ends it. Escape saves the state the edit began with when a typed one was already saved. Once a fixed node was removed, the edit is saved only when it ends, and until then the status says **Unsaved changes**. A picked image is saved at once, without the text edits that still wait. Each save of a collection or global without `versions.drafts.autosave` adds a version, as a save in the admin does, so the endpoint tells the page whether the drafts of the document autosave (`autosave` next to `saved: true`); once it said they do not, the page saves an edit of that document only when it ends, or when the tab is hidden or closed, not on every pause, and the status says **Unsaved changes** until then. That is one version per edit, and one more for the first pause of the first edit of the page. Payload's own `autosave` flag does not help here: on such a collection it still adds a version per save. A field whose `access.update` refuses the user is answered `422`: the endpoint refuses a save that left the stored value as it was although another one was sent. A value a field hook trims or reformats on the way in counts as saved. The value of the top-level field is read through its `afterRead` hooks and written back, so a hook that masks or reformats a sibling value there has that result saved.
+
+On a project with locales the page must name its locale: pass `locale` to `VisualEditing.Overlay` or `mountVisualEditing`. An edit without a locale is refused, by the form and by the endpoint, so it never lands in the default locale by accident. Text shown from a fallback locale is saved into the locale of the page.
+
+When the form cannot take an edit, for example because the row was removed in the admin meanwhile or the `access.update` of the field refuses the editor, the status says **Not saved**.
+
+In a tab of its own the request carries the editor's cookie, and so do the list of media and the upload of **Replace image** there. When the site and Payload are on different origins, list the origin of the site in `cors` and `csrf` of the Payload config, and the cookie must be sent cross-site. The endpoints read only a body sent as `application/json`, which another site cannot post without a CORS preflight.
+
+### Fields of other documents
+
+A page shows more than the document whose form is open: a header, a footer, a block of a global, the title of a related post. With an admin of this version, a text, a rich text or an image of such a document is edited on the page in Live Preview too:
+
+- The edit is saved at once as a **draft of that document**, through `field-edit`, as in a tab of its own. The admin calls the endpoint for the page on its own origin, so it works when the site runs on another origin than Payload and the page carries no session cookie. The page posts `ve:endpoint-request` to the admin, the admin answers `ve:endpoint-answer`, and it takes such a request only from the Live Preview window, on the origin of its URL, for `field-edit`, `rich-text-value`, `media-options` and `documents`, and an upload only into the collection `media-options` names for the field.
+- The draft is published on its own, in the admin. Publishing the page does not publish it. The status says **Saved as a draft of Header** with an **Open** link to that document.
+- The form of the page is not changed and is not marked as modified. After the save the admin reports the document to Payload as updated, as it does for a save in a drawer: Payload refreshes the preview (`RefreshRouteOnSave`), relationship fields that show that document update their label, and the page hears `ve:document-saved` for it.
+- The **Edit** badge names the document of a target that is not the document of the open form: **Header** or **Header · Main nav**, from the singular label of the collection or the global and the `useAsTitle` field.
+
+**What the admin trusts.** The admin calls these endpoints with the session of the editor for any script that runs in the Live Preview window on the origin of its URL. Such a script can therefore read and write the drafts of every document the editor may update through `field-edit`, `rich-text-value`, `media-options` and `documents`, and upload into the media collection of a field, exactly as far as the access control of Payload lets the editor, and publish nothing. Point Live Preview only at an origin you trust as you trust the admin, and keep third-party scripts there in check. The admin posts no body of more than 4 MiB to an endpoint and uploads no file of more than 50 MiB for the page (`PROXIED_BODY_LIMIT_BYTES`, `PROXIED_UPLOAD_LIMIT_BYTES`); a larger one is refused with the reason `unreadable`.
+
+A click opens the field in the admin instead, as before, for a document of a collection or global without drafts, an auth collection, a document the editor may read but not update, and a document a drawer of the admin holds; in that drawer the field is focused instead of a new tab. The page learns which documents these are from `POST <payloadApi>/visual-editing/documents`, which takes `{ documents, locale }`, at most 50 documents, and answers for each document the user may read `{ collectionSlug, kind, docId, label, title, inline: "inline" | "admin", reason }`, where `reason` is `no-drafts` or `read-only`. It is added with `inlineEditing` and reads with the user's access. The admin tells the page which forms are open (`ve:open-forms`) when the page announces itself; an admin of an earlier version tells nothing, and the page then opens every other document in the admin, as before. The pop-up window of Live Preview, which says no hello as a frame does, asks the admin for its forms with `ve:open-forms-request` as it starts; it posts that request to `adminOrigin`, so on a site whose admin runs on another origin pass `adminOrigin`, or the admin never hears it and the pop-up edits other documents as a tab of its own after two seconds.
+
+In a tab of its own every document is edited through the endpoint already; there a document without drafts or one the editor may only read opens in the admin as well.
+
+Options of `VisualEditing.Provider` and `mountVisualEditing`:
+
+| Option | Default | Purpose |
+|---|---|---|
+| `otherDocuments` | `'inline'` | `'admin'` opens a field of a document no open form takes in the admin, as before this version. |
+| `documentBadge` | `'others'` | Which targets the **Edit** badge names the document of: `'others'` every document but the one of the open form (or of `document`), `'all'` every document, `'none'` none. |
+| `documentLabel` | label and title | `(info) => string \| null`, the name of a document on the badge and in the status. `info` is `{ collectionSlug, kind, docId, label, title, inline, reason }`; `null` names nothing. |
+| `document` | none | `{ collection, id }` or `{ global }`, the document the page is about, for a page of its own: its targets carry no name on the badge. Next to the admin the document of the open form is taken. |
+
+In Live Preview `onEdited` is not called after a save of another document. The admin reports that save to Payload as an update, as it does for a save in a drawer, and Payload refreshes the preview once (`RefreshRouteOnSave`, `useLivePreview`); `onSave` of `mountVisualEditing` is called for it as for any save the admin reports. A site that refreshed on `onEdited` alone refreshes the same way it does after a save in the admin. Payload posts its `payload-document-event` to the pop-up window of Live Preview as well, from `window.opener` there instead of `window.parent`: a script of the site that reloads the page on that event must listen to both, or pass `onSave` to `mountVisualEditing`, which is called in the frame and in the pop-up alike.
+
+A field the page shows without a text of its own, such as a select shown as a colour, a checkbox shown as a badge or a date formatted by the page, carries no marker. Mark its element so a click opens it in the admin:
+
+```tsx
+import { visualEditingField } from '@focus-reactive/payload-plugin-visual-editing/client'
+
+<time {...visualEditingField({ collection: 'posts', id: post.id }, 'publishedAt')}>{date}</time>
+<span {...visualEditingField({ global: 'header' }, 'navItems.1.style', { key: `navItems.${item.id}.style` })} />
+```
+
+Without React, `applyVisualEditingField(element, owner, path, options)` from `./dom` sets the same attributes. A field in a row passes `key`, the path with the row ids, so the admin finds the row once the rows moved. Such an element is never edited on the page, also when it holds text or an image.
+
+### What can be edited on the page
+
+- `text`, `textarea` and `email` fields, also in arrays, groups, tabs and blocks. A line break in a `text` or `email` field is saved as a space, also a line or paragraph separator and the soft break a word processor puts into pasted text. The marker of a `textarea` says that the field holds several lines; a marker without it, also one written by an earlier version, is edited as one line.
+- Text that is the only text of its element. It may sit next to other elements, such as an icon or a tag with a field of its own: the text is edited on its own, the caret and a selection stay in it, and the elements beside it stay as they are, each field in its own edit. Typing over a selection that reaches beyond the text, and deleting a word or a line with Option, Ctrl or Cmd and Backspace or Delete, change the text up to its edge and no further. A deletion inside the text is the browser's own; one that reaches the edge of the text is made by the plugin, and undo does not bring it back; an undo of an earlier edit of the browser after such a deletion may land in the wrong place of the text. Text rendered next to other text in the same element opens the field in the admin; wrap the text in its own element to edit it in place.
+- An `upload` field of one collection that holds one document, also in arrays, groups, tabs and blocks, where the page marks its image: an `<img>` or a `<picture>` that carries `withVisualEditingPath(value)`, an element that carries it around exactly one `<img>` and no marked text, or an `<img>` whose `alt` is the description of the media read through the field (see [What gets a marker](#what-gets-a-marker)). The field must hold a document already. An image in an array row or a block is addressed by the id of its row: the `_meta` of the upload carries that key (`data-ve-key` on the element) only with `instantPreview` on, which `inlineEditing` needs anyway.
+- A `richText` field, also in arrays, groups, tabs and blocks of the document, where the page marks its wrapper with `withVisualEditingPath(value)` or `richTextAttributes(value)`. Paragraphs, headings, quotes, lists, links, line breaks and text with its formats are edited; every other node is kept as it is, or deleted as a whole.
+- In Live Preview, the fields of the document whose form is open, and the fields of other documents the page shows, such as a header or a related page, as [Fields of other documents](#fields-of-other-documents) describes.
+
+The new image is shown by its `url`, resolved against the origin of `payloadApi`. The page sets `src`, removes `srcset` and `sizes` from the `<img>` and points every `<source>` of a `<picture>` around it at the same file, so the browser cannot keep an old variant; when the `<img>` has `width` and `height` attributes, `height` follows the proportions of the new file. The variants of the site and the `alt` of the new document come with the next render of the page from the server: after a save in Live Preview where the site reloads on it, or on a reload.
+
+Uploads with `hasMany` or several collections, uploads with `filterOptions`, uploads inside rich text, relationships, numbers and selects open the field in the admin. A draft save runs no validation, so an image picked on the page for a field with `filterOptions` could be one the field forbids, and publishing would fail. So do values read with `locale: 'all'`. An empty field has no element on the page and is filled in the form.
+
+Rich text is not edited on the page, and a click on it opens the field in the admin, when:
+
+- the page was given no `richTextEditor`;
+- it was read with `locale: 'all'`;
+- its wrapper carries no `data-ve-*` attributes, so the page cannot tell which field it is;
+- the plugin does not list the field as rich text: a hidden, read-only or excluded field, or one the user may not read;
+- the stored state is not a valid editor state, or holds a node where Lexical cannot hold it;
+- it is the rich text of a block inside another rich text: that block is a placeholder of the outer one;
+- it holds no value yet in any locale, or it shows a fallback locale that holds a node the page cannot edit: the locale of the page stores no such node, so the save is refused.
+- the site transforms it as it renders it, for example as Markdown that turns a paragraph into a table, `[a link](url)` into a link or `## a line` into a heading, with or without the markers of its text: the page edits it only when its rendered blocks follow the stored blocks in order and each one shows the text the stored block holds, whitespace and text hidden from readers, such as the permalink of a heading, set aside. The same holds while the page still shows an older state than the one the edit would begin from. Otherwise the **Edit** badge stays and a click opens the field in the admin.
+
+Known limits of an edit that does run:
+
+- In Live Preview every pause in the typing writes the state into the form, and Payload's rich text editor in the admin mounts again each time, so a caret or an open drawer inside that field of the admin is lost while the page is typed into.
+- In Live Preview a field of a row that is not saved yet offers only the formats it already uses, see above.
+- The edited rich text takes the class of each kind of element from the first one of that kind the site rendered, so two paragraphs the site gave different classes look alike while they are edited.
+- A rich text that holds nothing but blocks has no place for the caret.
+- Clicking the box of a check list item does not tick it.
+
+While a field is edited the page sets `contenteditable`, `spellcheck="false"` and `data-ve-editing` on its element, for text and for rich text alike, and removes them when the edit ends. When the text shares its element with other elements, such as an icon or a tag, those elements get `contenteditable="false"` for the edit and keep their place: the text is edited where it is, in the node the page rendered, so a framework that renders the element, such as React, finds its nodes as it left them. `[data-ve-editing]` gets an outline in the accent colour while the pointer is not over it.
+
+Rich text is never edited in the element the site rendered, which React or your renderer owns. The page hides that element with an inline `display: none`, puts a twin after it, with the same tag and the same `class`, and edits there. When the element that carries the `data-ve-*` attributes holds the rendered nodes in an element of its own, such as `div[data-ve-path] > div.prose > (h2, p, …)`, the twin copies that chain: the page walks down through elements that hold exactly one element and no text of their own, stops before a `p`, `h1`…`h6`, `ul`, `ol`, `blockquote` or an element with text, copies the tag and the `class` of each one, without `id` and `data-ve-*` attributes, and edits in the innermost copy. Classes, the copies of fixed nodes and the caret are then taken from that innermost element; the twin carries `data-ve-editing`, and the read-only copy a tab of its own keeps after the edit carries `data-ve-edited`. Styles that reach the rich text through its class apply to the twin; styles that reach it through an `id`, or through `:first-child` and the like on the wrapper, do not. Inside the twin every paragraph, heading (`h1` to `h6`), quote, list, list item, nested list, link and bold, italic, underlined, struck through or code text gets the `class` of the first element of that kind the site rendered in the wrapper (`p`, `h1`…`h6`, `blockquote`, `ul`, `ol`, `li`, `a`, `strong`/`b`, `em`/`i`, `u`, `s`/`del`, `code`); a kind the wrapper does not show gets none. Underline and strikethrough also get the classes `ve-rich-text-underline` and `ve-rich-text-strikethrough` and a style of the plugin. A fixed node at the top level shows as a deep copy of the element the site rendered for it, when the wrapper has exactly as many child elements as the rich text has top-level nodes: the copy is `inert`, sits in a `contenteditable="false"` element, and carries no `id` and no `data-ve-*` attribute, so a style that reaches the original through an `id` or a child combinator of the wrapper does not reach it. With both, the twin takes the room the wrapper took.
+
+### Limits
+
+- **Editing in a tab of its own while the same document is open in the admin.** The form of the admin does not learn of a save made through the endpoint. It keeps the values it loaded, and its next save or autosave writes them over the edit of the page, without a notice in the admin, as two admin tabs of one document do to each other. Payload's lock does not prevent it: it is released between autosaves, and it is not held against the same user. The other way round the page is told: a field saved in the admin after the page showed it is not saved over, and the page says **Changed elsewhere, reload the page**. While the admin has the document open, edit it in Live Preview, where the edit goes into that form.
+- **Replace image is reached with the pointer.** The button is in the tab order only while the pointer is over its image. From the keyboard the image is replaced in the form.
+
+### The Lexical packages
+
+The editor is Lexical 0.50 without React, the version Payload's own rich text field uses from 3.90 on, so the state is edited in the format it is stored in. It lives in its own entry, `@focus-reactive/payload-plugin-visual-editing/rich-text`, and no other entry imports it or Lexical, statically or dynamically: a site that does not pass `richTextEditor` bundles none of it and needs none of the packages.
+
+A site that passes `richTextEditor` needs the six packages where its bundler can resolve them. A frontend in the same project as Payload 3.90 or newer usually has them through `@payloadcms/richtext-lexical`; a frontend of its own, or a package manager that does not hoist, installs them:
+
+```bash
+bun add lexical@0.50.0 @lexical/rich-text@0.50.0 @lexical/list@0.50.0 @lexical/history@0.50.0 @lexical/selection@0.50.0 @lexical/utils@0.50.0
+```
+
+`@payloadcms/richtext-lexical` before 3.90 uses Lexical 0.41. A site on Payload 3.79 to 3.89 that imports `./rich-text` installs Lexical 0.50 next to it: a second copy, used only by the chunk of the page that edits rich text, while the admin keeps its own. A site that does not import `./rich-text` is not affected.
+
+Written as `() => import(…)`, the entry becomes a chunk of its own that the page loads on the first pointer move over rich text that can be edited: about 83 kB gzipped (255 kB minified), once.
+
 ## Pages without React
 
 `./dom` runs the same overlay, mode toggle and instant preview on a page that has no React: a static site generator, server templates, Vue, Svelte. It does not import React. The server half and the admin are the same as above.
@@ -559,7 +861,7 @@ const response = await fetch(`${CMS_URL}/api/pages?where[slug][equals]=home&draf
 })
 ```
 
-A published read, a read without the header and an anonymous read get no markers. Leave the header out of production builds.
+A published read, a read without the header and an anonymous read get no markers. A read without `draft=true` is a published read, also of a collection or global without drafts: send `draft=true` for it too. Leave the header out of production builds.
 
 A build or a preview function has no browser session, so it signs in as a user of its own, best a service user that may read drafts and nothing else. Any way Payload authenticates a request works:
 
@@ -591,10 +893,15 @@ mountVisualEditing({
 | `framedOnly` | `false` | Only run inside the Live Preview: its iframe or the window it opens. Elsewhere it only removes the markers from `root` and `<head>`. |
 | `instantPreview` | `true` | Text typed in the admin appears on the page, once the plugin option is on. `false` keeps the page from listening. |
 | `locale` | none | Locale of the page, see [Requirements](#requirements). |
+| `inlineEditing` | `false` | Turns on editing on the page in the **Hover** and **Always** modes, see [Editing on the page](#editing-on-the-page). |
 | `toggle` | `true` | Shows the Off / Hover / Always toggle. |
 | `accentColor`, `accentTextColor` | violet, white | Colour of the frames, the **Edit** badge and the toggle's "on" dot, and of the badge text. Same as on `VisualEditing.Provider`. |
 | `onSave` | none | Called after the admin saves the document, autosave included. |
-| `payloadApi` | `<adminOrigin>/api` when `adminOrigin` is set | URL of the Payload REST API, where the page asks the `unsaved-rich-text` endpoint for unsaved rich text. Set it when `routes.api` of your Payload config is not `/api` or the API is served from another origin than the admin; an empty string keeps the page from asking. |
+| `onEdited` | none | Called after an edit made on the page in a tab of its own was saved, see [Where an edit is saved](#where-an-edit-is-saved). |
+| `otherDocuments`, `documentBadge`, `documentLabel`, `document` | as for `VisualEditing.Provider` | See [Fields of other documents](#fields-of-other-documents). |
+| `richTextEditor` | none | `() => import('@focus-reactive/payload-plugin-visual-editing/rich-text')`. With it and `inlineEditing`, rich text is edited on the page, see [Editing on the page](#editing-on-the-page). |
+| `buildImageUrl` | the URL of the media in the Payload API | `(media, size?) => string \| undefined`. The address a replaced image is shown at on the page, and the address of each thumbnail in the list of media the **Replace image** button opens, for a site that serves its images through its own path or image optimizer, such as `` (media, size) => `/images/${media.filename}?width=${size?.width ?? 1080}` ``. `media` holds the `url`, `width` and `height` of the picked media, and its `id`, `filename` and `alt` when the admin or the API gave them. For a thumbnail, `url` is the thumbnail of the media (its `thumbnailURL`, or its own `url` when it has none) and `size` is `{ width: 320 }`, the width in pixels a thumbnail is wanted at; for the image on the page, `size` is `undefined`. Without it, or when it returns `undefined`, the page shows the `url` of the media, resolved against the origin of `payloadApi`. A site whose media the browser cannot load from the origin of `payloadApi`, such as an admin behind a login, passes it so the thumbnails load too. |
+| `payloadApi` | `<adminOrigin>/api` when `adminOrigin` is set | URL of the Payload REST API, where the page asks the `unsaved-rich-text` endpoint for unsaved rich text. Set it when `routes.api` of your Payload config is not `/api` or the API is served from another origin than the admin; an empty string keeps the page from asking. The endpoint is read with a grant, without cookies, so it answers a page on any origin, also its CORS preflight, without `cors` in the Payload config. |
 | `renderRichTextValue`, `renderRichText` | none | Unsaved rich text structure, see below. |
 | `optimistic` | `true` | With `renderRichTextValue`, render a new structure on the page before the server answers, see [Rendered on the page first](#rendered-on-the-page-first). `false` waits for the server. |
 | `adminBasePath`, `buildAdminEditUrl` | as for `VisualEditing.Provider` | |
@@ -609,7 +916,7 @@ What to pass depends on what the page should do:
 | Text shows while it is typed | `instantPreview: true` | `adminOrigin`; `onSave`, or a reload of your own after a save |
 | Paragraphs, lists and formatting show before the save | `instantPreview: true` | also `richTextAttributes(value)` on the wrapper of the rich text and `renderRichTextValue`, see [Unsaved rich text on a page without React](#unsaved-rich-text-on-a-page-without-react) |
 
-The toggle starts on **Off**, as on a React page: the mode is kept in `localStorage` under `visual-editing`, per origin, so an editor picks **Hover** or **Always** once on each site.
+The toggle starts on **Off**, or on **Hover** with `inlineEditing`, as on a React page: the mode is kept in `localStorage` under `visual-editing`, per origin, so an editor picks **Hover** or **Always** once on each site.
 
 Nothing reloads the page after a save unless you say so. `onSave` is called each time the editor saves the document, autosave included, and never when the page loads; `() => location.reload()` is the usual value. Without `onSave` and without a reload of your own, the page keeps the content it loaded with: typed text stays on screen through instant preview, and everything that waits for the save never appears. A site that already reloads its preview after a save should leave `onSave` out, or it reloads twice.
 
@@ -714,8 +1021,10 @@ A `beforeChange` hook removes intact markers from every write. It cannot recogni
 | `adminBasePath` | `string` | `/admin` | Admin base path. Reads from below it are not marked; the bridge uses it to recognise the open document. A slash at its end is ignored. |
 | `enrichment` | `'auto' \| 'explicit'` | `'auto'` | See [Enrichment modes](#enrichment-modes). |
 | `instantPreview` | `boolean` | `false` | See [Instant preview](#instant-preview). |
+| `inlineEditing` | `boolean` | `false` | Adds the receivers of edits, of media picks and of rich text edits to the admin and the `field-edit`, `media-options`, `rich-text-value` and `documents` endpoints, see [Editing on the page](#editing-on-the-page). Needs `instantPreview`. |
 | `renderHtml` | `({ value, field, locale, req }) => string \| Promise<string>` | none | Renders unsaved rich text to HTML for a page without React, see [Pages without React](#unsaved-rich-text-on-a-page-without-react). |
 | `readWholeDocument` | `boolean` | `false` | The `unsaved-rich-text` endpoint reads every field of the document instead of the top-level field that holds the rich text. For `afterRead` hooks that need other fields, see [Upgrading from 1.2.0](#upgrading-from-120). |
+| `imageDescriptionField` | `string` | `'alt'` | The `text` or `textarea` field of a media document that describes its image; a field of another type describes nothing. Read through an `upload` field, it carries the marker of that field, so an `<img>` rendered with that `alt` is found as the image of the field. An image replaced on the page shows the picked media's value of this field in its `alt`. |
 
 `LiveRichText` props:
 
@@ -738,14 +1047,38 @@ A `beforeChange` hook removes intact markers from every write. It cannot recogni
 | `adminBasePath` | `/admin` | Must match the plugin option. |
 | `adminOrigin` | the page's origin | Origin of the admin window, with its scheme: `https://cms.example.com`. A value that is no `http` or `https` URL is ignored: the page then talks to its own origin and asks no `payloadApi`. |
 | `instantPreview` | `true` | See [Instant preview](#instant-preview). `false` keeps the page from listening to the admin. |
-| `buildAdminEditUrl` | built in | Builds the link used when the page was not opened from the admin. A link without an origin opens on `adminOrigin`. |
-| `payloadApi` | `<adminOrigin>/api` when `adminOrigin` is set | URL of the Payload REST API, such as `https://cms.example.com/api`. With `renderValue` on `LiveRichText`, unsaved rich text is checked through the `unsaved-rich-text` endpoint instead of the action. |
+| `inlineEditing` | `false` | Turns on editing on the page in the **Hover** and **Always** modes, see [Editing on the page](#editing-on-the-page). |
+| `onEdited` | none | Called after an edit made on the page in a tab of its own was saved, see [Where an edit is saved](#where-an-edit-is-saved). The latest function passed is the one called. |
+| `richTextEditor` | none | `() => import('@focus-reactive/payload-plugin-visual-editing/rich-text')`. With it and `inlineEditing`, rich text is edited on the page. The latest function passed is the one called. |
+| `buildImageUrl` | the URL of the media in the Payload API | `(media, size?) => string \| undefined`. The address a replaced image is shown at on the page, and the address of each thumbnail in the list of media the **Replace image** button opens, for a site that serves its images through its own path or image optimizer, such as `` (media, size) => `/images/${media.filename}?width=${size?.width ?? 1080}` ``. `media` holds the `url`, `width` and `height` of the picked media, and its `id`, `filename` and `alt` when the admin or the API gave them. For a thumbnail, `url` is the thumbnail of the media (its `thumbnailURL`, or its own `url` when it has none) and `size` is `{ width: 320 }`, the width in pixels a thumbnail is wanted at; for the image on the page, `size` is `undefined`. Without it, or when it returns `undefined`, the page shows the `url` of the media, resolved against the origin of `payloadApi`. A site whose media the browser cannot load from the origin of `payloadApi`, such as an admin behind a login, passes it so the thumbnails load too. The latest function passed is the one called. |
+| `otherDocuments`, `documentBadge`, `documentLabel`, `document` | `'inline'`, `'others'`, label and title, none | See [Fields of other documents](#fields-of-other-documents). |
+| `buildAdminEditUrl` | built in | Builds the link used when the page was not opened from the admin. A link without an origin opens on `adminOrigin`. It is given the `key` of a field in a row as well; the built-in one passes it to the admin as `veKey`. |
+| `payloadApi` | `<adminOrigin>/api` when `adminOrigin` is set | URL of the Payload REST API, such as `https://cms.example.com/api`. With `renderValue` on `LiveRichText`, unsaved rich text is checked through the `unsaved-rich-text` endpoint instead of the action. With `inlineEditing`, a page in a tab of its own saves edits there; without the option it uses `/api` of the page's own origin. |
 
 ## Reads with every locale
 
 A draft read with `locale: 'all'` returns localized values keyed by locale (`title: { en, de }`). Each value is marked with the path of its field and its locale, so a click on the German title opens `title` in German when it opens a new admin tab. The `_meta` of a localized rich text, upload or relationship sits on the value of each locale: `withVisualEditingPath(page.content.en)`. Instant preview does not touch these values.
 
 When the clicked document is already open in the admin, the bridge focuses the field in the locale the admin is showing. It does not switch the admin locale.
+
+## Upgrading from 1.7.1
+
+No config change is needed. What changes with `inlineEditing` on:
+
+- **A text that shows only part of its value opens in the admin.** The marker of a text value now also says how long the value is, three to five characters more for a value under a thousand characters. A click on a piece of a value the template split as it rendered it, such as the last `<span>` of a heading that puts accented words into an `<em>`, or on a value rendered with other text in one string, opens the field in the admin; it used to save that piece, or an empty text, as the whole field. A value the template changes in length as it renders it is no longer edited on the page. Pages rendered before the upgrade carry markers without the length and are edited as before until they render again.
+- **In Live Preview a field of another document is edited on the page**, such as the header, the footer or a related document, and saved at once as a draft of that document, which is published on its own. Pass `otherDocuments: 'admin'` to keep opening such a field in the admin.
+- **The Edit badge names the document** of a target that is not the document of the open form. Pass `documentBadge: 'none'` to keep the badge as it was.
+- **A save of another document in Live Preview refreshes the preview through Payload**, as a save in a drawer does: the admin reports it, and `onEdited` is not called for it, so the page refreshes once.
+- **A link to a field of a row** carries `veKey` beside `veFocus`, and a custom `buildAdminEditUrl` is given the `key`.
+- **Replace image in the frame of Live Preview opens the picker of the plugin**, as the pop-up window does, instead of Payload's list drawer in the admin. For the document of the open form the picker lists and uploads through the admin and the pick goes into the form, which holds it until the document is saved, as a pick in the drawer did. An admin of this version still opens its drawer for a page of an earlier version that asks for it.
+
+## Upgrading from 1.4.0
+
+No config change is needed, and nothing changes for a site that does not turn the new options on.
+
+- **Rich text edited on the page is opt-in twice**: `inlineEditing` on the plugin and the page, and `richTextEditor` on `VisualEditing.Provider` or `mountVisualEditing`. Only a site that passes `richTextEditor` imports `./rich-text` and needs the [Lexical packages](#the-lexical-packages).
+- **Regenerate the import map** when `inlineEditing` is on: the admin gets a `RichTextEditReceiver`.
+- **With both options on, a click into rich text edits it in place** instead of opening the field in the admin. The **Edit** badge still opens the field.
 
 ## Upgrading from 1.3.0
 

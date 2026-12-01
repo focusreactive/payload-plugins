@@ -1,0 +1,298 @@
+import type { SaveRefusal } from "../../shared/fieldEdit.js";
+import type { BadgeAction } from "../overlay/editBadge.js";
+import type { VeEditedField } from "../../shared/protocol.js";
+import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker.js";
+import type { ClickTaken } from "../overlay/editTargets.js";
+import type { EditStatus } from "./editTransport.js";
+import type { OwnerOptions } from "../documents/owners.js";
+import type { OwnerOf } from "../overlay/editBadge.js";
+import type { OpenForms, OtherDocuments } from "./pageFields.js";
+import type { RichTextEditorLoader } from "./richTextEditor.js";
+import type { SavedDocument, SaveStatus } from "./saveStatus.js";
+import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl.js";
+import type { VeDocument } from "../../shared/protocol.js";
+import type { BuildImageUrl } from "./shownImage.js";
+
+import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
+import { createDocuments } from "../documents/documents.js";
+import { createOwners } from "../documents/owners.js";
+import { CLICK_LEFT_TO_THE_PAGE } from "../overlay/editTargets.js";
+import { createAdminEditChannel } from "./adminEditChannel.js";
+import { createAdminForms } from "./adminForms.js";
+import { createEditRoutes, endpointsOf } from "./editRoutes.js";
+import { createEditTransport } from "./editTransport.js";
+import { createImageReplacement } from "./imageReplacement.js";
+import { createPageFields, isPageField } from "./pageFields.js";
+import { createRichTextEditing } from "./richTextEditing.js";
+import { createSaveStatus } from "./saveStatus.js";
+import { adminUrlIn } from "../../shared/buildAdminEditUrl.js";
+import { buildOverlayClickHandler } from "../overlayClickHandler.js";
+import { opensInTheAdmin } from "../visualEditingField.js";
+import { createTextEditing } from "./textEditing.js";
+
+export type InlineEditingCtx = OwnerOptions & {
+  adminOrigin: string;
+  adminBasePath: string;
+  buildAdminEditUrl: BuildAdminEditUrl;
+  payloadApi: string;
+  locale?: string;
+  inlineEditing: boolean;
+  onEdited?: () => void;
+  richTextEditor?: RichTextEditorLoader;
+  buildImageUrl?: BuildImageUrl;
+  otherDocuments?: OtherDocuments;
+};
+
+export const SAVES_ON_DISPOSE_TIME_LIMIT_MS = 10_000;
+
+export const ADMIN_ANSWER_GRACE_MS = 2000;
+
+const settledOrOverdue = async (saves: Promise<void>): Promise<void> => {
+  let overdue: ReturnType<typeof setTimeout> | undefined;
+  const timeLimit = new Promise<void>((resolve) => {
+    overdue = setTimeout(resolve, SAVES_ON_DISPOSE_TIME_LIMIT_MS);
+  });
+  await Promise.race([saves, timeLimit]);
+  clearTimeout(overdue);
+};
+
+const PAGE_LEFT_EVENT = "pagehide";
+const VISIBILITY_EVENT = "visibilitychange";
+const HIDDEN = "hidden";
+
+export interface InlineEditing {
+  editInPlace(target: HTMLElement, event: MouseEvent, openField: () => void): ClickTaken;
+  actionOf(target: HTMLElement): BadgeAction | null;
+  ownerOf: OwnerOf;
+  sync(): void;
+  dispose(): void;
+}
+
+const CONTROL = "a, button";
+
+const isBesideTheTextOfAControl = ({ textNode }: FieldMatch, event: MouseEvent): boolean => {
+  const textElement = textNode.parentElement;
+  const control = textElement?.closest(CONTROL);
+  if (!textElement || !control || control === textElement) return false;
+  return !(event.target instanceof Node && textElement.contains(event.target));
+};
+
+export function createInlineEditing(
+  tracker: FieldTracker,
+  getCtx: () => InlineEditingCtx,
+  openForms: OpenForms | null
+): InlineEditing {
+  const fields = new Map<Element, FieldMatch>();
+  let saveStatus: SaveStatus | null = null;
+  let savedDocumentOf: ((document: VeDocument) => SavedDocument | null) | null = null;
+
+  const showStatus = (status: EditStatus, refusal?: SaveRefusal, saved?: VeDocument) => {
+    saveStatus?.show(status, refusal, saved && savedDocumentOf?.(saved));
+  };
+
+  const adminForms = createAdminForms(window, () => getCtx().adminOrigin);
+
+  const channel = createAdminEditChannel(window, () => getCtx().adminOrigin);
+
+  const routes = createEditRoutes({
+    adminForms,
+    endpoints: endpointsOf(channel, () => getCtx().payloadApi, window),
+    holdsAnyForm: () => openForms?.holdsAnyForm() ?? false,
+    win: window,
+  });
+
+  const transport = createEditTransport(getCtx, showStatus, routes, channel);
+
+  let isTheTurnOfTheAdminOver = false;
+
+  const documents = createDocuments({
+    callerOf: () => routes.endpointOfDocuments(isTheTurnOfTheAdminOver),
+    getLocale: () => getCtx().locale,
+  });
+  adminForms.onTold(documents.askWanted);
+  const askOnceTheAdminHadItsTurn = setTimeout(() => {
+    isTheTurnOfTheAdminOver = true;
+    documents.askWanted();
+  }, ADMIN_ANSWER_GRACE_MS);
+
+  const shownDocuments = new Map<string, VeDocument>();
+  const askForShownDocuments = () => {
+    if (getCtx().inlineEditing) documents.want(shownDocuments.values());
+  };
+
+  const owners = createOwners({
+    documentOfTheForm: () => (routes.currentAdmin() ? adminForms.takesEdits() : null),
+    getOptions: getCtx,
+    infoOf: documents.infoOf,
+  });
+
+  savedDocumentOf = (document) => {
+    const name = owners.isPrimary(document) ? null : owners.nameOf(document);
+    if (!name) return null;
+    const { adminBasePath, adminOrigin, buildAdminEditUrl, locale } = getCtx();
+    const identity = { ...document, path: "" };
+    const href = adminUrlIn(adminOrigin, buildAdminEditUrl({ ...identity, adminBasePath, locale }));
+    return {
+      href,
+      name,
+      open: buildOverlayClickHandler({ ...identity, adminOrigin, href, locale }),
+    };
+  };
+
+  const pageFields = createPageFields({
+    getLocale: () => getCtx().locale,
+    infoOf: documents.infoOf,
+    isNextToAdmin: () => routes.currentAdmin() !== null,
+    openForms,
+    otherDocuments: () => getCtx().otherDocuments ?? "inline",
+    routeOf: adminForms.routeOf,
+  });
+
+  const editedFieldOf = (match: FieldMatch): VeEditedField | null => {
+    const answer = pageFields.fieldOf(match);
+    return isPageField(answer) ? answer.field : null;
+  };
+
+  const isPlainTextOfThePage = (match: FieldMatch): boolean =>
+    match.richText === undefined && editedFieldOf(match) !== null;
+
+  const textEditing = createTextEditing({ beginEdit: transport.beginEdit, tracker });
+
+  const richTextEditing = createRichTextEditing({
+    beginEdit: transport.beginEdit,
+    channel,
+    endOtherEdits: () => textEditing.commit(),
+    getCtx,
+    pageFields,
+    senderOf: routes.senderOf,
+    tracker,
+  });
+  const imageReplacement = createImageReplacement({
+    beginImageEdit: transport.beginImageEdit,
+    getCtx,
+    isInsideRichText: richTextEditing.isInsideRichText,
+    mediaApiOf: (field) => routes.senderOf(field).mediaApi(),
+    pageFields,
+    tracker,
+  });
+  saveStatus = createSaveStatus(document, transport.retry);
+
+  const textFieldEditedHereOf = (match: FieldMatch | undefined): VeEditedField | null => {
+    const answer = match && pageFields.editableFieldOf(match, "text");
+    return answer && isPageField(answer) ? answer.field : null;
+  };
+
+  const stopTracking = tracker.subscribe({
+    onFields: (_root, matches) => {
+      for (const match of matches) {
+        if (match.holder && isPlainTextOfThePage(match)) fields.set(match.holder, match);
+      }
+      for (const match of matches) {
+        shownDocuments.set(documentAddressOf(match), veDocumentOf(match));
+      }
+      askForShownDocuments();
+    },
+    onContentRemoved: () => {
+      textEditing.endIfRemoved();
+      richTextEditing.endIfRemoved();
+    },
+    onNodesReleased: (matches) => {
+      for (const match of matches) {
+        if (match.holder && fields.get(match.holder) === match) fields.delete(match.holder);
+      }
+    },
+  });
+
+  const saveBeforeThePageIsLeft = () => {
+    richTextEditing.commitBeforeThePageIsHidden();
+    transport.leavePage();
+  };
+  const saveBeforeThePageIsHidden = () => {
+    if (document.visibilityState === HIDDEN) saveBeforeThePageIsLeft();
+  };
+  window.addEventListener(PAGE_LEFT_EVENT, saveBeforeThePageIsLeft);
+  document.addEventListener(VISIBILITY_EVENT, saveBeforeThePageIsHidden);
+
+  const endEdits = () => {
+    textEditing.commit();
+    richTextEditing.commit();
+  };
+
+  const editTextInPlace = (
+    match: FieldMatch,
+    field: VeEditedField,
+    event: MouseEvent,
+    caret?: number
+  ): boolean => {
+    richTextEditing.commit();
+    return textEditing.begin(match, field, { x: event.clientX, y: event.clientY }, caret);
+  };
+
+  const editSplitTextInPlace = (target: HTMLElement, event: MouseEvent): boolean | null =>
+    tracker.editSplitText(target, { x: event.clientX, y: event.clientY }, (match) => {
+      const field = textFieldEditedHereOf(match);
+      return field && ((joined, caret) => editTextInPlace(joined, field, event, caret));
+    });
+
+  const disposeOnceSaved = async (saves: Promise<void>) => {
+    await settledOrOverdue(saves);
+    channel.dispose();
+  };
+
+  const takeTheClick = (
+    target: HTMLElement,
+    event: MouseEvent,
+    openField: () => void
+  ): ClickTaken => {
+    if (!getCtx().inlineEditing || opensInTheAdmin(target)) return false;
+    const match = fields.get(target);
+    const field = textFieldEditedHereOf(match);
+    if (match && field && isBesideTheTextOfAControl(match, event)) return CLICK_LEFT_TO_THE_PAGE;
+    if (textEditing.isEditing(target)) return true;
+    if (match && field) return editTextInPlace(match, field, event);
+    if (!match) {
+      const editedSplitText = editSplitTextInPlace(target, event);
+      if (editedSplitText !== null) return editedSplitText;
+    }
+    return richTextEditing.editInPlace(target, event, openField);
+  };
+
+  return {
+    actionOf(target) {
+      const action = imageReplacement.actionOf(target);
+      return (
+        action && {
+          label: action.label,
+          run: (openField) => {
+            endEdits();
+            saveStatus?.follow(target);
+            action.run(openField);
+          },
+        }
+      );
+    },
+    dispose() {
+      imageReplacement.dispose();
+      richTextEditing.dispose();
+      textEditing.dispose();
+      void disposeOnceSaved(transport.dispose());
+      adminForms.dispose();
+      documents.dispose();
+      clearTimeout(askOnceTheAdminHadItsTurn);
+      window.removeEventListener(PAGE_LEFT_EVENT, saveBeforeThePageIsLeft);
+      document.removeEventListener(VISIBILITY_EVENT, saveBeforeThePageIsHidden);
+      stopTracking();
+      saveStatus?.remove();
+    },
+    editInPlace(target, event, openField) {
+      const taken = takeTheClick(target, event, openField);
+      if (taken === true) saveStatus?.follow(target);
+      return taken;
+    },
+    ownerOf: (document) => (getCtx().inlineEditing ? owners.ownerOf(document) : null),
+    sync() {
+      if (!getCtx().inlineEditing) endEdits();
+      askForShownDocuments();
+    },
+  };
+}
