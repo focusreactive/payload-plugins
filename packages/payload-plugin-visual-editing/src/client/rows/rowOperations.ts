@@ -21,6 +21,7 @@ export type RowOperationsDeps = {
   getLocale(): string | undefined;
   notify(notice: StatusNotice): void;
   savedDocumentOf?(document: VeDocument): SavedDocument | null;
+  withdraw?(label: string): void;
 };
 
 export type FieldOfRows = VeDocument & { path: string; key?: string };
@@ -36,6 +37,7 @@ export interface RowOperations {
     isOfAHiddenRow?: boolean
   ): Promise<boolean>;
   refuse(refusal: VeRowRefusal): void;
+  takeBack(refusal: VeRowRefusal): void;
   onDone(listener: (done: RowsDone) => void): () => void;
 }
 
@@ -137,6 +139,7 @@ export function createRowOperations({
   getLocale,
   notify,
   savedDocumentOf = () => null,
+  withdraw = () => undefined,
 }: RowOperationsDeps): RowOperations {
   const doneListeners = new Set<(done: RowsDone) => void>();
 
@@ -263,6 +266,7 @@ export function createRowOperations({
       }
     },
     refuse: (refusal) => tellRefusal(refusal),
+    takeBack: (refusal) => withdraw(ROW_REFUSAL_LABELS[refusal]),
     async run(row, operation, canBeUndone = true, isOfAHiddenRow = false) {
       const field = fieldInTheLocaleOfThePage(row);
       const answer = await operate(field, operation);
