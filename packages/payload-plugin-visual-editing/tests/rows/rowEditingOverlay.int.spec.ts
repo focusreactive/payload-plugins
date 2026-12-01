@@ -640,6 +640,12 @@ describe("row operations on the page", () => {
       await answerOptions({ ...OPTIONS, rowIds: ["grid", "hero", "cta"] });
 
       expect(isToolbarShown()).toBe(false);
+
+      pointAt(cta);
+      await settle();
+      await answerOptions({ ...OPTIONS, rowIds: ["cta", "grid", "hero"] });
+
+      expect(isToolbarShown()).toBe(false);
     });
 
     it("for rows the form holds that the page does not show, as a new row the site renders nothing of", async () => {
