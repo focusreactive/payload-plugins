@@ -445,6 +445,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     const button = event.target instanceof Element ? event.target.closest("button") : null;
     const action = button?.getAttribute(DATA_VE_ROW_ACTION_ATTR);
     if (!button || button.disabled || button.getAttribute(BUSY_ATTR) === "true") return;
+    if (action === ROW_ACTIONS.addBefore || action === ROW_ACTIONS.addAfter) button.focus();
     if (action === ROW_ACTIONS.addBefore) actions?.add("before");
     if (action === ROW_ACTIONS.addAfter) actions?.add("after");
     if (action === ROW_ACTIONS.parent) actions?.selectParent();
@@ -466,6 +467,11 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
   };
 
   const followKeys = (event: KeyboardEvent) => {
+    if (plusBefore.getAttribute(BUSY_ATTR) === "true") {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (event.key === NEXT_KEY || event.key === PREVIOUS_KEY) {
       event.preventDefault();
       focusBeside(event.key === NEXT_KEY ? 1 : -1);

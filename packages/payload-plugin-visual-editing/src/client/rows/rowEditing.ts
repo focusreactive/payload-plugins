@@ -61,7 +61,11 @@ const BLOCKS_LABEL = "Blocks";
 
 const PRESETS_LABEL = "Presets";
 
-type KnownTemplates = { asked: Promise<VeBlockTemplateOption[] | null>; until: number };
+type KnownTemplates = {
+  asked: Promise<VeBlockTemplateOption[] | null>;
+  until: number;
+  answered: VeBlockTemplateOption[] | null;
+};
 
 const TOOLBAR_KEY = "F10";
 
@@ -186,21 +190,29 @@ export function createRowEditing(
     toolbar.focus();
   };
 
-  const forgetUnlessAnswered = async (fieldAddress: string, known: KnownTemplates) => {
+  const keepTheAnswer = async (fieldAddress: string, known: KnownTemplates) => {
     const templates = await known.asked;
-    if (templates === null && templatesOfFields.get(fieldAddress) === known) {
-      templatesOfFields.delete(fieldAddress);
+    if (templates !== null) {
+      known.answered = templates;
+      return;
     }
+    known.until = 0;
+    const isTheLatest = templatesOfFields.get(fieldAddress) === known;
+    if (isTheLatest && known.answered === null) templatesOfFields.delete(fieldAddress);
   };
 
-  const templatesOf = (field: FieldOfRows): Promise<VeBlockTemplateOption[] | null> => {
+  const knownTemplatesOf = (field: FieldOfRows): KnownTemplates => {
     const fieldAddress = rowsFieldAddressOf(field);
     const known = templatesOfFields.get(fieldAddress);
-    if (known && Date.now() <= known.until) return known.asked;
-    const asked = { asked: operations.templatesOf(field), until: Date.now() + TEMPLATES_KEPT_MS };
+    if (known && Date.now() <= known.until) return known;
+    const asked: KnownTemplates = {
+      answered: known?.answered ?? null,
+      asked: operations.templatesOf(field),
+      until: Date.now() + TEMPLATES_KEPT_MS,
+    };
     templatesOfFields.set(fieldAddress, asked);
-    void forgetUnlessAnswered(fieldAddress, asked);
-    return asked.asked;
+    void keepTheAnswer(fieldAddress, asked);
+    return asked;
   };
 
   const askForOptionsOf = async (field: FieldOfRows, rowId?: string) => {
@@ -209,7 +221,7 @@ export function createRowEditing(
     if (waitingOperations > 0) return;
     if (options) optionsOfFields.set(fieldAddress, options);
     else optionsOfFields.delete(fieldAddress);
-    if (options?.kind === "blocks" && takesNewRow(options)) void templatesOf(field);
+    if (options?.kind === "blocks" && takesNewRow(options)) knownTemplatesOf(field);
     showActiveRow();
   };
 
@@ -254,13 +266,15 @@ export function createRowEditing(
   };
 
   const templatesInTime = async (field: FieldOfRows): Promise<VeBlockTemplateOption[]> => {
+    const known = knownTemplatesOf(field);
+    if (known.answered !== null) return known.answered;
     let overdue: ReturnType<typeof setTimeout> | undefined;
     const noneInTime = new Promise<null>((resolve) => {
       overdue = setTimeout(resolve, TEMPLATES_WAIT_MS, null);
     });
     isWaitingForTemplates = true;
     toolbar.waitToAdd(true);
-    const templates = await Promise.race([templatesOf(field), noneInTime]);
+    const templates = await Promise.race([known.asked, noneInTime]);
     clearTimeout(overdue);
     isWaitingForTemplates = false;
     toolbar.waitToAdd(false);

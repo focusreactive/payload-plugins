@@ -1239,6 +1239,54 @@ describe("row operations on the page", () => {
         expect(posted(VE_ROW_OPERATION_TYPE)).toEqual([]);
       });
 
+      it("keeping the focus on the + it was pressed with and the keys pressed meanwhile away from the page", async () => {
+        start();
+        await optionsAlone();
+        const plus = button(ROW_ACTIONS.addAfter);
+        const heardByThePage = vi.fn();
+        document.addEventListener("keydown", heardByThePage);
+
+        await press(ROW_ACTIONS.addAfter);
+        const typed = new KeyboardEvent("keydown", {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          key: " ",
+        });
+        plus.dispatchEvent(typed);
+        document.removeEventListener("keydown", heardByThePage);
+
+        expect(shadowOfTheLayer().activeElement).toBe(plus);
+        expect(typed.defaultPrevented).toBe(true);
+        expect(heardByThePage).not.toHaveBeenCalled();
+      });
+
+      it("opening at once with the templates it knew after they went stale, and asking for them again meanwhile", async () => {
+        templates = [LAUNCH_HERO];
+        start();
+        await pointAtRowOfAnOpenForm(grid);
+        await vi.advanceTimersByTimeAsync(TEMPLATES_KEPT_MS + 1);
+
+        await press(ROW_ACTIONS.addAfter);
+
+        expect(pickerTabs().map((tab) => tab.textContent)).toEqual(["Blocks", "Presets"]);
+        expect(templatesAsked()).toHaveLength(2);
+        expect(button(ROW_ACTIONS.addAfter).hasAttribute("aria-busy")).toBe(false);
+      });
+
+      it("opening no later than the limit after the press, however late the admin answers", async () => {
+        start();
+        await optionsAlone();
+
+        await press(ROW_ACTIONS.addAfter);
+        await vi.advanceTimersByTimeAsync(TEMPLATES_WAIT_MS - 1);
+        expect(document.querySelector(`[${DATA_VE_BLOCK_PICKER_ATTR}]`)).toBeNull();
+
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(namesOfCards()).toEqual(["Hero", "Cards"]);
+      });
+
       it("adding the only block of a field once, however often the + is pressed while it waits", async () => {
         start();
         tellForms();

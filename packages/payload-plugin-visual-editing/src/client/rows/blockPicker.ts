@@ -386,6 +386,7 @@ export function createBlockPicker(doc: Document): BlockPicker {
     for (const tab of tabs.querySelectorAll("button")) {
       const isShown = tab.getAttribute(SOURCE_ID_ATTR) === open.shownSourceId;
       tab.setAttribute(SELECTED_TAB_ATTR, String(isShown));
+      tab.tabIndex = isShown ? 0 : -1;
     }
   };
 
@@ -467,6 +468,25 @@ export function createBlockPicker(doc: Document): BlockPicker {
     return true;
   };
 
+  const moveAmongTabs = (open: OpenPick, event: KeyboardEvent): boolean => {
+    const tabs = [...open.parts.tabs.querySelectorAll<HTMLButtonElement>("button")];
+    const position = tabs.indexOf(open.host.shadowRoot?.activeElement as HTMLButtonElement);
+    if (position === NOT_A_CARD) return false;
+    if (event.key === DOWN_KEY) {
+      event.preventDefault();
+      open.parts.grid.querySelector<HTMLButtonElement>("button")?.focus();
+      return true;
+    }
+    const alongTheTabs = STEPS_ALONG_THE_ROW[event.key];
+    if (alongTheTabs === undefined) return false;
+    const next = tabs.at((position + alongTheTabs) % tabs.length);
+    event.preventDefault();
+    open.shownSourceId = next?.getAttribute(SOURCE_ID_ATTR) ?? open.shownSourceId;
+    list(open);
+    next?.focus();
+    return true;
+  };
+
   const onKeyOfThePage = (open: OpenPick, event: KeyboardEvent) => {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -474,7 +494,7 @@ export function createBlockPicker(doc: Document): BlockPicker {
       close();
       return;
     }
-    if (moveAmongCards(open, event)) return;
+    if (moveAmongTabs(open, event) || moveAmongCards(open, event)) return;
     const wasOutside = takeFocusBack(open);
     if (event.key !== "Tab") return;
     if (wasOutside) event.preventDefault();

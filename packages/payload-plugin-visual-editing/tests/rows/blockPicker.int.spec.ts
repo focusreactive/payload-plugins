@@ -494,6 +494,54 @@ describe("the picker of a block for a new row", () => {
     });
   });
 
+  describe("on its tabs, with the keys", () => {
+    it("has one tab stop, the selected tab", () => {
+      picker.open([BLOCKS, GROUPED_PRESETS], onPick);
+
+      expect(tabs().map((tab) => tab.tabIndex)).toEqual([0, -1]);
+
+      tabs()[1]?.click();
+
+      expect(tabs().map((tab) => tab.tabIndex)).toEqual([-1, 0]);
+    });
+
+    it("goes to the next and the previous tab with the arrows, showing it, and round from the last to the first", () => {
+      picker.open([BLOCKS, GROUPED_PRESETS], onPick);
+      tabs()[0]?.focus();
+
+      expect(press("ArrowRight").defaultPrevented).toBe(true);
+      expect(shadow().activeElement).toBe(tabs()[1]);
+      expect(tabs().map((tab) => tab.getAttribute("aria-selected"))).toEqual(["false", "true"]);
+      expect(labels()).toHaveLength(5);
+
+      press("ArrowRight");
+      expect(shadow().activeElement).toBe(tabs()[0]);
+      expect(labels()).toEqual(["Hero", "Cards", "Call to action"]);
+
+      press("ArrowLeft");
+      expect(shadow().activeElement).toBe(tabs()[1]);
+      expect(tabs().map((tab) => tab.tabIndex)).toEqual([-1, 0]);
+    });
+
+    it("goes from a tab down to the first card of what it shows", () => {
+      picker.open([BLOCKS, GROUPED_PRESETS], onPick);
+      tabs()[0]?.focus();
+      press("ArrowRight");
+
+      expect(press("ArrowDown").defaultPrevented).toBe(true);
+
+      expect(shadow().activeElement).toBe(cards()[0]);
+      expect(cards()[0]?.querySelector("span")?.textContent).toBe("Launch hero");
+    });
+
+    it("leaves the arrows of the search to its text", () => {
+      picker.open([BLOCKS, GROUPED_PRESETS], onPick);
+
+      expect(press("ArrowRight").defaultPrevented).toBe(false);
+      expect(tabs().map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false"]);
+    });
+  });
+
   it("is one dialog at a time", () => {
     picker.open([BLOCKS], onPick);
     picker.open([PRESETS], onPick);
