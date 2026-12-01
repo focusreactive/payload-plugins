@@ -124,8 +124,9 @@ describe("the roots of the rows of a page", () => {
       expect(rootOf("layout", "hero")).toBe(hero);
     });
 
-    it("grows past the text of another document, such as a related post in the section", () => {
+    it("keeps to the texts of the row when the section also shows a text of another document", () => {
       const heading = element("h2", textOfRow("Posts", "layout.0.title", "layout.posts.title"));
+      const header = element("header", heading);
       const related = element(
         "article",
         markedText("A post", {
@@ -135,15 +136,66 @@ describe("the roots of the rows of a page", () => {
           path: "title",
         })
       );
-      const posts = element("section", element("header", heading), element("div", related));
-      const cta = element(
-        "section",
-        element("p", textOfRow("Buy", "layout.1.label", "layout.cta.label"))
+      const posts = element("section", header, element("div", related));
+      main.append(posts);
+      track();
+
+      expect(rootOf("layout", "posts")).toBe(header);
+    });
+
+    it("holds the text of another document that sits between the texts of the row", () => {
+      const related = element(
+        "article",
+        markedText("A post", {
+          collectionSlug: "posts",
+          docId: "3",
+          kind: "collection",
+          path: "title",
+        })
       );
-      main.append(posts, cta);
+      const posts = element(
+        "section",
+        element("h2", textOfRow("Posts", "layout.0.title", "layout.posts.title")),
+        related,
+        element("p", textOfRow("More", "layout.0.more", "layout.posts.more"))
+      );
+      main.append(posts);
       track();
 
       expect(rootOf("layout", "posts")).toBe(posts);
+    });
+
+    it("never grows over the header of another document and a section without a marker beside it", () => {
+      const header = element("header", markedText("Site", { ...HEADER, path: "title" }));
+      const hero = element("section", textOfRow("Hello", "layout.0.title", "layout.hero.title"));
+      const picture = element("section", element("img"));
+      main.append(element("div", header, element("div", hero, picture)));
+      track();
+
+      expect(rootOf("layout", "hero")).toBe(hero);
+    });
+
+    it("stops below an element that shows anything else, a text or a picture no field marks", () => {
+      const heading = element("h2", textOfRow("Hello", "layout.0.title", "layout.hero.title"));
+      const withText = element("div", heading);
+      main.append(element("section", withText, element("p", "Not from a field")));
+      const lead = element("p", textOfRow("Buy", "layout.1.label", "layout.cta.label"));
+      const withPicture = element("div", lead);
+      main.append(element("section", withPicture, element("figure", element("img"))));
+      track();
+
+      expect(rootOf("layout", "hero")).toBe(withText);
+      expect(rootOf("layout", "cta")).toBe(withPicture);
+    });
+
+    it("grows through wrappers that show nothing else, past empty elements, styles and scripts", () => {
+      const heading = element("h2", textOfRow("Hello", "layout.0.title", "layout.hero.title"));
+      const inner = element("div", heading, element("span"));
+      const hero = element("section", element("style", ".hero{}"), inner, element("script", "1"));
+      main.append(hero, element("section", "Another"));
+      track();
+
+      expect(rootOf("layout", "hero")).toBe(hero);
     });
 
     it("never takes the root the overlay runs on", () => {

@@ -54,6 +54,23 @@ const rowsOfMarker = (match: FieldMatch): RowOfAMarker[] => {
   });
 };
 
+const SHOWN_WITHOUT_TEXT = "img, picture, svg, video, audio, canvas, iframe, object, embed";
+
+const NEVER_SHOWN: ReadonlySet<string> = new Set(["SCRIPT", "STYLE", "TEMPLATE", "NOSCRIPT"]);
+
+const hasContent = (node: ChildNode): boolean => {
+  if (node instanceof Text) return node.data.trim() !== "";
+  if (!(node instanceof Element) || NEVER_SHOWN.has(node.tagName)) return false;
+  return (
+    (node.textContent ?? "").trim() !== "" ||
+    node.matches(SHOWN_WITHOUT_TEXT) ||
+    node.querySelector(SHOWN_WITHOUT_TEXT) !== null
+  );
+};
+
+const holdsContentBeside = (parent: Element, child: Element): boolean =>
+  [...parent.childNodes].some((node) => node !== child && hasContent(node));
+
 const elementHolding = (nodes: readonly Text[]): HTMLElement | null => {
   let holder = nodes[0]?.parentElement ?? null;
   while (holder && !nodes.every((node) => holder?.contains(node))) holder = holder.parentElement;
@@ -160,6 +177,10 @@ export function createRowTargets(main: HTMLElement, tracker: FieldTracker): RowT
       );
     };
 
+    const addsMarkedContent = (parent: Element, holder: Element): boolean =>
+      texts.some(({ textNode }) => parent.contains(textNode) && !holder.contains(textNode)) ||
+      marked.some(({ root }) => parent.contains(root) && !holder.contains(root));
+
     const rootAroundMarkers = ({ row, textNodes }: RowWithMarkers): HTMLElement | null => {
       const holder = elementHolding(textNodes);
       if (!holder || holder === main || !main.contains(holder)) return null;
@@ -170,7 +191,7 @@ export function createRowTargets(main: HTMLElement, tracker: FieldTracker): RowT
         parent && parent !== main && !parent.hasAttribute(DATA_VE_ROW_ATTR);
         parent = parent.parentElement
       ) {
-        if (holdsAnotherRow(parent, row)) break;
+        if (addsMarkedContent(parent, holder) || holdsContentBeside(parent, root)) break;
         root = parent;
       }
       return root;
