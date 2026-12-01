@@ -9,12 +9,11 @@ import { generateSeoFields } from "@/lib/utils/seoFields";
 const SECTIONS_OF_A_NEW_PAGE = ["content", "testimonialsList", "faq"];
 
 const sectionsOfANewPage: FieldHook = ({ operation, value }) => {
-  const holdsSections = Array.isArray(value) && value.length > 0;
-  if (operation !== "create" || holdsSections) return value;
+  if (operation !== "create" || value !== undefined) return value;
   return SECTIONS_OF_A_NEW_PAGE.map((blockType) => ({ blockType }));
 };
 
-export function createBasePageFields({ withBlocksDefaultValue = false } = {}): Field[] {
+export function createBasePageFields({ startsWithSections = false } = {}): Field[] {
   return [
     {
       tabs: [
@@ -53,7 +52,7 @@ export function createBasePageFields({ withBlocksDefaultValue = false } = {}): F
               name: "hero",
               required: true,
               type: "blocks",
-              ...(withBlocksDefaultValue && {
+              ...(startsWithSections && {
                 defaultValue: () => [{ blockType: "hero" }],
               }),
             },
@@ -65,7 +64,7 @@ export function createBasePageFields({ withBlocksDefaultValue = false } = {}): F
               name: "blocks",
               required: true,
               type: "blocks",
-              ...(withBlocksDefaultValue && {
+              ...(startsWithSections && {
                 hooks: { beforeValidate: [sectionsOfANewPage] },
               }),
             },
