@@ -93,6 +93,14 @@ presetsPlugin({
 });
 ```
 
+## Visual editing
+
+With [`@focus-reactive/payload-plugin-visual-editing`](https://www.npmjs.com/package/@focus-reactive/payload-plugin-visual-editing) installed and its `inlineEditing` on, the picker that adds a block on the preview page gets a **Presets** tab with the presets of the blocks the field takes. Nothing has to be configured, and the order of the two plugins does not matter.
+
+`presetsPlugin()` registers a function at `config.custom.visualEditing.blockTemplates`, the key that plugin reads. It finds the presets with the access of the signed-in editor (`overrideAccess: false`) in the locale of the page, and gives each one as a template: the preset's name, its block type, the URL and `alt` of its preview image, and the values of its block without `id` and `blockName` at any depth. A block inside the block keeps its `blockType`, which says what that row is. A function another plugin or the project already registered under that key is kept. Without visual editing the key is never read.
+
+---
+
 ## API Reference
 
 ### `presetsPlugin(config?)`

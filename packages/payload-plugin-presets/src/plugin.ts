@@ -10,6 +10,7 @@ import type {
 } from "payload";
 
 import packageJson from "../package.json";
+import { createPresetBlockTemplates, withBlockTemplates } from "./blockTemplates.js";
 
 /** Default npm package name */
 const DEFAULT_PACKAGE_NAME = packageJson.name;
@@ -523,6 +524,10 @@ export const presetsPlugin =
 
     return {
       ...incomingConfig,
+      custom: withBlockTemplates(
+        incomingConfig.custom,
+        createPresetBlockTemplates({ excludeKeys: clientConfig.excludeKeys, slug })
+      ),
       admin: {
         ...incomingConfig.admin,
         custom: {
