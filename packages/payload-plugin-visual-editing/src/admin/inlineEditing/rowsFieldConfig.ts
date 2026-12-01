@@ -5,6 +5,7 @@ import type { PlainObject } from "../../shared/plainObject.js";
 import type { VeRowsKind } from "../../shared/protocol.js";
 
 import { FIELD_PATH_SEPARATOR, isRowIndex, pathOf } from "../../shared/fieldKey.js";
+import { holdsALocalizedField } from "../../shared/localizedFields.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import {
   declaredBlocksOf,
@@ -23,12 +24,14 @@ export type RowsFieldConfig = {
   blocks: readonly PlainObject[];
   fieldsOfAnArrayRow: readonly unknown[];
   schemaPath: string;
+  holdsValuesOfOtherLocales: boolean;
 };
 
 type Walked = {
   fields: readonly unknown[];
   rowsField: PlainObject | null;
   readOnly: boolean;
+  isOfOneLocale: boolean;
   schemaPath: string;
 };
 
@@ -66,6 +69,7 @@ export function rowsFieldConfigAt(
   const segments = formPath.split(FIELD_PATH_SEPARATOR);
   let walked: Walked | null = {
     fields: entity.fields,
+    isOfOneLocale: false,
     readOnly: false,
     rowsField: null,
     schemaPath: entity.slug,
@@ -73,13 +77,14 @@ export function rowsFieldConfigAt(
 
   for (const [position, segment] of segments.entries()) {
     if (!walked) return null;
-    const { fields, readOnly, rowsField, schemaPath }: Walked = walked;
+    const { fields, isOfOneLocale, readOnly, rowsField, schemaPath }: Walked = walked;
     if (rowsField) {
       const rows = formState[pathOf(segments.slice(0, position))]?.rows;
       const blockType = isRowIndex(segment) ? rows?.[Number(segment)]?.blockType : undefined;
       const rowFields = fieldsOfRow(rowsField, blockType, referencedBlocks);
       walked = rowFields && {
         fields: rowFields,
+        isOfOneLocale,
         readOnly,
         rowsField: null,
         schemaPath: blockType === undefined ? schemaPath : pathOf([schemaPath, blockType]),
@@ -97,6 +102,7 @@ export function rowsFieldConfigAt(
       found && field && (holdsFields || isRowsField)
         ? {
             fields: holdsFields ? listOf(field.fields) : [],
+            isOfOneLocale: isOfOneLocale || field.localized === true,
             readOnly: readOnly || isReadOnly(field),
             rowsField: isRowsField ? field : null,
             schemaPath: found.schemaPath,
@@ -109,6 +115,8 @@ export function rowsFieldConfigAt(
   return {
     blocks: declaredBlocksOf(rowsField, referencedBlocks),
     fieldsOfAnArrayRow: rowsField.type === "array" ? listOf(rowsField.fields) : [],
+    holdsValuesOfOtherLocales:
+      !walked.isOfOneLocale && holdsALocalizedField([rowsField], referencedBlocks),
     isSortable: isSortable(rowsField),
     kind: rowsField.type === "blocks" ? "blocks" : "array",
     maxRows: limitOf(rowsField.maxRows),

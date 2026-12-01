@@ -184,6 +184,7 @@ describe("a row added from a template, with the state Payload builds for its blo
         fields: payload.collections[LANDINGS]?.config.fields as unknown as SchemaField[],
         slug: LANDINGS,
       },
+      hasSeveralLocales: false,
       isDisabled: false,
       isSaving: () => false,
       languages: ["en"],

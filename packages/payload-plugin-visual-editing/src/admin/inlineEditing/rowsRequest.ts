@@ -39,7 +39,7 @@ const operateInTurn = async (
   try {
     const answer = await answerOfOperation(request, form, turn);
     tellAnswer(answer);
-    if (answer.ok) await hasFormRendered(readFormState, before);
+    if (answer.ok) await hasFormRendered(readFormState, before, form.turns().untilRendered);
   } catch {
     tellAnswer(NO_ROW_ANSWER);
   }

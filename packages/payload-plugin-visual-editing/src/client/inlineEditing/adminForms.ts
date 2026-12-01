@@ -21,6 +21,7 @@ export interface AdminForms {
   routeOf(document: VeDocument): AdminFormRoute;
   isKnown(): boolean;
   onLost(listener: () => void): () => void;
+  onFoundAgain(listener: () => void): () => void;
   takesEdits(): VeLiveDocument | null;
   supports(capability: VeAdminCapability): boolean;
   onTold(listener: () => void): () => void;
@@ -66,7 +67,7 @@ const signatureOf = ({ open, supports, takesEdits }: ToldForms): string =>
 
 export const OPENER_ASKED_EVERY_MS = 3000;
 
-export const ASKS_LEFT_UNANSWERED = 2;
+export const ASKS_LEFT_UNANSWERED = 5;
 
 export function createAdminForms(win: Window, adminOrigin: () => string): AdminForms {
   const listeners = new Set<() => void>();
@@ -74,13 +75,18 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
   let unanswered = 0;
   let isLost = false;
 
+  const foundListeners = new Set<() => void>();
+
   const stopHearing = hearTheAdmin(win, adminOrigin, (message) => {
     const forms = readToldForms(message);
     if (!forms) return;
     const isNews = !told || signatureOf(told) !== signatureOf(forms);
     told = forms;
     unanswered = 0;
-    isLost = false;
+    if (isLost) {
+      isLost = false;
+      for (const listener of foundListeners) listener();
+    }
     if (isNews) for (const listener of listeners) listener();
   });
 
@@ -107,6 +113,13 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
       clearInterval(askingAgain);
       listeners.clear();
       lostListeners.clear();
+      foundListeners.clear();
+    },
+    onFoundAgain(listener) {
+      foundListeners.add(listener);
+      return () => {
+        foundListeners.delete(listener);
+      };
     },
     onLost(listener) {
       lostListeners.add(listener);

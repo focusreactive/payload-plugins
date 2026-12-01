@@ -41,7 +41,7 @@ import {
 } from "./newRowState.js";
 import { rowsFieldConfigAt } from "./rowsFieldConfig.js";
 import { showOrHide, visibilityOfRows } from "./rowVisibility.js";
-import type { Deadline } from "./settlingRows.js";
+import type { Deadline, UntilRendered } from "./settlingRows.js";
 
 import {
   deadlineIn,
@@ -74,8 +74,10 @@ export type RowsForm = {
   isDisabled: boolean;
   isSaving(): boolean;
   visibilityField: string | null;
+  untilRendered?: UntilRendered;
   permissions: SanitizedDocumentPermissions | undefined;
   readFormState(): FormState;
+  hasSeveralLocales: boolean;
   actions: RowActions;
   removedRows: RemovedRows;
   languages: readonly string[];
@@ -298,7 +300,7 @@ const formOf = ({ document }: RowsForm): string =>
 
 const removedRowOf = (
   form: RowsForm,
-  { formPath, rows }: HeldRows,
+  { config, formPath, rows }: HeldRows,
   rowIndex: number
 ): RemovedRow => {
   const formState = form.readFormState();
@@ -308,6 +310,7 @@ const removedRowOf = (
   return {
     beside: String(before?.id ?? after?.id ?? "") || null,
     formOf: formOf(form),
+    holdsValuesOfOtherLocales: form.hasSeveralLocales && config.holdsValuesOfOtherLocales,
     parentRowIds: parentRowIdsOf(formPath, formState),
     rowId: String(id),
     shape: shapeOfRowsPath(formPath),
@@ -515,7 +518,11 @@ const restore = (form: RowsForm, token: string): VeRowOperationAnswer => {
     subFieldState: removed.state,
     ...(removed.blockType !== undefined && { blockType: removed.blockType }),
   });
-  return { newRowId: removed.rowId, ok: true };
+  return {
+    newRowId: removed.rowId,
+    ok: true,
+    ...(removed.holdsValuesOfOtherLocales && { inOneLocaleOnly: true }),
+  };
 };
 
 export async function operateOnRows(

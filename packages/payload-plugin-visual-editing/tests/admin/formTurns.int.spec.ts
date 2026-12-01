@@ -12,6 +12,7 @@ import { createRemovedRows } from "../../src/admin/inlineEditing/removedRows";
 import { answerRowsRequest } from "../../src/admin/inlineEditing/rowsRequest";
 import {
   formTurnsOf,
+  hasFormRendered,
   ROW_OPERATION_TIME_LIMIT_MS,
   ROWS_SETTLE_CHECK_MS,
   writesInTurnOf,
@@ -59,6 +60,7 @@ describe("what the page asks of one form of the admin, taken in turn", () => {
     actions: payloadForm.actions,
     document: { ...PAGE, locale: "en" },
     entity: { fields: FIELDS, slug: "pages" },
+    hasSeveralLocales: false,
     get isDisabled() {
       return isDisabled;
     },
@@ -119,6 +121,24 @@ describe("what the page asks of one form of the admin, taken in turn", () => {
       ["r-1", true],
       ["r-2", true],
     ]);
+  });
+
+  it("goes on the moment the form tells of a render, without waiting for a timer the browser slows down in a tab it does not draw", async () => {
+    const turns = formTurnsOf(key);
+    const before = payloadForm.read();
+    let hasGoneOn = false;
+    void turns.inTurn(async () => {
+      await hasFormRendered(payloadForm.read, before, turns.untilRendered);
+      hasGoneOn = true;
+    });
+    await Promise.resolve();
+
+    payloadForm.actions.remove({ path: "layout", rowIndex: 0 });
+    turns.rendered();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(hasGoneOn).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("runs the second operation only once the form shows what the first one did", async () => {

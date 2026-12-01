@@ -105,6 +105,7 @@ export const readRowOperationAnswer = (data: unknown): VeRowOperationAnswer => {
     ...(typeof data.newRowId === "string" && { newRowId: data.newRowId }),
     ...(typeof data.restoreToken === "string" && { restoreToken: data.restoreToken }),
     ...(data.cannotBeUndone === true && { cannotBeUndone: true as const }),
+    ...(data.inOneLocaleOnly === true && { inOneLocaleOnly: true }),
   };
 };
 

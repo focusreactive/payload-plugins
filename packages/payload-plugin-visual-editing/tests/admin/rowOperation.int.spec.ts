@@ -79,7 +79,7 @@ const FIELDS = [
   },
   {
     fields: [
-      { fields: [TEXT], name: "tags", type: "array" },
+      { fields: [{ ...TEXT, localized: true }], name: "tags", type: "array" },
       { admin: { isSortable: false }, fields: [TEXT], name: "pinned", type: "array" },
     ],
     name: "meta",
@@ -229,7 +229,8 @@ describe("the config of a field of rows in the open form", () => {
   it("is found through a group", () => {
     expect(configAt("meta.tags")).toEqual({
       blocks: [],
-      fieldsOfAnArrayRow: [TEXT],
+      fieldsOfAnArrayRow: [{ ...TEXT, localized: true }],
+      holdsValuesOfOtherLocales: true,
       isSortable: true,
       kind: "array",
       maxRows: null,
@@ -243,6 +244,7 @@ describe("the config of a field of rows in the open form", () => {
     expect(configAt("layout.1.items")).toEqual({
       blocks: [],
       fieldsOfAnArrayRow: [TEXT],
+      holdsValuesOfOtherLocales: false,
       isSortable: true,
       kind: "array",
       maxRows: null,
@@ -250,6 +252,11 @@ describe("the config of a field of rows in the open form", () => {
       readOnly: false,
       schemaPath: "pages._index-1-0.layout.grid._index-1.items",
     });
+  });
+
+  it("says whether its rows hold values of other languages: a localized field inside rows that are the same in every language", () => {
+    expect(configAt("meta.tags")).toMatchObject({ holdsValuesOfOtherLocales: true });
+    expect(configAt("layout")).toMatchObject({ holdsValuesOfOtherLocales: false });
   });
 
   it("says a field the config keeps in its order cannot be sorted", () => {
@@ -276,6 +283,7 @@ describe("row operations in the open form", () => {
     actions: payloadForm.actions,
     document: PAGE,
     entity: { fields: FIELDS, slug: "pages" },
+    hasSeveralLocales: false,
     isDisabled: false,
     isSaving: () => false,
     languages: ["en"],
@@ -1003,6 +1011,30 @@ describe("row operations in the open form", () => {
       expect(payloadForm.rowIdsOf("layout.1.items")).toEqual(["one", "two"]);
       expect(payloadForm.valueAt("layout.1.items.1.label")).toBe("Two");
       expect(payloadForm.valueAt("layout.2.label")).toBe("Said");
+    });
+
+    it("says that the row is back in one language only when it holds values of other languages, which the form never had", async () => {
+      form = formOf({ hasSeveralLocales: true });
+      const tags = { path: "meta.tags" };
+      payloadForm.actions.add({
+        path: "meta.tags",
+        rowIndex: 1,
+        schemaPath: "pages.meta.tags",
+        subFieldState: { id: text("second") },
+      });
+      const { restoreToken } = await operate({ rowId: "tag", type: "remove" }, tags);
+
+      expect(await restore(restoreToken as string, tags)).toEqual({
+        inOneLocaleOnly: true,
+        newRowId: "tag",
+        ok: true,
+      });
+    });
+
+    it("says nothing of other languages in a project with one, and for rows without values of their own per language", async () => {
+      form = formOf({ hasSeveralLocales: true });
+
+      expect(await restore(await removeRow("grid"))).toEqual({ newRowId: "grid", ok: true });
     });
 
     it("puts a first row back before the row that followed it", async () => {

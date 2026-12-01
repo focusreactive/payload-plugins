@@ -184,6 +184,21 @@ describe("a preview in a window of its own, whose admin may be reloaded under it
     expect(lost).toHaveBeenCalledTimes(1);
   });
 
+  it("says that the admin is found again when it answers after it was lost, and not at any other answer", () => {
+    const found = vi.fn();
+    forms.onFoundAgain(found);
+    answer();
+    vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS);
+    answer();
+    expect(found).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS * (ASKS_LEFT_UNANSWERED + 2));
+    answer();
+
+    expect(lost).toHaveBeenCalledTimes(1);
+    expect(found).toHaveBeenCalledTimes(1);
+  });
+
   it("says nothing of an admin that never told of its forms, nor of one whose window was closed", () => {
     vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS * 5);
     expect(lost).not.toHaveBeenCalled();

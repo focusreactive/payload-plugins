@@ -22,30 +22,35 @@ const waitFor = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
+export type UntilRendered = (withinMs: number) => Promise<void>;
+
 export type SettlingForm = {
   readFormState(): FormState;
   isSaving(): boolean;
+  untilRendered?: UntilRendered;
 };
 
 export const isSettling = ({ isSaving, readFormState }: SettlingForm): boolean =>
   isSaving() || holdsALoadingRow(readFormState());
 
 export const haveRowsSettled = async (form: SettlingForm, deadline: Deadline): Promise<boolean> => {
+  const { untilRendered = waitFor } = form;
   while (isSettling(form)) {
     if (isPast(deadline)) return false;
-    await waitFor(ROWS_SETTLE_CHECK_MS);
+    await untilRendered(ROWS_SETTLE_CHECK_MS);
   }
   return !isPast(deadline);
 };
 
 export const hasFormRendered = async (
   readFormState: () => FormState,
-  before: FormState
+  before: FormState,
+  untilRendered: UntilRendered = () => waitFor(ROWS_SETTLE_CHECK_MS)
 ): Promise<boolean> => {
   const deadline = deadlineIn(FORM_RENDER_TIME_LIMIT_MS);
   while (readFormState() === before) {
     if (isPast(deadline)) return false;
-    await waitFor(ROWS_SETTLE_CHECK_MS);
+    await untilRendered(ROWS_SETTLE_CHECK_MS);
   }
   return true;
 };
@@ -73,6 +78,8 @@ export const withinDeadline = async <Result>(
 export type FormTurns = {
   isIdle(): boolean;
   inTurn<Result>(run: () => Promise<Result>): Promise<Result>;
+  rendered(): void;
+  untilRendered: UntilRendered;
 };
 
 const turnsOfForms = new WeakMap<object, FormTurns>();
@@ -88,8 +95,23 @@ const endOf = (): { ended: Promise<void>; end(): void } => {
 const createFormTurns = (): FormTurns => {
   let last: Promise<void> = Promise.resolve();
   let waiting = 0;
+  let toldOfTheNextRender: (() => void)[] = [];
 
   return {
+    rendered() {
+      const told = toldOfTheNextRender;
+      toldOfTheNextRender = [];
+      for (const tell of told) tell();
+    },
+    untilRendered(withinMs) {
+      const waited = endOf();
+      const giveUp = setTimeout(waited.end, withinMs);
+      toldOfTheNextRender.push(() => {
+        clearTimeout(giveUp);
+        waited.end();
+      });
+      return waited.ended;
+    },
     async inTurn(run) {
       const earlier = last;
       const { end, ended } = endOf();
@@ -122,17 +144,19 @@ export const writesInTurnOf =
   (write, refuse) => {
     const writeAndWait = async () => {
       const before = readFormState();
-      if (write()) await hasFormRendered(readFormState, before);
+      if (write()) await hasFormRendered(readFormState, before, turns.untilRendered);
     };
     if (turns.isIdle() && !holdsALoadingRow(readFormState())) {
       const before = readFormState();
       const isYetToRender = write() && readFormState() === before;
-      if (isYetToRender) void turns.inTurn(() => hasFormRendered(readFormState, before));
+      if (isYetToRender) {
+        void turns.inTurn(() => hasFormRendered(readFormState, before, turns.untilRendered));
+      }
       return;
     }
     void turns.inTurn(async () => {
       const loaded = await haveRowsSettled(
-        { isSaving: () => false, readFormState },
+        { isSaving: () => false, readFormState, untilRendered: turns.untilRendered },
         deadlineIn(ROW_OPERATION_TIME_LIMIT_MS)
       );
       if (loaded) await writeAndWait();
