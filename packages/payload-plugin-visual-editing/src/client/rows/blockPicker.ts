@@ -1,3 +1,4 @@
+import { focusedElementOf } from "../focusedElement.js";
 import { DATA_VE_LAYER_ATTR } from "../overlay/constants.js";
 
 export type PickerItem = {
@@ -264,25 +265,30 @@ export function createBlockPicker(doc: Document): BlockPicker {
     if (focusedBefore instanceof HTMLElement) focusedBefore.focus();
   };
 
+  const plainCardOf = ({ label }: PickerItem): HTMLElement => {
+    const plain = doc.createElement("div");
+    plain.className = "plain";
+    plain.setAttribute("aria-hidden", "true");
+    plain.textContent = initialOf(label);
+    return plain;
+  };
+
+  const pictureOf = (item: PickerItem, imageURL: string): HTMLImageElement => {
+    const image = doc.createElement("img");
+    image.addEventListener("error", () => image.replaceWith(plainCardOf(item)), { once: true });
+    image.src = imageURL;
+    image.alt = item.imageAltText ?? "";
+    image.loading = "lazy";
+    return image;
+  };
+
   const cardOf = (item: PickerItem): HTMLButtonElement => {
     const card = doc.createElement("button");
     card.type = "button";
     card.setAttribute(ITEM_ID_ATTR, item.id);
     const name = doc.createElement("span");
     name.textContent = item.label;
-    if (item.imageURL) {
-      const image = doc.createElement("img");
-      image.src = item.imageURL;
-      image.alt = item.imageAltText ?? "";
-      image.loading = "lazy";
-      card.append(image, name);
-    } else {
-      const plain = doc.createElement("div");
-      plain.className = "plain";
-      plain.setAttribute("aria-hidden", "true");
-      plain.textContent = initialOf(item.label);
-      card.append(plain, name);
-    }
+    card.append(item.imageURL ? pictureOf(item, item.imageURL) : plainCardOf(item), name);
     return card;
   };
 
@@ -371,7 +377,7 @@ export function createBlockPicker(doc: Document): BlockPicker {
     const shadow = host.attachShadow({ mode: "open" });
     shadow.innerHTML = TEMPLATE;
     const open: OpenPick = {
-      focusedBefore: doc.activeElement,
+      focusedBefore: focusedElementOf(doc),
       host,
       onPick,
       parts: partsOf(shadow),

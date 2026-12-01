@@ -243,6 +243,19 @@ describe("the media picker of a page of its own", () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it("gives the focus back to a control inside a shadow root, such as a button of an overlay", async () => {
+    const shadowHost = document.createElement("div");
+    const opener = document.createElement("button");
+    shadowHost.attachShadow({ mode: "open" }).append(opener);
+    document.body.append(shadowHost);
+    opener.focus();
+    await open();
+
+    press("Escape");
+
+    expect(shadowHost.shadowRoot?.activeElement).toBe(opener);
+  });
+
   it("keeps the focus inside the dialog on Tab", async () => {
     await open();
     const first = part<HTMLInputElement>('input[type="search"]');

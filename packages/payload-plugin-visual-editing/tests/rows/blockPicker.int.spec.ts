@@ -160,6 +160,29 @@ describe("the picker of a block for a new row", () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it("hands the focus back to a control inside a shadow root, such as the button that opened it", () => {
+    const shadowHost = document.createElement("div");
+    const plus = document.createElement("button");
+    shadowHost.attachShadow({ mode: "open" }).append(plus);
+    document.body.append(shadowHost);
+    plus.focus();
+    picker.open([BLOCKS], onPick);
+
+    press("Escape");
+
+    expect(shadowHost.shadowRoot?.activeElement).toBe(plus);
+  });
+
+  it("shows a block as a plain card when its picture cannot be loaded", () => {
+    picker.open([BLOCKS], onPick);
+
+    cards()[0]?.querySelector("img")?.dispatchEvent(new Event("error"));
+
+    expect(cards()[0]?.querySelector("img")).toBeNull();
+    expect(cards()[0]?.querySelector(".plain")?.textContent).toBe("H");
+    expect(labels()[0]).toBe("Hero");
+  });
+
   it("picks nothing on Cancel, on a click beside the dialog or on Escape", () => {
     picker.open([BLOCKS], onPick);
     shadow().querySelector<HTMLButtonElement>('[data-action="cancel"]')?.click();
