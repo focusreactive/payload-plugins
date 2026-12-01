@@ -18,7 +18,8 @@ import type { AdminFormRoute, AdminForms } from "./adminForms.js";
 
 import { directEndpointCaller } from "../../shared/endpointCaller.js";
 import { payloadMediaApi } from "../../shared/mediaApi.js";
-import { editedFieldAddressOf } from "../../shared/veDocument.js";
+import { VE_DOCUMENT_WRITTEN_TYPE } from "../../shared/protocol.js";
+import { editedFieldAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 
 import { findAdminWindow, isFramedByAdmin } from "../adminWindow.js";
 import { endpointRowExecutor } from "../rows/endpointRowExecutor.js";
@@ -73,6 +74,7 @@ export type EditRoutesDeps = {
   endpoints: Endpoints;
   adminForms?: AdminForms | null;
   editsOtherDocuments?(): boolean;
+  onEdited?(): void;
 };
 
 export type IsFinished = (field: VeEditedField) => boolean;
@@ -106,17 +108,25 @@ export function createEditRoutes({
   adminForms = null,
   editsOtherDocuments = () => true,
   endpoints,
+  onEdited = () => undefined,
   holdsAnyForm,
   win,
 }: EditRoutesDeps): EditRoutes {
   const pinnedRoutes = new Map<string, PinnedRoute>();
-  const rowsOfThePage = endpointRowExecutor(endpoints.ofThePage);
+  const rowsOfThePage = endpointRowExecutor(endpoints.ofThePage, () => onEdited());
   const rowsOfAdmins = new WeakMap<Window, RowExecutor>();
 
   const rowsThroughTheAdmin = (adminWindow: Window): RowExecutor => {
     const known = rowsOfAdmins.get(adminWindow);
     if (known) return known;
-    const executor = endpointRowExecutor(endpoints.adminAt(adminWindow).endpoint);
+    const admin = endpoints.adminAt(adminWindow);
+    const executor = endpointRowExecutor(admin.endpoint, ({ locale, ...field }) =>
+      admin.tell({
+        ...veDocumentOf(field),
+        ...(locale !== undefined && { locale }),
+        type: VE_DOCUMENT_WRITTEN_TYPE,
+      })
+    );
     rowsOfAdmins.set(adminWindow, executor);
     return executor;
   };

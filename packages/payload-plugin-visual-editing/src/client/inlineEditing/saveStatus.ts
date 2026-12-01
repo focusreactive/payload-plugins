@@ -11,6 +11,7 @@ export type StatusNotice = {
   hasFailed?: boolean;
   asksToReload?: boolean;
   staysUntilDismissed?: boolean;
+  document?: SavedDocument | null;
   action?: { label: string; run(): void };
 };
 
@@ -409,6 +410,7 @@ export function createSaveStatus(
     notify({
       action,
       asksToReload: isReloadAsked = false,
+      document = null,
       hasFailed = false,
       label,
       staysUntilDismissed = false,
@@ -419,9 +421,9 @@ export function createSaveStatus(
       keepsItsPlace = true;
       display({
         button: isReloadAsked ? retryOrReload(true) : action ? takenOnce(action) : null,
-        document: null,
+        document,
         isDismissable: isReloadAsked || staysUntilDismissed,
-        label,
+        label: document ? `${SAVED_DOCUMENT_LABEL} ${document.name}` : label,
         shownMs: isReloadAsked || staysUntilDismissed ? null : NOTICE_SHOWN_MS,
         status: hasFailed ? FAILED_STATUS : NOTICE_STATUS,
       });

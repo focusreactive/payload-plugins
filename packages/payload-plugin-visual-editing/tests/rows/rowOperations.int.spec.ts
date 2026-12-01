@@ -451,6 +451,71 @@ describe("row operations of the page", () => {
     await vi.waitFor(() => expect(asked).toEqual(["move", "remove", "move"]));
   });
 
+  describe("that save a draft of a document through the endpoint", () => {
+    const HEADER = { collectionSlug: "header", docId: "3", kind: "collection" } as const;
+    const LINKS = { ...HEADER, path: "links" };
+    const SAVED = { href: "/admin/collections/header/3", name: "Header", open: () => undefined };
+    let ofDocuments: RowOperations;
+
+    beforeEach(() => {
+      executor = { ...(executor as RowExecutor), savesADraft: true };
+      ofDocuments = createRowOperations({
+        executorOf: () => executor,
+        getLocale: () => "en",
+        notify: (notice) => notices.push(notice),
+        savedDocumentOf: (document) => (document.collectionSlug === "header" ? SAVED : null),
+      });
+    });
+
+    it("say which document the draft is of, with the way to open it, and still offer Undo", async () => {
+      answers = [{ ok: true, restoreToken: "t-1" }];
+
+      await ofDocuments.run(LINKS, { rowId: "a", type: "remove" });
+
+      expect(lastNotice()).toMatchObject({ action: { label: "Undo" }, document: SAVED });
+    });
+
+    it("say only what was done for the document of the page itself", async () => {
+      await ofDocuments.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+
+      expect(lastNotice()).not.toHaveProperty("document");
+      expect(lastNotice().label).toBe("Moved");
+    });
+
+    it("say that a removal cannot be undone when the endpoint could not carry the row, and offer no Undo", async () => {
+      answers = [{ cannotBeUndone: true, ok: true }];
+
+      await ofDocuments.run(LINKS, { rowId: "a", type: "remove" });
+
+      expect(lastNotice().label).toBe("Removed, too large to undo");
+      expect(lastNotice()).not.toHaveProperty("action");
+    });
+  });
+
+  it("run the operations of one document in turn and those of another document meanwhile", async () => {
+    const asked: string[] = [];
+    executor = {
+      operate: (field) => {
+        asked.push(field.collectionSlug);
+        return new Promise<VeRowOperationAnswer>(() => undefined);
+      },
+      optionsOf: () => Promise.resolve(null),
+      templatesOf: () => Promise.resolve([]),
+    };
+    const ofTheHeader = {
+      collectionSlug: "header",
+      docId: "3",
+      kind: "collection",
+      path: "links",
+    } as const;
+
+    void operations.run(ofTheHeader, { rowId: "a", type: "remove" });
+    void operations.run(ofTheHeader, { rowId: "b", type: "remove" });
+    void operations.run(LAYOUT, { rowId: "a", type: "remove" });
+
+    await vi.waitFor(() => expect(asked).toEqual(["header", "pages"]));
+  });
+
   it("fail without a word to the owner when nothing executes for the document", async () => {
     executor = null;
 

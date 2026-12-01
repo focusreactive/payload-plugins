@@ -117,6 +117,7 @@ export function createInlineEditing(
   const routes = createEditRoutes({
     adminForms,
     editsOtherDocuments: () => getCtx().otherDocuments !== "admin",
+    onEdited: () => getCtx().onEdited?.(),
     endpoints: endpointsOf(channel, () => getCtx().payloadApi, window),
     holdsAnyForm: () => openForms?.holdsAnyForm() ?? false,
     win: window,
@@ -205,6 +206,7 @@ export function createInlineEditing(
     },
     getLocale: () => getCtx().locale,
     notify: (notice) => saveStatus?.notify(notice),
+    savedDocumentOf: (rowsDocument) => savedDocumentOf?.(rowsDocument) ?? null,
   });
 
   const textFieldEditedHereOf = (match: FieldMatch | undefined): VeEditedField | null => {

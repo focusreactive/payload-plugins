@@ -38,7 +38,10 @@ const rowIdsIn = (answer: unknown): string[] | null => {
   return Array.isArray(rowIds) && rowIds.every((id) => typeof id === "string") ? rowIds : null;
 };
 
-export function endpointRowExecutor(caller: EndpointCaller): RowExecutor {
+export function endpointRowExecutor(
+  caller: EndpointCaller,
+  afterAWrite: (field: VeRowsField) => void = () => undefined
+): RowExecutor {
   const knownRows = new Map<string, string[]>();
 
   const remember = (field: VeRowsField, rowIds: string[] | null) => {
@@ -56,8 +59,10 @@ export function endpointRowExecutor(caller: EndpointCaller): RowExecutor {
       });
       const isDone = ok && isPlainObject(answer) && answer.ok === true;
       remember(field, isDone ? rowIdsIn(answer) : null);
+      if (isDone) afterAWrite(field);
       return isDone ? readRowOperationAnswer(answer) : refusalIn(answer);
     },
+    savesADraft: true,
     async optionsOf(field) {
       const { answer, ok } = await caller.post(VE_ROW_OPTIONS_PATH, field);
       const options = ok && isPlainObject(answer) ? readRowOptions(answer.options) : null;

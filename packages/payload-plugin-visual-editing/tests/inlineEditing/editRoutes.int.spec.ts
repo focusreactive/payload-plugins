@@ -6,7 +6,11 @@ import type { VeDocument, VeEditedField, VeRowOptions } from "../../src/shared/p
 import type { EndpointsInMemory } from "../support/endpoints";
 
 import { createEditRoutes } from "../../src/client/inlineEditing/editRoutes";
-import { VE_ROW_OPERATION_PATH, VE_ROW_OPTIONS_PATH } from "../../src/shared/protocol";
+import {
+  VE_DOCUMENT_WRITTEN_TYPE,
+  VE_ROW_OPERATION_PATH,
+  VE_ROW_OPTIONS_PATH,
+} from "../../src/shared/protocol";
 
 import { endpointsInMemory } from "../support/endpoints";
 
@@ -433,6 +437,31 @@ describe("the routes of the edits of a page", () => {
       });
     });
 
+    it("tells the admin that the document was written after a write through it, so its preview is rendered again", async () => {
+      const admin = adminWindow();
+      const endpoints = endpointsInMemory();
+      endpoints.replyOnce(() => Promise.resolve({ answer: { ok: true, rowIds: [] }, ok: true }));
+      endpoints.replyOnce(() =>
+        Promise.resolve({ answer: { ok: false, reason: "changed" }, ok: false })
+      );
+      const executor = routesNextTo(
+        admin,
+        toldForms(headerThrough("endpoint"), true),
+        endpoints
+      ).rowExecutorOf(HEADER);
+
+      await executor?.operate(LINKS, { rowId: "a", type: "remove" });
+      await executor?.operate(LINKS, { rowId: "b", type: "remove" });
+
+      expect(endpoints.told).toEqual([
+        {
+          message: { ...HEADER, locale: "en", type: VE_DOCUMENT_WRITTEN_TYPE },
+          through: "admin 1",
+        },
+      ]);
+      expect(executor?.savesADraft).toBe(true);
+    });
+
     it("is nothing for a document a drawer of the admin holds or whose route is not known", () => {
       const admin = adminWindow();
       const routeOfHeader = (route: AdminFormRoute) =>
@@ -467,13 +496,17 @@ describe("the routes of the edits of a page", () => {
       expect(routesNextTo(admin, null).rowExecutorOf(PAGE)).toBeNull();
     });
 
-    it("is the endpoint, asked by the page itself, in a page of its own", async () => {
+    it("is the endpoint, asked by the page itself, in a page of its own, which tells the site of each write", async () => {
+      let edited = 0;
       const endpoints = endpointsInMemory();
       endpoints.replyAlways(() => Promise.resolve({ answer: { ok: true, rowIds: [] }, ok: true }));
       const routes = createEditRoutes({
         adminForms: toldForms(() => "form", true),
         endpoints,
         holdsAnyForm: () => false,
+        onEdited: () => {
+          edited += 1;
+        },
         win: pageOfItsOwn() as unknown as Window,
       });
 
@@ -482,6 +515,8 @@ describe("the routes of the edits of a page", () => {
         ?.operate({ ...PAGE, path: "layout" }, { rowId: "a", type: "remove" });
 
       expect(endpoints.posted).toMatchObject([{ path: VE_ROW_OPERATION_PATH, through: "page" }]);
+      expect(edited).toBe(1);
+      expect(endpoints.told).toEqual([]);
     });
   });
 

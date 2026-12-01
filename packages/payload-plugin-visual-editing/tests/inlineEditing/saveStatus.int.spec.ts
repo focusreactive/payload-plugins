@@ -422,6 +422,28 @@ describe("the save status", () => {
         expect(host()).toBeNull();
       });
 
+      it("names the document a row operation saved a draft of, with the link that opens it and its Undo", () => {
+        const open = vi.fn();
+        saveStatus.notify({
+          action: { label: "Undo", run: vi.fn() },
+          document: { href: "/admin/collections/header/3", name: "Header", open },
+          label: "Moved",
+        });
+        const shadow = host()?.shadowRoot;
+
+        expect(shadow?.querySelector("span")?.textContent).toBe("Saved as a draft of Header");
+        expect(shadow?.querySelector("a")?.getAttribute("href")).toBe(
+          "/admin/collections/header/3"
+        );
+        expect(shadow?.querySelector("a")?.hidden).toBe(false);
+        expect(shadow?.querySelector("button")?.textContent).toBe("Undo");
+
+        shadow
+          ?.querySelector("a")
+          ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+        expect(open).toHaveBeenCalledTimes(1);
+      });
+
       describe("and its time runs", () => {
         const over = (type: string) => host()?.dispatchEvent(new Event(type));
 
