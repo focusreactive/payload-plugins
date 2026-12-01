@@ -222,7 +222,7 @@ export function createRowEditing(
     const shown = targets.rowsOf(fieldAddress);
     if (shown.some(({ rowId }) => !rowIds.includes(rowId))) return false;
     const roots = rowIds.flatMap((rowId) => shown.find((row) => row.rowId === rowId)?.root ?? []);
-    return isInTheOrderOfThePage(roots) || isInTheOrderOfThePage([...roots].reverse());
+    return isInTheOrderOfThePage(roots);
   };
 
   const isShownAsThePageHoldsIt = (fieldAddress: string, options: VeRowOptions): boolean => {
