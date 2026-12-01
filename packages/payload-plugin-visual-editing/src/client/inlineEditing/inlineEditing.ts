@@ -212,6 +212,7 @@ export function createInlineEditing(
     },
     getLocale: () => getCtx().locale,
     notify: (notice) => saveStatus?.notify(notice),
+    withdraw: (label) => saveStatus?.withdraw(label),
   });
 
   const textFieldEditedHereOf = (match: FieldMatch | undefined): VeEditedField | null => {
