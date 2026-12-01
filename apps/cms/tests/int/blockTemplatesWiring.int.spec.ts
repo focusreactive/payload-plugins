@@ -144,3 +144,31 @@ describe("the sections of a page, as visual editing asks Payload for the state o
     }
   );
 });
+
+describe("the field that hides a section, as visual editing is told of it", () => {
+  const HIDDEN = "_hidden";
+
+  it("is named to the receiver of row operations of the page", () => {
+    const page = config.collections.find(({ slug }) => slug === "page");
+    const controls = page?.admin.components?.edit?.beforeDocumentControls ?? [];
+
+    expect(controls).toContainEqual(
+      expect.objectContaining({
+        clientProps: expect.objectContaining({ rowVisibilityField: HIDDEN }),
+      })
+    );
+  });
+
+  it("is a checkbox of the sections of a page", () => {
+    const page = config.collections.find(({ slug }) => slug === "page");
+    const sections = page?.flattenedFields.find((field) => field.name === "blocks");
+    const blocks = sections?.type === "blocks" ? sections.blocks : [];
+    const withTheField = blocks.filter((block) =>
+      block.fields.some(
+        (field) => "name" in field && field.name === HIDDEN && field.type === "checkbox"
+      )
+    );
+
+    expect(withTheField.length).toBeGreaterThan(0);
+  });
+});

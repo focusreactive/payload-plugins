@@ -1,3 +1,4 @@
+import { toWords } from "payload/shared";
 import React, { Fragment } from "react";
 
 import type { PageDocument } from "@focus-reactive/payload-plugin-visual-editing/client";
@@ -10,6 +11,7 @@ import {
 import type { EditedRows } from "@/lib/visualEditing/editedRows";
 import type { Page } from "@/payload-types";
 
+import { HIDDEN_FIELD_NAME } from "@/lib/fields/section/constants";
 import { filterHiddenBlocks } from "@/lib/fields/section/filterHiddenBlocks";
 
 import { renderContentBlock } from "./contentBlockComponents";
@@ -19,6 +21,9 @@ const BLOCKS_FIELD = "blocks";
 
 const ROOM_FOR_THE_FIRST_SECTION = "min-h-40";
 
+const HIDDEN_SECTION =
+  "mx-auto my-2 max-w-screen-xl rounded border border-dashed border-current px-4 py-3 text-sm opacity-60";
+
 export const RenderBlocks: React.FC<{
   blocks: Page["blocks"][0][];
   editedDocument?: PageDocument;
@@ -26,7 +31,8 @@ export const RenderBlocks: React.FC<{
   const { blocks, editedDocument } = props;
 
   const visibleBlocks = filterHiddenBlocks(blocks);
-  const hasBlocks = visibleBlocks.length > 0;
+  const shownBlocks = editedDocument ? (blocks ?? []) : visibleBlocks;
+  const hasBlocks = shownBlocks.length > 0;
 
   if (!hasBlocks && !editedDocument) {
     return null;
@@ -34,7 +40,19 @@ export const RenderBlocks: React.FC<{
 
   const sections = (
     <Fragment>
-      {visibleBlocks.map((block, index) => {
+      {shownBlocks.map((block, index) => {
+        if (editedDocument && block.id && block[HIDDEN_FIELD_NAME] === true) {
+          return (
+            <div
+              key={block.id}
+              {...visualEditingRow(editedDocument, BLOCKS_FIELD, block.id, { hidden: true })}
+              className={HIDDEN_SECTION}
+            >
+              Hidden section: {toWords(block.blockType)}
+            </div>
+          );
+        }
+
         const rowAttrs =
           editedDocument && block.id
             ? visualEditingRow(editedDocument, BLOCKS_FIELD, block.id)
