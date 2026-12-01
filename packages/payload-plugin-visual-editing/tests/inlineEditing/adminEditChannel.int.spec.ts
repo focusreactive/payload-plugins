@@ -567,6 +567,7 @@ describe("the channel of the page to the admin for edits", () => {
     } as const;
     const OPTIONS = {
       canUpdate: true,
+      isSortable: true,
       kind: "blocks",
       maxRows: null,
       minRows: 0,
@@ -603,20 +604,20 @@ describe("the channel of the page to the admin for edits", () => {
       await expect(answered).resolves.toEqual({ newRowId: "copy", ok: true });
     });
 
-    it("takes the removed row of an answer with its place", async () => {
-      const removed = { beside: null, row: { state: {} }, side: "before" };
+    it("takes the token of a removed row and nothing else an answer carries", async () => {
       const answered = channel
         .rowsOf(adminWindow())
         .operate(LAYOUT, { rowId: "a", type: "remove" });
 
       postFromAdmin({
         ok: true,
-        removed,
+        removed: { row: { state: {} } },
         requestId: requestId(),
+        restoreToken: "t-1",
         type: VE_ROW_OPERATION_ANSWER_TYPE,
       });
 
-      await expect(answered).resolves.toEqual({ ok: true, removed });
+      await expect(answered).resolves.toEqual({ ok: true, restoreToken: "t-1" });
     });
 
     it("takes a refusal with its reason, and one it does not know as failed", async () => {

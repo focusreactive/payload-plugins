@@ -1,7 +1,6 @@
 import type { PlainObject } from "./plainObject.js";
 import type {
   VeDocument,
-  VeRemovedRow,
   VeRowOperation,
   VeRowOperationAnswer,
   VeRowOptions,
@@ -18,6 +17,8 @@ import { documentAddressOf, isVeDocument, veDocumentOf } from "./veDocument.js";
 export const ROWS_CHANGED: VeRowRefusal = "changed";
 
 export const ROW_LIMIT_REACHED: VeRowRefusal = "limit";
+
+export const ROW_AT_THE_EDGE: VeRowRefusal = "edge";
 
 export const ROWS_NOT_EDITABLE: VeRowRefusal = "not-editable";
 
@@ -57,7 +58,7 @@ const readRowPlace = ({ beside, side }: PlainObject): VeRowPlace | null => {
 
 const readAddedRow = (data: PlainObject): VeRowOperation | null => {
   const place = readRowPlace(data);
-  const { blockType, row, templateId } = data;
+  const { blockType, templateId } = data;
   if (!place) return null;
   if (blockType !== undefined && typeof blockType !== "string") return null;
   if (templateId !== undefined && typeof templateId !== "string") return null;
@@ -66,13 +67,15 @@ const readAddedRow = (data: PlainObject): VeRowOperation | null => {
     type: "add",
     ...(blockType !== undefined && { blockType }),
     ...(templateId !== undefined && { templateId }),
-    ...(row !== undefined && { row }),
   };
 };
 
 export const readRowOperation = (data: unknown): VeRowOperation | null => {
   if (!isPlainObject(data)) return null;
   if (data.type === "add") return readAddedRow(data);
+  if (data.type === "restore") {
+    return typeof data.token === "string" ? { token: data.token, type: "restore" } : null;
+  }
   const { by, hidden, rowId, type } = data;
   if (typeof rowId !== "string" || rowId === "") return null;
   if (type === "move") return by === 1 || by === -1 ? { by, rowId, type } : null;
@@ -84,19 +87,13 @@ export const readRowOperation = (data: unknown): VeRowOperation | null => {
 const readRowRefusal = (refusal: unknown): VeRowRefusal =>
   VE_ROW_REFUSALS.find((known) => known === refusal) ?? ROW_OPERATION_FAILED;
 
-const readRemovedRow = (removed: unknown): VeRemovedRow | null => {
-  const place = isPlainObject(removed) ? readRowPlace(removed) : null;
-  return place && isPlainObject(removed) ? { ...place, row: removed.row } : null;
-};
-
 export const readRowOperationAnswer = (data: unknown): VeRowOperationAnswer => {
   if (!isPlainObject(data)) return NO_ROW_ANSWER;
   if (data.ok !== true) return refusedRows(readRowRefusal(data.refusal));
-  const removed = readRemovedRow(data.removed);
   return {
     ok: true,
     ...(typeof data.newRowId === "string" && { newRowId: data.newRowId }),
-    ...(removed && { removed }),
+    ...(typeof data.restoreToken === "string" && { restoreToken: data.restoreToken }),
   };
 };
 
@@ -105,12 +102,13 @@ const isListOfStrings = (value: unknown): value is string[] =>
 
 export const readRowOptions = (data: unknown): VeRowOptions | null => {
   if (!isPlainObject(data)) return null;
-  const { canUpdate, kind, maxRows, minRows, readOnly, rowIds } = data;
+  const { canUpdate, isSortable, kind, maxRows, minRows, readOnly, rowIds } = data;
   if (kind !== "blocks" && kind !== "array") return null;
   if (!isListOfStrings(rowIds) || typeof minRows !== "number") return null;
   if (maxRows !== null && typeof maxRows !== "number") return null;
   return {
     canUpdate: canUpdate === true,
+    isSortable: isSortable !== false,
     kind,
     maxRows,
     minRows,

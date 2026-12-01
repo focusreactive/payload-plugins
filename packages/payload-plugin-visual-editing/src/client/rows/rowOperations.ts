@@ -37,11 +37,13 @@ export const DONE_LABELS: Record<OperationType, string> = {
   duplicate: "Duplicated",
   move: "Moved",
   remove: "Removed",
+  restore: "Restored",
   setVisibility: "Visibility changed",
 };
 
 export const ROW_REFUSAL_LABELS: Record<VeRowRefusal, string> = {
   changed: "Changed elsewhere, reload the page",
+  edge: "This row cannot move any further",
   failed: "Not done",
   limit: "The row limit of this field is reached",
   "not-editable": "These rows cannot be changed here",
@@ -51,19 +53,21 @@ const NO_INVERSE = null;
 
 const affectedRowOf = (operation: VeRowOperation, answer: VeRowOperationAnswer): string | null => {
   if (operation.type === "remove") return null;
-  if (operation.type === "add" || operation.type === "duplicate") return answer.newRowId ?? null;
-  return operation.rowId;
+  if (operation.type === "move" || operation.type === "setVisibility") return operation.rowId;
+  return answer.newRowId ?? null;
 };
 
 export const inverseOf = (
   operation: VeRowOperation,
-  { newRowId, removed }: VeRowOperationAnswer
+  { newRowId, restoreToken }: VeRowOperationAnswer
 ): VeRowOperation | null => {
   if (operation.type === "move") {
     return { by: operation.by === 1 ? -1 : 1, rowId: operation.rowId, type: "move" };
   }
   if (operation.type === "setVisibility") return { ...operation, hidden: !operation.hidden };
-  if (operation.type === "remove") return removed ? { ...removed, type: "add" } : NO_INVERSE;
+  if (operation.type === "remove") {
+    return restoreToken === undefined ? NO_INVERSE : { token: restoreToken, type: "restore" };
+  }
   return newRowId === undefined ? NO_INVERSE : { rowId: newRowId, type: "remove" };
 };
 

@@ -430,18 +430,15 @@ export type VeRowPlace = {
   side: VeRowSide;
 };
 
-export type VeRemovedRow = VeRowPlace & {
-  row: unknown;
-};
-
 export type VeRowOperation =
   | { type: "move"; rowId: string; by: -1 | 1 }
-  | (VeRowPlace & { type: "add"; blockType?: string; templateId?: string; row?: unknown })
+  | (VeRowPlace & { type: "add"; blockType?: string; templateId?: string })
+  | { type: "restore"; token: string }
   | { type: "duplicate"; rowId: string }
   | { type: "remove"; rowId: string }
   | { type: "setVisibility"; rowId: string; hidden: boolean };
 
-export const VE_ROW_REFUSALS = ["changed", "limit", "not-editable", "failed"] as const;
+export const VE_ROW_REFUSALS = ["changed", "edge", "limit", "not-editable", "failed"] as const;
 
 export type VeRowRefusal = (typeof VE_ROW_REFUSALS)[number];
 
@@ -449,7 +446,7 @@ export type VeRowOperationAnswer = {
   ok: boolean;
   refusal?: VeRowRefusal;
   newRowId?: string;
-  removed?: VeRemovedRow;
+  restoreToken?: string;
 };
 
 export const VE_ROW_OPERATION_TYPE = "ve:row-operation";
@@ -476,6 +473,7 @@ export type VeRowOptions = {
   maxRows: number | null;
   canUpdate: boolean;
   readOnly: boolean;
+  isSortable: boolean;
 };
 
 export const VE_ROW_OPTIONS_REQUEST_TYPE = "ve:row-options-request";

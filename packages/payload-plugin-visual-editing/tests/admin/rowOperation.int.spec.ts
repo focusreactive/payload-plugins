@@ -2,11 +2,13 @@ import type { FormState, SanitizedDocumentPermissions } from "payload";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { RemovedRows } from "../../src/admin/inlineEditing/removedRows";
 import type { RowsForm } from "../../src/admin/inlineEditing/rowOperation";
 import type { SchemaField } from "../../src/shared/editableSchema/schemaOfFields";
-import type { VeRemovedRow, VeRowOperation } from "../../src/shared/protocol";
+import type { VeRowOperation } from "../../src/shared/protocol";
 import type { PayloadForm } from "../support/payloadForm";
 
+import { createRemovedRows, REMOVED_ROW_KEPT_MS } from "../../src/admin/inlineEditing/removedRows";
 import {
   NEW_ROW_TIME_LIMIT_MS,
   operateOnRows,
@@ -61,7 +63,10 @@ const FIELDS = [
     type: "tabs",
   },
   {
-    fields: [{ fields: [TEXT], name: "tags", type: "array" }],
+    fields: [
+      { fields: [TEXT], name: "tags", type: "array" },
+      { admin: { isSortable: false }, fields: [TEXT], name: "pinned", type: "array" },
+    ],
     name: "meta",
     type: "group",
   },
@@ -92,6 +97,9 @@ const FORM_STATE: FormState = {
   "layout.2.blockType": text("quote"),
   "layout.2.id": text("quote"),
   "layout.2.label": text("Said"),
+  "meta.pinned": { rows: [{ id: "first" }, { id: "last" }], value: 2 },
+  "meta.pinned.0.id": text("first"),
+  "meta.pinned.1.id": text("last"),
   "meta.tags": { rows: [{ id: "tag" }], value: 1 },
   "meta.tags.0.id": text("tag"),
   "meta.tags.0.label": text("News"),
@@ -114,6 +122,8 @@ describe("the config of a field of rows in the open form", () => {
 
   it("is found through a tab without a name", () => {
     expect(configAt("layout")).toEqual({
+      blockSlugs: ["quote", "hero", "grid"],
+      isSortable: true,
       kind: "blocks",
       maxRows: 4,
       minRows: 1,
@@ -128,6 +138,8 @@ describe("the config of a field of rows in the open form", () => {
 
   it("is found through a group", () => {
     expect(configAt("meta.tags")).toEqual({
+      blockSlugs: [],
+      isSortable: true,
       kind: "array",
       maxRows: null,
       minRows: 0,
@@ -138,12 +150,18 @@ describe("the config of a field of rows in the open form", () => {
 
   it("is found in the block of the row the form holds at the index, through a row of fields", () => {
     expect(configAt("layout.1.items")).toEqual({
+      blockSlugs: [],
+      isSortable: true,
       kind: "array",
       maxRows: null,
       minRows: 0,
       readOnly: false,
       schemaPath: "pages.layout.grid.items",
     });
+  });
+
+  it("says a field the config keeps in its order cannot be sorted", () => {
+    expect(configAt("meta.pinned")).toMatchObject({ isSortable: false });
   });
 
   it("is none in a block that declares no such field", () => {
@@ -160,6 +178,7 @@ describe("the config of a field of rows in the open form", () => {
 describe("row operations in the open form", () => {
   let payloadForm: PayloadForm;
   let form: RowsForm;
+  let removedRows: RemovedRows;
 
   const formOf = (overrides: Partial<RowsForm> = {}): RowsForm => ({
     actions: payloadForm.actions,
@@ -168,6 +187,7 @@ describe("row operations in the open form", () => {
     isDisabled: false,
     permissions: EVERY_FIELD,
     readFormState: payloadForm.read,
+    removedRows,
     referencedBlocks: { quote: QUOTE_BLOCK as never },
     ...overrides,
   });
@@ -177,6 +197,7 @@ describe("row operations in the open form", () => {
 
   beforeEach(async () => {
     payloadForm = await payloadFormOf(FORM_STATE);
+    removedRows = createRemovedRows();
     form = formOf();
   });
 
@@ -184,6 +205,7 @@ describe("row operations in the open form", () => {
     it("tell its kind, its rows in the order of the form and its limits", () => {
       expect(rowOptionsOf(form, LAYOUT, "grid")).toEqual({
         canUpdate: true,
+        isSortable: true,
         kind: "blocks",
         maxRows: 4,
         minRows: 1,
@@ -272,14 +294,25 @@ describe("row operations in the open form", () => {
       expect(payloadForm.rowIdsOf("layout.2.items")).toEqual(["two", "one"]);
     });
 
-    it("is refused past the first and the last place", async () => {
+    it("is refused in a field the config keeps in its order, which its options say", async () => {
+      const pinned = { path: "meta.pinned" };
+
+      expect(await operate({ by: 1, rowId: "first", type: "move" }, pinned)).toEqual({
+        ok: false,
+        refusal: "not-editable",
+      });
+      expect(payloadForm.rowIdsOf("meta.pinned")).toEqual(["first", "last"]);
+      expect(rowOptionsOf(form, { ...PAGE, ...pinned }, "first")?.isSortable).toBe(false);
+    });
+
+    it("is refused past the first and the last place, as a row at the edge", async () => {
       expect(await operate({ by: -1, rowId: "hero", type: "move" })).toEqual({
         ok: false,
-        refusal: "limit",
+        refusal: "edge",
       });
       expect(await operate({ by: 1, rowId: "quote", type: "move" })).toEqual({
         ok: false,
-        refusal: "limit",
+        refusal: "edge",
       });
       expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
     });
@@ -328,28 +361,20 @@ describe("row operations in the open form", () => {
   });
 
   describe("a removal", () => {
-    it("removes the row and answers what it held and where it was", async () => {
+    it("removes the row and answers a token, nothing of what the row held", async () => {
       const answer = await operate({ rowId: "grid", type: "remove" });
 
       expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "quote"]);
       expect(payloadForm.valueAt("layout.1.label")).toBe("Said");
-      expect(answer).toMatchObject({
-        ok: true,
-        removed: { beside: "hero", row: { blockType: "grid" }, side: "after" },
-      });
+      expect(answer).toEqual({ ok: true, restoreToken: expect.any(String) });
+      expect(JSON.stringify(answer)).not.toContain("Grid");
     });
 
-    it("places a removed first row before the row that followed it", async () => {
-      const answer = await operate({ rowId: "hero", type: "remove" });
+    it("answers another token for each removal", async () => {
+      const first = await operate({ rowId: "grid", type: "remove" });
+      const second = await operate({ rowId: "quote", type: "remove" });
 
-      expect(answer.removed).toMatchObject({ beside: "grid", side: "before" });
-    });
-
-    it("places the only row of a field beside no row", async () => {
-      const answer = await operate({ rowId: "tag", type: "remove" }, { path: "meta.tags" });
-
-      expect(answer.removed).toMatchObject({ beside: null, side: "before" });
-      expect(payloadForm.rowIdsOf("meta.tags")).toEqual([]);
+      expect(second.restoreToken).not.toBe(first.restoreToken);
     });
 
     it("is refused in a field that holds its fewest rows", async () => {
@@ -362,35 +387,23 @@ describe("row operations in the open form", () => {
       });
       expect(payloadForm.rowIdsOf("layout")).toEqual(["hero"]);
     });
-
-    it("answers a value that crosses to the window of the page, without what only the admin renders", async () => {
-      const withComponents = structuredClone(FORM_STATE);
-      Object.assign(withComponents["layout.1.title"] as object, {
-        customComponents: { Field: () => null },
-        validate: () => true,
-      });
-      Object.assign(withComponents["layout.1.items"]?.rows?.[0] as object, {
-        customComponents: { RowLabel: Symbol("label") },
-      });
-      form = formOf({ readFormState: () => withComponents });
-
-      const answer = await operate({ rowId: "grid", type: "remove" });
-
-      expect(() => structuredClone(answer)).not.toThrow();
-      expect(JSON.stringify(answer)).not.toContain("customComponents");
-    });
   });
 
   describe("the undo of a removal", () => {
-    const removedRow = async (rowId: string, field = LAYOUT): Promise<VeRemovedRow> => {
-      const { removed } = await operate({ rowId, type: "remove" }, field);
-      return structuredClone(removed) as VeRemovedRow;
+    const CHANGED = { ok: false, refusal: "changed" };
+
+    const removeRow = async (rowId: string, field: { path: string } = LAYOUT): Promise<string> => {
+      const { restoreToken } = await operate({ rowId, type: "remove" }, field);
+      return restoreToken as string;
     };
 
-    it("puts the row back where it was with its id, its block and all it held", async () => {
-      const removed = await removedRow("grid");
+    const restore = (token: string, field: { path: string } = LAYOUT) =>
+      operate({ token, type: "restore" }, field);
 
-      const answer = await operate({ ...removed, type: "add" });
+    it("puts the row back where it was with its id, its block and all it held", async () => {
+      const token = await removeRow("grid");
+
+      const answer = await restore(token);
 
       expect(answer).toEqual({ newRowId: "grid", ok: true });
       expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
@@ -403,67 +416,161 @@ describe("row operations in the open form", () => {
     });
 
     it("puts a first row back before the row that followed it", async () => {
-      const removed = await removedRow("hero");
+      const token = await removeRow("hero");
 
-      await operate({ ...removed, type: "add" });
+      await restore(token);
 
       expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
       expect(payloadForm.valueAt("layout.0.title")).toBe("Hello");
     });
 
     it("puts the only row of a field back into the empty field", async () => {
-      const tags = { ...PAGE, path: "meta.tags" };
-      const removed = await removedRow("tag", tags);
+      const tags = { path: "meta.tags" };
+      const token = await removeRow("tag", tags);
+      expect(payloadForm.rowIdsOf("meta.tags")).toEqual([]);
 
-      const answer = await operate({ ...removed, type: "add" }, tags);
-
-      expect(answer).toEqual({ newRowId: "tag", ok: true });
+      expect(await restore(token, tags)).toEqual({ newRowId: "tag", ok: true });
       expect(payloadForm.rowIdsOf("meta.tags")).toEqual(["tag"]);
       expect(payloadForm.valueAt("meta.tags.0.label")).toBe("News");
     });
 
     it("follows the row it was beside when that row moved since", async () => {
-      const removed = await removedRow("grid");
+      const token = await removeRow("grid");
       await operate({ by: 1, rowId: "hero", type: "move" });
 
-      await operate({ ...removed, type: "add" });
+      await restore(token);
 
       expect(payloadForm.rowIdsOf("layout")).toEqual(["quote", "hero", "grid"]);
     });
 
+    it("lands in the field of its own parent row when the parent rows were reordered since", async () => {
+      const items = { path: "layout.1.items" };
+      await operate({ rowId: "two", type: "remove" }, items);
+      const token = await removeRow("one", items);
+      await operate({ by: 1, rowId: "grid", type: "move" });
+
+      const answer = await restore(token, items);
+
+      expect(answer).toEqual({ newRowId: "one", ok: true });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "quote", "grid"]);
+      expect(payloadForm.rowIdsOf("layout.2.items")).toEqual(["one"]);
+      expect(payloadForm.valueAt("layout.2.items.0.label")).toBe("One");
+      expect(payloadForm.read()["layout.1.items"]).toBeUndefined();
+    });
+
+    it("takes the field from what the admin kept, not from the path the page names", async () => {
+      const token = await removeRow("grid");
+
+      await restore(token, { path: "meta.tags" });
+
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+      expect(payloadForm.rowIdsOf("meta.tags")).toEqual(["tag"]);
+    });
+
+    it("is refused as changed elsewhere when its parent row is gone", async () => {
+      const token = await removeRow("one", { path: "layout.1.items" });
+      payloadForm.actions.remove({ path: "layout", rowIndex: 1 });
+
+      expect(await restore(token)).toEqual(CHANGED);
+    });
+
     it("is refused as changed elsewhere when the row it was beside is gone", async () => {
-      const removed = await removedRow("quote");
-      await operate({ rowId: "grid", type: "remove" });
+      const token = await removeRow("quote");
+      payloadForm.actions.remove({ path: "layout", rowIndex: 1 });
 
-      expect(await operate({ ...removed, type: "add" })).toEqual({ ok: false, refusal: "changed" });
+      expect(await restore(token)).toEqual(CHANGED);
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero"]);
     });
 
-    it("is refused the second time, as the form holds the row again", async () => {
-      const removed = await removedRow("grid");
-      await operate({ ...removed, type: "add" });
+    it("is refused the second time, as the token was used", async () => {
+      const token = await removeRow("grid");
+      await restore(token);
 
-      expect(await operate({ ...removed, type: "add" })).toEqual({ ok: false, refusal: "changed" });
+      expect(await restore(token)).toEqual(CHANGED);
       expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
     });
 
-    it("is refused in a field that filled up since", async () => {
-      const removed = await removedRow("grid");
-      await operate({ rowId: "hero", type: "duplicate" });
-      await operate({ rowId: "hero", type: "duplicate" });
+    it("is refused for a token the admin never gave, and for the token of an earlier removal", async () => {
+      const earlier = await removeRow("grid");
+      await removeRow("quote");
 
-      expect(await operate({ ...removed, type: "add" })).toEqual({ ok: false, refusal: "limit" });
+      expect(await restore("made-up")).toEqual(CHANGED);
+      expect(await restore(earlier)).toEqual(CHANGED);
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero"]);
     });
 
-    it.each([
-      ["nothing", undefined],
-      ["a text", "grid"],
-      ["a state that is no form state", { state: { id: "grid" } }],
-      ["a state without the id of its row", { state: { title: { value: "Grid" } } }],
-    ])("is refused for a value of %s", async (_name, row) => {
-      const answer = await operate({ beside: "hero", row, side: "after", type: "add" });
+    it("is refused once the admin no longer keeps the row", async () => {
+      vi.useFakeTimers();
+      const token = await removeRow("grid");
 
-      expect(answer).toEqual({ ok: false, refusal: "not-editable" });
-      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+      vi.advanceTimersByTime(REMOVED_ROW_KEPT_MS);
+
+      expect(await restore(token)).toEqual(CHANGED);
+      vi.useRealTimers();
+    });
+
+    it("is refused in the form of another locale or another document", async () => {
+      const token = await removeRow("grid");
+
+      form = formOf({ document: { ...PAGE, locale: "de" } });
+      const inGerman = await operateOnRows(
+        form,
+        { ...LAYOUT, locale: "de" },
+        { token, type: "restore" }
+      );
+      form = formOf({ document: { ...PAGE, docId: "8" } });
+      const inAnotherPage = await operateOnRows(
+        form,
+        { ...LAYOUT, docId: "8" },
+        { token, type: "restore" }
+      );
+
+      expect(inGerman).toEqual(CHANGED);
+      expect(inAnotherPage).toEqual(CHANGED);
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "quote"]);
+    });
+
+    it("is refused in a field that filled up since, and done once there is room again", async () => {
+      const token = await removeRow("grid");
+      await operate({ rowId: "hero", type: "duplicate" });
+      await operate({ rowId: "hero", type: "duplicate" });
+
+      expect(await restore(token)).toEqual({ ok: false, refusal: "limit" });
+
+      payloadForm.actions.remove({ path: "layout", rowIndex: 1 });
+
+      expect(await restore(token)).toEqual({ newRowId: "grid", ok: true });
+    });
+
+    it("is refused for an editor who may no longer update the field", async () => {
+      const token = await removeRow("grid");
+      form = formOf({ permissions: permissionsOf({ layout: { read: true } }) });
+
+      expect(await restore(token)).toEqual({ ok: false, refusal: "not-editable" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "quote"]);
+    });
+
+    it("gives back a state the admin renders again, without what it rendered before", async () => {
+      const rendered = structuredClone(FORM_STATE);
+      Object.assign(rendered["layout.1.title"] as object, {
+        customComponents: { Field: "rendered" },
+        lastRenderedPath: "layout.1.title",
+      });
+      Object.assign(rendered["layout.1.items"]?.rows?.[0] as object, {
+        customComponents: { RowLabel: "rendered" },
+        lastRenderedPath: "layout.1.items.0",
+      });
+      payloadForm = await payloadFormOf(rendered);
+      form = formOf();
+      const token = await removeRow("grid");
+
+      await restore(token);
+
+      const restored = payloadForm.read();
+      expect(restored["layout.1.title"]).toMatchObject({ value: "Grid" });
+      expect(restored["layout.1.title"]).not.toHaveProperty("lastRenderedPath");
+      expect(restored["layout.1.title"]).not.toHaveProperty("customComponents");
+      expect(restored["layout.1.items"]?.rows?.[0]).toEqual({ id: "one" });
     });
   });
 
@@ -520,6 +627,7 @@ describe("row operations in the open form", () => {
       expect(
         await operate({ beside: "grid", blockType: "hero", side: "after", type: "add" })
       ).toEqual({ ok: false, refusal: "not-editable" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
     });
   });
 });

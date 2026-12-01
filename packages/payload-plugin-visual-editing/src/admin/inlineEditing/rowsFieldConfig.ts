@@ -12,6 +12,8 @@ export type RowsFieldConfig = {
   minRows: number;
   maxRows: number | null;
   readOnly: boolean;
+  isSortable: boolean;
+  blockSlugs: readonly string[];
   schemaPath: string;
 };
 
@@ -50,16 +52,23 @@ const namedFieldIn = (fields: readonly unknown[], name: string): PlainObject | n
   return null;
 };
 
-const blockOf = (
+const isSortable = ({ admin }: PlainObject): boolean =>
+  !isPlainObject(admin) || admin.isSortable !== false;
+
+const blocksOf = (
   { blockReferences, blocks }: PlainObject,
+  referencedBlocks: ReferencedBlocks
+): PlainObject[] =>
+  [...listOf(blockReferences), ...listOf(blocks)]
+    .map((block) => (typeof block === "string" ? referencedBlocks[block] : block))
+    .filter(isPlainObject);
+
+const blockOf = (
+  rowsField: PlainObject,
   blockType: string | undefined,
   referencedBlocks: ReferencedBlocks
-): PlainObject | null => {
-  const declared = [...listOf(blockReferences), ...listOf(blocks)].map((block) =>
-    typeof block === "string" ? referencedBlocks[block] : block
-  );
-  return declared.filter(isPlainObject).find(({ slug }) => slug === blockType) ?? null;
-};
+): PlainObject | null =>
+  blocksOf(rowsField, referencedBlocks).find(({ slug }) => slug === blockType) ?? null;
 
 const fieldsOfRow = (
   rowsField: PlainObject,
@@ -119,6 +128,10 @@ export function rowsFieldConfigAt(
   const rowsField = walked?.rowsField;
   if (!walked || !rowsField) return null;
   return {
+    blockSlugs: blocksOf(rowsField, referencedBlocks).flatMap(({ slug }) =>
+      typeof slug === "string" ? [slug] : []
+    ),
+    isSortable: isSortable(rowsField),
     kind: rowsField.type === "blocks" ? "blocks" : "array",
     maxRows: limitOf(rowsField.maxRows),
     minRows: limitOf(rowsField.minRows) ?? 0,

@@ -21,13 +21,13 @@ export const availabilityOf = (
   rowId: string
 ): RowAvailability => {
   if (!options?.canUpdate || options.readOnly) return NO_ROW_ACTIONS;
-  const { maxRows, minRows, rowIds } = options;
+  const { isSortable, maxRows, minRows, rowIds } = options;
   const position = rowIds.indexOf(rowId);
   if (position === ROW_IS_GONE) return NO_ROW_ACTIONS;
   return {
-    down: position < rowIds.length - 1,
+    down: isSortable && position < rowIds.length - 1,
     duplicate: maxRows === null || rowIds.length < maxRows,
     remove: rowIds.length > minRows,
-    up: position > 0,
+    up: isSortable && position > 0,
   };
 };

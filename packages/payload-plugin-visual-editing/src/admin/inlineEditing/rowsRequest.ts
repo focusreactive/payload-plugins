@@ -25,8 +25,13 @@ export async function answerRowsRequest(
 ): Promise<void> {
   const { requestId } = request;
   if ("operation" in request) {
-    const answer = await answerOfOperation(request, form);
-    form.tell({ ...answer, requestId, type: VE_ROW_OPERATION_ANSWER_TYPE });
+    const tellAnswer = (answer: VeRowOperationAnswer) =>
+      form.tell({ ...answer, requestId, type: VE_ROW_OPERATION_ANSWER_TYPE });
+    try {
+      tellAnswer(await answerOfOperation(request, form));
+    } catch {
+      tellAnswer(NO_ROW_ANSWER);
+    }
     return;
   }
   const rows = request.isOfTheForm ? form.rows() : null;

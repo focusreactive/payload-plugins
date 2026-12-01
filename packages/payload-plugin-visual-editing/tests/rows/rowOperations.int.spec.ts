@@ -13,8 +13,6 @@ const LAYOUT = { ...PAGE, path: "layout" };
 
 const LAYOUT_IN_ENGLISH = { ...LAYOUT, locale: "en" };
 
-const REMOVED = { beside: "a", row: { state: { id: { value: "b" } } }, side: "after" } as const;
-
 describe("the operation that takes one back", () => {
   it("moves a moved row the other way", () => {
     expect(inverseOf({ by: -1, rowId: "b", type: "move" }, { ok: true })).toEqual({
@@ -31,10 +29,10 @@ describe("the operation that takes one back", () => {
     });
   });
 
-  it("adds a removed row where it was, with the value its owner answered", () => {
-    expect(inverseOf({ rowId: "b", type: "remove" }, { ok: true, removed: REMOVED })).toEqual({
-      ...REMOVED,
-      type: "add",
+  it("restores a removed row by the token its owner answered", () => {
+    expect(inverseOf({ rowId: "b", type: "remove" }, { ok: true, restoreToken: "t-1" })).toEqual({
+      token: "t-1",
+      type: "restore",
     });
   });
 
@@ -131,7 +129,7 @@ describe("row operations of the page", () => {
   });
 
   it("follow no row after a removal", async () => {
-    answers = [{ ok: true, removed: REMOVED }];
+    answers = [{ ok: true, restoreToken: "t-1" }];
 
     await operations.run(LAYOUT, { rowId: "b", type: "remove" });
 
@@ -153,9 +151,9 @@ describe("row operations of the page", () => {
     expect(done.at(-1)).toEqual({ field: LAYOUT_IN_ENGLISH, rowId: "b" });
   });
 
-  it("undo a removal by adding the removed row back where it was", async () => {
+  it("undo a removal by the token of the removed row, and follow the row it brings back", async () => {
     answers = [
-      { ok: true, removed: REMOVED },
+      { ok: true, restoreToken: "t-1" },
       { newRowId: "b", ok: true },
     ];
     await operations.run(LAYOUT, { rowId: "b", type: "remove" });
@@ -163,7 +161,7 @@ describe("row operations of the page", () => {
     lastNotice().action?.run();
     await vi.waitFor(() => expect(lastNotice().label).toBe("Undone"));
 
-    expect(operated.at(-1)?.operation).toEqual({ ...REMOVED, type: "add" });
+    expect(operated.at(-1)?.operation).toEqual({ token: "t-1", type: "restore" });
     expect(done.at(-1)).toEqual({ field: LAYOUT_IN_ENGLISH, rowId: "b" });
   });
 
@@ -201,6 +199,7 @@ describe("row operations of the page", () => {
 
   it.each([
     ["limit", "The row limit of this field is reached"],
+    ["edge", "This row cannot move any further"],
     ["not-editable", "These rows cannot be changed here"],
     ["failed", "Not done"],
   ] as const)("say why an operation refused as %s was not done", async (refusal, label) => {

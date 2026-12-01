@@ -18,6 +18,7 @@ const EVERY_ACTION = { down: true, duplicate: true, hasParent: false, remove: tr
 
 const OPTIONS: VeRowOptions = {
   canUpdate: true,
+  isSortable: true,
   kind: "blocks",
   maxRows: null,
   minRows: 0,
@@ -59,6 +60,15 @@ describe("which actions a row offers", () => {
     expect(availabilityOf(OPTIONS, "a")).toMatchObject({ down: true, up: false });
     expect(availabilityOf(OPTIONS, "b")).toMatchObject({ down: true, up: true });
     expect(availabilityOf(OPTIONS, "c")).toMatchObject({ down: false, up: true });
+  });
+
+  it("moves no row of a field that cannot be sorted, and still duplicates and removes", () => {
+    expect(availabilityOf({ ...OPTIONS, isSortable: false }, "b")).toEqual({
+      down: false,
+      duplicate: true,
+      remove: true,
+      up: false,
+    });
   });
 
   it("duplicates no row of a field that is full", () => {

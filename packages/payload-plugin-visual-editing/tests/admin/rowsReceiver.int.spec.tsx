@@ -163,6 +163,7 @@ describe("the rows of the open form asked by the preview page", () => {
         {
           options: {
             canUpdate: true,
+            isSortable: true,
             kind: "blocks",
             maxRows: 3,
             minRows: 0,
@@ -189,20 +190,91 @@ describe("the rows of the open form asked by the preview page", () => {
       ]);
     });
 
-    it("removes a row through the form of Payload and answers what the row held", async () => {
+    it("removes a row through the form of Payload and answers a token, not what the row held", async () => {
       await post({ data: operation({ rowId: "hero", type: "remove" }) });
 
       expect(admin.removeFieldRow).toHaveBeenCalledWith({ path: "layout", rowIndex: 0 });
-      expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([
+      expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toEqual([
         {
           ok: true,
-          removed: {
-            beside: "second",
-            row: { blockType: "hero", state: { title: { value: "Hello" } } },
-            side: "before",
-          },
+          requestId: "r-1",
+          restoreToken: expect.any(String),
+          type: VE_ROW_OPERATION_ANSWER_TYPE,
         },
       ]);
+    });
+
+    it("puts the removed row back through the form of Payload for the token it answered", async () => {
+      await post({ data: operation({ rowId: "hero", type: "remove" }) });
+      const [{ restoreToken }] = toldOfType(VE_ROW_OPERATION_ANSWER_TYPE) as unknown as [
+        { restoreToken: string },
+      ];
+      admin.fields = {
+        layout: { rows: [{ blockType: "hero", id: "second" }], value: 1 },
+        "layout.0.id": { value: "second" },
+        "layout.0.title": { value: "Again" },
+      };
+
+      await post({ data: operation({ token: restoreToken, type: "restore" }) });
+
+      expect(admin.addFieldRow).toHaveBeenCalledWith({
+        blockType: "hero",
+        path: "layout",
+        rowIndex: 0,
+        schemaPath: "pages.layout",
+        subFieldState: { id: { value: "hero" }, title: { value: "Hello" } },
+      });
+      expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE).at(-1)).toMatchObject({
+        newRowId: "hero",
+        ok: true,
+      });
+    });
+
+    it("puts nothing back for a state the page posts or a token it makes up", async () => {
+      await post({
+        data: operation({
+          beside: "second",
+          blockType: "unknown",
+          row: { blockType: "unknown", state: { id: { value: "forged" } } },
+          side: "after",
+          type: "add",
+        }),
+      });
+      await post({ data: operation({ token: "forged", type: "restore" }) });
+
+      expect(admin.addFieldRow).not.toHaveBeenCalled();
+      expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([
+        { ok: false, refusal: "not-editable" },
+        { ok: false, refusal: "changed" },
+      ]);
+    });
+
+    it("answers that the operation failed when the form throws", async () => {
+      admin.removeFieldRow.mockImplementationOnce(() => {
+        throw new Error("the form is gone");
+      });
+
+      await post({ data: operation({ rowId: "hero", type: "remove" }) });
+
+      expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toEqual([
+        { ok: false, refusal: "failed", requestId: "r-1", type: VE_ROW_OPERATION_ANSWER_TYPE },
+      ]);
+    });
+
+    it("still answers when the answer of an operation could not be posted", async () => {
+      admin.postToPreview.mockImplementationOnce(() => {
+        throw new Error("could not be cloned");
+      });
+
+      await post({ data: operation({ rowId: "hero", type: "remove" }) });
+
+      expect(admin.removeFieldRow).toHaveBeenCalledOnce();
+      expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE).at(-1)).toEqual({
+        ok: false,
+        refusal: "failed",
+        requestId: "r-1",
+        type: VE_ROW_OPERATION_ANSWER_TYPE,
+      });
     });
 
     it("duplicates a row as the fields of Payload do, and marks the form as modified", async () => {
@@ -210,7 +282,11 @@ describe("the rows of the open form asked by the preview page", () => {
         admin.fields = {
           ...LAYOUT_ROWS,
           layout: {
-            rows: [...(LAYOUT_ROWS.layout?.rows ?? []), { blockType: "hero", id: "copy" }],
+            rows: [
+              { blockType: "hero", id: "hero" },
+              { blockType: "hero", id: "copy" },
+              { blockType: "hero", id: "second" },
+            ],
             value: 3,
           },
         };
@@ -226,30 +302,6 @@ describe("the rows of the open form asked by the preview page", () => {
       expect(admin.setModified).toHaveBeenCalledWith(true);
       expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([
         { newRowId: "copy", ok: true },
-      ]);
-    });
-
-    it("puts a removed row back through the form of Payload with the state it held", async () => {
-      const state = { id: { value: "third" }, title: { value: "Back" } };
-
-      await post({
-        data: operation({
-          beside: "second",
-          row: { blockType: "hero", state },
-          side: "after",
-          type: "add",
-        }),
-      });
-
-      expect(admin.addFieldRow).toHaveBeenCalledWith({
-        blockType: "hero",
-        path: "layout",
-        rowIndex: 2,
-        schemaPath: "pages.layout",
-        subFieldState: state,
-      });
-      expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([
-        { newRowId: "third", ok: true },
       ]);
     });
 

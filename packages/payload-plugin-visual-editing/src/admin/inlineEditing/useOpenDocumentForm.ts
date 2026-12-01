@@ -38,6 +38,7 @@ import { isSameValue } from "../../shared/sameValue.js";
 import { useEditableSchema } from "../instantPreview/useEditableSchema.js";
 import { usePreviewWindow } from "../instantPreview/usePreviewWindow.js";
 import { openDocumentOf } from "../openField/openDocument.js";
+import { createRemovedRows } from "./removedRows.js";
 
 export type VeToldToThePage =
   | VeEndpointAnswerMessage
@@ -188,6 +189,8 @@ export function useOpenDocumentForm(
     };
   });
 
+  const [removedRows] = useState(createRemovedRows);
+
   const [form] = useState<OpenDocumentForm>(() => {
     const tell = (message: VeToldToThePage) => {
       const shown = latest.current?.previewWindow;
@@ -215,6 +218,7 @@ export function useOpenDocumentForm(
           isDisabled: current.isFormDisabled,
           permissions: current.permissions,
           readFormState: () => latest.current?.getFields() ?? {},
+          removedRows,
         };
       },
       refuse(field, reason) {
