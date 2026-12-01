@@ -29,6 +29,7 @@ type ShownStatus = {
   document: SavedDocument | null;
   button: { label: string; run(): void } | null;
   shownMs: number | null;
+  isDismissable?: boolean;
 };
 
 export const DATA_VE_SAVE_STATUS_ATTR = "data-ve-save-status";
@@ -82,6 +83,10 @@ const labelOf = (status: EditStatus, refusal: SaveRefusal): string =>
 const asksToReload = (status: EditStatus, refusal: SaveRefusal): boolean =>
   status === "failed" && refusal === CHANGED_ELSEWHERE;
 
+const DISMISS_ATTR = "data-dismiss";
+
+export const DISMISS_LABEL = "Dismiss";
+
 const TEMPLATE = `
 <style>
   :host {
@@ -90,6 +95,7 @@ const TEMPLATE = `
     right: 20px;
     bottom: 20px;
     z-index: 2147483647;
+    pointer-events: none;
     --ve-surface: #ffffff;
     --ve-border: rgba(0, 0, 0, 0.1);
     --ve-text: #141414;
@@ -132,6 +138,16 @@ const TEMPLATE = `
     font-weight: 600;
     cursor: pointer;
   }
+  button,
+  a {
+    pointer-events: auto;
+  }
+  button[${DISMISS_ATTR}] {
+    padding: 2px 6px;
+    background: transparent;
+    color: inherit;
+    font-size: 15px;
+  }
   button:focus-visible,
   a:focus-visible {
     outline: 2px solid var(--ve-text);
@@ -144,7 +160,7 @@ const TEMPLATE = `
     cursor: pointer;
   }
 </style>
-<div role="status"><span></span><a target="_blank" rel="noopener noreferrer" hidden></a><button type="button" hidden></button></div>
+<div role="status"><span></span><a target="_blank" rel="noopener noreferrer" hidden></a><button type="button" hidden></button><button type="button" ${DISMISS_ATTR} aria-label="${DISMISS_LABEL}" title="${DISMISS_LABEL}" hidden>×</button></div>
 `;
 
 const reloadThePage = (doc: Document) => () => doc.defaultView?.location.reload();
@@ -320,6 +336,7 @@ export function createSaveStatus(
     const shadow = mounted.attachShadow({ mode: "open" });
     shadow.innerHTML = TEMPLATE;
     shadow.querySelector("button")?.addEventListener("click", () => runButton?.());
+    shadow.querySelector(`[${DISMISS_ATTR}]`)?.addEventListener("click", () => remove());
     shadow.querySelector("a")?.addEventListener("click", (event) => {
       shownDocument?.open(event);
     });
@@ -346,7 +363,14 @@ export function createSaveStatus(
   const retryOrReload = (isReloadAsked: boolean): ShownStatus["button"] =>
     isReloadAsked ? { label: RELOAD_LABEL, run: onReload } : { label: RETRY_LABEL, run: onRetry };
 
-  const display = ({ button, document, label, shownMs, status }: ShownStatus) => {
+  const display = ({
+    button,
+    document,
+    isDismissable = false,
+    label,
+    shownMs,
+    status,
+  }: ShownStatus) => {
     stopHiding();
     host ??= mount();
     const shadow = host.shadowRoot;
@@ -367,6 +391,8 @@ export function createSaveStatus(
       control.hidden = button === null;
       control.textContent = button?.label ?? "";
     }
+    const dismiss = shadow?.querySelector<HTMLButtonElement>(`[${DISMISS_ATTR}]`);
+    if (dismiss) dismiss.hidden = !isDismissable;
     place();
     leftToShowMs = null;
     if (shownMs !== null) hideAfter(shownMs);
@@ -387,6 +413,7 @@ export function createSaveStatus(
       display({
         button: isReloadAsked ? retryOrReload(true) : action ? takenOnce(action) : null,
         document: null,
+        isDismissable: isReloadAsked,
         label,
         shownMs: isReloadAsked ? null : NOTICE_SHOWN_MS,
         status: hasFailed ? FAILED_STATUS : NOTICE_STATUS,
