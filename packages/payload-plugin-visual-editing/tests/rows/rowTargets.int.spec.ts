@@ -5,7 +5,7 @@ import type { PageRow, RowTargets } from "../../src/client/rows/rowTargets";
 
 import { createFieldTracker } from "../../src/client/overlay/fieldTracker";
 import { createRowTargets } from "../../src/client/rows/rowTargets";
-import { applyVisualEditingRow } from "../../src/client/visualEditingRow";
+import { applyVisualEditingRow, applyVisualEditingRows } from "../../src/client/visualEditingRow";
 import { rowAddressOf } from "../../src/shared/rowOperation";
 
 import { markedText } from "../support/markedData";
@@ -93,6 +93,37 @@ describe("the roots of the rows of a page", () => {
       track();
 
       expect(targets.chainAt(hero)).toEqual([]);
+    });
+  });
+
+  describe("the field of rows the page marked around an element", () => {
+    it("is the nearest element that carries the attributes of a field of rows, with its key", () => {
+      const list = element("ul", element("li", "An item"));
+      applyVisualEditingRows(list, OWNER, "layout.2.items", { key: "layout.grid.items" });
+      const sections = element("div", list);
+      applyVisualEditingRows(sections, OWNER, "layout");
+      main.append(sections);
+      track();
+
+      expect(targets.rowsAround(list.firstElementChild as Element)).toEqual({
+        ...PAGE,
+        key: "layout.grid.items",
+        path: "layout.2.items",
+        root: list,
+      });
+      expect(targets.rowsAround(sections)).toEqual({ ...PAGE, path: "layout", root: sections });
+    });
+
+    it("is none outside such an element, for the root the overlay runs on and for a field read in every locale", () => {
+      const sections = element("div", "Empty");
+      applyVisualEditingRows(sections, OWNER, "layout", { locale: "de" });
+      applyVisualEditingRows(main, OWNER, "layout");
+      const beside = element("aside", "Beside");
+      main.append(sections, beside);
+      track();
+
+      expect(targets.rowsAround(sections)).toBeNull();
+      expect(targets.rowsAround(beside)).toBeNull();
     });
   });
 

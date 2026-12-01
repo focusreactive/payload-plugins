@@ -2,10 +2,10 @@ import type { VeDocument } from "../../shared/protocol.js";
 import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker.js";
 
 import { FIELD_PATH_SEPARATOR, isRowIndex, pathOf } from "../../shared/fieldKey.js";
-import { DATA_VE_ROW_ATTR, VE_ROW_ATTRS } from "../../shared/protocol.js";
+import { DATA_VE_ROW_ATTR, DATA_VE_ROWS_ATTR, VE_ROW_ATTRS } from "../../shared/protocol.js";
 import { rowAddressOf, rowsFieldAddressOf } from "../../shared/rowOperation.js";
 import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
-import { readMarkedRow } from "../visualEditingRow.js";
+import { readMarkedRow, readMarkedRows } from "../visualEditingRow.js";
 
 export type PageRow = VeDocument & {
   path: string;
@@ -13,8 +13,15 @@ export type PageRow = VeDocument & {
   root: HTMLElement;
 };
 
+export type PageRows = VeDocument & {
+  path: string;
+  key?: string;
+  root: HTMLElement;
+};
+
 export interface RowTargets {
   chainAt(element: Element): readonly PageRow[];
+  rowsAround(element: Element): PageRows | null;
   rowAt(address: string): PageRow | null;
   onChange(listener: () => void): () => void;
   dispose(): void;
@@ -32,6 +39,8 @@ type FoundRows = {
 };
 
 const MARKED_ROWS = `[${DATA_VE_ROW_ATTR}]`;
+
+const MARKED_FIELD_OF_ROWS = `[${DATA_VE_ROWS_ATTR}]`;
 
 const segmentsOf = (path: string): string[] => path.split(FIELD_PATH_SEPARATOR);
 
@@ -245,5 +254,12 @@ export function createRowTargets(main: HTMLElement, tracker: FieldTracker): RowT
       };
     },
     rowAt: (address) => foundRows().byAddress.get(address) ?? null,
+    rowsAround(element) {
+      const root = element.closest<HTMLElement>(MARKED_FIELD_OF_ROWS);
+      const marked = root && root !== main && main.contains(root) ? readMarkedRows(root) : null;
+      if (!root || !marked || marked.readInLocale !== undefined) return null;
+      const { readInLocale: _readInLocale, ...field } = marked;
+      return { ...field, root };
+    },
   };
 }
