@@ -25,7 +25,7 @@ export type FieldOfRows = VeDocument & { path: string; key?: string };
 export interface RowOperations {
   isOfferedFor(document: VeDocument): boolean;
   optionsOf(field: FieldOfRows, rowId?: string): Promise<VeRowOptions | null>;
-  run(field: FieldOfRows, operation: VeRowOperation): Promise<boolean>;
+  run(field: FieldOfRows, operation: VeRowOperation, canBeUndone?: boolean): Promise<boolean>;
   onDone(listener: (done: RowsDone) => void): () => void;
 }
 
@@ -57,6 +57,15 @@ export const MOVES_UNDONE_TOGETHER_MS = NOTICE_SHOWN_MS;
 type MovesOfOneRow = { address: string; inverses: readonly VeRowOperation[]; until: number };
 
 const NO_INVERSE = null;
+
+const once = (run: () => Promise<void>): (() => void) => {
+  let hasRun = false;
+  return () => {
+    if (hasRun) return;
+    hasRun = true;
+    void run();
+  };
+};
 
 const affectedRowOf = (operation: VeRowOperation, answer: VeRowOperationAnswer): string | null => {
   if (operation.type === "remove") return null;
@@ -177,7 +186,7 @@ export function createRowOperations({
         return null;
       }
     },
-    async run(row, operation) {
+    async run(row, operation, canBeUndone = true) {
       const field = fieldInTheLocaleOfThePage(row);
       const answer = await operate(field, operation);
       if (!answer.ok) {
@@ -185,11 +194,12 @@ export function createRowOperations({
         tellRefusal(answer.refusal);
         return false;
       }
-      const inverse = inverseOf(operation, answer);
+      if (operation.type !== "move") movesOfOneRow = null;
+      const inverse = canBeUndone ? inverseOf(operation, answer) : NO_INVERSE;
       const inverses = inverse ? inversesOf(field, operation, inverse) : null;
       notify({
         label: DONE_LABELS[operation.type],
-        ...(inverses && { action: { label: UNDO_LABEL, run: () => void undo(field, inverses) } }),
+        ...(inverses && { action: { label: UNDO_LABEL, run: once(() => undo(field, inverses)) } }),
       });
       tellDone(field, operation, answer);
       return true;

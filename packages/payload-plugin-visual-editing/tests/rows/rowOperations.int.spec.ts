@@ -206,6 +206,40 @@ describe("row operations of the page", () => {
     expect(operated).toHaveLength(1);
   });
 
+  it("run an Undo once, however often it is pressed", async () => {
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    const { action } = lastNotice();
+    operated = [];
+
+    action?.run();
+    action?.run();
+    await vi.waitFor(() => expect(lastNotice().label).toBe("Undone"));
+
+    expect(operated).toHaveLength(2);
+  });
+
+  it("offer no Undo for an operation that could not be taken back", async () => {
+    answers = [{ newRowId: "first", ok: true }];
+
+    await operations.run(LAYOUT, { beside: null, side: "before", type: "add" }, false);
+
+    expect(lastNotice()).toEqual({ label: "Added" });
+  });
+
+  it("start a new series of moves after any other operation, also one without an Undo", async () => {
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    answers = [{ ok: true }];
+    await operations.run(LAYOUT, { rowId: "c", type: "duplicate" });
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    operated = [];
+
+    lastNotice().action?.run();
+    await vi.waitFor(() => expect(lastNotice().label).toBe("Undone"));
+
+    expect(operated).toHaveLength(1);
+  });
+
   it("stop the undo of a series at the first move that is refused", async () => {
     await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
     await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });

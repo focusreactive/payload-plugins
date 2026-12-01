@@ -149,6 +149,8 @@ const reloadThePage = (doc: Document) => () => doc.defaultView?.location.reload(
 
 const GAP_PX = 8;
 
+const CORNER_INSET_PX = 20;
+
 const PLACED_PROPERTIES = ["top", "left", "right", "bottom"] as const;
 
 const AUTO = "auto";
@@ -207,6 +209,21 @@ export function createSaveStatus(
     return beside ?? null;
   };
 
+  const freeCornerFor = (box: DOMRect): Place | null => {
+    const taken = keptClear();
+    const lastLeft = view.innerWidth - box.width - CORNER_INSET_PX;
+    const lastTop = view.innerHeight - box.height - CORNER_INSET_PX;
+    const corners: Place[] = [
+      { left: lastLeft, top: lastTop },
+      { left: CORNER_INSET_PX, top: lastTop },
+      { left: lastLeft, top: CORNER_INSET_PX },
+      { left: CORNER_INSET_PX, top: CORNER_INSET_PX },
+    ];
+    const [ownCorner] = corners;
+    const free = corners.find((corner) => !taken.some((rect) => liesOver(corner, box, rect)));
+    return free === ownCorner ? null : (free ?? null);
+  };
+
   const place = () => {
     if (!host) return;
     const rect = edited?.isConnected ? edited.getBoundingClientRect() : null;
@@ -219,7 +236,7 @@ export function createSaveStatus(
     const fitsBelow = below + box.height <= view.innerHeight - GAP_PX;
     const top = fitsBelow ? below : Math.max(GAP_PX, rect.top - GAP_PX - box.height);
     const left = within(rect.left, GAP_PX, view.innerWidth - box.width - GAP_PX);
-    const free = clearOfWhatIsTaken({ left, top }, box);
+    const free = clearOfWhatIsTaken({ left, top }, box) ?? freeCornerFor(box);
     if (!free) {
       placeInTheCorner(host);
       return;
@@ -262,6 +279,16 @@ export function createSaveStatus(
     return mounted;
   };
 
+  const takenOnce = ({ label, run }: { label: string; run(): void }) => ({
+    label,
+    run() {
+      const control = host?.shadowRoot?.querySelector("button");
+      runButton = null;
+      if (control) control.hidden = true;
+      run();
+    },
+  });
+
   const retryOrReload = (isReloadAsked: boolean): ShownStatus["button"] =>
     isReloadAsked ? { label: RELOAD_LABEL, run: onReload } : { label: RETRY_LABEL, run: onRetry };
 
@@ -301,7 +328,7 @@ export function createSaveStatus(
       if (KEPT_OVER_A_NOTICE.has(shownSave)) return;
       shownSave = null;
       display({
-        button: isReloadAsked ? retryOrReload(true) : (action ?? null),
+        button: isReloadAsked ? retryOrReload(true) : action ? takenOnce(action) : null,
         document: null,
         label,
         shownMs: isReloadAsked ? null : NOTICE_SHOWN_MS,
