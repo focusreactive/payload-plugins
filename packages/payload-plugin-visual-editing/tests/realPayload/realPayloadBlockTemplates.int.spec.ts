@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { BlockTemplate, BlockTemplatesArgs } from "../../src/index";
 
+import { BLOCK_TEMPLATES_LIMIT } from "../../src/server/rowTemplates/blockTemplates";
 import { VE_BLOCK_TEMPLATE_PATH, VE_BLOCK_TEMPLATES_PATH } from "../../src/shared/protocol";
 
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
@@ -30,24 +31,37 @@ const QUOTE_TEMPLATE: BlockTemplate = {
   label: "Customer quote",
 };
 
+const HOST_OF_THE_SERVER = "cms.example.com";
+
+const FROM_THE_ADMIN = { Origin: `https://${HOST_OF_THE_SERVER}` };
+
+const FROM_THE_SITE = { Origin: "https://www.example.com" };
+
 const postTo = async (
   payload: Payload,
   path: string,
   body: unknown,
   headers: Headers | null,
-  contentType = "application/json"
-): Promise<Answer> => {
+  contentType = "application/json",
+  ofTheBrowser: Record<string, string> = FROM_THE_ADMIN
+): Promise<Answer & { headers: Headers }> => {
   const endpoint = payload.config.endpoints.find((candidate) => candidate.path === path);
   const user = headers ? (await payload.auth({ headers })).user : null;
   const sent = new Headers(headers ?? undefined);
   sent.set("Content-Type", contentType);
+  sent.set("Host", HOST_OF_THE_SERVER);
+  for (const [name, value] of Object.entries(ofTheBrowser)) sent.set(name, value);
   const req = await createLocalReq(
     { req: { headers: sent } as Partial<PayloadRequest>, user: user ?? undefined },
     payload
   );
   req.text = async () => JSON.stringify(body);
   const response = (await endpoint!.handler(req)) as Response;
-  return { body: (await response.json()) as Record<string, unknown>, status: response.status };
+  return {
+    body: (await response.json()) as Record<string, unknown>,
+    headers: response.headers,
+    status: response.status,
+  };
 };
 
 describe("the block templates endpoints", () => {
@@ -69,12 +83,25 @@ describe("the block templates endpoints", () => {
   const list = (path: string, headers: Headers | null = editor, locale?: string) =>
     postTo(payload, VE_BLOCK_TEMPLATES_PATH, fieldOf(path, locale ?? "en"), headers);
 
-  const one = (path: string, templateId: string, headers: Headers | null = editor) =>
-    postTo(payload, VE_BLOCK_TEMPLATE_PATH, { ...fieldOf(path), templateId }, headers);
+  const one = (
+    path: string,
+    templateId: string,
+    headers: Headers | null = editor,
+    ofTheBrowser?: Record<string, string>
+  ) =>
+    postTo(
+      payload,
+      VE_BLOCK_TEMPLATE_PATH,
+      { ...fieldOf(path), templateId },
+      headers,
+      undefined,
+      ofTheBrowser
+    );
 
   beforeAll(async () => {
     payload = await startRealPayload({
       canUpdate: everyoneButTheReader,
+      cors: [FROM_THE_SITE.Origin],
       name: "block-templates",
       plugin: {
         blockTemplates: (args) => {
@@ -109,7 +136,7 @@ describe("the block templates endpoints", () => {
         blockType: "hero",
         id: "t-hero",
         imageAltText: "A hero",
-        imageURL: "/media/hero.png",
+        imageURL: expect.stringMatching(/^https?:\/\/[^/]+\/media\/hero\.png$/u),
         label: "Launch hero",
       },
     ]);
@@ -205,5 +232,83 @@ describe("the block templates endpoints", () => {
     expect((await one("layout", "t-quote")).body.template).toBeNull();
     expect((await one("layout", "t-hero", reader)).body.template).toBeNull();
     expect((await one("layout", "t-hero", null)).status).toBe(401);
+  });
+
+  it("asks the provider for that one template by its id, and still answers only the one asked for", async () => {
+    await one("layout", "t-hero");
+
+    expect(asked.at(-1)).toMatchObject({ blockSlugs: ["hero"], templateId: "t-hero" });
+
+    await list("layout");
+    expect(asked.at(-1)).not.toHaveProperty("templateId");
+
+    provided = () => [{ ...HERO_TEMPLATE, id: "t-other" }, HERO_TEMPLATE];
+    expect((await one("layout", "t-hero")).body.template).toMatchObject({ id: "t-hero" });
+  });
+
+  it("lists a template once, the first of an id, and no more than the limit", async () => {
+    provided = () => [
+      HERO_TEMPLATE,
+      { ...HERO_TEMPLATE, label: "Again" },
+      ...Array.from({ length: BLOCK_TEMPLATES_LIMIT + 5 }, (_unused, position) => ({
+        ...HERO_TEMPLATE,
+        id: `t-${position}`,
+      })),
+    ];
+
+    const templates = (await list("layout")).body.templates as { id: string; label: string }[];
+
+    expect(templates).toHaveLength(BLOCK_TEMPLATES_LIMIT);
+    expect(templates.filter(({ id }) => id === "t-hero")).toEqual([
+      expect.objectContaining({ label: "Launch hero" }),
+    ]);
+  });
+
+  describe("what a template holds", () => {
+    it("is answered to the origin of the server alone: a script of the site is refused before the provider is asked", async () => {
+      const refused = await one("layout", "t-hero", editor, FROM_THE_SITE);
+
+      expect(refused.status).toBe(403);
+      expect(refused.body.template).toBeNull();
+      expect(asked).toEqual([]);
+    });
+
+    it("is refused to a request the browser calls cross-site or same-site, whatever its origin says", async () => {
+      for (const site of ["cross-site", "same-site", "none"]) {
+        const refused = await one("layout", "t-hero", editor, {
+          ...FROM_THE_ADMIN,
+          "Sec-Fetch-Site": site,
+        });
+        expect(refused.status).toBe(403);
+      }
+    });
+
+    it("is refused to a request that names no origin at all", async () => {
+      expect((await one("layout", "t-hero", editor, {})).status).toBe(403);
+    });
+
+    it("is answered to a request the browser calls same-origin", async () => {
+      const answered = await one("layout", "t-hero", editor, { "Sec-Fetch-Site": "same-origin" });
+
+      expect(answered.body.template).toMatchObject({ id: "t-hero" });
+    });
+
+    it("is never answered with a header that lets another origin read it, the list is", async () => {
+      const ofOne = await one("layout", "t-hero");
+      const ofTheList = await postTo(
+        payload,
+        VE_BLOCK_TEMPLATES_PATH,
+        fieldOf("layout"),
+        editor,
+        undefined,
+        FROM_THE_SITE
+      );
+
+      expect(ofOne.headers.get("Access-Control-Allow-Origin")).toBeNull();
+      expect(ofOne.headers.get("Access-Control-Allow-Credentials")).toBeNull();
+      expect(ofTheList.status).toBe(200);
+      expect(ofTheList.headers.get("Access-Control-Allow-Origin")).toBe(FROM_THE_SITE.Origin);
+      expect(ofTheList.body.templates).not.toEqual([]);
+    });
   });
 });

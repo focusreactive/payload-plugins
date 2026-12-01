@@ -16,7 +16,7 @@ import { veDocumentOf } from "../../shared/veDocument.js";
 import { BODY_UNREADABLE, signedInEndpoint } from "../fieldEdit/draftField.js";
 import { isLocaleOf } from "../localeCodesKeyingValues.js";
 import { storedDocumentOf } from "../storedDocument.js";
-import { blockTemplatesOf, readBlockTemplate, withoutData } from "./blockTemplates.js";
+import { blockTemplatesOf, offeredTemplates, withoutData } from "./blockTemplates.js";
 
 type AskedTemplate = { field: VeRowsField; templateId: string };
 
@@ -34,7 +34,8 @@ const referencedBlocksOf = ({ payload }: SignedInRequest): Record<string, unknow
 const templatesFor = async (
   req: SignedInRequest,
   field: VeRowsField,
-  ofThePlugin: BlockTemplates | undefined
+  ofThePlugin: BlockTemplates | undefined,
+  templateId?: string
 ): Promise<BlockTemplate[]> => {
   const provide = blockTemplatesOf(req.payload, ofThePlugin);
   const document = storedDocumentOf(req.payload, field);
@@ -47,11 +48,9 @@ const templatesFor = async (
     locale: field.locale,
     path: field.path,
     req,
+    ...(templateId !== undefined && { templateId }),
   });
-  const templates = Array.isArray(provided) ? provided : [];
-  return templates
-    .flatMap((template: unknown) => readBlockTemplate(template) ?? [])
-    .filter(({ blockType }) => blockSlugs.includes(blockType));
+  return offeredTemplates(provided, blockSlugs, req);
 };
 
 const readAskedTemplate = (body: unknown): AskedTemplate | null => {
@@ -79,12 +78,13 @@ export const blockTemplateEndpoint = (ofThePlugin: BlockTemplates | undefined): 
       { field, templateId }: AskedTemplate
     ): Promise<TemplateAnswer | typeof BODY_UNREADABLE> => {
       if (!isLocaleOf(req.payload, field.locale)) return BODY_UNREADABLE;
-      const templates = await templatesFor(req, field, ofThePlugin);
+      const templates = await templatesFor(req, field, ofThePlugin, templateId);
       const template = templates.find(({ id }) => id === templateId);
       if (!template) return NO_TEMPLATE;
       const { blockType, data, id } = template;
       return { template: { blockType, data, id } };
     },
+    fromTheAdminAlone: true,
     path: VE_BLOCK_TEMPLATE_PATH,
     readAsked: readAskedTemplate,
     refusedAnswer: NO_TEMPLATE,

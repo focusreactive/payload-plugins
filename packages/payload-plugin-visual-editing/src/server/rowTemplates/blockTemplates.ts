@@ -14,6 +14,7 @@ export type BlockTemplatesArgs = {
   locale: string | undefined;
   document: VeDocument;
   path: string;
+  templateId?: string;
 };
 
 export type BlockTemplates = (
@@ -23,6 +24,8 @@ export type BlockTemplates = (
 export const VISUAL_EDITING_CUSTOM_KEY = "visualEditing";
 
 export const BLOCK_TEMPLATES_CUSTOM_KEY = "blockTemplates";
+
+export const BLOCK_TEMPLATES_LIMIT = 200;
 
 const isBlockTemplates = (value: unknown): value is BlockTemplates => typeof value === "function";
 
@@ -57,6 +60,38 @@ export const readBlockTemplate = (template: unknown): BlockTemplate | null => {
     ...(imageURL !== undefined && { imageURL }),
     ...(imageAltText !== undefined && { imageAltText }),
   };
+};
+
+const originOf = ({ origin, payload }: PayloadRequest): string | undefined =>
+  optionalText(payload.config.serverURL) ?? optionalText(origin);
+
+const urlOnTheServer = (url: string, req: PayloadRequest): string => {
+  try {
+    return new URL(url, originOf(req)).href;
+  } catch {
+    return url;
+  }
+};
+
+export const offeredTemplates = (
+  provided: unknown,
+  blockSlugs: readonly string[],
+  req: PayloadRequest
+): BlockTemplate[] => {
+  const templates = new Map<string, BlockTemplate>();
+  for (const given of Array.isArray(provided) ? provided : []) {
+    const template = readBlockTemplate(given);
+    if (!template || templates.has(template.id) || !blockSlugs.includes(template.blockType)) {
+      continue;
+    }
+    const { imageURL } = template;
+    templates.set(template.id, {
+      ...template,
+      ...(imageURL !== undefined && { imageURL: urlOnTheServer(imageURL, req) }),
+    });
+    if (templates.size === BLOCK_TEMPLATES_LIMIT) break;
+  }
+  return [...templates.values()];
 };
 
 export const withoutData = ({ data: _data, ...option }: BlockTemplate): VeBlockTemplateOption =>

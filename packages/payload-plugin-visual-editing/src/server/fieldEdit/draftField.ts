@@ -16,6 +16,7 @@ import {
 import { topLevelNameOf } from "../../shared/fieldKey.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
 import { jsonBodyOf } from "../endpointJson.js";
+import { isFromTheOriginOfTheServer } from "../requestOrigin.js";
 import { isLocaleOf } from "../localeCodesKeyingValues.js";
 import { schemaCacheOf } from "../schemaCache.js";
 import { storedDocumentOf } from "../storedDocument.js";
@@ -76,6 +77,8 @@ export const FIELD_CHANGED_SINCE_SHOWN = refusalOfStatus(CHANGED_SINCE_SHOWN);
 export const DOCUMENT_NOT_UPDATABLE = refusalOfStatus(FORBIDDEN);
 
 const NOT_SIGNED_IN = refusalOfStatus(SIGNED_OUT);
+
+const FROM_ANOTHER_ORIGIN = refusalOfStatus(FORBIDDEN);
 
 export const BODY_UNREADABLE: Refusal = { reason: REQUEST_UNREADABLE, status: UNREADABLE };
 
@@ -160,30 +163,43 @@ const afterEarlierAnswersOf = async <Answered>(
 
 const isSignedIn = (req: PayloadRequest): req is SignedInRequest => Boolean(req.user);
 
+const NOT_CACHED = { "Cache-Control": "no-store" };
+
 const respond = (body: object, status: number, req: PayloadRequest): Response =>
   Response.json(body, {
-    headers: headersWithCors({ headers: new Headers({ "Cache-Control": "no-store" }), req }),
+    headers: headersWithCors({ headers: new Headers(NOT_CACHED), req }),
     status,
   });
+
+const respondToTheAdminAlone = (body: object, status: number): Response =>
+  Response.json(body, { headers: new Headers({ ...NOT_CACHED, Vary: "Origin" }), status });
 
 type SignedInEndpoint<Asked, Answer extends object> = {
   path: string;
   readAsked(body: unknown): Asked | null;
   answer(req: SignedInRequest, asked: Asked): Promise<Answer | Refusal>;
   refusedAnswer: object;
+  fromTheAdminAlone?: boolean;
 };
 
 export const signedInEndpoint = <Asked, Answer extends object>({
   answer,
+  fromTheAdminAlone = false,
   path,
   readAsked,
   refusedAnswer,
 }: SignedInEndpoint<Asked, Answer>): Endpoint => {
+  const tell = (body: object, status: number, req: PayloadRequest): Response =>
+    fromTheAdminAlone ? respondToTheAdminAlone(body, status) : respond(body, status, req);
+
   const refuse = ({ reason, status }: Refusal, req: PayloadRequest): Response =>
-    respond({ ...refusedAnswer, reason }, status, req);
+    tell({ ...refusedAnswer, reason }, status, req);
 
   return {
     handler: async (req) => {
+      if (fromTheAdminAlone && !isFromTheOriginOfTheServer(req)) {
+        return refuse(FROM_ANOTHER_ORIGIN, req);
+      }
       if (!isSignedIn(req)) return refuse(NOT_SIGNED_IN, req);
 
       const asked = readAsked(await jsonBodyOf(req));
@@ -191,7 +207,7 @@ export const signedInEndpoint = <Asked, Answer extends object>({
 
       try {
         const answered = await answer(req, asked);
-        return isRefusal(answered) ? refuse(answered, req) : respond(answered, ANSWERED, req);
+        return isRefusal(answered) ? refuse(answered, req) : tell(answered, ANSWERED, req);
       } catch (error) {
         return refuse(refusalOfFailure(error), req);
       }

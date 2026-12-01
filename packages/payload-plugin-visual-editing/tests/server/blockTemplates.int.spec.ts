@@ -1,11 +1,16 @@
-import type { Config, Payload, Plugin } from "payload";
+import type { Config, Payload, PayloadRequest, Plugin } from "payload";
 
 import { describe, expect, it } from "vitest";
 
 import type { BlockTemplates } from "../../src/index";
 
 import { visualEditingPlugin } from "../../src/index";
-import { blockTemplatesOf, readBlockTemplate } from "../../src/server/rowTemplates/blockTemplates";
+import {
+  blockTemplatesOf,
+  offeredTemplates,
+  readBlockTemplate,
+} from "../../src/server/rowTemplates/blockTemplates";
+import { isFromTheOriginOfTheServer } from "../../src/server/requestOrigin";
 import { blockSlugsAt } from "../../src/shared/rowsFieldSchema";
 
 const ofTheOption: BlockTemplates = () => [];
@@ -88,6 +93,87 @@ describe("a template a provider gives", () => {
     ["nothing", null],
   ])("is not read with %s", (_name, template) => {
     expect(readBlockTemplate(template)).toBeNull();
+  });
+});
+
+describe("the picture of a template", () => {
+  const TEMPLATE = { blockType: "hero", data: {}, id: "t-1", label: "Hero" };
+
+  const requestTo = (origin: string, serverURL = "") =>
+    ({ origin, payload: { config: { serverURL } } }) as unknown as PayloadRequest;
+
+  const pictureFor = (imageURL: string, req: PayloadRequest) =>
+    offeredTemplates([{ ...TEMPLATE, imageURL }], ["hero"], req)[0]?.imageURL;
+
+  it("is addressed on the origin the request came to, so a page of another origin loads it", () => {
+    const req = requestTo("https://cms.example.com");
+
+    expect(pictureFor("/api/media/file/hero.png", req)).toBe(
+      "https://cms.example.com/api/media/file/hero.png"
+    );
+  });
+
+  it("is addressed on the server URL of the project when it has one", () => {
+    const req = requestTo("http://localhost:3000", "https://cms.example.com");
+
+    expect(pictureFor("/api/media/file/hero.png", req)).toBe(
+      "https://cms.example.com/api/media/file/hero.png"
+    );
+  });
+
+  it("keeps an address that names its origin, such as one of a storage", () => {
+    const req = requestTo("https://cms.example.com");
+
+    expect(pictureFor("https://cdn.example.com/hero.png", req)).toBe(
+      "https://cdn.example.com/hero.png"
+    );
+  });
+
+  it("is left as given when the request names no origin to resolve it on", () => {
+    expect(pictureFor("/hero.png", requestTo(""))).toBe("/hero.png");
+  });
+});
+
+describe("a request from the origin of the server", () => {
+  const requestWith = (headers: Record<string, string>, serverURL = "") =>
+    ({ headers: new Headers(headers), payload: { config: { serverURL } } }) as PayloadRequest;
+
+  it("is one the browser calls same-origin, whatever else it says", () => {
+    expect(isFromTheOriginOfTheServer(requestWith({ "Sec-Fetch-Site": "same-origin" }))).toBe(true);
+    expect(
+      isFromTheOriginOfTheServer(
+        requestWith({
+          Host: "cms.example.com",
+          Origin: "https://cms.example.com",
+          "Sec-Fetch-Site": "cross-site",
+        })
+      )
+    ).toBe(false);
+  });
+
+  it("is, for a browser that does not say, one whose origin is the host it was sent to", () => {
+    const from = (origin: string, host = "cms.example.com") =>
+      isFromTheOriginOfTheServer(requestWith({ Host: host, Origin: origin }));
+
+    expect(from("https://cms.example.com")).toBe(true);
+    expect(from("http://localhost:3000", "localhost:3000")).toBe(true);
+    expect(from("https://www.example.com")).toBe(false);
+    expect(from("https://cms.example.com.evil.test")).toBe(false);
+    expect(from("null")).toBe(false);
+  });
+
+  it("is one whose origin is the server URL of the project, when it has one, not the host a proxy passed", () => {
+    const from = (origin: string) =>
+      isFromTheOriginOfTheServer(
+        requestWith({ Host: "internal:3000", Origin: origin }, "https://cms.example.com")
+      );
+
+    expect(from("https://cms.example.com")).toBe(true);
+    expect(from("http://internal:3000")).toBe(false);
+  });
+
+  it("is not one that names no origin", () => {
+    expect(isFromTheOriginOfTheServer(requestWith({ Host: "cms.example.com" }))).toBe(false);
   });
 });
 
