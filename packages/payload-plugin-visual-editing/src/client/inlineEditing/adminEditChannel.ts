@@ -67,6 +67,8 @@ export const MEDIA_API_TIME_LIMIT_MS = 60_000;
 
 export const ROW_ANSWER_TIME_LIMIT_MS = 5000;
 
+export const ROW_ADD_ANSWER_TIME_LIMIT_MS = 10_000;
+
 export const CLOSED_ADMIN_CHECK_MS = 500;
 
 export type VeToldOfAnEdit =
@@ -328,7 +330,7 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
         await askTheAdmin(
           adminWindow,
           { ...field, operation, type: VE_ROW_OPERATION_TYPE },
-          ROW_ANSWER_TIME_LIMIT_MS
+          operation.type === "add" ? ROW_ADD_ANSWER_TIME_LIMIT_MS : ROW_ANSWER_TIME_LIMIT_MS
         )
       ),
     async optionsOf(field, rowId) {

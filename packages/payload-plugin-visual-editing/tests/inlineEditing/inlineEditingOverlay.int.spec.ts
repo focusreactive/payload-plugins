@@ -1447,6 +1447,27 @@ describe("editing text on the page", () => {
       expect(heading.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
     });
 
+    it("ends the edit when the page renders the text of another field into the edited element, as a list does that reuses its elements after its rows moved", async () => {
+      click(heading);
+      type(heading, "Hello world");
+
+      (heading.firstChild as Text).data = stega("Lead", "lead");
+      await flushMutations();
+
+      expect(heading.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(false);
+      expect(heading.textContent).toBe("Lead");
+
+      await pause();
+      expect(sentToEndpoint()).toEqual([
+        expect.objectContaining({ key: "title", value: "Hello world" }),
+      ]);
+
+      click(heading);
+      type(heading, "Lead!");
+      await pause();
+      expect(sentToEndpoint().at(-1)).toMatchObject({ base: "Lead", key: "lead", value: "Lead!" });
+    });
+
     it("ends the edit of a text the page removed", async () => {
       click(heading);
       type(heading, "Hello world");

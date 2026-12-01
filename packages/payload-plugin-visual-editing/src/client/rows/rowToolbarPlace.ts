@@ -95,10 +95,14 @@ const freePlaceOn = (
   return inTheWay.flatMap(besides).find(isOnTheLine) ?? null;
 };
 
+export const NARROW_ROW_IN_BUTTONS = 6;
+
 const placeOnASide = ({ edge, obstacles, size, target, viewport }: EdgePlacing): Place | null => {
   const line = edge === "left" ? target.left : target.right;
   if (line < 0 || line > viewport.width) return null;
-  const left = within(line - size.width / 2, 0, viewport.width - size.width);
+  const isNarrow = target.right - target.left < size.width * NARROW_ROW_IN_BUTTONS;
+  const outside = edge === "left" ? line - size.width : line;
+  const left = within(isNarrow ? outside : line - size.width / 2, 0, viewport.width - size.width);
   const liesOver = (top: number) => (obstacle: Box) =>
     overlaps(boxAt({ left, top }, size), obstacle);
   const first = Math.max(target.top, 0);

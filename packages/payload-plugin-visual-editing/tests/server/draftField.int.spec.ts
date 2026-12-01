@@ -227,7 +227,7 @@ describe("an endpoint of a draft field", () => {
     expect(response.headers.get("Access-Control-Allow-Origin")).toBe(SITE);
   });
 
-  it("reads the shown draft of the top-level field as the editor sees it", async () => {
+  it("reads the shown draft as the editor sees it, whole, since a selected read leaves out what Payload stores beside a row", async () => {
     const findByID = vi.spyOn(site.payload, "findByID");
     const edited = { ...PAGE, key: "title.0.text", locale: "en" };
 
@@ -241,7 +241,6 @@ describe("an endpoint of a draft field", () => {
         id: Number(site.pageId),
         locale: "en",
         overrideAccess: false,
-        select: { title: true },
         showHiddenFields: false,
         user: site.editor,
       })
@@ -286,12 +285,12 @@ describe("an endpoint of a draft field", () => {
     const { body } = await handled(endpoint, requestOf(site, PAGE));
 
     expect(body).toMatchObject({ saved: { title: "New" }, stored: { title: "New" } });
+    for (const [read] of findByID.mock.calls) expect(read).not.toHaveProperty("select");
     expect(findByID).toHaveBeenLastCalledWith(
       expect.objectContaining({
         fallbackLocale: false,
         locale: "en",
         overrideAccess: true,
-        select: { title: true },
         showHiddenFields: true,
         user: site.editor,
       })

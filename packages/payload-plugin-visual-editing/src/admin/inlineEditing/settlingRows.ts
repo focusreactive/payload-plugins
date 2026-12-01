@@ -4,6 +4,10 @@ export const ROW_OPERATION_TIME_LIMIT_MS = 3500;
 
 export const ROW_ANSWER_TOLD_WITHIN_MS = 4500;
 
+export const ROW_ADD_TIME_LIMIT_MS = 8000;
+
+export const ROW_ADD_ANSWER_TOLD_WITHIN_MS = 9000;
+
 export const FORM_RENDER_TIME_LIMIT_MS = 1000;
 
 export const ROWS_SETTLE_CHECK_MS = 20;
