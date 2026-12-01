@@ -151,6 +151,14 @@ const tenantOf = async ({ document, req }: BlockTemplatesArgs): Promise<Document
   return ofTheDocument ?? (isRecord(user) ? idOf(user[TENANT_FIELD]) : undefined);
 };
 
+const tenantOfThePresets = (
+  args: BlockTemplatesArgs,
+  slug: string
+): Promise<DocumentId | undefined> | undefined => {
+  const presets = args.req.payload.collections[slug as CollectionSlug]?.config;
+  return holdsTenant(presets?.flattenedFields) ? tenantOf(args) : undefined;
+};
+
 const presetsFor = (
   presetTypes: string[],
   tenant: DocumentId | undefined,
@@ -226,7 +234,7 @@ export const createPresetBlockTemplates =
       req,
       select: PRESET_FIELDS,
       user: req.user,
-      where: presetsFor(askedTypes, await tenantOf(args), templateId),
+      where: presetsFor(askedTypes, await tenantOfThePresets(args, slug), templateId),
       ...(locale !== undefined && { fallbackLocale: false as const, locale: locale as never }),
     });
     const excluded = new Set(excludeKeys);

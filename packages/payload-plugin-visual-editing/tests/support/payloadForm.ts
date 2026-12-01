@@ -4,7 +4,21 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import type { RowActions } from "../../src/admin/inlineEditing/rowOperation";
+import type {
+  RowActions,
+  RowTemplates,
+  TurnOfARowOperation,
+} from "../../src/admin/inlineEditing/rowOperation";
+
+import { turnOfARowOperation } from "../../src/admin/inlineEditing/rowOperation";
+
+export const emptyRowBuilder: RowTemplates = {
+  dataOf: async () => null,
+  stateOf: async () => ({}),
+};
+
+export const turnOf = (builder: RowTemplates = emptyRowBuilder): TurnOfARowOperation =>
+  turnOfARowOperation(builder);
 
 type FieldReducer = (state: FormState, action: object) => FormState;
 

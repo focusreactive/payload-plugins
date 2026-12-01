@@ -42,7 +42,7 @@ const admin = vi.hoisted(() => {
     addFieldRow: vi.fn(),
     visibilityFields: [] as object[],
     dispatchFields: vi.fn(),
-    getFormState: vi.fn(),
+    getFormState: vi.fn(async (): Promise<unknown> => ({ state: {} })),
     fields: LAYOUT_ROWS,
     frame,
     iframeRef: { current: frame },
@@ -77,7 +77,7 @@ vi.mock("@payloadcms/ui", () => ({
     addFieldRow: admin.addFieldRow,
     disabled: admin.isFormDisabled,
     dispatchFields: admin.dispatchFields,
-    getFields: () => admin.fields,
+    getFields: () => ({ ...admin.fields }),
     moveFieldRow: admin.moveFieldRow,
     removeFieldRow: admin.removeFieldRow,
     setModified: admin.setModified,
@@ -152,6 +152,8 @@ describe("the rows of the open form asked by the preview page", () => {
     admin.isFormDisabled = false;
     admin.fields = LAYOUT_ROWS;
     vi.clearAllMocks();
+    admin.getFormState.mockResolvedValue({ state: {} });
+    admin.addFieldRow.mockReset();
   });
 
   describe("with row operations on", () => {
@@ -242,6 +244,19 @@ describe("the rows of the open form asked by the preview page", () => {
     });
 
     it("puts back no state the page posts and nothing for a token it makes up", async () => {
+      admin.addFieldRow.mockImplementation(() => {
+        admin.fields = {
+          ...LAYOUT_ROWS,
+          layout: {
+            rows: [
+              { blockType: "hero", id: "hero" },
+              { blockType: "hero", id: "second" },
+              { blockType: "hero", id: "added" },
+            ],
+            value: 3,
+          },
+        };
+      });
       await post({
         data: operation({
           beside: "second",
@@ -262,6 +277,7 @@ describe("the rows of the open form asked by the preview page", () => {
         path: "layout",
         rowIndex: 2,
         schemaPath: "pages.layout",
+        subFieldState: {},
       });
       expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE).at(-1)).toMatchObject({
         ok: false,
@@ -349,6 +365,7 @@ describe("the rows of the open form asked by the preview page", () => {
         path: "layout",
         rowIndex: 1,
         schemaPath: "pages.layout",
+        subFieldState: {},
       });
       expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([
         { newRowId: "added", ok: true },
@@ -437,6 +454,19 @@ describe("the rows of the open form asked by the preview page", () => {
       it("adds the row through the form of Payload with the built state, under an id of the form", async () => {
         vi.stubGlobal("fetch", answering({ template: LAUNCH }));
         admin.getFormState.mockResolvedValue({ state: BUILT });
+        admin.addFieldRow.mockImplementation(() => {
+          admin.fields = {
+            ...LAYOUT_ROWS,
+            layout: {
+              rows: [
+                { blockType: "hero", id: "hero" },
+                { blockType: "hero", id: "added" },
+                { blockType: "hero", id: "second" },
+              ],
+              value: 3,
+            },
+          };
+        });
 
         await post({ data: fromTemplate });
 
@@ -635,7 +665,7 @@ describe("the rows of the open form asked by the preview page", () => {
         value: true,
       });
       expect(admin.setModified).toHaveBeenCalledWith(true);
-      expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([{ ok: true }]);
+      expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE).at(-1)).toMatchObject({ ok: true });
     });
 
     it("shows a hidden row the same way", async () => {

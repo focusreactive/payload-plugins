@@ -1,9 +1,7 @@
 "use client";
 
 import { useConfig } from "@payloadcms/ui";
-import { useContext, useEffect, useState } from "react";
-
-import type { FormState } from "payload";
+import { useContext, useEffect } from "react";
 
 import type { VeAdminCapability, VeLiveDocument } from "../../shared/protocol.js";
 import type { OpenForms } from "../openField/openForms.js";
@@ -22,15 +20,12 @@ import {
   rowsRequestOf,
 } from "./pageMessages.js";
 import { answerRowsRequest } from "./rowsRequest.js";
-import { createWritesOfASettledForm } from "./settlingRows.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 import { useRowTemplates } from "./useRowTemplates.js";
 
 const ROWS: readonly VeAdminCapability[] = ["rows", "templates"];
 
 const NO_CAPABILITIES: readonly VeAdminCapability[] = [];
-
-const NO_FORM_STATE: FormState = {};
 
 const tellOpenForms = (
   openForms: OpenForms,
@@ -58,8 +53,7 @@ export function InlineEditReceiver({
   const openForms = useContext(OpenFormsContext);
   const { config } = useConfig();
   const supports = rowOperations ? ROWS : NO_CAPABILITIES;
-  const templates = useRowTemplates();
-  const [writeOnceSettled] = useState(createWritesOfASettledForm);
+  const rowTemplates = useRowTemplates();
 
   const hear: HearPreviewPage = (message, opened, open) => {
     if (isAnnouncedByThePage(message)) {
@@ -68,7 +62,7 @@ export function InlineEditReceiver({
     }
     const rowsRequest = rowOperations ? rowsRequestOf(message, opened) : null;
     if (rowsRequest) {
-      void answerRowsRequest(rowsRequest, open, templates);
+      void answerRowsRequest(rowsRequest, open, rowTemplates);
       return;
     }
     const endpointRequest = endpointRequestOf(message);
@@ -85,15 +79,12 @@ export function InlineEditReceiver({
     const edit = editOfDocument(message, opened);
     if (!edit) return;
     const { value: _value, ...edited } = edit;
-    writeOnceSettled(
-      {
-        isSaving: () => false,
-        readFormState: () => open.held(({ formState }) => formState) ?? NO_FORM_STATE,
-      },
+    open.writeInTurn(
       () => {
         const formEdit = open.held((held) => formEditOf(edit, held));
         if (formEdit) open.write(formEdit);
         else open.refuse(edited, NOT_EDITABLE);
+        return formEdit !== null;
       },
       () => open.refuse(edited, SAVE_FAILED)
     );

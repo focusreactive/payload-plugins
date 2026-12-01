@@ -42,9 +42,11 @@ const HERO_PICTURE = { alt: "A hero", id: 3, url: "/media/hero.png" };
 
 type Found = { collection: string } & Record<string, unknown>;
 
+type Asked = { media?: unknown[]; user?: object; presetsHoldATenant?: boolean };
+
 const requestWith = (
   presets: unknown[],
-  { media = [HERO_PICTURE], user = { id: 1 } }: { media?: unknown[]; user?: object } = {}
+  { media = [HERO_PICTURE], presetsHoldATenant = true, user = { id: 1 } }: Asked = {}
 ) => {
   const find = vi.fn(async ({ collection }: Found) => ({
     docs: collection === "media" ? media : presets,
@@ -53,6 +55,9 @@ const requestWith = (
   const payload = {
     collections: {
       pages: { config: { flattenedFields: [{ name: "title" }] } },
+      presets: {
+        config: { flattenedFields: presetsHoldATenant ? [{ name: "tenant" }] : [{ name: "name" }] },
+      },
       sites: { config: { flattenedFields: [{ name: "tenant" }] } },
     },
     find,
@@ -309,6 +314,24 @@ describe("the presets as templates of a new block on the page", () => {
         })
       );
       expect(tenantAskedFor(findsOf)).toEqual({ equals: 8 });
+    });
+
+    it("names no tenant, and reads no document for one, when the presets have no tenant field to filter by", async () => {
+      const { findByID, findsOf, req } = requestWith([HERO_PRESET], {
+        presetsHoldATenant: false,
+        user: { id: 1, tenant: 5 },
+      });
+
+      const templates = await provide({
+        blockSlugs: ["hero"],
+        document: { collectionSlug: "sites", docId: "2", kind: "collection" },
+        locale: "en",
+        req,
+      });
+
+      expect(tenantAskedFor(findsOf)).toBeUndefined();
+      expect(findByID).not.toHaveBeenCalled();
+      expect(templates.map(({ id }) => id)).toEqual(["7"]);
     });
 
     it("reads no document whose collection holds no tenant, and names no tenant where there is none", async () => {

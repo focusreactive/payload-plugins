@@ -5,6 +5,7 @@ import type { SaveStatus } from "../../src/client/inlineEditing/saveStatus";
 import {
   createSaveStatus,
   DATA_VE_SAVE_STATUS_ATTR,
+  DISMISS_LABEL,
   NOTICE_SHOWN_MS,
   SHOWN_AFTER_HELD_MS,
   SAVED_DOCUMENT_SHOWN_MS,
@@ -373,6 +374,34 @@ describe("the save status", () => {
         saveStatus.follow(row, () => [toolbar]);
 
         expect(placedAt()).toEqual(first);
+      });
+
+      it("stays in its place when its row is gone and the page under it is something else, and takes no click but on its button", () => {
+        const first = placedAt();
+        const styles = host()?.shadowRoot?.querySelector("style")?.textContent ?? "";
+
+        row.remove();
+        saveStatus.placeAgain();
+        window.dispatchEvent(new Event("scroll"));
+
+        expect(placedAt()).toEqual(first);
+        expect(styles).toMatch(/:host \{[^}]*pointer-events: none;/u);
+        expect(styles).toMatch(/button,\s*a \{\s*pointer-events: auto;/u);
+      });
+
+      it("can be dismissed when it asks for a reload, which no time takes away", () => {
+        const dismiss = () =>
+          host()?.shadowRoot?.querySelector<HTMLButtonElement>("[data-dismiss]") ?? null;
+        expect(dismiss()?.hidden).toBe(true);
+
+        saveStatus.notify({ asksToReload: true, hasFailed: true, label: "Changed elsewhere" });
+
+        expect(dismiss()?.hidden).toBe(false);
+        expect(dismiss()?.getAttribute("aria-label")).toBe(DISMISS_LABEL);
+
+        dismiss()?.click();
+
+        expect(host()).toBeNull();
       });
 
       describe("and its time runs", () => {

@@ -50,6 +50,7 @@ const postTo = async (
   const sent = new Headers(headers ?? undefined);
   sent.set("Content-Type", contentType);
   sent.set("Host", HOST_OF_THE_SERVER);
+  sent.set("X-Forwarded-Proto", "https");
   for (const [name, value] of Object.entries(ofTheBrowser)) sent.set(name, value);
   const req = await createLocalReq(
     { req: { headers: sent } as Partial<PayloadRequest>, user: user ?? undefined },
@@ -293,8 +294,8 @@ describe("the block templates endpoints", () => {
       expect(answered.body.template).toMatchObject({ id: "t-hero" });
     });
 
-    it("is never answered with a header that lets another origin read it, the list is", async () => {
-      const ofOne = await one("layout", "t-hero");
+    it("is refused to a site the project lists in its cors, which the list of templates is answered to", async () => {
+      const ofOne = await one("layout", "t-hero", editor, FROM_THE_SITE);
       const ofTheList = await postTo(
         payload,
         VE_BLOCK_TEMPLATES_PATH,
@@ -304,11 +305,21 @@ describe("the block templates endpoints", () => {
         FROM_THE_SITE
       );
 
-      expect(ofOne.headers.get("Access-Control-Allow-Origin")).toBeNull();
-      expect(ofOne.headers.get("Access-Control-Allow-Credentials")).toBeNull();
+      expect(payload.config.cors).toEqual([FROM_THE_SITE.Origin]);
+      expect(ofOne.status).toBe(403);
+      expect(ofOne.body).toMatchObject({ template: null });
+      expect(JSON.stringify(ofOne.body)).not.toContain("secretNote");
       expect(ofTheList.status).toBe(200);
       expect(ofTheList.headers.get("Access-Control-Allow-Origin")).toBe(FROM_THE_SITE.Origin);
       expect(ofTheList.body.templates).not.toEqual([]);
+    });
+
+    it("is refused to the origin of the server asked by another scheme", async () => {
+      const refused = await one("layout", "t-hero", editor, {
+        Origin: `http://${HOST_OF_THE_SERVER}`,
+      });
+
+      expect(refused.status).toBe(403);
     });
   });
 });

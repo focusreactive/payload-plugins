@@ -13,6 +13,7 @@ import { getAutosaveInterval } from "payload/shared";
 import { useEffect, useRef, useState } from "react";
 
 import type { EditableSchema } from "../../shared/editableSchema/editableSchema.js";
+import type { FormTurns, WriteInTurn } from "./settlingRows.js";
 import type { SaveRefusal } from "../../shared/fieldEdit.js";
 import type {
   VeEditedField,
@@ -40,6 +41,7 @@ import { useEditableSchema } from "../instantPreview/useEditableSchema.js";
 import { usePreviewWindow } from "../instantPreview/usePreviewWindow.js";
 import { openDocumentOf } from "../openField/openDocument.js";
 import { createRemovedRows } from "./removedRows.js";
+import { formTurnsOf, writesInTurnOf } from "./settlingRows.js";
 
 export type VeToldToThePage =
   | VeEndpointAnswerMessage
@@ -68,6 +70,8 @@ export interface OpenDocumentForm {
   held<Held>(read: (form: OpenForm) => Held | null): Held | null;
   rows(): RowsForm | null;
   isSaving(): boolean;
+  turns(): FormTurns;
+  writeInTurn: WriteInTurn;
   write(update: FormUpdate): void;
   tell(message: VeToldToThePage): void;
   refuse(field: VeEditedField, reason: SaveRefusal): void;
@@ -227,15 +231,37 @@ export function useOpenDocumentForm(
         const current = latest.current;
         if (!current?.document) return null;
         return {
-          ...current.rows,
+          get actions() {
+            return (latest.current ?? current).rows.actions;
+          },
           document: current.document,
-          isDisabled: current.isFormDisabled,
+          get entity() {
+            return (latest.current ?? current).rows.entity;
+          },
+          get isDisabled() {
+            return latest.current?.isFormDisabled ?? true;
+          },
           isSaving: () => latest.current?.isSaving ?? false,
-          permissions: current.permissions,
           languages: [window.document.documentElement.lang, DEFAULT_LANGUAGE],
+          get permissions() {
+            return latest.current?.permissions;
+          },
           readFormState: () => latest.current?.getFields() ?? {},
+          get referencedBlocks() {
+            return (latest.current ?? current).rows.referencedBlocks;
+          },
           removedRows,
+          get visibilityField() {
+            return (latest.current ?? current).rows.visibilityField;
+          },
         };
+      },
+      turns: () => formTurnsOf(getFields),
+      writeInTurn(write, refuse) {
+        writesInTurnOf(formTurnsOf(getFields), () => latest.current?.getFields() ?? {})(
+          write,
+          refuse
+        );
       },
       refuse(field, reason) {
         tell({ ...field, reason, type: VE_FIELD_EDIT_REFUSED_TYPE });

@@ -727,6 +727,7 @@ describe("row operations on the page", () => {
       await answerOperation();
 
       statusButton().click();
+      await settle();
 
       expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1)).toMatchObject({
         ...LAYOUT,
@@ -755,6 +756,7 @@ describe("row operations on the page", () => {
       expect(statusLabel()).toBe("Removed");
 
       statusButton().click();
+      await settle();
       expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1)?.operation).toEqual({
         token: "t-1",
         type: "restore",
@@ -1288,6 +1290,64 @@ describe("row operations on the page", () => {
         await vi.advanceTimersByTimeAsync(1);
 
         expect(namesOfCards()).toEqual(["Hero", "Cards"]);
+      });
+
+      describe("when the admin window is replaced while the page stays, as after a reload of the admin", () => {
+        const optionsFromTheAdmin = async () => {
+          const asked = posted<{ type: string; path: string }>(VE_ROW_OPTIONS_REQUEST_TYPE).at(-1);
+          postFromAdmin({
+            options: OPTIONS,
+            requestId: asked?.requestId,
+            type: VE_ROW_OPTIONS_ANSWER_TYPE,
+          });
+          await settle();
+        };
+
+        it("stops waiting for the templates the old window never answered, and asks the new one", async () => {
+          templates = [LAUNCH_HERO];
+          start();
+          tellForms();
+          pointAt(grid);
+          await settle();
+          await optionsFromTheAdmin();
+          expect(templatesAsked()).toHaveLength(1);
+
+          const postToTheNewAdmin = vi.fn();
+          stubAdminWindow({ closed: false, postMessage: postToTheNewAdmin });
+          postToAdmin = postToTheNewAdmin;
+          tellForms();
+          await vi.advanceTimersByTimeAsync(ROW_ANSWER_TIME_LIMIT_MS + 1000);
+
+          pointAt(hero);
+          await settle();
+          pointAt(grid);
+          await settle();
+          await answerOptions();
+          await press(ROW_ACTIONS.addAfter);
+
+          expect(templatesAsked()).toHaveLength(1);
+          expect(pickerTabs().map((tab) => tab.textContent)).toEqual(["Blocks", "Presets"]);
+          expect(button(ROW_ACTIONS.addAfter).hasAttribute("aria-busy")).toBe(false);
+        });
+
+        it("opens the picker on every press meanwhile, never leaving the + busy", async () => {
+          start();
+          tellForms();
+          pointAt(grid);
+          await settle();
+          await optionsFromTheAdmin();
+          stubAdminWindow({ closed: false, postMessage: vi.fn() });
+
+          for (const _attempt of [1, 2, 3]) {
+            await press(ROW_ACTIONS.addAfter);
+            await vi.advanceTimersByTimeAsync(TEMPLATES_WAIT_MS);
+            expect(namesOfCards()).toEqual(["Hero", "Cards"]);
+            document.dispatchEvent(
+              new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" })
+            );
+            expect(button(ROW_ACTIONS.addAfter).hasAttribute("aria-busy")).toBe(false);
+          }
+        });
       });
 
       it("adding the only block of a field once, however often the + is pressed while it waits", async () => {
