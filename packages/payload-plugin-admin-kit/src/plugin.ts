@@ -1,0 +1,35 @@
+import type { Config, Plugin } from "payload";
+
+import { applyBranding } from "./branding/config.js";
+import { applyDashboard } from "./dashboard/config.js";
+import { applySidebar } from "./sidebar/config.js";
+import { withTranslations } from "./translations.js";
+import type { AdminKitOptions } from "./types.js";
+import { applyViews } from "./views/config.js";
+import { devWarnings } from "./warnings.js";
+
+const STEPS = [applySidebar, applyViews, applyDashboard, applyBranding];
+
+export const adminKitPlugin = (options: AdminKitOptions = {}): Plugin =>
+  Object.assign(
+    (incoming: Config): Config => {
+      const config = withTranslations(
+        STEPS.reduce((current, apply) => apply(current, options), incoming)
+      );
+      return {
+        ...config,
+        custom: { ...config.custom, adminKit: options },
+        onInit: async (payload) => {
+          await config.onInit?.(payload);
+          if (process.env.NODE_ENV === "production") {
+            return;
+          }
+          for (const warning of await devWarnings(payload, options)) {
+            payload.logger.warn(warning);
+          }
+        },
+      };
+    },
+    // Runs after workflows (0), mcp (10) and audit-log, wherever it sits in `plugins`.
+    { order: 100 }
+  );
