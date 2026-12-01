@@ -1,8 +1,9 @@
 import type { PlainObject } from "./plainObject.js";
 import type { VeRowOperation, VeRowRefusal, VeRowsKind } from "./protocol.js";
 
-import { isPlainObject } from "./plainObject.js";
-import { mapEditorNodes, rootOf } from "./richText/editorNodes.js";
+import type { BlocksBySlug } from "./rowsFieldSchema.js";
+
+import { withFreshIdsIn } from "./freshRowIds.js";
 import {
   ROW_AT_THE_EDGE,
   ROW_LIMIT_REACHED,
@@ -23,7 +24,11 @@ export type RowsOfAField = {
   visibilityField: string | null;
 };
 
-export type RowWriteDeps = { newId(): string };
+export type RowWriteDeps = {
+  newId(): string;
+  fieldsOf(row: StoredRow): readonly unknown[];
+  referencedBlocks: BlocksBySlug;
+};
 
 export type RestoredRow = { row: StoredRow; after: string | null };
 
@@ -55,10 +60,6 @@ const BLOCK_TYPE = "blockType";
 
 const ROW_IS_GONE = -1;
 
-const ROOT_NODE_TYPE = "root";
-
-const NODES_WITH_FIELDS_OF_THEIR_OWN: ReadonlySet<unknown> = new Set(["block", "inlineBlock"]);
-
 const refused = (refusal: VeRowRefusal): RowWriteResult => ({ refusal });
 
 const idOf = (row: StoredRow): string => String(row[ROW_ID]);
@@ -69,40 +70,18 @@ const indexOf = (rows: readonly StoredRow[], rowId: string): number =>
 const isFull = (rows: readonly StoredRow[], { maxRows }: RowsOfAField): boolean =>
   Boolean(maxRows) && rows.length >= (maxRows ?? 0);
 
-const isRichText = (value: PlainObject): boolean => rootOf(value)?.type === ROOT_NODE_TYPE;
-
-export const withFreshIds = (value: unknown, newId: () => string): unknown => {
-  if (Array.isArray(value)) {
-    return value.map((entry: unknown) =>
-      isPlainObject(entry) && typeof entry[ROW_ID] === "string"
-        ? { ...(withFreshIds(entry, newId) as PlainObject), [ROW_ID]: newId() }
-        : withFreshIds(entry, newId)
-    );
-  }
-  if (!isPlainObject(value)) return value;
-  if (!isRichText(value)) {
-    return Object.fromEntries(
-      Object.entries(value).map(([name, held]) => [name, withFreshIds(held, newId)])
-    );
-  }
-  const root = mapEditorNodes(value.root, (node) => {
-    const { fields, type } = node;
-    if (!NODES_WITH_FIELDS_OF_THEIR_OWN.has(type) || !isPlainObject(fields)) return node;
-    return { ...node, fields: { ...(withFreshIds(fields, newId) as object), [ROW_ID]: newId() } };
-  });
-  return { ...value, root };
-};
+const withIdsOfItsOwn = (row: StoredRow, deps: RowWriteDeps): StoredRow => ({
+  ...withFreshIdsIn(row, deps.fieldsOf(row), deps),
+  [ROW_ID]: deps.newId(),
+});
 
 const newRowOf = (
   { blockType, data = {} }: Extract<RowWrite, { type: "add" }>,
-  { newId }: RowWriteDeps
+  deps: RowWriteDeps
 ): StoredRow => {
   const { [ROW_ID]: _id, [BLOCK_TYPE]: _blockType, ...held } = data;
-  return {
-    ...(withFreshIds(held, newId) as PlainObject),
-    [ROW_ID]: newId(),
-    ...(blockType !== undefined && { [BLOCK_TYPE]: blockType }),
-  };
+  const ofTheBlock = blockType === undefined ? held : { ...held, [BLOCK_TYPE]: blockType };
+  return withIdsOfItsOwn(ofTheBlock, deps);
 };
 
 const takesBlock = ({ blockSlugs, kind }: RowsOfAField, blockType: unknown): boolean =>
@@ -166,7 +145,7 @@ const onARow = (
   rows: readonly StoredRow[],
   field: RowsOfAField,
   write: Exclude<RowWrite, { type: "add" | "restore" }>,
-  { newId }: RowWriteDeps
+  deps: RowWriteDeps
 ): RowWriteResult => {
   const index = indexOf(rows, write.rowId);
   const row = rows[index];
@@ -179,8 +158,9 @@ const onARow = (
     return { rows: withRowAt(others, to, row) };
   }
   if (write.type === "duplicate") {
+    if (!takesBlock(field, row[BLOCK_TYPE])) return refused(ROWS_NOT_EDITABLE);
     if (isFull(rows, field)) return refused(ROW_LIMIT_REACHED);
-    const copy = { ...(withFreshIds(row, newId) as PlainObject), [ROW_ID]: newId() };
+    const copy = withIdsOfItsOwn(row, deps);
     return { newRowId: idOf(copy), rows: withRowAt(rows, index + 1, copy) };
   }
   if (write.type === "remove") {

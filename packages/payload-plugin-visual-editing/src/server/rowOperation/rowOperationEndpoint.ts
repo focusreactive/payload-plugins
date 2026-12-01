@@ -7,11 +7,14 @@ import type {
   VeRowOperationAnswer,
   VeRowsField,
 } from "../../shared/protocol.js";
-import type { RowWrite, RowWriteResult } from "../../shared/rowWrite.js";
+import type { RowWrite, RowWriteResult, StoredRow } from "../../shared/rowWrite.js";
 import type { DraftField, SignedInRequest } from "../fieldEdit/draftField.js";
 import type { BlockTemplates } from "../rowTemplates/blockTemplates.js";
+import type { DraftRead } from "../storedDocument.js";
+import type { RemovedRowOfAField } from "./restoreToken.js";
 import type { StoredRows } from "./storedRows.js";
 
+import { holdsALocalizedField } from "../../shared/localizedFields.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import { VE_ROW_OPERATION_PATH } from "../../shared/protocol.js";
 import { newRowId } from "../../shared/rowId.js";
@@ -22,6 +25,12 @@ import {
   ROWS_NOT_EDITABLE,
   rowsFieldAddressOf,
 } from "../../shared/rowOperation.js";
+import {
+  declaredBlocksOf,
+  listOf,
+  namedFieldIn,
+  slugOfBlock,
+} from "../../shared/rowsFieldSchema.js";
 import { applyRowOperation, rowWriteOf } from "../../shared/rowWrite.js";
 import {
   DOCUMENT_NOT_UPDATABLE,
@@ -30,7 +39,8 @@ import {
   FIELD_NOT_EDITABLE,
 } from "../fieldEdit/draftField.js";
 import { templatesFor } from "../rowTemplates/blockTemplatesEndpoint.js";
-import { readRemovedRow, RESTORE_TOKEN_TTL_MS, signRemovedRow } from "./restoreToken.js";
+import { withExplicitValues } from "./explicitRowValues.js";
+import { openRemovedRow, RESTORE_TOKEN_TTL_MS, sealRemovedRow } from "./restoreToken.js";
 import { rowsOfTheUser } from "./rowsOfTheUser.js";
 import { storedRowsAt, topLevelValueWith } from "./storedRows.js";
 
@@ -42,34 +52,60 @@ export type RowEndpointOptions = {
 type AskedRowOperation = VeEditedField & {
   rowsField: VeRowsField;
   operation: VeRowOperation;
-  base?: string[];
+  base: string[];
+  operationId?: string;
 };
 
 type RowsAnswer = VeRowOperationAnswer & { rowIds?: string[]; autosave?: boolean };
 
+type Written = Extract<RowWriteResult, { rows: unknown }>;
+
+type RowsOfLocales = Record<string, StoredRow>;
+
 const NOT_WRITTEN = { refusal: ROWS_NOT_EDITABLE } as const;
+
+const OPERATION_ID_LIMIT = 64;
+
+export const OPERATION_REMEMBERED_MS = 5 * 60 * 1000;
 
 const isListOfStrings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((entry) => typeof entry === "string");
 
+const operationIdIn = ({ operationId }: PlainObject): string | undefined =>
+  typeof operationId === "string" && operationId !== "" && operationId.length <= OPERATION_ID_LIMIT
+    ? operationId
+    : undefined;
+
 const readAsked = (body: unknown): AskedRowOperation | null => {
   const rowsField = readRowsField(body);
   const operation = isPlainObject(body) ? readRowOperation(body.operation) : null;
-  if (!rowsField || !operation || !isPlainObject(body)) return null;
+  if (!rowsField || !operation || !isPlainObject(body) || !isListOfStrings(body.base)) return null;
+  const operationId = operationIdIn(body);
   return {
     ...rowsField,
+    base: body.base,
     key: rowsField.key ?? rowsField.path,
     operation,
     rowsField,
-    ...(isListOfStrings(body.base) && { base: body.base }),
+    ...(operationId !== undefined && { operationId }),
   };
 };
 
 export const referencedBlocksOf = ({ payload }: SignedInRequest): Record<string, unknown> =>
   Object.fromEntries((payload.config.blocks ?? []).map((block) => [block.slug, block]));
 
-const placeOfTheField = ({ key, locale, path, ...document }: VeRowsField): string =>
-  JSON.stringify([rowsFieldAddressOf({ ...document, path }), key ?? null, locale ?? null]);
+const userOf = ({ user }: SignedInRequest): string => `${user.collection}:${String(user.id)}`;
+
+const placeOfTheField = (
+  { key, locale, path, ...document }: VeRowsField,
+  req: SignedInRequest
+): string =>
+  JSON.stringify([
+    rowsFieldAddressOf({ ...document, path }),
+    key ?? null,
+    locale ?? null,
+    userOf(req),
+  ]);
 
 const idsOf = (rows: readonly PlainObject[]): string[] => rows.map(({ id }) => String(id));
 
@@ -79,12 +115,11 @@ const isSameList = (one: readonly string[], other: readonly string[]): boolean =
 const writeOf = async (
   req: SignedInRequest,
   { operation, rowsField }: AskedRowOperation,
-  { blockTemplates }: RowEndpointOptions
+  { blockTemplates }: RowEndpointOptions,
+  removed: RemovedRowOfAField | null
 ): Promise<RowWrite | typeof NOT_WRITTEN | { refusal: typeof ROWS_CHANGED }> => {
   if (operation.type === "restore") {
-    const removed = readRemovedRow(operation.token, req.payload.secret);
-    const isOfThisField = removed?.field === placeOfTheField(rowsField);
-    return removed && isOfThisField
+    return removed
       ? { after: removed.after, row: removed.row, type: "restore" }
       : { refusal: ROWS_CHANGED };
   }
@@ -96,16 +131,99 @@ const writeOf = async (
   return rowWriteOf(operation, template.data);
 };
 
-const holdsWhatWasWritten = (
-  saved: StoredRows | null,
-  written: Extract<RowWriteResult, { rows: unknown }>,
+const fieldsOfARow = (
+  { config }: StoredRows,
+  row: StoredRow,
+  referencedBlocks: Record<string, unknown>
+): readonly unknown[] => {
+  if (config.type === "array") return listOf(config.fields);
+  const block = declaredBlocksOf(config, referencedBlocks).find(
+    (declared) => slugOfBlock(declared) === row.blockType
+  );
+  return listOf(block?.fields);
+};
+
+type RowsOfADocument = {
+  field: DraftField;
+  asked: AskedRowOperation;
+  req: SignedInRequest;
+  find(stored: unknown): StoredRows | null;
+};
+
+const readIn = ({ req }: RowsOfADocument, locale: string | undefined): DraftRead => ({
+  depth: 0,
+  locale,
+  user: req.user,
+});
+
+const valueToSave = (
+  { field, req }: RowsOfADocument,
+  stored: unknown,
+  held: StoredRows,
+  rows: readonly StoredRow[]
+): unknown =>
+  withExplicitValues(
+    topLevelValueWith(stored, held, rows),
+    namedFieldIn(field.document.schemaFields(), held.topLevelName),
+    referencedBlocksOf(req)
+  );
+
+const otherLocalesOf = ({ asked, req }: RowsOfADocument): string[] => {
+  const { localization } = req.payload.config;
+  return localization ? localization.localeCodes.filter((code) => code !== asked.locale) : [];
+};
+
+const rowInOtherLocales = async (
+  rows: RowsOfADocument,
+  { config }: StoredRows,
+  rowId: string
+): Promise<RowsOfLocales | undefined> => {
+  const isTheSameInEveryLocale =
+    config.localized === true || !holdsALocalizedField([config], referencedBlocksOf(rows.req));
+  if (isTheSameInEveryLocale) return undefined;
+  const held: RowsOfLocales = {};
+  for (const locale of otherLocalesOf(rows)) {
+    const stored = await rows.field.document.readAsStored(readIn(rows, locale));
+    const row = rows.find(stored)?.rows.find(({ id }) => String(id) === rowId);
+    if (row) held[locale] = row;
+  }
+  return Object.keys(held).length > 0 ? held : undefined;
+};
+
+const restoreInOtherLocales = async (
+  rows: RowsOfADocument,
+  rowId: string,
+  inOtherLocales: RowsOfLocales
+): Promise<void> => {
+  const { document } = rows.field;
+  for (const locale of otherLocalesOf(rows)) {
+    const row = inOtherLocales[locale];
+    const stored = row && (await document.readAsStored(readIn(rows, locale)));
+    const held = row && rows.find(stored);
+    if (!row || !held?.rows.some(({ id }) => String(id) === rowId)) continue;
+    const restored = held.rows.map((kept) => (String(kept.id) === rowId ? row : kept));
+    await document.saveDraft({
+      autosave: rows.field.autosave,
+      data: { [held.topLevelName]: valueToSave(rows, stored, held, restored) },
+      locale,
+      user: rows.req.user,
+    });
+  }
+};
+
+const isWritten = (
+  saved: StoredRows,
+  written: Written,
   write: RowWrite,
-  visibilityField: string | undefined
+  base: readonly string[]
 ): boolean => {
-  if (!saved || !isSameList(idsOf(saved.rows), idsOf(written.rows))) return false;
-  if (write.type !== "setVisibility" || visibilityField === undefined) return true;
+  const savedIds = idsOf(saved.rows);
+  if (write.type !== "setVisibility") {
+    return isSameList(savedIds, idsOf(written.rows)) || !isSameList(savedIds, base);
+  }
+  const { visibilityField } = saved.field;
   const row = saved.rows.find(({ id }) => String(id) === write.rowId);
-  return Boolean(row?.[visibilityField]) === write.hidden;
+  return visibilityField !== null && Boolean(row?.[visibilityField]) === write.hidden;
 };
 
 const answerOf = async (
@@ -114,68 +232,111 @@ const answerOf = async (
   req: SignedInRequest,
   options: RowEndpointOptions
 ) => {
-  const visibilityField = options.rowVisibilityField ?? null;
-  const heldIn = (stored: unknown) =>
+  const referencedBlocks = referencedBlocksOf(req);
+  const find = (stored: unknown) =>
     storedRowsAt(
       field.document.schemaFields(),
       stored,
       asked.rowsField,
-      referencedBlocksOf(req),
-      visibilityField
+      referencedBlocks,
+      options.rowVisibilityField ?? null
     );
+  const rows: RowsOfADocument = { asked, field, find, req };
   const stored = await field.readStored();
-  const found = heldIn(stored);
+  const found = find(stored);
   if (!found || found.readOnly) return FIELD_NOT_EDITABLE;
   if (!(await field.document.mayUpdate(req))) return DOCUMENT_NOT_UPDATABLE;
-  const held = await rowsOfTheUser(found, { data: stored, id: asked.docId, req });
+  const held = await rowsOfTheUser(found, { data: stored, req });
   if (!held.mayUpdateTheField) return FIELD_NOT_EDITABLE;
-  if (asked.base && !isSameList(asked.base, idsOf(held.rows))) return FIELD_CHANGED_SINCE_SHOWN;
+  if (!isSameList(asked.base, idsOf(held.rows))) return FIELD_CHANGED_SINCE_SHOWN;
 
-  const write = await writeOf(req, asked, options);
+  const place = placeOfTheField(asked.rowsField, req);
+  const { operation } = asked;
+  const restored =
+    operation.type === "restore"
+      ? openRemovedRow(operation.token, place, req.payload.secret)
+      : null;
+  const write = await writeOf(req, asked, options, restored);
   const written =
     "refusal" in write
       ? write
-      : applyRowOperation(held.rows, held.field, write, { newId: newRowId });
+      : applyRowOperation(held.rows, held.field, write, {
+          fieldsOf: (row) => fieldsOfARow(held, row, referencedBlocks),
+          newId: newRowId,
+          referencedBlocks,
+        });
   if ("refusal" in written) {
     if (written.refusal === ROWS_CHANGED) return FIELD_CHANGED_SINCE_SHOWN;
     if (written.refusal === ROWS_NOT_EDITABLE) return FIELD_NOT_EDITABLE;
     const refusedByALimit: RowsAnswer = { ok: false, refusal: written.refusal };
     return refusedByALimit;
   }
+  const { newRowId: addedRowId, removed } = written;
+  const inOtherLocales = removed && (await rowInOtherLocales(rows, held, String(removed.row.id)));
 
-  await field.save({ [held.topLevelName]: topLevelValueWith(stored, held, written.rows) });
-  const saved = heldIn(await field.readStored());
-  if (
-    !("type" in write) ||
-    !holdsWhatWasWritten(saved, written, write, options.rowVisibilityField)
-  ) {
+  await field.save({ [held.topLevelName]: valueToSave(rows, stored, held, written.rows) });
+  const saved = find(await field.readStored());
+  if (!saved || !("type" in write) || !isWritten(saved, written, write, asked.base)) {
     return FIELD_NOT_EDITABLE;
   }
-  const { newRowId: addedRowId, removed } = written;
+  if (restored?.inOtherLocales) {
+    await restoreInOtherLocales(rows, String(restored.row.id), restored.inOtherLocales);
+  }
+  const savedIds = idsOf(saved.rows);
   const restoreToken =
     removed &&
-    signRemovedRow(
+    sealRemovedRow(
       {
         ...removed,
         expiresAt: Date.now() + RESTORE_TOKEN_TTL_MS,
-        field: placeOfTheField(asked.rowsField),
+        ...(inOtherLocales && { inOtherLocales }),
       },
+      place,
       req.payload.secret
     );
   const answer: RowsAnswer = {
     autosave: field.autosave,
     ok: true,
-    rowIds: idsOf(written.rows),
-    ...(addedRowId !== undefined && { newRowId: addedRowId }),
+    rowIds: savedIds,
+    ...(addedRowId !== undefined && savedIds.includes(addedRowId) && { newRowId: addedRowId }),
     ...(restoreToken && { restoreToken }),
     ...(removed && !restoreToken && { cannotBeUndone: true }),
   };
   return answer;
 };
 
+type Remembered = { answer: object; at: number };
+
+const answersOfOperations = new Map<string, Remembered>();
+
+const forgetOldAnswers = (now: number) => {
+  for (const [operation, { at }] of answersOfOperations) {
+    if (now - at > OPERATION_REMEMBERED_MS) answersOfOperations.delete(operation);
+  }
+};
+
+const answeredOnce = async <Answer extends object>(
+  asked: AskedRowOperation,
+  req: SignedInRequest,
+  answer: () => Promise<Answer>
+): Promise<Answer> => {
+  if (asked.operationId === undefined) return answer();
+  const now = Date.now();
+  forgetOldAnswers(now);
+  const operation = JSON.stringify([placeOfTheField(asked.rowsField, req), asked.operationId]);
+  const remembered = answersOfOperations.get(operation);
+  if (remembered) return remembered.answer as Answer;
+  const answered = await answer();
+  if ("ok" in answered && answered.ok === true) {
+    answersOfOperations.set(operation, { answer: answered, at: now });
+  }
+  return answered;
+};
+
 export const rowOperationEndpoint = (options: RowEndpointOptions): Endpoint =>
   draftFieldEndpoint({
-    answer: (field, asked: AskedRowOperation, req) => answerOf(field, asked, req, options),
+    answer: (field, asked: AskedRowOperation, req) =>
+      answeredOnce(asked, req, () => answerOf(field, asked, req, options)),
     inTurnPerDocument: true,
     path: VE_ROW_OPERATION_PATH,
     readAsked,

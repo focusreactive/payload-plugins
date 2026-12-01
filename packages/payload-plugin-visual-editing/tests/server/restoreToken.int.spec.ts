@@ -1,53 +1,74 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  readRemovedRow,
+  openRemovedRow,
   RESTORE_TOKEN_LIMIT_BYTES,
   RESTORE_TOKEN_TTL_MS,
-  signRemovedRow,
+  sealRemovedRow,
 } from "../../src/server/rowOperation/restoreToken";
 
 const SECRET = "a secret of the project";
 
 const NOW = 1_700_000_000_000;
 
+const PLACE = '["pages:7","layout",null,"en","users:1"]';
+
 const REMOVED = {
   after: "a",
   expiresAt: NOW + RESTORE_TOKEN_TTL_MS,
-  field: '["pages:7","layout",null,"en"]',
-  row: { blockType: "hero", id: "b", title: "B" },
+  inOtherLocales: { de: { blockType: "hero", id: "b", title: "Geheimnis" } },
+  row: { blockType: "hero", concealed: "kept-from-the-page", id: "b", title: "Title of B" },
 };
 
+const sealed = () => String(sealRemovedRow(REMOVED, PLACE, SECRET));
+
+const everyReadingOf = (token: string): string =>
+  [token, Buffer.from(token, "base64url").toString("latin1")].join("\n");
+
 describe("the token that puts a removed row back", () => {
-  it("carries the row, the row it came after, its field and when it ends, and is read back with the secret", () => {
-    const token = signRemovedRow(REMOVED, SECRET);
-
-    expect(readRemovedRow(String(token), SECRET, NOW)).toEqual(REMOVED);
+  it("carries the row, its values of other locales, the row it came after and when it ends, and is opened with the secret at its place", () => {
+    expect(openRemovedRow(sealed(), PLACE, SECRET, NOW)).toEqual(REMOVED);
   });
 
-  it("is not read with another secret, with anything changed in it, or without its signature", () => {
-    const token = String(signRemovedRow(REMOVED, SECRET));
-    const [payload, signature] = token.split(".");
-    const ofAnotherField = Buffer.from(
-      JSON.stringify({ ...REMOVED, field: '["pages:8","layout",null,"en"]' })
-    ).toString("base64url");
+  it("shows nothing of what the row holds, neither a name nor a value, to whoever holds it", () => {
+    const read = everyReadingOf(sealed());
 
-    expect(readRemovedRow(token, "another secret", NOW)).toBeNull();
-    expect(readRemovedRow(`${ofAnotherField}.${signature}`, SECRET, NOW)).toBeNull();
-    expect(readRemovedRow(String(payload), SECRET, NOW)).toBeNull();
-    expect(readRemovedRow("not a token", SECRET, NOW)).toBeNull();
+    for (const held of ["concealed", "kept-from-the-page", "Title of B", "Geheimnis", "hero"]) {
+      expect(read).not.toContain(held);
+    }
   });
 
-  it("is read no longer once its time is over", () => {
-    const token = String(signRemovedRow(REMOVED, SECRET));
+  it("is another token each time, though it holds the same row", () => {
+    expect(sealed()).not.toBe(sealed());
+  });
 
-    expect(readRemovedRow(token, SECRET, REMOVED.expiresAt - 1)).not.toBeNull();
-    expect(readRemovedRow(token, SECRET, REMOVED.expiresAt)).toBeNull();
+  it("is not opened with another secret, at another place, for another user, or with anything changed in it", () => {
+    const token = sealed();
+    const bytes = Buffer.from(token, "base64url");
+    bytes[bytes.length - 1] = (bytes.at(-1) ?? 0) ^ 1;
+
+    expect(openRemovedRow(token, PLACE, "another secret", NOW)).toBeNull();
+    expect(
+      openRemovedRow(token, '["pages:8","layout",null,"en","users:1"]', SECRET, NOW)
+    ).toBeNull();
+    expect(
+      openRemovedRow(token, '["pages:7","layout",null,"en","users:2"]', SECRET, NOW)
+    ).toBeNull();
+    expect(openRemovedRow(bytes.toString("base64url"), PLACE, SECRET, NOW)).toBeNull();
+    expect(openRemovedRow("not a token", PLACE, SECRET, NOW)).toBeNull();
+    expect(openRemovedRow("", PLACE, SECRET, NOW)).toBeNull();
+  });
+
+  it("is opened no longer once its time is over", () => {
+    const token = sealed();
+
+    expect(openRemovedRow(token, PLACE, SECRET, REMOVED.expiresAt - 1)).not.toBeNull();
+    expect(openRemovedRow(token, PLACE, SECRET, REMOVED.expiresAt)).toBeNull();
   });
 
   it("is not made for a row too large to carry", () => {
     const large = { ...REMOVED, row: { id: "b", text: "x".repeat(RESTORE_TOKEN_LIMIT_BYTES) } };
 
-    expect(signRemovedRow(large, SECRET)).toBeNull();
+    expect(sealRemovedRow(large, PLACE, SECRET)).toBeNull();
   });
 });

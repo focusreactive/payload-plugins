@@ -3,10 +3,10 @@ import type { Endpoint, PayloadRequest } from "payload";
 import type { PlainObject } from "../../shared/plainObject.js";
 import type { VeBlockOption, VeRowOptions, VeRowsField } from "../../shared/protocol.js";
 import type { SignedInRequest } from "../fieldEdit/draftField.js";
+import type { DraftRead } from "../storedDocument.js";
 import type { RowEndpointOptions } from "./rowOperationEndpoint.js";
 import type { StoredRows } from "./storedRows.js";
 
-import { topLevelNameOf } from "../../shared/fieldKey.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import { VE_ROW_OPTIONS_PATH } from "../../shared/protocol.js";
 import { readRowsField } from "../../shared/rowOperation.js";
@@ -78,6 +78,11 @@ const optionsOf = (
   };
 };
 
+const idsOf = (rows: readonly PlainObject[]): string[] => rows.map(({ id }) => String(id));
+
+const showsTheRowsOf = (shown: StoredRows | null, held: StoredRows): boolean =>
+  shown !== null && JSON.stringify(idsOf(shown.rows)) === JSON.stringify(idsOf(held.rows));
+
 const answerOf = async (
   req: SignedInRequest,
   field: VeRowsField,
@@ -86,24 +91,27 @@ const answerOf = async (
   if (!isLocaleOf(req.payload, field.locale)) return BODY_UNREADABLE;
   const document = storedDocumentOf(req.payload, field);
   if (!document) return NO_OPTIONS;
-  const canUpdate = document.drafts() !== null && (await document.mayUpdate(req));
-  const shown = await document.readAsTheEditor({
-    depth: 0,
-    locale: field.locale,
-    select: { [topLevelNameOf(field.key ?? field.path)]: true },
-    user: req.user,
-  });
-  const found = storedRowsAt(
-    document.schemaFields(),
-    shown,
-    field,
-    referencedBlocksOf(req),
-    rowVisibilityField ?? null
-  );
-  const held = found && (await rowsOfTheUser(found, { data: shown, id: field.docId, req }));
-  const answer: OptionsAnswer = {
-    options: held && optionsOf(held, canUpdate && held.mayUpdateTheField, req),
-  };
+  const find = (stored: unknown) =>
+    storedRowsAt(
+      document.schemaFields(),
+      stored,
+      field,
+      referencedBlocksOf(req),
+      rowVisibilityField ?? null
+    );
+  const read: DraftRead = { depth: 0, locale: field.locale, user: req.user };
+  const shown = find(await document.readAsTheEditor(read));
+  if (!shown) return NO_OPTIONS;
+  const stored = await document.readAsStored(read);
+  const found = find(stored);
+  const held = found && (await rowsOfTheUser(found, { data: stored, req }));
+  const canUpdate =
+    held !== null &&
+    held.mayUpdateTheField &&
+    showsTheRowsOf(shown, held) &&
+    document.drafts() !== null &&
+    (await document.mayUpdate(req));
+  const answer: OptionsAnswer = { options: held && optionsOf(held, canUpdate, req) };
   return answer;
 };
 

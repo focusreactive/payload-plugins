@@ -170,12 +170,22 @@ describe("row operations on a document without an open form", () => {
     ...extra,
   });
 
-  const operate = (
+  const rowsKnownOf = async (field: object): Promise<string[]> => {
+    const { body } = await post(VE_ROW_OPTIONS_PATH, field);
+    return (body.options as { rowIds: string[] } | null)?.rowIds ?? [];
+  };
+
+  const operate = async (
     operation: VeRowOperation,
     field: object = fieldOf("layout"),
     headers: Headers | null = editor,
     extra: object = {}
-  ) => post(VE_ROW_OPERATION_PATH, { ...field, ...extra, operation }, headers);
+  ) =>
+    post(
+      VE_ROW_OPERATION_PATH,
+      { ...field, base: await rowsKnownOf(field), ...extra, operation },
+      headers
+    );
 
   const draft = async (locale = "en") => {
     const read = await payload.findByID({
@@ -537,18 +547,16 @@ describe("row operations on a document without an open form", () => {
       expect((await draft()).filtered).toHaveLength(2);
     });
 
-    it("offers and takes every block of a field whose filter cannot be evaluated on the server", async () => {
+    it("offers no block and takes none in a field whose filter fails on the server, since nothing else checks a draft", async () => {
       const { body } = await post(VE_ROW_OPTIONS_PATH, fieldOf("filteredOnTheClient"));
       const added = await operate(
         { beside: null, blockType: "note", side: "after", type: "add" },
         fieldOf("filteredOnTheClient")
       );
 
-      expect(
-        (body.options as { blocks: { slug: string }[] }).blocks.map(({ slug }) => slug)
-      ).toEqual(["note", "plain"]);
-      expect(added.body).toMatchObject({ ok: true });
-      expect((await draft()).filteredOnTheClient).toHaveLength(1);
+      expect((body.options as { blocks: unknown[] }).blocks).toEqual([]);
+      expect(added.status).toBe(422);
+      expect((await draft()).filteredOnTheClient ?? []).toHaveLength(0);
     });
 
     it("tells a user who may not update the field that its rows cannot be changed, and refuses before it writes", async () => {

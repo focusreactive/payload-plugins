@@ -10,26 +10,30 @@ import { listOf, namedFieldIn, slugOfBlock } from "../../shared/rowsFieldSchema.
 
 export type RowsOfTheUser = StoredRows & { mayUpdateTheField: boolean };
 
-type Asked = { req: PayloadRequest; id: number | string | undefined; data: unknown };
+type Asked = { req: PayloadRequest; data: unknown };
 
 type FilterOptions = Parameters<typeof validateBlocksFilterOptions>[0]["filterOptions"];
 
 type FieldAccess = (args: object) => boolean | Promise<boolean>;
+
+const NO_BLOCKS: readonly string[] = [];
 
 const updateAccessOf = ({ access }: PlainObject): FieldAccess | null =>
   isPlainObject(access) && typeof access.update === "function"
     ? (access.update as FieldAccess)
     : null;
 
+const idOf = (data: unknown): unknown => (isPlainObject(data) ? data.id : undefined);
+
 const mayUpdate = async (
   field: PlainObject | null,
-  { data, id, req }: Asked,
+  { data, req }: Asked,
   siblingData: unknown
 ): Promise<boolean> => {
   const update = field && updateAccessOf(field);
   if (!update) return field !== null;
   try {
-    return Boolean(await update({ data, doc: data, id, req, siblingData }));
+    return Boolean(await update({ data, doc: data, id: idOf(data), req, siblingData }));
   } catch {
     return false;
   }
@@ -37,21 +41,21 @@ const mayUpdate = async (
 
 const allowedBlockSlugsOf = async (
   { config, siblingData }: StoredRows,
-  { data, id, req }: Asked
-): Promise<string[] | undefined> => {
+  { data, req }: Asked
+): Promise<readonly string[] | undefined> => {
   if (config.filterOptions === undefined) return undefined;
   try {
     const { allowedBlockSlugs } = await validateBlocksFilterOptions({
       data: data as never,
       filterOptions: config.filterOptions as FilterOptions,
-      id: id as never,
+      id: idOf(data) as never,
       req,
       siblingData: (isPlainObject(siblingData) ? siblingData : {}) as never,
       value: [],
     });
     return allowedBlockSlugs;
   } catch {
-    return undefined;
+    return NO_BLOCKS;
   }
 };
 

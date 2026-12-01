@@ -350,6 +350,11 @@ describe("the routes of the edits of a page", () => {
       rowIds: [],
     };
 
+    const tellsItsRows = (endpoints: EndpointsInMemory, rowIds: string[] = ["a", "b"]) =>
+      endpoints.replyOnce(() =>
+        Promise.resolve({ answer: { options: { ...OPTIONS, rowIds } }, ok: true })
+      );
+
     const headerThrough =
       (route: AdminFormRoute) =>
       (document: VeDocument): AdminFormRoute =>
@@ -358,6 +363,7 @@ describe("the routes of the edits of a page", () => {
     it("is the endpoint, asked through the admin, for a document that has no open form", async () => {
       const admin = adminWindow();
       const endpoints = endpointsInMemory();
+      tellsItsRows(endpoints);
       endpoints.replyAlways(() =>
         Promise.resolve({ answer: { ok: true, rowIds: ["b", "a"] }, ok: true })
       );
@@ -369,8 +375,14 @@ describe("the routes of the edits of a page", () => {
 
       expect(answer).toEqual({ ok: true });
       expect(endpoints.posted).toEqual([
+        { body: LINKS, path: VE_ROW_OPTIONS_PATH, through: "admin 1" },
         {
-          body: { ...LINKS, operation: { by: 1, rowId: "a", type: "move" } },
+          body: {
+            ...LINKS,
+            base: ["a", "b"],
+            operation: { by: 1, rowId: "a", type: "move" },
+            operationId: expect.stringMatching(/^[0-9a-f]{24}$/u),
+          },
           path: VE_ROW_OPERATION_PATH,
           through: "admin 1",
         },
@@ -412,6 +424,7 @@ describe("the routes of the edits of a page", () => {
         toldForms(headerThrough("endpoint"), true),
         endpoints
       ).rowExecutorOf(HEADER);
+      tellsItsRows(endpoints);
       const refusedWith = async (answer: object) => {
         endpoints.replyOnce(() => Promise.resolve({ answer, ok: false }));
         return executor?.operate(LINKS, { rowId: "a", type: "remove" });
@@ -441,6 +454,7 @@ describe("the routes of the edits of a page", () => {
     it("tells the admin that the document was written after a write through it, so its preview is rendered again", async () => {
       const admin = adminWindow();
       const endpoints = endpointsInMemory();
+      tellsItsRows(endpoints);
       endpoints.replyOnce(() => Promise.resolve({ answer: { ok: true, rowIds: [] }, ok: true }));
       endpoints.replyOnce(() =>
         Promise.resolve({ answer: { ok: false, reason: "changed" }, ok: false })
@@ -461,6 +475,74 @@ describe("the routes of the edits of a page", () => {
         },
       ]);
       expect(executor?.savesADraft).toBe(true);
+    });
+
+    it("keeps the rows it knew after a refusal, so the next operation is checked against them as well", async () => {
+      const endpoints = endpointsInMemory();
+      tellsItsRows(endpoints);
+      endpoints.replyOnce(() =>
+        Promise.resolve({ answer: { ok: false, reason: "changed" }, ok: false })
+      );
+      endpoints.replyAlways(() =>
+        Promise.resolve({ answer: { ok: true, rowIds: ["b"] }, ok: true })
+      );
+      const executor = routesNextTo(
+        adminWindow(),
+        toldForms(headerThrough("endpoint"), true),
+        endpoints
+      ).rowExecutorOf(HEADER);
+
+      await executor?.operate(LINKS, { rowId: "a", type: "remove" });
+      await executor?.operate(LINKS, { rowId: "a", type: "remove" });
+
+      expect(endpoints.posted.map(({ body }) => (body as { base?: string[] }).base)).toEqual([
+        undefined,
+        ["a", "b"],
+        ["a", "b"],
+      ]);
+    });
+
+    describe("after an operation the endpoint never answered", () => {
+      const unanswered = async (rowsFoundNext: string[]) => {
+        const endpoints = endpointsInMemory();
+        tellsItsRows(endpoints);
+        endpoints.replyOnce(() => Promise.resolve({ answer: null, ok: false }));
+        tellsItsRows(endpoints, rowsFoundNext);
+        endpoints.replyAlways(() =>
+          Promise.resolve({ answer: { ok: true, rowIds: ["a", "b", "copy"] }, ok: true })
+        );
+        const executor = routesNextTo(
+          adminWindow(),
+          toldForms(headerThrough("endpoint"), true),
+          endpoints
+        ).rowExecutorOf(HEADER);
+        const first = await executor?.operate(LINKS, { rowId: "a", type: "duplicate" });
+        const second = await executor?.operate(LINKS, { rowId: "a", type: "duplicate" });
+        return { endpoints, first, second };
+      };
+
+      it("asks the rows again and sends nothing more when the operation had been done after all, telling the admin of the write", async () => {
+        const { endpoints, first, second } = await unanswered(["a", "copy", "b"]);
+
+        expect(first).toEqual({ ok: false, refusal: "failed" });
+        expect(second).toEqual({ ok: false, refusal: "changed" });
+        expect(endpoints.posted.map(({ path }) => path)).toEqual([
+          VE_ROW_OPTIONS_PATH,
+          VE_ROW_OPERATION_PATH,
+          VE_ROW_OPTIONS_PATH,
+        ]);
+        expect(endpoints.told).toHaveLength(1);
+      });
+
+      it("runs the next operation when the rows are still the ones it knew", async () => {
+        const { endpoints, second } = await unanswered(["a", "b"]);
+
+        expect(second).toMatchObject({ ok: true });
+        expect(endpoints.posted.at(-1)).toMatchObject({
+          body: { base: ["a", "b"] },
+          path: VE_ROW_OPERATION_PATH,
+        });
+      });
     });
 
     it("is nothing for a document a drawer of the admin holds or whose route is not known", () => {
@@ -500,6 +582,7 @@ describe("the routes of the edits of a page", () => {
     it("is the endpoint, asked by the page itself, in a page of its own, which tells the site of each write", async () => {
       let edited = 0;
       const endpoints = endpointsInMemory();
+      tellsItsRows(endpoints);
       endpoints.replyAlways(() => Promise.resolve({ answer: { ok: true, rowIds: [] }, ok: true }));
       const routes = createEditRoutes({
         adminForms: toldForms(() => "form", true),
@@ -515,7 +598,10 @@ describe("the routes of the edits of a page", () => {
         .rowExecutorOf(PAGE)
         ?.operate({ ...PAGE, path: "layout" }, { rowId: "a", type: "remove" });
 
-      expect(endpoints.posted).toMatchObject([{ path: VE_ROW_OPERATION_PATH, through: "page" }]);
+      expect(endpoints.posted).toMatchObject([
+        { path: VE_ROW_OPTIONS_PATH, through: "page" },
+        { path: VE_ROW_OPERATION_PATH, through: "page" },
+      ]);
       expect(edited).toBe(1);
       expect(endpoints.told).toEqual([]);
     });

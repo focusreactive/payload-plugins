@@ -1,52 +1,82 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 
-import type { RestoredRow } from "../../shared/rowWrite.js";
+import type { RestoredRow, StoredRow } from "../../shared/rowWrite.js";
 
 import { isPlainObject } from "../../shared/plainObject.js";
 
-export type RemovedRowOfAField = RestoredRow & { field: string; expiresAt: number };
+export type RemovedRowOfAField = RestoredRow & {
+  expiresAt: number;
+  inOtherLocales?: Record<string, StoredRow>;
+};
 
 export const RESTORE_TOKEN_TTL_MS = 10 * 60 * 1000;
 
 export const RESTORE_TOKEN_LIMIT_BYTES = 64_000;
 
-const KEY_LABEL = "visual-editing:removed-row";
+const KEY_CONTEXT = "visual-editing:removed-row:sealed";
 
-const SEPARATOR = ".";
+const CIPHER = "aes-256-gcm";
 
-const signatureOf = (payload: string, secret: string): Buffer =>
-  createHmac("sha256", createHmac("sha256", secret).update(KEY_LABEL).digest())
-    .update(payload)
-    .digest();
+const KEY_BYTES = 32;
 
-export const signRemovedRow = (removed: RemovedRowOfAField, secret: string): string | null => {
-  const payload = Buffer.from(JSON.stringify(removed)).toString("base64url");
-  if (payload.length > RESTORE_TOKEN_LIMIT_BYTES) return null;
-  return `${payload}${SEPARATOR}${signatureOf(payload, secret).toString("base64url")}`;
+const NONCE_BYTES = 12;
+
+const TAG_BYTES = 16;
+
+const NO_SALT = "";
+
+const keyOf = (secret: string): Buffer =>
+  Buffer.from(hkdfSync("sha256", secret, NO_SALT, KEY_CONTEXT, KEY_BYTES));
+
+export const sealRemovedRow = (
+  removed: RemovedRowOfAField,
+  boundTo: string,
+  secret: string
+): string | null => {
+  const nonce = randomBytes(NONCE_BYTES);
+  const cipher = createCipheriv(CIPHER, keyOf(secret), nonce);
+  cipher.setAAD(Buffer.from(boundTo));
+  const sealed = Buffer.concat([cipher.update(JSON.stringify(removed), "utf-8"), cipher.final()]);
+  const token = Buffer.concat([nonce, cipher.getAuthTag(), sealed]).toString("base64url");
+  return token.length > RESTORE_TOKEN_LIMIT_BYTES ? null : token;
 };
 
-const parse = (payload: string): unknown => {
+const opened = (token: string, boundTo: string, secret: string): unknown => {
   try {
-    return JSON.parse(Buffer.from(payload, "base64url").toString());
+    const bytes = Buffer.from(token, "base64url");
+    const decipher = createDecipheriv(CIPHER, keyOf(secret), bytes.subarray(0, NONCE_BYTES));
+    decipher.setAAD(Buffer.from(boundTo));
+    decipher.setAuthTag(bytes.subarray(NONCE_BYTES, NONCE_BYTES + TAG_BYTES));
+    const text = Buffer.concat([
+      decipher.update(bytes.subarray(NONCE_BYTES + TAG_BYTES)),
+      decipher.final(),
+    ]);
+    return JSON.parse(text.toString("utf-8"));
   } catch {
     return null;
   }
 };
 
-export const readRemovedRow = (
+const rowsOfLocales = (value: unknown): Record<string, StoredRow> | undefined => {
+  if (!isPlainObject(value)) return undefined;
+  const rows = Object.entries(value).filter((entry): entry is [string, StoredRow] =>
+    isPlainObject(entry[1])
+  );
+  return Object.fromEntries(rows);
+};
+
+export const openRemovedRow = (
   token: string,
+  boundTo: string,
   secret: string,
   now: number = Date.now()
 ): RemovedRowOfAField | null => {
-  const [payload, signature, ...rest] = token.split(SEPARATOR);
-  if (!payload || !signature || rest.length > 0) return null;
-  const expected = signatureOf(payload, secret);
-  const actual = Buffer.from(signature, "base64url");
-  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
-  const removed = parse(payload);
+  if (token.length > RESTORE_TOKEN_LIMIT_BYTES) return null;
+  const removed = opened(token, boundTo, secret);
   if (!isPlainObject(removed) || !isPlainObject(removed.row)) return null;
-  const { after, expiresAt, field, row } = removed;
-  if (typeof field !== "string" || (after !== null && typeof after !== "string")) return null;
+  const { after, expiresAt, row } = removed;
+  if (after !== null && typeof after !== "string") return null;
   if (typeof expiresAt !== "number" || expiresAt <= now) return null;
-  return { after, expiresAt, field, row };
+  const inOtherLocales = rowsOfLocales(removed.inOtherLocales);
+  return { after, expiresAt, row, ...(inOtherLocales && { inOtherLocales }) };
 };

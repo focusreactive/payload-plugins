@@ -65,8 +65,25 @@ const idsFrom = () => {
   };
 };
 
+const TAGS = { fields: [{ name: "name", type: "text" }], name: "tags", type: "array" };
+
+const FIELDS_OF_BLOCKS: Record<string, unknown[]> = {
+  grid: [
+    { name: "title", type: "text" },
+    { name: "settings", type: "json" },
+    { fields: [{ name: "label", type: "text" }, TAGS], name: "items", type: "array" },
+    { name: "story", type: "richText" },
+  ],
+  hero: [{ name: "title", type: "text" }],
+  plain: [{ name: "title", type: "text" }],
+};
+
 const apply = (write: RowWrite, field = BLOCKS, rows = ROWS) =>
-  applyRowOperation(rows, field, write, { newId: idsFrom() });
+  applyRowOperation(rows, field, write, {
+    fieldsOf: (row) => FIELDS_OF_BLOCKS[String(row.blockType)] ?? [],
+    newId: idsFrom(),
+    referencedBlocks: {},
+  });
 
 const written = (write: RowWrite, field = BLOCKS, rows = ROWS) =>
   apply(write, field, rows) as WrittenRows;
@@ -202,6 +219,27 @@ describe("a row operation on the rows a document stores", () => {
       expect(new Set(ids).size).toBe(6);
       for (const id of ids) expect(String(id)).toMatch(/^new-/u);
       expect(copy.story.root.children[0]).toEqual(story("node").root.children[0]);
+    });
+
+    it("leaves the ids inside a json value and a relationship as they are, for they are no rows", () => {
+      const settings = { id: "kept", steps: [{ id: "step-1" }, { id: "step-2" }] };
+      const withSettings = ROWS.map((row) => (row.id === "b" ? { ...row, settings } : row));
+
+      const { rows } = written({ rowId: "b", type: "duplicate" }, BLOCKS, withSettings);
+
+      expect(rows[2]).toMatchObject({
+        author: 7,
+        either: { relationTo: "pages", value: 3 },
+        settings,
+      });
+    });
+
+    it("is refused for a row of a block the field no longer takes", () => {
+      const withoutGrid = { ...BLOCKS, blockSlugs: ["hero", "plain"] };
+
+      expect(apply({ rowId: "b", type: "duplicate" }, withoutGrid)).toEqual({
+        refusal: "not-editable",
+      });
     });
 
     it("is refused in a full field and for a row that is gone", () => {
