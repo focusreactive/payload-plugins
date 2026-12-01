@@ -12,7 +12,7 @@ import type { RowAvailability } from "./rowAvailability.js";
 import type { FieldOfRows, RowOperations, RowsDone } from "./rowOperations.js";
 import type { PageRow, PageRows } from "./rowTargets.js";
 
-import { rowAddressOf, rowsFieldAddressOf } from "../../shared/rowOperation.js";
+import { rowAddressOf, ROWS_STILL_LOADING, rowsFieldAddressOf } from "../../shared/rowOperation.js";
 import { DATA_VE_EDITING_ATTR } from "../inlineEditing/textEditing.js";
 import { hasArea, isOfTheOverlay, liveMeasure, pointOf } from "../overlay/targetGeometry.js";
 import { createBlockPicker } from "./blockPicker.js";
@@ -249,7 +249,12 @@ export function createRowEditing(
 
   const runOn = (target: PageRow | PageRows, operation: VeRowOperation) => {
     const expected = optionsAfter(optionsOf(target), operation);
-    if (!expected) return;
+    if (!expected) {
+      showStatusAt(target.root, toolbar.taken);
+      operations.refuse(ROWS_STILL_LOADING);
+      if (waitingOperations === 0) askForOptions();
+      return;
+    }
     optionsOfFields.set(rowsFieldAddressOf(target), expected);
     waitingOperations += 1;
     focusesTheNewRow = operation.type === "add" && toolbar.holdsFocus();
@@ -274,11 +279,15 @@ export function createRowEditing(
     });
     isWaitingForTemplates = true;
     toolbar.waitToAdd(true);
-    const templates = await Promise.race([known.asked, noneInTime]);
-    clearTimeout(overdue);
-    isWaitingForTemplates = false;
-    toolbar.waitToAdd(false);
-    return templates ?? [];
+    try {
+      return (await Promise.race([known.asked, noneInTime])) ?? [];
+    } catch {
+      return [];
+    } finally {
+      clearTimeout(overdue);
+      isWaitingForTemplates = false;
+      toolbar.waitToAdd(false);
+    }
   };
 
   const addBeside = async (side: VeRowSide) => {

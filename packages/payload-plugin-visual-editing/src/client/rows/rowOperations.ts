@@ -28,6 +28,7 @@ export interface RowOperations {
   optionsOf(field: FieldOfRows, rowId?: string): Promise<VeRowOptions | null>;
   templatesOf(field: FieldOfRows): Promise<VeBlockTemplateOption[] | null>;
   run(field: FieldOfRows, operation: VeRowOperation, canBeUndone?: boolean): Promise<boolean>;
+  refuse(refusal: VeRowRefusal): void;
   onDone(listener: (done: RowsDone) => void): () => void;
 }
 
@@ -227,6 +228,7 @@ export function createRowOperations({
         return null;
       }
     },
+    refuse: (refusal) => tellRefusal(refusal),
     async run(row, operation, canBeUndone = true) {
       const field = fieldInTheLocaleOfThePage(row);
       const answer = await operate(field, operation);

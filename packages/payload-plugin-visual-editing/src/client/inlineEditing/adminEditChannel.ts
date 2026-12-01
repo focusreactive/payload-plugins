@@ -340,7 +340,13 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
       return readRowOptions(answer?.options);
     },
     async templatesOf(field) {
-      const { answer, ok } = await endpointOf(adminWindow).post(VE_BLOCK_TEMPLATES_PATH, field);
+      const { answer, ok } = endpointReplyOf(
+        await askTheAdmin(
+          adminWindow,
+          { body: field, path: VE_BLOCK_TEMPLATES_PATH, type: VE_ENDPOINT_REQUEST_TYPE },
+          ROW_ANSWER_TIME_LIMIT_MS
+        )
+      );
       return ok ? readBlockTemplateOptions(answer) : null;
     },
   });

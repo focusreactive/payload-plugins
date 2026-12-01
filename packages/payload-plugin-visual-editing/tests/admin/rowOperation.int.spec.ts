@@ -194,9 +194,9 @@ const storyWithBlocks = (blockId: string, inlineId: string) => ({
 
 type StoryWithBlocks = ReturnType<typeof storyWithBlocks>;
 
-const blockIdsIn = (story: StoryWithBlocks) => [
-  story.root.children[0]?.fields?.id,
-  story.root.children[1]?.children?.[0]?.fields.id,
+const blockIdsIn = (richText: StoryWithBlocks) => [
+  richText.root.children[0]?.fields?.id,
+  richText.root.children[1]?.children?.[0]?.fields.id,
 ];
 
 describe("the config of a field of rows in the open form", () => {
@@ -1343,10 +1343,10 @@ describe("row operations in the open form", () => {
 
   describe("a copy of a row whose rich text holds blocks", () => {
     beforeEach(async () => {
-      const story = storyWithBlocks("block-1", "inline-1");
+      const held = storyWithBlocks("block-1", "inline-1");
       payloadForm = await payloadFormOf({
         ...FORM_STATE,
-        "layout.0.story": { initialValue: story, valid: true, value: story },
+        "layout.0.story": { initialValue: held, valid: true, value: held },
       });
       form = formOf();
     });
