@@ -1,3 +1,18 @@
+# @focus-reactive/payload-plugin-translator [1.0.0-next.16](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.15...@focus-reactive/payload-plugin-translator@1.0.0-next.16) (2026-12-01)
+
+
+### Features
+
+* **translator:** the access guard drops an action no route asks ([8e2eebd](https://github.com/focusreactive/payload-plugins/commit/8e2eebd251ecb8f8340a4877e847bb4d9974d147))
+
+
+### BREAKING CHANGES
+
+* **translator:** `cancel-by-collection` is removed from
+`TranslatorAction`. An access guard that names it stops compiling;
+drop that case. Nothing dispatched it, so no request is answered
+differently.
+
 # @focus-reactive/payload-plugin-translator [1.0.0-next.15](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.14...@focus-reactive/payload-plugin-translator@1.0.0-next.15) (2026-11-29)
 
 
