@@ -5,6 +5,7 @@ import type { SaveStatus } from "../../src/client/inlineEditing/saveStatus";
 import {
   createSaveStatus,
   DATA_VE_SAVE_STATUS_ATTR,
+  NOTICE_SHOWN_MS,
   SAVED_DOCUMENT_SHOWN_MS,
   SAVED_SHOWN_MS,
 } from "../../src/client/inlineEditing/saveStatus";
@@ -122,6 +123,69 @@ describe("the save status", () => {
     saveStatus.show("unsaved");
 
     expect(document.querySelector("style, button")).toBeNull();
+  });
+
+  describe("of a notice, such as an operation on a row", () => {
+    const shownStatus = () =>
+      host()?.shadowRoot?.querySelector('[role="status"]')?.getAttribute("data-status");
+
+    it("says the notice in its own words, without a button", () => {
+      saveStatus.notify({ label: "Moved" });
+
+      expect(label()).toBe("Moved");
+      expect(shownStatus()).toBe("notice");
+      expect(retryButton()?.hidden).toBe(true);
+    });
+
+    it("offers the action of the notice and runs it, not a retry", () => {
+      const undo = vi.fn();
+      saveStatus.notify({ action: { label: "Undo", run: undo }, label: "Moved" });
+
+      expect(retryButton()?.textContent).toBe("Undo");
+      retryButton()?.click();
+
+      expect(undo).toHaveBeenCalledOnce();
+      expect(onRetry).not.toHaveBeenCalled();
+    });
+
+    it("leaves the page after a while, and its action with it", () => {
+      saveStatus.notify({ action: { label: "Undo", run: vi.fn() }, label: "Moved" });
+
+      vi.advanceTimersByTime(NOTICE_SHOWN_MS - 1);
+      expect(host()).not.toBeNull();
+
+      vi.advanceTimersByTime(1);
+      expect(host()).toBeNull();
+    });
+
+    it("looks like a failure when it tells one", () => {
+      saveStatus.notify({ hasFailed: true, label: "Not done" });
+
+      expect(shownStatus()).toBe("failed");
+      expect(retryButton()?.hidden).toBe(true);
+    });
+
+    it("asks to reload the page and stays until the editor does", () => {
+      saveStatus.notify({ asksToReload: true, hasFailed: true, label: "Changed elsewhere" });
+
+      vi.advanceTimersByTime(NOTICE_SHOWN_MS * 2);
+      expect(retryButton()?.textContent).toBe("Reload");
+      retryButton()?.click();
+
+      expect(onReload).toHaveBeenCalledOnce();
+    });
+
+    it("gives way to the status of a save that follows, whose button retries again", () => {
+      const undo = vi.fn();
+      saveStatus.notify({ action: { label: "Undo", run: undo }, label: "Moved" });
+
+      saveStatus.show("failed");
+      retryButton()?.click();
+
+      expect(label()).toBe("Not saved");
+      expect(onRetry).toHaveBeenCalledOnce();
+      expect(undo).not.toHaveBeenCalled();
+    });
   });
 
   describe("of a save of another document", () => {

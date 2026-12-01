@@ -59,6 +59,25 @@ describe("the forms the admin told the page of", () => {
     expect(started.routeOf(FOOTER)).toBe("endpoint");
   });
 
+  it("knows what the admin says it supports, and nothing of an admin that does not say", async () => {
+    const started = start();
+    expect(started.supports("rows")).toBe(false);
+
+    await tell({ open: [], takesEdits: null, type: VE_OPEN_FORMS_TYPE });
+    expect(started.supports("rows")).toBe(false);
+
+    await tell({
+      open: [],
+      supports: ["rows", "later"],
+      takesEdits: null,
+      type: VE_OPEN_FORMS_TYPE,
+    });
+    expect(started.supports("rows")).toBe(true);
+
+    await tell({ open: [], supports: "rows", takesEdits: null, type: VE_OPEN_FORMS_TYPE });
+    expect(started.supports("rows")).toBe(false);
+  });
+
   it("follows the latest forms the admin told of", async () => {
     const started = start();
     await tell({ open: [PAGE, HEADER], takesEdits: PAGE, type: VE_OPEN_FORMS_TYPE });

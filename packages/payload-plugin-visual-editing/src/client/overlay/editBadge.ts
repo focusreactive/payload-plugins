@@ -62,7 +62,7 @@ const overlapsHorizontally = (a: Box, b: Box): boolean => a.left < b.right && b.
  * The top of the part of the viewport where a badge over `target` can be seen: below every cover
  * (a sticky header, `data-ve-cover`) that is pinned to the top of the viewport above the target.
  */
-const visibleTopFor = (target: Box, covers: readonly Box[]): number => {
+export const visibleTopFor = (target: Box, covers: readonly Box[]): number => {
   let top = 0;
   for (const cover of [...covers].sort((a, b) => a.top - b.top)) {
     if (cover.top <= top + 1 && cover.bottom > top && overlapsHorizontally(cover, target)) {

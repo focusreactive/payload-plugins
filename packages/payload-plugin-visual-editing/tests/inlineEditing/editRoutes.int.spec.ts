@@ -41,11 +41,15 @@ const routesOf = (page: PageWindow, holdsAnyForm = () => false, endpoints = endp
 
 const isTitle = (field: { key: string }) => field.key === TITLE.key;
 
-const toldForms = (routeOf: (document: VeDocument) => AdminFormRoute): AdminForms => ({
+const toldForms = (
+  routeOf: (document: VeDocument) => AdminFormRoute,
+  supportsRows = false
+): AdminForms => ({
   dispose: () => undefined,
   isKnown: () => true,
   onTold: () => () => undefined,
   routeOf,
+  supports: () => supportsRows,
   takesEdits: () => null,
 });
 
@@ -296,6 +300,67 @@ describe("the routes of the edits of a page", () => {
       expect(endpoints.posted).toEqual([{ body: HEADER, path: "edit", through: "admin 1" }]);
       expect(routes.senderOf(HEADER).mediaApi()).toBe(endpoints.adminAt(admin).endpointMediaApi);
       expect(routes.senderOf(TITLE).mediaApi()).toBe(endpoints.adminAt(admin).formMediaApi);
+    });
+  });
+
+  describe("what executes an operation on the rows of a document", () => {
+    const PAGE = { collectionSlug: "page", docId: "1", kind: "collection" } as const;
+    const HEADER = { collectionSlug: "header", docId: "3", kind: "collection" } as const;
+
+    const routesNextTo = (
+      admin: Window,
+      forms: AdminForms | null,
+      endpoints = endpointsInMemory()
+    ) =>
+      createEditRoutes({
+        adminForms: forms,
+        endpoints,
+        holdsAnyForm: () => false,
+        win: framedPage(admin) as unknown as Window,
+      });
+
+    it("is the form of the admin for the document that form takes, next to an admin that supports rows", () => {
+      const admin = adminWindow();
+      const endpoints = endpointsInMemory();
+      const routes = routesNextTo(admin, toldForms(headerThroughTheEndpoint, true), endpoints);
+
+      expect(routes.rowExecutorOf(PAGE)).toBe(endpoints.adminAt(admin).rows);
+    });
+
+    it("is nothing for a document of any other route", () => {
+      const admin = adminWindow();
+      const routeOfHeader = (route: AdminFormRoute) =>
+        routesNextTo(
+          admin,
+          toldForms((document) => (document.collectionSlug === "header" ? route : "form"), true)
+        ).rowExecutorOf(HEADER);
+
+      expect(routeOfHeader("endpoint")).toBeNull();
+      expect(routeOfHeader("admin")).toBeNull();
+      expect(routeOfHeader("unknown")).toBeNull();
+    });
+
+    it("is nothing next to an admin that does not say it supports rows, or told nothing", () => {
+      const admin = adminWindow();
+
+      expect(
+        routesNextTo(
+          admin,
+          toldForms(() => "form")
+        ).rowExecutorOf(PAGE)
+      ).toBeNull();
+      expect(routesNextTo(admin, null).rowExecutorOf(PAGE)).toBeNull();
+    });
+
+    it("is nothing in a page of its own", () => {
+      const routes = createEditRoutes({
+        adminForms: toldForms(() => "form", true),
+        endpoints: endpointsInMemory(),
+        holdsAnyForm: () => false,
+        win: pageOfItsOwn() as unknown as Window,
+      });
+
+      expect(routes.rowExecutorOf(PAGE)).toBeNull();
     });
   });
 

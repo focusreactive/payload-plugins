@@ -12,6 +12,7 @@ import type { SavedDocument, SaveStatus } from "./saveStatus.js";
 import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl.js";
 import type { VeDocument } from "../../shared/protocol.js";
 import type { BuildImageUrl } from "./shownImage.js";
+import type { RowOperations } from "../rows/rowOperations.js";
 
 import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 import { createDocuments } from "../documents/documents.js";
@@ -28,6 +29,7 @@ import { createSaveStatus } from "./saveStatus.js";
 import { adminUrlIn } from "../../shared/buildAdminEditUrl.js";
 import { buildOverlayClickHandler } from "../overlayClickHandler.js";
 import { opensInTheAdmin } from "../visualEditingField.js";
+import { createRowOperations } from "../rows/rowOperations.js";
 import { createTextEditing } from "./textEditing.js";
 
 export type InlineEditingCtx = OwnerOptions & {
@@ -41,6 +43,7 @@ export type InlineEditingCtx = OwnerOptions & {
   richTextEditor?: RichTextEditorLoader;
   buildImageUrl?: BuildImageUrl;
   otherDocuments?: OtherDocuments;
+  rowOperations?: boolean;
 };
 
 export const SAVES_ON_DISPOSE_TIME_LIMIT_MS = 10_000;
@@ -64,6 +67,8 @@ export interface InlineEditing {
   editInPlace(target: HTMLElement, event: MouseEvent, openField: () => void): ClickTaken;
   actionOf(target: HTMLElement): BadgeAction | null;
   ownerOf: OwnerOf;
+  rows: RowOperations;
+  showStatusAt(element: Element): void;
   sync(): void;
   dispose(): void;
 }
@@ -176,6 +181,15 @@ export function createInlineEditing(
     tracker,
   });
   saveStatus = createSaveStatus(document, transport.retry);
+
+  const rows = createRowOperations({
+    executorOf(rowsDocument) {
+      const { inlineEditing, rowOperations = true } = getCtx();
+      return inlineEditing && rowOperations ? routes.rowExecutorOf(rowsDocument) : null;
+    },
+    getLocale: () => getCtx().locale,
+    notify: (notice) => saveStatus?.notify(notice),
+  });
 
   const textFieldEditedHereOf = (match: FieldMatch | undefined): VeEditedField | null => {
     const answer = match && pageFields.editableFieldOf(match, "text");
@@ -290,6 +304,8 @@ export function createInlineEditing(
       return taken;
     },
     ownerOf: (document) => (getCtx().inlineEditing ? owners.ownerOf(document) : null),
+    rows,
+    showStatusAt: (element) => saveStatus?.follow(element),
     sync() {
       if (!getCtx().inlineEditing) endEdits();
       askForShownDocuments();

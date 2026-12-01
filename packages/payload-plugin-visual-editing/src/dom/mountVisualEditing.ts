@@ -31,6 +31,7 @@ export type MountVisualEditingOptions = SessionOptions &
     richTextEditor?: RichTextEditorLoader;
     buildImageUrl?: BuildImageUrl;
     otherDocuments?: OtherDocuments;
+    rowOperations?: boolean;
   };
 
 export interface VisualEditing {
@@ -71,6 +72,7 @@ export function mountVisualEditing({
   richTextEditor,
   buildImageUrl,
   otherDocuments,
+  rowOperations,
   documentBadge,
   documentLabel,
   document: pageDocument,
@@ -127,6 +129,7 @@ export function mountVisualEditing({
     onEdited,
     otherDocuments,
     richTextEditor,
+    rowOperations,
   };
   const overlay = startSessionOverlay(
     root,
