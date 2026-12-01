@@ -49,6 +49,7 @@ export type FieldEdit = {
   onShownAgain(): void;
   onSetAside(nodes: readonly ChildNode[]): void;
   isMadeByTheEdit(node: ChildNode): boolean;
+  onRenderedAsAnotherField?(): void;
 };
 
 export type BegunEdit = { element: HTMLElement; edges: EditEdges };
@@ -581,6 +582,11 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
     return field !== null && tracked.match !== null && isSameField(tracked.match, field);
   };
 
+  const isRenderOfAnotherField = (tracked: TrackedText, textNode: Text): boolean => {
+    const field = fromStegaPayload(payloadOf(textNode.data));
+    return field !== null && tracked.match !== null && !isSameField(tracked.match, field);
+  };
+
   const renderedInsteadOf = (tracked: TrackedText, { editedElement }: TextEdit) =>
     Array.from(editedElement.childNodes).find((child) => isRenderOf(tracked, child));
 
@@ -657,8 +663,13 @@ export function createFieldTracker(main: HTMLElement): FieldTracker {
     if (isOwnWrite(textNode)) return;
     const tracked = texts.get(textNode);
     const edit = edits.get(textNode);
-    if (tracked && edit) showEditedTextAgain(textNode, tracked, edit);
-    else forget(textNode);
+    if (tracked && edit && !isRenderOfAnotherField(tracked, textNode)) {
+      showEditedTextAgain(textNode, tracked, edit);
+      return;
+    }
+    edits.delete(textNode);
+    edit?.onRenderedAsAnotherField?.();
+    forget(textNode);
   };
 
   const pipeline = createMutationPipeline(main, {
