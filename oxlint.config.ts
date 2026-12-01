@@ -81,6 +81,24 @@ const PAGE_CORE = {
     "The protocol, the page core and the DOM adapter of visual editing run on a site without React, Next and @payloadcms packages; only src/client/react imports them.",
 };
 
+const CMS_SCOPED_CACHE = {
+  name: "next/cache",
+  importNames: ["unstable_cache", "revalidateTag", "unstable_cacheTag", "cacheTag"],
+  message:
+    "Use scopedCache / revalidateScopedTag from @/lib/utils/scopedCache, which prefix every key and tag with the branch.",
+};
+const CMS_REACT_COMPILER = {
+  name: "react",
+  importNames: ["useMemo", "useCallback"],
+  message: "React Compiler is enabled in apps/cms and memoizes for you.",
+};
+const CMS_DAL_ONLY = {
+  name: "payload",
+  importNames: ["getPayload"],
+  message:
+    "App code reaches Payload through @/dal (getPayloadClient or a domain method), never getPayload directly.",
+};
+
 export default defineConfig({
   extends: [core, next],
   ignorePatterns: [
@@ -281,17 +299,15 @@ export default defineConfig({
       // next/cache's keyed APIs; everything else goes through it.
       files: ["apps/cms/src/**/*.ts", "apps/cms/src/**/*.tsx"],
       rules: {
+        "no-restricted-properties": [
+          "error",
+          { object: "React", property: "useMemo", message: CMS_REACT_COMPILER.message },
+          { object: "React", property: "useCallback", message: CMS_REACT_COMPILER.message },
+        ],
         "no-restricted-imports": [
           "error",
           {
-            paths: [
-              {
-                name: "next/cache",
-                importNames: ["unstable_cache", "revalidateTag", "unstable_cacheTag", "cacheTag"],
-                message:
-                  "Use scopedCache / revalidateScopedTag from @/lib/utils/scopedCache, which prefix every key and tag with the branch.",
-              },
-            ],
+            paths: [CMS_SCOPED_CACHE, CMS_REACT_COMPILER, CMS_DAL_ONLY],
           },
         ],
       },
@@ -299,6 +315,12 @@ export default defineConfig({
     {
       files: ["apps/cms/src/lib/utils/scopedCache.ts"],
       rules: { "no-restricted-imports": "off" },
+    },
+    {
+      files: ["apps/cms/src/lib/dal/**"],
+      rules: {
+        "no-restricted-imports": ["error", { paths: [CMS_SCOPED_CACHE, CMS_REACT_COMPILER] }],
+      },
     },
     {
       // Presentational boundary (apps/cms): each block's and collection's
@@ -310,6 +332,7 @@ export default defineConfig({
         "no-restricted-imports": [
           "error",
           {
+            paths: [CMS_SCOPED_CACHE, CMS_REACT_COMPILER],
             patterns: [
               {
                 group: [
