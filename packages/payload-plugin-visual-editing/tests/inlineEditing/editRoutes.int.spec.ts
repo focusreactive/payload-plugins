@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { AdminFormRoute, AdminForms } from "../../src/client/inlineEditing/adminForms";
 import type { EditRoutes, EditRoutesDeps } from "../../src/client/inlineEditing/editRoutes";
-import type { VeDocument, VeEditedField } from "../../src/shared/protocol";
+import type { VeDocument, VeEditedField, VeRowOptions } from "../../src/shared/protocol";
 import type { EndpointsInMemory } from "../support/endpoints";
 
 import { createEditRoutes } from "../../src/client/inlineEditing/editRoutes";
+import { VE_ROW_OPERATION_PATH, VE_ROW_OPTIONS_PATH } from "../../src/shared/protocol";
 
 import { endpointsInMemory } from "../support/endpoints";
 
@@ -328,17 +329,130 @@ describe("the routes of the edits of a page", () => {
       expect(routes.rowExecutorOf(PAGE)).toBe(endpoints.adminAt(admin).rows);
     });
 
-    it("is nothing for a document of any other route", () => {
+    const LINKS = { ...HEADER, locale: "en", path: "links" };
+
+    const OPTIONS: VeRowOptions = {
+      addsRows: true,
+      blocks: [],
+      canUpdate: true,
+      hidableRowIds: [],
+      hiddenRowIds: [],
+      isSortable: true,
+      kind: "array",
+      maxRows: null,
+      minRows: 0,
+      readOnly: false,
+      rowIds: [],
+    };
+
+    const headerThrough =
+      (route: AdminFormRoute) =>
+      (document: VeDocument): AdminFormRoute =>
+        document.collectionSlug === "header" ? route : "form";
+
+    it("is the endpoint, asked through the admin, for a document that has no open form", async () => {
+      const admin = adminWindow();
+      const endpoints = endpointsInMemory();
+      endpoints.replyAlways(() =>
+        Promise.resolve({ answer: { ok: true, rowIds: ["b", "a"] }, ok: true })
+      );
+      const routes = routesNextTo(admin, toldForms(headerThrough("endpoint"), true), endpoints);
+
+      const answer = await routes
+        .rowExecutorOf(HEADER)
+        ?.operate(LINKS, { by: 1, rowId: "a", type: "move" });
+
+      expect(answer).toEqual({ ok: true });
+      expect(endpoints.posted).toEqual([
+        {
+          body: { ...LINKS, operation: { by: 1, rowId: "a", type: "move" } },
+          path: VE_ROW_OPERATION_PATH,
+          through: "admin 1",
+        },
+      ]);
+    });
+
+    it("tells the endpoint the rows the page knew, from the options it asked and from each answer", async () => {
+      const admin = adminWindow();
+      const endpoints = endpointsInMemory();
+      const options = { ...OPTIONS, rowIds: ["a", "b"] };
+      endpoints.replyOnce(() => Promise.resolve({ answer: { options }, ok: true }));
+      endpoints.replyAlways(() =>
+        Promise.resolve({ answer: { ok: true, rowIds: ["b", "a"] }, ok: true })
+      );
+      const executor = routesNextTo(
+        admin,
+        toldForms(headerThrough("endpoint"), true),
+        endpoints
+      ).rowExecutorOf(HEADER);
+
+      expect(await executor?.optionsOf(LINKS)).toEqual(options);
+      await executor?.operate(LINKS, { by: 1, rowId: "a", type: "move" });
+      await executor?.operate(LINKS, { by: -1, rowId: "a", type: "move" });
+
+      expect(
+        endpoints.posted.map(({ body, path }) => [path, (body as { base?: string[] }).base])
+      ).toEqual([
+        [VE_ROW_OPTIONS_PATH, undefined],
+        [VE_ROW_OPERATION_PATH, ["a", "b"]],
+        [VE_ROW_OPERATION_PATH, ["b", "a"]],
+      ]);
+    });
+
+    it("reads a refusal of the endpoint as the page tells a refusal of a form", async () => {
+      const admin = adminWindow();
+      const endpoints = endpointsInMemory();
+      const executor = routesNextTo(
+        admin,
+        toldForms(headerThrough("endpoint"), true),
+        endpoints
+      ).rowExecutorOf(HEADER);
+      const refusedWith = async (answer: object) => {
+        endpoints.replyOnce(() => Promise.resolve({ answer, ok: false }));
+        return executor?.operate(LINKS, { rowId: "a", type: "remove" });
+      };
+
+      expect(await refusedWith({ ok: false, reason: "changed" })).toEqual({
+        ok: false,
+        refusal: "changed",
+      });
+      expect(await refusedWith({ ok: false, reason: "no-drafts" })).toEqual({
+        ok: false,
+        refusal: "not-editable",
+      });
+      expect(await refusedWith({ ok: false, reason: "failed" })).toEqual({
+        ok: false,
+        refusal: "failed",
+      });
+      endpoints.replyOnce(() =>
+        Promise.resolve({ answer: { ok: false, refusal: "limit" }, ok: true })
+      );
+      expect(await executor?.operate(LINKS, { rowId: "a", type: "remove" })).toEqual({
+        ok: false,
+        refusal: "limit",
+      });
+    });
+
+    it("is nothing for a document a drawer of the admin holds or whose route is not known", () => {
       const admin = adminWindow();
       const routeOfHeader = (route: AdminFormRoute) =>
-        routesNextTo(
-          admin,
-          toldForms((document) => (document.collectionSlug === "header" ? route : "form"), true)
-        ).rowExecutorOf(HEADER);
+        routesNextTo(admin, toldForms(headerThrough(route), true)).rowExecutorOf(HEADER);
 
-      expect(routeOfHeader("endpoint")).toBeNull();
       expect(routeOfHeader("admin")).toBeNull();
       expect(routeOfHeader("unknown")).toBeNull();
+    });
+
+    it("is nothing for a document without a form where the site opens other documents in the admin", () => {
+      const routes = createEditRoutes({
+        adminForms: toldForms(headerThrough("endpoint"), true),
+        editsOtherDocuments: () => false,
+        endpoints: endpointsInMemory(),
+        holdsAnyForm: () => false,
+        win: framedPage(adminWindow()) as unknown as Window,
+      });
+
+      expect(routes.rowExecutorOf(HEADER)).toBeNull();
+      expect(routes.rowExecutorOf(PAGE)).not.toBeNull();
     });
 
     it("is nothing next to an admin that does not say it supports rows, or told nothing", () => {
@@ -353,15 +467,21 @@ describe("the routes of the edits of a page", () => {
       expect(routesNextTo(admin, null).rowExecutorOf(PAGE)).toBeNull();
     });
 
-    it("is nothing in a page of its own", () => {
+    it("is the endpoint, asked by the page itself, in a page of its own", async () => {
+      const endpoints = endpointsInMemory();
+      endpoints.replyAlways(() => Promise.resolve({ answer: { ok: true, rowIds: [] }, ok: true }));
       const routes = createEditRoutes({
         adminForms: toldForms(() => "form", true),
-        endpoints: endpointsInMemory(),
+        endpoints,
         holdsAnyForm: () => false,
         win: pageOfItsOwn() as unknown as Window,
       });
 
-      expect(routes.rowExecutorOf(PAGE)).toBeNull();
+      await routes
+        .rowExecutorOf(PAGE)
+        ?.operate({ ...PAGE, path: "layout" }, { rowId: "a", type: "remove" });
+
+      expect(endpoints.posted).toMatchObject([{ path: VE_ROW_OPERATION_PATH, through: "page" }]);
     });
   });
 

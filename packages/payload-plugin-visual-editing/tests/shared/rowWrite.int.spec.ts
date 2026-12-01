@@ -170,10 +170,10 @@ describe("a row operation on the rows a document stores", () => {
 
   describe("a copy", () => {
     it("comes right after the row, the same but for its ids", () => {
-      const { newRowId, rows } = written({ rowId: "b", type: "duplicate" });
+      const { newRowId: idOfTheCopy, rows } = written({ rowId: "b", type: "duplicate" });
       const copy = rows[2] as (typeof ROWS)[1] & { items: StoredRow[] };
 
-      expect(idsOf(rows)).toEqual(["a", "b", newRowId, "c"]);
+      expect(idsOf(rows)).toEqual(["a", "b", idOfTheCopy, "c"]);
       expect(copy).toMatchObject({
         author: 7,
         blockType: "grid",

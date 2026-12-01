@@ -390,7 +390,7 @@ export type VeOpenFormsRequestMessage = {
   type: typeof VE_OPEN_FORMS_REQUEST_TYPE;
 };
 
-export const VE_ADMIN_CAPABILITIES = ["rows", "templates"] as const;
+export const VE_ADMIN_CAPABILITIES = ["rows", "templates", "row-endpoints"] as const;
 
 export type VeAdminCapability = (typeof VE_ADMIN_CAPABILITIES)[number];
 

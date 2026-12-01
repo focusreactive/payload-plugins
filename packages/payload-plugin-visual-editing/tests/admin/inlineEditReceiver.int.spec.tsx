@@ -438,7 +438,7 @@ describe("InlineEditReceiver", () => {
       expect(toldOpenForms()).toEqual([
         {
           open: [],
-          supports: ["rows", "templates"],
+          supports: ["rows", "templates", "row-endpoints"],
           takesEdits: { ...PAGE, locale: "en" },
           type: VE_OPEN_FORMS_TYPE,
         },

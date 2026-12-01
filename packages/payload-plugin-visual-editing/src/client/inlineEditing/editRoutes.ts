@@ -21,6 +21,7 @@ import { payloadMediaApi } from "../../shared/mediaApi.js";
 import { editedFieldAddressOf } from "../../shared/veDocument.js";
 
 import { findAdminWindow, isFramedByAdmin } from "../adminWindow.js";
+import { endpointRowExecutor } from "../rows/endpointRowExecutor.js";
 
 export interface AdminOfThePage {
   readonly endpoint: EndpointCaller;
@@ -71,6 +72,7 @@ export type EditRoutesDeps = {
   holdsAnyForm(): boolean;
   endpoints: Endpoints;
   adminForms?: AdminForms | null;
+  editsOtherDocuments?(): boolean;
 };
 
 export type IsFinished = (field: VeEditedField) => boolean;
@@ -102,11 +104,22 @@ const noTemplatesKnown = (): Promise<null> => Promise.resolve(null);
 
 export function createEditRoutes({
   adminForms = null,
+  editsOtherDocuments = () => true,
   endpoints,
   holdsAnyForm,
   win,
 }: EditRoutesDeps): EditRoutes {
   const pinnedRoutes = new Map<string, PinnedRoute>();
+  const rowsOfThePage = endpointRowExecutor(endpoints.ofThePage);
+  const rowsOfAdmins = new WeakMap<Window, RowExecutor>();
+
+  const rowsThroughTheAdmin = (adminWindow: Window): RowExecutor => {
+    const known = rowsOfAdmins.get(adminWindow);
+    if (known) return known;
+    const executor = endpointRowExecutor(endpoints.adminAt(adminWindow).endpoint);
+    rowsOfAdmins.set(adminWindow, executor);
+    return executor;
+  };
 
   const currentAdmin = (): Window | null => {
     const adminWindow = findAdminWindow(win);
@@ -167,8 +180,16 @@ export function createEditRoutes({
     },
     rowExecutorOf(document) {
       const adminWindow = currentAdmin();
-      if (!adminWindow || !adminForms?.supports("rows")) return null;
-      if (adminForms.routeOf(document) !== "form") return null;
+      if (!adminWindow) {
+        return findAdminWindow(win) === null && editsOtherDocuments() ? rowsOfThePage : null;
+      }
+      if (!adminForms?.supports("rows")) return null;
+      const route = adminForms.routeOf(document);
+      if (route === "endpoint") {
+        const isOffered = adminForms.supports("row-endpoints") && editsOtherDocuments();
+        return isOffered ? rowsThroughTheAdmin(adminWindow) : null;
+      }
+      if (route !== "form") return null;
       const { rows } = endpoints.adminAt(adminWindow);
       return adminForms.supports("templates") ? rows : { ...rows, templatesOf: noTemplatesKnown };
     },

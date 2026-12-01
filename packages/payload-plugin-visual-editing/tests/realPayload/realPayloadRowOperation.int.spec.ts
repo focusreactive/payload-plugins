@@ -75,6 +75,8 @@ const TEMPLATE = {
   label: "A note",
 };
 
+const idsOf = (rows: readonly Row[] | undefined) => (rows ?? []).map(({ id }) => id);
+
 describe("row operations on a document without an open form", () => {
   let payload: Payload;
   let editor: Headers;
@@ -127,8 +129,6 @@ describe("row operations on a document without an open form", () => {
       typeof value === "string" ? withoutMarker(value) : value
     ) as Record<string, Row[]>;
   };
-
-  const idsOf = (rows: readonly Row[] | undefined) => (rows ?? []).map(({ id }) => id);
 
   beforeAll(async () => {
     payload = await startRealPayload({

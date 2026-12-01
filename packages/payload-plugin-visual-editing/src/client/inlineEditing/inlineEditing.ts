@@ -116,6 +116,7 @@ export function createInlineEditing(
 
   const routes = createEditRoutes({
     adminForms,
+    editsOtherDocuments: () => getCtx().otherDocuments !== "admin",
     endpoints: endpointsOf(channel, () => getCtx().payloadApi, window),
     holdsAnyForm: () => openForms?.holdsAnyForm() ?? false,
     win: window,

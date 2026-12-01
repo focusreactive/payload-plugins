@@ -160,7 +160,9 @@ describe("the rows of the open form asked by the preview page", () => {
     beforeEach(() => mount());
 
     it("tells the page that this admin supports rows", () => {
-      expect(toldOfType(VE_OPEN_FORMS_TYPE)).toMatchObject([{ supports: ["rows", "templates"] }]);
+      expect(toldOfType(VE_OPEN_FORMS_TYPE)).toMatchObject([
+        { supports: ["rows", "templates", "row-endpoints"] },
+      ]);
     });
 
     it("answers the options of a field from the form, to the origin of the preview", async () => {
