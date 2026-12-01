@@ -1,0 +1,16 @@
+@layer payload {
+  /* `:not(.btn--disabled)`: this layer outranks Payload's, so its disabled colours would lose to a bare `.btn--style-primary`. */
+  .btn--style-primary:not(.btn--disabled) {
+    --bg-color: var(--admin-kit-accent);
+    --hover-bg: var(--admin-kit-accent-hover);
+    --color: var(--admin-kit-accent-fg);
+  }
+
+  :root {
+    --accessibility-outline: 2px solid var(--admin-kit-accent);
+  }
+
+  .nav__link-indicator {
+    background: var(--admin-kit-accent);
+  }
+}
