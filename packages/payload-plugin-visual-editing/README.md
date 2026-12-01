@@ -834,6 +834,54 @@ A row whose field takes one more row has a **+** on the middle of the top edge o
 - The status says **Added** with **Undo**, which removes the new row; Undo is not offered where the field would then hold fewer rows than its `minRows` allows to remove from. Once the preview renders the new row the page scrolls to it and shows its toolbar; a new row a site renders with nothing in it is not waited for longer than ten seconds.
 - The **+** is not offered in a full field, in a `blocks` field that offers no block, next to an admin of the version before, or where nothing else can be done either.
 
+#### Templates in the picker
+
+A project can offer ready-made blocks next to the empty ones: section templates, presets, anything that is a block type with values. Give the plugin a `blockTemplates` function, or let another plugin provide one (see below), and the picker of a `blocks` field gets a second tab, **Presets**:
+
+```ts
+visualEditingPlugin({
+  instantPreview: true,
+  inlineEditing: true,
+  blockTemplates: async ({ req, blockSlugs, locale }) => {
+    const { docs } = await req.payload.find({
+      collection: 'section-templates',
+      where: { blockType: { in: blockSlugs } },
+      locale,
+      overrideAccess: false,
+      req,
+    })
+    return docs.map((doc) => ({
+      id: String(doc.id),
+      label: doc.name,
+      blockType: doc.blockType,
+      imageURL: doc.preview?.url,
+      data: doc.values,
+    }))
+  },
+})
+```
+
+- The function is called with `{ req, blockSlugs, locale, document, path }`: the request of the signed-in editor, the slugs of the blocks the field declares (its `blocks` and `blockReferences`), the locale of the page, the document (`{ kind, collectionSlug, docId }`) and the path of the field. It returns, or resolves to, a list of `{ id, label, blockType, imageURL?, imageAltText?, data }`. `id` is a string that names the template in a later call, `data` is what the fields of the block hold, without `id`, `blockType` and `blockName`. The function reads with the access of `req.user` itself; the plugin calls it only for a signed-in user who may update the document.
+- A template of a block the field does not declare, and anything that is no template, is dropped. An array field has no templates.
+- The **Presets** tab lists the templates under the name of their block, in the order of the blocks, with the picture of each or a plain card. The tabs are shown only when the field has at least one template for a block it offers here (`blocksFilterOptions` applies to templates as it does to blocks); without one the picker is what it was, and a field that offers one block and has no template still adds that block at once. A search with both tabs looks in both and lists what it finds under **Blocks** and **Presets**.
+- The page never receives `data`. It asks `POST <payloadApi>/visual-editing/block-templates` with `{ kind, collectionSlug, docId, path, locale }` through the admin, as it asks `documents`, and gets `{ templates }` without `data`; an editor who may not update the document gets none. The page asks when the pointer first reaches a row of the field, keeps the answer for a minute, and waits at most a second and a half for it when the **+** is pressed before it arrived.
+- A pick posts the addition with the id of the template and its block. The admin checks the block as it checks any addition, asks `POST /api/visual-editing/block-template` on its own origin for that one template (the same body with `templateId`, answered `{ template: { id, blockType, data } }` or `{ template: null }`; the admin does not call it for the page), has Payload build the form state of the block from `data` with its `getFormState` server function, as a new block of the form is built, and adds the row through Payload's form. Default values fill what `data` leaves out, and the row and every row of an array or a `blocks` field inside it get new ids, whatever ids `data` held.
+- Nothing is added, and the status says **Not done**, when the template is no longer known, is of another block than the one picked, when the function throws or Payload cannot build the state from `data`. **Undo** of an addition from a template removes the row.
+
+**For another plugin.** When the option is not set, the plugin looks for the function at `config.custom.visualEditing.blockTemplates` each time it is asked, so a plugin provides templates without importing this package and wherever it stands in `plugins`:
+
+```ts
+const myPlugin = (): Plugin => (config) => ({
+  ...config,
+  custom: {
+    ...config.custom,
+    visualEditing: { ...config.custom?.visualEditing, blockTemplates: myTemplates },
+  },
+})
+```
+
+The `blockTemplates` option wins over the key. `@focus-reactive/payload-plugin-presets` registers its presets this way; with both plugins installed the picker offers them with no further setup. The types `BlockTemplate`, `BlockTemplates` and `BlockTemplatesArgs` are exported from the package root.
+
 A field without rows has no row to add beside. Mark the element that holds its rows, also while it holds none, and give it a height of its own when it is empty:
 
 ```tsx
@@ -1077,8 +1125,9 @@ A `beforeChange` hook removes intact markers from every write. It cannot recogni
 | `adminBasePath` | `string` | `/admin` | Admin base path. Reads from below it are not marked; the bridge uses it to recognise the open document. A slash at its end is ignored. |
 | `enrichment` | `'auto' \| 'explicit'` | `'auto'` | See [Enrichment modes](#enrichment-modes). |
 | `instantPreview` | `boolean` | `false` | See [Instant preview](#instant-preview). |
-| `inlineEditing` | `boolean` | `false` | Adds the receivers of edits, of media picks and of rich text edits to the admin and the `field-edit`, `media-options`, `rich-text-value` and `documents` endpoints, see [Editing on the page](#editing-on-the-page). Needs `instantPreview`. |
+| `inlineEditing` | `boolean` | `false` | Adds the receivers of edits, of media picks and of rich text edits to the admin and the `field-edit`, `media-options`, `rich-text-value`, `documents`, `block-templates` and `block-template` endpoints, see [Editing on the page](#editing-on-the-page). Needs `instantPreview`. |
 | `rowOperations` | `boolean` | `true` with `inlineEditing` | The admin moves, duplicates and removes the rows of the open form for the page, see [Moving, duplicating and deleting rows](#moving-duplicating-and-deleting-rows). `false` turns it off. |
+| `blockTemplates` | `({ req, blockSlugs, locale, document, path }) => BlockTemplate[] \| Promise<BlockTemplate[]>` | `config.custom.visualEditing.blockTemplates`, else none | Ready-made blocks the picker of a new row offers on a **Presets** tab, see [Templates in the picker](#templates-in-the-picker). Needs `inlineEditing`. |
 | `renderHtml` | `({ value, field, locale, req }) => string \| Promise<string>` | none | Renders unsaved rich text to HTML for a page without React, see [Pages without React](#unsaved-rich-text-on-a-page-without-react). |
 | `readWholeDocument` | `boolean` | `false` | The `unsaved-rich-text` endpoint reads every field of the document instead of the top-level field that holds the rich text. For `afterRead` hooks that need other fields, see [Upgrading from 1.2.0](#upgrading-from-120). |
 | `imageDescriptionField` | `string` | `'alt'` | The `text` or `textarea` field of a media document that describes its image; a field of another type describes nothing. Read through an `upload` field, it carries the marker of that field, so an `<img>` rendered with that `alt` is found as the image of the field. An image replaced on the page shows the picked media's value of this field in its `alt`. |
@@ -1126,6 +1175,7 @@ No config change is needed. What changes with `inlineEditing` on:
 - **In Live Preview the sections and rows of the open document get a toolbar** that moves, duplicates and deletes them, see [Moving, duplicating and deleting rows](#moving-duplicating-and-deleting-rows). Pass `rowOperations: false` to the plugin or to the page to keep the page as it was.
 - A row that shows no text of its own gets its toolbar once the page marks its root with `visualEditingRow`.
 - **A row gets a + above and below it that adds a row**, from a picker of the blocks of the field or at once in an array, see [Adding a row](#adding-a-row). An empty field gets its first row once the page marks the element of its rows with `visualEditingRows`.
+- **The picker of a new block gets a Presets tab when the project offers templates**, through the `blockTemplates` option or a plugin that provides them, such as `@focus-reactive/payload-plugin-presets` from the version that registers them; see [Templates in the picker](#templates-in-the-picker). Without templates the picker is unchanged.
 
 ## Upgrading from 1.7.1
 
