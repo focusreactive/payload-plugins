@@ -7,7 +7,7 @@ import type { PageRow, PageRows } from "./rowTargets.js";
 
 import { rowAddressOf, rowsFieldAddressOf } from "../../shared/rowOperation.js";
 import { DATA_VE_EDITING_ATTR } from "../inlineEditing/textEditing.js";
-import { isOfTheOverlay, liveMeasure, pointOf } from "../overlay/targetGeometry.js";
+import { hasArea, isOfTheOverlay, liveMeasure, pointOf } from "../overlay/targetGeometry.js";
 import { createBlockPicker } from "./blockPicker.js";
 import { availabilityOf, canAct, optionsAfter, takesNewRow } from "./rowAvailability.js";
 import { createRowTargets } from "./rowTargets.js";
@@ -52,6 +52,13 @@ const EDITED_TEXT = `[${DATA_VE_EDITING_ATTR}]`;
 
 const addressOf = (row: PageRow): string => rowAddressOf(row, row.rowId);
 
+const liesBeside = (row: DOMRect, other: DOMRect): boolean =>
+  hasArea(row) &&
+  hasArea(other) &&
+  row.top < other.bottom &&
+  other.top < row.bottom &&
+  (other.left >= row.right || other.right <= row.left);
+
 export function createRowEditing(
   main: HTMLElement,
   tracker: FieldTracker,
@@ -68,6 +75,8 @@ export function createRowEditing(
   let followed: Followed | null = null;
   let focusedOnThePage: HTMLElement | null = null;
   let emptyRows: PageRows | null = null;
+  let focusesTheNewRow = false;
+  let rowToFocus: string | null = null;
   const picker = createBlockPicker(document);
 
   const optionsOf = (field: FieldOfRows): VeRowOptions | undefined =>
@@ -116,6 +125,13 @@ export function createRowEditing(
   const levelOfTheParent = (): number =>
     chain.findIndex((row, rowsUp) => rowsUp > shownLevel() && canAct(actionsOf(row)));
 
+  const liesBesideItsRows = (row: PageRow): boolean => {
+    const box = measure.boxOf(row.root);
+    return targets
+      .rowsOfTheFieldOf(row)
+      .some((other) => other.root !== row.root && liesBeside(box, measure.boxOf(other.root)));
+  };
+
   const showActiveRow = () => {
     const row = activeRow();
     const empty = activeEmptyRows();
@@ -131,7 +147,10 @@ export function createRowEditing(
       return;
     }
     isToolbarShown = true;
-    toolbar.show(row.root, { ...actions, hasParent });
+    toolbar.show(row.root, { ...actions, hasParent, isBesideItsRows: liesBesideItsRows(row) });
+    if (rowToFocus !== addressOf(row)) return;
+    rowToFocus = null;
+    toolbar.focus();
   };
 
   const askForOptionsOf = async (field: FieldOfRows, rowId?: string) => {
@@ -170,6 +189,7 @@ export function createRowEditing(
     if (!expected) return;
     optionsOfFields.set(rowsFieldAddressOf(target), expected);
     waitingOperations += 1;
+    focusesTheNewRow = operation.type === "add" && toolbar.holdsFocus();
     showStatusAt(target.root, toolbar.taken);
     showActiveRow();
     const leavesARowToRemove = expected.rowIds.length > expected.minRows;
@@ -307,6 +327,7 @@ export function createRowEditing(
       return;
     }
     followed = null;
+    rowToFocus = null;
     activate(rows);
   };
 
@@ -381,6 +402,8 @@ export function createRowEditing(
 
   const followDoneRow = ({ field, rowId }: RowsDone) => {
     const address = rowId === null ? null : rowAddressOf(field, rowId);
+    rowToFocus = focusesTheNewRow ? address : null;
+    focusesTheNewRow = false;
     const root = address === null ? null : (targets.rowAt(address)?.root ?? null);
     followed =
       address === null

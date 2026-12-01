@@ -883,6 +883,57 @@ describe("row operations on the page", () => {
       });
     });
 
+    it("handing the focus back to the + when the picker closes without a pick, and to the toolbar of the new row once the page shows it", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid);
+      button(ROW_ACTIONS.addBefore).focus();
+      await press(ROW_ACTIONS.addBefore);
+
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" })
+      );
+      expect(shadowOfTheLayer().activeElement).toBe(button(ROW_ACTIONS.addBefore));
+
+      await press(ROW_ACTIONS.addBefore);
+      pickerCards()[0]?.click();
+      await settle();
+      expect(shadowOfTheLayer().activeElement).toBe(button(ROW_ACTIONS.addBefore));
+
+      await answerOperation({ newRowId: "added", ok: true });
+      const added = drawn(
+        element("section", element("h2", textOfRow("New", "layout.1.title", "layout.added.title"))),
+        200
+      );
+      added.scrollIntoView = vi.fn();
+      grid.before(added);
+      await settle();
+      await settle();
+      await answerOptions({ ...OPTIONS, rowIds: ["hero", "added", "grid", "cta"] });
+
+      expect(posted(VE_ROW_OPTIONS_REQUEST_TYPE).at(-1)).toMatchObject({ rowId: "added" });
+      expect(shadowOfTheLayer().activeElement).toBe(button(ROW_ACTIONS.up));
+    });
+
+    it("with its buttons on the side edges for rows the page lays out beside each other, and on the top and the bottom edge for rows below each other", async () => {
+      const second = grid.querySelectorAll("li")[1] as HTMLElement;
+      firstItem.getBoundingClientRect = () => new DOMRect(0, 260, 380, 120);
+      second.getBoundingClientRect = () => new DOMRect(400, 260, 380, 120);
+      start();
+      const plus = (action: string) => button(action).style.transform;
+      for (const action of [ROW_ACTIONS.addBefore, ROW_ACTIONS.addAfter]) {
+        button(action).getBoundingClientRect = () => new DOMRect(0, 0, 22, 22);
+      }
+
+      await pointAtRowOfAnOpenForm(firstItem);
+      expect(plus(ROW_ACTIONS.addBefore)).toBe("translate(0px, 309px)");
+      expect(plus(ROW_ACTIONS.addAfter)).toBe("translate(369px, 309px)");
+
+      pointAt(grid.querySelector("h2") as Element);
+      await settle();
+      expect(plus(ROW_ACTIONS.addBefore)).toBe("translate(389px, 189px)");
+      expect(plus(ROW_ACTIONS.addAfter)).toBe("translate(389px, 389px)");
+    });
+
     it("adding nothing when the editor closes the picker", async () => {
       start();
       await pointAtRowOfAnOpenForm(grid);

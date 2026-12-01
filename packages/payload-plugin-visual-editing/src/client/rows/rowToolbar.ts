@@ -17,7 +17,7 @@ import type { EdgeOfTheFrame } from "./rowToolbarPlace.js";
 import { placeOnEdge, placeRowToolbar } from "./rowToolbarPlace.js";
 import { zoomOf } from "../overlay/zoom.js";
 
-export type RowToolbarState = RowAvailability & { hasParent: boolean };
+export type RowToolbarState = RowAvailability & { hasParent: boolean; isBesideItsRows?: boolean };
 
 export type RowToolbarActions = {
   add(side: VeRowSide): void;
@@ -285,7 +285,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
   let frameRequest = 0;
   let actions: RowToolbarActions | null = null;
   let placedAt: DOMRect | null = null;
-  let watchedBadge: HTMLElement | null = null;
+  let watchedBadges: readonly HTMLElement[] = [];
   let placedListener: (() => void) | null = null;
   let shownPluses: readonly Plus[] = [];
   let plusesAt: DOMRect[] = [];
@@ -308,21 +308,35 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
 
   const badgeChanges = new MutationObserver(schedulePlacing);
 
-  const watchTheBadge = (badgeLayer: HTMLElement | null) => {
-    if (badgeLayer === watchedBadge) return;
+  const watchTheBadges = (badgeLayers: readonly HTMLElement[]) => {
+    const isWatched =
+      badgeLayers.length === watchedBadges.length &&
+      badgeLayers.every((layer, position) => layer === watchedBadges[position]);
+    if (isWatched) return;
     badgeChanges.disconnect();
-    watchedBadge = badgeLayer;
-    if (badgeLayer) badgeChanges.observe(badgeLayer, { attributeFilter: ["style"], subtree: true });
+    watchedBadges = badgeLayers;
+    for (const layer of badgeLayers) {
+      badgeChanges.observe(layer, { attributeFilter: ["style"], subtree: true });
+    }
   };
 
   const obstaclesOfTheBadge = (): DOMRect[] => {
-    const badgeLayer = document.querySelector<HTMLElement>(BADGE_LAYER);
-    watchTheBadge(badgeLayer);
-    if (badgeLayer?.style.visibility !== "visible") return [];
-    return [...badgeLayer.querySelectorAll<HTMLElement>(BADGE_PARTS)]
+    const badgeLayers = [...document.querySelectorAll<HTMLElement>(BADGE_LAYER)];
+    watchTheBadges(badgeLayers);
+    return badgeLayers
+      .filter((layer) => layer.style.visibility === "visible")
+      .flatMap((layer) => [...layer.querySelectorAll<HTMLElement>(BADGE_PARTS)])
       .filter((part) => part.style.display !== "none")
       .map((part) => measure.boxOf(part))
       .filter(hasArea);
+  };
+
+  const edgesOfTheRows = (
+    root: HTMLElement,
+    isBesideItsRows: boolean
+  ): [EdgeOfTheFrame, EdgeOfTheFrame] => {
+    if (!isBesideItsRows) return ["top", "bottom"];
+    return measure.styleOf(root)?.direction === "rtl" ? ["right", "left"] : ["left", "right"];
   };
 
   const placePluses = (rect: DOMRect | null, obstacles: readonly DOMRect[]) => {
@@ -363,14 +377,15 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     toolbar.style.display = isShown ? "inline-flex" : "none";
     placedAt = null;
     badgeAt = obstaclesOfTheBadge();
+    const covers = geometry.coversOver(shownRoot);
     if (!isShown) {
-      placePluses(isInTheViewport(rect) ? rect : null, badgeAt);
+      placePluses(isInTheViewport(rect) ? rect : null, [...badgeAt, ...covers]);
       return;
     }
     const zoom = zoomOf(toolbar);
     const size = measure.boxOf(toolbar);
     const { isMovedAside, left, side, top } = placeRowToolbar({
-      covers: geometry.coversOver(shownRoot),
+      covers,
       frameWidth: FRAME_WIDTH,
       obstacles: badgeAt,
       target: rect,
@@ -380,7 +395,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     toolbar.style.transform = `translate(${left / zoom}px, ${top / zoom}px)`;
     toolbar.style.borderRadius = isMovedAside ? RADIUS_ASIDE : RADIUS_BY_SIDE[side];
     placedAt = new DOMRect(left, top, size.width, size.height);
-    placePluses(rect, [placedAt, ...badgeAt]);
+    placePluses(rect, [placedAt, ...badgeAt, ...covers]);
   };
 
   const placeAndTell = () => {
@@ -500,13 +515,14 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       nameThePlus(plusBefore, ADD_TO_EMPTY_LABEL);
       placeAndTell();
     },
-    show(root, { add, down, duplicate, hasParent, remove, up }) {
+    show(root, { add, down, duplicate, hasParent, isBesideItsRows = false, remove, up }) {
       const heldFocus = shadow.activeElement !== null;
       hasToolbar = true;
+      const [before, after] = edgesOfTheRows(root, isBesideItsRows);
       shownPluses = add
         ? [
-            { button: plusBefore, edge: "top" },
-            { button: plusAfter, edge: "bottom" },
+            { button: plusBefore, edge: before },
+            { button: plusAfter, edge: after },
           ]
         : [];
       nameThePlus(plusBefore, LABELS[ROW_ACTIONS.addBefore]);

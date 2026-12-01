@@ -66,7 +66,7 @@ export const placeRowToolbar = ({
     : { ...atTheCorner, isMovedAside: false, side };
 };
 
-export type EdgeOfTheFrame = "top" | "bottom" | "middle";
+export type EdgeOfTheFrame = "top" | "bottom" | "left" | "right" | "middle";
 
 export type EdgePlacing = {
   size: Size;
@@ -76,8 +76,40 @@ export type EdgePlacing = {
   obstacles: readonly Box[];
 };
 
+type Place = { left: number; top: number };
+
+type Line = { first: number; last: number; isFree(at: number): boolean };
+
 const within = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), Math.max(min, max));
+
+const freePlaceOn = (
+  { first, isFree, last }: Line,
+  besides: (obstacle: Box) => number[],
+  inTheWay: readonly Box[]
+): number | null => {
+  const isOnTheLine = (at: number): boolean => at >= first && at <= last && isFree(at);
+  const middle = (first + last) / 2;
+  if (last < first) return null;
+  if (isOnTheLine(middle)) return middle;
+  return inTheWay.flatMap(besides).find(isOnTheLine) ?? null;
+};
+
+const placeOnASide = ({ edge, obstacles, size, target, viewport }: EdgePlacing): Place | null => {
+  const line = edge === "left" ? target.left : target.right;
+  if (line < 0 || line > viewport.width) return null;
+  const left = within(line - size.width / 2, 0, viewport.width - size.width);
+  const liesOver = (top: number) => (obstacle: Box) =>
+    overlaps(boxAt({ left, top }, size), obstacle);
+  const first = Math.max(target.top, 0);
+  const last = Math.min(target.bottom, viewport.height) - size.height;
+  const top = freePlaceOn(
+    { first, isFree: (at) => !obstacles.some(liesOver(at)), last },
+    (obstacle) => [obstacle.bottom + OBSTACLE_GAP_PX, obstacle.top - OBSTACLE_GAP_PX - size.height],
+    obstacles.filter(liesOver((first + last) / 2))
+  );
+  return top === null ? null : { left, top };
+};
 
 const lineOf = (edge: EdgeOfTheFrame, target: Box, viewport: Size): number => {
   if (edge === "top") return target.top;
@@ -85,30 +117,20 @@ const lineOf = (edge: EdgeOfTheFrame, target: Box, viewport: Size): number => {
   return (Math.max(target.top, 0) + Math.min(target.bottom, viewport.height)) / 2;
 };
 
-export const placeOnEdge = ({
-  edge,
-  obstacles,
-  size,
-  target,
-  viewport,
-}: EdgePlacing): { left: number; top: number } | null => {
+export const placeOnEdge = (placing: EdgePlacing): Place | null => {
+  const { edge, obstacles, size, target, viewport } = placing;
+  if (edge === "left" || edge === "right") return placeOnASide(placing);
   const line = lineOf(edge, target, viewport);
-  const firstLeft = Math.max(target.left, 0);
-  const lastLeft = Math.min(target.right, viewport.width) - size.width;
-  if (line < 0 || line > viewport.height || lastLeft < firstLeft) return null;
+  if (line < 0 || line > viewport.height) return null;
   const top = within(line - size.height / 2, 0, viewport.height - size.height);
-  const isFree = (left: number): boolean =>
-    left >= firstLeft &&
-    left <= lastLeft &&
-    !obstacles.some((obstacle) => overlaps(boxAt({ left, top }, size), obstacle));
-  const centred = (firstLeft + lastLeft) / 2;
-  if (isFree(centred)) return { left: centred, top };
-  const aside = obstacles
-    .filter((obstacle) => overlaps(boxAt({ left: centred, top }, size), obstacle))
-    .flatMap((obstacle) => [
-      obstacle.right + OBSTACLE_GAP_PX,
-      obstacle.left - OBSTACLE_GAP_PX - size.width,
-    ])
-    .find(isFree);
-  return aside === undefined ? null : { left: aside, top };
+  const liesOver = (left: number) => (obstacle: Box) =>
+    overlaps(boxAt({ left, top }, size), obstacle);
+  const first = Math.max(target.left, 0);
+  const last = Math.min(target.right, viewport.width) - size.width;
+  const left = freePlaceOn(
+    { first, isFree: (at) => !obstacles.some(liesOver(at)), last },
+    (obstacle) => [obstacle.right + OBSTACLE_GAP_PX, obstacle.left - OBSTACLE_GAP_PX - size.width],
+    obstacles.filter(liesOver((first + last) / 2))
+  );
+  return left === null ? null : { left, top };
 };

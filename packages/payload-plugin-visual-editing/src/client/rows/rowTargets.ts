@@ -23,6 +23,7 @@ export interface RowTargets {
   chainAt(element: Element): readonly PageRow[];
   rowsAround(element: Element): PageRows | null;
   holdsRowIn(element: Element): boolean;
+  rowsOfTheFieldOf(row: PageRow): PageRow[];
   rowAt(address: string): PageRow | null;
   onChange(listener: () => void): () => void;
   dispose(): void;
@@ -260,6 +261,10 @@ export function createRowTargets(main: HTMLElement, tracker: FieldTracker): RowT
     holdsRowIn: (element) =>
       [...foundRows().byRoot.keys()].some((root) => root !== element && element.contains(root)),
     rowAt: (address) => foundRows().byAddress.get(address) ?? null,
+    rowsOfTheFieldOf: (row) =>
+      [...foundRows().byAddress.values()].filter(
+        (other) => rowsFieldAddressOf(other) === rowsFieldAddressOf(row)
+      ),
     rowsAround(element) {
       const root = element.closest<HTMLElement>(MARKED_FIELD_OF_ROWS);
       const marked = root && root !== main && main.contains(root) ? readMarkedRows(root) : null;

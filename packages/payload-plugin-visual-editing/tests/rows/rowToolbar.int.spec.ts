@@ -355,6 +355,36 @@ describe("where a button on the edge of the frame of a row goes", () => {
     );
   });
 
+  it("is the middle of the left or the right edge for a row that lies beside its rows", () => {
+    expect(placed({ edge: "left" })).toEqual({ left: 29, top: 239 });
+    expect(placed({ edge: "right" })).toEqual({ left: 629, top: 239 });
+  });
+
+  it("moves along a side edge, below what lies over its middle, or above it", () => {
+    const overTheMiddle = new DOMRect(20, 230, 40, 40);
+
+    expect(placed({ edge: "left", obstacles: [overTheMiddle] })).toEqual({ left: 29, top: 274 });
+    expect(placed({ edge: "left", obstacles: [new DOMRect(20, 230, 40, 170)] })).toEqual({
+      left: 29,
+      top: 204,
+    });
+  });
+
+  it("is nowhere for a side edge outside the window, and stays in the window on its edge", () => {
+    expect(placed({ edge: "right", target: new DOMRect(600, 100, 600, 300) })).toBeNull();
+    expect(placed({ edge: "left", target: new DOMRect(0, 100, 600, 300) })?.left).toBe(0);
+  });
+
+  it("is nowhere on an edge a sticky header covers from side to side", () => {
+    const header = new DOMRect(0, 0, 1000, 90);
+
+    expect(placed({ obstacles: [header], target: new DOMRect(40, 60, 600, 300) })).toBeNull();
+    expect(placed({ obstacles: [header], target: new DOMRect(40, 120, 600, 300) })).toEqual({
+      left: 329,
+      top: 109,
+    });
+  });
+
   it("is nowhere when the edge has no free place for it", () => {
     expect(placed({ obstacles: [new DOMRect(0, 71, 1000, 28)] })).toBeNull();
     expect(placed({ target: new DOMRect(40, 100, 10, 300) })).toBeNull();
@@ -716,6 +746,82 @@ describe("the toolbar of a row", () => {
       toolbar.show(section, EVERY_ACTION);
 
       expect(button(ROW_ACTIONS.addBefore).style.display).toBe("none");
+    });
+
+    it("without the button of an edge that lies under a sticky header, as the toolbar hangs inside the frame there", () => {
+      const header = document.createElement("header");
+      document.body.append(header);
+      toolbar.dispose();
+      const page = measuredPage({
+        boxes: [
+          [section, new DOMRect(40, 60, 600, 300)],
+          [header, new DOMRect(0, 0, 1000, 90)],
+        ],
+        covers: [header],
+      });
+      toolbar = createRowToolbar(page);
+      page.draw(toolbarElement(), new DOMRect(0, 0, 120, 28));
+      page.draw(button(ROW_ACTIONS.addBefore), new DOMRect(0, 0, 22, 22));
+      page.draw(button(ROW_ACTIONS.addAfter), new DOMRect(0, 0, 22, 22));
+
+      toolbar.show(section, EVERY_ACTION);
+
+      expect(toolbarElement().style.transform).toBe("translate(39px, 90px)");
+      expect(button(ROW_ACTIONS.addBefore).style.display).toBe("none");
+      expect(button(ROW_ACTIONS.addAfter).style.display).toBe("inline-flex");
+    });
+
+    it("with the buttons on the left and the right edge for a row beside its rows, the other way round from right to left", () => {
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(button(ROW_ACTIONS.addBefore), new DOMRect(0, 0, 22, 22));
+      page.draw(button(ROW_ACTIONS.addAfter), new DOMRect(0, 0, 22, 22));
+
+      toolbar.show(section, { ...EVERY_ACTION, isBesideItsRows: true });
+
+      expect(button(ROW_ACTIONS.addBefore).style.transform).toBe("translate(29px, 239px)");
+      expect(button(ROW_ACTIONS.addAfter).style.transform).toBe("translate(629px, 239px)");
+
+      toolbar.dispose();
+      const rightToLeft = measuredPage({
+        boxes: [[section, new DOMRect(40, 100, 600, 300)]],
+        styles: [[section, { direction: "rtl" } as never]],
+      });
+      toolbar = createRowToolbar(rightToLeft);
+      rightToLeft.draw(button(ROW_ACTIONS.addBefore), new DOMRect(0, 0, 22, 22));
+      rightToLeft.draw(button(ROW_ACTIONS.addAfter), new DOMRect(0, 0, 22, 22));
+
+      toolbar.show(section, { ...EVERY_ACTION, isBesideItsRows: true });
+
+      expect(button(ROW_ACTIONS.addBefore).style.transform).toBe("translate(629px, 239px)");
+      expect(button(ROW_ACTIONS.addAfter).style.transform).toBe("translate(29px, 239px)");
+    });
+
+    it("beside the badge of a field for a row no wider than the toolbar and the badge together", () => {
+      const { labelElement } = badgeOver(new DOMRect(132, 72, 51, 24));
+      const page = drawnToolbar([[section, new DOMRect(44, 100, 138, 56)]]);
+      page.draw(labelElement, new DOMRect(132, 72, 51, 24));
+      page.draw(toolbarElement(), new DOMRect(0, 0, 132, 28));
+      Object.defineProperty(document.documentElement, "clientWidth", {
+        configurable: true,
+        value: 400,
+      });
+
+      toolbar.show(section, EVERY_ACTION);
+
+      expect(toolbarElement().style.transform).toBe("translate(187px, 71px)");
+      Reflect.deleteProperty(document.documentElement, "clientWidth");
+    });
+
+    it("beside the badge of whichever overlay of the page shows one", () => {
+      const hidden = badgeOver(new DOMRect(0, 0, 60, 24));
+      hidden.badgeLayer.style.visibility = "hidden";
+      const { labelElement } = badgeOver(new DOMRect(100, 72, 60, 24));
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(labelElement, new DOMRect(100, 72, 60, 24));
+
+      toolbar.show(section, EVERY_ACTION);
+
+      expect(toolbarElement().style.transform).toBe("translate(164px, 71px)");
     });
 
     it("without the button of an edge the window does not show", () => {
