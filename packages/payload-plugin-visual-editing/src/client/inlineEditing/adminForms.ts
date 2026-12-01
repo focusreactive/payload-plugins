@@ -20,6 +20,7 @@ export type AdminFormRoute = "form" | "endpoint" | "admin" | "unknown";
 export interface AdminForms {
   routeOf(document: VeDocument): AdminFormRoute;
   isKnown(): boolean;
+  onLost(listener: () => void): () => void;
   takesEdits(): VeLiveDocument | null;
   supports(capability: VeAdminCapability): boolean;
   onTold(listener: () => void): () => void;
@@ -60,25 +61,58 @@ const readToldForms = (message: PlainObject): ToldForms | null => {
   };
 };
 
+const signatureOf = ({ open, supports, takesEdits }: ToldForms): string =>
+  JSON.stringify([[...open], [...supports], takesEdits]);
+
+export const OPENER_ASKED_EVERY_MS = 3000;
+
+export const ASKS_LEFT_UNANSWERED = 2;
+
 export function createAdminForms(win: Window, adminOrigin: () => string): AdminForms {
   const listeners = new Set<() => void>();
   let told: ToldForms | null = null;
+  let unanswered = 0;
+  let isLost = false;
 
   const stopHearing = hearTheAdmin(win, adminOrigin, (message) => {
     const forms = readToldForms(message);
     if (!forms) return;
+    const isNews = !told || signatureOf(told) !== signatureOf(forms);
     told = forms;
-    for (const listener of listeners) listener();
+    unanswered = 0;
+    isLost = false;
+    if (isNews) for (const listener of listeners) listener();
   });
 
   const opener = isFramedByAdmin(win) ? null : findAdminWindow(win);
   const request: VeOpenFormsRequestMessage = { type: VE_OPEN_FORMS_REQUEST_TYPE };
-  opener?.postMessage(request, adminOriginOf(adminOrigin(), win));
+  const lostListeners = new Set<() => void>();
+
+  const askTheOpener = () => {
+    if (!opener || opener.closed) return;
+    if (told && !isLost && unanswered >= ASKS_LEFT_UNANSWERED) {
+      isLost = true;
+      for (const listener of lostListeners) listener();
+    }
+    unanswered += 1;
+    opener.postMessage(request, adminOriginOf(adminOrigin(), win));
+  };
+
+  askTheOpener();
+  const askingAgain = opener ? setInterval(askTheOpener, OPENER_ASKED_EVERY_MS) : undefined;
 
   return {
     dispose() {
       stopHearing();
+      clearInterval(askingAgain);
       listeners.clear();
+      lostListeners.clear();
+    },
+    onLost(listener) {
+      lostListeners.add(listener);
+      return () => {
+        lostListeners.delete(listener);
+      };
     },
     isKnown: () => told !== null,
     routeOf(document) {

@@ -47,6 +47,7 @@ const toldForms = (
 ): AdminForms => ({
   dispose: () => undefined,
   isKnown: () => true,
+  onLost: () => () => undefined,
   onTold: () => () => undefined,
   routeOf,
   supports: () => supportsRows,
