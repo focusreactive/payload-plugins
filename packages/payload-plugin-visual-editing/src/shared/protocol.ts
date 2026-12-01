@@ -508,3 +508,21 @@ export type VeRowOptionsAnswerMessage = {
   requestId: string;
   options: VeRowOptions | null;
 };
+
+export const VE_BLOCK_TEMPLATES_PATH = "/visual-editing/block-templates";
+
+export const VE_BLOCK_TEMPLATE_PATH = "/visual-editing/block-template";
+
+export type VeBlockTemplateOption = {
+  id: string;
+  label: string;
+  blockType: string;
+  imageURL?: string;
+  imageAltText?: string;
+};
+
+export type VeBlockTemplateData = {
+  id: string;
+  blockType: string;
+  data: Record<string, unknown>;
+};

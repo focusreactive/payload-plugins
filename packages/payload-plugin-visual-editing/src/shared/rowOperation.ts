@@ -1,6 +1,7 @@
 import type { PlainObject } from "./plainObject.js";
 import type {
   VeBlockOption,
+  VeBlockTemplateOption,
   VeDocument,
   VeRowOperation,
   VeRowOperationAnswer,
@@ -102,6 +103,26 @@ export const readRowOperationAnswer = (data: unknown): VeRowOperationAnswer => {
     ...(typeof data.newRowId === "string" && { newRowId: data.newRowId }),
     ...(typeof data.restoreToken === "string" && { restoreToken: data.restoreToken }),
   };
+};
+
+const readBlockTemplateOption = (template: unknown): VeBlockTemplateOption[] => {
+  if (!isPlainObject(template)) return [];
+  const { blockType, id, imageAltText, imageURL, label } = template;
+  if (typeof id !== "string" || typeof blockType !== "string") return [];
+  return [
+    {
+      blockType,
+      id,
+      label: typeof label === "string" && label !== "" ? label : id,
+      ...(typeof imageURL === "string" && { imageURL }),
+      ...(typeof imageAltText === "string" && { imageAltText }),
+    },
+  ];
+};
+
+export const readBlockTemplateOptions = (answer: unknown): VeBlockTemplateOption[] => {
+  const templates = isPlainObject(answer) ? answer.templates : null;
+  return Array.isArray(templates) ? templates.flatMap(readBlockTemplateOption) : [];
 };
 
 const isListOfStrings = (value: unknown): value is string[] =>

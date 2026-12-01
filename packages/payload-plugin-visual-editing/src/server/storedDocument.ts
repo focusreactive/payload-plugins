@@ -34,6 +34,7 @@ export interface StoredDocument {
   titleField(): string | null;
   drafts(): { autosave: boolean } | null;
   fields(): unknown[];
+  schemaFields(): unknown[];
   mayUpdate(req: PayloadRequest): Promise<boolean>;
   readAsTheEditor(read: DraftRead): Promise<unknown>;
   readAsStored(read: DraftRead): Promise<unknown>;
@@ -208,6 +209,10 @@ export const storedDocumentOf = (payload: Payload, document: VeDocument): Stored
     drafts: () => draftsOf(entity()),
     fields: () => {
       const fields = entity()?.flattenedFields;
+      return Array.isArray(fields) ? fields : [];
+    },
+    schemaFields: () => {
+      const fields = entity()?.fields;
       return Array.isArray(fields) ? fields : [];
     },
     label(req) {

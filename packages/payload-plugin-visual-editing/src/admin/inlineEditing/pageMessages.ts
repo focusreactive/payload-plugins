@@ -11,6 +11,7 @@ import type {
 import { readEditedField, readFieldEdit, readRichTextEdit } from "../../shared/fieldEdit.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import {
+  VE_BLOCK_TEMPLATES_PATH,
   VE_DOCUMENTS_PATH,
   VE_ENDPOINT_REQUEST_TYPE,
   VE_FIELD_EDIT_PATH,
@@ -64,6 +65,7 @@ const PAGE_ANNOUNCEMENTS: ReadonlySet<unknown> = new Set([
 ]);
 
 const PROXIED_PATHS: ReadonlySet<unknown> = new Set([
+  VE_BLOCK_TEMPLATES_PATH,
   VE_DOCUMENTS_PATH,
   VE_FIELD_EDIT_PATH,
   VE_MEDIA_OPTIONS_PATH,

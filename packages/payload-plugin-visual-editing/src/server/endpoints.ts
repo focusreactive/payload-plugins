@@ -1,3 +1,8 @@
+import type { BlockTemplates } from "./rowTemplates/blockTemplates.js";
+import {
+  blockTemplateEndpoint,
+  blockTemplatesEndpoint,
+} from "./rowTemplates/blockTemplatesEndpoint.js";
 import type { Endpoint, PayloadRequest } from "payload";
 
 import type { LiveRichTextField } from "../shared/protocol.js";
@@ -134,10 +139,14 @@ const unsavedRichTextEndpoint = ({
 });
 
 export const visualEditingEndpoints = ({
+  blockTemplates,
   imageDescriptionField,
   inlineEditing,
   ...options
-}: UnsavedRichTextEndpointOptions & { imageDescriptionField: string }): Endpoint[] => [
+}: UnsavedRichTextEndpointOptions & {
+  imageDescriptionField: string;
+  blockTemplates?: BlockTemplates;
+}): Endpoint[] => [
   grantEndpoint,
   unsavedRichTextEndpoint(options),
   preflightOfAnyOrigin(VE_UNSAVED_RICH_TEXT_PATH),
@@ -147,6 +156,8 @@ export const visualEditingEndpoints = ({
         mediaOptionsEndpoint(imageDescriptionField),
         richTextValueEndpoint,
         documentInfoEndpoint,
+        blockTemplatesEndpoint(blockTemplates),
+        blockTemplateEndpoint(blockTemplates),
       ]
     : []),
 ];
