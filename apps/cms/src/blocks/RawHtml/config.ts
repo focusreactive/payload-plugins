@@ -3,6 +3,7 @@ import type { Block, Field } from "payload";
 import { getBlockPreviewImage } from "@/lib/utils/blockPreviewImage";
 import { createLocalizedDefault } from "@/lib/utils/createLocalizedDefault";
 import { injectSection } from "@/lib/fields/section/injectSection";
+import { SECTION_LABELS } from "@/blocks/sectionLabels";
 
 const fields: Field[] = [
   {
@@ -34,7 +35,7 @@ export const RawHtmlBlock: Block = injectSection({
   ...getBlockPreviewImage("Custom HTML"),
   labels: {
     plural: { en: "Custom HTML", es: "HTML personalizado" },
-    singular: { en: "Custom HTML", es: "HTML personalizado" },
+    singular: SECTION_LABELS.rawHtml,
   },
   fields,
 });

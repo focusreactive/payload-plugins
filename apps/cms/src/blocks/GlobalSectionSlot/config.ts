@@ -2,6 +2,7 @@ import type { Block } from "payload";
 
 import { withSectionVisibility } from "@/lib/fields/section/withSectionVisibility";
 import { getBlockPreviewImage } from "@/lib/utils/blockPreviewImage";
+import { SECTION_LABELS } from "@/blocks/sectionLabels";
 
 export const GlobalSectionSlotBlock: Block = withSectionVisibility({
   slug: "globalSectionSlot",
@@ -9,7 +10,7 @@ export const GlobalSectionSlotBlock: Block = withSectionVisibility({
   ...getBlockPreviewImage("Reusable section"),
   labels: {
     plural: { en: "Reusable sections", es: "Secciones reutilizables" },
-    singular: { en: "Reusable section", es: "Sección reutilizable" },
+    singular: SECTION_LABELS.globalSectionSlot,
   },
   fields: [
     {

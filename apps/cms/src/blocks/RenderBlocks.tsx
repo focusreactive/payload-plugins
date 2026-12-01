@@ -1,4 +1,3 @@
-import { toWords } from "payload/shared";
 import React, { Fragment } from "react";
 
 import type { PageDocument } from "@focus-reactive/payload-plugin-visual-editing/client";
@@ -15,6 +14,7 @@ import { HIDDEN_FIELD_NAME } from "@/lib/fields/section/constants";
 import { filterHiddenBlocks } from "@/lib/fields/section/filterHiddenBlocks";
 
 import { renderContentBlock } from "./contentBlockComponents";
+import { sectionLabelOf } from "./sectionLabels";
 import { GlobalSectionSlotBlockComponent } from "./GlobalSectionSlot/Component";
 
 const BLOCKS_FIELD = "blocks";
@@ -27,8 +27,9 @@ const HIDDEN_SECTION =
 export const RenderBlocks: React.FC<{
   blocks: Page["blocks"][0][];
   editedDocument?: PageDocument;
+  locale?: string;
 }> = (props) => {
-  const { blocks, editedDocument } = props;
+  const { blocks, editedDocument, locale } = props;
 
   const visibleBlocks = filterHiddenBlocks(blocks);
   const shownBlocks = editedDocument ? (blocks ?? []) : visibleBlocks;
@@ -48,7 +49,7 @@ export const RenderBlocks: React.FC<{
               {...visualEditingRow(editedDocument, BLOCKS_FIELD, block.id, { hidden: true })}
               className={HIDDEN_SECTION}
             >
-              Hidden section: {toWords(block.blockType)}
+              Hidden section: {sectionLabelOf(block.blockType, locale)}
             </div>
           );
         }

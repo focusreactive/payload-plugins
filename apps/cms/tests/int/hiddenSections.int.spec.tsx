@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { RenderBlocks } from "@/blocks/RenderBlocks";
+import { SECTION_LABELS, sectionLabelOf } from "@/blocks/sectionLabels";
 import type { Page } from "@/payload-types";
 
 vi.mock("@/blocks/contentBlockComponents", () => ({
@@ -32,10 +33,12 @@ const ALL_HIDDEN = [{ _hidden: true, blockType: "faq", id: "only" }] as unknown 
 
 const EDITED = { collection: "page", id: 7 } as const;
 
-const rendered = (blocks: Blocks, isEdited: boolean) => {
+const labelOfCards = (locale: "en" | "es") => SECTION_LABELS.cardsGrid[locale];
+
+const rendered = (blocks: Blocks, isEdited: boolean, locale?: string) => {
   const container = document.createElement("div");
   container.innerHTML = renderToStaticMarkup(
-    <RenderBlocks blocks={blocks} editedDocument={isEdited ? EDITED : undefined} />
+    <RenderBlocks blocks={blocks} editedDocument={isEdited ? EDITED : undefined} locale={locale} />
   );
   return container;
 };
@@ -60,9 +63,17 @@ describe("the hidden sections of a page", () => {
     const [, placeholder] = rows;
     expect(placeholder?.hasAttribute("data-ve-row-hidden")).toBe(true);
     expect(placeholder?.getAttribute("data-ve-row-path")).toBe("blocks");
-    expect(placeholder?.textContent).toBe("Hidden section: Cards Grid");
+    expect(placeholder?.textContent).toBe(`Hidden section: ${labelOfCards("en")}`);
     expect(rows[0]?.hasAttribute("data-ve-row-hidden")).toBe(false);
     expect(rows[2]?.hasAttribute("data-ve-row-hidden")).toBe(false);
+  });
+
+  it("are named in the placeholder as the admin names their block, in the language of the page", () => {
+    const [, inSpanish] = [...rendered(BLOCKS, true, "es").querySelectorAll("[data-ve-row]")];
+
+    expect(labelOfCards("en")).not.toBe(labelOfCards("es"));
+    expect(inSpanish?.textContent).toBe(`Hidden section: ${labelOfCards("es")}`);
+    expect(sectionLabelOf("notABlock")).toBe("Not A Block");
   });
 
   it("keep the element of the sections from looking empty in the preview when every section is hidden", () => {

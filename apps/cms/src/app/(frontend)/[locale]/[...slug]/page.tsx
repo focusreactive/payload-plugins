@@ -61,6 +61,7 @@ export default async function Page({ params }: Args) {
             editedDocument={
               draft && page.id !== undefined ? { collection: "page", id: page.id } : undefined
             }
+            locale={locale}
           />
         </div>
       </main>
