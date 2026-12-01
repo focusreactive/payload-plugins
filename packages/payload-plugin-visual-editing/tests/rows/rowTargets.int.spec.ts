@@ -1,0 +1,314 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import type { FieldTracker } from "../../src/client/overlay/fieldTracker";
+import type { PageRow, RowTargets } from "../../src/client/rows/rowTargets";
+
+import { createFieldTracker } from "../../src/client/overlay/fieldTracker";
+import { createRowTargets } from "../../src/client/rows/rowTargets";
+import { applyVisualEditingRow } from "../../src/client/visualEditingRow";
+import { rowAddressOf } from "../../src/shared/rowOperation";
+
+import { markedText } from "../support/markedData";
+import { flushMutations } from "../support/time";
+
+const PAGE = { collectionSlug: "pages", docId: "7", kind: "collection" } as const;
+
+const OWNER = { collection: "pages", id: "7" };
+
+const HEADER = { collectionSlug: "header", kind: "global" } as const;
+
+const textOfRow = (visible: string, path: string, key: string, document: object = PAGE) =>
+  markedText(visible, { ...PAGE, ...document, key, path });
+
+const element = (tag: string, ...children: (Node | string)[]): HTMLElement => {
+  const created = document.createElement(tag);
+  created.append(...children);
+  return created;
+};
+
+const idsOf = (rows: readonly PageRow[]) => rows.map(({ path, rowId }) => `${path}:${rowId}`);
+
+describe("the roots of the rows of a page", () => {
+  let main: HTMLElement;
+  let tracker: FieldTracker;
+  let targets: RowTargets;
+
+  const track = () => {
+    tracker = createFieldTracker(main);
+    targets = createRowTargets(main, tracker);
+  };
+
+  const rootOf = (path: string, rowId: string) =>
+    targets.rowAt(rowAddressOf({ ...PAGE, path }, rowId))?.root ?? null;
+
+  beforeEach(() => {
+    document.body.innerHTML = "";
+    main = element("main");
+    document.body.append(main);
+  });
+
+  afterEach(() => {
+    targets.dispose();
+    tracker.dispose();
+  });
+
+  describe("marked by the page", () => {
+    it("are the elements that carry the attributes of a row", () => {
+      const hero = element("section", "A picture alone");
+      applyVisualEditingRow(hero, OWNER, "layout", "hero");
+      main.append(hero);
+      track();
+
+      expect(rootOf("layout", "hero")).toBe(hero);
+      expect(idsOf(targets.chainAt(hero))).toEqual(["layout:hero"]);
+    });
+
+    it("win over what the markers of the row would say", () => {
+      const heading = element("h2", textOfRow("Hello", "layout.0.title", "layout.hero.title"));
+      const inner = element("div", heading);
+      const hero = element("section", element("div", inner));
+      applyVisualEditingRow(inner, OWNER, "layout", "hero");
+      main.append(hero);
+      track();
+
+      expect(rootOf("layout", "hero")).toBe(inner);
+    });
+
+    it("are found again when the page marks an element after it rendered", async () => {
+      const hero = element("section", "A picture alone");
+      main.append(hero);
+      track();
+      expect(targets.chainAt(hero)).toEqual([]);
+
+      applyVisualEditingRow(hero, OWNER, "layout", "hero");
+      await flushMutations();
+
+      expect(rootOf("layout", "hero")).toBe(hero);
+    });
+
+    it("are left alone for a row read in every locale", () => {
+      const hero = element("section", "A picture alone");
+      applyVisualEditingRow(hero, OWNER, "layout", "hero", { locale: "de" });
+      main.append(hero);
+      track();
+
+      expect(targets.chainAt(hero)).toEqual([]);
+    });
+  });
+
+  describe("found from the markers of the texts", () => {
+    it("is the outermost element that holds the markers of the row and of no other row", () => {
+      const heroTitle = element("h2", textOfRow("Hello", "layout.0.title", "layout.hero.title"));
+      const heroLead = element("p", textOfRow("Welcome", "layout.0.lead", "layout.hero.lead"));
+      const hero = element("section", element("div", heroTitle, heroLead));
+      const cta = element(
+        "section",
+        element("p", textOfRow("Buy", "layout.1.label", "layout.cta.label"))
+      );
+      main.append(element("div", hero, cta));
+      track();
+
+      expect(rootOf("layout", "hero")).toBe(hero);
+      expect(rootOf("layout", "cta")).toBe(cta);
+    });
+
+    it("stops below an element that holds another field of the same document", () => {
+      const title = element("h1", markedText("Page", { ...PAGE, path: "title" }));
+      const hero = element(
+        "section",
+        element("h2", textOfRow("Hello", "layout.0.title", "layout.hero.title"))
+      );
+      main.append(element("div", title, hero));
+      track();
+
+      expect(rootOf("layout", "hero")).toBe(hero);
+    });
+
+    it("grows past the text of another document, such as a related post in the section", () => {
+      const heading = element("h2", textOfRow("Posts", "layout.0.title", "layout.posts.title"));
+      const related = element(
+        "article",
+        markedText("A post", {
+          collectionSlug: "posts",
+          docId: "3",
+          kind: "collection",
+          path: "title",
+        })
+      );
+      const posts = element("section", element("header", heading), element("div", related));
+      const cta = element(
+        "section",
+        element("p", textOfRow("Buy", "layout.1.label", "layout.cta.label"))
+      );
+      main.append(posts, cta);
+      track();
+
+      expect(rootOf("layout", "posts")).toBe(posts);
+    });
+
+    it("never takes the root the overlay runs on", () => {
+      const heading = element("h2", textOfRow("Hello", "layout.0.title", "layout.hero.title"));
+      const wrapper = element("div", element("section", heading));
+      main.append(wrapper);
+      track();
+
+      expect(rootOf("layout", "hero")).toBe(wrapper);
+    });
+
+    it("finds nothing for a row whose markers share their element with another row", () => {
+      const list = element(
+        "p",
+        textOfRow("One", "tags.0.label", "tags.a.label"),
+        textOfRow("Two", "tags.1.label", "tags.b.label")
+      );
+      main.append(list);
+      track();
+
+      expect(rootOf("tags", "a")).toBeNull();
+      expect(rootOf("tags", "b")).toBeNull();
+    });
+
+    it("finds nothing for rows whose elements interleave without a wrapper of their own", () => {
+      const terms = element(
+        "dl",
+        element("dt", textOfRow("Term", "faq.0.question", "faq.a.question")),
+        element("dt", textOfRow("Other", "faq.1.question", "faq.b.question")),
+        element("dd", textOfRow("Answer", "faq.0.answer", "faq.a.answer")),
+        element("dd", textOfRow("Reply", "faq.1.answer", "faq.b.answer"))
+      );
+      main.append(terms);
+      track();
+
+      expect(rootOf("faq", "a")).toBeNull();
+      expect(rootOf("faq", "b")).toBeNull();
+    });
+
+    it("finds nothing for a text without the ids of its rows", () => {
+      const hero = element(
+        "section",
+        element("h2", markedText("Hello", { ...PAGE, path: "layout.0.title" }))
+      );
+      main.append(hero, element("section", "Another"));
+      track();
+
+      expect(targets.chainAt(hero)).toEqual([]);
+    });
+
+    it("keeps apart the rows of two documents that share a path", () => {
+      const pageItem = element("li", textOfRow("Docs", "navItems.0.label", "navItems.a.label"));
+      const headerItem = element(
+        "li",
+        textOfRow("Home", "navItems.0.label", "navItems.a.label", HEADER)
+      );
+      main.append(element("ul", pageItem), element("ul", headerItem));
+      track();
+
+      expect(targets.chainAt(pageItem).map(({ collectionSlug }) => collectionSlug)).toEqual([
+        "pages",
+      ]);
+      expect(targets.chainAt(headerItem).map(({ collectionSlug }) => collectionSlug)).toEqual([
+        "header",
+      ]);
+    });
+
+    it("stops below the marked root of another row of the same field", () => {
+      const picture = element("section", "A picture alone");
+      applyVisualEditingRow(picture, OWNER, "layout", "picture");
+      const hero = element(
+        "section",
+        element("h2", textOfRow("Hello", "layout.0.title", "layout.hero.title"))
+      );
+      main.append(element("div", hero, picture));
+      track();
+
+      expect(rootOf("layout", "hero")).toBe(hero);
+    });
+
+    it("moves with the page when a row is rendered again", async () => {
+      const hero = element(
+        "section",
+        element("h2", textOfRow("Hello", "layout.0.title", "layout.hero.title"))
+      );
+      const cta = element(
+        "section",
+        element("p", textOfRow("Buy", "layout.1.label", "layout.cta.label"))
+      );
+      main.append(hero, cta);
+      track();
+      let changes = 0;
+      targets.onChange(() => {
+        changes += 1;
+      });
+
+      const added = element(
+        "section",
+        element("p", textOfRow("New", "layout.2.label", "layout.added.label"))
+      );
+      main.append(added);
+      hero.remove();
+      await flushMutations();
+
+      expect(changes).toBeGreaterThan(0);
+      expect(rootOf("layout", "added")).toBe(added);
+      expect(rootOf("layout", "hero")).toBeNull();
+    });
+  });
+
+  describe("of rows inside rows", () => {
+    const nestedPage = () => {
+      const first = element(
+        "li",
+        textOfRow("One", "layout.0.items.0.label", "layout.grid.items.a.label")
+      );
+      const second = element(
+        "li",
+        textOfRow("Two", "layout.0.items.1.label", "layout.grid.items.b.label")
+      );
+      const grid = element(
+        "section",
+        element("h2", textOfRow("Grid", "layout.0.title", "layout.grid.title")),
+        element("ul", first, second)
+      );
+      const cta = element(
+        "section",
+        element("p", textOfRow("Buy", "layout.1.label", "layout.cta.label"))
+      );
+      main.append(grid, cta);
+      return { cta, first, grid, second };
+    };
+
+    it("gives each row of the inner field a root inside the root of its parent row", () => {
+      const { first, grid, second } = nestedPage();
+      track();
+
+      expect(rootOf("layout.0.items", "a")).toBe(first);
+      expect(rootOf("layout.0.items", "b")).toBe(second);
+      expect(rootOf("layout", "grid")).toBe(grid);
+    });
+
+    it("lists the rows around an element from the innermost one outwards", () => {
+      const { first } = nestedPage();
+      track();
+
+      expect(idsOf(targets.chainAt(first.firstChild?.parentElement as Element))).toEqual([
+        "layout.0.items:a",
+        "layout:grid",
+      ]);
+    });
+
+    it("keeps a row found from its markers inside the root the page marked for its parent", () => {
+      const only = element(
+        "li",
+        textOfRow("One", "layout.0.items.0.label", "layout.grid.items.a.label")
+      );
+      const list = element("ul", only);
+      const grid = element("section", list);
+      applyVisualEditingRow(grid, OWNER, "layout", "grid");
+      main.append(grid);
+      track();
+
+      expect(rootOf("layout.0.items", "a")).toBe(list);
+      expect(idsOf(targets.chainAt(only))).toEqual(["layout.0.items:a", "layout:grid"]);
+    });
+  });
+});
