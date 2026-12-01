@@ -42,6 +42,7 @@ export interface RowToolbar {
   showEmpty(root: HTMLElement, hasParent: boolean): void;
   hide(): void;
   holds(node: unknown): boolean;
+  setBusy(isBusy: boolean): void;
   isNear(point: Point, margin: number): boolean;
   placeAgain(): void;
   taken(): DOMRect[];
@@ -606,6 +607,10 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       placeAndTell();
     },
     holds: (node) => node === host,
+    setBusy(isBusy) {
+      if (isBusy) toolbar.setAttribute("aria-busy", "true");
+      else toolbar.removeAttribute("aria-busy");
+    },
     isNear: (point, margin) => placedAt !== null && holds(grownBy(margin, placedAt), point),
     onPlaced(listener) {
       placedListener = listener;
