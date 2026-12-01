@@ -151,15 +151,32 @@ describe("a request from the origin of the server", () => {
     ).toBe(false);
   });
 
-  it("is, for a browser that does not say, one whose origin is the host it was sent to", () => {
-    const from = (origin: string, host = "cms.example.com") =>
-      isFromTheOriginOfTheServer(requestWith({ Host: host, Origin: origin }));
+  it("is, for a browser that does not say, one whose origin is the scheme and the host it was sent to", () => {
+    const from = (origin: string, host = "cms.example.com", protocol = "https:") =>
+      isFromTheOriginOfTheServer({
+        ...requestWith({ Host: host, Origin: origin }),
+        protocol,
+      } as PayloadRequest);
 
     expect(from("https://cms.example.com")).toBe(true);
-    expect(from("http://localhost:3000", "localhost:3000")).toBe(true);
+    expect(from("http://localhost:3000", "localhost:3000", "http:")).toBe(true);
+    expect(from("http://cms.example.com")).toBe(false);
     expect(from("https://www.example.com")).toBe(false);
     expect(from("https://cms.example.com.evil.test")).toBe(false);
     expect(from("null")).toBe(false);
+  });
+
+  it("takes the scheme a proxy says the request came by before the one it reached the server by", () => {
+    const behindAProxy = {
+      ...requestWith({
+        Host: "cms.example.com",
+        Origin: "https://cms.example.com",
+        "X-Forwarded-Proto": "https",
+      }),
+      protocol: "http:",
+    } as PayloadRequest;
+
+    expect(isFromTheOriginOfTheServer(behindAProxy)).toBe(true);
   });
 
   it("is one whose origin is the server URL of the project, when it has one, not the host a proxy passed", () => {
@@ -169,6 +186,7 @@ describe("a request from the origin of the server", () => {
       );
 
     expect(from("https://cms.example.com")).toBe(true);
+    expect(from("http://cms.example.com")).toBe(false);
     expect(from("http://internal:3000")).toBe(false);
   });
 

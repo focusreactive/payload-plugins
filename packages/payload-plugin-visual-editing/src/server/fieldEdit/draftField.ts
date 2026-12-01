@@ -171,9 +171,6 @@ const respond = (body: object, status: number, req: PayloadRequest): Response =>
     status,
   });
 
-const respondToTheAdminAlone = (body: object, status: number): Response =>
-  Response.json(body, { headers: new Headers({ ...NOT_CACHED, Vary: "Origin" }), status });
-
 type SignedInEndpoint<Asked, Answer extends object> = {
   path: string;
   readAsked(body: unknown): Asked | null;
@@ -189,11 +186,8 @@ export const signedInEndpoint = <Asked, Answer extends object>({
   readAsked,
   refusedAnswer,
 }: SignedInEndpoint<Asked, Answer>): Endpoint => {
-  const tell = (body: object, status: number, req: PayloadRequest): Response =>
-    fromTheAdminAlone ? respondToTheAdminAlone(body, status) : respond(body, status, req);
-
   const refuse = ({ reason, status }: Refusal, req: PayloadRequest): Response =>
-    tell({ ...refusedAnswer, reason }, status, req);
+    respond({ ...refusedAnswer, reason }, status, req);
 
   return {
     handler: async (req) => {
@@ -207,7 +201,7 @@ export const signedInEndpoint = <Asked, Answer extends object>({
 
       try {
         const answered = await answer(req, asked);
-        return isRefusal(answered) ? refuse(answered, req) : tell(answered, ANSWERED, req);
+        return isRefusal(answered) ? refuse(answered, req) : respond(answered, ANSWERED, req);
       } catch (error) {
         return refuse(refusalOfFailure(error), req);
       }
