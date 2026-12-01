@@ -130,6 +130,7 @@ RESEND_FROM_EMAIL=comments@yourdomain.com
 ## Important notes
 
 - All collections and globals automatically get field-level comments — `collections` config only sets UI metadata (titleField).
+- The plugin's endpoints answer only users of the admin user collection (`admin.user`); API keys and other auth collections get 401. Document titles and field labels are read with the signed-in user's access, and only a collection listed in `collections` has its `titleField` read; other collections show the document id.
 - Comments on globals use globalSlug instead of collectionSlug/documentId.
 - Field-level comments are locale-scoped; document-level comments show in all locales.
 - The `comments` collection is hidden from the admin sidebar by default.

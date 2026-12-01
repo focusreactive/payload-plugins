@@ -37,6 +37,33 @@ describe("defineEndpoint", () => {
     expect(service).not.toHaveBeenCalled();
   });
 
+  it("rejects a signed-in identity from another auth collection, such as an API key", async () => {
+    const service = vi.fn();
+    const endpoint = defineEndpoint("/comments-plugin/test", service);
+
+    const res = await endpoint.handler(
+      makeRequest({ user: { id: 1, collection: "payload-mcp-api-keys" } as PayloadRequest["user"] })
+    );
+
+    expect(res.status).toBe(401);
+    expect(service).not.toHaveBeenCalled();
+  });
+
+  it("accepts the collection configured as the admin user", async () => {
+    const service = vi.fn().mockResolvedValue({ success: true, data: null });
+    const endpoint = defineEndpoint("/comments-plugin/test", service);
+    const payload = {
+      config: { admin: { user: "editors" } },
+      logger: { error: vi.fn() },
+    } as unknown as Payload;
+
+    const res = await endpoint.handler(
+      makeRequest({ payload, user: { id: 2, collection: "editors" } as PayloadRequest["user"] })
+    );
+
+    expect(res.status).toBe(200);
+  });
+
   it("passes the request payload, user, headers and body to the service", async () => {
     const service = vi.fn().mockResolvedValue({ success: true, data: { ok: true } });
     const endpoint = defineEndpoint("/comments-plugin/test", service);

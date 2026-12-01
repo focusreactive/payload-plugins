@@ -1,10 +1,16 @@
 import type { CollectionSlug } from "payload";
 import { getDefaultErrorMessage } from "../utils/error/getDefaultErrorMessage";
-import type { Response, Comment, BaseDocument, DocumentTitles, ServiceContext } from "../types";
+import type {
+  Response,
+  Comment,
+  BaseDocument,
+  CommentsPluginConfigStorage,
+  DocumentTitles,
+  ServiceContext,
+} from "../types";
 
 export interface GetDocumentTitlesArgs {
   comments: Comment[];
-  documentTitleFields: Record<string, string>;
   locale?: string | null;
 }
 
@@ -24,10 +30,14 @@ function buildDocumentTitlesFromDocs(
 }
 
 export async function getDocumentTitles(
-  { payload }: ServiceContext,
-  { comments, documentTitleFields, locale }: GetDocumentTitlesArgs
+  { payload, user }: ServiceContext,
+  { comments, locale }: GetDocumentTitlesArgs
 ): Promise<Response<DocumentTitles>> {
   try {
+    const pluginConfig = payload.config.admin?.custom?.commentsPlugin as
+      | CommentsPluginConfigStorage
+      | undefined;
+    const documentTitleFields = pluginConfig?.documentTitleFields ?? {};
     const documentIdsMap = new Map<string, Set<number>>();
 
     for (const { collectionSlug, documentId } of comments) {
@@ -44,7 +54,13 @@ export async function getDocumentTitles(
 
     await Promise.all(
       [...documentIdsMap.entries()].map(async ([slug, ids]) => {
-        const titleField = documentTitleFields[slug] ?? "id";
+        const titleField = documentTitleFields[slug];
+        const idTitles = Object.fromEntries([...ids].map((id) => [String(id), String(id)]));
+
+        if (!titleField) {
+          documentTitles[slug] = idTitles;
+          return;
+        }
 
         try {
           const { docs } = await payload.find({
@@ -56,7 +72,9 @@ export async function getDocumentTitles(
             },
             limit: ids.size,
             depth: 0,
-            overrideAccess: true,
+            select: { [titleField]: true },
+            user,
+            overrideAccess: false,
             locale,
           });
 
@@ -65,7 +83,7 @@ export async function getDocumentTitles(
             titleField
           );
         } catch {
-          documentTitles[slug] = Object.fromEntries([...ids].map((id) => [String(id), String(id)]));
+          documentTitles[slug] = idTitles;
         }
       })
     );

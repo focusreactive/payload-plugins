@@ -16,7 +16,9 @@ export function defineEndpoint<TArgs, TData>(
     path,
     method: "post",
     handler: async (req) => {
-      if (!req.user) {
+      const userCollection = req.payload.config?.admin?.user ?? "users";
+
+      if (!req.user || req.user.collection !== userCollection) {
         return Response.json({ success: false, error: "Unauthorized" }, { status: 401 });
       }
 

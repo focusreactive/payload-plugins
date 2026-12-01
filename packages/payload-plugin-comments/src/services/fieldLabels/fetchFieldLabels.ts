@@ -22,7 +22,7 @@ export interface FetchFieldLabelsArgs {
 }
 
 export async function fetchFieldLabels(
-  { payload }: ServiceContext,
+  { payload, user }: ServiceContext,
   { comments }: FetchFieldLabelsArgs
 ): Promise<Response<GlobalFieldLabelRegistry>> {
   const registry: GlobalFieldLabelRegistry = {};
@@ -48,7 +48,8 @@ export async function fetchFieldLabels(
           const doc = await payload.findByID({
             collection: slug as CollectionSlug,
             id: documentId,
-            overrideAccess: true,
+            user,
+            overrideAccess: false,
             depth: 5,
           });
 
@@ -92,7 +93,7 @@ export async function fetchFieldLabels(
 
     if (needsDocumentFetch(fieldPaths, schemaFields)) {
       try {
-        const doc = await payload.findGlobal({ slug, overrideAccess: true, depth: 5 });
+        const doc = await payload.findGlobal({ slug, user, overrideAccess: false, depth: 5 });
         docData = doc as unknown as BaseDocumentData;
       } catch {}
     }
