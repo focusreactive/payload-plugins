@@ -1,0 +1,164 @@
+import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("../src/payload-compat.js", () => ({
+  DefaultNav: () => null,
+  getNavPrefs: async () => ({ groups: { Site: { open: false } } }),
+  Logout: () => null,
+  NavHamburger: () => null,
+  NavWrapper: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock("payload", () => ({
+  createLocalReq: vi.fn(async ({ user }: { user: unknown }, payload: unknown) => ({
+    user,
+    payload,
+    built: true,
+  })),
+}));
+vi.mock("../src/payload-compat.client.js", () => ({ SettingsMenuButton: () => null }));
+vi.mock("../src/sidebar/SidebarClient.js", () => ({ SidebarClient: () => null }));
+vi.mock("@payloadcms/ui/elements/RenderServerComponent", () => ({
+  RenderServerComponent: ({ Component }: { Component?: unknown }) =>
+    Component ? `rendered:${String(Component)}` : null,
+}));
+vi.mock("../src/data.js", () => ({
+  countAsViewer: vi.fn(async (_req: unknown, { where }: { where?: unknown }) => (where ? 3 : 12)),
+  resolveQueue: vi.fn(async () => ({ presetId: 7, where: { _status: { equals: "draft" } } })),
+}));
+
+const { DefaultNav } = await import("../src/payload-compat.js");
+const { SidebarClient } = await import("../src/sidebar/SidebarClient.js");
+const { countAsViewer } = await import("../src/data.js");
+const { createLocalReq } = await import("payload");
+const { AdminKitNav } = await import("../src/sidebar/AdminKitNav.js");
+
+type Props = Parameters<typeof AdminKitNav>[0];
+
+const findElement = (node: ReactNode, type: unknown): ReactElement | undefined => {
+  for (const child of Children.toArray(node)) {
+    if (!isValidElement(child)) {
+      continue;
+    }
+    if (child.type === type) {
+      return child;
+    }
+    const found = findElement((child.props as { children?: ReactNode }).children, type);
+    if (found) {
+      return found;
+    }
+  }
+  return undefined;
+};
+
+const props = (custom: Record<string, unknown>) =>
+  ({
+    i18n: { language: "en", fallbackLanguage: "en", t: (key: string) => key },
+    payload: {
+      config: {
+        custom,
+        routes: { admin: "/admin" },
+        admin: { components: {} },
+        collections: [{ slug: "pages", labels: { plural: "Pages" } }],
+        globals: [],
+      },
+      importMap: {},
+      logger: { error: vi.fn() },
+    },
+    permissions: { collections: { pages: { read: true, fields: {} } }, globals: {} },
+    req: { user: { id: 1, role: "editor" } },
+    visibleEntities: { collections: ["pages"], globals: [] },
+    viewType: "list",
+  }) as unknown as Props;
+
+describe("AdminKitNav", () => {
+  it("returns Payload's DefaultNav with the props it was given when there is no sidebar option", async () => {
+    const given = props({ adminKit: {} });
+
+    const element = (await AdminKitNav(given)) as ReactElement;
+
+    expect(element.type).toBe(DefaultNav);
+    expect(element.props).toEqual(given);
+  });
+
+  it("resolves a configured sidebar as the viewer and hands it to the client", async () => {
+    const element = await AdminKitNav(
+      props({
+        adminKit: {
+          queues: {
+            review: { collection: "pages", preset: "Pages in review", label: "Pages in review" },
+          },
+          sidebar: {
+            sections: [
+              {
+                groups: [
+                  {
+                    label: "Site",
+                    icon: "./icons#Site",
+                    entries: [
+                      { collection: "pages", count: true },
+                      { queue: "review", count: true },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      })
+    );
+
+    const client = findElement(element, SidebarClient);
+    expect(client?.props).toMatchObject({
+      navPreferences: { groups: { Site: { open: false } } },
+      sidebar: {
+        sections: [
+          {
+            groups: [
+              {
+                label: "Site",
+                icon: "rendered:./icons#Site",
+                entries: [
+                  { id: "nav-pages", href: "/admin/collections/pages?preset=", count: 12 },
+                  { id: "nav-queue-review", href: "/admin/collections/pages?preset=7", count: 3 },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(countAsViewer).toHaveBeenCalledWith(expect.anything(), {
+      collection: "pages",
+      where: { _status: { equals: "draft" } },
+    });
+  });
+
+  it("builds the viewer's request from the user when Payload passes none (not-found page)", async () => {
+    const options = {
+      adminKit: {
+        sidebar: {
+          sections: [
+            { groups: [{ label: "Site", entries: [{ collection: "pages", count: true }] }] },
+          ],
+        },
+      },
+    };
+    const given = {
+      ...props(options),
+      req: undefined,
+      user: { id: 1, role: "editor" },
+    } as unknown as Props;
+
+    const element = await AdminKitNav(given);
+
+    expect(findElement(element, SidebarClient)).toBeDefined();
+    expect(createLocalReq).toHaveBeenCalledWith(
+      expect.objectContaining({ user: { id: 1, role: "editor" } }),
+      given.payload
+    );
+    expect(countAsViewer).toHaveBeenCalledWith(expect.objectContaining({ built: true }), {
+      collection: "pages",
+      where: undefined,
+    });
+  });
+});
