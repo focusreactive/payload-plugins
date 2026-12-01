@@ -10,6 +10,7 @@ import {
   LABEL_CLASS,
 } from "../overlay/constants.js";
 import { placeFrame } from "../overlay/frameLayer.js";
+import { DATA_VE_TOGGLE_ATTR } from "../toggle.js";
 import { grownBy, hasArea, holds, liveMeasure, measureTargets } from "../overlay/targetGeometry.js";
 import { placeRowToolbar } from "./rowToolbarPlace.js";
 import { zoomOf } from "../overlay/zoom.js";
@@ -59,6 +60,8 @@ type RowAction = (typeof ROW_ACTIONS)[keyof typeof ROW_ACTIONS];
 const FRAME_WIDTH = 1;
 
 const BADGE_LAYER = `[${DATA_VE_LAYER_ATTR}="badge"]`;
+
+const TOGGLE = `[${DATA_VE_TOGGLE_ATTR}]`;
 
 const BADGE_PARTS = `.${LABEL_CLASS}, [${DATA_VE_ACTION_ATTR}]`;
 
@@ -227,6 +230,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
   let actions: RowToolbarActions | null = null;
   let placedAt: DOMRect | null = null;
   let watchedBadge: HTMLElement | null = null;
+  let avoidedForTheRow: DOMRect[] = [];
   let placedListener: (() => void) | null = null;
 
   const askToConfirm = (isAsked: boolean) => {
@@ -260,6 +264,22 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       .filter(hasArea);
   };
 
+  const obstaclesOfTheToggle = (): DOMRect[] =>
+    [...document.querySelectorAll<HTMLElement>(TOGGLE)]
+      .map((toggle) => measure.boxOf(toggle))
+      .filter(hasArea);
+
+  const obstaclesKeptClear = (): DOMRect[] => {
+    const ofTheBadge = obstaclesOfTheBadge();
+    if (ofTheBadge.length > 0) avoidedForTheRow = ofTheBadge;
+    return [...avoidedForTheRow, ...obstaclesOfTheToggle()];
+  };
+
+  const placeAnew = () => {
+    avoidedForTheRow = [];
+    schedulePlacing();
+  };
+
   const place = () => {
     frameRequest = 0;
     if (!shownRoot?.isConnected) {
@@ -280,7 +300,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     const { isMovedAside, left, side, top } = placeRowToolbar({
       covers: geometry.coversOver(shownRoot),
       frameWidth: FRAME_WIDTH,
-      obstacles: obstaclesOfTheBadge(),
+      obstacles: obstaclesKeptClear(),
       target: rect,
       toolbar: size,
       viewport: { height: window.innerHeight, width: widthOfTheViewport() },
@@ -352,13 +372,14 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
 
   toolbar.addEventListener("click", runAction);
   toolbar.addEventListener("keydown", followKeys);
-  window.addEventListener("scroll", schedulePlacing, { capture: true, passive: true });
-  window.addEventListener("resize", schedulePlacing, { passive: true });
+  window.addEventListener("scroll", placeAnew, { capture: true, passive: true });
+  window.addEventListener("resize", placeAnew, { passive: true });
 
   place();
 
   const watch = (root: HTMLElement | null) => {
     if (shownRoot) resizes?.unobserve(shownRoot);
+    if (root !== shownRoot) avoidedForTheRow = [];
     shownRoot = root;
     if (root) resizes?.observe(root);
   };
@@ -370,8 +391,8 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       badgeChanges.disconnect();
       toolbar.removeEventListener("click", runAction);
       toolbar.removeEventListener("keydown", followKeys);
-      window.removeEventListener("scroll", schedulePlacing, true);
-      window.removeEventListener("resize", schedulePlacing);
+      window.removeEventListener("scroll", placeAnew, true);
+      window.removeEventListener("resize", placeAnew);
       host.remove();
     },
     focus() {

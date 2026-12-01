@@ -529,6 +529,51 @@ describe("the toolbar of a row", () => {
       expect(transformOf()).toBe("translate(164px, 71px)");
     });
 
+    it("where it is when the badge it kept clear of goes away, so the pointer on its way to a button finds that button", async () => {
+      const { badgeLayer, labelElement } = badgeOver(new DOMRect(100, 72, 60, 24));
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(labelElement, new DOMRect(100, 72, 60, 24));
+      toolbar.show(section, EVERY_ACTION);
+      expect(transformOf()).toBe("translate(164px, 71px)");
+
+      badgeLayer.style.visibility = "hidden";
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+      expect(transformOf()).toBe("translate(164px, 71px)");
+
+      toolbar.show(section, EVERY_ACTION);
+      expect(transformOf()).toBe("translate(164px, 71px)");
+    });
+
+    it("at its corner again for another row, and after the window was scrolled", async () => {
+      const { badgeLayer, labelElement } = badgeOver(new DOMRect(100, 72, 60, 24));
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(labelElement, new DOMRect(100, 72, 60, 24));
+      toolbar.show(section, EVERY_ACTION);
+      badgeLayer.style.visibility = "hidden";
+
+      window.dispatchEvent(new Event("scroll"));
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+
+      expect(transformOf()).toBe("translate(39px, 71px)");
+    });
+
+    it("beside the toggle of visual editing instead of over it", () => {
+      const toggle = document.createElement("div");
+      toggle.setAttribute("data-ve-toggle", "");
+      document.body.append(toggle);
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(toggle, new DOMRect(40, 70, 80, 28));
+
+      toolbar.show(section, EVERY_ACTION);
+
+      expect(transformOf()).not.toBe("translate(39px, 71px)");
+      toggle.remove();
+    });
+
     it("so that a point just beside it counts as near, and one far from it does not", () => {
       drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
       toolbar.show(section, EVERY_ACTION);
