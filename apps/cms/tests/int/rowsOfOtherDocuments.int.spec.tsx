@@ -122,6 +122,11 @@ describe("the rows a page shows of the documents around its own", () => {
       ofTheFooter("socialLinks", "github"),
     ]);
     expect(footer.querySelector('[data-ve-row="github"]')?.textContent).toBe("");
+    expect(
+      ["product", "features", "about"].map((row) =>
+        footer.querySelector(`[data-ve-row="${row}"]`)?.getAttribute("data-ve-row-key")
+      )
+    ).toEqual([null, "linkGroups.product.links", "linkGroups.company.links"]);
   });
 
   it("are marked in the header of the preview: its navigation items and its buttons, on the wide and on the narrow layout", async () => {
@@ -155,6 +160,7 @@ describe("the rows a page shows of the documents around its own", () => {
     const section = edited.querySelector('[data-block="stats"]');
     expect(JSON.parse(section?.getAttribute("data-edited-rows") ?? "null")).toEqual({
       document: { collection: "globalBlock", id: 12 },
+      key: "block.shown",
       path: "block.1",
     });
     expect(published.querySelector("[data-block]")?.hasAttribute("data-edited-rows")).toBe(false);

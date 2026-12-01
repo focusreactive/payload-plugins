@@ -24,6 +24,7 @@ export const GlobalBlockContent = ({
   const editedRows: EditedRows | undefined = editable
     ? {
         document: { collection: "globalBlock", id: globalBlock.id },
+        ...(inner.id && { key: `${BLOCK_FIELD}.${inner.id}` }),
         path: `${BLOCK_FIELD}.${globalBlock.block.indexOf(inner)}`,
       }
     : undefined;

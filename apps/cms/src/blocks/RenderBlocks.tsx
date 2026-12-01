@@ -72,6 +72,7 @@ export const RenderBlocks: React.FC<{
 
         const editedRows: EditedRows | undefined = editedDocument && {
           document: editedDocument,
+          ...(block.id && { key: `${BLOCKS_FIELD}.${block.id}` }),
           path: `${BLOCKS_FIELD}.${blocks.indexOf(block)}`,
         };
 

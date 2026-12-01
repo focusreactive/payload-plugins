@@ -75,7 +75,7 @@ const NAV_ITEMS_FIELD = "navItems";
 
 const ACTIONS_FIELD = "actions";
 
-const linksFieldOf = (navItemIndex: number) => `${NAV_ITEMS_FIELD}.${navItemIndex}.dropdown.links`;
+const linksFieldOf = (navItem: number | string) => `${NAV_ITEMS_FIELD}.${navItem}.dropdown.links`;
 
 function mapNavItem(
   item: PayloadNavItem,
@@ -113,7 +113,12 @@ function mapNavItem(
         label: entry.title,
         newTab: resolved.newTab,
         description: entry.description ?? undefined,
-        rowAttrs: rowAttrsAt(editedDocument, linksFieldOf(index), entry.id),
+        rowAttrs: rowAttrsAt(
+          editedDocument,
+          linksFieldOf(index),
+          entry.id,
+          item.id ? linksFieldOf(item.id) : undefined
+        ),
       },
     ];
   });

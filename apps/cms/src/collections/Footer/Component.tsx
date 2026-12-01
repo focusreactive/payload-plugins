@@ -24,7 +24,7 @@ const LEGAL_LINKS_FIELD = "legalLinks";
 
 const SOCIAL_LINKS_FIELD = "socialLinks";
 
-const linksFieldOf = (linkGroupIndex: number) => `${LINK_GROUPS_FIELD}.${linkGroupIndex}.links`;
+const linksFieldOf = (linkGroup: number | string) => `${LINK_GROUPS_FIELD}.${linkGroup}.links`;
 
 function resolveFooterLink(
   link: PayloadLink | null | undefined,
@@ -66,7 +66,12 @@ export async function Footer({ data: rawData, editable = false }: Props) {
     label: group.label,
     links: (group.links ?? []).flatMap((entry) => {
       const resolved = resolveFooterLink(entry.link, locale);
-      const rowAttrs = rowAttrsAt(editedDocument, linksFieldOf(groupIndex), entry.id);
+      const rowAttrs = rowAttrsAt(
+        editedDocument,
+        linksFieldOf(groupIndex),
+        entry.id,
+        group.id ? linksFieldOf(group.id) : undefined
+      );
       return resolved ? [{ ...resolved, rowAttrs }] : [];
     }),
     rowAttrs: rowAttrsAt(editedDocument, LINK_GROUPS_FIELD, group.id),
