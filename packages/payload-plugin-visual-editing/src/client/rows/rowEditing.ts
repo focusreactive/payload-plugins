@@ -13,6 +13,8 @@ import type { FieldOfRows, RowOperations, RowsDone } from "./rowOperations.js";
 import type { PageRow, PageRows } from "./rowTargets.js";
 
 import { rowAddressOf, ROWS_STILL_LOADING, rowsFieldAddressOf } from "../../shared/rowOperation.js";
+import { FIELD_PATH_SEPARATOR } from "../../shared/fieldKey.js";
+import { documentAddressOf } from "../../shared/veDocument.js";
 import { DATA_VE_EDITING_ATTR } from "../inlineEditing/textEditing.js";
 import { hasArea, isOfTheOverlay, liveMeasure, pointOf } from "../overlay/targetGeometry.js";
 import { createBlockPicker } from "./blockPicker.js";
@@ -170,8 +172,17 @@ export function createRowEditing(
   const actionsOf = (row: PageRow): RowAvailability =>
     availabilityOf(optionsOfFields.get(rowsFieldAddressOf(row)), row.rowId);
 
+  const isAroundTheShownRows = (row: PageRow): boolean => {
+    const empty = activeEmptyRows();
+    if (!empty) return true;
+    const isOfTheSameDocument = documentAddressOf(row) === documentAddressOf(empty);
+    return isOfTheSameDocument && empty.path.startsWith(`${row.path}${FIELD_PATH_SEPARATOR}`);
+  };
+
   const levelOfTheParent = (): number =>
-    chain.findIndex((row, rowsUp) => rowsUp > shownLevel() && canAct(actionsOf(row)));
+    chain.findIndex(
+      (row, rowsUp) => rowsUp > shownLevel() && isAroundTheShownRows(row) && canAct(actionsOf(row))
+    );
 
   const liesBesideItsRows = (row: PageRow): boolean => {
     const box = measure.boxOf(row.root);

@@ -10,6 +10,7 @@ export type StatusNotice = {
   label: string;
   hasFailed?: boolean;
   asksToReload?: boolean;
+  staysUntilDismissed?: boolean;
   action?: { label: string; run(): void };
 };
 
@@ -405,7 +406,13 @@ export function createSaveStatus(
       place();
     },
     placeAgain: place,
-    notify({ action, asksToReload: isReloadAsked = false, hasFailed = false, label }) {
+    notify({
+      action,
+      asksToReload: isReloadAsked = false,
+      hasFailed = false,
+      label,
+      staysUntilDismissed = false,
+    }) {
       if (KEPT_OVER_A_NOTICE.has(shownSave)) return;
       shownSave = null;
       if (!keepsItsPlace) placedAt = null;
@@ -413,9 +420,9 @@ export function createSaveStatus(
       display({
         button: isReloadAsked ? retryOrReload(true) : action ? takenOnce(action) : null,
         document: null,
-        isDismissable: isReloadAsked,
+        isDismissable: isReloadAsked || staysUntilDismissed,
         label,
-        shownMs: isReloadAsked ? null : NOTICE_SHOWN_MS,
+        shownMs: isReloadAsked || staysUntilDismissed ? null : NOTICE_SHOWN_MS,
         status: hasFailed ? FAILED_STATUS : NOTICE_STATUS,
       });
     },

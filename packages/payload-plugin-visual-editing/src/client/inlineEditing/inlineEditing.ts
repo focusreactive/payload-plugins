@@ -30,6 +30,8 @@ import { adminUrlIn } from "../../shared/buildAdminEditUrl.js";
 import { buildOverlayClickHandler } from "../overlayClickHandler.js";
 import { opensInTheAdmin } from "../visualEditingField.js";
 import { createRowOperations } from "../rows/rowOperations.js";
+import type { InterruptedTextEdit } from "./textEditing.js";
+
 import { createTextEditing } from "./textEditing.js";
 
 export type InlineEditingCtx = OwnerOptions & {
@@ -83,6 +85,14 @@ const isBesideTheTextOfAControl = ({ textNode }: FieldMatch, event: MouseEvent):
   return !(event.target instanceof Node && textElement.contains(event.target));
 };
 
+export const EDIT_RESUMED_WITHIN_MS = 1500;
+
+export const ADMIN_LOST_LABEL = "The admin was reloaded. Reopen the preview from the admin";
+
+const isTheSameField = (one: FieldMatch, other: FieldMatch): boolean =>
+  documentAddressOf(one) === documentAddressOf(other) &&
+  (one.key ?? one.path) === (other.key ?? other.path);
+
 export function createInlineEditing(
   tracker: FieldTracker,
   getCtx: () => InlineEditingCtx,
@@ -97,6 +107,10 @@ export function createInlineEditing(
   };
 
   const adminForms = createAdminForms(window, () => getCtx().adminOrigin);
+
+  adminForms.onLost(() =>
+    saveStatus?.notify({ hasFailed: true, label: ADMIN_LOST_LABEL, staysUntilDismissed: true })
+  );
 
   const channel = createAdminEditChannel(window, () => getCtx().adminOrigin);
 
@@ -197,18 +211,40 @@ export function createInlineEditing(
     return answer && isPageField(answer) ? answer.field : null;
   };
 
+  let interruptedEdit: (InterruptedTextEdit & { until: number }) | null = null;
+
+  const resumeIn = (matches: readonly FieldMatch[]) => {
+    const interrupted = interruptedEdit;
+    if (!interrupted) return;
+    if (Date.now() > interrupted.until) {
+      interruptedEdit = null;
+      return;
+    }
+    const rendered = matches.find(
+      (match) => match.holder?.isConnected && isTheSameField(match, interrupted.match)
+    );
+    const field = rendered && textFieldEditedHereOf(rendered);
+    if (!rendered?.holder || !field) return;
+    interruptedEdit = null;
+    const { left, top } = rendered.holder.getBoundingClientRect();
+    textEditing.begin(rendered, field, { x: left, y: top }, interrupted.caret);
+  };
+
   const stopTracking = tracker.subscribe({
     onFields: (_root, matches) => {
       for (const match of matches) {
         if (match.holder && isPlainTextOfThePage(match)) fields.set(match.holder, match);
       }
+      resumeIn(matches);
       for (const match of matches) {
         shownDocuments.set(documentAddressOf(match), veDocumentOf(match));
       }
       askForShownDocuments();
     },
     onContentRemoved: () => {
-      textEditing.endIfRemoved();
+      const interrupted = textEditing.endIfRemoved();
+      if (interrupted)
+        interruptedEdit = { ...interrupted, until: Date.now() + EDIT_RESUMED_WITHIN_MS };
       richTextEditing.endIfRemoved();
     },
     onNodesReleased: (matches) => {

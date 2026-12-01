@@ -404,6 +404,24 @@ describe("the save status", () => {
         expect(host()).toBeNull();
       });
 
+      it("stays until it is dismissed when it says so, as the word that the admin was reloaded does", () => {
+        vi.useFakeTimers();
+        saveStatus.notify({
+          hasFailed: true,
+          label: "The admin was reloaded",
+          staysUntilDismissed: true,
+        });
+
+        vi.advanceTimersByTime(NOTICE_SHOWN_MS * 5);
+        const dismiss = host()?.shadowRoot?.querySelector<HTMLButtonElement>("[data-dismiss]");
+        expect(dismiss?.hidden).toBe(false);
+
+        dismiss?.click();
+        vi.useRealTimers();
+
+        expect(host()).toBeNull();
+      });
+
       describe("and its time runs", () => {
         const over = (type: string) => host()?.dispatchEvent(new Event(type));
 

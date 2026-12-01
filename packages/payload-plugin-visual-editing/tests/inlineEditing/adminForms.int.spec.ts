@@ -1,8 +1,12 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminForms } from "../../src/client/inlineEditing/adminForms";
 
-import { createAdminForms } from "../../src/client/inlineEditing/adminForms";
+import {
+  ASKS_LEFT_UNANSWERED,
+  createAdminForms,
+  OPENER_ASKED_EVERY_MS,
+} from "../../src/client/inlineEditing/adminForms";
 import { VE_OPEN_FORMS_TYPE } from "../../src/shared/protocol";
 import { createWindowPair } from "../support/windowPair";
 
@@ -113,5 +117,100 @@ describe("the forms the admin told the page of", () => {
     await tell({ open: "everything", type: VE_OPEN_FORMS_TYPE });
 
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a preview in a window of its own, whose admin may be reloaded under it", () => {
+  type Heard = (event: MessageEvent) => void;
+
+  const popupOf = (opener: { closed: boolean; postMessage: ReturnType<typeof vi.fn> }) => {
+    const listeners = new Set<Heard>();
+    const popup = {
+      addEventListener: (_type: string, listener: Heard) => listeners.add(listener),
+      location: { origin: PAGE_ORIGIN },
+      opener,
+      removeEventListener: (_type: string, listener: Heard) => listeners.delete(listener),
+    };
+    Object.assign(popup, { parent: popup });
+    const answer = () => {
+      const data = { open: [PAGE], supports: ["rows"], takesEdits: PAGE, type: VE_OPEN_FORMS_TYPE };
+      for (const listener of listeners) {
+        listener({ data, origin: ADMIN_ORIGIN, source: opener } as unknown as MessageEvent);
+      }
+    };
+    return { answer, popup: popup as unknown as Window };
+  };
+
+  let forms: AdminForms;
+  let opener: { closed: boolean; postMessage: ReturnType<typeof vi.fn> };
+  let answer: () => void;
+  let lost: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    opener = { closed: false, postMessage: vi.fn() };
+    const started = popupOf(opener);
+    ({ answer } = started);
+    forms = createAdminForms(started.popup, () => ADMIN_ORIGIN);
+    lost = vi.fn();
+    forms.onLost(lost);
+  });
+
+  afterEach(() => {
+    forms.dispose();
+    vi.useRealTimers();
+  });
+
+  it("keeps asking the admin for its forms, and tells its listeners only of forms that changed", () => {
+    const told = vi.fn();
+    forms.onTold(told);
+    answer();
+
+    vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS);
+    answer();
+    vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS);
+    answer();
+
+    expect(opener.postMessage).toHaveBeenCalledTimes(3);
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(lost).not.toHaveBeenCalled();
+  });
+
+  it("says once that the admin is lost when it stops answering, as after a reload that shows the preview in a frame again", () => {
+    answer();
+
+    vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS * (ASKS_LEFT_UNANSWERED + 2));
+
+    expect(lost).toHaveBeenCalledTimes(1);
+  });
+
+  it("says nothing of an admin that never told of its forms, nor of one whose window was closed", () => {
+    vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS * 5);
+    expect(lost).not.toHaveBeenCalled();
+
+    answer();
+    opener.closed = true;
+    vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS * 5);
+
+    expect(lost).not.toHaveBeenCalled();
+  });
+
+  it("can lose the admin again after it answered once more", () => {
+    answer();
+    vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS * (ASKS_LEFT_UNANSWERED + 2));
+    answer();
+
+    vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS * (ASKS_LEFT_UNANSWERED + 2));
+
+    expect(lost).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks no more once it is disposed", () => {
+    forms.dispose();
+    const asked = opener.postMessage.mock.calls.length;
+
+    vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS * 3);
+
+    expect(opener.postMessage).toHaveBeenCalledTimes(asked);
   });
 });
