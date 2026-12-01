@@ -10,6 +10,22 @@ export const DATA_VE_VALUE_ID_ATTR = "data-ve-value-id";
 export const DATA_VE_OPENS_ATTR = "data-ve-opens";
 export const VE_OPENS_IN_ADMIN = "admin";
 
+export const DATA_VE_ROW_ATTR = "data-ve-row";
+export const DATA_VE_ROW_PATH_ATTR = "data-ve-row-path";
+export const DATA_VE_ROW_DOC_ID_ATTR = "data-ve-row-doc-id";
+export const DATA_VE_ROW_COLLECTION_ATTR = "data-ve-row-collection";
+export const DATA_VE_ROW_KIND_ATTR = "data-ve-row-kind";
+export const DATA_VE_ROW_LOCALE_ATTR = "data-ve-row-locale";
+
+export const VE_ROW_ATTRS: readonly string[] = [
+  DATA_VE_ROW_ATTR,
+  DATA_VE_ROW_PATH_ATTR,
+  DATA_VE_ROW_DOC_ID_ATTR,
+  DATA_VE_ROW_COLLECTION_ATTR,
+  DATA_VE_ROW_KIND_ATTR,
+  DATA_VE_ROW_LOCALE_ATTR,
+];
+
 export const VE_IDENTITY_ATTRS: readonly string[] = [
   DATA_VE_PATH_ATTR,
   DATA_VE_DOC_ID_ATTR,
@@ -365,10 +381,15 @@ export type VeOpenFormsRequestMessage = {
   type: typeof VE_OPEN_FORMS_REQUEST_TYPE;
 };
 
+export const VE_ADMIN_CAPABILITIES = ["rows"] as const;
+
+export type VeAdminCapability = (typeof VE_ADMIN_CAPABILITIES)[number];
+
 export type VeOpenFormsMessage = {
   type: typeof VE_OPEN_FORMS_TYPE;
   takesEdits: VeLiveDocument | null;
   open: VeDocument[];
+  supports?: VeAdminCapability[];
 };
 
 export const VE_ENDPOINT_REQUEST_TYPE = "ve:endpoint-request";
@@ -396,4 +417,79 @@ export const VE_DOCUMENT_WRITTEN_TYPE = "ve:document-written";
 
 export type VeDocumentWrittenMessage = VeLiveDocument & {
   type: typeof VE_DOCUMENT_WRITTEN_TYPE;
+};
+
+export type VeRowsField = VeLiveDocument & {
+  path: string;
+};
+
+export type VeRowSide = "before" | "after";
+
+export type VeRowPlace = {
+  beside: string | null;
+  side: VeRowSide;
+};
+
+export type VeRemovedRow = VeRowPlace & {
+  row: unknown;
+};
+
+export type VeRowOperation =
+  | { type: "move"; rowId: string; by: -1 | 1 }
+  | (VeRowPlace & { type: "add"; blockType?: string; templateId?: string; row?: unknown })
+  | { type: "duplicate"; rowId: string }
+  | { type: "remove"; rowId: string }
+  | { type: "setVisibility"; rowId: string; hidden: boolean };
+
+export const VE_ROW_REFUSALS = ["changed", "limit", "not-editable", "failed"] as const;
+
+export type VeRowRefusal = (typeof VE_ROW_REFUSALS)[number];
+
+export type VeRowOperationAnswer = {
+  ok: boolean;
+  refusal?: VeRowRefusal;
+  newRowId?: string;
+  removed?: VeRemovedRow;
+};
+
+export const VE_ROW_OPERATION_TYPE = "ve:row-operation";
+
+export type VeRowOperationMessage = VeRowsField & {
+  type: typeof VE_ROW_OPERATION_TYPE;
+  requestId: string;
+  operation: VeRowOperation;
+};
+
+export const VE_ROW_OPERATION_ANSWER_TYPE = "ve:row-operation-answer";
+
+export type VeRowOperationAnswerMessage = VeRowOperationAnswer & {
+  type: typeof VE_ROW_OPERATION_ANSWER_TYPE;
+  requestId: string;
+};
+
+export type VeRowsKind = "blocks" | "array";
+
+export type VeRowOptions = {
+  kind: VeRowsKind;
+  rowIds: string[];
+  minRows: number;
+  maxRows: number | null;
+  canUpdate: boolean;
+  readOnly: boolean;
+};
+
+export const VE_ROW_OPTIONS_REQUEST_TYPE = "ve:row-options-request";
+
+export type VeRowOptionsRequestMessage = VeRowsField & {
+  type: typeof VE_ROW_OPTIONS_REQUEST_TYPE;
+  requestId: string;
+  rowId?: string;
+};
+
+export const VE_ROW_OPTIONS_ANSWER_TYPE = "ve:row-options-answer";
+
+export type VeRowOptionsAnswerMessage = {
+  type: typeof VE_ROW_OPTIONS_ANSWER_TYPE;
+  requestId: string;
+  options: VeRowOptions | null;
 };

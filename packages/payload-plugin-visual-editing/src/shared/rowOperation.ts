@@ -1,0 +1,120 @@
+import type { PlainObject } from "./plainObject.js";
+import type {
+  VeDocument,
+  VeRemovedRow,
+  VeRowOperation,
+  VeRowOperationAnswer,
+  VeRowOptions,
+  VeRowPlace,
+  VeRowRefusal,
+  VeRowsField,
+} from "./protocol.js";
+
+import { FIELD_PATH_SEPARATOR, isRowIndex } from "./fieldKey.js";
+import { isPlainObject } from "./plainObject.js";
+import { VE_ROW_REFUSALS } from "./protocol.js";
+import { documentAddressOf, isVeDocument, veDocumentOf } from "./veDocument.js";
+
+export const ROWS_CHANGED: VeRowRefusal = "changed";
+
+export const ROW_LIMIT_REACHED: VeRowRefusal = "limit";
+
+export const ROWS_NOT_EDITABLE: VeRowRefusal = "not-editable";
+
+export const ROW_OPERATION_FAILED: VeRowRefusal = "failed";
+
+export const NO_ROW_ANSWER: VeRowOperationAnswer = { ok: false, refusal: ROW_OPERATION_FAILED };
+
+export const refusedRows = (refusal: VeRowRefusal): VeRowOperationAnswer => ({
+  ok: false,
+  refusal,
+});
+
+export const rowAddressOf = (field: VeDocument & { path: string }, rowId: string): string =>
+  JSON.stringify([documentAddressOf(field), field.path, rowId]);
+
+export const rowsFieldAddressOf = (field: VeDocument & { path: string }): string =>
+  JSON.stringify([documentAddressOf(field), field.path]);
+
+export const shapeOfRowsPath = (path: string): string =>
+  path
+    .split(FIELD_PATH_SEPARATOR)
+    .filter((segment) => !isRowIndex(segment))
+    .join(FIELD_PATH_SEPARATOR);
+
+export const readRowsField = (data: unknown): VeRowsField | null => {
+  if (!isPlainObject(data) || !isVeDocument(data)) return null;
+  const { locale, path } = data;
+  if (typeof path !== "string" || path === "") return null;
+  if (locale !== undefined && typeof locale !== "string") return null;
+  return { ...veDocumentOf(data), path, ...(locale !== undefined && { locale }) };
+};
+
+const readRowPlace = ({ beside, side }: PlainObject): VeRowPlace | null => {
+  if (beside !== null && typeof beside !== "string") return null;
+  return side === "before" || side === "after" ? { beside, side } : null;
+};
+
+const readAddedRow = (data: PlainObject): VeRowOperation | null => {
+  const place = readRowPlace(data);
+  const { blockType, row, templateId } = data;
+  if (!place) return null;
+  if (blockType !== undefined && typeof blockType !== "string") return null;
+  if (templateId !== undefined && typeof templateId !== "string") return null;
+  return {
+    ...place,
+    type: "add",
+    ...(blockType !== undefined && { blockType }),
+    ...(templateId !== undefined && { templateId }),
+    ...(row !== undefined && { row }),
+  };
+};
+
+export const readRowOperation = (data: unknown): VeRowOperation | null => {
+  if (!isPlainObject(data)) return null;
+  if (data.type === "add") return readAddedRow(data);
+  const { by, hidden, rowId, type } = data;
+  if (typeof rowId !== "string" || rowId === "") return null;
+  if (type === "move") return by === 1 || by === -1 ? { by, rowId, type } : null;
+  if (type === "duplicate" || type === "remove") return { rowId, type };
+  if (type === "setVisibility") return typeof hidden === "boolean" ? { hidden, rowId, type } : null;
+  return null;
+};
+
+const readRowRefusal = (refusal: unknown): VeRowRefusal =>
+  VE_ROW_REFUSALS.find((known) => known === refusal) ?? ROW_OPERATION_FAILED;
+
+const readRemovedRow = (removed: unknown): VeRemovedRow | null => {
+  const place = isPlainObject(removed) ? readRowPlace(removed) : null;
+  return place && isPlainObject(removed) ? { ...place, row: removed.row } : null;
+};
+
+export const readRowOperationAnswer = (data: unknown): VeRowOperationAnswer => {
+  if (!isPlainObject(data)) return NO_ROW_ANSWER;
+  if (data.ok !== true) return refusedRows(readRowRefusal(data.refusal));
+  const removed = readRemovedRow(data.removed);
+  return {
+    ok: true,
+    ...(typeof data.newRowId === "string" && { newRowId: data.newRowId }),
+    ...(removed && { removed }),
+  };
+};
+
+const isListOfStrings = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((entry) => typeof entry === "string");
+
+export const readRowOptions = (data: unknown): VeRowOptions | null => {
+  if (!isPlainObject(data)) return null;
+  const { canUpdate, kind, maxRows, minRows, readOnly, rowIds } = data;
+  if (kind !== "blocks" && kind !== "array") return null;
+  if (!isListOfStrings(rowIds) || typeof minRows !== "number") return null;
+  if (maxRows !== null && typeof maxRows !== "number") return null;
+  return {
+    canUpdate: canUpdate === true,
+    kind,
+    maxRows,
+    minRows,
+    readOnly: readOnly === true,
+    rowIds,
+  };
+};
