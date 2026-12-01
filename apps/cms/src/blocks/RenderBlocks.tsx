@@ -2,7 +2,10 @@ import React, { Fragment } from "react";
 
 import type { PageDocument } from "@focus-reactive/payload-plugin-visual-editing/client";
 
-import { visualEditingRow } from "@focus-reactive/payload-plugin-visual-editing/client";
+import {
+  visualEditingRow,
+  visualEditingRows,
+} from "@focus-reactive/payload-plugin-visual-editing/client";
 
 import type { EditedRows } from "@/lib/visualEditing/editedRows";
 import type { Page } from "@/payload-types";
@@ -14,6 +17,8 @@ import { GlobalSectionSlotBlockComponent } from "./GlobalSectionSlot/Component";
 
 const BLOCKS_FIELD = "blocks";
 
+const ROOM_FOR_THE_FIRST_SECTION = "min-h-40";
+
 export const RenderBlocks: React.FC<{
   blocks: Page["blocks"][0][];
   editedDocument?: PageDocument;
@@ -23,11 +28,11 @@ export const RenderBlocks: React.FC<{
   const visibleBlocks = filterHiddenBlocks(blocks);
   const hasBlocks = visibleBlocks.length > 0;
 
-  if (!hasBlocks) {
+  if (!hasBlocks && !editedDocument) {
     return null;
   }
 
-  return (
+  const sections = (
     <Fragment>
       {visibleBlocks.map((block, index) => {
         const rowAttrs =
@@ -54,5 +59,18 @@ export const RenderBlocks: React.FC<{
         return renderContentBlock(block, index, rowAttrs, editedRows);
       })}
     </Fragment>
+  );
+
+  if (!editedDocument) {
+    return sections;
+  }
+
+  return (
+    <div
+      {...visualEditingRows(editedDocument, BLOCKS_FIELD)}
+      className={hasBlocks ? undefined : ROOM_FOR_THE_FIRST_SECTION}
+    >
+      {sections}
+    </div>
   );
 };
