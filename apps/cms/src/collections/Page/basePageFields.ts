@@ -1,10 +1,18 @@
-import type { Field } from "payload";
+import type { Field, FieldHook } from "payload";
 
 import { contentBlocks } from "@/blocks/contentBlocks";
 import { GlobalSectionSlotBlock } from "@/blocks/GlobalSectionSlot/config";
 import { heroBlocks } from "@/blocks/heroBlocks";
 import { getSoleRelationId } from "@/dal/getSoleRelationId";
 import { generateSeoFields } from "@/lib/utils/seoFields";
+
+const SECTIONS_OF_A_NEW_PAGE = ["content", "testimonialsList", "faq"];
+
+const sectionsOfANewPage: FieldHook = ({ operation, value }) => {
+  const holdsSections = Array.isArray(value) && value.length > 0;
+  if (operation !== "create" || holdsSections) return value;
+  return SECTIONS_OF_A_NEW_PAGE.map((blockType) => ({ blockType }));
+};
 
 export function createBasePageFields({ withBlocksDefaultValue = false } = {}): Field[] {
   return [
@@ -58,10 +66,7 @@ export function createBasePageFields({ withBlocksDefaultValue = false } = {}): F
               required: true,
               type: "blocks",
               ...(withBlocksDefaultValue && {
-                defaultValue: () =>
-                  ["content", "testimonialsList", "faq"].map((blockType) => ({
-                    blockType,
-                  })),
+                hooks: { beforeValidate: [sectionsOfANewPage] },
               }),
             },
           ],
