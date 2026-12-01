@@ -604,6 +604,82 @@ describe("row operations on the page", () => {
       expect(postToAdmin).toHaveBeenLastCalledWith(expect.anything(), ctx.adminOrigin);
     });
 
+    it("once for a second press of Duplicate while the first is on its way, with the toolbar marked busy until the rows are told again", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid);
+
+      await press(ROW_ACTIONS.duplicate);
+      await press(ROW_ACTIONS.duplicate);
+
+      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(1);
+      expect(toolbar().getAttribute("aria-busy")).toBe("true");
+
+      await answerOperation({ newRowId: "copy", ok: true });
+      await press(ROW_ACTIONS.duplicate);
+      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(1);
+
+      await answerOptions({ ...OPTIONS, rowIds: ["hero", "grid", "copy", "cta"] });
+      expect(toolbar().hasAttribute("aria-busy")).toBe(false);
+
+      await press(ROW_ACTIONS.duplicate);
+      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(2);
+    });
+
+    it("not at all for rows the page shows that the form no longer holds, or holds in another order, saying that they were changed elsewhere", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid, { ...OPTIONS, rowIds: ["hero", "grid"] });
+
+      expect(isToolbarShown()).toBe(false);
+      expect(statusLabel()).toBe("Changed elsewhere, reload the page");
+
+      pointAt(hero);
+      await settle();
+      await answerOptions({ ...OPTIONS, rowIds: ["grid", "hero", "cta"] });
+
+      expect(isToolbarShown()).toBe(false);
+    });
+
+    it("for rows the form holds that the page does not show, as a new row the site renders nothing of", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid, { ...OPTIONS, rowIds: ["hero", "new", "grid", "cta"] });
+
+      expect(isToolbarShown()).toBe(true);
+      await press(ROW_ACTIONS.up);
+      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(1);
+    });
+
+    it("again after an operation of the page itself, though the page has not rendered what it did yet", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(hero);
+      await press(ROW_ACTIONS.down);
+      await answerOperation();
+      await answerOptions({ ...OPTIONS, rowIds: ["grid", "hero", "cta"] });
+
+      expect(isToolbarShown()).toBe(true);
+      expect(statusLabel()).toBe("Moved");
+      await press(ROW_ACTIONS.down);
+      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(2);
+    });
+
+    it("for the row under the pointer when the page renders its rows again and the pointer has not moved, not for the row the toolbar was on", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(hero);
+      const under = vi.fn(() => [grid]);
+      Object.defineProperty(document, "elementsFromPoint", { configurable: true, value: under });
+
+      hero.before(cta);
+      await settle();
+      await answerOptions({ ...OPTIONS, rowIds: ["cta", "hero", "grid"] });
+      await press(ROW_ACTIONS.remove);
+      await press(ROW_ACTIONS.confirmRemoval);
+
+      Reflect.deleteProperty(document, "elementsFromPoint");
+      expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1)?.operation).toEqual({
+        rowId: "grid",
+        type: "remove",
+      });
+    });
+
     it("one after the other, each click counted, the next only once the one before was answered", async () => {
       start();
       await pointAtRowOfAnOpenForm(hero);
@@ -1523,7 +1599,7 @@ describe("row operations on the page", () => {
       expect(button(ROW_ACTIONS.addAfter).style.display).toBe("none");
     });
 
-    it("counting each quick click against the rows the clicks before it leave", async () => {
+    it("once for quick clicks on the +, the next only after the rows were told again", async () => {
       start();
       await pointAtRowOfAnOpenForm(firstItem, OPTIONS, { ...OPTIONS_OF_ITEMS, maxRows: 4 });
 
@@ -1531,7 +1607,15 @@ describe("row operations on the page", () => {
       await press(ROW_ACTIONS.addAfter);
       await press(ROW_ACTIONS.addAfter);
       await answerOperation({ newRowId: "three", ok: true });
-      await answerOperation({ newRowId: "four", ok: true });
+
+      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(1);
+
+      await answerOptions(OPTIONS, {
+        ...OPTIONS_OF_ITEMS,
+        maxRows: 4,
+        rowIds: ["one", "three", "two"],
+      });
+      await press(ROW_ACTIONS.addAfter);
 
       expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(2);
     });

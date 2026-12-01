@@ -25,6 +25,7 @@ export interface RowTargets {
   holdsRowIn(element: Element): boolean;
   rowsOfTheFieldOf(row: PageRow): PageRow[];
   rowAt(address: string): PageRow | null;
+  rowsOf(fieldAddress: string): readonly PageRow[];
   onChange(listener: () => void): () => void;
   dispose(): void;
 }
@@ -272,5 +273,7 @@ export function createRowTargets(main: HTMLElement, tracker: FieldTracker): RowT
       const { readInLocale: _readInLocale, ...field } = marked;
       return { ...field, root };
     },
+    rowsOf: (fieldAddress) =>
+      [...foundRows().byAddress.values()].filter((row) => rowsFieldAddressOf(row) === fieldAddress),
   };
 }
