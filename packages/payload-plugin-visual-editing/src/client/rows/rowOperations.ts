@@ -19,6 +19,7 @@ export type RowOperationsDeps = {
   executorOf(document: VeDocument): RowExecutor | null;
   getLocale(): string | undefined;
   notify(notice: StatusNotice): void;
+  withdraw?(label: string): void;
 };
 
 export type FieldOfRows = VeDocument & { path: string; key?: string };
@@ -29,6 +30,7 @@ export interface RowOperations {
   templatesOf(field: FieldOfRows): Promise<VeBlockTemplateOption[] | null>;
   run(field: FieldOfRows, operation: VeRowOperation, canBeUndone?: boolean): Promise<boolean>;
   refuse(refusal: VeRowRefusal): void;
+  takeBack(refusal: VeRowRefusal): void;
   onDone(listener: (done: RowsDone) => void): () => void;
 }
 
@@ -108,6 +110,7 @@ export function createRowOperations({
   executorOf,
   getLocale,
   notify,
+  withdraw = () => undefined,
 }: RowOperationsDeps): RowOperations {
   const doneListeners = new Set<(done: RowsDone) => void>();
 
@@ -233,6 +236,7 @@ export function createRowOperations({
       }
     },
     refuse: (refusal) => tellRefusal(refusal),
+    takeBack: (refusal) => withdraw(ROW_REFUSAL_LABELS[refusal]),
     async run(row, operation, canBeUndone = true) {
       const field = fieldInTheLocaleOfThePage(row);
       const answer = await operate(field, operation);

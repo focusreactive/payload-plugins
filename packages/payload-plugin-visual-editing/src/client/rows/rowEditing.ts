@@ -50,6 +50,14 @@ type Followed = {
 
 export const TOOLBAR_WAY_MARGIN_PX = 24;
 
+export const ONE_OPERATION_HELD_MS = 400;
+
+export const ROWS_SHOWN_WITHIN_MS = 1500;
+
+export const OWN_STATUS_KEPT_MS = 6000;
+
+const ROWS_SHOWN_CHECK_MS = 50;
+
 const NO_ROW = -1;
 
 const EMPTY_FIELD = -1;
@@ -130,6 +138,10 @@ export function createRowEditing(
   const fieldsChangedHere = new Set<string>();
   const fieldsToldAsChanged = new Set<string>();
   const fieldsShownInTheOrderStored = new Set<string>();
+  let rendersOfRows = 0;
+  let ownOperationEndedAt = 0;
+  let hasThePointerComeToTheToolbar = false;
+  let addressOfTheToolbar: string | null = null;
   let emptyRows: PageRows | null = null;
   let focusesTheNewRow = false;
   let rowToFocus: string | null = null;
@@ -213,6 +225,8 @@ export function createRowEditing(
       return;
     }
     isToolbarShown = true;
+    if (addressOf(row) !== addressOfTheToolbar) hasThePointerComeToTheToolbar = false;
+    addressOfTheToolbar = addressOf(row);
     toolbar.show(row.root, { ...actions, hasParent, isBesideItsRows: liesBesideItsRows(row) });
     if (rowToFocus !== addressOf(row)) return;
     rowToFocus = null;
@@ -229,9 +243,24 @@ export function createRowEditing(
     );
   };
 
+  const showsTheStatusOfItsOwnOperation = (): boolean =>
+    Date.now() - ownOperationEndedAt < OWN_STATUS_KEPT_MS;
+
   const tellChangedElsewhere = (fieldAddress: string) => {
-    if (!fieldsToldAsChanged.has(fieldAddress)) operations.refuse(ROWS_CHANGED);
+    if (fieldsToldAsChanged.has(fieldAddress) || showsTheStatusOfItsOwnOperation()) return;
+    operations.refuse(ROWS_CHANGED);
     fieldsToldAsChanged.add(fieldAddress);
+  };
+
+  const isChangedHere = (fieldAddress: string): boolean =>
+    [...fieldsChangedHere].some(
+      (changed) =>
+        fieldAddress === changed || fieldAddress.startsWith(`${changed}${FIELD_PATH_SEPARATOR}`)
+    );
+
+  const takeBackChangedElsewhere = (fieldAddress: string) => {
+    if (!fieldsToldAsChanged.delete(fieldAddress)) return;
+    if (fieldsToldAsChanged.size === 0) operations.takeBack(ROWS_CHANGED);
   };
 
   const offeredFor = (fieldAddress: string, options: VeRowOptions): VeRowOptions | null => {
@@ -241,11 +270,11 @@ export function createRowEditing(
       showsItsRowsInTheOrderStored(fieldAddress, options);
     if (isAsStored) {
       fieldsChangedHere.delete(fieldAddress);
-      fieldsToldAsChanged.delete(fieldAddress);
+      takeBackChangedElsewhere(fieldAddress);
       fieldsShownInTheOrderStored.add(fieldAddress);
       return options;
     }
-    if (fieldsChangedHere.has(fieldAddress)) return options;
+    if (isChangedHere(fieldAddress)) return options;
     const isOrderedByTheSite =
       showsNoRowItsOwnerLacks(fieldAddress, options) &&
       !fieldsShownInTheOrderStored.has(fieldAddress);
@@ -304,17 +333,31 @@ export function createRowEditing(
     toolbar.setBusy(false);
   };
 
+  const hasThePageShownTheRows = async (rendersBefore: number, pressedAt: number) => {
+    const until = Date.now() + ROWS_SHOWN_WITHIN_MS;
+    const isShown = () => rendersOfRows > rendersBefore || Date.now() >= until;
+    while (!isShown() || Date.now() - pressedAt < ONE_OPERATION_HELD_MS) {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, ROWS_SHOWN_CHECK_MS);
+      });
+    }
+  };
+
   const runInTurn = async (
     field: FieldOfRows,
     operation: VeRowOperation,
     canBeUndone: boolean,
     earlier: Promise<void>
   ) => {
+    const pressedAt = Date.now();
+    const rendersBefore = rendersOfRows;
     await earlier;
     await operations.run(field, operation, canBeUndone);
+    ownOperationEndedAt = Date.now();
     waitingOperations -= 1;
     if (waitingOperations > 0) return;
     await askForOptions();
+    if (operation.type !== "move") await hasThePageShownTheRows(rendersBefore, pressedAt);
     if (waitingOperations === 0) letTheNextOperationIn();
   };
 
@@ -512,6 +555,7 @@ export function createRowEditing(
   const followThePointer = (event: Event) => {
     const { target } = event;
     isPointerOnTheToolbar = toolbar.holds(target);
+    if (isPointerOnTheToolbar) hasThePointerComeToTheToolbar = true;
     if (event instanceof MouseEvent) lastPointed = pointOf(event);
     if (isPointerOnTheToolbar) {
       stopClearing();
@@ -576,6 +620,7 @@ export function createRowEditing(
   };
 
   const keepActiveRow = () => {
+    rendersOfRows += 1;
     if (pointWhereThePointerIs()) return;
     if (showFollowedRow()) return;
     if (emptyRows) {
@@ -618,6 +663,17 @@ export function createRowEditing(
     toolbar.focus();
   };
 
+  const leaveAClickThatMissedItsRow = (event: MouseEvent) => {
+    const isByThePointer = event.detail > 0;
+    if (!isByThePointer || !toolbar.holds(event.target) || hasThePointerComeToTheToolbar) return;
+    event.preventDefault();
+    event.stopPropagation();
+    isPointerOnTheToolbar = false;
+    lastPointed = pointOf(event);
+    pointWhereThePointerIs();
+  };
+
+  document.addEventListener("click", leaveAClickThatMissedItsRow, true);
   document.addEventListener("pointermove", followThePointer, true);
   document.addEventListener("focusin", followTheFocus, true);
   document.addEventListener("keydown", focusTheToolbar, true);
@@ -627,6 +683,7 @@ export function createRowEditing(
   return {
     dispose() {
       stopClearing();
+      document.removeEventListener("click", leaveAClickThatMissedItsRow, true);
       document.removeEventListener("pointermove", followThePointer, true);
       document.removeEventListener("focusin", followTheFocus, true);
       document.removeEventListener("keydown", focusTheToolbar, true);

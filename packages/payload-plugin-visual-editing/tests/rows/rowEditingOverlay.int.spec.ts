@@ -12,6 +12,8 @@ import { ROW_ANSWER_TIME_LIMIT_MS } from "../../src/client/inlineEditing/adminEd
 import { DATA_VE_SAVE_STATUS_ATTR } from "../../src/client/inlineEditing/saveStatus";
 import { DATA_VE_EDITING_ATTR } from "../../src/client/inlineEditing/textEditing";
 import {
+  ONE_OPERATION_HELD_MS,
+  ROWS_SHOWN_WITHIN_MS,
   ROW_CLEAR_GRACE_MS,
   ROW_FOLLOWED_MS,
   TEMPLATES_KEPT_MS,
@@ -619,10 +621,73 @@ describe("row operations on the page", () => {
       expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(1);
 
       await answerOptions({ ...OPTIONS, rowIds: ["hero", "grid", "copy", "cta"] });
+      await press(ROW_ACTIONS.duplicate);
+      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(1);
+      expect(toolbar().getAttribute("aria-busy")).toBe("true");
+
+      await vi.advanceTimersByTimeAsync(ROWS_SHOWN_WITHIN_MS);
       expect(toolbar().hasAttribute("aria-busy")).toBe(false);
 
       await press(ROW_ACTIONS.duplicate);
       expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(2);
+    });
+
+    it("once for a double click when the form answers at once: the second click waits for the page to show the rows, and a moment at the least", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid);
+
+      await press(ROW_ACTIONS.duplicate);
+      await answerOperation({ newRowId: "copy", ok: true });
+      await answerOptions({ ...OPTIONS, rowIds: ["hero", "grid", "copy", "cta"] });
+      await vi.advanceTimersByTimeAsync(100);
+      await press(ROW_ACTIONS.duplicate);
+      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(1);
+
+      grid.after(
+        drawn(
+          element(
+            "section",
+            element("h2", textOfRow("Grid", "layout.2.title", "layout.copy.title"))
+          ),
+          300
+        )
+      );
+      await settle();
+      await answerOptions({ ...OPTIONS, rowIds: ["hero", "grid", "copy", "cta"] });
+      await press(ROW_ACTIONS.duplicate);
+      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(1);
+
+      await vi.advanceTimersByTimeAsync(ONE_OPERATION_HELD_MS);
+      await press(ROW_ACTIONS.duplicate);
+      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(2);
+    });
+
+    it("on for the rows inside a row the page just moved, though the page still shows them at the old place of their row", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(firstItem);
+      await press(ROW_ACTIONS.parent);
+      await press(ROW_ACTIONS.up);
+      await answerOperation();
+
+      await answerOptions(
+        { ...OPTIONS, rowIds: ["grid", "hero", "cta"] },
+        { ...OPTIONS_OF_ITEMS, rowIds: ["of-another-row"] }
+      );
+
+      expect(statusLabel()).toBe("Moved");
+    });
+
+    it("taking the word that the rows were changed elsewhere back once the page shows them as their owner holds them", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid, { ...OPTIONS, rowIds: ["hero", "grid"] });
+      expect(statusLabel()).toBe("Changed elsewhere, reload the page");
+
+      pointAt(hero);
+      await settle();
+      await answerOptions();
+
+      expect(statusLabel()).toBeUndefined();
+      expect(isToolbarShown()).toBe(true);
     });
 
     it("not at all for a row the page shows that the form no longer holds, saying that the rows were changed elsewhere", async () => {
@@ -1007,6 +1072,7 @@ describe("row operations on the page", () => {
 
       await answerOperation({ newRowId: "three", ok: true });
       await answerOptions(OPTIONS, { ...OPTIONS_OF_ITEMS, rowIds: ["one", "three", "two"] });
+      await vi.advanceTimersByTimeAsync(ROWS_SHOWN_WITHIN_MS);
       await press(ROW_ACTIONS.addBefore);
 
       expect(lastOperation()?.operation).toEqual({ beside: "one", side: "before", type: "add" });
@@ -1658,6 +1724,7 @@ describe("row operations on the page", () => {
         maxRows: 4,
         rowIds: ["one", "three", "two"],
       });
+      await vi.advanceTimersByTimeAsync(ROWS_SHOWN_WITHIN_MS);
       await press(ROW_ACTIONS.addAfter);
 
       expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(2);
