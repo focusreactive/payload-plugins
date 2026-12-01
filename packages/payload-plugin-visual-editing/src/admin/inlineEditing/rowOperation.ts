@@ -25,6 +25,7 @@ import {
   ROW_LIMIT_REACHED,
   ROWS_CHANGED,
   ROWS_NOT_EDITABLE,
+  ROWS_STILL_LOADING,
   shapeOfRowsPath,
 } from "../../shared/rowOperation.js";
 import { isPlainObject } from "../../shared/plainObject.js";
@@ -33,6 +34,7 @@ import { formPathOfKey } from "../openField/formPathOfKey.js";
 import { mayUpdateFieldAt } from "./fieldPermissions.js";
 import { RENDERED_STATE, stateOfANewRow, withoutWhatTheAdminRendered } from "./newRowState.js";
 import { rowsFieldConfigAt } from "./rowsFieldConfig.js";
+import { haveRowsSettled } from "./settlingRows.js";
 
 export type RowActions = {
   move(args: { path: string; moveFromIndex: number; moveToIndex: number }): void;
@@ -387,6 +389,9 @@ const add = async (
   if ("refused" in asked) return asked.refused;
   const built = await stateOfTemplate(templates, field, asked.held, operation);
   if ("refused" in built) return built.refused;
+  if (built.subFieldState && !(await haveRowsSettled(form.readFormState))) {
+    return refusedRows(ROWS_STILL_LOADING);
+  }
   const place = built.subFieldState ? placeOfANewRow(form, field, operation) : asked;
   if ("refused" in place) return place.refused;
   const { held, rowIndex } = place;
@@ -433,6 +438,7 @@ export async function operateOnRows(
   templates: RowTemplates | null = null
 ): Promise<VeRowOperationAnswer> {
   if (isOfAnotherLocale(field, form)) return refusedRows(ROWS_NOT_EDITABLE);
+  if (!(await haveRowsSettled(form.readFormState))) return refusedRows(ROWS_STILL_LOADING);
   if (operation.type === "restore") return restore(form, operation.token);
   if (operation.type === "setVisibility") return refusedRows(ROWS_NOT_EDITABLE);
   if (operation.type === "add") return add(form, field, operation, templates);

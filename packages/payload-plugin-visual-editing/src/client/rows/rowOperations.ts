@@ -47,6 +47,7 @@ export const DONE_LABELS: Record<OperationType, string> = {
 };
 
 export const ROW_REFUSAL_LABELS: Record<VeRowRefusal, string> = {
+  busy: "Still loading, try again",
   changed: "Changed elsewhere, reload the page",
   edge: "This row cannot move any further",
   failed: "Not done",

@@ -1,6 +1,6 @@
 import type { FormState, SanitizedDocumentPermissions } from "payload";
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RemovedRows } from "../../src/admin/inlineEditing/removedRows";
 import type { RowsForm, RowTemplates } from "../../src/admin/inlineEditing/rowOperation";
@@ -15,6 +15,11 @@ import {
   rowOptionsOf,
 } from "../../src/admin/inlineEditing/rowOperation";
 import { rowsFieldConfigAt } from "../../src/admin/inlineEditing/rowsFieldConfig";
+import {
+  ROWS_SETTLE_CHECK_MS,
+  ROWS_SETTLE_TIME_LIMIT_MS,
+} from "../../src/admin/inlineEditing/settlingRows";
+import { ROW_ANSWER_TIME_LIMIT_MS } from "../../src/client/inlineEditing/adminEditChannel";
 
 import { payloadFormOf } from "../support/payloadForm";
 
@@ -160,6 +165,16 @@ const story = () => ({
       },
     ],
     type: "root",
+  },
+});
+
+const answerOfTheServerFor = (rowIds: string[]): FormState => ({
+  layout: { rows: rowIds.map((id) => ({ id, isLoading: false })) },
+  "layout.1.title": {
+    addedByServer: true,
+    initialValue: "Default title",
+    valid: true,
+    value: "Default title",
   },
 });
 
@@ -1088,7 +1103,138 @@ describe("row operations in the open form", () => {
       expect(restored["layout.1.title"]).toMatchObject({ value: "Grid" });
       expect(restored["layout.1.title"]).not.toHaveProperty("lastRenderedPath");
       expect(restored["layout.1.title"]).not.toHaveProperty("customComponents");
-      expect(restored["layout.1.items"]?.rows?.[0]).toEqual({ id: "one" });
+      expect(restored["layout.1.items"]?.rows?.[0]).toMatchObject({ id: "one" });
+      expect(restored["layout.1.items"]?.rows?.[0]).not.toHaveProperty("customComponents");
+      expect(restored["layout.1.items"]?.rows?.[0]).not.toHaveProperty("lastRenderedPath");
+    });
+  });
+
+  describe("while a row the form just added is still loading", () => {
+    const ADD_A_HERO: VeRowOperation = {
+      beside: "hero",
+      blockType: "hero",
+      side: "after",
+      type: "add",
+    };
+
+    const addAHeroThatLoads = async () => {
+      payloadForm.settleByItself(false);
+      const { newRowId } = await operate(ADD_A_HERO);
+      return String(newRowId);
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("shows what Payload's own form does: the defaults of the new row land in the row that took its place", async () => {
+      const added = await addAHeroThatLoads();
+      const asked = payloadForm.rowIdsOf("layout");
+
+      payloadForm.actions.remove({ path: "layout", rowIndex: 1 });
+      payloadForm.mergeFromTheServer(answerOfTheServerFor(asked));
+
+      expect(asked).toEqual(["hero", added, "grid", "quote"]);
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+      expect(payloadForm.valueAt("layout.1.title")).toBe("Default title");
+    });
+
+    it("removes the new row only after the form has its defaults, so they never land in another row", async () => {
+      const added = await addAHeroThatLoads();
+      const asked = payloadForm.rowIdsOf("layout");
+
+      const undone = operate({ rowId: added, type: "remove" });
+      await vi.advanceTimersByTimeAsync(300);
+      expect(payloadForm.rowIdsOf("layout")).toEqual(asked);
+
+      payloadForm.mergeFromTheServer(answerOfTheServerFor(asked));
+      await vi.advanceTimersByTimeAsync(ROWS_SETTLE_CHECK_MS);
+
+      expect(await undone).toMatchObject({ ok: true });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+      expect(payloadForm.valueAt("layout.1.title")).toBe("Grid");
+      expect(payloadForm.valueAt("layout.1.items.0.label")).toBe("One");
+    });
+
+    it.each<[string, VeRowOperation]>([
+      ["a move", { by: 1, rowId: "hero", type: "move" }],
+      ["a removal of another row", { rowId: "quote", type: "remove" }],
+    ])("holds %s back until then as well", async (_name, operation) => {
+      const added = await addAHeroThatLoads();
+      const asked = payloadForm.rowIdsOf("layout");
+
+      const answered = operate(operation);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(payloadForm.rowIdsOf("layout")).toEqual(asked);
+
+      payloadForm.mergeFromTheServer(answerOfTheServerFor(asked));
+      await vi.advanceTimersByTimeAsync(ROWS_SETTLE_CHECK_MS);
+
+      expect(await answered).toMatchObject({ ok: true });
+      const rowIds = payloadForm.rowIdsOf("layout");
+      expect(rowIds).not.toEqual(asked);
+      expect(payloadForm.valueAt(`layout.${rowIds.indexOf(added)}.title`)).toBe("Default title");
+      expect(payloadForm.valueAt(`layout.${rowIds.indexOf("grid")}.title`)).toBe("Grid");
+    });
+
+    it("holds the undo of a removal back while the row it put back before is loading", async () => {
+      const { restoreToken } = await operate({ rowId: "grid", type: "remove" });
+      payloadForm.settleByItself(false);
+      await operate({ token: String(restoreToken), type: "restore" });
+      const restored = payloadForm.rowIdsOf("layout");
+
+      const moved = operate({ by: -1, rowId: "quote", type: "move" });
+      await vi.advanceTimersByTimeAsync(500);
+      expect(payloadForm.rowIdsOf("layout")).toEqual(restored);
+
+      payloadForm.mergeFromTheServer({
+        layout: { rows: restored.map((id) => ({ id, isLoading: false })) },
+      });
+      await vi.advanceTimersByTimeAsync(ROWS_SETTLE_CHECK_MS);
+
+      expect(await moved).toEqual({ ok: true });
+    });
+
+    it("waits for a row the editor added in the admin too", async () => {
+      payloadForm.settleByItself(false);
+      payloadForm.actions.add({ blockType: "hero", path: "layout", rowIndex: 1, schemaPath: "" });
+      const asked = payloadForm.rowIdsOf("layout");
+
+      const removed = operate({ rowId: "grid", type: "remove" });
+      await vi.advanceTimersByTimeAsync(200);
+      expect(payloadForm.rowIdsOf("layout")).toEqual(asked);
+
+      payloadForm.mergeFromTheServer(answerOfTheServerFor(asked));
+      await vi.advanceTimersByTimeAsync(ROWS_SETTLE_CHECK_MS);
+
+      expect(await removed).toMatchObject({ ok: true });
+      expect(payloadForm.valueAt("layout.1.title")).toBe("Default title");
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", asked[1], "quote"]);
+    });
+
+    it("refuses as still loading, and changes nothing, when the form never gets its answer", async () => {
+      const added = await addAHeroThatLoads();
+      const asked = payloadForm.rowIdsOf("layout");
+
+      const undone = operate({ rowId: added, type: "remove" });
+      await vi.advanceTimersByTimeAsync(ROWS_SETTLE_TIME_LIMIT_MS + ROWS_SETTLE_CHECK_MS);
+
+      expect(await undone).toEqual({ ok: false, refusal: "busy" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(asked);
+    });
+
+    it("gives up before the page stops waiting for the answer", () => {
+      expect(ROWS_SETTLE_TIME_LIMIT_MS).toBeLessThan(ROW_ANSWER_TIME_LIMIT_MS);
+    });
+
+    it("still tells the options of the rows at once", async () => {
+      await addAHeroThatLoads();
+
+      expect(rowOptionsOf(form, LAYOUT, "grid")?.rowIds).toHaveLength(4);
     });
   });
 
