@@ -272,7 +272,7 @@ export function createRowOperations({
       const inverses = inverse ? inversesOf(field, operation, inverse) : null;
       const savedAsADraftOf = executorOf(field)?.savesADraft ? savedDocumentOf(field) : null;
       notify({
-        ...(savedAsADraftOf && { document: savedAsADraftOf }),
+        ...(savedAsADraftOf && !answer.cannotBeUndone && { document: savedAsADraftOf }),
         label: answer.cannotBeUndone
           ? REMOVED_FOR_GOOD_LABEL
           : doneLabelOf(operation, isOfAHiddenRow),

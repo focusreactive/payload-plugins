@@ -489,6 +489,7 @@ describe("row operations of the page", () => {
 
       expect(lastNotice().label).toBe("Removed, too large to undo");
       expect(lastNotice()).not.toHaveProperty("action");
+      expect(lastNotice()).not.toHaveProperty("document");
     });
   });
 

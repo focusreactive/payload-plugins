@@ -5,6 +5,7 @@ import type {
   VeRowOptions,
   VeRowSide,
 } from "../../shared/protocol.js";
+import type { VeDocument } from "../../shared/protocol.js";
 import type { PickerItem, PickerSource } from "./blockPicker.js";
 import type { FieldTracker } from "../overlay/fieldTracker.js";
 import type { Measure, Point } from "../overlay/targetGeometry.js";
@@ -14,7 +15,7 @@ import type { PageRow, PageRows } from "./rowTargets.js";
 
 import { rowAddressOf, ROWS_STILL_LOADING, rowsFieldAddressOf } from "../../shared/rowOperation.js";
 import { FIELD_PATH_SEPARATOR } from "../../shared/fieldKey.js";
-import { documentAddressOf } from "../../shared/veDocument.js";
+import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 import { DATA_VE_EDITING_ATTR } from "../inlineEditing/textEditing.js";
 import { hasArea, isOfTheOverlay, liveMeasure, pointOf } from "../overlay/targetGeometry.js";
 import { createBlockPicker } from "./blockPicker.js";
@@ -32,6 +33,7 @@ export type RowEditingDeps = {
   operations: RowOperations;
   showStatusAt(element: Element, keptClear: () => readonly DOMRect[]): void;
   placeStatus(): void;
+  ownerOf?(document: VeDocument): string | null;
 };
 
 export interface RowEditing {
@@ -110,7 +112,7 @@ const presetsOf = (
 export function createRowEditing(
   main: HTMLElement,
   tracker: FieldTracker,
-  { operations, placeStatus, showStatusAt }: RowEditingDeps,
+  { operations, ownerOf = () => null, placeStatus, showStatusAt }: RowEditingDeps,
   measure: Measure = liveMeasure
 ): RowEditing {
   const targets = createRowTargets(main, tracker);
@@ -211,6 +213,7 @@ export function createRowEditing(
       hasParent,
       isBesideItsRows: liesBesideItsRows(row),
       isHidden: isHiddenIn(optionsOf(row), row.rowId),
+      owner: ownerOf(veDocumentOf(row)),
     });
     if (rowToFocus !== addressOf(row)) return;
     rowToFocus = null;
