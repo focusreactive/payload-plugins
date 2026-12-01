@@ -1479,6 +1479,54 @@ describe("editing text on the page", () => {
       expect(sentToEndpoint().at(-1)).toMatchObject({ value: "Hello!" });
     });
 
+    it("goes on with what the editor had typed, not with the older text the page rendered again", async () => {
+      click(heading);
+      type(heading, "Hello world");
+
+      heading.remove();
+      const rendered = render(stega("Hello"), "h1");
+      await flushMutations();
+
+      expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+      expect(rendered.textContent).toBe("Hello world");
+
+      press(rendered, "Enter");
+      await flushMutations();
+      await pause();
+
+      expect(sentToEndpoint().at(-1)).toMatchObject({ value: "Hello world" });
+    });
+
+    it("does not go on with the edit once the editor began to edit another text", async () => {
+      const lead = render(stega("Lead", "lead"));
+      await flushMutations();
+      click(heading);
+
+      heading.remove();
+      await flushMutations();
+      click(lead);
+      const rendered = render(stega("Hello"), "h1");
+      await flushMutations();
+
+      expect(lead.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+      expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(false);
+    });
+
+    it("does not go on with the edit once the focus is in another control of the page", async () => {
+      const search = document.createElement("input");
+      main.append(search);
+      click(heading);
+
+      heading.remove();
+      await flushMutations();
+      search.focus();
+      const rendered = render(stega("Hello"), "h1");
+      await flushMutations();
+
+      expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(false);
+      expect(document.activeElement).toBe(search);
+    });
+
     it("begins the edit of a text clicked the moment the page rendered it, before the overlay knew its element", async () => {
       heading.remove();
       const rendered = render(stega("Hello"), "h1");
@@ -1494,6 +1542,20 @@ describe("editing text on the page", () => {
       const plain = render("No field here");
 
       click(plain);
+      await vi.advanceTimersByTimeAsync(TARGET_REGISTERED_WITHIN_MS);
+
+      expect(document.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).toBeNull();
+    });
+
+    it("begins nothing later for a click on a link or a button beside a field, though a field is registered under the pointer by then", async () => {
+      const button = document.createElement("button");
+      button.textContent = "Menu";
+      main.append(button);
+      await flushMutations();
+
+      click(button);
+      const covering = render(stega("Lead", "lead"));
+      covering.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
       await vi.advanceTimersByTimeAsync(TARGET_REGISTERED_WITHIN_MS);
 
       expect(document.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).toBeNull();

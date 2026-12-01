@@ -79,7 +79,7 @@ type OfTheLatestRender = {
   editableSchema: EditableSchema;
   permissions: SanitizedDocumentPermissions | undefined;
   getFields(): FormState;
-  rows: Pick<RowsForm, "actions" | "entity" | "referencedBlocks">;
+  rows: Pick<RowsForm, "actions" | "entity" | "hasSeveralLocales" | "referencedBlocks">;
   write(update: FormUpdate): void;
   previewWindow: PreviewWindow;
   hear: HearPreviewPage;
@@ -157,6 +157,7 @@ export function useOpenDocumentForm(
           remove: removeFieldRow,
         },
         entity: entity && { fields: entity.fields, slug: entity.slug },
+        hasSeveralLocales: config.localization ? config.localization.localeCodes.length > 1 : false,
         referencedBlocks: config.blocksMap,
       },
       write: ({ initialValue, path, value }) => {

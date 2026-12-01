@@ -33,6 +33,8 @@ export const UNDO_LABEL = "Undo";
 
 export const UNDONE_LABEL = "Undone";
 
+export const RESTORED_IN_ONE_LOCALE_LABEL = "Restored in this language only, check the others";
+
 export const DONE_LABELS: Record<OperationType, string> = {
   add: "Added",
   duplicate: "Duplicated",
@@ -146,15 +148,17 @@ export function createRowOperations({
 
   const undo = async (field: VeRowsField, inverses: readonly VeRowOperation[]) => {
     movesOfOneRow = null;
+    let isRestoredInOneLocaleOnly = false;
     for (const inverse of inverses) {
       const answer = await operate(field, inverse);
       if (!answer.ok) {
         tellRefusal(answer.refusal);
         return;
       }
+      isRestoredInOneLocaleOnly ||= answer.inOneLocaleOnly === true;
       tellDone(field, inverse, answer);
     }
-    notify({ label: UNDONE_LABEL });
+    notify({ label: isRestoredInOneLocaleOnly ? RESTORED_IN_ONE_LOCALE_LABEL : UNDONE_LABEL });
   };
 
   return {
