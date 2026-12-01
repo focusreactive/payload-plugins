@@ -1,4 +1,6 @@
 import type { VeRowOperation, VeRowOptions } from "../../shared/protocol.js";
+
+import { DATA_VE_ROW_ACTIVE_ATTR } from "../../shared/protocol.js";
 import type { FieldTracker } from "../overlay/fieldTracker.js";
 import type { Measure, Point } from "../overlay/targetGeometry.js";
 import type { RowAvailability } from "./rowAvailability.js";
@@ -8,10 +10,11 @@ import type { PageRow } from "./rowTargets.js";
 import { FIELD_PATH_SEPARATOR } from "../../shared/fieldKey.js";
 import { rowAddressOf, ROWS_CHANGED, rowsFieldAddressOf } from "../../shared/rowOperation.js";
 import { DATA_VE_EDITING_ATTR } from "../inlineEditing/textEditing.js";
-import { isOfTheOverlay, liveMeasure, pointOf } from "../overlay/targetGeometry.js";
+import { grownBy, isOfTheOverlay, liveMeasure, pointOf } from "../overlay/targetGeometry.js";
 import { availabilityOf, canAct, optionsAfter } from "./rowAvailability.js";
 import { createRowTargets } from "./rowTargets.js";
 import { createRowToolbar } from "./rowToolbar.js";
+import { distanceTo, isOnTheWayTo } from "./toolbarAim.js";
 
 export type RowEditingDeps = {
   operations: RowOperations;
@@ -34,7 +37,19 @@ type Followed = {
   before: Element | null;
 };
 
-export const TOOLBAR_WAY_MARGIN_PX = 24;
+export const TOOLBAR_AIM_STALL_MS = 300;
+
+export const TOOLBAR_AIM_SLACK_PX = 12;
+
+const TOOLBAR_AIM_JITTER_PX = 8;
+
+const ON_THE_ROW = "on the row";
+
+const ON_ITS_WAY = "on its way to the toolbar";
+
+const ELSEWHERE = "elsewhere";
+
+type WhereThePointerIs = typeof ON_THE_ROW | typeof ON_ITS_WAY | typeof ELSEWHERE;
 
 export const ONE_OPERATION_HELD_MS = 400;
 
@@ -84,6 +99,10 @@ export function createRowEditing(
   let ownOperationEndedAt = 0;
   let hasThePointerComeToTheToolbar = false;
   let addressOfTheToolbar: string | null = null;
+  let whereThePointerIs: WhereThePointerIs = ELSEWHERE;
+  let leftTheRowAt: Point | null = null;
+  let nearestToTheToolbar = Number.POSITIVE_INFINITY;
+  let activeRoot: HTMLElement | null = null;
 
   const activeRow = (): PageRow | null => chain[Math.min(level, chain.length - 1)] ?? null;
 
@@ -98,8 +117,16 @@ export function createRowEditing(
 
   let isToolbarShown = false;
 
+  const markActive = (root: HTMLElement | null) => {
+    if (root === activeRoot) return;
+    activeRoot?.removeAttribute(DATA_VE_ROW_ACTIVE_ATTR);
+    activeRoot = root;
+    root?.setAttribute(DATA_VE_ROW_ACTIVE_ATTR, "");
+  };
+
   const hideToolbar = () => {
     isToolbarShown = false;
+    markActive(null);
     toolbar.hide();
   };
 
@@ -127,6 +154,7 @@ export function createRowEditing(
     isToolbarShown = true;
     if (addressOf(row) !== addressOfTheToolbar) hasThePointerComeToTheToolbar = false;
     addressOfTheToolbar = addressOf(row);
+    markActive(row.root);
     toolbar.show(row.root, { ...actions, hasParent });
   };
 
@@ -286,13 +314,35 @@ export function createRowEditing(
     if (!isSameChain && waitingOperations === 0) void askForOptions();
   };
 
-  const switchAfterGrace = (rows: readonly PageRow[]) => {
+  const headsForTheToolbar = (at: Point | null): boolean => {
+    const placed = toolbar.rect();
+    if (!at || !leftTheRowAt || !placed || whereThePointerIs === ELSEWHERE) return false;
+    const distance = distanceTo(placed, at);
+    const isOnItsWay =
+      isOnTheWayTo(grownBy(TOOLBAR_AIM_SLACK_PX, placed), leftTheRowAt, at) &&
+      distance <= nearestToTheToolbar + TOOLBAR_AIM_JITTER_PX;
+    nearestToTheToolbar = Math.min(nearestToTheToolbar, distance);
+    return isOnItsWay;
+  };
+
+  const waitOnTheWayToTheToolbar = (leaveTheRow: () => void) => {
+    whereThePointerIs = ON_ITS_WAY;
     stopClearing();
     clearing = setTimeout(() => {
       clearing = null;
       followed = null;
-      activate(rows);
-    }, ROW_CLEAR_GRACE_MS);
+      whereThePointerIs = ELSEWHERE;
+      leaveTheRow();
+    }, TOOLBAR_AIM_STALL_MS);
+  };
+
+  const pointAtTheRow = (rows: readonly PageRow[], at: Point | null, rowsUp = 0) => {
+    whereThePointerIs = ON_THE_ROW;
+    leftTheRowAt = at ?? leftTheRowAt;
+    nearestToTheToolbar = Number.POSITIVE_INFINITY;
+    toolbar.followTheBadge(true);
+    activate(rows, rowsUp);
+    toolbar.placeAgain();
   };
 
   const point = (element: Element, at: Point | null = null) => {
@@ -302,37 +352,46 @@ export function createRowEditing(
     }
     const rows = offeredRowsAt(element);
     const [innermost] = rows;
+    const [pointed] = chain;
+    const isSameRow =
+      innermost !== undefined &&
+      pointed !== undefined &&
+      addressOf(pointed) === addressOf(innermost);
+    if (isSameRow) {
+      pointAtTheRow(rows, at, level);
+      return;
+    }
+    toolbar.followTheBadge(false);
+    if (headsForTheToolbar(at)) {
+      waitOnTheWayToTheToolbar(innermost ? () => pointAtTheRow(rows, at) : clear);
+      return;
+    }
     if (!innermost) {
+      whereThePointerIs = ELSEWHERE;
       clearAfterGrace();
       return;
     }
-    const [pointed] = chain;
-    const isSameRow = pointed !== undefined && addressOf(pointed) === addressOf(innermost);
-    if (isSameRow) {
-      activate(rows, level);
-      return;
-    }
-    if (at && toolbar.isNear(at, TOOLBAR_WAY_MARGIN_PX)) {
-      switchAfterGrace(rows);
-      return;
-    }
     followed = null;
-    activate(rows);
+    pointAtTheRow(rows, at);
   };
 
   const followThePointer = (event: Event) => {
     const { target } = event;
     isPointerOnTheToolbar = toolbar.holds(target);
-    if (isPointerOnTheToolbar) hasThePointerComeToTheToolbar = true;
     if (event instanceof MouseEvent) lastPointed = pointOf(event);
     if (isPointerOnTheToolbar) {
+      if (whereThePointerIs !== ELSEWHERE) hasThePointerComeToTheToolbar = true;
       stopClearing();
       return;
     }
     if (!(target instanceof Element)) return;
-    toolbar.placeAgain();
-    if (main.contains(target)) point(target, event instanceof MouseEvent ? pointOf(event) : null);
-    else if (!isOfTheOverlay(target)) clearAfterGrace();
+    if (main.contains(target)) {
+      point(target, event instanceof MouseEvent ? pointOf(event) : null);
+      return;
+    }
+    whereThePointerIs = ELSEWHERE;
+    toolbar.followTheBadge(false);
+    if (!isOfTheOverlay(target)) clearAfterGrace();
   };
 
   const followTheFocus = (event: FocusEvent) => {

@@ -16,6 +16,7 @@ export const DATA_VE_ROW_DOC_ID_ATTR = "data-ve-row-doc-id";
 export const DATA_VE_ROW_COLLECTION_ATTR = "data-ve-row-collection";
 export const DATA_VE_ROW_KIND_ATTR = "data-ve-row-kind";
 export const DATA_VE_ROW_LOCALE_ATTR = "data-ve-row-locale";
+export const DATA_VE_ROW_ACTIVE_ATTR = "data-ve-row-active";
 
 export const VE_ROW_ATTRS: readonly string[] = [
   DATA_VE_ROW_ATTR,

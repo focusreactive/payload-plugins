@@ -10,6 +10,7 @@ import { DATA_VE_EDITING_ATTR } from "../../src/client/inlineEditing/textEditing
 import {
   ONE_OPERATION_HELD_MS,
   ROW_CLEAR_GRACE_MS,
+  TOOLBAR_AIM_STALL_MS,
   ROWS_SHOWN_WITHIN_MS,
 } from "../../src/client/rows/rowEditing";
 import {
@@ -494,38 +495,79 @@ describe("row operations on the page", () => {
     });
   });
 
-  it("stay on their row while the pointer crosses another row on its way to the toolbar", async () => {
-    start();
-    await pointAtRowOfAnOpenForm(grid);
-    const [, left, top] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/u.exec(
-      toolbar().style.transform
-    ) as unknown as [string, string, string];
-    const besideTheToolbar = { x: Number(left) + 10, y: Number(top) - 10 };
+  describe("while the pointer is on its way from the row to the toolbar", () => {
+    const placeOfTheToolbar = () => {
+      const [, left, top] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/u.exec(
+        toolbar().style.transform
+      ) as unknown as [string, string, string];
+      return { left: Number(left), top: Number(top) };
+    };
 
-    pointAt(hero, besideTheToolbar);
-    await vi.advanceTimersByTimeAsync(ROW_CLEAR_GRACE_MS - 1);
-    pointAt(layer() as Element);
-    await vi.advanceTimersByTimeAsync(ROW_CLEAR_GRACE_MS * 2);
-    await press(ROW_ACTIONS.up);
+    const FROM = { x: 300, y: 210 };
 
-    expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1)).toMatchObject({
-      operation: { rowId: "grid" },
+    const onTheWay = (share: number) => {
+      const { left, top } = placeOfTheToolbar();
+      return { x: FROM.x + (left - FROM.x) * share, y: FROM.y + (top - FROM.y) * share };
+    };
+
+    const enterTheRowAt = async (at: { x: number; y: number }) => {
+      await pointAtRowOfAnOpenForm(grid);
+      pointAt(grid, at);
+      await settle();
+    };
+
+    it("stay on their row though the pointer crosses another row, and mark that row for the styles of the site", async () => {
+      start();
+      await enterTheRowAt(FROM);
+
+      pointAt(hero, onTheWay(0.5));
+      await vi.advanceTimersByTimeAsync(TOOLBAR_AIM_STALL_MS - 1);
+      pointAt(hero, onTheWay(0.8));
+      await vi.advanceTimersByTimeAsync(TOOLBAR_AIM_STALL_MS - 1);
+      pointAt(layer() as Element);
+      await vi.advanceTimersByTimeAsync(TOOLBAR_AIM_STALL_MS * 2);
+
+      expect(grid.hasAttribute("data-ve-row-active")).toBe(true);
+      expect(hero.hasAttribute("data-ve-row-active")).toBe(false);
+      await press(ROW_ACTIONS.up);
+      expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1)).toMatchObject({
+        operation: { rowId: "grid" },
+      });
     });
-  });
 
-  it("move to the other row when the pointer stays on it near the toolbar", async () => {
-    start();
-    await pointAtRowOfAnOpenForm(grid);
-    const [, left, top] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/u.exec(
-      toolbar().style.transform
-    ) as unknown as [string, string, string];
+    it("move to the other row when the pointer stops on it for a while", async () => {
+      start();
+      await enterTheRowAt(FROM);
 
-    pointAt(hero, { x: Number(left) + 10, y: Number(top) - 10 });
-    await vi.advanceTimersByTimeAsync(ROW_CLEAR_GRACE_MS);
-    await press(ROW_ACTIONS.down);
+      pointAt(hero, onTheWay(0.5));
+      await vi.advanceTimersByTimeAsync(TOOLBAR_AIM_STALL_MS);
+      await answerOptions();
 
-    expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1)).toMatchObject({
-      operation: { rowId: "hero" },
+      expect(hero.hasAttribute("data-ve-row-active")).toBe(true);
+      expect(grid.hasAttribute("data-ve-row-active")).toBe(false);
+    });
+
+    it("move to the other row at once when the pointer goes another way than to the toolbar", async () => {
+      start();
+      await enterTheRowAt(FROM);
+
+      pointAt(hero, { x: 780, y: 20 });
+      await settle();
+
+      expect(hero.hasAttribute("data-ve-row-active")).toBe(true);
+    });
+
+    it("move to the other row when the pointer turns back from the toolbar", async () => {
+      start();
+      await enterTheRowAt(FROM);
+
+      pointAt(hero, onTheWay(0.7));
+      await settle();
+      expect(grid.hasAttribute("data-ve-row-active")).toBe(true);
+
+      pointAt(hero, onTheWay(0.2));
+      await settle();
+      expect(hero.hasAttribute("data-ve-row-active")).toBe(true);
     });
   });
 
