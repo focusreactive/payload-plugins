@@ -394,6 +394,15 @@ describe("where a button on the edge of the frame of a row goes", () => {
     expect(placed({ edge: "middle" })).toEqual({ left: 329, top: 239 });
   });
 
+  it("is half outside a wide row on its side edges, and wholly outside a narrow one, so it covers no letter of a short label", () => {
+    const narrow = new DOMRect(400, 100, 80, 24);
+
+    expect(placed({ edge: "left" })?.left).toBe(29);
+    expect(placed({ edge: "right" })?.left).toBe(629);
+    expect(placed({ edge: "left", target: narrow })?.left).toBe(378);
+    expect(placed({ edge: "right", target: narrow })?.left).toBe(480);
+  });
+
   it("is the middle of the part of the row the window shows", () => {
     const wide = new DOMRect(-200, 100, 2000, 300);
     const tall = new DOMRect(40, -100, 600, 2000);
@@ -1014,6 +1023,51 @@ describe("the toolbar of a row", () => {
       toolbar.show(section, EVERY_ACTION);
       expect(button(ROW_ACTIONS.up).hidden).toBe(false);
       expect(button(ROW_ACTIONS.remove).hidden).toBe(false);
+    });
+
+    it("where it is when the badge it kept clear of goes away, so the pointer on its way to a button finds that button", async () => {
+      const { badgeLayer, labelElement } = badgeOver(new DOMRect(100, 72, 60, 24));
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(labelElement, new DOMRect(100, 72, 60, 24));
+      toolbar.show(section, EVERY_ACTION);
+      expect(transformOf()).toBe("translate(164px, 71px)");
+
+      badgeLayer.style.visibility = "hidden";
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+      expect(transformOf()).toBe("translate(164px, 71px)");
+
+      toolbar.show(section, EVERY_ACTION);
+      expect(transformOf()).toBe("translate(164px, 71px)");
+    });
+
+    it("at its corner again for another row, and after the window was scrolled", async () => {
+      const { badgeLayer, labelElement } = badgeOver(new DOMRect(100, 72, 60, 24));
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(labelElement, new DOMRect(100, 72, 60, 24));
+      toolbar.show(section, EVERY_ACTION);
+      badgeLayer.style.visibility = "hidden";
+
+      window.dispatchEvent(new Event("scroll"));
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+
+      expect(transformOf()).toBe("translate(39px, 71px)");
+    });
+
+    it("beside the toggle of visual editing instead of over it", () => {
+      const toggle = document.createElement("div");
+      toggle.setAttribute("data-ve-toggle", "");
+      document.body.append(toggle);
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(toggle, new DOMRect(40, 70, 80, 28));
+
+      toolbar.show(section, EVERY_ACTION);
+
+      expect(transformOf()).not.toBe("translate(39px, 71px)");
+      toggle.remove();
     });
 
     it("so that a point just beside it counts as near, and one far from it does not", () => {

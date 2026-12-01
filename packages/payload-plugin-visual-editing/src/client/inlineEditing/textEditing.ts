@@ -785,6 +785,9 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
         onShownAgain: () => {
           if (editing) placeCaretInTheText(editing);
         },
+        onRenderedAsAnotherField: () => {
+          if (editing?.match === match) commit();
+        },
         shownText: () => editing?.text ?? "",
       });
       if (!begun) return false;
