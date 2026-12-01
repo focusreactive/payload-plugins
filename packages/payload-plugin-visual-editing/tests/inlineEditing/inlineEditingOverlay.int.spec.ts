@@ -7,6 +7,7 @@ import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
 import { createOverlay } from "../../src/client/createOverlay";
 import { EDIT_SAVE_PAUSE_MS } from "../../src/client/inlineEditing/editTransport";
 import {
+  EDIT_RESUMED_WITHIN_MS,
   ADMIN_ANSWER_GRACE_MS,
   SAVES_ON_DISPOSE_TIME_LIMIT_MS,
 } from "../../src/client/inlineEditing/inlineEditing";
@@ -1458,6 +1459,43 @@ describe("editing text on the page", () => {
       await flushMutations();
       click(lead);
       expect(lead.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+    });
+
+    it("goes on with the edit in the element the page rendered in place of the edited one, as after a move of its row", async () => {
+      click(heading);
+
+      heading.remove();
+      const rendered = render(stega("Hello"), "h1");
+      await flushMutations();
+
+      expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+      expect(rendered.getAttribute("contenteditable")).not.toBeNull();
+
+      type(rendered, "Hello!");
+      press(rendered, "Enter");
+      await flushMutations();
+
+      expect(sentToEndpoint().at(-1)).toMatchObject({ value: "Hello!" });
+    });
+
+    it("goes on once only, and not with an element that comes too late or shows another field", async () => {
+      click(heading);
+      heading.remove();
+      const lead = render(stega("Lead", "lead"));
+      await flushMutations();
+      expect(lead.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(false);
+
+      const first = render(stega("Hello"), "h1");
+      await flushMutations();
+      expect(first.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+
+      first.remove();
+      await flushMutations();
+      vi.setSystemTime(Date.now() + EDIT_RESUMED_WITHIN_MS + 1);
+      const late = render(stega("Hello"), "h1");
+      await flushMutations();
+
+      expect(late.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(false);
     });
 
     it("says when the save failed", async () => {

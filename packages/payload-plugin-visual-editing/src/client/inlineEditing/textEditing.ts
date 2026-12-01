@@ -16,11 +16,13 @@ export type TextEditingDeps = {
   beginEdit(field: VeEditedField, startedFrom: string): FieldEdit<string>;
 };
 
+export type InterruptedTextEdit = { match: FieldMatch; caret: number };
+
 export interface TextEditing {
   begin(match: FieldMatch, field: VeEditedField, point: Point, caret?: number): boolean;
   isEditing(holder: Element): boolean;
   commit(): void;
-  endIfRemoved(): void;
+  endIfRemoved(): InterruptedTextEdit | null;
   dispose(): void;
 }
 
@@ -833,7 +835,10 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
       commit();
     },
     endIfRemoved() {
-      if (editing && !editing.editedElement.isConnected) commit();
+      if (!editing || editing.editedElement.isConnected) return null;
+      const { caret, match } = editing;
+      commit();
+      return { caret, match };
     },
     isEditing: (holder) => editing?.match.holder === holder,
   };
