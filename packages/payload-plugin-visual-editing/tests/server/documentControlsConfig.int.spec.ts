@@ -174,7 +174,7 @@ describe("document controls", () => {
 
 describe("inline editing", () => {
   const RECEIVER = {
-    clientProps: { excludeFieldNames: ["tenant"] },
+    clientProps: { excludeFieldNames: ["tenant"], rowOperations: true },
     path: "@focus-reactive/payload-plugin-visual-editing/admin#InlineEditReceiver",
   };
   const MEDIA_PICK_RECEIVER = {
@@ -189,8 +189,11 @@ describe("inline editing", () => {
   const FIELD_EDIT_PATH = "/visual-editing/field-edit";
   const MEDIA_OPTIONS_PATH = "/visual-editing/media-options";
 
-  const buildWith = (options: { inlineEditing?: boolean; instantPreview?: boolean }) =>
-    visualEditingPlugin({ excludeFieldNames: ["tenant"], ...options })(baseConfig) as Config;
+  const buildWith = (options: {
+    inlineEditing?: boolean;
+    instantPreview?: boolean;
+    rowOperations?: boolean;
+  }) => visualEditingPlugin({ excludeFieldNames: ["tenant"], ...options })(baseConfig) as Config;
 
   const hasFieldEditEndpoint = (config: Config) =>
     (config.endpoints ?? []).some(({ path }) => path === FIELD_EDIT_PATH);
@@ -214,6 +217,15 @@ describe("inline editing", () => {
     ]);
     expect(collectionControls(config, "category")).toEqual([OPEN_FORM_ANNOUNCER]);
     expect(hasFieldEditEndpoint(config)).toBe(true);
+  });
+
+  it("tells the receiver of edits to leave the rows alone when the project turns row operations off", () => {
+    const config = buildWith({ inlineEditing: true, instantPreview: true, rowOperations: false });
+
+    expect(collectionControls(config, "page")).toContainEqual({
+      ...RECEIVER,
+      clientProps: { ...RECEIVER.clientProps, rowOperations: false },
+    });
   });
 
   it("adds the endpoint that lists the media an upload field can take", () => {

@@ -74,6 +74,7 @@ export type VisualEditingPluginConfig = {
   enrichment?: Enrichment;
   instantPreview?: boolean;
   inlineEditing?: boolean;
+  rowOperations?: boolean;
   renderHtml?: RenderHtml;
   readWholeDocument?: boolean;
   imageDescriptionField?: string;
@@ -100,6 +101,7 @@ export const visualEditingPlugin =
       inlineEditing,
       instantPreview,
       rootLivePreview: config.admin?.livePreview,
+      rowOperations: inlineEditing && (pluginConfig.rowOperations ?? true),
     };
 
     const schemaCache = createSchemaCache({ excludeFieldNames });

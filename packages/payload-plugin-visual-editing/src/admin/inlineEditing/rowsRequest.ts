@@ -1,0 +1,38 @@
+import type { VeRowOperationAnswer } from "../../shared/protocol.js";
+import type { RowsRequest } from "./pageMessages.js";
+import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
+
+import { VE_ROW_OPERATION_ANSWER_TYPE, VE_ROW_OPTIONS_ANSWER_TYPE } from "../../shared/protocol.js";
+import { NO_ROW_ANSWER, refusedRows, ROWS_NOT_EDITABLE } from "../../shared/rowOperation.js";
+import { operateOnRows, rowOptionsOf } from "./rowOperation.js";
+
+const answerOfOperation = async (
+  request: Extract<RowsRequest, { operation: unknown }>,
+  form: OpenDocumentForm
+): Promise<VeRowOperationAnswer> => {
+  const rows = request.isOfTheForm ? form.rows() : null;
+  if (!rows || !request.operation) return refusedRows(ROWS_NOT_EDITABLE);
+  try {
+    return await operateOnRows(rows, request.field, request.operation);
+  } catch {
+    return NO_ROW_ANSWER;
+  }
+};
+
+export async function answerRowsRequest(
+  request: RowsRequest,
+  form: OpenDocumentForm
+): Promise<void> {
+  const { requestId } = request;
+  if ("operation" in request) {
+    const answer = await answerOfOperation(request, form);
+    form.tell({ ...answer, requestId, type: VE_ROW_OPERATION_ANSWER_TYPE });
+    return;
+  }
+  const rows = request.isOfTheForm ? form.rows() : null;
+  form.tell({
+    options: rows && rowOptionsOf(rows, request.field, request.rowId),
+    requestId,
+    type: VE_ROW_OPTIONS_ANSWER_TYPE,
+  });
+}
