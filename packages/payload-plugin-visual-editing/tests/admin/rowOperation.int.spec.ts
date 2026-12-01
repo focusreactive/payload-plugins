@@ -3,7 +3,7 @@ import type { FormState, SanitizedDocumentPermissions } from "payload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RemovedRows } from "../../src/admin/inlineEditing/removedRows";
-import type { RowsForm } from "../../src/admin/inlineEditing/rowOperation";
+import type { RowsForm, RowTemplates } from "../../src/admin/inlineEditing/rowOperation";
 import type { SchemaField } from "../../src/shared/editableSchema/schemaOfFields";
 import type { VeRowOperation } from "../../src/shared/protocol";
 import type { PayloadForm } from "../support/payloadForm";
@@ -586,6 +586,187 @@ describe("row operations in the open form", () => {
 
     it("is taken back by the removal of the new row", async () => {
       const { newRowId } = await addBlock("hero", "hero");
+
+      await operate({ rowId: newRowId as string, type: "remove" });
+
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+    });
+  });
+
+  describe("an addition from a template", () => {
+    const GRID_TEMPLATE = {
+      blockType: "grid",
+      data: { items: [{ label: "First" }, { label: "Second" }], title: "From a template" },
+      id: "t-grid",
+    };
+
+    const builtByPayload = (): FormState => ({
+      blockType: text("grid"),
+      id: text("id-from-the-server"),
+      items: {
+        lastRenderedPath: "items",
+        rows: [
+          { customComponents: { RowLabel: "rendered" }, id: "kept-in-the-template" },
+          { id: "another-kept-id", lastRenderedPath: "items.1" },
+        ],
+        value: 2,
+      },
+      "items.0.id": text("kept-in-the-template"),
+      "items.0.label": { ...text("First"), customComponents: { Field: "rendered" } },
+      "items.1.id": text("another-kept-id"),
+      "items.1.label": text("Second"),
+      title: { ...text("From a template"), lastRenderedPath: "title" },
+    });
+
+    const templatesWith = (overrides: Partial<RowTemplates> = {}): RowTemplates => ({
+      dataOf: vi.fn(async () => GRID_TEMPLATE),
+      stateOf: vi.fn(async () => builtByPayload()),
+      ...overrides,
+    });
+
+    const addFromTemplate = (templates: RowTemplates | null, blockType = "grid") =>
+      operateOnRows(
+        form,
+        LAYOUT,
+        { beside: "hero", blockType, side: "after", templateId: "t-grid", type: "add" },
+        templates
+      );
+
+    it("asks for the data of that one template and has Payload build the state of its block", async () => {
+      const templates = templatesWith();
+
+      await addFromTemplate(templates);
+
+      expect(templates.dataOf).toHaveBeenCalledWith(LAYOUT, "t-grid");
+      expect(templates.stateOf).toHaveBeenCalledWith("pages.layout.grid", GRID_TEMPLATE.data);
+    });
+
+    it("adds a row of the block of the template with what the template holds, rows inside it included", async () => {
+      const answer = await addFromTemplate(templatesWith());
+
+      const added = payloadForm.read().layout?.rows?.[1];
+      expect(answer).toEqual({ newRowId: added?.id, ok: true });
+      expect(added).toMatchObject({ blockType: "grid" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", added?.id, "grid", "quote"]);
+      expect(payloadForm.valueAt("layout.1.title")).toBe("From a template");
+      expect(payloadForm.valueAt("layout.1.blockType")).toBe("grid");
+      expect(payloadForm.valueAt("layout.1.items.0.label")).toBe("First");
+      expect(payloadForm.valueAt("layout.1.items.1.label")).toBe("Second");
+      expect(payloadForm.valueAt("layout.2.title")).toBe("Grid");
+    });
+
+    it("gives the row and every row inside it an id of its own, never one the template or the server gave", async () => {
+      await addFromTemplate(templatesWith());
+      await addFromTemplate(templatesWith());
+
+      const state = payloadForm.read();
+      const [first, second] = [1, 2].map((rowIndex) => [
+        state.layout?.rows?.[rowIndex]?.id,
+        ...payloadForm.rowIdsOf(`layout.${rowIndex}.items`),
+      ]) as [string[], string[]];
+      const ids = [...first, ...second];
+      expect(new Set(ids).size).toBe(6);
+      expect(ids).not.toContain("kept-in-the-template");
+      expect(ids).not.toContain("id-from-the-server");
+      expect(payloadForm.valueAt("layout.1.items.0.id")).toBe(first[1]);
+      expect(payloadForm.valueAt("layout.1.id")).toBe(first[0]);
+      expect(first[1]).toMatch(/^[0-9a-f]{24}$/u);
+    });
+
+    it("leaves what the server rendered for the template out, so the form renders the new row itself", async () => {
+      await addFromTemplate(templatesWith());
+
+      const state = payloadForm.read();
+      expect(state["layout.1.title"]).not.toHaveProperty("lastRenderedPath");
+      expect(state["layout.1.items.0.label"]).not.toHaveProperty("customComponents");
+      expect(state["layout.1.items"]?.rows?.[0]).not.toHaveProperty("customComponents");
+      expect(state["layout.1.items"]?.rows?.[1]).not.toHaveProperty("lastRenderedPath");
+    });
+
+    it("is refused, with nothing added, for a template that is not known or cannot be read", async () => {
+      const answer = await addFromTemplate(templatesWith({ dataOf: async () => null }));
+
+      expect(answer).toEqual({ ok: false, refusal: "failed" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+    });
+
+    it("is refused for a template of another block than the one the page named", async () => {
+      const templates = templatesWith({
+        dataOf: async () => ({ ...GRID_TEMPLATE, blockType: "hero" }),
+      });
+
+      expect(await addFromTemplate(templates)).toEqual({ ok: false, refusal: "not-editable" });
+      expect(templates.stateOf).not.toHaveBeenCalled();
+    });
+
+    it("is refused before anything is asked for a block the field does not offer, or without a block", async () => {
+      const templates = templatesWith();
+      const filtered = structuredClone(FORM_STATE);
+      Object.assign(filtered.layout as object, { blocksFilterOptions: ["hero"] });
+      payloadForm = await payloadFormOf(filtered);
+      form = formOf();
+
+      expect(await addFromTemplate(templates)).toEqual({ ok: false, refusal: "not-editable" });
+      expect(await addFromTemplate(templates, "banner")).toEqual({
+        ok: false,
+        refusal: "not-editable",
+      });
+      expect(templates.dataOf).not.toHaveBeenCalled();
+    });
+
+    it("is refused when Payload builds no state from the data, or building throws", async () => {
+      const unbuilt = await addFromTemplate(templatesWith({ stateOf: async () => null }));
+      const thrown = addFromTemplate(
+        templatesWith({ stateOf: () => Promise.reject(new Error("no such schema")) })
+      );
+
+      expect(unbuilt).toEqual({ ok: false, refusal: "failed" });
+      await expect(thrown).rejects.toThrow("no such schema");
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+    });
+
+    it("is refused in an admin that reads no templates", async () => {
+      expect(await addFromTemplate(null)).toEqual({ ok: false, refusal: "not-editable" });
+    });
+
+    it("is placed by the form as it is once the template arrived", async () => {
+      const templates = templatesWith({
+        dataOf: async () => {
+          payloadForm.actions.move({ moveFromIndex: 0, moveToIndex: 2, path: "layout" });
+          return GRID_TEMPLATE;
+        },
+      });
+
+      const { newRowId } = await addFromTemplate(templates);
+
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["grid", "quote", "hero", newRowId]);
+    });
+
+    it("is refused when the field filled up while the template was read", async () => {
+      const full = templatesWith({
+        dataOf: async () => {
+          payloadForm.actions.duplicate({ path: "layout", rowIndex: 0 });
+          return GRID_TEMPLATE;
+        },
+      });
+
+      expect(await addFromTemplate(full)).toEqual({ ok: false, refusal: "limit" });
+    });
+
+    it("is refused when the row beside it left while the template was read", async () => {
+      const gone = templatesWith({
+        dataOf: async () => {
+          payloadForm.actions.remove({ path: "layout", rowIndex: 0 });
+          return GRID_TEMPLATE;
+        },
+      });
+
+      expect(await addFromTemplate(gone)).toEqual({ ok: false, refusal: "changed" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["grid", "quote"]);
+    });
+
+    it("is taken back by the removal of the new row", async () => {
+      const { newRowId } = await addFromTemplate(templatesWith());
 
       await operate({ rowId: newRowId as string, type: "remove" });
 

@@ -119,6 +119,7 @@ vi.mock("@payloadcms/ui", async () => {
       url: `${PAGE_ORIGIN}/en/home`,
     }),
     useLocale: () => ({ code: "en" }),
+    useServerFunctions: () => ({ getFormState: () => Promise.resolve({ state: null }) }),
   };
 });
 

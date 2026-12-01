@@ -4,11 +4,13 @@ import type { ReferencedBlocks, SchemaField } from "../../shared/editableSchema/
 import type { FieldStep } from "../../shared/fieldKey.js";
 import type {
   VeBlockOption,
+  VeBlockTemplateData,
   VeLiveDocument,
   VeRowOperation,
   VeRowOperationAnswer,
   VeRowOptions,
   VeRowPlace,
+  VeRowRefusal,
   VeRowsField,
 } from "../../shared/protocol.js";
 import type { PlainObject } from "../../shared/plainObject.js";
@@ -18,6 +20,7 @@ import type { RowsFieldConfig } from "./rowsFieldConfig.js";
 import { FIELD_PATH_SEPARATOR, isRowIndex, pathOf } from "../../shared/fieldKey.js";
 import {
   refusedRows,
+  ROW_OPERATION_FAILED,
   ROW_AT_THE_EDGE,
   ROW_LIMIT_REACHED,
   ROWS_CHANGED,
@@ -55,6 +58,11 @@ export type RowsForm = {
   languages: readonly string[];
 };
 
+export type RowTemplates = {
+  dataOf(field: VeRowsField, templateId: string): Promise<VeBlockTemplateData | null>;
+  stateOf(schemaPath: string, data: Record<string, unknown>): Promise<FormState | null>;
+};
+
 type HeldRows = {
   formPath: string;
   rows: readonly Row[];
@@ -68,6 +76,12 @@ export const NEW_ROW_TIME_LIMIT_MS = 2000;
 export const NEW_ROW_CHECK_MS = 20;
 
 const ROW_IS_GONE = -1;
+
+const ROW_ID_FIELD = "id";
+
+const ROW_ID_BYTES = 12;
+
+const HEX = 16;
 
 const DONE: VeRowOperationAnswer = { ok: true };
 
@@ -337,23 +351,97 @@ const takesBlock = (
 ): boolean =>
   kind === "array" ? blockType === undefined : blocks.map(slugOf).includes(blockType ?? "");
 
-const add = async (
+type AddedRow = Extract<VeRowOperation, { type: "add" }>;
+
+type Refused = { refused: VeRowOperationAnswer };
+
+type PlaceOfANewRow = { held: HeldRows; rowIndex: number };
+
+type StateOfANewRow = { subFieldState?: FormState };
+
+const refusing = (refusal: VeRowRefusal): Refused => ({ refused: refusedRows(refusal) });
+
+const placeOfANewRow = (
   form: RowsForm,
-  held: HeldRows,
-  operation: Extract<VeRowOperation, { type: "add" }>
-): Promise<VeRowOperationAnswer> => {
-  const { blockType, templateId } = operation;
-  if (templateId !== undefined || !takesBlock(held.config, held.offeredBlocks, blockType)) {
-    return refusedRows(ROWS_NOT_EDITABLE);
+  field: VeRowsField,
+  operation: AddedRow
+): PlaceOfANewRow | Refused => {
+  const held = heldRowsOf(form, field, operation.beside ?? undefined);
+  if (!held) return refusing(ROWS_CHANGED);
+  if (!mayChange(form, held)) return refusing(ROWS_NOT_EDITABLE);
+  if (!takesBlock(held.config, held.offeredBlocks, operation.blockType)) {
+    return refusing(ROWS_NOT_EDITABLE);
   }
   const rowIndex = indexBeside(held, operation);
-  if (rowIndex === null) return refusedRows(ROWS_CHANGED);
-  if (isFull(held)) return refusedRows(ROW_LIMIT_REACHED);
+  if (rowIndex === null) return refusing(ROWS_CHANGED);
+  return isFull(held) ? refusing(ROW_LIMIT_REACHED) : { held, rowIndex };
+};
+
+const freshRowId = (): string =>
+  [...crypto.getRandomValues(new Uint8Array(ROW_ID_BYTES))]
+    .map((byte) => byte.toString(HEX).padStart(2, "0"))
+    .join("");
+
+const idOf = (id: string): FormState[string] => ({
+  initialValue: id,
+  passesCondition: true,
+  valid: true,
+  value: id,
+});
+
+const stateOfANewRow = (built: FormState): FormState => {
+  const state: FormState = {};
+  for (const [path, field] of Object.entries(built)) {
+    if (path === ROW_ID_FIELD) continue;
+    const kept = Object.entries(field).filter(([name]) => !RENDERED_STATE.has(name));
+    state[path] = Object.fromEntries(kept);
+  }
+  for (const [path, field] of Object.entries(state)) {
+    if (!field.rows) continue;
+    field.rows = withoutWhatTheAdminRendered(field.rows).map((row, rowIndex) => {
+      const id = freshRowId();
+      state[[path, rowIndex, ROW_ID_FIELD].join(FIELD_PATH_SEPARATOR)] = idOf(id);
+      return { ...row, id };
+    });
+  }
+  return state;
+};
+
+const stateOfTemplate = async (
+  templates: RowTemplates | null,
+  field: VeRowsField,
+  { config }: HeldRows,
+  { blockType, templateId }: AddedRow
+): Promise<StateOfANewRow | Refused> => {
+  if (templateId === undefined) return {};
+  if (!templates || blockType === undefined) return refusing(ROWS_NOT_EDITABLE);
+  const template = await templates.dataOf(field, templateId);
+  if (!template) return refusing(ROW_OPERATION_FAILED);
+  if (template.blockType !== blockType) return refusing(ROWS_NOT_EDITABLE);
+  const schemaPath = [config.schemaPath, blockType].join(FIELD_PATH_SEPARATOR);
+  const built = await templates.stateOf(schemaPath, template.data);
+  return built ? { subFieldState: stateOfANewRow(built) } : refusing(ROW_OPERATION_FAILED);
+};
+
+const add = async (
+  form: RowsForm,
+  field: VeRowsField,
+  operation: AddedRow,
+  templates: RowTemplates | null
+): Promise<VeRowOperationAnswer> => {
+  const asked = placeOfANewRow(form, field, operation);
+  if ("refused" in asked) return asked.refused;
+  const built = await stateOfTemplate(templates, field, asked.held, operation);
+  if ("refused" in built) return built.refused;
+  const place = built.subFieldState ? placeOfANewRow(form, field, operation) : asked;
+  if ("refused" in place) return place.refused;
+  const { held, rowIndex } = place;
   form.actions.add({
     path: held.formPath,
     rowIndex,
     schemaPath: held.config.schemaPath,
-    ...(blockType !== undefined && { blockType }),
+    ...(operation.blockType !== undefined && { blockType: operation.blockType }),
+    ...(built.subFieldState && { subFieldState: built.subFieldState }),
   });
   const newRowId = await newRowAt(form, held, rowIndex);
   return { ok: true, ...(newRowId !== undefined && { newRowId }) };
@@ -387,16 +475,16 @@ const restore = (form: RowsForm, token: string): VeRowOperationAnswer => {
 export async function operateOnRows(
   form: RowsForm,
   field: VeRowsField,
-  operation: VeRowOperation
+  operation: VeRowOperation,
+  templates: RowTemplates | null = null
 ): Promise<VeRowOperationAnswer> {
   if (isOfAnotherLocale(field, form)) return refusedRows(ROWS_NOT_EDITABLE);
   if (operation.type === "restore") return restore(form, operation.token);
   if (operation.type === "setVisibility") return refusedRows(ROWS_NOT_EDITABLE);
-  const anchor = operation.type === "add" ? (operation.beside ?? undefined) : operation.rowId;
-  const held = heldRowsOf(form, field, anchor);
+  if (operation.type === "add") return add(form, field, operation, templates);
+  const held = heldRowsOf(form, field, operation.rowId);
   if (!held) return refusedRows(ROWS_CHANGED);
   if (!mayChange(form, held)) return refusedRows(ROWS_NOT_EDITABLE);
-  if (operation.type === "add") return add(form, held, operation);
   const rowIndex = idsOf(held.rows).indexOf(operation.rowId);
   if (rowIndex === ROW_IS_GONE) return refusedRows(ROWS_CHANGED);
   if (operation.type === "move") return move(form, held, rowIndex, operation.by);

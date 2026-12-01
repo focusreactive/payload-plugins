@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InlineEditReceiver } from "../../src/admin/inlineEditing/InlineEditReceiver";
 import {
+  VE_BLOCK_TEMPLATE_PATH,
   VE_OPEN_FORMS_TYPE,
   VE_ROW_OPERATION_ANSWER_TYPE,
   VE_ROW_OPERATION_TYPE,
@@ -40,6 +41,7 @@ const admin = vi.hoisted(() => {
   return {
     addFieldRow: vi.fn(),
     dispatchFields: vi.fn(),
+    getFormState: vi.fn(),
     fields: LAYOUT_ROWS,
     frame,
     iframeRef: { current: frame },
@@ -87,6 +89,7 @@ vi.mock("@payloadcms/ui", () => ({
     url: `${PREVIEW_ORIGIN}/en/home`,
   }),
   useLocale: () => ({ code: "en" }),
+  useServerFunctions: () => ({ getFormState: admin.getFormState }),
 }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -344,6 +347,142 @@ describe("the rows of the open form asked by the preview page", () => {
       expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([
         { newRowId: "added", ok: true },
       ]);
+    });
+
+    describe("from a template", () => {
+      const LAUNCH = { blockType: "hero", data: { title: "Launch" }, id: "t-1" };
+
+      const BUILT: FormState = {
+        blockType: { initialValue: "hero", valid: true, value: "hero" },
+        id: { initialValue: "built", valid: true, value: "built" },
+        title: { initialValue: "Launch", valid: true, value: "Launch" },
+      };
+
+      const fromTemplate = operation({
+        beside: "hero",
+        blockType: "hero",
+        side: "after",
+        templateId: "t-1",
+        type: "add",
+      });
+
+      const answering = (answer: unknown, ok = true) =>
+        vi.fn(() => Promise.resolve({ json: () => Promise.resolve(answer), ok } as Response));
+
+      afterEach(() => vi.unstubAllGlobals());
+
+      it("asks its own server for that one template, with the session of the editor", async () => {
+        const fetch = answering({ template: LAUNCH });
+        vi.stubGlobal("fetch", fetch);
+        admin.getFormState.mockResolvedValue({ state: BUILT });
+
+        await post({ data: fromTemplate });
+
+        expect(fetch).toHaveBeenCalledTimes(1);
+        const [[url, init]] = fetch.mock.calls as unknown as [[string, RequestInit]];
+        expect(url).toBe(`https://cms.example.com/api${VE_BLOCK_TEMPLATE_PATH}`);
+        expect(init).toMatchObject({ credentials: "include", method: "POST" });
+        expect(JSON.parse(String(init.body))).toEqual({ ...LAYOUT, templateId: "t-1" });
+      });
+
+      it("has Payload build the state of the block from what the template holds", async () => {
+        vi.stubGlobal("fetch", answering({ template: LAUNCH }));
+        admin.getFormState.mockResolvedValue({ state: BUILT });
+
+        await post({ data: fromTemplate });
+
+        expect(admin.getFormState).toHaveBeenCalledWith(
+          expect.objectContaining({
+            collectionSlug: "pages",
+            data: LAUNCH.data,
+            id: 7,
+            initialBlockData: LAUNCH.data,
+            operation: "update",
+            schemaPath: "pages.layout.hero",
+            skipValidation: true,
+          })
+        );
+      });
+
+      it("adds the row through the form of Payload with the built state, under an id of the form", async () => {
+        vi.stubGlobal("fetch", answering({ template: LAUNCH }));
+        admin.getFormState.mockResolvedValue({ state: BUILT });
+
+        await post({ data: fromTemplate });
+
+        expect(admin.addFieldRow).toHaveBeenCalledWith({
+          blockType: "hero",
+          path: "layout",
+          rowIndex: 1,
+          schemaPath: "pages.layout",
+          subFieldState: {
+            blockType: BUILT.blockType,
+            title: BUILT.title,
+          },
+        });
+        expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([{ ok: true }]);
+      });
+
+      it.each([
+        ["the server knows no such template", { errors: [] }, false],
+        ["the answer holds no template", { template: { id: "t-1" } }, true],
+      ])("adds nothing when %s", async (_name, answer, ok) => {
+        vi.stubGlobal("fetch", answering(answer, ok));
+
+        await post({ data: fromTemplate });
+
+        expect(admin.getFormState).not.toHaveBeenCalled();
+        expect(admin.addFieldRow).not.toHaveBeenCalled();
+        expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([
+          { ok: false, refusal: "failed" },
+        ]);
+      });
+
+      it("adds nothing when the template is of another block than the page asked for", async () => {
+        vi.stubGlobal("fetch", answering({ template: { ...LAUNCH, blockType: "banner" } }));
+
+        await post({ data: fromTemplate });
+
+        expect(admin.addFieldRow).not.toHaveBeenCalled();
+        expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([
+          { ok: false, refusal: "not-editable" },
+        ]);
+      });
+
+      it("asks for no template of a block the field does not declare", async () => {
+        const fetch = answering({ template: LAUNCH });
+        vi.stubGlobal("fetch", fetch);
+
+        await post({
+          data: operation({
+            beside: "hero",
+            blockType: "banner",
+            side: "after",
+            templateId: "t-1",
+            type: "add",
+          }),
+        });
+
+        expect(fetch).not.toHaveBeenCalled();
+        expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([
+          { ok: false, refusal: "not-editable" },
+        ]);
+      });
+
+      it.each([
+        ["builds no state", () => admin.getFormState.mockResolvedValue({ state: null })],
+        ["fails to build it", () => admin.getFormState.mockRejectedValue(new Error("no state"))],
+      ])("adds nothing when Payload %s", async (_name, arrange) => {
+        vi.stubGlobal("fetch", answering({ template: LAUNCH }));
+        arrange();
+
+        await post({ data: fromTemplate });
+
+        expect(admin.addFieldRow).not.toHaveBeenCalled();
+        expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([
+          { ok: false, refusal: "failed" },
+        ]);
+      });
     });
 
     it("adds no block of a type the field does not declare", async () => {

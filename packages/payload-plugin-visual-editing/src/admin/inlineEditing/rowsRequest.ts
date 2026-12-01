@@ -1,5 +1,6 @@
 import type { VeRowOperationAnswer } from "../../shared/protocol.js";
 import type { RowsRequest } from "./pageMessages.js";
+import type { RowTemplates } from "./rowOperation.js";
 import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
 
 import { VE_ROW_OPERATION_ANSWER_TYPE, VE_ROW_OPTIONS_ANSWER_TYPE } from "../../shared/protocol.js";
@@ -8,12 +9,13 @@ import { operateOnRows, rowOptionsOf } from "./rowOperation.js";
 
 const answerOfOperation = async (
   request: Extract<RowsRequest, { operation: unknown }>,
-  form: OpenDocumentForm
+  form: OpenDocumentForm,
+  templates: RowTemplates | null
 ): Promise<VeRowOperationAnswer> => {
   const rows = request.isOfTheForm ? form.rows() : null;
   if (!rows || !request.operation) return refusedRows(ROWS_NOT_EDITABLE);
   try {
-    return await operateOnRows(rows, request.field, request.operation);
+    return await operateOnRows(rows, request.field, request.operation, templates);
   } catch {
     return NO_ROW_ANSWER;
   }
@@ -21,14 +23,15 @@ const answerOfOperation = async (
 
 export async function answerRowsRequest(
   request: RowsRequest,
-  form: OpenDocumentForm
+  form: OpenDocumentForm,
+  templates: RowTemplates | null = null
 ): Promise<void> {
   const { requestId } = request;
   if ("operation" in request) {
     const tellAnswer = (answer: VeRowOperationAnswer) =>
       form.tell({ ...answer, requestId, type: VE_ROW_OPERATION_ANSWER_TYPE });
     try {
-      tellAnswer(await answerOfOperation(request, form));
+      tellAnswer(await answerOfOperation(request, form, templates));
     } catch {
       tellAnswer(NO_ROW_ANSWER);
     }
