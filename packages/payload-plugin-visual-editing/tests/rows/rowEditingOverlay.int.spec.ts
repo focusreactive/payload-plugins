@@ -43,6 +43,12 @@ const OPTIONS: VeRowOptions = {
   rowIds: ["hero", "grid", "cta"],
 };
 
+const ITEMS = "layout.1.items";
+
+const OPTIONS_OF_ITEMS: VeRowOptions = { ...OPTIONS, kind: "array", rowIds: ["one", "two"] };
+
+type OptionsByPath = Record<string, VeRowOptions | null>;
+
 const textOfRow = (visible: string, path: string, key: string) =>
   markedText(visible, { ...PAGE, key, path });
 
@@ -74,8 +80,11 @@ const button = (action: string) =>
 
 const isToolbarShown = () => layer() !== null && toolbar().style.display !== "none";
 
-const pointAt = (target: Element) =>
-  target.dispatchEvent(new MouseEvent("pointermove", { bubbles: true }));
+const pointAt = (target: Element, at?: { x: number; y: number }) => {
+  const { height, left, top, width } = target.getBoundingClientRect();
+  const { x, y } = at ?? { x: left + width / 2, y: top + height / 2 };
+  target.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: x, clientY: y }));
+};
 
 const status = () => document.querySelector(`[${DATA_VE_SAVE_STATUS_ATTR}]`)?.shadowRoot;
 
@@ -120,9 +129,27 @@ describe("row operations on the page", () => {
       .map(([message]) => message as Message & { requestId: string })
       .filter((message) => message.type === type);
 
-  const answerOptions = async (options: VeRowOptions | null = OPTIONS) => {
-    const asked = posted(VE_ROW_OPTIONS_REQUEST_TYPE).at(-1);
-    postFromAdmin({ options, requestId: asked?.requestId, type: VE_ROW_OPTIONS_ANSWER_TYPE });
+  const answeredRequests = new Set<string>();
+
+  const answerOptions = async (
+    options: VeRowOptions | null = OPTIONS,
+    ofItems = OPTIONS_OF_ITEMS
+  ) => {
+    const byPath: OptionsByPath = { [ITEMS]: ofItems, layout: options };
+    for (const asked of posted<{ type: string; path: string }>(VE_ROW_OPTIONS_REQUEST_TYPE)) {
+      if (answeredRequests.has(asked.requestId)) continue;
+      answeredRequests.add(asked.requestId);
+      postFromAdmin({
+        options: byPath[asked.path] ?? null,
+        requestId: asked.requestId,
+        type: VE_ROW_OPTIONS_ANSWER_TYPE,
+      });
+    }
+    await settle();
+  };
+
+  const press = async (action: string) => {
+    button(action).click();
     await settle();
   };
 
@@ -132,11 +159,15 @@ describe("row operations on the page", () => {
     await settle();
   };
 
-  const pointAtRowOfAnOpenForm = async (target: Element, options?: VeRowOptions | null) => {
+  const pointAtRowOfAnOpenForm = async (
+    target: Element,
+    options?: VeRowOptions | null,
+    ofItems?: VeRowOptions
+  ) => {
     tellForms();
     pointAt(target);
     await settle();
-    await answerOptions(options);
+    await answerOptions(options, ofItems);
   };
 
   beforeEach(() => {
@@ -171,6 +202,7 @@ describe("row operations on the page", () => {
       400
     );
     main.append(hero, grid, cta);
+    answeredRequests.clear();
     postToAdmin = vi.fn();
     stubAdminWindow({ closed: false, postMessage: postToAdmin });
   });
@@ -183,28 +215,26 @@ describe("row operations on the page", () => {
   });
 
   describe("are offered", () => {
-    it("for a row of the document whose form is open next to an admin that supports rows", async () => {
+    it("for a row of the document whose form is open next to an admin that supports rows, once the form told its rows", async () => {
       start();
       tellForms();
 
       pointAt(hero);
       await settle();
 
-      expect(isToolbarShown()).toBe(true);
-      expect(frame().style.display).toBe("block");
+      expect(isToolbarShown()).toBe(false);
       expect(posted(VE_ROW_OPTIONS_REQUEST_TYPE)).toMatchObject([{ ...LAYOUT, rowId: "hero" }]);
-    });
-
-    it("with every button disabled until the form told the rows of the field", async () => {
-      start();
-      tellForms();
-      pointAt(grid);
-      await settle();
-
-      expect(button(ROW_ACTIONS.up).disabled).toBe(true);
-      expect(button(ROW_ACTIONS.remove).disabled).toBe(true);
 
       await answerOptions();
+
+      expect(isToolbarShown()).toBe(true);
+      expect(frame().style.display).toBe("block");
+    });
+
+    it("with every button of what the row can do", async () => {
+      start();
+
+      await pointAtRowOfAnOpenForm(grid);
 
       expect(button(ROW_ACTIONS.up).disabled).toBe(false);
       expect(button(ROW_ACTIONS.down).disabled).toBe(false);
@@ -236,53 +266,38 @@ describe("row operations on the page", () => {
       expect(button(ROW_ACTIONS.up).disabled).toBe(false);
     });
 
-    it("with nothing to do for an editor who may not update the field or for a read-only field", async () => {
+    it("for the innermost row under the pointer, asking the rows of every field around it", async () => {
       start();
-
-      await pointAtRowOfAnOpenForm(grid, { ...OPTIONS, canUpdate: false });
-      expect(button(ROW_ACTIONS.up).disabled).toBe(true);
-      expect(button(ROW_ACTIONS.remove).disabled).toBe(true);
-
-      pointAt(hero);
-      await settle();
-      await answerOptions({ ...OPTIONS, readOnly: true });
-      expect(button(ROW_ACTIONS.down).disabled).toBe(true);
-    });
-
-    it("for the innermost row under the pointer, with a button that selects its parent", async () => {
-      start();
-      await pointAtRowOfAnOpenForm(firstItem, {
-        ...OPTIONS,
-        kind: "array",
-        rowIds: ["one", "two"],
-      });
-
-      expect(posted(VE_ROW_OPTIONS_REQUEST_TYPE).at(-1)).toMatchObject({
-        path: "layout.1.items",
-        rowId: "one",
-      });
-      expect(button(ROW_ACTIONS.parent).hidden).toBe(false);
-
-      button(ROW_ACTIONS.parent).click();
-      await settle();
-
-      expect(posted(VE_ROW_OPTIONS_REQUEST_TYPE).at(-1)).toMatchObject({
-        path: "layout",
-        rowId: "grid",
-      });
-      expect(button(ROW_ACTIONS.parent).hidden).toBe(true);
-    });
-
-    it("keeping the selected parent while the pointer stays in the same inner row", async () => {
-      start();
-      await pointAtRowOfAnOpenForm(firstItem);
-      button(ROW_ACTIONS.parent).click();
-      await settle();
-      await answerOptions();
+      tellForms();
 
       pointAt(firstItem);
       await settle();
-      button(ROW_ACTIONS.down).click();
+
+      expect(posted(VE_ROW_OPTIONS_REQUEST_TYPE)).toMatchObject([
+        { path: ITEMS, rowId: "one" },
+        { path: "layout", rowId: "grid" },
+      ]);
+
+      await answerOptions();
+      await press(ROW_ACTIONS.down);
+
+      expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1)).toMatchObject({
+        operation: { by: 1, rowId: "one", type: "move" },
+        path: ITEMS,
+      });
+    });
+
+    it("with a button that selects the parent row, kept while the pointer stays in the same inner row", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(firstItem);
+      expect(button(ROW_ACTIONS.parent).hidden).toBe(false);
+
+      await press(ROW_ACTIONS.parent);
+      expect(button(ROW_ACTIONS.parent).hidden).toBe(true);
+
+      pointAt(firstItem);
+      await settle();
+      await press(ROW_ACTIONS.down);
 
       expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1)).toMatchObject({
         operation: { by: 1, rowId: "grid", type: "move" },
@@ -290,15 +305,33 @@ describe("row operations on the page", () => {
       });
     });
 
+    it("with the parent row alone for an inner row that can do nothing itself", async () => {
+      start();
+
+      await pointAtRowOfAnOpenForm(firstItem, OPTIONS, { ...OPTIONS_OF_ITEMS, canUpdate: false });
+
+      expect(isToolbarShown()).toBe(true);
+      expect(button(ROW_ACTIONS.parent).hidden).toBe(false);
+      expect(button(ROW_ACTIONS.up).disabled).toBe(true);
+      expect(button(ROW_ACTIONS.remove).disabled).toBe(true);
+    });
+
+    it("without a parent button when no row around the inner one can do anything", async () => {
+      start();
+
+      await pointAtRowOfAnOpenForm(firstItem, { ...OPTIONS, readOnly: true });
+
+      expect(isToolbarShown()).toBe(true);
+      expect(button(ROW_ACTIONS.parent).hidden).toBe(true);
+    });
+
     it("for a row the page marked that holds no text", async () => {
       const picture = drawn(element("section", element("img")), 600);
       applyVisualEditingRow(picture, { collection: "pages", id: "7" }, "layout", "picture");
       main.append(picture);
       start();
-      tellForms();
 
-      pointAt(picture);
-      await settle();
+      await pointAtRowOfAnOpenForm(picture, { ...OPTIONS, rowIds: [...OPTIONS.rowIds, "picture"] });
 
       expect(isToolbarShown()).toBe(true);
       expect(posted(VE_ROW_OPTIONS_REQUEST_TYPE)).toMatchObject([{ ...LAYOUT, rowId: "picture" }]);
@@ -306,6 +339,32 @@ describe("row operations on the page", () => {
   });
 
   describe("are not offered", () => {
+    it("for a row that can do nothing and has no parent row that can", async () => {
+      start();
+
+      await pointAtRowOfAnOpenForm(hero, { ...OPTIONS, maxRows: 1, minRows: 1, rowIds: ["hero"] });
+
+      expect(isToolbarShown()).toBe(false);
+      expect(frame().style.display).toBe("none");
+    });
+
+    it("for an editor who may not update the field, for a read-only field and for a row the form does not hold", async () => {
+      start();
+
+      await pointAtRowOfAnOpenForm(grid, { ...OPTIONS, canUpdate: false });
+      expect(isToolbarShown()).toBe(false);
+
+      pointAt(hero);
+      await settle();
+      await answerOptions({ ...OPTIONS, readOnly: true });
+      expect(isToolbarShown()).toBe(false);
+
+      pointAt(cta);
+      await settle();
+      await answerOptions({ ...OPTIONS, rowIds: ["hero", "grid"] });
+      expect(isToolbarShown()).toBe(false);
+    });
+
     it("next to an admin that does not say it supports rows", async () => {
       start();
       tellForms({ supports: undefined });
@@ -389,6 +448,7 @@ describe("row operations on the page", () => {
       overlay.applyMode();
       pointAt(hero);
       await settle();
+      await answerOptions();
       expect(isToolbarShown()).toBe(true);
     });
 
@@ -430,6 +490,41 @@ describe("row operations on the page", () => {
     });
   });
 
+  it("stay on their row while the pointer crosses another row on its way to the toolbar", async () => {
+    start();
+    await pointAtRowOfAnOpenForm(grid);
+    const [, left, top] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/u.exec(
+      toolbar().style.transform
+    ) as unknown as [string, string, string];
+    const besideTheToolbar = { x: Number(left) + 10, y: Number(top) - 10 };
+
+    pointAt(hero, besideTheToolbar);
+    await vi.advanceTimersByTimeAsync(ROW_CLEAR_GRACE_MS - 1);
+    pointAt(layer() as Element);
+    await vi.advanceTimersByTimeAsync(ROW_CLEAR_GRACE_MS * 2);
+    await press(ROW_ACTIONS.up);
+
+    expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1)).toMatchObject({
+      operation: { rowId: "grid" },
+    });
+  });
+
+  it("move to the other row when the pointer stays on it near the toolbar", async () => {
+    start();
+    await pointAtRowOfAnOpenForm(grid);
+    const [, left, top] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/u.exec(
+      toolbar().style.transform
+    ) as unknown as [string, string, string];
+
+    pointAt(hero, { x: Number(left) + 10, y: Number(top) - 10 });
+    await vi.advanceTimersByTimeAsync(ROW_CLEAR_GRACE_MS);
+    await press(ROW_ACTIONS.down);
+
+    expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1)).toMatchObject({
+      operation: { rowId: "hero" },
+    });
+  });
+
   it("stay while the pointer is on the toolbar itself", async () => {
     const aside = element("aside", "Elsewhere");
     document.body.append(aside);
@@ -448,7 +543,7 @@ describe("row operations on the page", () => {
       start();
       await pointAtRowOfAnOpenForm(grid);
 
-      button(ROW_ACTIONS.up).click();
+      await press(ROW_ACTIONS.up);
 
       expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE)).toEqual([
         {
@@ -461,20 +556,59 @@ describe("row operations on the page", () => {
       expect(postToAdmin).toHaveBeenLastCalledWith(expect.anything(), ctx.adminOrigin);
     });
 
-    it("one at a time", async () => {
+    it("one after the other, each click counted, the next only once the one before was answered", async () => {
       start();
-      await pointAtRowOfAnOpenForm(grid);
+      await pointAtRowOfAnOpenForm(hero);
 
-      button(ROW_ACTIONS.up).click();
-      button(ROW_ACTIONS.up).click();
-      button(ROW_ACTIONS.duplicate).click();
+      await press(ROW_ACTIONS.down);
+      await press(ROW_ACTIONS.down);
 
       expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(1);
 
       await answerOperation();
-      button(ROW_ACTIONS.duplicate).click();
+      expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE)).toMatchObject([
+        { operation: { by: 1, rowId: "hero", type: "move" } },
+        { operation: { by: 1, rowId: "hero", type: "move" } },
+      ]);
+
+      await answerOperation();
+      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(2);
+    });
+
+    it("with the buttons following the order the clicks will leave, before the page renders it", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(hero);
+      expect(button(ROW_ACTIONS.up).disabled).toBe(true);
+
+      await press(ROW_ACTIONS.down);
+      expect(button(ROW_ACTIONS.up).disabled).toBe(false);
+      expect(button(ROW_ACTIONS.down).disabled).toBe(false);
+
+      await press(ROW_ACTIONS.down);
+      expect(button(ROW_ACTIONS.down).disabled).toBe(true);
+
+      await press(ROW_ACTIONS.down);
+      await answerOperation();
+      await answerOperation();
 
       expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(2);
+    });
+
+    it("asking the form for the rows again only once every waiting operation was answered", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(hero);
+      const askedBefore = posted(VE_ROW_OPTIONS_REQUEST_TYPE).length;
+
+      await press(ROW_ACTIONS.down);
+      await press(ROW_ACTIONS.down);
+      await answerOperation();
+      expect(posted(VE_ROW_OPTIONS_REQUEST_TYPE)).toHaveLength(askedBefore);
+
+      await answerOperation();
+      expect(posted(VE_ROW_OPTIONS_REQUEST_TYPE)).toHaveLength(askedBefore + 1);
+
+      await answerOptions({ ...OPTIONS, rowIds: ["grid", "hero", "cta"] });
+      expect(button(ROW_ACTIONS.down).disabled).toBe(false);
     });
 
     it("with a status that says what was done and asks the rows of the field again", async () => {
@@ -482,7 +616,7 @@ describe("row operations on the page", () => {
       await pointAtRowOfAnOpenForm(grid);
       const askedBefore = posted(VE_ROW_OPTIONS_REQUEST_TYPE).length;
 
-      button(ROW_ACTIONS.down).click();
+      await press(ROW_ACTIONS.down);
       await answerOperation();
 
       expect(statusLabel()).toBe("Moved");
@@ -496,7 +630,7 @@ describe("row operations on the page", () => {
     it("and taken back by Undo with the move the other way", async () => {
       start();
       await pointAtRowOfAnOpenForm(grid);
-      button(ROW_ACTIONS.down).click();
+      await press(ROW_ACTIONS.down);
       await answerOperation();
 
       statusButton().click();
@@ -515,10 +649,10 @@ describe("row operations on the page", () => {
       start();
       await pointAtRowOfAnOpenForm(grid);
 
-      button(ROW_ACTIONS.remove).click();
+      await press(ROW_ACTIONS.remove);
       expect(posted(VE_ROW_OPERATION_TYPE)).toEqual([]);
 
-      button(ROW_ACTIONS.confirmRemoval).click();
+      await press(ROW_ACTIONS.confirmRemoval);
       expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1)?.operation).toEqual({
         rowId: "grid",
         type: "remove",
@@ -547,7 +681,7 @@ describe("row operations on the page", () => {
     it("as a duplication that follows the copy once the page rendered it", async () => {
       start();
       await pointAtRowOfAnOpenForm(grid);
-      button(ROW_ACTIONS.duplicate).click();
+      await press(ROW_ACTIONS.duplicate);
       await answerOperation({ newRowId: "copy", ok: true });
       expect(statusLabel()).toBe("Duplicated");
 
@@ -568,7 +702,7 @@ describe("row operations on the page", () => {
       grid.scrollIntoView = vi.fn();
       start();
       await pointAtRowOfAnOpenForm(grid);
-      button(ROW_ACTIONS.down).click();
+      await press(ROW_ACTIONS.down);
       await answerOperation();
       expect(grid.scrollIntoView).not.toHaveBeenCalled();
 
@@ -584,7 +718,7 @@ describe("row operations on the page", () => {
       grid.scrollIntoView = vi.fn();
       start();
       await pointAtRowOfAnOpenForm(grid);
-      button(ROW_ACTIONS.down).click();
+      await press(ROW_ACTIONS.down);
       await answerOperation();
 
       hero.append(element("p", "Rendered before the move shows"));
@@ -607,7 +741,7 @@ describe("row operations on the page", () => {
       grid.scrollIntoView = vi.fn();
       start();
       await pointAtRowOfAnOpenForm(grid);
-      button(ROW_ACTIONS.down).click();
+      await press(ROW_ACTIONS.down);
       await answerOperation();
 
       pointAt(hero);
@@ -622,7 +756,7 @@ describe("row operations on the page", () => {
       start();
       await pointAtRowOfAnOpenForm(grid);
 
-      button(ROW_ACTIONS.up).click();
+      await press(ROW_ACTIONS.up);
       await answerOperation({ ok: false, refusal: "changed" });
 
       expect(statusLabel()).toBe("Changed elsewhere, reload the page");
@@ -633,7 +767,7 @@ describe("row operations on the page", () => {
       start();
       await pointAtRowOfAnOpenForm(grid);
 
-      button(ROW_ACTIONS.up).click();
+      await press(ROW_ACTIONS.up);
       await vi.advanceTimersByTimeAsync(ROW_ANSWER_TIME_LIMIT_MS + 1000);
 
       expect(statusLabel()).toBe("Not done");
@@ -650,6 +784,7 @@ describe("row operations on the page", () => {
 
       link.focus();
       await settle();
+      await answerOptions();
 
       expect(isToolbarShown()).toBe(true);
       expect(posted(VE_ROW_OPTIONS_REQUEST_TYPE).at(-1)).toMatchObject({ rowId: "cta" });
