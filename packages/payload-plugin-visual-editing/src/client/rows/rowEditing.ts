@@ -142,6 +142,7 @@ export function createRowEditing(
   let isBusyWithOneOperation = false;
   const fieldsChangedHere = new Set<string>();
   const fieldsToldAsChanged = new Set<string>();
+  const fieldsShownInTheOrderStored = new Set<string>();
   let emptyRows: PageRows | null = null;
   let focusesTheNewRow = false;
   let rowToFocus: string | null = null;
@@ -237,25 +238,39 @@ export function createRowEditing(
     toolbar.focus();
   };
 
-  const showsTheRowsOf = (fieldAddress: string, { rowIds }: VeRowOptions): boolean => {
+  const showsNoRowItsOwnerLacks = (fieldAddress: string, { rowIds }: VeRowOptions): boolean =>
+    targets.rowsOf(fieldAddress).every(({ rowId }) => rowIds.includes(rowId));
+
+  const showsItsRowsInTheOrderStored = (fieldAddress: string, { rowIds }: VeRowOptions) => {
     const shown = targets.rowsOf(fieldAddress);
-    if (shown.some(({ rowId }) => !rowIds.includes(rowId))) return false;
-    const roots = rowIds.flatMap((rowId) => shown.find((row) => row.rowId === rowId)?.root ?? []);
-    return isInTheOrderOfThePage(roots);
+    return isInTheOrderOfThePage(
+      rowIds.flatMap((rowId) => shown.find((row) => row.rowId === rowId)?.root ?? [])
+    );
   };
 
-  const isShownAsThePageHoldsIt = (fieldAddress: string, options: VeRowOptions): boolean => {
-    if (!options.canUpdate || options.readOnly) return true;
-    const isShown = showsTheRowsOf(fieldAddress, options);
-    if (isShown) {
-      fieldsChangedHere.delete(fieldAddress);
-      fieldsToldAsChanged.delete(fieldAddress);
-      return true;
-    }
-    if (fieldsChangedHere.has(fieldAddress)) return true;
+  const tellChangedElsewhere = (fieldAddress: string) => {
     if (!fieldsToldAsChanged.has(fieldAddress)) operations.refuse(ROWS_CHANGED);
     fieldsToldAsChanged.add(fieldAddress);
-    return false;
+  };
+
+  const offeredFor = (fieldAddress: string, options: VeRowOptions): VeRowOptions | null => {
+    if (!options.canUpdate || options.readOnly) return options;
+    const isAsStored =
+      showsNoRowItsOwnerLacks(fieldAddress, options) &&
+      showsItsRowsInTheOrderStored(fieldAddress, options);
+    if (isAsStored) {
+      fieldsChangedHere.delete(fieldAddress);
+      fieldsToldAsChanged.delete(fieldAddress);
+      fieldsShownInTheOrderStored.add(fieldAddress);
+      return options;
+    }
+    if (fieldsChangedHere.has(fieldAddress)) return options;
+    const isOrderedByTheSite =
+      showsNoRowItsOwnerLacks(fieldAddress, options) &&
+      !fieldsShownInTheOrderStored.has(fieldAddress);
+    if (isOrderedByTheSite) return { ...options, isSortable: false };
+    tellChangedElsewhere(fieldAddress);
+    return null;
   };
 
   const keepTheAnswer = async (fieldAddress: string, known: KnownTemplates) => {
@@ -287,10 +302,10 @@ export function createRowEditing(
     const fieldAddress = rowsFieldAddressOf(field);
     const options = await operations.optionsOf(field, rowId);
     if (waitingOperations > 0) return;
-    const isOffered = options !== null && isShownAsThePageHoldsIt(fieldAddress, options);
-    if (options && isOffered) optionsOfFields.set(fieldAddress, options);
+    const offered = options && offeredFor(fieldAddress, options);
+    if (offered) optionsOfFields.set(fieldAddress, offered);
     else optionsOfFields.delete(fieldAddress);
-    if (options?.kind === "blocks" && isOffered && takesNewRow(options)) knownTemplatesOf(field);
+    if (offered?.kind === "blocks" && takesNewRow(offered)) knownTemplatesOf(field);
     showActiveRow();
   };
 

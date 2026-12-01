@@ -628,24 +628,61 @@ describe("row operations on the page", () => {
       expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(2);
     });
 
-    it("not at all for rows the page shows that the form no longer holds, or holds in another order, saying that they were changed elsewhere", async () => {
+    it("not at all for a row the page shows that the form no longer holds, saying that the rows were changed elsewhere", async () => {
       start();
       await pointAtRowOfAnOpenForm(grid, { ...OPTIONS, rowIds: ["hero", "grid"] });
 
       expect(isToolbarShown()).toBe(false);
       expect(statusLabel()).toBe("Changed elsewhere, reload the page");
+    });
+
+    it("not at all once the rows of a field that the page showed in the stored order are swapped elsewhere", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid);
+      expect(isToolbarShown()).toBe(true);
 
       pointAt(hero);
       await settle();
       await answerOptions({ ...OPTIONS, rowIds: ["grid", "hero", "cta"] });
 
       expect(isToolbarShown()).toBe(false);
+      expect(statusLabel()).toBe("Changed elsewhere, reload the page");
+    });
 
-      pointAt(cta);
+    it("without the arrows, and with everything else, for a field the site shows in an order of its own from the start", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid, { ...OPTIONS, rowIds: ["cta", "grid", "hero"] });
+
+      expect(isToolbarShown()).toBe(true);
+      expect(statusLabel()).toBeUndefined();
+      expect(button(ROW_ACTIONS.up).disabled).toBe(true);
+      expect(button(ROW_ACTIONS.down).disabled).toBe(true);
+      expect(button(ROW_ACTIONS.remove).disabled).toBe(false);
+
+      await press(ROW_ACTIONS.duplicate);
+      expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1)?.operation).toEqual({
+        rowId: "grid",
+        type: "duplicate",
+      });
+    });
+
+    it("on, after the page rendered what its own move did: the field still shows the stored order", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(hero);
+      await press(ROW_ACTIONS.down);
+      await answerOperation();
+      await answerOptions({ ...OPTIONS, rowIds: ["grid", "hero", "cta"] });
+
+      grid.after(hero);
       await settle();
-      await answerOptions({ ...OPTIONS, rowIds: ["cta", "grid", "hero"] });
+      pointAt(hero);
+      await settle();
+      await answerOptions({ ...OPTIONS, rowIds: ["grid", "hero", "cta"] });
 
-      expect(isToolbarShown()).toBe(false);
+      expect(isToolbarShown()).toBe(true);
+      expect(button(ROW_ACTIONS.down).disabled).toBe(false);
+      await press(ROW_ACTIONS.down);
+      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(2);
     });
 
     it("for rows the form holds that the page does not show, as a new row the site renders nothing of", async () => {
