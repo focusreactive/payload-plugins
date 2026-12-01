@@ -13,7 +13,7 @@ import type { PayloadForm } from "../support/payloadForm";
 import { createRemovedRows } from "../../src/admin/inlineEditing/removedRows";
 import { operateOnRows } from "../../src/admin/inlineEditing/rowOperation";
 
-import { payloadFormOf } from "../support/payloadForm";
+import { payloadFormOf, turnOf } from "../support/payloadForm";
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 
 const NOTES = "notes";
@@ -94,12 +94,17 @@ describe("a row removed while Payload still loads the row added before it", () =
 
   const addANote = async () => {
     payloadForm.settleByItself(false);
-    const { newRowId } = await operateOnRows(form, field(), {
-      beside: "first",
-      blockType: "note",
-      side: "after",
-      type: "add",
-    });
+    const { newRowId } = await operateOnRows(
+      form,
+      field(),
+      {
+        beside: "first",
+        blockType: "note",
+        side: "after",
+        type: "add",
+      },
+      turnOf()
+    );
     return String(newRowId);
   };
 
@@ -195,7 +200,7 @@ describe("a row removed while Payload still loads the row added before it", () =
     const added = await addANote();
     const answer = await answerOfTheServerFor(payloadForm.read());
 
-    const undone = operateOnRows(form, field(), { rowId: added, type: "remove" });
+    const undone = operateOnRows(form, field(), { rowId: added, type: "remove" }, turnOf());
     await wait(WAIT_FOR_THE_ANSWER_MS);
     expect(payloadForm.rowIdsOf("layout")).toEqual(["first", added, "second"]);
 
@@ -251,7 +256,7 @@ describe("a row removed while Payload still loads the row added before it", () =
         form,
         field(),
         { beside: "first", blockType: "note", side: "after", type: "add" },
-        builder
+        turnOf(builder)
       );
       return String(newRowId);
     };

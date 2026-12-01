@@ -76,7 +76,7 @@ vi.mock("@payloadcms/ui", async () => {
     useFormModified: () => false,
     useForm: () => ({
       dispatchFields: admin.dispatchFields,
-      getFields: () => admin.fields,
+      getFields: () => ({ ...admin.fields }),
       setModified: admin.setModified,
     }),
     useListDrawer: (options: unknown) => {

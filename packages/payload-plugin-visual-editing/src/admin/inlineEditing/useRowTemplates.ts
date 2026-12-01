@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import type { VeBlockTemplateData } from "../../shared/protocol.js";
 import type { RowTemplates } from "./rowOperation.js";
 
-import { directEndpointCaller } from "../../shared/endpointCaller.js";
+import { jsonOf } from "../../shared/endpointAnswer.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import { VE_BLOCK_TEMPLATE_PATH } from "../../shared/protocol.js";
 import { useRowStateBuilder } from "./useRowStateBuilder.js";
@@ -23,10 +23,15 @@ export function useRowTemplates(): RowTemplates {
 
   return useMemo(
     (): RowTemplates => ({
-      async dataOf(field, templateId) {
-        const caller = directEndpointCaller(() => apiUrl, window);
-        const { answer, ok } = await caller.post(VE_BLOCK_TEMPLATE_PATH, { ...field, templateId });
-        return ok ? readTemplateData(answer) : null;
+      async dataOf(field, templateId, signal) {
+        const response = await window.fetch(`${apiUrl}${VE_BLOCK_TEMPLATE_PATH}`, {
+          body: JSON.stringify({ ...field, templateId }),
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+          signal,
+        });
+        return response.ok ? readTemplateData(await jsonOf(response)) : null;
       },
       stateOf,
     }),

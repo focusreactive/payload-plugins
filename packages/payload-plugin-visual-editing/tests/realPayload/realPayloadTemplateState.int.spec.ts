@@ -14,7 +14,7 @@ import type { PayloadForm } from "../support/payloadForm";
 import { createRemovedRows } from "../../src/admin/inlineEditing/removedRows";
 import { operateOnRows } from "../../src/admin/inlineEditing/rowOperation";
 
-import { payloadFormOf } from "../support/payloadForm";
+import { payloadFormOf, turnOf } from "../support/payloadForm";
 import { richText, START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 
 const LANDINGS = "landings";
@@ -158,7 +158,7 @@ describe("a row added from a template, with the state Payload builds for its blo
         path: "layout",
       },
       { beside: "kept", blockType: "grid", side: "after", templateId: "t-grid", type: "add" },
-      templates
+      turnOf(templates)
     );
 
   beforeAll(async () => {
@@ -395,7 +395,7 @@ describe("a row added from a template, with the state Payload builds for its blo
           path: "layout",
         },
         { beside: "kept", blockType: "grid", side: "after", templateId: "t-related", type: "add" },
-        withRelations
+        turnOf(withRelations)
       );
     };
 

@@ -9,7 +9,7 @@ import type { VeOpenFormsMessage } from "../../src/shared/protocol";
 import { InlineEditReceiver } from "../../src/admin/inlineEditing/InlineEditReceiver";
 import {
   ROWS_SETTLE_CHECK_MS,
-  ROWS_SETTLE_TIME_LIMIT_MS,
+  ROW_OPERATION_TIME_LIMIT_MS,
 } from "../../src/admin/inlineEditing/settlingRows";
 import { createOpenForms, OpenFormsContext } from "../../src/admin/openField/openForms";
 import {
@@ -67,7 +67,7 @@ vi.mock("@payloadcms/ui", () => ({
   useForm: () => ({
     disabled: admin.isFormDisabled,
     dispatchFields: admin.dispatchFields,
-    getFields: () => admin.fields,
+    getFields: () => ({ ...admin.fields }),
     setModified: admin.setModified,
   }),
   useLivePreviewContext: () => ({
@@ -281,7 +281,7 @@ describe("InlineEditReceiver", () => {
     it("tells the page the edit was not saved when the form never gets its answer", async () => {
       postEdit();
       await act(() =>
-        vi.advanceTimersByTimeAsync(ROWS_SETTLE_TIME_LIMIT_MS + ROWS_SETTLE_CHECK_MS)
+        vi.advanceTimersByTimeAsync(ROW_OPERATION_TIME_LIMIT_MS + ROWS_SETTLE_CHECK_MS)
       );
 
       expect(admin.dispatchFields).not.toHaveBeenCalled();
