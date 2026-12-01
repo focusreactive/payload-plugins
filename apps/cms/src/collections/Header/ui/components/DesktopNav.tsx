@@ -27,7 +27,7 @@ export function DesktopNav({ navItems }: DesktopNavProps) {
             const newTabProps = item.newTab ? { rel: "noopener noreferrer", target: "_blank" } : {};
 
             return (
-              <NavigationMenu.Item key={`${item.label}-${index}`}>
+              <NavigationMenu.Item key={`${item.label}-${index}`} {...item.rowAttrs}>
                 <NavigationMenu.Link active={item.active} asChild>
                   <NextLink
                     href={item.href}
@@ -43,7 +43,11 @@ export function DesktopNav({ navItems }: DesktopNavProps) {
           }
 
           return (
-            <NavigationMenu.Item key={`${item.label}-${index}`} className="relative">
+            <NavigationMenu.Item
+              key={`${item.label}-${index}`}
+              className="relative"
+              {...item.rowAttrs}
+            >
               <NavigationMenu.Trigger
                 className={cn(
                   "group",

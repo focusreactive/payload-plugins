@@ -1,5 +1,6 @@
 import type { ButtonVariant } from "@/components/button/types";
 import type { PreparedMedia } from "@/components/media";
+import type { RowAttrs } from "@/lib/visualEditing/editedRows";
 
 export interface HeaderLink {
   label: string;
@@ -7,6 +8,7 @@ export interface HeaderLink {
   newTab?: boolean;
   description?: string;
   active?: boolean;
+  rowAttrs?: RowAttrs;
 }
 
 export interface HeaderFeatured {
@@ -24,6 +26,7 @@ export interface HeaderNavLinkItem {
   href: string;
   newTab?: boolean;
   active?: boolean;
+  rowAttrs?: RowAttrs;
 }
 
 export interface HeaderNavDropdownItem {
@@ -33,6 +36,7 @@ export interface HeaderNavDropdownItem {
   featured?: HeaderFeatured;
   links: HeaderLink[];
   active?: boolean;
+  rowAttrs?: RowAttrs;
 }
 
 export type HeaderNavItem = HeaderNavLinkItem | HeaderNavDropdownItem;
@@ -42,6 +46,7 @@ export interface HeaderAction {
   href: string;
   newTab?: boolean;
   variant: ButtonVariant;
+  rowAttrs?: RowAttrs;
 }
 
 export interface HeaderBrand {

@@ -60,7 +60,7 @@ export default async function StandalonePreviewPage({ params }: Args) {
 
       return (
         <main>
-          <GlobalBlockContent globalBlock={globalBlock} />
+          <GlobalBlockContent editable globalBlock={globalBlock} />
         </main>
       );
     }

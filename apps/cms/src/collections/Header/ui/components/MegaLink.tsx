@@ -20,6 +20,7 @@ export function MegaLink({ link }: MegaLinkProps) {
           "flex flex-col gap-1 rounded-lg px-4 py-3 transition-colors duration-150 hover:bg-surface focus-visible:bg-surface focus-visible:outline-none"
         )}
         {...newTabProps}
+        {...link.rowAttrs}
       >
         <span
           className={cn(

@@ -2,6 +2,9 @@ import { Footer as SharedFooter } from "./ui";
 import type { FooterLink, FooterLinkGroup, FooterSocialLink, IFooterProps } from "./ui/types";
 import React from "react";
 
+import type { PageDocument } from "@focus-reactive/payload-plugin-visual-editing/client";
+
+import { rowAttrsAt } from "@/lib/visualEditing/editedRows";
 import { resolveLocale } from "@/lib/utils/resolveLocale";
 import { withoutVisualEditing } from "@/lib/utils/withoutVisualEditing";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
@@ -14,6 +17,14 @@ interface Props {
 }
 
 type PayloadLink = NonNullable<NonNullable<FooterType["legalLinks"]>[number]["link"]>;
+
+const LINK_GROUPS_FIELD = "linkGroups";
+
+const LEGAL_LINKS_FIELD = "legalLinks";
+
+const SOCIAL_LINKS_FIELD = "socialLinks";
+
+const linksFieldOf = (linkGroupIndex: number) => `${LINK_GROUPS_FIELD}.${linkGroupIndex}.links`;
 
 function resolveFooterLink(
   link: PayloadLink | null | undefined,
@@ -47,22 +58,37 @@ export async function Footer({ data: rawData, editable = false }: Props) {
 
   const logo: Media | null = typeof data.logo === "object" ? data.logo : null;
 
-  const linkGroups: FooterLinkGroup[] = (data.linkGroups ?? []).map((group) => ({
+  const editedDocument: PageDocument | undefined = editable
+    ? { collection: "footer", id: data.id }
+    : undefined;
+
+  const linkGroups: FooterLinkGroup[] = (data.linkGroups ?? []).map((group, groupIndex) => ({
     label: group.label,
     links: (group.links ?? []).flatMap((entry) => {
       const resolved = resolveFooterLink(entry.link, locale);
-      return resolved ? [resolved] : [];
+      const rowAttrs = rowAttrsAt(editedDocument, linksFieldOf(groupIndex), entry.id);
+      return resolved ? [{ ...resolved, rowAttrs }] : [];
     }),
+    rowAttrs: rowAttrsAt(editedDocument, LINK_GROUPS_FIELD, group.id),
   }));
 
   const legalLinks: FooterLink[] = (data.legalLinks ?? []).flatMap((entry) => {
     const resolved = resolveFooterLink(entry.link, locale);
-    return resolved ? [resolved] : [];
+    const rowAttrs = rowAttrsAt(editedDocument, LEGAL_LINKS_FIELD, entry.id);
+    return resolved ? [{ ...resolved, rowAttrs }] : [];
   });
 
   const socialLinks: FooterSocialLink[] = (data.socialLinks ?? []).flatMap((entry) => {
     const href = entry.link ? prepareLinkProps(entry.link, locale).href : undefined;
-    return href ? [{ href, newTab: entry.link?.newTab ?? false, platform: entry.platform }] : [];
+    if (!href) return [];
+    return [
+      {
+        href,
+        newTab: entry.link?.newTab ?? false,
+        platform: entry.platform,
+        rowAttrs: rowAttrsAt(editedDocument, SOCIAL_LINKS_FIELD, entry.id),
+      },
+    ];
   });
 
   const props: IFooterProps = {
