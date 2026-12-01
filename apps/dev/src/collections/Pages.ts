@@ -5,6 +5,7 @@ import { ContentBlock } from "../blocks/Content";
 import { HeroBlock } from "../blocks/Hero";
 
 export const Pages: CollectionConfig = {
+  enableQueryPresets: true,
   admin: {
     livePreview: {
       url: ({ data }) => `${process.env.NEXT_PUBLIC_SERVER_URL}/${data.slug}`,

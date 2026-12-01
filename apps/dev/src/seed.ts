@@ -1,5 +1,7 @@
 import { getPayload } from "payload";
 
+import type { User } from "./payload-types";
+
 import config from "./payload.config";
 
 // Seeds the dev SQLite DB with content in the `en` source locale only, so the translator
@@ -12,6 +14,26 @@ import config from "./payload.config";
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "dev@example.com";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "dev123456";
+
+// One user per admin-kit role; the admin above has no role, which counts as admin.
+const ROLE_USERS = [
+  {
+    role: "editor" as const,
+    email: process.env.SEED_EDITOR_EMAIL ?? "editor@example.com",
+    password: process.env.SEED_EDITOR_PASSWORD ?? "dev123456",
+    title: "Dev Editor",
+  },
+  {
+    role: "author" as const,
+    email: process.env.SEED_AUTHOR_EMAIL ?? "author@example.com",
+    password: process.env.SEED_AUTHOR_PASSWORD ?? "dev123456",
+    title: "Dev Author",
+  },
+];
+
+const REVIEW_PRESET = "Pages in review";
+const DAY = 24 * 60 * 60 * 1000;
+const daysAgo = (days: number) => new Date(Date.now() - days * DAY).toISOString();
 
 // --- Lexical node builders (Payload default editor) ------------------------------------------
 // Child nodes are typed loosely by Payload (root.children is `{ [k]: unknown; type; version }[]`),
@@ -147,6 +169,22 @@ const run = async () => {
     payload.logger.info(`Admin user ${ADMIN_EMAIL} already exists — left untouched`);
   }
 
+  const users: Record<string, User> = {};
+  for (const { role, email, password, title } of ROLE_USERS) {
+    const found = await payload.find({
+      collection: "users",
+      where: { email: { equals: email } },
+      limit: 1,
+    });
+    users[role] =
+      found.docs[0] ??
+      (await payload.create({ collection: "users", data: { email, password, title, role } }));
+    payload.logger.info(`${role} user ${email} ready`);
+  }
+  const admin = (
+    await payload.find({ collection: "users", where: { email: { equals: ADMIN_EMAIL } }, limit: 1 })
+  ).docs[0] as User;
+
   // --- Header global (upsert) ----------------------------------------------------------------
   await payload.updateGlobal({ slug: "header", data: { name: "Dev Site" } });
 
@@ -227,6 +265,63 @@ const run = async () => {
     const created = await payload.create({ collection: "pages", locale: "en", data });
     payload.logger.info(`Seeded page "${data.title}" id=${created.id}`);
   }
+
+  const spread = await Promise.all(
+    Array.from({ length: 10 }, (_, index) =>
+      payload.create({
+        collection: "pages",
+        locale: "en",
+        data: {
+          title: `QA admin-kit: page ${index + 1}`,
+          slug: `qa-admin-kit-${index + 1}`,
+          createdAt: daysAgo((index * 3) % 14),
+          _status: index % 3 === 0 ? "draft" : "published",
+        },
+      })
+    )
+  );
+  payload.logger.info(`Seeded ${spread.length} pages across 14 days`);
+
+  const presets = await payload.find({
+    collection: "payload-query-presets",
+    where: { title: { equals: REVIEW_PRESET } },
+    limit: 1,
+    overrideAccess: true,
+  });
+  if (presets.docs.length === 0) {
+    await payload.create({
+      collection: "payload-query-presets",
+      user: admin,
+      overrideAccess: false,
+      data: {
+        title: REVIEW_PRESET,
+        relatedCollection: "pages",
+        where: { _status: { equals: "draft" } },
+        access: {
+          read: { constraint: "everyone" },
+          update: { constraint: "onlyMe" },
+          delete: { constraint: "onlyMe" },
+        },
+      },
+    });
+    payload.logger.info(`Created the shared preset "${REVIEW_PRESET}"`);
+  }
+
+  await payload.delete({
+    collection: "payload-jobs",
+    where: { taskSlug: { equals: "schedulePublish" } },
+  });
+  const scheduled = spread.find((page) => page._status === "draft") ?? spread[0];
+  await payload.jobs.queue({
+    task: "schedulePublish",
+    waitUntil: new Date(Date.now() + DAY),
+    input: {
+      type: "publish",
+      doc: { relationTo: "pages", value: scheduled.id },
+      user: { relationTo: "users", value: admin.id },
+    },
+  });
+  payload.logger.info(`Scheduled page ${scheduled.id} to publish tomorrow`);
 
   // --- Articles (wipe + recreate) ------------------------------------------------------------
   await wipe("articles");
@@ -341,10 +436,38 @@ const run = async () => {
       ),
     },
   ];
+  const seededArticles = [];
   for (const data of articles) {
     const created = await payload.create({ collection: "articles", locale: "en", data });
+    seededArticles.push(created);
     payload.logger.info(`Seeded article "${data.title}" id=${created.id}`);
   }
+
+  const stale = await payload.create({
+    collection: "articles",
+    locale: "en",
+    data: { title: "QA admin-kit: untouched article" },
+  });
+  await payload.db.updateOne({
+    collection: "articles",
+    id: stale.id,
+    data: { createdAt: daysAgo(120), updatedAt: daysAgo(90) },
+  });
+  await payload.update({
+    collection: "pages",
+    id: spread[1].id,
+    data: { title: "QA admin-kit: page 2 (edited by the editor)" },
+    user: users.editor,
+    overrideAccess: false,
+  });
+  await payload.update({
+    collection: "articles",
+    id: seededArticles[0].id,
+    data: { title: "First article (edited by the author)" },
+    user: users.author,
+    overrideAccess: false,
+  });
+  payload.logger.info("Seeded edits by the editor and the author");
 
   // --- Playground (wipe + recreate) — deep-nest sample at EVERY nesting depth -----------------
   await wipe("playground");

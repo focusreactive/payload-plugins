@@ -2,6 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { abTestingPlugin } from "@focus-reactive/payload-plugin-ab";
+import { adminKitPlugin } from "@focus-reactive/payload-plugin-admin-kit";
 import { commentsPlugin } from "@focus-reactive/payload-plugin-comments";
 import { presetsPlugin } from "@focus-reactive/payload-plugin-presets";
 import { schedulePublicationPlugin } from "@focus-reactive/payload-plugin-scheduling";
@@ -22,6 +23,7 @@ import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import { buildConfig } from "payload";
 import sharp from "sharp";
 
+import { adminKitOptions } from "./adminKit";
 import { Articles } from "./collections/Articles";
 import { Media } from "./collections/Media";
 import { Pages } from "./collections/Pages";
@@ -90,7 +92,7 @@ export default buildConfig({
     }),
     presetsPlugin(),
     schedulePublicationPlugin({
-      collections: ["pages", "users"],
+      collections: ["pages", "users", "playground"],
       secret: "secret",
     }),
     commentsPlugin({
@@ -194,6 +196,7 @@ export default buildConfig({
     }),
     // plugin-mcp has order 10; run after it so MCP keys and agents are audited.
     Object.assign(auditLogPlugin(), { order: 11 }),
+    adminKitPlugin(adminKitOptions),
   ],
   secret: process.env.PAYLOAD_SECRET || "",
   serverURL: process.env.NEXT_PUBLIC_SERVER_URL ?? "http://localhost:4040",
