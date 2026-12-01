@@ -76,6 +76,7 @@ export type VisualEditingPluginConfig = {
   instantPreview?: boolean;
   inlineEditing?: boolean;
   rowOperations?: boolean;
+  rowVisibilityField?: string;
   blockTemplates?: BlockTemplates;
   renderHtml?: RenderHtml;
   readWholeDocument?: boolean;
@@ -109,6 +110,9 @@ export const visualEditingPlugin =
       instantPreview,
       rootLivePreview: config.admin?.livePreview,
       rowOperations: inlineEditing && (pluginConfig.rowOperations ?? true),
+      ...(pluginConfig.rowVisibilityField !== undefined && {
+        rowVisibilityField: pluginConfig.rowVisibilityField,
+      }),
     };
 
     const schemaCache = createSchemaCache({ excludeFieldNames });

@@ -147,6 +147,8 @@ export const readRowOptions = (data: unknown): VeRowOptions | null => {
   if (!isPlainObject(data)) return null;
   const { addsRows, blocks, canUpdate, isSortable, kind, maxRows, minRows, readOnly, rowIds } =
     data;
+  const rowsNamedIn = (ids: unknown): string[] =>
+    isListOfStrings(ids) && isListOfStrings(rowIds) ? ids.filter((id) => rowIds.includes(id)) : [];
   if (kind !== "blocks" && kind !== "array") return null;
   if (!isListOfStrings(rowIds) || typeof minRows !== "number") return null;
   if (maxRows !== null && typeof maxRows !== "number") return null;
@@ -154,6 +156,8 @@ export const readRowOptions = (data: unknown): VeRowOptions | null => {
     addsRows: addsRows === true,
     blocks: Array.isArray(blocks) ? blocks.flatMap(readBlockOption) : [],
     canUpdate: canUpdate === true,
+    hidableRowIds: rowsNamedIn(data.hidableRowIds),
+    hiddenRowIds: rowsNamedIn(data.hiddenRowIds),
     isSortable: isSortable !== false,
     kind,
     maxRows,

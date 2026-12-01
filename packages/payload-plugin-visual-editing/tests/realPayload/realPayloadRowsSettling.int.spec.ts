@@ -162,6 +162,7 @@ describe("a row removed while Payload still loads the row added before it", () =
       readFormState: payloadForm.read,
       referencedBlocks: {},
       removedRows: createRemovedRows(),
+      visibilityField: null,
     };
   });
 

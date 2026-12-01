@@ -570,6 +570,8 @@ describe("the channel of the page to the admin for edits", () => {
       addsRows: true,
       blocks: [{ imageURL: "https://cms.example.com/hero.png", label: "Hero", slug: "hero" }],
       canUpdate: true,
+      hidableRowIds: [],
+      hiddenRowIds: [],
       isSortable: true,
       kind: "blocks",
       maxRows: null,

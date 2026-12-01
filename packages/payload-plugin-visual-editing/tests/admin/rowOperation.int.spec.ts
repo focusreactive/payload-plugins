@@ -182,6 +182,11 @@ const answerOfTheServerFor = (rowIds: string[]): FormState => ({
   },
 });
 
+const blockRowsOf = (...rows: [string, string][]) => ({
+  rows: rows.map(([id, blockType]) => ({ blockType, id })),
+  value: rows.length,
+});
+
 describe("the config of a field of rows in the open form", () => {
   const configAt = (formPath: string) =>
     rowsFieldConfigAt({ fields: FIELDS, slug: "pages" }, formPath, FORM_STATE, {
@@ -207,6 +212,7 @@ describe("the config of a field of rows in the open form", () => {
   it("is found through a group", () => {
     expect(configAt("meta.tags")).toEqual({
       blocks: [],
+      fieldsOfAnArrayRow: [TEXT],
       isSortable: true,
       kind: "array",
       maxRows: null,
@@ -219,6 +225,7 @@ describe("the config of a field of rows in the open form", () => {
   it("is found in the block of the row the form holds at the index, through a row of fields", () => {
     expect(configAt("layout.1.items")).toEqual({
       blocks: [],
+      fieldsOfAnArrayRow: [TEXT],
       isSortable: true,
       kind: "array",
       maxRows: null,
@@ -258,6 +265,7 @@ describe("row operations in the open form", () => {
     permissions: EVERY_FIELD,
     readFormState: payloadForm.read,
     removedRows,
+    visibilityField: null,
     referencedBlocks: { quote: QUOTE_BLOCK as never },
     ...overrides,
   });
@@ -291,6 +299,8 @@ describe("row operations in the open form", () => {
           },
         ],
         canUpdate: true,
+        hidableRowIds: [],
+        hiddenRowIds: [],
         isSortable: true,
         kind: "blocks",
         maxRows: 4,
@@ -1216,6 +1226,151 @@ describe("row operations in the open form", () => {
 
       expect(answer).toEqual({ ok: false, refusal: "not-editable" });
       expect(builder.stateOf).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("hiding and showing a row", () => {
+    const HIDDEN = { name: "_hidden", type: "checkbox" };
+
+    const SECTIONS = [
+      {
+        blocks: [
+          { fields: [{ name: "title", type: "text" }, HIDDEN], slug: "hero" },
+          {
+            fields: [{ fields: [{ name: "title", type: "text" }, HIDDEN], type: "row" }],
+            slug: "banner",
+          },
+          { fields: [{ name: "title", type: "text" }], slug: "plain" },
+          {
+            fields: [{ ...HIDDEN, admin: { readOnly: true } }],
+            slug: "locked",
+          },
+          { fields: [{ name: "_hidden", type: "text" }], slug: "named-alike" },
+        ],
+        name: "sections",
+        type: "blocks",
+      },
+      { fields: [TEXT, HIDDEN], name: "links", type: "array" },
+    ] as unknown as SchemaField[];
+
+    const STATE: FormState = {
+      links: { rows: [{ id: "one" }, { id: "two" }], value: 2 },
+      "links.0._hidden": { initialValue: false, valid: true, value: false },
+      "links.0.id": text("one"),
+      "links.1._hidden": { initialValue: true, valid: true, value: true },
+      "links.1.id": text("two"),
+      sections: blockRowsOf(
+        ["hero", "hero"],
+        ["banner", "banner"],
+        ["plain", "plain"],
+        ["locked", "locked"],
+        ["alike", "named-alike"]
+      ),
+      "sections.0._hidden": { initialValue: false, valid: true, value: false },
+      "sections.0.title": text("Hero"),
+      "sections.1._hidden": { initialValue: true, valid: true, value: true },
+      "sections.2.title": text("Plain"),
+      "sections.3._hidden": { initialValue: true, valid: true, value: true },
+      "sections.4._hidden": text("a text"),
+    };
+
+    const SECTIONS_FIELD = { ...PAGE, path: "sections" };
+
+    const withVisibility = (overrides: Partial<RowsForm> = {}) =>
+      formOf({
+        entity: { fields: SECTIONS, slug: "pages" },
+        visibilityField: "_hidden",
+        ...overrides,
+      });
+
+    const setVisibility = (rowId: string, hidden: boolean, field = SECTIONS_FIELD) =>
+      operateOnRows(form, field, { hidden, rowId, type: "setVisibility" });
+
+    beforeEach(async () => {
+      payloadForm = await payloadFormOf(STATE);
+      form = withVisibility();
+    });
+
+    it("tells which rows have the field the project named, a checkbox the editor may change, and which of them are hidden", () => {
+      expect(rowOptionsOf(form, SECTIONS_FIELD)).toMatchObject({
+        hidableRowIds: ["hero", "banner"],
+        hiddenRowIds: ["banner"],
+      });
+      expect(rowOptionsOf(form, { ...PAGE, path: "links" })).toMatchObject({
+        hidableRowIds: ["one", "two"],
+        hiddenRowIds: ["two"],
+      });
+    });
+
+    it("tells of no row for a project that named no field", () => {
+      form = withVisibility({ visibilityField: null });
+
+      expect(rowOptionsOf(form, SECTIONS_FIELD)).toMatchObject({
+        hidableRowIds: [],
+        hiddenRowIds: [],
+      });
+    });
+
+    it("tells of no row the editor may not change the field of", () => {
+      const mayNotHideHeroes = permissionsOf({
+        sections: {
+          blocks: {
+            banner: { fields: true },
+            hero: { fields: { _hidden: { read: true }, title: { read: true, update: true } } },
+          },
+          read: true,
+          update: true,
+        },
+      });
+      form = withVisibility({ permissions: mayNotHideHeroes });
+
+      expect(rowOptionsOf(form, SECTIONS_FIELD)?.hidableRowIds).toEqual(["banner"]);
+
+      form = withVisibility({ isDisabled: true });
+      expect(rowOptionsOf(form, SECTIONS_FIELD)?.hidableRowIds).toEqual([]);
+    });
+
+    it("hides a row by setting that field in the form of Payload, and shows it again", async () => {
+      expect(await setVisibility("hero", true)).toEqual({ ok: true });
+      expect(payloadForm.valueAt("sections.0._hidden")).toBe(true);
+      expect(rowOptionsOf(form, SECTIONS_FIELD)?.hiddenRowIds).toEqual(["hero", "banner"]);
+
+      expect(await setVisibility("hero", false)).toEqual({ ok: true });
+      expect(payloadForm.valueAt("sections.0._hidden")).toBe(false);
+    });
+
+    it("sets the field of the row wherever the row is by then, and of a row of an array", async () => {
+      payloadForm.actions.move({ moveFromIndex: 0, moveToIndex: 2, path: "sections" });
+
+      await setVisibility("hero", true);
+      await setVisibility("two", false, { ...PAGE, path: "links" });
+
+      expect(payloadForm.valueAt("sections.2._hidden")).toBe(true);
+      expect(payloadForm.valueAt("links.1._hidden")).toBe(false);
+    });
+
+    it("sets the field of a block that holds it inside a row of fields", async () => {
+      await setVisibility("banner", false);
+
+      expect(payloadForm.valueAt("sections.1._hidden")).toBe(false);
+    });
+
+    it.each([
+      ["a row whose block has no such field", "plain"],
+      ["a row whose field is read-only in the admin", "locked"],
+      ["a row whose field of that name is no checkbox", "alike"],
+    ])("refuses, and changes nothing, for %s", async (_name, rowId) => {
+      const before = payloadForm.read();
+
+      expect(await setVisibility(rowId, true)).toEqual({ ok: false, refusal: "not-editable" });
+      expect(payloadForm.read()).toEqual(before);
+    });
+
+    it("refuses for a row that is gone, and for a project that named no field", async () => {
+      expect(await setVisibility("gone", true)).toEqual({ ok: false, refusal: "changed" });
+
+      form = withVisibility({ visibilityField: null });
+      expect(await setVisibility("hero", true)).toEqual({ ok: false, refusal: "not-editable" });
     });
   });
 

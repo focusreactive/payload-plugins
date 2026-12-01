@@ -70,6 +70,7 @@ export const payloadFormOf = async (initialState: FormState): Promise<PayloadFor
         dispatch({ moveFromIndex, moveToIndex, path: formPath, type: "MOVE_ROW" }),
       remove: ({ path: formPath, rowIndex }) =>
         dispatch({ path: formPath, rowIndex, type: "REMOVE_ROW" }),
+      set: ({ path: formPath, value }) => dispatch({ path: formPath, type: "UPDATE", value }),
     },
     applyLater(ms) {
       appliedAfterMs = ms;
