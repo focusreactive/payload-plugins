@@ -404,11 +404,20 @@ describe("the save status", () => {
         expect(host()).toBeNull();
       });
 
-      it("stays until it is dismissed when it says so, as the word that the admin was reloaded does", () => {
+      it("is taken back by the one who gave it, and only while it is still the notice shown", () => {
+        saveStatus.notify({ hasFailed: true, label: "Not answering", staysUntilDismissed: true });
+        saveStatus.withdraw("Another notice");
+        expect(host()).not.toBeNull();
+
+        saveStatus.withdraw("Not answering");
+        expect(host()).toBeNull();
+      });
+
+      it("stays until it is dismissed when it says so, as the word that the admin does not answer does", () => {
         vi.useFakeTimers();
         saveStatus.notify({
           hasFailed: true,
-          label: "The admin was reloaded",
+          label: "The admin is not answering",
           staysUntilDismissed: true,
         });
 

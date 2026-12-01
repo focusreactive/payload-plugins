@@ -5,6 +5,7 @@ import type { Measure, Point, TargetGeometry } from "./targetGeometry.js";
 import type { TargetConfig, TargetRegistryCtx } from "./targetRegistry.js";
 
 import { DATA_VE_PATH_ATTR } from "../../shared/protocol.js";
+import { hasMarker } from "../../shared/stegaText.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
 import { LABEL_CLASS } from "./constants.js";
 import { createEditBadge } from "./editBadge.js";
@@ -84,6 +85,21 @@ const removeLabelsLeftBySkippedCleanup = () => {
 };
 
 export const TARGET_REGISTERED_WITHIN_MS = 50;
+
+export const TARGET_REPLACED_WITHIN_MS = 300;
+
+type ReleasedTarget = { config: TargetConfig; at: number };
+
+const isSameField = (one: TargetConfig, other: TargetConfig): boolean =>
+  one.documentAddress === other.documentAddress &&
+  one.key === other.key &&
+  one.path === other.path &&
+  one.locale === other.locale;
+
+const showsAMarkerOfItsOwn = (element: Element): boolean =>
+  [...element.childNodes].some(
+    (node) => node.nodeType === Node.TEXT_NODE && hasMarker(node.textContent ?? "")
+  );
 
 export function createEditTargets(
   main: HTMLElement,
@@ -194,7 +210,17 @@ export function createEditTargets(
     }
   };
 
+  let releasedTargets: ReleasedTarget[] = [];
+
+  const releasedLately = (): ReleasedTarget[] => {
+    const since = Date.now() - TARGET_REPLACED_WITHIN_MS;
+    releasedTargets = releasedTargets.filter(({ at }) => at >= since);
+    return releasedTargets;
+  };
+
   const releaseTarget = (target: HTMLElement) => {
+    const config = registry.get(target);
+    if (config) releasedTargets = [...releasedLately(), { at: Date.now(), config }];
     hover.detach(target);
     frames?.remove(target);
     registry.remove(target);
@@ -237,11 +263,35 @@ export function createEditTargets(
     onFields: registerTargetsIn,
   });
 
-  const editOnceRegistered = (event: MouseEvent) => {
+  const isAwaitedBy = (clicked: Element): ((target: HTMLElement) => boolean) | null => {
+    const marked = clicked.closest(`[${DATA_VE_PATH_ATTR}]`);
+    const unregistered = [clicked, marked].filter(
+      (element): element is HTMLElement =>
+        element instanceof HTMLElement &&
+        registry.get(element) === undefined &&
+        (element === marked || showsAMarkerOfItsOwn(element))
+    );
+    const replaced = releasedLately().map(({ config }) => config);
+    if (unregistered.length === 0 && replaced.length === 0) return null;
+    return (target) => {
+      const config = registry.get(target);
+      if (!config) return false;
+      return (
+        unregistered.some((element) => target.contains(element)) ||
+        replaced.some((released) => isSameField(released, config))
+      );
+    };
+  };
+
+  const editOnceRegistered = (event: MouseEvent, clicked: Element) => {
+    const isAwaited = isAwaitedBy(clicked);
+    if (!isAwaited) return;
     setTimeout(() => {
-      const target = targetUnder(event, measureNow());
+      const geometry = measureNow();
+      const target = targetUnder(event, geometry);
       const config = target ? registry.get(target) : undefined;
-      if (target && config) getCtx().editInPlace?.(target, event, () => config.clickHandler(event));
+      if (!target || !config || !isAwaited(target) || geometry.isClippedAway(target)) return;
+      getCtx().editInPlace?.(target, event, () => config.clickHandler(event));
     }, TARGET_REGISTERED_WITHIN_MS);
   };
 
@@ -252,7 +302,9 @@ export function createEditTargets(
     const config = target ? registry.get(target) : undefined;
     const isHitByTheBrowser = event.target instanceof Node && target?.contains(event.target);
     if (!target || !config) {
-      if (event.target instanceof Node && main.contains(event.target)) editOnceRegistered(event);
+      if (event.target instanceof Element && main.contains(event.target)) {
+        editOnceRegistered(event, event.target);
+      }
       return;
     }
     if (!isHitByTheBrowser && geometry.isClippedAway(target)) return;

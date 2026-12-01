@@ -82,9 +82,8 @@ export function InlineEditReceiver({
     open.writeInTurn(
       () => {
         const formEdit = open.held((held) => formEditOf(edit, held));
-        if (formEdit) open.write(formEdit);
-        else open.refuse(edited, NOT_EDITABLE);
-        return formEdit !== null;
+        if (!formEdit) open.refuse(edited, NOT_EDITABLE);
+        return formEdit !== null && open.write(formEdit);
       },
       () => open.refuse(edited, SAVE_FAILED)
     );

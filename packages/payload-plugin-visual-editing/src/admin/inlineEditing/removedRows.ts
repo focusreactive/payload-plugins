@@ -11,6 +11,7 @@ export type RemovedRow = {
   rowId: string;
   blockType?: string;
   state: FormState;
+  holdsValuesOfOtherLocales: boolean;
 };
 
 export interface RemovedRows {
