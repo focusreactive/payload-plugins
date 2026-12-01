@@ -793,6 +793,38 @@ import { visualEditingField } from '@focus-reactive/payload-plugin-visual-editin
 
 Without React, `applyVisualEditingField(element, owner, path, options)` from `./dom` sets the same attributes. A field in a row passes `key`, the path with the row ids, so the admin finds the row once the rows moved. Such an element is never edited on the page, also when it holds text or an image.
 
+### Moving, duplicating and deleting rows
+
+In Live Preview the editor reorders the page on the page: a section of a `blocks` field and a row of an `array` field, at any depth, get a dashed frame and a toolbar in their top right corner with **Move up**, **Move down**, **Duplicate** and **Delete**. It is on wherever editing on the page is on, for the document whose form is open next to the admin, in the frame and in the pop-up window. The frame is drawn for the row the toolbar belongs to, in **Hover** and in **Always**.
+
+- The toolbar belongs to the innermost row under the pointer, or around the element that holds the focus. **Select the parent row** goes one level up, from a card to the section that holds it.
+- A button is disabled when the form says the operation is not possible: the first row does not move up and the last one not down, a field at its `maxRows` duplicates nothing and one at its `minRows` deletes nothing, and every button is disabled for a field with `admin.readOnly`, a disabled form or an editor who may not update the field.
+- **Delete** asks **Delete? Yes / No** in the toolbar first.
+- The admin runs the operation on its form through Payload's own form API, as the buttons of the row in the admin do, and the form is marked as modified. Nothing more is saved: a collection with autosave saves the draft, any other waits for **Save Draft**, and the page shows the new order when the preview renders the document again. When it does, the page scrolls the moved or copied row into view and keeps the toolbar on it.
+- The status says **Moved**, **Duplicated** or **Removed** with **Undo** for a few seconds. Undo runs the opposite operation; for a removed row the form answers what the row held and puts exactly that back, with its id. It is one step, not a history.
+- A row is addressed by the path of its field and its `id`, never by its index: the form finds the row where it is now. A row the form no longer holds is refused, and the status says **Changed elsewhere, reload the page**.
+- The toolbar is hidden while a text or a rich text is edited and while the toggle is **Off**. From the keyboard, Alt+F10 moves the focus from the page into the toolbar of the row that holds it, the arrow keys move between its buttons and Escape hands the focus back.
+
+The page has to know which element is a row. Mark it, next to `visualEditingField`:
+
+```tsx
+import { visualEditingRow } from '@focus-reactive/payload-plugin-visual-editing/client'
+
+{page.layout.map((block) => (
+  <section key={block.id} {...visualEditingRow({ collection: 'pages', id: page.id }, 'layout', block.id)}>
+    …
+  </section>
+))}
+```
+
+`visualEditingRow(owner, path, rowId, options?)` takes the document as `visualEditingField` does, the path of the `blocks` or `array` field as the page read it (`layout`, or `layout.2.items` for a list inside the third section) and the `id` of the row, and returns `data-ve-row*` attributes for the root element of the row. Without React, `applyVisualEditingRow(element, owner, path, rowId, options?)` from `./dom` sets the same attributes. Pass them only in draft mode. `options.locale` names the locale of a row read with `locale: 'all'`; such a row gets no toolbar.
+
+A row without that markup is still found when it shows text of its own: the marker of a text in a row carries the path of its field and the ids of its rows. The root of the row is then the outermost element that holds the markers of this row, no marker of another row or another field of the same document, and no marked root of a row. When no such element exists, because the texts of two rows share one element or interleave without a wrapper of their own, that row gets no toolbar. A row that shows no text of the document, such as a picture alone, needs the markup, and so does a row whose frame should be another element than the one the page finds.
+
+Next to an admin of an earlier version, in a tab of its own, and for a document of any other route, such as the header shown on a page, no toolbar is shown: the admin says in `ve:open-forms` that it supports rows, and the page asks the form for the rows of a field (`ve:row-options-request`) and posts each operation as `ve:row-operation`, which the admin takes only from the Live Preview window on the origin of its URL. The answer to a removal carries the form state of the removed row to that window, so Undo can post it back.
+
+`rowOperations: false`, on the plugin, on `VisualEditing.Provider` or on `mountVisualEditing`, turns it off: on the plugin the admin then says it supports no rows and answers no operation, on the page no toolbar is drawn.
+
 ### What can be edited on the page
 
 - `text`, `textarea` and `email` fields, also in arrays, groups, tabs and blocks. A line break in a `text` or `email` field is saved as a space, also a line or paragraph separator and the soft break a word processor puts into pasted text. The marker of a `textarea` says that the field holds several lines; a marker without it, also one written by an earlier version, is edited as one line.
@@ -899,6 +931,7 @@ mountVisualEditing({
 | `onSave` | none | Called after the admin saves the document, autosave included. |
 | `onEdited` | none | Called after an edit made on the page in a tab of its own was saved, see [Where an edit is saved](#where-an-edit-is-saved). |
 | `otherDocuments`, `documentBadge`, `documentLabel`, `document` | as for `VisualEditing.Provider` | See [Fields of other documents](#fields-of-other-documents). |
+| `rowOperations` | `true` | As for `VisualEditing.Provider`, see [Moving, duplicating and deleting rows](#moving-duplicating-and-deleting-rows). |
 | `richTextEditor` | none | `() => import('@focus-reactive/payload-plugin-visual-editing/rich-text')`. With it and `inlineEditing`, rich text is edited on the page, see [Editing on the page](#editing-on-the-page). |
 | `buildImageUrl` | the URL of the media in the Payload API | `(media, size?) => string \| undefined`. The address a replaced image is shown at on the page, and the address of each thumbnail in the list of media the **Replace image** button opens, for a site that serves its images through its own path or image optimizer, such as `` (media, size) => `/images/${media.filename}?width=${size?.width ?? 1080}` ``. `media` holds the `url`, `width` and `height` of the picked media, and its `id`, `filename` and `alt` when the admin or the API gave them. For a thumbnail, `url` is the thumbnail of the media (its `thumbnailURL`, or its own `url` when it has none) and `size` is `{ width: 320 }`, the width in pixels a thumbnail is wanted at; for the image on the page, `size` is `undefined`. Without it, or when it returns `undefined`, the page shows the `url` of the media, resolved against the origin of `payloadApi`. A site whose media the browser cannot load from the origin of `payloadApi`, such as an admin behind a login, passes it so the thumbnails load too. |
 | `payloadApi` | `<adminOrigin>/api` when `adminOrigin` is set | URL of the Payload REST API, where the page asks the `unsaved-rich-text` endpoint for unsaved rich text. Set it when `routes.api` of your Payload config is not `/api` or the API is served from another origin than the admin; an empty string keeps the page from asking. The endpoint is read with a grant, without cookies, so it answers a page on any origin, also its CORS preflight, without `cors` in the Payload config. |
@@ -1022,6 +1055,7 @@ A `beforeChange` hook removes intact markers from every write. It cannot recogni
 | `enrichment` | `'auto' \| 'explicit'` | `'auto'` | See [Enrichment modes](#enrichment-modes). |
 | `instantPreview` | `boolean` | `false` | See [Instant preview](#instant-preview). |
 | `inlineEditing` | `boolean` | `false` | Adds the receivers of edits, of media picks and of rich text edits to the admin and the `field-edit`, `media-options`, `rich-text-value` and `documents` endpoints, see [Editing on the page](#editing-on-the-page). Needs `instantPreview`. |
+| `rowOperations` | `boolean` | `true` with `inlineEditing` | The admin moves, duplicates and removes the rows of the open form for the page, see [Moving, duplicating and deleting rows](#moving-duplicating-and-deleting-rows). `false` turns it off. |
 | `renderHtml` | `({ value, field, locale, req }) => string \| Promise<string>` | none | Renders unsaved rich text to HTML for a page without React, see [Pages without React](#unsaved-rich-text-on-a-page-without-react). |
 | `readWholeDocument` | `boolean` | `false` | The `unsaved-rich-text` endpoint reads every field of the document instead of the top-level field that holds the rich text. For `afterRead` hooks that need other fields, see [Upgrading from 1.2.0](#upgrading-from-120). |
 | `imageDescriptionField` | `string` | `'alt'` | The `text` or `textarea` field of a media document that describes its image; a field of another type describes nothing. Read through an `upload` field, it carries the marker of that field, so an `<img>` rendered with that `alt` is found as the image of the field. An image replaced on the page shows the picked media's value of this field in its `alt`. |
@@ -1052,6 +1086,7 @@ A `beforeChange` hook removes intact markers from every write. It cannot recogni
 | `richTextEditor` | none | `() => import('@focus-reactive/payload-plugin-visual-editing/rich-text')`. With it and `inlineEditing`, rich text is edited on the page. The latest function passed is the one called. |
 | `buildImageUrl` | the URL of the media in the Payload API | `(media, size?) => string \| undefined`. The address a replaced image is shown at on the page, and the address of each thumbnail in the list of media the **Replace image** button opens, for a site that serves its images through its own path or image optimizer, such as `` (media, size) => `/images/${media.filename}?width=${size?.width ?? 1080}` ``. `media` holds the `url`, `width` and `height` of the picked media, and its `id`, `filename` and `alt` when the admin or the API gave them. For a thumbnail, `url` is the thumbnail of the media (its `thumbnailURL`, or its own `url` when it has none) and `size` is `{ width: 320 }`, the width in pixels a thumbnail is wanted at; for the image on the page, `size` is `undefined`. Without it, or when it returns `undefined`, the page shows the `url` of the media, resolved against the origin of `payloadApi`. A site whose media the browser cannot load from the origin of `payloadApi`, such as an admin behind a login, passes it so the thumbnails load too. The latest function passed is the one called. |
 | `otherDocuments`, `documentBadge`, `documentLabel`, `document` | `'inline'`, `'others'`, label and title, none | See [Fields of other documents](#fields-of-other-documents). |
+| `rowOperations` | `true` | With `inlineEditing`, shows the toolbar that moves, duplicates and deletes a row, see [Moving, duplicating and deleting rows](#moving-duplicating-and-deleting-rows). |
 | `buildAdminEditUrl` | built in | Builds the link used when the page was not opened from the admin. A link without an origin opens on `adminOrigin`. It is given the `key` of a field in a row as well; the built-in one passes it to the admin as `veKey`. |
 | `payloadApi` | `<adminOrigin>/api` when `adminOrigin` is set | URL of the Payload REST API, such as `https://cms.example.com/api`. With `renderValue` on `LiveRichText`, unsaved rich text is checked through the `unsaved-rich-text` endpoint instead of the action. With `inlineEditing`, a page in a tab of its own saves edits there; without the option it uses `/api` of the page's own origin. |
 
@@ -1060,6 +1095,14 @@ A `beforeChange` hook removes intact markers from every write. It cannot recogni
 A draft read with `locale: 'all'` returns localized values keyed by locale (`title: { en, de }`). Each value is marked with the path of its field and its locale, so a click on the German title opens `title` in German when it opens a new admin tab. The `_meta` of a localized rich text, upload or relationship sits on the value of each locale: `withVisualEditingPath(page.content.en)`. Instant preview does not touch these values.
 
 When the clicked document is already open in the admin, the bridge focuses the field in the locale the admin is showing. It does not switch the admin locale.
+
+## Upgrading from 1.8.0
+
+No config change is needed. What changes with `inlineEditing` on:
+
+- **In Live Preview the sections and rows of the open document get a toolbar** that moves, duplicates and deletes them, see [Moving, duplicating and deleting rows](#moving-duplicating-and-deleting-rows). Pass `rowOperations: false` to the plugin or to the page to keep the page as it was.
+- **Regenerate the import map** if your project checks it in: the receiver of edits is registered with a new client prop.
+- A row that shows no text of its own gets its toolbar once the page marks its root with `visualEditingRow`.
 
 ## Upgrading from 1.7.1
 
