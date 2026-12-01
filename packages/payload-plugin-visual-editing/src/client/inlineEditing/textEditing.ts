@@ -16,11 +16,20 @@ export type TextEditingDeps = {
   beginEdit(field: VeEditedField, startedFrom: string): FieldEdit<string>;
 };
 
-export type InterruptedTextEdit = { match: FieldMatch; caret: number };
+export type TextState = { text: string; caret: number };
+
+export type InterruptedTextEdit = TextState & { match: FieldMatch };
 
 export interface TextEditing {
-  begin(match: FieldMatch, field: VeEditedField, point: Point, caret?: number): boolean;
+  begin(
+    match: FieldMatch,
+    field: VeEditedField,
+    point: Point,
+    caret?: number,
+    lastText?: string
+  ): boolean;
   isEditing(holder: Element): boolean;
+  isIdle(): boolean;
   commit(): void;
   endIfRemoved(): InterruptedTextEdit | null;
   dispose(): void;
@@ -37,7 +46,7 @@ type Direction = "backward" | "forward";
 
 type HistoryStep = "undo" | "redo";
 
-type TextState = { text: string; caret: number };
+const RESUMED_INPUT = "resumed";
 
 type Edit = {
   match: FieldMatch;
@@ -667,6 +676,15 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
     edit.saving.change(valueOfText(edit, edit.text));
   };
 
+  const goOnWith = (edit: Edit, { caret, text }: TextState) => {
+    const state = { caret: Math.min(caret, text.length), text };
+    showTextState(edit, state);
+    edit.text = state.text;
+    edit.caret = state.caret;
+    rememberTextState(edit, RESUMED_INPUT);
+    edit.saving.change(valueOfText(edit, edit.text));
+  };
+
   const followCaret = (edit: Edit) => {
     keepSelectionInTheText(valueEdgesOf(edit));
     const caret = caretInTheText(edit);
@@ -754,7 +772,7 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
   };
 
   return {
-    begin(match, field, point, caret) {
+    begin(match, field, point, caret, lastText) {
       if (editing?.match === match) return true;
       commit();
 
@@ -828,6 +846,9 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
       else placeCaret(editedElement, caret, textsOf(edit));
       followCaret(edit);
       edit.history = [{ caret: edit.caret, text }];
+      if (lastText !== undefined && lastText !== text) {
+        goOnWith(edit, { caret: caret ?? lastText.length, text: lastText });
+      }
       return true;
     },
     commit,
@@ -836,10 +857,11 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
     },
     endIfRemoved() {
       if (!editing || editing.editedElement.isConnected) return null;
-      const { caret, match } = editing;
+      const { caret, match, text } = editing;
       commit();
-      return { caret, match };
+      return { caret, match, text };
     },
     isEditing: (holder) => editing?.match.holder === holder,
+    isIdle: () => editing === null,
   };
 }

@@ -93,6 +93,12 @@ const isTheSameField = (one: FieldMatch, other: FieldMatch): boolean =>
   documentAddressOf(one) === documentAddressOf(other) &&
   (one.key ?? one.path) === (other.key ?? other.path);
 
+const hasTheFocusMovedOn = (rendered: Element): boolean => {
+  const focused = rendered.ownerDocument.activeElement;
+  const isNowhere = focused === null || focused === rendered.ownerDocument.body;
+  return !isNowhere && !rendered.contains(focused);
+};
+
 export function createInlineEditing(
   tracker: FieldTracker,
   getCtx: () => InlineEditingCtx,
@@ -226,8 +232,10 @@ export function createInlineEditing(
     const field = rendered && textFieldEditedHereOf(rendered);
     if (!rendered?.holder || !field) return;
     interruptedEdit = null;
+    if (!textEditing.isIdle() || hasTheFocusMovedOn(rendered.holder)) return;
     const { left, top } = rendered.holder.getBoundingClientRect();
-    textEditing.begin(rendered, field, { x: left, y: top }, interrupted.caret);
+    const { caret, text } = interrupted;
+    textEditing.begin(rendered, field, { x: left, y: top }, caret, text);
   };
 
   const stopTracking = tracker.subscribe({
@@ -295,6 +303,7 @@ export function createInlineEditing(
     event: MouseEvent,
     openField: () => void
   ): ClickTaken => {
+    interruptedEdit = null;
     if (!getCtx().inlineEditing || opensInTheAdmin(target)) return false;
     const match = fields.get(target);
     const field = textFieldEditedHereOf(match);

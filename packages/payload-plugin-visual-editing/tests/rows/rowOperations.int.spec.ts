@@ -150,6 +150,20 @@ describe("row operations of the page", () => {
     expect(done).toEqual([{ field: LAYOUT_IN_ENGLISH, rowId: null }]);
   });
 
+  it("say that a row came back in one language only when its owner says so, instead of Undone", async () => {
+    answers = [
+      { ok: true, restoreToken: "t-1" },
+      { inOneLocaleOnly: true, newRowId: "b", ok: true },
+    ];
+    await operations.run(LAYOUT, { rowId: "b", type: "remove" });
+
+    lastNotice().action?.run();
+
+    await vi.waitFor(() =>
+      expect(lastNotice().label).toBe("Restored in this language only, check the others")
+    );
+  });
+
   it("undo a move by the move back, once", async () => {
     await operations.run(LAYOUT, { by: -1, rowId: "b", type: "move" });
 
