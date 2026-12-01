@@ -60,7 +60,7 @@ describe("the section templates in the block picker of visual editing", () => {
         },
       ],
     }));
-    const req = { payload: { find }, user } as unknown as PayloadRequest;
+    const req = { payload: { collections: {}, find }, user } as unknown as PayloadRequest;
 
     const templates = await templatesOfTheConfig()({ blockSlugs: ["hero"], locale: "en", req });
 
