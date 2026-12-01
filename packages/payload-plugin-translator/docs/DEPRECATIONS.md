@@ -213,10 +213,14 @@ the single source of truth — code annotations link here by anchor instead of d
 - **What the unification settled:** a run whose locale has already started is no longer skipped —
   cancelling never stopped work in flight anyway, so skipping it only withheld the record; and
   refusals are now named on both paths, because losing them told the caller less for no gain.
-- **What stayed:** the `cancel-by-collection` member of the published `TranslatorAction` union. It
+- ~~**What stayed:** the `cancel-by-collection` member of the published `TranslatorAction` union. It
   ships `@since 1.0.0`, and a guard that has not answered for an action refuses it, so removing the
   member would break a host guard already written against 1.0. It goes in the next major after this
-  one; nothing dispatches it in the meantime.
+  one; nothing dispatches it in the meantime.~~
+- **Struck above, 2026-11-30:** the member went in this major after all. No stable release carries
+  `TranslatorAction` — only the `1.0.0-next` prereleases do — so keeping an action nobody dispatches
+  would have published it for the whole of 1.x. A guard that names it stops compiling; drop the
+  case.
 - **Code refs:** `src/server/features/cancel/`
 
 ### translate-collection-plugin-class
@@ -762,7 +766,9 @@ keeps flagging until the source has text again.
 [the-runner-only-accepts-work](#the-runner-only-accepts-work); the plugin places a handle from its
 own run record. The routes and runner members are named as they stood on this date: `run` is now
 `POST {basePath}/run/:collection_slug/:collection_id`, `cancel-by-collection` is gone into
-`DELETE {basePath}/cancel`, and the runner's `cancel` is the optional `stop`.
+`DELETE {basePath}/cancel`, and the runner's `cancel` is the optional `stop`. The action list below
+is as of this date too: `enqueue-list` was added on 2026-11-25, and `cancel-by-collection` left the
+union on 2026-11-30 — see [cancel-by-collection-route](#cancel-by-collection-route).
 
 The plugin stopped deciding who has access. It now asks twice, and never answers itself: the host's
 `AccessGuard` is asked whether this **kind** of request is allowed at all, and Payload's own

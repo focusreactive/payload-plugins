@@ -7,7 +7,6 @@ const ACTIONS_THE_ROUTES_PASS = [
   "enqueue-list",
   "run",
   "cancel",
-  "cancel-by-collection",
   "document-status",
   "collection-status",
   "document-staleness",
