@@ -433,6 +433,7 @@
         "@radix-ui/react-popover": "1.1.15",
       },
       "devDependencies": {
+        "@payloadcms/db-sqlite": "3.90.1",
         "@payloadcms/ui": "3.90.1",
         "@swc/cli": "0.4.0",
         "@swc/core": "1.7.0",

@@ -526,7 +526,12 @@ export const presetsPlugin =
       ...incomingConfig,
       custom: withBlockTemplates(
         incomingConfig.custom,
-        createPresetBlockTemplates({ excludeKeys: clientConfig.excludeKeys, slug })
+        createPresetBlockTemplates({
+          excludeKeys: clientConfig.excludeKeys,
+          mediaCollection,
+          presetTypes: clientConfig.presetTypes,
+          slug,
+        })
       ),
       admin: {
         ...incomingConfig.admin,

@@ -1,8 +1,15 @@
-import type { CollectionSlug, Config, PayloadRequest } from "payload";
+import type {
+  CollectionSlug,
+  Config,
+  GlobalSlug,
+  PayloadRequest,
+  SelectType,
+  Where,
+} from "payload";
 
 import { cleanPresetData } from "./components/utils.js";
 
-export type BlockTemplate = {
+type BlockTemplate = {
   id: string;
   label: string;
   blockType: string;
@@ -11,24 +18,52 @@ export type BlockTemplate = {
   data: Record<string, unknown>;
 };
 
+type DocumentOfThePage = {
+  kind: "collection" | "global";
+  collectionSlug: string;
+  docId?: string;
+};
+
 export type BlockTemplatesArgs = {
   req: PayloadRequest;
   blockSlugs: string[];
   locale: string | undefined;
+  document?: DocumentOfThePage;
+  templateId?: string;
 };
 
 export type BlockTemplates = (args: BlockTemplatesArgs) => Promise<BlockTemplate[]>;
 
 type PresetBlockTemplatesOptions = {
   slug: string;
+  mediaCollection: string;
+  presetTypes: string[];
   excludeKeys: string[];
 };
 
 type CustomConfig = Config["custom"];
 
+type DocumentId = number | string;
+
+type Picture = { imageURL?: string; imageAltText?: string };
+
+type PresetTemplate = { template: BlockTemplate; preview: DocumentId | undefined };
+
 export const VISUAL_EDITING_CUSTOM_KEY = "visualEditing";
 
 export const BLOCK_TEMPLATES_CUSTOM_KEY = "blockTemplates";
+
+export const PRESET_TEMPLATES_LIMIT = 100;
+
+const TENANT_FIELD = "tenant";
+
+const BLOCK_TYPE_KEY = "blockType";
+
+const BLOCK_TYPE_OF_A_PRESET = "presetBlock.blockType";
+
+const PRESET_FIELDS: SelectType = { name: true, presetBlock: true, preview: true };
+
+const TENANT_ALONE: SelectType = { [TENANT_FIELD]: true };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -36,7 +71,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const textOf = (value: unknown): string | undefined =>
   typeof value === "string" && value !== "" ? value : undefined;
 
-const BLOCK_TYPE_KEY = "blockType";
+const idOf = (value: unknown): DocumentId | undefined => {
+  if (typeof value === "string" && value !== "") return value;
+  if (typeof value === "number") return value;
+  return isRecord(value) ? idOf(value.id) : undefined;
+};
 
 const dataOf = (block: Record<string, unknown>, excludeKeys: Set<string>) => {
   const excludedInsideTheBlock = new Set(excludeKeys);
@@ -48,43 +87,160 @@ const dataOf = (block: Record<string, unknown>, excludeKeys: Set<string>) => {
   );
 };
 
-const templateOf = (preset: unknown, excludeKeys: Set<string>): BlockTemplate | null => {
+const templateOf = (
+  preset: unknown,
+  excludeKeys: Set<string>,
+  isNamedInTheLocale: boolean
+): PresetTemplate | null => {
   if (!isRecord(preset) || !Array.isArray(preset.presetBlock)) return null;
   const [block]: unknown[] = preset.presetBlock;
-  const id = typeof preset.id === "string" || typeof preset.id === "number" ? preset.id : null;
-  if (!isRecord(block) || typeof block.blockType !== "string" || id === null) return null;
-  const preview = isRecord(preset.preview) ? preset.preview : {};
-  const imageURL = textOf(preview.url);
-  const imageAltText = textOf(preview.alt);
+  const id = idOf(preset.id);
+  const name = textOf(preset.name);
+  if (!isRecord(block) || typeof block.blockType !== "string" || id === undefined) return null;
+  if (isNamedInTheLocale && name === undefined) return null;
   return {
-    blockType: block.blockType,
-    data: dataOf(block, excludeKeys),
-    id: String(id),
-    label: textOf(preset.name) ?? String(id),
+    preview: idOf(preset.preview),
+    template: {
+      blockType: block.blockType,
+      data: dataOf(block, excludeKeys),
+      id: String(id),
+      label: name ?? String(id),
+    },
+  };
+};
+
+const holdsTenant = (fields: readonly { name: string }[] | undefined): boolean =>
+  Boolean(fields?.some(({ name }) => name === TENANT_FIELD));
+
+const tenantOfTheDocument = async (
+  req: PayloadRequest,
+  { collectionSlug, docId, kind }: DocumentOfThePage
+): Promise<unknown> => {
+  const { payload, user } = req;
+  const read = {
+    depth: 0,
+    draft: true,
+    overrideAccess: false,
+    req,
+    select: TENANT_ALONE,
+    user,
+  };
+  if (kind === "global") {
+    const global = payload.globals.config.find(({ slug }) => slug === collectionSlug);
+    if (!holdsTenant(global?.flattenedFields)) return undefined;
+    const found: unknown = await payload.findGlobal({
+      ...read,
+      slug: collectionSlug as GlobalSlug,
+    });
+    return isRecord(found) ? found[TENANT_FIELD] : undefined;
+  }
+  const collection = payload.collections[collectionSlug as CollectionSlug]?.config;
+  if (docId === undefined || !holdsTenant(collection?.flattenedFields)) return undefined;
+  const found: unknown = await payload.findByID({
+    ...read,
+    collection: collectionSlug as CollectionSlug,
+    disableErrors: true,
+    id: docId,
+  });
+  return isRecord(found) ? found[TENANT_FIELD] : undefined;
+};
+
+const tenantOf = async ({ document, req }: BlockTemplatesArgs): Promise<DocumentId | undefined> => {
+  const ofTheDocument = document ? idOf(await tenantOfTheDocument(req, document)) : undefined;
+  const user: unknown = req.user;
+  return ofTheDocument ?? (isRecord(user) ? idOf(user[TENANT_FIELD]) : undefined);
+};
+
+const presetsFor = (
+  presetTypes: string[],
+  tenant: DocumentId | undefined,
+  templateId: string | undefined
+): Where => ({
+  or: presetTypes.map((presetType) => ({ [BLOCK_TYPE_OF_A_PRESET]: { equals: presetType } })),
+  ...(tenant !== undefined && { [TENANT_FIELD]: { equals: tenant } }),
+  ...(templateId !== undefined && { id: { equals: templateId } }),
+});
+
+const pictureOf = (media: Record<string, unknown>): Picture => {
+  const imageURL = textOf(media.url);
+  const imageAltText = textOf(media.alt);
+  return {
     ...(imageURL !== undefined && { imageURL }),
     ...(imageAltText !== undefined && { imageAltText }),
   };
 };
 
-export const createPresetBlockTemplates =
-  ({ excludeKeys, slug }: PresetBlockTemplatesOptions): BlockTemplates =>
-  async ({ blockSlugs, locale, req }) => {
+const readableMedia = async (
+  req: PayloadRequest,
+  mediaCollection: string,
+  ids: DocumentId[]
+): Promise<unknown[]> => {
+  try {
     const { docs } = await req.payload.find({
-      collection: slug as CollectionSlug,
-      depth: 1,
+      collection: mediaCollection as CollectionSlug,
+      depth: 0,
+      limit: ids.length,
       overrideAccess: false,
       pagination: false,
       req,
       user: req.user,
-      ...(locale !== undefined && { locale: locale as never }),
+      where: { id: { in: ids } },
+    });
+    return docs;
+  } catch {
+    return [];
+  }
+};
+
+const picturesOf = async (
+  req: PayloadRequest,
+  mediaCollection: string,
+  previews: DocumentId[]
+): Promise<Map<string, Picture>> => {
+  const pictures = new Map<string, Picture>();
+  if (previews.length === 0) return pictures;
+  for (const media of await readableMedia(req, mediaCollection, previews)) {
+    const id = isRecord(media) ? idOf(media.id) : undefined;
+    if (isRecord(media) && id !== undefined) pictures.set(String(id), pictureOf(media));
+  }
+  return pictures;
+};
+
+export const createPresetBlockTemplates =
+  ({
+    excludeKeys,
+    mediaCollection,
+    presetTypes,
+    slug,
+  }: PresetBlockTemplatesOptions): BlockTemplates =>
+  async (args) => {
+    const { blockSlugs, locale, req, templateId } = args;
+    const askedTypes = presetTypes.filter((presetType) => blockSlugs.includes(presetType));
+    if (askedTypes.length === 0) return [];
+    const { docs } = await req.payload.find({
+      collection: slug as CollectionSlug,
+      depth: 0,
+      limit: PRESET_TEMPLATES_LIMIT,
+      overrideAccess: false,
+      pagination: false,
+      req,
+      select: PRESET_FIELDS,
+      user: req.user,
+      where: presetsFor(askedTypes, await tenantOf(args), templateId),
+      ...(locale !== undefined && { fallbackLocale: false as const, locale: locale as never }),
     });
     const excluded = new Set(excludeKeys);
-    return docs
-      .map((preset) => templateOf(preset, excluded))
-      .filter(
-        (template): template is BlockTemplate =>
-          template !== null && blockSlugs.includes(template.blockType)
-      );
+    const presets = (docs as unknown[])
+      .map((preset) => templateOf(preset, excluded, locale !== undefined))
+      .filter((preset): preset is PresetTemplate => preset !== null)
+      .filter(({ template }) => blockSlugs.includes(template.blockType));
+    if (templateId !== undefined) return presets.map(({ template }) => template);
+    const previews = presets.flatMap(({ preview }) => (preview === undefined ? [] : [preview]));
+    const pictures = await picturesOf(req, mediaCollection, [...new Set(previews)]);
+    return presets.map(({ preview, template }) => ({
+      ...template,
+      ...pictures.get(String(preview)),
+    }));
   };
 
 export const withBlockTemplates = (custom: CustomConfig, provide: BlockTemplates): CustomConfig => {

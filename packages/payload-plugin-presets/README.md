@@ -97,7 +97,15 @@ presetsPlugin({
 
 With [`@focus-reactive/payload-plugin-visual-editing`](https://www.npmjs.com/package/@focus-reactive/payload-plugin-visual-editing) installed and its `inlineEditing` on, the picker that adds a block on the preview page gets a **Presets** tab with the presets of the blocks the field takes. Nothing has to be configured, and the order of the two plugins does not matter.
 
-`presetsPlugin()` registers a function at `config.custom.visualEditing.blockTemplates`, the key that plugin reads. It finds the presets with the access of the signed-in editor (`overrideAccess: false`) in the locale of the page, and gives each one as a template: the preset's name, its block type, the URL and `alt` of its preview image, and the values of its block without `id` and `blockName` at any depth. A block inside the block keeps its `blockType`, which says what that row is. A function another plugin or the project already registered under that key is kept. Without visual editing the key is never read.
+`presetsPlugin()` registers a function at `config.custom.visualEditing.blockTemplates`, the key that plugin reads. A function another plugin or the project already registered under that key is kept. Without visual editing the key is never read.
+
+The presets are found as the drawer of the admin finds them:
+
+- with the access of the signed-in editor (`overrideAccess: false`), only those of the blocks the field takes, at most 100;
+- in the locale of the page with no fallback to another locale, and without the presets that have no name in that locale;
+- in a project whose presets have a `tenant` field, only those of the tenant of the document being edited, else of the tenant of the user (`user.tenant`), as the drawer filters.
+
+Each preset is given as a template: its name, its block type, the URL and `alt` of its preview image when the editor may read that media document, and the values of its block as stored (`depth: 0`: an upload or a relationship is an id), without `id` and `blockName` at any depth. A block inside the block keeps its `blockType`, which says what that row is.
 
 ---
 
