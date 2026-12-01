@@ -6,6 +6,7 @@ import {
   BLOCK_PICKER_LAYER,
   createBlockPicker,
   DATA_VE_BLOCK_PICKER_ATTR,
+  FOUND_LABEL,
   NOTHING_FOUND,
 } from "../../src/client/rows/blockPicker";
 
@@ -18,8 +19,8 @@ const BLOCKS: PickerSource = {
       imageURL: "https://cms.example.com/hero.png",
       label: "Hero",
     },
-    { id: "cardsGrid", label: "Cards" },
-    { id: "cta", label: "Call to action" },
+    { id: "cardsGrid", keywords: ["cardsGrid"], label: "Cards" },
+    { id: "cta", keywords: ["cta"], label: "Call to action" },
   ],
   label: "Blocks",
 };
@@ -156,6 +157,19 @@ describe("the picker of a block for a new row", () => {
     expect(labels()).toHaveLength(3);
   });
 
+  it("does not search the id of an item, only its name, its group and the words given for it", () => {
+    picker.open(
+      [{ id: "presets", items: [{ id: "t-41", label: "Launch hero" }], label: "P" }],
+      onPick
+    );
+
+    type("t-41");
+    expect(cards()).toEqual([]);
+
+    type("launch");
+    expect(labels()).toEqual(["Launch hero"]);
+  });
+
   it("says when the search finds nothing", () => {
     picker.open([BLOCKS], onPick);
 
@@ -263,6 +277,16 @@ describe("the picker of a block for a new row", () => {
 
       press("ArrowUp");
       expect(shadow().activeElement).toBe(cards()[0]);
+    });
+
+    it("goes from a card of the first row up to the search", () => {
+      picker.open([BLOCKS], onPick);
+      inColumnsOf(2);
+      cards()[1]?.focus();
+
+      expect(press("ArrowUp").defaultPrevented).toBe(true);
+
+      expect(shadow().activeElement).toBe(search());
     });
 
     it("stays on the card at the edge of the grid", () => {
@@ -401,14 +425,15 @@ describe("the picker of a block for a new row", () => {
   });
 
   describe("with a search across several sources", () => {
-    it("lists what it finds in every source under the name of the source, with no tab selected", () => {
+    it("lists what it finds in every source under the name of the source, in place of the tabs", () => {
       picker.open([BLOCKS, GROUPED_PRESETS], onPick);
 
       type("hero");
 
       expect(headings("source")).toEqual(["Blocks", "Presets"]);
       expect(labels()).toEqual(["Hero", "Launch hero", "Sale hero", "Plain hero"]);
-      expect(tabs().map((tab) => tab.getAttribute("aria-selected"))).toEqual(["false", "false"]);
+      expect(shadow().querySelector<HTMLElement>('[role="tablist"]')?.hidden).toBe(true);
+      expect(shadow().querySelector(".grid")?.getAttribute("aria-label")).toBe(FOUND_LABEL);
     });
 
     it("leaves out a source nothing is found in, and says when nothing is found at all", () => {
@@ -446,21 +471,17 @@ describe("the picker of a block for a new row", () => {
       expect(onPick).toHaveBeenCalledWith({ item: sameId.items[0], sourceId: "presets" });
     });
 
-    it("goes back to the selected tab when the search is cleared, and to another on a click on its tab", () => {
+    it("shows the tabs and the selected one again when the search is cleared", () => {
       picker.open([BLOCKS, GROUPED_PRESETS], onPick);
-      type("hero");
-
-      type("");
-      expect(labels()).toEqual(["Hero", "Cards", "Call to action"]);
-      expect(tabs()[0]?.getAttribute("aria-selected")).toBe("true");
-
-      type("hero");
       tabs()[1]?.click();
-      expect(headings("source")).toEqual(["Blocks", "Presets"]);
+      type("hero");
 
       type("");
+
+      expect(shadow().querySelector<HTMLElement>('[role="tablist"]')?.hidden).toBe(false);
+      expect(tabs().map((tab) => tab.getAttribute("aria-selected"))).toEqual(["false", "true"]);
       expect(labels()).toHaveLength(5);
-      expect(tabs()[1]?.getAttribute("aria-selected")).toBe("true");
+      expect(shadow().querySelector(".grid")?.getAttribute("aria-label")).toBe("Presets");
     });
 
     it("searches one source alone as before, with no heading of the source", () => {

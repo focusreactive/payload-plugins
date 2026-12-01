@@ -61,7 +61,7 @@ const BLOCKS_LABEL = "Blocks";
 
 const PRESETS_LABEL = "Presets";
 
-type KnownTemplates = { asked: Promise<VeBlockTemplateOption[]>; until: number };
+type KnownTemplates = { asked: Promise<VeBlockTemplateOption[] | null>; until: number };
 
 const TOOLBAR_KEY = "F10";
 
@@ -83,7 +83,11 @@ const presetsOf = (
   blocks.flatMap((block) =>
     templates
       .filter(({ blockType }) => blockType === block.slug)
-      .map(({ blockType: _blockType, ...template }) => ({ ...template, group: block.label }))
+      .map(({ blockType: _blockType, ...template }) => ({
+        ...template,
+        group: block.label,
+        keywords: [block.slug],
+      }))
   );
 
 export function createRowEditing(
@@ -105,6 +109,7 @@ export function createRowEditing(
   let emptyRows: PageRows | null = null;
   let focusesTheNewRow = false;
   let rowToFocus: string | null = null;
+  let isWaitingForTemplates = false;
   const picker = createBlockPicker(document);
 
   const optionsOf = (field: FieldOfRows): VeRowOptions | undefined =>
@@ -181,13 +186,21 @@ export function createRowEditing(
     toolbar.focus();
   };
 
-  const templatesOf = (field: FieldOfRows): Promise<VeBlockTemplateOption[]> => {
+  const forgetUnlessAnswered = async (fieldAddress: string, known: KnownTemplates) => {
+    const templates = await known.asked;
+    if (templates === null && templatesOfFields.get(fieldAddress) === known) {
+      templatesOfFields.delete(fieldAddress);
+    }
+  };
+
+  const templatesOf = (field: FieldOfRows): Promise<VeBlockTemplateOption[] | null> => {
     const fieldAddress = rowsFieldAddressOf(field);
     const known = templatesOfFields.get(fieldAddress);
     if (known && Date.now() <= known.until) return known.asked;
-    const asked = operations.templatesOf(field);
-    templatesOfFields.set(fieldAddress, { asked, until: Date.now() + TEMPLATES_KEPT_MS });
-    return asked;
+    const asked = { asked: operations.templatesOf(field), until: Date.now() + TEMPLATES_KEPT_MS };
+    templatesOfFields.set(fieldAddress, asked);
+    void forgetUnlessAnswered(fieldAddress, asked);
+    return asked.asked;
   };
 
   const askForOptionsOf = async (field: FieldOfRows, rowId?: string) => {
@@ -242,18 +255,22 @@ export function createRowEditing(
 
   const templatesInTime = async (field: FieldOfRows): Promise<VeBlockTemplateOption[]> => {
     let overdue: ReturnType<typeof setTimeout> | undefined;
-    const noneInTime = new Promise<VeBlockTemplateOption[]>((resolve) => {
-      overdue = setTimeout(resolve, TEMPLATES_WAIT_MS, []);
+    const noneInTime = new Promise<null>((resolve) => {
+      overdue = setTimeout(resolve, TEMPLATES_WAIT_MS, null);
     });
+    isWaitingForTemplates = true;
+    toolbar.waitToAdd(true);
     const templates = await Promise.race([templatesOf(field), noneInTime]);
     clearTimeout(overdue);
-    return templates;
+    isWaitingForTemplates = false;
+    toolbar.waitToAdd(false);
+    return templates ?? [];
   };
 
   const addBeside = async (side: VeRowSide) => {
     const target = activeRow() ?? activeEmptyRows();
     const options = target && optionsOf(target);
-    if (!target || !options || !takesNewRow(options)) return;
+    if (!target || !options || !takesNewRow(options) || isWaitingForTemplates) return;
     const beside = "rowId" in target ? target.rowId : null;
     const addRow = (blockType?: string, templateId?: string) =>
       runOn(target, {
@@ -276,7 +293,7 @@ export function createRowEditing(
     }
     const blocks: PickerSource = {
       id: BLOCKS_SOURCE,
-      items: options.blocks.map(({ slug, ...block }) => ({ ...block, id: slug })),
+      items: options.blocks.map(({ slug, ...block }) => ({ ...block, id: slug, keywords: [slug] })),
       label: BLOCKS_LABEL,
     };
     const ofPresets: PickerSource = { id: PRESETS_SOURCE, items: presets, label: PRESETS_LABEL };

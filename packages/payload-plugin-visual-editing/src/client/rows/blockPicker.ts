@@ -7,6 +7,7 @@ export type PickerItem = {
   imageURL?: string;
   imageAltText?: string;
   group?: string;
+  keywords?: readonly string[];
 };
 
 export type PickerSource = {
@@ -28,6 +29,8 @@ export const DATA_VE_BLOCK_PICKER_ATTR = "data-ve-block-picker";
 export const BLOCK_PICKER_LAYER = "block-picker";
 
 export const NOTHING_FOUND = "Nothing found";
+
+export const FOUND_LABEL = "Search results";
 
 const ITEM_ID_ATTR = "data-item-id";
 const SOURCE_ID_ATTR = "data-source-id";
@@ -255,9 +258,9 @@ const partsOf = (shadow: ShadowRoot): Parts => ({
   tabs: shadow.querySelector('[role="tablist"]') as HTMLElement,
 });
 
-const matches = ({ group = "", id, label }: PickerItem, search: string): boolean => {
+const matches = ({ group = "", keywords = [], label }: PickerItem, search: string): boolean => {
   const sought = search.trim().toLowerCase();
-  return [label, id, group].some((text) => text.toLowerCase().includes(sought));
+  return [label, group, ...keywords].some((text) => text.toLowerCase().includes(sought));
 };
 
 const NO_SOURCE: PickerSource = { id: "", items: [], label: "" };
@@ -378,9 +381,10 @@ export function createBlockPicker(doc: Document): BlockPicker {
       : cardsOf(shown ?? NO_SOURCE, search.value);
     grid.replaceChildren(...cards);
     status.textContent = cards.length === 0 ? NOTHING_FOUND : "";
+    tabs.hidden = open.sources.length < 2 || searchesEverySource;
+    grid.setAttribute("aria-label", searchesEverySource ? FOUND_LABEL : (shown?.label ?? ""));
     for (const tab of tabs.querySelectorAll("button")) {
-      const isShown =
-        !searchesEverySource && tab.getAttribute(SOURCE_ID_ATTR) === open.shownSourceId;
+      const isShown = tab.getAttribute(SOURCE_ID_ATTR) === open.shownSourceId;
       tab.setAttribute(SELECTED_TAB_ATTR, String(isShown));
     }
   };
@@ -458,7 +462,8 @@ export function createBlockPicker(doc: Document): BlockPicker {
         ? cardInTheRowBeside(cards, from, event.key === DOWN_KEY)
         : cards[position + alongTheRow];
     event.preventDefault();
-    next?.focus();
+    if (next) next.focus();
+    else if (event.key === UP_KEY) open.parts.search.focus();
     return true;
   };
 
@@ -496,7 +501,6 @@ export function createBlockPicker(doc: Document): BlockPicker {
     open.stopListeningToKeys = () =>
       doc.removeEventListener(KEY_PRESSED, hearKey, IN_CAPTURE_PHASE);
     const { backdrop, cancel, grid, search, tabs } = open.parts;
-    tabs.hidden = sources.length < 2;
     tabs.replaceChildren(...sources.map(tabOf));
     backdrop.addEventListener("click", close);
     cancel.addEventListener("click", close);

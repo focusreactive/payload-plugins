@@ -756,7 +756,7 @@ describe("the channel of the page to the admin for edits", () => {
       ]);
     });
 
-    it("offers no templates when the endpoint refuses or answers something else", async () => {
+    it("knows no templates when the endpoint refuses, and none for an answer that lists something else", async () => {
       const rows = channel.rowsOf(adminWindow());
       const refused = rows.templatesOf(LAYOUT);
       postFromAdmin({
@@ -773,7 +773,7 @@ describe("the channel of the page to the admin for edits", () => {
         type: VE_ENDPOINT_ANSWER_TYPE,
       });
 
-      await expect(refused).resolves.toEqual([]);
+      await expect(refused).resolves.toBeNull();
       await expect(unreadable).resolves.toEqual([]);
     });
 

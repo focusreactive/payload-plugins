@@ -26,7 +26,7 @@ export type FieldOfRows = VeDocument & { path: string; key?: string };
 export interface RowOperations {
   isOfferedFor(document: VeDocument): boolean;
   optionsOf(field: FieldOfRows, rowId?: string): Promise<VeRowOptions | null>;
-  templatesOf(field: FieldOfRows): Promise<VeBlockTemplateOption[]>;
+  templatesOf(field: FieldOfRows): Promise<VeBlockTemplateOption[] | null>;
   run(field: FieldOfRows, operation: VeRowOperation, canBeUndone?: boolean): Promise<boolean>;
   onDone(listener: (done: RowsDone) => void): () => void;
 }
@@ -191,9 +191,9 @@ export function createRowOperations({
     async templatesOf(row) {
       const field = fieldInTheLocaleOfThePage(row);
       try {
-        return (await executorOf(field)?.templatesOf(field)) ?? [];
+        return (await executorOf(field)?.templatesOf(field)) ?? null;
       } catch {
-        return [];
+        return null;
       }
     },
     async run(row, operation, canBeUndone = true) {

@@ -341,7 +341,7 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
     },
     async templatesOf(field) {
       const { answer, ok } = await endpointOf(adminWindow).post(VE_BLOCK_TEMPLATES_PATH, field);
-      return ok ? readBlockTemplateOptions(answer) : [];
+      return ok ? readBlockTemplateOptions(answer) : null;
     },
   });
 

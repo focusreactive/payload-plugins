@@ -9,5 +9,5 @@ import type {
 export interface RowExecutor {
   operate(field: VeRowsField, operation: VeRowOperation): Promise<VeRowOperationAnswer>;
   optionsOf(field: VeRowsField, rowId?: string): Promise<VeRowOptions | null>;
-  templatesOf(field: VeRowsField): Promise<VeBlockTemplateOption[]>;
+  templatesOf(field: VeRowsField): Promise<VeBlockTemplateOption[] | null>;
 }

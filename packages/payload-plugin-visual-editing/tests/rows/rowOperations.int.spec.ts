@@ -338,7 +338,7 @@ describe("row operations of the page", () => {
     expect(isDone).toBe(false);
     expect(lastNotice().label).toBe("Not done");
     expect(await operations.optionsOf(LAYOUT, "a")).toBeNull();
-    expect(await operations.templatesOf(LAYOUT)).toEqual([]);
+    expect(await operations.templatesOf(LAYOUT)).toBeNull();
   });
 
   it("fail when the executor throws", async () => {
@@ -350,6 +350,6 @@ describe("row operations of the page", () => {
 
     expect(await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" })).toBe(false);
     expect(await operations.optionsOf(LAYOUT, "a")).toBeNull();
-    expect(await operations.templatesOf(LAYOUT)).toEqual([]);
+    expect(await operations.templatesOf(LAYOUT)).toBeNull();
   });
 });

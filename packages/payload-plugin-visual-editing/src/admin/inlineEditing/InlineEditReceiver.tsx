@@ -23,7 +23,7 @@ import { answerRowsRequest } from "./rowsRequest.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 import { useRowTemplates } from "./useRowTemplates.js";
 
-const ROWS: readonly VeAdminCapability[] = ["rows"];
+const ROWS: readonly VeAdminCapability[] = ["rows", "templates"];
 
 const NO_CAPABILITIES: readonly VeAdminCapability[] = [];
 
