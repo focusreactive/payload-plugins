@@ -6,6 +6,7 @@ import {
   createSaveStatus,
   DATA_VE_SAVE_STATUS_ATTR,
   NOTICE_SHOWN_MS,
+  SHOWN_AFTER_HELD_MS,
   SAVED_DOCUMENT_SHOWN_MS,
   SAVED_SHOWN_MS,
 } from "../../src/client/inlineEditing/saveStatus";
@@ -364,20 +365,83 @@ describe("the save status", () => {
         expect(placedAt()).toEqual(first);
       });
 
-      it("moves only when the toolbar, the badge or a + comes to lie over it", () => {
+      it("stays as well when the toolbar of the row the pointer went to comes to lie where it is", () => {
         const first = placedAt();
 
         toolbar = new DOMRect(30, 400, 120, 28);
         saveStatus.placeAgain();
+        saveStatus.follow(row, () => [toolbar]);
 
-        expect(placedAt()).not.toEqual(first);
-        const [left, top] = placedAt().map((px) => Number.parseFloat(px ?? ""));
-        const isApart =
-          (left as number) + 150 <= toolbar.left ||
-          toolbar.right <= (left as number) ||
-          (top as number) + 32 <= toolbar.top ||
-          toolbar.bottom <= (top as number);
-        expect(isApart).toBe(true);
+        expect(placedAt()).toEqual(first);
+      });
+
+      describe("and its time runs", () => {
+        const over = (type: string) => host()?.dispatchEvent(new Event(type));
+
+        beforeEach(() => {
+          vi.useFakeTimers();
+          saveStatus.notify({ action: { label: "Undo", run: vi.fn() }, label: "Moved" });
+        });
+
+        afterEach(() => {
+          vi.useRealTimers();
+        });
+
+        it("is gone after its time when nothing holds it", () => {
+          vi.advanceTimersByTime(NOTICE_SHOWN_MS);
+
+          expect(host()).toBeNull();
+        });
+
+        it("stays for as long as the pointer is over it, then for the time it had left", () => {
+          vi.advanceTimersByTime(NOTICE_SHOWN_MS - 3000);
+          over("pointerenter");
+          vi.advanceTimersByTime(NOTICE_SHOWN_MS * 3);
+          expect(host()).not.toBeNull();
+
+          over("pointerleave");
+          vi.advanceTimersByTime(2999);
+          expect(host()).not.toBeNull();
+
+          vi.advanceTimersByTime(1);
+          expect(host()).toBeNull();
+        });
+
+        it("stays a moment after the pointer left it at the very end of its time", () => {
+          vi.advanceTimersByTime(NOTICE_SHOWN_MS - 100);
+          over("pointerenter");
+          over("pointerleave");
+
+          vi.advanceTimersByTime(SHOWN_AFTER_HELD_MS - 1);
+          expect(host()).not.toBeNull();
+
+          vi.advanceTimersByTime(1);
+          expect(host()).toBeNull();
+        });
+
+        it("stays while the focus is in it, such as on Undo reached with the keyboard", async () => {
+          const undo = host()?.shadowRoot?.querySelector("button") as HTMLButtonElement;
+          undo.focus();
+          vi.advanceTimersByTime(NOTICE_SHOWN_MS * 2);
+          expect(host()).not.toBeNull();
+
+          undo.blur();
+          await vi.advanceTimersByTimeAsync(NOTICE_SHOWN_MS);
+
+          expect(host()).toBeNull();
+        });
+
+        it("keeps a notice that comes while the pointer is over it, such as Undone after a press on Undo", () => {
+          over("pointerenter");
+          saveStatus.notify({ label: "Undone" });
+          vi.advanceTimersByTime(NOTICE_SHOWN_MS * 2);
+          expect(host()).not.toBeNull();
+
+          over("pointerleave");
+          vi.advanceTimersByTime(NOTICE_SHOWN_MS);
+
+          expect(host()).toBeNull();
+        });
       });
 
       it("is placed by its row again once it was gone and another notice comes", () => {
@@ -466,13 +530,16 @@ describe("the save status", () => {
       expect(placedAt()).toEqual(["", ""]);
     });
 
-    it("moves out of the way again when the toolbar moves onto it", () => {
+    it("stays when the toolbar moves onto it, and lies above the toolbar", () => {
       notifyOfTheRow();
 
       toolbar = new DOMRect(160, 71, 120, 28);
       saveStatus.placeAgain();
 
-      expect(placedAt()).toEqual(["288px", "71px"]);
+      expect(placedAt()).toEqual(["167px", "71px"]);
+      expect(host()?.shadowRoot?.querySelector("style")?.textContent).toContain(
+        "z-index: 2147483647"
+      );
     });
 
     it("keeps the place of an edit status for a text edited after that", () => {

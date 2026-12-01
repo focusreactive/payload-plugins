@@ -41,6 +41,8 @@ export const NOTICE_SHOWN_MS = SAVED_SHOWN_MS * 4;
 
 export const NOTICE_STATUS = "notice";
 
+export const SHOWN_AFTER_HELD_MS = 1500;
+
 const FAILED_STATUS: EditStatus = "failed";
 
 const KEPT_OVER_A_NOTICE: ReadonlySet<EditStatus | null> = new Set<EditStatus>([
@@ -87,7 +89,7 @@ const TEMPLATE = `
     position: fixed;
     right: 20px;
     bottom: 20px;
-    z-index: 2147483646;
+    z-index: 2147483647;
     --ve-surface: #ffffff;
     --ve-border: rgba(0, 0, 0, 0.1);
     --ve-text: #141414;
@@ -191,6 +193,9 @@ export function createSaveStatus(
   let keptClear = NOTHING_KEPT_CLEAR;
   let placedAt: Place | typeof IN_THE_CORNER | null = null;
   let keepsItsPlace = false;
+  let leftToShowMs: number | null = null;
+  let hidesAt = 0;
+  let isUnderThePointer = false;
   const view = doc.defaultView ?? window;
 
   const placeInTheCorner = (placed: HTMLElement) => {
@@ -228,16 +233,7 @@ export function createSaveStatus(
     return free === ownCorner ? null : (free ?? null);
   };
 
-  const cornerOf = (box: DOMRect): Place => ({
-    left: view.innerWidth - box.width - CORNER_INSET_PX,
-    top: view.innerHeight - box.height - CORNER_INSET_PX,
-  });
-
-  const staysWhereItIs = (box: DOMRect): boolean => {
-    if (!keepsItsPlace || !placedAt) return false;
-    const at = placedAt === IN_THE_CORNER ? cornerOf(box) : placedAt;
-    return !keptClear().some((rect) => liesOver(at, box, rect));
-  };
+  const staysWhereItIs = (): boolean => keepsItsPlace && placedAt !== null;
 
   const placeFor = (box: DOMRect): Place | null => {
     const rect = edited?.isConnected ? edited.getBoundingClientRect() : null;
@@ -251,9 +247,8 @@ export function createSaveStatus(
 
   const place = () => {
     if (!host) return;
-    const box = host.getBoundingClientRect();
-    if (staysWhereItIs(box)) return;
-    const free = placeFor(box);
+    if (staysWhereItIs()) return;
+    const free = placeFor(host.getBoundingClientRect());
     placedAt = free ?? IN_THE_CORNER;
     if (!free) {
       placeInTheCorner(host);
@@ -277,8 +272,38 @@ export function createSaveStatus(
     hiding = null;
   };
 
+  const isHeldByTheEditor = (): boolean =>
+    isUnderThePointer || Boolean(host?.shadowRoot?.activeElement);
+
+  const hideAfter = (ms: number) => {
+    stopHiding();
+    leftToShowMs = ms;
+    if (isHeldByTheEditor()) return;
+    hidesAt = Date.now() + ms;
+    hiding = setTimeout(remove, ms);
+  };
+
+  const keepWhileHeld = () => {
+    if (hiding === null) return;
+    leftToShowMs = Math.max(hidesAt - Date.now(), 0);
+    stopHiding();
+  };
+
+  const hideOnceLetGo = () => {
+    if (hiding !== null || leftToShowMs === null || isHeldByTheEditor()) return;
+    hideAfter(Math.max(leftToShowMs, SHOWN_AFTER_HELD_MS));
+  };
+
+  const holdUnderThePointer = (isUnder: boolean) => {
+    isUnderThePointer = isUnder;
+    if (isUnder) keepWhileHeld();
+    else hideOnceLetGo();
+  };
+
   const remove = () => {
     stopHiding();
+    leftToShowMs = null;
+    isUnderThePointer = false;
     view.removeEventListener("scroll", place, true);
     view.removeEventListener("resize", placeAnew);
     host?.remove();
@@ -298,6 +323,10 @@ export function createSaveStatus(
     shadow.querySelector("a")?.addEventListener("click", (event) => {
       shownDocument?.open(event);
     });
+    mounted.addEventListener("pointerenter", () => holdUnderThePointer(true));
+    mounted.addEventListener("pointerleave", () => holdUnderThePointer(false));
+    mounted.addEventListener("focusin", keepWhileHeld);
+    mounted.addEventListener("focusout", () => queueMicrotask(hideOnceLetGo));
     doc.body.append(mounted);
     view.addEventListener("scroll", place, { capture: true, passive: true });
     view.addEventListener("resize", placeAnew, { passive: true });
@@ -339,7 +368,8 @@ export function createSaveStatus(
       control.textContent = button?.label ?? "";
     }
     place();
-    if (shownMs !== null) hiding = setTimeout(remove, shownMs);
+    leftToShowMs = null;
+    if (shownMs !== null) hideAfter(shownMs);
   };
 
   return {
