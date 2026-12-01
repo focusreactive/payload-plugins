@@ -1,6 +1,6 @@
 import type { BadgeSide } from "../overlay/editBadge.js";
 import type { Measure, Point } from "../overlay/targetGeometry.js";
-import type { RowAvailability } from "./rowAvailability.js";
+import type { RowAvailability, RowVisibilityChange } from "./rowAvailability.js";
 
 import {
   ACCENT_TEXT_VAR,
@@ -17,12 +17,18 @@ import type { EdgeOfTheFrame } from "./rowToolbarPlace.js";
 import { placeOnEdge, placeRowToolbar } from "./rowToolbarPlace.js";
 import { zoomOf } from "../overlay/zoom.js";
 
-export type RowToolbarState = RowAvailability & { hasParent: boolean; isBesideItsRows?: boolean };
+export type RowToolbarState = Omit<RowAvailability, "visibility"> & {
+  hasParent: boolean;
+  isBesideItsRows?: boolean;
+  isHidden?: boolean;
+  visibility?: RowVisibilityChange | null;
+};
 
 export type RowToolbarActions = {
   add(side: VeRowSide): void;
   move(by: -1 | 1): void;
   duplicate(): void;
+  setVisibility(hidden: boolean): void;
   remove(): void;
   selectParent(): void;
   leave(): void;
@@ -64,7 +70,14 @@ export const ROW_ACTIONS = {
   parent: "parent",
   remove: "remove",
   up: "up",
+  visibility: "visibility",
 } as const;
+
+export const DATA_VE_ROW_HIDDEN_FRAME_ATTR = "data-ve-row-frame-hidden";
+
+export const HIDE_LABEL = "Hide";
+
+export const SHOW_LABEL = "Show";
 
 type RowAction = (typeof ROW_ACTIONS)[keyof typeof ROW_ACTIONS];
 
@@ -87,6 +100,12 @@ const ICON = (paths: string): string =>
 
 const PLUS_ICON = ICON('<path d="M8 3v10"/><path d="M3 8h10"/>');
 
+const EYE = '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z"/>';
+
+const SHOW_ICON = ICON(`${EYE}<circle cx="8" cy="8" r="2"/>`);
+
+const HIDE_ICON = ICON(`${EYE}<path d="M2.5 2.5l11 11"/>`);
+
 const ICONS: Record<Exclude<RowAction, "confirm-removal" | "keep-row">, string> = {
   "add-after": PLUS_ICON,
   "add-before": PLUS_ICON,
@@ -99,6 +118,7 @@ const ICONS: Record<Exclude<RowAction, "confirm-removal" | "keep-row">, string> 
     '<path d="M2.5 4.5h11"/><path d="M6 4.5v-2h4v2"/><path d="M4 4.5l.6 8a1 1 0 0 0 1 1h4.8a1 1 0 0 0 1-1l.6-8"/>'
   ),
   up: ICON('<path d="M8 13V3"/><path d="M4 7l4-4 4 4"/>'),
+  visibility: HIDE_ICON,
 };
 
 const ADD_TO_EMPTY_LABEL = "Add a row";
@@ -113,6 +133,7 @@ const LABELS: Record<RowAction, string> = {
   parent: "Select the parent row",
   remove: "Delete",
   up: "Move up",
+  visibility: HIDE_LABEL,
 };
 
 const TOOLBAR_LABEL = "Row actions";
@@ -151,6 +172,15 @@ const TEMPLATE = `
     border: ${FRAME_WIDTH}px dashed var(--ve-row-accent);
     border-radius: 4px;
     pointer-events: none;
+  }
+  [${DATA_VE_ROW_FRAME_ATTR}][${DATA_VE_ROW_HIDDEN_FRAME_ATTR}] {
+    border-style: dotted;
+    border-width: ${FRAME_WIDTH * 2}px;
+    background: repeating-linear-gradient(
+      135deg,
+      transparent 0 10px,
+      color-mix(in srgb, var(--ve-row-accent) 12%, transparent) 10px 20px
+    );
   }
   [role="toolbar"] {
     position: absolute;
@@ -235,7 +265,7 @@ const TEMPLATE = `
 </style>
 <div ${DATA_VE_ROW_FRAME_ATTR}></div>
 <div role="toolbar" aria-label="${TOOLBAR_LABEL}">
-  <div role="group">${iconButton("parent")}${iconButton("up")}${iconButton("down")}${iconButton("duplicate")}${iconButton("remove")}</div>
+  <div role="group">${iconButton("parent")}${iconButton("up")}${iconButton("down")}${iconButton("duplicate")}${iconButton("visibility")}${iconButton("remove")}</div>
   <div role="group" hidden><span>${CONFIRM_QUESTION}</span>${textButton("confirm-removal")}${textButton("keep-row")}</div>
 </div>
 ${plusButton("add-before")}${plusButton("add-after")}
@@ -243,7 +273,7 @@ ${plusButton("add-before")}${plusButton("add-after")}
 
 type Plus = { button: HTMLButtonElement; edge: EdgeOfTheFrame };
 
-const nameThePlus = (button: HTMLButtonElement, label: string) => {
+const nameTheButton = (button: HTMLButtonElement, label: string) => {
   button.setAttribute("aria-label", label);
   button.title = label;
 };
@@ -293,6 +323,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
   let hasToolbar = true;
   let frameRequest = 0;
   let actions: RowToolbarActions | null = null;
+  let hidesTheRow = true;
   let placedAt: DOMRect | null = null;
   let watchedBadges: readonly HTMLElement[] = [];
   let placedListener: (() => void) | null = null;
@@ -313,6 +344,15 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
         plus.removeAttribute(UNAVAILABLE_ATTR);
       }
     }
+  };
+
+  const showVisibility = ({ isHidden = false, visibility = null }: RowToolbarState) => {
+    const button = buttonOf(ROW_ACTIONS.visibility);
+    hidesTheRow = visibility !== "show";
+    button.hidden = visibility === null;
+    button.innerHTML = hidesTheRow ? HIDE_ICON : SHOW_ICON;
+    nameTheButton(button, hidesTheRow ? HIDE_LABEL : SHOW_LABEL);
+    frame.toggleAttribute(DATA_VE_ROW_HIDDEN_FRAME_ATTR, isHidden);
   };
 
   const askToConfirm = (isAsked: boolean) => {
@@ -452,6 +492,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     if (action === ROW_ACTIONS.up) actions?.move(-1);
     if (action === ROW_ACTIONS.down) actions?.move(1);
     if (action === ROW_ACTIONS.duplicate) actions?.duplicate();
+    if (action === ROW_ACTIONS.visibility) actions?.setVisibility(hidesTheRow);
     if (action === ROW_ACTIONS.remove) {
       askToConfirm(true);
       buttonOf(ROW_ACTIONS.keepRow).focus();
@@ -537,12 +578,16 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       askToConfirm(false);
       hasToolbar = hasParent;
       for (const action of ACTIONS_OF_A_ROW) buttonOf(action).hidden = true;
+      buttonOf(ROW_ACTIONS.visibility).hidden = true;
+      frame.removeAttribute(DATA_VE_ROW_HIDDEN_FRAME_ATTR);
       buttonOf(ROW_ACTIONS.parent).hidden = !hasParent;
       shownPluses = [{ button: plusBefore, edge: "middle" }];
-      nameThePlus(plusBefore, ADD_TO_EMPTY_LABEL);
+      nameTheButton(plusBefore, ADD_TO_EMPTY_LABEL);
       placeAndTell();
     },
-    show(root, { add, down, duplicate, hasParent, isBesideItsRows = false, remove, up }) {
+    show(root, state) {
+      const { add, down, duplicate, hasParent, isBesideItsRows = false, remove, up } = state;
+      showVisibility(state);
       const heldFocus = shadow.activeElement !== null;
       hasToolbar = true;
       const [before, after] = edgesOfTheRows(root, isBesideItsRows);
@@ -552,7 +597,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
             { button: plusAfter, edge: after },
           ]
         : [];
-      nameThePlus(plusBefore, LABELS[ROW_ACTIONS.addBefore]);
+      nameTheButton(plusBefore, LABELS[ROW_ACTIONS.addBefore]);
       for (const action of ACTIONS_OF_A_ROW) buttonOf(action).hidden = false;
       if (root !== shownRoot) {
         askToConfirm(false);

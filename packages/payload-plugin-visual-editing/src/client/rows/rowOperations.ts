@@ -37,22 +37,38 @@ export const UNDO_LABEL = "Undo";
 
 export const UNDONE_LABEL = "Undone";
 
-export const DONE_LABELS: Record<OperationType, string> = {
+export const DONE_LABELS: Record<Exclude<OperationType, "setVisibility">, string> = {
   add: "Added",
   duplicate: "Duplicated",
   move: "Moved",
   remove: "Removed",
   restore: "Restored",
-  setVisibility: "Visibility changed",
 };
 
-export const PENDING_LABELS: Record<OperationType, string> = {
+export const HIDDEN_LABEL = "Hidden";
+
+export const SHOWN_LABEL = "Shown";
+
+export const PENDING_LABELS: Record<Exclude<OperationType, "setVisibility">, string> = {
   add: "Adding…",
   duplicate: "Duplicating…",
   move: "Moving…",
   remove: "Removing…",
   restore: "Restoring…",
-  setVisibility: "Changing visibility…",
+};
+
+export const HIDING_LABEL = "Hiding…";
+
+export const SHOWING_LABEL = "Showing…";
+
+const doneLabelOf = (operation: VeRowOperation): string => {
+  if (operation.type !== "setVisibility") return DONE_LABELS[operation.type];
+  return operation.hidden ? HIDDEN_LABEL : SHOWN_LABEL;
+};
+
+const pendingLabelOf = (operation: VeRowOperation): string => {
+  if (operation.type !== "setVisibility") return PENDING_LABELS[operation.type];
+  return operation.hidden ? HIDING_LABEL : SHOWING_LABEL;
 };
 
 export const PENDING_TOLD_AFTER_MS = 300;
@@ -140,7 +156,7 @@ export function createRowOperations({
     operation: VeRowOperation
   ): Promise<VeRowOperationAnswer> => {
     const tellItIsPending = setTimeout(
-      () => notify({ label: PENDING_LABELS[operation.type] }),
+      () => notify({ label: pendingLabelOf(operation) }),
       PENDING_TOLD_AFTER_MS
     );
     try {
@@ -226,7 +242,7 @@ export function createRowOperations({
       const inverse = canBeUndone ? inverseOf(operation, answer) : NO_INVERSE;
       const inverses = inverse ? inversesOf(field, operation, inverse) : null;
       notify({
-        label: DONE_LABELS[operation.type],
+        label: doneLabelOf(operation),
         ...(inverses && { action: { label: UNDO_LABEL, run: once(() => undo(field, inverses)) } }),
       });
       tellDone(field, operation, answer);

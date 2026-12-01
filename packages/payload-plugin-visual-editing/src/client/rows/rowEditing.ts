@@ -16,7 +16,13 @@ import { rowAddressOf, rowsFieldAddressOf } from "../../shared/rowOperation.js";
 import { DATA_VE_EDITING_ATTR } from "../inlineEditing/textEditing.js";
 import { hasArea, isOfTheOverlay, liveMeasure, pointOf } from "../overlay/targetGeometry.js";
 import { createBlockPicker } from "./blockPicker.js";
-import { availabilityOf, canAct, optionsAfter, takesNewRow } from "./rowAvailability.js";
+import {
+  availabilityOf,
+  canAct,
+  isHiddenIn,
+  optionsAfter,
+  takesNewRow,
+} from "./rowAvailability.js";
 import { createRowTargets } from "./rowTargets.js";
 import { createRowToolbar } from "./rowToolbar.js";
 
@@ -46,6 +52,8 @@ export const TOOLBAR_WAY_MARGIN_PX = 24;
 const NO_ROW = -1;
 
 const EMPTY_FIELD = -1;
+
+const SIDE_AT_THE_END: VeRowSide = "after";
 
 const ADDS_A_ROW: ReadonlySet<VeRowOperation["type"]> = new Set(["add", "duplicate"]);
 
@@ -119,13 +127,11 @@ export function createRowEditing(
   const optionsOf = (field: FieldOfRows): VeRowOptions | undefined =>
     optionsOfFields.get(rowsFieldAddressOf(field));
 
-  const takesItsFirstRow = (rows: PageRows | null): rows is PageRows => {
-    const options = rows && optionsOf(rows);
-    return Boolean(options) && options?.rowIds.length === 0 && takesNewRow(options);
-  };
+  const takesARowAtItsEnd = (rows: PageRows | null): rows is PageRows =>
+    rows !== null && takesNewRow(optionsOf(rows));
 
   const shownLevel = (): number =>
-    level === EMPTY_FIELD && !takesItsFirstRow(emptyRows) ? 0 : level;
+    level === EMPTY_FIELD && !takesARowAtItsEnd(emptyRows) ? 0 : level;
 
   const activeRow = (): PageRow | null =>
     shownLevel() === EMPTY_FIELD ? null : (chain[Math.min(shownLevel(), chain.length - 1)] ?? null);
@@ -184,7 +190,12 @@ export function createRowEditing(
       return;
     }
     isToolbarShown = true;
-    toolbar.show(row.root, { ...actions, hasParent, isBesideItsRows: liesBesideItsRows(row) });
+    toolbar.show(row.root, {
+      ...actions,
+      hasParent,
+      isBesideItsRows: liesBesideItsRows(row),
+      isHidden: isHiddenIn(optionsOf(row), row.rowId),
+    });
     if (rowToFocus !== addressOf(row)) return;
     rowToFocus = null;
     toolbar.focus();
@@ -285,11 +296,12 @@ export function createRowEditing(
     const target = activeRow() ?? activeEmptyRows();
     const options = target && optionsOf(target);
     if (!target || !options || !takesNewRow(options) || isWaitingForTemplates) return;
-    const beside = "rowId" in target ? target.rowId : null;
+    const beside = "rowId" in target ? target.rowId : (options.rowIds.at(-1) ?? null);
+    const sideOfTheRow = "rowId" in target || beside === null ? side : SIDE_AT_THE_END;
     const addRow = (blockType?: string, templateId?: string) =>
       runOn(target, {
         beside,
-        side,
+        side: sideOfTheRow,
         type: "add",
         ...(blockType !== undefined && { blockType }),
         ...(templateId !== undefined && { templateId }),
@@ -323,6 +335,7 @@ export function createRowEditing(
   toolbar.listen({
     add: (side) => void addBeside(side),
     duplicate: () => run(({ rowId }) => ({ rowId, type: "duplicate" })),
+    setVisibility: (hidden) => run(({ rowId }) => ({ hidden, rowId, type: "setVisibility" })),
     leave() {
       if (focusedOnThePage?.isConnected) focusedOnThePage.focus();
       else clear();
@@ -371,9 +384,7 @@ export function createRowEditing(
     if (!around || !operations.isOfferedFor(around)) return null;
     const isInsideTheRow = innermost?.root !== around.root && innermost?.root.contains(around.root);
     if (innermost && !isInsideTheRow) return null;
-    const holdsRows =
-      targets.holdsRowIn(around.root) || (optionsOf(around)?.rowIds.length ?? 0) > 0;
-    return holdsRows ? null : around;
+    return targets.holdsRowIn(around.root) ? null : around;
   };
 
   const isSameEmptyRows = (rows: readonly PageRow[], around: PageRows): boolean =>

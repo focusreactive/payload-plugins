@@ -56,6 +56,34 @@ describe("visualEditingRow", () => {
     });
   });
 
+  it("marks the placeholder a site renders for a hidden row, which is a row as any other", () => {
+    const attrs = visualEditingRow({ collection: "pages", id: 7 }, "layout", "row-1", {
+      hidden: true,
+    });
+    const placeholder = document.createElement("div");
+    applyVisualEditingRow(placeholder, { collection: "pages", id: 7 }, "layout", "row-1", {
+      hidden: true,
+    });
+
+    expect(attrs["data-ve-row-hidden"]).toBe("");
+    expect(placeholder.hasAttribute("data-ve-row-hidden")).toBe(true);
+    expect(readMarkedRow(placeholder)).toMatchObject({ path: "layout", rowId: "row-1" });
+  });
+
+  it("marks a row that is shown as no placeholder, also an element that was one before", () => {
+    const element = document.createElement("section");
+    applyVisualEditingRow(element, { collection: "pages", id: 7 }, "layout", "row-1", {
+      hidden: true,
+    });
+
+    applyVisualEditingRow(element, { collection: "pages", id: 7 }, "layout", "row-1");
+
+    expect(element.hasAttribute("data-ve-row-hidden")).toBe(false);
+    expect(visualEditingRow({ collection: "pages", id: 7 }, "layout", "row-1")).not.toHaveProperty(
+      "data-ve-row-hidden"
+    );
+  });
+
   it("reads nothing from an element that names no row", () => {
     const section = document.createElement("section");
     section.setAttribute("data-ve-row", "row-1");

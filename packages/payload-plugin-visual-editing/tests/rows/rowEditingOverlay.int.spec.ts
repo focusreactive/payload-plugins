@@ -20,6 +20,7 @@ import {
 import {
   DATA_VE_ROW_ACTION_ATTR,
   DATA_VE_ROW_FRAME_ATTR,
+  DATA_VE_ROW_HIDDEN_FRAME_ATTR,
   ROW_ACTIONS,
   ROWS_LAYER,
 } from "../../src/client/rows/rowToolbar";
@@ -58,6 +59,8 @@ const OPTIONS: VeRowOptions = {
   addsRows: true,
   blocks: [HERO_BLOCK, CARDS_BLOCK],
   canUpdate: true,
+  hidableRowIds: [],
+  hiddenRowIds: [],
   isSortable: true,
   kind: "blocks",
   maxRows: null,
@@ -1644,19 +1647,30 @@ describe("row operations on the page", () => {
         });
       });
 
-      it("shows nothing for a field that holds rows, that takes none, or that the form does not know", async () => {
+      it("adds at the end of a field whose rows the page shows none of, such as rows that are all hidden", async () => {
+        start();
+        tellForms();
+        pointAt(sections);
+        await settle();
+        await answerFeatures({ ...EMPTY, rowIds: ["a", "b"] });
+
+        expect(frame().style.display).toBe("block");
+        expect(button(ROW_ACTIONS.addBefore).style.display).toBe("inline-flex");
+
+        await press(ROW_ACTIONS.addBefore);
+
+        expect(lastOperation()).toMatchObject({
+          ...FEATURES,
+          operation: { beside: "b", blockType: "hero", side: "after", type: "add" },
+        });
+      });
+
+      it("shows nothing for a field that takes no row or that the form does not know", async () => {
         start();
         tellForms();
         pointAt(sections);
         await settle();
 
-        await answerFeatures({ ...EMPTY, rowIds: ["a"] });
-        expect(button(ROW_ACTIONS.addBefore).style.display).toBe("none");
-        expect(frame().style.display).toBe("none");
-
-        pointAt(hero);
-        pointAt(sections);
-        await settle();
         await answerFeatures({ ...EMPTY, canUpdate: false });
         expect(button(ROW_ACTIONS.addBefore).style.display).toBe("none");
 
@@ -1746,6 +1760,105 @@ describe("row operations on the page", () => {
 
         expect(button(ROW_ACTIONS.addBefore).style.display).toBe("none");
       });
+    });
+  });
+
+  describe("hide and show a row", () => {
+    const WITH_VISIBILITY: VeRowOptions = {
+      ...OPTIONS,
+      hidableRowIds: ["hero", "grid"],
+      hiddenRowIds: ["grid"],
+    };
+
+    const lastOperation = () => posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1);
+
+    const isFramedAsHidden = () => frame().hasAttribute(DATA_VE_ROW_HIDDEN_FRAME_ATTR);
+
+    it("offering Hide for a row whose field the form says can be hidden, and posting it", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(hero, WITH_VISIBILITY);
+
+      expect(button(ROW_ACTIONS.visibility).hidden).toBe(false);
+      expect(button(ROW_ACTIONS.visibility).getAttribute("aria-label")).toBe("Hide");
+      expect(isFramedAsHidden()).toBe(false);
+
+      await press(ROW_ACTIONS.visibility);
+
+      expect(lastOperation()).toMatchObject({
+        ...LAYOUT,
+        operation: { hidden: true, rowId: "hero", type: "setVisibility" },
+      });
+    });
+
+    it("saying Hidden with an Undo that shows the row again", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(hero, WITH_VISIBILITY);
+      await press(ROW_ACTIONS.visibility);
+      await answerOperation({ ok: true });
+
+      expect(statusLabel()).toBe("Hidden");
+
+      statusButton().click();
+      await settle();
+
+      expect(lastOperation()?.operation).toEqual({
+        hidden: false,
+        rowId: "hero",
+        type: "setVisibility",
+      });
+    });
+
+    it("offering Show, in a frame of its own look, for a row the form says is hidden, whatever the page marked", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid, WITH_VISIBILITY);
+
+      expect(button(ROW_ACTIONS.visibility).getAttribute("aria-label")).toBe("Show");
+      expect(isFramedAsHidden()).toBe(true);
+
+      await press(ROW_ACTIONS.visibility);
+
+      expect(lastOperation()?.operation).toEqual({
+        hidden: false,
+        rowId: "grid",
+        type: "setVisibility",
+      });
+    });
+
+    it("offering Show at once after a Hide, before the form told its rows again", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(hero, WITH_VISIBILITY);
+
+      await press(ROW_ACTIONS.visibility);
+
+      expect(button(ROW_ACTIONS.visibility).getAttribute("aria-label")).toBe("Show");
+      expect(isFramedAsHidden()).toBe(true);
+    });
+
+    it("offering neither for a row without the field, and nothing but the other actions", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(cta, WITH_VISIBILITY);
+
+      expect(button(ROW_ACTIONS.visibility).hidden).toBe(true);
+      expect(isToolbarShown()).toBe(true);
+    });
+
+    it("taking the placeholder the page marked as hidden for a row as any other, shown or hidden as the form tells", async () => {
+      applyVisualEditingRow(cta, { collection: "pages", id: 7 }, "layout", "cta", { hidden: true });
+      start();
+      await pointAtRowOfAnOpenForm(cta, WITH_VISIBILITY);
+
+      expect(isToolbarShown()).toBe(true);
+      expect(isFramedAsHidden()).toBe(false);
+      expect(button(ROW_ACTIONS.visibility).hidden).toBe(true);
+
+      pointAt(hero);
+      await settle();
+      pointAt(cta);
+      await settle();
+      await answerOptions({ ...WITH_VISIBILITY, hidableRowIds: ["cta"], hiddenRowIds: ["cta"] });
+
+      expect(isFramedAsHidden()).toBe(true);
+      expect(button(ROW_ACTIONS.visibility).getAttribute("aria-label")).toBe("Show");
     });
   });
 
