@@ -1,10 +1,17 @@
-import type { Measure } from "../overlay/targetGeometry.js";
+import type { BadgeSide } from "../overlay/editBadge.js";
+import type { Measure, Point } from "../overlay/targetGeometry.js";
 import type { RowAvailability } from "./rowAvailability.js";
 
-import { ACCENT_TEXT_VAR, ACCENT_VAR, DATA_VE_LAYER_ATTR } from "../overlay/constants.js";
-import { visibleTopFor } from "../overlay/editBadge.js";
+import {
+  ACCENT_TEXT_VAR,
+  ACCENT_VAR,
+  DATA_VE_ACTION_ATTR,
+  DATA_VE_LAYER_ATTR,
+  LABEL_CLASS,
+} from "../overlay/constants.js";
 import { placeFrame } from "../overlay/frameLayer.js";
-import { liveMeasure, measureTargets } from "../overlay/targetGeometry.js";
+import { grownBy, hasArea, holds, liveMeasure, measureTargets } from "../overlay/targetGeometry.js";
+import { placeRowToolbar } from "./rowToolbarPlace.js";
 import { zoomOf } from "../overlay/zoom.js";
 
 export type RowToolbarState = RowAvailability & { hasParent: boolean };
@@ -22,6 +29,8 @@ export interface RowToolbar {
   show(root: HTMLElement, state: RowToolbarState): void;
   hide(): void;
   holds(node: unknown): boolean;
+  isNear(point: Point, margin: number): boolean;
+  placeAgain(): void;
   holdsFocus(): boolean;
   focus(): void;
   dispose(): void;
@@ -47,7 +56,17 @@ type RowAction = (typeof ROW_ACTIONS)[keyof typeof ROW_ACTIONS];
 
 const FRAME_WIDTH = 1;
 
-const INSET_PX = 8;
+const BADGE_LAYER = `[${DATA_VE_LAYER_ATTR}="badge"]`;
+
+const BADGE_PARTS = `.${LABEL_CLASS}, [${DATA_VE_ACTION_ATTR}]`;
+
+const RADIUS_ASIDE = "6px";
+
+const RADIUS_BY_SIDE: Record<BadgeSide, string> = {
+  above: "6px 6px 0 0",
+  below: "0 0 6px 6px",
+  inside: "0 0 6px 0",
+};
 
 const ICON = (paths: string): string =>
   `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -204,10 +223,38 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
   let shownRoot: HTMLElement | null = null;
   let frameRequest = 0;
   let actions: RowToolbarActions | null = null;
+  let placedAt: DOMRect | null = null;
+  let watchedBadge: HTMLElement | null = null;
 
   const askToConfirm = (isAsked: boolean) => {
     rowActions.hidden = isAsked;
     confirmation.hidden = !isAsked;
+  };
+
+  const placing = { now: (): void => undefined };
+
+  const schedulePlacing = () => {
+    if (frameRequest !== 0 || !shownRoot) return;
+    frameRequest = requestAnimationFrame(() => placing.now());
+  };
+
+  const badgeChanges = new MutationObserver(schedulePlacing);
+
+  const watchTheBadge = (badgeLayer: HTMLElement | null) => {
+    if (badgeLayer === watchedBadge) return;
+    badgeChanges.disconnect();
+    watchedBadge = badgeLayer;
+    if (badgeLayer) badgeChanges.observe(badgeLayer, { attributeFilter: ["style"], subtree: true });
+  };
+
+  const obstaclesOfTheBadge = (): DOMRect[] => {
+    const badgeLayer = document.querySelector<HTMLElement>(BADGE_LAYER);
+    watchTheBadge(badgeLayer);
+    if (badgeLayer?.style.visibility !== "visible") return [];
+    return [...badgeLayer.querySelectorAll<HTMLElement>(BADGE_PARTS)]
+      .filter((part) => part.style.display !== "none")
+      .map((part) => measure.boxOf(part))
+      .filter(hasArea);
   };
 
   const place = () => {
@@ -215,6 +262,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     if (!shownRoot?.isConnected) {
       frame.style.display = "none";
       toolbar.style.display = "none";
+      placedAt = null;
       return;
     }
     const geometry = measureTargets(null, measure);
@@ -222,21 +270,24 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     placeFrame(frame, shownRoot, FRAME_WIDTH, geometry);
     const isShown = isInTheViewport(rect);
     toolbar.style.display = isShown ? "inline-flex" : "none";
+    placedAt = null;
     if (!isShown) return;
     const zoom = zoomOf(toolbar);
     const size = measure.boxOf(toolbar);
-    const firstShownTop = Math.max(0, visibleTopFor(rect, geometry.coversOver(shownRoot)));
-    const lowestTop = rect.bottom - size.height - INSET_PX;
-    const top = Math.max(rect.top, Math.min(firstShownTop, lowestTop)) + INSET_PX;
-    const right = Math.min(rect.right, widthOfTheViewport()) - INSET_PX;
-    const left = Math.max(INSET_PX, right - size.width);
+    const { isMovedAside, left, side, top } = placeRowToolbar({
+      covers: geometry.coversOver(shownRoot),
+      frameWidth: FRAME_WIDTH,
+      obstacles: obstaclesOfTheBadge(),
+      target: rect,
+      toolbar: size,
+      viewport: { height: window.innerHeight, width: widthOfTheViewport() },
+    });
     toolbar.style.transform = `translate(${left / zoom}px, ${top / zoom}px)`;
+    toolbar.style.borderRadius = isMovedAside ? RADIUS_ASIDE : RADIUS_BY_SIDE[side];
+    placedAt = new DOMRect(left, top, size.width, size.height);
   };
 
-  const schedulePlacing = () => {
-    if (frameRequest !== 0 || !shownRoot) return;
-    frameRequest = requestAnimationFrame(place);
-  };
+  placing.now = place;
 
   const resizes =
     typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedulePlacing);
@@ -308,6 +359,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     dispose() {
       if (frameRequest !== 0) cancelAnimationFrame(frameRequest);
       resizes?.disconnect();
+      badgeChanges.disconnect();
       toolbar.removeEventListener("click", runAction);
       toolbar.removeEventListener("keydown", followKeys);
       window.removeEventListener("scroll", schedulePlacing, true);
@@ -323,6 +375,8 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       place();
     },
     holds: (node) => node === host,
+    isNear: (point, margin) => placedAt !== null && holds(grownBy(margin, placedAt), point),
+    placeAgain: schedulePlacing,
     listen(listening) {
       actions = listening;
     },

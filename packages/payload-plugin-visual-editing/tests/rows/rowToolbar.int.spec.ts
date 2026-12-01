@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RowToolbar, RowToolbarActions } from "../../src/client/rows/rowToolbar";
 import type { VeRowOptions } from "../../src/shared/protocol";
 
-import { availabilityOf, NO_ROW_ACTIONS } from "../../src/client/rows/rowAvailability";
+import {
+  availabilityOf,
+  canAct,
+  NO_ROW_ACTIONS,
+  optionsAfter,
+} from "../../src/client/rows/rowAvailability";
 import {
   createRowToolbar,
   DATA_VE_ROW_ACTION_ATTR,
@@ -11,6 +16,9 @@ import {
   ROW_ACTIONS,
   ROWS_LAYER,
 } from "../../src/client/rows/rowToolbar";
+
+import { DATA_VE_ACTION_ATTR, LABEL_CLASS } from "../../src/client/overlay/constants";
+import { placeRowToolbar } from "../../src/client/rows/rowToolbarPlace";
 
 import { measuredPage } from "../support/measuredPage";
 
@@ -91,6 +99,143 @@ describe("which actions a row offers", () => {
 
   it("offers nothing for a row the field no longer holds", () => {
     expect(availabilityOf(OPTIONS, "gone")).toEqual(NO_ROW_ACTIONS);
+  });
+});
+
+describe("the rows a field is expected to hold after an operation", () => {
+  it("has the moved row one place further", () => {
+    expect(optionsAfter(OPTIONS, { by: 1, rowId: "a", type: "move" })?.rowIds).toEqual([
+      "b",
+      "a",
+      "c",
+    ]);
+    expect(optionsAfter(OPTIONS, { by: -1, rowId: "c", type: "move" })?.rowIds).toEqual([
+      "a",
+      "c",
+      "b",
+    ]);
+  });
+
+  it("has one row more after the duplicated one, so a full field offers no further copy", () => {
+    const expected = optionsAfter({ ...OPTIONS, maxRows: 4 }, { rowId: "b", type: "duplicate" });
+
+    expect(expected?.rowIds).toHaveLength(4);
+    expect(expected?.rowIds.slice(0, 2)).toEqual(["a", "b"]);
+    expect(expected?.rowIds.at(-1)).toBe("c");
+    expect(availabilityOf(expected, "b").duplicate).toBe(false);
+  });
+
+  it("no longer has the removed row", () => {
+    expect(optionsAfter(OPTIONS, { rowId: "b", type: "remove" })?.rowIds).toEqual(["a", "c"]);
+  });
+
+  it("is nothing for an operation the row cannot do or a field whose rows are not known", () => {
+    expect(optionsAfter(OPTIONS, { by: -1, rowId: "a", type: "move" })).toBeNull();
+    expect(optionsAfter({ ...OPTIONS, minRows: 3 }, { rowId: "b", type: "remove" })).toBeNull();
+    expect(optionsAfter(null, { rowId: "b", type: "remove" })).toBeNull();
+    expect(optionsAfter(OPTIONS, { token: "t-1", type: "restore" })).toBeNull();
+  });
+
+  it("tells a row that can do something from one that can do nothing", () => {
+    expect(canAct(availabilityOf(OPTIONS, "b"))).toBe(true);
+    expect(canAct(NO_ROW_ACTIONS)).toBe(false);
+  });
+});
+
+describe("where the toolbar of a row goes", () => {
+  const TOOLBAR = { height: 28, width: 120 };
+  const VIEWPORT = { height: 800, width: 1000 };
+  const ROW = new DOMRect(40, 100, 600, 300);
+
+  const placed = (overrides: Partial<Parameters<typeof placeRowToolbar>[0]> = {}) =>
+    placeRowToolbar({
+      covers: [],
+      frameWidth: 1,
+      obstacles: [],
+      target: ROW,
+      toolbar: TOOLBAR,
+      viewport: VIEWPORT,
+      ...overrides,
+    });
+
+  it("is above the left corner of the frame", () => {
+    expect(placed()).toEqual({ isMovedAside: false, left: 39, side: "above", top: 71 });
+  });
+
+  it("hangs inside the frame under a sticky header that takes the room above", () => {
+    expect(placed({ covers: [new DOMRect(0, 0, 1000, 90)] })).toMatchObject({
+      side: "inside",
+      top: 99,
+    });
+  });
+
+  it("goes below a row too short to hold it inside", () => {
+    expect(placed({ target: new DOMRect(40, 10, 600, 30) })).toMatchObject({
+      side: "below",
+      top: 41,
+    });
+  });
+
+  it("stays in the window for a row that ends past its right or begins before its left edge", () => {
+    expect(placed({ target: new DOMRect(950, 100, 200, 300) }).left).toBe(880);
+    expect(placed({ target: new DOMRect(-50, 100, 200, 300) }).left).toBe(0);
+  });
+
+  it("keeps its corner beside something that does not touch it", () => {
+    expect(placed({ obstacles: [new DOMRect(200, 72, 60, 24)] })).toMatchObject({
+      isMovedAside: false,
+      left: 39,
+    });
+  });
+
+  it("moves to the right of what lies over it", () => {
+    expect(placed({ obstacles: [new DOMRect(100, 72, 60, 24)] })).toEqual({
+      isMovedAside: true,
+      left: 164,
+      side: "above",
+      top: 71,
+    });
+  });
+
+  it("moves to the left of it when the window ends on the right", () => {
+    const place = placed({
+      obstacles: [new DOMRect(900, 72, 100, 24)],
+      target: new DOMRect(850, 100, 150, 300),
+    });
+
+    expect(place).toMatchObject({ isMovedAside: true, left: 776, top: 71 });
+  });
+
+  it("moves above or below it when neither side is free", () => {
+    const narrow = { height: 800, width: 130 };
+    const above = placed({
+      obstacles: [new DOMRect(0, 72, 130, 24)],
+      target: new DOMRect(0, 100, 130, 300),
+      viewport: narrow,
+    });
+    const below = placed({
+      obstacles: [new DOMRect(0, 0, 130, 60)],
+      target: new DOMRect(0, 40, 130, 300),
+      viewport: narrow,
+    });
+
+    expect(above).toMatchObject({ isMovedAside: true, left: 0, top: 40 });
+    expect(below).toMatchObject({ isMovedAside: true, left: 0, top: 64 });
+  });
+
+  it("never lies over the badge and the button of an image at once", () => {
+    const obstacles = [new DOMRect(100, 72, 60, 24), new DOMRect(164, 72, 110, 24)];
+    const { left, top } = placed({ obstacles });
+    const box = new DOMRect(left, top, TOOLBAR.width, TOOLBAR.height);
+
+    for (const obstacle of obstacles) {
+      const isApart =
+        box.right <= obstacle.left ||
+        obstacle.right <= box.left ||
+        box.bottom <= obstacle.top ||
+        obstacle.bottom <= box.top;
+      expect(isApart).toBe(true);
+    }
   });
 });
 
@@ -288,15 +433,112 @@ describe("the toolbar of a row", () => {
     expect(toolbarElement().style.display).toBe("none");
   });
 
-  it("stays in the window for a row scrolled past its top", () => {
-    const tall = document.createElement("section");
-    document.body.append(tall);
-    toolbar.dispose();
-    toolbar = createRowToolbar(measuredPage({ boxes: [[tall, new DOMRect(0, -500, 600, 2000)]] }));
+  describe("is placed", () => {
+    const transformOf = () => toolbarElement().style.transform;
 
-    toolbar.show(tall, EVERY_ACTION);
+    const drawnToolbar = (boxes: [Element, DOMRect][]) => {
+      toolbar.dispose();
+      const page = measuredPage({ boxes });
+      toolbar = createRowToolbar(page);
+      page.draw(toolbarElement(), new DOMRect(0, 0, 120, 28));
+      return page;
+    };
 
-    expect(toolbarElement().style.transform).toContain(", 8px)");
+    const badgeOver = (label: DOMRect | null, action: DOMRect | null = null) => {
+      const badgeLayer = document.createElement("div");
+      badgeLayer.setAttribute("data-ve-layer", "badge");
+      badgeLayer.style.visibility = "visible";
+      const labelElement = document.createElement("a");
+      labelElement.className = LABEL_CLASS;
+      labelElement.style.display = label ? "inline-flex" : "none";
+      const actionElement = document.createElement("button");
+      actionElement.setAttribute(DATA_VE_ACTION_ATTR, "");
+      actionElement.style.display = action ? "inline-flex" : "none";
+      badgeLayer.append(labelElement, actionElement);
+      document.body.append(badgeLayer);
+      return { actionElement, badgeLayer, labelElement };
+    };
+
+    it("as a tab above the left corner of the frame, outside the row", () => {
+      drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+
+      toolbar.show(section, EVERY_ACTION);
+
+      expect(transformOf()).toBe("translate(39px, 71px)");
+    });
+
+    it("inside the top of the row when there is no room above it in the window", () => {
+      drawnToolbar([[section, new DOMRect(40, 10, 600, 300)]]);
+
+      toolbar.show(section, EVERY_ACTION);
+
+      expect(transformOf()).toBe("translate(39px, 9px)");
+    });
+
+    it("at the top of the window for a row scrolled past its top", () => {
+      drawnToolbar([[section, new DOMRect(0, -500, 600, 2000)]]);
+
+      toolbar.show(section, EVERY_ACTION);
+
+      expect(transformOf()).toBe("translate(0px, 0px)");
+    });
+
+    it("beside the Edit badge of a field instead of under it", () => {
+      const { labelElement } = badgeOver(new DOMRect(100, 72, 60, 24));
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(labelElement, new DOMRect(100, 72, 60, 24));
+
+      toolbar.show(section, EVERY_ACTION);
+
+      expect(transformOf()).toBe("translate(164px, 71px)");
+    });
+
+    it("beside the Replace image button as well", () => {
+      const { actionElement } = badgeOver(null, new DOMRect(48, 80, 110, 24));
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(actionElement, new DOMRect(48, 80, 110, 24));
+
+      toolbar.show(section, EVERY_ACTION);
+
+      expect(transformOf()).toBe("translate(162px, 71px)");
+    });
+
+    it("at its corner while the badge is hidden", () => {
+      const { badgeLayer, labelElement } = badgeOver(new DOMRect(100, 72, 60, 24));
+      badgeLayer.style.visibility = "hidden";
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(labelElement, new DOMRect(100, 72, 60, 24));
+
+      toolbar.show(section, EVERY_ACTION);
+
+      expect(transformOf()).toBe("translate(39px, 71px)");
+    });
+
+    it("again when the badge shows up over it", async () => {
+      const { badgeLayer, labelElement } = badgeOver(new DOMRect(100, 72, 60, 24));
+      badgeLayer.style.visibility = "hidden";
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(labelElement, new DOMRect(100, 72, 60, 24));
+      toolbar.show(section, EVERY_ACTION);
+
+      badgeLayer.style.visibility = "visible";
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+
+      expect(transformOf()).toBe("translate(164px, 71px)");
+    });
+
+    it("so that a point just beside it counts as near, and one far from it does not", () => {
+      drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      toolbar.show(section, EVERY_ACTION);
+
+      expect(toolbar.isNear({ x: 30, y: 60 }, 24)).toBe(true);
+      expect(toolbar.isNear({ x: 400, y: 300 }, 24)).toBe(false);
+
+      toolbar.hide();
+      expect(toolbar.isNear({ x: 30, y: 60 }, 24)).toBe(false);
+    });
   });
 
   it("takes its layer off the page when it is disposed", () => {
