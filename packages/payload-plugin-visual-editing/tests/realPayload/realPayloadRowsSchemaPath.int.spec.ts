@@ -101,7 +101,7 @@ describe("the schema path of a field of rows, against the schema map Payload bui
       },
       formPath,
       FORM_STATE,
-      Object.fromEntries(payload.config.blocks.map((block) => [block.slug, block])) as never
+      Object.fromEntries((payload.config.blocks ?? []).map((block) => [block.slug, block])) as never
     );
 
   beforeAll(async () => {
