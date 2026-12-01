@@ -31,6 +31,7 @@ import { isPlainObject } from "../../shared/plainObject.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
 import { formPathOfKey } from "../openField/formPathOfKey.js";
 import { mayUpdateFieldAt } from "./fieldPermissions.js";
+import { RENDERED_STATE, stateOfANewRow, withoutWhatTheAdminRendered } from "./newRowState.js";
 import { rowsFieldConfigAt } from "./rowsFieldConfig.js";
 
 export type RowActions = {
@@ -77,19 +78,7 @@ export const NEW_ROW_CHECK_MS = 20;
 
 const ROW_IS_GONE = -1;
 
-const ROW_ID_FIELD = "id";
-
-const ROW_ID_BYTES = 12;
-
-const HEX = 16;
-
 const DONE: VeRowOperationAnswer = { ok: true };
-
-const RENDERED_STATE: ReadonlySet<string> = new Set([
-  "customComponents",
-  "lastRenderedPath",
-  "validate",
-]);
 
 const idsOf = (rows: readonly Row[]): string[] => rows.map(({ id }) => String(id));
 
@@ -240,11 +229,6 @@ export const rowOptionsOf = (
   };
 };
 
-const withoutWhatTheAdminRendered = (rows: readonly Row[]): Row[] =>
-  rows.map((row) =>
-    Object.fromEntries(Object.entries(row).filter(([name]) => !RENDERED_STATE.has(name)))
-  ) as Row[];
-
 const stateOfRow = (formState: FormState, formPath: string, rowIndex: number): FormState => {
   const prefix = `${formPath}${FIELD_PATH_SEPARATOR}${rowIndex}${FIELD_PATH_SEPARATOR}`;
   const state: FormState = {};
@@ -375,36 +359,6 @@ const placeOfANewRow = (
   const rowIndex = indexBeside(held, operation);
   if (rowIndex === null) return refusing(ROWS_CHANGED);
   return isFull(held) ? refusing(ROW_LIMIT_REACHED) : { held, rowIndex };
-};
-
-const freshRowId = (): string =>
-  [...crypto.getRandomValues(new Uint8Array(ROW_ID_BYTES))]
-    .map((byte) => byte.toString(HEX).padStart(2, "0"))
-    .join("");
-
-const idOf = (id: string): FormState[string] => ({
-  initialValue: id,
-  passesCondition: true,
-  valid: true,
-  value: id,
-});
-
-const stateOfANewRow = (built: FormState): FormState => {
-  const state: FormState = {};
-  for (const [path, field] of Object.entries(built)) {
-    if (path === ROW_ID_FIELD) continue;
-    const kept = Object.entries(field).filter(([name]) => !RENDERED_STATE.has(name));
-    state[path] = Object.fromEntries(kept);
-  }
-  for (const [path, field] of Object.entries(state)) {
-    if (!field.rows) continue;
-    field.rows = withoutWhatTheAdminRendered(field.rows).map((row, rowIndex) => {
-      const id = freshRowId();
-      state[[path, rowIndex, ROW_ID_FIELD].join(FIELD_PATH_SEPARATOR)] = idOf(id);
-      return { ...row, id };
-    });
-  }
-  return state;
 };
 
 const stateOfTemplate = async (

@@ -1,5 +1,6 @@
 import type { Block, CollectionConfig, FormState, Payload, PayloadRequest } from "payload";
 
+import { BlocksFeature, lexicalEditor } from "@payloadcms/richtext-lexical";
 import { fieldSchemasToFormState } from "@payloadcms/ui/forms/fieldSchemasToFormState";
 import { buildFieldSchemaMap } from "@payloadcms/ui/utilities/buildFieldSchemaMap/index";
 import { createLocalReq } from "payload";
@@ -41,6 +42,24 @@ const gridBlock: Block = {
       ],
     },
     { name: "cards", type: "blocks", blocks: [cardBlock] },
+    { name: "image", type: "upload", relationTo: "media" },
+    { name: "gallery", type: "upload", relationTo: "media", hasMany: true },
+    { name: "author", type: "relationship", relationTo: "authors" },
+    { name: "authors", type: "relationship", relationTo: "authors", hasMany: true },
+    { name: "either", type: "relationship", relationTo: ["pages", "authors"] },
+    { name: "eitherMany", type: "relationship", relationTo: ["pages", "authors"], hasMany: true },
+    {
+      editor: lexicalEditor({
+        features: ({ defaultFeatures }) => [
+          ...defaultFeatures,
+          BlocksFeature({
+            blocks: [{ slug: "callout", fields: [{ name: "text", type: "text" }] }],
+          }),
+        ],
+      }),
+      name: "story",
+      type: "richText",
+    },
   ],
 };
 
@@ -74,6 +93,16 @@ const TEMPLATE = {
 };
 
 const EVERY_FIELD = { fields: true, update: true } as never;
+
+const idOfTheBlockIn = (story: unknown) =>
+  (story as { root: { children: { fields?: { id?: string } }[] } }).root.children[1]?.fields?.id;
+
+const file = (name: string) => ({
+  data: Buffer.from(name),
+  mimetype: "text/plain",
+  name,
+  size: name.length,
+});
 
 describe("a row added from a template, with the state Payload builds for its block", () => {
   let payload: Payload;
@@ -176,6 +205,13 @@ describe("a row added from a template, with the state Payload builds for its blo
     expect(schemaPath).toBe("landings.layout.grid");
     expect(new Set(Object.keys(state))).toEqual(
       new Set([
+        "author",
+        "authors",
+        "either",
+        "eitherMany",
+        "gallery",
+        "image",
+        "story",
         "cards",
         "cards.0.blockName",
         "cards.0.blockType",
@@ -306,5 +342,105 @@ describe("a row added from a template, with the state Payload builds for its blo
     ];
     expect(payloadForm.rowIdsOf("layout")).toHaveLength(3);
     expect(added.filter((id) => before.has(id as string))).toEqual([]);
+  });
+
+  describe("with what the block relates to and rich text that holds a block", () => {
+    type Related = {
+      media: number | string;
+      photo: number | string;
+      author: number | string;
+      page: number | string;
+    };
+
+    let related: Related;
+
+    const storyWithABlock = () => {
+      const story = richText("Read this");
+      story.root.children.push({
+        fields: { blockName: "", blockType: "callout", id: "block-of-the-template", text: "Mind" },
+        format: "",
+        type: "block",
+        version: 2,
+      } as never);
+      return story;
+    };
+
+    const dataOf = ({ author, media, page, photo }: Related) => ({
+      author,
+      authors: [author],
+      either: { relationTo: "pages", value: page },
+      eitherMany: [
+        { relationTo: "authors", value: author },
+        { relationTo: "pages", value: page },
+      ],
+      gallery: [photo, media],
+      image: media,
+      story: storyWithABlock(),
+      title: "With relations",
+    });
+
+    const addRelated = () => {
+      const withRelations: RowTemplates = {
+        dataOf: async () => ({ blockType: "grid", data: dataOf(related), id: "t-related" }),
+        stateOf,
+      };
+      return operateOnRows(
+        form,
+        {
+          collectionSlug: LANDINGS,
+          docId: String(landingId),
+          kind: "collection",
+          locale: "en",
+          path: "layout",
+        },
+        { beside: "kept", blockType: "grid", side: "after", templateId: "t-related", type: "add" },
+        withRelations
+      );
+    };
+
+    beforeAll(async () => {
+      const media = await payload.create({ collection: "media", data: {}, file: file("a.txt") });
+      const photo = await payload.create({ collection: "media", data: {}, file: file("b.txt") });
+      const author = await payload.create({ collection: "authors", data: { name: "Ada" } });
+      const page = await payload.create({ collection: "pages", data: { title: "Home" } });
+      related = { author: author.id, media: media.id, page: page.id, photo: photo.id };
+    });
+
+    it("is saved by Payload with the documents it relates to, one and many, of one collection and of several", async () => {
+      const answer = await addRelated();
+      expect(answer).toMatchObject({ ok: true });
+      const values = reduceFieldsToValues(payloadForm.read(), true) as {
+        layout: Record<string, unknown>[];
+      };
+
+      await payload.update({
+        collection: LANDINGS as never,
+        data: { layout: values.layout } as never,
+        id: landingId,
+      });
+      const saved = (await payload.findByID({
+        collection: LANDINGS as never,
+        depth: 0,
+        id: landingId,
+      })) as unknown as { layout: Record<string, unknown>[] };
+
+      const { story: _story, ...expected } = dataOf(related);
+      expect(saved.layout[1]).toMatchObject(expected);
+      expect(saved.layout[1]?.story).toMatchObject({
+        root: { children: [{ type: "paragraph" }, { fields: { text: "Mind" }, type: "block" }] },
+      });
+    });
+
+    it("gives the block inside the rich text an id of its own in each row added from the template", async () => {
+      const first = idOfTheBlockIn(payloadForm.valueAt("layout.1.story"));
+
+      await addRelated();
+      const second = idOfTheBlockIn(payloadForm.valueAt("layout.1.story"));
+
+      expect(first).toMatch(/^[0-9a-f]{24}$/u);
+      expect(second).toMatch(/^[0-9a-f]{24}$/u);
+      expect(second).not.toBe(first);
+      expect(idOfTheBlockIn(payloadForm.valueAt("layout.2.story"))).toBe(first);
+    });
   });
 });

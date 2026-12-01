@@ -123,6 +123,46 @@ const EVERY_FIELD = { fields: true, update: true } as unknown as SanitizedDocume
 const permissionsOf = (fields: object) =>
   ({ fields, update: true }) as unknown as SanitizedDocumentPermissions;
 
+type Node = { type: string; fields?: Record<string, unknown>; children?: Node[] };
+
+const story = () => ({
+  root: {
+    children: [
+      { children: [{ text: "Hello", type: "text" }], type: "paragraph" },
+      {
+        fields: {
+          blockType: "callout",
+          id: "block-of-the-template",
+          note: {
+            root: {
+              children: [
+                {
+                  fields: { blockType: "badge", id: "nested-of-the-template" },
+                  type: "block",
+                },
+              ],
+              type: "root",
+            },
+          },
+          text: "Mind this",
+        },
+        type: "block",
+      },
+      {
+        children: [
+          {
+            fields: { blockType: "badge", id: "inline-of-the-template" },
+            type: "inlineBlock",
+          },
+          { fields: { id: "link-of-the-template", url: "/docs" }, type: "link" },
+        ],
+        type: "paragraph",
+      },
+    ],
+    type: "root",
+  },
+});
+
 describe("the config of a field of rows in the open form", () => {
   const configAt = (formPath: string) =>
     rowsFieldConfigAt({ fields: FIELDS, slug: "pages" }, formPath, FORM_STATE, {
@@ -655,22 +695,31 @@ describe("row operations in the open form", () => {
       expect(payloadForm.valueAt("layout.2.title")).toBe("Grid");
     });
 
+    const inAFormAsItWas = async () => {
+      payloadForm = await payloadFormOf(FORM_STATE);
+      form = formOf();
+    };
+
+    const idsOfTheAddedRow = () => [
+      String(payloadForm.read().layout?.rows?.[1]?.id),
+      ...payloadForm.rowIdsOf("layout.1.items"),
+    ];
+
     it("gives the row and every row inside it an id of its own, never one the template or the server gave", async () => {
       await addFromTemplate(templatesWith());
+      const first = idsOfTheAddedRow();
+      expect(payloadForm.valueAt("layout.1.items.0.id")).toBe(first[1]);
+      expect(payloadForm.valueAt("layout.1.id")).toBe(first[0]);
+
+      await inAFormAsItWas();
       await addFromTemplate(templatesWith());
 
-      const state = payloadForm.read();
-      const [first, second] = [1, 2].map((rowIndex) => [
-        state.layout?.rows?.[rowIndex]?.id,
-        ...payloadForm.rowIdsOf(`layout.${rowIndex}.items`),
-      ]) as [string[], string[]];
-      const ids = [...first, ...second];
+      const ids = [...first, ...idsOfTheAddedRow()];
+      expect(ids).toHaveLength(6);
       expect(new Set(ids).size).toBe(6);
       expect(ids).not.toContain("kept-in-the-template");
       expect(ids).not.toContain("id-from-the-server");
-      expect(payloadForm.valueAt("layout.1.items.0.id")).toBe(first[1]);
-      expect(payloadForm.valueAt("layout.1.id")).toBe(first[0]);
-      expect(first[1]).toMatch(/^[0-9a-f]{24}$/u);
+      for (const id of ids) expect(id).toMatch(/^[0-9a-f]{24}$/u);
     });
 
     it("leaves what the server rendered for the template out, so the form renders the new row itself", async () => {
@@ -681,6 +730,61 @@ describe("row operations in the open form", () => {
       expect(state["layout.1.items.0.label"]).not.toHaveProperty("customComponents");
       expect(state["layout.1.items"]?.rows?.[0]).not.toHaveProperty("customComponents");
       expect(state["layout.1.items"]?.rows?.[1]).not.toHaveProperty("lastRenderedPath");
+    });
+
+    describe("with rich text that holds blocks", () => {
+      const withAStory = (): RowTemplates =>
+        templatesWith({
+          stateOf: async () => ({
+            ...builtByPayload(),
+            story: { initialValue: story(), valid: true, value: story() },
+          }),
+        });
+
+      const storyOfRow = (rowIndex: number) =>
+        payloadForm.read()[`layout.${rowIndex}.story`]?.value as { root: { children: Node[] } };
+
+      const idsOfBlocksIn = (rowIndex: number) => {
+        const [, block, paragraph] = storyOfRow(rowIndex).root.children as [Node, Node, Node];
+        const note = block.fields?.note as { root: { children: Node[] } };
+        return [
+          block.fields?.id,
+          note.root.children[0]?.fields?.id,
+          paragraph.children?.[0]?.fields?.id,
+        ] as string[];
+      };
+
+      it("gives every block and inline block in it an id of its own, in rich text inside a block too", async () => {
+        await addFromTemplate(withAStory());
+
+        const ids = idsOfBlocksIn(1);
+        expect(new Set(ids).size).toBe(3);
+        for (const id of ids) expect(id).toMatch(/^[0-9a-f]{24}$/u);
+      });
+
+      it("shares no id of a block between two rows added from one template", async () => {
+        const templates = withAStory();
+
+        await addFromTemplate(templates);
+        const first = idsOfBlocksIn(1);
+        await inAFormAsItWas();
+        await addFromTemplate(templates);
+
+        expect(new Set([...first, ...idsOfBlocksIn(1)]).size).toBe(6);
+      });
+
+      it("changes nothing else of the rich text, and holds the same state as the initial value", async () => {
+        await addFromTemplate(withAStory());
+
+        const [paragraph, block, withInline] = storyOfRow(1).root.children as [Node, Node, Node];
+        expect(paragraph).toEqual(story().root.children[0]);
+        expect(block.fields).toMatchObject({ blockType: "callout", text: "Mind this" });
+        expect(withInline.children?.[1]).toEqual({
+          fields: { id: "link-of-the-template", url: "/docs" },
+          type: "link",
+        });
+        expect(payloadForm.read()["layout.1.story"]?.initialValue).toEqual(storyOfRow(1));
+      });
     });
 
     it("is refused, with nothing added, for a template that is not known or cannot be read", async () => {
