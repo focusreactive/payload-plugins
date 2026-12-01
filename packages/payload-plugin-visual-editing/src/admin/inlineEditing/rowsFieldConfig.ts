@@ -13,7 +13,7 @@ export type RowsFieldConfig = {
   maxRows: number | null;
   readOnly: boolean;
   isSortable: boolean;
-  blockSlugs: readonly string[];
+  blocks: readonly PlainObject[];
   schemaPath: string;
 };
 
@@ -128,9 +128,7 @@ export function rowsFieldConfigAt(
   const rowsField = walked?.rowsField;
   if (!walked || !rowsField) return null;
   return {
-    blockSlugs: blocksOf(rowsField, referencedBlocks).flatMap(({ slug }) =>
-      typeof slug === "string" ? [slug] : []
-    ),
+    blocks: blocksOf(rowsField, referencedBlocks),
     isSortable: isSortable(rowsField),
     kind: rowsField.type === "blocks" ? "blocks" : "array",
     maxRows: limitOf(rowsField.maxRows),

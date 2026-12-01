@@ -17,6 +17,22 @@ export const DATA_VE_ROW_COLLECTION_ATTR = "data-ve-row-collection";
 export const DATA_VE_ROW_KIND_ATTR = "data-ve-row-kind";
 export const DATA_VE_ROW_LOCALE_ATTR = "data-ve-row-locale";
 
+export const DATA_VE_ROWS_ATTR = "data-ve-rows";
+export const DATA_VE_ROWS_KEY_ATTR = "data-ve-rows-key";
+export const DATA_VE_ROWS_DOC_ID_ATTR = "data-ve-rows-doc-id";
+export const DATA_VE_ROWS_COLLECTION_ATTR = "data-ve-rows-collection";
+export const DATA_VE_ROWS_KIND_ATTR = "data-ve-rows-kind";
+export const DATA_VE_ROWS_LOCALE_ATTR = "data-ve-rows-locale";
+
+export const VE_ROWS_ATTRS: readonly string[] = [
+  DATA_VE_ROWS_ATTR,
+  DATA_VE_ROWS_KEY_ATTR,
+  DATA_VE_ROWS_DOC_ID_ATTR,
+  DATA_VE_ROWS_COLLECTION_ATTR,
+  DATA_VE_ROWS_KIND_ATTR,
+  DATA_VE_ROWS_LOCALE_ATTR,
+];
+
 export const VE_ROW_ATTRS: readonly string[] = [
   DATA_VE_ROW_ATTR,
   DATA_VE_ROW_PATH_ATTR,
@@ -421,6 +437,14 @@ export type VeDocumentWrittenMessage = VeLiveDocument & {
 
 export type VeRowsField = VeLiveDocument & {
   path: string;
+  key?: string;
+};
+
+export type VeBlockOption = {
+  slug: string;
+  label: string;
+  imageURL?: string;
+  imageAltText?: string;
 };
 
 export type VeRowSide = "before" | "after";
@@ -474,6 +498,8 @@ export type VeRowOptions = {
   canUpdate: boolean;
   readOnly: boolean;
   isSortable: boolean;
+  addsRows: boolean;
+  blocks: VeBlockOption[];
 };
 
 export const VE_ROW_OPTIONS_REQUEST_TYPE = "ve:row-options-request";

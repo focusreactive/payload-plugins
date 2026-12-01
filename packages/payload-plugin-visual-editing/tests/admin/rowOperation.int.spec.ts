@@ -24,7 +24,7 @@ const LAYOUT = { ...PAGE, path: "layout" };
 
 const TEXT = { name: "label", type: "text" };
 
-const QUOTE_BLOCK = { fields: [TEXT], slug: "quote" };
+const QUOTE_BLOCK = { fields: [TEXT], labels: { singular: "Quote" }, slug: "quote" };
 
 const FIELDS = [
   { name: "title", type: "text" },
@@ -35,8 +35,17 @@ const FIELDS = [
           {
             blockReferences: ["quote"],
             blocks: [
-              { fields: [{ name: "title", type: "text" }], slug: "hero" },
               {
+                fields: [{ name: "title", type: "text" }],
+                imageAltText: "A hero",
+                imageURL: "/thumbnails/hero.png",
+                labels: { singular: { de: "Bühne", en: "Hero" } },
+                slug: "hero",
+              },
+              {
+                admin: {
+                  images: { thumbnail: { alt: "A grid", url: "https://cdn.example.com/grid.png" } },
+                },
                 fields: [
                   { name: "title", type: "text" },
                   {
@@ -121,8 +130,8 @@ describe("the config of a field of rows in the open form", () => {
     });
 
   it("is found through a tab without a name", () => {
-    expect(configAt("layout")).toEqual({
-      blockSlugs: ["quote", "hero", "grid"],
+    expect(configAt("layout")?.blocks.map(({ slug }) => slug)).toEqual(["quote", "hero", "grid"]);
+    expect(configAt("layout")).toMatchObject({
       isSortable: true,
       kind: "blocks",
       maxRows: 4,
@@ -138,7 +147,7 @@ describe("the config of a field of rows in the open form", () => {
 
   it("is found through a group", () => {
     expect(configAt("meta.tags")).toEqual({
-      blockSlugs: [],
+      blocks: [],
       isSortable: true,
       kind: "array",
       maxRows: null,
@@ -150,7 +159,7 @@ describe("the config of a field of rows in the open form", () => {
 
   it("is found in the block of the row the form holds at the index, through a row of fields", () => {
     expect(configAt("layout.1.items")).toEqual({
-      blockSlugs: [],
+      blocks: [],
       isSortable: true,
       kind: "array",
       maxRows: null,
@@ -185,6 +194,7 @@ describe("row operations in the open form", () => {
     document: PAGE,
     entity: { fields: FIELDS, slug: "pages" },
     isDisabled: false,
+    languages: ["en"],
     permissions: EVERY_FIELD,
     readFormState: payloadForm.read,
     removedRows,
@@ -204,6 +214,22 @@ describe("row operations in the open form", () => {
   describe("the options of a field", () => {
     it("tell its kind, its rows in the order of the form and its limits", () => {
       expect(rowOptionsOf(form, LAYOUT, "grid")).toEqual({
+        addsRows: true,
+        blocks: [
+          { label: "Quote", slug: "quote" },
+          {
+            imageAltText: "A hero",
+            imageURL: `${window.location.origin}/thumbnails/hero.png`,
+            label: "Hero",
+            slug: "hero",
+          },
+          {
+            imageAltText: "A grid",
+            imageURL: "https://cdn.example.com/grid.png",
+            label: "grid",
+            slug: "grid",
+          },
+        ],
         canUpdate: true,
         isSortable: true,
         kind: "blocks",
@@ -357,6 +383,196 @@ describe("row operations in the open form", () => {
         refusal: "limit",
       });
       expect(payloadForm.rowIdsOf("layout")).toHaveLength(4);
+    });
+  });
+
+  describe("the blocks a field offers", () => {
+    const withFilter = (blocksFilterOptions: string[] | undefined) => {
+      const filtered = structuredClone(FORM_STATE);
+      Object.assign(filtered.layout as object, { blocksFilterOptions });
+      return filtered;
+    };
+
+    it("are named in the language of the admin, then in English, then by their slug", () => {
+      form = formOf({ languages: ["de", "en"] });
+
+      expect(rowOptionsOf(form, LAYOUT, "grid")?.blocks.map(({ label }) => label)).toEqual([
+        "Quote",
+        "Bühne",
+        "grid",
+      ]);
+    });
+
+    it("are only the ones the filter of the field lets through, as in the drawer of Payload", async () => {
+      payloadForm = await payloadFormOf(withFilter(["quote"]));
+      form = formOf();
+
+      expect(rowOptionsOf(form, LAYOUT, "grid")?.blocks.map(({ slug }) => slug)).toEqual(["quote"]);
+    });
+
+    it("are none when the filter lets nothing through, and all when there is no filter", async () => {
+      payloadForm = await payloadFormOf(withFilter([]));
+      form = formOf();
+      expect(rowOptionsOf(form, LAYOUT, "grid")?.blocks).toEqual([]);
+
+      payloadForm = await payloadFormOf(withFilter(undefined));
+      form = formOf();
+      expect(rowOptionsOf(form, LAYOUT, "grid")?.blocks).toHaveLength(3);
+    });
+
+    it("are none for an array, which adds rows all the same", () => {
+      expect(rowOptionsOf(form, { ...PAGE, path: "meta.tags" }, "tag")).toMatchObject({
+        addsRows: true,
+        blocks: [],
+        kind: "array",
+      });
+    });
+
+    it("cannot be added once the filter holds them back", async () => {
+      payloadForm = await payloadFormOf(withFilter(["quote"]));
+      form = formOf();
+
+      const answer = await operate({
+        beside: "grid",
+        blockType: "hero",
+        side: "after",
+        type: "add",
+      });
+
+      expect(answer).toEqual({ ok: false, refusal: "not-editable" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+    });
+  });
+
+  describe("an addition", () => {
+    const addBlock = (blockType: string | undefined, beside: string | null, side = "after") =>
+      operate({
+        beside,
+        side: side as "after" | "before",
+        type: "add",
+        ...(blockType !== undefined && { blockType }),
+      });
+
+    it("puts a new block of the picked type after the row and answers its id", async () => {
+      const answer = await addBlock("hero", "hero");
+
+      const added = payloadForm.read().layout?.rows?.[1];
+      expect(answer).toEqual({ newRowId: added?.id, ok: true });
+      expect(added).toMatchObject({ blockType: "hero" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", added?.id, "grid", "quote"]);
+      expect(payloadForm.valueAt("layout.1.blockType")).toBe("hero");
+      expect(payloadForm.valueAt("layout.2.title")).toBe("Grid");
+    });
+
+    it("puts it before the row", async () => {
+      const { newRowId } = await addBlock("quote", "hero", "before");
+
+      expect(payloadForm.rowIdsOf("layout")).toEqual([newRowId, "hero", "grid", "quote"]);
+    });
+
+    it("waits for the form to hold the new row before it answers", async () => {
+      payloadForm.applyLater(60);
+
+      const { newRowId } = await addBlock("hero", "quote");
+
+      expect(newRowId).toBe(payloadForm.rowIdsOf("layout")[3]);
+    });
+
+    it("adds an empty row to an array, without a block type", async () => {
+      const tags = { path: "meta.tags" };
+
+      const answer = await operate({ beside: "tag", side: "after", type: "add" }, tags);
+
+      expect(payloadForm.rowIdsOf("meta.tags")).toEqual(["tag", answer.newRowId]);
+      expect(answer.ok).toBe(true);
+    });
+
+    it("adds the first row of an empty field, found by its path", async () => {
+      const tags = { path: "meta.tags" };
+      await operate({ rowId: "tag", type: "remove" }, tags);
+
+      const answer = await operate({ beside: null, side: "before", type: "add" }, tags);
+
+      expect(payloadForm.rowIdsOf("meta.tags")).toEqual([answer.newRowId]);
+    });
+
+    it("adds the first row of an empty inner field under the parent rows its key names", async () => {
+      const items = { path: "layout.1.items" };
+      await operate({ rowId: "two", type: "remove" }, items);
+      await operate({ rowId: "one", type: "remove" }, items);
+      await operate({ by: 1, rowId: "grid", type: "move" });
+
+      const answer = await operate({ beside: null, side: "before", type: "add" }, {
+        ...items,
+        key: "layout.grid.items",
+      } as never);
+
+      expect(answer.ok).toBe(true);
+      expect(payloadForm.rowIdsOf("layout.2.items")).toEqual([answer.newRowId]);
+    });
+
+    it("is refused as changed elsewhere when the parent row its key names is gone", async () => {
+      const answer = await operate({ beside: null, side: "before", type: "add" }, {
+        key: "layout.gone.items",
+        path: "layout.1.items",
+      } as never);
+
+      expect(answer).toEqual({ ok: false, refusal: "changed" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+    });
+
+    it("is refused as changed elsewhere beside a row that is gone, or beside no row in a field that holds rows", async () => {
+      expect(await addBlock("hero", "gone")).toEqual({ ok: false, refusal: "changed" });
+      expect(await addBlock("hero", null)).toEqual({ ok: false, refusal: "changed" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+    });
+
+    it.each([
+      ["a block the field does not declare", "banner"],
+      ["no block type", undefined],
+    ])("is refused for %s", async (_name, blockType) => {
+      expect(await addBlock(blockType, "hero")).toEqual({ ok: false, refusal: "not-editable" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+    });
+
+    it("is refused for a block type in an array", async () => {
+      const answer = await operate(
+        { beside: "tag", blockType: "hero", side: "after", type: "add" },
+        { path: "meta.tags" }
+      );
+
+      expect(answer).toEqual({ ok: false, refusal: "not-editable" });
+    });
+
+    it("is refused in a field that is full", async () => {
+      await addBlock("hero", "hero");
+
+      expect(await addBlock("hero", "hero")).toEqual({ ok: false, refusal: "limit" });
+      expect(payloadForm.rowIdsOf("layout")).toHaveLength(4);
+    });
+
+    it("is refused for an editor who may not update the field, in a disabled form and in a read-only field", async () => {
+      form = formOf({ permissions: permissionsOf({ layout: { read: true } }) });
+      expect(await addBlock("hero", "hero")).toEqual({ ok: false, refusal: "not-editable" });
+
+      form = formOf({ isDisabled: true });
+      expect(await addBlock("hero", "hero")).toEqual({ ok: false, refusal: "not-editable" });
+
+      form = formOf();
+      const readOnly = await operate(
+        { beside: "link", side: "after", type: "add" },
+        { path: "seo.links" }
+      );
+      expect(readOnly).toEqual({ ok: false, refusal: "not-editable" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+    });
+
+    it("is taken back by the removal of the new row", async () => {
+      const { newRowId } = await addBlock("hero", "hero");
+
+      await operate({ rowId: newRowId as string, type: "remove" });
+
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
     });
   });
 
@@ -625,7 +841,13 @@ describe("row operations in the open form", () => {
         refusal: "not-editable",
       });
       expect(
-        await operate({ beside: "grid", blockType: "hero", side: "after", type: "add" })
+        await operate({
+          beside: "grid",
+          blockType: "hero",
+          side: "after",
+          templateId: "t-1",
+          type: "add",
+        })
       ).toEqual({ ok: false, refusal: "not-editable" });
       expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
     });

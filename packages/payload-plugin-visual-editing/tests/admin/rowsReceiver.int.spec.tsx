@@ -162,6 +162,8 @@ describe("the rows of the open form asked by the preview page", () => {
       expect(toldOfType(VE_ROW_OPTIONS_ANSWER_TYPE)).toEqual([
         {
           options: {
+            addsRows: true,
+            blocks: [{ label: "hero", slug: "hero" }],
             canUpdate: true,
             isSortable: true,
             kind: "blocks",
@@ -230,23 +232,32 @@ describe("the rows of the open form asked by the preview page", () => {
       });
     });
 
-    it("puts nothing back for a state the page posts or a token it makes up", async () => {
+    it("puts back no state the page posts and nothing for a token it makes up", async () => {
       await post({
         data: operation({
           beside: "second",
-          blockType: "unknown",
-          row: { blockType: "unknown", state: { id: { value: "forged" } } },
+          blockType: "hero",
+          row: {
+            blockType: "hero",
+            state: { id: { value: "forged" }, title: { value: "Forged" } },
+          },
           side: "after",
           type: "add",
         }),
       });
       await post({ data: operation({ token: "forged", type: "restore" }) });
 
-      expect(admin.addFieldRow).not.toHaveBeenCalled();
-      expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([
-        { ok: false, refusal: "not-editable" },
-        { ok: false, refusal: "changed" },
-      ]);
+      expect(admin.addFieldRow).toHaveBeenCalledOnce();
+      expect(admin.addFieldRow).toHaveBeenCalledWith({
+        blockType: "hero",
+        path: "layout",
+        rowIndex: 2,
+        schemaPath: "pages.layout",
+      });
+      expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE).at(-1)).toMatchObject({
+        ok: false,
+        refusal: "changed",
+      });
     });
 
     it("answers that the operation failed when the form throws", async () => {
@@ -302,6 +313,47 @@ describe("the rows of the open form asked by the preview page", () => {
       expect(admin.setModified).toHaveBeenCalledWith(true);
       expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([
         { newRowId: "copy", ok: true },
+      ]);
+    });
+
+    it("adds a block of a type the field declares through the form of Payload, at the index beside the row", async () => {
+      admin.addFieldRow.mockImplementation(() => {
+        admin.fields = {
+          ...LAYOUT_ROWS,
+          layout: {
+            rows: [
+              { blockType: "hero", id: "hero" },
+              { blockType: "hero", id: "added" },
+              { blockType: "hero", id: "second" },
+            ],
+            value: 3,
+          },
+        };
+      });
+
+      await post({
+        data: operation({ beside: "hero", blockType: "hero", side: "after", type: "add" }),
+      });
+
+      expect(admin.addFieldRow).toHaveBeenCalledWith({
+        blockType: "hero",
+        path: "layout",
+        rowIndex: 1,
+        schemaPath: "pages.layout",
+      });
+      expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([
+        { newRowId: "added", ok: true },
+      ]);
+    });
+
+    it("adds no block of a type the field does not declare", async () => {
+      await post({
+        data: operation({ beside: "hero", blockType: "banner", side: "after", type: "add" }),
+      });
+
+      expect(admin.addFieldRow).not.toHaveBeenCalled();
+      expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([
+        { ok: false, refusal: "not-editable" },
       ]);
     });
 

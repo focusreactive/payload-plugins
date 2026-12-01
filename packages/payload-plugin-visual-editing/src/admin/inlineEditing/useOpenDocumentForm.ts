@@ -89,6 +89,8 @@ type FormValues = Record<string, unknown>;
 
 const NO_AUTOSAVE = null;
 
+const DEFAULT_LANGUAGE = "en";
+
 const autosaveIntervalOf = (entity: unknown): number | null => {
   const versions = isPlainObject(entity) ? entity.versions : null;
   const drafts = isPlainObject(versions) ? versions.drafts : null;
@@ -217,6 +219,7 @@ export function useOpenDocumentForm(
           document: current.document,
           isDisabled: current.isFormDisabled,
           permissions: current.permissions,
+          languages: [window.document.documentElement.lang, DEFAULT_LANGUAGE],
           readFormState: () => latest.current?.getFields() ?? {},
           removedRows,
         };

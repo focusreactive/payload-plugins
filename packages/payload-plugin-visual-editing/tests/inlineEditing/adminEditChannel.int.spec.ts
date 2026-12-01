@@ -566,6 +566,8 @@ describe("the channel of the page to the admin for edits", () => {
       path: "layout",
     } as const;
     const OPTIONS = {
+      addsRows: true,
+      blocks: [{ imageURL: "https://cms.example.com/hero.png", label: "Hero", slug: "hero" }],
       canUpdate: true,
       isSortable: true,
       kind: "blocks",
@@ -667,6 +669,44 @@ describe("the channel of the page to the admin for edits", () => {
       postFromAdmin({ options: OPTIONS, requestId: requestId(), type: VE_ROW_OPTIONS_ANSWER_TYPE });
 
       await expect(answered).resolves.toEqual(OPTIONS);
+    });
+
+    it("reads the options of an admin that adds no rows yet as offering none", async () => {
+      const { addsRows: _addsRows, blocks: _blocks, ...ofAnEarlierAdmin } = OPTIONS;
+      const answered = channel.rowsOf(adminWindow()).optionsOf(LAYOUT, "a");
+
+      postFromAdmin({
+        options: ofAnEarlierAdmin,
+        requestId: requestId(),
+        type: VE_ROW_OPTIONS_ANSWER_TYPE,
+      });
+
+      await expect(answered).resolves.toMatchObject({ addsRows: false, blocks: [] });
+    });
+
+    it("names a block without a label by its slug and drops what is no block", async () => {
+      const answered = channel.rowsOf(adminWindow()).optionsOf(LAYOUT, "a");
+
+      postFromAdmin({
+        options: { ...OPTIONS, blocks: [{ label: 3, slug: "cta" }, "hero", { label: "No slug" }] },
+        requestId: requestId(),
+        type: VE_ROW_OPTIONS_ANSWER_TYPE,
+      });
+
+      await expect(answered).resolves.toMatchObject({ blocks: [{ label: "cta", slug: "cta" }] });
+    });
+
+    it("asks the options of an empty field by its path and the key of its parent rows", async () => {
+      void channel.rowsOf(adminWindow()).optionsOf({ ...LAYOUT, key: "layout" });
+
+      expect(sent()).toEqual([
+        {
+          ...LAYOUT,
+          key: "layout",
+          requestId: expect.any(String),
+          type: VE_ROW_OPTIONS_REQUEST_TYPE,
+        },
+      ]);
     });
 
     it("answers no options for an answer it cannot read or one of another kind", async () => {
