@@ -359,6 +359,11 @@ export function createRowEditing(
     }
   };
 
+  const letTheNextInOnceShown = async (rendersBefore: number, pressedAt: number) => {
+    await hasThePageShownTheRows(rendersBefore, pressedAt);
+    letTheNextOperationIn();
+  };
+
   const runInTurn = async (
     field: FieldOfRows,
     operation: VeRowOperation,
@@ -370,11 +375,9 @@ export function createRowEditing(
     await earlier;
     await operations.run(field, operation, told.canBeUndone, told.isOfAHiddenRow);
     ownOperationEndedAt = Date.now();
+    if (operation.type !== "move") void letTheNextInOnceShown(rendersBefore, pressedAt);
     waitingOperations -= 1;
-    if (waitingOperations > 0) return;
-    await askForOptions();
-    if (operation.type !== "move") await hasThePageShownTheRows(rendersBefore, pressedAt);
-    if (waitingOperations === 0) letTheNextOperationIn();
+    if (waitingOperations === 0) await askForOptions();
   };
 
   const runOn = (target: PageRow | PageRows, operation: VeRowOperation) => {
