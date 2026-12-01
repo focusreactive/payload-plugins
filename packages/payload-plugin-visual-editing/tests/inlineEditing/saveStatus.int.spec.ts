@@ -287,7 +287,7 @@ describe("the save status", () => {
       vi.spyOn(status, "getBoundingClientRect").mockImplementation(
         () => new DOMRect(0, 0, 150, 32)
       );
-      saveStatus.placeAgain();
+      window.dispatchEvent(new Event("resize"));
     };
 
     const placedAt = () => [host()?.style.left, host()?.style.top];
@@ -322,6 +322,89 @@ describe("the save status", () => {
       sized();
 
       expect(placedAt()).toEqual(["40px", "60px"]);
+    });
+
+    describe("once it is shown", () => {
+      const moveTheRowTo = (top: number) =>
+        vi
+          .spyOn(row, "getBoundingClientRect")
+          .mockImplementation(() => new DOMRect(40, top, 800, 300));
+
+      beforeEach(() => {
+        toolbar = new DOMRect(600, 71, 120, 28);
+        moveTheRowTo(100);
+        notifyOfTheRow();
+      });
+
+      it("stays where it appeared when its row moves or is rendered again, so a click aimed at Undo still hits it", () => {
+        const first = placedAt();
+
+        moveTheRowTo(420);
+        saveStatus.placeAgain();
+        window.dispatchEvent(new Event("scroll"));
+        const rendered = document.createElement("section");
+        document.body.append(rendered);
+        vi.spyOn(rendered, "getBoundingClientRect").mockImplementation(
+          () => new DOMRect(40, 500, 800, 200)
+        );
+        saveStatus.follow(rendered, () => [toolbar]);
+        rendered.remove();
+
+        expect(first).toEqual(["40px", "408px"]);
+        expect(placedAt()).toEqual(first);
+      });
+
+      it("stays there for the next notice as well, and when its row is gone from the page", () => {
+        const first = placedAt();
+
+        row.remove();
+        saveStatus.placeAgain();
+        saveStatus.notify({ label: "Undone" });
+
+        expect(placedAt()).toEqual(first);
+      });
+
+      it("moves only when the toolbar, the badge or a + comes to lie over it", () => {
+        const first = placedAt();
+
+        toolbar = new DOMRect(30, 400, 120, 28);
+        saveStatus.placeAgain();
+
+        expect(placedAt()).not.toEqual(first);
+        const [left, top] = placedAt().map((px) => Number.parseFloat(px ?? ""));
+        const isApart =
+          (left as number) + 150 <= toolbar.left ||
+          toolbar.right <= (left as number) ||
+          (top as number) + 32 <= toolbar.top ||
+          toolbar.bottom <= (top as number);
+        expect(isApart).toBe(true);
+      });
+
+      it("is placed by its row again once it was gone and another notice comes", () => {
+        saveStatus.remove();
+        moveTheRowTo(300);
+
+        notifyOfTheRow();
+
+        expect(placedAt()).toEqual(["40px", "608px"]);
+      });
+
+      it("gives its place up for the status of an edit, which follows what is edited", () => {
+        const edited = document.createElement("p");
+        document.body.append(edited);
+        const at = vi
+          .spyOn(edited, "getBoundingClientRect")
+          .mockImplementation(() => new DOMRect(300, 200, 200, 20));
+        saveStatus.follow(edited);
+        saveStatus.show("saving");
+        expect(placedAt()).toEqual(["300px", "228px"]);
+
+        at.mockImplementation(() => new DOMRect(300, 260, 200, 20));
+        saveStatus.placeAgain();
+
+        expect(placedAt()).toEqual(["300px", "288px"]);
+        edited.remove();
+      });
     });
 
     it("goes beside the toolbar on its line, after its end, so the next click still hits the toolbar", () => {

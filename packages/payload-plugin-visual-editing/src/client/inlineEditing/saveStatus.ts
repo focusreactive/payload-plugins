@@ -165,6 +165,8 @@ type Place = { left: number; top: number };
 
 const NOTHING_KEPT_CLEAR: KeptClear = () => [];
 
+const IN_THE_CORNER = "corner";
+
 const liesOver = ({ left, top }: Place, { height, width }: DOMRect, taken: DOMRect): boolean =>
   left < taken.right && taken.left < left + width && top < taken.bottom && taken.top < top + height;
 
@@ -187,6 +189,8 @@ export function createSaveStatus(
   let shownDocument: SavedDocument | null = null;
   let edited: Element | null = null;
   let keptClear = NOTHING_KEPT_CLEAR;
+  let placedAt: Place | typeof IN_THE_CORNER | null = null;
+  let keepsItsPlace = false;
   const view = doc.defaultView ?? window;
 
   const placeInTheCorner = (placed: HTMLElement) => {
@@ -224,19 +228,33 @@ export function createSaveStatus(
     return free === ownCorner ? null : (free ?? null);
   };
 
-  const place = () => {
-    if (!host) return;
+  const cornerOf = (box: DOMRect): Place => ({
+    left: view.innerWidth - box.width - CORNER_INSET_PX,
+    top: view.innerHeight - box.height - CORNER_INSET_PX,
+  });
+
+  const staysWhereItIs = (box: DOMRect): boolean => {
+    if (!keepsItsPlace || !placedAt) return false;
+    const at = placedAt === IN_THE_CORNER ? cornerOf(box) : placedAt;
+    return !keptClear().some((rect) => liesOver(at, box, rect));
+  };
+
+  const placeFor = (box: DOMRect): Place | null => {
     const rect = edited?.isConnected ? edited.getBoundingClientRect() : null;
-    if (!rect || !isInView(rect, view)) {
-      placeInTheCorner(host);
-      return;
-    }
-    const box = host.getBoundingClientRect();
+    if (!rect || !isInView(rect, view)) return null;
     const below = rect.bottom + GAP_PX;
     const fitsBelow = below + box.height <= view.innerHeight - GAP_PX;
     const top = fitsBelow ? below : Math.max(GAP_PX, rect.top - GAP_PX - box.height);
     const left = within(rect.left, GAP_PX, view.innerWidth - box.width - GAP_PX);
-    const free = clearOfWhatIsTaken({ left, top }, box) ?? freeCornerFor(box);
+    return clearOfWhatIsTaken({ left, top }, box) ?? freeCornerFor(box);
+  };
+
+  const place = () => {
+    if (!host) return;
+    const box = host.getBoundingClientRect();
+    if (staysWhereItIs(box)) return;
+    const free = placeFor(box);
+    placedAt = free ?? IN_THE_CORNER;
     if (!free) {
       placeInTheCorner(host);
       return;
@@ -249,6 +267,11 @@ export function createSaveStatus(
     });
   };
 
+  const placeAnew = () => {
+    placedAt = null;
+    place();
+  };
+
   const stopHiding = () => {
     if (hiding !== null) clearTimeout(hiding);
     hiding = null;
@@ -257,10 +280,12 @@ export function createSaveStatus(
   const remove = () => {
     stopHiding();
     view.removeEventListener("scroll", place, true);
-    view.removeEventListener("resize", place);
+    view.removeEventListener("resize", placeAnew);
     host?.remove();
     host = null;
     shownSave = null;
+    placedAt = null;
+    keepsItsPlace = false;
   };
 
   const mount = (): HTMLElement => {
@@ -275,7 +300,7 @@ export function createSaveStatus(
     });
     doc.body.append(mounted);
     view.addEventListener("scroll", place, { capture: true, passive: true });
-    view.addEventListener("resize", place, { passive: true });
+    view.addEventListener("resize", placeAnew, { passive: true });
     return mounted;
   };
 
@@ -327,6 +352,8 @@ export function createSaveStatus(
     notify({ action, asksToReload: isReloadAsked = false, hasFailed = false, label }) {
       if (KEPT_OVER_A_NOTICE.has(shownSave)) return;
       shownSave = null;
+      if (!keepsItsPlace) placedAt = null;
+      keepsItsPlace = true;
       display({
         button: isReloadAsked ? retryOrReload(true) : action ? takenOnce(action) : null,
         document: null,
@@ -340,6 +367,7 @@ export function createSaveStatus(
       const document = status === "saved" ? saved : null;
       const savedShownMs = document ? SAVED_DOCUMENT_SHOWN_MS : SAVED_SHOWN_MS;
       shownSave = status;
+      keepsItsPlace = false;
       display({
         button: status === FAILED_STATUS ? retryOrReload(asksToReload(status, refusal)) : null,
         document,
