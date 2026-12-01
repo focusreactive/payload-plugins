@@ -148,6 +148,7 @@
         "@focus-reactive/payload-plugin-scheduling": "workspace:*",
         "@focus-reactive/payload-plugin-seo": "workspace:*",
         "@focus-reactive/payload-plugin-translator": "workspace:*",
+        "@focus-reactive/payload-plugin-workflows": "workspace:*",
         "@google-analytics/data": "^5.2.2",
         "@grpc/grpc-js": "^1.14.3",
         "@payloadcms/db-mongodb": "3.90.1",
@@ -155,6 +156,7 @@
         "@payloadcms/db-sqlite": "3.90.1",
         "@payloadcms/live-preview-react": "3.90.1",
         "@payloadcms/next": "3.90.1",
+        "@payloadcms/plugin-mcp": "3.90.1",
         "@payloadcms/richtext-lexical": "3.90.1",
         "@payloadcms/ui": "3.90.1",
         "cross-env": "7.0.3",
@@ -629,6 +631,31 @@
         "react-dom",
       ],
     },
+    "packages/payload-plugin-workflows": {
+      "name": "@focus-reactive/payload-plugin-workflows",
+      "version": "1.0.0",
+      "devDependencies": {
+        "@payloadcms/ui": "3.90.1",
+        "@swc/cli": "0.4.0",
+        "@swc/core": "1.7.0",
+        "@types/react": "19.2.9",
+        "copyfiles": "2.4.1",
+        "payload": "3.90.1",
+        "react": "19.2.1",
+        "typescript": "5.9.2",
+        "vitest": "^2.1.0",
+        "zod": "^4.4.3",
+      },
+      "peerDependencies": {
+        "@payloadcms/ui": "^3.84.0",
+        "payload": "^3.84.0",
+        "react": "^19.0.0",
+        "zod": "^3.25.0 || ^4.0.0",
+      },
+      "optionalPeers": [
+        "zod",
+      ],
+    },
     "packages/tailwind-config": {
       "name": "@repo/tailwind-config",
       "version": "0.2.0",
@@ -941,6 +968,8 @@
     "@focus-reactive/payload-plugin-translator": ["@focus-reactive/payload-plugin-translator@workspace:packages/payload-plugin-translator"],
 
     "@focus-reactive/payload-plugin-visual-editing": ["@focus-reactive/payload-plugin-visual-editing@workspace:packages/payload-plugin-visual-editing"],
+
+    "@focus-reactive/payload-plugin-workflows": ["@focus-reactive/payload-plugin-workflows@workspace:packages/payload-plugin-workflows"],
 
     "@formatjs/fast-memoize": ["@formatjs/fast-memoize@3.1.6", "", {}, "sha512-H5aexk1Le7T9TPmscacZ+1pR6CTa2n1wq+HDVGXhH8TzUlQQpeXzZs91dRtmFHrbeNbjPFPfQujUqm7MHgVoXQ=="],
 

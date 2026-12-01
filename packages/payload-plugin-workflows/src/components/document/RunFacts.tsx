@@ -1,0 +1,84 @@
+"use client";
+
+import { Pill } from "@payloadcms/ui";
+import type { ReactNode } from "react";
+
+import type { InstanceView } from "../../types.js";
+import { formatDateTime, personName, type People, type T } from "../shared/format.js";
+import { PILL_STYLE, toneOf, type RunTone } from "../shared/indicator.js";
+import { useWorkflowsT } from "../shared/useWorkflowsT.js";
+
+const LABEL: Record<RunTone, Parameters<T>[0]> = {
+  attention: "statusYourTurn",
+  neutral: "statusRunning",
+  success: "statusCompleted",
+  muted: "statusAborted",
+  error: "statusStuck",
+};
+
+/**
+ * The few facts about a workflow the sidebar leads with: status, who has it, when it started and
+ * last changed. Without a run (nothing started yet) just the status.
+ */
+export const RunFacts = ({ view, people }: { view?: InstanceView; people: People }) => {
+  const { t, language } = useWorkflowsT();
+  const tone = view ? toneOf(view, people.me) : undefined;
+  const started = view?.started;
+  const changed = view?.history.at(-1)?.at;
+  const assignees = [
+    ...new Set(
+      (view?.activities ?? []).flatMap((activity) => (activity.assignee ? [activity.assignee] : []))
+    ),
+  ];
+  const name = (id: string | undefined) =>
+    id === undefined ? t("timelineAutomated") : personName(id, people, t);
+  const rows: { key: string; label: string; value: ReactNode }[] = [
+    {
+      key: "status",
+      label: t("factStatus"),
+      value: (
+        <Pill
+          className={`workflows-pill workflows-pill--${tone ?? "muted"}`}
+          pillStyle={PILL_STYLE[tone ?? "muted"]}
+          size="small"
+        >
+          {tone ? t(LABEL[tone]) : t("statusNotStarted")}
+        </Pill>
+      ),
+    },
+  ];
+  if (view?.status === "active" && assignees.length > 0) {
+    rows.push({
+      key: "assignee",
+      label: t("factAssignee"),
+      value: assignees.map((id) => (id === people.me ? t("actorYou") : name(id))).join(", "),
+    });
+  }
+  if (started) {
+    rows.push({
+      key: "started",
+      label: t("factStarted"),
+      value: t("factStartedBy", {
+        when: formatDateTime(started.at, language),
+        who: name(started.actor.id),
+      }),
+    });
+  }
+  if (changed && changed !== started?.at) {
+    rows.push({
+      key: "updated",
+      label: t("factUpdated"),
+      value: formatDateTime(changed, language),
+    });
+  }
+  return (
+    <dl aria-label={t("factsLabel")} className="workflows-facts">
+      {rows.map((row) => (
+        <div className="workflows-facts__row" key={row.key}>
+          <dt className="workflows-facts__label">{row.label}</dt>
+          <dd className="workflows-facts__value">{row.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+};

@@ -15,6 +15,9 @@ import {
 import { auditLogPlugin } from "@focus-reactive/payload-plugin-audit-log";
 import { analyticsPlugin } from "@focus-reactive/payload-plugin-analytics";
 import { seoPlugin } from "@focus-reactive/payload-plugin-seo";
+import { workflowsPlugin } from "@focus-reactive/payload-plugin-workflows";
+import { workflowMcpTools } from "@focus-reactive/payload-plugin-workflows/agent";
+import { mcpPlugin } from "@payloadcms/plugin-mcp";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import { buildConfig } from "payload";
 import sharp from "sharp";
@@ -25,6 +28,7 @@ import { Pages } from "./collections/Pages";
 import { Playground } from "./collections/Playground";
 import { Users } from "./collections/Users";
 import { Header } from "./globals/Header";
+import { editorialReview, notifyAuthor } from "./workflows/editorialReview";
 import { abAdapter } from "./lib/ab-testing/dbAdapter";
 import { resolveDbAdapter } from "./lib/database/resolveAdapter";
 import { loggingLifecycle } from "./lib/translator/lifecycleLogging";
@@ -178,7 +182,18 @@ export default buildConfig({
       supportedLocales: ["en", "de", "fr", "es"],
       keyphraseIndex: false,
     }),
-    auditLogPlugin(),
+    workflowsPlugin({
+      workflows: [editorialReview],
+      effects: { "notify-author": notifyAuthor },
+    }),
+    // MCP at /api/mcp: an API key (MCP > API Keys) acts as its user; the workflow tools can be
+    // switched off per key.
+    mcpPlugin({
+      collections: { pages: { enabled: { find: true } } },
+      mcp: { tools: workflowMcpTools() },
+    }),
+    // plugin-mcp has order 10; run after it so MCP keys and agents are audited.
+    Object.assign(auditLogPlugin(), { order: 11 }),
   ],
   secret: process.env.PAYLOAD_SECRET || "",
   serverURL: process.env.NEXT_PUBLIC_SERVER_URL ?? "http://localhost:4040",
