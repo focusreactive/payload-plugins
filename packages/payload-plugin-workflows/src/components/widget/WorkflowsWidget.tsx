@@ -111,7 +111,8 @@ const Board = ({
  * open documents they may see. Read with the viewer's access through the same functions as the
  * Local API; nothing for someone who may not read workflows.
  */
-export const WorkflowsWidget = async ({ req, user }: WidgetServerProps) => {
+export const WorkflowsWidget = async ({ req }: WidgetServerProps) => {
+  const user = req.user;
   if (!user) {
     return null;
   }
