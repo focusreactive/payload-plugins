@@ -88,6 +88,9 @@ const liesBeside = (row: DOMRect, other: DOMRect): boolean =>
   other.top < row.bottom &&
   (other.left >= row.right || other.right <= row.left);
 
+const showsNoneOfItsRowsFor = (options: VeRowOptions | undefined): boolean =>
+  !options || options.rowIds.every((rowId) => options.hiddenRowIds.includes(rowId));
+
 const presetsOf = (
   templates: readonly VeBlockTemplateOption[],
   blocks: readonly VeBlockOption[]
@@ -127,8 +130,10 @@ export function createRowEditing(
   const optionsOf = (field: FieldOfRows): VeRowOptions | undefined =>
     optionsOfFields.get(rowsFieldAddressOf(field));
 
-  const takesARowAtItsEnd = (rows: PageRows | null): rows is PageRows =>
-    rows !== null && takesNewRow(optionsOf(rows));
+  const takesARowAtItsEnd = (rows: PageRows | null): rows is PageRows => {
+    const options = rows && optionsOf(rows);
+    return Boolean(options) && takesNewRow(options) && showsNoneOfItsRowsFor(options ?? undefined);
+  };
 
   const shownLevel = (): number =>
     level === EMPTY_FIELD && !takesARowAtItsEnd(emptyRows) ? 0 : level;
@@ -249,11 +254,11 @@ export function createRowEditing(
   const runInTurn = async (
     field: FieldOfRows,
     operation: VeRowOperation,
-    canBeUndone: boolean,
+    told: { canBeUndone: boolean; isOfAHiddenRow: boolean },
     earlier: Promise<void>
   ) => {
     await earlier;
-    await operations.run(field, operation, canBeUndone);
+    await operations.run(field, operation, told.canBeUndone, told.isOfAHiddenRow);
     waitingOperations -= 1;
     if (waitingOperations === 0) askForOptions();
   };
@@ -266,6 +271,7 @@ export function createRowEditing(
       if (waitingOperations === 0) askForOptions();
       return;
     }
+    const isOfAHiddenRow = "rowId" in operation && isHiddenIn(optionsOf(target), operation.rowId);
     optionsOfFields.set(rowsFieldAddressOf(target), expected);
     waitingOperations += 1;
     focusesTheNewRow = operation.type === "add" && toolbar.holdsFocus();
@@ -273,7 +279,7 @@ export function createRowEditing(
     showActiveRow();
     const leavesARowToRemove = expected.rowIds.length > expected.minRows;
     const canBeUndone = !ADDS_A_ROW.has(operation.type) || leavesARowToRemove;
-    lastOperation = runInTurn(target, operation, canBeUndone, lastOperation);
+    lastOperation = runInTurn(target, operation, { canBeUndone, isOfAHiddenRow }, lastOperation);
   };
 
   const run = (operationOf: (row: PageRow) => VeRowOperation) => {
@@ -393,7 +399,8 @@ export function createRowEditing(
     if (!around || !operations.isOfferedFor(around)) return null;
     const isInsideTheRow = innermost?.root !== around.root && innermost?.root.contains(around.root);
     if (innermost && !isInsideTheRow) return null;
-    return targets.holdsRowIn(around.root) ? null : around;
+    if (targets.holdsRowIn(around.root)) return null;
+    return showsNoneOfItsRowsFor(optionsOf(around)) ? around : null;
   };
 
   const isSameEmptyRows = (rows: readonly PageRow[], around: PageRows): boolean =>

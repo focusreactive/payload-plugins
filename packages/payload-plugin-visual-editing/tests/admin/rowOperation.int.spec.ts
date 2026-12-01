@@ -1488,6 +1488,17 @@ describe("row operations in the open form", () => {
       expect(payloadForm.read()).toEqual(before);
     });
 
+    it("offers nothing for a row whose field a condition of the admin hides, and refuses to set it", async () => {
+      const conditioned = structuredClone(STATE);
+      Object.assign(conditioned["sections.0._hidden"] as object, { passesCondition: false });
+      payloadForm = await payloadFormOf(conditioned);
+      form = withVisibility();
+
+      expect(rowOptionsOf(form, SECTIONS_FIELD)?.hidableRowIds).toEqual(["banner"]);
+      expect(await setVisibility("hero", true)).toEqual({ ok: false, refusal: "not-editable" });
+      expect(payloadForm.valueAt("sections.0._hidden")).toBe(false);
+    });
+
     it("refuses for a row that is gone, and for a project that named no field", async () => {
       expect(await setVisibility("gone", true)).toEqual({ ok: false, refusal: "changed" });
 

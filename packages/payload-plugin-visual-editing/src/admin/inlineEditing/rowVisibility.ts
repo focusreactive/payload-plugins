@@ -69,7 +69,11 @@ export const visibilityOfRows = (form: RowsForm, held: HeldRows): VisibilityOfRo
   const formState = form.readFormState();
   const hidable = held.rows
     .map((row, rowIndex) => ({ row, rowIndex }))
-    .filter(({ row }) => mayChangeVisibility(form, held, row));
+    .filter(
+      ({ row, rowIndex }) =>
+        mayChangeVisibility(form, held, row) &&
+        formState[pathOfVisibility(held, rowIndex, visibilityField)]?.passesCondition !== false
+    );
   return {
     hidableRowIds: hidable.map(({ row }) => String(row.id)),
     hiddenRowIds: hidable
@@ -92,6 +96,8 @@ export const showOrHide = (
   if (!row || visibilityField === null || !mayChangeVisibility(form, held, row)) {
     return refusedRows(ROWS_NOT_EDITABLE);
   }
+  const heldField = form.readFormState()[pathOfVisibility(held, rowIndex, visibilityField)];
+  if (heldField?.passesCondition === false) return refusedRows(ROWS_NOT_EDITABLE);
   form.actions.set({ path: pathOfVisibility(held, rowIndex, visibilityField), value: hidden });
   return { ok: true };
 };

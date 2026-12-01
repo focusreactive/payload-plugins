@@ -27,7 +27,12 @@ export interface RowOperations {
   isOfferedFor(document: VeDocument): boolean;
   optionsOf(field: FieldOfRows, rowId?: string): Promise<VeRowOptions | null>;
   templatesOf(field: FieldOfRows): Promise<VeBlockTemplateOption[] | null>;
-  run(field: FieldOfRows, operation: VeRowOperation, canBeUndone?: boolean): Promise<boolean>;
+  run(
+    field: FieldOfRows,
+    operation: VeRowOperation,
+    canBeUndone?: boolean,
+    isOfAHiddenRow?: boolean
+  ): Promise<boolean>;
   refuse(refusal: VeRowRefusal): void;
   onDone(listener: (done: RowsDone) => void): () => void;
 }
@@ -62,7 +67,10 @@ export const HIDING_LABEL = "Hiding…";
 
 export const SHOWING_LABEL = "Showing…";
 
-const doneLabelOf = (operation: VeRowOperation): string => {
+export const DUPLICATED_HIDDEN_LABEL = "Duplicated, hidden";
+
+const doneLabelOf = (operation: VeRowOperation, isOfAHiddenRow: boolean): string => {
+  if (operation.type === "duplicate" && isOfAHiddenRow) return DUPLICATED_HIDDEN_LABEL;
   if (operation.type !== "setVisibility") return DONE_LABELS[operation.type];
   return operation.hidden ? HIDDEN_LABEL : SHOWN_LABEL;
 };
@@ -245,7 +253,7 @@ export function createRowOperations({
       }
     },
     refuse: (refusal) => tellRefusal(refusal),
-    async run(row, operation, canBeUndone = true) {
+    async run(row, operation, canBeUndone = true, isOfAHiddenRow = false) {
       const field = fieldInTheLocaleOfThePage(row);
       const answer = await operate(field, operation);
       if (!answer.ok) {
@@ -257,7 +265,7 @@ export function createRowOperations({
       const inverse = canBeUndone ? inverseOf(operation, answer) : NO_INVERSE;
       const inverses = inverse ? inversesOf(field, operation, inverse) : null;
       notify({
-        label: doneLabelOf(operation),
+        label: doneLabelOf(operation, isOfAHiddenRow),
         ...(inverses && { action: { label: UNDO_LABEL, run: once(() => undo(field, inverses)) } }),
       });
       tellDone(field, operation, answer);

@@ -1707,12 +1707,17 @@ describe("row operations on the page", () => {
         });
       });
 
-      it("adds at the end of a field whose rows the page shows none of, such as rows that are all hidden", async () => {
+      it("adds at the end of a field whose rows are all hidden, which the page shows none of", async () => {
         start();
         tellForms();
         pointAt(sections);
         await settle();
-        await answerFeatures({ ...EMPTY, rowIds: ["a", "b"] });
+        await answerFeatures({
+          ...EMPTY,
+          hidableRowIds: ["a", "b"],
+          hiddenRowIds: ["a", "b"],
+          rowIds: ["a", "b"],
+        });
 
         expect(frame().style.display).toBe("block");
         expect(button(ROW_ACTIONS.addBefore).style.display).toBe("inline-flex");
@@ -1723,6 +1728,28 @@ describe("row operations on the page", () => {
           ...FEATURES,
           operation: { beside: "b", blockType: "hero", side: "after", type: "add" },
         });
+      });
+
+      it("shows nothing over a field that holds rows that are not hidden, such as ones the page renders unmarked or a filtered list", async () => {
+        start();
+        tellForms();
+        pointAt(sections);
+        await settle();
+
+        await answerFeatures({ ...EMPTY, rowIds: ["a", "b"] });
+        expect(button(ROW_ACTIONS.addBefore).style.display).toBe("none");
+        expect(frame().style.display).toBe("none");
+
+        pointAt(hero);
+        pointAt(sections);
+        await settle();
+        await answerFeatures({
+          ...EMPTY,
+          hidableRowIds: ["a", "b"],
+          hiddenRowIds: ["a"],
+          rowIds: ["a", "b"],
+        });
+        expect(button(ROW_ACTIONS.addBefore).style.display).toBe("none");
       });
 
       it("shows nothing for a field that takes no row or that the form does not know", async () => {
@@ -1892,6 +1919,23 @@ describe("row operations on the page", () => {
 
       expect(button(ROW_ACTIONS.visibility).getAttribute("aria-label")).toBe("Show");
       expect(isFramedAsHidden()).toBe(true);
+    });
+
+    it("saying that the copy of a hidden row is hidden as well, since the page may show nothing of it", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid, WITH_VISIBILITY);
+      await press(ROW_ACTIONS.duplicate);
+      await answerOperation({ newRowId: "copy", ok: true });
+
+      expect(statusLabel()).toBe("Duplicated, hidden");
+
+      pointAt(hero);
+      await settle();
+      await answerOptions({ ...WITH_VISIBILITY, rowIds: ["hero", "grid", "copy", "cta"] });
+      await press(ROW_ACTIONS.duplicate);
+      await answerOperation({ newRowId: "second", ok: true });
+
+      expect(statusLabel()).toBe("Duplicated");
     });
 
     it("offering neither for a row without the field, and nothing but the other actions", async () => {
