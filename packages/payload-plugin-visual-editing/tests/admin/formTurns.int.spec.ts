@@ -9,10 +9,14 @@ import type { VeRowOperation } from "../../src/shared/protocol";
 import type { PayloadForm } from "../support/payloadForm";
 
 import { createRemovedRows } from "../../src/admin/inlineEditing/removedRows";
+import { turnOfARowOperation } from "../../src/admin/inlineEditing/rowOperation";
 import { answerRowsRequest } from "../../src/admin/inlineEditing/rowsRequest";
+import { ROW_ADD_ANSWER_TIME_LIMIT_MS } from "../../src/client/inlineEditing/adminEditChannel";
 import {
   formTurnsOf,
   hasFormRendered,
+  ROW_ADD_ANSWER_TOLD_WITHIN_MS,
+  ROW_ADD_TIME_LIMIT_MS,
   ROW_OPERATION_TIME_LIMIT_MS,
   ROWS_SETTLE_CHECK_MS,
   writesInTurnOf,
@@ -138,6 +142,18 @@ describe("what the page asks of one form of the admin, taken in turn", () => {
 
     expect(hasGoneOn).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("gives the building of a new row longer than any other operation, for the server may start cold", () => {
+    const arrivedAt = 1000;
+    const ofAnAdd = turnOfARowOperation(emptyRowBuilder, arrivedAt, true);
+    const ofAMove = turnOfARowOperation(emptyRowBuilder, arrivedAt);
+
+    expect(ofAnAdd.mutatesBefore.at - arrivedAt).toBe(ROW_ADD_TIME_LIMIT_MS);
+    expect(ofAMove.mutatesBefore.at - arrivedAt).toBe(ROW_OPERATION_TIME_LIMIT_MS);
+    expect(ROW_ADD_TIME_LIMIT_MS).toBeLessThan(ROW_ADD_ANSWER_TOLD_WITHIN_MS);
+    expect(ROW_ADD_ANSWER_TOLD_WITHIN_MS).toBeLessThan(ROW_ADD_ANSWER_TIME_LIMIT_MS);
+    expect(ofAnAdd.answersBefore.at - arrivedAt).toBe(ROW_ADD_ANSWER_TOLD_WITHIN_MS);
   });
 
   it("runs the second operation only once the form shows what the first one did", async () => {

@@ -51,7 +51,7 @@ export async function answerRowsRequest(
   builder: RowStateBuilder
 ): Promise<void> {
   if ("operation" in request) {
-    const turn = turnOfARowOperation(builder);
+    const turn = turnOfARowOperation(builder, Date.now(), request.operation?.type === "add");
     await form.turns().inTurn(() => operateInTurn(request, form, turn));
     return;
   }

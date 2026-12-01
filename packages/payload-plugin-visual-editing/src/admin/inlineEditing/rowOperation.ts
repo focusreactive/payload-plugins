@@ -45,6 +45,8 @@ import {
   deadlineIn,
   haveRowsSettled,
   isPast,
+  ROW_ADD_ANSWER_TOLD_WITHIN_MS,
+  ROW_ADD_TIME_LIMIT_MS,
   ROW_ANSWER_TOLD_WITHIN_MS,
   ROW_OPERATION_TIME_LIMIT_MS,
   TIMED_OUT,
@@ -96,11 +98,18 @@ export type TurnOfARowOperation = {
 
 export const turnOfARowOperation = (
   builder: RowStateBuilder,
-  arrivedAt: number = Date.now()
+  arrivedAt: number = Date.now(),
+  buildsARow = false
 ): TurnOfARowOperation => ({
-  answersBefore: deadlineIn(ROW_ANSWER_TOLD_WITHIN_MS, arrivedAt),
+  answersBefore: deadlineIn(
+    buildsARow ? ROW_ADD_ANSWER_TOLD_WITHIN_MS : ROW_ANSWER_TOLD_WITHIN_MS,
+    arrivedAt
+  ),
   builder,
-  mutatesBefore: deadlineIn(ROW_OPERATION_TIME_LIMIT_MS, arrivedAt),
+  mutatesBefore: deadlineIn(
+    buildsARow ? ROW_ADD_TIME_LIMIT_MS : ROW_OPERATION_TIME_LIMIT_MS,
+    arrivedAt
+  ),
 });
 
 type HeldRows = {
