@@ -250,6 +250,23 @@ const matches = ({ id, label }: PickerItem, search: string): boolean => {
 
 const initialOf = (label: string): string => label.trim().charAt(0).toUpperCase();
 
+const NOT_A_CARD = -1;
+
+const DOWN_KEY = "ArrowDown";
+
+const columnsOf = (cards: readonly HTMLElement[]): number => {
+  const firstTop = cards[0]?.getBoundingClientRect().top;
+  const inTheFirstRow = cards.filter((card) => card.getBoundingClientRect().top === firstTop);
+  return Math.max(1, inTheFirstRow.length);
+};
+
+const stepOf = (key: string, columns: number): number | null => {
+  if (key === "ArrowRight") return 1;
+  if (key === "ArrowLeft") return -1;
+  if (key === DOWN_KEY) return columns;
+  return key === "ArrowUp" ? -columns : null;
+};
+
 const shownSourceOf = (open: OpenPick): PickerSource | undefined =>
   open.sources.find(({ id }) => id === open.shownSourceId);
 
@@ -356,6 +373,20 @@ export function createBlockPicker(doc: Document): BlockPicker {
     }
   };
 
+  const moveAmongCards = (open: OpenPick, event: KeyboardEvent): boolean => {
+    const cards = [...open.parts.grid.querySelectorAll<HTMLButtonElement>("button")];
+    const focused = cards.indexOf(open.host.shadowRoot?.activeElement as HTMLButtonElement);
+    const step = stepOf(event.key, columnsOf(cards));
+    const isInTheSearch = open.host.shadowRoot?.activeElement === open.parts.search;
+    if (step === null || (focused === NOT_A_CARD && !(isInTheSearch && event.key === DOWN_KEY))) {
+      return false;
+    }
+    const next = focused === NOT_A_CARD ? cards[0] : cards[focused + step];
+    event.preventDefault();
+    next?.focus();
+    return true;
+  };
+
   const onKeyOfThePage = (open: OpenPick, event: KeyboardEvent) => {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -363,6 +394,7 @@ export function createBlockPicker(doc: Document): BlockPicker {
       close();
       return;
     }
+    if (moveAmongCards(open, event)) return;
     const wasOutside = takeFocusBack(open);
     if (event.key !== "Tab") return;
     if (wasOutside) event.preventDefault();

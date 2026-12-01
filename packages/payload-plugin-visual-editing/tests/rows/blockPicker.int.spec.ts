@@ -213,6 +213,66 @@ describe("the picker of a block for a new row", () => {
     expect(shadow().activeElement).toBe(cancel);
   });
 
+  describe("with the arrow keys", () => {
+    const inColumnsOf = (columns: number) => {
+      for (const [position, card] of cards().entries()) {
+        const top = Math.floor(position / columns) * 100;
+        card.getBoundingClientRect = () => new DOMRect((position % columns) * 160, top, 150, 90);
+      }
+    };
+
+    it("goes from the search down to the first card, and leaves left and right to the text of the search", () => {
+      picker.open([BLOCKS], onPick);
+      inColumnsOf(2);
+
+      expect(press("ArrowRight").defaultPrevented).toBe(false);
+      expect(shadow().activeElement).toBe(search());
+
+      expect(press("ArrowDown").defaultPrevented).toBe(true);
+      expect(shadow().activeElement).toBe(cards()[0]);
+    });
+
+    it("moves to the card beside, and to the card a row below or above", () => {
+      picker.open([BLOCKS], onPick);
+      inColumnsOf(2);
+      cards()[0]?.focus();
+
+      press("ArrowRight");
+      expect(shadow().activeElement).toBe(cards()[1]);
+
+      press("ArrowLeft");
+      expect(shadow().activeElement).toBe(cards()[0]);
+
+      press("ArrowDown");
+      expect(shadow().activeElement).toBe(cards()[2]);
+
+      press("ArrowUp");
+      expect(shadow().activeElement).toBe(cards()[0]);
+    });
+
+    it("stays on the card at the edge of the grid", () => {
+      picker.open([BLOCKS], onPick);
+      inColumnsOf(2);
+      cards()[2]?.focus();
+
+      press("ArrowDown");
+      press("ArrowRight");
+
+      expect(shadow().activeElement).toBe(cards()[2]);
+    });
+
+    it("picks the focused card as a click does, and keeps Tab for the controls", () => {
+      picker.open([BLOCKS], onPick);
+      inColumnsOf(3);
+      cards()[1]?.focus();
+
+      expect(press("Tab").defaultPrevented).toBe(false);
+      cards()[1]?.click();
+
+      expect(onPick).toHaveBeenCalledWith({ item: BLOCKS.items[1], sourceId: "blocks" });
+    });
+  });
+
   it("takes the focus back on any key when it fell out of the dialog", () => {
     picker.open([BLOCKS], onPick);
     opener.focus();
