@@ -290,7 +290,7 @@ const newRowAt = async (
 };
 
 const isFull = ({ config, rows }: HeldRows): boolean =>
-  config.maxRows !== null && rows.length >= config.maxRows;
+  Boolean(config.maxRows) && rows.length >= (config.maxRows ?? 0);
 
 const move = (
   { actions }: RowsForm,

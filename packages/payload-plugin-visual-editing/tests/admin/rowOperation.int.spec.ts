@@ -544,6 +544,23 @@ describe("row operations in the open form", () => {
       expect(answer).toEqual({ ok: false, refusal: "not-editable" });
     });
 
+    it("takes a limit of no rows as no limit, as Payload does", async () => {
+      const unlimited = FIELDS.map((field) =>
+        "name" in field && field.name === "meta"
+          ? { ...field, fields: [{ fields: [TEXT], maxRows: 0, name: "tags", type: "array" }] }
+          : field
+      ) as SchemaField[];
+      form = formOf({ entity: { fields: unlimited, slug: "pages" } });
+
+      const answer = await operate(
+        { beside: "tag", side: "after", type: "add" },
+        { path: "meta.tags" }
+      );
+
+      expect(answer.ok).toBe(true);
+      expect(rowOptionsOf(form, { ...PAGE, path: "meta.tags" }, "tag")?.maxRows).toBe(0);
+    });
+
     it("is refused in a field that is full", async () => {
       await addBlock("hero", "hero");
 
