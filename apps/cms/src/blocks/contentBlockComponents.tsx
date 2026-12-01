@@ -30,7 +30,8 @@ export type ContentBlockType = keyof typeof contentBlockComponents;
 
 export function renderContentBlock(
   block: { blockType?: string | null; id?: string | null },
-  key: React.Key
+  key: React.Key,
+  rowAttrs?: Record<string, string>
 ): React.ReactNode {
   const { blockType } = block;
 
@@ -43,7 +44,7 @@ export function renderContentBlock(
   if (!Block) return null;
 
   return (
-    <div key={key}>
+    <div key={key} {...rowAttrs}>
       <Block {...block} />
     </div>
   );

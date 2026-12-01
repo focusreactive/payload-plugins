@@ -56,7 +56,12 @@ export default async function Page({ params }: Args) {
           <PayloadRedirects disableNotFound url={url} locale={locale} />
 
           <RenderHero hero={page.hero} />
-          <RenderBlocks blocks={page.blocks} />
+          <RenderBlocks
+            blocks={page.blocks}
+            editedDocument={
+              draft && page.id !== undefined ? { collection: "page", id: page.id } : undefined
+            }
+          />
         </div>
       </main>
       <Footer data={page.footer as FooterType} editable={draft} />
