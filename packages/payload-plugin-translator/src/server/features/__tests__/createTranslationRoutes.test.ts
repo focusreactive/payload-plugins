@@ -8,9 +8,8 @@ import { storeDouble } from "../../modules/runs/__tests__/fixtures/runRecordStor
 
 const OPEN_ON_PURPOSE = new AnyAccessGuard();
 // Bundle-contract test: pins that the shared route bundle stays complete and
-// ordered, and threads basePath into every endpoint. The bundle registers via
-// the doc + collection levels (deduped), so "all endpoints, right paths/methods"
-// must not drift. Each route's own wiring is pinned by its sibling route.test.ts.
+// ordered, and threads basePath into every endpoint, so "all endpoints, right
+// paths/methods" must not drift. Each route's own wiring is pinned by its sibling route.test.ts.
 const deps = (basePath?: string): TranslationRoutesDeps => ({
   taskRunnerFactory: { create: vi.fn(), capabilities: { stop: true, run: true }, report: vi.fn() },
   runRecordStoreFactory: () => storeDouble(),

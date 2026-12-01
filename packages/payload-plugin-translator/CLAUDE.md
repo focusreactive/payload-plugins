@@ -77,7 +77,7 @@ tell you what a file holds before you open it.
 | Layer | Answers | Example |
 | ----- | ------- | ------- |
 | the folder | what role the file plays | `stages/`, `errors/`, `wire/` |
-| the filename | what it is about, and whether it is a thing or a doing | `TranslationMutator.ts` · `narrowSelection.ts` |
+| the filename | what it is about, and whether it is a thing or a doing | `SourceFingerprint.ts` · `narrowSelection.ts` |
 | the role tag | what it plugs into outside itself | `.provider.ts`, `.stage.ts` — see the next section |
 
 ### The folder names the role
@@ -109,16 +109,16 @@ makes the split worth having rather than two arbitrary piles, and it is checkabl
 
 Each folder carries an `index.ts`; cross-folder imports go through it, imports inside a folder and
 from a test to the unit it tests go direct. `server/modules/task-runner/payload-jobs-runner/` is the
-worked example. A module small enough to read at a glance stays flat — `sync-runner/` has four files
+worked example. A module small enough to read at a glance stays flat — `sync-runner/` has three files
 and needs none of this.
 
 ### The filename names the subject, its case names the shape
 
 - **`PascalCase.ts` holds a thing** — one class or one named type, exported under the file's own
-  name: `TranslationMutator.ts`, `PipelineContext.ts`, `SourceFingerprint.ts`.
+  name: `PipelineContext.ts`, `SourceFingerprint.ts`.
 - **`camelCase.ts` holds doing** — either one function named exactly as the file
-  (`narrowSelection.ts`, `admitWork.ts`, `computeSourceFingerprint.ts`), or a few functions about
-  one subject, named for that subject (`staleness.ts`, `sections.ts`).
+  (`narrowSelection.ts`, `admitWork.ts`), or a few functions about one subject, named for that
+  subject (`staleness.ts`, `sections.ts`).
 
 A `camelCase.ts` whose functions are about two subjects is two files. A `PascalCase.ts` exporting
 several unrelated types is a `types.ts` in a role folder.
@@ -126,21 +126,21 @@ several unrelated types is a `types.ts` in a role folder.
 ## File naming — role tags
 
 Files carry a **role tag** as a dotted suffix: `<Domain>.<role>.ts` with a PascalCase
-domain base (e.g. `Provenance.service.ts`). The tag names *what kind of thing* the file is,
+domain base (e.g. `ProvenanceRecorder.service.ts`). The tag names *what kind of thing* the file is,
 so a directory listing reads as an architecture map. Extend this vocabulary rather than
 inventing a parallel scheme.
 
 | Role | Tag | Example |
 | ---- | --- | ------- |
 | Framework-agnostic port / abstract contract (in `core/`) | `.interface.ts` | `ProvenanceStore.interface.ts` |
-| Domain / policy service | `.service.ts` | `Provenance.service.ts` |
+| Domain / policy service | `.service.ts` | `ProvenanceRecorder.service.ts` |
 | Payload adapter implementing a port | `.store.ts` (or a role word for the port kind) | `Provenance.store.ts` |
 | Payload collection factory | `.collection.ts` | `Provenance.collection.ts` |
 | Payload hook | `.hook.ts` | `ProvenanceCleanup.hook.ts` |
 | Config-time wiring (`configure(ctx) → ConfigModifier`) | `.wiring.ts` | `Provenance.wiring.ts` |
 | Narrow structural shapes (Payload-type slices — see below) | `.shapes.ts` | `Provenance.shapes.ts` |
 | Translation-pipeline stage | `.stage.ts` | `DataReconciler.stage.ts` |
-| Pluggable strategy / provider / factory | `.strategy.ts` · `.provider.ts` · `.factory.ts` | `Overwrite.strategy.ts` |
+| Pluggable provider / factory | `.provider.ts` · `.factory.ts` | `AskModel.provider.ts` |
 | Client RSC / admin boundary | `.export.tsx` · `.server.tsx` · `.client.ts` | `TranslateDocument.server.tsx` |
 
 Not everything is tagged: `index.ts` barrels, and small **pure helpers** named by topic

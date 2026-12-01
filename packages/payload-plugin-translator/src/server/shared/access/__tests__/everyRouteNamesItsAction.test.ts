@@ -56,9 +56,7 @@ const enqueueListRoute = (access: AccessGuard): Endpoint =>
 const aRequest = (): PayloadRequest =>
   ({ headers: new Headers(), user: null, payload: {} }) as unknown as PayloadRequest;
 
-const NO_ROUTE_ASKS_IT = null;
-
-const routeForEveryAction: Record<TranslatorAction, RouteUnderTest | null> = {
+const routeForEveryAction: Record<TranslatorAction, RouteUnderTest> = {
   enqueue: {
     factory: "createEnqueueRoute",
     build: (access) =>
@@ -104,9 +102,6 @@ const routeForEveryAction: Record<TranslatorAction, RouteUnderTest | null> = {
     build: (access) =>
       createDismissStalenessRoute({ availableCollections, stalenessFactory }, access),
   },
-  /** Its route folded into `cancel`; the action stays published until the next major so that a host
-   * guard already answering for it keeps working. */
-  "cancel-by-collection": NO_ROUTE_ASKS_IT,
   "translate-field": {
     factory: "createFieldRoute",
     build: (access) =>
@@ -121,19 +116,10 @@ const callIt = async (endpoint: Endpoint): Promise<void> => {
 };
 
 describe("every route names its own action", () => {
-  const routed = Object.entries(routeForEveryAction).filter(
-    (entry): entry is [TranslatorAction, RouteUnderTest] => entry[1] !== null
-  );
-
-  it("leaves exactly one published action without a route of its own", () => {
-    const unrouted = Object.entries(routeForEveryAction)
-      .filter(([, route]) => route === null)
-      .map(([action]) => action);
-
-    expect(unrouted).toEqual(["cancel-by-collection"]);
-  });
-
-  for (const [action, route] of routed) {
+  for (const [action, route] of Object.entries(routeForEveryAction) as [
+    TranslatorAction,
+    RouteUnderTest,
+  ][]) {
     it(`${route.factory} asks about "${action}"`, async () => {
       const access = refusingGuard();
 
