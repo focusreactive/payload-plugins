@@ -223,6 +223,8 @@ bun add @focus-reactive/payload-plugin-audit-log
 
 The editorial process as code, next to the content: stages, actions, transitions and guards in TypeScript. An indicator next to Save and Publish opens a drawer with whose turn it is, the actions they may take and the history, and a dashboard widget shows what waits on each editor. Guards hold publishing until review is done, for the admin and every API, and AI agents move workflows through MCP or AI SDK tools with the same permissions as the user behind them.
 
+![The author starts Editorial review and submits the page; the reviewer takes the review, Publish is refused while it is on hold, the reviewer approves and Publish goes through](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-workflows/docs/flow.gif)
+
 ```bash
 npm install @focus-reactive/payload-plugin-workflows
 yarn add @focus-reactive/payload-plugin-workflows
