@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
 
 import { createOverlay } from "../../src/client/createOverlay";
+import { TARGET_REGISTERED_WITHIN_MS } from "../../src/client/overlay/editTargets";
 import { EDIT_SAVE_PAUSE_MS } from "../../src/client/inlineEditing/editTransport";
 import {
   EDIT_RESUMED_WITHIN_MS,
@@ -1476,6 +1477,26 @@ describe("editing text on the page", () => {
       await flushMutations();
 
       expect(sentToEndpoint().at(-1)).toMatchObject({ value: "Hello!" });
+    });
+
+    it("begins the edit of a text clicked the moment the page rendered it, before the overlay knew its element", async () => {
+      heading.remove();
+      const rendered = render(stega("Hello"), "h1");
+
+      click(rendered);
+      expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(false);
+      await vi.advanceTimersByTimeAsync(TARGET_REGISTERED_WITHIN_MS);
+
+      expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+    });
+
+    it("begins nothing later for a click on what shows no field", async () => {
+      const plain = render("No field here");
+
+      click(plain);
+      await vi.advanceTimersByTimeAsync(TARGET_REGISTERED_WITHIN_MS);
+
+      expect(document.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).toBeNull();
     });
 
     it("goes on once only, and not with an element that comes too late or shows another field", async () => {
