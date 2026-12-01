@@ -39,7 +39,7 @@ import {
   withoutWhatTheAdminRendered,
 } from "./newRowState.js";
 import { rowsFieldConfigAt } from "./rowsFieldConfig.js";
-import type { Deadline } from "./settlingRows.js";
+import type { Deadline, UntilRendered } from "./settlingRows.js";
 
 import {
   deadlineIn,
@@ -71,6 +71,7 @@ export type RowsForm = {
   referencedBlocks: ReferencedBlocks;
   isDisabled: boolean;
   isSaving(): boolean;
+  untilRendered?: UntilRendered;
   permissions: SanitizedDocumentPermissions | undefined;
   readFormState(): FormState;
   hasSeveralLocales: boolean;

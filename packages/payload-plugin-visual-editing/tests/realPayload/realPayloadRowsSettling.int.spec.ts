@@ -156,6 +156,7 @@ describe("a row removed while Payload still loads the row added before it", () =
     form = {
       actions: payloadForm.actions,
       document: { collectionSlug: NOTES, docId: String(noteId), kind: "collection" },
+      hasSeveralLocales: false,
       entity: {
         fields: payload.collections[NOTES]?.config.fields as unknown as SchemaField[],
         slug: NOTES,

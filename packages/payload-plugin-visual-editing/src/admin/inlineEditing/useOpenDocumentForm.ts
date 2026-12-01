@@ -72,7 +72,7 @@ export interface OpenDocumentForm {
   isSaving(): boolean;
   turns(): FormTurns;
   writeInTurn: WriteInTurn;
-  write(update: FormUpdate): void;
+  write(update: FormUpdate): boolean;
   tell(message: VeToldToThePage): void;
   refuse(field: VeEditedField, reason: SaveRefusal): void;
 }
@@ -87,7 +87,7 @@ type OfTheLatestRender = {
   permissions: SanitizedDocumentPermissions | undefined;
   getFields(): FormState;
   rows: Pick<RowsForm, "actions" | "entity" | "hasSeveralLocales" | "referencedBlocks">;
-  write(update: FormUpdate): void;
+  write(update: FormUpdate): boolean;
   previewWindow: PreviewWindow;
   hear: HearPreviewPage;
 };
@@ -176,7 +176,9 @@ export function useOpenDocumentForm(
         referencedBlocks: config.blocksMap,
       },
       write: ({ initialValue, path, value }) => {
-        const values = valuesOf(getFields());
+        const fields = getFields();
+        const values = valuesOf(fields);
+        const changesTheForm = fields[path]?.value !== value;
         const writtenAt = Date.now();
         if (!isModified) {
           valuesBeforeTheEdits.current = values;
@@ -201,8 +203,10 @@ export function useOpenDocumentForm(
           before !== null &&
           isSameValue({ ...values, [path]: value }, before);
         setModified(!isAsBefore);
+        return changesTheForm;
       },
     };
+    formTurnsOf(getFields).rendered();
   });
 
   const [removedRows] = useState(createRemovedRows);
@@ -242,6 +246,7 @@ export function useOpenDocumentForm(
             return latest.current?.isFormDisabled ?? true;
           },
           isSaving: () => latest.current?.isSaving ?? false,
+          untilRendered: (withinMs) => formTurnsOf(getFields).untilRendered(withinMs),
           languages: [window.document.documentElement.lang, DEFAULT_LANGUAGE],
           get permissions() {
             return latest.current?.permissions;
@@ -264,7 +269,7 @@ export function useOpenDocumentForm(
         tell({ ...field, reason, type: VE_FIELD_EDIT_REFUSED_TYPE });
       },
       tell,
-      write: (update) => latest.current?.write(update),
+      write: (update) => latest.current?.write(update) ?? false,
     };
   });
 
