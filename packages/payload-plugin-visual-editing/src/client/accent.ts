@@ -1,4 +1,9 @@
-import { ACCENT_TEXT_VAR, ACCENT_VAR } from "./overlay/constants.js";
+import {
+  ACCENT_ADMIN_VAR,
+  ACCENT_GLOBAL_VAR,
+  ACCENT_TEXT_VAR,
+  ACCENT_VAR,
+} from "./overlay/constants.js";
 
 export type AccentOptions = {
   /**
@@ -8,6 +13,10 @@ export type AccentOptions = {
   accentColor?: string;
   /** Text colour on the Edit badge. Defaults to white; use a dark one with a light accent. */
   accentTextColor?: string;
+  /** Colour of the frames and badge of a target that opens in the admin. Defaults to amber. */
+  adminAccentColor?: string;
+  /** Colour of the frames and badge of a target of a global. Defaults to teal. */
+  globalAccentColor?: string;
 };
 
 /**
@@ -16,13 +25,17 @@ export type AccentOptions = {
  */
 export function applyAccent(
   doc: Document,
-  { accentColor, accentTextColor }: AccentOptions
+  { accentColor, accentTextColor, adminAccentColor, globalAccentColor }: AccentOptions
 ): () => void {
   const root = doc.documentElement;
-  if (accentColor) root.style.setProperty(ACCENT_VAR, accentColor);
-  if (accentTextColor) root.style.setProperty(ACCENT_TEXT_VAR, accentTextColor);
+  const set = [
+    [ACCENT_VAR, accentColor],
+    [ACCENT_TEXT_VAR, accentTextColor],
+    [ACCENT_ADMIN_VAR, adminAccentColor],
+    [ACCENT_GLOBAL_VAR, globalAccentColor],
+  ].filter((entry): entry is [string, string] => Boolean(entry[1]));
+  for (const [name, value] of set) root.style.setProperty(name, value);
   return () => {
-    if (accentColor) root.style.removeProperty(ACCENT_VAR);
-    if (accentTextColor) root.style.removeProperty(ACCENT_TEXT_VAR);
+    for (const [name] of set) root.style.removeProperty(name);
   };
 }

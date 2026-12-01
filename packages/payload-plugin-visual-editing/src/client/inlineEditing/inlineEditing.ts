@@ -6,6 +6,8 @@ import type { ClickTaken } from "../overlay/editTargets.js";
 import type { EditStatus } from "./editTransport.js";
 import type { OwnerOptions } from "../documents/owners.js";
 import type { OwnerOf } from "../overlay/editBadge.js";
+import type { TargetMark } from "../overlay/constants.js";
+import type { TargetConfig } from "../overlay/targetRegistry.js";
 import type { GlobalsEditing, OpenForms, OtherDocuments } from "./pageFields.js";
 import type { RichTextEditorLoader } from "./richTextEditor.js";
 import type { SavedDocument, SaveStatus } from "./saveStatus.js";
@@ -62,12 +64,17 @@ const VISIBILITY_EVENT = "visibilitychange";
 const HIDDEN = "hidden";
 
 export interface InlineEditing {
+  markOf(target: HTMLElement, config: TargetConfig): TargetMark;
+  marksChanged(listener: () => void): () => void;
   editInPlace(target: HTMLElement, event: MouseEvent, openField: () => void): ClickTaken;
   actionOf(target: HTMLElement): BadgeAction | null;
   ownerOf: OwnerOf;
   sync(): void;
   dispose(): void;
 }
+
+const resolvesInTheAdmin = (document: VeDocument): boolean =>
+  document.kind === "global" || (document.docId !== undefined && document.docId !== "");
 
 const CONTROL = "a, button";
 
@@ -106,11 +113,18 @@ export function createInlineEditing(
 
   let isTheTurnOfTheAdminOver = false;
 
+  const markListeners = new Set<() => void>();
+  const tellMarksChanged = () => {
+    for (const listener of markListeners) listener();
+  };
+
   const documents = createDocuments({
     callerOf: () => routes.endpointOfDocuments(isTheTurnOfTheAdminOver),
     getLocale: () => getCtx().locale,
+    onAnswered: tellMarksChanged,
   });
   adminForms.onTold(documents.askWanted);
+  adminForms.onTold(tellMarksChanged);
   const askOnceTheAdminHadItsTurn = setTimeout(() => {
     isTheTurnOfTheAdminOver = true;
     documents.askWanted();
@@ -241,6 +255,28 @@ export function createInlineEditing(
     channel.dispose();
   };
 
+  const markOf = (
+    target: HTMLElement,
+    { document, key, locale, path }: TargetConfig
+  ): TargetMark => {
+    if (!getCtx().inlineEditing || !resolvesInTheAdmin(document)) return "inline";
+    const shown = fields.get(target);
+    const marker = {
+      ...document,
+      path,
+      ...(key !== undefined && { key }),
+      ...(locale !== undefined && { locale }),
+      ...(shown?.showsPartOfTheValue && { showsPartOfTheValue: true as const }),
+    };
+    const editsHere =
+      !opensInTheAdmin(target) &&
+      (["text", "rich-text"] as const).some((kind) =>
+        isPageField(pageFields.editableFieldOf(marker, kind))
+      );
+    if (editsHere) return "inline";
+    return document.kind === "global" ? "global" : "admin";
+  };
+
   const takeTheClick = (
     target: HTMLElement,
     event: MouseEvent,
@@ -291,10 +327,18 @@ export function createInlineEditing(
       if (taken === true) saveStatus?.follow(target);
       return taken;
     },
+    markOf,
+    marksChanged(listener) {
+      markListeners.add(listener);
+      return () => {
+        markListeners.delete(listener);
+      };
+    },
     ownerOf: (document) => (getCtx().inlineEditing ? owners.ownerOf(document) : null),
     sync() {
       if (!getCtx().inlineEditing) endEdits();
       askForShownDocuments();
+      tellMarksChanged();
     },
   };
 }

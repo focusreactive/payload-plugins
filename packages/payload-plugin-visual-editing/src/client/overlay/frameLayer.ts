@@ -1,12 +1,13 @@
+import type { TargetMark } from "./constants.js";
 import type { Measure, TargetGeometry } from "./targetGeometry.js";
 import type { ShownInAFrame } from "./targetSelector.js";
 
 import {
   DATA_VE_FRAME_ATTR,
   DATA_VE_LAYER_ATTR,
-  FRAME_IDLE_BORDER,
   FRAME_IDLE_WIDTH,
   FRAME_RADIUS,
+  idleBorderOf,
 } from "./constants.js";
 import { clipUnderCovers } from "./covers.js";
 import { areaOf, hasArea, liveMeasure, measureTargets } from "./targetGeometry.js";
@@ -33,13 +34,15 @@ export const placeFrame = (
 export interface FrameLayer {
   add(target: HTMLElement): void;
   remove(target: HTMLElement): void;
+  refresh(): void;
   dispose(): void;
 }
 
 export function createFrameLayer(
   root: Element,
   isShown: ShownInAFrame,
-  measure: Measure = liveMeasure
+  measure: Measure = liveMeasure,
+  markOf: (target: HTMLElement) => TargetMark = () => "inline"
 ): FrameLayer {
   const layer = document.createElement("div");
   layer.setAttribute(DATA_VE_LAYER_ATTR, "frames");
@@ -58,6 +61,7 @@ export function createFrameLayer(
   let frameRequest = 0;
 
   const place = (frame: HTMLElement, target: HTMLElement, geometry: TargetGeometry) => {
+    frame.style.border = idleBorderOf(markOf(target));
     const box = geometry.boxOf(target);
     if (isShown(target) && hasArea(geometry.visibleAreaOf(box, target))) {
       placeFrame(frame, target, FRAME_IDLE_WIDTH, geometry);
@@ -101,7 +105,6 @@ export function createFrameLayer(
         top: "0",
         left: "0",
         boxSizing: "border-box",
-        border: FRAME_IDLE_BORDER,
         borderRadius: FRAME_RADIUS,
         pointerEvents: "none",
       } as Partial<CSSStyleDeclaration>);
@@ -110,6 +113,7 @@ export function createFrameLayer(
       frames.set(target, frame);
       resizes?.observe(areaOf(target, measure));
     },
+    refresh: schedule,
     remove(target) {
       const frame = frames.get(target);
       if (!frame) return;

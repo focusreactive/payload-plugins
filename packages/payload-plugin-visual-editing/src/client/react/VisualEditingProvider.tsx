@@ -75,6 +75,8 @@ export function VisualEditingProvider({
   payloadApi: namedPayloadApi,
   accentColor,
   accentTextColor,
+  adminAccentColor,
+  globalAccentColor,
   onEdited,
   richTextEditor,
   buildImageUrl,
@@ -107,8 +109,9 @@ export function VisualEditingProvider({
   const page = useSyncExternalStore(pageStore.subscribe, pageStore.read, readDetachedPage);
 
   useEffect(
-    () => applyAccent(document, { accentColor, accentTextColor }),
-    [accentColor, accentTextColor]
+    () =>
+      applyAccent(document, { accentColor, accentTextColor, adminAccentColor, globalAccentColor }),
+    [accentColor, accentTextColor, adminAccentColor, globalAccentColor]
   );
 
   const latestOnEdited = useRef(onEdited);

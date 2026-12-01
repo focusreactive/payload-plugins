@@ -1,5 +1,6 @@
 import type { ActionOf, OwnerOf } from "./editBadge.js";
 import type { FieldMatch, FieldTracker } from "./fieldTracker.js";
+import type { TargetMark } from "./constants.js";
 import type { Marker } from "./markerExtractor.js";
 import type { Measure, Point, TargetGeometry } from "./targetGeometry.js";
 import type { TargetConfig, TargetRegistryCtx } from "./targetRegistry.js";
@@ -34,6 +35,8 @@ export type EditTargetsCtx = TargetRegistryCtx & {
   editInPlace?: (target: HTMLElement, event: MouseEvent, openField: () => void) => ClickTaken;
   actionOf?: ActionOf;
   ownerOf?: OwnerOf;
+  markOf?: (target: HTMLElement, config: TargetConfig) => TargetMark;
+  marksChanged?: (listener: () => void) => () => void;
 };
 
 const isPlainPrimaryClick = (event: MouseEvent) =>
@@ -92,6 +95,10 @@ export function createEditTargets(
   removeLabelsLeftBySkippedCleanup();
 
   const registry = createTargetRegistry();
+  const markOfTarget = (target: HTMLElement): TargetMark => {
+    const config = registry.get(target);
+    return (config && getCtx().markOf?.(target, config)) ?? "inline";
+  };
   const badge = createEditBadge((document) => getCtx().ownerOf?.(document) ?? null, measure);
   const textsOfTargets = new WeakMap<HTMLElement, readonly Text[]>();
   const measureNow = () => measureTargets(main, measure);
@@ -139,10 +146,13 @@ export function createEditTargets(
     (target) => getCtx().actionOf?.(target) ?? null,
     isShown,
     (target, at) => pointedTarget(target, at, measureNow()),
-    measure
+    measure,
+    markOfTarget
   );
   const frames =
-    getCtx().mode === "always" ? createFrameLayer(main, isShownInThisFrame, measure) : null;
+    getCtx().mode === "always"
+      ? createFrameLayer(main, isShownInThisFrame, measure, markOfTarget)
+      : null;
   const wrapperTargets = new Set<HTMLElement>();
 
   const targetBeneath = (element: Element, point: Point): HTMLElement | null => {
@@ -258,12 +268,18 @@ export function createEditTargets(
     event.stopPropagation();
     config.clickHandler(event);
   };
+  const stopFollowingMarks =
+    getCtx().marksChanged?.(() => {
+      frames?.refresh();
+      for (const target of registry.targets()) hover.refresh(target);
+    }) ?? (() => undefined);
   main.addEventListener("click", openFieldOnTargetClick, true);
   main.addEventListener("pointermove", hoverTargetBeneath, true);
 
   return () => {
     main.removeEventListener("click", openFieldOnTargetClick, true);
     main.removeEventListener("pointermove", hoverTargetBeneath, true);
+    stopFollowingMarks();
     targetsAtPoint.dispose();
     geometryOfTheFrame.dispose();
     stopTracking();

@@ -1,0 +1,159 @@
+import type { MockInstance } from "vitest";
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
+
+import { createOverlay } from "../../src/client/createOverlay";
+import {
+  ACCENT_ADMIN_VAR,
+  ACCENT_GLOBAL_VAR,
+  ACCENT_VAR,
+  DATA_VE_FRAME_ATTR,
+  LABEL_CLASS,
+} from "../../src/client/overlay/constants";
+import { applyVisualEditingField } from "../../src/client/visualEditingField";
+import { defaultBuildAdminEditUrl } from "../../src/shared/buildAdminEditUrl";
+
+import { markedText } from "../support/markedData";
+import { click, overlayCtx } from "../support/overlay";
+import { ADMIN_ORIGIN } from "../support/previewWindow";
+
+const PAGE = { collectionSlug: "page", docId: "1", kind: "collection" } as const;
+
+const SETTINGS = { collectionSlug: "settings", kind: "global" } as const;
+
+const colorOf = (element: HTMLElement) => element.style.background;
+
+const draws = (css: string, variable: string) => css.includes(`var(${variable},`);
+
+describe("the colour of a target follows where its click goes", () => {
+  let main: HTMLElement;
+  let heading: HTMLElement;
+  let tagline: HTMLElement;
+  let navLabel: HTMLElement;
+  let overlay: Overlay;
+  let open: MockInstance<typeof window.open>;
+
+  const label = () => document.querySelector<HTMLElement>(`.${LABEL_CLASS}`) as HTMLElement;
+
+  const frameBorders = () =>
+    Array.from(document.querySelectorAll<HTMLElement>(`[${DATA_VE_FRAME_ATTR}]`)).map(
+      (frame) => frame.style.border
+    );
+
+  const start = (overrides: Partial<OverlayCtx> = {}) => {
+    overlay = createOverlay(main, () =>
+      overlayCtx({
+        buildAdminEditUrl: defaultBuildAdminEditUrl,
+        inlineEditing: true,
+        mode: "hover",
+        ...overrides,
+      })
+    );
+  };
+
+  const hover = (element: HTMLElement) => element.dispatchEvent(new MouseEvent("mouseenter"));
+
+  beforeEach(() => {
+    document.body.innerHTML = "";
+    main = document.createElement("main");
+    heading = document.createElement("h1");
+    heading.textContent = markedText("Hello", { ...PAGE, path: "title" });
+    tagline = document.createElement("p");
+    tagline.textContent = markedText("Tagline", { ...SETTINGS, path: "tagline" });
+    navLabel = document.createElement("a");
+    navLabel.textContent = "Blog";
+    applyVisualEditingField(navLabel, { collection: "header", id: 3 }, "nav.1.label");
+    main.append(heading, tagline, navLabel);
+    document.body.append(main);
+    open = vi.spyOn(window, "open").mockImplementation(() => null);
+  });
+
+  afterEach(() => {
+    overlay.dispose();
+    open.mockRestore();
+  });
+
+  it("keeps the accent on a target edited on the page", () => {
+    start();
+
+    hover(heading);
+
+    expect(draws(colorOf(label()), ACCENT_VAR)).toBe(true);
+  });
+
+  it("draws a target that opens in the admin in the admin colour and opens it there", () => {
+    start();
+
+    hover(navLabel);
+    click(navLabel);
+
+    expect(draws(colorOf(label()), ACCENT_ADMIN_VAR)).toBe(true);
+    expect(open).toHaveBeenCalledWith(
+      `${ADMIN_ORIGIN}/admin/collections/header/3?veFocus=nav.1.label`,
+      "_blank"
+    );
+  });
+
+  it("draws a target of a global in the global colour and opens the global in the admin", () => {
+    start();
+
+    hover(tagline);
+    click(tagline);
+
+    expect(draws(colorOf(label()), ACCENT_GLOBAL_VAR)).toBe(true);
+    expect(tagline.hasAttribute("contenteditable")).toBe(false);
+    expect(open).toHaveBeenCalledWith(
+      `${ADMIN_ORIGIN}/admin/globals/settings?veFocus=tagline`,
+      "_blank"
+    );
+  });
+
+  it("gives the frames the same colours in the Always mode", () => {
+    start({ mode: "always" });
+
+    const colors = frameBorders();
+
+    expect(colors).toHaveLength(3);
+    expect(colors.filter((border) => draws(border, ACCENT_GLOBAL_VAR))).toHaveLength(1);
+    expect(colors.filter((border) => draws(border, ACCENT_ADMIN_VAR))).toHaveLength(1);
+    expect(colors.filter((border) => draws(border, ACCENT_VAR))).toHaveLength(1);
+  });
+
+  it("edits a global on the page, in the accent, when the site asks for it", () => {
+    start({ globals: "inline" });
+
+    hover(tagline);
+    click(tagline);
+
+    expect(draws(colorOf(label()), ACCENT_VAR)).toBe(true);
+    expect(tagline.getAttribute("contenteditable")).toBe("true");
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("marks nothing without editing on the page, where every click opens the admin", () => {
+    start({ inlineEditing: false });
+
+    hover(tagline);
+
+    expect(draws(colorOf(label()), ACCENT_VAR)).toBe(true);
+    hover(navLabel);
+    expect(draws(colorOf(label()), ACCENT_VAR)).toBe(true);
+  });
+
+  it("leaves a collection document without an id in the accent, since it opens nowhere", () => {
+    const orphan = document.createElement("p");
+    orphan.textContent = markedText("Orphan", {
+      collectionSlug: "page",
+      kind: "collection",
+      path: "orphan",
+    });
+    main.append(orphan);
+    start();
+
+    hover(orphan);
+
+    expect(draws(colorOf(label()), ACCENT_VAR)).toBe(true);
+  });
+});

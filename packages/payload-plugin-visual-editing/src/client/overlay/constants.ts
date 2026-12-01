@@ -14,7 +14,20 @@ export const ACCENT_VAR = "--ve-accent";
 export const ACCENT_TEXT_VAR = "--ve-accent-text";
 export const DEFAULT_ACCENT = "#7c3aed";
 export const DEFAULT_ACCENT_TEXT = "#ffffff";
+// A target that opens in the admin (amber) and a target of a global (teal) are drawn in their own
+// colours, so an editor sees before the click whether it edits on the page or leaves for the admin.
+export const ACCENT_ADMIN_VAR = "--ve-accent-admin";
+export const ACCENT_GLOBAL_VAR = "--ve-accent-global";
+export const DEFAULT_ACCENT_ADMIN = "#d97706";
+export const DEFAULT_ACCENT_GLOBAL = "#0d9488";
+export type TargetMark = "inline" | "admin" | "global";
 const ACCENT_STRONG = `var(${ACCENT_VAR}, ${DEFAULT_ACCENT})`;
+const ACCENT_BY_MARK: Record<TargetMark, string> = {
+  admin: `var(${ACCENT_ADMIN_VAR}, ${DEFAULT_ACCENT_ADMIN})`,
+  global: `var(${ACCENT_GLOBAL_VAR}, ${DEFAULT_ACCENT_GLOBAL})`,
+  inline: ACCENT_STRONG,
+};
+export const accentOfMark = (mark: TargetMark): string => ACCENT_BY_MARK[mark];
 const ACCENT_TEXT = `var(${ACCENT_TEXT_VAR}, ${DEFAULT_ACCENT_TEXT})`;
 const FONT_STACK =
   '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
@@ -28,10 +41,13 @@ const FONT_STACK =
 export const FRAME_RADIUS = "4px";
 /** Frame of the element under the pointer. */
 export const FRAME_ACTIVE_WIDTH = 2;
-export const FRAME_ACTIVE_BORDER = `${FRAME_ACTIVE_WIDTH}px solid ${ACCENT_STRONG}`;
+export const activeBorderOf = (mark: TargetMark): string =>
+  `${FRAME_ACTIVE_WIDTH}px solid ${accentOfMark(mark)}`;
+export const FRAME_ACTIVE_BORDER = activeBorderOf("inline");
 /** Resting frame in "always" mode: present but quiet, so the page stays readable. */
 export const FRAME_IDLE_WIDTH = 1.5;
-export const FRAME_IDLE_BORDER = `${FRAME_IDLE_WIDTH}px dashed color-mix(in srgb, ${ACCENT_STRONG} 65%, transparent)`;
+export const idleBorderOf = (mark: TargetMark): string =>
+  `${FRAME_IDLE_WIDTH}px dashed color-mix(in srgb, ${accentOfMark(mark)} 65%, transparent)`;
 export const DATA_VE_FRAME_ATTR = "data-ve-frame";
 
 export const LABEL_ICON_SVG =

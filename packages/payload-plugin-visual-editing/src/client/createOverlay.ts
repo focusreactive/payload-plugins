@@ -93,6 +93,8 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
             ...getCtx(),
             actionOf: inlineEditing.actionOf,
             editInPlace: inlineEditing.editInPlace,
+            markOf: inlineEditing.markOf,
+            marksChanged: inlineEditing.marksChanged,
             mode,
             ownerOf: inlineEditing.ownerOf,
           }));

@@ -897,6 +897,7 @@ mountVisualEditing({
 | `inlineEditing` | `false` | Turns on editing on the page in the **Hover** and **Always** modes, see [Editing on the page](#editing-on-the-page). |
 | `toggle` | `true` | Shows the Off / Hover / Always toggle. |
 | `accentColor`, `accentTextColor` | violet, white | Colour of the frames, the **Edit** badge and the toggle's "on" dot, and of the badge text. Same as on `VisualEditing.Provider`. |
+| `adminAccentColor`, `globalAccentColor` | amber, teal | Colour of the frames and the **Edit** badge of a target that opens in the admin, and of a target of a global. Same as on `VisualEditing.Provider`. |
 | `onSave` | none | Called after the admin saves the document, autosave included. |
 | `onEdited` | none | Called after an edit made on the page in a tab of its own was saved, see [Where an edit is saved](#where-an-edit-is-saved). |
 | `otherDocuments`, `globals`, `documentBadge`, `documentLabel`, `document` | as for `VisualEditing.Provider` | See [Fields of other documents](#fields-of-other-documents). |
@@ -1045,6 +1046,8 @@ A `beforeChange` hook removes intact markers from every write. It cannot recogni
 | `framedOnly` | `false` | Only run inside the Live Preview: its iframe or the window it opens. Elsewhere a draft page only loses its markers. |
 | `accentColor` | `#7c3aed` (violet) | Colour of the frames, the **Edit** badge and the toggle's "on" dot. Pick one the site does not use, so the frames never blend into the page; a violet brand might take `#ea580c`. Any CSS colour. |
 | `accentTextColor` | `#ffffff` | Text on the **Edit** badge. Use a dark colour with a light `accentColor`. |
+| `adminAccentColor` | `#d97706` (amber) | Colour of the frames and the **Edit** badge of a target a click opens in the admin instead of editing on the page, such as a document without drafts or a field of a form that is not open. With `inlineEditing` off every click opens the admin, and the targets keep `accentColor`. Any CSS colour; also settable as the CSS variable `--ve-accent-admin`. |
+| `globalAccentColor` | `#0d9488` (teal) | Colour of the frames and the **Edit** badge of a target of a global, which opens in the admin unless `globals` is `'inline'`. Also settable as `--ve-accent-global`. |
 | `adminBasePath` | `/admin` | Must match the plugin option. |
 | `adminOrigin` | the page's origin | Origin of the admin window, with its scheme: `https://cms.example.com`. A value that is no `http` or `https` URL is ignored: the page then talks to its own origin and asks no `payloadApi`. |
 | `instantPreview` | `true` | See [Instant preview](#instant-preview). `false` keeps the page from listening to the admin. |
@@ -1068,6 +1071,7 @@ No config change is needed. What changes with `inlineEditing` on:
 
 - **A text that shows only part of its value opens in the admin.** The marker of a text value now also says how long the value is, three to five characters more for a value under a thousand characters. A click on a piece of a value the template split as it rendered it, such as the last `<span>` of a heading that puts accented words into an `<em>`, or on a value rendered with other text in one string, opens the field in the admin; it used to save that piece, or an empty text, as the whole field. A value the template changes in length as it renders it is no longer edited on the page. Pages rendered before the upgrade carry markers without the length and are edited as before until they render again.
 - **In Live Preview a field of another document is edited on the page**, such as the header, the footer or a related document, and saved at once as a draft of that document, which is published on its own. Pass `otherDocuments: 'admin'` to keep opening such a field in the admin.
+- **Targets that open in the admin are drawn in amber, and targets of a global in teal,** so the editor sees before the click where it goes. Pass `adminAccentColor` and `globalAccentColor` to change them.
 - **A field of a global opens in the admin.** A click on a target of a global no longer edits it on the page; it opens the global in the admin. Pass `globals: 'inline'` to edit a global on the page as before.
 - **The Edit badge names the document** of a target that is not the document of the open form. Pass `documentBadge: 'none'` to keep the badge as it was.
 - **A save of another document in Live Preview refreshes the preview through Payload**, as a save in a drawer does: the admin reports it, and `onEdited` is not called for it, so the page refreshes once.

@@ -78,9 +78,16 @@ export function mountVisualEditing({
   document: pageDocument,
   accentColor,
   accentTextColor,
+  adminAccentColor,
+  globalAccentColor,
   ...sessionOptions
 }: MountVisualEditingOptions = {}): VisualEditing {
-  const removeAccent = applyAccent(document, { accentColor, accentTextColor });
+  const removeAccent = applyAccent(document, {
+    accentColor,
+    accentTextColor,
+    adminAccentColor,
+    globalAccentColor,
+  });
   const payloadApi = payloadApiOf({
     adminOrigin: sessionOptions.adminOrigin,
     payloadApi: namedPayloadApi,
