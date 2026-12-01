@@ -13,8 +13,11 @@ export type StatusNotice = {
   action?: { label: string; run(): void };
 };
 
+export type KeptClear = () => readonly DOMRect[];
+
 export interface SaveStatus {
-  follow(element: Element): void;
+  follow(element: Element, keptClear?: KeptClear): void;
+  placeAgain(): void;
   show(status: EditStatus, refusal?: SaveRefusal, saved?: SavedDocument | null): void;
   notify(notice: StatusNotice): void;
   remove(): void;
@@ -156,6 +159,20 @@ const isInView = (rect: DOMRect, view: Window): boolean =>
 const within = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), Math.max(min, max));
 
+type Place = { left: number; top: number };
+
+const NOTHING_KEPT_CLEAR: KeptClear = () => [];
+
+const liesOver = ({ left, top }: Place, { height, width }: DOMRect, taken: DOMRect): boolean =>
+  left < taken.right && taken.left < left + width && top < taken.bottom && taken.top < top + height;
+
+const placesBeside = (taken: DOMRect, wanted: Place, box: DOMRect): Place[] => [
+  { left: taken.right + GAP_PX, top: taken.top },
+  { left: taken.left - GAP_PX - box.width, top: taken.top },
+  { left: wanted.left, top: taken.bottom + GAP_PX },
+  { left: wanted.left, top: taken.top - GAP_PX - box.height },
+];
+
 export function createSaveStatus(
   doc: Document,
   onRetry: () => void,
@@ -167,10 +184,27 @@ export function createSaveStatus(
   let shownSave: EditStatus | null = null;
   let shownDocument: SavedDocument | null = null;
   let edited: Element | null = null;
+  let keptClear = NOTHING_KEPT_CLEAR;
   const view = doc.defaultView ?? window;
 
   const placeInTheCorner = (placed: HTMLElement) => {
     for (const property of PLACED_PROPERTIES) placed.style.removeProperty(property);
+  };
+
+  const clearOfWhatIsTaken = (wanted: Place, box: DOMRect): Place | null => {
+    const taken = keptClear();
+    const fitsTheView = ({ left, top }: Place): boolean =>
+      left >= GAP_PX &&
+      top >= GAP_PX &&
+      left + box.width <= view.innerWidth - GAP_PX &&
+      top + box.height <= view.innerHeight - GAP_PX;
+    const isFree = (at: Place): boolean => !taken.some((rect) => liesOver(at, box, rect));
+    if (isFree(wanted)) return wanted;
+    const beside = taken
+      .filter((rect) => liesOver(wanted, box, rect))
+      .flatMap((rect) => placesBeside(rect, wanted, box))
+      .find((at) => fitsTheView(at) && isFree(at));
+    return beside ?? null;
   };
 
   const place = () => {
@@ -185,7 +219,17 @@ export function createSaveStatus(
     const fitsBelow = below + box.height <= view.innerHeight - GAP_PX;
     const top = fitsBelow ? below : Math.max(GAP_PX, rect.top - GAP_PX - box.height);
     const left = within(rect.left, GAP_PX, view.innerWidth - box.width - GAP_PX);
-    Object.assign(host.style, { bottom: AUTO, left: `${left}px`, right: AUTO, top: `${top}px` });
+    const free = clearOfWhatIsTaken({ left, top }, box);
+    if (!free) {
+      placeInTheCorner(host);
+      return;
+    }
+    Object.assign(host.style, {
+      bottom: AUTO,
+      left: `${free.left}px`,
+      right: AUTO,
+      top: `${free.top}px`,
+    });
   };
 
   const stopHiding = () => {
@@ -247,10 +291,12 @@ export function createSaveStatus(
   };
 
   return {
-    follow(element) {
+    follow(element, clearOf = NOTHING_KEPT_CLEAR) {
       edited = element;
+      keptClear = clearOf;
       place();
     },
+    placeAgain: place,
     notify({ action, asksToReload: isReloadAsked = false, hasFailed = false, label }) {
       if (KEPT_OVER_A_NOTICE.has(shownSave)) return;
       shownSave = null;

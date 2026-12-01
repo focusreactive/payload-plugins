@@ -31,6 +31,8 @@ export interface RowToolbar {
   holds(node: unknown): boolean;
   isNear(point: Point, margin: number): boolean;
   placeAgain(): void;
+  taken(): DOMRect[];
+  onPlaced(listener: () => void): void;
   holdsFocus(): boolean;
   focus(): void;
   dispose(): void;
@@ -225,6 +227,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
   let actions: RowToolbarActions | null = null;
   let placedAt: DOMRect | null = null;
   let watchedBadge: HTMLElement | null = null;
+  let placedListener: (() => void) | null = null;
 
   const askToConfirm = (isAsked: boolean) => {
     rowActions.hidden = isAsked;
@@ -287,7 +290,12 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     placedAt = new DOMRect(left, top, size.width, size.height);
   };
 
-  placing.now = place;
+  const placeAndTell = () => {
+    place();
+    placedListener?.();
+  };
+
+  placing.now = placeAndTell;
 
   const resizes =
     typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedulePlacing);
@@ -372,11 +380,15 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     hide() {
       watch(null);
       askToConfirm(false);
-      place();
+      placeAndTell();
     },
     holds: (node) => node === host,
     isNear: (point, margin) => placedAt !== null && holds(grownBy(margin, placedAt), point),
+    onPlaced(listener) {
+      placedListener = listener;
+    },
     placeAgain: schedulePlacing,
+    taken: () => [...(placedAt ? [placedAt] : []), ...obstaclesOfTheBadge()],
     listen(listening) {
       actions = listening;
     },
@@ -396,7 +408,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       if (heldFocus && !enabledButtons().includes(shadow.activeElement as HTMLButtonElement)) {
         enabledButtons()[0]?.focus();
       }
-      place();
+      placeAndTell();
     },
   };
 }

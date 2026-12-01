@@ -265,6 +265,124 @@ describe("the save status", () => {
     });
   });
 
+  describe("of an operation on a row taller than the window, whose toolbar sits above its corner", () => {
+    let row: HTMLElement;
+    let toolbar: DOMRect;
+    let badge: DOMRect[];
+    const size = { innerHeight: window.innerHeight, innerWidth: window.innerWidth };
+
+    const sized = () => {
+      const status = host() as HTMLElement;
+      vi.spyOn(status, "getBoundingClientRect").mockImplementation(
+        () => new DOMRect(0, 0, 150, 32)
+      );
+      saveStatus.placeAgain();
+    };
+
+    const placedAt = () => [host()?.style.left, host()?.style.top];
+
+    const notifyOfTheRow = () => {
+      saveStatus.follow(row, () => [toolbar, ...badge]);
+      saveStatus.notify({ action: { label: "Undo", run: vi.fn() }, label: "Moved" });
+      sized();
+    };
+
+    beforeEach(() => {
+      Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 1000 });
+      row = document.createElement("section");
+      document.body.append(row);
+      vi.spyOn(row, "getBoundingClientRect").mockImplementation(
+        () => new DOMRect(40, 100, 800, 1500)
+      );
+      toolbar = new DOMRect(39, 71, 120, 28);
+      badge = [];
+    });
+
+    afterEach(() => {
+      row.remove();
+      Object.defineProperty(window, "innerHeight", { configurable: true, value: size.innerHeight });
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: size.innerWidth });
+    });
+
+    it("would lie over the toolbar where the status of an edit goes, above the corner of the row", () => {
+      saveStatus.follow(row);
+      saveStatus.notify({ label: "Moved" });
+      sized();
+
+      expect(placedAt()).toEqual(["40px", "60px"]);
+    });
+
+    it("goes beside the toolbar on its line, after its end, so the next click still hits the toolbar", () => {
+      notifyOfTheRow();
+
+      expect(placedAt()).toEqual(["167px", "71px"]);
+    });
+
+    it("goes past the Edit badge as well when that lies after the toolbar", () => {
+      badge = [new DOMRect(165, 71, 60, 24)];
+
+      notifyOfTheRow();
+
+      const [left, top] = placedAt().map((px) => Number.parseFloat(px ?? ""));
+      for (const taken of [toolbar, ...badge]) {
+        const isApart =
+          (left as number) + 150 <= taken.left ||
+          taken.right <= (left as number) ||
+          (top as number) + 32 <= taken.top ||
+          taken.bottom <= (top as number);
+        expect(isApart).toBe(true);
+      }
+    });
+
+    it("goes before the toolbar when the window ends after it", () => {
+      toolbar = new DOMRect(872, 71, 120, 28);
+      vi.spyOn(row, "getBoundingClientRect").mockImplementation(
+        () => new DOMRect(873, 100, 120, 1500)
+      );
+
+      notifyOfTheRow();
+
+      expect(placedAt()).toEqual(["714px", "71px"]);
+    });
+
+    it("goes below the toolbar when neither side of it is free", () => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 200 });
+      toolbar = new DOMRect(8, 71, 184, 28);
+
+      notifyOfTheRow();
+
+      expect(placedAt()).toEqual(["40px", "107px"]);
+    });
+
+    it("goes to its corner when no place by the row is free", () => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 200 });
+      toolbar = new DOMRect(0, 0, 200, 800);
+
+      notifyOfTheRow();
+
+      expect(placedAt()).toEqual(["", ""]);
+    });
+
+    it("moves out of the way again when the toolbar moves onto it", () => {
+      notifyOfTheRow();
+
+      toolbar = new DOMRect(160, 71, 120, 28);
+      saveStatus.placeAgain();
+
+      expect(placedAt()).toEqual(["288px", "71px"]);
+    });
+
+    it("keeps the place of an edit status for a text edited after that", () => {
+      notifyOfTheRow();
+
+      saveStatus.follow(row);
+      saveStatus.show("unsaved");
+
+      expect(placedAt()).toEqual(["40px", "60px"]);
+    });
+  });
+
   describe("in a page taller than the part of it the editor sees, such as a preview frame sized to a device", () => {
     const TALL_FRAME = 4000;
     let edited: HTMLElement;

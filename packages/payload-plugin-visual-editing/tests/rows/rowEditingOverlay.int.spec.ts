@@ -594,6 +594,48 @@ describe("row operations on the page", () => {
       expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(2);
     });
 
+    it("with one Undo that takes back every move of the quick clicks", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(hero);
+      await press(ROW_ACTIONS.down);
+      await press(ROW_ACTIONS.down);
+      await answerOperation();
+      await answerOperation();
+      const postedBefore = posted(VE_ROW_OPERATION_TYPE).length;
+
+      statusButton().click();
+      await settle();
+      await answerOperation();
+      await answerOperation();
+
+      expect(
+        posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE)
+          .slice(postedBefore)
+          .map(({ operation }) => operation)
+      ).toEqual([
+        { by: -1, rowId: "hero", type: "move" },
+        { by: -1, rowId: "hero", type: "move" },
+      ]);
+      expect(statusLabel()).toBe("Undone");
+    });
+
+    it("with a status beside the toolbar of a row taller than the window, not over it", async () => {
+      grid.getBoundingClientRect = () => new DOMRect(0, 200, 800, 2000);
+      start();
+      toolbar().getBoundingClientRect = () => new DOMRect(0, 0, 120, 28);
+      await pointAtRowOfAnOpenForm(grid);
+      expect(toolbar().style.transform).toBe("translate(0px, 171px)");
+
+      await press(ROW_ACTIONS.down);
+      await answerOperation();
+      const chip = document.querySelector(`[${DATA_VE_SAVE_STATUS_ATTR}]`) as HTMLElement;
+      chip.getBoundingClientRect = () => new DOMRect(0, 0, 150, 32);
+      pointAt(grid);
+      await vi.advanceTimersByTimeAsync(50);
+
+      expect([chip.style.left, chip.style.top]).toEqual(["128px", "171px"]);
+    });
+
     it("asking the form for the rows again only once every waiting operation was answered", async () => {
       start();
       await pointAtRowOfAnOpenForm(hero);

@@ -8,7 +8,7 @@ import type { OwnerOptions } from "../documents/owners.js";
 import type { OwnerOf } from "../overlay/editBadge.js";
 import type { OpenForms, OtherDocuments } from "./pageFields.js";
 import type { RichTextEditorLoader } from "./richTextEditor.js";
-import type { SavedDocument, SaveStatus } from "./saveStatus.js";
+import type { KeptClear, SavedDocument, SaveStatus } from "./saveStatus.js";
 import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl.js";
 import type { VeDocument } from "../../shared/protocol.js";
 import type { BuildImageUrl } from "./shownImage.js";
@@ -68,7 +68,8 @@ export interface InlineEditing {
   actionOf(target: HTMLElement): BadgeAction | null;
   ownerOf: OwnerOf;
   rows: RowOperations;
-  showStatusAt(element: Element): void;
+  showStatusAt(element: Element, keptClear?: KeptClear): void;
+  placeStatus(): void;
   sync(): void;
   dispose(): void;
 }
@@ -305,7 +306,8 @@ export function createInlineEditing(
     },
     ownerOf: (document) => (getCtx().inlineEditing ? owners.ownerOf(document) : null),
     rows,
-    showStatusAt: (element) => saveStatus?.follow(element),
+    placeStatus: () => saveStatus?.placeAgain(),
+    showStatusAt: (element, keptClear) => saveStatus?.follow(element, keptClear),
     sync() {
       if (!getCtx().inlineEditing) endEdits();
       askForShownDocuments();

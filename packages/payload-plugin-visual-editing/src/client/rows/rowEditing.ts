@@ -14,7 +14,8 @@ import { createRowToolbar } from "./rowToolbar.js";
 
 export type RowEditingDeps = {
   operations: RowOperations;
-  showStatusAt(element: Element): void;
+  showStatusAt(element: Element, keptClear: () => readonly DOMRect[]): void;
+  placeStatus(): void;
 };
 
 export interface RowEditing {
@@ -45,7 +46,7 @@ const addressOf = (row: PageRow): string => rowAddressOf(row, row.rowId);
 export function createRowEditing(
   main: HTMLElement,
   tracker: FieldTracker,
-  { operations, showStatusAt }: RowEditingDeps,
+  { operations, placeStatus, showStatusAt }: RowEditingDeps,
   measure: Measure = liveMeasure
 ): RowEditing {
   const targets = createRowTargets(main, tracker);
@@ -134,10 +135,12 @@ export function createRowEditing(
     if (!row || !operation || !fieldAddress || !expected) return;
     optionsOfFields.set(fieldAddress, expected);
     waitingOperations += 1;
-    showStatusAt(row.root);
+    showStatusAt(row.root, toolbar.taken);
     showActiveRow();
     lastOperation = runInTurn(row, operation, lastOperation);
   };
+
+  toolbar.onPlaced(placeStatus);
 
   toolbar.listen({
     duplicate: () => run(({ rowId }) => ({ rowId, type: "duplicate" })),
