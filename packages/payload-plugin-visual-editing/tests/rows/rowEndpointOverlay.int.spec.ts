@@ -539,14 +539,29 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
     expect(operations()).toEqual([]);
   });
 
-  it("offers nothing when the document holds the rows the page shows in another order", async () => {
+  it("offers nothing once the rows it showed in the stored order are swapped in the document", async () => {
+    await start();
+    await pointAtARow(links);
+    expect(isToolbarShown()).toBe(true);
+    rowIds = ["links", "promo"];
+
+    await pointAtARow(promo);
+
+    expect(isToolbarShown()).toBe(false);
+    expect(statusLabel()).toBe("Changed elsewhere, reload the page");
+  });
+
+  it("offers no moves, and everything else, for rows the site shows in an order of its own from the start", async () => {
     await start();
     rowIds = ["links", "promo"];
 
     await pointAtARow(links);
 
-    expect(isToolbarShown()).toBe(false);
-    expect(statusLabel()).toBe("Changed elsewhere, reload the page");
+    expect(isToolbarShown()).toBe(true);
+    expect(statusLabel()).toBeUndefined();
+    expect(button(ROW_ACTIONS.up).disabled).toBe(true);
+    expect(button(ROW_ACTIONS.down).disabled).toBe(true);
+    expect(button(ROW_ACTIONS.duplicate).disabled).toBe(false);
   });
 
   it("goes on after its own addition of a row the site renders nothing of", async () => {
