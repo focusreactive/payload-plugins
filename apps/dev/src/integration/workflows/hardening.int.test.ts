@@ -8,8 +8,13 @@ import {
   startWorkflow,
   tickWorkflows,
 } from "@focus-reactive/payload-plugin-workflows";
-import { commitTransaction, createLocalReq, initTransaction } from "payload";
-import type { Payload, TypedUser } from "payload";
+import {
+  commitTransaction,
+  createLocalReq,
+  initTransaction,
+  type Payload,
+  type TypedUser,
+} from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -21,8 +26,9 @@ import {
   leak,
   onSave,
   timer,
+  type HistoryRow,
+  type WorkflowsTestPayload,
 } from "./bootWorkflowsPayload";
-import type { HistoryRow, WorkflowsTestPayload } from "./bootWorkflowsPayload";
 
 const SLUG = "workflow-instances";
 

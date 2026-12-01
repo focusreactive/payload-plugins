@@ -9,12 +9,16 @@ import {
   TextareaInput,
   TextInput,
 } from "@payloadcms/ui";
-import { useEffect, useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import type { ViewParam } from "../../types.js";
-import { initialInputs, optionsOf, paramLabel, readParams } from "../shared/format.js";
-import type { ParamInput } from "../shared/format.js";
+import {
+  initialInputs,
+  optionsOf,
+  paramLabel,
+  readParams,
+  type ParamInput,
+} from "../shared/format.js";
 import { useWorkflowsT } from "../shared/useWorkflowsT.js";
 
 interface Props {

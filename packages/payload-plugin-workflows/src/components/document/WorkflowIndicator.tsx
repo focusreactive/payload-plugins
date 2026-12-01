@@ -11,10 +11,8 @@ import {
   useModal,
 } from "@payloadcms/ui";
 
-import { holdLead, userIdsIn, waitingOnText } from "../shared/format.js";
-import type { People, T } from "../shared/format.js";
-import { indicatorOf } from "../shared/indicator.js";
-import type { Indicator, RunTone } from "../shared/indicator.js";
+import { holdLead, userIdsIn, waitingOnText, type People, type T } from "../shared/format.js";
+import { indicatorOf, type Indicator, type RunTone } from "../shared/indicator.js";
 import { usePeople } from "../shared/useWorkflowsApi.js";
 import { useWorkflowsT } from "../shared/useWorkflowsT.js";
 import { useWorkflowState } from "./useWorkflowState.js";

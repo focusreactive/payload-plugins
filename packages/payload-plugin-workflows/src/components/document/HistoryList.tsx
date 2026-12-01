@@ -1,13 +1,11 @@
 "use client";
 
 import { ChevronIcon, toast } from "@payloadcms/ui";
-import { useId, useState } from "react";
-import type { ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { ENDPOINTS } from "../../constants.js";
 import type { InstanceView, WorkflowEvent } from "../../types.js";
-import { formatDateTime } from "../shared/format.js";
-import type { People, T } from "../shared/format.js";
+import { formatDateTime, type People, type T } from "../shared/format.js";
 import {
   TIMELINE_VISIBLE,
   groupByDay,
@@ -18,8 +16,10 @@ import {
   rowWho,
   stepSentence,
   timelineRows,
+  type ActorKind,
+  type TimelineDay,
+  type TimelineRow,
 } from "../shared/history.js";
-import type { ActorKind, TimelineDay, TimelineRow } from "../shared/history.js";
 import { useWorkflowsApi } from "../shared/useWorkflowsApi.js";
 import { useWorkflowsT } from "../shared/useWorkflowsT.js";
 

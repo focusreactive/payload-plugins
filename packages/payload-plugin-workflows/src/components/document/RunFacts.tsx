@@ -4,10 +4,8 @@ import { Pill } from "@payloadcms/ui";
 import type { ReactNode } from "react";
 
 import type { InstanceView } from "../../types.js";
-import { formatDateTime, personName } from "../shared/format.js";
-import type { People, T } from "../shared/format.js";
-import { PILL_STYLE, toneOf } from "../shared/indicator.js";
-import type { RunTone } from "../shared/indicator.js";
+import { formatDateTime, personName, type People, type T } from "../shared/format.js";
+import { PILL_STYLE, toneOf, type RunTone } from "../shared/indicator.js";
 import { useWorkflowsT } from "../shared/useWorkflowsT.js";
 
 const LABEL: Record<RunTone, Parameters<T>[0]> = {

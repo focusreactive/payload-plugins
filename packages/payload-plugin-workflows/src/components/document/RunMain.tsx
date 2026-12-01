@@ -1,15 +1,12 @@
 "use client";
 
 import { Banner, Button } from "@payloadcms/ui";
-import { useEffect, useRef } from "react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import type { InstanceView, ViewAction, ViewActivity } from "../../types.js";
-import { formatDateTime, holdLead, personName } from "../shared/format.js";
-import type { People, T } from "../shared/format.js";
+import { formatDateTime, holdLead, personName, type People, type T } from "../shared/format.js";
 import { enteredBecause, lastStepOf } from "../shared/history.js";
-import { primaryActionOf, turnOf } from "../shared/indicator.js";
-import type { PublishNote, Turn } from "../shared/indicator.js";
+import { primaryActionOf, turnOf, type PublishNote, type Turn } from "../shared/indicator.js";
 import { useWorkflowsT } from "../shared/useWorkflowsT.js";
 import { ActivityItem } from "./ActivityItem.js";
 import { ParamForm } from "./ParamForm.js";

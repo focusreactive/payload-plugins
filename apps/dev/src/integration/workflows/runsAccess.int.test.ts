@@ -6,8 +6,7 @@ import {
 import type { Payload, TypedUser } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootWorkflowsPayload } from "./bootWorkflowsPayload";
-import type { WorkflowsTestPayload } from "./bootWorkflowsPayload";
+import { bootWorkflowsPayload, type WorkflowsTestPayload } from "./bootWorkflowsPayload";
 
 // The runs collection's own `read` access: a run is readable only by someone who may read its
 // document, whatever reads it (Payload's list view, REST, GraphQL, the Local API as a user).

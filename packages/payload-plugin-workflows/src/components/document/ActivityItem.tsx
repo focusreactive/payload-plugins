@@ -3,8 +3,7 @@
 import { Button } from "@payloadcms/ui";
 
 import type { ViewAction, ViewActivity } from "../../types.js";
-import { personName } from "../shared/format.js";
-import type { People } from "../shared/format.js";
+import { personName, type People } from "../shared/format.js";
 import { shownActions } from "../shared/indicator.js";
 import { StatusPill } from "../shared/StatusPill.js";
 import { useWorkflowsT } from "../shared/useWorkflowsT.js";

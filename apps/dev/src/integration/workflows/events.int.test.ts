@@ -10,17 +10,20 @@ import {
   getWorkflowState,
   pruneWorkflows,
   startWorkflow,
-} from "@focus-reactive/payload-plugin-workflows";
-import type {
-  WorkflowAccessArgs,
-  WorkflowDefinition,
-  WorkflowsPluginOptions,
+  type WorkflowAccessArgs,
+  type WorkflowDefinition,
+  type WorkflowsPluginOptions,
 } from "@focus-reactive/payload-plugin-workflows";
 import type { Payload, TypedUser, Where } from "payload";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { BASE_WORKFLOWS, bootWorkflowsPayload, historyOf, review } from "./bootWorkflowsPayload";
-import type { WorkflowsTestPayload } from "./bootWorkflowsPayload";
+import {
+  BASE_WORKFLOWS,
+  bootWorkflowsPayload,
+  historyOf,
+  review,
+  type WorkflowsTestPayload,
+} from "./bootWorkflowsPayload";
 
 // History as an append-only events collection: written with the run's state change or not at all,
 // numbered exactly, readable only with the run, queryable for audits, prunable with its run; and

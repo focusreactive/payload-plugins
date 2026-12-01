@@ -41,8 +41,7 @@ import type {
 import { TEXT_MAX_LENGTH } from "../constants.js";
 import { definitionVersionOf } from "../define.js";
 import { labelText } from "../vocabulary.js";
-import { WorkflowError } from "./errors.js";
-import type { WorkflowErrorCode } from "./errors.js";
+import { WorkflowError, type WorkflowErrorCode } from "./errors.js";
 
 /** Guards against definitions whose conditions bounce between stages forever. */
 export const CASCADE_LIMIT = 50;

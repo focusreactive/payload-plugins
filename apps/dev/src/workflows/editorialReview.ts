@@ -1,5 +1,8 @@
-import { defineWorkflow } from "@focus-reactive/payload-plugin-workflows";
-import type { CallerCondition, EffectHandler } from "@focus-reactive/payload-plugin-workflows";
+import {
+  defineWorkflow,
+  type CallerCondition,
+  type EffectHandler,
+} from "@focus-reactive/payload-plugin-workflows";
 
 /**
  * The README's editorial review on `pages`. Whoever starts it is the author and owns the drafting;

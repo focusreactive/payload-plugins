@@ -3,14 +3,12 @@ import {
   fireWorkflowAction,
   getWorkflowState,
   startWorkflow,
+  type InstanceView,
 } from "@focus-reactive/payload-plugin-workflows";
-import type { InstanceView } from "@focus-reactive/payload-plugin-workflows";
-import { createLocalReq } from "payload";
-import type { Payload, TypedUser } from "payload";
+import { createLocalReq, type Payload, type TypedUser } from "payload";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { bootWorkflowsPayload } from "./bootWorkflowsPayload";
-import type { WorkflowsTestPayload } from "./bootWorkflowsPayload";
+import { bootWorkflowsPayload, type WorkflowsTestPayload } from "./bootWorkflowsPayload";
 
 // One workflow per document, judged in one locale: every condition sees the document in the
 // default locale (`en`), whoever saves it in whichever locale.

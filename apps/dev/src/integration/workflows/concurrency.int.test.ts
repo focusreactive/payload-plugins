@@ -4,12 +4,22 @@ import {
   fireWorkflowAction,
   startWorkflow,
 } from "@focus-reactive/payload-plugin-workflows";
-import { commitTransaction, createLocalReq, initTransaction } from "payload";
-import type { Payload, TypedUser } from "payload";
+import {
+  commitTransaction,
+  createLocalReq,
+  initTransaction,
+  type Payload,
+  type TypedUser,
+} from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { ON_POSTGRES, bootWorkflowsPayload, historyOf } from "./bootWorkflowsPayload";
-import type { HistoryRow, WorkflowsTestPayload } from "./bootWorkflowsPayload";
+import {
+  ON_POSTGRES,
+  bootWorkflowsPayload,
+  historyOf,
+  type HistoryRow,
+  type WorkflowsTestPayload,
+} from "./bootWorkflowsPayload";
 
 // Real races: every call below is an independent Local API call with its own request and its own
 // transaction, started together with `Promise.all`, so the database decides who wins. Postgres only:

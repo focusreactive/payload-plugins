@@ -3,8 +3,7 @@
 // uses it. A run that ended in another terminal stage counts as none. The verdict is computed here once, for the
 // hook that enforces it and for the state the drawer and agents read.
 
-import type { CollectionSlug, PayloadRequest } from "payload";
-import { APIError } from "payload";
+import { APIError, type CollectionSlug, type PayloadRequest } from "payload";
 
 import { RUNS_SLUG } from "../constants.js";
 import { approvingStages } from "../define.js";
@@ -12,8 +11,7 @@ import { findStage, recordBypass, recordPublish } from "../engine/engine.js";
 import { isWorkflowError } from "../engine/errors.js";
 import type { WorkflowDefinition } from "../types.js";
 import { settingsOf, titleIn, userRefOf, writerOf } from "./operations.js";
-import { mutateRun, subjectWhere } from "./store.js";
-import type { InstanceDoc, Subject } from "./store.js";
+import { mutateRun, subjectWhere, type InstanceDoc, type Subject } from "./store.js";
 
 /** The workflows required before publishing a document of `collection`. */
 export const requiredWorkflows = (req: PayloadRequest, collection: string): WorkflowDefinition[] =>

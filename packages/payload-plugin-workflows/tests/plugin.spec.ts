@@ -1,10 +1,9 @@
 import type { CollectionConfig, Config, Payload } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import { warnWithoutRunner, workflowsPlugin } from "../src/plugin.js";
+import { warnWithoutRunner, workflowsPlugin, type WorkflowsSettings } from "../src/plugin.js";
 import { readWorkflowEvents, readWorkflows } from "../src/server/access.js";
 import { listWorkflowDefinitions } from "../src/server/queries.js";
-import type { WorkflowsSettings } from "../src/plugin.js";
 import { editorialReview, minimal } from "./fixtures.js";
 
 const config = (): Config =>

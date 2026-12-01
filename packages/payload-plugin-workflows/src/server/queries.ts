@@ -42,8 +42,7 @@ import {
   titleOf,
 } from "./operations.js";
 import { publishChecks } from "./publishing.js";
-import { subjectWhere } from "./store.js";
-import type { InstanceDoc } from "./store.js";
+import { subjectWhere, type InstanceDoc } from "./store.js";
 
 /** A refusal of the runs collection's `read` access is `not-allowed`. */
 const refused = (error: unknown): never => {

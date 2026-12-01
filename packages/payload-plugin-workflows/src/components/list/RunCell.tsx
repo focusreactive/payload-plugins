@@ -4,8 +4,7 @@ import type { DefaultServerCellComponentProps } from "payload";
 import { settingsOf } from "../../server/operations.js";
 import { NAMESPACE } from "../../translations.js";
 import { labelText } from "../../vocabulary.js";
-import { PILL_STYLE } from "../shared/indicator.js";
-import type { RunTone } from "../shared/indicator.js";
+import { PILL_STYLE, type RunTone } from "../shared/indicator.js";
 
 const TONE: Record<string, RunTone> = { active: "neutral", completed: "success", aborted: "muted" };
 const STATUS_KEY: Record<string, string> = {

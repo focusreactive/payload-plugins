@@ -5,8 +5,7 @@
 
 import type { Actor, Cause, InstanceView, WorkflowEvent } from "../../types.js";
 import { isKnownEvent } from "../../vocabulary.js";
-import { humanize, operationsText, personName, titleIn } from "./format.js";
-import type { People, T } from "./format.js";
+import { humanize, operationsText, personName, titleIn, type People, type T } from "./format.js";
 
 /** Who did a step: a person in the admin, a person through the API, an agent for a person, the workflow. */
 export type ActorKind = "person" | "api" | "agent" | "system";

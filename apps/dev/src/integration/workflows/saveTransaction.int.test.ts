@@ -3,12 +3,22 @@ import {
   defineWorkflow,
   startWorkflow,
 } from "@focus-reactive/payload-plugin-workflows";
-import { commitTransaction, createLocalReq, initTransaction, killTransaction } from "payload";
-import type { Payload, TypedUser } from "payload";
+import {
+  commitTransaction,
+  createLocalReq,
+  initTransaction,
+  killTransaction,
+  type Payload,
+  type TypedUser,
+} from "payload";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { ON_POSTGRES, autoStart, bootWorkflowsPayload } from "./bootWorkflowsPayload";
-import type { WorkflowsTestPayload } from "./bootWorkflowsPayload";
+import {
+  ON_POSTGRES,
+  autoStart,
+  bootWorkflowsPayload,
+  type WorkflowsTestPayload,
+} from "./bootWorkflowsPayload";
 
 // A workflow error in a save's hooks is logged and the save goes on, unless the error ended the
 // save's transaction: then the save's changes are already rolled back, and the save must fail

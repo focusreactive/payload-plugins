@@ -8,11 +8,20 @@ import type { ReactNode } from "react";
 import { RUNS_SLUG } from "../../constants.js";
 import { isWorkflowError } from "../../engine/errors.js";
 import { settingsOf } from "../../server/operations.js";
-import { listWorkflowInstances, workflowBoards } from "../../server/queries.js";
-import type { Board as BoardData, InstanceSummary } from "../../server/queries.js";
+import {
+  listWorkflowInstances,
+  workflowBoards,
+  type Board as BoardData,
+  type InstanceSummary,
+} from "../../server/queries.js";
 import { NAMESPACE } from "../../translations.js";
-import { formatDateTime, formatRelative, waitingOnText } from "../shared/format.js";
-import type { People, T } from "../shared/format.js";
+import {
+  formatDateTime,
+  formatRelative,
+  waitingOnText,
+  type People,
+  type T,
+} from "../shared/format.js";
 import { PILL_STYLE, summaryToneOf } from "../shared/indicator.js";
 
 /** Rows under "Waiting on you". */

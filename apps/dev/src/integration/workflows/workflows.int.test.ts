@@ -9,8 +9,7 @@ import {
 import type { Payload, TypedUser } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootWorkflowsPayload, historyOf } from "./bootWorkflowsPayload";
-import type { WorkflowsTestPayload } from "./bootWorkflowsPayload";
+import { bootWorkflowsPayload, historyOf, type WorkflowsTestPayload } from "./bootWorkflowsPayload";
 
 const SLUG = "workflow-instances";
 

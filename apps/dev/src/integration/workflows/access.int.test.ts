@@ -4,14 +4,12 @@ import {
   fireWorkflowAction,
   getWorkflowState,
   startWorkflow,
+  type WorkflowAccessArgs,
 } from "@focus-reactive/payload-plugin-workflows";
-import type { WorkflowAccessArgs } from "@focus-reactive/payload-plugin-workflows";
-import { createLocalReq } from "payload";
-import type { Payload, TypedUser } from "payload";
+import { createLocalReq, type Payload, type TypedUser } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootWorkflowsPayload } from "./bootWorkflowsPayload";
-import type { WorkflowsTestPayload } from "./bootWorkflowsPayload";
+import { bootWorkflowsPayload, type WorkflowsTestPayload } from "./bootWorkflowsPayload";
 
 // Per-document access rules: the callbacks get the user the operation acts for (not `req.user`),
 // the workflow, and the subject document read with that user's access.

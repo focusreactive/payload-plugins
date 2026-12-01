@@ -9,12 +9,14 @@ import {
 } from "@focus-reactive/payload-plugin-workflows";
 import { workflowMcpTools } from "@focus-reactive/payload-plugin-workflows/agent";
 import { mcpPlugin } from "@payloadcms/plugin-mcp";
-import { handleEndpoints } from "payload";
-import type { CollectionSlug, Payload, TypedUser } from "payload";
+import { handleEndpoints, type CollectionSlug, type Payload, type TypedUser } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { BASE_WORKFLOWS, bootWorkflowsPayload } from "./bootWorkflowsPayload";
-import type { WorkflowsTestPayload } from "./bootWorkflowsPayload";
+import {
+  BASE_WORKFLOWS,
+  bootWorkflowsPayload,
+  type WorkflowsTestPayload,
+} from "./bootWorkflowsPayload";
 
 // People are users of the admin user collection (`users`). A user of another auth collection
 // (`clients`) is refused everything, whatever `access` says: same-id users of the two collections

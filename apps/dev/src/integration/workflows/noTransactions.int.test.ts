@@ -1,7 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { BASE_WORKFLOWS, bootWorkflowsPayload, onSave } from "./bootWorkflowsPayload";
-import type { WorkflowsTestPayload } from "./bootWorkflowsPayload";
+import {
+  BASE_WORKFLOWS,
+  bootWorkflowsPayload,
+  onSave,
+  type WorkflowsTestPayload,
+} from "./bootWorkflowsPayload";
 
 // SQLite's default: no database transactions. A save's hooks then run after its writes are final,
 // so the effects they queue run inline right away, with no jobs runner.

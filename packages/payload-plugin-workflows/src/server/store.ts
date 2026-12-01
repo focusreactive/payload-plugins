@@ -4,21 +4,19 @@
 
 import { randomUUID } from "node:crypto";
 
-import type {
-  CollectionConfig,
-  CollectionSlug,
-  Endpoint,
-  Field,
-  Payload,
-  PayloadRequest,
-  Where,
-} from "payload";
 import {
   ValidationError,
   commitTransaction,
   createLocalReq,
   initTransaction,
   killTransaction,
+  type CollectionConfig,
+  type CollectionSlug,
+  type Endpoint,
+  type Field,
+  type Payload,
+  type PayloadRequest,
+  type Where,
 } from "payload";
 
 import { formatAdminURL } from "payload/shared";

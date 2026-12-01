@@ -14,19 +14,16 @@ import {
   XIcon,
   useModal,
 } from "@payloadcms/ui";
-import { useId, useState } from "react";
-import type { ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import type { WorkflowState } from "../../server/queries.js";
 import type { InstanceView, ViewAction, ViewActivity } from "../../types.js";
 import type { People } from "../shared/format.js";
-import { publishNoteOf, runsOf } from "../shared/indicator.js";
-import type { PublishNote } from "../shared/indicator.js";
+import { publishNoteOf, runsOf, type PublishNote } from "../shared/indicator.js";
 import { useWorkflowsT } from "../shared/useWorkflowsT.js";
 import { HistoryList } from "./HistoryList.js";
 import { RunFacts } from "./RunFacts.js";
-import { PublishLine, RunMain, StartAgain } from "./RunMain.js";
-import type { PendingAction } from "./RunMain.js";
+import { PublishLine, RunMain, StartAgain, type PendingAction } from "./RunMain.js";
 import { StageStepper } from "./StageStepper.js";
 import type { useWorkflowState } from "./useWorkflowState.js";
 

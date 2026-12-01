@@ -1,8 +1,7 @@
 import type { Endpoint, PayloadRequest, TypedUser } from "payload";
 
 import { ENDPOINTS, RUNS_SLUG } from "./constants.js";
-import { isWorkflowError } from "./engine/errors.js";
-import type { WorkflowErrorCode } from "./engine/errors.js";
+import { isWorkflowError, type WorkflowErrorCode } from "./engine/errors.js";
 import { abortWorkflow, fireWorkflowAction, startWorkflow, viaOf } from "./server/operations.js";
 import { getWorkflowHistory, getWorkflowState } from "./server/queries.js";
 

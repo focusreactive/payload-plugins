@@ -6,14 +6,18 @@ import {
   WORKFLOW_BYPASS,
   defineWorkflow,
   workflowsPlugin,
+  type EffectHandler,
+  type WorkflowDefinition,
+  type WorkflowsPluginOptions,
 } from "@focus-reactive/payload-plugin-workflows";
-import type {
-  EffectHandler,
-  WorkflowDefinition,
-  WorkflowsPluginOptions,
-} from "@focus-reactive/payload-plugin-workflows";
-import { buildConfig, getPayload } from "payload";
-import type { CollectionConfig, Config, Payload, Plugin } from "payload";
+import {
+  buildConfig,
+  getPayload,
+  type CollectionConfig,
+  type Config,
+  type Payload,
+  type Plugin,
+} from "payload";
 
 import { createTestDatabase } from "../../lib/database/resolveAdapter";
 

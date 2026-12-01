@@ -6,15 +6,25 @@ import {
   listWorkflowInstances,
   startWorkflow,
 } from "@focus-reactive/payload-plugin-workflows";
-import { createLocalReq, handleEndpoints } from "payload";
-import type { Access, Payload, Plugin, TypedUser, Where } from "payload";
+import {
+  createLocalReq,
+  handleEndpoints,
+  type Access,
+  type Payload,
+  type Plugin,
+  type TypedUser,
+  type Where,
+} from "payload";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 // The widget's data function (not part of the package's API): from the same built module the
 // package entry uses.
 import { workflowBoards } from "../../../../../packages/payload-plugin-workflows/dist/server/queries.js";
-import { BASE_WORKFLOWS, bootWorkflowsPayload } from "./bootWorkflowsPayload";
-import type { WorkflowsTestPayload } from "./bootWorkflowsPayload";
+import {
+  BASE_WORKFLOWS,
+  bootWorkflowsPayload,
+  type WorkflowsTestPayload,
+} from "./bootWorkflowsPayload";
 
 // `visibility`: who sees which workflows is decided by a fact kept on the runs (here a tenant, as
 // a multi-tenant host has it), with an ordinary access rule over it. Pages carry a tenant; a user

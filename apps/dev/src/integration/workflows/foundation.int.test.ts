@@ -7,14 +7,28 @@ import {
   listWorkflowInstances,
   startWorkflow,
   tickWorkflows,
+  type InstanceView,
 } from "@focus-reactive/payload-plugin-workflows";
-import type { InstanceView } from "@focus-reactive/payload-plugin-workflows";
-import { commitTransaction, createLocalReq, handleEndpoints, initTransaction } from "payload";
-import type { Access, Payload, Plugin, TypedUser } from "payload";
+import {
+  commitTransaction,
+  createLocalReq,
+  handleEndpoints,
+  initTransaction,
+  type Access,
+  type Payload,
+  type Plugin,
+  type TypedUser,
+} from "payload";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { aiCheck, bootWorkflowsPayload, historyOf, review, timer } from "./bootWorkflowsPayload";
-import type { WorkflowsTestPayload } from "./bootWorkflowsPayload";
+import {
+  aiCheck,
+  bootWorkflowsPayload,
+  historyOf,
+  review,
+  timer,
+  type WorkflowsTestPayload,
+} from "./bootWorkflowsPayload";
 
 // The foundation pass: guards on create, numeric assignees, stale effect results, endpoints on the
 // runs collection, the caller's request in reads, and reads that stay bounded as runs pile up.

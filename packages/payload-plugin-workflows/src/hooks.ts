@@ -9,17 +9,17 @@
 // they decide who sees the runs, so that save fails too. Conditions see the document in the default locale (`loadSubject`): a hook that holds
 // it in another locale reads it again, only when something is to be evaluated.
 
-import type {
-  CollectionSlug,
-  CollectionAfterChangeHook,
-  CollectionAfterDeleteHook,
-  CollectionBeforeChangeHook,
-  CollectionBeforeDeleteHook,
-  CollectionConfig,
-  PayloadRequest,
-  SanitizedCollectionConfig,
+import {
+  APIError,
+  type CollectionSlug,
+  type CollectionAfterChangeHook,
+  type CollectionAfterDeleteHook,
+  type CollectionBeforeChangeHook,
+  type CollectionBeforeDeleteHook,
+  type CollectionConfig,
+  type PayloadRequest,
+  type SanitizedCollectionConfig,
 } from "payload";
-import { APIError } from "payload";
 
 import { RUNS_SLUG, WORKFLOW_BYPASS, WORKFLOW_SKIP } from "./constants.js";
 import {
@@ -48,12 +48,15 @@ import {
   requiredWorkflows,
   usePublish,
 } from "./server/publishing.js";
-import { findRuns, subjectWhere, toState } from "./server/store.js";
-import type { InstanceDoc, JobId } from "./server/store.js";
-import { transactionLost, transactionOf } from "./server/transaction.js";
-import type { TransactionId } from "./server/transaction.js";
-import { applyVisibility, sameValues, valuesOfRun, visibilityOf } from "./server/visibility.js";
-import type { VisibilityValues } from "./server/visibility.js";
+import { findRuns, subjectWhere, toState, type InstanceDoc, type JobId } from "./server/store.js";
+import { transactionLost, transactionOf, type TransactionId } from "./server/transaction.js";
+import {
+  applyVisibility,
+  sameValues,
+  valuesOfRun,
+  visibilityOf,
+  type VisibilityValues,
+} from "./server/visibility.js";
 import type { GuardDef, GuardOperation, StartOnCreate } from "./types.js";
 import { labelText } from "./vocabulary.js";
 

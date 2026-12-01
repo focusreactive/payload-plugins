@@ -1,8 +1,7 @@
 import type { Endpoint, PayloadRequest } from "payload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { WorkflowError } from "../src/engine/errors.js";
-import type { WorkflowErrorCode } from "../src/engine/errors.js";
+import { WorkflowError, type WorkflowErrorCode } from "../src/engine/errors.js";
 
 const calls = vi.hoisted(() => ({ next: null as unknown, args: [] as unknown[] }));
 

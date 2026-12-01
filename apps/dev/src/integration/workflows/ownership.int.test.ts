@@ -10,8 +10,7 @@ import type { Payload, TypedUser } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { editorialReview } from "../../workflows/editorialReview";
-import { bootWorkflowsPayload, timer } from "./bootWorkflowsPayload";
-import type { WorkflowsTestPayload } from "./bootWorkflowsPayload";
+import { bootWorkflowsPayload, timer, type WorkflowsTestPayload } from "./bootWorkflowsPayload";
 
 // The demo's editorial review: the author owns drafting and never reviews their own page; who may
 // stop a run follows the hold; "For me" lists what the reader can pick up.

@@ -2,8 +2,7 @@ import { startWorkflow } from "@focus-reactive/payload-plugin-workflows";
 import type { TypedUser } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootWorkflowsPayload } from "./bootWorkflowsPayload";
-import type { WorkflowsTestPayload } from "./bootWorkflowsPayload";
+import { bootWorkflowsPayload, type WorkflowsTestPayload } from "./bootWorkflowsPayload";
 
 // Regression: with `jobs.runHooks: true` (the scheduling plugin sets it) Payload 3.90's
 // `jobs.runByID` claims a job and never runs it, so effects stayed queued forever. Found by driving

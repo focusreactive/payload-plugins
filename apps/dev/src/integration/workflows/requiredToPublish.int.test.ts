@@ -10,8 +10,7 @@ import { workflowAgentTools } from "@focus-reactive/payload-plugin-workflows/age
 import type { Payload, TypedUser } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { bootWorkflowsPayload, historyOf } from "./bootWorkflowsPayload";
-import type { WorkflowsTestPayload } from "./bootWorkflowsPayload";
+import { bootWorkflowsPayload, historyOf, type WorkflowsTestPayload } from "./bootWorkflowsPayload";
 
 // `requiredToPublish`: every publish of a covered document needs a run of the workflow that
 // completed in one of the approving stages it names and that no publish has used yet; the

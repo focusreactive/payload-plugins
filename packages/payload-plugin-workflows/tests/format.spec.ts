@@ -8,8 +8,8 @@ import {
   operationsText,
   readParams,
   waitingOnText,
+  type T,
 } from "../src/components/shared/format.js";
-import type { T } from "../src/components/shared/format.js";
 import { en } from "../src/translations.js";
 import type { ViewParam } from "../src/types.js";
 

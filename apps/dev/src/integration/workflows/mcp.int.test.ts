@@ -1,16 +1,21 @@
-import { defineWorkflow, fireWorkflowAction } from "@focus-reactive/payload-plugin-workflows";
-import type { InstanceView } from "@focus-reactive/payload-plugin-workflows";
+import {
+  defineWorkflow,
+  fireWorkflowAction,
+  type InstanceView,
+} from "@focus-reactive/payload-plugin-workflows";
 import {
   workflowAgentTools,
   workflowMcpTools,
 } from "@focus-reactive/payload-plugin-workflows/agent";
 import { mcpPlugin } from "@payloadcms/plugin-mcp";
-import { handleEndpoints } from "payload";
-import type { CollectionSlug, Payload, TypedUser } from "payload";
+import { handleEndpoints, type CollectionSlug, type Payload, type TypedUser } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { BASE_WORKFLOWS, bootWorkflowsPayload } from "./bootWorkflowsPayload";
-import type { WorkflowsTestPayload } from "./bootWorkflowsPayload";
+import {
+  BASE_WORKFLOWS,
+  bootWorkflowsPayload,
+  type WorkflowsTestPayload,
+} from "./bootWorkflowsPayload";
 
 // The workflow tools through @payloadcms/plugin-mcp, driven through Payload's own HTTP handler
 // (`handleEndpoints`, what the Next.js route runs) with an MCP API key, as an MCP client would.
