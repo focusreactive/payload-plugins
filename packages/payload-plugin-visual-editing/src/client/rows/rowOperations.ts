@@ -24,6 +24,7 @@ export interface RowOperations {
   isOfferedFor(document: VeDocument): boolean;
   optionsOf(field: VeDocument & { path: string }, rowId: string): Promise<VeRowOptions | null>;
   run(field: VeDocument & { path: string }, operation: VeRowOperation): Promise<boolean>;
+  refuse(refusal: VeRowRefusal): void;
   onDone(listener: (done: RowsDone) => void): () => void;
 }
 
@@ -177,6 +178,7 @@ export function createRowOperations({
         return null;
       }
     },
+    refuse: (refusal) => tellRefusal(refusal),
     async run(row, operation) {
       const field = fieldInTheLocaleOfThePage(row);
       const answer = await operate(field, operation);

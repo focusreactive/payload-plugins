@@ -16,6 +16,7 @@ export type PageRow = VeDocument & {
 export interface RowTargets {
   chainAt(element: Element): readonly PageRow[];
   rowAt(address: string): PageRow | null;
+  rowsOf(fieldAddress: string): readonly PageRow[];
   onChange(listener: () => void): () => void;
   dispose(): void;
 }
@@ -245,5 +246,7 @@ export function createRowTargets(main: HTMLElement, tracker: FieldTracker): RowT
       };
     },
     rowAt: (address) => foundRows().byAddress.get(address) ?? null,
+    rowsOf: (fieldAddress) =>
+      [...foundRows().byAddress.values()].filter((row) => rowsFieldAddressOf(row) === fieldAddress),
   };
 }
