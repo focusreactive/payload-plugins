@@ -22,6 +22,7 @@ export interface SaveStatus {
   show(status: EditStatus, refusal?: SaveRefusal, saved?: SavedDocument | null): void;
   notify(notice: StatusNotice): void;
   remove(): void;
+  withdraw(label: string): void;
 }
 
 type ShownStatus = {
@@ -212,6 +213,7 @@ export function createSaveStatus(
   let keepsItsPlace = false;
   let leftToShowMs: number | null = null;
   let hidesAt = 0;
+  let shownLabel: string | null = null;
   let isUnderThePointer = false;
   const view = doc.defaultView ?? window;
 
@@ -297,6 +299,7 @@ export function createSaveStatus(
     view.removeEventListener("resize", placeAnew);
     host?.remove();
     host = null;
+    shownLabel = null;
     shownSave = null;
     placedAt = null;
     keepsItsPlace = false;
@@ -382,6 +385,7 @@ export function createSaveStatus(
     runButton = button?.run ?? null;
     shadow?.querySelector('[role="status"]')?.setAttribute("data-status", status);
     if (text) text.textContent = label;
+    shownLabel = label;
     if (link) {
       link.hidden = document === null;
       link.textContent = OPEN_LABEL;
@@ -427,6 +431,9 @@ export function createSaveStatus(
       });
     },
     remove,
+    withdraw(label) {
+      if (shownLabel === label) remove();
+    },
     show(status, refusal = SAVE_FAILED, saved = null) {
       const document = status === "saved" ? saved : null;
       const savedShownMs = document ? SAVED_DOCUMENT_SHOWN_MS : SAVED_SHOWN_MS;
