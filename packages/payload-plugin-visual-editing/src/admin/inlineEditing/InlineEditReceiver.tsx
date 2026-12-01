@@ -1,13 +1,15 @@
 "use client";
 
 import { useConfig } from "@payloadcms/ui";
-import { useContext, useEffect } from "react";
+import { useContext, useEffect, useState } from "react";
+
+import type { FormState } from "payload";
 
 import type { VeAdminCapability, VeLiveDocument } from "../../shared/protocol.js";
 import type { OpenForms } from "../openField/openForms.js";
 import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
 
-import { NOT_EDITABLE } from "../../shared/fieldEdit.js";
+import { NOT_EDITABLE, SAVE_FAILED } from "../../shared/fieldEdit.js";
 import { VE_OPEN_FORMS_TYPE } from "../../shared/protocol.js";
 import { OpenFormsContext } from "../openField/openForms.js";
 import { answerEndpointRequest } from "./endpointProxy.js";
@@ -20,11 +22,14 @@ import {
   rowsRequestOf,
 } from "./pageMessages.js";
 import { answerRowsRequest } from "./rowsRequest.js";
+import { createWritesOfASettledForm } from "./settlingRows.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 
 const ROWS: readonly VeAdminCapability[] = ["rows"];
 
 const NO_CAPABILITIES: readonly VeAdminCapability[] = [];
+
+const NO_FORM_STATE: FormState = {};
 
 const tellOpenForms = (
   openForms: OpenForms,
@@ -50,6 +55,7 @@ export function InlineEditReceiver({
   const openForms = useContext(OpenFormsContext);
   const { config } = useConfig();
   const supports = rowOperations ? ROWS : NO_CAPABILITIES;
+  const [writeOnceSettled] = useState(createWritesOfASettledForm);
 
   const { document, form } = useOpenDocumentForm(excludeFieldNames, (message, opened, open) => {
     if (isAnnouncedByThePage(message)) {
@@ -74,13 +80,16 @@ export function InlineEditReceiver({
     }
     const edit = editOfDocument(message, opened);
     if (!edit) return;
-    const formEdit = open.held((held) => formEditOf(edit, held));
-    if (!formEdit) {
-      const { value: _value, ...refused } = edit;
-      open.refuse(refused, NOT_EDITABLE);
-      return;
-    }
-    open.write(formEdit);
+    const { value: _value, ...edited } = edit;
+    writeOnceSettled(
+      () => open.held(({ formState }) => formState) ?? NO_FORM_STATE,
+      () => {
+        const formEdit = open.held((held) => formEditOf(edit, held));
+        if (formEdit) open.write(formEdit);
+        else open.refuse(edited, NOT_EDITABLE);
+      },
+      () => open.refuse(edited, SAVE_FAILED)
+    );
   });
 
   const documentKey = document && JSON.stringify(document);

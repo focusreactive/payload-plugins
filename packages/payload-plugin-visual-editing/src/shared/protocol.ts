@@ -453,7 +453,14 @@ export type VeRowOperation =
   | { type: "remove"; rowId: string }
   | { type: "setVisibility"; rowId: string; hidden: boolean };
 
-export const VE_ROW_REFUSALS = ["changed", "edge", "limit", "not-editable", "failed"] as const;
+export const VE_ROW_REFUSALS = [
+  "changed",
+  "edge",
+  "limit",
+  "not-editable",
+  "busy",
+  "failed",
+] as const;
 
 export type VeRowRefusal = (typeof VE_ROW_REFUSALS)[number];
 

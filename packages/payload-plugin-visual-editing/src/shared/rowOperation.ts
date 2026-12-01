@@ -19,6 +19,8 @@ export const ROWS_CHANGED: VeRowRefusal = "changed";
 
 export const ROW_LIMIT_REACHED: VeRowRefusal = "limit";
 
+export const ROWS_STILL_LOADING: VeRowRefusal = "busy";
+
 export const ROW_AT_THE_EDGE: VeRowRefusal = "edge";
 
 export const ROWS_NOT_EDITABLE: VeRowRefusal = "not-editable";

@@ -14,6 +14,8 @@ export type PayloadForm = {
   valueAt(formPath: string): unknown;
   rowIdsOf(formPath: string): string[];
   applyLater(ms: number): void;
+  settleByItself(settles: boolean): void;
+  mergeFromTheServer(serverState: FormState): void;
 };
 
 const FIELD_REDUCER_OF_PAYLOAD = "../../forms/Form/fieldReducer.js";
@@ -25,14 +27,34 @@ const loadFieldReducer = async (): Promise<FieldReducer> => {
   return loaded.fieldReducer;
 };
 
+const loadedRowsOf = (formState: FormState): FormState =>
+  Object.fromEntries(
+    Object.entries(formState)
+      .filter(([, field]) => field.rows)
+      .map(([formPath, field]) => [
+        formPath,
+        { rows: field.rows?.map(({ id }) => ({ id, isLoading: false })) },
+      ])
+  );
+
 export const payloadFormOf = async (initialState: FormState): Promise<PayloadForm> => {
   const fieldReducer = await loadFieldReducer();
   let state = structuredClone(initialState);
   let appliedAfterMs: number | null = null;
+  let settlesByItself = true;
+
+  const mergeFromTheServer = (serverState: FormState) => {
+    state = fieldReducer(state, {
+      prevStateRef: { current: state },
+      serverState,
+      type: "MERGE_SERVER_STATE",
+    });
+  };
 
   const dispatch = (action: object) => {
     const apply = () => {
       state = fieldReducer(state, action);
+      if (settlesByItself) mergeFromTheServer(loadedRowsOf(state));
     };
     if (appliedAfterMs === null) apply();
     else setTimeout(apply, appliedAfterMs);
@@ -52,7 +74,11 @@ export const payloadFormOf = async (initialState: FormState): Promise<PayloadFor
     applyLater(ms) {
       appliedAfterMs = ms;
     },
+    mergeFromTheServer,
     read: () => state,
+    settleByItself(settles) {
+      settlesByItself = settles;
+    },
     rowIdsOf: (formPath) => (state[formPath]?.rows ?? []).map(({ id }) => id),
     valueAt: (formPath) => state[formPath]?.value,
   };

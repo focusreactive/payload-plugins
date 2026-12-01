@@ -22,6 +22,7 @@ import {
   ROW_LIMIT_REACHED,
   ROWS_CHANGED,
   ROWS_NOT_EDITABLE,
+  ROWS_STILL_LOADING,
   shapeOfRowsPath,
 } from "../../shared/rowOperation.js";
 import { isPlainObject } from "../../shared/plainObject.js";
@@ -29,6 +30,7 @@ import { documentAddressOf } from "../../shared/veDocument.js";
 import { formPathOfKey } from "../openField/formPathOfKey.js";
 import { mayUpdateFieldAt } from "./fieldPermissions.js";
 import { rowsFieldConfigAt } from "./rowsFieldConfig.js";
+import { haveRowsSettled } from "./settlingRows.js";
 
 export type RowActions = {
   move(args: { path: string; moveFromIndex: number; moveToIndex: number }): void;
@@ -390,6 +392,7 @@ export async function operateOnRows(
   operation: VeRowOperation
 ): Promise<VeRowOperationAnswer> {
   if (isOfAnotherLocale(field, form)) return refusedRows(ROWS_NOT_EDITABLE);
+  if (!(await haveRowsSettled(form.readFormState))) return refusedRows(ROWS_STILL_LOADING);
   if (operation.type === "restore") return restore(form, operation.token);
   if (operation.type === "setVisibility") return refusedRows(ROWS_NOT_EDITABLE);
   const anchor = operation.type === "add" ? (operation.beside ?? undefined) : operation.rowId;

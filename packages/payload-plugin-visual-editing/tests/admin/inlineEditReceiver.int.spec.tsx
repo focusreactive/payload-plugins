@@ -7,6 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VeOpenFormsMessage } from "../../src/shared/protocol";
 
 import { InlineEditReceiver } from "../../src/admin/inlineEditing/InlineEditReceiver";
+import {
+  ROWS_SETTLE_CHECK_MS,
+  ROWS_SETTLE_TIME_LIMIT_MS,
+} from "../../src/admin/inlineEditing/settlingRows";
 import { createOpenForms, OpenFormsContext } from "../../src/admin/openField/openForms";
 import {
   VE_ENDPOINT_ANSWER_TYPE,
@@ -230,6 +234,63 @@ describe("InlineEditReceiver", () => {
     postEdit({ source: {} });
 
     expect(admin.dispatchFields).not.toHaveBeenCalled();
+  });
+
+  describe("while a row the form just added is still loading", () => {
+    const LOADING = { layout: { rows: [{ id: "new", isLoading: true }], value: 1 } };
+
+    const LOADED = { layout: { rows: [{ id: "new", isLoading: false }], value: 1 } };
+
+    const writtenValues = () =>
+      admin.dispatchFields.mock.calls.map(([update]) => (update as { value: unknown }).value);
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      admin.fields = { ...admin.fields, ...LOADING } as never;
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("holds an edit back until the form has the answer of the server, which would write over it", async () => {
+      postEdit();
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      expect(admin.dispatchFields).not.toHaveBeenCalled();
+
+      admin.fields = { ...admin.fields, ...LOADED } as never;
+      await act(() => vi.advanceTimersByTimeAsync(ROWS_SETTLE_CHECK_MS));
+
+      expect(writtenValues()).toEqual(["New title"]);
+    });
+
+    it("writes the edits it held in the order they came, and the next one at once", async () => {
+      postEdit();
+      postEdit({ data: { ...EDIT, value: "Newer title" } });
+      admin.fields = { ...admin.fields, ...LOADED } as never;
+      await act(() => vi.advanceTimersByTimeAsync(ROWS_SETTLE_CHECK_MS));
+
+      postEdit({ data: { ...EDIT, value: "Newest title" } });
+
+      expect(writtenValues()).toEqual(["New title", "Newer title", "Newest title"]);
+    });
+
+    it("tells the page the edit was not saved when the form never gets its answer", async () => {
+      postEdit();
+      await act(() =>
+        vi.advanceTimersByTimeAsync(ROWS_SETTLE_TIME_LIMIT_MS + ROWS_SETTLE_CHECK_MS)
+      );
+
+      expect(admin.dispatchFields).not.toHaveBeenCalled();
+      expect(admin.postToPreview).toHaveBeenCalledWith(
+        expect.objectContaining({
+          key: "title",
+          reason: "failed",
+          type: VE_FIELD_EDIT_REFUSED_TYPE,
+        }),
+        PREVIEW_ORIGIN
+      );
+    });
   });
 
   it("tells the preview page when it cannot write an edit of its document", () => {
