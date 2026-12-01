@@ -17,6 +17,7 @@ export const DATA_VE_ROW_COLLECTION_ATTR = "data-ve-row-collection";
 export const DATA_VE_ROW_KIND_ATTR = "data-ve-row-kind";
 export const DATA_VE_ROW_LOCALE_ATTR = "data-ve-row-locale";
 export const DATA_VE_ROW_HIDDEN_ATTR = "data-ve-row-hidden";
+export const DATA_VE_ROW_ACTIVE_ATTR = "data-ve-row-active";
 
 export const DATA_VE_ROWS_ATTR = "data-ve-rows";
 export const DATA_VE_ROWS_KEY_ATTR = "data-ve-rows-key";

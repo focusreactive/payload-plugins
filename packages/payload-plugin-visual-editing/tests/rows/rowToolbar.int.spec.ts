@@ -1070,15 +1070,39 @@ describe("the toolbar of a row", () => {
       toggle.remove();
     });
 
-    it("so that a point just beside it counts as near, and one far from it does not", () => {
+    it("telling where it lies, and nowhere while it is hidden", () => {
       drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
       toolbar.show(section, EVERY_ACTION);
 
-      expect(toolbar.isNear({ x: 30, y: 60 }, 24)).toBe(true);
-      expect(toolbar.isNear({ x: 400, y: 300 }, 24)).toBe(false);
+      expect(toolbar.rect()).toMatchObject({ left: 39, top: 71 });
 
       toolbar.hide();
-      expect(toolbar.isNear({ x: 30, y: 60 }, 24)).toBe(false);
+      expect(toolbar.rect()).toBeNull();
+    });
+
+    it("where it is while the pointer is off its row, though the badge of another row shows up meanwhile", async () => {
+      const { badgeLayer, labelElement } = badgeOver(new DOMRect(60, 72, 60, 24));
+      badgeLayer.style.visibility = "hidden";
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(labelElement, new DOMRect(60, 72, 60, 24));
+      toolbar.show(section, EVERY_ACTION);
+      const placed = transformOf();
+
+      toolbar.followTheBadge(false);
+      badgeLayer.style.visibility = "visible";
+      toolbar.placeAgain();
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+
+      expect(transformOf()).toBe(placed);
+
+      toolbar.followTheBadge(true);
+      toolbar.placeAgain();
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+      expect(transformOf()).not.toBe(placed);
     });
   });
 
