@@ -1,14 +1,15 @@
-import type { VeRowOperation, VeRowOptions } from "../../shared/protocol.js";
+import type { VeRowOperation, VeRowOptions, VeRowSide } from "../../shared/protocol.js";
 import type { FieldTracker } from "../overlay/fieldTracker.js";
 import type { Measure, Point } from "../overlay/targetGeometry.js";
 import type { RowAvailability } from "./rowAvailability.js";
-import type { RowOperations, RowsDone } from "./rowOperations.js";
-import type { PageRow } from "./rowTargets.js";
+import type { FieldOfRows, RowOperations, RowsDone } from "./rowOperations.js";
+import type { PageRow, PageRows } from "./rowTargets.js";
 
 import { rowAddressOf, rowsFieldAddressOf } from "../../shared/rowOperation.js";
 import { DATA_VE_EDITING_ATTR } from "../inlineEditing/textEditing.js";
 import { isOfTheOverlay, liveMeasure, pointOf } from "../overlay/targetGeometry.js";
-import { availabilityOf, canAct, optionsAfter } from "./rowAvailability.js";
+import { createBlockPicker } from "./blockPicker.js";
+import { availabilityOf, canAct, optionsAfter, takesNewRow } from "./rowAvailability.js";
 import { createRowTargets } from "./rowTargets.js";
 import { createRowToolbar } from "./rowToolbar.js";
 
@@ -37,6 +38,10 @@ export const TOOLBAR_WAY_MARGIN_PX = 24;
 
 const NO_ROW = -1;
 
+export const BLOCKS_SOURCE = "blocks";
+
+const BLOCKS_LABEL = "Blocks";
+
 const TOOLBAR_KEY = "F10";
 
 const EDITED_TEXT = `[${DATA_VE_EDITING_ATTR}]`;
@@ -58,6 +63,8 @@ export function createRowEditing(
   let clearing: ReturnType<typeof setTimeout> | null = null;
   let followed: Followed | null = null;
   let focusedOnThePage: HTMLElement | null = null;
+  let emptyRows: PageRows | null = null;
+  const picker = createBlockPicker(document);
 
   const activeRow = (): PageRow | null => chain[Math.min(level, chain.length - 1)] ?? null;
 
@@ -81,6 +88,7 @@ export function createRowEditing(
     stopClearing();
     chain = [];
     level = 0;
+    emptyRows = null;
     hideToolbar();
   };
 
@@ -90,8 +98,25 @@ export function createRowEditing(
   const levelOfTheParent = (): number =>
     chain.findIndex((row, rowsUp) => rowsUp > level && canAct(actionsOf(row)));
 
+  const optionsOf = (field: FieldOfRows): VeRowOptions | undefined =>
+    optionsOfFields.get(rowsFieldAddressOf(field));
+
+  const showEmptyRows = (rows: PageRows) => {
+    const options = optionsOf(rows);
+    if (!options || options.rowIds.length > 0 || !takesNewRow(options)) {
+      hideToolbar();
+      return;
+    }
+    isToolbarShown = true;
+    toolbar.showEmpty(rows.root);
+  };
+
   const showActiveRow = () => {
     const row = activeRow();
+    if (!row && emptyRows) {
+      showEmptyRows(emptyRows);
+      return;
+    }
     const actions = row && actionsOf(row);
     const hasParent = levelOfTheParent() !== NO_ROW;
     if (!row || !actions || !(canAct(actions) || hasParent)) {
@@ -102,9 +127,9 @@ export function createRowEditing(
     toolbar.show(row.root, { ...actions, hasParent });
   };
 
-  const askForOptionsOf = async (row: PageRow) => {
-    const fieldAddress = rowsFieldAddressOf(row);
-    const options = await operations.optionsOf(row, row.rowId);
+  const askForOptionsOf = async (field: FieldOfRows, rowId?: string) => {
+    const fieldAddress = rowsFieldAddressOf(field);
+    const options = await operations.optionsOf(field, rowId);
     if (waitingOperations > 0) return;
     if (options) optionsOfFields.set(fieldAddress, options);
     else optionsOfFields.delete(fieldAddress);
@@ -115,34 +140,66 @@ export function createRowEditing(
     const asked = new Set<string>();
     for (const row of chain) {
       const fieldAddress = rowsFieldAddressOf(row);
-      if (!asked.has(fieldAddress)) void askForOptionsOf(row);
+      if (!asked.has(fieldAddress)) void askForOptionsOf(row, row.rowId);
       asked.add(fieldAddress);
     }
+    if (chain.length === 0 && emptyRows) void askForOptionsOf(emptyRows);
   };
 
-  const runInTurn = async (row: PageRow, operation: VeRowOperation, earlier: Promise<void>) => {
+  const runInTurn = async (
+    field: FieldOfRows,
+    operation: VeRowOperation,
+    earlier: Promise<void>
+  ) => {
     await earlier;
-    await operations.run(row, operation);
+    await operations.run(field, operation);
     waitingOperations -= 1;
     if (waitingOperations === 0) askForOptions();
   };
 
+  const runOn = (target: PageRow | PageRows, operation: VeRowOperation) => {
+    const expected = optionsAfter(optionsOf(target), operation);
+    if (!expected) return;
+    optionsOfFields.set(rowsFieldAddressOf(target), expected);
+    waitingOperations += 1;
+    showStatusAt(target.root, toolbar.taken);
+    showActiveRow();
+    lastOperation = runInTurn(target, operation, lastOperation);
+  };
+
   const run = (operationOf: (row: PageRow) => VeRowOperation) => {
     const row = activeRow();
-    const operation = row && operationOf(row);
-    const fieldAddress = row && rowsFieldAddressOf(row);
-    const expected = operation && optionsAfter(optionsOfFields.get(fieldAddress ?? ""), operation);
-    if (!row || !operation || !fieldAddress || !expected) return;
-    optionsOfFields.set(fieldAddress, expected);
-    waitingOperations += 1;
-    showStatusAt(row.root, toolbar.taken);
-    showActiveRow();
-    lastOperation = runInTurn(row, operation, lastOperation);
+    if (row) runOn(row, operationOf(row));
+  };
+
+  const addBeside = (side: VeRowSide) => {
+    const target = activeRow() ?? emptyRows;
+    const options = target && optionsOf(target);
+    if (!target || !options || !takesNewRow(options)) return;
+    const beside = "rowId" in target ? target.rowId : null;
+    const addRow = (blockType?: string) =>
+      runOn(target, { beside, side, type: "add", ...(blockType !== undefined && { blockType }) });
+    const [onlyBlock, ...otherBlocks] = options.blocks;
+    if (options.kind === "array") addRow();
+    else if (onlyBlock && otherBlocks.length === 0) addRow(onlyBlock.slug);
+    else {
+      picker.open(
+        [
+          {
+            id: BLOCKS_SOURCE,
+            items: options.blocks.map(({ slug, ...block }) => ({ ...block, id: slug })),
+            label: BLOCKS_LABEL,
+          },
+        ],
+        ({ item }) => addRow(item.id)
+      );
+    }
   };
 
   toolbar.onPlaced(placeStatus);
 
   toolbar.listen({
+    add: addBeside,
     duplicate: () => run(({ rowId }) => ({ rowId, type: "duplicate" })),
     leave() {
       if (focusedOnThePage?.isConnected) focusedOnThePage.focus();
@@ -159,7 +216,7 @@ export function createRowEditing(
   });
 
   const clearAfterGrace = () => {
-    if (clearing !== null || chain.length === 0) return;
+    if (clearing !== null || (chain.length === 0 && !emptyRows)) return;
     clearing = setTimeout(clear, ROW_CLEAR_GRACE_MS);
   };
 
@@ -171,6 +228,7 @@ export function createRowEditing(
   const activate = (rows: readonly PageRow[], rowsUp = 0) => {
     stopClearing();
     const isSameChain = addressesOf(rows) === addressesOf(chain);
+    emptyRows = null;
     chain = rows;
     level = rowsUp;
     showActiveRow();
@@ -186,6 +244,24 @@ export function createRowEditing(
     }, ROW_CLEAR_GRACE_MS);
   };
 
+  const pointAtRowsAround = (element: Element) => {
+    const around = targets.rowsAround(element);
+    if (!around || !operations.isOfferedFor(around)) {
+      clearAfterGrace();
+      return;
+    }
+    stopClearing();
+    const isShownAlready =
+      chain.length === 0 &&
+      emptyRows?.root === around.root &&
+      rowsFieldAddressOf(emptyRows) === rowsFieldAddressOf(around);
+    chain = [];
+    level = 0;
+    emptyRows = around;
+    showActiveRow();
+    if (!isShownAlready && waitingOperations === 0) askForOptions();
+  };
+
   const point = (element: Element, at: Point | null = null) => {
     if (isTextEdited()) {
       clear();
@@ -194,7 +270,7 @@ export function createRowEditing(
     const rows = offeredRowsAt(element);
     const [innermost] = rows;
     if (!innermost) {
-      clearAfterGrace();
+      pointAtRowsAround(element);
       return;
     }
     const [pointed] = chain;
@@ -255,6 +331,7 @@ export function createRowEditing(
 
   const keepActiveRow = () => {
     if (showFollowedRow()) return;
+    if (emptyRows && !emptyRows.root.isConnected) clear();
     const shown = activeRow();
     const [pointed] = chain;
     if (!shown || !pointed) return;
@@ -302,6 +379,7 @@ export function createRowEditing(
       document.removeEventListener("keydown", focusTheToolbar, true);
       stopHearingChanges();
       stopHearingDone();
+      picker.remove();
       toolbar.dispose();
       targets.dispose();
     },

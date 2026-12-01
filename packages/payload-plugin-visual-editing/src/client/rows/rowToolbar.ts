@@ -11,12 +11,16 @@ import {
 } from "../overlay/constants.js";
 import { placeFrame } from "../overlay/frameLayer.js";
 import { grownBy, hasArea, holds, liveMeasure, measureTargets } from "../overlay/targetGeometry.js";
-import { placeRowToolbar } from "./rowToolbarPlace.js";
+import type { VeRowSide } from "../../shared/protocol.js";
+import type { EdgeOfTheFrame } from "./rowToolbarPlace.js";
+
+import { placeOnEdge, placeRowToolbar } from "./rowToolbarPlace.js";
 import { zoomOf } from "../overlay/zoom.js";
 
 export type RowToolbarState = RowAvailability & { hasParent: boolean };
 
 export type RowToolbarActions = {
+  add(side: VeRowSide): void;
   move(by: -1 | 1): void;
   duplicate(): void;
   remove(): void;
@@ -27,6 +31,7 @@ export type RowToolbarActions = {
 export interface RowToolbar {
   listen(actions: RowToolbarActions): void;
   show(root: HTMLElement, state: RowToolbarState): void;
+  showEmpty(root: HTMLElement): void;
   hide(): void;
   holds(node: unknown): boolean;
   isNear(point: Point, margin: number): boolean;
@@ -45,6 +50,8 @@ export const DATA_VE_ROW_FRAME_ATTR = "data-ve-row-frame";
 export const DATA_VE_ROW_ACTION_ATTR = "data-ve-row-action";
 
 export const ROW_ACTIONS = {
+  addAfter: "add-after",
+  addBefore: "add-before",
   confirmRemoval: "confirm-removal",
   down: "down",
   duplicate: "duplicate",
@@ -73,7 +80,11 @@ const RADIUS_BY_SIDE: Record<BadgeSide, string> = {
 const ICON = (paths: string): string =>
   `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 
+const PLUS_ICON = ICON('<path d="M8 3v10"/><path d="M3 8h10"/>');
+
 const ICONS: Record<Exclude<RowAction, "confirm-removal" | "keep-row">, string> = {
+  "add-after": PLUS_ICON,
+  "add-before": PLUS_ICON,
   down: ICON('<path d="M8 3v10"/><path d="M4 9l4 4 4-4"/>'),
   duplicate: ICON(
     '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/>'
@@ -85,7 +96,11 @@ const ICONS: Record<Exclude<RowAction, "confirm-removal" | "keep-row">, string> 
   up: ICON('<path d="M8 13V3"/><path d="M4 7l4-4 4 4"/>'),
 };
 
+const ADD_TO_EMPTY_LABEL = "Add a row";
+
 const LABELS: Record<RowAction, string> = {
+  "add-after": "Add a row below",
+  "add-before": "Add a row above",
   "confirm-removal": "Yes",
   down: "Move down",
   duplicate: "Duplicate",
@@ -101,6 +116,9 @@ const CONFIRM_QUESTION = "Delete?";
 
 const iconButton = (action: keyof typeof ICONS): string =>
   `<button type="button" ${DATA_VE_ROW_ACTION_ATTR}="${action}" aria-label="${LABELS[action]}" title="${LABELS[action]}">${ICONS[action]}</button>`;
+
+const plusButton = (action: "add-after" | "add-before"): string =>
+  `<button type="button" class="plus" ${DATA_VE_ROW_ACTION_ATTR}="${action}" aria-label="${LABELS[action]}" title="${LABELS[action]}">${ICONS[action]}</button>`;
 
 const textButton = (action: "confirm-removal" | "keep-row"): string =>
   `<button type="button" ${DATA_VE_ROW_ACTION_ATTR}="${action}">${LABELS[action]}</button>`;
@@ -182,6 +200,25 @@ const TEMPLATE = `
     opacity: 0.4;
     cursor: default;
   }
+  .plus {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: none;
+    width: 22px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--ve-row-accent);
+    color: var(--ve-row-accent-text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 4px 10px -4px rgba(0, 0, 0, 0.3);
+    pointer-events: auto;
+  }
+  .plus:hover:not(:disabled) {
+    background: var(--ve-row-accent);
+    filter: brightness(1.15);
+  }
   button:focus-visible {
     outline: 2px solid var(--ve-row-accent-text);
     outline-offset: -2px;
@@ -192,7 +229,21 @@ const TEMPLATE = `
   <div role="group">${iconButton("parent")}${iconButton("up")}${iconButton("down")}${iconButton("duplicate")}${iconButton("remove")}</div>
   <div role="group" hidden><span>${CONFIRM_QUESTION}</span>${textButton("confirm-removal")}${textButton("keep-row")}</div>
 </div>
+${plusButton("add-before")}${plusButton("add-after")}
 `;
+
+type Plus = { button: HTMLButtonElement; edge: EdgeOfTheFrame };
+
+const nameThePlus = (button: HTMLButtonElement, label: string) => {
+  button.setAttribute("aria-label", label);
+  button.title = label;
+};
+
+const isOffered = (button: HTMLButtonElement): boolean =>
+  !button.disabled &&
+  !button.hidden &&
+  !button.parentElement?.hidden &&
+  button.style.display !== "none";
 
 const NEXT_KEY = "ArrowRight";
 
@@ -223,11 +274,17 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     ) as HTMLButtonElement;
 
   let shownRoot: HTMLElement | null = null;
+  let hasToolbar = true;
   let frameRequest = 0;
   let actions: RowToolbarActions | null = null;
   let placedAt: DOMRect | null = null;
   let watchedBadge: HTMLElement | null = null;
   let placedListener: (() => void) | null = null;
+  let shownPluses: readonly Plus[] = [];
+  let plusesAt: DOMRect[] = [];
+
+  const plusBefore = buttonOf(ROW_ACTIONS.addBefore);
+  const plusAfter = buttonOf(ROW_ACTIONS.addAfter);
 
   const askToConfirm = (isAsked: boolean) => {
     rowActions.hidden = isAsked;
@@ -260,21 +317,49 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       .filter(hasArea);
   };
 
+  const placePluses = (rect: DOMRect | null, obstacles: readonly DOMRect[]) => {
+    plusesAt = [];
+    for (const button of [plusBefore, plusAfter]) {
+      const edge = rect && shownPluses.find((plus) => plus.button === button)?.edge;
+      button.style.display = edge ? "inline-flex" : "none";
+      const size = measure.boxOf(button);
+      const at =
+        rect && edge
+          ? placeOnEdge({
+              edge,
+              obstacles,
+              size,
+              target: rect,
+              viewport: { height: window.innerHeight, width: widthOfTheViewport() },
+            })
+          : null;
+      button.style.display = at ? "inline-flex" : "none";
+      if (!at) continue;
+      const zoom = zoomOf(button);
+      button.style.transform = `translate(${at.left / zoom}px, ${at.top / zoom}px)`;
+      plusesAt.push(new DOMRect(at.left, at.top, size.width, size.height));
+    }
+  };
+
   const place = () => {
     frameRequest = 0;
     if (!shownRoot?.isConnected) {
       frame.style.display = "none";
       toolbar.style.display = "none";
       placedAt = null;
+      placePluses(null, []);
       return;
     }
     const geometry = measureTargets(null, measure);
     const rect = geometry.boxOf(shownRoot);
     placeFrame(frame, shownRoot, FRAME_WIDTH, geometry);
-    const isShown = isInTheViewport(rect);
+    const isShown = isInTheViewport(rect) && hasToolbar;
     toolbar.style.display = isShown ? "inline-flex" : "none";
     placedAt = null;
-    if (!isShown) return;
+    if (!isShown) {
+      placePluses(isInTheViewport(rect) ? rect : null, obstaclesOfTheBadge());
+      return;
+    }
     const zoom = zoomOf(toolbar);
     const size = measure.boxOf(toolbar);
     const { isMovedAside, left, side, top } = placeRowToolbar({
@@ -288,6 +373,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     toolbar.style.transform = `translate(${left / zoom}px, ${top / zoom}px)`;
     toolbar.style.borderRadius = isMovedAside ? RADIUS_ASIDE : RADIUS_BY_SIDE[side];
     placedAt = new DOMRect(left, top, size.width, size.height);
+    placePluses(rect, [placedAt, ...obstaclesOfTheBadge()]);
   };
 
   const placeAndTell = () => {
@@ -301,12 +387,13 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedulePlacing);
 
   const enabledButtons = (): HTMLButtonElement[] =>
-    [...toolbar.querySelectorAll<HTMLButtonElement>("button")].filter(
-      (button) => !button.disabled && !button.hidden && !button.parentElement?.hidden
-    );
+    hasToolbar ? [...toolbar.querySelectorAll<HTMLButtonElement>("button")].filter(isOffered) : [];
+
+  const reachedByArrows = (): HTMLButtonElement[] =>
+    [...enabledButtons(), plusBefore, plusAfter].filter(isOffered);
 
   const focusBeside = (step: -1 | 1) => {
-    const buttons = enabledButtons();
+    const buttons = reachedByArrows();
     const focused = buttons.indexOf(shadow.activeElement as HTMLButtonElement);
     buttons.at((focused + step) % buttons.length)?.focus();
   };
@@ -315,6 +402,8 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     const button = event.target instanceof Element ? event.target.closest("button") : null;
     const action = button?.getAttribute(DATA_VE_ROW_ACTION_ATTR);
     if (!button || button.disabled) return;
+    if (action === ROW_ACTIONS.addBefore) actions?.add("before");
+    if (action === ROW_ACTIONS.addAfter) actions?.add("after");
     if (action === ROW_ACTIONS.parent) actions?.selectParent();
     if (action === ROW_ACTIONS.up) actions?.move(-1);
     if (action === ROW_ACTIONS.down) actions?.move(1);
@@ -350,8 +439,8 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     buttonOf(ROW_ACTIONS.remove).focus();
   };
 
-  toolbar.addEventListener("click", runAction);
-  toolbar.addEventListener("keydown", followKeys);
+  shadow.addEventListener("click", runAction as EventListener);
+  shadow.addEventListener("keydown", followKeys as EventListener);
   window.addEventListener("scroll", schedulePlacing, { capture: true, passive: true });
   window.addEventListener("resize", schedulePlacing, { passive: true });
 
@@ -368,16 +457,17 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       if (frameRequest !== 0) cancelAnimationFrame(frameRequest);
       resizes?.disconnect();
       badgeChanges.disconnect();
-      toolbar.removeEventListener("click", runAction);
-      toolbar.removeEventListener("keydown", followKeys);
+      shadow.removeEventListener("click", runAction as EventListener);
+      shadow.removeEventListener("keydown", followKeys as EventListener);
       window.removeEventListener("scroll", schedulePlacing, true);
       window.removeEventListener("resize", schedulePlacing);
       host.remove();
     },
     focus() {
-      enabledButtons()[0]?.focus();
+      reachedByArrows()[0]?.focus();
     },
     hide() {
+      shownPluses = [];
       watch(null);
       askToConfirm(false);
       placeAndTell();
@@ -388,13 +478,29 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       placedListener = listener;
     },
     placeAgain: schedulePlacing,
-    taken: () => [...(placedAt ? [placedAt] : []), ...obstaclesOfTheBadge()],
+    taken: () => [...(placedAt ? [placedAt] : []), ...plusesAt, ...obstaclesOfTheBadge()],
     listen(listening) {
       actions = listening;
     },
     holdsFocus: () => shadow.activeElement !== null,
-    show(root, { down, duplicate, hasParent, remove, up }) {
+    showEmpty(root) {
+      if (root !== shownRoot) watch(root);
+      askToConfirm(false);
+      hasToolbar = false;
+      shownPluses = [{ button: plusBefore, edge: "middle" }];
+      nameThePlus(plusBefore, ADD_TO_EMPTY_LABEL);
+      placeAndTell();
+    },
+    show(root, { add, down, duplicate, hasParent, remove, up }) {
       const heldFocus = shadow.activeElement !== null;
+      hasToolbar = true;
+      shownPluses = add
+        ? [
+            { button: plusBefore, edge: "top" },
+            { button: plusAfter, edge: "bottom" },
+          ]
+        : [];
+      nameThePlus(plusBefore, LABELS[ROW_ACTIONS.addBefore]);
       if (root !== shownRoot) {
         askToConfirm(false);
         watch(root);
@@ -405,10 +511,10 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       buttonOf(ROW_ACTIONS.duplicate).disabled = !duplicate;
       buttonOf(ROW_ACTIONS.remove).disabled = !remove;
       if (!remove) askToConfirm(false);
-      if (heldFocus && !enabledButtons().includes(shadow.activeElement as HTMLButtonElement)) {
-        enabledButtons()[0]?.focus();
-      }
       placeAndTell();
+      if (heldFocus && !reachedByArrows().includes(shadow.activeElement as HTMLButtonElement)) {
+        reachedByArrows()[0]?.focus();
+      }
     },
   };
 }

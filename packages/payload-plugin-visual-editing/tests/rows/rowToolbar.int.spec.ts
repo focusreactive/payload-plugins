@@ -8,6 +8,7 @@ import {
   canAct,
   NO_ROW_ACTIONS,
   optionsAfter,
+  takesNewRow,
 } from "../../src/client/rows/rowAvailability";
 import {
   createRowToolbar,
@@ -18,13 +19,22 @@ import {
 } from "../../src/client/rows/rowToolbar";
 
 import { DATA_VE_ACTION_ATTR, LABEL_CLASS } from "../../src/client/overlay/constants";
-import { placeRowToolbar } from "../../src/client/rows/rowToolbarPlace";
+import { placeOnEdge, placeRowToolbar } from "../../src/client/rows/rowToolbarPlace";
 
 import { measuredPage } from "../support/measuredPage";
 
-const EVERY_ACTION = { down: true, duplicate: true, hasParent: false, remove: true, up: true };
+const EVERY_ACTION = {
+  add: true,
+  down: true,
+  duplicate: true,
+  hasParent: false,
+  remove: true,
+  up: true,
+};
 
 const OPTIONS: VeRowOptions = {
+  addsRows: true,
+  blocks: [{ label: "Hero", slug: "hero" }],
   canUpdate: true,
   isSortable: true,
   kind: "blocks",
@@ -72,11 +82,26 @@ describe("which actions a row offers", () => {
 
   it("moves no row of a field that cannot be sorted, and still duplicates and removes", () => {
     expect(availabilityOf({ ...OPTIONS, isSortable: false }, "b")).toEqual({
+      add: true,
       down: false,
       duplicate: true,
       remove: true,
       up: false,
     });
+  });
+
+  it("adds a row beside a row of a field that takes one more", () => {
+    expect(availabilityOf(OPTIONS, "b").add).toBe(true);
+    expect(availabilityOf({ ...OPTIONS, blocks: [], kind: "array" }, "b").add).toBe(true);
+  });
+
+  it("adds no row to a full field, to a blocks field that offers no block, or next to an admin that adds none", () => {
+    expect(availabilityOf({ ...OPTIONS, maxRows: 3 }, "b").add).toBe(false);
+    expect(availabilityOf({ ...OPTIONS, blocks: [] }, "b").add).toBe(false);
+    expect(availabilityOf({ ...OPTIONS, addsRows: false }, "b").add).toBe(false);
+    expect(takesNewRow({ ...OPTIONS, readOnly: true })).toBe(false);
+    expect(takesNewRow({ ...OPTIONS, canUpdate: false })).toBe(false);
+    expect(takesNewRow(null)).toBe(false);
   });
 
   it("duplicates no row of a field that is full", () => {
@@ -123,6 +148,36 @@ describe("the rows a field is expected to hold after an operation", () => {
     expect(expected?.rowIds.slice(0, 2)).toEqual(["a", "b"]);
     expect(expected?.rowIds.at(-1)).toBe("c");
     expect(availabilityOf(expected, "b").duplicate).toBe(false);
+  });
+
+  it("has one row more where a row is added, so a full field offers no further one", () => {
+    const after = optionsAfter(
+      { ...OPTIONS, maxRows: 4 },
+      { beside: "a", blockType: "hero", side: "after", type: "add" }
+    );
+    const before = optionsAfter(OPTIONS, { beside: "a", side: "before", type: "add" });
+
+    expect(after?.rowIds).toHaveLength(4);
+    expect(after?.rowIds[0]).toBe("a");
+    expect(after?.rowIds.slice(2)).toEqual(["b", "c"]);
+    expect(takesNewRow(after)).toBe(false);
+    expect(before?.rowIds.slice(1)).toEqual(["a", "b", "c"]);
+  });
+
+  it("has its first row after an addition to an empty field", () => {
+    const empty = { ...OPTIONS, rowIds: [] };
+
+    expect(optionsAfter(empty, { beside: null, side: "before", type: "add" })?.rowIds).toHaveLength(
+      1
+    );
+  });
+
+  it("is nothing for an addition beside a row that is gone, beside no row of a field with rows, or to a full field", () => {
+    expect(optionsAfter(OPTIONS, { beside: "gone", side: "after", type: "add" })).toBeNull();
+    expect(optionsAfter(OPTIONS, { beside: null, side: "after", type: "add" })).toBeNull();
+    expect(
+      optionsAfter({ ...OPTIONS, maxRows: 3 }, { beside: "a", side: "after", type: "add" })
+    ).toBeNull();
   });
 
   it("no longer has the removed row", () => {
@@ -239,6 +294,66 @@ describe("where the toolbar of a row goes", () => {
   });
 });
 
+describe("where a button on the edge of the frame of a row goes", () => {
+  const PLUS = { height: 22, width: 22 };
+  const VIEWPORT = { height: 800, width: 1000 };
+  const ROW = new DOMRect(40, 100, 600, 300);
+
+  const placed = (overrides: Partial<Parameters<typeof placeOnEdge>[0]> = {}) =>
+    placeOnEdge({
+      edge: "top",
+      obstacles: [],
+      size: PLUS,
+      target: ROW,
+      viewport: VIEWPORT,
+      ...overrides,
+    });
+
+  it("is the middle of the top edge, half outside the row", () => {
+    expect(placed()).toEqual({ left: 329, top: 89 });
+  });
+
+  it("is the middle of the bottom edge", () => {
+    expect(placed({ edge: "bottom" })).toEqual({ left: 329, top: 389 });
+  });
+
+  it("is the middle of the row for an empty field", () => {
+    expect(placed({ edge: "middle" })).toEqual({ left: 329, top: 239 });
+  });
+
+  it("is the middle of the part of the row the window shows", () => {
+    const wide = new DOMRect(-200, 100, 2000, 300);
+    const tall = new DOMRect(40, -100, 600, 2000);
+
+    expect(placed({ target: wide })?.left).toBe(489);
+    expect(placed({ edge: "middle", target: tall })?.top).toBe(389);
+  });
+
+  it("stays in the window for an edge that lies on the edge of the window", () => {
+    expect(placed({ target: new DOMRect(40, 0, 600, 300) })?.top).toBe(0);
+    expect(placed({ edge: "bottom", target: new DOMRect(40, 500, 600, 300) })?.top).toBe(778);
+  });
+
+  it("is nowhere for an edge outside the window", () => {
+    expect(placed({ target: new DOMRect(40, -100, 600, 300) })).toBeNull();
+    expect(placed({ edge: "bottom", target: new DOMRect(40, 600, 600, 300) })).toBeNull();
+  });
+
+  it("moves along the edge, to the right of what lies over its middle, or to the left of it", () => {
+    const overTheMiddle = new DOMRect(300, 71, 120, 28);
+
+    expect(placed({ obstacles: [overTheMiddle] })).toEqual({ left: 424, top: 89 });
+    expect(placed({ obstacles: [overTheMiddle], target: new DOMRect(250, 100, 190, 300) })).toEqual(
+      { left: 274, top: 89 }
+    );
+  });
+
+  it("is nowhere when the edge has no free place for it", () => {
+    expect(placed({ obstacles: [new DOMRect(0, 71, 1000, 28)] })).toBeNull();
+    expect(placed({ target: new DOMRect(40, 100, 10, 300) })).toBeNull();
+  });
+});
+
 describe("the toolbar of a row", () => {
   let section: HTMLElement;
   let toolbar: RowToolbar;
@@ -250,6 +365,7 @@ describe("the toolbar of a row", () => {
     document.body.append(section);
     vi.stubGlobal("innerHeight", 800);
     actions = {
+      add: vi.fn(),
       duplicate: vi.fn(),
       leave: vi.fn(),
       move: vi.fn(),
@@ -413,6 +529,20 @@ describe("the toolbar of a row", () => {
     expect(shadowOfTheLayer().activeElement).toBe(button(ROW_ACTIONS.down));
   });
 
+  it("reaches the buttons on the edges of the frame with the arrow keys, after the last of its own", () => {
+    toolbar.show(section, EVERY_ACTION);
+    button(ROW_ACTIONS.remove).focus();
+
+    press("ArrowRight");
+    expect(shadowOfTheLayer().activeElement).toBe(button(ROW_ACTIONS.addBefore));
+
+    press("ArrowRight");
+    expect(shadowOfTheLayer().activeElement).toBe(button(ROW_ACTIONS.addAfter));
+
+    press("ArrowRight");
+    expect(shadowOfTheLayer().activeElement).toBe(button(ROW_ACTIONS.up));
+  });
+
   it("keeps the focus in the toolbar when the focused button can no longer act", () => {
     toolbar.show(section, EVERY_ACTION);
     button(ROW_ACTIONS.up).focus();
@@ -527,6 +657,103 @@ describe("the toolbar of a row", () => {
       });
 
       expect(transformOf()).toBe("translate(164px, 71px)");
+    });
+
+    it("with a button on the top and the bottom edge of the frame that adds a row there", () => {
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(button(ROW_ACTIONS.addBefore), new DOMRect(0, 0, 22, 22));
+      page.draw(button(ROW_ACTIONS.addAfter), new DOMRect(0, 0, 22, 22));
+      toolbar.listen(actions);
+
+      toolbar.show(section, EVERY_ACTION);
+
+      expect(button(ROW_ACTIONS.addBefore).style.transform).toBe("translate(329px, 89px)");
+      expect(button(ROW_ACTIONS.addAfter).style.transform).toBe("translate(329px, 389px)");
+      expect(button(ROW_ACTIONS.addBefore).getAttribute("aria-label")).toBe("Add a row above");
+      expect(button(ROW_ACTIONS.addAfter).getAttribute("aria-label")).toBe("Add a row below");
+
+      button(ROW_ACTIONS.addBefore).click();
+      button(ROW_ACTIONS.addAfter).click();
+
+      expect(actions.add.mock.calls).toEqual([["before"], ["after"]]);
+    });
+
+    it("without those buttons for a row whose field takes no new row", () => {
+      drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+
+      toolbar.show(section, { ...EVERY_ACTION, add: false });
+
+      expect(button(ROW_ACTIONS.addBefore).style.display).toBe("none");
+      expect(button(ROW_ACTIONS.addAfter).style.display).toBe("none");
+    });
+
+    it("with the button of an edge beside the badge of a field, never under it", () => {
+      const { labelElement } = badgeOver(new DOMRect(110, 78, 60, 24));
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 200, 300)]]);
+      page.draw(labelElement, new DOMRect(110, 78, 60, 24));
+      page.draw(toolbarElement(), new DOMRect(0, 0, 40, 28));
+      page.draw(button(ROW_ACTIONS.addBefore), new DOMRect(0, 0, 22, 22));
+
+      toolbar.show(section, EVERY_ACTION);
+
+      expect(button(ROW_ACTIONS.addBefore).style.transform).toBe("translate(174px, 89px)");
+    });
+
+    it("without the button of an edge that has no free place beside the toolbar and the badge", () => {
+      const { labelElement } = badgeOver(new DOMRect(60, 78, 60, 24));
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 100, 300)]]);
+      page.draw(labelElement, new DOMRect(60, 78, 60, 24));
+      page.draw(toolbarElement(), new DOMRect(0, 0, 40, 28));
+      page.draw(button(ROW_ACTIONS.addBefore), new DOMRect(0, 0, 22, 22));
+
+      toolbar.show(section, EVERY_ACTION);
+
+      expect(button(ROW_ACTIONS.addBefore).style.display).toBe("none");
+    });
+
+    it("without the button of an edge the window does not show", () => {
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 2000)]]);
+      page.draw(button(ROW_ACTIONS.addBefore), new DOMRect(0, 0, 22, 22));
+      page.draw(button(ROW_ACTIONS.addAfter), new DOMRect(0, 0, 22, 22));
+
+      toolbar.show(section, EVERY_ACTION);
+
+      expect(button(ROW_ACTIONS.addBefore).style.display).toBe("inline-flex");
+      expect(button(ROW_ACTIONS.addAfter).style.display).toBe("none");
+    });
+
+    it("telling what it takes of the page, the buttons on the edges included", () => {
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(button(ROW_ACTIONS.addBefore), new DOMRect(0, 0, 22, 22));
+      page.draw(button(ROW_ACTIONS.addAfter), new DOMRect(0, 0, 22, 22));
+
+      toolbar.show(section, EVERY_ACTION);
+
+      expect(toolbar.taken().map(({ left, top }) => [left, top])).toEqual([
+        [39, 71],
+        [329, 89],
+        [329, 389],
+      ]);
+    });
+
+    it("as one button in the middle of an empty field, without the toolbar", () => {
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(button(ROW_ACTIONS.addBefore), new DOMRect(0, 0, 22, 22));
+      toolbar.listen(actions);
+
+      toolbar.showEmpty(section);
+
+      expect(toolbarElement().style.display).toBe("none");
+      expect(frameElement().style.display).toBe("block");
+      expect(button(ROW_ACTIONS.addBefore).style.transform).toBe("translate(329px, 239px)");
+      expect(button(ROW_ACTIONS.addBefore).getAttribute("aria-label")).toBe("Add a row");
+      expect(button(ROW_ACTIONS.addAfter).style.display).toBe("none");
+
+      toolbar.focus();
+      expect(shadowOfTheLayer().activeElement).toBe(button(ROW_ACTIONS.addBefore));
+
+      button(ROW_ACTIONS.addBefore).click();
+      expect(actions.add).toHaveBeenCalledWith("before");
     });
 
     it("so that a point just beside it counts as near, and one far from it does not", () => {

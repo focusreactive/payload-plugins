@@ -65,3 +65,50 @@ export const placeRowToolbar = ({
     ? { ...aside, isMovedAside: true, side }
     : { ...atTheCorner, isMovedAside: false, side };
 };
+
+export type EdgeOfTheFrame = "top" | "bottom" | "middle";
+
+export type EdgePlacing = {
+  size: Size;
+  target: Box;
+  edge: EdgeOfTheFrame;
+  viewport: Size;
+  obstacles: readonly Box[];
+};
+
+const within = (value: number, min: number, max: number): number =>
+  Math.min(Math.max(value, min), Math.max(min, max));
+
+const lineOf = (edge: EdgeOfTheFrame, target: Box, viewport: Size): number => {
+  if (edge === "top") return target.top;
+  if (edge === "bottom") return target.bottom;
+  return (Math.max(target.top, 0) + Math.min(target.bottom, viewport.height)) / 2;
+};
+
+export const placeOnEdge = ({
+  edge,
+  obstacles,
+  size,
+  target,
+  viewport,
+}: EdgePlacing): { left: number; top: number } | null => {
+  const line = lineOf(edge, target, viewport);
+  const firstLeft = Math.max(target.left, 0);
+  const lastLeft = Math.min(target.right, viewport.width) - size.width;
+  if (line < 0 || line > viewport.height || lastLeft < firstLeft) return null;
+  const top = within(line - size.height / 2, 0, viewport.height - size.height);
+  const isFree = (left: number): boolean =>
+    left >= firstLeft &&
+    left <= lastLeft &&
+    !obstacles.some((obstacle) => overlaps(boxAt({ left, top }, size), obstacle));
+  const centred = (firstLeft + lastLeft) / 2;
+  if (isFree(centred)) return { left: centred, top };
+  const aside = obstacles
+    .filter((obstacle) => overlaps(boxAt({ left: centred, top }, size), obstacle))
+    .flatMap((obstacle) => [
+      obstacle.right + OBSTACLE_GAP_PX,
+      obstacle.left - OBSTACLE_GAP_PX - size.width,
+    ])
+    .find(isFree);
+  return aside === undefined ? null : { left: aside, top };
+};

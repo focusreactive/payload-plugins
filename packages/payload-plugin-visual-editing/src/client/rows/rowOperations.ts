@@ -20,10 +20,12 @@ export type RowOperationsDeps = {
   notify(notice: StatusNotice): void;
 };
 
+export type FieldOfRows = VeDocument & { path: string; key?: string };
+
 export interface RowOperations {
   isOfferedFor(document: VeDocument): boolean;
-  optionsOf(field: VeDocument & { path: string }, rowId: string): Promise<VeRowOptions | null>;
-  run(field: VeDocument & { path: string }, operation: VeRowOperation): Promise<boolean>;
+  optionsOf(field: FieldOfRows, rowId?: string): Promise<VeRowOptions | null>;
+  run(field: FieldOfRows, operation: VeRowOperation): Promise<boolean>;
   onDone(listener: (done: RowsDone) => void): () => void;
 }
 
@@ -95,15 +97,17 @@ export function createRowOperations({
   const fieldInTheLocaleOfThePage = ({
     collectionSlug,
     docId,
+    key,
     kind,
     path,
-  }: VeDocument & { path: string }): VeRowsField => {
+  }: FieldOfRows): VeRowsField => {
     const locale = getLocale();
     return {
       collectionSlug,
       kind,
       path,
       ...(docId !== undefined && { docId }),
+      ...(key !== undefined && { key }),
       ...(locale !== undefined && { locale }),
     };
   };
