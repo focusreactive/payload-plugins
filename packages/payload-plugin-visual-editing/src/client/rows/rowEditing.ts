@@ -5,7 +5,7 @@ import type { RowAvailability } from "./rowAvailability.js";
 import type { FieldOfRows, RowOperations, RowsDone } from "./rowOperations.js";
 import type { PageRow, PageRows } from "./rowTargets.js";
 
-import { rowAddressOf, rowsFieldAddressOf } from "../../shared/rowOperation.js";
+import { rowAddressOf, ROWS_CHANGED, rowsFieldAddressOf } from "../../shared/rowOperation.js";
 import { FIELD_PATH_SEPARATOR } from "../../shared/fieldKey.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
 import { DATA_VE_EDITING_ATTR } from "../inlineEditing/textEditing.js";
@@ -54,6 +54,13 @@ const EDITED_TEXT = `[${DATA_VE_EDITING_ATTR}]`;
 
 const addressOf = (row: PageRow): string => rowAddressOf(row, row.rowId);
 
+const isInTheOrderOfThePage = (roots: readonly HTMLElement[]): boolean =>
+  roots.every((root, position) => {
+    const next = roots[position + 1];
+    if (!next || next === root) return true;
+    return (root.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  });
+
 const liesBeside = (row: DOMRect, other: DOMRect): boolean =>
   hasArea(row) &&
   hasArea(other) &&
@@ -76,6 +83,11 @@ export function createRowEditing(
   let clearing: ReturnType<typeof setTimeout> | null = null;
   let followed: Followed | null = null;
   let focusedOnThePage: HTMLElement | null = null;
+  let lastPointed: Point | null = null;
+  let isPointerOnTheToolbar = false;
+  let isBusyWithOneOperation = false;
+  const fieldsChangedHere = new Set<string>();
+  const fieldsToldAsChanged = new Set<string>();
   let emptyRows: PageRows | null = null;
   let focusesTheNewRow = false;
   let rowToFocus: string | null = null;
@@ -164,23 +176,49 @@ export function createRowEditing(
     toolbar.focus();
   };
 
+  const showsTheRowsOf = (fieldAddress: string, { rowIds }: VeRowOptions): boolean => {
+    const shown = targets.rowsOf(fieldAddress);
+    if (shown.some(({ rowId }) => !rowIds.includes(rowId))) return false;
+    const roots = rowIds.flatMap((rowId) => shown.find((row) => row.rowId === rowId)?.root ?? []);
+    return isInTheOrderOfThePage(roots) || isInTheOrderOfThePage([...roots].reverse());
+  };
+
+  const isShownAsThePageHoldsIt = (fieldAddress: string, options: VeRowOptions): boolean => {
+    if (!options.canUpdate || options.readOnly) return true;
+    const isShown = showsTheRowsOf(fieldAddress, options);
+    if (isShown) {
+      fieldsChangedHere.delete(fieldAddress);
+      fieldsToldAsChanged.delete(fieldAddress);
+      return true;
+    }
+    if (fieldsChangedHere.has(fieldAddress)) return true;
+    if (!fieldsToldAsChanged.has(fieldAddress)) operations.refuse(ROWS_CHANGED);
+    fieldsToldAsChanged.add(fieldAddress);
+    return false;
+  };
+
   const askForOptionsOf = async (field: FieldOfRows, rowId?: string) => {
     const fieldAddress = rowsFieldAddressOf(field);
     const options = await operations.optionsOf(field, rowId);
     if (waitingOperations > 0) return;
-    if (options) optionsOfFields.set(fieldAddress, options);
-    else optionsOfFields.delete(fieldAddress);
+    if (options && isShownAsThePageHoldsIt(fieldAddress, options)) {
+      optionsOfFields.set(fieldAddress, options);
+    } else optionsOfFields.delete(fieldAddress);
     showActiveRow();
   };
 
-  const askForOptions = () => {
-    const asked = new Set<string>();
+  const askForOptions = async () => {
+    const asked = new Map<string, Promise<void>>();
     for (const row of chain) {
       const fieldAddress = rowsFieldAddressOf(row);
-      if (!asked.has(fieldAddress)) void askForOptionsOf(row, row.rowId);
-      asked.add(fieldAddress);
+      if (!asked.has(fieldAddress)) asked.set(fieldAddress, askForOptionsOf(row, row.rowId));
     }
-    if (emptyRows) void askForOptionsOf(emptyRows);
+    await Promise.all([...asked.values(), ...(emptyRows ? [askForOptionsOf(emptyRows)] : [])]);
+  };
+
+  const letTheNextOperationIn = () => {
+    isBusyWithOneOperation = false;
+    toolbar.setBusy(false);
   };
 
   const runInTurn = async (
@@ -192,12 +230,20 @@ export function createRowEditing(
     await earlier;
     await operations.run(field, operation, canBeUndone);
     waitingOperations -= 1;
-    if (waitingOperations === 0) askForOptions();
+    if (waitingOperations > 0) return;
+    await askForOptions();
+    if (waitingOperations === 0) letTheNextOperationIn();
   };
 
   const runOn = (target: PageRow | PageRows, operation: VeRowOperation) => {
     const expected = optionsAfter(optionsOf(target), operation);
     if (!expected) return;
+    const runsAlone = operation.type !== "move";
+    if (runsAlone && isBusyWithOneOperation) return;
+    if (runsAlone) {
+      isBusyWithOneOperation = true;
+      toolbar.setBusy(true);
+    }
     optionsOfFields.set(rowsFieldAddressOf(target), expected);
     waitingOperations += 1;
     focusesTheNewRow = operation.type === "add" && toolbar.holdsFocus();
@@ -273,7 +319,7 @@ export function createRowEditing(
     chain = rows;
     level = rowsUp;
     showActiveRow();
-    if (!isSameChain && waitingOperations === 0) askForOptions();
+    if (!isSameChain && waitingOperations === 0) void askForOptions();
   };
 
   const switchAfterGrace = (rows: readonly PageRow[]) => {
@@ -344,7 +390,9 @@ export function createRowEditing(
 
   const followThePointer = (event: Event) => {
     const { target } = event;
-    if (toolbar.holds(target)) {
+    isPointerOnTheToolbar = toolbar.holds(target);
+    if (event instanceof MouseEvent) lastPointed = pointOf(event);
+    if (isPointerOnTheToolbar) {
       stopClearing();
       return;
     }
@@ -384,6 +432,19 @@ export function createRowEditing(
     return true;
   };
 
+  const pointWhereThePointerIs = (): boolean => {
+    if (isPointerOnTheToolbar || !lastPointed) return false;
+    const under = document.elementsFromPoint?.(lastPointed.x, lastPointed.y) ?? [];
+    const onThePage = under.find((element) => main.contains(element));
+    const [innermost] = onThePage ? offeredRowsAt(onThePage) : [];
+    const [pointed] = chain;
+    if (!onThePage || !innermost || !pointed) return false;
+    if (addressOf(innermost) === addressOf(pointed)) return false;
+    followed = null;
+    activate(offeredRowsAt(onThePage));
+    return true;
+  };
+
   const keepEmptyRows = (rows: PageRows) => {
     if (!rows.root.isConnected || targets.holdsRowIn(rows.root)) {
       clear();
@@ -394,6 +455,7 @@ export function createRowEditing(
   };
 
   const keepActiveRow = () => {
+    if (pointWhereThePointerIs()) return;
     if (showFollowedRow()) return;
     if (emptyRows) {
       keepEmptyRows(emptyRows);
@@ -412,6 +474,7 @@ export function createRowEditing(
   };
 
   const followDoneRow = ({ field, rowId }: RowsDone) => {
+    fieldsChangedHere.add(rowsFieldAddressOf(field));
     const address = rowId === null ? null : rowAddressOf(field, rowId);
     rowToFocus = focusesTheNewRow ? address : null;
     focusesTheNewRow = false;
@@ -425,7 +488,7 @@ export function createRowEditing(
             root,
             until: Date.now() + ROW_FOLLOWED_MS,
           };
-    if (waitingOperations === 0) askForOptions();
+    if (waitingOperations === 0) void askForOptions();
   };
 
   const focusTheToolbar = (event: KeyboardEvent) => {
