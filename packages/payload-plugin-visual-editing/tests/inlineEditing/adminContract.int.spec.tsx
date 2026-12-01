@@ -90,6 +90,7 @@ vi.mock("@payloadcms/ui", async () => {
     }),
     useDocumentInfo: () => ({ collectionSlug: "page", docPermissions: admin.permissions, id: 7 }),
     useFormBackgroundProcessing: () => false,
+    useFormProcessing: () => false,
     useFormModified: () => false,
     useForm: () => ({
       disabled: admin.isFormDisabled,
@@ -118,6 +119,7 @@ vi.mock("@payloadcms/ui", async () => {
       previewWindowType: admin.previewWindowType,
       url: `${PAGE_ORIGIN}/en/home`,
     }),
+    useServerFunctions: () => ({ getFormState: () => Promise.resolve({ state: null }) }),
     useLocale: () => ({ code: "en" }),
   };
 });

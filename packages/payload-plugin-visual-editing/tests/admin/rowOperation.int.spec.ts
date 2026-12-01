@@ -3,7 +3,7 @@ import type { FormState, SanitizedDocumentPermissions } from "payload";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RemovedRows } from "../../src/admin/inlineEditing/removedRows";
-import type { RowsForm } from "../../src/admin/inlineEditing/rowOperation";
+import type { RowsForm, RowStateBuilder } from "../../src/admin/inlineEditing/rowOperation";
 import type { SchemaField } from "../../src/shared/editableSchema/schemaOfFields";
 import type { VeRowOperation } from "../../src/shared/protocol";
 import type { PayloadForm } from "../support/payloadForm";
@@ -152,7 +152,7 @@ describe("the config of a field of rows in the open form", () => {
       maxRows: 4,
       minRows: 1,
       readOnly: false,
-      schemaPath: "pages.layout",
+      schemaPath: "pages._index-1-0.layout",
     });
   });
 
@@ -180,7 +180,7 @@ describe("the config of a field of rows in the open form", () => {
       maxRows: null,
       minRows: 0,
       readOnly: false,
-      schemaPath: "pages.layout.grid.items",
+      schemaPath: "pages._index-1-0.layout.grid._index-1.items",
     });
   });
 
@@ -209,6 +209,7 @@ describe("row operations in the open form", () => {
     document: PAGE,
     entity: { fields: FIELDS, slug: "pages" },
     isDisabled: false,
+    isSaving: () => false,
     languages: ["en"],
     permissions: EVERY_FIELD,
     readFormState: payloadForm.read,
@@ -821,6 +822,141 @@ describe("row operations in the open form", () => {
       expect(restored["layout.1.items"]?.rows?.[0]).toMatchObject({ id: "one" });
       expect(restored["layout.1.items"]?.rows?.[0]).not.toHaveProperty("customComponents");
       expect(restored["layout.1.items"]?.rows?.[0]).not.toHaveProperty("lastRenderedPath");
+    });
+  });
+
+  describe("an addition, with the state of the new row built before it is added", () => {
+    const builtHero = (): FormState => ({
+      id: text("id-from-the-server"),
+      title: { ...text("Default title"), lastRenderedPath: "title" },
+    });
+
+    const builderOf = (stateOf: RowStateBuilder["stateOf"] = async () => builtHero()) => ({
+      stateOf: vi.fn(stateOf),
+    });
+
+    const addAHero = (builder: RowStateBuilder | null) =>
+      operateOnRows(
+        form,
+        LAYOUT,
+        { beside: "hero", blockType: "hero", side: "after", type: "add" },
+        builder
+      );
+
+    it("asks Payload for the state of an empty row of the block, under the schema path of the block", async () => {
+      const builder = builderOf();
+
+      await addAHero(builder);
+
+      expect(builder.stateOf).toHaveBeenCalledWith("pages._index-1-0.layout.hero", {});
+    });
+
+    it("asks for the state of an empty row of an array under the schema path of the array", async () => {
+      const builder = builderOf(async () => ({ label: text("") }));
+
+      await operateOnRows(
+        form,
+        { ...PAGE, path: "meta.tags" },
+        { beside: "tag", side: "after", type: "add" },
+        builder
+      );
+
+      expect(builder.stateOf).toHaveBeenCalledWith("pages.meta.tags", {});
+      expect(payloadForm.read()["meta.tags.1.label"]).toMatchObject({ value: "" });
+    });
+
+    it("adds the row with its defaults at once, under an id of the form, so no later answer brings them by path", async () => {
+      const answer = await addAHero(builderOf());
+
+      const added = payloadForm.read().layout?.rows?.[1];
+      expect(answer).toEqual({ newRowId: added?.id, ok: true });
+      expect(added?.id).not.toBe("id-from-the-server");
+      expect(payloadForm.valueAt("layout.1.title")).toBe("Default title");
+      expect(payloadForm.valueAt("layout.1.blockType")).toBe("hero");
+      expect(payloadForm.read()["layout.1.title"]).not.toHaveProperty("lastRenderedPath");
+      expect(payloadForm.valueAt("layout.2.title")).toBe("Grid");
+    });
+
+    it("places the row by where its neighbour is once the state is built, not where it was when it asked", async () => {
+      const builder = builderOf(async () => {
+        payloadForm.actions.move({ moveFromIndex: 0, moveToIndex: 2, path: "layout" });
+        return builtHero();
+      });
+
+      const { newRowId } = await addAHero(builder);
+
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["grid", "quote", "hero", newRowId]);
+    });
+
+    it("adds nothing when the neighbour is gone by the time the state is built", async () => {
+      const builder = builderOf(async () => {
+        payloadForm.actions.remove({ path: "layout", rowIndex: 0 });
+        return builtHero();
+      });
+
+      expect(await addAHero(builder)).toEqual({ ok: false, refusal: "changed" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["grid", "quote"]);
+    });
+
+    it.each([
+      ["builds no state", async () => null],
+      ["fails to build it", () => Promise.reject(new Error("no state"))],
+    ])(
+      "still adds the row, as Payload's own form does, when Payload %s",
+      async (_name, stateOf) => {
+        const answer = await addAHero(builderOf(stateOf));
+
+        expect(answer).toMatchObject({ ok: true });
+        expect(payloadForm.rowIdsOf("layout")).toHaveLength(4);
+      }
+    );
+
+    it("asks for no state of a block the field does not take", async () => {
+      const builder = builderOf();
+
+      const answer = await operateOnRows(
+        form,
+        LAYOUT,
+        { beside: "hero", blockType: "banner", side: "after", type: "add" },
+        builder
+      );
+
+      expect(answer).toEqual({ ok: false, refusal: "not-editable" });
+      expect(builder.stateOf).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("while the form saves", () => {
+    let isSaving: boolean;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      isSaving = true;
+      form = formOf({ isSaving: () => isSaving });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("holds an operation back until the save is answered, whose answer is merged by path as well", async () => {
+      const removed = operate({ rowId: "hero", type: "remove" });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+
+      isSaving = false;
+      await vi.advanceTimersByTimeAsync(ROWS_SETTLE_CHECK_MS);
+
+      expect(await removed).toMatchObject({ ok: true });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["grid", "quote"]);
+    });
+
+    it("refuses as still loading when the save does not end in time", async () => {
+      const removed = operate({ rowId: "hero", type: "remove" });
+      await vi.advanceTimersByTimeAsync(ROWS_SETTLE_TIME_LIMIT_MS + ROWS_SETTLE_CHECK_MS);
+
+      expect(await removed).toEqual({ ok: false, refusal: "busy" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
     });
   });
 

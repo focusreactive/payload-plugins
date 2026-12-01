@@ -24,6 +24,7 @@ import {
 import { answerRowsRequest } from "./rowsRequest.js";
 import { createWritesOfASettledForm } from "./settlingRows.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
+import { useRowStateBuilder } from "./useRowStateBuilder.js";
 
 const ROWS: readonly VeAdminCapability[] = ["rows"];
 
@@ -56,6 +57,7 @@ export function InlineEditReceiver({
   const { config } = useConfig();
   const supports = rowOperations ? ROWS : NO_CAPABILITIES;
   const [writeOnceSettled] = useState(createWritesOfASettledForm);
+  const rowStateBuilder = useRowStateBuilder();
 
   const { document, form } = useOpenDocumentForm(excludeFieldNames, (message, opened, open) => {
     if (isAnnouncedByThePage(message)) {
@@ -64,7 +66,7 @@ export function InlineEditReceiver({
     }
     const rowsRequest = rowOperations ? rowsRequestOf(message, opened) : null;
     if (rowsRequest) {
-      void answerRowsRequest(rowsRequest, open);
+      void answerRowsRequest(rowsRequest, open, rowStateBuilder);
       return;
     }
     const endpointRequest = endpointRequestOf(message);
@@ -82,7 +84,10 @@ export function InlineEditReceiver({
     if (!edit) return;
     const { value: _value, ...edited } = edit;
     writeOnceSettled(
-      () => open.held(({ formState }) => formState) ?? NO_FORM_STATE,
+      {
+        isSaving: () => false,
+        readFormState: () => open.held(({ formState }) => formState) ?? NO_FORM_STATE,
+      },
       () => {
         const formEdit = open.held((held) => formEditOf(edit, held));
         if (formEdit) open.write(formEdit);

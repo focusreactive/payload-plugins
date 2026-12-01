@@ -78,6 +78,7 @@ vi.mock("@payloadcms/ui", () => ({
     setModified: admin.setModified,
   }),
   useFormBackgroundProcessing: () => false,
+  useFormProcessing: () => false,
   useFormModified: () => false,
   useLivePreviewContext: () => ({
     iframeRef: admin.iframeRef,
@@ -86,6 +87,7 @@ vi.mock("@payloadcms/ui", () => ({
     previewWindowType: "iframe",
     url: `${PREVIEW_ORIGIN}/en/home`,
   }),
+  useServerFunctions: () => ({ getFormState: () => Promise.resolve({ state: null }) }),
   useLocale: () => ({ code: "en" }),
 }));
 

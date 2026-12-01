@@ -48,6 +48,11 @@ const wait = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
+const addedByTheServerIn = (answer: FormState) =>
+  Object.entries(answer)
+    .filter(([, { addedByServer }]) => addedByServer)
+    .map(([path]) => path);
+
 describe("a row removed while Payload still loads the row added before it", () => {
   let payload: Payload;
   let req: PayloadRequest;
@@ -151,6 +156,7 @@ describe("a row removed while Payload still loads the row added before it", () =
         slug: NOTES,
       },
       isDisabled: false,
+      isSaving: () => false,
       languages: ["en"],
       permissions: EVERY_FIELD,
       readFormState: payloadForm.read,
@@ -208,5 +214,92 @@ describe("a row removed while Payload still loads the row added before it", () =
     const later = await answerOfTheServerFor(payloadForm.read());
 
     expect(Object.values(later).filter(({ addedByServer }) => addedByServer)).toEqual([]);
+  });
+
+  describe("with the state of the new row built by Payload before it is added", () => {
+    const builder = {
+      stateOf(schemaPath: string, data: Record<string, unknown>) {
+        const { fieldSchemaMap } = buildFieldSchemaMap({
+          collectionSlug: NOTES,
+          config: payload.config,
+          i18n: req.i18n,
+        });
+        const found = fieldSchemaMap.get(schemaPath);
+        return fieldSchemasToFormState({
+          collectionSlug: NOTES,
+          data,
+          fields: found && "fields" in found ? found.fields : [],
+          fieldSchemaMap,
+          id: noteId,
+          initialBlockData: data,
+          mockRSCs: true,
+          operation: "update",
+          permissions: {},
+          preferences: { fields: {} },
+          renderAllFields: false,
+          req,
+          schemaPath,
+          skipValidation: true,
+        });
+      },
+    };
+
+    const addAWholeNote = async () => {
+      payloadForm.settleByItself(false);
+      const { newRowId } = await operateOnRows(
+        form,
+        field(),
+        { beside: "first", blockType: "note", side: "after", type: "add" },
+        builder
+      );
+      return String(newRowId);
+    };
+
+    it("holds the defaults of the block in the form from the start", async () => {
+      await addAWholeNote();
+
+      expect(textsOfTheRows()).toEqual(["First", DEFAULT_TEXT, "Second"]);
+      expect(payloadForm.valueAt("layout.1.theme")).toBe("plain");
+    });
+
+    it("is told nothing the server added, neither by the answer to the change nor by the answer to a save", async () => {
+      await addAWholeNote();
+      const sent = payloadForm.read();
+
+      const toTheChange = await answerOfTheServerFor(sent);
+      const toTheSave = await answerOfTheServerFor(toTheChange, sent);
+
+      expect(addedByTheServerIn(toTheChange)).toEqual([]);
+      expect(addedByTheServerIn(toTheSave)).toEqual([]);
+    });
+
+    it("keeps the next row whole even when the row is removed before those answers are merged", async () => {
+      await addAWholeNote();
+      const sent = payloadForm.read();
+      const toTheChange = await answerOfTheServerFor(sent);
+      const toTheSave = await answerOfTheServerFor(toTheChange, sent);
+
+      payloadForm.actions.remove({ path: "layout", rowIndex: 1 });
+      payloadForm.mergeFromTheServer(toTheChange);
+      payloadForm.mergeFromTheServer(toTheSave);
+
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["first", "second"]);
+      expect(textsOfTheRows()).toEqual(["First", "Second"]);
+      expect(payloadForm.valueAt("layout.1.theme")).toBe("dark");
+    });
+  });
+
+  it("loses the next row to the answer of a save as well, sent while the bare row was all the form held", async () => {
+    await addANote();
+    const sentWithTheSave = payloadForm.read();
+    const toTheChange = await answerOfTheServerFor(sentWithTheSave);
+    payloadForm.mergeFromTheServer(toTheChange);
+    expect(payloadForm.read().layout?.rows?.[1]).toMatchObject({ isLoading: false });
+
+    const toTheSave = await answerOfTheServerFor(payloadForm.read(), sentWithTheSave);
+    payloadForm.actions.remove({ path: "layout", rowIndex: 1 });
+    payloadForm.mergeFromTheServer(toTheSave);
+
+    expect(textsOfTheRows()).toEqual(["First", DEFAULT_TEXT]);
   });
 });

@@ -9,6 +9,7 @@ import type {
   VeRowOperationAnswer,
   VeRowOptions,
   VeRowPlace,
+  VeRowRefusal,
   VeRowsField,
 } from "../../shared/protocol.js";
 import type { PlainObject } from "../../shared/plainObject.js";
@@ -29,6 +30,7 @@ import { isPlainObject } from "../../shared/plainObject.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
 import { formPathOfKey } from "../openField/formPathOfKey.js";
 import { mayUpdateFieldAt } from "./fieldPermissions.js";
+import { RENDERED_STATE, stateOfANewRow, withoutWhatTheAdminRendered } from "./newRowState.js";
 import { rowsFieldConfigAt } from "./rowsFieldConfig.js";
 import { haveRowsSettled } from "./settlingRows.js";
 
@@ -50,11 +52,16 @@ export type RowsForm = {
   entity: { slug: string; fields: readonly SchemaField[] } | null;
   referencedBlocks: ReferencedBlocks;
   isDisabled: boolean;
+  isSaving(): boolean;
   permissions: SanitizedDocumentPermissions | undefined;
   readFormState(): FormState;
   actions: RowActions;
   removedRows: RemovedRows;
   languages: readonly string[];
+};
+
+export type RowStateBuilder = {
+  stateOf(schemaPath: string, data: Record<string, unknown>): Promise<FormState | null>;
 };
 
 type HeldRows = {
@@ -72,12 +79,6 @@ export const NEW_ROW_CHECK_MS = 20;
 const ROW_IS_GONE = -1;
 
 const DONE: VeRowOperationAnswer = { ok: true };
-
-const RENDERED_STATE: ReadonlySet<string> = new Set([
-  "customComponents",
-  "lastRenderedPath",
-  "validate",
-]);
 
 const idsOf = (rows: readonly Row[]): string[] => rows.map(({ id }) => String(id));
 
@@ -228,11 +229,6 @@ export const rowOptionsOf = (
   };
 };
 
-const withoutWhatTheAdminRendered = (rows: readonly Row[]): Row[] =>
-  rows.map((row) =>
-    Object.fromEntries(Object.entries(row).filter(([name]) => !RENDERED_STATE.has(name)))
-  ) as Row[];
-
 const stateOfRow = (formState: FormState, formPath: string, rowIndex: number): FormState => {
   const prefix = `${formPath}${FIELD_PATH_SEPARATOR}${rowIndex}${FIELD_PATH_SEPARATOR}`;
   const state: FormState = {};
@@ -339,23 +335,68 @@ const takesBlock = (
 ): boolean =>
   kind === "array" ? blockType === undefined : blocks.map(slugOf).includes(blockType ?? "");
 
-const add = async (
+type AddedRow = Extract<VeRowOperation, { type: "add" }>;
+
+type PlaceOfANewRow = { held: HeldRows; rowIndex: number };
+
+type Refused = { refused: VeRowOperationAnswer };
+
+const refusing = (refusal: VeRowRefusal): Refused => ({ refused: refusedRows(refusal) });
+
+const placeOfANewRow = (
   form: RowsForm,
-  held: HeldRows,
-  operation: Extract<VeRowOperation, { type: "add" }>
-): Promise<VeRowOperationAnswer> => {
+  field: VeRowsField,
+  operation: AddedRow
+): PlaceOfANewRow | Refused => {
+  const held = heldRowsOf(form, field, operation.beside ?? undefined);
+  if (!held) return refusing(ROWS_CHANGED);
+  if (!mayChange(form, held)) return refusing(ROWS_NOT_EDITABLE);
   const { blockType, templateId } = operation;
   if (templateId !== undefined || !takesBlock(held.config, held.offeredBlocks, blockType)) {
-    return refusedRows(ROWS_NOT_EDITABLE);
+    return refusing(ROWS_NOT_EDITABLE);
   }
   const rowIndex = indexBeside(held, operation);
-  if (rowIndex === null) return refusedRows(ROWS_CHANGED);
-  if (isFull(held)) return refusedRows(ROW_LIMIT_REACHED);
+  if (rowIndex === null) return refusing(ROWS_CHANGED);
+  return isFull(held) ? refusing(ROW_LIMIT_REACHED) : { held, rowIndex };
+};
+
+const NOTHING_HELD_YET = {};
+
+const stateOfAnEmptyRow = async (
+  builder: RowStateBuilder | null,
+  { config }: HeldRows,
+  blockType: string | undefined
+): Promise<FormState | undefined> => {
+  if (!builder) return undefined;
+  const schemaPath =
+    blockType === undefined ? config.schemaPath : pathOf([config.schemaPath, blockType]);
+  try {
+    const built = await builder.stateOf(schemaPath, NOTHING_HELD_YET);
+    return built ? stateOfANewRow(built) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const add = async (
+  form: RowsForm,
+  field: VeRowsField,
+  operation: AddedRow,
+  builder: RowStateBuilder | null
+): Promise<VeRowOperationAnswer> => {
+  const asked = placeOfANewRow(form, field, operation);
+  if ("refused" in asked) return asked.refused;
+  const subFieldState = await stateOfAnEmptyRow(builder, asked.held, operation.blockType);
+  if (subFieldState && !(await haveRowsSettled(form))) return refusedRows(ROWS_STILL_LOADING);
+  const place = subFieldState ? placeOfANewRow(form, field, operation) : asked;
+  if ("refused" in place) return place.refused;
+  const { held, rowIndex } = place;
   form.actions.add({
     path: held.formPath,
     rowIndex,
     schemaPath: held.config.schemaPath,
-    ...(blockType !== undefined && { blockType }),
+    ...(operation.blockType !== undefined && { blockType: operation.blockType }),
+    ...(subFieldState && { subFieldState }),
   });
   const newRowId = await newRowAt(form, held, rowIndex);
   return { ok: true, ...(newRowId !== undefined && { newRowId }) };
@@ -389,17 +430,17 @@ const restore = (form: RowsForm, token: string): VeRowOperationAnswer => {
 export async function operateOnRows(
   form: RowsForm,
   field: VeRowsField,
-  operation: VeRowOperation
+  operation: VeRowOperation,
+  builder: RowStateBuilder | null = null
 ): Promise<VeRowOperationAnswer> {
   if (isOfAnotherLocale(field, form)) return refusedRows(ROWS_NOT_EDITABLE);
-  if (!(await haveRowsSettled(form.readFormState))) return refusedRows(ROWS_STILL_LOADING);
+  if (!(await haveRowsSettled(form))) return refusedRows(ROWS_STILL_LOADING);
   if (operation.type === "restore") return restore(form, operation.token);
   if (operation.type === "setVisibility") return refusedRows(ROWS_NOT_EDITABLE);
-  const anchor = operation.type === "add" ? (operation.beside ?? undefined) : operation.rowId;
-  const held = heldRowsOf(form, field, anchor);
+  if (operation.type === "add") return add(form, field, operation, builder);
+  const held = heldRowsOf(form, field, operation.rowId);
   if (!held) return refusedRows(ROWS_CHANGED);
   if (!mayChange(form, held)) return refusedRows(ROWS_NOT_EDITABLE);
-  if (operation.type === "add") return add(form, held, operation);
   const rowIndex = idsOf(held.rows).indexOf(operation.rowId);
   if (rowIndex === ROW_IS_GONE) return refusedRows(ROWS_CHANGED);
   if (operation.type === "move") return move(form, held, rowIndex, operation.by);
