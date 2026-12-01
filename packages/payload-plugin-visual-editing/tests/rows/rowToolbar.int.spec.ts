@@ -104,6 +104,13 @@ describe("which actions a row offers", () => {
     expect(takesNewRow(null)).toBe(false);
   });
 
+  it("takes a limit of no rows as no limit, as Payload does", () => {
+    expect(availabilityOf({ ...OPTIONS, maxRows: 0 }, "b")).toMatchObject({
+      add: true,
+      duplicate: true,
+    });
+  });
+
   it("duplicates no row of a field that is full", () => {
     expect(availabilityOf({ ...OPTIONS, maxRows: 3 }, "b").duplicate).toBe(false);
     expect(availabilityOf({ ...OPTIONS, maxRows: 4 }, "b").duplicate).toBe(true);
@@ -669,8 +676,8 @@ describe("the toolbar of a row", () => {
 
       expect(button(ROW_ACTIONS.addBefore).style.transform).toBe("translate(329px, 89px)");
       expect(button(ROW_ACTIONS.addAfter).style.transform).toBe("translate(329px, 389px)");
-      expect(button(ROW_ACTIONS.addBefore).getAttribute("aria-label")).toBe("Add a row above");
-      expect(button(ROW_ACTIONS.addAfter).getAttribute("aria-label")).toBe("Add a row below");
+      expect(button(ROW_ACTIONS.addBefore).getAttribute("aria-label")).toBe("Add before");
+      expect(button(ROW_ACTIONS.addAfter).getAttribute("aria-label")).toBe("Add after");
 
       button(ROW_ACTIONS.addBefore).click();
       button(ROW_ACTIONS.addAfter).click();
@@ -741,7 +748,7 @@ describe("the toolbar of a row", () => {
       page.draw(button(ROW_ACTIONS.addBefore), new DOMRect(0, 0, 22, 22));
       toolbar.listen(actions);
 
-      toolbar.showEmpty(section);
+      toolbar.showEmpty(section, false);
 
       expect(toolbarElement().style.display).toBe("none");
       expect(frameElement().style.display).toBe("block");
@@ -754,6 +761,26 @@ describe("the toolbar of a row", () => {
 
       button(ROW_ACTIONS.addBefore).click();
       expect(actions.add).toHaveBeenCalledWith("before");
+    });
+
+    it("with the button of the parent row alone in its toolbar for an empty field inside a row", () => {
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(button(ROW_ACTIONS.addBefore), new DOMRect(0, 0, 22, 22));
+      toolbar.listen(actions);
+
+      toolbar.showEmpty(section, true);
+
+      expect(toolbarElement().style.display).toBe("inline-flex");
+      expect(button(ROW_ACTIONS.parent).hidden).toBe(false);
+      expect(
+        [ROW_ACTIONS.up, ROW_ACTIONS.down, ROW_ACTIONS.duplicate, ROW_ACTIONS.remove].map(
+          (action) => button(action).hidden
+        )
+      ).toEqual([true, true, true, true]);
+
+      toolbar.show(section, EVERY_ACTION);
+      expect(button(ROW_ACTIONS.up).hidden).toBe(false);
+      expect(button(ROW_ACTIONS.remove).hidden).toBe(false);
     });
 
     it("so that a point just beside it counts as near, and one far from it does not", () => {

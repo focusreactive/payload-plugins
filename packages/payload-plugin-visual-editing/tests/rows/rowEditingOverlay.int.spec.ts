@@ -897,7 +897,7 @@ describe("row operations on the page", () => {
       expect(posted(VE_ROW_OPERATION_TYPE)).toEqual([]);
     });
 
-    it("of the only block a field offers at once, as the drawer of Payload does", async () => {
+    it("of the only block a field offers at once, without the picker", async () => {
       start();
       await pointAtRowOfAnOpenForm(grid, { ...OPTIONS, blocks: [HERO_BLOCK] });
 
@@ -996,6 +996,114 @@ describe("row operations on the page", () => {
       expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(2);
     });
 
+    describe("to an empty field inside a row", () => {
+      let cards: HTMLElement;
+
+      beforeEach(() => {
+        cards = drawn(element("ul"), 300, 60);
+        applyVisualEditingRows(cards, { collection: "pages", id: "7" }, "layout.1.cards", {
+          key: "layout.grid.cards",
+        });
+        grid.append(cards);
+      });
+
+      const answerByPath = async (byPath: Record<string, VeRowOptions | null>) => {
+        for (const asked of posted<{ type: string; path: string }>(VE_ROW_OPTIONS_REQUEST_TYPE)) {
+          if (answeredRequests.has(asked.requestId)) continue;
+          answeredRequests.add(asked.requestId);
+          postFromAdmin({
+            options: byPath[asked.path] ?? null,
+            requestId: asked.requestId,
+            type: VE_ROW_OPTIONS_ANSWER_TYPE,
+          });
+        }
+        await settle();
+      };
+
+      const NO_CARDS = { ...OPTIONS_OF_ITEMS, rowIds: [] };
+
+      it("asks the form for the empty field and for the rows around it", async () => {
+        start();
+        tellForms();
+
+        pointAt(cards);
+        await settle();
+
+        expect(posted(VE_ROW_OPTIONS_REQUEST_TYPE)).toMatchObject([
+          { path: "layout", rowId: "grid" },
+          { key: "layout.grid.cards", path: "layout.1.cards" },
+        ]);
+      });
+
+      it("shows the button of the empty field, with the parent row one press away", async () => {
+        start();
+        tellForms();
+        pointAt(cards);
+        await settle();
+        await answerByPath({ layout: OPTIONS, "layout.1.cards": NO_CARDS });
+
+        expect(button(ROW_ACTIONS.addBefore).getAttribute("aria-label")).toBe("Add a row");
+        expect(button(ROW_ACTIONS.addBefore).style.display).toBe("inline-flex");
+        expect(button(ROW_ACTIONS.parent).hidden).toBe(false);
+        expect(button(ROW_ACTIONS.up).hidden).toBe(true);
+
+        await press(ROW_ACTIONS.addBefore);
+        expect(lastOperation()).toMatchObject({
+          key: "layout.grid.cards",
+          operation: { beside: null, side: "before", type: "add" },
+          path: "layout.1.cards",
+        });
+      });
+
+      it("goes to the row around it on Select the parent row, and stays there while the pointer stays", async () => {
+        start();
+        tellForms();
+        pointAt(cards);
+        await settle();
+        await answerByPath({ layout: OPTIONS, "layout.1.cards": NO_CARDS });
+
+        await press(ROW_ACTIONS.parent);
+        pointAt(cards);
+        await settle();
+        await press(ROW_ACTIONS.down);
+
+        expect(lastOperation()).toMatchObject({
+          operation: { by: 1, rowId: "grid", type: "move" },
+          path: "layout",
+        });
+      });
+
+      it("shows the toolbar of the row around it when the field takes no row", async () => {
+        start();
+        tellForms();
+        pointAt(cards);
+        await settle();
+        await answerByPath({
+          layout: OPTIONS,
+          "layout.1.cards": { ...NO_CARDS, canUpdate: false },
+        });
+
+        expect(button(ROW_ACTIONS.up).hidden).toBe(false);
+        await press(ROW_ACTIONS.up);
+
+        expect(lastOperation()?.operation).toEqual({ by: -1, rowId: "grid", type: "move" });
+      });
+
+      it("shows the toolbar of the row again once the pointer is on the rest of the row", async () => {
+        start();
+        tellForms();
+        pointAt(cards);
+        await settle();
+        await answerByPath({ layout: OPTIONS, "layout.1.cards": NO_CARDS });
+
+        pointAt(grid.querySelector("h2") as Element);
+        await settle();
+
+        expect(button(ROW_ACTIONS.up).hidden).toBe(false);
+        expect(button(ROW_ACTIONS.addBefore).getAttribute("aria-label")).toBe("Add before");
+      });
+    });
+
     describe("to an empty field the page marked", () => {
       let sections: HTMLElement;
       const EMPTY = { ...OPTIONS, blocks: [HERO_BLOCK], rowIds: [] };
@@ -1076,6 +1184,49 @@ describe("row operations on the page", () => {
         await settle();
         await answerFeatures(null);
         expect(button(ROW_ACTIONS.addBefore).style.display).toBe("none");
+      });
+
+      it("offers no Undo for the first row of a field that may not hold fewer rows than one", async () => {
+        start();
+        tellForms();
+        pointAt(sections);
+        await settle();
+        await answerFeatures({ ...EMPTY, minRows: 1 });
+
+        await press(ROW_ACTIONS.addBefore);
+        await answerOperation({ newRowId: "first", ok: true });
+
+        expect(statusLabel()).toBe("Added");
+        expect(statusButton().hidden).toBe(true);
+      });
+
+      it("leaves the element of a field that holds rows alone: the toolbar of the row stays for a while, and nothing is asked", async () => {
+        const row = drawn(
+          element(
+            "section",
+            element("h2", textOfRow("One", "features.0.title", "features.a.title"))
+          ),
+          700,
+          60
+        );
+        sections.append(row);
+        start();
+        tellForms();
+        pointAt(row);
+        await settle();
+        await answerFeatures({ ...EMPTY, rowIds: ["a", "b"] });
+        expect(isToolbarShown()).toBe(true);
+        const asked = posted(VE_ROW_OPTIONS_REQUEST_TYPE).length;
+
+        pointAt(sections);
+        await settle();
+
+        expect(isToolbarShown()).toBe(true);
+        expect(frame().style.display).toBe("block");
+        expect(posted(VE_ROW_OPTIONS_REQUEST_TYPE)).toHaveLength(asked);
+
+        await vi.advanceTimersByTimeAsync(ROW_CLEAR_GRACE_MS);
+        expect(isToolbarShown()).toBe(false);
       });
 
       it("shows the toolbar of a row inside it, not the button of the empty field", async () => {

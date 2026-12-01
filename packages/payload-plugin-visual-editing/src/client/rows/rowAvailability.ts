@@ -19,7 +19,7 @@ export const NO_ROW_ACTIONS: RowAvailability = {
 const ROW_IS_GONE = -1;
 
 const isFull = ({ maxRows, rowIds }: VeRowOptions): boolean =>
-  maxRows !== null && rowIds.length >= maxRows;
+  Boolean(maxRows) && rowIds.length >= (maxRows ?? 0);
 
 export const takesNewRow = (options: VeRowOptions | null | undefined): boolean => {
   if (!options?.addsRows || !options.canUpdate || options.readOnly || isFull(options)) return false;
@@ -31,13 +31,13 @@ export const availabilityOf = (
   rowId: string
 ): RowAvailability => {
   if (!options?.canUpdate || options.readOnly) return NO_ROW_ACTIONS;
-  const { isSortable, maxRows, minRows, rowIds } = options;
+  const { isSortable, minRows, rowIds } = options;
   const position = rowIds.indexOf(rowId);
   if (position === ROW_IS_GONE) return NO_ROW_ACTIONS;
   return {
     add: takesNewRow(options),
     down: isSortable && position < rowIds.length - 1,
-    duplicate: maxRows === null || rowIds.length < maxRows,
+    duplicate: !isFull(options),
     remove: rowIds.length > minRows,
     up: isSortable && position > 0,
   };

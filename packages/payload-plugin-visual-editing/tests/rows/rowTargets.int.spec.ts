@@ -114,6 +114,21 @@ describe("the roots of the rows of a page", () => {
       expect(targets.rowsAround(sections)).toEqual({ ...PAGE, path: "layout", root: sections });
     });
 
+    it("is never taken as the root of the only row it holds", () => {
+      const only = element(
+        "section",
+        element("h2", textOfRow("Hello", "layout.0.title", "layout.hero.title"))
+      );
+      const sections = element("div", only);
+      applyVisualEditingRows(sections, OWNER, "layout");
+      main.append(element("div", sections));
+      track();
+
+      expect(rootOf("layout", "hero")).toBe(only);
+      expect(targets.holdsRowIn(sections)).toBe(true);
+      expect(targets.holdsRowIn(only)).toBe(false);
+    });
+
     it("is none outside such an element, for the root the overlay runs on and for a field read in every locale", () => {
       const sections = element("div", "Empty");
       applyVisualEditingRows(sections, OWNER, "layout", { locale: "de" });

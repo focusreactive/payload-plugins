@@ -31,7 +31,7 @@ export type RowToolbarActions = {
 export interface RowToolbar {
   listen(actions: RowToolbarActions): void;
   show(root: HTMLElement, state: RowToolbarState): void;
-  showEmpty(root: HTMLElement): void;
+  showEmpty(root: HTMLElement, hasParent: boolean): void;
   hide(): void;
   holds(node: unknown): boolean;
   isNear(point: Point, margin: number): boolean;
@@ -99,8 +99,8 @@ const ICONS: Record<Exclude<RowAction, "confirm-removal" | "keep-row">, string> 
 const ADD_TO_EMPTY_LABEL = "Add a row";
 
 const LABELS: Record<RowAction, string> = {
-  "add-after": "Add a row below",
-  "add-before": "Add a row above",
+  "add-after": "Add after",
+  "add-before": "Add before",
   "confirm-removal": "Yes",
   down: "Move down",
   duplicate: "Duplicate",
@@ -245,6 +245,13 @@ const isOffered = (button: HTMLButtonElement): boolean =>
   !button.parentElement?.hidden &&
   button.style.display !== "none";
 
+const ACTIONS_OF_A_ROW = [
+  ROW_ACTIONS.up,
+  ROW_ACTIONS.down,
+  ROW_ACTIONS.duplicate,
+  ROW_ACTIONS.remove,
+] as const;
+
 const NEXT_KEY = "ArrowRight";
 
 const PREVIOUS_KEY = "ArrowLeft";
@@ -282,6 +289,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
   let placedListener: (() => void) | null = null;
   let shownPluses: readonly Plus[] = [];
   let plusesAt: DOMRect[] = [];
+  let badgeAt: DOMRect[] = [];
 
   const plusBefore = buttonOf(ROW_ACTIONS.addBefore);
   const plusAfter = buttonOf(ROW_ACTIONS.addAfter);
@@ -318,26 +326,23 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
   };
 
   const placePluses = (rect: DOMRect | null, obstacles: readonly DOMRect[]) => {
-    plusesAt = [];
+    const pluses = rect ? shownPluses : [];
     for (const button of [plusBefore, plusAfter]) {
-      const edge = rect && shownPluses.find((plus) => plus.button === button)?.edge;
-      button.style.display = edge ? "inline-flex" : "none";
+      const isWanted = pluses.some((plus) => plus.button === button);
+      button.style.display = isWanted ? "inline-flex" : "none";
+    }
+    const viewport = { height: window.innerHeight, width: widthOfTheViewport() };
+    const placed = pluses.map(({ button, edge }) => {
       const size = measure.boxOf(button);
-      const at =
-        rect && edge
-          ? placeOnEdge({
-              edge,
-              obstacles,
-              size,
-              target: rect,
-              viewport: { height: window.innerHeight, width: widthOfTheViewport() },
-            })
-          : null;
-      button.style.display = at ? "inline-flex" : "none";
-      if (!at) continue;
-      const zoom = zoomOf(button);
-      button.style.transform = `translate(${at.left / zoom}px, ${at.top / zoom}px)`;
-      plusesAt.push(new DOMRect(at.left, at.top, size.width, size.height));
+      const at = rect && placeOnEdge({ edge, obstacles, size, target: rect, viewport });
+      return { at, button, size, zoom: zoomOf(button) };
+    });
+    plusesAt = [];
+    for (const { at, button, size, zoom } of placed) {
+      if (at) {
+        button.style.transform = `translate(${at.left / zoom}px, ${at.top / zoom}px)`;
+        plusesAt.push(new DOMRect(at.left, at.top, size.width, size.height));
+      } else button.style.display = "none";
     }
   };
 
@@ -347,6 +352,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       frame.style.display = "none";
       toolbar.style.display = "none";
       placedAt = null;
+      badgeAt = [];
       placePluses(null, []);
       return;
     }
@@ -356,8 +362,9 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     const isShown = isInTheViewport(rect) && hasToolbar;
     toolbar.style.display = isShown ? "inline-flex" : "none";
     placedAt = null;
+    badgeAt = obstaclesOfTheBadge();
     if (!isShown) {
-      placePluses(isInTheViewport(rect) ? rect : null, obstaclesOfTheBadge());
+      placePluses(isInTheViewport(rect) ? rect : null, badgeAt);
       return;
     }
     const zoom = zoomOf(toolbar);
@@ -365,7 +372,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     const { isMovedAside, left, side, top } = placeRowToolbar({
       covers: geometry.coversOver(shownRoot),
       frameWidth: FRAME_WIDTH,
-      obstacles: obstaclesOfTheBadge(),
+      obstacles: badgeAt,
       target: rect,
       toolbar: size,
       viewport: { height: window.innerHeight, width: widthOfTheViewport() },
@@ -373,7 +380,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     toolbar.style.transform = `translate(${left / zoom}px, ${top / zoom}px)`;
     toolbar.style.borderRadius = isMovedAside ? RADIUS_ASIDE : RADIUS_BY_SIDE[side];
     placedAt = new DOMRect(left, top, size.width, size.height);
-    placePluses(rect, [placedAt, ...obstaclesOfTheBadge()]);
+    placePluses(rect, [placedAt, ...badgeAt]);
   };
 
   const placeAndTell = () => {
@@ -478,15 +485,17 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       placedListener = listener;
     },
     placeAgain: schedulePlacing,
-    taken: () => [...(placedAt ? [placedAt] : []), ...plusesAt, ...obstaclesOfTheBadge()],
+    taken: () => [...(placedAt ? [placedAt] : []), ...plusesAt, ...badgeAt],
     listen(listening) {
       actions = listening;
     },
     holdsFocus: () => shadow.activeElement !== null,
-    showEmpty(root) {
+    showEmpty(root, hasParent) {
       if (root !== shownRoot) watch(root);
       askToConfirm(false);
-      hasToolbar = false;
+      hasToolbar = hasParent;
+      for (const action of ACTIONS_OF_A_ROW) buttonOf(action).hidden = true;
+      buttonOf(ROW_ACTIONS.parent).hidden = !hasParent;
       shownPluses = [{ button: plusBefore, edge: "middle" }];
       nameThePlus(plusBefore, ADD_TO_EMPTY_LABEL);
       placeAndTell();
@@ -501,6 +510,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
           ]
         : [];
       nameThePlus(plusBefore, LABELS[ROW_ACTIONS.addBefore]);
+      for (const action of ACTIONS_OF_A_ROW) buttonOf(action).hidden = false;
       if (root !== shownRoot) {
         askToConfirm(false);
         watch(root);

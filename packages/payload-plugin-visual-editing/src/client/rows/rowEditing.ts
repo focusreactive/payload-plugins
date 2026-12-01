@@ -38,6 +38,10 @@ export const TOOLBAR_WAY_MARGIN_PX = 24;
 
 const NO_ROW = -1;
 
+const EMPTY_FIELD = -1;
+
+const ADDS_A_ROW: ReadonlySet<VeRowOperation["type"]> = new Set(["add", "duplicate"]);
+
 export const BLOCKS_SOURCE = "blocks";
 
 const BLOCKS_LABEL = "Blocks";
@@ -66,7 +70,21 @@ export function createRowEditing(
   let emptyRows: PageRows | null = null;
   const picker = createBlockPicker(document);
 
-  const activeRow = (): PageRow | null => chain[Math.min(level, chain.length - 1)] ?? null;
+  const optionsOf = (field: FieldOfRows): VeRowOptions | undefined =>
+    optionsOfFields.get(rowsFieldAddressOf(field));
+
+  const takesItsFirstRow = (rows: PageRows | null): rows is PageRows => {
+    const options = rows && optionsOf(rows);
+    return Boolean(options) && options?.rowIds.length === 0 && takesNewRow(options);
+  };
+
+  const shownLevel = (): number =>
+    level === EMPTY_FIELD && !takesItsFirstRow(emptyRows) ? 0 : level;
+
+  const activeRow = (): PageRow | null =>
+    shownLevel() === EMPTY_FIELD ? null : (chain[Math.min(shownLevel(), chain.length - 1)] ?? null);
+
+  const activeEmptyRows = (): PageRows | null => (shownLevel() === EMPTY_FIELD ? emptyRows : null);
 
   const isTextEdited = (): boolean => main.querySelector(EDITED_TEXT) !== null;
 
@@ -96,29 +114,18 @@ export function createRowEditing(
     availabilityOf(optionsOfFields.get(rowsFieldAddressOf(row)), row.rowId);
 
   const levelOfTheParent = (): number =>
-    chain.findIndex((row, rowsUp) => rowsUp > level && canAct(actionsOf(row)));
-
-  const optionsOf = (field: FieldOfRows): VeRowOptions | undefined =>
-    optionsOfFields.get(rowsFieldAddressOf(field));
-
-  const showEmptyRows = (rows: PageRows) => {
-    const options = optionsOf(rows);
-    if (!options || options.rowIds.length > 0 || !takesNewRow(options)) {
-      hideToolbar();
-      return;
-    }
-    isToolbarShown = true;
-    toolbar.showEmpty(rows.root);
-  };
+    chain.findIndex((row, rowsUp) => rowsUp > shownLevel() && canAct(actionsOf(row)));
 
   const showActiveRow = () => {
     const row = activeRow();
-    if (!row && emptyRows) {
-      showEmptyRows(emptyRows);
+    const empty = activeEmptyRows();
+    const hasParent = levelOfTheParent() !== NO_ROW;
+    if (empty) {
+      isToolbarShown = true;
+      toolbar.showEmpty(empty.root, hasParent);
       return;
     }
     const actions = row && actionsOf(row);
-    const hasParent = levelOfTheParent() !== NO_ROW;
     if (!row || !actions || !(canAct(actions) || hasParent)) {
       hideToolbar();
       return;
@@ -143,16 +150,17 @@ export function createRowEditing(
       if (!asked.has(fieldAddress)) void askForOptionsOf(row, row.rowId);
       asked.add(fieldAddress);
     }
-    if (chain.length === 0 && emptyRows) void askForOptionsOf(emptyRows);
+    if (emptyRows) void askForOptionsOf(emptyRows);
   };
 
   const runInTurn = async (
     field: FieldOfRows,
     operation: VeRowOperation,
+    canBeUndone: boolean,
     earlier: Promise<void>
   ) => {
     await earlier;
-    await operations.run(field, operation);
+    await operations.run(field, operation, canBeUndone);
     waitingOperations -= 1;
     if (waitingOperations === 0) askForOptions();
   };
@@ -164,7 +172,9 @@ export function createRowEditing(
     waitingOperations += 1;
     showStatusAt(target.root, toolbar.taken);
     showActiveRow();
-    lastOperation = runInTurn(target, operation, lastOperation);
+    const leavesARowToRemove = expected.rowIds.length > expected.minRows;
+    const canBeUndone = !ADDS_A_ROW.has(operation.type) || leavesARowToRemove;
+    lastOperation = runInTurn(target, operation, canBeUndone, lastOperation);
   };
 
   const run = (operationOf: (row: PageRow) => VeRowOperation) => {
@@ -173,7 +183,7 @@ export function createRowEditing(
   };
 
   const addBeside = (side: VeRowSide) => {
-    const target = activeRow() ?? emptyRows;
+    const target = activeRow() ?? activeEmptyRows();
     const options = target && optionsOf(target);
     if (!target || !options || !takesNewRow(options)) return;
     const beside = "rowId" in target ? target.rowId : null;
@@ -244,20 +254,27 @@ export function createRowEditing(
     }, ROW_CLEAR_GRACE_MS);
   };
 
-  const pointAtRowsAround = (element: Element) => {
+  const emptyRowsAround = (element: Element, innermost: PageRow | undefined): PageRows | null => {
     const around = targets.rowsAround(element);
-    if (!around || !operations.isOfferedFor(around)) {
-      clearAfterGrace();
-      return;
-    }
+    if (!around || !operations.isOfferedFor(around)) return null;
+    const isInsideTheRow = innermost?.root !== around.root && innermost?.root.contains(around.root);
+    if (innermost && !isInsideTheRow) return null;
+    const holdsRows =
+      targets.holdsRowIn(around.root) || (optionsOf(around)?.rowIds.length ?? 0) > 0;
+    return holdsRows ? null : around;
+  };
+
+  const isSameEmptyRows = (rows: readonly PageRow[], around: PageRows): boolean =>
+    emptyRows?.root === around.root &&
+    rowsFieldAddressOf(emptyRows) === rowsFieldAddressOf(around) &&
+    addressesOf(rows) === addressesOf(chain);
+
+  const pointAtEmptyRows = (rows: readonly PageRow[], around: PageRows) => {
     stopClearing();
-    const isShownAlready =
-      chain.length === 0 &&
-      emptyRows?.root === around.root &&
-      rowsFieldAddressOf(emptyRows) === rowsFieldAddressOf(around);
-    chain = [];
-    level = 0;
+    const isShownAlready = isSameEmptyRows(rows, around);
+    chain = rows;
     emptyRows = around;
+    if (!isShownAlready) level = EMPTY_FIELD;
     showActiveRow();
     if (!isShownAlready && waitingOperations === 0) askForOptions();
   };
@@ -269,12 +286,18 @@ export function createRowEditing(
     }
     const rows = offeredRowsAt(element);
     const [innermost] = rows;
+    const around = emptyRowsAround(element, innermost);
+    if (around) {
+      pointAtEmptyRows(rows, around);
+      return;
+    }
     if (!innermost) {
-      pointAtRowsAround(element);
+      clearAfterGrace();
       return;
     }
     const [pointed] = chain;
-    const isSameRow = pointed !== undefined && addressOf(pointed) === addressOf(innermost);
+    const isSameRow =
+      !emptyRows && pointed !== undefined && addressOf(pointed) === addressOf(innermost);
     if (isSameRow) {
       activate(rows, level);
       return;
@@ -329,9 +352,21 @@ export function createRowEditing(
     return true;
   };
 
+  const keepEmptyRows = (rows: PageRows) => {
+    if (!rows.root.isConnected || targets.holdsRowIn(rows.root)) {
+      clear();
+      return;
+    }
+    chain = offeredRowsAt(rows.root);
+    showActiveRow();
+  };
+
   const keepActiveRow = () => {
     if (showFollowedRow()) return;
-    if (emptyRows && !emptyRows.root.isConnected) clear();
+    if (emptyRows) {
+      keepEmptyRows(emptyRows);
+      return;
+    }
     const shown = activeRow();
     const [pointed] = chain;
     if (!shown || !pointed) return;

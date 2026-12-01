@@ -22,6 +22,7 @@ export type PageRows = VeDocument & {
 export interface RowTargets {
   chainAt(element: Element): readonly PageRow[];
   rowsAround(element: Element): PageRows | null;
+  holdsRowIn(element: Element): boolean;
   rowAt(address: string): PageRow | null;
   onChange(listener: () => void): () => void;
   dispose(): void;
@@ -37,6 +38,9 @@ type FoundRows = {
   byRoot: ReadonlyMap<HTMLElement, readonly PageRow[]>;
   byAddress: ReadonlyMap<string, PageRow>;
 };
+
+const isMarkedByThePage = (element: Element): boolean =>
+  element.hasAttribute(DATA_VE_ROW_ATTR) || element.hasAttribute(DATA_VE_ROWS_ATTR);
 
 const MARKED_ROWS = `[${DATA_VE_ROW_ATTR}]`;
 
@@ -197,7 +201,7 @@ export function createRowTargets(main: HTMLElement, tracker: FieldTracker): RowT
       let root = holder;
       for (
         let parent = root.parentElement;
-        parent && parent !== main && !parent.hasAttribute(DATA_VE_ROW_ATTR);
+        parent && parent !== main && !isMarkedByThePage(parent);
         parent = parent.parentElement
       ) {
         if (addsMarkedContent(parent, holder) || holdsContentBeside(parent, root)) break;
@@ -253,6 +257,8 @@ export function createRowTargets(main: HTMLElement, tracker: FieldTracker): RowT
         listeners.delete(listener);
       };
     },
+    holdsRowIn: (element) =>
+      [...foundRows().byRoot.keys()].some((root) => root !== element && element.contains(root)),
     rowAt: (address) => foundRows().byAddress.get(address) ?? null,
     rowsAround(element) {
       const root = element.closest<HTMLElement>(MARKED_FIELD_OF_ROWS);
