@@ -40,6 +40,11 @@ export const NOTICE_STATUS = "notice";
 
 const FAILED_STATUS: EditStatus = "failed";
 
+const KEPT_OVER_A_NOTICE: ReadonlySet<EditStatus | null> = new Set<EditStatus>([
+  "failed",
+  "saving",
+]);
+
 const SAVED_DOCUMENT_LABEL = "Saved as a draft of";
 
 const OPEN_LABEL = "Open";
@@ -159,6 +164,7 @@ export function createSaveStatus(
   let host: HTMLElement | null = null;
   let hiding: ReturnType<typeof setTimeout> | null = null;
   let runButton: (() => void) | null = null;
+  let shownSave: EditStatus | null = null;
   let shownDocument: SavedDocument | null = null;
   let edited: Element | null = null;
   const view = doc.defaultView ?? window;
@@ -193,6 +199,7 @@ export function createSaveStatus(
     view.removeEventListener("resize", place);
     host?.remove();
     host = null;
+    shownSave = null;
   };
 
   const mount = (): HTMLElement => {
@@ -245,6 +252,8 @@ export function createSaveStatus(
       place();
     },
     notify({ action, asksToReload: isReloadAsked = false, hasFailed = false, label }) {
+      if (KEPT_OVER_A_NOTICE.has(shownSave)) return;
+      shownSave = null;
       display({
         button: isReloadAsked ? retryOrReload(true) : (action ?? null),
         document: null,
@@ -257,6 +266,7 @@ export function createSaveStatus(
     show(status, refusal = SAVE_FAILED, saved = null) {
       const document = status === "saved" ? saved : null;
       const savedShownMs = document ? SAVED_DOCUMENT_SHOWN_MS : SAVED_SHOWN_MS;
+      shownSave = status;
       display({
         button: status === FAILED_STATUS ? retryOrReload(asksToReload(status, refusal)) : null,
         document,

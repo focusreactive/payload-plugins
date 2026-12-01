@@ -175,6 +175,37 @@ describe("the save status", () => {
       expect(onReload).toHaveBeenCalledOnce();
     });
 
+    it("never takes the place of a save that failed, whose Retry stays", () => {
+      const undo = vi.fn();
+      saveStatus.show("failed");
+
+      saveStatus.notify({ action: { label: "Undo", run: undo }, label: "Moved" });
+      retryButton()?.click();
+
+      expect(label()).toBe("Not saved");
+      expect(onRetry).toHaveBeenCalledOnce();
+      expect(undo).not.toHaveBeenCalled();
+    });
+
+    it("never takes the place of a save that is on its way", () => {
+      saveStatus.show("saving");
+
+      saveStatus.notify({ label: "Moved" });
+
+      expect(label()).toBe("Saving…");
+    });
+
+    it("is shown again after a save that ended or once the status left the page", () => {
+      saveStatus.show("saved");
+      saveStatus.notify({ label: "Moved" });
+      expect(label()).toBe("Moved");
+
+      saveStatus.show("failed");
+      saveStatus.remove();
+      saveStatus.notify({ label: "Duplicated" });
+      expect(label()).toBe("Duplicated");
+    });
+
     it("gives way to the status of a save that follows, whose button retries again", () => {
       const undo = vi.fn();
       saveStatus.notify({ action: { label: "Undo", run: undo }, label: "Moved" });
