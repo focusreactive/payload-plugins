@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { StatusNotice } from "../../src/client/inlineEditing/saveStatus";
 import type { RowExecutor } from "../../src/client/rows/rowExecutor";
@@ -9,6 +9,7 @@ import {
   createRowOperations,
   inverseOf,
   MOVES_UNDONE_TOGETHER_MS,
+  PENDING_TOLD_AFTER_MS,
 } from "../../src/client/rows/rowOperations";
 
 const PAGE = { collectionSlug: "pages", docId: "7", kind: "collection" } as const;
@@ -328,6 +329,67 @@ describe("row operations of the page", () => {
 
     await vi.waitFor(() => expect(lastNotice().hasFailed).toBe(true));
     expect(done).toHaveLength(1);
+  });
+
+  describe("whose answer takes a while", () => {
+    let answer: (given: VeRowOperationAnswer) => void;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      executor = {
+        operate: () =>
+          new Promise<VeRowOperationAnswer>((resolve) => {
+            answer = resolve;
+          }),
+        optionsOf: () => Promise.resolve(null),
+        templatesOf: () => Promise.resolve([]),
+      };
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("say nothing at first, then that the operation is on its way, with nothing to press", async () => {
+      const ran = operations.run(LAYOUT, {
+        beside: "a",
+        blockType: "hero",
+        side: "after",
+        type: "add",
+      });
+
+      await vi.advanceTimersByTimeAsync(PENDING_TOLD_AFTER_MS - 1);
+      expect(notices).toEqual([]);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(notices).toEqual([{ label: "Adding…" }]);
+
+      answer({ newRowId: "new", ok: true });
+      await ran;
+      expect(lastNotice()).toMatchObject({ label: "Added" });
+      expect(notices).toHaveLength(2);
+    });
+
+    it("say so for each kind of operation, and then why it was refused", async () => {
+      const ran = operations.run(LAYOUT, { rowId: "a", type: "duplicate" });
+      await vi.advanceTimersByTimeAsync(PENDING_TOLD_AFTER_MS);
+      expect(lastNotice().label).toBe("Duplicating…");
+
+      answer({ ok: false, refusal: "busy" });
+      await ran;
+
+      expect(lastNotice().label).toBe("Still loading, try again");
+    });
+
+    it("say nothing in between for an answer that comes soon", async () => {
+      const ran = operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+      await vi.advanceTimersByTimeAsync(PENDING_TOLD_AFTER_MS - 1);
+      answer({ ok: true });
+      await ran;
+      await vi.advanceTimersByTimeAsync(PENDING_TOLD_AFTER_MS);
+
+      expect(notices.map(({ label }) => label)).toEqual(["Moved"]);
+    });
   });
 
   it("fail without a word to the owner when nothing executes for the document", async () => {

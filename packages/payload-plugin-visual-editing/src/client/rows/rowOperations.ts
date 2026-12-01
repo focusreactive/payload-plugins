@@ -46,6 +46,17 @@ export const DONE_LABELS: Record<OperationType, string> = {
   setVisibility: "Visibility changed",
 };
 
+export const PENDING_LABELS: Record<OperationType, string> = {
+  add: "Adding…",
+  duplicate: "Duplicating…",
+  move: "Moving…",
+  remove: "Removing…",
+  restore: "Restoring…",
+  setVisibility: "Changing visibility…",
+};
+
+export const PENDING_TOLD_AFTER_MS = 300;
+
 export const ROW_REFUSAL_LABELS: Record<VeRowRefusal, string> = {
   busy: "Still loading, try again",
   changed: "Changed elsewhere, reload the page",
@@ -128,10 +139,16 @@ export function createRowOperations({
     field: VeRowsField,
     operation: VeRowOperation
   ): Promise<VeRowOperationAnswer> => {
+    const tellItIsPending = setTimeout(
+      () => notify({ label: PENDING_LABELS[operation.type] }),
+      PENDING_TOLD_AFTER_MS
+    );
     try {
       return (await executorOf(field)?.operate(field, operation)) ?? NO_ROW_ANSWER;
     } catch {
       return NO_ROW_ANSWER;
+    } finally {
+      clearTimeout(tellItIsPending);
     }
   };
 
