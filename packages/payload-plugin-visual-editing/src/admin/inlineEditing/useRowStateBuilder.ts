@@ -17,7 +17,7 @@ export function useRowStateBuilder(): RowStateBuilder {
 
   return useMemo(
     (): RowStateBuilder => ({
-      async stateOf(schemaPath, data) {
+      async stateOf(schemaPath, data, signal) {
         const built = (await getFormState({
           collectionSlug,
           data,
@@ -30,6 +30,7 @@ export function useRowStateBuilder(): RowStateBuilder {
           operation: "update",
           renderAllFields: false,
           schemaPath,
+          signal,
           skipValidation: true,
         } as Parameters<typeof getFormState>[0])) as BuiltFormState;
         return built.state ?? null;
