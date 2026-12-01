@@ -23,6 +23,8 @@ export type NotEditableHere =
 
 export type OtherDocuments = "inline" | "admin";
 
+export type GlobalsEditing = "inline" | "admin";
+
 export type PageField = { field: VeEditedField; address: string };
 
 export type MarkerShown = VeIdentity & { showsPartOfTheValue?: true };
@@ -36,6 +38,7 @@ export type PageFieldsDeps = {
   routeOf?(document: VeDocument): AdminFormRoute;
   infoOf?(document: VeDocument): VeDocumentInfo | undefined;
   otherDocuments?(): OtherDocuments;
+  globals?(): GlobalsEditing;
 };
 
 export interface PageFields {
@@ -53,6 +56,7 @@ const SHOWS_PART_OF_THE_VALUE = { notEditable: "shows-part-of-the-value" } as co
 
 export function createPageFields({
   getLocale,
+  globals = () => "admin",
   infoOf = () => undefined,
   isNextToAdmin,
   openForms,
@@ -92,6 +96,7 @@ export function createPageFields({
       if (marker.showsPartOfTheValue) return SHOWS_PART_OF_THE_VALUE;
       const answer = fieldOf(marker);
       if (!isPageField(answer)) return answer;
+      if (answer.field.kind === "global" && globals() === "admin") return OPENS_IN_ADMIN;
       if (isNextToAdmin()) return nextToTheAdmin(answer, kind);
       return opensInTheAdmin(answer.field) ? OPENS_IN_ADMIN : answer;
     },

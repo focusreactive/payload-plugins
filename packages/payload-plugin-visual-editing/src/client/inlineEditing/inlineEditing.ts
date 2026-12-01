@@ -6,7 +6,7 @@ import type { ClickTaken } from "../overlay/editTargets.js";
 import type { EditStatus } from "./editTransport.js";
 import type { OwnerOptions } from "../documents/owners.js";
 import type { OwnerOf } from "../overlay/editBadge.js";
-import type { OpenForms, OtherDocuments } from "./pageFields.js";
+import type { GlobalsEditing, OpenForms, OtherDocuments } from "./pageFields.js";
 import type { RichTextEditorLoader } from "./richTextEditor.js";
 import type { SavedDocument, SaveStatus } from "./saveStatus.js";
 import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl.js";
@@ -41,6 +41,7 @@ export type InlineEditingCtx = OwnerOptions & {
   richTextEditor?: RichTextEditorLoader;
   buildImageUrl?: BuildImageUrl;
   otherDocuments?: OtherDocuments;
+  globals?: GlobalsEditing;
 };
 
 export const SAVES_ON_DISPOSE_TIME_LIMIT_MS = 10_000;
@@ -141,6 +142,7 @@ export function createInlineEditing(
 
   const pageFields = createPageFields({
     getLocale: () => getCtx().locale,
+    globals: () => getCtx().globals ?? "admin",
     infoOf: documents.infoOf,
     isNextToAdmin: () => routes.currentAdmin() !== null,
     openForms,

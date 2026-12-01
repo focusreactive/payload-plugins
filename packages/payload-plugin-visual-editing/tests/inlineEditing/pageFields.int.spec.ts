@@ -143,6 +143,43 @@ describe("the fields of the page", () => {
     });
   });
 
+  describe("of a global", () => {
+    const SETTINGS = { collectionSlug: "settings", kind: "global" } as const;
+    const TAGLINE = { ...SETTINGS, path: "tagline" };
+    const KINDS = ["text", "image", "rich-text"] as const;
+
+    it("opens in the admin on a page of its own and next to the admin, for every kind", () => {
+      const own = pageFieldsWith();
+      const next = pageFieldsWith({
+        isNextToAdmin: () => true,
+        openForms: formsOf(SETTINGS, ["tagline"]),
+      });
+
+      for (const kind of KINDS) {
+        expect(own.editableFieldOf(TAGLINE, kind)).toEqual({ notEditable: "opens-in-admin" });
+        expect(next.editableFieldOf(TAGLINE, kind)).toEqual({ notEditable: "opens-in-admin" });
+      }
+    });
+
+    it("still names the field of the global, so the click opens the right place", () => {
+      expect(pageFieldsWith().fieldOf(TAGLINE)).toMatchObject({
+        field: { ...SETTINGS, key: "tagline" },
+      });
+    });
+
+    it("is edited on the page when the site asks for it", () => {
+      const pageFields = pageFieldsWith({ globals: () => "inline" });
+
+      expect(pageFields.editableFieldOf(TAGLINE, "text")).toMatchObject({
+        field: { ...SETTINGS, key: "tagline" },
+      });
+    });
+
+    it("leaves a collection document as it was", () => {
+      expect(pageFieldsWith().editableFieldOf(TITLE, "text")).toMatchObject({ field: TITLE_FIELD });
+    });
+  });
+
   describe("of another document", () => {
     const HEADER = { collectionSlug: "header", docId: "3", kind: "collection" } as const;
     const HEADER_LABEL = { ...HEADER, path: "nav.0.label", key: "nav.r1.label" };

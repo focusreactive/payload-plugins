@@ -1,7 +1,7 @@
 import type { AccentOptions } from "../client/accent.js";
 import type { RichTextEditorLoader } from "../client/inlineEditing/richTextEditor.js";
 import type { OwnerOptions } from "../client/documents/owners.js";
-import type { OtherDocuments } from "../client/inlineEditing/pageFields.js";
+import type { GlobalsEditing, OtherDocuments } from "../client/inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "../client/inlineEditing/shownImage.js";
 import type { OverlayScope } from "../client/overlayScope.js";
 import type { SessionOptions } from "../client/session.js";
@@ -31,6 +31,7 @@ export type MountVisualEditingOptions = SessionOptions &
     richTextEditor?: RichTextEditorLoader;
     buildImageUrl?: BuildImageUrl;
     otherDocuments?: OtherDocuments;
+    globals?: GlobalsEditing;
   };
 
 export interface VisualEditing {
@@ -71,6 +72,7 @@ export function mountVisualEditing({
   richTextEditor,
   buildImageUrl,
   otherDocuments,
+  globals,
   documentBadge,
   documentLabel,
   document: pageDocument,
@@ -125,6 +127,7 @@ export function mountVisualEditing({
     documentBadge,
     documentLabel,
     onEdited,
+    globals,
     otherDocuments,
     richTextEditor,
   };

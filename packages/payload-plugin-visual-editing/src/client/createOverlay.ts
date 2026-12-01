@@ -3,7 +3,7 @@ import type { BuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
 import type { RichTextEditorLoader } from "./inlineEditing/richTextEditor.js";
 import type { KeepsShape } from "./instantPreview/liveFields.js";
 import type { OwnerOptions } from "./documents/owners.js";
-import type { OtherDocuments } from "./inlineEditing/pageFields.js";
+import type { GlobalsEditing, OtherDocuments } from "./inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "./inlineEditing/shownImage.js";
 
 import { createEditTargets } from "./overlay/editTargets.js";
@@ -26,6 +26,7 @@ export type OverlayCtx = OwnerOptions & {
   richTextEditor?: RichTextEditorLoader;
   buildImageUrl?: BuildImageUrl;
   otherDocuments?: OtherDocuments;
+  globals?: GlobalsEditing;
 };
 
 export interface Overlay {
@@ -48,6 +49,7 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
         document,
         documentBadge,
         documentLabel,
+        globals,
         inlineEditing: isOn = false,
         locale,
         onEdited,
@@ -63,6 +65,7 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
         document,
         documentBadge,
         documentLabel,
+        globals,
         inlineEditing: isOn,
         locale,
         onEdited,
