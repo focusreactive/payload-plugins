@@ -651,14 +651,20 @@ export function createRowEditing(
       stopClearing();
       return;
     }
-    if (!(target instanceof Element)) return;
+    if (!(target instanceof Element) || isOfTheOverlay(target)) return;
     if (main.contains(target)) {
       point(target, event instanceof MouseEvent ? pointOf(event) : null);
       return;
     }
     whereThePointerIs = ELSEWHERE;
     toolbar.followTheBadge(false);
-    if (!isOfTheOverlay(target)) clearAfterGrace();
+    clearAfterGrace();
+  };
+
+  const leaveTheWayOnAPressElsewhere = ({ target }: Event) => {
+    if (toolbar.holds(target)) return;
+    const isOnTheActiveRow = target instanceof Node && activeRoot?.contains(target) === true;
+    if (!isOnTheActiveRow) whereThePointerIs = ELSEWHERE;
   };
 
   const followTheFocus = (event: FocusEvent) => {
@@ -767,6 +773,7 @@ export function createRowEditing(
     pointWhereThePointerIs();
   };
 
+  document.addEventListener("pointerdown", leaveTheWayOnAPressElsewhere, true);
   document.addEventListener("click", leaveAClickThatMissedItsRow, true);
   document.addEventListener("pointermove", followThePointer, true);
   document.addEventListener("focusin", followTheFocus, true);
@@ -777,6 +784,7 @@ export function createRowEditing(
   return {
     dispose() {
       stopClearing();
+      document.removeEventListener("pointerdown", leaveTheWayOnAPressElsewhere, true);
       document.removeEventListener("click", leaveAClickThatMissedItsRow, true);
       document.removeEventListener("pointermove", followThePointer, true);
       document.removeEventListener("focusin", followTheFocus, true);
