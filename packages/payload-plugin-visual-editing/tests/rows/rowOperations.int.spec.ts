@@ -5,7 +5,11 @@ import type { RowExecutor } from "../../src/client/rows/rowExecutor";
 import type { RowOperations, RowsDone } from "../../src/client/rows/rowOperations";
 import type { VeRowOperation, VeRowOperationAnswer } from "../../src/shared/protocol";
 
-import { createRowOperations, inverseOf } from "../../src/client/rows/rowOperations";
+import {
+  createRowOperations,
+  inverseOf,
+  MOVES_UNDONE_TOGETHER_MS,
+} from "../../src/client/rows/rowOperations";
 
 const PAGE = { collectionSlug: "pages", docId: "7", kind: "collection" } as const;
 
@@ -149,6 +153,70 @@ describe("row operations of the page", () => {
     });
     expect(lastNotice().action).toBeUndefined();
     expect(done.at(-1)).toEqual({ field: LAYOUT_IN_ENGLISH, rowId: "b" });
+  });
+
+  it("undo every move of a series of moves of one row, the latest first", async () => {
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    await operations.run(LAYOUT, { by: -1, rowId: "a", type: "move" });
+    operated = [];
+
+    lastNotice().action?.run();
+    await vi.waitFor(() => expect(lastNotice().label).toBe("Undone"));
+
+    expect(operated.map(({ operation }) => operation)).toEqual([
+      { by: 1, rowId: "a", type: "move" },
+      { by: -1, rowId: "a", type: "move" },
+      { by: -1, rowId: "a", type: "move" },
+    ]);
+  });
+
+  it("undo only the latest move once another row or another operation came between", async () => {
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    await operations.run(LAYOUT, { by: 1, rowId: "b", type: "move" });
+    operated = [];
+    lastNotice().action?.run();
+    await vi.waitFor(() => expect(lastNotice().label).toBe("Undone"));
+    expect(operated.map(({ operation }) => operation)).toEqual([
+      { by: -1, rowId: "b", type: "move" },
+    ]);
+
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    answers = [{ newRowId: "copy", ok: true }];
+    await operations.run(LAYOUT, { rowId: "c", type: "duplicate" });
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    operated = [];
+    lastNotice().action?.run();
+    await vi.waitFor(() => expect(lastNotice().label).toBe("Undone"));
+
+    expect(operated).toHaveLength(1);
+  });
+
+  it("undo only the latest move of a row once the Undo of the moves before it is no longer offered", async () => {
+    vi.useFakeTimers();
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    vi.advanceTimersByTime(MOVES_UNDONE_TOGETHER_MS + 1);
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    operated = [];
+
+    lastNotice().action?.run();
+    await vi.advanceTimersByTimeAsync(0);
+    vi.useRealTimers();
+
+    expect(operated).toHaveLength(1);
+  });
+
+  it("stop the undo of a series at the first move that is refused", async () => {
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    operated = [];
+    answers = [{ ok: true }, { ok: false, refusal: "changed" }];
+
+    lastNotice().action?.run();
+    await vi.waitFor(() => expect(lastNotice().hasFailed).toBe(true));
+
+    expect(operated).toHaveLength(2);
+    expect(lastNotice().label).toBe("Changed elsewhere, reload the page");
   });
 
   it("undo a removal by the token of the removed row, and follow the row it brings back", async () => {

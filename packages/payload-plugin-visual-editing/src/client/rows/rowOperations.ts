@@ -9,7 +9,8 @@ import type {
 import type { StatusNotice } from "../inlineEditing/saveStatus.js";
 import type { RowExecutor } from "./rowExecutor.js";
 
-import { NO_ROW_ANSWER, ROWS_CHANGED } from "../../shared/rowOperation.js";
+import { NO_ROW_ANSWER, rowAddressOf, ROWS_CHANGED } from "../../shared/rowOperation.js";
+import { NOTICE_SHOWN_MS } from "../inlineEditing/saveStatus.js";
 
 export type RowsDone = { field: VeRowsField; rowId: string | null };
 
@@ -48,6 +49,10 @@ export const ROW_REFUSAL_LABELS: Record<VeRowRefusal, string> = {
   limit: "The row limit of this field is reached",
   "not-editable": "These rows cannot be changed here",
 };
+
+export const MOVES_UNDONE_TOGETHER_MS = NOTICE_SHOWN_MS;
+
+type MovesOfOneRow = { address: string; inverses: readonly VeRowOperation[]; until: number };
 
 const NO_INVERSE = null;
 
@@ -122,14 +127,34 @@ export function createRowOperations({
     });
   };
 
-  const undo = async (field: VeRowsField, inverse: VeRowOperation) => {
-    const answer = await operate(field, inverse);
-    if (!answer.ok) {
-      tellRefusal(answer.refusal);
-      return;
+  let movesOfOneRow: MovesOfOneRow | null = null;
+
+  const inversesOf = (
+    field: VeRowsField,
+    operation: VeRowOperation,
+    inverse: VeRowOperation
+  ): VeRowOperation[] => {
+    const earlier = movesOfOneRow;
+    movesOfOneRow = null;
+    if (operation.type !== "move") return [inverse];
+    const address = rowAddressOf(field, operation.rowId);
+    const continuesTheMoves = earlier?.address === address && Date.now() <= earlier.until;
+    const inverses = continuesTheMoves ? [inverse, ...earlier.inverses] : [inverse];
+    movesOfOneRow = { address, inverses, until: Date.now() + MOVES_UNDONE_TOGETHER_MS };
+    return inverses;
+  };
+
+  const undo = async (field: VeRowsField, inverses: readonly VeRowOperation[]) => {
+    movesOfOneRow = null;
+    for (const inverse of inverses) {
+      const answer = await operate(field, inverse);
+      if (!answer.ok) {
+        tellRefusal(answer.refusal);
+        return;
+      }
+      tellDone(field, inverse, answer);
     }
     notify({ label: UNDONE_LABEL });
-    tellDone(field, inverse, answer);
   };
 
   return {
@@ -152,13 +177,15 @@ export function createRowOperations({
       const field = fieldInTheLocaleOfThePage(row);
       const answer = await operate(field, operation);
       if (!answer.ok) {
+        movesOfOneRow = null;
         tellRefusal(answer.refusal);
         return false;
       }
       const inverse = inverseOf(operation, answer);
+      const inverses = inverse ? inversesOf(field, operation, inverse) : null;
       notify({
         label: DONE_LABELS[operation.type],
-        ...(inverse && { action: { label: UNDO_LABEL, run: () => void undo(field, inverse) } }),
+        ...(inverses && { action: { label: UNDO_LABEL, run: () => void undo(field, inverses) } }),
       });
       tellDone(field, operation, answer);
       return true;
