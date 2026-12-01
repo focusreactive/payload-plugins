@@ -212,6 +212,17 @@ describe("the picker of a block for a new row", () => {
     expect(labels()[0]).toBe("Hero");
   });
 
+  it("stays open for the second click of a double click on the button that opened it, which lands beside the dialog", () => {
+    picker.open([BLOCKS], onPick);
+
+    shadow()
+      .querySelector<HTMLElement>(".backdrop")
+      ?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+
+    expect(host()).not.toBeNull();
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
   it("picks nothing on Cancel, on a click beside the dialog or on Escape", () => {
     picker.open([BLOCKS], onPick);
     shadow().querySelector<HTMLButtonElement>('[data-action="cancel"]')?.click();

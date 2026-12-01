@@ -1,5 +1,5 @@
 import type { BadgeSide } from "../overlay/editBadge.js";
-import type { Measure, Point } from "../overlay/targetGeometry.js";
+import type { Measure } from "../overlay/targetGeometry.js";
 import type { RowAvailability } from "./rowAvailability.js";
 
 import {
@@ -11,7 +11,7 @@ import {
 } from "../overlay/constants.js";
 import { placeFrame } from "../overlay/frameLayer.js";
 import { DATA_VE_TOGGLE_ATTR } from "../toggle.js";
-import { grownBy, hasArea, holds, liveMeasure, measureTargets } from "../overlay/targetGeometry.js";
+import { hasArea, liveMeasure, measureTargets } from "../overlay/targetGeometry.js";
 import type { VeRowSide } from "../../shared/protocol.js";
 import type { EdgeOfTheFrame } from "./rowToolbarPlace.js";
 
@@ -36,7 +36,8 @@ export interface RowToolbar {
   hide(): void;
   holds(node: unknown): boolean;
   setBusy(isBusy: boolean): void;
-  isNear(point: Point, margin: number): boolean;
+  rect(): DOMRect | null;
+  followTheBadge(isPointerOnTheRow: boolean): void;
   placeAgain(): void;
   taken(): DOMRect[];
   onPlaced(listener: () => void): void;
@@ -299,6 +300,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
   let actions: RowToolbarActions | null = null;
   let placedAt: DOMRect | null = null;
   let watchedBadges: readonly HTMLElement[] = [];
+  let followsTheBadge = true;
   let placedListener: (() => void) | null = null;
   let shownPluses: readonly Plus[] = [];
   let plusesAt: DOMRect[] = [];
@@ -363,7 +365,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       .filter(hasArea);
 
   const obstaclesKeptClear = (): DOMRect[] => {
-    const ofTheBadge = obstaclesOfTheBadge();
+    const ofTheBadge = followsTheBadge ? obstaclesOfTheBadge() : [];
     if (ofTheBadge.length > 0) avoidedForTheRow = ofTheBadge;
     return [...avoidedForTheRow, ...obstaclesOfTheToggle()];
   };
@@ -548,7 +550,10 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       if (isBusy) toolbar.setAttribute("aria-busy", "true");
       else toolbar.removeAttribute("aria-busy");
     },
-    isNear: (point, margin) => placedAt !== null && holds(grownBy(margin, placedAt), point),
+    rect: () => placedAt,
+    followTheBadge(isPointerOnTheRow) {
+      followsTheBadge = isPointerOnTheRow;
+    },
     onPlaced(listener) {
       placedListener = listener;
     },
