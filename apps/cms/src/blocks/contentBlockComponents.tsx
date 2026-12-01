@@ -1,5 +1,7 @@
 import React from "react";
 
+import type { EditedRows, RowAttrs } from "@/lib/visualEditing/editedRows";
+
 import { CardsGridBlockComponent } from "./CardsGrid/Component";
 import { CarouselBlockComponent } from "./Carousel/Component";
 import { ChartBlockComponent } from "./Chart/Component";
@@ -31,7 +33,8 @@ export type ContentBlockType = keyof typeof contentBlockComponents;
 export function renderContentBlock(
   block: { blockType?: string | null; id?: string | null },
   key: React.Key,
-  rowAttrs?: Record<string, string>
+  rowAttrs?: RowAttrs,
+  editedRows?: EditedRows
 ): React.ReactNode {
   const { blockType } = block;
 
@@ -45,7 +48,7 @@ export function renderContentBlock(
 
   return (
     <div key={key} {...rowAttrs}>
-      <Block {...block} />
+      <Block {...block} editedRows={editedRows} />
     </div>
   );
 }

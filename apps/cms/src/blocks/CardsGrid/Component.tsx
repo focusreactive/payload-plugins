@@ -29,6 +29,8 @@ import { resolveLocale } from "@/lib/utils/resolveLocale";
 import { SectionContainer } from "@/components/shared";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
 import { prepareLinkProps } from "@/lib/adapters/prepareLinkProps";
+import type { WithEditedRows } from "@/lib/visualEditing/editedRows";
+import { rowAttrsOf } from "@/lib/visualEditing/editedRows";
 import type { CardsGridBlock } from "@/payload-types";
 
 import {
@@ -76,8 +78,9 @@ export async function CardsGridBlockComponent({
   items,
   section,
   id,
+  editedRows,
   ...settings
-}: CardsGridBlock) {
+}: WithEditedRows<CardsGridBlock>) {
   const locale = await resolveLocale();
 
   const cards: ICardContent[] = (items ?? []).map((item) => {
@@ -89,6 +92,7 @@ export async function CardsGridBlockComponent({
       icon,
       image: prepareMediaProps(item.image ?? null),
       link: prepareLinkProps(item.link, locale),
+      rowAttrs: rowAttrsOf(editedRows, "items", item.id),
       title: item.title,
     };
   });

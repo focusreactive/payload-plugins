@@ -4,9 +4,11 @@ import { ContentSection } from "./ui";
 import { Media } from "@/components/media";
 import { CMSLink, RichText, SectionContainer } from "@/components/shared";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
+import type { WithEditedRows } from "@/lib/visualEditing/editedRows";
+import { rowAttrsOf } from "@/lib/visualEditing/editedRows";
 import type { ContentBlock as ContentBlockProps } from "@/payload-types";
 
-export const ContentBlockComponent: React.FC<ContentBlockProps> = ({
+export const ContentBlockComponent: React.FC<WithEditedRows<ContentBlockProps>> = ({
   heading,
   layout,
   content,
@@ -14,6 +16,7 @@ export const ContentBlockComponent: React.FC<ContentBlockProps> = ({
   actions,
   section,
   id,
+  editedRows,
 }) => {
   const resolvedImage = typeof image !== "number" ? image : null;
   const media = resolvedImage ? prepareMediaProps({ image: resolvedImage }) : null;
@@ -36,13 +39,18 @@ export const ContentBlockComponent: React.FC<ContentBlockProps> = ({
         body={content ? <RichText content={content} variant="content" /> : null}
         actions={
           actions?.length
-            ? actions.map((action) => (
-                <CMSLink
-                  key={action.id ?? action.link.label}
-                  link={action.link}
-                  size={ButtonSize.Large}
-                />
-              ))
+            ? actions.map((action) => {
+                const key = action.id ?? action.link.label;
+                const rowAttrs = rowAttrsOf(editedRows, "actions", action.id);
+                const link = <CMSLink key={key} link={action.link} size={ButtonSize.Large} />;
+                return rowAttrs ? (
+                  <div key={key} {...rowAttrs}>
+                    {link}
+                  </div>
+                ) : (
+                  link
+                );
+              })
             : null
         }
       />

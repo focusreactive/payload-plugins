@@ -4,6 +4,7 @@ import type { PageDocument } from "@focus-reactive/payload-plugin-visual-editing
 
 import { visualEditingRow } from "@focus-reactive/payload-plugin-visual-editing/client";
 
+import type { EditedRows } from "@/lib/visualEditing/editedRows";
 import type { Page } from "@/payload-types";
 
 import { filterHiddenBlocks } from "@/lib/fields/section/filterHiddenBlocks";
@@ -45,7 +46,12 @@ export const RenderBlocks: React.FC<{
           );
         }
 
-        return renderContentBlock(block, index, rowAttrs);
+        const editedRows: EditedRows | undefined = editedDocument && {
+          document: editedDocument,
+          path: `${BLOCKS_FIELD}.${blocks.indexOf(block)}`,
+        };
+
+        return renderContentBlock(block, index, rowAttrs, editedRows);
       })}
     </Fragment>
   );
