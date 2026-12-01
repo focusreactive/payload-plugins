@@ -65,7 +65,7 @@ export const readBlockTemplate = (template: unknown): BlockTemplate | null => {
 const originOf = ({ origin, payload }: PayloadRequest): string | undefined =>
   optionalText(payload.config.serverURL) ?? optionalText(origin);
 
-const urlOnTheServer = (url: string, req: PayloadRequest): string => {
+export const urlOnTheServer = (url: string, req: PayloadRequest): string => {
   try {
     return new URL(url, originOf(req)).href;
   } catch {

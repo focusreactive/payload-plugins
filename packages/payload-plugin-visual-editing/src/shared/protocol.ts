@@ -524,6 +524,10 @@ export const VE_BLOCK_TEMPLATES_PATH = "/visual-editing/block-templates";
 
 export const VE_BLOCK_TEMPLATE_PATH = "/visual-editing/block-template";
 
+export const VE_ROW_OPERATION_PATH = "/visual-editing/row-operation";
+
+export const VE_ROW_OPTIONS_PATH = "/visual-editing/row-options";
+
 export type VeBlockTemplateOption = {
   id: string;
   label: string;
