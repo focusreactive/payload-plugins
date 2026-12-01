@@ -86,7 +86,7 @@ type OfTheLatestRender = {
   editableSchema: EditableSchema;
   permissions: SanitizedDocumentPermissions | undefined;
   getFields(): FormState;
-  rows: Pick<RowsForm, "actions" | "entity" | "referencedBlocks">;
+  rows: Pick<RowsForm, "actions" | "entity" | "hasSeveralLocales" | "referencedBlocks">;
   write(update: FormUpdate): void;
   previewWindow: PreviewWindow;
   hear: HearPreviewPage;
@@ -172,6 +172,7 @@ export function useOpenDocumentForm(
           },
         },
         entity: entity && { fields: entity.fields, slug: entity.slug },
+        hasSeveralLocales: config.localization ? config.localization.localeCodes.length > 1 : false,
         referencedBlocks: config.blocksMap,
       },
       write: ({ initialValue, path, value }) => {
@@ -236,6 +237,7 @@ export function useOpenDocumentForm(
           get entity() {
             return (latest.current ?? current).rows.entity;
           },
+          hasSeveralLocales: current.rows.hasSeveralLocales,
           get isDisabled() {
             return latest.current?.isFormDisabled ?? true;
           },

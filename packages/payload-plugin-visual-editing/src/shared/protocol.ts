@@ -469,6 +469,7 @@ export type VeRowOperationAnswer = {
   refusal?: VeRowRefusal;
   newRowId?: string;
   restoreToken?: string;
+  inOneLocaleOnly?: boolean;
 };
 
 export const VE_ROW_OPERATION_TYPE = "ve:row-operation";
