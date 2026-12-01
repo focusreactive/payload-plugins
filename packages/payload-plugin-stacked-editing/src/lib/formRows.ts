@@ -1,13 +1,16 @@
 import type { FormState } from "payload";
 
-import type { RowChain, RowLevel } from "./resolveRowChain.js";
+import type { RowLevel } from "./resolveRowChain.js";
 
 export type RowState = { id?: string; blockType?: string; collapsed?: boolean };
 
-export type OpenRows = {
-  readonly deepestRowPath: string;
-  readonly rowIdsAtOpen: readonly string[];
+export type OpenRow = {
+  readonly id: string;
+  readonly blockType?: string;
+  readonly fieldWithinParentRow: string;
 };
+
+export type OpenRows = readonly OpenRow[];
 
 const ROW_PATH = /\.\d+$/u;
 
@@ -68,29 +71,42 @@ export const openRowsSignature = (
   return parts.join("|");
 };
 
-export const levelsWithUnchangedRows = (
-  chain: RowChain,
-  open: OpenRows,
-  fields: FormState
-): RowLevel[] => {
-  const levels: RowLevel[] = [];
-  for (const [index, level] of chain.levels.entries()) {
-    const id = rowsOf(fields, level.fieldPath)?.[level.rowIndex]?.id;
-    if (id === undefined || id !== open.rowIdsAtOpen[index]) {
+export const openRowsOf = (
+  levels: readonly Pick<RowLevel, "fieldPath" | "rowPath">[],
+  rows: readonly RowState[]
+): OpenRows =>
+  levels.map((level, depth) => {
+    const parentRowPath = levels[depth - 1]?.rowPath;
+    const { blockType, id = "" } = rows[depth] ?? {};
+    return {
+      fieldWithinParentRow:
+        parentRowPath === undefined
+          ? level.fieldPath
+          : level.fieldPath.slice(parentRowPath.length + 1),
+      id,
+      ...(blockType === undefined ? {} : { blockType }),
+    };
+  });
+
+const ROW_IS_GONE = -1;
+
+export const rowPathsOf = (fields: FormState, open: OpenRows): string[] => {
+  const rowPaths: string[] = [];
+  for (const { blockType, fieldWithinParentRow, id } of open) {
+    const parentRowPath = rowPaths.at(-1);
+    const fieldPath =
+      parentRowPath === undefined
+        ? fieldWithinParentRow
+        : `${parentRowPath}.${fieldWithinParentRow}`;
+    const rows = rowsOf(fields, fieldPath) ?? [];
+    const rowIndex = rows.findIndex((row) => row.id === id);
+    if (rowIndex === ROW_IS_GONE || rows[rowIndex]?.blockType !== blockType) {
       break;
     }
-    levels.push(level);
+    rowPaths.push(`${fieldPath}.${rowIndex}`);
   }
-  return levels;
+  return rowPaths;
 };
 
-export const keepFirstLevels = (
-  levels: readonly RowLevel[],
-  open: OpenRows,
-  keep: number
-): OpenRows | null => {
-  const last = levels[keep - 1];
-  return last
-    ? { deepestRowPath: last.rowPath, rowIdsAtOpen: open.rowIdsAtOpen.slice(0, keep) }
-    : null;
-};
+export const keepFirstRows = (open: OpenRows, keep: number): OpenRows | null =>
+  keep > 0 ? open.slice(0, keep) : null;

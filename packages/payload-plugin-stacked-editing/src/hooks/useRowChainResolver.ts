@@ -6,7 +6,12 @@ import { useCallback } from "react";
 
 import { blockTypeOf } from "../lib/formRows.js";
 import { resolveRowChain } from "../lib/resolveRowChain.js";
-import type { FieldsPermissions, RowChain } from "../lib/resolveRowChain.js";
+import type { FieldsPermissions, ResolveRowChainArgs, RowChain } from "../lib/resolveRowChain.js";
+
+export type ResolveRowChain = (
+  rowPath: string,
+  getBlockType?: ResolveRowChainArgs["getBlockType"]
+) => RowChain;
 
 export const useDocumentEntity = () => {
   const { getEntityConfig } = useConfig();
@@ -14,7 +19,7 @@ export const useDocumentEntity = () => {
   return getEntityConfig({ collectionSlug, globalSlug });
 };
 
-export const useRowChainResolver = (): ((rowPath: string) => RowChain) => {
+export const useRowChainResolver = (): ResolveRowChain => {
   const { config } = useConfig();
   const { docPermissions } = useDocumentInfo();
   const operation = useOperation() ?? "update";
@@ -23,11 +28,11 @@ export const useRowChainResolver = (): ((rowPath: string) => RowChain) => {
   const documentFields = (entity?.fields ?? []) as ClientField[];
 
   return useCallback(
-    (rowPath: string): RowChain =>
+    (rowPath, getBlockType = (row) => blockTypeOf(getFields(), row)): RowChain =>
       resolveRowChain({
         blocksMap: config.blocksMap,
         fields: documentFields,
-        getBlockType: (row) => blockTypeOf(getFields(), row),
+        getBlockType,
         operation,
         permissions: docPermissions?.fields as FieldsPermissions,
         readOnly: disabled,

@@ -177,8 +177,10 @@ The plugin makes no schema changes. It adds no fields, hooks or endpoints.
    `parentSchemaPath`, `permissions`, `readOnly`), as `BlockRow` does. React context passes through
    the portal, so the fields stay bound to the document's form. There is no second form and no data
    copy. Save, autosave, drafts, validation and live preview work as usual.
-5. **Reactivity**: if a row is moved, deleted or changes block type while its panel is open, that
-   panel and every panel above it close.
+5. **Reactivity**: a panel is bound to its row by the row's `id`, not by its index. If the row is
+   moved while its panel is open, by the editor, by another plugin or from the Live Preview page,
+   the panel follows it and keeps showing the same row. If the row is deleted or changes block
+   type, that panel and every panel above it close.
 
 ### Live Preview
 
