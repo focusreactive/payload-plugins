@@ -125,7 +125,7 @@ describe("the sections of a page, as visual editing asks Payload for the state o
     async (path) => {
       const schemaMap = await schemaMapOfThePage();
       const referencedBlocks = Object.fromEntries(
-        config.blocks.map((block) => [block.slug, block])
+        (config.blocks ?? []).map((block) => [block.slug, block])
       );
 
       const rows = rowsFieldConfigAt(
