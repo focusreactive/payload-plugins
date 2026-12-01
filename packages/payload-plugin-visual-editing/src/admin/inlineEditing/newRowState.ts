@@ -14,7 +14,7 @@ const HEX = 16;
 
 const ROOT_NODE_TYPE = "root";
 
-const NODES_WITH_AN_ID_OF_THEIR_OWN: ReadonlySet<unknown> = new Set(["block", "inlineBlock"]);
+const NODES_WITH_FIELDS_OF_THEIR_OWN: ReadonlySet<unknown> = new Set(["block", "inlineBlock"]);
 
 export const RENDERED_STATE: ReadonlySet<string> = new Set([
   "addedByServer",
@@ -44,11 +44,17 @@ export const isRichText = (value: unknown): value is { root: EditorNode } =>
   rootOf(value)?.type === ROOT_NODE_TYPE;
 
 export const withFreshNodeIds = (value: unknown): unknown => {
-  if (!isRichText(value)) return value;
+  if (Array.isArray(value)) return value.map(withFreshNodeIds);
+  if (!isPlainObject(value)) return value;
+  if (!isRichText(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([name, held]) => [name, withFreshNodeIds(held)])
+    );
+  }
   const root = mapEditorNodes(value.root, (node) => {
     const { fields, type } = node;
-    if (!NODES_WITH_AN_ID_OF_THEIR_OWN.has(type) || !isPlainObject(fields)) return node;
-    return { ...node, fields: { ...fields, id: freshId() } };
+    if (!NODES_WITH_FIELDS_OF_THEIR_OWN.has(type) || !isPlainObject(fields)) return node;
+    return { ...node, fields: { ...(withFreshNodeIds(fields) as object), id: freshId() } };
   });
   return { ...value, root };
 };
