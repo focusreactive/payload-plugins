@@ -16,6 +16,7 @@ import { isLocaleOf } from "../localeCodesKeyingValues.js";
 import { urlOnTheServer } from "../rowTemplates/blockTemplates.js";
 import { storedDocumentOf } from "../storedDocument.js";
 import { referencedBlocksOf } from "./rowOperationEndpoint.js";
+import { rowsOfTheUser } from "./rowsOfTheUser.js";
 import { storedRowsAt } from "./storedRows.js";
 
 type OptionsAnswer = { options: VeRowOptions | null };
@@ -92,14 +93,17 @@ const answerOf = async (
     select: { [topLevelNameOf(field.key ?? field.path)]: true },
     user: req.user,
   });
-  const held = storedRowsAt(
+  const found = storedRowsAt(
     document.schemaFields(),
     shown,
     field,
     referencedBlocksOf(req),
     rowVisibilityField ?? null
   );
-  const answer: OptionsAnswer = { options: held && optionsOf(held, canUpdate, req) };
+  const held = found && (await rowsOfTheUser(found, { data: shown, id: field.docId, req }));
+  const answer: OptionsAnswer = {
+    options: held && optionsOf(held, canUpdate && held.mayUpdateTheField, req),
+  };
   return answer;
 };
 

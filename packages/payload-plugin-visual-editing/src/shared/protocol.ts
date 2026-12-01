@@ -471,6 +471,7 @@ export type VeRowOperationAnswer = {
   refusal?: VeRowRefusal;
   newRowId?: string;
   restoreToken?: string;
+  cannotBeUndone?: boolean;
 };
 
 export const VE_ROW_OPERATION_TYPE = "ve:row-operation";

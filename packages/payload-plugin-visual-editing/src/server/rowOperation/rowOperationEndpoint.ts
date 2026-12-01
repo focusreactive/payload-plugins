@@ -30,7 +30,8 @@ import {
   FIELD_NOT_EDITABLE,
 } from "../fieldEdit/draftField.js";
 import { templatesFor } from "../rowTemplates/blockTemplatesEndpoint.js";
-import { readRemovedRow, signRemovedRow } from "./restoreToken.js";
+import { readRemovedRow, RESTORE_TOKEN_TTL_MS, signRemovedRow } from "./restoreToken.js";
+import { rowsOfTheUser } from "./rowsOfTheUser.js";
 import { storedRowsAt, topLevelValueWith } from "./storedRows.js";
 
 export type RowEndpointOptions = {
@@ -67,6 +68,9 @@ const readAsked = (body: unknown): AskedRowOperation | null => {
 export const referencedBlocksOf = ({ payload }: SignedInRequest): Record<string, unknown> =>
   Object.fromEntries((payload.config.blocks ?? []).map((block) => [block.slug, block]));
 
+const placeOfTheField = ({ key, locale, path, ...document }: VeRowsField): string =>
+  JSON.stringify([rowsFieldAddressOf({ ...document, path }), key ?? null, locale ?? null]);
+
 const idsOf = (rows: readonly PlainObject[]): string[] => rows.map(({ id }) => String(id));
 
 const isSameList = (one: readonly string[], other: readonly string[]): boolean =>
@@ -79,7 +83,7 @@ const writeOf = async (
 ): Promise<RowWrite | typeof NOT_WRITTEN | { refusal: typeof ROWS_CHANGED }> => {
   if (operation.type === "restore") {
     const removed = readRemovedRow(operation.token, req.payload.secret);
-    const isOfThisField = removed?.field === rowsFieldAddressOf(rowsField);
+    const isOfThisField = removed?.field === placeOfTheField(rowsField);
     return removed && isOfThisField
       ? { after: removed.after, row: removed.row, type: "restore" }
       : { refusal: ROWS_CHANGED };
@@ -120,9 +124,11 @@ const answerOf = async (
       visibilityField
     );
   const stored = await field.readStored();
-  const held = heldIn(stored);
-  if (!held || held.readOnly) return FIELD_NOT_EDITABLE;
+  const found = heldIn(stored);
+  if (!found || found.readOnly) return FIELD_NOT_EDITABLE;
   if (!(await field.document.mayUpdate(req))) return DOCUMENT_NOT_UPDATABLE;
+  const held = await rowsOfTheUser(found, { data: stored, id: asked.docId, req });
+  if (!held.mayUpdateTheField) return FIELD_NOT_EDITABLE;
   if (asked.base && !isSameList(asked.base, idsOf(held.rows))) return FIELD_CHANGED_SINCE_SHOWN;
 
   const write = await writeOf(req, asked, options);
@@ -146,17 +152,23 @@ const answerOf = async (
     return FIELD_NOT_EDITABLE;
   }
   const { newRowId: addedRowId, removed } = written;
+  const restoreToken =
+    removed &&
+    signRemovedRow(
+      {
+        ...removed,
+        expiresAt: Date.now() + RESTORE_TOKEN_TTL_MS,
+        field: placeOfTheField(asked.rowsField),
+      },
+      req.payload.secret
+    );
   const answer: RowsAnswer = {
     autosave: field.autosave,
     ok: true,
     rowIds: idsOf(written.rows),
     ...(addedRowId !== undefined && { newRowId: addedRowId }),
-    ...(removed && {
-      restoreToken: signRemovedRow(
-        { ...removed, field: rowsFieldAddressOf(asked.rowsField) },
-        req.payload.secret
-      ),
-    }),
+    ...(restoreToken && { restoreToken }),
+    ...(removed && !restoreToken && { cannotBeUndone: true }),
   };
   return answer;
 };

@@ -17,6 +17,8 @@ import {
 type StepToRows = string | number;
 
 export type StoredRows = {
+  config: PlainObject;
+  siblingData: unknown;
   field: RowsOfAField;
   blocks: readonly PlainObject[];
   rows: StoredRow[];
@@ -28,6 +30,7 @@ export type StoredRows = {
 type Walked = {
   fields: readonly unknown[];
   value: unknown;
+  holder: unknown;
   rowsField: PlainObject | null;
   readOnly: boolean;
   steps: readonly StepToRows[];
@@ -76,6 +79,7 @@ const intoARow = (
     fields: listOf(fields),
     readOnly: walked.readOnly,
     rowsField: null,
+    holder: rows,
     steps: [...walked.steps, index],
     value: row,
   };
@@ -88,6 +92,7 @@ const intoAField = (walked: Walked, segment: string): Walked | null => {
     fields: holdsNamedFields(field) ? listOf(field.fields) : [],
     readOnly: walked.readOnly || isLocked(field),
     rowsField: holdsRows(field) ? field : null,
+    holder: walked.value,
     steps: [...walked.steps, segment],
     value: isPlainObject(walked.value) ? walked.value[segment] : undefined,
   };
@@ -103,6 +108,7 @@ export const storedRowsAt = (
   const isById = key !== undefined;
   let walked: Walked | null = {
     fields,
+    holder: stored,
     readOnly: false,
     rowsField: null,
     steps: [],
@@ -121,6 +127,7 @@ export const storedRowsAt = (
   const kind = rowsField.type === "blocks" ? "blocks" : "array";
   return {
     blocks,
+    config: rowsField,
     field: {
       blockSlugs: blocks.map(slugOfBlock),
       hidableBlockSlugs: blocks
@@ -135,6 +142,7 @@ export const storedRowsAt = (
     },
     readOnly: walked.readOnly,
     rows: rowsOf(walked.value),
+    siblingData: walked.holder,
     stepsBelowTheTop,
     topLevelName,
   };

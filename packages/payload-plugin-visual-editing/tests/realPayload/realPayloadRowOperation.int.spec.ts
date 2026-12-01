@@ -7,16 +7,19 @@ import type {
   PayloadRequest,
 } from "payload";
 
+import { BlocksFeature, lexicalEditor } from "@payloadcms/richtext-lexical";
 import { createLocalReq } from "payload";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { VeRowOperation } from "../../src/shared/protocol";
 
+import { RESTORE_TOKEN_LIMIT_BYTES } from "../../src/server/rowOperation/restoreToken";
 import { VE_ROW_OPERATION_PATH, VE_ROW_OPTIONS_PATH } from "../../src/shared/protocol";
 import { withoutMarker } from "../../src/shared/stegaText";
 
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
-import { EDITOR, READER, signIn } from "../support/unsavedRichTextRequests";
+import { richText } from "../support/realPayload";
+import { EDITOR, READER, signIn, WRITER } from "../support/unsavedRichTextRequests";
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -39,6 +42,39 @@ const noteBlock: Block = {
 
 const plainBlock: Block = { slug: "plain", fields: [{ name: "title", type: "text" }] };
 
+const everyoneButTheWriter = ({ req }: { req: PayloadRequest }) => req.user?.email !== WRITER.email;
+
+const sealedBlock: Block = {
+  slug: "sealed",
+  fields: [
+    { name: "title", type: "text" },
+    { ...HIDDEN, access: { update: everyoneButTheWriter } },
+    {
+      editor: lexicalEditor({
+        features: ({ defaultFeatures }) => [
+          ...defaultFeatures,
+          BlocksFeature({
+            blocks: [{ slug: "callout", fields: [{ name: "text", type: "text" }] }],
+          }),
+        ],
+      }),
+      name: "story",
+      type: "richText",
+    },
+  ],
+};
+
+const storyWithABlock = () => {
+  const story = richText("Read this");
+  story.root.children.push({
+    fields: { blockName: "", blockType: "callout", id: "node-of-the-row", text: "Mind" },
+    format: "",
+    type: "block",
+    version: 2,
+  } as never);
+  return story;
+};
+
 const sites: CollectionConfig = {
   slug: SITES,
   access: { update: everyoneButTheReader },
@@ -53,8 +89,22 @@ const sites: CollectionConfig = {
       type: "array",
       fields: [{ name: "label", type: "text" }],
     },
+    { name: "filtered", type: "blocks", blocks: [noteBlock, plainBlock], filterOptions: ["plain"] },
+    { name: "sealedRows", type: "blocks", blocks: [sealedBlock] },
+    {
+      access: { update: everyoneButTheWriter },
+      name: "guarded",
+      type: "array",
+      fields: [{ name: "label", type: "text" }],
+    },
   ],
   versions: { drafts: true },
+};
+
+const autosaved: CollectionConfig = {
+  slug: "autosaved",
+  fields: [{ name: "lines", type: "array", fields: [{ name: "label", type: "text" }] }],
+  versions: { drafts: { autosave: true } },
 };
 
 const memos: CollectionConfig = {
@@ -81,6 +131,7 @@ describe("row operations on a document without an open form", () => {
   let payload: Payload;
   let editor: Headers;
   let reader: Headers;
+  let writer: Headers;
   let siteId: string;
 
   const post = async (
@@ -132,7 +183,7 @@ describe("row operations on a document without an open form", () => {
 
   beforeAll(async () => {
     payload = await startRealPayload({
-      collections: [sites, memos],
+      collections: [sites, memos, autosaved],
       globals: [menu],
       name: "row-operation",
       plugin: {
@@ -144,6 +195,7 @@ describe("row operations on a document without an open form", () => {
     });
     editor = await signIn(payload, EDITOR);
     reader = await signIn(payload, READER);
+    writer = await signIn(payload, WRITER);
   }, START_TIMEOUT_MS);
 
   beforeEach(async () => {
@@ -158,6 +210,9 @@ describe("row operations on a document without an open form", () => {
         ],
         localizedLayout: [{ blockType: "plain", id: "en-1", title: "English" }],
         locked: [{ id: "l-1", label: "Locked" }],
+        filtered: [{ blockType: "plain", id: "f-1", title: "Filtered" }],
+        guarded: [{ id: "g-1", label: "Guarded" }],
+        sealedRows: [{ blockType: "sealed", id: "s-1", story: storyWithABlock(), title: "Sealed" }],
         pinned: [{ id: "p-1", label: "Pinned" }],
         title: "Site",
       } as never,
@@ -451,5 +506,128 @@ describe("row operations on a document without an open form", () => {
 
       expect(unreadable.status).toBe(400);
     });
+  });
+
+  describe("what the user may do with the field", () => {
+    it("offers and takes only the blocks the filter of the field lets through", async () => {
+      const { body } = await post(VE_ROW_OPTIONS_PATH, fieldOf("filtered"));
+      const filteredOut = await operate(
+        { beside: "f-1", blockType: "note", side: "after", type: "add" },
+        fieldOf("filtered")
+      );
+      const allowed = await operate(
+        { beside: "f-1", blockType: "plain", side: "after", type: "add" },
+        fieldOf("filtered")
+      );
+
+      expect(
+        (body.options as { blocks: { slug: string }[] }).blocks.map(({ slug }) => slug)
+      ).toEqual(["plain"]);
+      expect(filteredOut.status).toBe(422);
+      expect(allowed.body).toMatchObject({ ok: true });
+      expect((await draft()).filtered).toHaveLength(2);
+    });
+
+    it("tells a user who may not update the field that its rows cannot be changed, and refuses before it writes", async () => {
+      const options = await post(VE_ROW_OPTIONS_PATH, fieldOf("guarded"), writer);
+      const refused = await operate(
+        { rowId: "g-1", type: "duplicate" },
+        fieldOf("guarded"),
+        writer
+      );
+      const ofTheEditor = await post(VE_ROW_OPTIONS_PATH, fieldOf("guarded"));
+
+      expect(options.body.options).toMatchObject({ canUpdate: false });
+      expect(refused.status).toBe(422);
+      expect(ofTheEditor.body.options).toMatchObject({ canUpdate: true });
+      expect((await draft()).guarded).toHaveLength(1);
+    });
+
+    it("offers no hiding to a user who may not update the field that hides a row, and refuses it", async () => {
+      const ofTheWriter = await post(VE_ROW_OPTIONS_PATH, fieldOf("sealedRows"), writer);
+      const ofTheEditor = await post(VE_ROW_OPTIONS_PATH, fieldOf("sealedRows"));
+      const refused = await operate(
+        { hidden: true, rowId: "s-1", type: "setVisibility" },
+        fieldOf("sealedRows"),
+        writer
+      );
+
+      expect(ofTheWriter.body.options).toMatchObject({ canUpdate: true, hidableRowIds: [] });
+      expect(ofTheEditor.body.options).toMatchObject({ hidableRowIds: ["s-1"] });
+      expect(refused.status).toBe(422);
+    });
+  });
+
+  it("gives the blocks in the rich text of a copy ids of their own", async () => {
+    await operate({ rowId: "s-1", type: "duplicate" }, fieldOf("sealedRows"));
+
+    const [original, copy] = (await draft()).sealedRows as unknown as {
+      story: { root: { children: { fields?: { id?: string; text?: string } }[] } };
+    }[];
+    expect(original?.story.root.children[1]?.fields?.id).toBe("node-of-the-row");
+    expect(copy?.story.root.children[1]?.fields?.id).toMatch(/^[0-9a-f]{24}$/u);
+    expect(copy?.story.root.children[1]?.fields?.text).toBe("Mind");
+  });
+
+  it("answers no token for a removed row too large to carry, and says the removal cannot be undone", async () => {
+    await payload.update({
+      collection: SITES as never,
+      data: {
+        layout: [{ blockType: "plain", id: "big", title: "x".repeat(RESTORE_TOKEN_LIMIT_BYTES) }],
+      } as never,
+      draft: true,
+      id: siteId,
+    });
+
+    const { body } = await operate({ rowId: "big", type: "remove" });
+
+    expect(body).toMatchObject({ cannotBeUndone: true, ok: true });
+    expect(body).not.toHaveProperty("restoreToken");
+    expect((await draft()).layout).toEqual([]);
+  });
+
+  it("saves into the draft an autosave collection keeps, and says that it autosaves", async () => {
+    const kept = await payload.create({
+      collection: "autosaved" as never,
+      data: { lines: [{ id: "auto-1", label: "One" }] } as never,
+    });
+    const lines = {
+      collectionSlug: "autosaved",
+      docId: String(kept.id),
+      kind: "collection",
+      locale: "en",
+      path: "lines",
+    };
+
+    const { body } = await operate({ rowId: "auto-1", type: "duplicate" }, lines);
+
+    expect(body).toMatchObject({ autosave: true, ok: true });
+    const stored = (await payload.findByID({
+      collection: "autosaved" as never,
+      draft: true,
+      id: kept.id,
+    })) as unknown as { lines: Row[] };
+    expect(stored.lines).toHaveLength(2);
+    await payload.delete({ collection: "autosaved" as never, id: kept.id });
+  });
+
+  it("is refused as locked for a document another editor holds", async () => {
+    const [other] = (
+      await payload.find({ collection: "users", where: { email: { equals: READER.email } } })
+    ).docs;
+    const lock = await payload.create({
+      collection: "payload-locked-documents" as never,
+      data: {
+        document: { relationTo: SITES, value: Number(siteId) || siteId },
+        user: { relationTo: "users", value: other?.id },
+      } as never,
+    });
+
+    const { body, status } = await operate({ by: 1, rowId: "a", type: "move" });
+    await payload.delete({ collection: "payload-locked-documents" as never, id: lock.id });
+
+    expect(status).toBe(423);
+    expect(body).toMatchObject({ ok: false, reason: "locked" });
+    expect(idsOf((await draft()).layout)).toEqual(["a", "b", "c"]);
   });
 });
