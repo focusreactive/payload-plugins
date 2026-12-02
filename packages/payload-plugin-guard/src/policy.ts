@@ -1,0 +1,488 @@
+import { buildConfig, type Payload, type SanitizedConfig } from "payload";
+
+import { census, freezeEndpoints } from "./census";
+import { type FieldOperation, fieldsByPath } from "./fields";
+import { type Filter, forVersions, type Gate, isForVersions, kindOf, nobody } from "./predicates";
+import { descriptorsOf, type PluginDescriptor } from "./plugin";
+import { registry } from "./registry";
+
+export interface AllowedEndpoint {
+  method: string;
+  path: string;
+  reason: string;
+}
+
+type FieldPolicy = Record<string, Partial<Record<FieldOperation, Gate>>>;
+
+type CollectionEntry<IsAuth extends boolean> = {
+  create: Gate;
+  read: Filter;
+  update: Filter;
+  delete: Filter;
+  readVersions?: Filter;
+  unlock?: Filter;
+  fields?: FieldPolicy;
+} & (IsAuth extends true ? { admin: Gate } : { admin?: never });
+
+interface GlobalEntry {
+  read: Filter;
+  update: Filter;
+  readVersions?: Filter;
+  fields?: FieldPolicy;
+}
+
+interface JobsEntry {
+  run: Gate;
+  queue: Gate;
+  cancel: Gate;
+}
+
+type DefaultableSlug =
+  | "payload-folders"
+  | "payload-jobs"
+  | "payload-kv"
+  | "payload-locked-documents"
+  | "payload-preferences";
+
+type CollectionPolicy<C extends GeneratedShape, S> = S extends "payload-query-presets"
+  ? "payload-default"
+  : S extends DefaultableSlug
+    ? CollectionEntry<false> | "payload-default"
+    : CollectionEntry<S extends keyof C["auth"] ? true : false>;
+
+interface GeneratedShape {
+  collections: object;
+  globals: object;
+  auth: object;
+}
+
+export type AccessPolicy<C extends GeneratedShape> = {
+  collections: { [S in keyof C["collections"] & string]: CollectionPolicy<C, S> };
+  globals: { [S in keyof C["globals"] & string]: GlobalEntry };
+  jobs: JobsEntry;
+  plugins: Record<string, Record<string, Gate>>;
+  allowedEndpoints?: readonly AllowedEndpoint[];
+};
+
+interface PolicyShape {
+  collections: Record<string, CollectionEntry<boolean> | "payload-default">;
+  globals: Record<string, GlobalEntry>;
+  jobs: JobsEntry;
+  plugins: Record<string, Record<string, Gate>>;
+  allowedEndpoints?: readonly AllowedEndpoint[];
+}
+
+export const defineAccessPolicy = <const P extends PolicyShape>(policy: P): P => policy;
+
+const QUERY_PRESETS = "payload-query-presets";
+const COLLECTION_OPERATIONS = [
+  "create",
+  "read",
+  "update",
+  "delete",
+  "readVersions",
+  "unlock",
+  "admin",
+] as const;
+const GLOBAL_OPERATIONS = ["read", "update", "readVersions"] as const;
+const FIELD_OPERATIONS: readonly FieldOperation[] = ["create", "read", "update"];
+const GATE_KEYS = new Set(["create", "admin"]);
+
+type Access = Record<string, unknown>;
+interface Entity {
+  slug: string;
+  access: unknown;
+  fields: unknown[];
+  flattenedFields?: unknown[];
+  versions?: unknown;
+}
+
+const buildReference = (config: SanitizedConfig) =>
+  buildConfig({
+    secret: "guard-reference",
+    telemetry: false,
+    db: config.db,
+    admin: { user: "guard-users" },
+    collections: [
+      {
+        slug: "guard-users",
+        auth: { maxLoginAttempts: 5, useAPIKey: true, verify: true },
+        fields: [],
+      },
+      {
+        slug: "guard-documents",
+        upload: true,
+        folders: true,
+        trash: true,
+        enableQueryPresets: true,
+        versions: { drafts: true },
+        fields: [],
+      },
+    ],
+    globals: [{ slug: "guard-global", versions: { drafts: true }, fields: [] }],
+    jobs: { tasks: [{ slug: "guard-task", handler: () => ({ output: {} }) }] },
+  });
+
+const accessFunctionsOf = (entity: Entity) => [
+  ...Object.values(entity.access as Access),
+  ...[...fieldsByPath(entity).values()].flatMap((objects) =>
+    [...objects].flatMap((field) => Object.values(field.access ?? {}))
+  ),
+];
+
+const coreOf = (reference: SanitizedConfig) => {
+  const entities = [...reference.collections, ...reference.globals] as unknown as Entity[];
+  const handlers = [
+    ...reference.endpoints,
+    ...entities.flatMap(
+      (entity) => (entity as { endpoints?: { handler: unknown }[] }).endpoints || []
+    ),
+  ].map((endpoint) => endpoint.handler);
+  return {
+    accessFunctions: new Set([
+      ...entities.flatMap(accessFunctionsOf),
+      ...Object.values(reference.jobs.access ?? {}),
+    ]),
+    handlers: new Set<unknown>(handlers),
+  };
+};
+
+const loadGraphQL = async () => {
+  try {
+    return await import("graphql");
+  } catch {
+    return undefined;
+  }
+};
+
+class PolicyCheck {
+  readonly problems: string[] = [];
+  private readonly assigned = new Set<unknown>();
+  private readonly coreAccess: ReadonlySet<unknown>;
+
+  constructor(coreAccess: ReadonlySet<unknown>) {
+    this.coreAccess = coreAccess;
+  }
+
+  problem(message: string) {
+    this.problems.push(message);
+  }
+
+  predicate(where: string, value: unknown, kind: "gate" | "filter", required: boolean) {
+    if (value === undefined) {
+      if (required) {
+        this.problem(`${where}: missing`);
+      }
+      return false;
+    }
+    const actual = kindOf(value);
+    if (!actual) {
+      this.problem(`${where}: must be made with gate() or filter()`);
+      return false;
+    }
+    if (kind === "gate" && actual !== "gate") {
+      this.problem(`${where}: must be a gate, not a filter`);
+      return false;
+    }
+    return true;
+  }
+
+  unknownKeys(where: string, value: object, allowed: readonly string[]) {
+    for (const key of Object.keys(value)) {
+      if (!allowed.includes(key)) {
+        this.problem(`${where}.${key}: unknown key`);
+      }
+    }
+  }
+
+  assign(target: Access, key: string, value: unknown) {
+    target[key] = value;
+    this.assigned.add(value);
+  }
+
+  accepts(value: unknown) {
+    return (
+      value === undefined ||
+      value === nobody ||
+      this.assigned.has(value) ||
+      this.coreAccess.has(value)
+    );
+  }
+
+  fields(where: string, entity: Entity, policy: FieldPolicy = {}) {
+    const byPath = fieldsByPath(entity);
+    const pathsOfAccess = new Map<unknown, Set<string>>();
+    for (const [path, objects] of byPath) {
+      for (const field of objects) {
+        if (field.access) {
+          pathsOfAccess.set(field.access, (pathsOfAccess.get(field.access) ?? new Set()).add(path));
+        }
+      }
+    }
+    for (const [path, rules] of Object.entries(policy)) {
+      const objects = byPath.get(path);
+      if (!objects) {
+        this.problem(`${where}.fields.${path}: no such field`);
+        continue;
+      }
+      this.unknownKeys(`${where}.fields.${path}`, rules, FIELD_OPERATIONS);
+      const valid = Object.entries(rules).filter(([operation, value]) =>
+        this.predicate(`${where}.fields.${path}.${operation}`, value, "gate", false)
+      );
+      const existing = [...objects].find((field) => field.access)?.access;
+      const exclusive = existing && pathsOfAccess.get(existing)?.size === 1;
+      const access = (exclusive ? existing : { ...existing }) as Access;
+      for (const field of objects) {
+        field.access = access;
+      }
+      for (const [operation, value] of valid) {
+        this.assign(access, operation, value);
+      }
+    }
+  }
+
+  audit(where: string, entity: Entity, operations: readonly string[], withFields: boolean) {
+    for (const operation of operations) {
+      if (!this.accepts((entity.access as Access)[operation])) {
+        this.problem(`${where}.access.${operation}: hand-written access; set it in the policy`);
+      }
+    }
+    if (!withFields) {
+      return;
+    }
+    for (const [path, objects] of fieldsByPath(entity)) {
+      for (const operation of FIELD_OPERATIONS) {
+        if ([...objects].some((field) => !this.accepts(field.access?.[operation]))) {
+          this.problem(
+            `${where}.fields.${path}.${operation}: hand-written field access; set it in the policy`
+          );
+        }
+      }
+    }
+  }
+}
+
+const applyCollections = (check: PolicyCheck, config: SanitizedConfig, policy: PolicyShape) => {
+  const folders = config.folders ? config.folders.slug : "payload-folders";
+  const defaultable = new Set<string>([
+    folders,
+    "payload-jobs",
+    "payload-kv",
+    "payload-locked-documents",
+    "payload-preferences",
+    QUERY_PRESETS,
+  ]);
+  const internal = new Set([...defaultable, "payload-migrations"]);
+  for (const collection of config.collections as unknown as (Entity & { auth?: unknown })[]) {
+    const where = `collections.${collection.slug}`;
+    const entry = policy.collections[collection.slug];
+    if (entry === undefined) {
+      check.problem(`${where}: no entry in the policy`);
+      continue;
+    }
+    if (entry === "payload-default") {
+      if (!defaultable.has(collection.slug)) {
+        check.problem(
+          `${where}: "payload-default" is accepted only for Payload-internal collections`
+        );
+      }
+      continue;
+    }
+    if (collection.slug === QUERY_PRESETS) {
+      check.problem(`${where}: only "payload-default" is accepted for query presets`);
+      continue;
+    }
+    check.unknownKeys(where, entry, [...COLLECTION_OPERATIONS, "fields"]);
+    const required: Record<string, boolean> = {
+      create: true,
+      read: true,
+      update: true,
+      delete: true,
+      readVersions: Boolean(collection.versions),
+      unlock: false,
+      admin: Boolean(collection.auth),
+    };
+    if (!collection.auth && "admin" in entry) {
+      check.problem(`${where}.admin: only auth collections take "admin"`);
+    }
+    for (const operation of COLLECTION_OPERATIONS) {
+      const value = (entry as Access)[operation];
+      const kind = GATE_KEYS.has(operation) ? "gate" : "filter";
+      if (check.predicate(`${where}.${operation}`, value, kind, required[operation] as boolean)) {
+        const forOperation =
+          operation === "readVersions" && !isForVersions(value)
+            ? forVersions(value as Filter)
+            : value;
+        check.assign(collection.access as Access, operation, forOperation);
+      }
+    }
+    check.fields(where, collection, entry.fields);
+    check.audit(where, collection, COLLECTION_OPERATIONS, !internal.has(collection.slug));
+  }
+  const slugs = new Set(config.collections.map((collection) => collection.slug as string));
+  for (const slug of Object.keys(policy.collections)) {
+    if (!slugs.has(slug)) {
+      check.problem(`collections.${slug}: no such collection`);
+    }
+  }
+};
+
+const applyGlobals = (check: PolicyCheck, config: SanitizedConfig, policy: PolicyShape) => {
+  for (const global of config.globals as unknown as Entity[]) {
+    const where = `globals.${global.slug}`;
+    const entry = policy.globals[global.slug];
+    if (entry === undefined) {
+      check.problem(`${where}: no entry in the policy`);
+      continue;
+    }
+    check.unknownKeys(where, entry, [...GLOBAL_OPERATIONS, "fields"]);
+    for (const operation of GLOBAL_OPERATIONS) {
+      const value = entry[operation];
+      const required = operation !== "readVersions" || Boolean(global.versions);
+      if (check.predicate(`${where}.${operation}`, value, "filter", required)) {
+        const forOperation =
+          operation === "readVersions" && !isForVersions(value)
+            ? forVersions(value as Filter)
+            : value;
+        check.assign(global.access as Access, operation, forOperation);
+      }
+    }
+    check.fields(where, global, entry.fields);
+    check.audit(where, global, GLOBAL_OPERATIONS, true);
+  }
+  const slugs = new Set(config.globals.map((global) => global.slug as string));
+  for (const slug of Object.keys(policy.globals)) {
+    if (!slugs.has(slug)) {
+      check.problem(`globals.${slug}: no such global`);
+    }
+  }
+};
+
+const applyJobs = (check: PolicyCheck, config: SanitizedConfig, policy: PolicyShape) => {
+  if (!policy.jobs) {
+    check.problem("jobs: no entry in the policy");
+    return;
+  }
+  check.unknownKeys("jobs", policy.jobs, ["run", "queue", "cancel"]);
+  for (const operation of ["run", "queue", "cancel"] as const) {
+    if (check.predicate(`jobs.${operation}`, policy.jobs[operation], "gate", true)) {
+      check.assign(config.jobs.access as Access, operation, policy.jobs[operation]);
+    }
+  }
+};
+
+const checkLocked = (check: PolicyCheck, plugin: PluginDescriptor, policy: PolicyShape) => {
+  for (const kind of ["collections", "globals"] as const) {
+    for (const [slug, operations] of Object.entries(plugin.locked[kind])) {
+      const entry: unknown = policy[kind][slug];
+      for (const operation of operations) {
+        if (typeof entry !== "object" || (entry as Access)[operation] !== nobody) {
+          check.problem(
+            `${kind}.${slug}.${operation}: locked by the plugin "${plugin.name}"; the policy must say nobody`
+          );
+        }
+      }
+    }
+  }
+};
+
+const checkPlugins = (check: PolicyCheck, config: SanitizedConfig, policy: PolicyShape) => {
+  const plugins = policy.plugins ?? {};
+  const descriptors = descriptorsOf(config);
+  const collectionSlugs = new Set(
+    config.collections.map((collection) => collection.slug as string)
+  );
+  for (const plugin of descriptors) {
+    const where = `plugins.${plugin.name}`;
+    if (collectionSlugs.has(plugin.name) || plugin.name === "globals") {
+      check.problem(
+        `${where}: the plugin name is also a collection route, which hides its endpoints`
+      );
+    }
+    checkLocked(check, plugin, policy);
+    const entry = plugins[plugin.name];
+    if (!entry) {
+      check.problem(`${where}: no entry in the policy`);
+      continue;
+    }
+    check.unknownKeys(where, entry, plugin.capabilities);
+    for (const capability of plugin.capabilities) {
+      if (!check.predicate(`${where}.${capability}`, entry[capability], "gate", true)) {
+        continue;
+      }
+      if (entry[capability] !== plugin.access[capability]) {
+        check.problem(
+          `${where}.${capability}: the plugin was given a different gate; pass accessPolicy.plugins.${plugin.name}`
+        );
+      }
+    }
+  }
+  const names = new Set(descriptors.map((plugin) => plugin.name));
+  for (const name of Object.keys(plugins)) {
+    if (!names.has(name)) {
+      check.problem(`plugins.${name}: no such guarded plugin`);
+    }
+  }
+};
+
+const censusProblems = (payload: Payload, allowed: readonly AllowedEndpoint[]) =>
+  census(payload).endpoints.flatMap((endpoint) => {
+    if (endpoint.origin === "core") {
+      return [];
+    }
+    const id = `${endpoint.method} ${endpoint.path}`;
+    if (endpoint.scope !== "root") {
+      return [
+        `${id} on the ${endpoint.scope} ${endpoint.owner}: custom ${endpoint.scope} endpoints are not allowed`,
+      ];
+    }
+    const listed = allowed.some(
+      (entry) => entry.method.toUpperCase() === endpoint.method && entry.path === endpoint.path
+    );
+    return endpoint.origin === "unregistered" && !listed
+      ? [`${id}: not made by the guard and not in policy.allowedEndpoints`]
+      : [];
+  });
+
+const failWith = (title: string, problems: readonly string[]) => {
+  if (problems.length > 0) {
+    throw new Error(`[guard] ${title}:\n${problems.map((problem) => `- ${problem}`).join("\n")}`);
+  }
+};
+
+export const withAccessPolicy = async (
+  policy: PolicyShape,
+  input: SanitizedConfig | Promise<SanitizedConfig>
+): Promise<SanitizedConfig> => {
+  const config = await input;
+  if (registry.applied.has(config)) {
+    throw new Error("[guard] withAccessPolicy() was already applied to this config");
+  }
+  const core = coreOf(await buildReference(config));
+  const check = new PolicyCheck(core.accessFunctions);
+  check.unknownKeys("policy", policy, [
+    "collections",
+    "globals",
+    "jobs",
+    "plugins",
+    "allowedEndpoints",
+  ]);
+  applyCollections(check, config, policy);
+  applyGlobals(check, config, policy);
+  applyJobs(check, config, policy);
+  checkPlugins(check, config, policy);
+  failWith("the access policy does not match the config", check.problems);
+
+  const allowedEndpoints = policy.allowedEndpoints ?? [];
+  registry.applied.set(config, {
+    coreHandlers: core.handlers,
+    graphQL: await loadGraphQL(),
+  });
+  const onInit = config.onInit;
+  config.onInit = async (payload) => {
+    await onInit?.(payload);
+    failWith("the endpoint census failed", censusProblems(payload, allowedEndpoints));
+    freezeEndpoints(payload.config);
+  };
+  return config;
+};

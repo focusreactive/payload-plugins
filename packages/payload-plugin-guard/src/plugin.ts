@@ -1,0 +1,302 @@
+import type {
+  CollectionBeforeChangeHook,
+  CollectionConfig,
+  CollectionSlug,
+  Config,
+  Endpoint,
+  Field,
+  GlobalConfig,
+  GlobalSlug,
+  PayloadRequest,
+  Plugin,
+} from "payload";
+
+import { buildEndpoint, type EndpointDefinition, type EndpointMethod } from "./endpoint";
+import { GuardError } from "./errors";
+import { type Caller, caller, type System, system } from "./localApi";
+import { type Gate, kindOf, nobody } from "./predicates";
+import { registry } from "./registry";
+
+export const GUARD_KEY = "@focus-reactive/payload-plugin-guard";
+
+export type CollectionOperation = "create" | "read" | "update" | "delete";
+export type GlobalOperation = "read" | "update";
+
+export interface PluginDescriptor {
+  name: string;
+  capabilities: readonly string[];
+  access: Record<string, Gate>;
+  locked: {
+    collections: Record<string, readonly CollectionOperation[]>;
+    globals: Record<string, readonly GlobalOperation[]>;
+  };
+}
+
+type GuardSlug = CollectionSlug | GlobalSlug;
+
+type Overrides<T> = Partial<Omit<T, "access" | "endpoints" | "fields" | "slug">> & {
+  fields?: Field[];
+};
+
+type OwnedCollection = Omit<CollectionConfig, "access" | "endpoints"> & {
+  access?: never;
+  endpoints?: never;
+  locked?: readonly CollectionOperation[];
+  overrides?: Overrides<CollectionConfig>;
+};
+
+type OwnedGlobal = Omit<GlobalConfig, "access" | "endpoints"> & {
+  access?: never;
+  endpoints?: never;
+  locked?: readonly GlobalOperation[];
+  overrides?: Overrides<GlobalConfig>;
+};
+
+interface HookTools {
+  caller: Caller;
+  system: (reason: string) => System<GuardSlug>;
+}
+
+export interface Guard<TCaps extends string> {
+  endpoint<const M extends EndpointMethod, I = undefined, R = unknown>(
+    definition: EndpointDefinition<TCaps, M, I, R>
+  ): void;
+  collection(definition: OwnedCollection): CollectionConfig;
+  global(definition: OwnedGlobal): GlobalConfig;
+  serverField<F extends Field>(field: F): F;
+  stamp(
+    fieldName: string,
+    value: (args: { req: PayloadRequest; operation: "create" | "update" }) => unknown
+  ): CollectionBeforeChangeHook;
+  hook<A extends { req: PayloadRequest }, R>(fn: (args: A & HookTools) => R): (args: A) => R;
+  slug(input: unknown): GuardSlug;
+}
+
+export interface GuardedPluginDefinition<TOptions, TCaps extends string> {
+  name: string;
+  capabilities: readonly TCaps[];
+  owns?: (options: GuardedPluginOptions<TOptions, TCaps>) => {
+    collections?: readonly string[];
+    globals?: readonly string[];
+  };
+  manages?: (options: GuardedPluginOptions<TOptions, TCaps>) => readonly string[];
+  setup: (args: {
+    config: Config;
+    options: GuardedPluginOptions<TOptions, TCaps>;
+    guard: Guard<TCaps>;
+  }) => Config | Promise<Config>;
+}
+
+export type GuardedPluginOptions<TOptions, TCaps extends string> = TOptions & {
+  access: Record<TCaps, Gate>;
+};
+
+const mergeHooks = (
+  own: Record<string, unknown[] | undefined> = {},
+  extra: Record<string, unknown[] | undefined> = {}
+) =>
+  Object.fromEntries(
+    [...new Set([...Object.keys(own), ...Object.keys(extra)])].map((key) => [
+      key,
+      [...(own[key] ?? []), ...(extra[key] ?? [])],
+    ])
+  );
+
+const withOverrides = <T extends { fields: Field[]; hooks?: object }>(
+  base: T,
+  overrides: Record<string, unknown> | undefined,
+  label: string
+): T => {
+  if (!overrides) {
+    return base;
+  }
+  for (const key of ["access", "endpoints", "slug"]) {
+    if (key in overrides) {
+      throw new TypeError(`[guard] ${label}: overrides cannot set "${key}"`);
+    }
+  }
+  const { fields = [], hooks, ...rest } = overrides as { fields?: Field[]; hooks?: object };
+  return {
+    ...base,
+    ...rest,
+    fields: [...base.fields, ...fields],
+    hooks: mergeHooks(base.hooks as Record<string, unknown[]>, hooks as Record<string, unknown[]>),
+  };
+};
+
+const refuseAccessAndEndpoints = (definition: object, label: string) => {
+  for (const key of ["access", "endpoints"]) {
+    if (key in definition) {
+      throw new TypeError(
+        `[guard] ${label}: "${key}" is not accepted; access comes from the policy`
+      );
+    }
+  }
+};
+
+interface Owned {
+  collections: readonly string[];
+  globals: readonly string[];
+}
+
+const ownEntity = <T extends CollectionConfig | GlobalConfig>(
+  descriptor: PluginDescriptor,
+  owned: Owned,
+  kind: keyof Owned,
+  { locked = [], overrides, ...definition }: (OwnedCollection | OwnedGlobal) & { slug: string }
+) => {
+  const label = `${descriptor.name} ${kind} ${definition.slug}`;
+  refuseAccessAndEndpoints(definition, label);
+  if (!owned[kind].includes(definition.slug)) {
+    throw new TypeError(`[guard] ${label}: the slug is not in the plugin's owns().${kind}`);
+  }
+  (descriptor.locked[kind] as Record<string, readonly string[]>)[definition.slug] = locked;
+  return withOverrides(definition as unknown as T, overrides, label);
+};
+
+const serverField = <F extends Field>(field: F): F => ({
+  ...field,
+  access: { ...(field as { access?: object }).access, create: nobody, update: nobody },
+});
+
+const stamp =
+  (
+    fieldName: string,
+    value: (args: { req: PayloadRequest; operation: "create" | "update" }) => unknown
+  ): CollectionBeforeChangeHook =>
+  async ({ data, req, operation }) => {
+    if (req.user) {
+      data[fieldName] = await value({ req, operation });
+    }
+    return data;
+  };
+
+const createGuard = <TCaps extends string>(
+  descriptor: PluginDescriptor,
+  owned: Owned,
+  managed: readonly string[]
+) => {
+  const slugs = [...owned.collections, ...owned.globals, ...managed] as GuardSlug[];
+  const owner = { ...descriptor, slugs };
+  const endpoints: Endpoint[] = [];
+  let open = true;
+  const during =
+    <A extends unknown[], R>(what: string, run: (...args: A) => R) =>
+    (...args: A) => {
+      if (!open) {
+        throw new Error(
+          `[guard] ${descriptor.name}: guard.${what}() can only be called during setup`
+        );
+      }
+      return run(...args);
+    };
+
+  const guard: Guard<TCaps> = {
+    endpoint: during("endpoint", (definition) => {
+      const endpoint = buildEndpoint(owner, definition as never);
+      if (endpoint) {
+        endpoints.push(endpoint);
+      }
+    }),
+    collection: during("collection", (definition) =>
+      ownEntity<CollectionConfig>(descriptor, owned, "collections", definition)
+    ),
+    global: during("global", (definition) =>
+      ownEntity<GlobalConfig>(descriptor, owned, "globals", definition)
+    ),
+    serverField,
+    stamp,
+    hook: (fn) => (args) =>
+      fn({
+        ...args,
+        caller: caller(args.req),
+        system: (reason: string) => system(args.req, reason, slugs),
+      }),
+    slug: (input) => {
+      if (typeof input === "string" && managed.includes(input)) {
+        return input as GuardSlug;
+      }
+      throw new GuardError(400, "Unknown collection");
+    },
+  };
+
+  const close = () => {
+    open = false;
+    const missing = (["collections", "globals"] as const).flatMap((kind) =>
+      owned[kind]
+        .filter((slug) => !(slug in descriptor.locked[kind]))
+        .map((slug) => `${kind}.${slug}`)
+    );
+    if (missing.length > 0) {
+      throw new Error(
+        `[guard] ${descriptor.name}: owned ${missing.join(", ")} must be created with guard.collection() or guard.global()`
+      );
+    }
+    return endpoints;
+  };
+
+  return { guard, close };
+};
+
+const checkAccessOption = (name: string, capabilities: readonly string[], access: unknown) => {
+  if (typeof access !== "object" || access === null) {
+    throw new TypeError(`[guard] ${name}: the "access" option is required`);
+  }
+  const given = Object.keys(access);
+  const problems = [
+    ...capabilities
+      .filter((cap) => kindOf((access as Record<string, unknown>)[cap]) !== "gate")
+      .map((cap) => `access.${cap} must be a gate`),
+    ...given
+      .filter((key) => !capabilities.includes(key))
+      .map((key) => `access.${key} is not a capability`),
+  ];
+  if (problems.length > 0) {
+    throw new TypeError(`[guard] ${name}: ${problems.join("; ")}`);
+  }
+};
+
+export const descriptorsOf = (config: { custom?: Record<string, unknown> }): PluginDescriptor[] =>
+  (config.custom?.[GUARD_KEY] as { plugins?: PluginDescriptor[] } | undefined)?.plugins ?? [];
+
+export const createGuardedPlugin =
+  <TOptions = object, const TCaps extends string = string>(
+    definition: GuardedPluginDefinition<TOptions, TCaps>
+  ) =>
+  (options: GuardedPluginOptions<TOptions, TCaps>): Plugin =>
+  async (incoming) => {
+    const { name, capabilities } = definition;
+    checkAccessOption(name, capabilities, options?.access);
+    const existing = descriptorsOf(incoming);
+    if (existing.some((plugin) => plugin.name === name)) {
+      throw new Error(`[guard] the plugin "${name}" is installed twice`);
+    }
+    const owns = definition.owns?.(options) ?? {};
+    const descriptor: PluginDescriptor = {
+      name,
+      capabilities,
+      access: options.access,
+      locked: { collections: {}, globals: {} },
+    };
+    const { guard, close } = createGuard<TCaps>(
+      descriptor,
+      { collections: owns.collections ?? [], globals: owns.globals ?? [] },
+      definition.manages?.(options) ?? []
+    );
+    const config = await definition.setup({ config: incoming, options, guard });
+    const endpoints = close();
+    const onInit = config.onInit;
+    return {
+      ...config,
+      endpoints: [...(config.endpoints ?? []), ...endpoints],
+      custom: { ...config.custom, [GUARD_KEY]: { plugins: [...existing, descriptor] } },
+      onInit: async (payload) => {
+        if (!registry.applied.has(payload.config)) {
+          throw new Error(
+            `[guard] the plugin "${name}" needs the config to be passed through withAccessPolicy()`
+          );
+        }
+        await onInit?.(payload);
+      },
+    };
+  };

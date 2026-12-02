@@ -1,0 +1,35 @@
+import type { SanitizedConfig } from "payload";
+
+export type PredicateKind = "gate" | "filter";
+
+export interface AppliedPolicy {
+  coreHandlers: ReadonlySet<unknown>;
+  graphQL: unknown;
+}
+
+interface Registry {
+  applied: WeakMap<SanitizedConfig, AppliedPolicy>;
+  branded: WeakSet<object>;
+  handlers: WeakSet<object>;
+  predicates: WeakMap<object, PredicateKind>;
+  singletons: Map<string, unknown>;
+}
+
+const KEY = Symbol.for("@focus-reactive/payload-plugin-guard");
+const host = globalThis as typeof globalThis & { [KEY]?: Registry };
+
+// One registry per process, so two installed copies of the guard recognise each other's handlers and predicates.
+export const registry: Registry = (host[KEY] ??= {
+  applied: new WeakMap(),
+  branded: new WeakSet(),
+  handlers: new WeakSet(),
+  predicates: new WeakMap(),
+  singletons: new Map(),
+});
+
+export const singleton = <T>(name: string, create: () => T): T => {
+  if (!registry.singletons.has(name)) {
+    registry.singletons.set(name, create());
+  }
+  return registry.singletons.get(name) as T;
+};
