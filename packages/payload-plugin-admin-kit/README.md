@@ -67,14 +67,18 @@ export const adminKitOptions: AdminKitOptions = {
         ],
       },
       {
-        title: "Administration",
+        title: "Team",
         roles: ["admin"],
-        groups: [
-          { label: "Team", collapsible: false, entries: [{ collection: "users" }, { view: "team" }] },
-        ],
+        groups: [{ label: "People", collapsible: false, entries: [{ view: "team" }] }],
       },
     ],
     hidden: ["media"],
+  },
+  settings: {
+    entries: [
+      { collection: "users", description: "Accounts and roles", roles: ["admin"] },
+      { global: "site-settings", icon: "/components/admin/icons#SettingsIcon" },
+    ],
   },
   branding: {
     titleSuffix: "– Client",
@@ -117,7 +121,6 @@ export const adminKitOptions: AdminKitOptions = {
         { payloadWidget: "workflows-plugin", width: "full" },
       ],
     },
-    gallery: { roles: ["admin"] },
   },
 };
 ```
@@ -133,7 +136,8 @@ export const adminKitOptions: AdminKitOptions = {
 - `icon` on a group or an entry is a Payload component path; the kit adds it to the import map. A collection entry's icon is also used on that collection's Quick create tile.
 - Groups collapse. The toggle carries `aria-expanded`, the open state is Payload's own per-user nav preference (kept by label), and the group holding the current page is always open. `collapsible: false` makes a group a plain heading.
 - From 1024 px the sidebar stays open and clickable (220 px wide, 200 px up to 1280 px), and Payload's hamburger is hidden; below that Payload's own toggle returns.
-- With `dashboard.gallery` set, a "Widget gallery" link is pinned at the bottom for the gallery's roles.
+- Section titles are set in the display font, sentence case; group labels stay in the mono font.
+- An entity listed in `settings.entries` is left out of the sidebar and counts as placed. See [Settings](#settings).
 - An entry the viewer cannot read never shows, whatever `roles` says. A `{ view }` entry shows to the view's own `roles`.
 - Group labels must be unique across the tree, because Payload keeps a group's open state by its label. The kit throws at startup on a duplicate.
 - Entity entries keep Payload's element ids (`nav-<slug>`, `nav-global-<slug>`); a queue is `nav-queue-<key>`, a view `nav-view-<key>`.
@@ -191,6 +195,7 @@ Each key sets one thing and leaves the rest of the host's config alone:
 - `login` adds an image banner and a tagline above Payload's login form. The tagline takes a string or a `{ en, de }` object.
 - `tokens` is `{ light, dark }`, one `ThemeTokens` object per theme (the type lists every key: `canvas`, `surface`, `input`, `ink`, `accent`, `accentHover`, `accentInk`, `accentSoft`, the `sidebar*`, `chip*`, `feature*` and `chart*` colours, `breakdown` (a list), `thumb`, `overlay`, `photoOverlay`, `positive`, `warning`, `negative`, `shadowCard`, `shadowOverlay`). `muted` and `line` are derived when left out. `elevation` takes optional anchors (`{ 50: "#…", 100: "#…" }`); Payload's 21 elevation steps are mixed in OKLab between them, from `surface` at 0 to `ink` at 1000.
   - The kit writes one `<style>` with `--ak-*` variables and maps them onto Payload's own: `--theme-bg`, `--theme-elevation-*`, `--theme-input-bg`, `--theme-text`, `--theme-border-color`, `--theme-overlay`, the `--theme-success-*`, `--theme-warning-*` and `--theme-error-*` ramps, primary buttons (a disabled button stays grey), the focus ring and the active nav mark. Lists and edit forms pick these up without any change to their views.
+  - On desktop (from 1025 px) the kit sets Payload's `--gutter-h` to the spec gutter, 32 px (25 px up to 1280 px), so lists, documents and drawers share the dashboard's edges, and the document bar sits on the content column. It also puts an 8 px gap between a list's preset bar and its search bar.
   - Colours must be `#rgb`, `#rrggbb` or `#rrggbbaa`; shadows `none` or up to four px lengths and a hex colour (`0 2px 3px #241b1308`). Anything else throws at startup, naming the option.
   - In development the kit warns when, in either theme, ink on canvas or surface, accent text, sidebar ink on the sidebar or feature ink on the feature card falls below 4.5:1, or a chart line colour on the feature card below 3:1. Breakdown colours are exempt: every breakdown prints its labels and values as text.
 - `fonts` takes CSS `font-family` lists for `display` (titles and figures), `body` and `mono`. Values may hold letters, digits, spaces, commas, quotes and hyphens only. The kit does not load fonts: self-host them with `@font-face` in the project's `(payload)/custom.scss`, for example from the `@fontsource` packages.
@@ -207,7 +212,19 @@ Each key sets one thing and leaves the rest of the host's config alone:
 
 ### Create
 
-`create.collections` adds "+ Create" to the top bar. Entries are slugs or `{ collection, label?, roles? }`. The menu lists the collections the viewer may create; each opens Payload's own document drawer, with its fields, validation, drafts and access. After a save a toast offers to open the document. The same list is the default for the `quickActions` widget.
+`create.collections` adds "+ Create" to the top bar. Entries are slugs or `{ collection, label?, roles? }`. The menu lists the collections the viewer may create; each opens Payload's own document drawer, with its fields, validation, drafts and access. After a create the drawer stays open on the new document, with Payload's own success toast, and the page behind it refreshes. The same list is the default for the `quickActions` widget.
+
+### Settings
+
+A gear in the top bar opens a settings dialog. It shows when `dashboard` is set, `settings` is set, or both, and only to a viewer who has something in it.
+
+- **Administration** comes from `settings.entries`: `{ collection }` or `{ global }`, each with optional `label` (default: the plural or global label), `description` (default: the entity's `admin.description` when it is text), `icon` (a Payload component path, added to the import map) and `roles`. An entry shows by the same rule as a sidebar entry: `roles`, Payload's visible entities and read access. A link closes the dialog and opens the list or the global.
+- Put configuration there (accounts, API keys, redirects, site-wide settings) and keep what editors compose pages with in the sidebar. With `sidebar` set, these entries leave the sidebar; the development startup log warns about an entry that is also placed in `sidebar.sections`, or that names an unknown slug. Without `sidebar`, Payload's own nav still lists them: hide them there with `admin.group: false`.
+- **Dashboard** comes with `dashboard`. It lists the catalog widgets the viewer may read, plus the Payload widgets of the viewer's role layout, each with a switch. A switch shows or hides that widget on the viewer's own dashboard at once; nobody else's dashboard changes. A widget turned on that is in the role layout lands after its nearest default neighbour at the role's width; any other is appended at its kind's width (`metrics` full; `timeSeries`, `heatmap`, `photoCard` large; the rest small, within `minWidth`/`maxWidth`).
+- **Reset to default** brings the role layout back. It is enabled once the viewer has saved a layout.
+- The layout is Payload's own `dashboard-layout` preference, with one key Payload ignores: `{ layouts, adminKit: { defaults } }`, where `defaults` lists the role defaults the viewer has already seen. Reset writes `{ layouts: null, adminKit: { defaults } }`, which Payload reads as "use the default layout". The state is served by `GET /api/admin-kit/dashboard-settings` (signed-in admin users only, 401 otherwise).
+- When a project adds a widget to a role's layout, viewers with a saved layout see "New for your role" in the dialog, and a dot on the gear on the dashboard, until they switch it on or off. A layout saved before the kit's settings existed has no `defaults`, so every role default missing from it shows once as new.
+- The dialog is a native modal `<dialog>`: focus moves into it and stays there, Escape or the close button closes it and focus returns to the gear. Switches are `role="switch"` buttons with their label and description.
 
 ### Theme toggle
 
@@ -247,7 +264,9 @@ Override a kit string in your own translations, for example `i18n.translations.e
 
 The dashboard is Payload's modular dashboard. Every entry in `dashboard.widgets` is registered as a Payload widget with the slug `admin-kit-<key>`, and `layouts` give each role its default: the first of the viewer's roles with a key, else `default`. A layout item is `{ widget: "<key>", width }`, or `{ payloadWidget: "<slug>", width, data? }` for another plugin's widget (`workflows-plugin`) or Payload's own `collections`. Widths are Payload's: `x-small` 25 %, `small` 33 %, `medium` 50 %, `large` 66 %, `x-large` 75 %, `full`.
 
-The default layout leaves out widgets whose collection the viewer cannot read and widgets whose `roles` exclude the viewer. A widget a user adds anyway shows a "You can't open …" frame.
+The default layout leaves out widgets whose collection the viewer cannot read and widgets whose `roles` exclude the viewer. A widget that reaches a layout anyway shows a "You can't open …" frame.
+
+Each user shows and hides widgets in the [settings dialog](#settings). Payload's own "Dashboard ▾" edit menu (edit mode, add widget, reset) is hidden, so its unfiltered widget list is out of reach.
 
 `header` sets the page heading per role (`{ default: { eyebrow?, title, description? }, <role>: … }`), with a date range control. The range is `?range=<days>`, one of `ranges` (default `[7, 30, 90]`, default `defaultRange` 30); any other value falls back to the default. Every widget on the page reads it.
 
@@ -277,9 +296,15 @@ Every widget shows a skeleton while it loads, then its content, an empty state, 
 
 Aggregations read rows with the viewer's access, at most 10 000 per window. Above that a count falls back to one count per bucket or group, and a sum shows "Too many records to chart here".
 
-`gallery: { roles?, path? }` adds a protected view (default `/widget-gallery`, roles default `["admin"]`) that renders every catalog widget live, marked "On by default for <roles>" or "Available", and every kind in each state. Use it to choose widgets per role.
+A layout naming an unknown key is a development warning, not an error. A user who saved their own layout keeps it: a new role default shows as "New for your role" in the settings dialog until they switch it on or off, or press **Reset to default**.
 
-A layout naming an unknown key is a development warning, not an error. A user who saved their own layout keeps it: a new role default reaches them only after they press **Reset** in the dashboard's edit mode.
+### Motion
+
+The kit animates page changes and needs no project setting:
+
+- The view fades in and rises 8 px over 180 ms on every page change; the sidebar and the top bar stay still. A change of query only (pagination, `?range=`) does not replay it.
+- Dashboard widgets fade in with a short stagger. The settings and search dialogs fade and scale in.
+- Nothing moves with `prefers-reduced-motion: reduce`. Payload's drawers keep their own slide.
 
 ## Drift check
 
@@ -346,11 +371,12 @@ There are two ways to add a client's own widget:
 
 - Counts and queue lookups are plain reads on every admin page render: one per counted entry and two per queue. A chip list reads one count per chip.
 - Recent activity without the audit-log plugin cannot say who made a change.
-- A saved dashboard layout hides new role defaults until the user resets it (Payload).
-- Payload's "add widget" list in edit mode offers every registered widget, not only the viewer's role's; a widget the viewer may not read shows the no-access frame.
-- A widget re-rendered by edit mode shows the default range until the page reloads.
+- A saved dashboard layout gets new role defaults only by the user's choice in the settings dialog, never automatically.
+- Payload's dashboard edit menu is hidden by its class name (`.dashboard-breadcrumb-select`); a Payload upgrade that renames it brings the menu back.
+- Drawers do not animate beyond Payload's own slide.
+- Without `sidebar`, settings entries stay in Payload's own nav too; hide them there with `admin.group: false`.
 - Widths are Payload's fixed percentages, so a wide screen gets a centred content column, not more columns.
-- `src/branding/views.css` (list and document titles, table card, document bar) and `src/sidebar/Shell.css` (the permanent sidebar on `.template-default` and the nav toggler) target Payload's class names, and a Payload upgrade can need them updated. Payload 4 drops `--theme-elevation-*`; the mapping lives in `src/branding/tokens.ts`.
+- `src/branding/views.css` (list and document titles, table card, the document bar's position on the content column) and `src/sidebar/Shell.css` (the permanent sidebar on `.template-default` and the nav toggler) target Payload's class names, and a Payload upgrade can need them updated. Payload 4 drops `--theme-elevation-*`; the mapping lives in `src/branding/tokens.ts`.
 - The kit copies two pieces of Payload's nav that 3.x does not export (`getNavPrefs`, the settings menu button); a Payload upgrade can need them updated.
 
 ## License
