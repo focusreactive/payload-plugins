@@ -1,6 +1,7 @@
 import { abTestingPlugin } from "@focus-reactive/payload-plugin-ab";
 import { analyticsPlugin } from "@focus-reactive/payload-plugin-analytics";
 import { auditLogPlugin } from "@focus-reactive/payload-plugin-audit-log";
+import { gate } from "@focus-reactive/payload-plugin-guard";
 import { commentsPlugin } from "@focus-reactive/payload-plugin-comments";
 import { presetsPlugin } from "@focus-reactive/payload-plugin-presets";
 import { schedulePublicationPlugin } from "@focus-reactive/payload-plugin-scheduling";
@@ -34,7 +35,6 @@ import { getMediaStoragePrefix } from "@/lib/storage/mediaStoragePrefix";
 import { I18N_CONFIG } from "@/lib/config/i18n";
 import { abAdapter } from "@/lib/plugins/ab/abAdapter";
 import { buildVariantData } from "@/lib/plugins/ab/buildVariantData";
-import type { ABVariantData } from "@/lib/plugins/ab/types";
 import { superAdmin, or, authenticated, user, isEditor } from "@/lib/access";
 import { BLOG_CONFIG } from "@/lib/config/blog";
 import { getServerSideURL } from "@/lib/utils/getURL";
@@ -126,6 +126,10 @@ const resolveAnalyticsPagePath = async (ref: string, req: PayloadRequest): Promi
 };
 
 const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365;
+
+const isAdminUser = gate(
+  ({ req }) => req.user?.collection === "users" && "role" in req.user && req.user.role === "admin"
+);
 
 const runAfter = (earlier: Plugin, plugin: Plugin): Plugin =>
   Object.assign(plugin, { order: (earlier.order ?? 0) + 1 });
@@ -388,7 +392,7 @@ export const plugins: Plugin[] = [
     }),
   }),
 
-  abTestingPlugin<ABVariantData>({
+  abTestingPlugin({
     collections: {
       page: {
         generatePath: ({ doc: docProp, locale }) => {
@@ -409,6 +413,8 @@ export const plugins: Plugin[] = [
     },
     debug: isDev(),
     storage: abAdapter,
+    // Until this app moves to an access policy file, only admins run A/B tests.
+    access: { createVariant: isAdminUser, splitTraffic: isAdminUser },
   }),
 
   analyticsPlugin({
@@ -497,6 +503,6 @@ export const plugins: Plugin[] = [
   // Must stay last so it also protects collections and globals added by the plugins above.
   restrictApiAccess({
     collectionsWithPublicFiles: ["media"],
-    globalsWithPublicRead: abAdapter.createGlobal ? [abAdapter.createGlobal(false).slug] : [],
+    globalsWithPublicRead: [abAdapter.globalSlug],
   }),
 ];
