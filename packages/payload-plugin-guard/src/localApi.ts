@@ -346,24 +346,25 @@ export const caller = (req: PayloadRequest): Caller => {
       )
     );
 
-  const findByID = (options: AnyOptions) =>
-    whenForbidden(() => api.findByID(as("findByID", options)), notFound);
-  const findVersionByID = (options: AnyOptions) =>
-    whenForbidden(() => api.findVersionByID(as("findVersionByID", options)), notFound);
+  const pageOrEmpty = (method: keyof Api) => (options: AnyOptions) =>
+    whenForbidden(
+      () => api[method](as(method, options)),
+      () => emptyPage(options)
+    );
+  const oneOrNotFound = (method: keyof Api) => (options: AnyOptions) =>
+    whenForbidden(() => api[method](as(method, options)), notFound);
+  const findByID = oneOrNotFound("findByID");
+  const findVersionByID = oneOrNotFound("findVersionByID");
 
   const methods = {
-    find: (options: AnyOptions) =>
-      whenForbidden(
-        () => api.find(as("find", options)),
-        () => emptyPage(options)
-      ),
+    find: pageOrEmpty("find"),
     findByID,
     create: async (options: AnyOptions) => {
       const created = (await api.create(as("create", options))) as { id: unknown };
       return await readBack(options, created.id);
     },
     update: async (options: AnyOptions) => {
-      await whenForbidden(() => api.update(as("update", options)), notFound);
+      await oneOrNotFound("update")(options);
       return await readBack(options, options.id);
     },
     duplicate: async (options: AnyOptions) => {
@@ -376,7 +377,7 @@ export const caller = (req: PayloadRequest): Caller => {
       return await readBack(options, copy.id);
     },
     delete: async (options: AnyOptions) => {
-      await whenForbidden(() => api.delete(as("delete", options)), notFound);
+      await oneOrNotFound("delete")(options);
       return { id: options.id };
     },
     count: (options: AnyOptions) =>
@@ -391,25 +392,14 @@ export const caller = (req: PayloadRequest): Caller => {
         api.findGlobal(as("findGlobal", { ...readBackOptions(options), slug: options.slug }))
       );
     },
-    findVersions: (options: AnyOptions) =>
-      whenForbidden(
-        () => api.findVersions(as("findVersions", options)),
-        () => emptyPage(options)
-      ),
+    findVersions: pageOrEmpty("findVersions"),
     findVersionByID,
     restoreVersion: async (options: AnyOptions) => {
       await findVersionByID({ collection: options.collection, id: options.id, depth: 0 });
-      const restored = (await whenForbidden(
-        () => api.restoreVersion(as("restoreVersion", options)),
-        notFound
-      )) as { id: unknown };
+      const restored = (await oneOrNotFound("restoreVersion")(options)) as { id: unknown };
       return await readBack(options, restored.id);
     },
-    findGlobalVersions: (options: AnyOptions) =>
-      whenForbidden(
-        () => api.findGlobalVersions(as("findGlobalVersions", options)),
-        () => emptyPage(options)
-      ),
+    findGlobalVersions: pageOrEmpty("findGlobalVersions"),
     can: (operation: CallerOperation, target: { collection: string; id?: number | string }) =>
       can(req, operation, target),
   };
