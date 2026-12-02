@@ -37,7 +37,7 @@ type Followed = {
   before: Element | null;
 };
 
-export const TOOLBAR_AIM_STALL_MS = 300;
+export const TOOLBAR_AIM_STALL_MS = 500;
 
 export const TOOLBAR_AIM_SLACK_PX = 12;
 
@@ -66,6 +66,8 @@ const NO_ROW = -1;
 const TOOLBAR_KEY = "F10";
 
 const EDITED_TEXT = `[${DATA_VE_EDITING_ATTR}]`;
+
+const ACTIVE_ROW = `[${DATA_VE_ROW_ACTIVE_ATTR}]`;
 
 const addressOf = (row: PageRow): string => rowAddressOf(row, row.rowId);
 
@@ -120,8 +122,9 @@ export function createRowEditing(
   let isToolbarShown = false;
 
   const markActive = (root: HTMLElement | null) => {
-    if (root === activeRoot) return;
-    activeRoot?.removeAttribute(DATA_VE_ROW_ACTIVE_ATTR);
+    for (const marked of document.querySelectorAll(ACTIVE_ROW)) {
+      if (marked !== root) marked.removeAttribute(DATA_VE_ROW_ACTIVE_ATTR);
+    }
     activeRoot = root;
     root?.setAttribute(DATA_VE_ROW_ACTIVE_ATTR, "");
   };
@@ -401,13 +404,18 @@ export function createRowEditing(
     }
     if (!(target instanceof Element) || isOfTheOverlay(target)) return;
     hasThePointerComeToTheToolbar = false;
+    const at = event instanceof MouseEvent ? pointOf(event) : null;
     if (main.contains(target)) {
-      point(target, event instanceof MouseEvent ? pointOf(event) : null);
+      point(target, at);
+      return;
+    }
+    toolbar.followTheBadge(false);
+    if (headsForTheToolbar(at)) {
+      waitOnTheWayToTheToolbar(clear);
       return;
     }
     whereThePointerIs = ELSEWHERE;
     toolbar.holdStill(false);
-    toolbar.followTheBadge(false);
     clearAfterGrace();
   };
 
