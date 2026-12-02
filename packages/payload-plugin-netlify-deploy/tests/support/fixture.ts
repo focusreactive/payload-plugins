@@ -76,12 +76,12 @@ export const policy = defineAccessPolicy({
   },
 });
 
-const config = (dir: string) =>
+const config = (url: string) =>
   buildConfig({
     secret: "netlify-deploy-integration-secret",
     telemetry: false,
     typescript: { autoGenerate: false },
-    db: sqliteAdapter({ client: { url: `file:${join(dir, "test.db")}` } }),
+    db: sqliteAdapter({ client: { url } }),
     admin: { user: "users" },
     collections: [
       {
@@ -129,7 +129,8 @@ export const boot = async (): Promise<Booted> => {
   if (!url.startsWith(`file:${tmpdir()}`)) {
     throw new Error(`refusing to boot on ${url}`);
   }
-  const built = await withAccessPolicy(policy, config(dir));
+  process.stdout.write(`[netlify-deploy integration] database ${url}\n`);
+  const built = await withAccessPolicy(policy, config(url));
   const payload = await getPayload({ config: built });
   return {
     payload,
