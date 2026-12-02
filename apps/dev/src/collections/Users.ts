@@ -1,6 +1,16 @@
-import type { Access, CollectionConfig } from "payload";
+import type { Access, CollectionConfig, SelectFieldSingleValidation } from "payload";
 
 export const ROLES = ["admin", "editor", "author"] as const;
+
+type Role = (typeof ROLES)[number];
+
+const validateRole: SelectFieldSingleValidation = (value, { operation, previousValue, req }) => {
+  if (value) {
+    return ROLES.includes(value as Role) || `Pick one of: ${ROLES.join(", ")}.`;
+  }
+  // A request without a user is trusted code (the seed); a legacy row may be saved as it is.
+  return (operation === "update" && !previousValue) || !req.user || "Pick a role.";
+};
 
 // Users created before roles existed have none and keep full access.
 export const roleOf = (user: unknown): string | undefined =>
@@ -31,6 +41,8 @@ export const Users: CollectionConfig = {
       name: "role",
       type: "select",
       options: [...ROLES],
+      defaultValue: "author",
+      validate: validateRole,
       saveToJWT: true,
       access: { update: isAdmin },
     },

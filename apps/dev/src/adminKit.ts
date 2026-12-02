@@ -45,20 +45,23 @@ const options: AdminKitOptions = {
             icon: icon("ContentIcon"),
             entries: [
               { queue: "review", count: true },
-              { collection: "pages", count: true },
-              { collection: "articles" },
-              { collection: "playground", label: "Sandbox" },
+              { collection: "pages", count: true, icon: icon("PageIcon") },
+              { collection: "articles", icon: icon("ArticleIcon") },
+              { collection: "playground", label: "Sandbox", icon: icon("SandboxIcon") },
             ],
           },
           {
             label: "Library",
             icon: icon("LibraryIcon"),
-            entries: [{ collection: "media" }, { collection: "presets" }],
+            entries: [
+              { collection: "media", icon: icon("MediaIcon") },
+              { collection: "presets", icon: icon("PresetsIcon") },
+            ],
           },
           {
             label: "Site",
             icon: icon("SiteIcon"),
-            entries: [{ global: "header", label: "Site header" }],
+            entries: [{ global: "header", label: "Site header", icon: icon("HeaderIcon") }],
           },
         ],
       },
@@ -69,15 +72,15 @@ const options: AdminKitOptions = {
           {
             label: "Team",
             icon: icon("TeamIcon"),
-            entries: [{ collection: "users" }, { view: "team" }],
+            entries: [{ collection: "users", icon: icon("UsersIcon") }, { view: "team" }],
           },
           {
             label: "System",
             icon: icon("SystemIcon"),
             entries: [
-              { collection: "workflow-instances" },
-              { collection: "audit-events" },
-              { collection: "payload-mcp-api-keys" },
+              { collection: "workflow-instances", icon: icon("WorkflowIcon") },
+              { collection: "audit-events", icon: icon("AuditIcon") },
+              { collection: "payload-mcp-api-keys", icon: icon("KeyIcon") },
             ],
           },
         ],

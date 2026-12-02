@@ -71,10 +71,20 @@ import { PagesPerDayWidget as PagesPerDayWidget_237c50eb8593d06f061a8e8b487a68b1
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { SectionVisibilityLabel as SectionVisibilityLabel_c7986ed929437589fcd4621e9f64a5d3 } from '@/lib/section-visibility/SectionVisibilityLabel'
 import { ContentIcon as ContentIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
+import { PageIcon as PageIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
+import { ArticleIcon as ArticleIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
+import { SandboxIcon as SandboxIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
 import { LibraryIcon as LibraryIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
+import { MediaIcon as MediaIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
+import { PresetsIcon as PresetsIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
 import { SiteIcon as SiteIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
+import { HeaderIcon as HeaderIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
 import { TeamIcon as TeamIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
+import { UsersIcon as UsersIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
 import { SystemIcon as SystemIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
+import { WorkflowIcon as WorkflowIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
+import { AuditIcon as AuditIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
+import { KeyIcon as KeyIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
 import { ReviewIcon as ReviewIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
 import { TeamOverviewView as TeamOverviewView_bce8e6b4b071fb868097809b7a69404c } from '../../../components/admin/TeamOverviewView'
 
@@ -153,10 +163,20 @@ export const importMap = {
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   "@/lib/section-visibility/SectionVisibilityLabel#SectionVisibilityLabel": SectionVisibilityLabel_c7986ed929437589fcd4621e9f64a5d3,
   "/components/admin/icons#ContentIcon": ContentIcon_fd7897acfd9501c4b2c705e216c37426,
+  "/components/admin/icons#PageIcon": PageIcon_fd7897acfd9501c4b2c705e216c37426,
+  "/components/admin/icons#ArticleIcon": ArticleIcon_fd7897acfd9501c4b2c705e216c37426,
+  "/components/admin/icons#SandboxIcon": SandboxIcon_fd7897acfd9501c4b2c705e216c37426,
   "/components/admin/icons#LibraryIcon": LibraryIcon_fd7897acfd9501c4b2c705e216c37426,
+  "/components/admin/icons#MediaIcon": MediaIcon_fd7897acfd9501c4b2c705e216c37426,
+  "/components/admin/icons#PresetsIcon": PresetsIcon_fd7897acfd9501c4b2c705e216c37426,
   "/components/admin/icons#SiteIcon": SiteIcon_fd7897acfd9501c4b2c705e216c37426,
+  "/components/admin/icons#HeaderIcon": HeaderIcon_fd7897acfd9501c4b2c705e216c37426,
   "/components/admin/icons#TeamIcon": TeamIcon_fd7897acfd9501c4b2c705e216c37426,
+  "/components/admin/icons#UsersIcon": UsersIcon_fd7897acfd9501c4b2c705e216c37426,
   "/components/admin/icons#SystemIcon": SystemIcon_fd7897acfd9501c4b2c705e216c37426,
+  "/components/admin/icons#WorkflowIcon": WorkflowIcon_fd7897acfd9501c4b2c705e216c37426,
+  "/components/admin/icons#AuditIcon": AuditIcon_fd7897acfd9501c4b2c705e216c37426,
+  "/components/admin/icons#KeyIcon": KeyIcon_fd7897acfd9501c4b2c705e216c37426,
   "/components/admin/icons#ReviewIcon": ReviewIcon_fd7897acfd9501c4b2c705e216c37426,
   "/components/admin/TeamOverviewView#TeamOverviewView": TeamOverviewView_bce8e6b4b071fb868097809b7a69404c
 }
