@@ -73,6 +73,43 @@ describe("sidebar placement", () => {
     expect(checkSidebarPlacement(config)).toEqual({ unplaced: [] });
   });
 
+  it("names a configured view that no sidebar entry uses", () => {
+    const config = configWith({
+      ...sidebar(),
+      views: { reports: { path: "/reports", Component: "./R#R", label: "Reports", roles: [] } },
+    });
+
+    expect(checkSidebarPlacement(config)).toEqual({ unplaced: ["view:reports"] });
+    expect(() => assertSidebarPlacement(config)).toThrow(
+      /view "reports" is not in the sidebar.*sidebar\.sections/u
+    );
+  });
+
+  it("names a view and a collection together", () => {
+    const config = configWith(
+      {
+        ...sidebar(),
+        views: { reports: { path: "/reports", Component: "./R#R", label: "Reports", roles: [] } },
+      },
+      [{ slug: "events" }]
+    );
+
+    expect(() => assertSidebarPlacement(config)).toThrow(
+      /"events", view "reports" are not in the sidebar/u
+    );
+  });
+
+  it("counts a view with a { view } entry as placed", () => {
+    const config = configWith({
+      ...sidebar({
+        sections: [{ groups: [{ label: "Team", entries: [{ view: "reports" }] }] }],
+      }),
+      views: { reports: { path: "/reports", Component: "./R#R", label: "Reports", roles: [] } },
+    });
+
+    expect(checkSidebarPlacement(config)).toEqual({ unplaced: [] });
+  });
+
   it("passes when there is no sidebar option", () => {
     expect(() => assertSidebarPlacement(configWith({}, [{ slug: "events" }]))).not.toThrow();
   });

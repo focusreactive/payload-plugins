@@ -1,6 +1,8 @@
 import type { SanitizedConfig, TypedUser } from "payload";
 import { formatAdminURL } from "payload/shared";
 
+import { allowedFor } from "../roles.js";
+
 export type ViewDecision = "login" | "unauthorized" | "refuse" | "render";
 
 export const viewAccess = ({
@@ -20,7 +22,7 @@ export const viewAccess = ({
   if (!canAccessAdmin) {
     return "unauthorized";
   }
-  return allowed.some((role) => viewerRoles.includes(role)) ? "render" : "refuse";
+  return allowedFor(allowed, viewerRoles) ? "render" : "refuse";
 };
 
 export const loginRedirect = (config: SanitizedConfig, path: `/${string}`): string => {

@@ -23,8 +23,17 @@ const assertUniqueGroupLabels = (options: AdminKitOptions) => {
   }
 };
 
+const NAV = `${RSC}#AdminKitNav`;
+
+export const replacedNav = (config: Config, options: AdminKitOptions): string | undefined => {
+  const current = config.admin?.components?.Nav;
+  const path = typeof current === "object" ? current.path : current;
+  return options.sidebar && path && path !== NAV ? path : undefined;
+};
+
 export const applySidebar = (config: Config, options: AdminKitOptions): Config => {
   assertUniqueGroupLabels(options);
+  const projectNav = config.admin?.components?.Nav;
   const groups = (options.sidebar?.sections ?? []).flatMap((section) => section.groups);
   const icons = [
     ...groups.flatMap((group) => [group.icon, ...group.entries.map((entry) => entry.icon)]),
@@ -35,7 +44,10 @@ export const applySidebar = (config: Config, options: AdminKitOptions): Config =
       ...config,
       admin: {
         ...config.admin,
-        components: { ...config.admin?.components, Nav: `${RSC}#AdminKitNav` },
+        components: {
+          ...config.admin?.components,
+          Nav: projectNav && !options.sidebar ? projectNav : NAV,
+        },
       },
     },
     icons

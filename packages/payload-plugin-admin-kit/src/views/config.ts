@@ -23,11 +23,26 @@ export const applyViews = (config: Config, options: AdminKitOptions): Config => 
   }
 
   const routes: string[] = Object.values({ ...defaults.admin?.routes, ...config.admin?.routes });
+  const existing = Object.entries(config.admin?.components?.views ?? {});
   const seen = new Map<string, string>();
   for (const [key, view] of views) {
     const reason = reservedReason(view.path, routes);
     if (reason) {
       throw new Error(`admin-kit: view "${key}" cannot use the path "${view.path}": ${reason}.`);
+    }
+    const id = `admin-kit-${key}`;
+    if (existing.some(([name]) => name === id)) {
+      throw new Error(
+        `admin-kit: view "${key}" cannot be registered: admin.components.views.${id} already exists.`
+      );
+    }
+    const served = existing.find(
+      ([, current]) => typeof current === "object" && current?.path === view.path
+    );
+    if (served) {
+      throw new Error(
+        `admin-kit: view "${key}" cannot use the path "${view.path}": admin.components.views.${served[0]} already serves it.`
+      );
     }
     const other = seen.get(view.path);
     if (other) {

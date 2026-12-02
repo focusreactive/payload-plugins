@@ -1,13 +1,12 @@
 import type { Config, PayloadComponent } from "payload";
+import { parsePayloadComponent } from "payload/shared";
 
 const importPath = (component: PayloadComponent): string | undefined => {
-  if (!component) {
+  const parsed = parsePayloadComponent(component);
+  if (!parsed) {
     return undefined;
   }
-  if (typeof component === "string") {
-    return component;
-  }
-  return component.exportName ? `${component.path}#${component.exportName}` : component.path;
+  return parsed.exportName === "default" ? parsed.path : `${parsed.path}#${parsed.exportName}`;
 };
 
 export const withDependencies = (

@@ -2,7 +2,7 @@ import type { Config, Plugin } from "payload";
 
 import { applyBranding } from "./branding/config.js";
 import { applyDashboard } from "./dashboard/config.js";
-import { applySidebar } from "./sidebar/config.js";
+import { applySidebar, replacedNav } from "./sidebar/config.js";
 import { withTranslations } from "./translations.js";
 import type { AdminKitOptions } from "./types.js";
 import { applyViews } from "./views/config.js";
@@ -13,6 +13,7 @@ const STEPS = [applySidebar, applyViews, applyDashboard, applyBranding];
 export const adminKitPlugin = (options: AdminKitOptions = {}): Plugin =>
   Object.assign(
     (incoming: Config): Config => {
+      const replaced = replacedNav(incoming, options);
       const config = withTranslations(
         STEPS.reduce((current, apply) => apply(current, options), incoming)
       );
@@ -24,7 +25,7 @@ export const adminKitPlugin = (options: AdminKitOptions = {}): Plugin =>
           if (process.env.NODE_ENV === "production") {
             return;
           }
-          for (const warning of await devWarnings(payload, options)) {
+          for (const warning of await devWarnings(payload, options, replaced)) {
             payload.logger.warn(warning);
           }
         },

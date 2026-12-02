@@ -52,6 +52,30 @@ describe("applyViews", () => {
     });
   });
 
+  it("throws when an existing view already serves the path", () => {
+    const config = {
+      admin: { components: { views: { analytics: { Component: "./A#A", path: "/analytics" } } } },
+    } as unknown as Config;
+
+    expect(() =>
+      applyViews(config, { views: { reports: { ...team, path: "/analytics" } } })
+    ).toThrow(
+      'admin-kit: view "reports" cannot use the path "/analytics": admin.components.views.analytics already serves it.'
+    );
+  });
+
+  it("throws when the host already registered a view under the kit's generated key", () => {
+    const config = {
+      admin: {
+        components: { views: { "admin-kit-team": { Component: "./T#T", path: "/other" } } },
+      },
+    } as unknown as Config;
+
+    expect(() => applyViews(config, { views: { team } })).toThrow(
+      'admin-kit: view "team" cannot be registered: admin.components.views.admin-kit-team already exists.'
+    );
+  });
+
   it("adds the view component and icon to admin.dependencies, keyed and with the export in the path", () => {
     const config = applyViews(
       { admin: { dependencies: { own: { path: "./x", type: "component" } } } } as unknown as Config,

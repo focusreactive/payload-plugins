@@ -2,10 +2,9 @@ import type { Payload } from "payload";
 
 import { accentWarnings, parseAccent } from "./branding/accent.js";
 import { dashboardWarnings } from "./dashboard/config.js";
+import { PRESETS, presetWhere } from "./data.js";
 import { checkSidebarPlacement, unplacedMessage } from "./drift.js";
 import type { AdminKitOptions, QueueOptions } from "./types.js";
-
-const PRESETS = "payload-query-presets";
 
 const presetWarning = async (
   payload: Payload,
@@ -15,13 +14,7 @@ const presetWarning = async (
   const { totalDocs } = await payload.count({
     collection: PRESETS,
     overrideAccess: true,
-    where: {
-      and: [
-        { title: { equals: queue.preset } },
-        { relatedCollection: { equals: queue.collection } },
-        { isShared: { equals: true } },
-      ],
-    },
+    where: presetWhere(queue),
   });
   if (totalDocs === 0) {
     return `admin-kit: queue "${key}" names the preset "${queue.preset}" on "${queue.collection}", but no shared preset has that title, so the queue is hidden. Create the preset in the list and share it with everyone, or fix the title in queues.`;
@@ -34,32 +27,60 @@ const presetWarning = async (
 
 const queueWarnings = async (payload: Payload, options: AdminKitOptions): Promise<string[]> => {
   const queues = Object.entries(options.queues ?? {});
-  if (queues.length === 0) {
-    return [];
-  }
+  const withoutPresets = new Set(
+    queues
+      .filter(
+        ([, queue]) => payload.collections[queue.collection]?.config.enableQueryPresets !== true
+      )
+      .map(([, queue]) => queue.collection)
+  );
+  const missing =
+    withoutPresets.size > 0
+      ? [
+          `admin-kit: queues need query presets. Set enableQueryPresets: true on ${[...withoutPresets].map((slug) => `"${slug}"`).join(", ")}.`,
+        ]
+      : [];
   if (!payload.collections[PRESETS]) {
-    return [
-      `admin-kit: queues need query presets. Set enableQueryPresets: true on ${[...new Set(queues.map(([, queue]) => `"${queue.collection}"`))].join(", ")}.`,
-    ];
+    return missing;
   }
   const found = await Promise.all(
-    queues.map(([key, queue]) =>
-      presetWarning(payload, key, queue).catch(
-        (error: unknown) =>
-          `admin-kit: could not look up the preset of queue "${key}": ${error instanceof Error ? error.message : String(error)}`
+    queues
+      .filter(([, queue]) => !withoutPresets.has(queue.collection))
+      .map(([key, queue]) =>
+        presetWarning(payload, key, queue).catch(
+          (error: unknown) =>
+            `admin-kit: could not look up the preset of queue "${key}": ${error instanceof Error ? error.message : String(error)}`
+        )
       )
-    )
   );
-  return found.filter((warning) => warning !== undefined);
+  return [...missing, ...found.filter((warning) => warning !== undefined)];
 };
+
+const viewWarnings = (options: AdminKitOptions): string[] =>
+  options.sidebar
+    ? []
+    : Object.keys(options.views ?? {}).map(
+        (key) =>
+          `admin-kit: views need sidebar to get a nav link: place { view: "${key}" } in sidebar.sections.`
+      );
+
+const navWarning = (replacedNav: string | undefined): string[] =>
+  replacedNav
+    ? [
+        `admin-kit: replaced the project's admin.components.Nav (${replacedNav}) because sidebar is set. Remove sidebar to keep that Nav, or move its links into sidebar.sections.`,
+      ]
+    : [];
 
 export const devWarnings = async (
   payload: Payload,
-  options: AdminKitOptions
+  options: AdminKitOptions,
+  replacedNav?: string
 ): Promise<string[]> => {
   const { unplaced } = checkSidebarPlacement(payload.config);
   return [
+    ...navWarning(replacedNav),
     ...(unplaced.length > 0 ? [unplacedMessage(unplaced)] : []),
+    ...viewWarnings(options),
     ...(options.branding?.accent ? accentWarnings(parseAccent(options.branding.accent)) : []),
     ...dashboardWarnings(payload.config, options),
     ...(await queueWarnings(payload, options)),
