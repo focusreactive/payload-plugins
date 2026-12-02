@@ -123,7 +123,7 @@ export default withAccessPolicy(
           withAutoTranslate(Playground, { targets: ["de", "fr", "es"], debounceMs: 2000 }),
         ],
         targetSelection: "multi",
-        access: { check: ({ req }) => Boolean(req.user) },
+        access: accessPolicy.plugins.translator,
         runner: resolveTranslatorRunner(),
         translationProvider: resolveTranslationProvider(),
         levels: [documentLevel(), collectionLevel(), fieldLevel()],

@@ -38,8 +38,8 @@ const jobsFor = async (documentId: string) => {
   );
 };
 
-const enqueueAs = async (id: string, user: { id: string; collection: string } | null) => {
-  const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+const enqueueAs = async (id: string, user: { id: string; collection: string }) => {
+  const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     user,
     body: {
       source_lng: "en",
@@ -117,16 +117,22 @@ describe("a queued translation is decided by whoever asked for it", () => {
     expect(de.tagline, "its sibling must still be translated").toBe("de:Deferred line");
   });
 
-  // A row that names nobody keeps the old behaviour, so an upgrade does not strand queued work.
-  it("pre-upgrade job — a row with no requester writes without a check", async () => {
+  // A row queued before requesters were recorded names nobody; running it must not fall back to writing with access off.
+  it("a job row that names no requester writes nothing", async () => {
     const id = await seed("Legacy", "Legacy line");
+    await enqueueAs(id, editor);
+    const [job] = (await jobsFor(id)) as Array<{
+      id: string | number;
+      input: Record<string, unknown>;
+    }>;
+    await ctx.payload.update({
+      collection: "payload-jobs" as "pages",
+      id: job!.id,
+      data: { input: { ...job!.input, requester_id: null, requester_collection: null } } as never,
+    });
 
-    await enqueueAs(id, null);
     await ctx.payload.jobs.run({ queue: "translations", limit: 10 });
 
-    const de = await germanDoc(id);
-    expect(de.title, "an unattributed write is not checked, so the rule does not apply").toBe(
-      "de:Legacy"
-    );
+    expect(await germanDoc(id)).toMatchObject({ title: "Eigener Titel", tagline: "Eigene Zeile" });
   });
 });

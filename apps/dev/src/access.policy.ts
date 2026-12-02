@@ -85,6 +85,12 @@ export const accessPolicy = defineAccessPolicy({
   jobs: { run: isAdmin, queue: isAdmin, cancel: isAdmin },
   plugins: {
     ab: { createVariant: isEditor, splitTraffic: isAdmin },
+    translator: {
+      translate: isStaff,
+      translateInBulk: isEditor,
+      publish: isEditor,
+      manageJobs: isAdmin,
+    },
   },
   allowedEndpoints: [
     ...awaitingMigration("scheduling", [["get", "/scheduled-publish/run"]]),
@@ -102,17 +108,6 @@ export const accessPolicy = defineAccessPolicy({
         "field-labels",
       ].map((action) => ["post", `/comments-plugin/${action}`] as const)
     ),
-    ...awaitingMigration("translator", [
-      ["post", "/translate/enqueue"],
-      ["post", "/translate/run/:id"],
-      ["delete", "/translate/cancel"],
-      ["delete", "/translate/cancel-by-collection/:collection_slug"],
-      ["get", "/translate/document/:collection_slug/:collection_id"],
-      ["get", "/translate/collection/:collection_slug"],
-      ["get", "/translate/stale/:collection_slug/:collection_id"],
-      ["post", "/translate/stale/dismiss"],
-      ["post", "/translate/field"],
-    ]),
     ...awaitingMigration(
       "analytics",
       [

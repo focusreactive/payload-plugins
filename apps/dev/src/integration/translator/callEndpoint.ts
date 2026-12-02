@@ -1,13 +1,14 @@
-import type { Payload, PayloadRequest } from "payload";
+import { createLocalReq } from "payload";
+import type { Payload } from "payload";
+
+import { harnessUserOf } from "./bootTestPayload";
 
 /**
  * Invoke one of the translator plugin's registered HTTP endpoints IN-PROCESS, without an HTTP layer.
  *
- * The plugin registers its routes on `payload.config.endpoints`; the handlers read only `req.payload`,
- * `req.routeParams`, and (for POSTs) `await req.json()`, and the test config passes an
- * explicit open guard — so a minimal `PayloadRequest` stub drives the real
- * handler code path. This is the faithful way to trigger a manual translation (`POST /translate/enqueue`)
- * or read staleness (`GET /translate/stale/:collection_slug/:collection_id`) from a local-API test.
+ * The request is one Payload builds itself, carrying a JSON body and the caller as `req.user`, so the
+ * guard in front of every route runs exactly as it does over HTTP. The caller defaults to the boot's
+ * seeded editor; pass `user: null` to call anonymously.
  *
  * @returns the endpoint's HTTP status, and the parsed JSON body — `undefined` when the response
  * has no body (204).
@@ -19,7 +20,7 @@ export async function callEndpoint(
   opts?: {
     routeParams?: Record<string, unknown>;
     body?: unknown;
-    user?: { id: string | number; collection: string } | null;
+    user?: Record<string, unknown> | null;
   }
 ): Promise<{ status: number; data: unknown }> {
   const endpoint = (payload.config.endpoints ?? []).find(
@@ -29,12 +30,15 @@ export async function callEndpoint(
     throw new Error(`No ${method.toUpperCase()} endpoint registered at "${path}"`);
   }
 
-  const req = {
-    payload,
+  const user = opts?.user === undefined ? harnessUserOf(payload) : opts.user;
+  const req = await createLocalReq({ user: (user ?? undefined) as never }, payload);
+  Object.assign(req, {
+    method: method.toUpperCase(),
+    headers: new Headers({ "content-type": "application/json" }),
+    body: method === "get" ? undefined : Response.json(opts?.body ?? {}).body,
     routeParams: opts?.routeParams ?? {},
-    json: async () => opts?.body,
-    user: opts?.user ?? null,
-  } as unknown as PayloadRequest;
+    query: {},
+  });
 
   const res = await endpoint.handler(req);
   const text = await res.text();

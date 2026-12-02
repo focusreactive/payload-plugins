@@ -32,6 +32,7 @@ describe("auto-translate — targets de, fr", () => {
       collection: "docs",
       locale: "en",
       data: { _status: "published", title: "Auto src" },
+      user: ctx.editor,
     });
     const id = String(created.id);
     const de = await ctx.payload.findByID({ collection: "docs", id, locale: "de" });
@@ -57,6 +58,7 @@ describe("auto-translate — targets de, fr", () => {
       collection: "docs",
       locale: "en",
       data: { _status: "published", title: "Drift src" },
+      user: ctx.editor,
     });
     const id = String(created.id);
     // Overwrite the auto-produced de value, then re-publish en with identical content.
@@ -71,6 +73,7 @@ describe("auto-translate — targets de, fr", () => {
       id,
       locale: "en",
       data: { _status: "published", title: "Drift src" }, // unchanged translatable content
+      user: ctx.editor,
     });
     const de = await ctx.payload.findByID({ collection: "docs", id, locale: "de" });
     expect(de.title).toBe("MANUAL DE"); // drift-gate skipped → manual value survived
@@ -87,6 +90,7 @@ describe("auto-translate — targets de, fr", () => {
       collection: "docs",
       locale: "en",
       data: { _status: "published", title: "Loop src" },
+      user: ctx.editor,
     });
     const id = String(created.id);
     const passes = ctx.translateCount() - before;

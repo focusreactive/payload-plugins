@@ -47,7 +47,7 @@ describe("a run that spends its attempts across more than one locale", () => {
       locale: "en",
       data: { _status: "published", title: "Spread thin", note: "A note" },
     });
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         source_lng: "en",
         target_lng: ["fr", "de"],

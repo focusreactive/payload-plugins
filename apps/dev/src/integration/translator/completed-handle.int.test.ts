@@ -29,7 +29,7 @@ describe("the handle the enqueue answer named is the handle onCompleted carries"
       locale: "en",
       data: { _status: "published", title: "Two locales", note: "A note" },
     });
-    const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         source_lng: "en",
         target_lng: ["de", "fr"],

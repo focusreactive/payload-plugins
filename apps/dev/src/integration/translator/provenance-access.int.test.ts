@@ -28,6 +28,7 @@ describe("the translation receipts are closed to the outside", () => {
       collection: "docs" as "pages",
       locale: "en",
       data: { title: "Recorded", _status: "published" } as never,
+      user: ctx.editor,
     });
     const { docs } = await ctx.payload.find({
       collection: "translator-provenance" as "pages",
