@@ -38,6 +38,7 @@ export interface RowToolbar {
   setBusy(isBusy: boolean): void;
   rect(): DOMRect | null;
   followTheBadge(isPointerOnTheRow: boolean): void;
+  holdStill(isHeld: boolean): void;
   placeAgain(): void;
   taken(): DOMRect[];
   onPlaced(listener: () => void): void;
@@ -293,6 +294,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
   let watchedBadges: readonly HTMLElement[] = [];
   let followsTheBadge = true;
   let placedFor: HTMLElement | null = null;
+  let isHeldStill = false;
   let placedListener: (() => void) | null = null;
   let shownPluses: readonly Plus[] = [];
   let plusesAt: DOMRect[] = [];
@@ -402,7 +404,8 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     toolbar.style.display = isShown ? "inline-flex" : "none";
     const placedBefore = placedAt;
     placedAt = null;
-    if (isShown && !followsTheBadge && placedFor === shownRoot && placedBefore) {
+    const staysForItsRow = !followsTheBadge && placedFor === shownRoot;
+    if (isShown && (isHeldStill || staysForItsRow) && placedBefore) {
       placedAt = placedBefore;
       return;
     }
@@ -537,6 +540,9 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     rect: () => placedAt,
     followTheBadge(isPointerOnTheRow) {
       followsTheBadge = isPointerOnTheRow;
+    },
+    holdStill(isHeld) {
+      isHeldStill = isHeld;
     },
     onPlaced(listener) {
       placedListener = listener;

@@ -961,6 +961,27 @@ describe("the toolbar of a row", () => {
       toggle.remove();
     });
 
+    it("where it is while it is held still, though the page renders its row again as another element at another place", () => {
+      const rendered = document.createElement("section");
+      const page = drawnToolbar([
+        [section, new DOMRect(40, 100, 600, 300)],
+        [rendered, new DOMRect(40, 500, 600, 300)],
+      ]);
+      page.draw(rendered, new DOMRect(40, 500, 600, 300));
+      document.body.append(rendered);
+      toolbar.show(section, EVERY_ACTION);
+      const placed = transformOf();
+
+      toolbar.holdStill(true);
+      toolbar.show(rendered, EVERY_ACTION);
+      expect(transformOf()).toBe(placed);
+
+      toolbar.holdStill(false);
+      toolbar.show(rendered, EVERY_ACTION);
+      expect(transformOf()).not.toBe(placed);
+      rendered.remove();
+    });
+
     it("telling where it lies, and nowhere while it is hidden", () => {
       drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
       toolbar.show(section, EVERY_ACTION);

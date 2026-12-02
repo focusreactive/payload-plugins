@@ -440,18 +440,21 @@ export function createRowEditing(
 
   const waitOnTheWayToTheToolbar = (leaveTheRow: () => void) => {
     whereThePointerIs = ON_ITS_WAY;
+    toolbar.holdStill(true);
     stopClearing();
     clearing = setTimeout(() => {
       clearing = null;
       if (restsAtTheToolbar()) return;
       followed = null;
       whereThePointerIs = ELSEWHERE;
+      toolbar.holdStill(false);
       leaveTheRow();
     }, TOOLBAR_AIM_STALL_MS);
   };
 
   const pointAtTheRow = (rows: readonly PageRow[], at: Point | null, rowsUp = 0) => {
     whereThePointerIs = ON_THE_ROW;
+    toolbar.holdStill(false);
     leftTheRowAt = at ?? leftTheRowAt;
     nearestToTheToolbar = Number.POSITIVE_INFINITY;
     toolbar.followTheBadge(true);
@@ -518,6 +521,7 @@ export function createRowEditing(
     }
     if (!innermost) {
       whereThePointerIs = ELSEWHERE;
+      toolbar.holdStill(false);
       clearAfterGrace();
       return;
     }
@@ -542,6 +546,7 @@ export function createRowEditing(
       return;
     }
     whereThePointerIs = ELSEWHERE;
+    toolbar.holdStill(false);
     toolbar.followTheBadge(false);
     clearAfterGrace();
   };
@@ -585,7 +590,7 @@ export function createRowEditing(
   };
 
   const pointWhereThePointerIs = (): boolean => {
-    if (isPointerOnTheToolbar || !lastPointed) return false;
+    if (isPointerOnTheToolbar || whereThePointerIs === ON_ITS_WAY || !lastPointed) return false;
     const under = document.elementsFromPoint?.(lastPointed.x, lastPointed.y) ?? [];
     const onThePage = under.find((element) => main.contains(element));
     const [innermost] = onThePage ? offeredRowsAt(onThePage) : [];
