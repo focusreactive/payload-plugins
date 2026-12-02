@@ -42,10 +42,11 @@ Done when the session owner has confirmed or corrected the findings and the conf
 ## Step 3: Prototype
 
 Load [`references/widgets.md`](references/widgets.md) and write the widget catalog: per job the question, the kind, the fields checked against the schema, the empty text and the roles.
-Then load [`references/prototype.md`](references/prototype.md) and build a throwaway HTML page from it: the branded shell with search and "+ Create", each role's dashboard, a working widget gallery, one list and one edit view restyled, the current admin beside it, and a reason tied to a finding on every change.
+Then load [`references/prototype.md`](references/prototype.md) and build a throwaway HTML page from it: the branded shell with search and "+ Create", each role's dashboard, the settings modal behind a gear where the session owner switches roles and picks each role's default widgets, one list and one edit view restyled, the current admin beside it, and a reason tied to a finding on every change.
+In the prototype that modal sets each role's defaults, a review control that step 4 writes into `dashboard.layouts`; in the built admin the same modal is per user, where each editor shows, hides and resets their own widgets.
 Publish it as a private page when the session has a page-publishing tool, and otherwise write it to a local path; say which one happened.
 
-**Stop.** Ask: "Which direction do I build? In the gallery, pick which widgets each role gets by default; pick between the alternatives where I showed two, and say what to change."
+**Stop.** Ask: "Which direction do I build? In the settings modal, pick which widgets each role gets by default; pick between the alternatives where I showed two, and say what to change."
 Done when the session owner has approved a direction and each role's widgets, and the prototype link, the widgets per role, the decisions and every rejected proposal with its reason are in `docs/admin-experience.md`.
 
 ## Step 4: Implementation and the agent check
@@ -56,7 +57,7 @@ Then:
 
 1. Take the "before" click counts for every job and role with [`references/agent-check.md`](references/agent-check.md), on the admin as it is now.
 2. Build the approved direction with [`references/implementation.md`](references/implementation.md), including the local demo seed when the prototype used demo data. Done when the dev server boots with no import-map error, every role signs in, and the project's type check or `next build` passes.
-3. Run the whole agent check in [`references/agent-check.md`](references/agent-check.md) (1280, 1440 and 1920 wide, both themes, search, Create, the date range and the gallery's widget states), fix what it finds, and run it again. Done when the check's report has no open defect, or each open one is listed in the hand-over with why it stays.
+3. Run the whole agent check in [`references/agent-check.md`](references/agent-check.md) (1280, 1440 and 1920 wide, both themes, search, Create, the date range, the settings modal (show, hide, reset) and each widget kind's states in the kit's tests), fix what it finds, and run it again. Done when the check's report has no open defect, or each open one is listed in the hand-over with why it stays.
 4. Hand over to the session owner: the click table before and after per role, the screenshots, the fresh-eyes review, what was not built and why, and for a live client the "What's new in your admin" note.
 
 Done when the hand-over is sent and `docs/admin-experience.md` records what was built.

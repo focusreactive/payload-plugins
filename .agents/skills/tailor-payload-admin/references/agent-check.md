@@ -39,9 +39,10 @@ For every role, walk every job of that role from the dashboard, the sidebar or "
 - open ⌘K, search a record from the demo data, open it with the arrow keys and Enter, and check that no group the role cannot read appears;
 - open "+ Create", check it lists only what the role may create, and create one record in the drawer;
 - collapse a sidebar group, reload, and check it stays collapsed and opens when you visit a page inside it;
-- as a gallery role, open the Widget gallery and check every widget renders and each kind shows its loading, empty, no-access and error states.
+- open the gear, turn one widget on and one off, reload and check both choices held, then "Reset to default"; check Administration shows only what the role may read;
+- move between pages and check the content animates in while the sidebar and top bar stay still, and that nothing moves with `prefers-reduced-motion: reduce` emulated.
 
-Take screenshots of the dashboard, the sidebar with every group open, the search dialog, the create drawer, the gallery, the restyled list and edit views and the login screen:
+Take screenshots of the dashboard, the sidebar with every group open, the search dialog, the create drawer, the settings modal, the restyled list and edit views and the login screen:
 
 - in the light theme and the dark theme, forcing each one: set the theme in Payload's account settings, or emulate `prefers-color-scheme` in the browser (`agent-browser set media light` or `dark`, then reload), because Payload's automatic theme follows the browser and an unforced run takes the same theme twice;
 - at 1280, 1440 and 1920 pixels wide;

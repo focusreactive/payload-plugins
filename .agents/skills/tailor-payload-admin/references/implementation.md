@@ -63,11 +63,6 @@ export const adminKitOptions: AdminKitOptions = {
           },
         ],
       },
-      {
-        title: "Set up",
-        roles: ["admin"],
-        groups: [{ label: "Site", collapsible: true, entries: [{ global: "site-settings", label: "Site settings" }, { collection: "users" }] }],
-      },
     ],
     hidden: ["media"],
   },
@@ -79,6 +74,12 @@ export const adminKitOptions: AdminKitOptions = {
   },
   create: { collections: ["pages", { collection: "quoteRequests", roles: ["admin", "sales"] }] },
   lists: { quoteRequests: { chips: { presets: ["New requests", "In progress", "Quoted", "Closed"] } } },
+  settings: {
+    entries: [
+      { collection: "users", description: "Accounts and roles of the people who use this admin", roles: ["admin"] },
+      { global: "site-settings", label: "Site settings", description: "Site name, SEO defaults and the 404 page", roles: ["admin"] },
+    ],
+  },
   branding: {
     titleSuffix: "- Client admin",
     favicon: "/favicon.svg",
@@ -109,7 +110,6 @@ export const adminKitOptions: AdminKitOptions = {
         { widget: "start", width: "medium" },
       ],
     },
-    gallery: { roles: ["admin"] },
   },
 };
 ```
@@ -137,16 +137,20 @@ What each part does, and the rules for it:
   - The kit warns at dev startup when ink, accent text or sidebar ink falls below 4.5:1, or a chart line colour below 3:1 on the feature card. Pick another shade until the warning is gone.
   - `fonts` name families; the project loads the files (Fonts, below). `radius` is `{ s, m, l }` in pixels.
   - Before setting `logo` or `icon`, look for `admin.components.graphics.Logo` and `Icon` in the project's config: when the project's component reads something editors set (a logo field in site settings), keep it and leave `logo` and `icon` unset, because the kit's image replaces the component and that field silently stops doing anything. The kit names a replaced Logo or Icon in a dev startup warning.
-- **`dashboard.widgets`** is the catalog: one entry per row of `docs/admin-widgets.md`, keyed by a stable name, each with its `kind` and that kind's fields ([`widgets.md`](widgets.md), Pick the kind). Every entry becomes one Payload widget with the slug `admin-kit-<key>`, shown in the gallery and in Payload's dashboard edit mode.
+- **`dashboard.widgets`** is the catalog: one entry per row of `docs/admin-widgets.md`, keyed by a stable name, each with its `kind` and that kind's fields ([`widgets.md`](widgets.md), Pick the kind). Every entry becomes one Payload widget with the slug `admin-kit-<key>`, which each user can show or hide in the settings modal.
   - `empty` holds the catalog's empty text; `linkLabel` names the list link ("View queue", "View leads"; default "View all"); `roles` limits who may see the widget; `draft: false` counts only published documents on a collection with drafts.
   - A `recordList` or `queue` row takes `glyph: "document" | "person" | "calendar"` when it has no image; a `metric` takes an `icon` component. Quick create tiles reuse the sidebar icon of each collection entry.
   - A `metrics` band lists the keys of `metric` entries in `items`, at most four.
   - A widget on a collection the viewer cannot read is left out of their default layout; in a saved layout it shows "You can't open <collection>".
 - **`dashboard.layouts`** give each role its starting dashboard: the first role of the user with a key in `layouts`, else `default`. Items are `{ widget: "<key>", width }` or `{ payloadWidget: "<slug>", width, data? }` for another plugin's widget; widths are Payload's (`x-small` to `full`, [`widgets.md`](widgets.md), Default dashboards).
   - When `@focus-reactive/payload-plugin-workflows` is installed and a finding is about approval or review, place its widget `{ payloadWidget: "workflows-plugin" }` in the layouts of the roles that approve, instead of building an approval widget.
-  - A user who once saved their own layout keeps it and never sees a new role default; tell the session owner so editors use the dashboard's Reset after the change ships, and clear the test users' saved layouts before the agent check.
+  - A user's show and hide choices are saved as their own layout and kept. A widget later added to their role's layout appears in their settings modal as "New for your role", with a dot on the gear on the dashboard, until they switch it on or off; it is never inserted for them. A layout saved before the kit's settings existed flags every missing role default once this way. "Reset to default" in the modal returns a user to their role's layout. Clear the test users' saved layouts before the agent check.
 - **`dashboard.header`** sets the eyebrow, title and description above the dashboard per role, with `default`. **`ranges`** (default 7, 30, 90 days) and **`defaultRange`** (30) shape the date range, which sits in the URL as `?range=`.
-- **`dashboard.gallery`** adds the Widget gallery page for `roles` (default admins): every catalog widget live, marked by default or available, plus each kind in its four states. The agent check uses it.
+- **Settings modal.** A gear in the top bar opens it for anyone who has at least one of its two sections.
+  - Dashboard: whenever `dashboard` is set, each user switches the widgets their role may see on or off for themselves, and resets to their role's layout. Payload's own "Dashboard ▾" edit menu is hidden, so this modal is the only way to change a dashboard.
+  - Administration: **`settings.entries`** list the collections and globals that configure the site rather than hold its content: accounts, API keys, redirects, site-wide settings. Each takes an optional `label` and `description` (defaults: the entity's label and its `admin.description` when that is a string), `icon` and `roles`, and shows only to a viewer who may read it. An entity in `settings.entries` leaves the sidebar and counts as placed for the drift check; the kit warns at dev startup when it is listed in both. Keep in the sidebar what editors compose content with (headers, footers, block templates), even when it is a global.
+  - Without `sidebar`, Payload's own nav still lists settings entries; set `admin.group: false` on them there.
+- **Motion** ships with the shell and needs no project setting: page content fades in while the sidebar and top bar stay still, widgets settle in a short stagger, the modal scales in, and nothing moves under reduced motion. Payload's drawers keep their own slide.
 - Recent activity reads audit-log events when `@focus-reactive/payload-plugin-audit-log` is installed, and the latest `updatedAt` otherwise, which shows what changed and when but not who.
 
 ## Queues and chips need query presets
@@ -178,7 +182,7 @@ One list view and one edit view are restyled when the session owner approved the
 
 A widget or view unique to this client lives in the client repo (for example `src/components/admin/`), not in the kit. A client widget that a second client needs later moves into the kit.
 
-- **First choice: a kit kind with `load`.** Give the catalog entry `load: async ({ req, range }) => model`, returning the kind's model type from the package (`MetricModel`, `SeriesModel`, `BreakdownModel`, `RankedModel`, `RowsModel` and so on). The kit keeps the frame, the four states, the chart and the gallery entry; the query is yours.
+- **First choice: a kit kind with `load`.** Give the catalog entry `load: async ({ req, range }) => model`, returning the kind's model type from the package (`MetricModel`, `SeriesModel`, `BreakdownModel`, `RankedModel`, `RowsModel` and so on). The kit keeps the frame, the four states, the chart and the settings switch; the query is yours.
 - **Then: `{ kind: "custom", Component }`**, a server component placed like any catalog entry. Read the date range with `readRange(req)` and data with `aggregate`, `findAsViewer` or `countAsViewer` from the package root; frame it with `WidgetFrame` and draw with the chart primitives from `@focus-reactive/payload-plugin-admin-kit/ui`. Read their props from `dist/*.d.ts`.
 - Read data only through the package's readers, because they force the viewer's access; a plain `payload.find` reads as an admin and shows editors rows they may not open.
 - A widget is a server component. Payload passes it `req`, `widgetData`, `widgetSlug`, `cookies`, `locale`, `permissions`: read the viewer from `req.user`, because Payload 3.84 passes no top-level `user`.
@@ -210,7 +214,7 @@ For a live client, write the note after the agent check passes, in the client's 
 
 - one line per change: what is different and what it saves them ("New quote requests now open from the top of the sidebar, with how many are waiting");
 - before and after screenshots per role from the agent check;
-- what to do once: "Reset" on the dashboard if they had saved their own layout;
+- where their dashboard settings live: the gear in the top bar, where they show or hide widgets and "Reset to default" brings back their role's layout;
 - who to ask, by role.
 
 Done when the note is in `docs/` beside `admin-experience.md` and linked from it.

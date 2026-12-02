@@ -8,7 +8,7 @@
 - Paraphrase every piece of evidence and give its source pointer ("call 2026-11-12", "#client-x thread 2026-10-03", "`src/collections/Quotes.ts:43`", "audit-log, 2026-11, 412 updates"), never a verbatim quote, because the file is read by people who were not in that call or thread.
 - Name people by role ("the sales manager", "an author"), never by name or email.
 - Never delete a rejected proposal, because a later run must not propose it again; a later approval moves it to Decisions with the date and the finding that changed the answer.
-- Record per role the widgets on by default and the ones left Available, as the session owner picked them in the gallery, because the later show/hide feature and the next run start from that split.
+- Record per role the widgets on by default and the ones left Available, as the session owner picked them in the settings modal, because `dashboard.layouts`, each editor's own show and hide, and the next run start from that split.
 - Add, never rewrite, under Runs: one entry per run.
 
 ## Template
