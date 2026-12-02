@@ -59,4 +59,24 @@
       display: none;
     }
   }
+
+  /* Next remounts the template on every path change, so this replays per page but not per query. */
+  @media (prefers-reduced-motion: no-preference) {
+    .template-default:has(> .admin-kit-shell-nav) > .template-default__wrap > :not(.app-header) {
+      animation: admin-kit-page-in 180ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    }
+  }
+
+  /* Never fill forwards: a transform left on the view would contain every fixed descendant. */
+  @keyframes admin-kit-page-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }

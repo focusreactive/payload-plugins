@@ -13,23 +13,12 @@ import "./Sidebar.css";
 
 type NavPreferences = { groups?: Record<string, { open?: boolean }> } | null | undefined;
 
-export type NavLink = { href: string; label: string };
+type NavLink = { href: string; label: string };
 
 const HomeIcon = () => (
   <svg fill="none" height="16" viewBox="0 0 16 16" width="16">
     <path
       d="M2.5 7 8 2.5 13.5 7v6a.5.5 0 0 1-.5.5h-3V10H6v3.5H3a.5.5 0 0 1-.5-.5V7Z"
-      stroke="currentColor"
-      strokeLinejoin="round"
-      strokeWidth="1.3"
-    />
-  </svg>
-);
-
-const GridIcon = () => (
-  <svg fill="none" height="16" viewBox="0 0 16 16" width="16">
-    <path
-      d="M2.5 2.5h4v4h-4zM9.5 2.5h4v4h-4zM2.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z"
       stroke="currentColor"
       strokeLinejoin="round"
       strokeWidth="1.3"
@@ -180,7 +169,6 @@ const SidebarGroup = ({
 type SidebarProps = {
   sidebar: Promise<ResolvedSidebar>;
   navPreferences: NavPreferences;
-  gallery?: NavLink;
 };
 
 const Sidebar = ({ sidebar: pending, navPreferences }: SidebarProps) => {
@@ -238,7 +226,6 @@ export const SidebarClient = (props: SidebarProps) => {
   const { config } = useConfig();
   const { t } = useTranslation();
   const home = formatAdminURL({ adminRoute: config.routes.admin, path: "" });
-  const { gallery } = props;
 
   return (
     <div className="admin-kit-nav">
@@ -251,11 +238,6 @@ export const SidebarClient = (props: SidebarProps) => {
       <Suspense fallback={null}>
         <Sidebar {...props} />
       </Suspense>
-      {gallery ? (
-        <div className="admin-kit-nav__foot">
-          <FixedLink {...gallery} current={pathname === gallery.href} icon={<GridIcon />} />
-        </div>
-      ) : null}
     </div>
   );
 };

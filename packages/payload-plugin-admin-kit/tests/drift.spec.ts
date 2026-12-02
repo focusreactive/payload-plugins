@@ -1,7 +1,6 @@
 import type { SanitizedConfig } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { withGallery } from "../src/dashboard/config.js";
 import { assertSidebarPlacement, checkSidebarPlacement } from "../src/drift.js";
 import type { AdminKitOptions } from "../src/types.js";
 
@@ -111,12 +110,11 @@ describe("sidebar placement", () => {
     expect(checkSidebarPlacement(config)).toEqual({ unplaced: [] });
   });
 
-  it("counts the widget gallery as placed, because the sidebar pins its link", () => {
+  it("counts settings entries as placed, because the settings modal links them", () => {
     const config = configWith(
-      withGallery({
-        ...sidebar(),
-        dashboard: { widgets: {}, layouts: { default: [] }, gallery: { roles: ["admin"] } },
-      })
+      { ...sidebar(), settings: { entries: [{ collection: "users" }, { global: "site" }] } },
+      [{ slug: "users" }],
+      [{ slug: "site" }]
     );
 
     expect(checkSidebarPlacement(config)).toEqual({ unplaced: [] });

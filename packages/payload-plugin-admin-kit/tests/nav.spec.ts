@@ -74,13 +74,12 @@ const props = (custom: Record<string, unknown>) =>
     viewType: "list",
   }) as unknown as Props;
 
-const withGallery = (roles?: string[]) => ({
+const branded = {
   adminKit: {
     branding: { logo: { src: "/logo.svg", alt: "Brewline" } },
-    dashboard: { widgets: {}, layouts: { default: [] }, gallery: roles ? { roles } : {} },
     sidebar: { sections: [{ groups: [{ label: "Site", entries: [{ collection: "pages" }] }] }] },
   },
-});
+};
 
 describe("AdminKitNav", () => {
   it("returns Payload's DefaultNav with the props it was given when there is no sidebar option", async () => {
@@ -238,32 +237,14 @@ describe("AdminKitNav", () => {
     expect(findElement(element, SidebarClient)).toBeDefined();
   });
 
-  it("passes the gallery link only to roles the gallery allows, and shows the brand logo", async () => {
-    const gallery = async (custom: Record<string, unknown>, role: string) => {
-      const element = await AdminKitNav({
-        ...props(custom),
-        req: { user: { id: 1, role } },
-      } as unknown as Props);
-      return {
-        element,
-        gallery: (findElement(element, SidebarClient)?.props as { gallery?: unknown } | undefined)
-          ?.gallery,
-      };
-    };
+  it("shows the brand logo and hands the client no pinned links", async () => {
+    const element = (await AdminKitNav(props(branded))) as ReactElement;
 
-    const admin = await gallery(withGallery(), "admin");
-    const editor = await gallery(withGallery(), "editor");
-    const editorAllowed = await gallery(withGallery(["editor"]), "editor");
-    const none = await gallery({ adminKit: { sidebar: withGallery().adminKit.sidebar } }, "admin");
-
-    expect(admin.gallery).toEqual({
-      href: "/admin/widget-gallery",
-      label: "adminKit:widgetGallery",
-    });
-    expect(editor.gallery).toBeUndefined();
-    expect(editorAllowed.gallery).toEqual(admin.gallery);
-    expect(none.gallery).toBeUndefined();
-    const nav = findElement(admin.element, "nav")?.props as { children: ReactNode[] };
+    expect(Object.keys(findElement(element, SidebarClient)?.props ?? {}).sort()).toEqual([
+      "navPreferences",
+      "sidebar",
+    ]);
+    const nav = findElement(element, "nav")?.props as { children: ReactNode[] };
     const brand = Children.toArray(nav.children).find(
       (child) => isValidElement(child) && "logo" in (child.props as object)
     ) as ReactElement<{ logo: unknown }>;

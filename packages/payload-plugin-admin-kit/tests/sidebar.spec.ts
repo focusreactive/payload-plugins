@@ -419,6 +419,32 @@ describe("resolveSidebar", () => {
     expect(group([undefined, undefined], "./icons#Site")).toBe(false);
   });
 
+  it("leaves out the collections and globals listed in settings.entries", () => {
+    const sidebar = resolve({
+      sidebar: {
+        sections: [
+          {
+            title: "Admin",
+            groups: [
+              { label: "Team", entries: [{ collection: "playground" }, { global: "header" }] },
+            ],
+          },
+          {
+            groups: [
+              { label: "Site", entries: [{ collection: "pages" }, { collection: "posts" }] },
+            ],
+          },
+        ],
+      },
+      settings: {
+        entries: [{ collection: "playground" }, { global: "header" }, { collection: "posts" }],
+      },
+    });
+
+    expect(sidebar.sections.map((section) => section.title)).toEqual([undefined]);
+    expect(entries(sidebar).map((entry) => entry.id)).toEqual(["nav-pages"]);
+  });
+
   it("drops groups and sections left empty", () => {
     const sidebar = resolve({
       sidebar: {
@@ -598,6 +624,7 @@ describe("SidebarClient", () => {
     sidebar: {
       sections: [
         {
+          title: "Content",
           groups: [
             { label: "Site", entries: [{ collection: "pages" }, { collection: "posts" }] },
             { label: "Lab", entries: [{ collection: "playground" }] },
@@ -608,14 +635,9 @@ describe("SidebarClient", () => {
     },
   });
 
-  const show = async (
-    navPreferences: { groups?: Record<string, { open?: boolean }> } | null,
-    gallery?: { href: string; label: string }
-  ) => {
+  const show = async (navPreferences: { groups?: Record<string, { open?: boolean }> } | null) => {
     await act(async () => {
-      render(
-        createElement(SidebarClient, { sidebar: Promise.resolve(sidebar), navPreferences, gallery })
-      );
+      render(createElement(SidebarClient, { sidebar: Promise.resolve(sidebar), navPreferences }));
     });
   };
 
@@ -672,13 +694,25 @@ describe("SidebarClient", () => {
     expect(screen.getByText("Header")).toBeTruthy();
   });
 
-  it("pins the gallery link at the bottom when given, current on its page", async () => {
-    navigation.pathname = "/admin/widget-gallery";
+  it("renders a section title as its own parent-level element, apart from the group labels", async () => {
+    await show(null);
 
-    await show(null, { href: "/admin/widget-gallery", label: "Widget gallery" });
+    const title = screen.getByText("Content");
+    expect(title.tagName).toBe("P");
+    expect(title.className).toBe("admin-kit-nav__section");
+    expect(title.closest(".admin-kit-nav__group-label")).toBeNull();
+  });
 
-    const links = screen.getAllByRole("link");
-    expect(links.at(-1)?.textContent).toBe("Widget gallery");
-    expect(links.at(-1)?.getAttribute("aria-current")).toBe("page");
+  it("links only Dashboard and the sidebar entries, with no pinned link at the bottom", async () => {
+    await show(null);
+
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "general:dashboard",
+      "Pages",
+      "Posts",
+      "Playground",
+      "Header",
+    ]);
+    expect(document.querySelector(".admin-kit-nav__foot")).toBeNull();
   });
 });

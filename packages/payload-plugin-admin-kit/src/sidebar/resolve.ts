@@ -61,8 +61,20 @@ export const canSee = (entry: SidebarEntry, viewer: Viewer): boolean => {
   return Boolean(view) && allowedFor(view?.roles ?? [], roles);
 };
 
-export const visibleSidebar = (viewer: Viewer): SidebarSection[] =>
-  (viewer.options.sidebar?.sections ?? [])
+const settingsMatcher = (options: AdminKitOptions): ((entry: SidebarEntry) => boolean) => {
+  const slugs = new Set(
+    (options.settings?.entries ?? []).map((entry) =>
+      "collection" in entry ? `collection:${entry.collection}` : `global:${entry.global}`
+    )
+  );
+  return (entry) =>
+    ("collection" in entry && slugs.has(`collection:${entry.collection}`)) ||
+    ("global" in entry && slugs.has(`global:${entry.global}`));
+};
+
+export const visibleSidebar = (viewer: Viewer): SidebarSection[] => {
+  const inSettings = settingsMatcher(viewer.options);
+  return (viewer.options.sidebar?.sections ?? [])
     .filter((section) => allowedFor(section.roles, viewer.roles))
     .map((section) => ({
       ...section,
@@ -70,11 +82,12 @@ export const visibleSidebar = (viewer: Viewer): SidebarSection[] =>
         .filter((group) => allowedFor(group.roles, viewer.roles))
         .map((group) => ({
           ...group,
-          entries: group.entries.filter((entry) => canSee(entry, viewer)),
+          entries: group.entries.filter((entry) => !inSettings(entry) && canSee(entry, viewer)),
         }))
         .filter((group) => group.entries.length > 0),
     }))
     .filter((section) => section.groups.length > 0);
+};
 
 const queuedCollections = (options: AdminKitOptions): Set<string> =>
   new Set(
