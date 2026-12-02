@@ -199,6 +199,7 @@ export default withAccessPolicy(
       workflowsPlugin({
         workflows: [editorialReview],
         effects: { "notify-author": notifyAuthor },
+        access: accessPolicy.plugins.workflows,
       }),
       // MCP at /api/mcp: an API key (MCP > API Keys) acts as its user; the workflow tools can be
       // switched off per key.
@@ -208,8 +209,8 @@ export default withAccessPolicy(
       }),
       // plugin-mcp has order 10; run after it so MCP keys and agents are audited.
       Object.assign(auditLogPlugin(), { order: 11 }),
-      // The guard refuses collection-level endpoints and these plugins are not migrated yet, so the workflow run controls and the audit export are off in this app until they are.
-      Object.assign(withoutCollectionEndpoints(["workflow-instances", "audit-events"]), {
+      // The guard refuses collection-level endpoints and the audit-log plugin is not migrated yet, so its export is off in this app until it is.
+      Object.assign(withoutCollectionEndpoints(["audit-events"]), {
         order: 12,
       }),
     ],

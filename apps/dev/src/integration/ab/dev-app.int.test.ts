@@ -71,4 +71,43 @@ describe("apps/dev with its access policy", () => {
       expect(response.status).toBe(403);
     }
   });
+
+  it("serves the workflow endpoints to panel users only, and lets nobody write runs over REST", async () => {
+    const admin = await userWith("wf-admin@dev.local", ["admin"]);
+    const state = `/workflows/state?collection=pages&id=${pageId}`;
+    expect((await request(state)).status).toBe(401);
+    expect((await request(state, { headers: admin })).status).toBe(200);
+    const start = { workflow: "editorial-review", collection: "pages", id: pageId };
+    expect((await request("/workflows/start", json(start))).status).toBe(401);
+    expect((await request("/workflow-instances", json({}, admin))).status).toBe(403);
+  });
+
+  it("walks the editorial review over REST: start, submit, publish held, claim, approve, publish", async () => {
+    const author = await userWith("wf-author@dev.local", ["editor"]);
+    const reviewer = await userWith("wf-reviewer@dev.local", ["editor"]);
+    const draft = await ctx.payload.create({
+      collection: "pages",
+      data: { title: "Reviewed", slug: "reviewed" },
+      draft: true,
+      overrideAccess: true,
+    });
+    const started = await request(
+      "/workflows/start",
+      json({ workflow: "editorial-review", collection: "pages", id: draft.id }, author)
+    );
+    expect(started.status).toBe(200);
+    const { id: instanceId } = (await started.json()) as { id: string };
+    const fire = (action: string, who: Record<string, string>) =>
+      request("/workflows/fire", json({ instanceId, action }, who));
+    expect((await fire("submit", author)).status).toBe(200);
+    const publish = (who: Record<string, string>) =>
+      request(`/pages/${draft.id}`, json({ _status: "published" }, who, "PATCH"));
+    expect((await publish(author)).status).toBe(403);
+    expect((await fire("approve", author)).status).toBe(403);
+    expect((await fire("claim", reviewer)).status).toBe(200);
+    const approved = await fire("approve", reviewer);
+    expect(approved.status).toBe(200);
+    expect(((await approved.json()) as { status: string }).status).toBe("completed");
+    expect((await publish(author)).status).toBe(200);
+  });
 });

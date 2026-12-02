@@ -1,3 +1,4 @@
+import { nobody } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionBeforeChangeHook, CollectionConfig, PayloadRequest } from "payload";
 import { describe, expect, it } from "vitest";
 
@@ -26,7 +27,9 @@ const settings: WorkflowsSettings = {
   workflows: [editorialReview],
   effects: {},
   roles: () => [],
-  access: {},
+  rules: {},
+  documentAccess: { start: "update", fire: "update", abort: "update" },
+  access: { view: nobody, start: nobody, fire: nobody, abort: nobody },
 };
 
 const req = {

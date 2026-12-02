@@ -4,7 +4,7 @@
 
 import type { PayloadRequest } from "payload";
 
-import { RUNS_SLUG } from "../constants.js";
+import { RUNS, systemOf } from "./guarded.js";
 import { settingsOf } from "./operations.js";
 import type { InstanceDoc, Subject } from "./store.js";
 import { writing } from "./transaction.js";
@@ -72,18 +72,21 @@ export const applyVisibility = async (
   subject: Subject,
   values: VisibilityValues
 ): Promise<void> => {
-  await writing(req, () =>
-    req.payload.db.updateMany({
-      collection: RUNS_SLUG,
-      where: {
-        and: [
-          { subjectCollection: { equals: subject.collection } },
-          { subjectId: { equals: subject.id } },
-        ],
-      },
-      data: values,
-      req,
-      returning: false,
-    })
-  );
+  const system = systemOf(req, "keep who sees a document's workflow runs in step with it");
+  const runs = await system.find({
+    collection: RUNS,
+    where: {
+      and: [
+        { subjectCollection: { equals: subject.collection } },
+        { subjectId: { equals: subject.id } },
+      ],
+    },
+    select: {},
+    depth: 0,
+    limit: 0,
+    pagination: false,
+  });
+  for (const run of runs.docs) {
+    await writing(req, () => system.updateRowIf({ collection: RUNS, id: run.id, data: values }));
+  }
 };

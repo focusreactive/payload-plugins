@@ -8,10 +8,10 @@ import type { People } from "./format.js";
 
 type Query = Record<string, string | number | undefined>;
 
-/** The server's message from Payload's error shape `{ errors: [{ message }] }`. */
+/** The server's message: the plugin's `{ error }`, or Payload's `{ errors: [{ message }] }`. */
 const messageOf = (body: unknown): string | undefined => {
-  const errors = (body as { errors?: { message?: unknown }[] } | null)?.errors;
-  const message = Array.isArray(errors) ? errors[0]?.message : undefined;
+  const shape = body as { error?: unknown; errors?: { message?: unknown }[] } | null;
+  const message = Array.isArray(shape?.errors) ? shape.errors[0]?.message : shape?.error;
   return typeof message === "string" && message ? message : undefined;
 };
 

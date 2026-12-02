@@ -2,13 +2,15 @@
 // same transaction as the run's state change (`store.ts`) and never changed; only
 // `pruneWorkflows` deletes them, with their run. Audits are ordinary queries on its columns.
 
-import type { CollectionConfig, CollectionSlug, PayloadRequest } from "payload";
+import { caller } from "@focus-reactive/payload-plugin-guard";
+import type { CollectionConfig, CollectionSlug, PayloadRequest, Where } from "payload";
 
 import type { TKey } from "../components/shared/format.js";
 import { EVENTS_SLUG, RUNS_SLUG } from "../constants.js";
 import { NAMESPACE } from "../translations.js";
 import type { Actor, Cause, KnownWorkflowEvent, UserActor, WorkflowEvent } from "../types.js";
 import { readWorkflowEvents } from "./access.js";
+import { EVENTS, systemOf } from "./guarded.js";
 import { writing } from "./transaction.js";
 
 const label =
@@ -25,23 +27,16 @@ const text = (name: string, extra: { index?: boolean; required?: boolean } = {})
 /**
  * One row per history entry. Columns are what audits filter on; whatever else an entry carries
  * (params, a reason, an error, a job id…) is in `detail`. The subject is copied onto every row so
- * an audit needs no join. An event is readable exactly when its run is (`readWorkflowEvents`: the
- * subject part on its own columns, the host's `visibility` rule through `run`). Nobody writes over
- * the API; hidden from the admin nav (the drawer shows a run's history), readable over REST,
- * GraphQL and the Local API.
+ * an audit needs no join. Read as the access policy says (`readableWorkflowEvents`: exactly when
+ * its run is readable). Nobody writes over the API; hidden from the admin nav (the drawer shows a
+ * run's history), readable over REST, GraphQL and the Local API.
  */
-export const eventsCollection = (): CollectionConfig => ({
+export const eventsCollection = (): Omit<CollectionConfig, "access" | "endpoints"> => ({
   slug: EVENTS_SLUG,
   labels: { singular: label("eventsSingular"), plural: label("eventsPlural") },
   timestamps: false,
   defaultSort: "-at",
   admin: { hidden: true, useAsTitle: "type", disableCopyToLocale: true },
-  access: {
-    read: readWorkflowEvents,
-    create: () => false,
-    update: () => false,
-    delete: () => false,
-  },
   indexes: [
     // A run's timeline, paginated by `seq`; also makes `seq` exact per run.
     { fields: ["run", "seq"], unique: true },
@@ -203,11 +198,9 @@ export const insertEvents = async (
     const job = queued ? jobs[next++] : undefined;
     const data = toRow(job === undefined ? event : { ...event, job: String(job) }, owner);
     await writing(req, () =>
-      req.payload.db.create({
-        collection: EVENTS_SLUG,
+      systemOf(req, "append a workflow run's history").insertRow({
+        collection: EVENTS,
         data: data as unknown as Record<string, unknown>,
-        req,
-        returning: false,
       })
     );
   }
@@ -215,32 +208,35 @@ export const insertEvents = async (
 
 /**
  * A page of a run's events, oldest first: the `limit` latest, or the `limit` before `before` (a
- * `seq`). Full access: callers check access (or read with `user`).
+ * `seq`). As the system: callers check access. `as: "caller"` reads with the request user's
+ * access: the policy's and the plugin's own rule (`readWorkflowEvents`).
  */
 export const readEvents = async (
   req: PayloadRequest,
   run: string | number,
-  options: {
-    limit: number;
-    before?: number;
-    /** Read as this user, with the events' read access; full access without. */
-    user?: PayloadRequest["user"];
-  }
+  options: { limit: number; before?: number; as?: "caller" | "system" }
 ): Promise<WorkflowEvent[]> => {
-  const found = await req.payload.find({
-    collection: EVENTS_SLUG as CollectionSlug,
+  const rule = options.as === "caller" ? await readWorkflowEvents({ req }) : true;
+  if (rule === false) {
+    return [];
+  }
+  const query = {
+    collection: EVENTS,
     where: {
       and: [
         { run: { equals: run } },
         ...(options.before === undefined ? [] : [{ seq: { less_than: options.before } }]),
+        ...(rule === true ? [] : [rule as Where]),
       ],
     },
     sort: "-seq",
     limit: options.limit,
     pagination: false,
     depth: 0,
-    req,
-    ...(options.user ? { overrideAccess: false, user: options.user } : { overrideAccess: true }),
-  });
+  };
+  const found =
+    options.as === "caller"
+      ? await caller(req).find(query)
+      : await systemOf(req, "read a workflow run's history").find(query);
   return (found.docs as unknown as EventRow[]).map(eventOf).reverse();
 };
