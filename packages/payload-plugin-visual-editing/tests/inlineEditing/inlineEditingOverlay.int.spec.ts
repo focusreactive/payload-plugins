@@ -200,6 +200,29 @@ describe("editing text on the page", () => {
       expect(label.getAttribute("contenteditable")).toBe("true");
     });
 
+    it("edits on a click over the text of a link whose layer covers its row, where the browser names the link as the target", () => {
+      const control = document.createElement("a");
+      control.href = "#panel";
+      const label = document.createElement("span");
+      const icon = document.createElement("i");
+      label.textContent = stega("Headless CMS", "title");
+      control.append(label, icon);
+      main.append(control);
+      label.getClientRects = () => [new DOMRect(100, 100, 200, 40)] as unknown as DOMRectList;
+      overlay.dispose();
+      start();
+
+      const onTheChevron = click(control, { clientX: 400, clientY: 120 });
+
+      expect(onTheChevron.defaultPrevented).toBe(true);
+      expect(label.hasAttribute("contenteditable")).toBe(false);
+
+      const onTheText = click(control, { clientX: 150, clientY: 120 });
+
+      expect(onTheText.defaultPrevented).toBe(true);
+      expect(label.getAttribute("contenteditable")).toBe("true");
+    });
+
     describe("inside a menu of the site that moves the focus with the keyboard", () => {
       let menu: HTMLElement;
       let features: HTMLAnchorElement;

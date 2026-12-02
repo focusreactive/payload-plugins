@@ -81,7 +81,16 @@ const isBesideTheTextOfAControl = ({ textNode }: FieldMatch, event: MouseEvent):
   const textElement = textNode.parentElement;
   const control = textElement?.closest(CONTROL);
   if (!textElement || !control || control === textElement) return false;
-  return !(event.target instanceof Node && textElement.contains(event.target));
+  if (event.target instanceof Node && textElement.contains(event.target)) return false;
+  // A control may stretch a layer over its whole row (`a::before { inset: 0 }`): the browser then names the
+  // control as the target of a click on its text, so where the pointer is decides, not the target.
+  return !Array.from(textElement.getClientRects()).some(
+    ({ left, right, top, bottom }) =>
+      event.clientX >= left &&
+      event.clientX < right &&
+      event.clientY >= top &&
+      event.clientY < bottom
+  );
 };
 
 export function createInlineEditing(
