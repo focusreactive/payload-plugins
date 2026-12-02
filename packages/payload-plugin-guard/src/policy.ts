@@ -9,7 +9,7 @@ import {
   fieldsByPath,
 } from "./fields";
 import { type Filter, forVersions, type Gate, isForVersions, kindOf, nobody } from "./predicates";
-import { descriptorsOf, type PluginDescriptor } from "./plugin";
+import { descriptorsOf, type PluginDescriptor } from "./descriptor";
 import { type AppliedPolicy, registry } from "./registry";
 
 export interface AllowedEndpoint {

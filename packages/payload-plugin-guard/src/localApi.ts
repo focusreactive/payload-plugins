@@ -12,6 +12,7 @@ import {
 
 import { type PublishedFieldValue, updatePublishedWithoutDraft } from "./publishedFields";
 import { registry } from "./registry";
+import { deleteRows, insertRow, type Row, updateRowIf } from "./rows";
 
 declare const local: BasePayload;
 declare const SYSTEM: unique symbol;
@@ -175,6 +176,17 @@ export interface System<A extends string> {
     id: number | string;
     data: Record<string, PublishedFieldValue>;
   }): Promise<boolean>;
+  /** Inserts one row of a collection whose plugin locks `create`, through the adapter: no hooks, validation or access. */
+  insertRow<S extends A & CollectionSlug>(options: { collection: S; data: Row }): Promise<void>;
+  /** Updates the row with `id` only while it also matches `where`, in one statement; `null` when it no longer matches. */
+  updateRowIf<S extends A & CollectionSlug>(options: {
+    collection: S;
+    id: number | string;
+    where?: Where;
+    data: Row;
+  }): Promise<SystemResult<Row> | null>;
+  /** Deletes the rows matching `where` of a collection whose plugin locks `delete`, through the adapter. */
+  deleteRows<S extends A & CollectionSlug>(options: { collection: S; where: Where }): Promise<void>;
 }
 
 type Unbranded<T> = T extends (...args: never[]) => unknown
@@ -455,6 +467,18 @@ export const system = <const A extends CollectionSlug | GlobalSlug>(
     ) => {
       assertAllowed(options);
       return await updatePublishedWithoutDraft(req, options);
+    },
+    insertRow: async (options: Parameters<typeof insertRow>[1]) => {
+      assertAllowed(options);
+      await insertRow(req, options);
+    },
+    updateRowIf: async (options: Parameters<typeof updateRowIf>[1]) => {
+      assertAllowed(options);
+      return brand(await updateRowIf(req, options));
+    },
+    deleteRows: async (options: Parameters<typeof deleteRows>[1]) => {
+      assertAllowed(options);
+      await deleteRows(req, options);
     },
   } as unknown as System<A>;
 };

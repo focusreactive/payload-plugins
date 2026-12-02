@@ -17,26 +17,18 @@ import {
   type EndpointDefinition,
   type EndpointMethod,
 } from "./endpoint";
+import {
+  type CollectionOperation,
+  descriptorsOf,
+  GUARD_KEY,
+  type GlobalOperation,
+  type PluginDescriptor,
+} from "./descriptor";
 import { GuardError } from "./errors";
 import { isRefusal, logRefusal } from "./log";
 import { type Caller, caller, type System, system } from "./localApi";
 import { type Gate, kindOf, nobody } from "./predicates";
 import { registry } from "./registry";
-
-export const GUARD_KEY = "@focus-reactive/payload-plugin-guard";
-
-export type CollectionOperation = "create" | "read" | "update" | "delete";
-export type GlobalOperation = "read" | "update";
-
-export interface PluginDescriptor {
-  name: string;
-  capabilities: readonly string[];
-  access: Record<string, Gate>;
-  locked: {
-    collections: Record<string, readonly CollectionOperation[]>;
-    globals: Record<string, readonly GlobalOperation[]>;
-  };
-}
 
 type GuardSlug = CollectionSlug | GlobalSlug;
 
@@ -298,9 +290,6 @@ const checkAccessOption = (name: string, capabilities: readonly string[], access
 };
 
 const PLUGIN_NAME = /^[a-z][a-z0-9-]*$/u;
-
-export const descriptorsOf = (config: { custom?: Record<string, unknown> }): PluginDescriptor[] =>
-  (config.custom?.[GUARD_KEY] as { plugins?: PluginDescriptor[] } | undefined)?.plugins ?? [];
 
 export const createGuardedPlugin =
   <TOptions = object, const TCaps extends string = string>(
