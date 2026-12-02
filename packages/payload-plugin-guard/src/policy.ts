@@ -1,7 +1,13 @@
 import { buildConfig, type Payload, type SanitizedConfig } from "payload";
 
 import { census, watchRootEndpoints } from "./census";
-import { type FieldOperation, fieldsByPath } from "./fields";
+import {
+  type AccessibleField,
+  type BlocksBySlug,
+  blocksBySlug,
+  type FieldOperation,
+  fieldsByPath,
+} from "./fields";
 import { type Filter, forVersions, type Gate, isForVersions, kindOf, nobody } from "./predicates";
 import { descriptorsOf, type PluginDescriptor } from "./plugin";
 import { type AppliedPolicy, registry } from "./registry";
@@ -123,15 +129,15 @@ const buildReference = (config: SanitizedConfig) =>
     jobs: { tasks: [{ slug: "guard-task", handler: () => ({ output: {} }) }] },
   });
 
-const accessFunctionsOf = (entity: Entity) => [
-  ...Object.values(entity.access as Access),
-  ...[...fieldsByPath(entity).values()].flatMap((objects) =>
-    [...objects].flatMap((field) => Object.values(field.access ?? {}))
-  ),
-];
-
 const coreOf = (reference: SanitizedConfig) => {
   const entities = [...reference.collections, ...reference.globals] as unknown as Entity[];
+  const blocks = blocksBySlug(reference.blocks);
+  const accessFunctionsOf = (entity: Entity) => [
+    ...Object.values(entity.access as Access),
+    ...[...fieldsByPath(entity, blocks).values()].flatMap((objects) =>
+      [...objects].flatMap((field) => Object.values(field.access ?? {}))
+    ),
+  ];
   const handlers = [
     ...reference.endpoints,
     ...entities.flatMap(
@@ -159,9 +165,13 @@ class PolicyCheck {
   readonly problems: string[] = [];
   private readonly assigned = new Set<unknown>();
   private readonly coreAccess: ReadonlySet<unknown>;
+  private readonly blocks: BlocksBySlug;
+  private readonly entries = new Map<AccessibleField, Map<string, string>>();
+  private readonly ids = new Map<unknown, number>();
 
-  constructor(coreAccess: ReadonlySet<unknown>) {
+  constructor(coreAccess: ReadonlySet<unknown>, blocks: BlocksBySlug) {
     this.coreAccess = coreAccess;
+    this.blocks = blocks;
   }
 
   problem(message: string) {
@@ -209,14 +219,52 @@ class PolicyCheck {
     );
   }
 
+  private signature(rules: FieldPolicy[string] | undefined) {
+    return FIELD_OPERATIONS.map((operation) => {
+      const value = rules?.[operation];
+      if (value !== undefined && !this.ids.has(value)) {
+        this.ids.set(value, this.ids.size + 1);
+      }
+      return value === undefined ? "-" : this.ids.get(value);
+    }).join(",");
+  }
+
+  private record(field: AccessibleField, label: string, rules: FieldPolicy[string] | undefined) {
+    const labels = this.entries.get(field) ?? new Map<string, string>();
+    labels.set(label, this.signature(rules));
+    this.entries.set(field, labels);
+  }
+
+  sharedFields() {
+    for (const labels of this.entries.values()) {
+      if (new Set(labels.values()).size > 1) {
+        const [first, ...others] = [...labels.keys()];
+        this.problem(
+          `${first}: the field is shared with ${others.join(", ")} (a block used in several places); give each the same field entry`
+        );
+      }
+    }
+  }
+
+  blockFields(blocks: readonly Entity[]) {
+    for (const block of blocks) {
+      this.auditFields(`blocks.${block.slug}`, block);
+    }
+  }
+
   fields(where: string, entity: Entity, policy: FieldPolicy = {}) {
-    const byPath = fieldsByPath(entity);
+    const byPath = fieldsByPath(entity, this.blocks);
     const pathsOfAccess = new Map<unknown, Set<string>>();
     for (const [path, objects] of byPath) {
       for (const field of objects) {
         if (field.access) {
           pathsOfAccess.set(field.access, (pathsOfAccess.get(field.access) ?? new Set()).add(path));
         }
+      }
+    }
+    for (const [path, objects] of byPath) {
+      for (const field of objects) {
+        this.record(field, `${where}.fields.${path}`, policy[path]);
       }
     }
     for (const [path, rules] of Object.entries(policy)) {
@@ -247,10 +295,13 @@ class PolicyCheck {
         this.problem(`${where}.access.${operation}: hand-written access; set it in the policy`);
       }
     }
-    if (!withFields) {
-      return;
+    if (withFields) {
+      this.auditFields(where, entity);
     }
-    for (const [path, objects] of fieldsByPath(entity)) {
+  }
+
+  private auditFields(where: string, entity: Entity) {
+    for (const [path, objects] of fieldsByPath(entity, this.blocks)) {
       for (const operation of FIELD_OPERATIONS) {
         if ([...objects].some((field) => !this.accepts(field.access?.[operation]))) {
           this.problem(
@@ -479,7 +530,7 @@ export const withAccessPolicy = async (
     throw new Error("[guard] withAccessPolicy() was already applied to this config");
   }
   const core = coreOf(await buildReference(config));
-  const check = new PolicyCheck(core.accessFunctions);
+  const check = new PolicyCheck(core.accessFunctions, blocksBySlug(config.blocks));
   check.unknownKeys("policy", policy, [
     "collections",
     "globals",
@@ -489,6 +540,8 @@ export const withAccessPolicy = async (
   ]);
   applyCollections(check, config, policy);
   applyGlobals(check, config, policy);
+  check.blockFields((config.blocks ?? []) as unknown as Entity[]);
+  check.sharedFields();
   applyJobs(check, config, policy);
   checkPlugins(check, config, policy);
   failWith("the access policy does not match the config", check.problems);

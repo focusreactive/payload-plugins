@@ -246,6 +246,54 @@ describe("completeness", () => {
     );
   });
 
+  it("audits fields of blocks referenced by slug, and needs one entry for a shared block field", async () => {
+    const heroBlock =
+      (access?: Record<string, () => boolean>) =>
+      (config: Config): Config => ({
+        ...config,
+        blocks: [
+          { slug: "hero", fields: [{ name: "secret", type: "text", ...(access && { access }) }] },
+        ],
+        collections: (config.collections ?? []).map((collection) =>
+          collection.slug === "pages"
+            ? {
+                ...collection,
+                fields: [
+                  ...collection.fields,
+                  {
+                    name: "layout",
+                    type: "blocks",
+                    blockReferences: ["hero"] as never,
+                    blocks: [],
+                  },
+                ],
+              }
+            : collection
+        ),
+        globals: (config.globals ?? []).map((global) => ({
+          ...global,
+          fields: [
+            ...global.fields,
+            { name: "banner", type: "blocks", blockReferences: ["hero"] as never, blocks: [] },
+          ],
+        })),
+      });
+    const handWritten = await problemsOf(undefined, heroBlock({ read: () => true }));
+    expect(handWritten).toContain(
+      "collections.pages.fields.layout.hero.secret.read: hand-written field access"
+    );
+    expect(handWritten).toContain("blocks.hero.fields.secret.read: hand-written field access");
+    const pagesOnly = await problemsOf(
+      withCollections({
+        pages: { ...policy.collections.pages, fields: { "layout.hero.secret": { read: isAdmin } } },
+      }),
+      heroBlock()
+    );
+    expect(pagesOnly).toContain(
+      "collections.pages.fields.layout.hero.secret: the field is shared with globals.settings.fields.banner.hero.secret"
+    );
+  });
+
   it("accepts only payload-default for query presets", async () => {
     const message = await problemsOf(
       withCollections({
