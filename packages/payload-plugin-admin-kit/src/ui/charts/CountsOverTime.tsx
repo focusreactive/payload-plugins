@@ -67,7 +67,7 @@ export const CountsOverTime = ({
         rows={data.map((item) => ({
           key: item.date,
           label: <time dateTime={item.date}>{dateLabel(item.date)}</time>,
-          value: item.count,
+          values: [item.count],
         }))}
       />
     </figure>

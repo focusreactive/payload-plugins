@@ -37,7 +37,7 @@ export const BarChart = ({
       <ChartTable
         caption={title}
         columns={[labelHeading, valueHeading]}
-        rows={data.map((item) => ({ key: item.label, label: item.label, value: item.value }))}
+        rows={data.map((item) => ({ key: item.label, label: item.label, values: [item.value] }))}
       />
     </figure>
   );

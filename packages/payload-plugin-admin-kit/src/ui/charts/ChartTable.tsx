@@ -8,22 +8,27 @@ export const ChartTable = ({
   rows,
 }: {
   caption: string;
-  columns: [string, string];
-  rows: { key: string; label: ReactNode; value: number }[];
+  columns: ReactNode[];
+  rows: { key: string; label: ReactNode; values: ReactNode[] }[];
 }) => (
   <table className="admin-kit-chart__table">
     <caption>{caption}</caption>
     <thead>
       <tr>
-        <th scope="col">{columns[0]}</th>
-        <th scope="col">{columns[1]}</th>
+        {columns.map((column, index) => (
+          <th key={index} scope="col">
+            {column}
+          </th>
+        ))}
       </tr>
     </thead>
     <tbody>
       {rows.map((row) => (
         <tr key={row.key}>
           <th scope="row">{row.label}</th>
-          <td>{row.value}</td>
+          {row.values.map((value, index) => (
+            <td key={index}>{value}</td>
+          ))}
         </tr>
       ))}
     </tbody>
