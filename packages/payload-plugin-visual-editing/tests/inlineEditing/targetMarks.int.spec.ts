@@ -320,4 +320,59 @@ describe("the colour of a target follows where its click goes", () => {
       expect(postToAdmin).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe("on a Live Preview page whose documents endpoint answers nothing", () => {
+    const AWARD = { collectionSlug: "awards", docId: "9", kind: "collection" } as const;
+    const postToAdmin = vi.fn();
+    let award: HTMLElement;
+
+    beforeEach(() => {
+      postToAdmin.mockClear();
+      stubAdminWindow({ postMessage: postToAdmin });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(() => Promise.reject(new Error("blocked")))
+      );
+      award = document.createElement("h3");
+      award.textContent = markedText("Award", { ...AWARD, path: "title" });
+      main.append(award);
+    });
+
+    afterEach(() => {
+      restorePreviewWindow();
+      vi.unstubAllGlobals();
+    });
+
+    const fieldEdits = () =>
+      postToAdmin.mock.calls.filter(
+        ([message]) => (message as { path?: string }).path === "/visual-editing/field-edit"
+      );
+
+    it("draws another document teal and opens it in the admin, whatever the endpoint says", () => {
+      start();
+      postFromAdmin(
+        { open: [PAGE], takesEdits: { ...PAGE, locale: "en" }, type: VE_OPEN_FORMS_TYPE },
+        { source: window.parent }
+      );
+
+      hover(award);
+      click(award);
+
+      expect(award.getAttribute(DATA_VE_MARK_ATTR)).toBe("global");
+      expect(award.hasAttribute("contenteditable")).toBe(false);
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(fieldEdits()).toEqual([]);
+    });
+
+    it("decides nothing before the admin said which document the page is about", () => {
+      start();
+
+      hover(award);
+      click(award);
+
+      expect(award.getAttribute(DATA_VE_MARK_ATTR)).toBe("inline");
+      expect(award.hasAttribute("contenteditable")).toBe(false);
+      expect(fieldEdits()).toEqual([]);
+    });
+  });
 });

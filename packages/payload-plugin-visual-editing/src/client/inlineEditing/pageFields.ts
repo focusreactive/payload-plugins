@@ -19,7 +19,8 @@ export type NotEditableHere =
   | "read-in-every-locale"
   | "form-not-open"
   | "opens-in-admin"
-  | "shows-part-of-the-value";
+  | "shows-part-of-the-value"
+  | "primary-not-known";
 
 export type OtherDocuments = "inline" | "admin";
 
@@ -37,6 +38,7 @@ export type PageFieldsDeps = {
   infoOf?(document: VeDocument): VeDocumentInfo | undefined;
   otherDocuments?(): OtherDocuments;
   isOtherDocument?(document: VeDocument): boolean;
+  isPrimaryKnown?(): boolean;
 };
 
 export interface PageFields {
@@ -50,6 +52,8 @@ const OPENS_IN_ADMIN = { notEditable: "opens-in-admin" } as const;
 
 const FORM_NOT_OPEN = { notEditable: "form-not-open" } as const;
 
+const PRIMARY_NOT_KNOWN = { notEditable: "primary-not-known" } as const;
+
 const SHOWS_PART_OF_THE_VALUE = { notEditable: "shows-part-of-the-value" } as const;
 
 export function createPageFields({
@@ -57,6 +61,7 @@ export function createPageFields({
   infoOf = () => undefined,
   isNextToAdmin,
   isOtherDocument = () => false,
+  isPrimaryKnown = () => true,
   openForms,
   otherDocuments = () => "admin",
   routeOf = () => "unknown",
@@ -95,6 +100,9 @@ export function createPageFields({
       const answer = fieldOf(marker);
       if (!isPageField(answer)) return answer;
       if (otherDocuments() === "admin" && isOtherDocument(answer.field)) return OPENS_IN_ADMIN;
+      if (isNextToAdmin() && otherDocuments() === "admin" && !isPrimaryKnown()) {
+        return PRIMARY_NOT_KNOWN;
+      }
       if (isNextToAdmin()) return nextToTheAdmin(answer, kind);
       return opensInTheAdmin(answer.field) ? OPENS_IN_ADMIN : answer;
     },

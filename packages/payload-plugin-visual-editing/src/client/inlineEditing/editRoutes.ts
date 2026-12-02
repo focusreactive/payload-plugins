@@ -38,6 +38,24 @@ export interface Endpoints {
   adminAt(adminWindow: Window): AdminOfThePage;
 }
 
+/**
+ * A page inside the Live Preview frame never calls the API of Payload itself: the browser may
+ * refuse a cross-site call (a protected preview deployment answers it with a redirect, and the
+ * page carries no session cookie of the API), while the admin, on the origin of the API, is
+ * signed in. It asks the admin window that frames it, and calls itself only when nothing frames it.
+ */
+const relayedThroughTheFrame = <Api extends object>(
+  win: Window,
+  direct: Api,
+  through: (adminWindow: Window) => Api
+): Api =>
+  new Proxy(direct, {
+    get(target, property) {
+      const frame = isFramedByAdmin(win) ? findAdminWindow(win) : null;
+      return Reflect.get(frame ? through(frame) : target, property);
+    },
+  });
+
 export const endpointsOf = (
   channel: AdminEditChannel,
   payloadApi: () => string,
@@ -55,8 +73,12 @@ export const endpointsOf = (
     },
     tell: (message) => channel.tell(adminWindow, message),
   }),
-  mediaApiOfThePage: payloadMediaApi(payloadApi, win),
-  ofThePage: directEndpointCaller(payloadApi, win),
+  mediaApiOfThePage: relayedThroughTheFrame(
+    win,
+    payloadMediaApi(payloadApi, win),
+    channel.endpointMediaApiOf
+  ),
+  ofThePage: relayedThroughTheFrame(win, directEndpointCaller(payloadApi, win), channel.endpointOf),
 });
 
 export const isRoutedToTheForm = (route: AdminFormRoute): boolean =>

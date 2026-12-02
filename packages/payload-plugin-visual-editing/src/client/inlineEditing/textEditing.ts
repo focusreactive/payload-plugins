@@ -6,6 +6,7 @@ import type { FieldEdit } from "./editTransport.js";
 
 import { holdsLineBreak, oneLineOf } from "../../shared/fieldEdit.js";
 import { edgesLeftIn, shownTextOf, valueIn } from "../../shared/shownValue.js";
+import { DEFAULT_ACCENT } from "../overlay/constants.js";
 import { caretOffsetIn, placeCaret, placeCaretAtPoint, textNodesIn } from "../caret.js";
 import { showEditingFrame } from "./editingFrame.js";
 
@@ -81,6 +82,17 @@ const STYLE_ATTR = "style";
 const LINE_BREAKING_PROPERTIES = ["overflow-wrap", "line-break"] as const;
 const STYLE_ID = "ve-inline-editing-style";
 const EDITING = `[${DATA_VE_EDITING_ATTR}]`;
+const INVISIBLE_CARET = "caret";
+const TRANSPARENT = /^(?:transparent|rgba?\([^)]*,\s*0\)|rgba?\([^)]*\/\s*0\))$/u;
+
+// The caret is drawn in `caret-color`, which is the text colour unless the site sets it: text a site paints with
+// `background-clip: text` under `color: transparent` would show no caret at all.
+const hasInvisibleCaret = (element: Element): boolean => {
+  const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+  if (!style) return false;
+  const caret = style.caretColor && style.caretColor !== "auto" ? style.caretColor : style.color;
+  return TRANSPARENT.test((caret ?? "").trim());
+};
 // A link or control around the edited text must not take the pointer from it: its stretched `::before` layer
 // (`inset: 0`) sat over the text, so a click could only place the caret at an edge, and a drag started the
 // native drag of the link instead of selecting text.
@@ -88,7 +100,8 @@ const EDITING_STYLE =
   `${EDITING}{cursor:text !important;outline:none !important;pointer-events:auto !important;` +
   "-webkit-user-select:text !important;user-select:text !important}" +
   `:has(${EDITING})::before,:has(${EDITING})::after{pointer-events:none !important}` +
-  `:has(${EDITING}){-webkit-user-drag:none !important}`;
+  `:has(${EDITING}){-webkit-user-drag:none !important}` +
+  `${EDITING}[${DATA_VE_EDITING_ATTR}="${INVISIBLE_CARET}"]{caret-color:${DEFAULT_ACCENT} !important}`;
 const INSERT_TEXT_INPUT = "insertText";
 const FIRST_INPUT_EVENT = "beforeinput";
 const LINE_INPUTS: ReadonlySet<string> = new Set(["insertLineBreak", "insertParagraph"]);
@@ -825,7 +838,10 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
         edit.breakLinesAsTyped = keepLinesUntilTheFirstChange(editedElement, typedTextOf(match));
       }
       editedElement.setAttribute(SPELLCHECK_ATTR, SPELLCHECK_OFF);
-      editedElement.setAttribute(DATA_VE_EDITING_ATTR, "");
+      editedElement.setAttribute(
+        DATA_VE_EDITING_ATTR,
+        hasInvisibleCaret(editedElement) ? INVISIBLE_CARET : ""
+      );
       edit.stopListening = listen(edit, isPlainTextOnly);
       edit.hideFrame = showEditingFrame(editedElement);
       editing = edit;

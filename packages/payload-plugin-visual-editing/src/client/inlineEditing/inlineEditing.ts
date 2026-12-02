@@ -168,6 +168,7 @@ export function createInlineEditing(
     infoOf: documents.infoOf,
     isNextToAdmin: () => routes.currentAdmin() !== null,
     isOtherDocument: owners.isOther,
+    isPrimaryKnown: () => owners.isPrimaryKnown() || (openForms?.holdsAnyForm() ?? false),
     openForms,
     otherDocuments: () => getCtx().otherDocuments ?? "admin",
     routeOf: adminForms.routeOf,
@@ -277,6 +278,11 @@ export function createInlineEditing(
       ...(locale !== undefined && { locale }),
       ...(shown?.showsPartOfTheValue && { showsPartOfTheValue: true as const }),
     };
+    const undecided = (["text", "rich-text"] as const).every((kind) => {
+      const answer = pageFields.editableFieldOf(marker, kind);
+      return !isPageField(answer) && answer.notEditable === "primary-not-known";
+    });
+    if (undecided) return "inline";
     const editsHere =
       !opensInTheAdmin(target) &&
       (["text", "rich-text"] as const).some((kind) =>

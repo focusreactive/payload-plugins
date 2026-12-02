@@ -224,6 +224,26 @@ describe("editing text on the page", () => {
       expect(label.getAttribute("contenteditable")).toBe("true");
     });
 
+    it("keeps the pointer for the text of a link whose layer covers its row, and shows a caret in transparent text", () => {
+      const control = document.createElement("a");
+      control.href = "#panel";
+      const label = document.createElement("span");
+      label.style.color = "transparent";
+      label.textContent = stega("Headless CMS", "title");
+      control.append(label);
+      main.append(control);
+      overlay.dispose();
+      start();
+
+      click(label);
+
+      const style = document.querySelector("#ve-inline-editing-style")?.textContent ?? "";
+      expect(style).toContain(":has([data-ve-editing])::before");
+      expect(style).toContain("-webkit-user-drag:none");
+      expect(label.getAttribute("data-ve-editing")).toBe("caret");
+      expect(style).toContain('[data-ve-editing="caret"]{caret-color:');
+    });
+
     describe("inside a menu of the site that moves the focus with the keyboard", () => {
       let menu: HTMLElement;
       let features: HTMLAnchorElement;

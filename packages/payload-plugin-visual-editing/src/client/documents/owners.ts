@@ -35,6 +35,7 @@ export interface Owners {
   nameOf(document: VeDocument): string | null;
   isPrimary(document: VeDocument): boolean;
   isOther(document: VeDocument): boolean;
+  isPrimaryKnown(): boolean;
 }
 
 export function createOwners({ documentOfTheForm, getOptions, infoOf }: OwnersDeps): Owners {
@@ -62,6 +63,7 @@ export function createOwners({ documentOfTheForm, getOptions, infoOf }: OwnersDe
   return {
     isOther,
     isPrimary,
+    isPrimaryKnown: () => primaryDocument() !== null,
     nameOf,
     ownerOf(document) {
       const { documentBadge = "others" } = getOptions();
