@@ -1,5 +1,7 @@
 import type { MockInstance } from "vitest";
 
+import type { Overlay } from "../../src/client/createOverlay";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createOverlay } from "../../src/client/createOverlay";
@@ -176,5 +178,83 @@ describe("links while visual editing is on", () => {
     overlay.applyMode();
 
     expect(click(plain).defaultPrevented).toBe(false);
+  });
+});
+
+describe("a link in the Live Preview with the mode off", () => {
+  let main: HTMLElement;
+  let overlay: Overlay;
+  let mode: "always" | "hover" | "off";
+
+  const link = (href: string, attrs: Record<string, string> = {}) => {
+    const anchor = document.createElement("a");
+    anchor.href = href;
+    for (const [name, value] of Object.entries(attrs)) anchor.setAttribute(name, value);
+    anchor.textContent = "Link";
+    main.append(anchor);
+    return anchor;
+  };
+
+  const start = (overrides: { instantPreview?: boolean } = {}) => {
+    overlay = createOverlay(main, () => overlayCtx({ instantPreview: true, mode, ...overrides }));
+  };
+
+  beforeEach(() => {
+    document.body.innerHTML = "";
+    main = document.createElement("main");
+    document.body.append(main);
+    mode = "off";
+  });
+
+  afterEach(() => overlay.dispose());
+
+  it("does not navigate on a click, or on a click the keyboard made", () => {
+    start();
+    const anchor = link("/portfolio/headless-cms/");
+
+    expect(click(anchor).defaultPrevented).toBe(true);
+    expect(click(anchor, { detail: 0 }).defaultPrevented).toBe(true);
+  });
+
+  it("does not navigate on a click inside a shadow root of the page", () => {
+    start();
+    const host = document.createElement("div");
+    main.append(host);
+    const inner = document.createElement("a");
+    inner.href = "/portfolio/";
+    host.attachShadow({ mode: "open" }).append(inner);
+
+    expect(click(inner, { composed: true }).defaultPrevented).toBe(true);
+  });
+
+  it("lets a modifier click, a middle click, a link to another tab and an in-page hash link go on", () => {
+    start();
+    const anchor = link("/portfolio/");
+
+    expect(click(anchor, { ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(click(anchor, { metaKey: true }).defaultPrevented).toBe(false);
+    expect(click(anchor, { button: 1 }).defaultPrevented).toBe(false);
+    expect(click(link("/portfolio/", { target: "_blank" })).defaultPrevented).toBe(false);
+    expect(click(link("#section")).defaultPrevented).toBe(false);
+  });
+
+  it("leaves a page that is not in the Live Preview alone", () => {
+    start({ instantPreview: false });
+
+    expect(click(link("/portfolio/")).defaultPrevented).toBe(false);
+  });
+
+  it("holds links back as before in the modes that edit, and stops its own guard when one is chosen", () => {
+    start();
+    const anchor = link("/portfolio/");
+    mode = "hover";
+    overlay.applyMode();
+    expect(click(anchor).defaultPrevented).toBe(true);
+
+    mode = "off";
+    overlay.applyMode();
+    expect(click(anchor).defaultPrevented).toBe(true);
+    overlay.dispose();
+    expect(click(anchor).defaultPrevented).toBe(false);
   });
 });

@@ -7,6 +7,7 @@ import type { OtherDocuments } from "./inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "./inlineEditing/shownImage.js";
 
 import { createEditTargets } from "./overlay/editTargets.js";
+import { keepLinksInThePreview } from "./overlay/linkGuard.js";
 import { createFieldTracker } from "./overlay/fieldTracker.js";
 import { cleanHeadOutside } from "./overlay/markerCleaner.js";
 import { createInlineEditing } from "./inlineEditing/inlineEditing.js";
@@ -74,8 +75,9 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
     instantPreview
   );
 
-  let appliedMode: VisualEditingMode = "off";
+  let appliedMode: VisualEditingMode | null = null;
   let removeEditTargets: (() => void) | null = null;
+  let removeLinkGuard: (() => void) | null = null;
 
   const applyMode = () => {
     const { mode } = getCtx();
@@ -83,6 +85,9 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
     if (mode === appliedMode) return;
     appliedMode = mode;
     removeEditTargets?.();
+    removeLinkGuard?.();
+    removeLinkGuard =
+      mode === "off" && getCtx().instantPreview ? keepLinksInThePreview(main) : null;
     removeEditTargets =
       mode === "off"
         ? null
@@ -103,6 +108,7 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
     applyMode,
     dispose() {
       removeEditTargets?.();
+      removeLinkGuard?.();
       inlineEditing.dispose();
       instantPreview?.stop();
       tracker.dispose();
