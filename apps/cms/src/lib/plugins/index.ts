@@ -357,6 +357,12 @@ export const plugins: Plugin[] = [
     },
 
     usernameFieldPath: "name",
+    access: {
+      view: isAdminUser,
+      comment: isAdminUser,
+      resolve: isAdminUser,
+      moderate: isAdminUser,
+    },
   }),
 
   schedulePublicationPlugin({
