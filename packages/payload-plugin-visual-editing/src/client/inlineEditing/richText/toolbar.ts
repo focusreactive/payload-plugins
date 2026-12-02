@@ -448,7 +448,10 @@ export function createToolbar(
 
   const controls = (): HTMLElement[] =>
     [...shadow.querySelectorAll<HTMLElement>(CONTROLS)].filter(
-      (control) => control.closest("[hidden]") === null && !menu?.contains(control)
+      (control) =>
+        control.closest("[hidden]") === null &&
+        !menu?.contains(control) &&
+        !(control instanceof HTMLButtonElement && control.disabled)
     );
 
   const focusControls = (): boolean => {
@@ -532,11 +535,13 @@ export function createToolbar(
   const show = (selection: EditorSelection) => {
     shown = selection;
     if (!hasControls) return;
-    const isShown = selection.hasText && !isHeld;
+    const isShown = selection.hasRange && !isHeld;
     inline.hidden = !isShown;
     if (!isShown) closeMenu();
     for (const format of textFormats) press(format, selection.formats.textFormats[format]);
     press(LINK_ACTION, selection.formats.link !== null);
+    const linkButton = shadow.querySelector<HTMLButtonElement>(`[${ACTION_ATTR}="${LINK_ACTION}"]`);
+    if (linkButton) linkButton.disabled = !selection.hasText && selection.formats.link === null;
     showBlockType(selection.formats.block);
     if (formats.hasLinks) showLinkPreview(selection.formats.link);
     place();
