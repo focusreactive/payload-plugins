@@ -80,7 +80,15 @@ const LINE_BREAK_TAG = "BR";
 const STYLE_ATTR = "style";
 const LINE_BREAKING_PROPERTIES = ["overflow-wrap", "line-break"] as const;
 const STYLE_ID = "ve-inline-editing-style";
-const EDITING_STYLE = `[${DATA_VE_EDITING_ATTR}]{cursor:text !important;outline:none !important;pointer-events:auto !important}`;
+const EDITING = `[${DATA_VE_EDITING_ATTR}]`;
+// A link or control around the edited text must not take the pointer from it: its stretched `::before` layer
+// (`inset: 0`) sat over the text, so a click could only place the caret at an edge, and a drag started the
+// native drag of the link instead of selecting text.
+const EDITING_STYLE =
+  `${EDITING}{cursor:text !important;outline:none !important;pointer-events:auto !important;` +
+  "-webkit-user-select:text !important;user-select:text !important}" +
+  `:has(${EDITING})::before,:has(${EDITING})::after{pointer-events:none !important}` +
+  `:has(${EDITING}){-webkit-user-drag:none !important}`;
 const INSERT_TEXT_INPUT = "insertText";
 const FIRST_INPUT_EVENT = "beforeinput";
 const LINE_INPUTS: ReadonlySet<string> = new Set(["insertLineBreak", "insertParagraph"]);
