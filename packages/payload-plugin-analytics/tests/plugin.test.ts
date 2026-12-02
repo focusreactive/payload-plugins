@@ -39,7 +39,7 @@ const expectAdminComponentsOnly = (out: Config) => {
 };
 
 describe("analyticsPlugin", () => {
-  it("happy path — adds 10 endpoints to incoming config", async () => {
+  it("happy path - adds 10 endpoints to incoming config", async () => {
     const out = await analyticsPlugin(validConfig)(incoming);
     expect(queryEndpoints(out)).toHaveLength(10);
   });
@@ -50,7 +50,7 @@ describe("analyticsPlugin", () => {
     ).rejects.toThrow(/"access" option is required/u);
   });
 
-  it("disabled — short-circuits with no validation", async () => {
+  it("disabled - short-circuits with no validation", async () => {
     const out = await analyticsPlugin({ disabled: true, access } as AnalyticsOptions)(incoming);
     expect(queryEndpoints(out)).toHaveLength(0);
     expect(out.admin).toBeUndefined();

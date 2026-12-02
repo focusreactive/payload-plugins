@@ -306,11 +306,11 @@ The log starts streaming; when the build is done, **Open preview**, check it, an
 | Option | Type | Default | What it does |
 |---|---|---|---|
 | `access` | `{ viewStatus, viewLog, build, discard, publish }` | required | The gates from `accessPolicy.plugins["netlify-deploy"]`. See [Access and capabilities](#access-and-capabilities) |
-| `token` | `string \| undefined` | — | The Netlify personal access token. Server-side only |
+| `token` | `string \| undefined` | - | The Netlify personal access token. Server-side only |
 | `site` | `string \| (args) => SiteTarget \| null` | — | The site to build: its id or domain, or a function that returns `{ site, note? }` for the document the button sits on. `note` is a line shown in the drawer; `null` hides the button |
 | `collections` | `CollectionSlug[]` | `[]` | Collections whose edit view gets the button beside Save |
 | `header` | `boolean` | `false` | Also put the button in the admin's top bar. Meant for a single site: there is no document there |
-| `changes` | `(args) => DeployChange[]` | — | The documents saved since `since`, when the live build started, so a save made during it still counts. Each is `{ label, updatedAt, url? }` |
+| `changes` | `(args) => DeployChange[]` | - | The documents saved since `since`, when the live build started, so a save made during it still counts. Each is `{ label, updatedAt, url? }` |
 | `onBuild` | `(args) => void` | — | Called on the server after a build starts, with `{ req, site, deployId }` |
 | `onPublish` | `(args) => void` | — | Called on the server after a preview is published |
 

@@ -273,7 +273,7 @@ pnpm add @focus-reactive/payload-plugin-analytics @focus-reactive/payload-plugin
 
 | Peer dependency         | Range          | Why                                          |
 | ----------------------- | -------------- | -------------------------------------------- |
-| `payload`               | `^3.90.0`      | Core — the plugin targets Payload v3         |
+| `payload`               | `^3.90.0`      | Core - the plugin targets Payload v3         |
 | `@payloadcms/ui`        | `^3.90.0`      | Admin UI primitives used by the dashboard    |
 | `@payloadcms/next`      | `^3.90.0`      | Admin view + endpoint wiring                 |
 | `@tanstack/react-query` | `^5.59.0`      | Data fetching/caching in the dashboard       |
