@@ -29,7 +29,9 @@ describe("CancelByCollectionHandler", () => {
 
   const createMockRequest = (params: Record<string, string> = {}): PayloadRequest =>
     ({
-      payload: {} as Payload,
+      payload: {
+        find: vi.fn().mockResolvedValue({ docs: [{ id: "doc-123" }] }),
+      } as unknown as Payload,
       routeParams: params,
     }) as unknown as PayloadRequest;
 
@@ -162,9 +164,8 @@ describe("CancelByCollectionHandler", () => {
     });
 
     it("creates task runner with request payload", async () => {
-      const mockPayload = { collections: {} } as Payload;
       const req = createMockRequest({ collection_slug: "posts" });
-      (req as any).payload = mockPayload;
+      const mockPayload = req.payload;
 
       await handler.handle(req);
 

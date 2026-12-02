@@ -156,7 +156,7 @@ translatorPlugin(config: TranslatorPluginConfig)
 | `translationProvider` | `TranslationProvider` | — | **Required.** What actually translates the text. |
 | `runner` | `TaskRunnerProvider` | — | **Required.** What runs the translation — in the background, or inline. |
 | `levels` | `TranslationLevel[]` | `[documentLevel(), collectionLevel()]` | Which translation surfaces to enable. |
-| `access` | `AccessGuard` | — | **Required.** Who may call the translation endpoints. `new AnyAccessGuard()` leaves them open on purpose. |
+| `access` | `AccessGuard` | — | **Required.** Which signed-in users may call the translation endpoints. A request with no session gets `401 Unauthorized` whatever the guard; `new AnyAccessGuard()` lets every signed-in user through. |
 | `basePath` | `string` | `'/translate'` | Base path for the plugin's endpoints. |
 | `targetSelection` | `'single' \| 'multi'` | `'single'` | `'multi'` lets an editor pick several target locales for one run. _Since v0.10.0._ |
 | `provenance` | `boolean \| { slug?: string }` | `false` | Adds a collection recording what each locale was translated from, so the admin can flag stale ones. Default slug `translator-provenance`. |
@@ -375,7 +375,7 @@ const fake = createTranslationProvider({
 > `staleJobTimeoutMs` must exceed the longest a single document translation can legitimately take. Set it too low and a translation still running is started again — the document is translated twice, and billed twice.
 
 > [!IMPORTANT]
-> Cron autorun does not fire on serverless hosts such as Vercel, so jobs queue and wait. Pass `createPayloadJobsRunner({ autoRun: false })` and drive the queue from your own cron or worker via `POST {basePath}/run/:id`.
+> Cron autorun does not fire on serverless hosts such as Vercel, so jobs queue and wait. Pass `createPayloadJobsRunner({ autoRun: false })` and drive the queue from your own cron or worker via `POST {basePath}/run/:id`, [signed in as an admin user](#calling-the-endpoints-from-a-cron-or-script).
 
 `createSyncRunner` keeps the status of what it ran in memory — the last 100 tasks, for an hour, adjustable with `maxSize` and `ttlMs`. A restart forgets them. Nothing is lost but the reporting: the translations themselves are already written.
 
@@ -388,14 +388,16 @@ Payload deletes a job the moment it completes, so the "Completed" state never ap
 ```ts
 import type { AccessGuard } from '@focus-reactive/payload-plugin-translator'
 
-const signedInOnly: AccessGuard = {
-  check: ({ req }) => Boolean(req.user),
+const adminUsersOnly: AccessGuard = {
+  check: ({ req }) => req.user?.collection === req.payload.config.admin.user,
 }
 
-translatorPlugin({ collections, translationProvider, runner, access: signedInOnly })
+translatorPlugin({ collections, translationProvider, runner, access: adminUsersOnly })
 ```
 
-Return `false` and the request is rejected with `403 Forbidden`. The guard receives the request headers, the authenticated user and the Payload instance, and may be async — so a role or permission check is a lookup away, shaped by your own generated `TypedUser`.
+A request with no session is rejected with `401 Unauthorized` before the guard runs. Return `false` and the request is rejected with `403 Forbidden`. Checking the collection matters when Payload has more than one auth collection: a key from, say, an MCP API-key collection also signs a request in, and this guard refuses it. The guard receives the request headers, the authenticated user and the Payload instance, and may be async — so a role or permission check is a lookup away, shaped by your own generated `TypedUser`.
+
+Past the guard, the endpoints act only on documents the caller can read under your collection's `read` access, and on the translation jobs of those documents.
 
 ## Lifecycle callbacks
 
@@ -437,7 +439,7 @@ Set `provenance: true` and the plugin adds a collection that records, for each d
 
 ## HTTP endpoints you can call
 
-Three endpoints are meant for you. They mount under your Payload API route plus `basePath` — `/api/translate/...` by default — and all go through the `access` guard.
+Three endpoints are meant for you. They mount under your Payload API route plus `basePath` — `/api/translate/...` by default — and all need a signed-in user who passes the `access` guard.
 
 | Method | Path | When you need it |
 | --- | --- | --- |
@@ -445,7 +447,14 @@ Three endpoints are meant for you. They mount under your Payload API route plus 
 | `POST` | `/run/:id` | Run a queued job now. Required wherever cron autorun does not fire, such as Vercel. |
 | `POST` | `/field` | Translate one field and get the result back. Mounted only when `levels` includes `fieldLevel()`. |
 
-`POST /enqueue` takes `source_lng`, `target_lng` (one locale or a list), `collection_slug` and `collection_id[]`, plus optional `select_all`, `strategy` (`'overwrite' | 'skip_existing'`, default `'overwrite'`) and `publish_on_translation` (default `false`). Field names are snake_case.
+`POST /enqueue` takes `source_lng`, `target_lng` (one locale or a list), `collection_slug` and `collection_id[]`, plus optional `select_all`, `strategy` (`'overwrite' | 'skip_existing'`, default `'overwrite'`) and `publish_on_translation` (default `false`). Field names are snake_case. If the caller cannot read one of the `collection_id` documents, the answer is `403 Forbidden` and nothing is queued.
+
+### Calling the endpoints from a cron or script
+
+A cron or script signs in as a user of your admin user collection (`config.admin.user`), the same as an editor in the admin. A key or token of any other auth collection is refused by the guard in [Access control](#access-control). Payload offers two ways to get such a credential:
+
+- **API key.** Turn on `auth: { useAPIKey: true }` on the admin user collection, create a key for a dedicated user, and send `Authorization: <admin-collection-slug> API-Key <key>`.
+- **Login token, with API keys off.** Call `POST /api/<admin-collection-slug>/login` with that user's `email` and `password`, then send `Authorization: JWT <token>`. The token expires after the collection's `tokenExpiration`, so log in on each run.
 
 > [!NOTE]
 > The plugin mounts further routes under the same `basePath` to serve its own admin panels — status, cancel and staleness. They are not part of the published contract and may change in any release; drive the plugin through the three above.
@@ -531,7 +540,7 @@ Still exported, removed in the next major. The reasoning behind each is in [`doc
 
 **Nested localized fields are skipped.** You passed sanitized configs. `collections` must receive the same objects you give `buildConfig` — Payload's sanitizer strips `localized` from fields nested under a localized ancestor.
 
-**Jobs stay queued forever.** Nothing is draining the queue. Check that autorun is enabled, or trigger `POST /api/translate/run/:id` yourself on platforms where cron does not run.
+**Jobs stay queued forever.** Nothing is draining the queue. Check that autorun is enabled, or trigger `POST /api/translate/run/:id` yourself on platforms where cron does not run, [signed in as an admin user](#calling-the-endpoints-from-a-cron-or-script). A `401` means the request carried no credential, a `403` that its user is not one the `access` guard lets through.
 
 **`ProviderConfigurationError` saying the model does not support the json_schema response format, or that the schema was rejected.** The model or gateway would not accept the schema request, or the document was too large for it. Switch to `structuredOutput: 'json_object'`.
 

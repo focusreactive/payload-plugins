@@ -10,6 +10,7 @@ import { buildTestCollections } from "./testCollections";
 let ctx: TestPayload;
 let allowed: Record<string, unknown>;
 let refused: Record<string, unknown>;
+let revoked: Record<string, unknown>;
 
 // The deferred path is the one where nobody is watching: the request that queued the work is gone,
 // and the requester is rebuilt from the stored row minutes later. Both halves are pinned elsewhere —
@@ -58,6 +59,7 @@ describe("a queued translation reads as whoever asked for it", () => {
     });
     allowed = await member(true, "allowed@test.dev");
     refused = await member(false, "refused@test.dev");
+    revoked = await member(true, "revoked@test.dev");
   });
   afterAll(async () => {
     await ctx?.cleanup();
@@ -77,8 +79,8 @@ describe("a queued translation reads as whoever asked for it", () => {
     return id;
   };
 
-  const queueAndRunAs = async (id: string, user: Record<string, unknown>) => {
-    const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+  const enqueueAs = (id: string, user: Record<string, unknown>) =>
+    callEndpoint(ctx.payload, "post", "/translate/enqueue", {
       user: user as never,
       body: {
         source_lng: "en",
@@ -89,9 +91,8 @@ describe("a queued translation reads as whoever asked for it", () => {
         publish_on_translation: false,
       },
     });
-    expect(res.status).toBe(200);
-    await ctx.payload.jobs.run({ queue: "translations", limit: 10 });
-  };
+
+  const runQueued = () => ctx.payload.jobs.run({ queue: "translations", limit: 10 });
 
   const germanTitle = async (id: string) =>
     (
@@ -103,10 +104,25 @@ describe("a queued translation reads as whoever asked for it", () => {
       })) as { title?: string }
     ).title;
 
-  it("translates nothing for a requester the source is closed to", async () => {
+  it("refuses to queue for a caller the source is closed to", async () => {
     const id = await seed("Closed");
 
-    await queueAndRunAs(id, refused);
+    expect((await enqueueAs(id, refused)).status).toBe(403);
+    await runQueued();
+
+    expect(await germanTitle(id)).toBe(UNTOUCHED_DE);
+  });
+
+  it("translates nothing for a requester who lost access before the job ran", async () => {
+    const id = await seed("Revoked");
+
+    expect((await enqueueAs(id, revoked)).status).toBe(200);
+    await ctx.payload.update({
+      collection: "users" as "pages",
+      id: revoked.id as string,
+      data: { mayRead: false } as never,
+    });
+    await runQueued();
 
     expect(
       await germanTitle(id),
@@ -117,7 +133,8 @@ describe("a queued translation reads as whoever asked for it", () => {
   it("still translates for a requester the source is open to", async () => {
     const id = await seed("Open");
 
-    await queueAndRunAs(id, allowed);
+    expect((await enqueueAs(id, allowed)).status).toBe(200);
+    await runQueued();
 
     expect(await germanTitle(id), "refusing everyone deferred would pass the case above too").toBe(
       "de:Open"

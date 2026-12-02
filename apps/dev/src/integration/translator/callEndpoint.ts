@@ -1,14 +1,39 @@
 import type { Payload, PayloadRequest } from "payload";
 
+type Caller = { id: string | number; collection: string };
+
+const adminCallers = new WeakMap<Payload, Promise<Caller>>();
+
+async function createAdminCaller(payload: Payload): Promise<Caller> {
+  const collection = payload.config.admin.user;
+  const user = await payload.create({
+    collection: collection as "users",
+    data: { email: "translator-caller@test.dev", password: "pw123456" } as never,
+  });
+  return { id: user.id, collection };
+}
+
+/** A real user of `config.admin.user`, created on first use and shared by every call on that Payload. */
+function adminCaller(payload: Payload): Promise<Caller> {
+  let caller = adminCallers.get(payload);
+  if (!caller) {
+    caller = createAdminCaller(payload);
+    adminCallers.set(payload, caller);
+  }
+  return caller;
+}
+
 /**
  * Invoke one of the translator plugin's registered HTTP endpoints IN-PROCESS, without an HTTP layer.
  *
  * The plugin registers its routes on `payload.config.endpoints`; the handlers read only `req.payload`,
- * `req.routeParams`, and (for POSTs) `await req.json()`, and the test config passes an
+ * `req.routeParams`, `req.user` and (for POSTs) `await req.json()`, and the test config passes an
  * explicit open guard — so a minimal `PayloadRequest` stub drives the real
  * handler code path. This is the faithful way to trigger a manual translation (`POST /translate/enqueue`)
  * or read staleness (`GET /translate/stale/:collection_slug/:collection_id`) from a local-API test.
  *
+ * @param opts.user - the signed-in caller. Omitted, a user of the admin user collection calls;
+ *   `null` sends the request with no session.
  * @returns the endpoint's HTTP status, and the parsed JSON body — `undefined` when the response
  * has no body (204).
  */
@@ -19,7 +44,7 @@ export async function callEndpoint(
   opts?: {
     routeParams?: Record<string, unknown>;
     body?: unknown;
-    user?: { id: string | number; collection: string } | null;
+    user?: Caller | null;
   }
 ): Promise<{ status: number; data: unknown }> {
   const endpoint = (payload.config.endpoints ?? []).find(
@@ -33,7 +58,7 @@ export async function callEndpoint(
     payload,
     routeParams: opts?.routeParams ?? {},
     json: async () => opts?.body,
-    user: opts?.user ?? null,
+    user: opts?.user === undefined ? await adminCaller(payload) : opts.user,
   } as unknown as PayloadRequest;
 
   const res = await endpoint.handler(req);
