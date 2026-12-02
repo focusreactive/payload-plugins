@@ -15,7 +15,7 @@ import { hasArea, liveMeasure, measureTargets } from "../overlay/targetGeometry.
 import type { VeRowSide } from "../../shared/protocol.js";
 import type { EdgeOfTheFrame } from "./rowToolbarPlace.js";
 
-import { placeOnEdge, placeRowToolbar } from "./rowToolbarPlace.js";
+import { isFreeFor, placeOnEdge, placeRowToolbar } from "./rowToolbarPlace.js";
 import { zoomOf } from "../overlay/zoom.js";
 
 export type RowToolbarState = RowAvailability & { hasParent: boolean; isBesideItsRows?: boolean };
@@ -38,6 +38,7 @@ export interface RowToolbar {
   setBusy(isBusy: boolean): void;
   rect(): DOMRect | null;
   followTheBadge(isPointerOnTheRow: boolean): void;
+  holdStill(isHeld: boolean): void;
   placeAgain(): void;
   taken(): DOMRect[];
   onPlaced(listener: () => void): void;
@@ -278,6 +279,12 @@ const LEAVE_KEY = "Escape";
 
 const widthOfTheViewport = (): number => document.documentElement.clientWidth || window.innerWidth;
 
+const isTheSameBox = (one: DOMRect, other: DOMRect): boolean =>
+  Math.abs(one.left - other.left) < 1 &&
+  Math.abs(one.top - other.top) < 1 &&
+  Math.abs(one.width - other.width) < 1 &&
+  Math.abs(one.height - other.height) < 1;
+
 const isInTheViewport = ({ bottom, height, top, width }: DOMRect): boolean =>
   (width > 0 || height > 0) && bottom > 0 && top < window.innerHeight;
 
@@ -306,6 +313,8 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
   let watchedBadges: readonly HTMLElement[] = [];
   let followsTheBadge = true;
   let placedFor: HTMLElement | null = null;
+  let rowAtPlacing: DOMRect | null = null;
+  let isHeldStill = false;
   let placedListener: (() => void) | null = null;
   let shownPluses: readonly Plus[] = [];
   let plusesAt: DOMRect[] = [];
@@ -427,7 +436,9 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     toolbar.style.display = isShown ? "inline-flex" : "none";
     const placedBefore = placedAt;
     placedAt = null;
-    if (isShown && !followsTheBadge && placedFor === shownRoot && placedBefore) {
+    const wasPlacedFor = placedFor;
+    const staysForItsRow = !followsTheBadge && placedFor === shownRoot;
+    if (isShown && (isHeldStill || staysForItsRow) && placedBefore) {
       placedAt = placedBefore;
       return;
     }
@@ -438,6 +449,19 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       placePluses(isInTheViewport(rect) ? rect : null, [...badgeAt, ...covers]);
       return;
     }
+    const viewport = { height: window.innerHeight, width: widthOfTheViewport() };
+    const isTheSameRowWhereItWas = rowAtPlacing !== null && isTheSameBox(rowAtPlacing, rect);
+    if (
+      isTheSameRowWhereItWas &&
+      wasPlacedFor === shownRoot &&
+      placedBefore &&
+      isFreeFor(placedBefore, { obstacles: badgeAt, viewport })
+    ) {
+      placedAt = placedBefore;
+      placePluses(rect, [placedAt, ...badgeAt, ...covers]);
+      return;
+    }
+    rowAtPlacing = rect;
     const zoom = zoomOf(toolbar);
     const size = measure.boxOf(toolbar);
     const { isMovedAside, left, side, top } = placeRowToolbar({
@@ -446,7 +470,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       obstacles: badgeAt,
       target: rect,
       toolbar: size,
-      viewport: { height: window.innerHeight, width: widthOfTheViewport() },
+      viewport,
     });
     toolbar.style.transform = `translate(${left / zoom}px, ${top / zoom}px)`;
     toolbar.style.borderRadius = isMovedAside ? RADIUS_ASIDE : RADIUS_BY_SIDE[side];
@@ -568,6 +592,9 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     rect: () => placedAt,
     followTheBadge(isPointerOnTheRow) {
       followsTheBadge = isPointerOnTheRow;
+    },
+    holdStill(isHeld) {
+      isHeldStill = isHeld;
     },
     onPlaced(listener) {
       placedListener = listener;

@@ -535,7 +535,7 @@ describe("row operations on the page", () => {
       start();
       await pointAtRowOfAnOpenForm(hero);
 
-      pointAt(aside);
+      pointAt(aside, { x: 780, y: 700 });
       await vi.advanceTimersByTimeAsync(ROW_CLEAR_GRACE_MS - 1);
       expect(isToolbarShown()).toBe(true);
 
@@ -654,6 +654,58 @@ describe("row operations on the page", () => {
       await vi.advanceTimersByTimeAsync(TOOLBAR_AIM_STALL_MS * 3);
 
       expect(grid.hasAttribute("data-ve-row-active")).toBe(true);
+    });
+
+    it("stay on their row while the pointer rests right at the toolbar outside the element of the page", async () => {
+      const outside = element("div");
+      document.body.append(outside);
+      start();
+      await enterTheRowAt(FROM);
+      const { left, top } = placeOfTheToolbar();
+
+      pointAt(outside, { x: left, y: top - 8 });
+      await vi.advanceTimersByTimeAsync(TOOLBAR_AIM_STALL_MS * 3);
+
+      expect(grid.hasAttribute("data-ve-row-active")).toBe(true);
+      expect(isToolbarShown()).toBe(true);
+      outside.remove();
+    });
+
+    it("stay on their row for a slow hand that pauses a third of a second on each step across another row", async () => {
+      start();
+      await enterTheRowAt(FROM);
+
+      for (const share of [0.2, 0.4, 0.6, 0.8]) {
+        pointAt(hero, onTheWay(share));
+        await vi.advanceTimersByTimeAsync(300);
+      }
+      moveOnto(layer() as Element);
+
+      expect(grid.hasAttribute("data-ve-row-active")).toBe(true);
+      expect(clickOnTheToolbarByThePointer().defaultPrevented).toBe(false);
+    });
+
+    it("mark one row at most, though an element of the page still carries the mark from before", async () => {
+      hero.setAttribute("data-ve-row-active", "");
+      start();
+      await enterTheRowAt(FROM);
+
+      expect([...document.querySelectorAll("[data-ve-row-active]")]).toEqual([grid]);
+    });
+
+    it("mark only the row under the pointer after visual editing was turned off and on again", async () => {
+      start();
+      await enterTheRowAt(FROM);
+      ctx = { ...ctx, inlineEditing: false, mode: "off" };
+      overlay.applyMode();
+      ctx = { ...ctx, inlineEditing: true, mode: "hover" };
+      overlay.applyMode();
+
+      pointAt(cta);
+      await settle();
+      await answerOptions();
+
+      expect([...document.querySelectorAll("[data-ve-row-active]")]).toEqual([cta]);
     });
 
     it("take the mark of the active row off when visual editing is turned off", async () => {
@@ -1989,6 +2041,20 @@ describe("row operations on the page", () => {
         await settle();
         await answerTemplates();
       };
+
+      it("takes a click of the pointer on its + from anywhere, also after a press elsewhere: the + lies in the field it adds to", async () => {
+        start();
+        tellForms();
+        pointAt(sections);
+        await settle();
+        await answerFeatures(EMPTY);
+
+        document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+        const pressed = new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
+        (layer() as Element).dispatchEvent(pressed);
+
+        expect(pressed.defaultPrevented).toBe(false);
+      });
 
       it("takes a click of the pointer on its + when the pointer came to it over the empty field, which has no row to come from", async () => {
         start();
