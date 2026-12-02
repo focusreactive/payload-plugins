@@ -78,7 +78,7 @@ export const policy = defineAccessPolicy({
     "payload-migrations": { create: nobody, read: isAdmin, update: nobody, delete: nobody },
   },
   globals: {
-    settings: { read: anyone, update: isAdmin },
+    settings: { read: anyone, update: isAdmin, readVersions: isAdmin },
   },
   jobs: { run: isAdmin, queue: isAdmin, cancel: isAdmin },
   plugins: { notes: { publish: isEditor, read: isStaff } },
@@ -129,7 +129,7 @@ export const buildFixtureConfig = (dir: string, options: BootOptions = {}) => {
     db: sqliteAdapter({ client: { url: `file:${join(dir, "test.db")}` } }),
     admin: { user: "users" },
     collections: baseCollections(),
-    globals: [{ slug: "settings", fields: [{ name: "siteName", type: "text" }] }],
+    globals: [{ slug: "settings", versions: true, fields: [{ name: "siteName", type: "text" }] }],
     plugins: [notesPlugin({ access: policy.plugins.notes, secret: MACHINE_SECRET })],
   };
   return buildConfig(options.extend ? options.extend(config) : config);
