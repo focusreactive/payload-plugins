@@ -158,6 +158,23 @@ describe("where the toolbar of a row goes", () => {
       ...overrides,
     });
 
+  it("goes below a narrow row rather than far aside of it, when what is in its way leaves no place at the row", () => {
+    const narrowRow = new DOMRect(700, 40, 80, 24);
+    const toggle = new DOMRect(800, 16, 180, 32);
+
+    const { left, top } = placeRowToolbar({
+      covers: [],
+      frameWidth: 1,
+      obstacles: [toggle],
+      target: narrowRow,
+      toolbar: { height: 28, width: 260 },
+      viewport: { height: 800, width: 1000 },
+    });
+
+    expect(left).toBe(699);
+    expect(top).toBe(65);
+  });
+
   it("is above the left corner of the frame", () => {
     expect(placed()).toEqual({ isMovedAside: false, left: 39, side: "above", top: 71 });
   });
@@ -197,13 +214,13 @@ describe("where the toolbar of a row goes", () => {
     });
   });
 
-  it("moves to the left of it when the window ends on the right", () => {
+  it("moves above it rather than away from its row when the window ends on the right", () => {
     const place = placed({
       obstacles: [new DOMRect(900, 72, 100, 24)],
       target: new DOMRect(850, 100, 150, 300),
     });
 
-    expect(place).toMatchObject({ isMovedAside: true, left: 776, top: 71 });
+    expect(place).toMatchObject({ isMovedAside: true, left: 849, top: 40 });
   });
 
   it("moves above or below it when neither side is free", () => {

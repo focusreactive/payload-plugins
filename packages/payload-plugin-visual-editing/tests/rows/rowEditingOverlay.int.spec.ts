@@ -582,6 +582,45 @@ describe("row operations on the page", () => {
       expect(hero.hasAttribute("data-ve-row-active")).toBe(true);
     });
 
+    it("leave a click on the toolbar after a press on Undo, though the pointer had come to that toolbar from its row before and the row is still the same", async () => {
+      start();
+      await enterTheRowAt(FROM);
+      moveOnto(layer() as Element);
+      expect(clickOnTheToolbarByThePointer().defaultPrevented).toBe(false);
+      const chip = element("div");
+      chip.setAttribute("data-ve-layer", "status");
+      document.body.append(chip);
+
+      moveOnto(chip);
+      chip.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      moveOnto(layer() as Element);
+
+      expect(clickOnTheToolbarByThePointer().defaultPrevented).toBe(true);
+      chip.remove();
+    });
+
+    it("stay on their row while the pointer rests right at the toolbar, off the straight way to it", async () => {
+      start();
+      await enterTheRowAt(FROM);
+      const { left, top } = placeOfTheToolbar();
+
+      pointAt(hero, { x: left - 8, y: top + 4 });
+      await vi.advanceTimersByTimeAsync(TOOLBAR_AIM_STALL_MS * 3);
+
+      expect(grid.hasAttribute("data-ve-row-active")).toBe(true);
+    });
+
+    it("take the mark of the active row off when visual editing is turned off", async () => {
+      start();
+      await enterTheRowAt(FROM);
+      expect(grid.hasAttribute("data-ve-row-active")).toBe(true);
+
+      ctx = { ...ctx, inlineEditing: false, mode: "off" };
+      overlay.applyMode();
+
+      expect(document.querySelector("[data-ve-row-active]")).toBeNull();
+    });
+
     it("move to the other row when the pointer stops on it for a while", async () => {
       start();
       await enterTheRowAt(FROM);

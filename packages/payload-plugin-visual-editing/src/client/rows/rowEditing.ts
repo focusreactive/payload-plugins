@@ -41,6 +41,8 @@ export const TOOLBAR_AIM_STALL_MS = 300;
 
 export const TOOLBAR_AIM_SLACK_PX = 12;
 
+export const TOOLBAR_NEAR_PX = 16;
+
 const TOOLBAR_AIM_JITTER_PX = 8;
 
 const ON_THE_ROW = "on the row";
@@ -319,10 +321,18 @@ export function createRowEditing(
     if (!at || !leftTheRowAt || !placed || whereThePointerIs === ELSEWHERE) return false;
     const distance = distanceTo(placed, at);
     const isOnItsWay =
-      isOnTheWayTo(grownBy(TOOLBAR_AIM_SLACK_PX, placed), leftTheRowAt, at) &&
-      distance <= nearestToTheToolbar + TOOLBAR_AIM_JITTER_PX;
+      distance <= TOOLBAR_NEAR_PX ||
+      (isOnTheWayTo(grownBy(TOOLBAR_AIM_SLACK_PX, placed), leftTheRowAt, at) &&
+        distance <= nearestToTheToolbar + TOOLBAR_AIM_JITTER_PX);
     nearestToTheToolbar = Math.min(nearestToTheToolbar, distance);
     return isOnItsWay;
+  };
+
+  const restsAtTheToolbar = (): boolean => {
+    const placed = toolbar.rect();
+    return (
+      placed !== null && lastPointed !== null && distanceTo(placed, lastPointed) <= TOOLBAR_NEAR_PX
+    );
   };
 
   const waitOnTheWayToTheToolbar = (leaveTheRow: () => void) => {
@@ -330,6 +340,7 @@ export function createRowEditing(
     stopClearing();
     clearing = setTimeout(() => {
       clearing = null;
+      if (restsAtTheToolbar()) return;
       followed = null;
       whereThePointerIs = ELSEWHERE;
       leaveTheRow();
@@ -385,6 +396,7 @@ export function createRowEditing(
       return;
     }
     if (!(target instanceof Element) || isOfTheOverlay(target)) return;
+    hasThePointerComeToTheToolbar = false;
     if (main.contains(target)) {
       point(target, event instanceof MouseEvent ? pointOf(event) : null);
       return;
@@ -397,7 +409,9 @@ export function createRowEditing(
   const leaveTheWayOnAPressElsewhere = ({ target }: Event) => {
     if (toolbar.holds(target)) return;
     const isOnTheActiveRow = target instanceof Node && activeRoot?.contains(target) === true;
-    if (!isOnTheActiveRow) whereThePointerIs = ELSEWHERE;
+    if (isOnTheActiveRow) return;
+    whereThePointerIs = ELSEWHERE;
+    hasThePointerComeToTheToolbar = false;
   };
 
   const followTheFocus = (event: FocusEvent) => {
@@ -502,6 +516,7 @@ export function createRowEditing(
   return {
     dispose() {
       stopClearing();
+      markActive(null);
       document.removeEventListener("pointerdown", leaveTheWayOnAPressElsewhere, true);
       document.removeEventListener("click", leaveAClickThatMissedItsRow, true);
       document.removeEventListener("pointermove", followThePointer, true);
