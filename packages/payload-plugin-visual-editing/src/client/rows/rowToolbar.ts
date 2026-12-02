@@ -332,6 +332,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
   let placedAt: DOMRect | null = null;
   let watchedBadges: readonly HTMLElement[] = [];
   let followsTheBadge = true;
+  let placedFor: HTMLElement | null = null;
   let placedListener: (() => void) | null = null;
   let shownPluses: readonly Plus[] = [];
   let plusesAt: DOMRect[] = [];
@@ -412,6 +413,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
 
   const placeAnew = () => {
     avoidedForTheRow = [];
+    placedFor = null;
     schedulePlacing();
   };
 
@@ -459,7 +461,13 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     placeFrame(frame, shownRoot, FRAME_WIDTH, geometry);
     const isShown = isInTheViewport(rect) && hasToolbar;
     toolbar.style.display = isShown ? "inline-flex" : "none";
+    const placedBefore = placedAt;
     placedAt = null;
+    if (isShown && !followsTheBadge && placedFor === shownRoot && placedBefore) {
+      placedAt = placedBefore;
+      return;
+    }
+    placedFor = shownRoot;
     badgeAt = obstaclesKeptClear();
     const covers = geometry.coversOver(shownRoot);
     if (!isShown) {
@@ -561,7 +569,10 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
 
   const watch = (root: HTMLElement | null) => {
     if (shownRoot) resizes?.unobserve(shownRoot);
-    if (root !== shownRoot) avoidedForTheRow = [];
+    if (root !== shownRoot) {
+      avoidedForTheRow = [];
+      placedFor = null;
+    }
     shownRoot = root;
     if (root) resizes?.observe(root);
   };
