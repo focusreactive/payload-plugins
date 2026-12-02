@@ -7,7 +7,7 @@ import type { VeEditedField } from "../../shared/protocol.js";
 import type { PostedRichTextEdit } from "./pageMessages.js";
 import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
 
-import { NOT_EDITABLE } from "../../shared/fieldEdit.js";
+import { NOT_EDITABLE, SAVE_FAILED } from "../../shared/fieldEdit.js";
 import { VE_RICH_TEXT_STATE_REFUSED_TYPE, VE_RICH_TEXT_STATE_TYPE } from "../../shared/protocol.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
 import { allowedFormatsOf } from "../../shared/richText/formats.js";
@@ -49,14 +49,17 @@ export function RichTextEditReceiver({ excludeFieldNames }: { excludeFieldNames?
   };
 
   const writeEditIntoForm = (form: OpenDocumentForm, edit: PostedRichTextEdit) => {
-    const formEdit = form.held((open) =>
-      richTextFormEditOf(edit, open, runningEdits.beginningOf(edit.field))
+    form.writeInTurn(
+      () => {
+        const formEdit = form.held((open) =>
+          richTextFormEditOf(edit, open, runningEdits.beginningOf(edit.field))
+        );
+        if (formEdit) form.write({ initialValue: formEdit.value, ...formEdit });
+        else form.refuse(edit.field, NOT_EDITABLE);
+        return formEdit !== null;
+      },
+      () => form.refuse(edit.field, SAVE_FAILED)
     );
-    if (!formEdit) {
-      form.refuse(edit.field, NOT_EDITABLE);
-      return;
-    }
-    form.write({ initialValue: formEdit.value, ...formEdit });
   };
 
   const { document } = useOpenDocumentForm(excludeFieldNames, (message, open, form) => {

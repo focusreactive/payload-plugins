@@ -1,0 +1,380 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { BlockPicker, PickerSource } from "../../src/client/rows/blockPicker";
+
+import {
+  BLOCK_PICKER_LAYER,
+  createBlockPicker,
+  DATA_VE_BLOCK_PICKER_ATTR,
+  NOTHING_FOUND,
+  OPENED_JUST_NOW_MS,
+} from "../../src/client/rows/blockPicker";
+
+const BLOCKS: PickerSource = {
+  id: "blocks",
+  items: [
+    {
+      id: "hero",
+      imageAltText: "A hero",
+      imageURL: "https://cms.example.com/hero.png",
+      label: "Hero",
+    },
+    { id: "cardsGrid", label: "Cards" },
+    { id: "cta", label: "Call to action" },
+  ],
+  label: "Blocks",
+};
+
+const PRESETS: PickerSource = {
+  id: "presets",
+  items: [{ id: "p-1", label: "Launch hero" }],
+  label: "Presets",
+};
+
+const host = () => document.querySelector<HTMLElement>(`[${DATA_VE_BLOCK_PICKER_ATTR}]`);
+
+const shadow = () => host()?.shadowRoot as ShadowRoot;
+
+const cards = () => [...shadow().querySelectorAll<HTMLButtonElement>(".grid button")];
+
+const labels = () => cards().map((card) => card.querySelector("span")?.textContent);
+
+const search = () => shadow().querySelector("input") as HTMLInputElement;
+
+const tabs = () => [...shadow().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+
+const type = (text: string) => {
+  search().value = text;
+  search().dispatchEvent(new Event("input", { bubbles: true }));
+};
+
+const press = (key: string, init: KeyboardEventInit = {}) => {
+  const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key, ...init });
+  document.dispatchEvent(event);
+  return event;
+};
+
+describe("the picker of a block for a new row", () => {
+  let picker: BlockPicker;
+  let onPick: ReturnType<typeof vi.fn>;
+  let opener: HTMLButtonElement;
+
+  beforeEach(() => {
+    document.body.innerHTML = "";
+    opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    picker = createBlockPicker(document);
+    onPick = vi.fn();
+  });
+
+  afterEach(() => {
+    picker.remove();
+  });
+
+  it("is not on the page until it is opened", () => {
+    expect(host()).toBeNull();
+    expect(picker.isOpen()).toBe(false);
+  });
+
+  it("opens as a dialog in the top layer, a popover it shows itself", () => {
+    const showPopover = vi.fn();
+    HTMLElement.prototype.showPopover = showPopover;
+
+    picker.open([BLOCKS], onPick);
+
+    expect(picker.isOpen()).toBe(true);
+    expect(host()?.getAttribute("popover")).toBe("manual");
+    expect(host()?.getAttribute("data-ve-layer")).toBe(BLOCK_PICKER_LAYER);
+    expect(showPopover).toHaveBeenCalledOnce();
+    expect(shadow().querySelector('[role="dialog"]')?.getAttribute("aria-modal")).toBe("true");
+    Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
+  });
+
+  it("opens in a browser without popovers as well", () => {
+    picker.open([BLOCKS], onPick);
+
+    expect(cards()).toHaveLength(3);
+  });
+
+  it("lists every block with its name, and its picture when it has one", () => {
+    picker.open([BLOCKS], onPick);
+
+    expect(labels()).toEqual(["Hero", "Cards", "Call to action"]);
+    const picture = cards()[0]?.querySelector("img");
+    expect(picture?.getAttribute("src")).toBe("https://cms.example.com/hero.png");
+    expect(picture?.alt).toBe("A hero");
+  });
+
+  it("shows a block without a picture as a card of its own, with its initial", () => {
+    picker.open([BLOCKS], onPick);
+
+    expect(cards()[1]?.querySelector("img")).toBeNull();
+    expect(cards()[1]?.querySelector(".plain")?.textContent).toBe("C");
+  });
+
+  it("never reads the name of a block as markup", () => {
+    picker.open(
+      [{ ...BLOCKS, items: [{ id: "x", label: "<img src=x onerror=alert(1)>" }] }],
+      onPick
+    );
+
+    expect(cards()[0]?.querySelector("img")).toBeNull();
+    expect(labels()).toEqual(["<img src=x onerror=alert(1)>"]);
+  });
+
+  it("puts the focus into the search", () => {
+    picker.open([BLOCKS], onPick);
+
+    expect(shadow().activeElement).toBe(search());
+  });
+
+  it("searches by the name and by the slug of a block, whatever the case", () => {
+    picker.open([BLOCKS], onPick);
+
+    type("call");
+    expect(labels()).toEqual(["Call to action"]);
+
+    type("GRID");
+    expect(labels()).toEqual(["Cards"]);
+
+    type("");
+    expect(labels()).toHaveLength(3);
+  });
+
+  it("says when the search finds nothing", () => {
+    picker.open([BLOCKS], onPick);
+
+    type("carousel");
+
+    expect(cards()).toEqual([]);
+    expect(shadow().querySelector('[role="status"]')?.textContent).toBe(NOTHING_FOUND);
+  });
+
+  it("picks a block on a click on its card, closes and hands the focus back", () => {
+    picker.open([BLOCKS], onPick);
+
+    cards()[1]?.click();
+
+    expect(onPick).toHaveBeenCalledWith({ item: BLOCKS.items[1], sourceId: "blocks" });
+    expect(host()).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("hands the focus back to a control inside a shadow root, such as the button that opened it", () => {
+    const shadowHost = document.createElement("div");
+    const plus = document.createElement("button");
+    shadowHost.attachShadow({ mode: "open" }).append(plus);
+    document.body.append(shadowHost);
+    plus.focus();
+    picker.open([BLOCKS], onPick);
+
+    press("Escape");
+
+    expect(shadowHost.shadowRoot?.activeElement).toBe(plus);
+  });
+
+  it("shows a block as a plain card when its picture cannot be loaded", () => {
+    picker.open([BLOCKS], onPick);
+
+    cards()[0]?.querySelector("img")?.dispatchEvent(new Event("error"));
+
+    expect(cards()[0]?.querySelector("img")).toBeNull();
+    expect(cards()[0]?.querySelector(".plain")?.textContent).toBe("H");
+    expect(labels()[0]).toBe("Hero");
+  });
+
+  it("stays open for the second click of a double click on the button that opened it, which lands beside the dialog", () => {
+    picker.open([BLOCKS], onPick);
+
+    shadow()
+      .querySelector<HTMLElement>(".backdrop")
+      ?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+
+    expect(host()).not.toBeNull();
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it("keeps the focus in its search after the second click of a double click, which took it away", () => {
+    picker.open([BLOCKS], onPick);
+    search().blur();
+
+    shadow()
+      .querySelector<HTMLElement>(".backdrop")
+      ?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+
+    expect(shadow().activeElement).toBe(search());
+  });
+
+  it("keeps the focus where it is on a press beside its controls, as the second click of a double click that lands on the dialog", () => {
+    picker.open([BLOCKS], onPick);
+    const beside = new MouseEvent("mousedown", { bubbles: true, cancelable: true, composed: true });
+    const onACard = new MouseEvent("mousedown", {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+
+    shadow().querySelector(".grid")?.dispatchEvent(beside);
+    cards()[0]?.dispatchEvent(onACard);
+
+    expect(beside.defaultPrevented).toBe(true);
+    expect(onACard.defaultPrevented).toBe(false);
+  });
+
+  it("stays open for a second click that comes right after the one that opened it, though the browser counts it as a click of its own", () => {
+    vi.useFakeTimers();
+    picker.open([BLOCKS], onPick);
+    const backdrop = shadow().querySelector<HTMLElement>(".backdrop");
+
+    vi.advanceTimersByTime(OPENED_JUST_NOW_MS - 1);
+    backdrop?.click();
+    expect(host()).not.toBeNull();
+
+    vi.advanceTimersByTime(1);
+    backdrop?.click();
+    expect(host()).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("picks nothing on Cancel, on a click beside the dialog or on Escape", () => {
+    picker.open([BLOCKS], onPick);
+    shadow().querySelector<HTMLButtonElement>('[data-action="cancel"]')?.click();
+    expect(host()).toBeNull();
+
+    vi.useFakeTimers();
+    picker.open([BLOCKS], onPick);
+    vi.advanceTimersByTime(OPENED_JUST_NOW_MS);
+    shadow().querySelector<HTMLElement>(".backdrop")?.click();
+    vi.useRealTimers();
+    expect(host()).toBeNull();
+
+    picker.open([BLOCKS], onPick);
+    const escape = press("Escape");
+    expect(host()).toBeNull();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it("keeps the focus inside: Tab on the last control goes to the first, Shift+Tab on the first to the last", () => {
+    picker.open([BLOCKS], onPick);
+    const cancel = shadow().querySelector('[data-action="cancel"]') as HTMLButtonElement;
+
+    cancel.focus();
+    const forward = press("Tab");
+    expect(forward.defaultPrevented).toBe(true);
+    expect(shadow().activeElement).toBe(search());
+
+    const back = press("Tab", { shiftKey: true });
+    expect(back.defaultPrevented).toBe(true);
+    expect(shadow().activeElement).toBe(cancel);
+  });
+
+  describe("with the arrow keys", () => {
+    const inColumnsOf = (columns: number) => {
+      for (const [position, card] of cards().entries()) {
+        const top = Math.floor(position / columns) * 100;
+        card.getBoundingClientRect = () => new DOMRect((position % columns) * 160, top, 150, 90);
+      }
+    };
+
+    it("goes from the search down to the first card, and leaves left and right to the text of the search", () => {
+      picker.open([BLOCKS], onPick);
+      inColumnsOf(2);
+
+      expect(press("ArrowRight").defaultPrevented).toBe(false);
+      expect(shadow().activeElement).toBe(search());
+
+      expect(press("ArrowDown").defaultPrevented).toBe(true);
+      expect(shadow().activeElement).toBe(cards()[0]);
+    });
+
+    it("moves to the card beside, and to the card a row below or above", () => {
+      picker.open([BLOCKS], onPick);
+      inColumnsOf(2);
+      cards()[0]?.focus();
+
+      press("ArrowRight");
+      expect(shadow().activeElement).toBe(cards()[1]);
+
+      press("ArrowLeft");
+      expect(shadow().activeElement).toBe(cards()[0]);
+
+      press("ArrowDown");
+      expect(shadow().activeElement).toBe(cards()[2]);
+
+      press("ArrowUp");
+      expect(shadow().activeElement).toBe(cards()[0]);
+    });
+
+    it("stays on the card at the edge of the grid", () => {
+      picker.open([BLOCKS], onPick);
+      inColumnsOf(2);
+      cards()[2]?.focus();
+
+      press("ArrowDown");
+      press("ArrowRight");
+
+      expect(shadow().activeElement).toBe(cards()[2]);
+    });
+
+    it("picks the focused card as a click does, and keeps Tab for the controls", () => {
+      picker.open([BLOCKS], onPick);
+      inColumnsOf(3);
+      cards()[1]?.focus();
+
+      expect(press("Tab").defaultPrevented).toBe(false);
+      cards()[1]?.click();
+
+      expect(onPick).toHaveBeenCalledWith({ item: BLOCKS.items[1], sourceId: "blocks" });
+    });
+  });
+
+  it("takes the focus back on any key when it fell out of the dialog", () => {
+    picker.open([BLOCKS], onPick);
+    opener.focus();
+    (shadow().activeElement as HTMLElement | null)?.blur();
+
+    press("a");
+
+    expect(shadow().activeElement).toBe(search());
+  });
+
+  it("shows no tabs for one source", () => {
+    picker.open([BLOCKS], onPick);
+
+    expect(shadow().querySelector<HTMLElement>('[role="tablist"]')?.hidden).toBe(true);
+  });
+
+  it("shows a tab per source and lists the source of the selected tab", () => {
+    picker.open([BLOCKS, PRESETS], onPick);
+
+    expect(shadow().querySelector<HTMLElement>('[role="tablist"]')?.hidden).toBe(false);
+    expect(tabs().map((tab) => [tab.textContent, tab.getAttribute("aria-selected")])).toEqual([
+      ["Blocks", "true"],
+      ["Presets", "false"],
+    ]);
+
+    tabs()[1]?.click();
+
+    expect(labels()).toEqual(["Launch hero"]);
+    expect(tabs()[1]?.getAttribute("aria-selected")).toBe("true");
+
+    cards()[0]?.click();
+    expect(onPick).toHaveBeenCalledWith({ item: PRESETS.items[0], sourceId: "presets" });
+  });
+
+  it("is one dialog at a time", () => {
+    picker.open([BLOCKS], onPick);
+    picker.open([PRESETS], onPick);
+
+    expect(document.querySelectorAll(`[${DATA_VE_BLOCK_PICKER_ATTR}]`)).toHaveLength(1);
+    expect(labels()).toEqual(["Launch hero"]);
+  });
+
+  it("keeps its markup and styles out of the page", () => {
+    picker.open([BLOCKS], onPick);
+
+    expect(document.querySelector("style, input")).toBeNull();
+  });
+});

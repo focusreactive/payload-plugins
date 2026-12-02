@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   applyVisualEditingRow,
+  applyVisualEditingRows,
   readMarkedRow,
+  readMarkedRows,
   visualEditingRow,
+  visualEditingRows,
 } from "../../src/client/visualEditingRow";
 import { DATA_VE_PATH_ATTR } from "../../src/shared/protocol";
 
@@ -58,5 +61,61 @@ describe("visualEditingRow", () => {
     section.setAttribute("data-ve-row", "row-1");
 
     expect(readMarkedRow(section)).toBeNull();
+  });
+});
+
+describe("visualEditingRows", () => {
+  it("names the field of rows an element holds, by its document and its path", () => {
+    expect(visualEditingRows({ collection: "pages", id: 7 }, "layout")).toEqual({
+      "data-ve-rows": "layout",
+      "data-ve-rows-collection": "pages",
+      "data-ve-rows-doc-id": "7",
+      "data-ve-rows-kind": "collection",
+    });
+  });
+
+  it("carries the key of a field inside rows and the locale of one read in every locale", () => {
+    const attrs = visualEditingRows({ global: "header" }, "groups.1.links", {
+      key: "groups.g-2.links",
+      locale: "de",
+    });
+
+    expect(attrs).toEqual({
+      "data-ve-rows": "groups.1.links",
+      "data-ve-rows-collection": "header",
+      "data-ve-rows-key": "groups.g-2.links",
+      "data-ve-rows-kind": "global",
+      "data-ve-rows-locale": "de",
+    });
+  });
+
+  it("makes its element neither a row nor an edit target of a field", () => {
+    const attrs = visualEditingRows({ global: "header" }, "navItems");
+
+    expect(attrs).not.toHaveProperty(DATA_VE_PATH_ATTR);
+    expect(attrs).not.toHaveProperty("data-ve-row");
+  });
+
+  it("is read back from an element a page without React marked", () => {
+    const list = document.createElement("ul");
+
+    applyVisualEditingRows(list, { collection: "pages", id: "7" }, "layout.2.items", {
+      key: "layout.grid.items",
+    });
+
+    expect(readMarkedRows(list)).toEqual({
+      collectionSlug: "pages",
+      docId: "7",
+      key: "layout.grid.items",
+      kind: "collection",
+      path: "layout.2.items",
+    });
+  });
+
+  it("reads nothing from an element that names no document", () => {
+    const list = document.createElement("ul");
+    list.setAttribute("data-ve-rows", "layout");
+
+    expect(readMarkedRows(list)).toBeNull();
   });
 });

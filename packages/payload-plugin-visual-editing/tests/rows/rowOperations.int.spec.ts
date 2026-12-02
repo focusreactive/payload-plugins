@@ -220,6 +220,40 @@ describe("row operations of the page", () => {
     expect(operated).toHaveLength(1);
   });
 
+  it("run an Undo once, however often it is pressed", async () => {
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    const { action } = lastNotice();
+    operated = [];
+
+    action?.run();
+    action?.run();
+    await vi.waitFor(() => expect(lastNotice().label).toBe("Undone"));
+
+    expect(operated).toHaveLength(2);
+  });
+
+  it("offer no Undo for an operation that could not be taken back", async () => {
+    answers = [{ newRowId: "first", ok: true }];
+
+    await operations.run(LAYOUT, { beside: null, side: "before", type: "add" }, false);
+
+    expect(lastNotice()).toEqual({ label: "Added" });
+  });
+
+  it("start a new series of moves after any other operation, also one without an Undo", async () => {
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    answers = [{ ok: true }];
+    await operations.run(LAYOUT, { rowId: "c", type: "duplicate" });
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    operated = [];
+
+    lastNotice().action?.run();
+    await vi.waitFor(() => expect(lastNotice().label).toBe("Undone"));
+
+    expect(operated).toHaveLength(1);
+  });
+
   it("stop the undo of a series at the first move that is refused", async () => {
     await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
     await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
@@ -300,6 +334,37 @@ describe("row operations of the page", () => {
 
     await vi.waitFor(() => expect(lastNotice().hasFailed).toBe(true));
     expect(done).toHaveLength(1);
+  });
+
+  it("run one after the other, an Undo pressed while another operation runs as well", async () => {
+    const asked: string[] = [];
+    const answerOf: Record<string, (answer: VeRowOperationAnswer) => void> = {};
+    executor = {
+      operate: (_field, operation) => {
+        asked.push(operation.type);
+        return new Promise<VeRowOperationAnswer>((resolve) => {
+          answerOf[operation.type] = resolve;
+        });
+      },
+      optionsOf: () => Promise.resolve(null),
+    };
+    const moved = operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    await vi.waitFor(() => expect(asked).toEqual(["move"]));
+    answerOf.move?.({ ok: true });
+    await moved;
+    const undoTheMove = lastNotice().action;
+
+    const removed = operations.run(LAYOUT, { rowId: "b", type: "remove" });
+    await vi.waitFor(() => expect(asked).toEqual(["move", "remove"]));
+    undoTheMove?.run();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
+    expect(asked).toEqual(["move", "remove"]);
+
+    answerOf.remove?.({ ok: true, restoreToken: "t-1" });
+    await removed;
+    await vi.waitFor(() => expect(asked).toEqual(["move", "remove", "move"]));
   });
 
   it("fail without a word to the owner when nothing executes for the document", async () => {

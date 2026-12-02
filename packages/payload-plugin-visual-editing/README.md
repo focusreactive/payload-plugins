@@ -827,6 +827,29 @@ A row without that markup is still found when it shows text of its own: the mark
 
 Next to an admin of an earlier version, in a tab of its own, and for a document of any other route, such as the header shown on a page, no toolbar is shown: the admin says in `ve:open-forms` that it supports rows, and the page asks the form for the rows of a field (`ve:row-options-request`) and posts each operation as `ve:row-operation`, which the admin takes only from the Live Preview window on the origin of its URL. The answer to a removal carries a token and no content of the row.
 
+#### Adding a row
+
+A row whose field takes one more row has a **+** on the middle of the top edge of its frame and one on the bottom edge: **Add before** and **Add after**. For rows the page lays out beside each other, such as cards in a grid, they sit on the left and the right edge instead (the other way round in a right-to-left page); the page tells that from where the other rows of the field are drawn. They move along the edge rather than lie under the toolbar or the **Edit** badge, are hidden for an edge the window does not show or a sticky header covers, and are reached from the toolbar with the arrow keys.
+
+- In an `array` field the **+** adds an empty row at once.
+- In a `blocks` field it opens a picker on the page, in the top layer as the list of media is: the blocks the field offers, with a search by name and slug, each with its thumbnail (`admin.images.thumbnail`, else `imageURL`) or as a plain card with its initial. A click on a card adds that block; Escape, **Cancel** or a click beside the dialog adds nothing. The arrow keys move among the cards, down from the search into them, and the focus goes back to the **+** when the picker closes, then to the toolbar of the new row once the page shows it. A field that offers one block adds it at once, without the picker.
+- The blocks and their names come from the form of the admin with the options of the field: only the blocks its `blocksFilterOptions` lets through, named in the language of the admin. The admin checks the block of an addition against the same list and against `maxRows`, the permissions of the editor, `admin.readOnly` and the locale, and adds the row through Payload's form, so it gets the default values Payload gives a new row.
+- The status says **Added** with **Undo**, which removes the new row; Undo is not offered where the field would then hold fewer rows than its `minRows` allows to remove from. Once the preview renders the new row the page scrolls to it and shows its toolbar; a new row a site renders with nothing in it is not waited for longer than ten seconds.
+- The **+** is not offered in a full field, in a `blocks` field that offers no block, next to an admin of the version before, or where nothing else can be done either.
+- Payload's own form adds a new row bare and lets the server fill it afterwards: the answers to its next form-state request and to its next autosave both carry the default values of the row and are merged by the path of each field, so a row that moved to that path in between is written over (Payload's admin does this too when a row is removed right after it was added). The admin of this plugin therefore asks Payload for the state of an empty row first, with its `getFormState` server function at the schema path of the block or the array, and adds the row with that state, so no later answer brings anything for it; the row appears once that state is there, and when Payload cannot build it nothing is added and the status says **Not done**. The admin takes what the page asks of one form in turn: row operations, text and rich text edits and picked images wait in one line, each until the form shows what the one before it did. A row operation also waits while a row of the form is still loading or the form is saving, and an edit while a row is loading. An operation has three and a half seconds in all, from the moment it arrives until the form is changed, which is less than the page waits for the answer; past that it is refused with **Still loading, try again** and never applied later, and an edit is told **Not saved**. A copy made with **Duplicate** gets ids of its own for the blocks inside its rich text.
+
+A field without rows has no row to add beside. Mark the element that holds its rows, also while it holds none, and give it a height of its own when it is empty:
+
+```tsx
+import { visualEditingRows } from '@focus-reactive/payload-plugin-visual-editing/client'
+
+<div {...visualEditingRows({ collection: 'pages', id: page.id }, 'layout')} className={page.layout.length ? undefined : 'min-h-40'}>
+  {page.layout.map((block) => …)}
+</div>
+```
+
+`visualEditingRows(owner, path, options?)` returns `data-ve-rows*` attributes; without React, `applyVisualEditingRows(element, owner, path, options?)` from `./dom` sets them. While the field holds no row, the pointer over that element shows its frame and one **+** in its middle, which adds the first row; inside a row, **Select the parent row** next to it goes to that row. An element whose field holds rows is left alone, so it may wrap them at all times. A field with a `defaultValue` is never empty on the page: Payload fills the default into every read of a document whose value for that field is missing, which for a localized `blocks` or `array` field is what an emptied one looks like, so the removed rows are followed by the default ones, with new ids on each read. Give a new document its first rows in a `beforeValidate` hook of the field on `create` instead, and an emptied field stays empty. For a field inside a row pass `options.key`, the path with the ids of the rows around it (`layout.${block.id}.items` for `layout.2.items`), so the admin finds the list of that block after the blocks moved; without it the admin takes the path as the page rendered it. Pass the attributes only in draft mode.
+
 `rowOperations: false`, on the plugin, on `VisualEditing.Provider` or on `mountVisualEditing`, turns it off: on the plugin the admin then says it supports no rows and answers no operation, on the page no toolbar is drawn.
 
 ### What can be edited on the page
@@ -1106,6 +1129,7 @@ No config change is needed. What changes with `inlineEditing` on:
 
 - **In Live Preview the sections and rows of the open document get a toolbar** that moves, duplicates and deletes them, see [Moving, duplicating and deleting rows](#moving-duplicating-and-deleting-rows). Pass `rowOperations: false` to the plugin or to the page to keep the page as it was.
 - A row that shows no text of its own gets its toolbar once the page marks its root with `visualEditingRow`.
+- **A row gets a + above and below it that adds a row**, from a picker of the blocks of the field or at once in an array, see [Adding a row](#adding-a-row). An empty field gets its first row once the page marks the element of its rows with `visualEditingRows`.
 
 ## Upgrading from 1.7.1
 

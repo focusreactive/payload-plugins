@@ -5,6 +5,7 @@ import {
   useDocumentInfo,
   useForm,
   useFormBackgroundProcessing,
+  useFormProcessing,
   useFormModified,
   useLocale,
 } from "@payloadcms/ui";
@@ -12,6 +13,7 @@ import { getAutosaveInterval } from "payload/shared";
 import { useEffect, useRef, useState } from "react";
 
 import type { EditableSchema } from "../../shared/editableSchema/editableSchema.js";
+import type { FormTurns, WriteInTurn } from "./settlingRows.js";
 import type { SaveRefusal } from "../../shared/fieldEdit.js";
 import type {
   VeEditedField,
@@ -39,6 +41,7 @@ import { useEditableSchema } from "../instantPreview/useEditableSchema.js";
 import { usePreviewWindow } from "../instantPreview/usePreviewWindow.js";
 import { openDocumentOf } from "../openField/openDocument.js";
 import { createRemovedRows } from "./removedRows.js";
+import { formTurnsOf, writesInTurnOf } from "./settlingRows.js";
 
 export type VeToldToThePage =
   | VeEndpointAnswerMessage
@@ -66,7 +69,10 @@ export interface OpenDocumentForm {
   isOpen(): boolean;
   held<Held>(read: (form: OpenForm) => Held | null): Held | null;
   rows(): RowsForm | null;
-  write(update: FormUpdate): void;
+  isSaving(): boolean;
+  turns(): FormTurns;
+  writeInTurn: WriteInTurn;
+  write(update: FormUpdate): boolean;
   tell(message: VeToldToThePage): void;
   refuse(field: VeEditedField, reason: SaveRefusal): void;
 }
@@ -76,11 +82,12 @@ export type OpenDocument = { form: OpenDocumentForm; document: VeLiveDocument | 
 type OfTheLatestRender = {
   document: VeLiveDocument | null;
   isFormDisabled: boolean;
+  isSaving: boolean;
   editableSchema: EditableSchema;
   permissions: SanitizedDocumentPermissions | undefined;
   getFields(): FormState;
   rows: Pick<RowsForm, "actions" | "entity" | "hasSeveralLocales" | "referencedBlocks">;
-  write(update: FormUpdate): void;
+  write(update: FormUpdate): boolean;
   previewWindow: PreviewWindow;
   hear: HearPreviewPage;
 };
@@ -88,6 +95,8 @@ type OfTheLatestRender = {
 type FormValues = Record<string, unknown>;
 
 const NO_AUTOSAVE = null;
+
+const DEFAULT_LANGUAGE = "en";
 
 const autosaveIntervalOf = (entity: unknown): number | null => {
   const versions = isPlainObject(entity) ? entity.versions : null;
@@ -116,6 +125,7 @@ export function useOpenDocumentForm(
   } = useForm();
   const isModified = useFormModified();
   const isSavingInTheBackground = useFormBackgroundProcessing();
+  const isSubmitting = useFormProcessing();
   const valuesBeforeTheEdits = useRef<FormValues | null>(null);
   const lastWriteAt = useRef(0);
   const mayHaveBeenAutosaved = useRef(false);
@@ -144,6 +154,7 @@ export function useOpenDocumentForm(
       getFields,
       hear,
       isFormDisabled: Boolean(isFormDisabled),
+      isSaving: Boolean(isSavingInTheBackground || isSubmitting),
       permissions: docPermissions,
       previewWindow,
       rows: {
@@ -155,13 +166,19 @@ export function useOpenDocumentForm(
           },
           move: moveFieldRow,
           remove: removeFieldRow,
+          set({ path, value }) {
+            dispatchFields({ path, type: "UPDATE", value });
+            setModified(true);
+          },
         },
         entity: entity && { fields: entity.fields, slug: entity.slug },
         hasSeveralLocales: config.localization ? config.localization.localeCodes.length > 1 : false,
         referencedBlocks: config.blocksMap,
       },
       write: ({ initialValue, path, value }) => {
-        const values = valuesOf(getFields());
+        const fields = getFields();
+        const values = valuesOf(fields);
+        const changesTheForm = fields[path]?.value !== value;
         const writtenAt = Date.now();
         if (!isModified) {
           valuesBeforeTheEdits.current = values;
@@ -186,8 +203,10 @@ export function useOpenDocumentForm(
           before !== null &&
           isSameValue({ ...values, [path]: value }, before);
         setModified(!isAsBefore);
+        return changesTheForm;
       },
     };
+    formTurnsOf(getFields).rendered();
   });
 
   const [removedRows] = useState(createRemovedRows);
@@ -209,24 +228,48 @@ export function useOpenDocumentForm(
           permissions: current.permissions,
         });
       },
+      isSaving: () => latest.current?.isSaving ?? false,
       isOpen: () => isHearing.current && Boolean(latest.current?.previewWindow.origin),
       rows() {
         const current = latest.current;
         if (!current?.document) return null;
         return {
-          ...current.rows,
+          get actions() {
+            return (latest.current ?? current).rows.actions;
+          },
           document: current.document,
-          isDisabled: current.isFormDisabled,
-          permissions: current.permissions,
+          get entity() {
+            return (latest.current ?? current).rows.entity;
+          },
+          hasSeveralLocales: current.rows.hasSeveralLocales,
+          get isDisabled() {
+            return latest.current?.isFormDisabled ?? true;
+          },
+          isSaving: () => latest.current?.isSaving ?? false,
+          untilRendered: (withinMs) => formTurnsOf(getFields).untilRendered(withinMs),
+          languages: [window.document.documentElement.lang, DEFAULT_LANGUAGE],
+          get permissions() {
+            return latest.current?.permissions;
+          },
           readFormState: () => latest.current?.getFields() ?? {},
+          get referencedBlocks() {
+            return (latest.current ?? current).rows.referencedBlocks;
+          },
           removedRows,
         };
+      },
+      turns: () => formTurnsOf(getFields),
+      writeInTurn(write, refuse) {
+        writesInTurnOf(formTurnsOf(getFields), () => latest.current?.getFields() ?? {})(
+          write,
+          refuse
+        );
       },
       refuse(field, reason) {
         tell({ ...field, reason, type: VE_FIELD_EDIT_REFUSED_TYPE });
       },
       tell,
-      write: (update) => latest.current?.write(update),
+      write: (update) => latest.current?.write(update) ?? false,
     };
   });
 

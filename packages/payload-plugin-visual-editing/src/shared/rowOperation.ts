@@ -1,5 +1,6 @@
 import type { PlainObject } from "./plainObject.js";
 import type {
+  VeBlockOption,
   VeDocument,
   VeRowOperation,
   VeRowOperationAnswer,
@@ -17,6 +18,8 @@ import { documentAddressOf, isVeDocument, veDocumentOf } from "./veDocument.js";
 export const ROWS_CHANGED: VeRowRefusal = "changed";
 
 export const ROW_LIMIT_REACHED: VeRowRefusal = "limit";
+
+export const ROWS_STILL_LOADING: VeRowRefusal = "busy";
 
 export const ROW_AT_THE_EDGE: VeRowRefusal = "edge";
 
@@ -45,10 +48,16 @@ export const shapeOfRowsPath = (path: string): string =>
 
 export const readRowsField = (data: unknown): VeRowsField | null => {
   if (!isPlainObject(data) || !isVeDocument(data)) return null;
-  const { locale, path } = data;
+  const { key, locale, path } = data;
   if (typeof path !== "string" || path === "") return null;
   if (locale !== undefined && typeof locale !== "string") return null;
-  return { ...veDocumentOf(data), path, ...(locale !== undefined && { locale }) };
+  if (key !== undefined && typeof key !== "string") return null;
+  return {
+    ...veDocumentOf(data),
+    path,
+    ...(key !== undefined && { key }),
+    ...(locale !== undefined && { locale }),
+  };
 };
 
 const readRowPlace = ({ beside, side }: PlainObject): VeRowPlace | null => {
@@ -101,13 +110,29 @@ export const readRowOperationAnswer = (data: unknown): VeRowOperationAnswer => {
 const isListOfStrings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((entry) => typeof entry === "string");
 
+const readBlockOption = (block: unknown): VeBlockOption[] => {
+  if (!isPlainObject(block) || typeof block.slug !== "string") return [];
+  const { imageAltText, imageURL, label, slug } = block;
+  return [
+    {
+      label: typeof label === "string" && label !== "" ? label : slug,
+      slug,
+      ...(typeof imageURL === "string" && { imageURL }),
+      ...(typeof imageAltText === "string" && { imageAltText }),
+    },
+  ];
+};
+
 export const readRowOptions = (data: unknown): VeRowOptions | null => {
   if (!isPlainObject(data)) return null;
-  const { canUpdate, isSortable, kind, maxRows, minRows, readOnly, rowIds } = data;
+  const { addsRows, blocks, canUpdate, isSortable, kind, maxRows, minRows, readOnly, rowIds } =
+    data;
   if (kind !== "blocks" && kind !== "array") return null;
   if (!isListOfStrings(rowIds) || typeof minRows !== "number") return null;
   if (maxRows !== null && typeof maxRows !== "number") return null;
   return {
+    addsRows: addsRows === true,
+    blocks: Array.isArray(blocks) ? blocks.flatMap(readBlockOption) : [],
     canUpdate: canUpdate === true,
     isSortable: isSortable !== false,
     kind,

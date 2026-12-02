@@ -148,6 +148,17 @@ describe("the save status", () => {
       expect(onRetry).not.toHaveBeenCalled();
     });
 
+    it("offers its action once: a second press runs nothing", () => {
+      const undo = vi.fn();
+      saveStatus.notify({ action: { label: "Undo", run: undo }, label: "Moved" });
+
+      retryButton()?.click();
+      retryButton()?.click();
+
+      expect(undo).toHaveBeenCalledOnce();
+      expect(retryButton()?.hidden).toBe(true);
+    });
+
     it("leaves the page after a while, and its action with it", () => {
       saveStatus.notify({ action: { label: "Undo", run: vi.fn() }, label: "Moved" });
 
@@ -399,9 +410,17 @@ describe("the save status", () => {
       expect(placedAt()).toEqual(["40px", "107px"]);
     });
 
-    it("goes to its corner when no place by the row is free", () => {
-      Object.defineProperty(window, "innerWidth", { configurable: true, value: 200 });
-      toolbar = new DOMRect(0, 0, 200, 800);
+    it("goes to another corner of the window when its own is taken as well", () => {
+      toolbar = new DOMRect(0, 0, 160, 800);
+      badge = [new DOMRect(800, 700, 200, 100)];
+
+      notifyOfTheRow();
+
+      expect(placedAt()).toEqual(["830px", "20px"]);
+    });
+
+    it("keeps its own corner when every corner is taken", () => {
+      toolbar = new DOMRect(0, 0, 1000, 800);
 
       notifyOfTheRow();
 

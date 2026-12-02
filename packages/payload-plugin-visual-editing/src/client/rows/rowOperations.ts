@@ -21,10 +21,12 @@ export type RowOperationsDeps = {
   withdraw?(label: string): void;
 };
 
+export type FieldOfRows = VeDocument & { path: string; key?: string };
+
 export interface RowOperations {
   isOfferedFor(document: VeDocument): boolean;
-  optionsOf(field: VeDocument & { path: string }, rowId: string): Promise<VeRowOptions | null>;
-  run(field: VeDocument & { path: string }, operation: VeRowOperation): Promise<boolean>;
+  optionsOf(field: FieldOfRows, rowId?: string): Promise<VeRowOptions | null>;
+  run(field: FieldOfRows, operation: VeRowOperation, canBeUndone?: boolean): Promise<boolean>;
   refuse(refusal: VeRowRefusal): void;
   takeBack(refusal: VeRowRefusal): void;
   onDone(listener: (done: RowsDone) => void): () => void;
@@ -48,6 +50,7 @@ export const DONE_LABELS: Record<OperationType, string> = {
 };
 
 export const ROW_REFUSAL_LABELS: Record<VeRowRefusal, string> = {
+  busy: "Still loading, try again",
   changed: "Changed elsewhere, reload the page",
   edge: "This row cannot move any further",
   failed: "Not done",
@@ -60,6 +63,15 @@ export const MOVES_UNDONE_TOGETHER_MS = NOTICE_SHOWN_MS;
 type MovesOfOneRow = { address: string; inverses: readonly VeRowOperation[]; until: number };
 
 const NO_INVERSE = null;
+
+const once = (run: () => Promise<void>): (() => void) => {
+  let hasRun = false;
+  return () => {
+    if (hasRun) return;
+    hasRun = true;
+    void run();
+  };
+};
 
 const affectedRowOf = (operation: VeRowOperation, answer: VeRowOperationAnswer): string | null => {
   if (operation.type === "remove") return null;
@@ -101,28 +113,43 @@ export function createRowOperations({
   const fieldInTheLocaleOfThePage = ({
     collectionSlug,
     docId,
+    key,
     kind,
     path,
-  }: VeDocument & { path: string }): VeRowsField => {
+  }: FieldOfRows): VeRowsField => {
     const locale = getLocale();
     return {
       collectionSlug,
       kind,
       path,
       ...(docId !== undefined && { docId }),
+      ...(key !== undefined && { key }),
       ...(locale !== undefined && { locale }),
     };
   };
 
-  const operate = async (
+  let earlierAnswer: Promise<unknown> = Promise.resolve();
+
+  const operateAfter = async (
+    earlier: Promise<unknown>,
     field: VeRowsField,
     operation: VeRowOperation
   ): Promise<VeRowOperationAnswer> => {
+    await earlier;
     try {
       return (await executorOf(field)?.operate(field, operation)) ?? NO_ROW_ANSWER;
     } catch {
       return NO_ROW_ANSWER;
     }
+  };
+
+  const operate = (
+    field: VeRowsField,
+    operation: VeRowOperation
+  ): Promise<VeRowOperationAnswer> => {
+    const answer = operateAfter(earlierAnswer, field, operation);
+    earlierAnswer = answer;
+    return answer;
   };
 
   const tellRefusal = (refusal: VeRowRefusal = "failed") => {
@@ -183,7 +210,7 @@ export function createRowOperations({
     },
     refuse: (refusal) => tellRefusal(refusal),
     takeBack: (refusal) => withdraw(ROW_REFUSAL_LABELS[refusal]),
-    async run(row, operation) {
+    async run(row, operation, canBeUndone = true) {
       const field = fieldInTheLocaleOfThePage(row);
       const answer = await operate(field, operation);
       if (!answer.ok) {
@@ -191,11 +218,12 @@ export function createRowOperations({
         tellRefusal(answer.refusal);
         return false;
       }
-      const inverse = inverseOf(operation, answer);
+      if (operation.type !== "move") movesOfOneRow = null;
+      const inverse = canBeUndone ? inverseOf(operation, answer) : NO_INVERSE;
       const inverses = inverse ? inversesOf(field, operation, inverse) : null;
       notify({
         label: DONE_LABELS[operation.type],
-        ...(inverses && { action: { label: UNDO_LABEL, run: () => void undo(field, inverses) } }),
+        ...(inverses && { action: { label: UNDO_LABEL, run: once(() => undo(field, inverses)) } }),
       });
       tellDone(field, operation, answer);
       return true;

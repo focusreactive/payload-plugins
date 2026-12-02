@@ -12,6 +12,7 @@ import {
   ROW_CLEAR_GRACE_MS,
   TOOLBAR_AIM_STALL_MS,
   ROWS_SHOWN_WITHIN_MS,
+  ROW_FOLLOWED_MS,
 } from "../../src/client/rows/rowEditing";
 import {
   DATA_VE_ROW_ACTION_ATTR,
@@ -19,7 +20,8 @@ import {
   ROW_ACTIONS,
   ROWS_LAYER,
 } from "../../src/client/rows/rowToolbar";
-import { applyVisualEditingRow } from "../../src/client/visualEditingRow";
+import { DATA_VE_BLOCK_PICKER_ATTR } from "../../src/client/rows/blockPicker";
+import { applyVisualEditingRow, applyVisualEditingRows } from "../../src/client/visualEditingRow";
 import {
   VE_OPEN_FORMS_TYPE,
   VE_ROW_OPERATION_ANSWER_TYPE,
@@ -38,7 +40,17 @@ const HEADER = { collectionSlug: "header", kind: "global" } as const;
 
 const LAYOUT = { ...PAGE, locale: "en", path: "layout" };
 
+const HERO_BLOCK = { label: "Hero", slug: "hero" };
+
+const CARDS_BLOCK = {
+  imageURL: "https://cms.example.com/cards.png",
+  label: "Cards",
+  slug: "cards",
+};
+
 const OPTIONS: VeRowOptions = {
+  addsRows: true,
+  blocks: [HERO_BLOCK, CARDS_BLOCK],
   canUpdate: true,
   isSortable: true,
   kind: "blocks",
@@ -50,7 +62,12 @@ const OPTIONS: VeRowOptions = {
 
 const ITEMS = "layout.1.items";
 
-const OPTIONS_OF_ITEMS: VeRowOptions = { ...OPTIONS, kind: "array", rowIds: ["one", "two"] };
+const OPTIONS_OF_ITEMS: VeRowOptions = {
+  ...OPTIONS,
+  blocks: [],
+  kind: "array",
+  rowIds: ["one", "two"],
+};
 
 type OptionsByPath = Record<string, VeRowOptions | null>;
 
@@ -1055,6 +1072,7 @@ describe("row operations on the page", () => {
       await answerOperation();
 
       statusButton().click();
+      await settle();
 
       expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1)).toMatchObject({
         ...LAYOUT,
@@ -1101,6 +1119,7 @@ describe("row operations on the page", () => {
       expect(statusLabel()).toBe("Removed");
 
       statusButton().click();
+      await settle();
       expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1)?.operation).toEqual({
         token: "t-1",
         type: "restore",
@@ -1210,6 +1229,544 @@ describe("row operations on the page", () => {
       await vi.advanceTimersByTimeAsync(ROW_ANSWER_TIME_LIMIT_MS + 1000);
 
       expect(statusLabel()).toBe("Not done");
+    });
+  });
+
+  describe("add a row", () => {
+    const pickerCards = () => [
+      ...(document
+        .querySelector(`[${DATA_VE_BLOCK_PICKER_ATTR}]`)
+        ?.shadowRoot?.querySelectorAll<HTMLButtonElement>(".grid button") ?? []),
+    ];
+
+    const lastOperation = () => posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1);
+
+    it("to an array at once, above or below the row, without a picker", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(firstItem);
+
+      await press(ROW_ACTIONS.addAfter);
+      expect(document.querySelector(`[${DATA_VE_BLOCK_PICKER_ATTR}]`)).toBeNull();
+      expect(lastOperation()).toMatchObject({
+        operation: { beside: "one", side: "after", type: "add" },
+        path: ITEMS,
+      });
+
+      await answerOperation({ newRowId: "three", ok: true });
+      await answerOptions(OPTIONS, { ...OPTIONS_OF_ITEMS, rowIds: ["one", "three", "two"] });
+      await vi.advanceTimersByTimeAsync(ROWS_SHOWN_WITHIN_MS);
+      await press(ROW_ACTIONS.addBefore);
+
+      expect(lastOperation()?.operation).toEqual({ beside: "one", side: "before", type: "add" });
+    });
+
+    it("to a blocks field after the editor picked one of the blocks the form offers", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid);
+
+      await press(ROW_ACTIONS.addAfter);
+
+      expect(posted(VE_ROW_OPERATION_TYPE)).toEqual([]);
+      expect(pickerCards().map((card) => card.querySelector("span")?.textContent)).toEqual([
+        "Hero",
+        "Cards",
+      ]);
+      expect(pickerCards()[1]?.querySelector("img")?.getAttribute("src")).toBe(
+        "https://cms.example.com/cards.png"
+      );
+
+      pickerCards()[1]?.click();
+      await settle();
+
+      expect(lastOperation()).toMatchObject({
+        ...LAYOUT,
+        operation: { beside: "grid", blockType: "cards", side: "after", type: "add" },
+      });
+    });
+
+    it("handing the focus back to the + when the picker closes without a pick, and to the toolbar of the new row once the page shows it", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid);
+      button(ROW_ACTIONS.addBefore).focus();
+      await press(ROW_ACTIONS.addBefore);
+
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" })
+      );
+      expect(shadowOfTheLayer().activeElement).toBe(button(ROW_ACTIONS.addBefore));
+
+      await press(ROW_ACTIONS.addBefore);
+      pickerCards()[0]?.click();
+      await settle();
+      expect(shadowOfTheLayer().activeElement).toBe(button(ROW_ACTIONS.addBefore));
+
+      await answerOperation({ newRowId: "added", ok: true });
+      const added = drawn(
+        element("section", element("h2", textOfRow("New", "layout.1.title", "layout.added.title"))),
+        200
+      );
+      added.scrollIntoView = vi.fn();
+      grid.before(added);
+      await settle();
+      await settle();
+      await answerOptions({ ...OPTIONS, rowIds: ["hero", "added", "grid", "cta"] });
+
+      expect(posted(VE_ROW_OPTIONS_REQUEST_TYPE).at(-1)).toMatchObject({ rowId: "added" });
+      expect(shadowOfTheLayer().activeElement).toBe(button(ROW_ACTIONS.up));
+    });
+
+    it("with its buttons on the side edges for rows the page lays out beside each other, and on the top and the bottom edge for rows below each other", async () => {
+      const second = grid.querySelectorAll("li")[1] as HTMLElement;
+      firstItem.getBoundingClientRect = () => new DOMRect(0, 260, 380, 120);
+      second.getBoundingClientRect = () => new DOMRect(400, 260, 380, 120);
+      start();
+      const plus = (action: string) => button(action).style.transform;
+      for (const action of [ROW_ACTIONS.addBefore, ROW_ACTIONS.addAfter]) {
+        button(action).getBoundingClientRect = () => new DOMRect(0, 0, 22, 22);
+      }
+
+      await pointAtRowOfAnOpenForm(firstItem);
+      expect(plus(ROW_ACTIONS.addBefore)).toBe("translate(0px, 309px)");
+      expect(plus(ROW_ACTIONS.addAfter)).toBe("translate(369px, 309px)");
+
+      pointAt(grid.querySelector("h2") as Element);
+      await settle();
+      expect(plus(ROW_ACTIONS.addBefore)).toBe("translate(389px, 189px)");
+      expect(plus(ROW_ACTIONS.addAfter)).toBe("translate(389px, 389px)");
+    });
+
+    it("adding nothing when the editor closes the picker", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid);
+      await press(ROW_ACTIONS.addBefore);
+
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" })
+      );
+      await settle();
+
+      expect(document.querySelector(`[${DATA_VE_BLOCK_PICKER_ATTR}]`)).toBeNull();
+      expect(posted(VE_ROW_OPERATION_TYPE)).toEqual([]);
+    });
+
+    it("of the only block a field offers at once, without the picker", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid, { ...OPTIONS, blocks: [HERO_BLOCK] });
+
+      await press(ROW_ACTIONS.addBefore);
+
+      expect(lastOperation()?.operation).toEqual({
+        beside: "grid",
+        blockType: "hero",
+        side: "before",
+        type: "add",
+      });
+    });
+
+    it("with a status that says Added and an Undo that removes the new row", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(firstItem);
+      await press(ROW_ACTIONS.addAfter);
+      await answerOperation({ newRowId: "three", ok: true });
+
+      expect(statusLabel()).toBe("Added");
+
+      statusButton().click();
+      await settle();
+
+      expect(lastOperation()?.operation).toEqual({ rowId: "three", type: "remove" });
+    });
+
+    const addedSection = (rowId: string) => {
+      const added = drawn(
+        element(
+          "section",
+          element("h2", textOfRow("New", "layout.1.title", `layout.${rowId}.title`))
+        ),
+        200
+      );
+      added.scrollIntoView = vi.fn();
+      return added;
+    };
+
+    it("following the new row once the page renders it", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid, { ...OPTIONS, blocks: [HERO_BLOCK] });
+      await press(ROW_ACTIONS.addBefore);
+      await answerOperation({ newRowId: "added", ok: true });
+      const added = addedSection("added");
+
+      grid.before(added);
+      await settle();
+      await settle();
+
+      expect(added.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    });
+
+    it("no longer waiting for a new row the page did not render in time", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid, { ...OPTIONS, blocks: [HERO_BLOCK] });
+      await press(ROW_ACTIONS.addBefore);
+      await answerOperation({ newRowId: "added", ok: true });
+      const added = addedSection("added");
+
+      await vi.advanceTimersByTimeAsync(ROW_FOLLOWED_MS + 1);
+      grid.before(added);
+      await settle();
+      await settle();
+
+      expect(added.scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it("with no buttons for it next to an admin that adds no rows yet, in a full field, or where no block is offered", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid, { ...OPTIONS, addsRows: false });
+      expect(button(ROW_ACTIONS.addBefore).style.display).toBe("none");
+      expect(button(ROW_ACTIONS.addAfter).style.display).toBe("none");
+
+      pointAt(hero);
+      await settle();
+      await answerOptions({ ...OPTIONS, maxRows: 3 });
+      expect(button(ROW_ACTIONS.addAfter).style.display).toBe("none");
+
+      pointAt(cta);
+      await settle();
+      await answerOptions({ ...OPTIONS, blocks: [] });
+      expect(button(ROW_ACTIONS.addAfter).style.display).toBe("none");
+    });
+
+    it("once for quick clicks on the +, the next only after the rows were told again", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(firstItem, OPTIONS, { ...OPTIONS_OF_ITEMS, maxRows: 4 });
+
+      await press(ROW_ACTIONS.addAfter);
+      await press(ROW_ACTIONS.addAfter);
+      await press(ROW_ACTIONS.addAfter);
+      await answerOperation({ newRowId: "three", ok: true });
+
+      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(1);
+
+      await answerOptions(OPTIONS, {
+        ...OPTIONS_OF_ITEMS,
+        maxRows: 4,
+        rowIds: ["one", "three", "two"],
+      });
+      await vi.advanceTimersByTimeAsync(ROWS_SHOWN_WITHIN_MS);
+      await press(ROW_ACTIONS.addAfter);
+
+      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(2);
+    });
+
+    describe("to an empty field inside a row", () => {
+      let cards: HTMLElement;
+
+      beforeEach(() => {
+        cards = drawn(element("ul"), 300, 60);
+        applyVisualEditingRows(cards, { collection: "pages", id: "7" }, "layout.1.cards", {
+          key: "layout.grid.cards",
+        });
+        grid.append(cards);
+      });
+
+      const answerByPath = async (byPath: Record<string, VeRowOptions | null>) => {
+        for (const asked of posted<{ type: string; path: string }>(VE_ROW_OPTIONS_REQUEST_TYPE)) {
+          if (answeredRequests.has(asked.requestId)) continue;
+          answeredRequests.add(asked.requestId);
+          postFromAdmin({
+            options: byPath[asked.path] ?? null,
+            requestId: asked.requestId,
+            type: VE_ROW_OPTIONS_ANSWER_TYPE,
+          });
+        }
+        await settle();
+      };
+
+      const NO_CARDS = { ...OPTIONS_OF_ITEMS, rowIds: [] };
+
+      it("asks the form for the empty field and for the rows around it", async () => {
+        start();
+        tellForms();
+
+        pointAt(cards);
+        await settle();
+
+        expect(posted(VE_ROW_OPTIONS_REQUEST_TYPE)).toMatchObject([
+          { path: "layout", rowId: "grid" },
+          { key: "layout.grid.cards", path: "layout.1.cards" },
+        ]);
+      });
+
+      it("shows the button of the empty field, with the parent row one press away", async () => {
+        start();
+        tellForms();
+        pointAt(cards);
+        await settle();
+        await answerByPath({ layout: OPTIONS, "layout.1.cards": NO_CARDS });
+
+        expect(button(ROW_ACTIONS.addBefore).getAttribute("aria-label")).toBe("Add a row");
+        expect(button(ROW_ACTIONS.addBefore).style.display).toBe("inline-flex");
+        expect(button(ROW_ACTIONS.parent).hidden).toBe(false);
+        expect(button(ROW_ACTIONS.up).hidden).toBe(true);
+
+        await press(ROW_ACTIONS.addBefore);
+        expect(lastOperation()).toMatchObject({
+          key: "layout.grid.cards",
+          operation: { beside: null, side: "before", type: "add" },
+          path: "layout.1.cards",
+        });
+      });
+
+      it("goes to the row around it on Select the parent row, and stays there while the pointer stays", async () => {
+        start();
+        tellForms();
+        pointAt(cards);
+        await settle();
+        await answerByPath({ layout: OPTIONS, "layout.1.cards": NO_CARDS });
+
+        await press(ROW_ACTIONS.parent);
+        pointAt(cards);
+        await settle();
+        await press(ROW_ACTIONS.down);
+
+        expect(lastOperation()).toMatchObject({
+          operation: { by: 1, rowId: "grid", type: "move" },
+          path: "layout",
+        });
+      });
+
+      it("shows the toolbar of the row around it when the field takes no row", async () => {
+        start();
+        tellForms();
+        pointAt(cards);
+        await settle();
+        await answerByPath({
+          layout: OPTIONS,
+          "layout.1.cards": { ...NO_CARDS, canUpdate: false },
+        });
+
+        expect(button(ROW_ACTIONS.up).hidden).toBe(false);
+        await press(ROW_ACTIONS.up);
+
+        expect(lastOperation()?.operation).toEqual({ by: -1, rowId: "grid", type: "move" });
+      });
+
+      it("shows the toolbar of the row again once the pointer is on the rest of the row", async () => {
+        start();
+        tellForms();
+        pointAt(cards);
+        await settle();
+        await answerByPath({ layout: OPTIONS, "layout.1.cards": NO_CARDS });
+
+        pointAt(grid.querySelector("h2") as Element);
+        await settle();
+
+        expect(button(ROW_ACTIONS.up).hidden).toBe(false);
+        expect(button(ROW_ACTIONS.addBefore).getAttribute("aria-label")).toBe("Add before");
+      });
+    });
+
+    describe("to an empty field the page marked", () => {
+      let sections: HTMLElement;
+      const EMPTY = { ...OPTIONS, blocks: [HERO_BLOCK], rowIds: [] };
+      const FEATURES = { ...PAGE, locale: "en", path: "features" };
+
+      beforeEach(() => {
+        sections = drawn(element("div"), 700, 80);
+        applyVisualEditingRows(sections, { collection: "pages", id: "7" }, "features", {
+          key: "features",
+        });
+        main.append(sections);
+      });
+
+      const answerFeatures = async (options: VeRowOptions | null) => {
+        const asked = posted<{ type: string; path: string }>(VE_ROW_OPTIONS_REQUEST_TYPE).at(-1);
+        postFromAdmin({
+          options,
+          requestId: asked?.requestId,
+          type: VE_ROW_OPTIONS_ANSWER_TYPE,
+        });
+        await settle();
+      };
+
+      it("takes a click of the pointer on its + from anywhere, also after a press elsewhere: the + lies in the field it adds to", async () => {
+        start();
+        tellForms();
+        pointAt(sections);
+        await settle();
+        await answerFeatures(EMPTY);
+
+        document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+        const pressed = new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
+        (layer() as Element).dispatchEvent(pressed);
+
+        expect(pressed.defaultPrevented).toBe(false);
+      });
+
+      it("takes a click of the pointer on its + when the pointer came to it over the empty field, which has no row to come from", async () => {
+        start();
+        tellForms();
+        pointAt(sections);
+        await settle();
+        await answerFeatures(EMPTY);
+
+        moveOnto(layer() as Element);
+        const pressed = new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
+        (layer() as Element).dispatchEvent(pressed);
+
+        expect(pressed.defaultPrevented).toBe(false);
+      });
+
+      it("asks the form for the field by its path and key, without a row", async () => {
+        start();
+        tellForms();
+
+        pointAt(sections);
+        await settle();
+
+        expect(posted(VE_ROW_OPTIONS_REQUEST_TYPE).at(-1)).toEqual({
+          ...FEATURES,
+          key: "features",
+          requestId: expect.any(String),
+          type: VE_ROW_OPTIONS_REQUEST_TYPE,
+        });
+      });
+
+      it("offers no parent row for a field at the top of its document, though the element lies inside a row of another field", async () => {
+        hero.append(sections);
+        start();
+        tellForms();
+        pointAt(sections);
+        await settle();
+        await answerFeatures(EMPTY);
+
+        expect(button(ROW_ACTIONS.addBefore).style.display).toBe("inline-flex");
+        expect(toolbar().style.display).toBe("none");
+        expect(button(ROW_ACTIONS.parent).hidden).toBe(true);
+      });
+
+      it("shows one button inside it and adds the first row beside no row", async () => {
+        start();
+        tellForms();
+        pointAt(sections);
+        await settle();
+        await answerFeatures(EMPTY);
+
+        expect(frame().style.display).toBe("block");
+        expect(toolbar().style.display).toBe("none");
+        expect(button(ROW_ACTIONS.addBefore).style.display).toBe("inline-flex");
+        expect(button(ROW_ACTIONS.addBefore).getAttribute("aria-label")).toBe("Add a row");
+
+        await press(ROW_ACTIONS.addBefore);
+
+        expect(lastOperation()).toMatchObject({
+          ...FEATURES,
+          key: "features",
+          operation: { beside: null, blockType: "hero", side: "before", type: "add" },
+        });
+      });
+
+      it("shows nothing for a field that holds rows, that takes none, or that the form does not know", async () => {
+        start();
+        tellForms();
+        pointAt(sections);
+        await settle();
+
+        await answerFeatures({ ...EMPTY, rowIds: ["a"] });
+        expect(button(ROW_ACTIONS.addBefore).style.display).toBe("none");
+        expect(frame().style.display).toBe("none");
+
+        pointAt(hero);
+        pointAt(sections);
+        await settle();
+        await answerFeatures({ ...EMPTY, canUpdate: false });
+        expect(button(ROW_ACTIONS.addBefore).style.display).toBe("none");
+
+        pointAt(hero);
+        pointAt(sections);
+        await settle();
+        await answerFeatures(null);
+        expect(button(ROW_ACTIONS.addBefore).style.display).toBe("none");
+      });
+
+      it("offers no Undo for the first row of a field that may not hold fewer rows than one", async () => {
+        start();
+        tellForms();
+        pointAt(sections);
+        await settle();
+        await answerFeatures({ ...EMPTY, minRows: 1 });
+
+        await press(ROW_ACTIONS.addBefore);
+        await answerOperation({ newRowId: "first", ok: true });
+
+        expect(statusLabel()).toBe("Added");
+        expect(statusButton().hidden).toBe(true);
+      });
+
+      it("leaves the element of a field that holds rows alone: the toolbar of the row stays for a while, and nothing is asked", async () => {
+        const row = drawn(
+          element(
+            "section",
+            element("h2", textOfRow("One", "features.0.title", "features.a.title"))
+          ),
+          700,
+          60
+        );
+        sections.append(row);
+        start();
+        tellForms();
+        pointAt(row);
+        await settle();
+        await answerFeatures({ ...EMPTY, rowIds: ["a", "b"] });
+        expect(isToolbarShown()).toBe(true);
+        const asked = posted(VE_ROW_OPTIONS_REQUEST_TYPE).length;
+
+        pointAt(sections);
+        await settle();
+
+        expect(isToolbarShown()).toBe(true);
+        expect(frame().style.display).toBe("block");
+        expect(posted(VE_ROW_OPTIONS_REQUEST_TYPE)).toHaveLength(asked);
+
+        await vi.advanceTimersByTimeAsync(ROW_CLEAR_GRACE_MS);
+        expect(isToolbarShown()).toBe(false);
+      });
+
+      it("shows the toolbar of a row inside it, not the button of the empty field", async () => {
+        const row = drawn(
+          element(
+            "section",
+            element("h2", textOfRow("One", "features.0.title", "features.a.title"))
+          ),
+          700,
+          60
+        );
+        sections.append(row);
+        start();
+        tellForms();
+
+        pointAt(row);
+        await settle();
+
+        expect(posted(VE_ROW_OPTIONS_REQUEST_TYPE).at(-1)).toMatchObject({
+          path: "features",
+          rowId: "a",
+        });
+      });
+
+      it("hides the button once the pointer left the field for a while", async () => {
+        const aside = element("aside", "Elsewhere");
+        document.body.append(aside);
+        start();
+        tellForms();
+        pointAt(sections);
+        await settle();
+        await answerFeatures(EMPTY);
+
+        pointAt(aside);
+        await vi.advanceTimersByTimeAsync(ROW_CLEAR_GRACE_MS);
+
+        expect(button(ROW_ACTIONS.addBefore).style.display).toBe("none");
+      });
     });
   });
 

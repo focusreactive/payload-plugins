@@ -1,22 +1,24 @@
 import type { FormState, SanitizedDocumentPermissions } from "payload";
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RemovedRows } from "../../src/admin/inlineEditing/removedRows";
-import type { RowsForm } from "../../src/admin/inlineEditing/rowOperation";
+import type { RowsForm, RowStateBuilder } from "../../src/admin/inlineEditing/rowOperation";
 import type { SchemaField } from "../../src/shared/editableSchema/schemaOfFields";
 import type { VeRowOperation } from "../../src/shared/protocol";
 import type { PayloadForm } from "../support/payloadForm";
 
 import { createRemovedRows, REMOVED_ROW_KEPT_MS } from "../../src/admin/inlineEditing/removedRows";
-import {
-  NEW_ROW_TIME_LIMIT_MS,
-  operateOnRows,
-  rowOptionsOf,
-} from "../../src/admin/inlineEditing/rowOperation";
+import { operateOnRows, rowOptionsOf } from "../../src/admin/inlineEditing/rowOperation";
 import { rowsFieldConfigAt } from "../../src/admin/inlineEditing/rowsFieldConfig";
+import {
+  ROW_ANSWER_TOLD_WITHIN_MS,
+  ROW_OPERATION_TIME_LIMIT_MS,
+  ROWS_SETTLE_CHECK_MS,
+} from "../../src/admin/inlineEditing/settlingRows";
+import { ROW_ANSWER_TIME_LIMIT_MS } from "../../src/client/inlineEditing/adminEditChannel";
 
-import { payloadFormOf } from "../support/payloadForm";
+import { payloadFormOf, turnOf } from "../support/payloadForm";
 
 const PAGE = { collectionSlug: "pages", docId: "7", kind: "collection", locale: "en" } as const;
 
@@ -24,7 +26,7 @@ const LAYOUT = { ...PAGE, path: "layout" };
 
 const TEXT = { name: "label", type: "text" };
 
-const QUOTE_BLOCK = { fields: [TEXT], slug: "quote" };
+const QUOTE_BLOCK = { fields: [TEXT], labels: { singular: "Quote" }, slug: "quote" };
 
 const FIELDS = [
   { name: "title", type: "text" },
@@ -35,8 +37,17 @@ const FIELDS = [
           {
             blockReferences: ["quote"],
             blocks: [
-              { fields: [{ name: "title", type: "text" }], slug: "hero" },
               {
+                fields: [{ name: "title", type: "text" }],
+                imageAltText: "A hero",
+                imageURL: "/thumbnails/hero.png",
+                labels: { singular: { de: "Bühne", en: "Hero" } },
+                slug: "hero",
+              },
+              {
+                admin: {
+                  images: { thumbnail: { alt: "A grid", url: "https://cdn.example.com/grid.png" } },
+                },
                 fields: [
                   { name: "title", type: "text" },
                   {
@@ -114,6 +125,36 @@ const EVERY_FIELD = { fields: true, update: true } as unknown as SanitizedDocume
 const permissionsOf = (fields: object) =>
   ({ fields, update: true }) as unknown as SanitizedDocumentPermissions;
 
+const answerOfTheServerFor = (rowIds: string[]): FormState => ({
+  layout: { rows: rowIds.map((id) => ({ id, isLoading: false })) },
+  "layout.1.title": {
+    addedByServer: true,
+    initialValue: "Default title",
+    valid: true,
+    value: "Default title",
+  },
+});
+
+const storyWithBlocks = (blockId: string, inlineId: string) => ({
+  root: {
+    children: [
+      { fields: { blockType: "callout", id: blockId, text: "Mind" }, type: "block" },
+      {
+        children: [{ fields: { blockType: "badge", id: inlineId }, type: "inlineBlock" }],
+        type: "paragraph",
+      },
+    ],
+    type: "root",
+  },
+});
+
+type StoryWithBlocks = ReturnType<typeof storyWithBlocks>;
+
+const blockIdsIn = (story: StoryWithBlocks) => [
+  story.root.children[0]?.fields?.id,
+  story.root.children[1]?.children?.[0]?.fields.id,
+];
+
 describe("the config of a field of rows in the open form", () => {
   const configAt = (formPath: string) =>
     rowsFieldConfigAt({ fields: FIELDS, slug: "pages" }, formPath, FORM_STATE, {
@@ -121,15 +162,14 @@ describe("the config of a field of rows in the open form", () => {
     });
 
   it("is found through a tab without a name", () => {
-    expect(configAt("layout")).toEqual({
-      holdsValuesOfOtherLocales: false,
-      blockSlugs: ["quote", "hero", "grid"],
+    expect(configAt("layout")?.blocks.map(({ slug }) => slug)).toEqual(["quote", "hero", "grid"]);
+    expect(configAt("layout")).toMatchObject({
       isSortable: true,
       kind: "blocks",
       maxRows: 4,
       minRows: 1,
       readOnly: false,
-      schemaPath: "pages.layout",
+      schemaPath: "pages._index-1-0.layout",
     });
   });
 
@@ -139,8 +179,8 @@ describe("the config of a field of rows in the open form", () => {
 
   it("is found through a group", () => {
     expect(configAt("meta.tags")).toEqual({
+      blocks: [],
       holdsValuesOfOtherLocales: true,
-      blockSlugs: [],
       isSortable: true,
       kind: "array",
       maxRows: null,
@@ -152,14 +192,14 @@ describe("the config of a field of rows in the open form", () => {
 
   it("is found in the block of the row the form holds at the index, through a row of fields", () => {
     expect(configAt("layout.1.items")).toEqual({
-      blockSlugs: [],
+      blocks: [],
       holdsValuesOfOtherLocales: false,
       isSortable: true,
       kind: "array",
       maxRows: null,
       minRows: 0,
       readOnly: false,
-      schemaPath: "pages.layout.grid.items",
+      schemaPath: "pages._index-1-0.layout.grid._index-1.items",
     });
   });
 
@@ -194,6 +234,8 @@ describe("row operations in the open form", () => {
     entity: { fields: FIELDS, slug: "pages" },
     hasSeveralLocales: false,
     isDisabled: false,
+    isSaving: () => false,
+    languages: ["en"],
     permissions: EVERY_FIELD,
     readFormState: payloadForm.read,
     removedRows,
@@ -202,7 +244,7 @@ describe("row operations in the open form", () => {
   });
 
   const operate = (operation: VeRowOperation, field: { path: string } = LAYOUT) =>
-    operateOnRows(form, { ...PAGE, ...field }, operation);
+    operateOnRows(form, { ...PAGE, ...field }, operation, turnOf());
 
   beforeEach(async () => {
     payloadForm = await payloadFormOf(FORM_STATE);
@@ -213,6 +255,22 @@ describe("row operations in the open form", () => {
   describe("the options of a field", () => {
     it("tell its kind, its rows in the order of the form and its limits", () => {
       expect(rowOptionsOf(form, LAYOUT, "grid")).toEqual({
+        addsRows: true,
+        blocks: [
+          { label: "Quote", slug: "quote" },
+          {
+            imageAltText: "A hero",
+            imageURL: `${window.location.origin}/thumbnails/hero.png`,
+            label: "Hero",
+            slug: "hero",
+          },
+          {
+            imageAltText: "A grid",
+            imageURL: "https://cdn.example.com/grid.png",
+            label: "grid",
+            slug: "grid",
+          },
+        ],
         canUpdate: true,
         isSortable: true,
         kind: "blocks",
@@ -349,10 +407,10 @@ describe("row operations in the open form", () => {
 
     it("answers without the id of the copy when the form never shows one", async () => {
       vi.useFakeTimers();
-      payloadForm.applyLater(NEW_ROW_TIME_LIMIT_MS * 2);
+      payloadForm.applyLater(ROW_ANSWER_TOLD_WITHIN_MS * 2);
 
       const answered = operate({ rowId: "hero", type: "duplicate" });
-      await vi.advanceTimersByTimeAsync(NEW_ROW_TIME_LIMIT_MS);
+      await vi.advanceTimersByTimeAsync(ROW_ANSWER_TOLD_WITHIN_MS);
 
       expect(await answered).toEqual({ ok: true });
       vi.useRealTimers();
@@ -366,6 +424,213 @@ describe("row operations in the open form", () => {
         refusal: "limit",
       });
       expect(payloadForm.rowIdsOf("layout")).toHaveLength(4);
+    });
+  });
+
+  describe("the blocks a field offers", () => {
+    const withFilter = (blocksFilterOptions: string[] | undefined) => {
+      const filtered = structuredClone(FORM_STATE);
+      Object.assign(filtered.layout as object, { blocksFilterOptions });
+      return filtered;
+    };
+
+    it("are named in the language of the admin, then in English, then by their slug", () => {
+      form = formOf({ languages: ["de", "en"] });
+
+      expect(rowOptionsOf(form, LAYOUT, "grid")?.blocks.map(({ label }) => label)).toEqual([
+        "Quote",
+        "Bühne",
+        "grid",
+      ]);
+    });
+
+    it("are only the ones the filter of the field lets through, as in the drawer of Payload", async () => {
+      payloadForm = await payloadFormOf(withFilter(["quote"]));
+      form = formOf();
+
+      expect(rowOptionsOf(form, LAYOUT, "grid")?.blocks.map(({ slug }) => slug)).toEqual(["quote"]);
+    });
+
+    it("are none when the filter lets nothing through, and all when there is no filter", async () => {
+      payloadForm = await payloadFormOf(withFilter([]));
+      form = formOf();
+      expect(rowOptionsOf(form, LAYOUT, "grid")?.blocks).toEqual([]);
+
+      payloadForm = await payloadFormOf(withFilter(undefined));
+      form = formOf();
+      expect(rowOptionsOf(form, LAYOUT, "grid")?.blocks).toHaveLength(3);
+    });
+
+    it("are none for an array, which adds rows all the same", () => {
+      expect(rowOptionsOf(form, { ...PAGE, path: "meta.tags" }, "tag")).toMatchObject({
+        addsRows: true,
+        blocks: [],
+        kind: "array",
+      });
+    });
+
+    it("cannot be added once the filter holds them back", async () => {
+      payloadForm = await payloadFormOf(withFilter(["quote"]));
+      form = formOf();
+
+      const answer = await operate({
+        beside: "grid",
+        blockType: "hero",
+        side: "after",
+        type: "add",
+      });
+
+      expect(answer).toEqual({ ok: false, refusal: "not-editable" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+    });
+  });
+
+  describe("an addition", () => {
+    const addBlock = (blockType: string | undefined, beside: string | null, side = "after") =>
+      operate({
+        beside,
+        side: side as "after" | "before",
+        type: "add",
+        ...(blockType !== undefined && { blockType }),
+      });
+
+    it("puts a new block of the picked type after the row and answers its id", async () => {
+      const answer = await addBlock("hero", "hero");
+
+      const added = payloadForm.read().layout?.rows?.[1];
+      expect(answer).toEqual({ newRowId: added?.id, ok: true });
+      expect(added).toMatchObject({ blockType: "hero" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", added?.id, "grid", "quote"]);
+      expect(payloadForm.valueAt("layout.1.blockType")).toBe("hero");
+      expect(payloadForm.valueAt("layout.2.title")).toBe("Grid");
+    });
+
+    it("puts it before the row", async () => {
+      const { newRowId } = await addBlock("quote", "hero", "before");
+
+      expect(payloadForm.rowIdsOf("layout")).toEqual([newRowId, "hero", "grid", "quote"]);
+    });
+
+    it("waits for the form to hold the new row before it answers", async () => {
+      payloadForm.applyLater(60);
+
+      const { newRowId } = await addBlock("hero", "quote");
+
+      expect(newRowId).toBe(payloadForm.rowIdsOf("layout")[3]);
+    });
+
+    it("adds an empty row to an array, without a block type", async () => {
+      const tags = { path: "meta.tags" };
+
+      const answer = await operate({ beside: "tag", side: "after", type: "add" }, tags);
+
+      expect(payloadForm.rowIdsOf("meta.tags")).toEqual(["tag", answer.newRowId]);
+      expect(answer.ok).toBe(true);
+    });
+
+    it("adds the first row of an empty field, found by its path", async () => {
+      const tags = { path: "meta.tags" };
+      await operate({ rowId: "tag", type: "remove" }, tags);
+
+      const answer = await operate({ beside: null, side: "before", type: "add" }, tags);
+
+      expect(payloadForm.rowIdsOf("meta.tags")).toEqual([answer.newRowId]);
+    });
+
+    it("adds the first row of an empty inner field under the parent rows its key names", async () => {
+      const items = { path: "layout.1.items" };
+      await operate({ rowId: "two", type: "remove" }, items);
+      await operate({ rowId: "one", type: "remove" }, items);
+      await operate({ by: 1, rowId: "grid", type: "move" });
+
+      const answer = await operate({ beside: null, side: "before", type: "add" }, {
+        ...items,
+        key: "layout.grid.items",
+      } as never);
+
+      expect(answer.ok).toBe(true);
+      expect(payloadForm.rowIdsOf("layout.2.items")).toEqual([answer.newRowId]);
+    });
+
+    it("is refused as changed elsewhere when the parent row its key names is gone", async () => {
+      const answer = await operate({ beside: null, side: "before", type: "add" }, {
+        key: "layout.gone.items",
+        path: "layout.1.items",
+      } as never);
+
+      expect(answer).toEqual({ ok: false, refusal: "changed" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+    });
+
+    it("is refused as changed elsewhere beside a row that is gone, or beside no row in a field that holds rows", async () => {
+      expect(await addBlock("hero", "gone")).toEqual({ ok: false, refusal: "changed" });
+      expect(await addBlock("hero", null)).toEqual({ ok: false, refusal: "changed" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+    });
+
+    it.each([
+      ["a block the field does not declare", "banner"],
+      ["no block type", undefined],
+    ])("is refused for %s", async (_name, blockType) => {
+      expect(await addBlock(blockType, "hero")).toEqual({ ok: false, refusal: "not-editable" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+    });
+
+    it("is refused for a block type in an array", async () => {
+      const answer = await operate(
+        { beside: "tag", blockType: "hero", side: "after", type: "add" },
+        { path: "meta.tags" }
+      );
+
+      expect(answer).toEqual({ ok: false, refusal: "not-editable" });
+    });
+
+    it("takes a limit of no rows as no limit, as Payload does", async () => {
+      const unlimited = FIELDS.map((field) =>
+        "name" in field && field.name === "meta"
+          ? { ...field, fields: [{ fields: [TEXT], maxRows: 0, name: "tags", type: "array" }] }
+          : field
+      ) as SchemaField[];
+      form = formOf({ entity: { fields: unlimited, slug: "pages" } });
+
+      const answer = await operate(
+        { beside: "tag", side: "after", type: "add" },
+        { path: "meta.tags" }
+      );
+
+      expect(answer.ok).toBe(true);
+      expect(rowOptionsOf(form, { ...PAGE, path: "meta.tags" }, "tag")?.maxRows).toBe(0);
+    });
+
+    it("is refused in a field that is full", async () => {
+      await addBlock("hero", "hero");
+
+      expect(await addBlock("hero", "hero")).toEqual({ ok: false, refusal: "limit" });
+      expect(payloadForm.rowIdsOf("layout")).toHaveLength(4);
+    });
+
+    it("is refused for an editor who may not update the field, in a disabled form and in a read-only field", async () => {
+      form = formOf({ permissions: permissionsOf({ layout: { read: true } }) });
+      expect(await addBlock("hero", "hero")).toEqual({ ok: false, refusal: "not-editable" });
+
+      form = formOf({ isDisabled: true });
+      expect(await addBlock("hero", "hero")).toEqual({ ok: false, refusal: "not-editable" });
+
+      form = formOf();
+      const readOnly = await operate(
+        { beside: "link", side: "after", type: "add" },
+        { path: "seo.links" }
+      );
+      expect(readOnly).toEqual({ ok: false, refusal: "not-editable" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+    });
+
+    it("is taken back by the removal of the new row", async () => {
+      const { newRowId } = await addBlock("hero", "hero");
+
+      await operate({ rowId: newRowId as string, type: "remove" });
+
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
     });
   });
 
@@ -549,13 +814,15 @@ describe("row operations in the open form", () => {
       const inGerman = await operateOnRows(
         form,
         { ...LAYOUT, locale: "de" },
-        { token, type: "restore" }
+        { token, type: "restore" },
+        turnOf()
       );
       form = formOf({ document: { ...PAGE, docId: "8" } });
       const inAnotherPage = await operateOnRows(
         form,
         { ...LAYOUT, docId: "8" },
-        { token, type: "restore" }
+        { token, type: "restore" },
+        turnOf()
       );
 
       expect(inGerman).toEqual(CHANGED);
@@ -603,7 +870,377 @@ describe("row operations in the open form", () => {
       expect(restored["layout.1.title"]).toMatchObject({ value: "Grid" });
       expect(restored["layout.1.title"]).not.toHaveProperty("lastRenderedPath");
       expect(restored["layout.1.title"]).not.toHaveProperty("customComponents");
-      expect(restored["layout.1.items"]?.rows?.[0]).toEqual({ id: "one" });
+      expect(restored["layout.1.items"]?.rows?.[0]).toMatchObject({ id: "one" });
+      expect(restored["layout.1.items"]?.rows?.[0]).not.toHaveProperty("customComponents");
+      expect(restored["layout.1.items"]?.rows?.[0]).not.toHaveProperty("lastRenderedPath");
+    });
+  });
+
+  describe("an addition, with the state of the new row built before it is added", () => {
+    const builtHero = (): FormState => ({
+      id: text("id-from-the-server"),
+      title: { ...text("Default title"), addedByServer: true, lastRenderedPath: "title" },
+    });
+
+    const builderOf = (stateOf: RowStateBuilder["stateOf"] = async () => builtHero()) => ({
+      stateOf: vi.fn(stateOf),
+    });
+
+    const addAHero = (builder: RowStateBuilder) =>
+      operateOnRows(
+        form,
+        LAYOUT,
+        { beside: "hero", blockType: "hero", side: "after", type: "add" },
+        turnOf(builder)
+      );
+
+    it("asks Payload for the state of an empty row of the block, under the schema path of the block", async () => {
+      const builder = builderOf();
+
+      await addAHero(builder);
+
+      expect(builder.stateOf).toHaveBeenCalledWith(
+        "pages._index-1-0.layout.hero",
+        {},
+        expect.any(AbortSignal)
+      );
+    });
+
+    it("asks for the state of an empty row of an array under the schema path of the array", async () => {
+      const builder = builderOf(async () => ({ label: text("") }));
+
+      await operateOnRows(
+        form,
+        { ...PAGE, path: "meta.tags" },
+        { beside: "tag", side: "after", type: "add" },
+        turnOf(builder)
+      );
+
+      expect(builder.stateOf).toHaveBeenCalledWith("pages.meta.tags", {}, expect.any(AbortSignal));
+      expect(payloadForm.read()["meta.tags.1.label"]).toMatchObject({ value: "" });
+    });
+
+    it("adds the row with its defaults at once, under an id of the form, so no later answer brings them by path", async () => {
+      const answer = await addAHero(builderOf());
+
+      const added = payloadForm.read().layout?.rows?.[1];
+      expect(answer).toEqual({ newRowId: added?.id, ok: true });
+      expect(added?.id).not.toBe("id-from-the-server");
+      expect(payloadForm.valueAt("layout.1.title")).toBe("Default title");
+      expect(payloadForm.valueAt("layout.1.blockType")).toBe("hero");
+      expect(payloadForm.read()["layout.1.title"]).not.toHaveProperty("lastRenderedPath");
+      expect(payloadForm.read()["layout.1.title"]).not.toHaveProperty("addedByServer");
+      expect(payloadForm.valueAt("layout.2.title")).toBe("Grid");
+    });
+
+    it("places the row by where its neighbour is once the state is built, not where it was when it asked", async () => {
+      const builder = builderOf(async () => {
+        payloadForm.actions.move({ moveFromIndex: 0, moveToIndex: 2, path: "layout" });
+        return builtHero();
+      });
+
+      const { newRowId } = await addAHero(builder);
+
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["grid", "quote", "hero", newRowId]);
+    });
+
+    it("adds nothing when the neighbour is gone by the time the state is built", async () => {
+      const builder = builderOf(async () => {
+        payloadForm.actions.remove({ path: "layout", rowIndex: 0 });
+        return builtHero();
+      });
+
+      expect(await addAHero(builder)).toEqual({ ok: false, refusal: "changed" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["grid", "quote"]);
+    });
+
+    it.each([
+      ["builds no state, as for a schema path it does not know", async () => null],
+      ["fails to build it", () => Promise.reject(new Error("no state"))],
+    ])("adds no row, and says it failed, when Payload %s", async (_name, stateOf) => {
+      const answer = await addAHero(builderOf(stateOf));
+
+      expect(answer).toEqual({ ok: false, refusal: "failed" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+    });
+
+    it("adds no bare row at the place it had when it asked, after rows before it were removed meanwhile", async () => {
+      const builder = builderOf(() => {
+        payloadForm.actions.remove({ path: "layout", rowIndex: 0 });
+        return Promise.reject(new Error("no state"));
+      });
+
+      const answer = await operateOnRows(
+        form,
+        LAYOUT,
+        { beside: "quote", blockType: "hero", side: "after", type: "add" },
+        turnOf(builder)
+      );
+
+      expect(answer).toEqual({ ok: false, refusal: "failed" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["grid", "quote"]);
+    });
+
+    describe("when Payload takes longer to build the state than the page waits", () => {
+      beforeEach(() => {
+        vi.useFakeTimers();
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it("gives up before the page does, tells the build to stop, and adds nothing when the state comes after all", async () => {
+        let stopped = false;
+        const builder = builderOf(
+          (_schemaPath, _data, signal) =>
+            new Promise((resolve) => {
+              signal?.addEventListener("abort", () => {
+                stopped = true;
+              });
+              setTimeout(() => resolve(builtHero()), 8000);
+            })
+        );
+
+        const added = addAHero(builder);
+        await vi.advanceTimersByTimeAsync(ROW_OPERATION_TIME_LIMIT_MS);
+
+        expect(await added).toEqual({ ok: false, refusal: "busy" });
+        expect(stopped).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(8000);
+        expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+        expect(ROW_OPERATION_TIME_LIMIT_MS).toBeLessThan(ROW_ANSWER_TOLD_WITHIN_MS);
+        expect(ROW_ANSWER_TOLD_WITHIN_MS).toBeLessThan(ROW_ANSWER_TIME_LIMIT_MS);
+      });
+
+      it("counts the wait for the form and the build against one limit, never one after the other", async () => {
+        let isSaving = true;
+        form = formOf({ isSaving: () => isSaving });
+        const builder = builderOf(
+          () =>
+            new Promise((resolve) => {
+              setTimeout(() => resolve(builtHero()), 2000);
+            })
+        );
+
+        const added = addAHero(builder);
+        await vi.advanceTimersByTimeAsync(2000);
+        isSaving = false;
+        await vi.advanceTimersByTimeAsync(ROW_OPERATION_TIME_LIMIT_MS);
+
+        expect(await added).toEqual({ ok: false, refusal: "busy" });
+        expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+      });
+
+      it("answers an addition whose new row the form never shows before the page stops waiting", async () => {
+        payloadForm.applyLater(60_000);
+
+        const added = addAHero(builderOf());
+        await vi.advanceTimersByTimeAsync(ROW_ANSWER_TOLD_WITHIN_MS);
+
+        expect(await added).toEqual({ ok: true });
+      });
+    });
+
+    it("asks for no state of a block the field does not take", async () => {
+      const builder = builderOf();
+
+      const answer = await operateOnRows(
+        form,
+        LAYOUT,
+        { beside: "hero", blockType: "banner", side: "after", type: "add" },
+        turnOf(builder)
+      );
+
+      expect(answer).toEqual({ ok: false, refusal: "not-editable" });
+      expect(builder.stateOf).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a copy of a row whose rich text holds blocks", () => {
+    beforeEach(async () => {
+      const story = storyWithBlocks("block-1", "inline-1");
+      payloadForm = await payloadFormOf({
+        ...FORM_STATE,
+        "layout.0.story": { initialValue: story, valid: true, value: story },
+      });
+      form = formOf();
+    });
+
+    it("gets ids of its own for those blocks, which Payload's copy of a row shares with the original", async () => {
+      await operate({ rowId: "hero", type: "duplicate" });
+
+      const original = payloadForm.valueAt("layout.0.story") as StoryWithBlocks;
+      const copy = payloadForm.valueAt("layout.1.story") as StoryWithBlocks;
+      expect(blockIdsIn(original)).toEqual(["block-1", "inline-1"]);
+      expect(blockIdsIn(copy)).not.toContain("block-1");
+      expect(blockIdsIn(copy)).not.toContain("inline-1");
+      expect(new Set(blockIdsIn(copy)).size).toBe(2);
+      expect(copy.root.children[0]?.fields).toMatchObject({ blockType: "callout", text: "Mind" });
+    });
+  });
+
+  describe("while the form saves", () => {
+    let isSaving: boolean;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      isSaving = true;
+      form = formOf({ isSaving: () => isSaving });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("holds an operation back until the save is answered, whose answer is merged by path as well", async () => {
+      const removed = operate({ rowId: "hero", type: "remove" });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+
+      isSaving = false;
+      await vi.advanceTimersByTimeAsync(ROWS_SETTLE_CHECK_MS);
+
+      expect(await removed).toMatchObject({ ok: true });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["grid", "quote"]);
+    });
+
+    it("refuses as still loading when the save does not end in time", async () => {
+      const removed = operate({ rowId: "hero", type: "remove" });
+      await vi.advanceTimersByTimeAsync(ROW_OPERATION_TIME_LIMIT_MS + ROWS_SETTLE_CHECK_MS);
+
+      expect(await removed).toEqual({ ok: false, refusal: "busy" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+    });
+  });
+
+  describe("while a row the form just added is still loading", () => {
+    const ADD_A_HERO: VeRowOperation = {
+      beside: "hero",
+      blockType: "hero",
+      side: "after",
+      type: "add",
+    };
+
+    const addAHeroThatLoads = async () => {
+      payloadForm.settleByItself(false);
+      const { newRowId } = await operate(ADD_A_HERO);
+      return String(newRowId);
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("shows what Payload's own form does: the defaults of the new row land in the row that took its place", async () => {
+      const added = await addAHeroThatLoads();
+      const asked = payloadForm.rowIdsOf("layout");
+
+      payloadForm.actions.remove({ path: "layout", rowIndex: 1 });
+      payloadForm.mergeFromTheServer(answerOfTheServerFor(asked));
+
+      expect(asked).toEqual(["hero", added, "grid", "quote"]);
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+      expect(payloadForm.valueAt("layout.1.title")).toBe("Default title");
+    });
+
+    it("removes the new row only after the form has its defaults, so they never land in another row", async () => {
+      const added = await addAHeroThatLoads();
+      const asked = payloadForm.rowIdsOf("layout");
+
+      const undone = operate({ rowId: added, type: "remove" });
+      await vi.advanceTimersByTimeAsync(300);
+      expect(payloadForm.rowIdsOf("layout")).toEqual(asked);
+
+      payloadForm.mergeFromTheServer(answerOfTheServerFor(asked));
+      await vi.advanceTimersByTimeAsync(ROWS_SETTLE_CHECK_MS);
+
+      expect(await undone).toMatchObject({ ok: true });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
+      expect(payloadForm.valueAt("layout.1.title")).toBe("Grid");
+      expect(payloadForm.valueAt("layout.1.items.0.label")).toBe("One");
+    });
+
+    it.each<[string, VeRowOperation]>([
+      ["a move", { by: 1, rowId: "hero", type: "move" }],
+      ["a removal of another row", { rowId: "quote", type: "remove" }],
+    ])("holds %s back until then as well", async (_name, operation) => {
+      const added = await addAHeroThatLoads();
+      const asked = payloadForm.rowIdsOf("layout");
+
+      const answered = operate(operation);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(payloadForm.rowIdsOf("layout")).toEqual(asked);
+
+      payloadForm.mergeFromTheServer(answerOfTheServerFor(asked));
+      await vi.advanceTimersByTimeAsync(ROWS_SETTLE_CHECK_MS);
+
+      expect(await answered).toMatchObject({ ok: true });
+      const rowIds = payloadForm.rowIdsOf("layout");
+      expect(rowIds).not.toEqual(asked);
+      expect(payloadForm.valueAt(`layout.${rowIds.indexOf(added)}.title`)).toBe("Default title");
+      expect(payloadForm.valueAt(`layout.${rowIds.indexOf("grid")}.title`)).toBe("Grid");
+    });
+
+    it("holds the undo of a removal back while the row it put back before is loading", async () => {
+      const { restoreToken } = await operate({ rowId: "grid", type: "remove" });
+      payloadForm.settleByItself(false);
+      await operate({ token: String(restoreToken), type: "restore" });
+      const restored = payloadForm.rowIdsOf("layout");
+
+      const moved = operate({ by: -1, rowId: "quote", type: "move" });
+      await vi.advanceTimersByTimeAsync(500);
+      expect(payloadForm.rowIdsOf("layout")).toEqual(restored);
+
+      payloadForm.mergeFromTheServer({
+        layout: { rows: restored.map((id) => ({ id, isLoading: false })) },
+      });
+      await vi.advanceTimersByTimeAsync(ROWS_SETTLE_CHECK_MS);
+
+      expect(await moved).toEqual({ ok: true });
+    });
+
+    it("waits for a row the editor added in the admin too", async () => {
+      payloadForm.settleByItself(false);
+      payloadForm.actions.add({ blockType: "hero", path: "layout", rowIndex: 1, schemaPath: "" });
+      const asked = payloadForm.rowIdsOf("layout");
+
+      const removed = operate({ rowId: "grid", type: "remove" });
+      await vi.advanceTimersByTimeAsync(200);
+      expect(payloadForm.rowIdsOf("layout")).toEqual(asked);
+
+      payloadForm.mergeFromTheServer(answerOfTheServerFor(asked));
+      await vi.advanceTimersByTimeAsync(ROWS_SETTLE_CHECK_MS);
+
+      expect(await removed).toMatchObject({ ok: true });
+      expect(payloadForm.valueAt("layout.1.title")).toBe("Default title");
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", asked[1], "quote"]);
+    });
+
+    it("refuses as still loading, and changes nothing, when the form never gets its answer", async () => {
+      const added = await addAHeroThatLoads();
+      const asked = payloadForm.rowIdsOf("layout");
+
+      const undone = operate({ rowId: added, type: "remove" });
+      await vi.advanceTimersByTimeAsync(ROW_OPERATION_TIME_LIMIT_MS + ROWS_SETTLE_CHECK_MS);
+
+      expect(await undone).toEqual({ ok: false, refusal: "busy" });
+      expect(payloadForm.rowIdsOf("layout")).toEqual(asked);
+    });
+
+    it("gives up before the page stops waiting for the answer", () => {
+      expect(ROW_OPERATION_TIME_LIMIT_MS).toBeLessThan(ROW_ANSWER_TIME_LIMIT_MS);
+    });
+
+    it("still tells the options of the rows at once", async () => {
+      await addAHeroThatLoads();
+
+      expect(rowOptionsOf(form, LAYOUT, "grid")?.rowIds).toHaveLength(4);
     });
   });
 
@@ -645,7 +1282,8 @@ describe("row operations in the open form", () => {
       const answer = await operateOnRows(
         form,
         { ...LAYOUT, locale: "de" },
-        { by: 1, rowId: "grid", type: "move" }
+        { by: 1, rowId: "grid", type: "move" },
+        turnOf()
       );
 
       expect(answer).toEqual({ ok: false, refusal: "not-editable" });
@@ -658,7 +1296,13 @@ describe("row operations in the open form", () => {
         refusal: "not-editable",
       });
       expect(
-        await operate({ beside: "grid", blockType: "hero", side: "after", type: "add" })
+        await operate({
+          beside: "grid",
+          blockType: "hero",
+          side: "after",
+          templateId: "t-1",
+          type: "add",
+        })
       ).toEqual({ ok: false, refusal: "not-editable" });
       expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", "grid", "quote"]);
     });

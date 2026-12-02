@@ -2,10 +2,10 @@ import type { VeDocument } from "../../shared/protocol.js";
 import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker.js";
 
 import { FIELD_PATH_SEPARATOR, isRowIndex, pathOf } from "../../shared/fieldKey.js";
-import { DATA_VE_ROW_ATTR, VE_ROW_ATTRS } from "../../shared/protocol.js";
+import { DATA_VE_ROW_ATTR, DATA_VE_ROWS_ATTR, VE_ROW_ATTRS } from "../../shared/protocol.js";
 import { rowAddressOf, rowsFieldAddressOf } from "../../shared/rowOperation.js";
 import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
-import { readMarkedRow } from "../visualEditingRow.js";
+import { readMarkedRow, readMarkedRows } from "../visualEditingRow.js";
 
 export type PageRow = VeDocument & {
   path: string;
@@ -13,8 +13,17 @@ export type PageRow = VeDocument & {
   root: HTMLElement;
 };
 
+export type PageRows = VeDocument & {
+  path: string;
+  key?: string;
+  root: HTMLElement;
+};
+
 export interface RowTargets {
   chainAt(element: Element): readonly PageRow[];
+  rowsAround(element: Element): PageRows | null;
+  holdsRowIn(element: Element): boolean;
+  rowsOfTheFieldOf(row: PageRow): PageRow[];
   rowAt(address: string): PageRow | null;
   rowsOf(fieldAddress: string): readonly PageRow[];
   onChange(listener: () => void): () => void;
@@ -32,7 +41,12 @@ type FoundRows = {
   byAddress: ReadonlyMap<string, PageRow>;
 };
 
+const isMarkedByThePage = (element: Element): boolean =>
+  element.hasAttribute(DATA_VE_ROW_ATTR) || element.hasAttribute(DATA_VE_ROWS_ATTR);
+
 const MARKED_ROWS = `[${DATA_VE_ROW_ATTR}]`;
+
+const MARKED_FIELD_OF_ROWS = `[${DATA_VE_ROWS_ATTR}]`;
 
 const segmentsOf = (path: string): string[] => path.split(FIELD_PATH_SEPARATOR);
 
@@ -182,6 +196,9 @@ export function createRowTargets(main: HTMLElement, tracker: FieldTracker): RowT
       texts.some(({ textNode }) => parent.contains(textNode) && !holder.contains(textNode)) ||
       marked.some(({ root }) => parent.contains(root) && !holder.contains(root));
 
+    const addsAFieldOfRows = (parent: Element, root: Element): boolean =>
+      [...parent.querySelectorAll(MARKED_FIELD_OF_ROWS)].some((field) => !root.contains(field));
+
     const rootAroundMarkers = ({ row, textNodes }: RowWithMarkers): HTMLElement | null => {
       const holder = elementHolding(textNodes);
       if (!holder || holder === main || !main.contains(holder)) return null;
@@ -189,10 +206,11 @@ export function createRowTargets(main: HTMLElement, tracker: FieldTracker): RowT
       let root = holder;
       for (
         let parent = root.parentElement;
-        parent && parent !== main && !parent.hasAttribute(DATA_VE_ROW_ATTR);
+        parent && parent !== main && !isMarkedByThePage(parent);
         parent = parent.parentElement
       ) {
         if (addsMarkedContent(parent, holder) || holdsContentBeside(parent, root)) break;
+        if (addsAFieldOfRows(parent, root)) break;
         root = parent;
       }
       return root;
@@ -245,7 +263,20 @@ export function createRowTargets(main: HTMLElement, tracker: FieldTracker): RowT
         listeners.delete(listener);
       };
     },
+    holdsRowIn: (element) =>
+      [...foundRows().byRoot.keys()].some((root) => root !== element && element.contains(root)),
     rowAt: (address) => foundRows().byAddress.get(address) ?? null,
+    rowsOfTheFieldOf: (row) =>
+      [...foundRows().byAddress.values()].filter(
+        (other) => rowsFieldAddressOf(other) === rowsFieldAddressOf(row)
+      ),
+    rowsAround(element) {
+      const root = element.closest<HTMLElement>(MARKED_FIELD_OF_ROWS);
+      const marked = root && root !== main && main.contains(root) ? readMarkedRows(root) : null;
+      if (!root || !marked || marked.readInLocale !== undefined) return null;
+      const { readInLocale: _readInLocale, ...field } = marked;
+      return { ...field, root };
+    },
     rowsOf: (fieldAddress) =>
       [...foundRows().byAddress.values()].filter((row) => rowsFieldAddressOf(row) === fieldAddress),
   };
