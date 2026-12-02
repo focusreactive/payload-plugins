@@ -1,18 +1,11 @@
 import type { PayloadRequest, WidgetServerProps } from "payload";
 
-import { findAsViewer, resolveQueue } from "../data.js";
+import { findAsViewer, queueHref, resolveQueue } from "../data.js";
 import type { QueueOptions } from "../types.js";
 import { kitOptions } from "../options.js";
 import { WidgetFrame } from "../ui/WidgetFrame.js";
 import { failedFrame, Rows, type Row } from "./parts.js";
-import {
-  adminHref,
-  collectionName,
-  documentHref,
-  documentTitle,
-  labelText,
-  translate,
-} from "./shared.js";
+import { collectionName, documentHref, documentTitle, labelText, translate } from "./shared.js";
 
 const ROWS = 5;
 
@@ -46,7 +39,7 @@ export const loadWorkQueue = async (
     kind: "rows",
     queue,
     totalDocs,
-    href: `${adminHref(req, `/collections/${queue.collection}`)}?preset=${encodeURIComponent(String(resolved.presetId))}`,
+    href: queueHref(req.payload.config.routes.admin, queue.collection, resolved.presetId),
     rows: (docs as Record<string, unknown>[]).map((doc) => ({
       key: String(doc.id),
       href: documentHref(req, queue.collection, doc.id as string | number),

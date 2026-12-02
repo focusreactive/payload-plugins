@@ -184,4 +184,24 @@ describe("dashboardWarnings", () => {
     expect(warnings[0]).toContain('"typo"');
     expect(dashboardWarnings(config, {})).toEqual([]);
   });
+
+  it("names a stale or recent collection that has no timestamps", () => {
+    const config = {
+      collections: [
+        { slug: "pages", timestamps: true },
+        { slug: "plain", timestamps: false },
+      ],
+      admin: { dashboard: { widgets: [] } },
+    } as unknown as SanitizedConfig;
+    const warnings = dashboardWarnings(config, {
+      dashboard: {
+        layouts: { default: [] },
+        stale: { collections: ["pages", "plain"], days: 30 },
+        recent: { collections: ["plain"] },
+      },
+    } as AdminKitOptions);
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]).toContain('dashboard.stale.collections lists "plain"');
+    expect(warnings[1]).toContain('dashboard.recent.collections lists "plain"');
+  });
 });

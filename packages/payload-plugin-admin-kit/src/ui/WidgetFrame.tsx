@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 export type WidgetFrameProps = {
   title: ReactNode;
-  count?: number;
+  count?: number | string;
   viewAll?: { href: string; label: ReactNode };
   empty: ReactNode;
   error?: string;

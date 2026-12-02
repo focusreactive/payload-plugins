@@ -1,8 +1,10 @@
 import type { PaginatedDocs, Payload, PayloadRequest, Where } from "payload";
-import { combineWhereConstraints } from "payload/shared";
+import { combineWhereConstraints, formatAdminURL } from "payload/shared";
 
 type ViewerForced = "overrideAccess" | "user" | "req" | "locale" | "fallbackLocale";
 type FindArgs = Parameters<Payload["find"]>[0];
+
+export const PRESETS = "payload-query-presets";
 
 const asViewer = (req: PayloadRequest) => ({
   overrideAccess: false,
@@ -60,21 +62,37 @@ export const countAsViewer = async (
   return totalDocs;
 };
 
+export const presetWhere = ({
+  collection,
+  preset,
+}: {
+  collection: string;
+  preset: string;
+}): Where => ({
+  and: [
+    { title: { equals: preset } },
+    { relatedCollection: { equals: collection } },
+    { isShared: { equals: true } },
+  ],
+});
+
+export const queueHref = (
+  adminRoute: string,
+  collection: string,
+  presetId: string | number
+): string =>
+  `${formatAdminURL({ adminRoute, path: `/collections/${collection}` })}?preset=${encodeURIComponent(String(presetId))}`;
+
 export const resolveQueue = async (
   req: PayloadRequest,
   queue: { collection: string; preset: string }
 ): Promise<{ presetId: string | number; where?: Where } | undefined> => {
   const { docs } = await findAsViewer(req, {
-    collection: "payload-query-presets",
-    where: {
-      and: [
-        { title: { equals: queue.preset } },
-        { relatedCollection: { equals: queue.collection } },
-        { isShared: { equals: true } },
-      ],
-    },
+    collection: PRESETS,
+    where: presetWhere(queue),
     sort: "createdAt",
     limit: 1,
+    pagination: false,
     depth: 0,
   });
   const preset = docs[0] as { id: string | number; where?: Where | null } | undefined;
@@ -88,18 +106,14 @@ export const resolveQueue = async (
 };
 
 export const canReadGlobal = async (req: PayloadRequest, slug: string): Promise<boolean> => {
-  try {
-    // With disableErrors a refused or unmatched read gives null; a never-saved readable global gives {}.
-    const doc = await req.payload.findGlobal({
-      slug,
-      depth: 0,
-      disableErrors: true,
-      ...asViewer(req),
-    } as Parameters<Payload["findGlobal"]>[0]);
-    return doc !== null && doc !== undefined;
-  } catch {
-    return false;
-  }
+  // With disableErrors a refused or unmatched read gives null; a never-saved readable global gives {}.
+  const doc = await req.payload.findGlobal({
+    slug,
+    depth: 0,
+    disableErrors: true,
+    ...asViewer(req),
+  } as Parameters<Payload["findGlobal"]>[0]);
+  return doc !== null && doc !== undefined;
 };
 
 const DAY = 24 * 60 * 60 * 1000;

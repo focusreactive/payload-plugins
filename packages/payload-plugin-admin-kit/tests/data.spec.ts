@@ -7,6 +7,8 @@ import {
   countsByDay,
   findAsViewer,
   listWhere,
+  presetWhere,
+  queueHref,
   resolveQueue,
 } from "../src/data.js";
 
@@ -153,6 +155,25 @@ describe("countAsViewer", () => {
   });
 });
 
+describe("queueHref", () => {
+  it("links the collection's list with the encoded preset id under the admin route", () => {
+    expect(queueHref("/admin", "pages", 7)).toBe("/admin/collections/pages?preset=7");
+    expect(queueHref("/cms", "pages", "a b/1")).toBe("/cms/collections/pages?preset=a%20b%2F1");
+  });
+});
+
+describe("presetWhere", () => {
+  it("matches the shared presets with the queue's title on its collection", () => {
+    expect(presetWhere({ collection: "pages", preset: "In review" })).toEqual({
+      and: [
+        { title: { equals: "In review" } },
+        { relatedCollection: { equals: "pages" } },
+        { isShared: { equals: true } },
+      ],
+    });
+  });
+});
+
 describe("resolveQueue", () => {
   it("asks for shared presets with the title on the collection, oldest first, as the viewer", async () => {
     const req = fakeReq({
@@ -172,6 +193,7 @@ describe("resolveQueue", () => {
       },
       sort: "createdAt",
       limit: 1,
+      pagination: false,
       ...forced(req),
     });
   });
@@ -198,12 +220,15 @@ describe("canReadGlobal", () => {
 
   it("is false when the read matches no row or is refused", async () => {
     expect(await canReadGlobal(fakeReq({ global: () => null }), "header")).toBe(false);
-    const refused = fakeReq({
+  });
+
+  it("lets a failing read reject instead of hiding it as unreadable", async () => {
+    const failing = fakeReq({
       global: () => {
-        throw new Error("Forbidden");
+        throw new Error("database is down");
       },
     });
-    expect(await canReadGlobal(refused, "header")).toBe(false);
+    await expect(canReadGlobal(failing, "header")).rejects.toThrow("database is down");
   });
 });
 

@@ -67,8 +67,20 @@ export const fakeReq = ({
 
 export const readable = (...slugs: string[]) =>
   ({
-    collections: Object.fromEntries(slugs.map((slug) => [slug, { read: true, create: true }])),
+    collections: Object.fromEntries(
+      slugs.map((slug) => [slug, { read: true, create: true, update: true }])
+    ),
+    globals: {
+      header: { read: true, update: true },
+      footer: { read: true, update: true },
+    },
   }) as unknown as SanitizedPermissions;
+
+export const page = (args: Args, rows: unknown[]) => {
+  const size = Number(args.limit ?? rows.length);
+  const from = (Number(args.page ?? 1) - 1) * size;
+  return rows.slice(from, from + size);
+};
 
 export const calls = (req: { payload: { find: { mock: { calls: unknown[][] } } } }) =>
   req.payload.find.mock.calls.map(([args]) => args as Args);

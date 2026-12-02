@@ -64,6 +64,16 @@ export const visibleCollections = (req: PayloadRequest): SanitizedCollectionConf
     return typeof hidden === "function" ? !hidden({ user: req.user as never }) : hidden !== true;
   });
 
+export const readableCollections = (
+  req: PayloadRequest,
+  permissions: SanitizedPermissions | undefined,
+  configured?: string[]
+): string[] =>
+  (configured ?? visibleCollections(req).map(({ slug }) => slug)).filter((slug) => {
+    const config = collectionConfig(req, slug);
+    return config !== undefined && config.timestamps !== false && canRead(permissions, slug);
+  });
+
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["year", 365 * 24 * 3600],
   ["month", 30 * 24 * 3600],

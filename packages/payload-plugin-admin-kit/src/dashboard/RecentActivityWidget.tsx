@@ -4,21 +4,25 @@ import { findAsViewer, listWhere } from "../data.js";
 import { kitOptions } from "../options.js";
 import { WidgetFrame } from "../ui/WidgetFrame.js";
 import { failedFrame, Rows, When } from "./parts.js";
-import { isReadable, readableTargets, type Target } from "./readable.js";
 import {
-  adminHref,
+  BATCH,
+  collectBatches,
+  isReadable,
+  readableTargets,
+  targetKey,
+  targetLink,
+  type Target,
+} from "./readable.js";
+import {
   canRead,
   collectionConfig,
   documentHref,
   documentTitle,
-  globalName,
+  readableCollections,
   translate,
-  visibleCollections,
 } from "./shared.js";
 
 const DEFAULT_LIMIT = 8;
-// Some events point at documents the viewer cannot read; read extra so the list still fills.
-const AUDIT_OVERREAD = 3;
 
 export type RecentItem = { key: string; title: string; href: string; when: Date; who?: string };
 
@@ -59,69 +63,72 @@ const fromAudit = async (
       ...(collections ? [{ "target.slug": { in: collections } }] : []),
     ],
   };
-  const { docs } = await findAsViewer(req, {
-    collection: auditSlug,
-    where,
-    sort: "-occurredAt",
-    limit: limit * AUDIT_OVERREAD,
-    depth: 0,
+  const seen = new Set<string>();
+  const { rows } = await collectBatches({
+    want: limit,
+    fetch: async (page) => {
+      const { docs } = await findAsViewer(req, {
+        collection: auditSlug,
+        where,
+        sort: ["-occurredAt", "-id"],
+        limit: BATCH,
+        page,
+        pagination: false,
+        depth: 0,
+      });
+      return docs as AuditEvent[];
+    },
+    keep: async (events) => {
+      const targeted = events.flatMap((event) => {
+        const target = auditTarget(event);
+        return target ? [{ event, target }] : [];
+      });
+      const readable = await readableTargets(
+        req,
+        permissions,
+        targeted.map(({ target }) => target)
+      );
+      return targeted
+        .filter(({ target }) => isReadable(readable, target))
+        .filter(({ target }) => {
+          const key = targetKey(target);
+          const isNewest = !seen.has(key);
+          seen.add(key);
+          return isNewest;
+        })
+        .map(({ event, target }) => ({
+          key: String(event.id),
+          when: new Date(event.occurredAt),
+          who: event.actor?.label ?? undefined,
+          ...targetLink(req, target, event.target?.label || undefined),
+        }));
+    },
   });
-  const events = (docs as AuditEvent[]).flatMap((event) => {
-    const target = auditTarget(event);
-    return target ? [{ event, target }] : [];
-  });
-  const readable = await readableTargets(
-    req,
-    permissions,
-    events.map(({ target }) => target)
-  );
-  return events
-    .filter(({ target }) => isReadable(readable, target))
-    .slice(0, limit)
-    .map(({ event, target }) => ({
-      key: String(event.id),
-      when: new Date(event.occurredAt),
-      who: event.actor?.label ?? undefined,
-      ...("global" in target
-        ? {
-            title: globalName(req, target.global),
-            href: adminHref(req, `/globals/${target.global}`),
-          }
-        : {
-            title: event.target?.label || target.id,
-            href: documentHref(req, target.collection, target.id),
-          }),
-    }));
+  return rows.slice(0, limit);
 };
 
 const fromUpdatedAt = async (
   req: PayloadRequest,
   { permissions, collections, limit }: Scope
 ): Promise<RecentItem[]> => {
-  const slugs =
-    collections ??
-    visibleCollections(req)
-      .filter(({ timestamps }) => timestamps !== false)
-      .map(({ slug }) => slug);
   const results = await Promise.all(
-    slugs
-      .filter((slug) => collectionConfig(req, slug) && canRead(permissions, slug))
-      .map(async (collection) => {
-        const { docs } = await findAsViewer(req, {
-          collection,
-          where: await listWhere(req, collection),
-          sort: "-updatedAt",
-          limit,
-          draft: true,
-          depth: 0,
-        });
-        return (docs as Record<string, unknown>[]).map((doc) => ({
-          key: `${collection}:${String(doc.id)}`,
-          title: documentTitle(req, collection, doc),
-          href: documentHref(req, collection, doc.id as string | number),
-          when: new Date(doc.updatedAt as string),
-        }));
-      })
+    readableCollections(req, permissions, collections).map(async (collection) => {
+      const { docs } = await findAsViewer(req, {
+        collection,
+        where: await listWhere(req, collection),
+        sort: "-updatedAt",
+        limit,
+        pagination: false,
+        draft: true,
+        depth: 0,
+      });
+      return (docs as Record<string, unknown>[]).map((doc) => ({
+        key: `${collection}:${String(doc.id)}`,
+        title: documentTitle(req, collection, doc),
+        href: documentHref(req, collection, doc.id as string | number),
+        when: new Date(doc.updatedAt as string),
+      }));
+    })
   );
   return results
     .flat()

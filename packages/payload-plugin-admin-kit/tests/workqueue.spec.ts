@@ -1,6 +1,7 @@
 import type { WidgetServerProps } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
+import { queueHref } from "../src/data.js";
 import { calls, fakeReq } from "./dashboard-fakes.js";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null, Pill: () => null }));
@@ -46,7 +47,7 @@ describe("work queue widget", () => {
     expect(state).toMatchObject({
       kind: "rows",
       totalDocs: 12,
-      href: "/admin/collections/pages?preset=7",
+      href: queueHref("/admin", "pages", 7),
       rows: [
         { key: "a", title: "About", href: "/admin/collections/pages/a" },
         { key: "b", title: "b", href: "/admin/collections/pages/b" },

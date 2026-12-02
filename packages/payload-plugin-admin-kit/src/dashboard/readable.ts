@@ -1,7 +1,15 @@
-import type { PayloadRequest, SanitizedPermissions } from "payload";
+import {
+  docAccessOperation,
+  docAccessOperationGlobal,
+  type PayloadRequest,
+  type SanitizedPermissions,
+} from "payload";
 
 import { canReadGlobal, findAsViewer } from "../data.js";
-import { canRead, collectionConfig } from "./shared.js";
+import { adminHref, canRead, collectionConfig, documentHref, globalName } from "./shared.js";
+
+export const BATCH = 50;
+const MAX_BATCHES = 5;
 
 export type Target = { collection: string; id: string } | { global: string };
 
@@ -60,3 +68,64 @@ export const readableTargets = async (
 
 export const isReadable = (readable: ReadableTargets, target: Target) =>
   "global" in target ? readable.globals.has(target.global) : readable.docs.has(targetKey(target));
+
+export const targetLink = (
+  req: PayloadRequest,
+  target: Target,
+  title?: string
+): { title: string; href: string } =>
+  "global" in target
+    ? {
+        title: globalName(req, target.global),
+        href: adminHref(req, `/globals/${target.global}`),
+      }
+    : { title: title || target.id, href: documentHref(req, target.collection, target.id) };
+
+export const canPublishTarget = async (
+  req: PayloadRequest,
+  permissions: SanitizedPermissions | undefined,
+  target: Target
+): Promise<boolean> => {
+  const data = { _status: "published" };
+  if ("global" in target) {
+    const globalConfig = req.payload.config.globals.find(({ slug }) => slug === target.global);
+    if (!(globalConfig && permissions?.globals?.[target.global]?.update)) {
+      return false;
+    }
+    return Boolean((await docAccessOperationGlobal({ data, globalConfig, req })).update);
+  }
+  const config = collectionConfig(req, target.collection);
+  if (!(config && permissions?.collections?.[target.collection]?.update)) {
+    return false;
+  }
+  const access = await docAccessOperation({
+    id: target.id,
+    collection: { config },
+    data,
+    req,
+  } as Parameters<typeof docAccessOperation>[0]);
+  return Boolean(access.update);
+};
+
+export const collectBatches = async <Raw, Kept>({
+  fetch,
+  keep,
+  want,
+}: {
+  fetch: (page: number) => Promise<Raw[]>;
+  keep: (rows: Raw[]) => Promise<Kept[]>;
+  want: number;
+}): Promise<{ rows: Kept[]; exhausted: boolean }> => {
+  const rows: Kept[] = [];
+  for (let page = 1; page <= MAX_BATCHES; page += 1) {
+    const batch = await fetch(page);
+    rows.push(...(await keep(batch)));
+    if (batch.length < BATCH) {
+      return { rows, exhausted: true };
+    }
+    if (rows.length >= want) {
+      break;
+    }
+  }
+  return { rows, exhausted: false };
+};

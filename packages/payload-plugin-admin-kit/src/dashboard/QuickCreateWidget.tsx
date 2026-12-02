@@ -6,7 +6,7 @@ import { WidgetFrame } from "../ui/WidgetFrame.js";
 import {
   adminHref,
   canCreate,
-  collectionConfig,
+  canRead,
   collectionName,
   translate,
   visibleCollections,
@@ -16,11 +16,12 @@ export const quickCreateLinks = (
   req: PayloadRequest,
   permissions: SanitizedPermissions | undefined
 ): { slug: string; href: string; label: string }[] => {
-  const slugs =
-    kitOptions(req.payload.config).dashboard?.quickCreate ??
-    visibleCollections(req).map(({ slug }) => slug);
+  const visible = visibleCollections(req).map(({ slug }) => slug);
+  const slugs = kitOptions(req.payload.config).dashboard?.quickCreate ?? visible;
   return slugs
-    .filter((slug) => collectionConfig(req, slug) && canCreate(permissions, slug))
+    .filter(
+      (slug) => visible.includes(slug) && canRead(permissions, slug) && canCreate(permissions, slug)
+    )
     .map((slug) => ({
       slug,
       href: adminHref(req, `/collections/${slug}/create`),

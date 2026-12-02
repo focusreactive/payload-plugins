@@ -4,14 +4,7 @@ import { findAsViewer, listWhere } from "../data.js";
 import { kitOptions } from "../options.js";
 import { WidgetFrame } from "../ui/WidgetFrame.js";
 import { failedFrame, Rows, When } from "./parts.js";
-import {
-  canRead,
-  collectionConfig,
-  documentHref,
-  documentTitle,
-  translate,
-  visibleCollections,
-} from "./shared.js";
+import { documentHref, documentTitle, readableCollections, translate } from "./shared.js";
 
 const ROWS = 5;
 const DEFAULT_DAYS = 90;
@@ -26,34 +19,28 @@ export const loadStale = async (
 ): Promise<{ days: number; items: StaleItem[]; totalDocs: number }> => {
   const stale = kitOptions(req.payload.config).dashboard?.stale;
   const days = stale?.days ?? DEFAULT_DAYS;
-  const slugs =
-    stale?.collections ??
-    visibleCollections(req)
-      .filter(({ timestamps }) => timestamps !== false)
-      .map(({ slug }) => slug);
+  const slugs = readableCollections(req, permissions, stale?.collections);
   const before = new Date(now.getTime() - days * DAY).toISOString();
   const results = await Promise.all(
-    slugs
-      .filter((slug) => collectionConfig(req, slug) && canRead(permissions, slug))
-      .map(async (collection) => {
-        const { docs, totalDocs } = await findAsViewer(req, {
-          collection,
-          where: await listWhere(req, collection, { updatedAt: { less_than: before } }),
-          sort: "updatedAt",
-          limit: ROWS,
-          draft: true,
-          depth: 0,
-        });
-        return {
-          totalDocs,
-          items: (docs as Record<string, unknown>[]).map((doc) => ({
-            key: `${collection}:${String(doc.id)}`,
-            title: documentTitle(req, collection, doc),
-            href: documentHref(req, collection, doc.id as string | number),
-            updatedAt: new Date(doc.updatedAt as string),
-          })),
-        };
-      })
+    slugs.map(async (collection) => {
+      const { docs, totalDocs } = await findAsViewer(req, {
+        collection,
+        where: await listWhere(req, collection, { updatedAt: { less_than: before } }),
+        sort: "updatedAt",
+        limit: ROWS,
+        draft: true,
+        depth: 0,
+      });
+      return {
+        totalDocs,
+        items: (docs as Record<string, unknown>[]).map((doc) => ({
+          key: `${collection}:${String(doc.id)}`,
+          title: documentTitle(req, collection, doc),
+          href: documentHref(req, collection, doc.id as string | number),
+          updatedAt: new Date(doc.updatedAt as string),
+        })),
+      };
+    })
   );
   return {
     days,

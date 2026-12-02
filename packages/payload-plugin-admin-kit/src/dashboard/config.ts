@@ -117,7 +117,7 @@ export const applyDashboard = (config: Config, options: AdminKitOptions): Config
   };
 };
 
-export const dashboardWarnings = (config: SanitizedConfig, options: AdminKitOptions): string[] => {
+const layoutWarnings = (config: SanitizedConfig, options: AdminKitOptions): string[] => {
   const layouts = options.dashboard?.layouts;
   if (!layouts) {
     return [];
@@ -132,3 +132,25 @@ export const dashboardWarnings = (config: SanitizedConfig, options: AdminKitOpti
       )
   );
 };
+
+const timestampWarnings = (config: SanitizedConfig, options: AdminKitOptions): string[] =>
+  (
+    [
+      ["stale", options.dashboard?.stale?.collections],
+      ["recent", options.dashboard?.recent?.collections],
+    ] as const
+  ).flatMap(([widget, slugs]) =>
+    (slugs ?? [])
+      .filter((slug) =>
+        config.collections.some((entry) => entry.slug === slug && entry.timestamps === false)
+      )
+      .map(
+        (slug) =>
+          `admin-kit: dashboard.${widget}.collections lists "${slug}", which has timestamps: false, so the ${widget} widget skips it.`
+      )
+  );
+
+export const dashboardWarnings = (config: SanitizedConfig, options: AdminKitOptions): string[] => [
+  ...layoutWarnings(config, options),
+  ...timestampWarnings(config, options),
+];
