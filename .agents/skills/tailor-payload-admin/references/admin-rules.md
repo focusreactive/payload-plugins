@@ -98,6 +98,7 @@ A validation message tells a stuck person what to do: "Pick the page this links 
 
 - An editor never reads a word they would have to be taught: reference, ref, key, id, object, array, boolean, node, block, portable text, locale, schema, payload, GROQ, query, field type. Marketing vocabulary is fine: CTA, hero, above the fold.
 - No internal identifier appears where the editor cannot act on it.
+- Payload's own form still says "Block" ("Add Block") on a blocks field until the edit views are tailored. Rename what the config controls (collection, field and block labels) and leave that string, because changing it is edit-view work (SKILL.md, Rules, Scope); name it as a known gap in the hand-over.
 - No field holds code (SVG, HTML, CSS, JSON in a text box), because markup reads as a developer tool; a logo is an uploaded file.
 - A setting the page needs as a value is a choice of named options ("Light blue", "Landscape"), never a typed value (`#c9e0f0`, "3 / 2"), because a typed value reads as code and one typo breaks the page with no message.
 - Remove any field that neither the site nor the admin reads, after searching the renderer, the seed and the admin config for it, because an editor who fills in a field and sees nothing change reads the CMS as broken; an internal title the admin lists documents by and a workflow status both stay.

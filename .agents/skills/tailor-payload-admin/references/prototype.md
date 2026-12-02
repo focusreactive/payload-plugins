@@ -24,7 +24,7 @@
 ## Publishing
 
 - If the session has a tool that publishes a private web page (an Artifact or page tool), publish the page with it and put the link in `docs/admin-experience.md`.
-- If it has none, write the page to a path outside the repo's source (a scratch directory), give the session owner the absolute path, and say that the page was not published, so the memory file records a path, not a link.
+- If it has none, write the page to `docs/admin-prototype.html`, beside the memory file, give the session owner that path, and say that the page was not published, so the memory file records a path, not a link. Use that path, not a scratch directory, because a later run finds the prototype from the memory file and a scratch directory gets wiped.
 - The page contains no names of people, no emails and no verbatim quotes, because it may be shared with the client.
 
 Done when the page exists at a link or a path, the session owner has been told which, and the link or path is in `docs/admin-experience.md`.

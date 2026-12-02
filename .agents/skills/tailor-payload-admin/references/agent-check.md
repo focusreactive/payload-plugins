@@ -28,11 +28,13 @@ For every job in the findings and every role that does it, count the clicks from
 
 The bar: every main job starts from the dashboard or the sidebar in one click, and no job takes more clicks after than before. A job that misses either is a defect.
 
+Payload starts with the sidebar closed at 1440 pixels wide and narrower, so there a job reachable only from the sidebar costs two clicks (open the menu, then the entry). Count at both widths of the walk, and give every main job a one-click route on the dashboard.
+
 ## The walk
 
 For every role, walk every job of that role from the dashboard or the sidebar, and open each sidebar entry and each dashboard widget link once. Then take screenshots of the dashboard, the sidebar with every group open, one list, one edit view and the login screen:
 
-- in the light theme and the dark theme;
+- in the light theme and the dark theme, forcing each one: set the theme in Payload's account settings, or emulate `prefers-color-scheme` in the browser (`agent-browser set media light` or `dark`, then reload), because Payload's automatic theme follows the browser and an unforced run takes the same theme twice;
 - at 1440 and 1280 pixels wide;
 - in every admin language the config enables (`i18n.supportedLanguages`), at one width and theme for the second and later languages.
 
@@ -49,7 +51,7 @@ Record every one of these, as each role:
 - a count that differs from the row count of the list its link opens;
 - a word from the banned list in [`admin-rules.md`](admin-rules.md) anywhere in the sidebar or on the dashboard;
 - broken layout in either theme or width: overlapping text, clipped labels, a widget overflowing its cell, text below the accent's contrast;
-- the kit's dev-startup warnings (unplaced collections and views, a view without a sidebar, a replaced `admin.components.Nav`, accent contrast, unknown widget slugs, a queue whose preset is not found or whose title more than one shared preset carries, a queue on a collection without query presets), read from the dev server log. Each starts with `admin-kit:`.
+- the kit's dev-startup warnings (unplaced collections and views, a view without a sidebar, a replaced `admin.components.Nav` or graphics `Logo`/`Icon`, accent contrast, unknown widget slugs, a queue whose preset is not found or whose title more than one shared preset carries, a queue on a collection without query presets), read from the dev server log. Each starts with `admin-kit:`.
 
 Fix each defect, then walk the affected role again.
 
