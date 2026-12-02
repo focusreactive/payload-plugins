@@ -57,6 +57,19 @@ describe("principalOf", () => {
     expect(calls).toBe(1);
   });
 
+  it("answers concurrent calls for one request while access.admin is still resolving", async () => {
+    const req = requestOf(editor, async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return true;
+    });
+    const kinds = await Promise.all([principalOf(req), panelUser({ req }), principalOf(req)]);
+    expect(kinds.map((result) => (typeof result === "boolean" ? result : result.kind))).toEqual([
+      "panel",
+      true,
+      "panel",
+    ]);
+  });
+
   it("refuses an access.admin that depends on the principal itself", async () => {
     const req = requestOf(editor, ({ req: inner }) => panelUser({ req: inner }));
     await expect(principalOf(req)).rejects.toThrow(/cannot depend on panelUser/u);

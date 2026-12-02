@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import type { PayloadRequest, TypedUser } from "payload";
 
 export type Channel = "session" | "api-key" | "mcp" | "none";
@@ -13,7 +15,8 @@ const CHANNEL_OF_STRATEGY: Record<string, Channel> = {
 };
 
 const cache = new WeakMap<object, { user: unknown; principal: Promise<Principal> }>();
-const resolvingAdminAccess = new WeakSet<object>();
+// Scoped to the async call chain, not the request: Payload evaluates many access functions of one request at once.
+const resolvingAdminAccess = new AsyncLocalStorage<object>();
 
 const resolve = async (req: PayloadRequest): Promise<Principal> => {
   const { user } = req;
@@ -29,17 +32,12 @@ const resolve = async (req: PayloadRequest): Promise<Principal> => {
   if (!adminAccess) {
     return { kind: "panel", channel, user };
   }
-  resolvingAdminAccess.add(req);
-  try {
-    const allowed = await adminAccess({ req });
-    return { kind: allowed === true ? "panel" : "foreign", channel, user };
-  } finally {
-    resolvingAdminAccess.delete(req);
-  }
+  const allowed = await resolvingAdminAccess.run(req, () => adminAccess({ req }));
+  return { kind: allowed === true ? "panel" : "foreign", channel, user };
 };
 
 export const principalOf = async (req: PayloadRequest): Promise<Principal> => {
-  if (resolvingAdminAccess.has(req)) {
+  if (resolvingAdminAccess.getStore() === req) {
     throw new Error(
       "[guard] access.admin of the admin user collection cannot depend on panelUser or principalOf"
     );
