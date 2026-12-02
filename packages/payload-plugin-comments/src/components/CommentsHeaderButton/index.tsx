@@ -8,6 +8,7 @@ import { IconButton } from "../IconButton";
 import { UnreadBadge } from "./UnreadBadge";
 import { useUnreadMentionsCountQuery } from "../../api/queries/useUnreadMentionsCountQuery";
 import { useComments } from "../../providers/CommentsProvider";
+import { useCapabilities } from "../../api/queries/useCapabilitiesQuery";
 
 export function CommentsHeaderButton() {
   const { slug, open } = useCommentsDrawer();
@@ -22,7 +23,10 @@ export function CommentsHeaderButton() {
     locale,
   });
 
+  const { view: canView } = useCapabilities();
   const count = data?.count ?? 0;
+
+  if (!canView) return null;
 
   return (
     <>

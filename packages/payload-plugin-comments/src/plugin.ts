@@ -1,75 +1,156 @@
-import type { Config, Plugin } from "payload";
-import { baseCollection as getBaseCollection } from "./collection";
+import {
+  createGuardedPlugin,
+  type Guard,
+  type GuardedPluginOptions,
+} from "@focus-reactive/payload-plugin-guard";
+import type { CollectionConfig, Config, GlobalConfig, Plugin } from "payload";
+import { baseCollection } from "./collection";
 import { baseReadsCollection } from "./collection/commentReads";
-import type { CommentsPluginConfig } from "./types";
-import { overrideCommentsCollection } from "./utils/config/overrideCommentsCollection";
+import {
+  deleteCommentReads,
+  deleteDocumentComments,
+  deleteUserCommentReads,
+} from "./collection/hooks/cascadeDeletes";
+import { COMMENT_READS_COLLECTION_SLUG, DEFAULT_COLLECTION_SLUG, GUARD_NAME } from "./constants";
+import { registerEndpoints } from "./endpoints";
+import { type CommentsServer, commentsServer } from "./services/context";
+import type { CommentsCapability, CommentsPluginConfig } from "./types";
 import { getComponentPath } from "./utils/path/getComponentPath";
-import { getDocumentTitleFields } from "./utils/config/getDocumentTitleFields";
+import { injectFieldCommentComponents } from "./utils/config/injectFieldCommentComponents";
 import { mergeTranslations } from "./utils/config/mergeTranslations";
-import { overrideCollections } from "./utils/config/overrideCollections";
-import { overrideGlobals } from "./utils/config/overrideGlobals";
-import { commentsEndpoints } from "./endpoints";
 
-export const commentsPlugin =
-  (config: CommentsPluginConfig = {}): Plugin =>
-  (incomingConfig: Config): Config => {
-    const { enabled = true, collections: collectionEntries, overrides, usernameFieldPath } = config;
+type Options = GuardedPluginOptions<CommentsPluginConfig, CommentsCapability>;
 
-    if (!enabled) {
-      return incomingConfig;
+const checkTargets = (config: Config, server: CommentsServer) => {
+  const problems = [
+    ...[...server.collections]
+      .filter((slug) => !config.collections?.some((collection) => collection.slug === slug))
+      .map((slug) => `the collection "${slug}" is not in the config`),
+    ...[...server.globals]
+      .filter((slug) => !config.globals?.some((global) => global.slug === slug))
+      .map((slug) => `the global "${slug}" is not in the config`),
+    ...(server.tenancy &&
+    !config.collections?.some((collection) => collection.slug === server.tenancy?.tenantsSlug)
+      ? [`the tenants collection "${server.tenancy.tenantsSlug}" is not in the config`]
+      : []),
+  ];
+  for (const owned of [DEFAULT_COLLECTION_SLUG, COMMENT_READS_COLLECTION_SLUG]) {
+    if (server.collections.has(owned)) {
+      problems.push(`the plugin's own collection "${owned}" cannot carry comments`);
     }
+  }
+  if (server.collections.size + server.globals.size === 0) {
+    problems.push('"collections" or "globals" must name at least one target');
+  }
+  if (problems.length > 0) {
+    throw new Error(`[${GUARD_NAME}] ${problems.join("; ")}`);
+  }
+};
 
-    const baseCollection = getBaseCollection(config.tenant);
-    const finalCollection = overrideCommentsCollection(baseCollection, overrides);
-    const readsCollection = baseReadsCollection(config.tenant);
+const ownedCollections = (
+  guard: Guard<CommentsCapability>,
+  server: CommentsServer,
+  options: Options,
+  comments = baseCollection(server.usersSlug, server.tenancy?.tenantsSlug ?? null)
+) => [
+  guard.collection({
+    ...comments,
+    hooks: { beforeDelete: [guard.hook(deleteCommentReads)] },
+    locked: ["create", "read", "update", "delete"],
+    overrides: options.overrides && {
+      ...options.overrides,
+      admin: { ...comments.admin, ...options.overrides.admin },
+    },
+  }),
+  guard.collection({
+    ...baseReadsCollection(server.usersSlug),
+    locked: ["create", "read", "update", "delete"],
+  }),
+];
 
-    const allGlobalSlugs = (incomingConfig.globals ?? []).map((g) => g.slug);
-    const allCollectionSlugs = (incomingConfig.collections ?? []).map((c) => c.slug);
+const withComments = (
+  guard: Guard<CommentsCapability>,
+  server: CommentsServer,
+  collection: CollectionConfig
+): CollectionConfig => {
+  const isTarget = server.collections.has(collection.slug);
+  const isUsers = collection.slug === server.usersSlug;
+  if (!(isTarget || isUsers)) return collection;
+  const patched = isTarget ? injectFieldCommentComponents(collection) : collection;
+  return {
+    ...patched,
+    hooks: {
+      ...patched.hooks,
+      ...(isUsers && {
+        beforeDelete: [...(patched.hooks?.beforeDelete ?? []), guard.hook(deleteUserCommentReads)],
+      }),
+      ...(isTarget && {
+        afterDelete: [...(patched.hooks?.afterDelete ?? []), guard.hook(deleteDocumentComments)],
+      }),
+    },
+  };
+};
 
-    const documentTitleFields = getDocumentTitleFields(collectionEntries);
+const withGlobalComments = (server: CommentsServer, global: GlobalConfig) =>
+  server.globals.has(global.slug) ? injectFieldCommentComponents(global) : global;
 
-    const userTranslations = config.translations ?? {};
-    const incomingConfigTranslations =
-      (incomingConfig.i18n?.translations as Record<string, object> | undefined) ?? {};
-
-    const mergedTranslations = mergeTranslations(incomingConfigTranslations, userTranslations);
+export const commentsPlugin: (options: Options) => Plugin = createGuardedPlugin<
+  CommentsPluginConfig,
+  CommentsCapability
+>({
+  name: GUARD_NAME,
+  capabilities: ["view", "comment", "resolve", "moderate"],
+  owns: () => ({ collections: [DEFAULT_COLLECTION_SLUG, COMMENT_READS_COLLECTION_SLUG] }),
+  manages: (options) => [
+    ...options.collections.map((entry) => entry.slug),
+    ...(options.globals ?? []),
+  ],
+  setup: ({ config, options, guard }) => {
+    const server = commentsServer(config, options);
+    const collections = [
+      ...(config.collections ?? []),
+      ...ownedCollections(guard, server, options),
+    ];
+    if (options.enabled === false) {
+      return { ...config, collections };
+    }
+    checkTargets(config, server);
+    registerEndpoints(guard, server);
 
     return {
-      ...incomingConfig,
+      ...config,
       i18n: {
-        ...incomingConfig.i18n,
-        translations: mergedTranslations,
+        ...config.i18n,
+        translations: mergeTranslations(
+          (config.i18n?.translations as Record<string, object> | undefined) ?? {},
+          options.translations ?? {}
+        ),
       },
       admin: {
-        ...incomingConfig.admin,
+        ...config.admin,
         components: {
-          ...incomingConfig.admin?.components,
+          ...config.admin?.components,
           providers: [
-            ...(incomingConfig.admin?.components?.providers ?? []),
+            ...(config.admin?.components?.providers ?? []),
             getComponentPath("providers/CommentsProviderWrapper", "CommentsProviderWrapper"),
           ],
           actions: [
-            ...(incomingConfig.admin?.components?.actions ?? []),
+            ...(config.admin?.components?.actions ?? []),
             getComponentPath("components/CommentsHeaderButton", "CommentsHeaderButton"),
           ],
         },
         custom: {
-          ...incomingConfig.admin?.custom,
+          ...config.admin?.custom,
           commentsPlugin: {
-            collections: allCollectionSlugs,
-            documentTitleFields,
-            globals: allGlobalSlugs,
-            tenant: config.tenant,
-            usernameFieldPath,
+            collections: [...server.collections],
+            globals: [...server.globals],
+            documentTitleFields: Object.fromEntries(server.titleFields),
+            usernameFieldPath: server.usernameFieldPath,
           },
         },
       },
-      endpoints: [...(incomingConfig.endpoints ?? []), ...commentsEndpoints],
-      collections: [
-        ...overrideCollections(incomingConfig.collections),
-        finalCollection,
-        readsCollection,
-      ],
-      globals: overrideGlobals(incomingConfig.globals),
+      collections: collections.map((collection) => withComments(guard, server, collection)),
+      globals: (config.globals ?? []).map((global) => withGlobalComments(server, global)),
     };
-  };
+  },
+});

@@ -1,139 +1,111 @@
-import type { CollectionSlug, Field } from "payload";
-import type { Comment, GlobalFieldLabelRegistry, Response, ServiceContext } from "../../types";
+import type { PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
+import type { CollectionSlug, Field, GlobalSlug } from "payload";
+import { MAX_FIELD_PATH_LENGTH, MAX_REQUESTED_TARGETS } from "../../constants";
+import type { Comment, GlobalFieldLabelRegistry } from "../../types";
+import type { CommentsServer } from "../context";
+import { isId, listOf, recordOf } from "../input";
 import { groupFieldPathsByDocument } from "./utils/groupFieldPathsByDocument";
-import { needsDocumentFetch } from "./utils/schemaUtils";
 import { resolveFieldPath } from "./utils/resolveFieldPath";
-import {
-  getCommentableCollectionSlugs,
-  getCommentableGlobalSlugs,
-} from "../../utils/access/getCommentsPluginConfig";
-
-type BasePayloadCollections = Record<
-  string,
-  {
-    config: {
-      fields: Field[];
-    };
-  }
->;
-
-type BaseGlobals = Record<string, { config: { fields: Field[] } }>;
+import { needsDocumentFetch } from "./utils/schemaUtils";
 
 type BaseDocumentData = Record<string, unknown>;
 
 export interface FetchFieldLabelsArgs {
+  comments: Pick<Comment, "collectionSlug" | "documentId" | "globalSlug" | "fieldPath">[];
+}
+
+export interface FieldLabelsInput {
   comments: Comment[];
 }
 
-/**
- * Resolves human-readable labels for commented field paths. Comments can sit on
- * any field of any collection or global, so every commentable entity is
- * served. The response only contains schema labels, array/block row ids (taken
- * from the requested path) and row positions — never a field value. Documents
- * are read (only when a path goes through an array/blocks row) with the
- * caller's access.
- */
-export async function fetchFieldLabels(
-  { payload, user }: ServiceContext,
-  { comments: rawComments }: FetchFieldLabelsArgs
-): Promise<Response<GlobalFieldLabelRegistry>> {
-  const registry: GlobalFieldLabelRegistry = {};
-  const comments = Array.isArray(rawComments) ? rawComments : [];
+const isFieldPath = (value: unknown): value is string =>
+  typeof value === "string" && value !== "" && value.length <= MAX_FIELD_PATH_LENGTH;
 
-  const commentableCollections = getCommentableCollectionSlugs(payload);
-  const commentableGlobals = getCommentableGlobalSlugs(payload);
-
-  // --- Collections branch ---
-  const fieldPathsMap = groupFieldPathsByDocument(comments);
-  const collections = payload.collections as BasePayloadCollections;
-
-  for (const [slug, fieldPathsMapByDocument] of fieldPathsMap.entries()) {
-    if (!commentableCollections.has(slug)) continue;
-
-    const collectionConfig = collections[slug]?.config;
-    if (!collectionConfig) continue;
-
-    const schemaFields = collectionConfig.fields;
-
-    for (const [documentId, fieldPathsSet] of fieldPathsMapByDocument.entries()) {
-      const fieldPaths = Array.from(fieldPathsSet);
-      if (!fieldPaths.length) continue;
-
-      let docData: BaseDocumentData | null = null;
-
-      if (needsDocumentFetch(fieldPaths, schemaFields)) {
-        try {
-          const doc = await payload.findByID({
-            collection: slug as CollectionSlug,
-            id: documentId,
-            overrideAccess: false,
-            user,
-            depth: 0,
-          });
-
-          docData = doc as unknown as BaseDocumentData;
-        } catch {}
+export const parseFieldLabelsInput =
+  (server: CommentsServer) =>
+  (raw: unknown): FieldLabelsInput => ({
+    comments: listOf(recordOf(raw).comments, MAX_REQUESTED_TARGETS).flatMap(
+      ({ collectionSlug, documentId, globalSlug, fieldPath }) => {
+        if (!isFieldPath(fieldPath)) return [];
+        if (globalSlug != null) {
+          return typeof globalSlug === "string" && server.globals.has(globalSlug)
+            ? [{ globalSlug, fieldPath } as Comment]
+            : [];
+        }
+        return typeof collectionSlug === "string" &&
+          server.collections.has(collectionSlug) &&
+          isId(documentId)
+          ? [{ collectionSlug, documentId, fieldPath } as Comment]
+          : [];
       }
+    ),
+  });
 
+const readOrNull = async (read: () => Promise<unknown>) => {
+  try {
+    return (await read()) as BaseDocumentData;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Resolves human-readable labels for commented field paths of the configured
+ * collections and globals. The response only contains schema labels, array or
+ * block row ids taken from the requested path, and row positions, never a field
+ * value. Documents are read, only when a path goes through a row, as the caller.
+ */
+export const fetchFieldLabels = async ({
+  input,
+  caller,
+  req,
+}: PanelHandlerArgs<FieldLabelsInput>) => {
+  const registry: GlobalFieldLabelRegistry = {};
+  const { comments } = input;
+
+  for (const [slug, byDocument] of groupFieldPathsByDocument(comments).entries()) {
+    const schemaFields = req.payload.collections[slug as CollectionSlug]?.config.fields as
+      | Field[]
+      | undefined;
+    if (!schemaFields) continue;
+
+    for (const [documentId, pathSet] of byDocument.entries()) {
+      const fieldPaths = [...pathSet];
+      const docData = needsDocumentFetch(fieldPaths, schemaFields)
+        ? await readOrNull(() =>
+            caller.findByID({ collection: slug as CollectionSlug, id: documentId, depth: 0 })
+          )
+        : null;
       registry[slug] ??= {};
-      registry[slug][documentId] ??= {};
-
-      const documentRegistry = registry[slug][documentId];
-
+      const documentRegistry = (registry[slug][documentId] ??= {});
       for (const fieldPath of fieldPaths) {
-        if (!fieldPath) continue;
-
         documentRegistry[fieldPath] = resolveFieldPath(fieldPath.split("."), schemaFields, docData);
       }
     }
   }
 
-  // --- Globals branch ---
-  const globalFieldPathsMap = new Map<string, Set<string>>();
-
+  const globalPaths = new Map<string, Set<string>>();
   for (const { globalSlug, fieldPath } of comments) {
-    if (!globalSlug || !fieldPath) continue;
-    if (!globalFieldPathsMap.has(globalSlug)) globalFieldPathsMap.set(globalSlug, new Set());
-    globalFieldPathsMap.get(globalSlug)!.add(fieldPath);
+    if (globalSlug && fieldPath) {
+      globalPaths.set(globalSlug, (globalPaths.get(globalSlug) ?? new Set()).add(fieldPath));
+    }
   }
 
-  const globals = (payload as any).globals as BaseGlobals;
+  for (const [slug, pathSet] of globalPaths.entries()) {
+    const schemaFields = req.payload.globals.config.find((global) => global.slug === slug)
+      ?.fields as Field[] | undefined;
+    if (!schemaFields) continue;
 
-  for (const [slug, fieldPathsSet] of globalFieldPathsMap.entries()) {
-    if (!commentableGlobals.has(slug)) continue;
-
-    const globalConfig = globals?.[slug]?.config;
-    if (!globalConfig) continue;
-
-    const schemaFields = globalConfig.fields;
-    const fieldPaths = Array.from(fieldPathsSet);
-    if (!fieldPaths.length) continue;
-
-    let docData: BaseDocumentData | null = null;
-
-    if (needsDocumentFetch(fieldPaths, schemaFields)) {
-      try {
-        const doc = await payload.findGlobal({
-          slug,
-          overrideAccess: false,
-          user,
-          depth: 0,
-        });
-        docData = doc as unknown as BaseDocumentData;
-      } catch {}
-    }
-
-    // Use globalSlug as the first key and sentinel 0 as documentId
+    const fieldPaths = [...pathSet];
+    const docData = needsDocumentFetch(fieldPaths, schemaFields)
+      ? await readOrNull(() => caller.findGlobal({ slug: slug as GlobalSlug, depth: 0 }))
+      : null;
     registry[slug] ??= {};
-    registry[slug][0] ??= {};
-
-    const documentRegistry = registry[slug][0];
-
+    const documentRegistry = (registry[slug][0] ??= {});
     for (const fieldPath of fieldPaths) {
-      if (!fieldPath) continue;
       documentRegistry[fieldPath] = resolveFieldPath(fieldPath.split("."), schemaFields, docData);
     }
   }
 
-  return { success: true, data: registry };
-}
+  return registry;
+};

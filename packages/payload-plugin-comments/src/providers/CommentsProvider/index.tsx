@@ -39,8 +39,8 @@ interface CommentsContextProps {
     locale?: string | null,
     globalSlugOverride?: string
   ) => Promise<MutationResult>;
-  removeComment: (id: string | number) => Promise<MutationResult>;
-  resolveComment: (id: string | number, resolved: boolean) => Promise<MutationResult>;
+  removeComment: (id: number) => Promise<MutationResult>;
+  resolveComment: (id: number, resolved: boolean) => Promise<MutationResult>;
 }
 
 const CommentsContext = createContext<CommentsContextProps | null>(null);
@@ -55,12 +55,14 @@ export function CommentsProvider({ children, usernameFieldPath }: Props) {
   const pathname = usePathname();
   const { config } = useConfig();
 
-  const { mode, collectionSlug, documentId, globalSlug } = defineModeByPathname(pathname);
-  const queryContext = toQueryContext(mode, collectionSlug, documentId, globalSlug);
-
   const pluginConfig = config.admin?.custom?.commentsPlugin as
     | CommentsPluginConfigStorage
     | undefined;
+  const { mode, collectionSlug, documentId, globalSlug } = defineModeByPathname(
+    pathname,
+    pluginConfig ?? {}
+  );
+  const queryContext = toQueryContext(mode, collectionSlug, documentId, globalSlug);
   const collectionLabels = getEntitiesLabels(
     (config.collections ?? []) as unknown as EntityConfig[],
     pluginConfig?.collections ?? []
@@ -126,7 +128,7 @@ export function CommentsProvider({ children, usernameFieldPath }: Props) {
   );
 
   const removeComment = useCallback(
-    async (id: string | number): Promise<MutationResult> => {
+    async (id: number): Promise<MutationResult> => {
       try {
         const res = await deleteMutation.mutateAsync({
           ctx: queryContext,
@@ -151,7 +153,7 @@ export function CommentsProvider({ children, usernameFieldPath }: Props) {
   );
 
   const resolveComment = useCallback(
-    async (id: string | number, resolved: boolean): Promise<MutationResult> => {
+    async (id: number, resolved: boolean): Promise<MutationResult> => {
       try {
         const res = await resolveMutation.mutateAsync({
           ctx: queryContext,
