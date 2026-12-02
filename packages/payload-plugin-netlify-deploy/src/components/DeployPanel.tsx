@@ -1,16 +1,22 @@
 "use client";
 
 import { Button } from "@payloadcms/ui";
-import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 
-import type { DeployLog, DeployStatus, DeploySummary, DeployTone } from "../types.js";
+import type {
+  DeployCapabilities,
+  DeployLog,
+  DeployStatus,
+  DeploySummary,
+  DeployTone,
+} from "../types.js";
 import type { DeployAction } from "./useDeploy.js";
 
 /** What the panel shows: Netlify's phase, overridden while a request of ours is on its way. */
 export type DeployView = DeployStatus["phase"] | "starting" | "publishing";
 
 type Props = {
+  can: DeployCapabilities;
   status: DeployStatus;
   view: DeployView;
   log: DeployLog | null;
@@ -129,6 +135,7 @@ const LOG_COLORS = { info: "#dadad6", warn: "#f5cf7a", error: "#ffb4a8" };
 // Everything the drawer shows for one site. It only renders: the status comes from Netlify through
 // the plugin's endpoints, and every action goes back through DeployButton.
 export const DeployPanel = ({
+  can,
   status,
   view,
   log,
@@ -141,7 +148,7 @@ export const DeployPanel = ({
 }: Props) => {
   const [now, setNow] = useState(() => Date.now());
   const logRef = useRef<HTMLDivElement>(null);
-  const { current, site, can } = status;
+  const { current, site } = status;
   const host = new URL(site.url).host;
   const running =
     view === "starting" || view === "queued" || view === "building" || view === "publishing";
@@ -322,7 +329,7 @@ export const DeployPanel = ({
               <Button buttonStyle="primary" disabled margin={false} size="medium">
                 {ownBuild || view === "starting" ? "Building…" : "Start deploying"}
               </Button>
-              {ownBuild && can.build && current && (
+              {ownBuild && can.discard && current && (
                 <Button
                   buttonStyle="error"
                   disabled={pending === "discard"}
@@ -383,15 +390,17 @@ export const DeployPanel = ({
                   Build again
                 </Button>
               )}
-              <Button
-                buttonStyle="error"
-                disabled={pending === "discard"}
-                margin={false}
-                onClick={onCancel}
-                size="medium"
-              >
-                Cancel
-              </Button>
+              {can.discard && (
+                <Button
+                  buttonStyle="error"
+                  disabled={pending === "discard"}
+                  margin={false}
+                  onClick={onCancel}
+                  size="medium"
+                >
+                  Cancel
+                </Button>
+              )}
             </>
           )}
           {view === "publishing" && (
