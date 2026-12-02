@@ -682,10 +682,12 @@ const $applyBlockShortcut = (text: TextNodeOfLexical, formats: VeRichTextFormats
   if ($isRangeSelection(selection)) shortcut.$apply(selection, typed);
 };
 
+const CODE_TEXT_FORMAT = TEXT_TYPE_TO_FORMAT.code ?? 0;
+
 const TYPED_INLINE_CODE = /`([^`]+)`$/u;
 
 const $applyInlineCodeShortcut = (text: TextNodeOfLexical, formats: VeRichTextFormats): void => {
-  if ((formats.textFormats & TEXT_TYPE_TO_FORMAT.code) === 0 || text.hasFormat(CODE_FORMAT)) return;
+  if ((formats.textFormats & CODE_TEXT_FORMAT) === 0 || text.hasFormat(CODE_FORMAT)) return;
   const selection = $getSelection();
   if (!$isRangeSelection(selection) || !selection.isCollapsed()) return;
   if (selection.anchor.key !== text.getKey()) return;
@@ -703,7 +705,7 @@ const $applyInlineCodeShortcut = (text: TextNodeOfLexical, formats: VeRichTextFo
   marked.toggleFormat(CODE_FORMAT);
   marked.selectEnd();
   const caret = $getSelection();
-  if ($isRangeSelection(caret)) caret.format &= ~TEXT_TYPE_TO_FORMAT.code;
+  if ($isRangeSelection(caret)) caret.format &= ~CODE_TEXT_FORMAT;
 };
 
 const registerAllowedFormats = (
