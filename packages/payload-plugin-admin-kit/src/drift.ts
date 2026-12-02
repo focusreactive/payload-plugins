@@ -1,5 +1,6 @@
 import type { SanitizedConfig } from "payload";
 
+import { GALLERY_VIEW } from "./dashboard/config.js";
 import { kitOptions } from "./options.js";
 
 const VIEW_PREFIX = "view:";
@@ -12,7 +13,7 @@ export const checkSidebarPlacement = (config: SanitizedConfig): { unplaced: stri
   }
 
   const placed = new Set(sidebar.hidden);
-  const placedViews = new Set<string>();
+  const placedViews = new Set<string>(options.dashboard?.gallery ? [GALLERY_VIEW] : []);
   for (const entry of sidebar.sections.flatMap((section) =>
     section.groups.flatMap((group) => group.entries)
   )) {

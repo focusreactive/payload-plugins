@@ -1,6 +1,7 @@
 import type { SanitizedConfig } from "payload";
 import { describe, expect, it } from "vitest";
 
+import { withGallery } from "../src/dashboard/config.js";
 import { assertSidebarPlacement, checkSidebarPlacement } from "../src/drift.js";
 import type { AdminKitOptions } from "../src/types.js";
 
@@ -106,6 +107,17 @@ describe("sidebar placement", () => {
       }),
       views: { reports: { path: "/reports", Component: "./R#R", label: "Reports", roles: [] } },
     });
+
+    expect(checkSidebarPlacement(config)).toEqual({ unplaced: [] });
+  });
+
+  it("counts the widget gallery as placed, because the sidebar pins its link", () => {
+    const config = configWith(
+      withGallery({
+        ...sidebar(),
+        dashboard: { widgets: {}, layouts: { default: [] }, gallery: { roles: ["admin"] } },
+      })
+    );
 
     expect(checkSidebarPlacement(config)).toEqual({ unplaced: [] });
   });
