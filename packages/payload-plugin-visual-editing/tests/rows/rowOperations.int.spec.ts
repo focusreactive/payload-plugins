@@ -132,6 +132,19 @@ describe("row operations of the page", () => {
     expect(done).toEqual([{ field: LAYOUT_IN_ENGLISH, rowId: "a" }]);
   });
 
+  it("say Hidden for a row that was hidden, with an Undo that shows it, and Shown the other way", async () => {
+    await operations.run(LAYOUT, { hidden: true, rowId: "a", type: "setVisibility" });
+    expect(lastNotice()).toMatchObject({ action: { label: "Undo" }, label: "Hidden" });
+
+    lastNotice().action?.run();
+    await vi.waitFor(() => expect(operated).toHaveLength(2));
+
+    expect(operated[1]?.operation).toEqual({ hidden: false, rowId: "a", type: "setVisibility" });
+
+    await operations.run(LAYOUT, { hidden: false, rowId: "a", type: "setVisibility" });
+    expect(lastNotice().label).toBe("Shown");
+  });
+
   it("follow the copy of a duplicated row", async () => {
     answers = [{ newRowId: "copy", ok: true }];
 
@@ -382,6 +395,20 @@ describe("row operations of the page", () => {
       await ran;
       expect(lastNotice()).toMatchObject({ label: "Added" });
       expect(notices).toHaveLength(2);
+    });
+
+    it("say Hiding or Showing for a row whose visibility is being changed", async () => {
+      const hiding = operations.run(LAYOUT, { hidden: true, rowId: "a", type: "setVisibility" });
+      await vi.advanceTimersByTimeAsync(PENDING_TOLD_AFTER_MS);
+      expect(lastNotice().label).toBe("Hiding…");
+      answer({ ok: true });
+      await hiding;
+
+      const showing = operations.run(LAYOUT, { hidden: false, rowId: "a", type: "setVisibility" });
+      await vi.advanceTimersByTimeAsync(PENDING_TOLD_AFTER_MS);
+      expect(lastNotice().label).toBe("Showing…");
+      answer({ ok: true });
+      await showing;
     });
 
     it("say so for each kind of operation, and then why it was refused", async () => {

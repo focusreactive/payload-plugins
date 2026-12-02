@@ -6,7 +6,10 @@ export type RowAvailability = {
   down: boolean;
   duplicate: boolean;
   remove: boolean;
+  visibility: RowVisibilityChange | null;
 };
+
+export type RowVisibilityChange = "hide" | "show";
 
 export const NO_ROW_ACTIONS: RowAvailability = {
   add: false,
@@ -14,6 +17,7 @@ export const NO_ROW_ACTIONS: RowAvailability = {
   duplicate: false,
   remove: false,
   up: false,
+  visibility: null,
 };
 
 const ROW_IS_GONE = -1;
@@ -25,6 +29,17 @@ export const takesNewRow = (options: VeRowOptions | null | undefined): boolean =
   if (!options?.addsRows || !options.canUpdate || options.readOnly || isFull(options)) return false;
   return options.kind === "array" || options.blocks.length > 0;
 };
+
+const visibilityChangeOf = (
+  { hidableRowIds, hiddenRowIds }: VeRowOptions,
+  rowId: string
+): RowVisibilityChange | null => {
+  if (!hidableRowIds.includes(rowId)) return null;
+  return hiddenRowIds.includes(rowId) ? "show" : "hide";
+};
+
+export const isHiddenIn = (options: VeRowOptions | null | undefined, rowId: string): boolean =>
+  Boolean(options?.hiddenRowIds.includes(rowId));
 
 export const availabilityOf = (
   options: VeRowOptions | null | undefined,
@@ -40,15 +55,25 @@ export const availabilityOf = (
     duplicate: !isFull(options),
     remove: rowIds.length > minRows,
     up: isSortable && position > 0,
+    visibility: visibilityChangeOf(options, rowId),
   };
 };
 
-export const canAct = ({ add, down, duplicate, remove, up }: RowAvailability): boolean =>
-  add || up || down || duplicate || remove;
+export const canAct = ({
+  add,
+  down,
+  duplicate,
+  remove,
+  up,
+  visibility,
+}: RowAvailability): boolean => add || up || down || duplicate || remove || visibility !== null;
 
 const isAvailable = (operation: VeRowOperation, available: RowAvailability): boolean => {
   if (operation.type === "move") return operation.by === 1 ? available.down : available.up;
   if (operation.type === "duplicate") return available.duplicate;
+  if (operation.type === "setVisibility") {
+    return available.visibility === (operation.hidden ? "hide" : "show");
+  }
   return operation.type === "remove" && available.remove;
 };
 
@@ -81,8 +106,18 @@ export const optionsAfter = (
   if (!isAvailable(operation, availabilityOf(options, operation.rowId))) return null;
   const position = options.rowIds.indexOf(operation.rowId);
   if (operation.type === "duplicate") return withAwaitedRow(options, position + 1);
+  if (operation.type === "setVisibility") {
+    const shown = options.hiddenRowIds.filter((rowId) => rowId !== operation.rowId);
+    return { ...options, hiddenRowIds: operation.hidden ? [...shown, operation.rowId] : shown };
+  }
   const rowIds = [...options.rowIds];
   rowIds.splice(position, 1);
   if (operation.type === "move") rowIds.splice(position + operation.by, 0, operation.rowId);
-  return { ...options, rowIds };
+  const isLeft = (rowId: string): boolean => rowIds.includes(rowId);
+  return {
+    ...options,
+    hidableRowIds: options.hidableRowIds.filter(isLeft),
+    hiddenRowIds: options.hiddenRowIds.filter(isLeft),
+    rowIds,
+  };
 };

@@ -193,6 +193,7 @@ describe("inline editing", () => {
     inlineEditing?: boolean;
     instantPreview?: boolean;
     rowOperations?: boolean;
+    rowVisibilityField?: string;
   }) => visualEditingPlugin({ excludeFieldNames: ["tenant"], ...options })(baseConfig) as Config;
 
   const hasFieldEditEndpoint = (config: Config) =>
@@ -225,6 +226,19 @@ describe("inline editing", () => {
     expect(collectionControls(config, "page")).toContainEqual({
       ...RECEIVER,
       clientProps: { ...RECEIVER.clientProps, rowOperations: false },
+    });
+  });
+
+  it("tells the receiver of edits the field that hides a row, when the project names one", () => {
+    const config = buildWith({
+      inlineEditing: true,
+      instantPreview: true,
+      rowVisibilityField: "_hidden",
+    });
+
+    expect(collectionControls(config, "page")).toContainEqual({
+      ...RECEIVER,
+      clientProps: { ...RECEIVER.clientProps, rowVisibilityField: "_hidden" },
     });
   });
 

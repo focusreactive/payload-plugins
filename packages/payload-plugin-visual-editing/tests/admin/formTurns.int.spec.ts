@@ -74,6 +74,7 @@ describe("what the page asks of one form of the admin, taken in turn", () => {
     readFormState: payloadForm.read,
     referencedBlocks: {},
     removedRows: createRemovedRows(),
+    visibilityField: null,
   });
 
   const ask = (operation: VeRowOperation, requestId: string) =>

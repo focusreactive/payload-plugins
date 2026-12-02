@@ -86,7 +86,10 @@ type OfTheLatestRender = {
   editableSchema: EditableSchema;
   permissions: SanitizedDocumentPermissions | undefined;
   getFields(): FormState;
-  rows: Pick<RowsForm, "actions" | "entity" | "hasSeveralLocales" | "referencedBlocks">;
+  rows: Pick<
+    RowsForm,
+    "actions" | "entity" | "hasSeveralLocales" | "referencedBlocks" | "visibilityField"
+  >;
   write(update: FormUpdate): boolean;
   previewWindow: PreviewWindow;
   hear: HearPreviewPage;
@@ -112,7 +115,8 @@ const valuesOf = (fields: FormState): FormValues =>
 
 export function useOpenDocumentForm(
   excludeFieldNames: string[] | undefined,
-  hear: HearPreviewPage
+  hear: HearPreviewPage,
+  rowVisibilityField: string | null = null
 ): OpenDocument {
   const {
     addFieldRow,
@@ -174,6 +178,7 @@ export function useOpenDocumentForm(
         entity: entity && { fields: entity.fields, slug: entity.slug },
         hasSeveralLocales: config.localization ? config.localization.localeCodes.length > 1 : false,
         referencedBlocks: config.blocksMap,
+        visibilityField: rowVisibilityField,
       },
       write: ({ initialValue, path, value }) => {
         const fields = getFields();
@@ -256,6 +261,9 @@ export function useOpenDocumentForm(
             return (latest.current ?? current).rows.referencedBlocks;
           },
           removedRows,
+          get visibilityField() {
+            return (latest.current ?? current).rows.visibilityField;
+          },
         };
       },
       turns: () => formTurnsOf(getFields),

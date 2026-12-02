@@ -40,6 +40,7 @@ const admin = vi.hoisted(() => {
   const frame = { contentWindow: { postMessage } };
   return {
     addFieldRow: vi.fn(),
+    visibilityFields: [] as object[],
     dispatchFields: vi.fn(),
     getFormState: vi.fn(async (): Promise<unknown> => ({ state: {} })),
     fields: LAYOUT_ROWS,
@@ -60,7 +61,9 @@ vi.mock("@payloadcms/ui", () => ({
     getEntityConfig: () => ({
       fields: [
         {
-          blocks: [{ fields: [{ name: "title", type: "text" }], slug: "hero" }],
+          blocks: [
+            { fields: [{ name: "title", type: "text" }, ...admin.visibilityFields], slug: "hero" },
+          ],
           maxRows: 3,
           name: "layout",
           type: "blocks",
@@ -135,7 +138,7 @@ describe("the rows of the open form asked by the preview page", () => {
   let root: Root;
   let container: HTMLElement;
 
-  const mount = (props: { rowOperations?: boolean } = {}) => {
+  const mount = (props: { rowOperations?: boolean; rowVisibilityField?: string } = {}) => {
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -171,6 +174,8 @@ describe("the rows of the open form asked by the preview page", () => {
             addsRows: true,
             blocks: [{ label: "hero", slug: "hero" }],
             canUpdate: true,
+            hidableRowIds: [],
+            hiddenRowIds: [],
             isSortable: true,
             kind: "blocks",
             maxRows: 3,
@@ -622,6 +627,68 @@ describe("the rows of the open form asked by the preview page", () => {
       await post({ data: { operation: {}, requestId: "r-1", type: VE_ROW_OPERATION_TYPE } });
 
       expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toEqual([]);
+    });
+  });
+
+  describe("with a field that hides a row", () => {
+    const HIDABLE = {
+      ...LAYOUT_ROWS,
+      "layout.1._hidden": { initialValue: true, valid: true, value: true },
+    };
+
+    beforeEach(() => {
+      admin.visibilityFields = [{ name: "_hidden", type: "checkbox" }];
+      admin.fields = HIDABLE;
+      mount({ rowVisibilityField: "_hidden" });
+    });
+
+    afterEach(() => {
+      admin.visibilityFields = [];
+    });
+
+    it("tells the page which rows can be hidden and which are", async () => {
+      await post({
+        data: { ...LAYOUT, requestId: "r-1", rowId: "hero", type: VE_ROW_OPTIONS_REQUEST_TYPE },
+      });
+
+      expect(toldOfType(VE_ROW_OPTIONS_ANSWER_TYPE)).toMatchObject([
+        { options: { hidableRowIds: ["hero", "second"], hiddenRowIds: ["second"] } },
+      ]);
+    });
+
+    it("hides a row by writing that field through the form of Payload, and marks the form as modified", async () => {
+      await post({ data: operation({ hidden: true, rowId: "hero", type: "setVisibility" }) });
+
+      expect(admin.dispatchFields).toHaveBeenCalledWith({
+        path: "layout.0._hidden",
+        type: "UPDATE",
+        value: true,
+      });
+      expect(admin.setModified).toHaveBeenCalledWith(true);
+      expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE).at(-1)).toMatchObject({ ok: true });
+    });
+
+    it("shows a hidden row the same way", async () => {
+      await post({ data: operation({ hidden: false, rowId: "second", type: "setVisibility" }) });
+
+      expect(admin.dispatchFields).toHaveBeenCalledWith({
+        path: "layout.1._hidden",
+        type: "UPDATE",
+        value: false,
+      });
+    });
+  });
+
+  describe("without a field that hides a row", () => {
+    beforeEach(() => mount());
+
+    it("refuses to hide a row and tells the page of none that can be", async () => {
+      await post({ data: operation({ hidden: true, rowId: "hero", type: "setVisibility" }) });
+
+      expect(admin.dispatchFields).not.toHaveBeenCalled();
+      expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([
+        { ok: false, refusal: "not-editable" },
+      ]);
     });
   });
 

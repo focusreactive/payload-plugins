@@ -40,6 +40,7 @@ import {
   withoutWhatTheAdminRendered,
 } from "./newRowState.js";
 import { rowsFieldConfigAt } from "./rowsFieldConfig.js";
+import { showOrHide, visibilityOfRows } from "./rowVisibility.js";
 import type { Deadline, UntilRendered } from "./settlingRows.js";
 
 import {
@@ -74,6 +75,7 @@ export type RowsForm = {
   referencedBlocks: ReferencedBlocks;
   isDisabled: boolean;
   isSaving(): boolean;
+  visibilityField: string | null;
   untilRendered?: UntilRendered;
   permissions: SanitizedDocumentPermissions | undefined;
   readFormState(): FormState;
@@ -123,6 +125,7 @@ export const turnOfARowOperation = (
 
 type HeldRows = {
   formPath: string;
+  steps: readonly FieldStep[];
   rows: readonly Row[];
   config: RowsFieldConfig;
   canUpdate: boolean;
@@ -212,10 +215,12 @@ const heldRowsAt = (form: RowsForm, formPath: string | null): HeldRows | null =>
   const formState = form.readFormState();
   const config = rowsFieldConfigAt(form.entity, formPath, formState, form.referencedBlocks);
   if (!config) return null;
+  const steps = stepsOf(formPath, formState);
   return {
-    canUpdate: mayUpdateFieldAt(form.permissions, stepsOf(formPath, formState)),
+    canUpdate: mayUpdateFieldAt(form.permissions, steps),
     config,
     formPath,
+    steps,
     offeredBlocks: blocksOfferedIn(config, formState[formPath]?.blocksFilterOptions),
     rows: formState[formPath]?.rows ?? [],
   };
@@ -281,6 +286,7 @@ export const rowOptionsOf = (
     minRows: config.minRows,
     readOnly: config.readOnly,
     rowIds: idsOf(rows),
+    ...visibilityOfRows(form, held),
   };
 };
 
@@ -537,7 +543,6 @@ export async function operateOnRows(
   if (isOfAnotherLocale(field, form)) return refusedRows(ROWS_NOT_EDITABLE);
   if (!(await haveRowsSettled(form, turn.mutatesBefore))) return refusedRows(ROWS_STILL_LOADING);
   if (operation.type === "restore") return restore(form, operation.token);
-  if (operation.type === "setVisibility") return refusedRows(ROWS_NOT_EDITABLE);
   if (operation.type === "add") return add(form, field, operation, turn);
   const held = heldRowsOf(form, field, operation.rowId);
   if (!held) return refusedRows(ROWS_CHANGED);
@@ -546,5 +551,6 @@ export async function operateOnRows(
   if (rowIndex === ROW_IS_GONE) return refusedRows(ROWS_CHANGED);
   if (operation.type === "move") return move(form, held, rowIndex, operation.by);
   if (operation.type === "duplicate") return duplicate(form, held, rowIndex, turn);
+  if (operation.type === "setVisibility") return showOrHide(form, held, rowIndex, operation.hidden);
   return remove(form, held, rowIndex);
 }

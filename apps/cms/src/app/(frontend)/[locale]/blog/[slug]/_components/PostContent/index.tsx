@@ -38,6 +38,7 @@ export const PostContent: React.FC<PostContentProps> = async ({
       <RenderBlocks
         blocks={post.blocks ?? []}
         editedDocument={draft ? { collection: "posts", id: post.id } : undefined}
+        locale={locale}
       />
 
       {relatedPosts.length > 0 && (

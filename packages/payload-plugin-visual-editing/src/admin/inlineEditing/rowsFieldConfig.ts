@@ -22,6 +22,7 @@ export type RowsFieldConfig = {
   readOnly: boolean;
   isSortable: boolean;
   blocks: readonly PlainObject[];
+  fieldsOfAnArrayRow: readonly unknown[];
   schemaPath: string;
   holdsValuesOfOtherLocales: boolean;
 };
@@ -113,6 +114,7 @@ export function rowsFieldConfigAt(
   if (!walked || !rowsField) return null;
   return {
     blocks: declaredBlocksOf(rowsField, referencedBlocks),
+    fieldsOfAnArrayRow: rowsField.type === "array" ? listOf(rowsField.fields) : [],
     holdsValuesOfOtherLocales:
       !walked.isOfOneLocale && holdsALocalizedField([rowsField], referencedBlocks),
     isSortable: isSortable(rowsField),

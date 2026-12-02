@@ -5,7 +5,7 @@ import { useContext, useEffect } from "react";
 
 import type { VeAdminCapability, VeLiveDocument } from "../../shared/protocol.js";
 import type { OpenForms } from "../openField/openForms.js";
-import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
+import type { HearPreviewPage, OpenDocumentForm } from "./useOpenDocumentForm.js";
 
 import { NOT_EDITABLE, SAVE_FAILED } from "../../shared/fieldEdit.js";
 import { VE_OPEN_FORMS_TYPE } from "../../shared/protocol.js";
@@ -44,16 +44,18 @@ const tellOpenForms = (
 export function InlineEditReceiver({
   excludeFieldNames,
   rowOperations = true,
+  rowVisibilityField,
 }: {
   excludeFieldNames?: string[];
   rowOperations?: boolean;
+  rowVisibilityField?: string;
 }) {
   const openForms = useContext(OpenFormsContext);
   const { config } = useConfig();
   const supports = rowOperations ? ROWS : NO_CAPABILITIES;
   const rowTemplates = useRowTemplates();
 
-  const { document, form } = useOpenDocumentForm(excludeFieldNames, (message, opened, open) => {
+  const hear: HearPreviewPage = (message, opened, open) => {
     if (isAnnouncedByThePage(message)) {
       tellOpenForms(openForms, open, opened, supports);
       return;
@@ -85,7 +87,9 @@ export function InlineEditReceiver({
       },
       () => open.refuse(edited, SAVE_FAILED)
     );
-  });
+  };
+
+  const { document, form } = useOpenDocumentForm(excludeFieldNames, hear, rowVisibilityField);
 
   const documentKey = document && JSON.stringify(document);
 

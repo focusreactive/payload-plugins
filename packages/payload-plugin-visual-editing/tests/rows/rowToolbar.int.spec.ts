@@ -14,8 +14,11 @@ import {
   createRowToolbar,
   DATA_VE_ROW_ACTION_ATTR,
   DATA_VE_ROW_FRAME_ATTR,
+  DATA_VE_ROW_HIDDEN_FRAME_ATTR,
+  HIDE_LABEL,
   ROW_ACTIONS,
   ROWS_LAYER,
+  SHOW_LABEL,
 } from "../../src/client/rows/rowToolbar";
 
 import { DATA_VE_ACTION_ATTR, LABEL_CLASS } from "../../src/client/overlay/constants";
@@ -36,6 +39,8 @@ const OPTIONS: VeRowOptions = {
   addsRows: true,
   blocks: [{ label: "Hero", slug: "hero" }],
   canUpdate: true,
+  hidableRowIds: [],
+  hiddenRowIds: [],
   isSortable: true,
   kind: "blocks",
   maxRows: null,
@@ -87,6 +92,7 @@ describe("which actions a row offers", () => {
       duplicate: true,
       remove: true,
       up: false,
+      visibility: null,
     });
   });
 
@@ -131,6 +137,66 @@ describe("which actions a row offers", () => {
 
   it("offers nothing for a row the field no longer holds", () => {
     expect(availabilityOf(OPTIONS, "gone")).toEqual(NO_ROW_ACTIONS);
+  });
+});
+
+describe("hiding and showing a row, as its field tells", () => {
+  const WITH_VISIBILITY = { ...OPTIONS, hidableRowIds: ["a", "b"], hiddenRowIds: ["b"] };
+
+  it("offers to hide a row that is shown and to show one that is hidden, and neither for a row without the field", () => {
+    expect(availabilityOf(WITH_VISIBILITY, "a").visibility).toBe("hide");
+    expect(availabilityOf(WITH_VISIBILITY, "b").visibility).toBe("show");
+    expect(availabilityOf(WITH_VISIBILITY, "c").visibility).toBeNull();
+  });
+
+  it("offers neither where the editor may not change the rows", () => {
+    expect(availabilityOf({ ...WITH_VISIBILITY, canUpdate: false }, "a").visibility).toBeNull();
+    expect(availabilityOf({ ...WITH_VISIBILITY, readOnly: true }, "b").visibility).toBeNull();
+  });
+
+  it("counts a row that can only be hidden as one that can do something", () => {
+    const onlyHidable = availabilityOf(
+      { ...WITH_VISIBILITY, isSortable: false, maxRows: 3, minRows: 3 },
+      "a"
+    );
+
+    expect(onlyHidable).toMatchObject({ add: false, duplicate: false, remove: false });
+    expect(canAct(onlyHidable)).toBe(true);
+  });
+
+  it("expects the row hidden or shown after the operation, and offers the other one then", () => {
+    const hidden = optionsAfter(WITH_VISIBILITY, {
+      hidden: true,
+      rowId: "a",
+      type: "setVisibility",
+    });
+    const shown = optionsAfter(WITH_VISIBILITY, {
+      hidden: false,
+      rowId: "b",
+      type: "setVisibility",
+    });
+
+    expect(hidden?.hiddenRowIds).toEqual(["b", "a"]);
+    expect(shown?.hiddenRowIds).toEqual([]);
+    expect(hidden?.rowIds).toEqual(WITH_VISIBILITY.rowIds);
+  });
+
+  it("expects nothing of hiding a hidden row, showing a shown one, or a row without the field", () => {
+    expect(
+      optionsAfter(WITH_VISIBILITY, { hidden: true, rowId: "b", type: "setVisibility" })
+    ).toBeNull();
+    expect(
+      optionsAfter(WITH_VISIBILITY, { hidden: false, rowId: "a", type: "setVisibility" })
+    ).toBeNull();
+    expect(
+      optionsAfter(WITH_VISIBILITY, { hidden: true, rowId: "c", type: "setVisibility" })
+    ).toBeNull();
+  });
+
+  it("forgets a removed row among the hidden ones", () => {
+    const left = optionsAfter(WITH_VISIBILITY, { rowId: "b", type: "remove" });
+
+    expect(left).toMatchObject({ hidableRowIds: ["a"], hiddenRowIds: [] });
   });
 });
 
@@ -450,6 +516,7 @@ describe("the toolbar of a row", () => {
     actions = {
       add: vi.fn(),
       duplicate: vi.fn(),
+      setVisibility: vi.fn(),
       leave: vi.fn(),
       move: vi.fn(),
       remove: vi.fn(),
@@ -477,6 +544,66 @@ describe("the toolbar of a row", () => {
     expect(toolbarElement().style.display).toBe("inline-flex");
     expect(frameElement().style.display).toBe("block");
     expect(frameElement().style.width).toBe("602px");
+  });
+
+  describe("with a row that can be hidden", () => {
+    const visibility = () => button(ROW_ACTIONS.visibility);
+
+    it("has no button for it for a row without the field", () => {
+      toolbar.show(section, EVERY_ACTION);
+
+      expect(visibility().hidden).toBe(true);
+    });
+
+    it("offers Hide for a row that is shown and hides it on a press", () => {
+      toolbar.show(section, { ...EVERY_ACTION, visibility: "hide" });
+
+      expect(visibility().hidden).toBe(false);
+      expect(visibility().getAttribute("aria-label")).toBe(HIDE_LABEL);
+      expect(visibility().title).toBe(HIDE_LABEL);
+
+      visibility().click();
+
+      expect(actions.setVisibility).toHaveBeenCalledWith(true);
+    });
+
+    it("offers Show for a row that is hidden, with another icon, and shows it on a press", () => {
+      toolbar.show(section, { ...EVERY_ACTION, visibility: "hide" });
+      const hideIcon = visibility().innerHTML;
+
+      toolbar.show(section, { ...EVERY_ACTION, isHidden: true, visibility: "show" });
+
+      expect(visibility().getAttribute("aria-label")).toBe(SHOW_LABEL);
+      expect(visibility().innerHTML).not.toBe(hideIcon);
+
+      visibility().click();
+
+      expect(actions.setVisibility).toHaveBeenCalledWith(false);
+    });
+
+    it("frames a hidden row in a look of its own, and a shown one or an empty field as ever", () => {
+      toolbar.show(section, { ...EVERY_ACTION, isHidden: true, visibility: "show" });
+      expect(frameElement().hasAttribute(DATA_VE_ROW_HIDDEN_FRAME_ATTR)).toBe(true);
+
+      toolbar.show(section, { ...EVERY_ACTION, visibility: "hide" });
+      expect(frameElement().hasAttribute(DATA_VE_ROW_HIDDEN_FRAME_ATTR)).toBe(false);
+
+      toolbar.show(section, { ...EVERY_ACTION, isHidden: true, visibility: "show" });
+      toolbar.showEmpty(section, false);
+      expect(frameElement().hasAttribute(DATA_VE_ROW_HIDDEN_FRAME_ATTR)).toBe(false);
+      expect(visibility().hidden).toBe(true);
+    });
+
+    it("is reached with the arrow keys between Duplicate and Delete", () => {
+      toolbar.show(section, { ...EVERY_ACTION, visibility: "hide" });
+      button(ROW_ACTIONS.duplicate).focus();
+
+      button(ROW_ACTIONS.duplicate).dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "ArrowRight" })
+      );
+
+      expect((visibility().getRootNode() as ShadowRoot).activeElement).toBe(visibility());
+    });
   });
 
   it("is hidden again with its frame", () => {

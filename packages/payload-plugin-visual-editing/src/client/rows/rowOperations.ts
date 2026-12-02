@@ -28,7 +28,12 @@ export interface RowOperations {
   isOfferedFor(document: VeDocument): boolean;
   optionsOf(field: FieldOfRows, rowId?: string): Promise<VeRowOptions | null>;
   templatesOf(field: FieldOfRows): Promise<VeBlockTemplateOption[] | null>;
-  run(field: FieldOfRows, operation: VeRowOperation, canBeUndone?: boolean): Promise<boolean>;
+  run(
+    field: FieldOfRows,
+    operation: VeRowOperation,
+    canBeUndone?: boolean,
+    isOfAHiddenRow?: boolean
+  ): Promise<boolean>;
   refuse(refusal: VeRowRefusal): void;
   takeBack(refusal: VeRowRefusal): void;
   onDone(listener: (done: RowsDone) => void): () => void;
@@ -42,22 +47,41 @@ export const UNDONE_LABEL = "Undone";
 
 export const RESTORED_IN_ONE_LOCALE_LABEL = "Restored in this language only, check the others";
 
-export const DONE_LABELS: Record<OperationType, string> = {
+export const DONE_LABELS: Record<Exclude<OperationType, "setVisibility">, string> = {
   add: "Added",
   duplicate: "Duplicated",
   move: "Moved",
   remove: "Removed",
   restore: "Restored",
-  setVisibility: "Visibility changed",
 };
 
-export const PENDING_LABELS: Record<OperationType, string> = {
+export const HIDDEN_LABEL = "Hidden";
+
+export const SHOWN_LABEL = "Shown";
+
+export const PENDING_LABELS: Record<Exclude<OperationType, "setVisibility">, string> = {
   add: "Adding…",
   duplicate: "Duplicating…",
   move: "Moving…",
   remove: "Removing…",
   restore: "Restoring…",
-  setVisibility: "Changing visibility…",
+};
+
+export const HIDING_LABEL = "Hiding…";
+
+export const SHOWING_LABEL = "Showing…";
+
+export const DUPLICATED_HIDDEN_LABEL = "Duplicated, hidden";
+
+const doneLabelOf = (operation: VeRowOperation, isOfAHiddenRow: boolean): string => {
+  if (operation.type === "duplicate" && isOfAHiddenRow) return DUPLICATED_HIDDEN_LABEL;
+  if (operation.type !== "setVisibility") return DONE_LABELS[operation.type];
+  return operation.hidden ? HIDDEN_LABEL : SHOWN_LABEL;
+};
+
+const pendingLabelOf = (operation: VeRowOperation): string => {
+  if (operation.type !== "setVisibility") return PENDING_LABELS[operation.type];
+  return operation.hidden ? HIDING_LABEL : SHOWING_LABEL;
 };
 
 export const PENDING_TOLD_AFTER_MS = 300;
@@ -149,7 +173,7 @@ export function createRowOperations({
     operation: VeRowOperation
   ): Promise<VeRowOperationAnswer> => {
     const tellItIsPending = setTimeout(
-      () => notify({ label: PENDING_LABELS[operation.type] }),
+      () => notify({ label: pendingLabelOf(operation) }),
       PENDING_TOLD_AFTER_MS
     );
     await earlier;
@@ -237,7 +261,7 @@ export function createRowOperations({
     },
     refuse: (refusal) => tellRefusal(refusal),
     takeBack: (refusal) => withdraw(ROW_REFUSAL_LABELS[refusal]),
-    async run(row, operation, canBeUndone = true) {
+    async run(row, operation, canBeUndone = true, isOfAHiddenRow = false) {
       const field = fieldInTheLocaleOfThePage(row);
       const answer = await operate(field, operation);
       if (!answer.ok) {
@@ -249,7 +273,7 @@ export function createRowOperations({
       const inverse = canBeUndone ? inverseOf(operation, answer) : NO_INVERSE;
       const inverses = inverse ? inversesOf(field, operation, inverse) : null;
       notify({
-        label: DONE_LABELS[operation.type],
+        label: doneLabelOf(operation, isOfAHiddenRow),
         ...(inverses && { action: { label: UNDO_LABEL, run: once(() => undo(field, inverses)) } }),
       });
       tellDone(field, operation, answer);

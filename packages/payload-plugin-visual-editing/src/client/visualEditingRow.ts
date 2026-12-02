@@ -5,6 +5,7 @@ import {
   DATA_VE_ROW_ATTR,
   DATA_VE_ROW_COLLECTION_ATTR,
   DATA_VE_ROW_DOC_ID_ATTR,
+  DATA_VE_ROW_HIDDEN_ATTR,
   DATA_VE_ROW_KIND_ATTR,
   DATA_VE_ROW_LOCALE_ATTR,
   DATA_VE_ROW_PATH_ATTR,
@@ -17,7 +18,7 @@ import {
 } from "../shared/protocol.js";
 import { veDocumentOfPage } from "./documents/owners.js";
 
-export type VisualEditingRowOptions = { locale?: string };
+export type VisualEditingRowOptions = { locale?: string; hidden?: boolean };
 
 export type VisualEditingRowAttrs = Record<string, string>;
 
@@ -29,7 +30,7 @@ export const visualEditingRow = (
   owner: PageDocument,
   path: string,
   rowId: string | number,
-  { locale }: VisualEditingRowOptions = {}
+  { hidden = false, locale }: VisualEditingRowOptions = {}
 ): VisualEditingRowAttrs => {
   const { collectionSlug, docId, kind } = veDocumentOfPage(owner);
   return {
@@ -39,6 +40,7 @@ export const visualEditingRow = (
     [DATA_VE_ROW_PATH_ATTR]: path,
     ...(docId !== undefined && { [DATA_VE_ROW_DOC_ID_ATTR]: docId }),
     ...(locale !== undefined && { [DATA_VE_ROW_LOCALE_ATTR]: locale }),
+    ...(hidden && { [DATA_VE_ROW_HIDDEN_ATTR]: "" }),
   };
 };
 
@@ -49,6 +51,7 @@ export const applyVisualEditingRow = (
   rowId: string | number,
   options?: VisualEditingRowOptions
 ): void => {
+  if (!options?.hidden) element.removeAttribute(DATA_VE_ROW_HIDDEN_ATTR);
   for (const [name, value] of Object.entries(visualEditingRow(owner, path, rowId, options))) {
     element.setAttribute(name, value);
   }

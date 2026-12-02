@@ -5,6 +5,7 @@ import { generateRichText } from "@/lib/utils/generateRichText";
 import { imageField } from "@/lib/fields/imageField";
 import { injectSection } from "@/lib/fields/section/injectSection";
 import { sectionHeadingField } from "@/lib/fields/sectionHeadingField";
+import { SECTION_LABELS } from "@/blocks/sectionLabels";
 
 const fields: Field[] = [
   sectionHeadingField(),
@@ -54,7 +55,7 @@ export const CarouselBlock: Block = injectSection(
     ...getBlockPreviewImage("Carousel"),
     labels: {
       plural: { en: "Image carousels", es: "Carruseles de imágenes" },
-      singular: { en: "Image carousel", es: "Carrusel de imágenes" },
+      singular: SECTION_LABELS.carousel,
     },
     fields,
   },

@@ -192,6 +192,7 @@ describe("a row added from a template, with the state Payload builds for its blo
       readFormState: payloadForm.read,
       referencedBlocks: {},
       removedRows: createRemovedRows(),
+      visibilityField: null,
     };
   }, START_TIMEOUT_MS);
 

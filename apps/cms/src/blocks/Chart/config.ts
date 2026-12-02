@@ -4,6 +4,7 @@ import { getBlockPreviewImage } from "@/lib/utils/blockPreviewImage";
 import { createLocalizedDefault } from "@/lib/utils/createLocalizedDefault";
 import { injectSection } from "@/lib/fields/section/injectSection";
 import { sectionHeadingField } from "@/lib/fields/sectionHeadingField";
+import { SECTION_LABELS } from "@/blocks/sectionLabels";
 
 const fields: Field[] = [
   sectionHeadingField(),
@@ -101,7 +102,7 @@ export const ChartBlock: Block = injectSection({
   ...getBlockPreviewImage("Chart"),
   labels: {
     plural: { en: "Charts", es: "Gráficos" },
-    singular: { en: "Chart", es: "Gráfico" },
+    singular: SECTION_LABELS.chart,
   },
   fields,
 });
