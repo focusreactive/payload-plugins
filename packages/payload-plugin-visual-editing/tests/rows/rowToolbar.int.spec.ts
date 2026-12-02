@@ -240,7 +240,7 @@ describe("where the toolbar of a row goes", () => {
     expect(below).toMatchObject({ isMovedAside: true, left: 0, top: 64 });
   });
 
-  it("stays over the width of a narrow row rather than far aside of it, above the badge that takes its corner", () => {
+  it("goes below a narrow row whose badge takes its corner, rather than far aside of it or above the badge", () => {
     const narrowRow = new DOMRect(500, 100, 60, 24);
     const badge = new DOMRect(510, 72, 50, 24);
 
@@ -250,14 +250,14 @@ describe("where the toolbar of a row goes", () => {
       toolbar: { height: 28, width: 160 },
     });
 
-    expect({ left, top }).toEqual({ left: 499, top: 40 });
+    expect({ left, top }).toEqual({ left: 499, top: 125 });
   });
 
-  it("takes the free place over the width of the row before one aside of what is in its way", () => {
+  it("goes below a short row before it goes above or aside of what is in its way", () => {
     const wide = new DOMRect(40, 60, 900, 40);
     const { left, top } = placed({ obstacles: [wide], target: new DOMRect(300, 100, 80, 24) });
 
-    expect({ left, top }).toEqual({ left: 299, top: 28 });
+    expect({ left, top }).toEqual({ left: 299, top: 125 });
   });
 
   it("never lies over the badge and the button of an image at once", () => {
