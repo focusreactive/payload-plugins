@@ -1,3 +1,4 @@
+import { project, system } from "@focus-reactive/payload-plugin-guard";
 import type { Payload, Where, CollectionSlug } from "payload";
 
 import type { TaskFilter, TaskRunner } from "../TaskRunner.interface.js";
@@ -18,6 +19,7 @@ import { owedOnCancel, planEnqueue } from "./model/index.js";
 import type { RequestShape } from "./model/index.js";
 import type { RequestScope } from "../../../shared/payload/RequestScope.shapes.js";
 import { freshReq } from "../../../shared/payload/RequestScope.shapes.js";
+import { localRequest } from "../../../shared/payload/acting.js";
 
 const APPEND_ATTEMPTS = 2;
 const ENQUEUE_CONCURRENCY = 10;
@@ -156,6 +158,7 @@ export class PayloadJobsTaskRunner implements TaskRunner {
       const debounce = waitUntil && !current.processing ? waitUntil.toISOString() : undefined;
       if (missing.length === 0 && !debounce) return [];
 
+      // security-allow payload-db: appends locales to this plugin's own job row after the caller's rights were checked; a full document update rewrites the row and was measured to revert job log entries written in between
       await this.payload.db.updateOne({
         req: freshReq(scope),
         collection: this.config.jobsCollection,
@@ -210,7 +213,8 @@ export class PayloadJobsTaskRunner implements TaskRunner {
   async cancel(taskIds: string[]): Promise<void> {
     if (taskIds.length === 0) return;
 
-    for (const job of await this.findRawJobs({ id: { in: taskIds } })) {
+    const jobs = await this.findRawJobs({ id: { in: taskIds } });
+    for (const job of jobs) {
       for (const task of owedOnCancel(job)) {
         const assignment = assignmentOf(job, task.input.targetLng);
         if (assignment) {
@@ -219,15 +223,17 @@ export class PayloadJobsTaskRunner implements TaskRunner {
       }
     }
 
+    const ids = jobs.map((job) => job.id);
+    if (ids.length === 0) return;
     await this.payload.jobs.cancel({
-      where: { and: [this.ownJobs(), { id: { in: taskIds } }] },
+      where: { and: [this.ownJobs(), { id: { in: ids } }] },
       queue: this.config.queueName,
     });
 
-    await this.payload.delete({
-      collection: this.config.jobsCollection,
-      where: { and: [this.ownJobs(), { id: { in: taskIds } }] },
-    });
+    const store = await this.jobs("delete this plugin's own cancelled translation jobs");
+    for (const id of ids) {
+      await store.delete({ collection: this.jobsCollection(), id });
+    }
   }
 
   async run(taskId: string): Promise<RunResult> {
@@ -235,7 +241,7 @@ export class PayloadJobsTaskRunner implements TaskRunner {
     if (!job) {
       return { success: false, error: "not_found" };
     }
-    if (job.completedAt) {
+    if (job.completedAt || job.hasError) {
       return { success: false, error: "already_completed" };
     }
     if (job.processing && !this.isStale(job.updatedAt)) {
@@ -258,28 +264,34 @@ export class PayloadJobsTaskRunner implements TaskRunner {
 
   async reclaimStaleJobs(): Promise<number> {
     const cutoff = new Date(Date.now() - this.config.staleJobTimeoutMs).toISOString();
-    const result = await this.payload.update({
-      collection: this.config.jobsCollection,
-      depth: 0,
-      where: {
-        and: [
-          this.ownJobs(),
-          { processing: { equals: true } },
-          { completedAt: { exists: false } },
-          { updatedAt: { less_than: cutoff } },
-        ],
-      },
-      data: { processing: false },
+    const stale = await this.findRawJobs({
+      and: [
+        { processing: { equals: true } },
+        { completedAt: { exists: false } },
+        { updatedAt: { less_than: cutoff } },
+      ],
     });
-    return result.docs.length;
+    const store = await this.jobs(
+      "release this plugin's own jobs left processing by a dead worker"
+    );
+    for (const job of stale) {
+      await store.update({
+        collection: this.jobsCollection(),
+        id: job.id,
+        data: { processing: false },
+      });
+    }
+    return stale.length;
   }
 
   private async clearPickerBlockers(taskId: string): Promise<void> {
-    await this.payload.update({
-      collection: this.config.jobsCollection,
-      depth: 0,
-      where: { id: { equals: taskId } },
-      data: { processing: false, hasError: false, error: null, waitUntil: null },
+    const store = await this.jobs(
+      "clear the flags that keep Payload's job picker from taking this plugin's waiting job on a manual run"
+    );
+    await store.update({
+      collection: this.jobsCollection(),
+      id: taskId,
+      data: { processing: false, waitUntil: null },
     });
   }
 
@@ -287,6 +299,12 @@ export class PayloadJobsTaskRunner implements TaskRunner {
     const parsed = Date.parse(updatedAt);
     if (Number.isNaN(parsed)) return true;
     return Date.now() - parsed > this.config.staleJobTimeoutMs;
+  }
+
+  async findByIds(taskIds: string[]): Promise<Task[]> {
+    if (taskIds.length === 0) return [];
+    const jobs = await this.findRawJobs({ id: { in: taskIds } });
+    return jobs.flatMap(normalizeJobLocales);
   }
 
   async findByCollection(
@@ -325,18 +343,26 @@ export class PayloadJobsTaskRunner implements TaskRunner {
     return job;
   }
 
+  private jobsCollection(): CollectionSlug {
+    return this.config.jobsCollection as CollectionSlug;
+  }
+
+  private async jobs(reason: string, scope: RequestScope = {}) {
+    return system(await localRequest(this.payload, { scope }), reason, [this.jobsCollection()]);
+  }
+
   private async findRawJobs(where?: Where, scope: RequestScope = {}): Promise<PayloadJob[]> {
     const and: Where[] = [this.ownJobs()];
     if (where) and.push(where);
 
-    const response = await this.payload.find({
-      req: freshReq(scope),
-      collection: this.config.jobsCollection,
+    const store = await this.jobs("read this plugin's own translation jobs", scope);
+    const response = await store.find({
+      collection: this.jobsCollection(),
       depth: 0,
       pagination: false,
       where: { and },
     });
 
-    return response.docs as PayloadJob[];
+    return project(response, (result) => result.docs as unknown as PayloadJob[]);
   }
 }

@@ -14,7 +14,7 @@ import type { TranslationProvider } from "../../../core/domain/translation-provi
 export const MAX_FIELD_VALUE_BYTES = 256 * 1024;
 
 /**
- * Request body for `POST {basePath}/field`. Snake_case to match the other translator routes.
+ * Request body for `POST /translator/field`. Snake_case to match the other translator routes.
  *
  * Single mode — **from locale**: the server reads the saved document (`doc_id`) in `source_lng`,
  * takes its value at `field_path`, and translates it into `target_lng`. Both `source_lng` and

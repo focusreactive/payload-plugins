@@ -1,1 +1,1 @@
-export { createEnqueueRoute } from "./route.js";
+export { registerEnqueueRoute } from "./route.js";

@@ -1,5 +1,7 @@
 import type { CollectionSlug } from "payload";
 
+import type { Requester } from "../../shared/payload/RequestScope.shapes.js";
+
 /**
  * Document identifier.
  *
@@ -49,6 +51,8 @@ export type Task = {
   completedAt?: string;
   error?: { message: string };
   cancelled: boolean;
+  /** Who queued it; `null` for a row that names nobody, which never runs. */
+  requester?: Requester | null;
 };
 
 /**

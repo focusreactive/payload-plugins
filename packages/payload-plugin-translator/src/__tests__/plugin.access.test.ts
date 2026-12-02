@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionConfig, Config } from "payload";
 
+import { gate } from "@focus-reactive/payload-plugin-guard";
+
 import { translatorPlugin } from "../plugin.js";
 import { createSyncRunner } from "../server/modules/task-runner/sync-runner/index.js";
 import type { TranslationProvider } from "../core/domain/translation-providers/index.js";
@@ -26,28 +28,27 @@ const build = (extra: Record<string, unknown>) =>
     ...extra,
   } as never)(baseConfig());
 
-// The endpoints write to the host's documents and spend money at the provider. Leaving them open is a
-// decision a host may legitimately make, but it must be one they made — not one they inherited by not
-// reading a table in the README.
-describe("translatorPlugin — the endpoint access decision is not optional", () => {
-  it("refuses to build a config when no decision was made", async () => {
-    await expect(build({})).rejects.toThrow();
+const anyone = gate(() => true);
+const ACCESS = { translate: anyone, translateInBulk: anyone, publish: anyone, manageJobs: anyone };
+
+describe("translatorPlugin - the access decision is not optional", () => {
+  it("refuses to build a config when no access is given", async () => {
+    await expect(build({})).rejects.toThrow(/"access" option is required/u);
   });
 
-  it("names both ways out in the refusal", async () => {
-    const error = await build({}).catch((e: Error) => e);
+  it("refuses a capability left without a gate", async () => {
+    const { manageJobs: _omitted, ...partial } = ACCESS;
 
-    expect(error).toBeInstanceOf(Error);
-    const message = (error as Error).message;
-    expect(message).toContain("access");
-    // The refusal stops the process at startup, so it owes the reader the way out, not just the
-    // diagnosis. `AnyAccessGuard` is the only one of the two that cannot be guessed from the field.
-    expect(message).toContain("AnyAccessGuard");
+    await expect(build({ access: partial })).rejects.toThrow(/access\.manageJobs must be a gate/u);
   });
 
-  it("builds when a guard is supplied", async () => {
-    const guard = { check: () => true };
+  it("refuses a plain function where a gate is expected", async () => {
+    await expect(build({ access: { ...ACCESS, translate: () => true } })).rejects.toThrow(
+      /access\.translate must be a gate/u
+    );
+  });
 
-    await expect(build({ access: guard })).resolves.toBeTruthy();
+  it("builds when every capability has a gate", async () => {
+    await expect(build({ access: ACCESS })).resolves.toBeTruthy();
   });
 });

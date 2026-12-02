@@ -3,6 +3,11 @@ import type { Payload } from "payload";
 import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index.js";
 import { PayloadProvenanceStore } from "../Provenance.store.js";
 
+vi.mock("payload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("payload")>()),
+  createLocalReq: (await import("../../../shared/payload/__tests__/fakeLocalReq.js")).fakeLocalReq,
+}));
+
 const SLUG = "translator-provenance";
 
 const HASHES = { title: "3a7f1c", body: "91ce04" };
@@ -189,8 +194,9 @@ describe("PayloadProvenanceStore", () => {
 
   describe("deleteByDocument", () => {
     it("deletes every record for the document", async () => {
+      setFound([{ id: 7 }, { id: 8 }]);
       await store.deleteByDocument("posts", "doc-1");
-      expect(payload.delete).toHaveBeenCalledWith(
+      expect(payload.find).toHaveBeenCalledWith(
         expect.objectContaining({
           collection: SLUG,
           where: {
@@ -198,15 +204,23 @@ describe("PayloadProvenanceStore", () => {
           },
         })
       );
+      expect(payload.delete).toHaveBeenCalledWith(
+        expect.objectContaining({ collection: SLUG, id: 7 })
+      );
+      expect(payload.delete).toHaveBeenCalledWith(
+        expect.objectContaining({ collection: SLUG, id: 8 })
+      );
     });
 
-    it("does not thread `req`, so cleanup runs in its own transaction (best-effort contract)", async () => {
-      // The delete-cleanup guarantee (never roll back the user's delete) relies on this: joining the
-      // primary delete's transaction would let a failed sidecar delete poison it. Lock it in.
-      await store.deleteByDocument("posts", "doc-1");
-      expect(payload.delete).not.toHaveBeenCalledWith(
-        expect.objectContaining({ req: expect.anything() })
-      );
+    it("runs cleanup outside the caller's transaction (best-effort contract)", async () => {
+      // Joining the primary delete's transaction would let a failed sidecar delete poison it.
+      setFound([{ id: 7 }]);
+      const scoped = new PayloadProvenanceStore(payload, SLUG, { transactionID: "tx-1" });
+      await scoped.deleteByDocument("posts", "doc-1");
+      const [args] = (payload.delete as ReturnType<typeof vi.fn>).mock.calls[0] as [
+        { req: { transactionID?: string } },
+      ];
+      expect(args.req.transactionID).toBeUndefined();
     });
   });
 

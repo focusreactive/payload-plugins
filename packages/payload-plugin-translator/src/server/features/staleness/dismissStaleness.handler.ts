@@ -1,36 +1,37 @@
-import type { PayloadRequest } from "payload";
+import { GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 
-import { ServerResponse } from "../../shared/index.js";
-import { isCollectionAvailable } from "../_lib/collection-utils.js";
+import { collectionOf } from "../../shared/index.js";
+import { actingAs } from "../../shared/payload/acting.js";
+import { mayWrite } from "../translate-document/translationPermission.js";
 
-import { DismissStalenessInputSchema } from "./model.js";
-import type { StalenessConfig } from "./model.js";
+import type { DismissStalenessInput, StalenessConfig } from "./model.js";
 
-/** Dismisses (acknowledges) staleness of one target locale for a document. */
+/**
+ * Dismisses (acknowledges) staleness of one target locale for a document. Dismissing changes what
+ * editors are told about that locale, so it takes the right to edit the document in that locale.
+ */
 export class DismissStalenessHandler {
   constructor(private readonly config: StalenessConfig) {}
 
-  async handle(req: PayloadRequest): Promise<Response> {
-    const validationResult = DismissStalenessInputSchema.safeParse(await req.json?.());
-    if (validationResult.error) {
-      return ServerResponse.validationError(validationResult.error.issues);
-    }
+  handle = async ({ input, req, principal }: PanelHandlerArgs<DismissStalenessInput>) => {
+    const { collection_slug, collection_id, target_lng } = input;
+    const collection = collectionOf(this.config.guard, collection_slug);
+    const acting = actingAs(req.payload, principal.user);
 
-    const { collection_slug, collection_id, target_lng } = validationResult.data;
-    const collectionSlug = isCollectionAvailable(collection_slug, this.config.availableCollections);
-    if (!collectionSlug) {
-      return ServerResponse.badRequest("Collection not available for translation");
-    }
+    const allowed = await mayWrite({
+      acting,
+      collection,
+      id: collection_id,
+      data: {},
+      locale: target_lng,
+    });
+    if (!allowed) throw new GuardError(403, "Forbidden");
 
     const service = this.config.provenanceServiceFactory?.(req.payload);
     await service?.dismiss(
-      {
-        collectionSlug: collectionSlug,
-        documentId: collection_id,
-        targetLocale: target_lng,
-      },
-      req.user
+      { collectionSlug: collection, documentId: collection_id, targetLocale: target_lng },
+      acting
     );
-    return ServerResponse.success({ success: true });
-  }
+    return { data: { success: true } };
+  };
 }

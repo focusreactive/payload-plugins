@@ -1,26 +1,20 @@
-import type { Endpoint } from "payload";
+import type { TranslatorGuard } from "../../shared/index.js";
+import { parseInput } from "../../shared/index.js";
 
-import { withErrorHandler, withAccessCheck } from "../../shared/index.js";
-import type { AccessGuard } from "../../shared/index.js";
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-
-import type { CancelConfig } from "./model.js";
+import type { CancelByCollectionDeps } from "./handler.js";
 import { CancelByCollectionHandler } from "./handler.js";
+import { CancelByCollectionInputSchema } from "./model.js";
 
-/**
- * Creates the cancel by collection endpoint
- */
-export function createCancelByCollectionRoute(
-  config: CancelConfig,
-  taskRunnerFactory: TaskRunnerFactory,
-  access?: AccessGuard,
-  basePath = "/translate"
-): Endpoint {
-  const handler = new CancelByCollectionHandler(config, taskRunnerFactory);
-
-  return {
-    path: `${basePath}/cancel-by-collection/:collection_slug`,
+export function registerCancelByCollectionRoute(
+  guard: TranslatorGuard,
+  deps: Omit<CancelByCollectionDeps, "guard">
+): void {
+  guard.endpoint({
+    kind: "panel",
+    capability: "translateInBulk",
     method: "delete",
-    handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access),
-  };
+    path: "/cancel-by-collection",
+    input: (raw) => parseInput(CancelByCollectionInputSchema, raw),
+    handler: new CancelByCollectionHandler({ ...deps, guard }).handle,
+  });
 }

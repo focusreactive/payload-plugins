@@ -17,8 +17,9 @@ export function useRunDocumentTranslation() {
     mutationKey: ["run-document-translation"],
     mutationFn: async (variables: Variables): Promise<void> => {
       await handleNextApiError(() =>
-        ofetch<{ data: null }>(`/api${basePath}/run/${variables.id}`, {
+        ofetch(`/api${basePath}/run`, {
           method: "post",
+          body: { id: variables.id },
         })
       );
     },

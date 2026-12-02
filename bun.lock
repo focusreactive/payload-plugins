@@ -559,6 +559,7 @@
       "name": "@focus-reactive/payload-plugin-translator",
       "version": "0.19.0",
       "dependencies": {
+        "@focus-reactive/payload-plugin-guard": "workspace:*",
         "@hookform/resolvers": "^3.9.0",
         "@radix-ui/react-popover": "^1.1.0",
         "@radix-ui/react-tooltip": "^1.2.8",
@@ -588,9 +589,9 @@
         "openai": "^4.50.0",
       },
       "peerDependencies": {
-        "@payloadcms/richtext-lexical": "^3.76.0",
-        "@payloadcms/ui": "^3.76.0",
-        "payload": "^3.76.0",
+        "@payloadcms/richtext-lexical": "^3.90.0",
+        "@payloadcms/ui": "^3.90.0",
+        "payload": "^3.90.0",
         "react": "^18.0.0 || ^19.0.0",
       },
     },

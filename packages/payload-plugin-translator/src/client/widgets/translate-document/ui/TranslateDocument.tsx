@@ -31,7 +31,7 @@ type TranslateDocumentProps = {
   targetSelection: TargetSelectionMode;
 };
 
-const TranslateDocument = ({
+const TranslateDocumentPanel = ({
   hasDrafts,
   autoTranslate,
   targetSelection,
@@ -127,6 +127,13 @@ const TranslateDocument = ({
       )}
     </OpenDocumentTranslationPopup>
   );
+};
+
+/** Shown only to users who may translate; the publish choice only to those who may publish. */
+const TranslateDocument = (props: TranslateDocumentProps) => {
+  const capabilities = TranslationsApi.useTranslatorCapabilities();
+  if (!capabilities.translate) return null;
+  return <TranslateDocumentPanel {...props} hasDrafts={props.hasDrafts && capabilities.publish} />;
 };
 
 export default TranslateDocument;

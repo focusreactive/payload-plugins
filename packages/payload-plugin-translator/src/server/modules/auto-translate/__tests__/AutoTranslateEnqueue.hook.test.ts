@@ -5,18 +5,27 @@ import { APIError } from "payload";
 
 import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../../types/AutoTranslateContext.js";
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
+import type { TranslatorAccess } from "../../../shared/access/index.js";
 
 import {
   AUTO_TRANSLATE_CUSTOM_KEY,
   getAutoTranslateConfig,
 } from "../../../../core/domain/auto-translate/index.js";
 
+import { accessWith } from "../../../features/_lib/__tests__/jobFixtures.js";
+import { EDITOR, guardManaging } from "../../../features/_lib/__tests__/panelHarness.js";
 import { makeCollectionPolicyResolver } from "../AutoTranslate.policy.js";
 import type { NormalizedAutoTranslatePolicy } from "../AutoTranslate.policy.js";
 import {
   makeAutoTranslateHook,
   propagateAutoTranslateCustom,
 } from "../AutoTranslateEnqueue.hook.js";
+
+vi.mock("@focus-reactive/payload-plugin-guard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@focus-reactive/payload-plugin-guard")>()),
+  principalOf: async (req: { user?: unknown }) =>
+    req.user ? { kind: "panel", channel: "session", user: req.user } : { kind: "anonymous" },
+}));
 
 const schema: Field[] = [{ name: "title", type: "text", localized: true }];
 const schemaMap: CollectionSchemaMap = new Map([["posts" as CollectionSlug, schema]]);
@@ -32,6 +41,7 @@ function setup(
   opts: {
     policies?: Map<string, NormalizedAutoTranslatePolicy>;
     enqueue?: ReturnType<typeof vi.fn>;
+    access?: TranslatorAccess;
   } = {}
 ) {
   const enqueue = opts.enqueue ?? vi.fn().mockResolvedValue(undefined);
@@ -41,6 +51,8 @@ function setup(
     resolvePolicy,
     schemaMap,
     taskRunnerFactory: taskRunnerFactory as never,
+    access: opts.access ?? accessWith(),
+    guard: guardManaging(),
   });
   return { hook, enqueue };
 }
@@ -54,6 +66,7 @@ function hookArgs(over: Record<string, unknown> = {}) {
     collection: (over.collection as object) ?? { slug: "posts", versions: { drafts: true } },
     operation: over.operation ?? "update",
     req: {
+      user: "user" in over ? over.user : EDITOR,
       ...(over.transactionID == null ? {} : { transactionID: over.transactionID }),
       locale: over.locale ?? "en",
       context: over.context ?? {},
