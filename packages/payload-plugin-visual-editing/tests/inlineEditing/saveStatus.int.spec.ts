@@ -410,6 +410,25 @@ describe("the save status", () => {
         expect(placedAt()).not.toEqual(["40px", "408px"]);
       });
 
+      it("finds a new place for the next notice when the toolbar has come to lie where it stood", () => {
+        const first = placedAt();
+        const [left, top] = first.map((px) => Number.parseFloat(px ?? "")) as [number, number];
+
+        toolbar = new DOMRect(left + 20, top, 120, 28);
+        saveStatus.notify({ label: "Saved as a draft of Footer · Cadence" });
+
+        const [movedLeft, movedTop] = placedAt().map((px) => Number.parseFloat(px ?? "")) as [
+          number,
+          number,
+        ];
+        const isApart =
+          movedLeft + 150 <= toolbar.left ||
+          toolbar.right <= movedLeft ||
+          movedTop + 32 <= toolbar.top ||
+          toolbar.bottom <= movedTop;
+        expect(isApart).toBe(true);
+      });
+
       it("stays as well when the toolbar of the row the pointer went to comes to lie where it is", () => {
         const first = placedAt();
 
