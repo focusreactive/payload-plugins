@@ -1,7 +1,7 @@
 import { abTestingPlugin } from "@focus-reactive/payload-plugin-ab";
 import { analyticsPlugin } from "@focus-reactive/payload-plugin-analytics";
 import { auditLogPlugin } from "@focus-reactive/payload-plugin-audit-log";
-import { gate } from "@focus-reactive/payload-plugin-guard";
+import { gate, panelUser } from "@focus-reactive/payload-plugin-guard";
 import { commentsPlugin } from "@focus-reactive/payload-plugin-comments";
 import { presetsPlugin } from "@focus-reactive/payload-plugin-presets";
 import { schedulePublicationPlugin } from "@focus-reactive/payload-plugin-scheduling";
@@ -381,7 +381,12 @@ export const plugins: Plugin[] = [
     ].map((col) =>
       JSON.parse(JSON.stringify(col, (_, v) => (typeof v === "function" ? undefined : v)))
     ),
-    access: { check: ({ req }) => Boolean(req.user) },
+    access: {
+      translate: panelUser,
+      translateInBulk: panelUser,
+      publish: isAdminUser,
+      manageJobs: isAdminUser,
+    },
     runner: createSyncRunner(),
     translationProvider: createOpenAIProvider({
       apiKey: process.env.OPENAI_API_KEY!,
