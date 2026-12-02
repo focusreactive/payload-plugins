@@ -1,17 +1,162 @@
-import type { AdminKitOptions } from "@focus-reactive/payload-plugin-admin-kit";
+import {
+  type AdminKitOptions,
+  breakdown,
+  contentHealth,
+  custom,
+  findAsViewer,
+  heatmap,
+  metric,
+  metrics,
+  photoCard,
+  queue,
+  quickActions,
+  rankedList,
+  recent,
+  recordList,
+  scheduled,
+  stale,
+  timeSeries,
+} from "@focus-reactive/payload-plugin-admin-kit";
 
 import { roleOf } from "./collections/Users";
+import { dark, light } from "./lib/adminKit/tokens";
 
 const icon = (name: string) => `/components/admin/icons#${name}`;
 
-const everyKitWidget = [
-  { widgetSlug: "admin-kit-work-queue", width: "medium", data: { queue: "review" } },
-  { widgetSlug: "workflows-plugin", width: "full" },
-  { widgetSlug: "admin-kit-scheduled", width: "medium" },
-  { widgetSlug: "admin-kit-stale", width: "medium" },
-  { widgetSlug: "admin-kit-recent", width: "medium" },
-  { widgetSlug: "admin-kit-quick-create", width: "medium" },
-] as const;
+const widgets = {
+  pagesUpdated: metric({
+    label: "Pages updated",
+    collection: "pages",
+    date: "updatedAt",
+    compare: "previous-period",
+    icon: icon("PageIcon"),
+    link: "list",
+  }),
+  newPages: metric({
+    label: "New pages",
+    collection: "pages",
+    date: "createdAt",
+    compare: "previous-period",
+    spark: true,
+    icon: icon("ContentIcon"),
+  }),
+  inReview: metric({
+    label: "In review",
+    collection: "pages",
+    where: { _status: { equals: "draft" } },
+    icon: icon("ReviewIcon"),
+    link: { preset: "Pages in review" },
+  }),
+  articles: metric({
+    label: "Articles",
+    collection: "articles",
+    date: "createdAt",
+    compare: "previous-period",
+    icon: icon("ArticleIcon"),
+  }),
+  band: metrics({
+    label: "At a glance",
+    items: ["pagesUpdated", "newPages", "inReview", "articles"],
+  }),
+  pagesOverTime: timeSeries({
+    label: "Pages over time",
+    collection: "pages",
+    date: "createdAt",
+    compare: "previous-period",
+  }),
+  pageStatus: breakdown({
+    label: "Pages by status",
+    collection: "pages",
+    groupBy: "_status",
+    form: "segmented",
+  }),
+  team: breakdown({
+    label: "Team by role",
+    collection: "users",
+    groupBy: "role",
+    form: "bars",
+    roles: ["admin"],
+  }),
+  busiest: rankedList({
+    label: "Most edited collections",
+    description: "Saves recorded by the audit log",
+    collection: "audit-events",
+    date: "occurredAt",
+    groupBy: "target.slug",
+    top: 5,
+    roles: ["admin"],
+  }),
+  drafts: recordList({
+    label: "Page drafts",
+    linkLabel: "View drafts",
+    collection: "pages",
+    where: { _status: { equals: "draft" } },
+    sort: "-updatedAt",
+    limit: 5,
+    row: { title: "title", meta: "slug", status: "_status", aside: "date" },
+  }),
+  people: recordList({
+    label: "Newest team members",
+    linkLabel: "View team",
+    collection: "users",
+    sort: "-createdAt",
+    limit: 4,
+    row: { title: "title", meta: "email", status: "role", glyph: "person" },
+    roles: ["admin"],
+  }),
+  review: queue({
+    label: "Pages in review",
+    linkLabel: "View queue",
+    queue: "review",
+    limit: 4,
+    row: { title: "title", meta: "slug" },
+    lateAfterHours: 72,
+  }),
+  health: contentHealth({
+    label: "Content health",
+    checks: [
+      {
+        label: "Pages without an SEO title",
+        collection: "pages",
+        where: { seoTitle: { exists: false } },
+      },
+      {
+        label: "Pages without a meta description",
+        collection: "pages",
+        where: { metaDescription: { exists: false } },
+      },
+      { label: "Images without a title", collection: "media", where: { title: { exists: false } } },
+    ],
+  }),
+  create: quickActions({ label: "Quick create", collections: ["pages", "articles", "media"] }),
+  latestImage: photoCard({
+    label: "Latest image",
+    eyebrow: "Library",
+    load: async ({ req }) => {
+      const { docs } = await findAsViewer(req, {
+        collection: "media",
+        sort: "-createdAt",
+        limit: 1,
+        depth: 0,
+      });
+      const doc = docs[0] as { id: number; alt?: string; title?: string; url?: string } | undefined;
+      return {
+        title: doc?.title ?? doc?.alt ?? "No images yet",
+        href: doc ? `/admin/collections/media/${doc.id}` : "/admin/collections/media",
+        ...(doc?.url ? { image: { src: doc.url, alt: doc.alt ?? "" } } : {}),
+      };
+    },
+  }),
+  rhythm: heatmap({ label: "When pages are created", collection: "pages", date: "createdAt" }),
+  activity: recent({ label: "Recent activity", collections: ["pages", "articles"], limit: 6 }),
+  upcoming: scheduled({ label: "Scheduled publishing", collections: ["pages"] }),
+  untouched: stale({ label: "Stale content", collections: ["pages", "articles"], days: 30 }),
+  perDay: custom({
+    label: "Pages per day",
+    Component: "/components/admin/PagesPerDayWidget#PagesPerDayWidget",
+    minWidth: "medium",
+  }),
+} satisfies NonNullable<AdminKitOptions["dashboard"]>["widgets"];
 
 const options: AdminKitOptions = {
   roles: (user) => {
@@ -77,6 +222,7 @@ const options: AdminKitOptions = {
           {
             label: "System",
             icon: icon("SystemIcon"),
+            collapsible: false,
             entries: [
               { collection: "workflow-instances", icon: icon("WorkflowIcon") },
               { collection: "audit-events", icon: icon("AuditIcon") },
@@ -96,27 +242,71 @@ const options: AdminKitOptions = {
       image: { src: "/admin-kit/login.svg", alt: "Dev Site admin" },
       tagline: "The plugin sandbox. Sign in with a seeded user.",
     },
-    accent: process.env.ADMIN_KIT_ACCENT ?? { light: "#1a56db", dark: "#76a9fa" },
+    tokens: { light, dark },
+    fonts: {
+      display: "Georgia, 'Times New Roman', serif",
+      body: "system-ui, -apple-system, 'Segoe UI', sans-serif",
+      mono: "ui-monospace, Menlo, monospace",
+    },
+    radius: { s: 6, m: 10, l: 16 },
   },
-  dashboard: {
-    widgets: [
-      {
-        slug: "pages-per-day",
-        Component: "/components/admin/PagesPerDayWidget#PagesPerDayWidget",
-        label: "Pages per day",
-        minWidth: "medium",
-      },
+  search: {
+    sources: [
+      { collection: "pages", fields: ["title", "slug"], subtitle: "slug" },
+      { collection: "articles", fields: ["title"] },
+      { collection: "media", fields: ["alt", "title"], title: "alt" },
+      { collection: "users", fields: ["title", "email"], subtitle: "email", roles: ["admin"] },
     ],
-    stale: { collections: ["pages", "articles"], days: 30 },
+  },
+  create: {
+    collections: ["pages", "articles", "media", { collection: "users", roles: ["admin"] }],
+  },
+  lists: { pages: { chips: { presets: ["Pages in review", "Published pages"] } } },
+  dashboard: {
+    header: {
+      default: {
+        eyebrow: "Dev Site",
+        title: "Today",
+        description: "What changed and what needs you.",
+      },
+      admin: {
+        eyebrow: "Dev Site · Admin",
+        title: "Overview",
+        description: "Content, people and activity.",
+      },
+    },
+    widgets,
     layouts: {
-      admin: [...everyKitWidget, { widgetSlug: "pages-per-day", width: "full" }],
-      editor: [...everyKitWidget],
+      admin: [
+        { widget: "band", width: "full" },
+        { widget: "pagesOverTime", width: "large" },
+        { widget: "review", width: "small" },
+        { widget: "pageStatus", width: "small" },
+        { widget: "team", width: "small" },
+        { widget: "busiest", width: "small" },
+        { widget: "activity", width: "medium" },
+        { widget: "people", width: "medium" },
+        { payloadWidget: "workflows-plugin", width: "full" },
+      ],
+      editor: [
+        { widget: "band", width: "full" },
+        { widget: "review", width: "medium" },
+        { widget: "drafts", width: "medium" },
+        { widget: "upcoming", width: "small" },
+        { widget: "health", width: "small" },
+        { widget: "untouched", width: "small" },
+        { widget: "latestImage", width: "large" },
+        { widget: "create", width: "small" },
+        { payloadWidget: "workflows-plugin", width: "full" },
+      ],
       default: [
-        { widgetSlug: "admin-kit-quick-create", width: "medium" },
-        { widgetSlug: "admin-kit-recent", width: "medium" },
-        { widgetSlug: "workflows-plugin", width: "full" },
+        { widget: "band", width: "full" },
+        { widget: "create", width: "medium" },
+        { widget: "activity", width: "medium" },
+        { payloadWidget: "workflows-plugin", width: "full" },
       ],
     },
+    gallery: { roles: ["admin"] },
   },
 };
 

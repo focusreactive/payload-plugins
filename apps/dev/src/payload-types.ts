@@ -132,12 +132,26 @@ export interface Config {
   locale: 'en' | 'de' | 'fr' | 'es';
   widgets: {
     'workflows-plugin': WorkflowsPluginWidget;
-    'admin-kit-work-queue': AdminKitWorkQueueWidget;
-    'admin-kit-quick-create': AdminKitQuickCreateWidget;
-    'admin-kit-scheduled': AdminKitScheduledWidget;
-    'admin-kit-stale': AdminKitStaleWidget;
-    'admin-kit-recent': AdminKitRecentWidget;
-    'pages-per-day': PagesPerDayWidget;
+    'admin-kit-pagesUpdated': AdminKitPagesUpdatedWidget;
+    'admin-kit-newPages': AdminKitNewPagesWidget;
+    'admin-kit-inReview': AdminKitInReviewWidget;
+    'admin-kit-articles': AdminKitArticlesWidget;
+    'admin-kit-band': AdminKitBandWidget;
+    'admin-kit-pagesOverTime': AdminKitPagesOverTimeWidget;
+    'admin-kit-pageStatus': AdminKitPageStatusWidget;
+    'admin-kit-team': AdminKitTeamWidget;
+    'admin-kit-busiest': AdminKitBusiestWidget;
+    'admin-kit-drafts': AdminKitDraftsWidget;
+    'admin-kit-people': AdminKitPeopleWidget;
+    'admin-kit-review': AdminKitReviewWidget;
+    'admin-kit-health': AdminKitHealthWidget;
+    'admin-kit-create': AdminKitCreateWidget;
+    'admin-kit-latestImage': AdminKitLatestImageWidget;
+    'admin-kit-rhythm': AdminKitRhythmWidget;
+    'admin-kit-activity': AdminKitActivityWidget;
+    'admin-kit-upcoming': AdminKitUpcomingWidget;
+    'admin-kit-untouched': AdminKitUntouchedWidget;
+    'admin-kit-perDay': AdminKitPerDayWidget;
     collections: CollectionsWidget;
   };
   user: User | PayloadMcpApiKey;
@@ -1933,59 +1947,199 @@ export interface WorkflowsPluginWidget {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "admin-kit-work-queue_widget".
+ * via the `definition` "admin-kit-pagesUpdated_widget".
  */
-export interface AdminKitWorkQueueWidget {
-  data?: {
-    queue?: 'review' | null;
-  };
-  width: 'medium' | 'large' | 'x-large' | 'full';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "admin-kit-quick-create_widget".
- */
-export interface AdminKitQuickCreateWidget {
+export interface AdminKitPagesUpdatedWidget {
   data?: {
     [k: string]: unknown;
   };
-  width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "admin-kit-scheduled_widget".
+ * via the `definition` "admin-kit-newPages_widget".
  */
-export interface AdminKitScheduledWidget {
+export interface AdminKitNewPagesWidget {
   data?: {
     [k: string]: unknown;
   };
-  width: 'medium' | 'large' | 'x-large' | 'full';
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "admin-kit-stale_widget".
+ * via the `definition` "admin-kit-inReview_widget".
  */
-export interface AdminKitStaleWidget {
+export interface AdminKitInReviewWidget {
   data?: {
     [k: string]: unknown;
   };
-  width: 'medium' | 'large' | 'x-large' | 'full';
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "admin-kit-recent_widget".
+ * via the `definition` "admin-kit-articles_widget".
  */
-export interface AdminKitRecentWidget {
+export interface AdminKitArticlesWidget {
   data?: {
     [k: string]: unknown;
   };
-  width: 'medium' | 'large' | 'x-large' | 'full';
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "pages-per-day_widget".
+ * via the `definition` "admin-kit-band_widget".
  */
-export interface PagesPerDayWidget {
+export interface AdminKitBandWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "admin-kit-pagesOverTime_widget".
+ */
+export interface AdminKitPagesOverTimeWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "admin-kit-pageStatus_widget".
+ */
+export interface AdminKitPageStatusWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "admin-kit-team_widget".
+ */
+export interface AdminKitTeamWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "admin-kit-busiest_widget".
+ */
+export interface AdminKitBusiestWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "admin-kit-drafts_widget".
+ */
+export interface AdminKitDraftsWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "admin-kit-people_widget".
+ */
+export interface AdminKitPeopleWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "admin-kit-review_widget".
+ */
+export interface AdminKitReviewWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "admin-kit-health_widget".
+ */
+export interface AdminKitHealthWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "admin-kit-create_widget".
+ */
+export interface AdminKitCreateWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "admin-kit-latestImage_widget".
+ */
+export interface AdminKitLatestImageWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "admin-kit-rhythm_widget".
+ */
+export interface AdminKitRhythmWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "admin-kit-activity_widget".
+ */
+export interface AdminKitActivityWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "admin-kit-upcoming_widget".
+ */
+export interface AdminKitUpcomingWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "admin-kit-untouched_widget".
+ */
+export interface AdminKitUntouchedWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'x-small' | 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "admin-kit-perDay_widget".
+ */
+export interface AdminKitPerDayWidget {
   data?: {
     [k: string]: unknown;
   };

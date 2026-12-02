@@ -2,6 +2,8 @@ import type { Access, CollectionConfig, SelectFieldSingleValidation } from "payl
 
 export const ROLES = ["admin", "editor", "author"] as const;
 
+const KIT = "@focus-reactive/payload-plugin-admin-kit/rsc";
+
 type Role = (typeof ROLES)[number];
 
 const validateRole: SelectFieldSingleValidation = (value, { operation, previousValue, req }) => {
@@ -29,12 +31,18 @@ export const Users: CollectionConfig = {
   },
   admin: {
     useAsTitle: "title",
+    defaultColumns: ["title", "role", "updatedAt"],
   },
   auth: true,
   fields: [
     {
       name: "title",
       type: "text",
+      admin: {
+        components: {
+          Cell: { path: `${KIT}#StackedCell`, clientProps: { secondary: "email" } },
+        },
+      },
     },
     {
       name: "role",
@@ -44,6 +52,19 @@ export const Users: CollectionConfig = {
       validate: validateRole,
       saveToJWT: true,
       access: { update: isAdmin },
+      admin: {
+        position: "sidebar",
+        components: {
+          Cell: {
+            path: `${KIT}#StatusCell`,
+            clientProps: { tones: { admin: "accent", editor: "positive", author: "neutral" } },
+          },
+          Field: {
+            path: `${KIT}#StatusSteps`,
+            clientProps: { dates: ["createdAt", "updatedAt"] },
+          },
+        },
+      },
     },
   ],
   slug: "users",

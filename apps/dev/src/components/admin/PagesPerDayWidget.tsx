@@ -1,18 +1,29 @@
-import { countsByDay } from "@focus-reactive/payload-plugin-admin-kit";
-import { CountsOverTime, WidgetFrame } from "@focus-reactive/payload-plugin-admin-kit/ui";
+import { aggregate, readRange } from "@focus-reactive/payload-plugin-admin-kit";
+import { Columns, WidgetFrame } from "@focus-reactive/payload-plugin-admin-kit/ui";
 import type { WidgetServerProps } from "payload";
 
-const DAYS = 14;
-
 export const PagesPerDayWidget = async ({ req }: WidgetServerProps) => {
-  const data = await countsByDay(req, { collection: "pages", days: DAYS });
-  const total = data.reduce((sum, day) => sum + day.count, 0);
-  const title = `Pages created, last ${DAYS} days`;
+  const range = readRange(req);
+  const { total, buckets = [] } = await aggregate(req, {
+    collection: "pages",
+    date: "createdAt",
+    range,
+    bucket: "day",
+  });
+  const title = "Pages created per day";
   return (
-    <WidgetFrame count={total} empty="No pages created in this period." title={title}>
-      {total > 0 ? (
-        <CountsOverTime countHeading="Pages" data={data} locale={req.i18n.language} title={title} />
-      ) : null}
+    <WidgetFrame
+      description={`${total} in the last ${range.days} days`}
+      emptyText="No pages created in this period."
+      state={total > 0 ? "ready" : "empty"}
+      title={title}
+    >
+      <Columns
+        bucket="day"
+        locale={req.i18n.language}
+        points={buckets.map((bucket) => ({ start: bucket.start, current: bucket.value }))}
+        title={title}
+      />
     </WidgetFrame>
   );
 };

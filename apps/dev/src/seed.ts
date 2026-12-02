@@ -266,45 +266,84 @@ const run = async () => {
     payload.logger.info(`Seeded page "${data.title}" id=${created.id}`);
   }
 
-  const spread = await Promise.all(
-    Array.from({ length: 10 }, (_, index) =>
-      payload.create({
-        collection: "pages",
-        locale: "en",
-        data: {
-          title: `QA admin-kit: page ${index + 1}`,
-          slug: `qa-admin-kit-${index + 1}`,
-          createdAt: daysAgo((index * 3) % 14),
-          _status: index % 3 === 0 ? "draft" : "published",
-        },
-      })
-    )
-  );
-  payload.logger.info(`Seeded ${spread.length} pages across 14 days`);
+  // createdAt/updatedAt are stamped by the Local API; the adapter keeps explicit values.
+  const backdate = async (
+    collection: "pages" | "articles",
+    id: number | string,
+    at: { createdAt: string; updatedAt: string }
+  ) => {
+    await payload.db.updateOne({ collection, id, data: at });
+    if (collection !== "pages") {
+      return;
+    }
+    // Draft reads come from the versions table, so the latest version needs the same dates.
+    const { docs } = await payload.db.findVersions({
+      collection,
+      where: { parent: { equals: id } },
+      sort: "-updatedAt",
+      limit: 1,
+    });
+    const latest = docs[0];
+    if (latest) {
+      await payload.db.updateVersion({
+        collection,
+        id: latest.id,
+        versionData: { ...latest, ...at, version: { ...latest.version, ...at } },
+      });
+    }
+  };
 
-  const presets = await payload.find({
-    collection: "payload-query-presets",
-    where: { title: { equals: REVIEW_PRESET } },
-    limit: 1,
-    overrideAccess: true,
-  });
-  if (presets.docs.length === 0) {
-    await payload.create({
-      collection: "payload-query-presets",
-      user: admin,
-      overrideAccess: false,
+  const SPREAD = 24;
+  const spread = [];
+  for (let index = 0; index < SPREAD; index += 1) {
+    const created = await payload.create({
+      collection: "pages",
+      locale: "en",
       data: {
-        title: REVIEW_PRESET,
-        relatedCollection: "pages",
-        where: { _status: { equals: "draft" } },
-        access: {
-          read: { constraint: "everyone" },
-          update: { constraint: "onlyMe" },
-          delete: { constraint: "onlyMe" },
-        },
+        title: `QA admin-kit: page ${index + 1}`,
+        slug: `qa-admin-kit-${index + 1}`,
+        ...(index % 4 === 0 ? {} : { seoTitle: `Page ${index + 1}` }),
+        _status: index % 3 === 0 ? "draft" : "published",
       },
     });
-    payload.logger.info(`Created the shared preset "${REVIEW_PRESET}"`);
+    const age = Math.round((index * 89) / (SPREAD - 1));
+    await backdate("pages", created.id, {
+      createdAt: daysAgo(age + 2),
+      updatedAt: daysAgo(age),
+    });
+    spread.push(created);
+  }
+  payload.logger.info(`Seeded ${spread.length} pages across 90 days`);
+
+  const sharedPresets = [
+    { title: REVIEW_PRESET, where: { _status: { equals: "draft" } } },
+    { title: "Published pages", where: { _status: { equals: "published" } } },
+  ];
+  for (const { title, where } of sharedPresets) {
+    const presets = await payload.find({
+      collection: "payload-query-presets",
+      where: { title: { equals: title } },
+      limit: 1,
+      overrideAccess: true,
+    });
+    if (presets.docs.length === 0) {
+      await payload.create({
+        collection: "payload-query-presets",
+        user: admin,
+        overrideAccess: false,
+        data: {
+          title,
+          relatedCollection: "pages",
+          where,
+          access: {
+            read: { constraint: "everyone" },
+            update: { constraint: "onlyMe" },
+            delete: { constraint: "onlyMe" },
+          },
+        },
+      });
+      payload.logger.info(`Created the shared preset "${title}"`);
+    }
   }
 
   await payload.delete({
@@ -448,11 +487,16 @@ const run = async () => {
     locale: "en",
     data: { title: "QA admin-kit: untouched article" },
   });
-  await payload.db.updateOne({
-    collection: "articles",
-    id: stale.id,
-    data: { createdAt: daysAgo(120), updatedAt: daysAgo(90) },
-  });
+  await backdate("articles", stale.id, { createdAt: daysAgo(120), updatedAt: daysAgo(90) });
+  for (let index = 0; index < 8; index += 1) {
+    const article = await payload.create({
+      collection: "articles",
+      locale: "en",
+      data: { title: `QA admin-kit: article ${index + 1}` },
+    });
+    const age = index * 11 + 1;
+    await backdate("articles", article.id, { createdAt: daysAgo(age), updatedAt: daysAgo(age) });
+  }
   await payload.update({
     collection: "pages",
     id: spread[1].id,

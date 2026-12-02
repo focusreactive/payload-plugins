@@ -1,4 +1,7 @@
 import { FieldCommentLabel as FieldCommentLabel_d1361f235be9df6e08bfd730fe68e7c8 } from '@focus-reactive/payload-plugin-comments/components/FieldCommentLabel'
+import { StackedCell as StackedCell_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
+import { StatusCell as StatusCell_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
+import { StatusSteps as StatusSteps_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
 import { default as default_5be4c9505bfab4c66724e4ccadfc9b28 } from '@focus-reactive/payload-plugin-translator/client/widgets/translate-field-control/ui/TranslateFieldControl'
 import { BlockLabelServerWrapper as BlockLabelServerWrapper_ad8f8fdcc54c2df5d561bf1e2721dc58 } from '@focus-reactive/payload-plugin-presets/rsc'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -27,6 +30,7 @@ import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0
 import { BlocksFieldWithPresets as BlocksFieldWithPresets_f0a4a6f21f15d606fa328a5e35f17d11 } from '@focus-reactive/payload-plugin-presets/client'
 import { VariantsField as VariantsField_1e5bf2338fb8c7d4f6284f3e67c93951 } from '@focus-reactive/payload-plugin-ab/admin/VariantsField'
 import { default as default_5a9e6bfe3379b31c0258f532ec5399fb } from '@focus-reactive/payload-plugin-translator/client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server'
+import { PresetChips as PresetChips_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
 import { default as default_587142b484744b5573788fdf4a68522a } from '@focus-reactive/payload-plugin-translator/client/widgets/translate-document/ui/TranslateDocument.server'
 import { SeoButton as SeoButton_0275c4dc7702e5d88e7eb977a6a3d442 } from '@focus-reactive/payload-plugin-seo/components/SeoButton'
 import { WorkflowIndicator as WorkflowIndicator_c0254a23581be1e2c7ce6529fe39f8a8 } from '@focus-reactive/payload-plugin-workflows/client'
@@ -52,22 +56,21 @@ import { AdminKitNav as AdminKitNav_40877387b3bc7ada71a5879710e3fcc6 } from '@fo
 import { BrandImage as BrandImage_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
 import { CommentsHeaderButton as CommentsHeaderButton_30d38dd40c31eff500900a16a2792204 } from '@focus-reactive/payload-plugin-comments/components/CommentsHeaderButton'
 import { default as default_0f4aa67c74e567cc226cf63e7dc32b9d } from '@focus-reactive/payload-plugin-analytics/components/AnalyticsView/AnalyticsHeaderAction'
+import { SearchAction as SearchAction_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
+import { ThemeAction as ThemeAction_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
+import { CreateAction as CreateAction_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
+import { DashboardHeader as DashboardHeader_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
 import { LoginBrand as LoginBrand_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
 import { default as default_e63483988d805b1f8cc41d2048b688d6 } from '../../../lib/seo/SeoExtractorRegistrar'
 import { CommentsProviderWrapper as CommentsProviderWrapper_bc62ec20ac2037360812e296d7662f4a } from '@focus-reactive/payload-plugin-comments/providers/CommentsProviderWrapper'
 import { default as default_5668654bc04fc84f784cb30b290f6f3d } from '@focus-reactive/payload-plugin-translator/client/app/cache/CacheProvider'
 import { default as default_52a4825d4da29270feb1d813ea3de6c8 } from '@/lead-actions-admin'
 import { SeoClientConfigProvider as SeoClientConfigProvider_f1e7cc56df4c13de864b4f015213d8e2 } from '@focus-reactive/payload-plugin-seo/providers/SeoClientConfigProvider'
-import { AccentStyle as AccentStyle_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
+import { TokensStyle as TokensStyle_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
 import { default as default_7772b5ceb4db588e7e8d7d6ad669ce76 } from '@focus-reactive/payload-plugin-analytics/components/AnalyticsView'
 import { ProtectedView as ProtectedView_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
 import { WorkflowsWidget as WorkflowsWidget_63e386ba431515598c367cace1b00e26 } from '@focus-reactive/payload-plugin-workflows/rsc'
-import { WorkQueueWidget as WorkQueueWidget_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
-import { QuickCreateWidget as QuickCreateWidget_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
-import { ScheduledWidget as ScheduledWidget_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
-import { StaleWidget as StaleWidget_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
-import { RecentActivityWidget as RecentActivityWidget_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
-import { PagesPerDayWidget as PagesPerDayWidget_237c50eb8593d06f061a8e8b487a68b1 } from '../../../components/admin/PagesPerDayWidget'
+import { KitWidget as KitWidget_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { SectionVisibilityLabel as SectionVisibilityLabel_c7986ed929437589fcd4621e9f64a5d3 } from '@/lib/section-visibility/SectionVisibilityLabel'
 import { ContentIcon as ContentIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
@@ -87,10 +90,15 @@ import { AuditIcon as AuditIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../.
 import { KeyIcon as KeyIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
 import { ReviewIcon as ReviewIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
 import { TeamOverviewView as TeamOverviewView_bce8e6b4b071fb868097809b7a69404c } from '../../../components/admin/TeamOverviewView'
+import { WidgetGallery as WidgetGallery_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
+import { PagesPerDayWidget as PagesPerDayWidget_237c50eb8593d06f061a8e8b487a68b1 } from '../../../components/admin/PagesPerDayWidget'
 
 /** @type import('payload').ImportMap */
 export const importMap = {
   "@focus-reactive/payload-plugin-comments/components/FieldCommentLabel#FieldCommentLabel": FieldCommentLabel_d1361f235be9df6e08bfd730fe68e7c8,
+  "@focus-reactive/payload-plugin-admin-kit/rsc#StackedCell": StackedCell_40877387b3bc7ada71a5879710e3fcc6,
+  "@focus-reactive/payload-plugin-admin-kit/rsc#StatusCell": StatusCell_40877387b3bc7ada71a5879710e3fcc6,
+  "@focus-reactive/payload-plugin-admin-kit/rsc#StatusSteps": StatusSteps_40877387b3bc7ada71a5879710e3fcc6,
   "@focus-reactive/payload-plugin-translator/client/widgets/translate-field-control/ui/TranslateFieldControl#default": default_5be4c9505bfab4c66724e4ccadfc9b28,
   "@focus-reactive/payload-plugin-presets/rsc#BlockLabelServerWrapper": BlockLabelServerWrapper_ad8f8fdcc54c2df5d561bf1e2721dc58,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
@@ -119,6 +127,7 @@ export const importMap = {
   "@focus-reactive/payload-plugin-presets/client#BlocksFieldWithPresets": BlocksFieldWithPresets_f0a4a6f21f15d606fa328a5e35f17d11,
   "@focus-reactive/payload-plugin-ab/admin/VariantsField#VariantsField": VariantsField_1e5bf2338fb8c7d4f6284f3e67c93951,
   "@focus-reactive/payload-plugin-translator/client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server#default": default_5a9e6bfe3379b31c0258f532ec5399fb,
+  "@focus-reactive/payload-plugin-admin-kit/rsc#PresetChips": PresetChips_40877387b3bc7ada71a5879710e3fcc6,
   "@focus-reactive/payload-plugin-translator/client/widgets/translate-document/ui/TranslateDocument.server#default": default_587142b484744b5573788fdf4a68522a,
   "@focus-reactive/payload-plugin-seo/components/SeoButton#SeoButton": SeoButton_0275c4dc7702e5d88e7eb977a6a3d442,
   "@focus-reactive/payload-plugin-workflows/client#WorkflowIndicator": WorkflowIndicator_c0254a23581be1e2c7ce6529fe39f8a8,
@@ -144,22 +153,21 @@ export const importMap = {
   "@focus-reactive/payload-plugin-admin-kit/rsc#BrandImage": BrandImage_40877387b3bc7ada71a5879710e3fcc6,
   "@focus-reactive/payload-plugin-comments/components/CommentsHeaderButton#CommentsHeaderButton": CommentsHeaderButton_30d38dd40c31eff500900a16a2792204,
   "@focus-reactive/payload-plugin-analytics/components/AnalyticsView/AnalyticsHeaderAction#default": default_0f4aa67c74e567cc226cf63e7dc32b9d,
+  "@focus-reactive/payload-plugin-admin-kit/rsc#SearchAction": SearchAction_40877387b3bc7ada71a5879710e3fcc6,
+  "@focus-reactive/payload-plugin-admin-kit/rsc#ThemeAction": ThemeAction_40877387b3bc7ada71a5879710e3fcc6,
+  "@focus-reactive/payload-plugin-admin-kit/rsc#CreateAction": CreateAction_40877387b3bc7ada71a5879710e3fcc6,
+  "@focus-reactive/payload-plugin-admin-kit/rsc#DashboardHeader": DashboardHeader_40877387b3bc7ada71a5879710e3fcc6,
   "@focus-reactive/payload-plugin-admin-kit/rsc#LoginBrand": LoginBrand_40877387b3bc7ada71a5879710e3fcc6,
   "/lib/seo/SeoExtractorRegistrar#default": default_e63483988d805b1f8cc41d2048b688d6,
   "@focus-reactive/payload-plugin-comments/providers/CommentsProviderWrapper#CommentsProviderWrapper": CommentsProviderWrapper_bc62ec20ac2037360812e296d7662f4a,
   "@focus-reactive/payload-plugin-translator/client/app/cache/CacheProvider#default": default_5668654bc04fc84f784cb30b290f6f3d,
   "@/lead-actions-admin#default": default_52a4825d4da29270feb1d813ea3de6c8,
   "@focus-reactive/payload-plugin-seo/providers/SeoClientConfigProvider#SeoClientConfigProvider": SeoClientConfigProvider_f1e7cc56df4c13de864b4f015213d8e2,
-  "@focus-reactive/payload-plugin-admin-kit/rsc#AccentStyle": AccentStyle_40877387b3bc7ada71a5879710e3fcc6,
+  "@focus-reactive/payload-plugin-admin-kit/rsc#TokensStyle": TokensStyle_40877387b3bc7ada71a5879710e3fcc6,
   "@focus-reactive/payload-plugin-analytics/components/AnalyticsView#default": default_7772b5ceb4db588e7e8d7d6ad669ce76,
   "@focus-reactive/payload-plugin-admin-kit/rsc#ProtectedView": ProtectedView_40877387b3bc7ada71a5879710e3fcc6,
   "@focus-reactive/payload-plugin-workflows/rsc#WorkflowsWidget": WorkflowsWidget_63e386ba431515598c367cace1b00e26,
-  "@focus-reactive/payload-plugin-admin-kit/rsc#WorkQueueWidget": WorkQueueWidget_40877387b3bc7ada71a5879710e3fcc6,
-  "@focus-reactive/payload-plugin-admin-kit/rsc#QuickCreateWidget": QuickCreateWidget_40877387b3bc7ada71a5879710e3fcc6,
-  "@focus-reactive/payload-plugin-admin-kit/rsc#ScheduledWidget": ScheduledWidget_40877387b3bc7ada71a5879710e3fcc6,
-  "@focus-reactive/payload-plugin-admin-kit/rsc#StaleWidget": StaleWidget_40877387b3bc7ada71a5879710e3fcc6,
-  "@focus-reactive/payload-plugin-admin-kit/rsc#RecentActivityWidget": RecentActivityWidget_40877387b3bc7ada71a5879710e3fcc6,
-  "/components/admin/PagesPerDayWidget#PagesPerDayWidget": PagesPerDayWidget_237c50eb8593d06f061a8e8b487a68b1,
+  "@focus-reactive/payload-plugin-admin-kit/rsc#KitWidget": KitWidget_40877387b3bc7ada71a5879710e3fcc6,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   "@/lib/section-visibility/SectionVisibilityLabel#SectionVisibilityLabel": SectionVisibilityLabel_c7986ed929437589fcd4621e9f64a5d3,
   "/components/admin/icons#ContentIcon": ContentIcon_fd7897acfd9501c4b2c705e216c37426,
@@ -178,5 +186,7 @@ export const importMap = {
   "/components/admin/icons#AuditIcon": AuditIcon_fd7897acfd9501c4b2c705e216c37426,
   "/components/admin/icons#KeyIcon": KeyIcon_fd7897acfd9501c4b2c705e216c37426,
   "/components/admin/icons#ReviewIcon": ReviewIcon_fd7897acfd9501c4b2c705e216c37426,
-  "/components/admin/TeamOverviewView#TeamOverviewView": TeamOverviewView_bce8e6b4b071fb868097809b7a69404c
+  "/components/admin/TeamOverviewView#TeamOverviewView": TeamOverviewView_bce8e6b4b071fb868097809b7a69404c,
+  "@focus-reactive/payload-plugin-admin-kit/rsc#WidgetGallery": WidgetGallery_40877387b3bc7ada71a5879710e3fcc6,
+  "/components/admin/PagesPerDayWidget#PagesPerDayWidget": PagesPerDayWidget_237c50eb8593d06f061a8e8b487a68b1
 }

@@ -1,5 +1,5 @@
 import { countAsViewer } from "@focus-reactive/payload-plugin-admin-kit";
-import { BarChart } from "@focus-reactive/payload-plugin-admin-kit/ui";
+import { SegmentedBar } from "@focus-reactive/payload-plugin-admin-kit/ui";
 import { Gutter } from "@payloadcms/ui";
 import type { AdminViewServerProps } from "payload";
 
@@ -9,6 +9,7 @@ export const TeamOverviewView = async ({ initPageResult }: AdminViewServerProps)
   const { req } = initPageResult;
   const data = await Promise.all(
     ROLES.map(async (role) => ({
+      key: role,
       label: role,
       value: await countAsViewer(req, {
         collection: "users",
@@ -22,7 +23,11 @@ export const TeamOverviewView = async ({ initPageResult }: AdminViewServerProps)
   return (
     <Gutter>
       <h1>Team overview</h1>
-      <BarChart data={data} labelHeading="Role" title="Users per role" valueHeading="Users" />
+      <SegmentedBar
+        locale={req.i18n.language}
+        model={{ total: data.reduce((sum, row) => sum + row.value, 0), groups: data }}
+        title="Users per role"
+      />
     </Gutter>
   );
 };
