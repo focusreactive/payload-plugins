@@ -1,4 +1,5 @@
 import {
+  type AccessPolicy,
   anyone,
   defineAccessPolicy,
   filter,
@@ -7,6 +8,8 @@ import {
   panelUser,
 } from "@focus-reactive/payload-plugin-guard";
 import type { PayloadRequest } from "payload";
+
+import type { Config } from "./payload-types";
 
 const rolesOf = (req: PayloadRequest): readonly string[] =>
   req.user?.collection === "users" ? ((req.user as { roles?: string[] | null }).roles ?? []) : [];
@@ -35,7 +38,6 @@ const staffContent = {
   delete: isStaff,
 } as const;
 
-// No `satisfies AccessPolicy<Config>` here: importing payload-types from the config would type the integration specs' own collections against this app's slugs. The boot check still lists any gap.
 export const accessPolicy = defineAccessPolicy({
   collections: {
     users: {
@@ -136,11 +138,6 @@ export const accessPolicy = defineAccessPolicy({
     ...awaitingMigration("seo", [["post", "/seo/generate"]]),
     {
       method: "get",
-      path: "/og",
-      reason: "Payload's OG image route, added by @payloadcms/next on the first API request",
-    },
-    {
-      method: "get",
       path: "/mcp",
       reason: "Payload's MCP plugin; it authenticates MCP API keys itself",
     },
@@ -150,4 +147,4 @@ export const accessPolicy = defineAccessPolicy({
       reason: "Payload's MCP plugin; it authenticates MCP API keys itself",
     },
   ],
-});
+}) satisfies AccessPolicy<Config>;

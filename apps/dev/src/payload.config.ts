@@ -218,6 +218,7 @@ export default withAccessPolicy(
     sharp,
     typescript: {
       outputFile: path.resolve(baseDir, "payload-types.ts"),
+      declare: false,
     },
   })
 );
