@@ -1,3 +1,4 @@
+import type { OpeningLoader } from "./openingLoader.js";
 import type {
   VeEditedField,
   VeEditorState,
@@ -49,6 +50,7 @@ export type RichTextEditingDeps = {
   beginEdit(field: VeEditedField, startedFrom: VeEditorState): FieldEdit<VeEditorState>;
   senderOf(field: VeEditedField): EditSender;
   endOtherEdits(): void;
+  loader?: OpeningLoader;
 };
 
 export interface RichTextEditing {
@@ -104,6 +106,12 @@ const WRAPPER = `[${DATA_VE_PATH_ATTR}]`;
 const POINTER_EVENTS = ["pointerover", "pointermove"] as const;
 const WRAPPER_CONTENT = { characterData: true, childList: true, subtree: true };
 
+const stopShowing =
+  (...stops: ((() => void) | undefined)[]): (() => void) =>
+  () => {
+    for (const stop of stops) stop?.();
+  };
+
 const isPlainPrimaryClick = (event: MouseEvent): boolean =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
@@ -142,6 +150,7 @@ export function createRichTextEditing({
   channel,
   endOtherEdits,
   getCtx,
+  loader,
   pageFields,
   senderOf,
   tracker,
@@ -501,7 +510,7 @@ export function createRichTextEditing({
       caret: caretAt(wrapper, pointOf(event)),
       field,
       openField,
-      showAsWaited: showAsStarting(wrapper),
+      showAsWaited: stopShowing(showAsStarting(wrapper), loader?.start(wrapper)),
       timer: setTimeout(openFieldInstead, RICH_TEXT_STATE_TIME_LIMIT_MS),
       wrapper,
     };

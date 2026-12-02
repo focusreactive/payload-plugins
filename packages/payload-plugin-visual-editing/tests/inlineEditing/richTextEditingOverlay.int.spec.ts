@@ -2,6 +2,10 @@ import type { LexicalEditor } from "lexical";
 import type { MockInstance } from "vitest";
 
 import {
+  DATA_VE_OPENING_ATTR,
+  OPENING_LOADER_DELAY_MS,
+} from "../../src/client/inlineEditing/openingLoader";
+import {
   $createNodeSelection,
   $getRoot,
   $getSelection,
@@ -772,6 +776,64 @@ describe("editing rich text on the page", () => {
 
         expect(wrapper.style.display).toBe("");
         expect(open).toHaveBeenCalledTimes(1);
+      });
+
+      describe("the loader", () => {
+        const loader = () => document.querySelector(`[${DATA_VE_OPENING_ATTR}]`);
+        const loaderText = () => loader()?.shadowRoot?.querySelector('[role="status"]');
+
+        it("is not shown for an answer that comes before it is due", async () => {
+          click(wrapper);
+
+          await settle();
+          await vi.advanceTimersByTimeAsync(OPENING_LOADER_DELAY_MS * 2);
+
+          expect(loader()).toBeNull();
+        });
+
+        it("is shown, labelled and busy, for an answer that is slow, in a shadow root", async () => {
+          fetchApi.mockImplementation(() => new Promise(() => undefined));
+          click(wrapper);
+
+          await vi.advanceTimersByTimeAsync(OPENING_LOADER_DELAY_MS - 1);
+          expect(loader()).toBeNull();
+          await vi.advanceTimersByTimeAsync(1);
+
+          expect(loaderText()?.getAttribute("aria-busy")).toBe("true");
+          expect(loaderText()?.textContent).toBe("Opening…");
+        });
+
+        it("is removed when the editor opens", async () => {
+          let answer: (response: Response) => void = () => undefined;
+          fetchApi.mockImplementationOnce(
+            () => new Promise<Response>((resolve) => (answer = resolve))
+          );
+          click(wrapper);
+          await vi.advanceTimersByTimeAsync(OPENING_LOADER_DELAY_MS);
+          expect(loader()).not.toBeNull();
+
+          answer({
+            json: () => Promise.resolve({ formats: FORMATS, value: storedState }),
+            ok: true,
+          } as Response);
+          await settle();
+
+          expect(twinOf(wrapper).hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+          expect(loader()).toBeNull();
+        });
+
+        it("is removed when the wait ends after ten seconds and the field opens in the admin", async () => {
+          fetchApi.mockImplementation(() => new Promise(() => undefined));
+          click(wrapper);
+          await vi.advanceTimersByTimeAsync(RICH_TEXT_STATE_TIME_LIMIT_MS - 1);
+          expect(loader()).not.toBeNull();
+          expect(RICH_TEXT_STATE_TIME_LIMIT_MS).toBe(10_000);
+
+          await vi.advanceTimersByTimeAsync(1);
+
+          expect(loader()).toBeNull();
+          expect(open).toHaveBeenCalledTimes(1);
+        });
       });
 
       it("shows nothing for a click that starts the edit at once", async () => {

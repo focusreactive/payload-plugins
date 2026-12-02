@@ -99,6 +99,28 @@ describe("an endpoint of a draft field", () => {
     await site.payload.destroy();
   });
 
+  describe("tells what an answer is made of", () => {
+    const phasesOf = (response: Response) =>
+      (response.headers.get("Server-Timing") ?? "")
+        .split(", ")
+        .map((entry) => entry.match(/^([a-z]+);dur=\d+(\.\d+)?$/)?.[1]);
+
+    it("in a Server-Timing header of the phases and their durations, and nothing else", async () => {
+      const { response } = await handled(answeringWhatItWasGiven(), requestOf(site, PAGE));
+
+      expect(phasesOf(response)).toEqual(["body", "read", "answer", "total"]);
+    });
+
+    it("also on a refusal", async () => {
+      const { response } = await handled(
+        answeringWhatItWasGiven(),
+        requestOf(site, { ...PAGE, collectionSlug: "authors" })
+      );
+
+      expect(phasesOf(response)).toEqual(["body", "read", "total"]);
+    });
+  });
+
   describe("refuses with a status and a reason of the one vocabulary", () => {
     it("a request without a user, before it reads the body", async () => {
       const req = requestOf(site, PAGE, { user: null });

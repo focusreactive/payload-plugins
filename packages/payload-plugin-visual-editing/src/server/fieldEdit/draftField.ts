@@ -18,6 +18,8 @@ import { documentAddressOf } from "../../shared/veDocument.js";
 import { jsonBodyOf } from "../endpointJson.js";
 import { isLocaleOf } from "../localeCodesKeyingValues.js";
 import { schemaCacheOf } from "../schemaCache.js";
+import { SERVER_TIMING_HEADER, timingsOf } from "../serverTiming.js";
+import type { Timings } from "../serverTiming.js";
 import { storedDocumentOf } from "../storedDocument.js";
 import { holdsRowAt } from "./editedField.js";
 
@@ -38,7 +40,12 @@ type Refusal = { reason: SaveRefusal; status: number };
 type DraftFieldEndpoint<Asked extends VeEditedField, Answer extends object> = {
   path: string;
   readAsked(body: unknown): Asked | null;
-  answer(field: DraftField, asked: Asked, req: SignedInRequest): Promise<Answer | Refusal>;
+  answer(
+    field: DraftField,
+    asked: Asked,
+    req: SignedInRequest,
+    timings: Timings
+  ): Promise<Answer | Refusal>;
   refusedAnswer: object;
   inTurnPerDocument?: boolean;
 };
@@ -160,16 +167,22 @@ const afterEarlierAnswersOf = async <Answered>(
 
 const isSignedIn = (req: PayloadRequest): req is SignedInRequest => Boolean(req.user);
 
-const respond = (body: object, status: number, req: PayloadRequest): Response =>
+const respond = (body: object, status: number, req: PayloadRequest, timings?: Timings): Response =>
   Response.json(body, {
-    headers: headersWithCors({ headers: new Headers({ "Cache-Control": "no-store" }), req }),
+    headers: headersWithCors({
+      headers: new Headers({
+        "Cache-Control": "no-store",
+        ...(timings && { [SERVER_TIMING_HEADER]: timings.header() }),
+      }),
+      req,
+    }),
     status,
   });
 
 type SignedInEndpoint<Asked, Answer extends object> = {
   path: string;
   readAsked(body: unknown): Asked | null;
-  answer(req: SignedInRequest, asked: Asked): Promise<Answer | Refusal>;
+  answer(req: SignedInRequest, asked: Asked, timings: Timings): Promise<Answer | Refusal>;
   refusedAnswer: object;
 };
 
@@ -179,21 +192,24 @@ export const signedInEndpoint = <Asked, Answer extends object>({
   readAsked,
   refusedAnswer,
 }: SignedInEndpoint<Asked, Answer>): Endpoint => {
-  const refuse = ({ reason, status }: Refusal, req: PayloadRequest): Response =>
-    respond({ ...refusedAnswer, reason }, status, req);
+  const refuse = ({ reason, status }: Refusal, req: PayloadRequest, timings?: Timings): Response =>
+    respond({ ...refusedAnswer, reason }, status, req, timings);
 
   return {
     handler: async (req) => {
       if (!isSignedIn(req)) return refuse(NOT_SIGNED_IN, req);
 
-      const asked = readAsked(await jsonBodyOf(req));
-      if (!asked) return refuse(BODY_UNREADABLE, req);
+      const timings = timingsOf();
+      const asked = readAsked(await timings.measure("body", () => jsonBodyOf(req)));
+      if (!asked) return refuse(BODY_UNREADABLE, req, timings);
 
       try {
-        const answered = await answer(req, asked);
-        return isRefusal(answered) ? refuse(answered, req) : respond(answered, ANSWERED, req);
+        const answered = await answer(req, asked, timings);
+        return isRefusal(answered)
+          ? refuse(answered, req, timings)
+          : respond(answered, ANSWERED, req, timings);
       } catch (error) {
-        return refuse(refusalOfFailure(error), req);
+        return refuse(refusalOfFailure(error), req, timings);
       }
     },
     method: "post",
@@ -208,17 +224,23 @@ export const draftFieldEndpoint = <Asked extends VeEditedField, Answer extends o
   readAsked,
   refusedAnswer,
 }: DraftFieldEndpoint<Asked, Answer>): Endpoint => {
-  const answerAbout = async (req: SignedInRequest, asked: Asked): Promise<Answer | Refusal> => {
-    const field = await draftFieldOf(req, asked);
-    return isRefusal(field) ? field : answer(field, asked, req);
+  const answerAbout = async (
+    req: SignedInRequest,
+    asked: Asked,
+    timings: Timings
+  ): Promise<Answer | Refusal> => {
+    const field = await timings.measure("read", () => draftFieldOf(req, asked));
+    return isRefusal(field)
+      ? field
+      : timings.measure("answer", () => answer(field, asked, req, timings));
   };
 
   return signedInEndpoint({
-    answer: (req, posted: Asked) => {
+    answer: (req, posted: Asked, timings) => {
       const asked = inLocaleOfProject(req.payload, posted);
       return inTurnPerDocument
-        ? afterEarlierAnswersOf(asked, () => answerAbout(req, asked))
-        : answerAbout(req, asked);
+        ? afterEarlierAnswersOf(asked, () => answerAbout(req, asked, timings))
+        : answerAbout(req, asked, timings);
     },
     path,
     readAsked,

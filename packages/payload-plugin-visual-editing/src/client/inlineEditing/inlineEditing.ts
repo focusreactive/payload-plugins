@@ -25,6 +25,7 @@ import { createEditRoutes, endpointsOf } from "./editRoutes.js";
 import { createEditTransport } from "./editTransport.js";
 import { createImageReplacement } from "./imageReplacement.js";
 import { createPageFields, isPageField } from "./pageFields.js";
+import { createOpeningLoader } from "./openingLoader.js";
 import { createRichTextEditing } from "./richTextEditing.js";
 import { createSaveStatus } from "./saveStatus.js";
 import { adminUrlIn } from "../../shared/buildAdminEditUrl.js";
@@ -187,11 +188,13 @@ export function createInlineEditing(
 
   const textEditing = createTextEditing({ beginEdit: transport.beginEdit, tracker });
 
+  const openingLoader = createOpeningLoader(document);
   const richTextEditing = createRichTextEditing({
     beginEdit: transport.beginEdit,
     channel,
     endOtherEdits: () => textEditing.commit(),
     getCtx,
+    loader: openingLoader,
     pageFields,
     senderOf: routes.senderOf,
     tracker,
@@ -331,6 +334,7 @@ export function createInlineEditing(
     dispose() {
       imageReplacement.dispose();
       richTextEditing.dispose();
+      openingLoader.dispose();
       textEditing.dispose();
       void disposeOnceSaved(transport.dispose());
       adminForms.dispose();
