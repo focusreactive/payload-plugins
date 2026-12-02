@@ -7,7 +7,7 @@ import { Fragment } from "react";
 
 import { BrowseByFolderButton, Link, NavGroup } from "../payload-compat.client.js";
 import type { ResolvedEntry, ResolvedSidebar } from "../types.js";
-import { activeEntries } from "./active.js";
+import { activeEntries, isCurrentPage, needsReload } from "./active.js";
 import { NAMESPACE } from "../constants.js";
 import "./Sidebar.css";
 
@@ -17,16 +17,20 @@ const NavEntry = ({
   entry,
   active,
   pathname,
+  preset,
+  reserveIcon,
 }: {
   entry: ResolvedEntry;
   active: boolean;
   pathname: string;
+  preset: string;
+  reserveIcon: boolean;
 }) => {
   const { t } = useTranslation();
   const content = (
     <>
       {active ? <div className="nav__link-indicator" /> : null}
-      {entry.icon ? (
+      {entry.icon || reserveIcon ? (
         <span aria-hidden="true" className="admin-kit-nav__icon">
           {entry.icon}
         </span>
@@ -42,11 +46,18 @@ const NavEntry = ({
       )}
     </>
   );
-  if (entry.active === "path" && pathname === entry.href) {
+  if (isCurrentPage(entry, pathname, preset)) {
     return (
       <div className="nav__link" id={entry.id}>
         {content}
       </div>
+    );
+  }
+  if (needsReload(entry, pathname, preset)) {
+    return (
+      <a className="nav__link" href={entry.href} id={entry.id}>
+        {content}
+      </a>
     );
   }
   return (
@@ -104,6 +115,8 @@ export const SidebarClient = ({
                     entry={entry}
                     key={`${entry.id}-${index}`}
                     pathname={pathname}
+                    preset={preset}
+                    reserveIcon={group.reserveIcon && !entry.icon}
                   />
                 ))}
               </NavGroup>

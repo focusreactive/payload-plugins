@@ -2,7 +2,8 @@ import type { I18nClient } from "@payloadcms/translations";
 import type { Config, SanitizedConfig, SanitizedPermissions } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { activeEntries } from "../src/sidebar/active.js";
+import { activeEntries, isCurrentPage, needsReload } from "../src/sidebar/active.js";
+import { queueHref } from "../src/data.js";
 import { applySidebar } from "../src/sidebar/config.js";
 import { resolveSidebar, type ResolveArgs } from "../src/sidebar/resolve.js";
 import type { AdminKitOptions, ResolvedSidebar } from "../src/types.js";
@@ -133,9 +134,9 @@ describe("resolveSidebar", () => {
     expect(admin.sections.map((section) => section.title)).toEqual(["Admin", undefined]);
     expect(entries(admin).map((entry) => entry.id)).toEqual([
       "nav-posts",
-      "nav-posts",
+      "nav-posts-2",
       "nav-pages",
-      "nav-posts",
+      "nav-posts-3",
     ]);
   });
 
@@ -232,13 +233,13 @@ describe("resolveSidebar", () => {
 
     const sidebar = resolve(options, {
       presets: { review: 7, drafts: undefined },
-      counts: { "queue:review": 3 },
+      counts: { "0.0.0": 3 },
     });
 
     expect(entries(sidebar)).toEqual([
       expect.objectContaining({
         id: "nav-queue-review",
-        href: "/admin/collections/pages?preset=7",
+        href: queueHref("/admin", "pages", 7),
         label: "Pages in review",
         count: 3,
         active: { preset: "7" },
@@ -280,7 +281,7 @@ describe("resolveSidebar", () => {
           ],
         },
       },
-      { counts: { "collection:pages": 12, "collection:posts": 4 } }
+      { counts: { "0.0.0": 12, "0.0.1": 4 } }
     );
 
     expect(entries(sidebar).map((entry) => entry.count)).toEqual([12, undefined]);
@@ -331,6 +332,66 @@ describe("resolveSidebar", () => {
       "/admin/collections/pages?preset=",
       "/admin/collections/posts",
     ]);
+  });
+
+  it("keeps two entries for one collection apart: own count, own element id", () => {
+    const sidebar = resolve(
+      {
+        sidebar: {
+          sections: [
+            {
+              groups: [
+                {
+                  label: "Pages",
+                  entries: [
+                    { collection: "pages", count: true },
+                    {
+                      collection: "pages",
+                      label: "Drafts",
+                      count: { _status: { equals: "draft" } },
+                    },
+                    { collection: "pages" },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+      { counts: { "0.0.0": 12, "0.0.1": 3 } }
+    );
+
+    expect(entries(sidebar).map((entry) => [entry.id, entry.count])).toEqual([
+      ["nav-pages", 12],
+      ["nav-pages-2", 3],
+      ["nav-pages-3", undefined],
+    ]);
+  });
+
+  it("reserves the icon slot in a group where some entry has an icon", () => {
+    const group = (icons: [string | undefined, string | undefined], groupIcon?: string) =>
+      resolve({
+        sidebar: {
+          sections: [
+            {
+              groups: [
+                {
+                  label: "Site",
+                  icon: groupIcon,
+                  entries: [
+                    { collection: "pages", icon: icons[0] },
+                    { collection: "posts", icon: icons[1] },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      }).sections[0]?.groups[0]?.reserveIcon;
+
+    expect(group(["./icons#Page", undefined])).toBe(true);
+    expect(group([undefined, undefined])).toBe(false);
+    expect(group([undefined, undefined], "./icons#Site")).toBe(false);
   });
 
   it("drops groups and sections left empty", () => {
@@ -392,6 +453,54 @@ describe("activeEntries", () => {
 
   it("does not mark a collection whose slug only starts the same way", () => {
     expect(activeIds("/admin/collections/pages-archive")).toEqual([]);
+  });
+});
+
+describe("same-list navigation", () => {
+  const sidebar = resolve(
+    {
+      queues,
+      sidebar: {
+        sections: [
+          {
+            groups: [
+              {
+                label: "Pages",
+                entries: [{ collection: "pages" }, { queue: "review" }, { collection: "posts" }],
+              },
+            ],
+          },
+        ],
+      },
+    },
+    { presets: { review: 7 } }
+  );
+  const [plain, queue, posts] = entries(sidebar);
+
+  it("renders the plain entry as the current page only on the unfiltered list", () => {
+    expect(plain && isCurrentPage(plain, "/admin/collections/pages", "")).toBe(true);
+    expect(plain && isCurrentPage(plain, "/admin/collections/pages", "7")).toBe(false);
+    expect(plain && isCurrentPage(plain, "/admin/collections/pages/12", "")).toBe(false);
+    expect(queue && isCurrentPage(queue, "/admin/collections/pages", "7")).toBe(false);
+  });
+
+  it("keeps an entry without a preset in its link the current page whatever the list shows", () => {
+    expect(posts && isCurrentPage(posts, "/admin/collections/posts", "")).toBe(true);
+    expect(posts && isCurrentPage(posts, "/admin/collections/posts", "5")).toBe(true);
+  });
+
+  it("asks for a full page load to leave a queue for the plain list, and between queues", () => {
+    expect(plain && needsReload(plain, "/admin/collections/pages", "7")).toBe(true);
+    expect(queue && needsReload(queue, "/admin/collections/pages", "9")).toBe(true);
+  });
+
+  it("navigates in the app when the list changes, the preset is unchanged or none is open", () => {
+    expect(plain && needsReload(plain, "/admin/collections/posts", "7")).toBe(false);
+    expect(plain && needsReload(plain, "/admin/collections/pages", "")).toBe(false);
+    expect(queue && needsReload(queue, "/admin/collections/pages", "")).toBe(false);
+    expect(plain && needsReload(plain, "/admin/collections/pages/12", "7")).toBe(false);
+    expect(queue && needsReload(queue, "/admin/collections/pages", "7")).toBe(false);
+    expect(posts && needsReload(posts, "/admin/collections/posts", "5")).toBe(false);
   });
 });
 

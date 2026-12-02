@@ -78,7 +78,12 @@ export type ResolvedEntry = {
   active: "path" | { preset: string };
 };
 
-export type ResolvedGroup = { label: string; icon: ReactNode; entries: ResolvedEntry[] };
+export type ResolvedGroup = {
+  label: string;
+  icon: ReactNode;
+  reserveIcon: boolean;
+  entries: ResolvedEntry[];
+};
 
 export type ResolvedSection = { title?: string; groups: ResolvedGroup[] };
 

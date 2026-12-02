@@ -2,6 +2,27 @@ import type { ResolvedEntry } from "../types.js";
 
 export const listPath = (href: string): string => href.split("?")[0] ?? href;
 
+const hrefPreset = (href: string): string | undefined =>
+  new URLSearchParams(href.split("?")[1] ?? "").get("preset") ?? undefined;
+
+export const isCurrentPage = (entry: ResolvedEntry, pathname: string, preset: string): boolean => {
+  const target = hrefPreset(entry.href);
+  return (
+    entry.active === "path" &&
+    pathname === listPath(entry.href) &&
+    (target === undefined || target === preset)
+  );
+};
+
+// Payload's list keeps the open preset's where in client state across a same-route
+// navigation, so leaving a preset takes a full load of the new URL.
+export const needsReload = (entry: ResolvedEntry, pathname: string, preset: string): boolean => {
+  const target = hrefPreset(entry.href);
+  return (
+    target !== undefined && preset !== "" && target !== preset && pathname === listPath(entry.href)
+  );
+};
+
 export const activeEntries = (
   entries: ResolvedEntry[],
   pathname: string,

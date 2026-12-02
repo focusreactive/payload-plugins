@@ -40,6 +40,8 @@
 
   .admin-kit-nav__icon {
     display: inline-flex;
+    min-width: 16px;
+    height: 16px;
     margin-inline-end: calc(var(--base) * 0.5);
     color: var(--theme-elevation-500);
   }

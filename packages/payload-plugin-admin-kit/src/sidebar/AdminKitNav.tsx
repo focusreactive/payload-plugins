@@ -11,35 +11,41 @@ import { DefaultNav, getNavPrefs, Logout, NavHamburger, NavWrapper } from "../pa
 import { SettingsMenuButton } from "../payload-compat.client.js";
 import { kitOptions } from "../options.js";
 import type { AdminKitOptions, SidebarEntry, SidebarSection } from "../types.js";
-import { entryKey, resolveSidebar, visibleSidebar } from "./resolve.js";
+import { positionKey, resolveSidebar, visibleSidebar } from "./resolve.js";
 import { viewerRoles } from "../roles.js";
 import { SidebarClient } from "./SidebarClient.js";
 
 type NavProps = { req?: PayloadRequest } & ServerProps;
-type Read = { key: string; count?: number; queue?: string; presetId?: string | number };
+type Read = { position: string; count?: number; queue?: string; presetId?: string | number };
+type Queue = Awaited<ReturnType<typeof resolveQueue>>;
+
+type Reader = {
+  req: PayloadRequest;
+  options: AdminKitOptions;
+  lookup: (key: string) => Promise<Queue>;
+};
 
 const readEntry = async (
-  req: PayloadRequest,
-  options: AdminKitOptions,
-  entry: SidebarEntry
+  { req, options, lookup }: Reader,
+  entry: SidebarEntry,
+  position: string
 ): Promise<Read> => {
-  const key = entryKey(entry);
   if ("queue" in entry) {
+    const resolved = await lookup(entry.queue);
     const queue = options.queues?.[entry.queue];
-    const resolved = queue ? await resolveQueue(req, queue) : undefined;
     if (!(queue && resolved)) {
-      return { key, queue: entry.queue };
+      return { position, queue: entry.queue };
     }
     const count = entry.count
       ? await countAsViewer(req, { collection: queue.collection, where: resolved.where })
       : undefined;
-    return { key, count, queue: entry.queue, presetId: resolved.presetId };
+    return { position, count, queue: entry.queue, presetId: resolved.presetId };
   }
   if ("collection" in entry && entry.count) {
     const where = entry.count === true ? undefined : entry.count;
-    return { key, count: await countAsViewer(req, { collection: entry.collection, where }) };
+    return { position, count: await countAsViewer(req, { collection: entry.collection, where }) };
   }
-  return { key };
+  return { position };
 };
 
 const readSidebar = async (
@@ -47,27 +53,36 @@ const readSidebar = async (
   sections: SidebarSection[],
   options: AdminKitOptions
 ) => {
-  const entries = new Map(
-    sections
-      .flatMap((section) => section.groups.flatMap((group) => group.entries))
-      .map((entry) => [entryKey(entry), entry])
-  );
+  const queues = new Map<string, Promise<Queue>>();
+  const lookup = (key: string): Promise<Queue> => {
+    const queue = options.queues?.[key];
+    const known = queues.get(key) ?? Promise.resolve(queue ? resolveQueue(req, queue) : undefined);
+    queues.set(key, known);
+    return known;
+  };
   const reads = await Promise.all(
-    [...entries.values()].map((entry) =>
-      readEntry(req, options, entry).catch((error: unknown): Read => {
-        req.payload.logger.error({
-          err: error,
-          msg: `admin-kit: sidebar read failed for ${entryKey(entry)}`,
-        });
-        return { key: entryKey(entry) };
-      })
+    sections.flatMap((section, sectionIndex) =>
+      section.groups.flatMap((group, groupIndex) =>
+        group.entries.map((entry, entryIndex) => {
+          const position = positionKey(sectionIndex, groupIndex, entryIndex);
+          return readEntry({ req, options, lookup }, entry, position).catch(
+            (error: unknown): Read => {
+              req.payload.logger.error({
+                err: error,
+                msg: `admin-kit: sidebar read failed for entry ${position}`,
+              });
+              return { position };
+            }
+          );
+        })
+      )
     )
   );
   const counts: Record<string, number> = {};
   const presets: Record<string, string | number | undefined> = {};
   for (const read of reads) {
     if (read.count !== undefined) {
-      counts[read.key] = read.count;
+      counts[read.position] = read.count;
     }
     if (read.queue !== undefined) {
       presets[read.queue] = read.presetId;

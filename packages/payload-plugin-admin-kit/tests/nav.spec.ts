@@ -21,14 +21,15 @@ vi.mock("@payloadcms/ui/elements/RenderServerComponent", () => ({
   RenderServerComponent: ({ Component }: { Component?: unknown }) =>
     Component ? `rendered:${String(Component)}` : null,
 }));
-vi.mock("../src/data.js", () => ({
+vi.mock("../src/data.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/data.js")>()),
   countAsViewer: vi.fn(async (_req: unknown, { where }: { where?: unknown }) => (where ? 3 : 12)),
   resolveQueue: vi.fn(async () => ({ presetId: 7, where: { _status: { equals: "draft" } } })),
 }));
 
 const { DefaultNav } = await import("../src/payload-compat.js");
 const { SidebarClient } = await import("../src/sidebar/SidebarClient.js");
-const { countAsViewer } = await import("../src/data.js");
+const { countAsViewer, resolveQueue } = await import("../src/data.js");
 const { createLocalReq } = await import("payload");
 const { AdminKitNav } = await import("../src/sidebar/AdminKitNav.js");
 
@@ -131,6 +132,50 @@ describe("AdminKitNav", () => {
       collection: "pages",
       where: { _status: { equals: "draft" } },
     });
+  });
+
+  it("reads each entry by position, and looks a shared queue up once", async () => {
+    vi.mocked(resolveQueue).mockClear();
+    vi.mocked(countAsViewer).mockClear();
+
+    const element = await AdminKitNav(
+      props({
+        adminKit: {
+          queues: {
+            review: { collection: "pages", preset: "Pages in review", label: "Pages in review" },
+          },
+          sidebar: {
+            sections: [
+              {
+                groups: [
+                  {
+                    label: "Site",
+                    entries: [
+                      { collection: "pages", count: true },
+                      { collection: "pages", count: { _status: { equals: "draft" } } },
+                      { queue: "review", count: true },
+                      { queue: "review" },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      })
+    );
+
+    const client = findElement(element, SidebarClient)?.props as unknown as {
+      sidebar: { sections: { groups: { entries: { id: string; count?: number }[] }[] }[] };
+    };
+    const resolved = client.sidebar.sections[0]?.groups[0]?.entries;
+    expect(resolved?.map((entry) => [entry.id, entry.count])).toEqual([
+      ["nav-pages", 12],
+      ["nav-pages-2", 3],
+      ["nav-queue-review", 3],
+      ["nav-queue-review-2", undefined],
+    ]);
+    expect(resolveQueue).toHaveBeenCalledTimes(1);
   });
 
   it("builds the viewer's request from the user when Payload passes none (not-found page)", async () => {

@@ -16,6 +16,7 @@ import type {
   SidebarEntry,
   SidebarSection,
 } from "../types.js";
+import { queueHref } from "../data.js";
 import { allowedFor } from "../roles.js";
 
 type Viewer = {
@@ -33,18 +34,8 @@ export type ResolveArgs = Viewer & {
   renderIcon: (icon: PayloadComponent | undefined) => ReactNode;
 };
 
-export const entryKey = (entry: SidebarEntry): string => {
-  if ("collection" in entry) {
-    return `collection:${entry.collection}`;
-  }
-  if ("global" in entry) {
-    return `global:${entry.global}`;
-  }
-  if ("queue" in entry) {
-    return `queue:${entry.queue}`;
-  }
-  return `view:${entry.view}`;
-};
+export const positionKey = (section: number, group: number, entry: number): string =>
+  `${section}.${group}.${entry}`;
 
 const canSee = (entry: SidebarEntry, viewer: Viewer): boolean => {
   const { options, permissions, visibleEntities, roles } = viewer;
@@ -94,15 +85,22 @@ const queuedCollections = (options: AdminKitOptions): Set<string> =>
       )
   );
 
-export const resolveSidebar = (args: ResolveArgs): ResolvedSidebar => {
+const entryResolver = (args: ResolveArgs) => {
   const { options, config, i18n, counts, presets, renderIcon } = args;
-  const url = (path: `/${string}`) => formatAdminURL({ adminRoute: config.routes.admin, path });
+  const adminRoute = config.routes.admin;
+  const url = (path: `/${string}`) => formatAdminURL({ adminRoute, path });
   const queued = queuedCollections(options);
+  const ids = new Map<string, number>();
   const text = (label: Parameters<typeof getTranslation>[0]) =>
     getTranslation(label, i18n) as string;
+  const uniqueId = (id: string) => {
+    const uses = (ids.get(id) ?? 0) + 1;
+    ids.set(id, uses);
+    return uses === 1 ? id : `${id}-${uses}`;
+  };
 
-  const resolveEntry = (entry: SidebarEntry): ResolvedEntry | undefined => {
-    const count = "count" in entry && entry.count ? counts[entryKey(entry)] : undefined;
+  const resolveEntry = (entry: SidebarEntry, position: string): ResolvedEntry | undefined => {
+    const count = "count" in entry && entry.count ? counts[position] : undefined;
     const base = { count, icon: renderIcon(entry.icon) };
     const label = (fallback: Parameters<typeof getTranslation>[0]) => text(entry.label ?? fallback);
 
@@ -110,7 +108,7 @@ export const resolveSidebar = (args: ResolveArgs): ResolvedSidebar => {
       const collection = config.collections.find(({ slug }) => slug === entry.collection);
       return {
         ...base,
-        id: `nav-${entry.collection}`,
+        id: uniqueId(`nav-${entry.collection}`),
         href:
           url(`/collections/${entry.collection}`) +
           // The list view keeps the last ?preset= in preferences; only an empty value clears it.
@@ -123,7 +121,7 @@ export const resolveSidebar = (args: ResolveArgs): ResolvedSidebar => {
       const global = config.globals.find(({ slug }) => slug === entry.global);
       return {
         ...base,
-        id: `nav-global-${entry.global}`,
+        id: uniqueId(`nav-global-${entry.global}`),
         href: url(`/globals/${entry.global}`),
         label: label(global?.label ?? entry.global),
         active: "path",
@@ -138,8 +136,8 @@ export const resolveSidebar = (args: ResolveArgs): ResolvedSidebar => {
       return {
         ...base,
         icon: renderIcon(entry.icon ?? queue.icon),
-        id: `nav-queue-${entry.queue}`,
-        href: `${url(`/collections/${queue.collection}`)}?preset=${encodeURIComponent(String(presetId))}`,
+        id: uniqueId(`nav-queue-${entry.queue}`),
+        href: queueHref(adminRoute, queue.collection, presetId),
         label: label(queue.label),
         active: { preset: String(presetId) },
       };
@@ -151,27 +149,38 @@ export const resolveSidebar = (args: ResolveArgs): ResolvedSidebar => {
     return {
       ...base,
       icon: renderIcon(entry.icon ?? view.icon),
-      id: `nav-view-${entry.view}`,
+      id: uniqueId(`nav-view-${entry.view}`),
       href: url(view.path),
       label: label(view.label),
       active: "path",
     };
   };
 
+  return { resolveEntry, text };
+};
+
+export const resolveSidebar = (args: ResolveArgs): ResolvedSidebar => {
+  const { resolveEntry, text } = entryResolver(args);
+  const { renderIcon } = args;
+
   return {
     sections: visibleSidebar(args)
-      .map((section) => ({
+      .map((section, sectionIndex) => ({
         title: section.title === undefined ? undefined : text(section.title),
         groups: section.groups
-          .map(
-            (group): ResolvedGroup => ({
+          .map((group, groupIndex): ResolvedGroup => {
+            const entries = group.entries
+              .map((entry, entryIndex) =>
+                resolveEntry(entry, positionKey(sectionIndex, groupIndex, entryIndex))
+              )
+              .filter((entry): entry is ResolvedEntry => entry !== undefined);
+            return {
               label: text(group.label),
               icon: renderIcon(group.icon),
-              entries: group.entries
-                .map(resolveEntry)
-                .filter((entry): entry is ResolvedEntry => entry !== undefined),
-            })
-          )
+              reserveIcon: entries.some((entry) => entry.icon),
+              entries,
+            };
+          })
           .filter((group) => group.entries.length > 0),
       }))
       .filter((section) => section.groups.length > 0),
