@@ -891,7 +891,7 @@ mountVisualEditing({
 | `root` | `document.body` | Element the overlay scans for markers. |
 | `available` | `true` | `false` leaves the page alone, for a page read without drafts. |
 | `adminOrigin` | the page's origin | Origin of the admin window, with its scheme: `https://cms.example.com`. Required when the admin runs on another origin. A value that is no `http` or `https` URL, such as `cms.example.com`, is ignored: the page then talks to its own origin and asks no `payloadApi`. |
-| `framedOnly` | `false` | Only run inside the Live Preview: its iframe or the window it opens. Elsewhere it only removes the markers from `root` and `<head>`. |
+| `framedOnly` | `false` | Only run inside the Live Preview: its iframe or the window it opens (which starts in **Always** unless a mode is stored there, since a browser keeps the storage of a frame apart from the one of a window of its own). Elsewhere it only removes the markers from `root` and `<head>`. |
 | `instantPreview` | `true` | Text typed in the admin appears on the page, once the plugin option is on. `false` keeps the page from listening. |
 | `locale` | none | Locale of the page, see [Requirements](#requirements). |
 | `inlineEditing` | `false` | Turns on editing on the page in the **Hover** and **Always** modes, see [Editing on the page](#editing-on-the-page). |

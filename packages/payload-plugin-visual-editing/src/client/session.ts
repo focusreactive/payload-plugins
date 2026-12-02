@@ -131,8 +131,13 @@ export function createPageStore(): PageStore {
     },
     attach(win) {
       attachedWindow = win;
+      const opener = win.opener as Window | null;
+      const isWindowOfTheAdmin =
+        win.self === win.top && Boolean(opener) && opener?.closed === false;
       change({
-        chosenMode: readStoredMode(win),
+        // The Live Preview window of the admin has no stored mode of the iframe (a browser keeps the storage of a
+        // frame apart from the one of a window of its own): the editor who opened it asked to edit there.
+        chosenMode: readStoredMode(win) ?? (isWindowOfTheAdmin ? "always" : null),
         isFramed: win.self !== win.top || findAdminWindow(win) !== null,
         isTurnedOffByFrame: isTurnedOffByItsFrame(win),
         pageOrigin: win.location.origin,
