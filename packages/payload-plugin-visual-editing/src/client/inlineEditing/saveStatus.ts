@@ -21,6 +21,7 @@ export interface SaveStatus {
   placeAgain(): void;
   show(status: EditStatus, refusal?: SaveRefusal, saved?: SavedDocument | null): void;
   notify(notice: StatusNotice): void;
+  withdrawTheAction(): void;
   remove(): void;
   withdraw(label: string): void;
 }
@@ -109,10 +110,17 @@ const TEMPLATE = `
       --ve-text: #f5f5f5;
     }
   }
+  :host,
+  [role="status"] {
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100vw - 16px);
+  }
   [role="status"] {
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    white-space: nowrap;
     padding: 7px 11px;
     background: var(--ve-surface);
     border: 1px solid var(--ve-border);
@@ -154,6 +162,17 @@ const TEMPLATE = `
   a:focus-visible {
     outline: 2px solid var(--ve-text);
     outline-offset: 1px;
+  }
+  span {
+    min-width: 0;
+    max-width: 22em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.2;
+  }
+  button,
+  a {
+    flex: none;
   }
   a {
     color: inherit;
@@ -206,6 +225,7 @@ export function createSaveStatus(
   let hiding: ReturnType<typeof setTimeout> | null = null;
   let runButton: (() => void) | null = null;
   let shownSave: EditStatus | null = null;
+  let shownKind: string | null = null;
   let shownDocument: SavedDocument | null = null;
   let edited: Element | null = null;
   let keptClear = NOTHING_KEPT_CLEAR;
@@ -252,7 +272,15 @@ export function createSaveStatus(
     return free === ownCorner ? null : (free ?? null);
   };
 
-  const staysWhereItIs = (): boolean => keepsItsPlace && placedAt !== null;
+  const fitsTheViewAt = (at: Place | typeof IN_THE_CORNER, box: DOMRect): boolean =>
+    at === IN_THE_CORNER ||
+    (at.left >= GAP_PX &&
+      at.top >= GAP_PX &&
+      at.left + box.width <= view.innerWidth - GAP_PX &&
+      at.top + box.height <= view.innerHeight - GAP_PX);
+
+  const staysWhereItIs = (box: DOMRect): boolean =>
+    keepsItsPlace && placedAt !== null && fitsTheViewAt(placedAt, box);
 
   const placeFor = (box: DOMRect): Place | null => {
     const rect = edited?.isConnected ? edited.getBoundingClientRect() : null;
@@ -266,8 +294,9 @@ export function createSaveStatus(
 
   const place = () => {
     if (!host) return;
-    if (staysWhereItIs()) return;
-    const free = placeFor(host.getBoundingClientRect());
+    const box = host.getBoundingClientRect();
+    if (staysWhereItIs(box)) return;
+    const free = placeFor(box);
     placedAt = free ?? IN_THE_CORNER;
     if (!free) {
       placeInTheCorner(host);
@@ -383,6 +412,7 @@ export function createSaveStatus(
     const link = shadow?.querySelector("a");
     shownDocument = document;
     runButton = button?.run ?? null;
+    shownKind = status;
     shadow?.querySelector('[role="status"]')?.setAttribute("data-status", status);
     if (text) text.textContent = label;
     shownLabel = label;
@@ -431,6 +461,12 @@ export function createSaveStatus(
       });
     },
     remove,
+    withdrawTheAction() {
+      if (shownKind !== NOTICE_STATUS) return;
+      runButton = null;
+      const control = host?.shadowRoot?.querySelector("button");
+      if (control) control.hidden = true;
+    },
     withdraw(label) {
       if (shownLabel === label) remove();
     },

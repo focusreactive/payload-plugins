@@ -224,6 +224,17 @@ describe("the picker of a block for a new row", () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
+  it("keeps the focus in its search after the second click of a double click, which took it away", () => {
+    picker.open([BLOCKS], onPick);
+    search().blur();
+
+    shadow()
+      .querySelector<HTMLElement>(".backdrop")
+      ?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+
+    expect(shadow().activeElement).toBe(search());
+  });
+
   it("stays open for a second click that comes right after the one that opened it, though the browser counts it as a click of its own", () => {
     vi.useFakeTimers();
     picker.open([BLOCKS], onPick);
