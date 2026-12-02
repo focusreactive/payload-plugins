@@ -63,6 +63,8 @@ export const TOOLBAR_AIM_SLACK_PX = 12;
 
 export const TOOLBAR_NEAR_PX = 16;
 
+export const TOOLBAR_NEAR_OVER_A_ROW_PX = 10;
+
 const TOOLBAR_AIM_JITTER_PX = 8;
 
 const ON_THE_ROW = "on the row";
@@ -528,32 +530,36 @@ export function createRowEditing(
     if (!isSameChain && waitingOperations === 0) void askForOptions();
   };
 
-  const headsForTheToolbar = (at: Point | null): boolean => {
+  const headsForTheToolbar = (at: Point | null, near = TOOLBAR_NEAR_PX): boolean => {
     const placed = toolbar.rect();
     if (!at || !leftTheRowAt || !placed || whereThePointerIs === ELSEWHERE) return false;
     const distance = distanceTo(placed, at);
     const isOnItsWay =
-      distance <= TOOLBAR_NEAR_PX ||
+      distance <= near ||
       (isOnTheWayTo(grownBy(TOOLBAR_AIM_SLACK_PX, placed), leftTheRowAt, at) &&
         distance <= nearestToTheToolbar + TOOLBAR_AIM_JITTER_PX);
     nearestToTheToolbar = Math.min(nearestToTheToolbar, distance);
     return isOnItsWay;
   };
 
-  const restsAtTheToolbar = (): boolean => {
+  const restsAtTheToolbar = (near: number): boolean => {
     const placed = toolbar.rect();
-    return (
-      placed !== null && lastPointed !== null && distanceTo(placed, lastPointed) <= TOOLBAR_NEAR_PX
-    );
+    return placed !== null && lastPointed !== null && distanceTo(placed, lastPointed) <= near;
   };
 
-  const waitOnTheWayToTheToolbar = (leaveTheRow: () => void) => {
+  const nearOver = (innermost: PageRow | undefined): number => {
+    const isAnotherRow =
+      innermost !== undefined && !chain.some((row) => addressOf(row) === addressOf(innermost));
+    return isAnotherRow ? TOOLBAR_NEAR_OVER_A_ROW_PX : TOOLBAR_NEAR_PX;
+  };
+
+  const waitOnTheWayToTheToolbar = (leaveTheRow: () => void, near = TOOLBAR_NEAR_PX) => {
     whereThePointerIs = ON_ITS_WAY;
     toolbar.holdStill(true);
     stopClearing();
     clearing = setTimeout(() => {
       clearing = null;
-      if (restsAtTheToolbar()) return;
+      if (restsAtTheToolbar(near)) return;
       followed = null;
       whereThePointerIs = ELSEWHERE;
       toolbar.holdStill(false);
@@ -618,10 +624,11 @@ export function createRowEditing(
     }
     toolbar.followTheBadge(false);
     const around = emptyRowsAround(element, innermost);
-    if (!emptyRows && headsForTheToolbar(at)) {
+    const near = around ? TOOLBAR_NEAR_OVER_A_ROW_PX : nearOver(innermost);
+    if (!emptyRows && headsForTheToolbar(at, near)) {
       const underThePointer = () =>
         around ? pointAtEmptyRows(rows, around, at) : pointAtTheRow(rows, at);
-      waitOnTheWayToTheToolbar(innermost || around ? underThePointer : clear);
+      waitOnTheWayToTheToolbar(innermost || around ? underThePointer : clear, near);
       return;
     }
     if (around) {
