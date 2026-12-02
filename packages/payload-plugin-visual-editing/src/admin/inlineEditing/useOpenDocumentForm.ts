@@ -15,6 +15,7 @@ import type { EditableSchema } from "../../shared/editableSchema/editableSchema.
 import type { SaveRefusal } from "../../shared/fieldEdit.js";
 import type {
   VeEditedField,
+  VeDocumentSavedMessage,
   VeEndpointAnswerMessage,
   VeFieldEditRefusedMessage,
   VeLiveDocument,
@@ -29,7 +30,7 @@ import type {
 import type { PreviewWindow } from "../instantPreview/usePreviewWindow.js";
 import type { OpenForm } from "./formEdit.js";
 
-import { VE_FIELD_EDIT_REFUSED_TYPE } from "../../shared/protocol.js";
+import { VE_DOCUMENT_SAVED_TYPE, VE_FIELD_EDIT_REFUSED_TYPE } from "../../shared/protocol.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import { isSameValue } from "../../shared/sameValue.js";
 import { useEditableSchema } from "../instantPreview/useEditableSchema.js";
@@ -37,6 +38,7 @@ import { usePreviewWindow } from "../instantPreview/usePreviewWindow.js";
 import { openDocumentOf } from "../openField/openDocument.js";
 
 export type VeToldToThePage =
+  | VeDocumentSavedMessage
   | VeEndpointAnswerMessage
   | VeFieldEditRefusedMessage
   | VeMediaOptionsAnswerMessage
@@ -185,6 +187,18 @@ export function useOpenDocumentForm(
       write: (update) => latest.current?.write(update),
     };
   });
+
+  // Payload's autosave saves as a background task of the form and does not always report the update
+  // the page waits for: once the form is no longer modified after it was, the draft holds the edits.
+  const wasModified = useRef(isModified);
+  const isAutosaved = autosaveInterval !== NO_AUTOSAVE;
+  useEffect(() => {
+    const wasModifiedBefore = wasModified.current;
+    wasModified.current = isModified;
+    const saved = latest.current?.document;
+    if (!isAutosaved || !wasModifiedBefore || isModified || !saved) return;
+    form.tell({ ...saved, type: VE_DOCUMENT_SAVED_TYPE });
+  }, [form, isAutosaved, isModified]);
 
   const { hear: hearPreviewWindow } = previewWindow;
 
