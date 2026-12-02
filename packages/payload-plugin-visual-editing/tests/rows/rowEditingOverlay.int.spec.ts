@@ -1557,6 +1557,20 @@ describe("row operations on the page", () => {
         await settle();
       };
 
+      it("takes a click of the pointer on its + from anywhere, also after a press elsewhere: the + lies in the field it adds to", async () => {
+        start();
+        tellForms();
+        pointAt(sections);
+        await settle();
+        await answerFeatures(EMPTY);
+
+        document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+        const pressed = new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 });
+        (layer() as Element).dispatchEvent(pressed);
+
+        expect(pressed.defaultPrevented).toBe(false);
+      });
+
       it("takes a click of the pointer on its + when the pointer came to it over the empty field, which has no row to come from", async () => {
         start();
         tellForms();

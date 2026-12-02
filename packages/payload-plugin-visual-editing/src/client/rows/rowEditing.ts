@@ -666,6 +666,7 @@ export function createRowEditing(
   const leaveAClickThatMissedItsRow = (event: MouseEvent) => {
     const isByThePointer = event.detail > 0;
     if (!isByThePointer || !toolbar.holds(event.target) || hasThePointerComeToTheToolbar) return;
+    if (activeEmptyRows()) return;
     event.preventDefault();
     event.stopPropagation();
     isPointerOnTheToolbar = false;
