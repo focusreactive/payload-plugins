@@ -63,7 +63,7 @@ type Followed = {
   before: Element | null;
 };
 
-export const TOOLBAR_AIM_STALL_MS = 300;
+export const TOOLBAR_AIM_STALL_MS = 500;
 
 export const TOOLBAR_AIM_SLACK_PX = 12;
 
@@ -116,6 +116,8 @@ type KnownTemplates = {
 const TOOLBAR_KEY = "F10";
 
 const EDITED_TEXT = `[${DATA_VE_EDITING_ATTR}]`;
+
+const ACTIVE_ROW = `[${DATA_VE_ROW_ACTIVE_ATTR}]`;
 
 const addressOf = (row: PageRow): string => rowAddressOf(row, row.rowId);
 
@@ -214,8 +216,9 @@ export function createRowEditing(
   let isToolbarShown = false;
 
   const markActive = (root: HTMLElement | null) => {
-    if (root === activeRoot) return;
-    activeRoot?.removeAttribute(DATA_VE_ROW_ACTIVE_ATTR);
+    for (const marked of document.querySelectorAll(ACTIVE_ROW)) {
+      if (marked !== root) marked.removeAttribute(DATA_VE_ROW_ACTIVE_ATTR);
+    }
     activeRoot = root;
     root?.setAttribute(DATA_VE_ROW_ACTIVE_ATTR, "");
   };
@@ -565,18 +568,21 @@ export function createRowEditing(
 
   const waitOnTheWayToTheToolbar = (leaveTheRow: () => void) => {
     whereThePointerIs = ON_ITS_WAY;
+    toolbar.holdStill(true);
     stopClearing();
     clearing = setTimeout(() => {
       clearing = null;
       if (restsAtTheToolbar()) return;
       followed = null;
       whereThePointerIs = ELSEWHERE;
+      toolbar.holdStill(false);
       leaveTheRow();
     }, TOOLBAR_AIM_STALL_MS);
   };
 
   const pointAtTheRow = (rows: readonly PageRow[], at: Point | null, rowsUp = 0) => {
     whereThePointerIs = ON_THE_ROW;
+    toolbar.holdStill(false);
     leftTheRowAt = at ?? leftTheRowAt;
     nearestToTheToolbar = Number.POSITIVE_INFINITY;
     toolbar.followTheBadge(true);
@@ -642,6 +648,7 @@ export function createRowEditing(
     }
     if (!innermost) {
       whereThePointerIs = ELSEWHERE;
+      toolbar.holdStill(false);
       clearAfterGrace();
       return;
     }
@@ -661,12 +668,18 @@ export function createRowEditing(
     }
     if (!(target instanceof Element) || isOfTheOverlay(target)) return;
     hasThePointerComeToTheToolbar = false;
+    const at = event instanceof MouseEvent ? pointOf(event) : null;
     if (main.contains(target)) {
-      point(target, event instanceof MouseEvent ? pointOf(event) : null);
+      point(target, at);
+      return;
+    }
+    toolbar.followTheBadge(false);
+    if (headsForTheToolbar(at)) {
+      waitOnTheWayToTheToolbar(clear);
       return;
     }
     whereThePointerIs = ELSEWHERE;
-    toolbar.followTheBadge(false);
+    toolbar.holdStill(false);
     clearAfterGrace();
   };
 
@@ -709,7 +722,7 @@ export function createRowEditing(
   };
 
   const pointWhereThePointerIs = (): boolean => {
-    if (isPointerOnTheToolbar || !lastPointed) return false;
+    if (isPointerOnTheToolbar || whereThePointerIs === ON_ITS_WAY || !lastPointed) return false;
     const under = document.elementsFromPoint?.(lastPointed.x, lastPointed.y) ?? [];
     const onThePage = under.find((element) => main.contains(element));
     const [innermost] = onThePage ? offeredRowsAt(onThePage) : [];
@@ -777,6 +790,7 @@ export function createRowEditing(
   const leaveAClickThatMissedItsRow = (event: MouseEvent) => {
     const isByThePointer = event.detail > 0;
     if (!isByThePointer || !toolbar.holds(event.target) || hasThePointerComeToTheToolbar) return;
+    if (activeEmptyRows()) return;
     event.preventDefault();
     event.stopPropagation();
     isPointerOnTheToolbar = false;
