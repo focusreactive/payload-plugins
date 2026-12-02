@@ -15,6 +15,10 @@
     font-size: clamp(39px, 3.4vw, 55px);
   }
 
+  .query-preset-bar + .search-bar {
+    margin-top: var(--ak-control-gap);
+  }
+
   .collection-list .table {
     border: 1px solid var(--theme-border-color);
     border-radius: var(--style-radius-m);
@@ -40,12 +44,17 @@
     border-top: 1px solid var(--theme-border-color);
   }
 
-  .doc-controls {
-    border: 1px solid var(--theme-border-color);
-    border-radius: var(--style-radius-m);
-    background: var(--theme-elevation-0);
-    box-shadow: var(--ak-shadow-card);
-    padding-inline: 14px;
+  /* Payload's bar is a full-width Gutter padded by --gutter-h; the card sits on that gutter instead. */
+  @media (min-width: 1025px) {
+    .doc-controls.gutter {
+      width: auto;
+      margin-inline: var(--gutter-h);
+      border: 1px solid var(--theme-border-color);
+      border-radius: var(--style-radius-m);
+      background: var(--theme-elevation-0);
+      box-shadow: var(--ak-shadow-card);
+      padding-inline: 14px;
+    }
   }
 
   .doc-controls__divider {

@@ -3,6 +3,7 @@
     --nav-width: 220px;
     --ak-gutter: 32px;
     --ak-gap: 16px;
+    --ak-control-gap: 8px;
     --ak-content-max: 1450px;
     --ak-header-height: 65px;
     --ak-doc-bar-height: 60px;
@@ -15,6 +16,7 @@
     :root {
       --app-header-height: var(--ak-header-height);
       --doc-controls-height: var(--ak-doc-bar-height);
+      --gutter-h: var(--ak-gutter);
     }
   }
 
