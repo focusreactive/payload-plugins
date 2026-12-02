@@ -180,6 +180,7 @@ export async function Header({ data: rawData, disableActive, editable = false }:
     actions: (data.actions ?? [])
       .map((action) => mapAction(action, locale, editedDocument))
       .filter((action): action is HeaderAction => action !== null),
+    staysOpenWhileEdited: editable,
   };
 
   return <HeaderClient {...props} disableActive={disableActive} />;

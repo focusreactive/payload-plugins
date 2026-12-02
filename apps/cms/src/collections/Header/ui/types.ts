@@ -60,4 +60,5 @@ export interface IHeaderProps {
   navItems: HeaderNavItem[];
   actions: HeaderAction[];
   className?: string;
+  staysOpenWhileEdited?: boolean;
 }
