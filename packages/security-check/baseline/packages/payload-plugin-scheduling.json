@@ -1,0 +1,5 @@
+{
+  "raw-endpoint": [
+    "src/utils/overrideEndpoints.ts: { path: RUN_ENDPOINT, method: \"get\", handler: createSchedulePublicationHandler(secret, queue), }"
+  ]
+}

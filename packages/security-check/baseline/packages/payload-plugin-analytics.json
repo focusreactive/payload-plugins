@@ -1,0 +1,34 @@
+{
+  "local-api": [
+    "src/services/pageFilter/getExistingPageRefs.ts: payload.find(base as never)",
+    "src/services/pageFilter/getExistingPageRefs.ts: payload.find(base as never)",
+    "src/services/pageFilter/getExistingPageRefs.ts: payload.find({ ...base, where: { _status: { equals: \"published\" }, }, } as never)",
+    "src/services/pageFilter/resolvePageLabels.ts: req.payload.find({ collection, locale: defaultLocale, where: { id: { in: ids.map((id) => (Number.isNaN(Number(id)) ? id : Number(id))), }, }, select: { [titleField]: true, }, depth: 0, pagination: fal",
+    "src/services/queries/getAbExperimentRecords.ts: req.payload.find({ collection: experimentsSlug as CollectionSlug, depth: 0, limit: 500, overrideAccess: true, req, })",
+    "src/services/queries/getAbExperimentRecords.ts: req.payload.find({ collection: experimentsSlug as CollectionSlug, where: { manifestKey: { equals: manifestKey } }, depth: 0, limit: 1, overrideAccess: true, req, })",
+    "src/services/queries/getExperimentBucketMeta.ts: payload.find({ collection: parentCollection as CollectionSlug, where: { [variantFields.variantOf]: { equals: parentDocId } }, draft: false, depth: 0, limit: 100, locale: locale as TypedLocale | undefi"
+  ],
+  "server-fetch": [
+    "src/components/AnalyticsView/hooks/queries/client.ts: fetch(`${API_BASE}${path}`, { method: \"POST\", headers: { \"Content-Type\": \"application/json\" }, body: JSON.stringify(body), credentials: \"include\", signal: opts.signal, })"
+  ],
+  "raw-endpoint": [
+    "src/endpoints/ab/experimentExposure.ts: { path: ANALYTICS_ENDPOINT_PATHS.abExperimentExposure, method: \"post\", handler: withAccess(config, async (req) => { let body: unknown; try { body = await req.json?.(); } catch { return Response.json({",
+    "src/endpoints/ab/experimentHeader.ts: { path: ANALYTICS_ENDPOINT_PATHS.abExperimentHeader, method: \"post\", handler: withAccess(config, async (req) => { let body: unknown; try { body = await req.json?.(); } catch { return Response.json({ e",
+    "src/endpoints/ab/experimentLeadBreakdown.ts: { path: ANALYTICS_ENDPOINT_PATHS.abExperimentLeadBreakdown, method: \"post\", handler: withAccess(config, async (req) => { let body: unknown; try { body = await req.json?.(); } catch { return Response.j",
+    "src/endpoints/ab/experimentOutcome.ts: { path: ANALYTICS_ENDPOINT_PATHS.abExperimentOutcome, method: \"post\", handler: withAccess(config, async (req) => { let body: unknown; try { body = await req.json?.(); } catch { return Response.json({ ",
+    "src/endpoints/ab/experimentTimeSeries.ts: { path: ANALYTICS_ENDPOINT_PATHS.abExperimentTimeSeries, method: \"post\", handler: withAccess(config, async (req) => { let body: unknown; try { body = await req.json?.(); } catch { return Response.json",
+    "src/endpoints/ab/experimentsList.ts: { path: ANALYTICS_ENDPOINT_PATHS.abExperimentsList, method: \"post\", handler: withAccess(config, async (req) => { let body: unknown; try { body = await req.json?.(); } catch { return Response.json({ er",
+    "src/endpoints/ab/kpis.ts: { path: ANALYTICS_ENDPOINT_PATHS.abKpis, method: \"post\", handler: withAccess(config, async (req) => { let body: unknown; try { body = await req.json?.(); } catch { return Response.json({ error: \"Inval",
+    "src/endpoints/customBlock.ts: { path: customBlockEndpointPath(blockId), method: \"post\", handler: withAccess(config, async (req) => { if (!definition.fetch) { return Response.json( { error: `Block \"${blockId}\" has no fetch function",
+    "src/endpoints/journeys.ts: { path: ANALYTICS_ENDPOINT_PATHS.journeys, method: \"post\", handler: withAccess(config, async (req) => { let body: unknown; try { body = await req.json?.(); } catch { return Response.json({ error: \"Inv",
+    "src/endpoints/kpis.ts: { path: ANALYTICS_ENDPOINT_PATHS.kpis, method: \"post\", handler: withAccess(config, async (req) => { let body: unknown; try { body = await req.json?.(); } catch { return Response.json({ error: \"Invalid",
+    "src/endpoints/leadActions.ts: { path: ANALYTICS_ENDPOINT_PATHS.leadActions, method: \"post\", handler: withAccess(config, async (req) => { let body: unknown; try { body = await req.json?.(); } catch { return Response.json({ error: \"",
+    "src/endpoints/sessionDetail.ts: { path: ANALYTICS_ENDPOINT_PATHS.sessionDetail, method: \"post\", handler: withAccess(config, async (req) => { const sessionId = readSessionId(req); if (!sessionId) { return Response.json({ error: \"sess",
+    "src/endpoints/sessions.ts: { path: ANALYTICS_ENDPOINT_PATHS.sessions, method: \"post\", handler: withAccess(config, async (req) => { let body: unknown; try { body = await req.json?.(); } catch { return Response.json({ error: \"Inv",
+    "src/endpoints/topCountries.ts: { path: ANALYTICS_ENDPOINT_PATHS.topCountries, method: \"post\", handler: withAccess(config, async (req) => { let body: unknown; try { body = await req.json?.(); } catch { return Response.json({ error: ",
+    "src/endpoints/topDevices.ts: { path: ANALYTICS_ENDPOINT_PATHS.topDevices, method: \"post\", handler: withAccess(config, async (req) => { let body: unknown; try { body = await req.json?.(); } catch { return Response.json({ error: \"I",
+    "src/endpoints/topEvents.ts: { path: ANALYTICS_ENDPOINT_PATHS.topEvents, method: \"post\", handler: withAccess(config, async (req) => { let body: unknown; try { body = await req.json?.(); } catch { return Response.json({ error: \"In",
+    "src/endpoints/topPages.ts: { path: ANALYTICS_ENDPOINT_PATHS.topPages, method: \"post\", handler: withAccess(config, async (req) => { let body: unknown; try { body = await req.json?.(); } catch { return Response.json({ error: \"Inv",
+    "src/endpoints/topSources.ts: { path: ANALYTICS_ENDPOINT_PATHS.topSources, method: \"post\", handler: withAccess(config, async (req) => { let body: unknown; try { body = await req.json?.(); } catch { return Response.json({ error: \"I"
+  ]
+}

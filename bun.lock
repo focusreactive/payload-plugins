@@ -677,6 +677,16 @@
         "zod",
       ],
     },
+    "packages/security-check": {
+      "name": "@repo/security-check",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@types/node": "22.19.9",
+        "payload": "3.90.1",
+        "typescript": "5.9.2",
+        "vitest": "^2.1.8",
+      },
+    },
     "packages/tailwind-config": {
       "name": "@repo/tailwind-config",
       "version": "0.2.0",
@@ -1527,6 +1537,8 @@
     "@redis/time-series": ["@redis/time-series@1.1.0", "", { "peerDependencies": { "@redis/client": "^1.0.0" } }, "sha512-c1Q99M5ljsIuc4YdaCwfUEXsofakb9c8+Zse2qxTadu8TalLXuAESzLvFAvNVbkmSlvlzIQOLpBCmWI9wTOt+g=="],
 
     "@reduxjs/toolkit": ["@reduxjs/toolkit@1.9.7", "", { "dependencies": { "immer": "^9.0.21", "redux": "^4.2.1", "redux-thunk": "^2.4.2", "reselect": "^4.1.8" }, "peerDependencies": { "react": "^16.9.0 || ^17.0.0 || ^18", "react-redux": "^7.2.1 || ^8.0.2" }, "optionalPeers": ["react", "react-redux"] }, "sha512-t7v8ZPxhhKgOKtU+uyJT13lu4vL7az5aFi4IdoDs/eS548edn2M8Ik9h8fxgvMjGoAUVFSt6ZC1P5cWmQ014QQ=="],
+
+    "@repo/security-check": ["@repo/security-check@workspace:packages/security-check"],
 
     "@repo/tailwind-config": ["@repo/tailwind-config@workspace:packages/tailwind-config"],
 
