@@ -476,15 +476,42 @@ export type DashboardLayouts = { default: LayoutItem[] } & Record<string, Layout
 
 export type DashboardHeader = { eyebrow?: Label; title: Label; description?: Label };
 
-export type GalleryOptions = { roles?: Roles; path?: `/${string}` };
-
 export type DashboardOptions = {
   ranges?: number[];
   defaultRange?: number;
   header?: { default: DashboardHeader } & Record<string, DashboardHeader>;
   widgets: Record<string, WidgetSpec>;
   layouts: DashboardLayouts;
-  gallery?: GalleryOptions;
+};
+
+export type SettingsEntry = ({ collection: string } | { global: string }) & {
+  label?: Label;
+  description?: Label;
+  icon?: PayloadComponent;
+  roles?: Roles;
+};
+
+export type SettingsOptions = { entries: SettingsEntry[] };
+
+export type LayoutPref = {
+  id: string;
+  width: WidgetWidth;
+  minWidth?: WidgetWidth;
+  maxWidth?: WidgetWidth;
+  data?: Record<string, unknown>;
+};
+
+export type DashboardSettings = {
+  widgets: {
+    key: string;
+    slug: string;
+    label: string;
+    description?: string;
+    defaultWidth: WidgetWidth;
+  }[];
+  layout: LayoutPref[];
+  roleDefaults: string[];
+  newDefaults: string[];
 };
 
 export type AdminKitOptions = {
@@ -496,6 +523,7 @@ export type AdminKitOptions = {
   search?: SearchOptions;
   create?: CreateOptions;
   lists?: Record<string, ListOptions>;
+  settings?: SettingsOptions;
   dashboard?: DashboardOptions;
 };
 

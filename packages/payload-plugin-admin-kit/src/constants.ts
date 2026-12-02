@@ -14,7 +14,7 @@ export const SEARCH_QUERY = { min: 2, max: 80 } as const;
 
 export const SEARCH_LIMIT = 10;
 
-export const GALLERY_PATH = "/widget-gallery";
+export const SETTINGS_PATH = "/admin-kit/dashboard-settings";
 
 export const RANGE_PARAM = "range";
 

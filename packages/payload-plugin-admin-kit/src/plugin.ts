@@ -1,7 +1,7 @@
 import type { Config, Plugin } from "payload";
 
 import { applyBranding, replacedGraphics } from "./branding/config.js";
-import { applyDashboard, withGallery } from "./dashboard/config.js";
+import { applyDashboard } from "./dashboard/config.js";
 import { applyLists } from "./list/config.js";
 import { applySidebar, replacedNav } from "./sidebar/config.js";
 import { applyTopBar } from "./topbar/config.js";
@@ -15,23 +15,22 @@ const STEPS = [applySidebar, applyViews, applyTopBar, applyLists, applyDashboard
 export const adminKitPlugin = (options: AdminKitOptions = {}): Plugin =>
   Object.assign(
     (incoming: Config): Config => {
-      const resolved = withGallery(options);
       const replaced = {
-        nav: replacedNav(incoming, resolved),
-        graphics: replacedGraphics(incoming, resolved),
+        nav: replacedNav(incoming, options),
+        graphics: replacedGraphics(incoming, options),
       };
       const config = withTranslations(
-        STEPS.reduce((current, apply) => apply(current, resolved), incoming)
+        STEPS.reduce((current, apply) => apply(current, options), incoming)
       );
       return {
         ...config,
-        custom: { ...config.custom, adminKit: resolved },
+        custom: { ...config.custom, adminKit: options },
         onInit: async (payload) => {
           await config.onInit?.(payload);
           if (process.env.NODE_ENV === "production") {
             return;
           }
-          for (const warning of await devWarnings(payload, resolved, replaced)) {
+          for (const warning of await devWarnings(payload, options, replaced)) {
             payload.logger.warn(warning);
           }
         },

@@ -19,7 +19,7 @@ import type {
 import { queueHref } from "../data.js";
 import { allowedFor } from "../roles.js";
 
-type Viewer = {
+export type Viewer = {
   options: AdminKitOptions;
   permissions: SanitizedPermissions;
   visibleEntities: VisibleEntities;
@@ -37,7 +37,7 @@ export type ResolveArgs = Viewer & {
 export const positionKey = (section: number, group: number, entry: number): string =>
   `${section}.${group}.${entry}`;
 
-const canSee = (entry: SidebarEntry, viewer: Viewer): boolean => {
+export const canSee = (entry: SidebarEntry, viewer: Viewer): boolean => {
   const { options, permissions, visibleEntities, roles } = viewer;
   const readableCollection = (slug: string) =>
     visibleEntities.collections.includes(slug) && Boolean(permissions.collections?.[slug]?.read);
