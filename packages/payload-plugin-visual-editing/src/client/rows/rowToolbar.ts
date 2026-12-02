@@ -12,7 +12,7 @@ import {
 import { placeFrame } from "../overlay/frameLayer.js";
 import { DATA_VE_TOGGLE_ATTR } from "../toggle.js";
 import { hasArea, liveMeasure, measureTargets } from "../overlay/targetGeometry.js";
-import { placeRowToolbar } from "./rowToolbarPlace.js";
+import { isFreeFor, placeRowToolbar } from "./rowToolbarPlace.js";
 import { zoomOf } from "../overlay/zoom.js";
 
 export type RowToolbarState = RowAvailability & { hasParent: boolean };
@@ -208,6 +208,12 @@ const LEAVE_KEY = "Escape";
 
 const widthOfTheViewport = (): number => document.documentElement.clientWidth || window.innerWidth;
 
+const isTheSameBox = (one: DOMRect, other: DOMRect): boolean =>
+  Math.abs(one.left - other.left) < 1 &&
+  Math.abs(one.top - other.top) < 1 &&
+  Math.abs(one.width - other.width) < 1 &&
+  Math.abs(one.height - other.height) < 1;
+
 const isInTheViewport = ({ bottom, height, top, width }: DOMRect): boolean =>
   (width > 0 || height > 0) && bottom > 0 && top < window.innerHeight;
 
@@ -236,6 +242,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
   let avoidedForTheRow: DOMRect[] = [];
   let followsTheBadge = true;
   let placedFor: HTMLElement | null = null;
+  let rowAtPlacing: DOMRect | null = null;
   let isHeldStill = false;
   let placedListener: (() => void) | null = null;
 
@@ -308,16 +315,29 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       placedAt = placedBefore;
       return;
     }
+    const obstacles = obstaclesKeptClear();
+    const viewport = { height: window.innerHeight, width: widthOfTheViewport() };
+    const isTheSameRowWhereItWas =
+      placedFor === shownRoot && rowAtPlacing !== null && isTheSameBox(rowAtPlacing, rect);
+    if (
+      isTheSameRowWhereItWas &&
+      placedBefore &&
+      isFreeFor(placedBefore, { obstacles, viewport })
+    ) {
+      placedAt = placedBefore;
+      return;
+    }
     placedFor = shownRoot;
+    rowAtPlacing = rect;
     const zoom = zoomOf(toolbar);
     const size = measure.boxOf(toolbar);
     const { isMovedAside, left, side, top } = placeRowToolbar({
       covers: geometry.coversOver(shownRoot),
       frameWidth: FRAME_WIDTH,
-      obstacles: obstaclesKeptClear(),
+      obstacles,
       target: rect,
       toolbar: size,
-      viewport: { height: window.innerHeight, width: widthOfTheViewport() },
+      viewport,
     });
     toolbar.style.transform = `translate(${left / zoom}px, ${top / zoom}px)`;
     toolbar.style.borderRadius = isMovedAside ? RADIUS_ASIDE : RADIUS_BY_SIDE[side];
