@@ -193,6 +193,7 @@ it("places every collection and global in the admin sidebar", async () => {
 
 A widget is a server component registered in `dashboard.widgets` and placed in `layouts`. Payload 3.84 passes it `req` but no `user`: read the viewer from `req.user`.
 
+- The package root also exports the option types (`AdminKitOptions`, `SidebarSection`, `SidebarGroup`, `SidebarEntry`, `QueueOptions`, `ViewOptions`, `BrandingOptions`, `DashboardOptions`), for a widget that walks the same options.
 - Read through `findAsViewer`, `countAsViewer` and `countsByDay` from the package root. They force `overrideAccess: false` with the viewer, add the collection's list base filter, count drafts the way the list does, and leave the request's locale as they found it.
 - Frame the widget with `WidgetFrame` and draw charts with `BarChart` and `CountsOverTime` from `@focus-reactive/payload-plugin-admin-kit/ui`. The charts carry a visually hidden table of their values.
 - `widgetData` is whatever the browser sent: check it against your config before using it.
