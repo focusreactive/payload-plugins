@@ -104,10 +104,10 @@ export function VariantsField({
     if (!id || !slug) return;
     setBusy(true);
     try {
-      const res = await fetch("/api/_ab/duplicate", {
+      const res = await fetch("/api/ab/variants", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ collectionSlug: slug, docId: id, slugField }),
+        body: JSON.stringify({ collection: slug, id }),
       });
       const body = await res.json();
       if (!res.ok) {

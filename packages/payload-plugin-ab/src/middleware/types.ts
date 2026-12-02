@@ -1,4 +1,4 @@
-import type { StorageAdapter } from "../types/config";
+import type { ManifestReader } from "../types/config";
 import type { AbCookieConfig } from "../cookie/types";
 
 export interface ResolveAbRewriteCookieConfig extends AbCookieConfig {
@@ -18,7 +18,7 @@ export interface ResolveAbRewriteCookieConfig extends AbCookieConfig {
 
 export interface ResolveAbRewriteConfig<TVariantData extends object = object> {
   /** Storage adapter instance; must be the same one passed to the plugin. */
-  storage: Pick<StorageAdapter<TVariantData>, "read">;
+  storage: ManifestReader<TVariantData>;
   /**
    * Extract the bucket string from a variant record.
    * The shape of TVariantData is whatever your `generateVariantData` returns,
