@@ -133,6 +133,24 @@ describe("enqueue with explicit ids", () => {
     expect(res.status).toBe(403);
     expect(runner.enqueue).not.toHaveBeenCalled();
   });
+
+  it("answers 403 and queues nothing when one of several documents is unreadable", async () => {
+    const { runner, call } = setup();
+
+    const res = await call(
+      "post",
+      "/enqueue",
+      json({
+        collection_slug: PAGES,
+        collection_id: ["visible", UNREADABLE],
+        source_lng: "en",
+        target_lng: "de",
+      })
+    );
+
+    expect(res.status).toBe(403);
+    expect(runner.enqueue).not.toHaveBeenCalled();
+  });
 });
 
 const runJob = (jobId: string) => ({ routeParams: { id: jobId } });
@@ -151,6 +169,15 @@ describe("run/:id", () => {
     const { runner, call } = setup();
 
     const res = await call("post", "/run/:id", runJob(`job-${UNREADABLE}`));
+
+    expect(res.status).toBe(404);
+    expect(runner.run).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 and runs nothing for an id that is no job of a managed collection", async () => {
+    const { runner, call } = setup();
+
+    const res = await call("post", "/run/:id", runJob("job-of-another-queue"));
 
     expect(res.status).toBe(404);
     expect(runner.run).not.toHaveBeenCalled();
