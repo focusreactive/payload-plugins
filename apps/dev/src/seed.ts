@@ -140,7 +140,7 @@ const run = async () => {
   if (existingUser.docs.length === 0) {
     await payload.create({
       collection: "users",
-      data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD, title: "Dev Admin" },
+      data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD, title: "Dev Admin", roles: ["admin"] },
     });
     payload.logger.info(`Created admin user ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
   } else {
