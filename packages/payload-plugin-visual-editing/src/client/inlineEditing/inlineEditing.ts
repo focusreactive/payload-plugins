@@ -347,7 +347,10 @@ export function createInlineEditing(
     ownerOf: (document) => (getCtx().inlineEditing ? owners.ownerOf(document) : null),
     rows,
     placeStatus: () => saveStatus?.placeAgain(),
-    showStatusAt: (element, keptClear) => saveStatus?.follow(element, keptClear),
+    showStatusAt(element, keptClear) {
+      saveStatus?.withdrawTheAction();
+      saveStatus?.follow(element, keptClear);
+    },
     sync() {
       if (!getCtx().inlineEditing) endEdits();
       askForShownDocuments();

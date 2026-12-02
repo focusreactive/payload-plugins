@@ -169,6 +169,36 @@ describe("the save status", () => {
       expect(host()).toBeNull();
     });
 
+    it("takes its action off at once when told, so a press on it runs nothing", () => {
+      const run = vi.fn();
+      saveStatus.notify({ action: { label: "Undo", run }, label: "Moved" });
+
+      saveStatus.withdrawTheAction();
+      retryButton()?.click();
+
+      expect(retryButton()?.hidden).toBe(true);
+      expect(run).not.toHaveBeenCalled();
+      expect(label()).toBe("Moved");
+    });
+
+    it("keeps the Retry of a save that failed when told to take the action of a notice off", () => {
+      saveStatus.show("failed");
+
+      saveStatus.withdrawTheAction();
+
+      expect(retryButton()?.hidden).toBe(false);
+    });
+
+    it("keeps its words on one line at their own width and cuts a long name short, so it never shrinks into a column", () => {
+      const styles = host()?.shadowRoot?.querySelector("style")?.textContent ?? "";
+      saveStatus.notify({ label: "Moved" });
+      const shown = host()?.shadowRoot?.querySelector("style")?.textContent ?? styles;
+
+      expect(shown).toContain("width: max-content");
+      expect(shown).toContain("white-space: nowrap");
+      expect(shown).toContain("text-overflow: ellipsis");
+    });
+
     it("looks like a failure when it tells one", () => {
       saveStatus.notify({ hasFailed: true, label: "Not done" });
 
@@ -355,6 +385,20 @@ describe("the save status", () => {
       notifyOfTheRow();
 
       expect(placedAt()).toEqual(["714px", "71px"]);
+    });
+
+    it("lies whole inside a narrow window beside a toolbar near its right edge, before the toolbar", () => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 1215 });
+      toolbar = new DOMRect(1000, 600, 213, 28);
+      vi.spyOn(row, "getBoundingClientRect").mockImplementation(
+        () => new DOMRect(1001, 629, 178, 24)
+      );
+
+      notifyOfTheRow();
+
+      const [left] = placedAt().map((px) => Number.parseFloat(px ?? ""));
+      expect((left as number) + 150).toBeLessThanOrEqual(1215 - 8);
+      expect(left as number).toBeGreaterThanOrEqual(8);
     });
 
     it("goes below the toolbar when neither side of it is free", () => {
