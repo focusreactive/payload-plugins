@@ -114,7 +114,8 @@ export default withAccessPolicy(
             titleField: "title",
           },
         ],
-        usernameFieldPath: "name",
+        usernameFieldPath: "title",
+        access: accessPolicy.plugins["comments-plugin"],
       }),
       translatorPlugin({
         collections: [

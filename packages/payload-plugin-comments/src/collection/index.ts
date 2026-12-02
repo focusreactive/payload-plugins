@@ -1,16 +1,10 @@
-import type { CollectionConfig, CollectionSlug, RelationshipFieldSingleValidation } from "payload";
-import { setAuthorBeforeCreate } from "./hooks/setAuthorBeforeCreate";
-import { setMentionSnapshotsBeforeChange } from "./hooks/setMentionSnapshotsBeforeChange";
-import { setTenantBeforeCreate } from "./hooks/setTenantBeforeCreate";
-import { cascadeDeleteCommentReads } from "./hooks/cascadeDeleteCommentReads";
+import type { CollectionConfig } from "payload";
 import { DEFAULT_COLLECTION_SLUG } from "../constants";
-import type { TenantPluginConfig } from "../types";
-import { isAdminCollectionUser } from "./access/isAdminCollectionUser";
 
-const requireAuthorOnCreate: RelationshipFieldSingleValidation = (value, { operation }) =>
-  operation !== "create" || Boolean(value) || "This field is required.";
-
-export const baseCollection = (tenantConfig?: TenantPluginConfig): CollectionConfig => ({
+export const baseCollection = (
+  usersSlug: string,
+  tenantsSlug: string | null
+): Omit<CollectionConfig, "access" | "endpoints"> => ({
   slug: DEFAULT_COLLECTION_SLUG,
   labels: {
     singular: { en: "Comment", es: "Comentario" },
@@ -20,20 +14,6 @@ export const baseCollection = (tenantConfig?: TenantPluginConfig): CollectionCon
     hidden: true,
     useAsTitle: "text",
     defaultColumns: ["author", "collectionSlug", "status", "createdAt"],
-  },
-  access: {
-    create: isAdminCollectionUser,
-    read: isAdminCollectionUser,
-    update: isAdminCollectionUser,
-    delete: isAdminCollectionUser,
-  },
-  hooks: {
-    beforeChange: [
-      setAuthorBeforeCreate,
-      setMentionSnapshotsBeforeChange,
-      ...(tenantConfig?.enabled ? [setTenantBeforeCreate] : []),
-    ],
-    beforeDelete: [cascadeDeleteCommentReads],
   },
   timestamps: true,
   fields: [
@@ -92,7 +72,7 @@ export const baseCollection = (tenantConfig?: TenantPluginConfig): CollectionCon
         {
           name: "user",
           type: "relationship",
-          relationTo: "users",
+          relationTo: usersSlug,
         },
         {
           name: "userIdSnapshot",
@@ -112,9 +92,8 @@ export const baseCollection = (tenantConfig?: TenantPluginConfig): CollectionCon
     {
       name: "author",
       type: "relationship",
-      relationTo: "users",
+      relationTo: usersSlug,
       label: "Author",
-      validate: requireAuthorOnCreate,
       admin: {
         position: "sidebar",
       },
@@ -131,11 +110,10 @@ export const baseCollection = (tenantConfig?: TenantPluginConfig): CollectionCon
     {
       name: "resolvedBy",
       type: "relationship",
-      relationTo: "users",
+      relationTo: usersSlug,
       label: "Resolved by",
       admin: {
         position: "sidebar",
-        condition: (_data, siblingData) => siblingData?.status === "resolved",
       },
     },
     {
@@ -144,15 +122,14 @@ export const baseCollection = (tenantConfig?: TenantPluginConfig): CollectionCon
       label: "Resolved at",
       admin: {
         position: "sidebar",
-        condition: (_data, siblingData) => siblingData?.status === "resolved",
       },
     },
-    ...(tenantConfig?.enabled
+    ...(tenantsSlug
       ? [
           {
             name: "tenant",
             type: "relationship" as const,
-            relationTo: (tenantConfig.collectionSlug ?? "tenants") as CollectionSlug,
+            relationTo: tenantsSlug,
             index: true,
             label: "Tenant",
             admin: {
