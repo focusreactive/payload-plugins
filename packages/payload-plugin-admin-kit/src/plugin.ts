@@ -1,6 +1,6 @@
 import type { Config, Plugin } from "payload";
 
-import { applyBranding } from "./branding/config.js";
+import { applyBranding, replacedGraphics } from "./branding/config.js";
 import { applyDashboard } from "./dashboard/config.js";
 import { applySidebar, replacedNav } from "./sidebar/config.js";
 import { withTranslations } from "./translations.js";
@@ -13,7 +13,10 @@ const STEPS = [applySidebar, applyViews, applyDashboard, applyBranding];
 export const adminKitPlugin = (options: AdminKitOptions = {}): Plugin =>
   Object.assign(
     (incoming: Config): Config => {
-      const replaced = replacedNav(incoming, options);
+      const replaced = {
+        nav: replacedNav(incoming, options),
+        graphics: replacedGraphics(incoming, options),
+      };
       const config = withTranslations(
         STEPS.reduce((current, apply) => apply(current, options), incoming)
       );

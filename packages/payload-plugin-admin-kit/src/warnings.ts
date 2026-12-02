@@ -1,6 +1,7 @@
 import type { Payload } from "payload";
 
 import { accentWarnings, parseAccent } from "./branding/accent.js";
+import type { ReplacedGraphic } from "./branding/config.js";
 import { dashboardWarnings } from "./dashboard/config.js";
 import { PRESETS, presetWhere } from "./data.js";
 import { checkSidebarPlacement, unplacedMessage } from "./drift.js";
@@ -71,14 +72,23 @@ const navWarning = (replacedNav: string | undefined): string[] =>
       ]
     : [];
 
+const graphicWarnings = (replaced: ReplacedGraphic[]): string[] =>
+  replaced.map(
+    ({ name, option, path }) =>
+      `admin-kit: replaced the project's admin.components.graphics.${name} (${path}) because branding.${option} is set. Remove branding.${option} to keep that ${name}.`
+  );
+
+type Replaced = { nav?: string; graphics?: ReplacedGraphic[] };
+
 export const devWarnings = async (
   payload: Payload,
   options: AdminKitOptions,
-  replacedNav?: string
+  replaced: Replaced = {}
 ): Promise<string[]> => {
   const { unplaced } = checkSidebarPlacement(payload.config);
   return [
-    ...navWarning(replacedNav),
+    ...navWarning(replaced.nav),
+    ...graphicWarnings(replaced.graphics ?? []),
     ...(unplaced.length > 0 ? [unplacedMessage(unplaced)] : []),
     ...viewWarnings(options),
     ...(options.branding?.accent ? accentWarnings(parseAccent(options.branding.accent)) : []),

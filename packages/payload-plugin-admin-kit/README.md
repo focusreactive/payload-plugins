@@ -151,7 +151,7 @@ Each view becomes an admin route at `path`, inside Payload's frame, with a nav e
 Each key sets one thing and leaves the rest of the host's config alone:
 
 - `titleSuffix` is appended to every admin page title after a space, as Payload's `meta.titleSuffix`; write the separator yourself (`"– Client"`).
-- `favicon`, `logo` (login and nav) and `icon` (the small mark in the step nav) take URLs.
+- `favicon`, `logo` (login and nav) and `icon` (the small mark in the step nav) take URLs. `logo` and `icon` replace a project's own `admin.components.graphics.Logo` and `Icon`, and the development startup log names the replaced component; leave them unset to keep a project component, for example one that reads a logo from the editors' settings.
 - `login` adds an image banner and a tagline above Payload's login form. The tagline takes a string or a `{ en, de }` object.
 - `accent` is `#rrggbb`, or one per theme. It colours primary buttons (text in black or white, whichever reads better), their hover, focus rings and the active nav mark. A disabled button stays grey. In development the kit warns when the text on the accent falls below 4.5:1 or the accent against the page background below 3:1, naming the theme and the ratio.
 

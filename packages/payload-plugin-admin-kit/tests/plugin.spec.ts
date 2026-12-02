@@ -268,6 +268,45 @@ describe("adminKitPlugin", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it("replaces the project's own Logo and Icon when branding sets them, and says so", async () => {
+    const host = {
+      ...hostConfig(),
+      admin: {
+        ...hostConfig().admin,
+        components: {
+          graphics: { Logo: "./Logo#Logo", Icon: { path: "./Icon", exportName: "Icon" } },
+        },
+      },
+    } as Config;
+    const image = { src: "/brand.svg", alt: "Acme" };
+    const config = apply({ branding: { logo: image, icon: image } }, host);
+    const { payload, warn } = fakePayload(config);
+
+    await config.onInit?.(payload);
+
+    expect(warn).toHaveBeenCalledWith(
+      "admin-kit: replaced the project's admin.components.graphics.Logo (./Logo#Logo) because branding.logo is set. Remove branding.logo to keep that Logo."
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("replaced the project's admin.components.graphics.Icon (./Icon)")
+    );
+  });
+
+  it("does not warn about a Logo or Icon the project never set, or on a second run", async () => {
+    const image = { src: "/brand.svg", alt: "Acme" };
+    const host = { ...hostConfig(), admin: { components: {} } } as Config;
+    const once = apply({ branding: { logo: image, icon: image } }, host);
+    const twice = apply({ branding: { logo: image, icon: image } }, once);
+    const first = fakePayload(once);
+    const second = fakePayload(twice);
+
+    await once.onInit?.(first.payload);
+    await twice.onInit?.(second.payload);
+
+    expect(first.warn).not.toHaveBeenCalledWith(expect.stringContaining("graphics"));
+    expect(second.warn).not.toHaveBeenCalledWith(expect.stringContaining("graphics"));
+  });
+
   it("registers the export a component reference resolves to, not a stale # in its path", () => {
     const config = apply({
       sidebar: {

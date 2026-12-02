@@ -8,8 +8,28 @@ type Provider = NonNullable<
   NonNullable<NonNullable<Config["admin"]>["components"]>["providers"]
 >[number];
 
+const BRAND_IMAGE = `${RSC}#BrandImage`;
+
+export type ReplacedGraphic = { name: "Logo" | "Icon"; option: "logo" | "icon"; path: string };
+
+export const replacedGraphics = (config: Config, options: AdminKitOptions): ReplacedGraphic[] => {
+  const graphics = config.admin?.components?.graphics;
+  return (
+    [
+      { name: "Logo", option: "logo" },
+      { name: "Icon", option: "icon" },
+    ] as const
+  ).flatMap(({ name, option }) => {
+    const current = graphics?.[name];
+    const path = typeof current === "object" ? current.path : current;
+    return options.branding?.[option] && path && path !== BRAND_IMAGE
+      ? [{ name, option, path }]
+      : [];
+  });
+};
+
 const brandImage = (image: { src: string; alt: string }, variant: "logo" | "icon") => ({
-  path: `${RSC}#BrandImage`,
+  path: BRAND_IMAGE,
   serverProps: { src: image.src, alt: image.alt, variant },
 });
 
