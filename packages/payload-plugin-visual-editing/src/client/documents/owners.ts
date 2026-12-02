@@ -34,6 +34,7 @@ export interface Owners {
   ownerOf(document: VeDocument): string | null;
   nameOf(document: VeDocument): string | null;
   isPrimary(document: VeDocument): boolean;
+  isOther(document: VeDocument): boolean;
 }
 
 export function createOwners({ documentOfTheForm, getOptions, infoOf }: OwnersDeps): Owners {
@@ -49,6 +50,9 @@ export function createOwners({ documentOfTheForm, getOptions, infoOf }: OwnersDe
     return primary !== null && documentAddressOf(primary) === documentAddressOf(document);
   };
 
+  const isOther = (document: VeDocument): boolean =>
+    primaryDocument() === null ? document.kind === "global" : !isPrimary(document);
+
   const nameOf = (document: VeDocument): string | null => {
     const { documentLabel = defaultDocumentLabel } = getOptions();
     const info = infoOf(document);
@@ -56,6 +60,7 @@ export function createOwners({ documentOfTheForm, getOptions, infoOf }: OwnersDe
   };
 
   return {
+    isOther,
     isPrimary,
     nameOf,
     ownerOf(document) {

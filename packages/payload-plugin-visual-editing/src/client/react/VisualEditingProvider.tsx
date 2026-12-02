@@ -19,7 +19,7 @@ import type {
   OwnerOptions,
   PageDocument,
 } from "../documents/owners.js";
-import type { GlobalsEditing, OtherDocuments } from "../inlineEditing/pageFields.js";
+import type { OtherDocuments } from "../inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "../inlineEditing/shownImage.js";
 import type { RenderSources } from "../instantPreview/unsavedRender/renderSources.js";
 import type { Session } from "../session.js";
@@ -47,7 +47,6 @@ type VisualEditingContextType = Session &
     richTextEditor?: RichTextEditorLoader;
     buildImageUrl?: BuildImageUrl;
     otherDocuments?: OtherDocuments;
-    globals?: GlobalsEditing;
   };
 
 const noop = (): void => undefined;
@@ -81,7 +80,6 @@ export function VisualEditingProvider({
   richTextEditor,
   buildImageUrl,
   otherDocuments,
-  globals,
   documentBadge,
   documentLabel,
   document: pageDocument,
@@ -99,7 +97,6 @@ export function VisualEditingProvider({
   richTextEditor?: RichTextEditorLoader;
   buildImageUrl?: BuildImageUrl;
   otherDocuments?: OtherDocuments;
-  globals?: GlobalsEditing;
   documentBadge?: DocumentBadge;
   documentLabel?: DocumentLabel;
   document?: PageDocument;
@@ -154,7 +151,6 @@ export function VisualEditingProvider({
       documentLabel: hasDocumentLabel
         ? (info) => latestDocumentLabel.current?.(info) ?? null
         : undefined,
-      globals,
       onEdited: () => latestOnEdited.current?.(),
       otherDocuments,
       richTextEditor: hasRichTextEditor
@@ -176,7 +172,6 @@ export function VisualEditingProvider({
     documentBadge,
     hasDocumentLabel,
     namedPayloadApi,
-    globals,
     otherDocuments,
     pageDocumentKey,
     page,

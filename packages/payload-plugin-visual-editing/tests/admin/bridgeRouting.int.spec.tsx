@@ -200,7 +200,7 @@ describe("VisualEditingBridgeProvider — collection routing", () => {
     );
   });
 
-  it("falls back to same-tab navigation when window.open is blocked (returns null)", () => {
+  it("never navigates the admin tab away when window.open is blocked, so Live Preview stays", () => {
     setLocation("/admin/collections/pages/1");
     openSpy.mockReturnValueOnce(null);
     mountBridge();
@@ -212,8 +212,7 @@ describe("VisualEditingBridgeProvider — collection routing", () => {
       kind: "collection",
     });
     expect(openSpy).toHaveBeenCalledTimes(1);
-    expect(assignSpy).toHaveBeenCalledTimes(1);
-    expect(assignSpy.mock.calls[0]![0]).toContain("/admin/collections/pages/2");
+    expect(assignSpy).not.toHaveBeenCalled();
   });
 });
 

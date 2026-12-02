@@ -21,7 +21,7 @@ export type {
 } from "../shared/protocol.js";
 export type { BuildImageUrl, ImageSize } from "./inlineEditing/shownImage.js";
 export type { DocumentBadge, DocumentLabel, PageDocument } from "./documents/owners.js";
-export type { GlobalsEditing, OtherDocuments } from "./inlineEditing/pageFields.js";
+export type { OtherDocuments } from "./inlineEditing/pageFields.js";
 export type { VeDocumentInfo as DocumentInfo } from "../shared/protocol.js";
 export { useVisualEditing } from "./react/VisualEditingProvider.js";
 export { withVisualEditingPath } from "./withVisualEditingPath.js";

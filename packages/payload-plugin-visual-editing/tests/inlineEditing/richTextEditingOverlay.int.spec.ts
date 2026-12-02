@@ -1416,6 +1416,7 @@ describe("editing rich text on the page", () => {
     });
 
     it("asks the endpoint through the admin for the state of a document no form takes, and edits it here", async () => {
+      ctx.otherDocuments = "inline";
       const other = renderRichText();
       other.setAttribute("data-ve-doc-id", "2");
       postFromAdmin({

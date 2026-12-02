@@ -23,8 +23,6 @@ export type NotEditableHere =
 
 export type OtherDocuments = "inline" | "admin";
 
-export type GlobalsEditing = "inline" | "admin";
-
 export type PageField = { field: VeEditedField; address: string };
 
 export type MarkerShown = VeIdentity & { showsPartOfTheValue?: true };
@@ -38,7 +36,7 @@ export type PageFieldsDeps = {
   routeOf?(document: VeDocument): AdminFormRoute;
   infoOf?(document: VeDocument): VeDocumentInfo | undefined;
   otherDocuments?(): OtherDocuments;
-  globals?(): GlobalsEditing;
+  isOtherDocument?(document: VeDocument): boolean;
 };
 
 export interface PageFields {
@@ -56,11 +54,11 @@ const SHOWS_PART_OF_THE_VALUE = { notEditable: "shows-part-of-the-value" } as co
 
 export function createPageFields({
   getLocale,
-  globals = () => "admin",
   infoOf = () => undefined,
   isNextToAdmin,
+  isOtherDocument = () => false,
   openForms,
-  otherDocuments = () => "inline",
+  otherDocuments = () => "admin",
   routeOf = () => "unknown",
 }: PageFieldsDeps): PageFields {
   const fieldOf = (marker: VeIdentity): PageFieldAnswer => {
@@ -85,7 +83,7 @@ export function createPageFields({
   const nextToTheAdmin = (answer: PageField, kind: PageFieldKind): PageFieldAnswer => {
     const route = routeOf(answer.field);
     if (isRoutedToTheForm(route)) return holdsTheFormOf(answer, kind) ? answer : FORM_NOT_OPEN;
-    if (route === "admin" || otherDocuments() === "admin" || opensInTheAdmin(answer.field)) {
+    if (route === "admin" || opensInTheAdmin(answer.field)) {
       return OPENS_IN_ADMIN;
     }
     return answer;
@@ -96,7 +94,7 @@ export function createPageFields({
       if (marker.showsPartOfTheValue) return SHOWS_PART_OF_THE_VALUE;
       const answer = fieldOf(marker);
       if (!isPageField(answer)) return answer;
-      if (answer.field.kind === "global" && globals() === "admin") return OPENS_IN_ADMIN;
+      if (otherDocuments() === "admin" && isOtherDocument(answer.field)) return OPENS_IN_ADMIN;
       if (isNextToAdmin()) return nextToTheAdmin(answer, kind);
       return opensInTheAdmin(answer.field) ? OPENS_IN_ADMIN : answer;
     },

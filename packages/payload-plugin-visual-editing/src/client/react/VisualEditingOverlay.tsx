@@ -43,7 +43,6 @@ export function VisualEditingOverlay({
         documentBadge: latest.current.session.documentBadge,
         documentLabel: latest.current.session.documentLabel,
         onEdited: latest.current.session.onEdited,
-        globals: latest.current.session.globals,
         otherDocuments: latest.current.session.otherDocuments,
         richTextEditor: latest.current.session.richTextEditor,
       })

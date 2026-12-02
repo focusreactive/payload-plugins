@@ -8,7 +8,7 @@ import type { OwnerOptions } from "../documents/owners.js";
 import type { OwnerOf } from "../overlay/editBadge.js";
 import type { TargetMark } from "../overlay/constants.js";
 import type { TargetConfig } from "../overlay/targetRegistry.js";
-import type { GlobalsEditing, OpenForms, OtherDocuments } from "./pageFields.js";
+import type { OpenForms, OtherDocuments } from "./pageFields.js";
 import type { RichTextEditorLoader } from "./richTextEditor.js";
 import type { SavedDocument, SaveStatus } from "./saveStatus.js";
 import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl.js";
@@ -43,7 +43,6 @@ export type InlineEditingCtx = OwnerOptions & {
   richTextEditor?: RichTextEditorLoader;
   buildImageUrl?: BuildImageUrl;
   otherDocuments?: OtherDocuments;
-  globals?: GlobalsEditing;
 };
 
 export const SAVES_ON_DISPOSE_TIME_LIMIT_MS = 10_000;
@@ -156,11 +155,11 @@ export function createInlineEditing(
 
   const pageFields = createPageFields({
     getLocale: () => getCtx().locale,
-    globals: () => getCtx().globals ?? "admin",
     infoOf: documents.infoOf,
     isNextToAdmin: () => routes.currentAdmin() !== null,
+    isOtherDocument: owners.isOther,
     openForms,
-    otherDocuments: () => getCtx().otherDocuments ?? "inline",
+    otherDocuments: () => getCtx().otherDocuments ?? "admin",
     routeOf: adminForms.routeOf,
   });
 
@@ -274,7 +273,7 @@ export function createInlineEditing(
         isPageField(pageFields.editableFieldOf(marker, kind))
       );
     if (editsHere) return "inline";
-    return document.kind === "global" ? "global" : "admin";
+    return owners.isOther(document) ? "global" : "admin";
   };
 
   const takeTheClick = (

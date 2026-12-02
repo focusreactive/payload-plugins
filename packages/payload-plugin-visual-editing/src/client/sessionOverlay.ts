@@ -1,7 +1,7 @@
 import type { Overlay } from "./createOverlay.js";
 import type { RichTextEditorLoader } from "./inlineEditing/richTextEditor.js";
 import type { OwnerOptions } from "./documents/owners.js";
-import type { GlobalsEditing, OtherDocuments } from "./inlineEditing/pageFields.js";
+import type { OtherDocuments } from "./inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "./inlineEditing/shownImage.js";
 import type { MarkerCleaner } from "./overlay/markerCleaner.js";
 import type { OverlayScope, ScopedOverlayCtx } from "./overlayScope.js";
@@ -27,7 +27,6 @@ export type PageEditing = OwnerOptions & {
   richTextEditor?: RichTextEditorLoader;
   buildImageUrl?: BuildImageUrl;
   otherDocuments?: OtherDocuments;
-  globals?: GlobalsEditing;
 };
 
 const overlayCtxOf = (session: Session, pageEditing: PageEditing): ScopedOverlayCtx => ({

@@ -143,43 +143,6 @@ describe("the fields of the page", () => {
     });
   });
 
-  describe("of a global", () => {
-    const SETTINGS = { collectionSlug: "settings", kind: "global" } as const;
-    const TAGLINE = { ...SETTINGS, path: "tagline" };
-    const KINDS = ["text", "image", "rich-text"] as const;
-
-    it("opens in the admin on a page of its own and next to the admin, for every kind", () => {
-      const own = pageFieldsWith();
-      const next = pageFieldsWith({
-        isNextToAdmin: () => true,
-        openForms: formsOf(SETTINGS, ["tagline"]),
-      });
-
-      for (const kind of KINDS) {
-        expect(own.editableFieldOf(TAGLINE, kind)).toEqual({ notEditable: "opens-in-admin" });
-        expect(next.editableFieldOf(TAGLINE, kind)).toEqual({ notEditable: "opens-in-admin" });
-      }
-    });
-
-    it("still names the field of the global, so the click opens the right place", () => {
-      expect(pageFieldsWith().fieldOf(TAGLINE)).toMatchObject({
-        field: { ...SETTINGS, key: "tagline" },
-      });
-    });
-
-    it("is edited on the page when the site asks for it", () => {
-      const pageFields = pageFieldsWith({ globals: () => "inline" });
-
-      expect(pageFields.editableFieldOf(TAGLINE, "text")).toMatchObject({
-        field: { ...SETTINGS, key: "tagline" },
-      });
-    });
-
-    it("leaves a collection document as it was", () => {
-      expect(pageFieldsWith().editableFieldOf(TITLE, "text")).toMatchObject({ field: TITLE_FIELD });
-    });
-  });
-
   describe("of another document", () => {
     const HEADER = { collectionSlug: "header", docId: "3", kind: "collection" } as const;
     const HEADER_LABEL = { ...HEADER, path: "nav.0.label", key: "nav.r1.label" };
@@ -236,13 +199,26 @@ describe("the fields of the page", () => {
       });
     });
 
-    it("opens every other document in the admin when the site asks for it", () => {
-      const pageFields = nextToAdmin({ otherDocuments: () => "admin" });
+    const isOther = ({ docId }: VeDocument) => docId !== PAGE.docId;
 
-      expect(pageFields.editableFieldOf(HEADER_LABEL, "text")).toEqual({
-        notEditable: "opens-in-admin",
+    it("opens a document that is not the page's own in the admin, next to the admin or not", () => {
+      const next = nextToAdmin({ isOtherDocument: isOther });
+      const own = pageFieldsWith({ isOtherDocument: isOther });
+
+      for (const pageFields of [next, own]) {
+        expect(pageFields.editableFieldOf(HEADER_LABEL, "text")).toEqual({
+          notEditable: "opens-in-admin",
+        });
+        expect(pageFields.editableFieldOf(TITLE, "text")).toMatchObject({ field: TITLE_FIELD });
+      }
+    });
+
+    it("edits another document on the page when the site keeps other documents inline", () => {
+      const pageFields = nextToAdmin({ isOtherDocument: isOther, otherDocuments: () => "inline" });
+
+      expect(pageFields.editableFieldOf(HEADER_LABEL, "text")).toMatchObject({
+        field: { key: "nav.r1.label" },
       });
-      expect(pageFields.editableFieldOf(TITLE, "text")).toMatchObject({ field: TITLE_FIELD });
     });
 
     it("edits nothing of another document next to an admin that told of no forms, as before", () => {

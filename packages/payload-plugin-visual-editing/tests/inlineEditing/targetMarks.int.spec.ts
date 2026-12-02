@@ -121,8 +121,8 @@ describe("the colour of a target follows where its click goes", () => {
     expect(colors.filter((border) => draws(border, ACCENT_VAR))).toHaveLength(1);
   });
 
-  it("edits a global on the page, in the accent, when the site asks for it", () => {
-    start({ globals: "inline" });
+  it("edits a global on the page, in the accent, when the site keeps other documents inline", () => {
+    start({ otherDocuments: "inline" });
 
     hover(tagline);
     click(tagline);
@@ -153,6 +153,45 @@ describe("the colour of a target follows where its click goes", () => {
     start();
 
     hover(orphan);
+
+    expect(draws(colorOf(label()), ACCENT_VAR)).toBe(true);
+  });
+
+  it("draws a collection document that is not the page's own in the shared colour, the page's own in the accent", () => {
+    const own = document.createElement("h2");
+    own.textContent = markedText("Own", { ...PAGE, path: "subtitle" });
+    main.append(own);
+    start({ document: { collection: "page", id: 1 } });
+
+    hover(navLabel);
+    const shared = draws(colorOf(label()), ACCENT_GLOBAL_VAR);
+    hover(own);
+
+    expect(shared).toBe(true);
+    expect(draws(colorOf(label()), ACCENT_VAR)).toBe(true);
+    click(navLabel);
+    expect(open).toHaveBeenCalledWith(
+      `${ADMIN_ORIGIN}/admin/collections/header/3?veFocus=nav.1.label`,
+      "_blank"
+    );
+  });
+
+  it("draws a field of the page's own document that opens in the admin in the admin colour", () => {
+    const own = document.createElement("h2");
+    own.textContent = markedText("Own", { ...PAGE, path: "subtitle" });
+    applyVisualEditingField(own, { collection: "page", id: 1 }, "subtitle");
+    main.append(own);
+    start({ document: { collection: "page", id: 1 } });
+
+    hover(own);
+
+    expect(draws(colorOf(label()), ACCENT_ADMIN_VAR)).toBe(true);
+  });
+
+  it("does not turn a collection page teal when it knows no page document of its own", () => {
+    start();
+
+    hover(heading);
 
     expect(draws(colorOf(label()), ACCENT_VAR)).toBe(true);
   });

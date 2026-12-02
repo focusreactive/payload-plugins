@@ -1863,7 +1863,7 @@ describe("editing text on the page", () => {
       stubAdminWindow({ postMessage: postToAdmin });
       headerLabel = render(stega("Docs", "label", HEADER), "a");
       categoryName = render(stega("News", "name", CATEGORY), "span");
-      start();
+      start({ otherDocuments: "inline" });
       await flushMutations();
       postFromAdmin({
         open: [PAGE],
@@ -2017,8 +2017,8 @@ describe("editing text on the page", () => {
       ]);
     });
 
-    it("opens every other document in the admin when the site asks for it", () => {
-      ctx.otherDocuments = "admin";
+    it("opens every other document in the admin by default", () => {
+      ctx.otherDocuments = undefined;
 
       click(headerLabel);
 
