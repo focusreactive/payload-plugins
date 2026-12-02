@@ -11,7 +11,12 @@ import type {
   Plugin,
 } from "payload";
 
-import { buildEndpoint, type EndpointDefinition, type EndpointMethod } from "./endpoint";
+import {
+  buildCapabilitiesEndpoint,
+  buildEndpoint,
+  type EndpointDefinition,
+  type EndpointMethod,
+} from "./endpoint";
 import { GuardError } from "./errors";
 import { isRefusal, logRefusal } from "./log";
 import { type Caller, caller, type System, system } from "./localApi";
@@ -200,7 +205,8 @@ const createGuard = <TCaps extends string>(
 ) => {
   const slugs = [...owned.collections, ...owned.globals, ...managed] as GuardSlug[];
   const owner = { ...descriptor, slugs };
-  const endpoints: Endpoint[] = [];
+  const endpoints: Endpoint[] =
+    descriptor.capabilities.length > 0 ? [buildCapabilitiesEndpoint(owner)] : [];
   let open = true;
   const during =
     <A extends unknown[], R>(what: string, run: (...args: A) => R) =>

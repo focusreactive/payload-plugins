@@ -97,6 +97,8 @@ interface AnyDefinition {
   handler: (args: never) => unknown;
 }
 
+const DEFAULT_CHANNELS: readonly Channel[] = ["session"];
+const CAPABILITIES_PATH = "/capabilities";
 const BODY_METHODS: ReadonlySet<string> = new Set(["post", "put", "patch", "delete"]);
 const DEFAULT_MAX_BODY_BYTES = 65_536;
 const STATUS_TEXT: Record<number, string> = {
@@ -186,6 +188,17 @@ const refuse = (status: 401 | 403): never => {
   throw new GuardError(status, STATUS_TEXT[status] as string);
 };
 
+const panelPrincipal = async (req: PayloadRequest, channels: readonly Channel[]) => {
+  const principal = await principalOf(req);
+  if (principal.kind === "anonymous") {
+    return refuse(401);
+  }
+  if (principal.kind === "foreign" || !channels.includes(principal.channel)) {
+    return refuse(403);
+  }
+  return principal;
+};
+
 const authorize = async (
   req: PayloadRequest,
   owner: EndpointOwner,
@@ -197,14 +210,7 @@ const authorize = async (
   if (definition.kind === "public") {
     return undefined;
   }
-  const principal = await principalOf(req);
-  if (principal.kind === "anonymous") {
-    return refuse(401);
-  }
-  const channels = definition.channels ?? ["session"];
-  if (principal.kind === "foreign" || !channels.includes(principal.channel)) {
-    return refuse(403);
-  }
+  const principal = await panelPrincipal(req, definition.channels ?? DEFAULT_CHANNELS);
   const allowed = await owner.access[definition.capability as string]?.({ req });
   return allowed === true ? principal : refuse(403);
 };
@@ -223,6 +229,9 @@ const validate = (owner: EndpointOwner, definition: AnyDefinition) => {
     !owner.capabilities.includes(definition.capability as string)
   ) {
     throw problem(`capability "${definition.capability}" is not declared by the plugin`);
+  }
+  if (definition.method === "get" && definition.path === CAPABILITIES_PATH) {
+    throw problem(`GET ${CAPABILITIES_PATH} is reserved for the guard's capability lookup`);
   }
   if (BODY_METHODS.has(definition.method) && typeof definition.input !== "function") {
     throw problem(`input is required for ${definition.method.toUpperCase()}`);
@@ -278,4 +287,28 @@ export const buildEndpoint = (
   };
   registry.handlers.add(handler);
   return { method: definition.method, path, handler };
+};
+
+export const buildCapabilitiesEndpoint = (owner: EndpointOwner): Endpoint => {
+  const path = `/${owner.name}${CAPABILITIES_PATH}`;
+  const handler = async (req: PayloadRequest) => {
+    try {
+      await panelPrincipal(req, DEFAULT_CHANNELS);
+      const held = await Promise.all(
+        owner.capabilities.map(async (capability) => [
+          capability,
+          (await owner.access[capability]?.({ req })) === true,
+        ])
+      );
+      return Response.json(Object.fromEntries(held), { headers: { "Cache-Control": "no-store" } });
+    } catch (error) {
+      return await failure(req, error, {
+        plugin: owner.name,
+        kind: "panel",
+        endpoint: `GET ${path}`,
+      });
+    }
+  };
+  registry.handlers.add(handler);
+  return { method: "get", path, handler };
 };

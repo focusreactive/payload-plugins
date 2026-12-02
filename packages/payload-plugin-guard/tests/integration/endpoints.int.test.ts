@@ -225,6 +225,25 @@ describe("plugin-owned data", () => {
   });
 });
 
+describe("capability lookup", () => {
+  it("tells a panel user which of the plugin's capabilities they hold", async () => {
+    expect(await call("/notes/capabilities", { headers: viewer })).toMatchObject({
+      status: 200,
+      body: { publish: false, read: true },
+    });
+    expect((await call("/notes/capabilities", { headers: editor })).body).toEqual({
+      publish: true,
+      read: true,
+    });
+  });
+
+  it("answers like a panel endpoint to everyone else", async () => {
+    expect((await call("/notes/capabilities")).status).toBe(401);
+    expect((await call("/notes/capabilities", { headers: customer })).status).toBe(403);
+    expect((await call("/notes/capabilities", { headers: apiKey })).status).toBe(403);
+  });
+});
+
 describe("logging", () => {
   const logged = async (run: () => Promise<unknown>) => {
     const warn = vi.spyOn(booted.payload.logger, "warn");
