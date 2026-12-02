@@ -220,9 +220,10 @@ export const placeCaretAtPoint = (
     selection.collapse(caret.offsetNode, caret.offset);
     return;
   }
+  const nearest = textPositionAtPoint(element.ownerDocument, texts, point);
   placeCaret(
     element,
-    texts.reduce((length, textNode) => length + textNode.length, 0),
+    nearest?.offset ?? texts.reduce((length, textNode) => length + textNode.length, 0),
     texts
   );
 };

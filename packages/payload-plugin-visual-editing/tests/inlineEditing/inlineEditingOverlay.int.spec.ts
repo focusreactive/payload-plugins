@@ -179,48 +179,47 @@ describe("editing text on the page", () => {
       expect(event.defaultPrevented).toBe(true);
     });
 
-    it("leaves a click beside the text of a button to the page, and edits on a click on the text", () => {
+    it("edits on a click beside the text of a button, and leaves a click on an icon of the button to the page", () => {
       const control = document.createElement("button");
       const label = document.createElement("span");
-      const icon = document.createElement("i");
+      const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       label.textContent = stega("Question", "question");
       control.append(label, icon);
       main.append(control);
       overlay.dispose();
       start();
 
-      const beside = click(icon);
+      const onTheIcon = click(icon);
 
-      expect(beside.defaultPrevented).toBe(false);
+      expect(onTheIcon.defaultPrevented).toBe(false);
       expect(label.hasAttribute("contenteditable")).toBe(false);
       expect(open).not.toHaveBeenCalled();
 
-      const onTheText = click(label);
+      const besideTheText = click(control);
 
-      expect(onTheText.defaultPrevented).toBe(true);
+      expect(besideTheText.defaultPrevented).toBe(true);
       expect(label.getAttribute("contenteditable")).toBe("true");
     });
 
-    it("edits on a click over the text of a link whose layer covers its row, where the browser names the link as the target", () => {
-      const control = document.createElement("a");
-      control.href = "#panel";
-      const label = document.createElement("span");
-      const icon = document.createElement("i");
-      label.textContent = stega("Headless CMS", "title");
-      control.append(label, icon);
-      main.append(control);
-      label.getClientRects = () => [new DOMRect(100, 100, 200, 40)] as unknown as DOMRectList;
+    it("leaves a click on another control inside a link to the page, and edits on a click on the empty part of the link", () => {
+      const card = document.createElement("a");
+      card.href = "#card";
+      const label = document.createElement("div");
+      const inner = document.createElement("button");
+      const empty = document.createElement("div");
+      label.textContent = stega("Lunacy Audio", "title");
+      card.append(label, inner, empty);
+      main.append(card);
       overlay.dispose();
       start();
 
-      const onTheChevron = click(control, { clientX: 400, clientY: 120 });
+      click(inner);
 
-      expect(onTheChevron.defaultPrevented).toBe(true);
       expect(label.hasAttribute("contenteditable")).toBe(false);
 
-      const onTheText = click(control, { clientX: 150, clientY: 120 });
+      const event = click(empty);
 
-      expect(onTheText.defaultPrevented).toBe(true);
+      expect(event.defaultPrevented).toBe(true);
       expect(label.getAttribute("contenteditable")).toBe("true");
     });
 

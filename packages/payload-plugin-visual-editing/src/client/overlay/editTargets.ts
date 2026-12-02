@@ -167,6 +167,20 @@ export function createEditTargets(
     return target && geometryOfTheFrame().isPassedThrough(element, target, point) ? target : null;
   };
 
+  // The frame of a text is its whole block, wider than the letters: where a link or control over it (or around
+  // it) draws nothing, a point in that frame is the text's, as the point on its letters is.
+  const targetInFrame = (point: Point, geometry: TargetGeometry): HTMLElement | null => {
+    const inFrame = registry.targets().filter((target) => {
+      if (!isShown(target)) return false;
+      return holds(geometry.visibleAreaOf(geometry.boxOf(target), target), point);
+    });
+    return (
+      inFrame.find(
+        (target) => !inFrame.some((other) => other !== target && target.contains(other))
+      ) ?? null
+    );
+  };
+
   const hoveredTarget = (
     element: Element,
     point: Point,
@@ -176,7 +190,8 @@ export function createEditTargets(
     if (ancestor) return pointedTarget(ancestor, point, geometry);
     const control = element.closest(INTERACTIVE);
     if (!control) return targetBeneath(element, point);
-    return geometryOfTheFrame().drawsAt(control, point) ? null : targetsAtPoint.innermostAt(point);
+    if (geometryOfTheFrame().drawsAt(control, point)) return null;
+    return targetsAtPoint.innermostAt(point) ?? targetInFrame(point, geometry);
   };
 
   const targetUnder = (event: MouseEvent, geometry: TargetGeometry): HTMLElement | null => {

@@ -78,20 +78,23 @@ const resolvesInTheAdmin = (document: VeDocument): boolean =>
 
 const CONTROL = "a, button";
 
-const isBesideTheTextOfAControl = ({ textNode }: FieldMatch, event: MouseEvent): boolean => {
+const NESTED_CONTROLS = 'a, button, input, select, textarea, [role="button"], [role="link"]';
+
+const DRAWN = "svg, img, picture, video, canvas, audio, object, iframe";
+
+// A click inside the link or button that holds the text edits the text, also beside it: the page's own link
+// does not navigate while visual editing is on. The page keeps the click only where it draws something of its
+// own inside the control: another control, or an icon such as the chevron of an accordion head.
+const isOnWhatThePageDrawsInAControl = ({ textNode }: FieldMatch, event: MouseEvent): boolean => {
   const textElement = textNode.parentElement;
   const control = textElement?.closest(CONTROL);
-  if (!textElement || !control || control === textElement) return false;
-  if (event.target instanceof Node && textElement.contains(event.target)) return false;
-  // A control may stretch a layer over its whole row (`a::before { inset: 0 }`): the browser then names the
-  // control as the target of a click on its text, so where the pointer is decides, not the target.
-  return !Array.from(textElement.getClientRects()).some(
-    ({ left, right, top, bottom }) =>
-      event.clientX >= left &&
-      event.clientX < right &&
-      event.clientY >= top &&
-      event.clientY < bottom
-  );
+  const hit = event.target instanceof Element ? event.target : null;
+  if (!textElement || !control || control === textElement || !hit) return false;
+  if (textElement.contains(hit) || !control.contains(hit)) return false;
+  const nested = hit.closest(NESTED_CONTROLS);
+  if (nested && nested !== control && control.contains(nested)) return true;
+  const drawn = hit.closest(DRAWN);
+  return drawn !== null && control.contains(drawn);
 };
 
 export function createInlineEditing(
@@ -300,7 +303,8 @@ export function createInlineEditing(
     if (!getCtx().inlineEditing || opensInTheAdmin(target)) return false;
     const match = fields.get(target);
     const field = textFieldEditedHereOf(match);
-    if (match && field && isBesideTheTextOfAControl(match, event)) return CLICK_LEFT_TO_THE_PAGE;
+    if (match && field && isOnWhatThePageDrawsInAControl(match, event))
+      return CLICK_LEFT_TO_THE_PAGE;
     if (textEditing.isEditing(target)) return true;
     if (match && field) return editTextInPlace(match, field, event);
     if (!match) {
