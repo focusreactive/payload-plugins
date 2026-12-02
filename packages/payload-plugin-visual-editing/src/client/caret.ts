@@ -152,8 +152,9 @@ const rectsOf = (textNode: Text): TextRect[] => {
 const within = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), Math.max(min, max));
 
+// The inset keeps the point inside the rect: Chrome answers offset 0 for a point on the rect's right edge itself.
 const pointIn = ({ bottom, left, right, top }: DOMRect, { x, y }: Point): Point => ({
-  x: within(x, left, right),
+  x: within(x, left + RECT_INSET_PX, right - RECT_INSET_PX),
   y: within(y, top + RECT_INSET_PX, bottom - RECT_INSET_PX),
 });
 

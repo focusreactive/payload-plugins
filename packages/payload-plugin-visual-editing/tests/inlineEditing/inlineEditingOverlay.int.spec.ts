@@ -153,6 +153,45 @@ describe("editing text on the page", () => {
   describe("on a page of its own", () => {
     beforeEach(() => start());
 
+    describe.each(["hover", "always"] as const)(
+      "in %s mode, a click beside the line of text",
+      (mode) => {
+        const LINE = { bottom: 159, left: 116, right: 482, top: 142 };
+
+        beforeEach(() => {
+          overlay.dispose();
+          start({ mode });
+          // Chrome answers offset 0 for a point in the padding or on the rect's right edge, and by the glyph on the text.
+          Object.assign(document, {
+            caretPositionFromPoint: (x: number) => ({
+              offset: x > LINE.left + 4 && x < LINE.right ? textIn(heading).data.length : 0,
+              offsetNode: textIn(heading),
+            }),
+          });
+          Object.assign(Range.prototype, {
+            getClientRects: () => [new DOMRect(LINE.left, LINE.top, 366, 17)],
+          });
+        });
+
+        afterEach(() => {
+          Reflect.deleteProperty(document, "caretPositionFromPoint");
+          Reflect.deleteProperty(Range.prototype, "getClientRects");
+        });
+
+        it("puts the caret at the end of the text when it lands right of the line", () => {
+          click(heading, { clientX: 495, clientY: 151 });
+
+          expect(document.getSelection()?.anchorOffset).toBe(textIn(heading).data.length);
+        });
+
+        it("puts the caret at the start of the text when it lands left of the line", () => {
+          click(heading, { clientX: 90, clientY: 151 });
+
+          expect(document.getSelection()?.anchorOffset).toBe(0);
+        });
+      }
+    );
+
     it("lets the editor type into the text a click lands on", () => {
       const event = click(heading);
 
