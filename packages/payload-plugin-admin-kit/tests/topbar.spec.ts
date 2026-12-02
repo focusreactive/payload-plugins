@@ -1,17 +1,30 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const push = vi.fn();
+const refresh = vi.fn();
 const openDrawer = vi.fn();
-vi.mock("next/navigation.js", () => ({ useRouter: () => ({ push }) }));
+const closeDrawer = vi.fn();
+const toastSuccess = vi.fn();
+const drawer = vi.hoisted(() => ({
+  onSave: undefined as undefined | ((args: { doc: { id: number }; operation: string }) => void),
+}));
+vi.mock("next/navigation.js", () => ({ useRouter: () => ({ push, refresh }) }));
 vi.mock("@payloadcms/ui", () => ({
   SearchIcon: () => null,
   PlusIcon: () => null,
-  toast: { success: vi.fn() },
+  toast: { success: (...args: unknown[]) => toastSuccess(...args) },
   useConfig: () => ({ config: { routes: { admin: "/admin" } } }),
-  useDocumentDrawer: () => [() => null, () => null, { openDrawer, closeDrawer: vi.fn() }],
+  useDocumentDrawer: () => [
+    (props: { onSave: typeof drawer.onSave }) => {
+      drawer.onSave = props.onSave;
+      return null;
+    },
+    () => null,
+    { openDrawer, closeDrawer },
+  ],
   useTranslation: () => ({
     t: (key: string, values?: Record<string, string>) =>
       values?.label ? `${key}:${values.label}` : key,
@@ -28,6 +41,10 @@ HTMLDialogElement.prototype.close = function close() {
 
 const { SearchDialog } = await import("../src/topbar/SearchDialog.js");
 const { CreateLauncher } = await import("../src/topbar/CreateLauncher.js");
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 afterEach(cleanup);
 
@@ -156,5 +173,27 @@ describe("top bar client", () => {
     });
     expect(openDrawer).toHaveBeenCalled();
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("after a create save keeps the drawer on the new document and leaves the toast to Payload", () => {
+    render(
+      createElement(CreateLauncher, {
+        variant: "tiles",
+        collections: [{ slug: "page", label: "Page" }],
+      })
+    );
+
+    act(() => {
+      drawer.onSave?.({ doc: { id: 12 }, operation: "create" });
+    });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(closeDrawer).not.toHaveBeenCalled();
+    expect(toastSuccess).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+
+    act(() => {
+      drawer.onSave?.({ doc: { id: 12 }, operation: "update" });
+    });
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

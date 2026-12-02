@@ -1,8 +1,7 @@
 "use client";
 
-import { PlusIcon, toast, useConfig, useDocumentDrawer, useTranslation } from "@payloadcms/ui";
+import { PlusIcon, useDocumentDrawer, useTranslation } from "@payloadcms/ui";
 import { useRouter } from "next/navigation.js";
-import { formatAdminURL } from "payload/shared";
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -38,8 +37,7 @@ const CreateOption = ({
 }) => {
   const { t } = useTranslation();
   const router = useRouter();
-  const { config } = useConfig();
-  const [Drawer, , { closeDrawer, openDrawer }] = useDocumentDrawer({
+  const [Drawer, , { openDrawer }] = useDocumentDrawer({
     collectionSlug: item.slug,
   });
   const text = (key: string, values?: Record<string, unknown>) =>
@@ -62,18 +60,11 @@ const CreateOption = ({
         <span>{text("createItem", { label: item.label })}</span>
       </button>
       <Drawer
-        onSave={({ doc, operation }) => {
-          if (operation !== "create") {
-            return;
+        onSave={({ operation }) => {
+          // Payload's drawer already shows its own toast and loads the new document.
+          if (operation === "create") {
+            router.refresh();
           }
-          closeDrawer();
-          const href = formatAdminURL({
-            adminRoute: config.routes.admin,
-            path: `/collections/${item.slug}/${encodeURIComponent(String(doc.id))}`,
-          });
-          toast.success(text("createSaved", { label: item.label }), {
-            action: { label: text("createOpen"), onClick: () => router.push(href) },
-          });
         }}
       />
     </>
