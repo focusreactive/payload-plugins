@@ -15,7 +15,7 @@ The package is server-only and has no runtime dependencies; `payload` (`^3.90.0`
 ## The policy file
 
 Write the policy next to `payload.config.ts` and check it against the generated types with `satisfies`.
-A collection that has no entry, an entry for a slug that does not exist, or a missing operation is a type error.
+A collection or global that has no entry, an entry for a slug that does not exist, or a missing operation is a type error.
 
 ```ts
 // src/access.policy.ts
@@ -80,6 +80,33 @@ export const accessPolicy = defineAccessPolicy({
 }) satisfies AccessPolicy<Config>;
 ```
 
+### Recommended type setup
+
+`payload generate:types` normally ends `payload-types.ts` with `declare module "payload" { interface GeneratedTypes extends Config {} }`.
+That block types Payload's slugs for every program that contains the file, and the policy brings the file into every program that imports `payload.config.ts`.
+A program that imports the config and also builds other configs, such as integration tests with their own collections, then fails to type-check on every slug of its own.
+Keep the block out of the generated file and give it its own file that only the app's `tsconfig.json` includes:
+
+```ts
+// payload.config.ts
+typescript: { outputFile: path.resolve(dirname, "payload-types.ts"), declare: false },
+```
+
+```ts
+// src/payload-generated-types.d.ts
+import type { Config } from "./payload-types";
+
+declare module "payload" {
+  export interface GeneratedTypes extends Config {}
+}
+```
+
+The policy still imports `Config` from `./payload-types` and is checked in every program that contains it, and the app keeps its typed Local API.
+A test `tsconfig` that includes only its own folder does not pick up the `.d.ts` file.
+Run `payload generate:types` after changing the option, and after adding a collection.
+
+### Applying the policy
+
 Apply it to the result of `buildConfig`:
 
 ```ts
@@ -99,6 +126,8 @@ export default withAccessPolicy(
 ```
 
 `withAccessPolicy` works on the sanitized config, so it also covers the collections Payload adds after the plugins have run.
+Give Payload the config it returns.
+An unchanged shallow copy (`{ ...config }`) also works; a copy with any key changed after the policy was applied stops the boot and names the changed keys, so make such changes inside `buildConfig` or in a plugin.
 It does three things, in this order:
 
 1. Assigns every entry to the config.
@@ -115,6 +144,9 @@ Rules worth knowing:
   Query presets accept nothing else, because their access carries the per-preset sharing rules.
   `payload-migrations` needs a real entry: Payload gives it no access of its own, which lets any logged-in user read it.
 - A plugin field with its own access fails the boot until the policy gives that field an entry.
+- Field paths go through groups, arrays, named tabs and blocks: `layout.hero.secret` is the field `secret` of the block `hero` in the blocks field `layout`, whether the block is inline or referenced by slug from `config.blocks`.
+  A block referenced by slug is one set of fields wherever it is used, so every entry that reaches one of its fields must give it the same gates.
+  Every block in `config.blocks` is audited for hand-written field access, including blocks only rich text uses.
 - After adding a collection, add its policy entry and run `payload generate:types`.
 
 ## Predicates
@@ -211,6 +243,8 @@ export const abPlugin = createGuardedPlugin<AbOptions, "duplicate" | "manage">({
 });
 ```
 
+A plugin name is lowercase letters, digits and dashes, because it is the prefix of every endpoint path.
+
 The project passes the gates from its policy; `access` is a required option with no default:
 
 ```ts
@@ -219,6 +253,34 @@ abPlugin({ collections: ["pages"], cronSecret: process.env.AB_CRON_SECRET, acces
 
 `withAccessPolicy` checks that the plugin got exactly the gates in `policy.plugins.ab`.
 A guarded plugin refuses to start when the config did not go through `withAccessPolicy`.
+
+#### Generic options
+
+A factory that takes a type argument, like `abTestingPlugin<TVariantData>(options)`, keeps it by annotating the exported constant; type arguments do not exist at runtime, so no cast is needed:
+
+```ts
+import { createGuardedPlugin, type GuardedPluginOptions } from "@focus-reactive/payload-plugin-guard";
+import type { Plugin } from "payload";
+
+const guarded = createGuardedPlugin<AbOptions, AbCapability>({ /* ... */ });
+
+export const abTestingPlugin: <TVariantData extends object = object>(
+  options: GuardedPluginOptions<AbOptions<TVariantData>, AbCapability>
+) => Plugin = guarded;
+```
+
+#### Types for helpers
+
+These are exported so a plugin can pass the facade or its pieces into helpers in other files:
+
+| Type | What it is |
+| --- | --- |
+| `Guard<TCaps>` | the `guard` facade given to `setup` |
+| `GuardedPluginOptions<TOptions, TCaps>` | the plugin's options with the required `access` |
+| `HookArgs<H>` | the arguments of a Payload hook type `H` plus `caller` and `system` |
+| `HookTools` | `{ caller, system }` as hooks get them |
+| `PanelHandlerArgs<I>`, `MachineHandlerArgs<I>`, `PublicHandlerArgs<I>` | the arguments of an endpoint handler of each kind |
+| `Caller`, `System<A>` | the Local API wrappers |
 
 ### Endpoints
 
@@ -236,6 +298,37 @@ The guard never adds an endpoint to a collection or a global.
 - The handler returns data (sent as JSON) or a `Response`.
 - A thrown error is logged in full and answered with a generic body.
   Throw `GuardError(status, publicMessage)` to choose the status and the message.
+  `GuardError` extends Payload's `APIError`, so thrown from a hook during a Payload REST or GraphQL request it is answered with its own status and message too.
+- `GET /<plugin name>/capabilities` is registered for every plugin with capabilities and reserved: see [Capability lookup for admin UI](#capability-lookup-for-admin-ui).
+
+#### Logging
+
+| What happens | Level | Logged |
+| --- | --- | --- |
+| A 401 or 403 from a guarded endpoint: anonymous, foreign user, channel, capability gate, machine secret, or a `GuardError`/`APIError` with that status from the handler | `warn` | `guard: { plugin, kind, endpoint, capability, status, principal: { kind, channel, user: { collection, id } } }` |
+| A 401 or 403 thrown inside `guard.hook` | `warn` | `guard: { plugin, hook, status, principal }`, where `hook` names the collection or global, field and operation |
+| A not-found answer or another 4xx | not logged | |
+| Anything else thrown | `error` | the error |
+
+Request bodies, headers, secrets and user emails are never logged.
+A stream of refusals from one principal or address is what probing looks like.
+`withAccessPolicy` sets Payload's own `loggingLevels.GuardError` to `info` unless the project set it, so Payload does not log a refused hook again as an error.
+
+### Capability lookup for admin UI
+
+Every guarded plugin with capabilities answers `GET /api/<plugin name>/capabilities` with one boolean per capability of that plugin, for the user who asks:
+
+```ts
+// a client component of the ab plugin
+const { routes } = useConfig().config;
+const response = await fetch(`${routes.api}/ab/capabilities`, { credentials: "include" });
+const can = (await response.json()) as { createVariant: boolean; splitTraffic: boolean };
+```
+
+- The answer is computed with the gates from the policy and sent with `Cache-Control: no-store`.
+- Anonymous callers get 401; a foreign user or a channel other than `session` gets 403, as on a panel endpoint.
+- It lists only the asking plugin's capabilities and says nothing about other users.
+- Use it to hide or disable controls; every request is still checked on the server.
 
 ### Local API: `caller` and `system`
 
@@ -246,9 +339,19 @@ The guard never adds an endpoint to a collection or a global.
 - `duplicate` needs the caller's own read right on the source and create right on the collection; a source the caller cannot read throws the same `NotFound` as a missing one.
 - `update` and `delete` take an `id`; `delete` returns `{ id }`.
 - `caller.can("update", { collection, id })` answers with the caller's own right on that document.
+- `findVersions`, `findVersionByID` and `findGlobalVersions` apply `readVersions`; a refused version throws the same `NotFound` as a missing one and a refused list is an empty page.
+- `restoreVersion` needs the caller's own read right on the version and update right on the document, and returns the document as the caller may read it, or `null`.
+- Reads accept `draft: true` for any collection, including ones the plugin cannot type.
 
 `system(reason)` runs with access off, at depth 0 by default, and only on the slugs the plugin `owns` and `manages`.
 Its results are branded: an endpoint refuses to return them, or anything inside them, until they go through `project(result, (value) => ...)`, which returns plain data.
+It has the same methods as `caller` except `duplicate` and `can`, plus one write the Local API cannot express:
+
+- `updatePublishedWithoutDraft({ collection, id, data })` sets fields on the published document of a collection with drafts and leaves its latest draft as it is, for example a value that must go live without publishing the editor's unfinished changes.
+  It takes only top-level, unlocalized, single-value scalar fields (text, textarea, email, number, checkbox, date, select, radio) and checks each value's type.
+  It writes the stored document through the database adapter: no hooks, no validation, no new version.
+  It returns `false` when the document has no published version.
+  It is the guard's only database write, so a plugin never needs `payload.db`.
 Outside a plugin, the same functions are available as `caller(req)` and `system(req, reason, slugs)`.
 Their types are exported as `Caller` and `System`, for helpers that take them as an argument.
 
@@ -262,13 +365,20 @@ Their types are exported as `Caller` and `System`, for helpers that take them as
 - `guard.stamp(fieldName, ({ req, operation }) => value)` is a `beforeChange` hook that overwrites the field on every write that carries a user.
 - `guard.slug(input)` returns the slug when the plugin manages it, otherwise throws `GuardError(400)`.
   Its type covers collections and globals; narrow it when the plugin manages only collections.
-- `guard.hook(fn)` gives a hook `caller` and `system` bound to the plugin.
+- `guard.hook(fn)` turns `fn` into a Payload hook that also gets `caller` and `system` bound to the plugin.
+  The hook type comes from where the hook is placed (`hooks: { afterChange: [guard.hook(...)] }`) or is named: `guard.hook<CollectionAfterChangeHook>(fn)`.
+  A hook written in another file types its arguments with `HookArgs<CollectionAfterChangeHook>`.
 
 ## Endpoint census
 
 After the project's `onInit`, the guard walks the final config and classifies every endpoint as Payload core, made by the guard, or unregistered.
 The boot fails when an unregistered root endpoint is not in `policy.allowedEndpoints`, or when any custom endpoint sits on a collection or a global, where it can shadow Payload's own routes.
 After the census the endpoint arrays are frozen.
+
+`@payloadcms/next` adds its Open Graph image route, `GET /og`, to the root endpoints on the first API request, which can come before or after the census.
+The guard treats it as core when it arrives after `withAccessPolicy` and outside `onInit`, and lets it in after the census; it is the only change the frozen root array accepts.
+Its handler cannot be imported from outside the Next.js bundle, so it is recognised by when it arrives and by its shape, not by identity.
+A `GET /og` registered in the config or during `onInit` is classified like any other endpoint.
 
 `census(payload)` returns the same report, with custom GraphQL queries and mutations, job tasks and workflows, and admin views.
 
