@@ -201,17 +201,20 @@ body {
     color: color-mix(in srgb, var(--color-foreground) 80%, transparent);
   }
 
-  .prose-copy code {
+  /* Inline code in every prose variant: Tailwind Typography otherwise wraps it in literal
+     backticks and bolds it, so `code` an editor formats reads as typed markdown. */
+  .prose :not(pre) > code {
     background: var(--color-muted);
     color: var(--color-foreground);
     border-radius: 0.25rem;
     padding: 0.125rem 0.375rem;
     font-family: var(--font-mono);
     font-size: 0.85em;
+    font-weight: inherit;
   }
 
-  .prose-copy code::before,
-  .prose-copy code::after {
+  .prose code::before,
+  .prose code::after {
     content: "";
   }
 
