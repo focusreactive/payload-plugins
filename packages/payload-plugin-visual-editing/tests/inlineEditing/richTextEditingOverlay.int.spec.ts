@@ -516,6 +516,25 @@ describe("editing rich text on the page", () => {
       expect(open).not.toHaveBeenCalled();
     });
 
+    it("shows the formatting toolbar over a word selected by a press on the editing text", async () => {
+      const twin = await beginEdit();
+      const toolbar = () =>
+        document
+          .querySelector(`[${DATA_VE_RICH_TEXT_TOOLBAR_ATTR}]`)
+          ?.shadowRoot?.querySelector<HTMLElement>('[role="toolbar"]');
+      const walker = document.createTreeWalker(twin, NodeFilter.SHOW_TEXT);
+      const word = walker.nextNode() as Text;
+
+      twin.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      document.getSelection()?.setBaseAndExtent(word, 0, word, Math.min(5, word.data.length));
+      document.dispatchEvent(new Event("selectionchange"));
+      await settle();
+      document.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+      await settle();
+
+      expect(toolbar()?.hidden).toBe(false);
+    });
+
     it("asks once for a click that is repeated while the state is on its way", async () => {
       click(wrapper);
       click(wrapper);
