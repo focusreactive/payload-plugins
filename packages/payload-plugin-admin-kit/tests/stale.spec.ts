@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { LegacyAdminKitOptions as AdminKitOptions } from "../src/types.js";
+import { stale } from "../src/dashboard/factories.js";
 import { calls, fakeReq, readable } from "./dashboard-fakes.js";
 
-vi.mock("@payloadcms/ui", () => ({ Link: () => null, Pill: () => null }));
+vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
-const { loadStale } = await import("../src/dashboard/StaleWidget.js");
+const { staleItems } = await import("../src/dashboard/kinds/stale.js");
 
 const now = new Date("2026-12-01T12:00:00Z");
 
-const reqWith = (options: AdminKitOptions = {}) =>
+const reqWith = () =>
   fakeReq({
     collections: {
       pages: { useAsTitle: "title", drafts: true },
@@ -17,38 +17,43 @@ const reqWith = (options: AdminKitOptions = {}) =>
       plain: { timestamps: false },
       secret: { hidden: true },
     },
-    options,
     find: ({ collection }) => ({
       docs: [{ id: `${String(collection)}-1`, title: "Old", updatedAt: "2026-01-01T00:00:00Z" }],
       totalDocs: 7,
     }),
   });
 
-const stale = (collections?: string[]): AdminKitOptions => ({
-  dashboard: { layouts: { default: [] }, stale: { collections: collections ?? [], days: 30 } },
-});
+const spec = (collections: string[], days = 30) => stale({ label: "Stale", collections, days });
 
 describe("stale content", () => {
-  it("reads every visible collection with timestamps the viewer can read, by default", async () => {
+  it("reads each listed collection the viewer can read, oldest across them first", async () => {
     const req = reqWith();
-    const result = await loadStale(req, readable("pages", "posts", "plain", "secret"), now);
+    const result = await staleItems(
+      req,
+      readable("pages", "posts", "plain", "secret"),
+      spec(["pages", "posts"], 90),
+      now
+    );
     expect(calls(req).map((args) => args.collection)).toEqual(["pages", "posts"]);
-    expect(result.days).toBe(90);
     expect(result.totalDocs).toBe(14);
     expect(result.items.map((item) => item.key)).toEqual(["pages:pages-1", "posts:posts-1"]);
   });
 
   it("skips a listed collection without timestamps, an unknown slug and one the viewer cannot read", async () => {
-    const req = reqWith(stale(["pages", "plain", "missing", "posts"]));
-    const result = await loadStale(req, readable("pages", "plain"), now);
+    const req = reqWith();
+    const result = await staleItems(
+      req,
+      readable("pages", "plain"),
+      spec(["pages", "plain", "missing", "posts"]),
+      now
+    );
     expect(calls(req).map((args) => args.collection)).toEqual(["pages"]);
-    expect(result.days).toBe(30);
     expect(result.totalDocs).toBe(7);
   });
 
   it("asks each collection for documents older than the cut-off, oldest first", async () => {
     const req = reqWith();
-    await loadStale(req, readable("pages"), now);
+    await staleItems(req, readable("pages"), spec(["pages"], 90), now);
     expect(calls(req)[0]).toMatchObject({
       collection: "pages",
       sort: "updatedAt",

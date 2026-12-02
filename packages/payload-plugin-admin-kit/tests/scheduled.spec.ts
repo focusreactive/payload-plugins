@@ -1,3 +1,4 @@
+import type { SanitizedPermissions } from "payload";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { calls, fakeReq, idsIn, page, readable } from "./dashboard-fakes.js";
@@ -6,7 +7,7 @@ const access = vi.hoisted(() => ({
   mayUpdate: (_target: string): boolean => true,
 }));
 
-vi.mock("@payloadcms/ui", () => ({ Link: () => null, Pill: () => null }));
+vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 vi.mock("payload", () => ({
   docAccessOperation: vi.fn(
     async ({ id, collection }: { id: string; collection: { config: { slug: string } } }) => ({
@@ -19,7 +20,15 @@ vi.mock("payload", () => ({
 }));
 
 const { docAccessOperation, docAccessOperationGlobal } = await import("payload");
-const { loadScheduled } = await import("../src/dashboard/ScheduledWidget.js");
+const { scheduledTargets, loadScheduled: loadRows } =
+  await import("../src/dashboard/kinds/scheduled.js");
+
+const loadScheduled = (
+  req: Parameters<typeof scheduledTargets>[0],
+  permissions: SanitizedPermissions | undefined,
+  now: Date,
+  spec: Parameters<typeof scheduledTargets>[1] = {}
+) => scheduledTargets(req, spec, { permissions, now });
 
 const now = new Date("2026-12-01T12:00:00Z");
 const job = (id: number, input: Record<string, unknown>) => ({
@@ -198,6 +207,28 @@ describe("scheduled items", () => {
     expect(vi.mocked(docAccessOperation).mock.calls.map(([args]) => args.id)).not.toContain("p");
   });
 
+  it("narrows to the listed collections, globals and job queue", async () => {
+    const req = reqWith(
+      [docJob(1, "pages", "a"), job(2, { global: "header" }), docJob(3, "playground", "p")],
+      () => true
+    );
+    const { items } = await loadScheduled(req, readable("pages", "playground"), now, {
+      collections: ["pages"],
+      globals: [],
+      queue: "scheduled-publish",
+    });
+    expect(items.map((item) => item.key)).toEqual(["1"]);
+    expect(jobReads(req)[0]?.where).toEqual({
+      and: [
+        { taskSlug: { equals: "schedulePublish" } },
+        { waitUntil: { greater_than: now.toISOString() } },
+        { completedAt: { exists: false } },
+        { hasError: { not_equals: true } },
+        { queue: { equals: "scheduled-publish" } },
+      ],
+    });
+  });
+
   it("drops a global the viewer may read but not publish", async () => {
     access.mayUpdate = (target) => target !== "global:header";
     const req = reqWith([job(1, { global: "header" })], () => true);
@@ -206,5 +237,22 @@ describe("scheduled items", () => {
 
     expect(items).toEqual([]);
     expect(docAccessOperationGlobal).toHaveBeenCalledTimes(1);
+  });
+  it("shows the publish time on a 24-hour UTC clock whatever the locale", async () => {
+    const req = reqWith(
+      [{ ...docJob(1, "pages", "a"), waitUntil: "2026-12-05T21:00:00.000Z" }],
+      () => true
+    );
+    const ctx = {
+      req,
+      permissions: readable("pages"),
+      range: undefined as never,
+      options: {},
+      key: "s",
+    };
+    const result = await loadRows(ctx, { kind: "scheduled", label: "Scheduled" });
+    expect(result).toMatchObject({
+      model: { rows: [{ meta: 'adminKit:scheduledPublish {"time":"21:00 UTC"}' }] },
+    });
   });
 });

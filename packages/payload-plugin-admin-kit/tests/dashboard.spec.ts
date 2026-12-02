@@ -1,31 +1,85 @@
 import { workflowsPlugin } from "@focus-reactive/payload-plugin-workflows";
-import type { Config, Plugin, PayloadRequest, SanitizedConfig, WidgetInstance } from "payload";
-import { describe, expect, it } from "vitest";
-
-import { applyDashboard, dashboardWarnings, layoutFor, WIDGETS } from "../src/dashboard/config.js";
 import type {
-  LegacyAdminKitOptions as AdminKitOptions,
-  LegacyDashboardOptions as DashboardOptions,
-} from "../src/types.js";
+  Config,
+  Plugin,
+  PayloadRequest,
+  SanitizedConfig,
+  SanitizedPermissions,
+  WidgetInstance,
+} from "payload";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { AdminKitOptions, DashboardOptions } from "../src/types.js";
+
+const access = vi.hoisted(() => ({
+  readable: ["quoteRequests", "page"] as string[],
+  calls: 0,
+}));
+
+vi.mock("payload", async (original) => ({
+  ...(await original<typeof import("payload")>()),
+  getAccessResults: vi.fn(async () => {
+    access.calls += 1;
+    return {
+      collections: Object.fromEntries(access.readable.map((slug) => [slug, { read: true }])),
+    } as unknown as SanitizedPermissions;
+  }),
+}));
+
+const { applyDashboard, dashboardWarnings, layoutFor, withGallery } =
+  await import("../src/dashboard/config.js");
+const factories = await import("../src/dashboard/factories.js");
+const { applyViews } = await import("../src/views/config.js");
 
 const WORKFLOWS = "workflows-plugin";
+const KIT_WIDGET = "@focus-reactive/payload-plugin-admin-kit/rsc#KitWidget";
 
-const layouts = {
-  default: [{ widgetSlug: WIDGETS.quickCreate, width: "small" }],
-  editor: [
-    { widgetSlug: WIDGETS.workQueue, width: "medium", data: { queue: "review" } },
-    { widgetSlug: WORKFLOWS, width: "full" },
-  ],
-  admin: [
-    { widgetSlug: WORKFLOWS, width: "full" },
-    { widgetSlug: WIDGETS.recent, width: "medium" },
-  ],
-} as DashboardOptions["layouts"];
-
-const options: AdminKitOptions = {
-  queues: { review: { collection: "pages", preset: "Pages in review", label: "In review" } },
-  dashboard: { layouts },
+const dashboard: DashboardOptions = {
+  widgets: {
+    quotes: factories.metric({
+      label: "Quote requests",
+      collection: "quoteRequests",
+      date: "createdAt",
+      compare: "previous-period",
+    }),
+    pagesUpdated: factories.metric({
+      label: "Pages updated",
+      collection: "page",
+      date: "updatedAt",
+    }),
+    band: factories.metrics({ label: "Key numbers", items: ["quotes", "pagesUpdated"] }),
+    team: factories.breakdown({
+      label: "Team by role",
+      collection: "users",
+      groupBy: "role",
+      roles: ["admin"],
+    }),
+    create: factories.quickActions({ label: "Quick create", minWidth: "small" }),
+    chart: factories.custom({
+      label: "Sales chart",
+      Component: "./Chart#Chart",
+      roles: ["sales"],
+      maxWidth: "large",
+    }),
+  },
+  layouts: {
+    default: [{ widget: "create", width: "small" }],
+    editor: [
+      { widget: "band", width: "full" },
+      { widget: "pagesUpdated", width: "small" },
+      { widget: "quotes", width: "small" },
+      { widget: "team", width: "small" },
+      { widget: "chart", width: "medium" },
+      { payloadWidget: WORKFLOWS, width: "full", data: { scope: "mine" } },
+    ],
+    admin: [
+      { payloadWidget: WORKFLOWS, width: "full" },
+      { widget: "team", width: "medium" },
+    ],
+  },
 };
+
+const options: AdminKitOptions = { dashboard };
 
 const baseConfig = (extra: Partial<Config> = {}) =>
   ({
@@ -65,6 +119,9 @@ const layoutOf = async (config: Config, user: unknown): Promise<WidgetInstance[]
     : (layout ?? []);
 };
 
+const slugsIn = async (config: Config, user: unknown) =>
+  (await layoutOf(config, user)).map((item) => item.widgetSlug);
+
 const slugs = (config: Config) =>
   (config.admin?.dashboard?.widgets ?? []).map((widget) => widget.slug);
 const count = (items: string[], slug: string) => items.filter((item) => item === slug).length;
@@ -76,68 +133,128 @@ const users = {
   anonymous: null,
 };
 
+beforeEach(() => {
+  access.readable = ["quoteRequests", "page"];
+  access.calls = 0;
+});
+
+describe("factories", () => {
+  it("return the spec as data, tagged with its kind", () => {
+    expect(factories.stale({ label: "Stale", collections: ["page"], days: 90 })).toEqual({
+      kind: "stale",
+      label: "Stale",
+      collections: ["page"],
+      days: 90,
+    });
+    expect(
+      factories.heatmap({ label: "When", collection: "quoteRequests", date: "createdAt" })
+    ).toMatchObject({ kind: "heatmap" });
+  });
+});
+
 describe("layoutFor", () => {
   it("takes the first of the viewer's roles that has a layout, else default", () => {
+    const { layouts } = dashboard;
     expect(layoutFor(layouts, ["author", "editor", "admin"])).toBe(layouts.editor);
     expect(layoutFor(layouts, ["author"])).toBe(layouts.default);
     expect(layoutFor(layouts, [])).toBe(layouts.default);
-    expect(layoutFor(layouts, ["constructor"])).toBe(layouts.default);
   });
 });
 
 describe("applyDashboard", () => {
-  it("resolves the layout from role, roles or nothing by default", async () => {
+  it("registers one Payload widget per catalog key, rendered by KitWidget", () => {
     const config = applyDashboard(baseConfig(), options);
-    expect(await layoutOf(config, users.editor)).toBe(layouts.editor);
-    expect(await layoutOf(config, users.admin)).toBe(layouts.admin);
-    expect(await layoutOf(config, users.anonymous)).toBe(layouts.default);
+    const widgets = config.admin?.dashboard?.widgets ?? [];
+    expect(widgets.map((widget) => widget.slug)).toEqual([
+      "admin-kit-quotes",
+      "admin-kit-pagesUpdated",
+      "admin-kit-band",
+      "admin-kit-team",
+      "admin-kit-create",
+      "admin-kit-chart",
+    ]);
+    expect(widgets.every((widget) => widget.Component === KIT_WIDGET)).toBe(true);
+    expect(widgets[0]).toMatchObject({ label: "Quote requests" });
+    expect(widgets[4]).toMatchObject({ minWidth: "small" });
+    expect(widgets[5]).toMatchObject({ maxWidth: "large" });
   });
 
-  it("uses the project's roles function", async () => {
-    const config = applyDashboard(baseConfig(), { ...options, roles: () => ["admin"] });
-    expect(await layoutOf(config, users.author)).toBe(layouts.admin);
-  });
-
-  it("registers the kit widgets and the project's, with a queue select", () => {
-    const custom = { slug: "pages-per-day", Component: "./Chart#Chart" };
-    const config = applyDashboard(baseConfig(), {
-      ...options,
-      dashboard: { layouts, widgets: [custom] },
+  it("puts the project's own widget component in the import map", () => {
+    const config = applyDashboard(baseConfig(), options);
+    expect(Object.values(config.admin?.dependencies ?? {})).toContainEqual({
+      path: "./Chart#Chart",
+      type: "component",
     });
-    expect(slugs(config)).toEqual([
-      WIDGETS.workQueue,
-      WIDGETS.quickCreate,
-      WIDGETS.stale,
-      WIDGETS.recent,
-      "pages-per-day",
-    ]);
-    expect(config.admin?.dashboard?.widgets[0]?.fields).toEqual([
-      expect.objectContaining({
-        name: "queue",
-        type: "select",
-        options: [{ label: "In review", value: "review" }],
-      }),
-    ]);
   });
 
-  it("registers the scheduled widget only when something schedules publishing", () => {
-    const scheduled = baseConfig({
-      globals: [{ slug: "header", fields: [], versions: { drafts: { schedulePublish: true } } }],
-    } as Partial<Config>);
-    expect(slugs(applyDashboard(scheduled, options))).toContain(WIDGETS.scheduled);
-    expect(slugs(applyDashboard(baseConfig(), options))).not.toContain(WIDGETS.scheduled);
+  it("throws when another widget already uses a kit slug", () => {
+    const taken = baseConfig({
+      admin: { dashboard: { widgets: [{ slug: "admin-kit-team", Component: "./Mine#Mine" }] } },
+    });
+    expect(() => applyDashboard(taken, options)).toThrow(/admin-kit-team/u);
   });
 
-  it("registers each widget once when applied twice", () => {
+  it("registers each widget once and adds the header once when applied twice", () => {
     const twice = applyDashboard(applyDashboard(baseConfig(), options), options);
     const registered = slugs(twice);
     expect(new Set(registered).size).toBe(registered.length);
+    const before = twice.admin?.components?.beforeDashboard ?? [];
+    expect(before.filter((item) => String(item).endsWith("#DashboardHeader"))).toHaveLength(1);
+  });
+
+  it("maps catalog keys to kit slugs and passes Payload widgets through", async () => {
+    access.readable = ["quoteRequests", "page", "users"];
+    const config = applyDashboard(baseConfig(), options);
+    expect(await layoutOf(config, users.editor)).toEqual([
+      { widgetSlug: "admin-kit-band", width: "full" },
+      { widgetSlug: "admin-kit-pagesUpdated", width: "small" },
+      { widgetSlug: "admin-kit-quotes", width: "small" },
+      { widgetSlug: WORKFLOWS, width: "full", data: { scope: "mine" } },
+    ]);
+    expect(await layoutOf(config, users.anonymous)).toEqual([
+      { widgetSlug: "admin-kit-create", width: "small" },
+    ]);
+  });
+
+  it("leaves out widgets on collections the viewer cannot read and custom widgets for other roles", async () => {
+    access.readable = ["page"];
+    const config = applyDashboard(baseConfig(), options);
+    expect(await slugsIn(config, users.editor)).toEqual([
+      "admin-kit-band",
+      "admin-kit-pagesUpdated",
+      WORKFLOWS,
+    ]);
+    expect(access.calls).toBe(1);
+  });
+
+  it("keeps a role-limited widget for a viewer with that role", async () => {
+    access.readable = ["users"];
+    const config = applyDashboard(baseConfig(), options);
+    expect(await slugsIn(config, users.admin)).toEqual([WORKFLOWS, "admin-kit-team"]);
+  });
+
+  it("does not read permissions for a layout that needs none", async () => {
+    const config = applyDashboard(baseConfig(), options);
+    await layoutOf(config, users.author);
+    expect(access.calls).toBe(0);
+  });
+
+  it("uses the project's roles function", async () => {
+    access.readable = ["users"];
+    const config = applyDashboard(baseConfig(), { ...options, roles: () => ["admin"] });
+    expect(await slugsIn(config, users.author)).toEqual([WORKFLOWS, "admin-kit-team"]);
+  });
+
+  it("adds the dashboard header before the grid", () => {
+    const config = applyDashboard(baseConfig(), options);
+    expect(config.admin?.components?.beforeDashboard).toEqual([
+      "@focus-reactive/payload-plugin-admin-kit/rsc#DashboardHeader",
+    ]);
   });
 
   it("leaves the dashboard alone without a dashboard option", () => {
-    const dashboard = { widgets: [], defaultLayout: [] };
-    const config = baseConfig({ admin: { dashboard } });
-    expect(applyDashboard(config, { queues: options.queues })).toBe(config);
+    const config = baseConfig({ admin: { dashboard: { widgets: [], defaultLayout: [] } } });
+    expect(applyDashboard(config, {})).toBe(config);
   });
 });
 
@@ -148,63 +265,113 @@ describe("with the workflows widget", () => {
     expect(count(slugs(first), WORKFLOWS)).toBe(1);
     expect(slugs(first)).toEqual(slugs(second));
     for (const user of Object.values(users)) {
-      const layout = (await layoutOf(first, user)).map((item) => item.widgetSlug);
-      expect(layout).toEqual((await layoutOf(second, user)).map((item) => item.widgetSlug));
+      expect(await slugsIn(first, user)).toEqual(await slugsIn(second, user));
     }
-    const of = async (user: unknown) =>
-      (await layoutOf(first, user)).map((item) => item.widgetSlug);
-    expect(count(await of(users.editor), WORKFLOWS)).toBe(1);
-    expect(count(await of(users.admin), WORKFLOWS)).toBe(1);
-    expect(count(await of(users.author), WORKFLOWS)).toBe(0);
+    expect(count(await slugsIn(first, users.editor), WORKFLOWS)).toBe(1);
+    expect(count(await slugsIn(first, users.admin), WORKFLOWS)).toBe(1);
+    expect(count(await slugsIn(first, users.author), WORKFLOWS)).toBe(0);
   });
 
   it("keeps the widget registered once and at most once per layout when applied kit first", async () => {
     const config = await workflows()(await kit()(baseConfig()));
     expect(count(slugs(config), WORKFLOWS)).toBe(1);
     for (const user of Object.values(users)) {
-      const layout = (await layoutOf(config, user)).map((item) => item.widgetSlug);
-      expect(count(layout, WORKFLOWS)).toBeLessThanOrEqual(1);
+      expect(count(await slugsIn(config, user), WORKFLOWS)).toBeLessThanOrEqual(1);
     }
   });
 });
 
+describe("gallery", () => {
+  it("registers a protected view for admins by default", () => {
+    const resolved = withGallery({ ...options, dashboard: { ...dashboard, gallery: {} } });
+    const config = applyViews(baseConfig(), resolved);
+    const views = config.admin?.components?.views ?? {};
+    expect(views["admin-kit-widget-gallery"]).toEqual({
+      path: "/widget-gallery",
+      exact: true,
+      Component: {
+        path: "@focus-reactive/payload-plugin-admin-kit/rsc#ProtectedView",
+        serverProps: { viewKey: "widget-gallery" },
+      },
+    });
+    expect(resolved.views?.["widget-gallery"]).toMatchObject({
+      roles: ["admin"],
+      Component: "@focus-reactive/payload-plugin-admin-kit/rsc#WidgetGallery",
+    });
+  });
+
+  it("takes the configured roles and path, and adds nothing without gallery", () => {
+    const resolved = withGallery({
+      ...options,
+      dashboard: { ...dashboard, gallery: { roles: ["owner"], path: "/widgets" } },
+    });
+    expect(resolved.views?.["widget-gallery"]).toMatchObject({
+      path: "/widgets",
+      roles: ["owner"],
+    });
+    expect(withGallery(options)).toBe(options);
+  });
+});
+
 describe("dashboardWarnings", () => {
-  it("names a layout widget nothing registers", () => {
-    const config = {
-      admin: { dashboard: { widgets: [{ slug: "collections" }, { slug: WIDGETS.quickCreate }] } },
-    } as unknown as SanitizedConfig;
-    const warnings = dashboardWarnings(config, {
+  const sanitized = () =>
+    ({
+      collections: [
+        { slug: "page", timestamps: true },
+        { slug: "plain", timestamps: false },
+      ],
+      admin: { dashboard: { widgets: [{ slug: "collections" }, { slug: WORKFLOWS }] } },
+    }) as unknown as SanitizedConfig;
+
+  it("names a layout entry that no catalog key or Payload widget matches", () => {
+    const warnings = dashboardWarnings(sanitized(), {
       dashboard: {
+        widgets: { create: factories.quickActions({ label: "Create" }) },
         layouts: {
           default: [
-            { widgetSlug: "collections", width: "full" },
-            { widgetSlug: "typo", width: "small" },
+            { widget: "create", width: "small" },
+            { widget: "typo", width: "small" },
+            { payloadWidget: "collections", width: "full" },
+            { payloadWidget: "missing", width: "full" },
           ],
         },
       },
-    } as AdminKitOptions);
-    expect(warnings).toHaveLength(1);
+    });
+    expect(warnings).toHaveLength(2);
     expect(warnings[0]).toContain('"typo"');
-    expect(dashboardWarnings(config, {})).toEqual([]);
+    expect(warnings[1]).toContain('"missing"');
+    expect(dashboardWarnings(sanitized(), {})).toEqual([]);
+  });
+
+  it("names a metrics item that is not a metric in the catalog", () => {
+    const warnings = dashboardWarnings(sanitized(), {
+      dashboard: {
+        widgets: {
+          create: factories.quickActions({ label: "Create" }),
+          band: factories.metrics({ label: "Band", items: ["create", "nope"] }),
+        },
+        layouts: { default: [] },
+      },
+    });
+    expect(warnings).toEqual([
+      expect.stringContaining('"band" lists "create"'),
+      expect.stringContaining('"band" lists "nope"'),
+    ]);
   });
 
   it("names a stale or recent collection that has no timestamps", () => {
-    const config = {
-      collections: [
-        { slug: "pages", timestamps: true },
-        { slug: "plain", timestamps: false },
-      ],
-      admin: { dashboard: { widgets: [] } },
-    } as unknown as SanitizedConfig;
-    const warnings = dashboardWarnings(config, {
+    const warnings = dashboardWarnings(sanitized(), {
       dashboard: {
+        widgets: {
+          stale: factories.stale({ label: "Stale", collections: ["page", "plain"], days: 30 }),
+          recent: factories.recent({ label: "Recent", collections: ["plain"] }),
+        },
         layouts: { default: [] },
-        stale: { collections: ["pages", "plain"], days: 30 },
-        recent: { collections: ["plain"] },
       },
-    } as AdminKitOptions);
-    expect(warnings).toHaveLength(2);
-    expect(warnings[0]).toContain('dashboard.stale.collections lists "plain"');
-    expect(warnings[1]).toContain('dashboard.recent.collections lists "plain"');
+    });
+    expect(warnings).toEqual([
+      expect.stringContaining('"stale" lists "plain"'),
+      expect.stringContaining('"recent" lists "plain"'),
+    ]);
   });
 });
