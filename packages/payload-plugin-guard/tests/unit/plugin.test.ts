@@ -1,0 +1,55 @@
+import type { CollectionConfig, Config } from "payload";
+import { describe, expect, it } from "vitest";
+
+import { createGuardedPlugin, gate } from "../../src";
+
+const keep = () => undefined;
+const extra = () => undefined;
+
+const logPlugin = createGuardedPlugin<{ overrides?: Partial<CollectionConfig> }, "read">({
+  name: "log",
+  capabilities: ["read"],
+  owns: () => ({ collections: ["log-entries"] }),
+  setup: ({ config, options, guard }) => ({
+    ...config,
+    collections: [
+      guard.collection({
+        slug: "log-entries",
+        fields: [{ name: "message", type: "text" }],
+        hooks: { afterChange: [keep] },
+        overrides: options.overrides as never,
+      }),
+    ],
+  }),
+});
+
+const read = gate(() => true);
+const apply = async (overrides?: object) =>
+  (await logPlugin({ access: { read }, overrides: overrides as never })({} as Config)) as Config;
+
+describe("guard.collection overrides", () => {
+  it("adds fields and concatenates hooks without removing the plugin's own", async () => {
+    const config = await apply({
+      fields: [{ name: "note", type: "text" }],
+      hooks: { afterChange: [extra] },
+      admin: { group: "Logs" },
+    });
+    const [collection] = config.collections ?? [];
+    expect(collection?.fields.map((field) => ("name" in field ? field.name : ""))).toEqual([
+      "message",
+      "note",
+    ]);
+    expect(collection?.hooks?.afterChange).toEqual([keep, extra]);
+    expect(collection?.admin?.group).toBe("Logs");
+  });
+
+  it("refuses overrides that set access or endpoints", async () => {
+    await expect(apply({ access: { read: () => true } })).rejects.toThrow(/cannot set "access"/u);
+    await expect(apply({ endpoints: [] })).rejects.toThrow(/cannot set "endpoints"/u);
+  });
+
+  it("refuses a plugin option without a gate for every capability", async () => {
+    const plugin = logPlugin({ access: {} as never });
+    await expect(plugin({} as Config)).rejects.toThrow(/access.read must be a gate/u);
+  });
+});
