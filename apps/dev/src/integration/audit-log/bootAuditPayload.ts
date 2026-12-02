@@ -469,11 +469,9 @@ export async function bootDevAppPayload(): Promise<{
   const database = devAppDatabase(dir);
   Object.assign(process.env, database.env, { PAYLOAD_SECRET: "audit-dev-app-secret" });
   const { default: devAppConfig } = await import("../../payload.config");
-  const sanitizedConfig = await devAppConfig;
-  const config = {
-    ...sanitizedConfig,
-    typescript: { ...sanitizedConfig.typescript, autoGenerate: false },
-  };
+  const config = await devAppConfig;
+  // Mutated, not copied: the guard recognises the config that went through withAccessPolicy by identity.
+  config.typescript = { ...config.typescript, autoGenerate: false };
   const payload = await getPayload({ config });
   const dropsWhileConnected = dbAdapterName() === "mongo";
   const cleanup = async () => {

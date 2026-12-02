@@ -1,9 +1,10 @@
-import type { StorageAdapter } from "../../types/config";
+import type { ExternalStorage } from "../../types/config";
 import type { Manifest } from "../../types/manifest";
 import { readManifest } from "./api/readManifest";
 import { updateEdgeConfig } from "./api/updateEdgeConfig";
 import type { VercelEdgeAdapterConfig } from "./config";
 import { PLUGIN_NAME } from "../../constants";
+import { serialQueue } from "../../utils/serialQueue";
 
 /**
  * Vercel Edge Config adapter.
@@ -12,7 +13,7 @@ import { PLUGIN_NAME } from "../../constants";
  */
 export function vercelEdgeAdapter<TVariantData extends object>(
   config: VercelEdgeAdapterConfig
-): StorageAdapter<TVariantData> {
+): ExternalStorage<TVariantData> {
   const missing = (["configID", "configURL", "vercelRestAPIAccessToken"] as const).filter(
     (key) => !config[key]
   );
@@ -24,6 +25,7 @@ export function vercelEdgeAdapter<TVariantData extends object>(
 
   const manifestKey = config.manifestKey ?? "ab-testing";
   let localCache: Manifest<TVariantData> | null = null;
+  const serialized = serialQueue();
 
   async function getManifest() {
     if (localCache === null) {
@@ -33,34 +35,27 @@ export function vercelEdgeAdapter<TVariantData extends object>(
     return localCache;
   }
 
+  const change = (edit: (manifest: Manifest<TVariantData>) => Manifest<TVariantData>) =>
+    serialized(async () => {
+      const updated = edit(await getManifest());
+      await updateEdgeConfig(config, manifestKey, updated);
+      localCache = updated;
+    });
+
   return {
-    async write(path, variants) {
-      const currentManifest = await getManifest();
-
-      localCache = { ...currentManifest, [path]: variants };
-
-      await updateEdgeConfig(config, manifestKey, localCache);
-    },
+    write: (path, variants) => change((manifest) => ({ ...manifest, [path]: variants })),
 
     async read(path) {
       try {
         const manifest = await readManifest<TVariantData>(manifestKey);
+        const variants: unknown = Object.hasOwn(manifest, path) ? manifest[path] : null;
 
-        return manifest?.[path] ?? null;
+        return Array.isArray(variants) ? (variants as TVariantData[]) : null;
       } catch {
         return null;
       }
     },
 
-    async clear(path) {
-      const currentManifest = await getManifest();
-      const updated = { ...currentManifest };
-
-      delete updated[path];
-
-      localCache = updated;
-
-      await updateEdgeConfig(config, manifestKey, localCache);
-    },
+    clear: (path) => change(({ [path]: _cleared, ...rest }) => rest),
   };
 }

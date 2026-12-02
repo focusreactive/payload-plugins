@@ -72,6 +72,8 @@ export async function callerOptions() {
   await caller(req).find({ collection: "pages", overrideAccess: true });
   // @ts-expect-error caller never takes another user
   await caller(req).findByID({ collection: "pages", id: 1, user: null });
+  // @ts-expect-error caller never duplicates with access off
+  await caller(req).duplicate({ collection: "pages", id: 1, overrideAccess: true });
   const page = await caller(req).findByID({ collection: "pages", id: 1 });
   const title: string | null | undefined = page.title;
   // @ts-expect-error system is limited to the slugs it was given

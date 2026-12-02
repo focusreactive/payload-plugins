@@ -242,13 +242,15 @@ The guard never adds an endpoint to a collection or a global.
 `caller` runs the Local API as the requesting user, with `overrideAccess: false`; it does not accept `overrideAccess`, `user` or `showHiddenFields`.
 
 - A refused read and a missing document look the same: `findByID`, `update` and `delete` throw the same `NotFound`, `find` returns an empty page and `count` returns zero.
-- `create`, `update` and `updateGlobal` return the document as the caller may read it, or `null`.
+- `create`, `update`, `duplicate` and `updateGlobal` return the document as the caller may read it, or `null`.
+- `duplicate` needs the caller's own read right on the source and create right on the collection; a source the caller cannot read throws the same `NotFound` as a missing one.
 - `update` and `delete` take an `id`; `delete` returns `{ id }`.
 - `caller.can("update", { collection, id })` answers with the caller's own right on that document.
 
 `system(reason)` runs with access off, at depth 0 by default, and only on the slugs the plugin `owns` and `manages`.
 Its results are branded: an endpoint refuses to return them, or anything inside them, until they go through `project(result, (value) => ...)`, which returns plain data.
 Outside a plugin, the same functions are available as `caller(req)` and `system(req, reason, slugs)`.
+Their types are exported as `Caller` and `System`, for helpers that take them as an argument.
 
 ### Owned data and fields
 

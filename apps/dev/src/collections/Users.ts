@@ -10,6 +10,12 @@ export const Users: CollectionConfig = {
       name: "title",
       type: "text",
     },
+    {
+      name: "roles",
+      type: "select",
+      hasMany: true,
+      options: ["admin", "editor"],
+    },
   ],
   slug: "users",
 };

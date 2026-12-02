@@ -192,6 +192,7 @@ export interface PayloadMcpApiKeyAuthOperations {
 export interface User {
   id: number;
   title?: string | null;
+  roles?: ('admin' | 'editor')[] | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -1227,6 +1228,7 @@ export interface PayloadMigration {
  */
 export interface UsersSelect<T extends boolean = true> {
   title?: T;
+  roles?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -1791,7 +1793,7 @@ export interface Header {
 export interface _AbManifest {
   id: number;
   /**
-   * A/B testing manifest. Managed automatically — do not edit manually.
+   * A/B testing manifest, written by the plugin. Anyone can read it.
    */
   manifest?:
     | {

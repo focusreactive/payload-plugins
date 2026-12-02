@@ -1,5 +1,7 @@
 import type { CollectionSlug, PayloadRequest } from "payload";
+
 import { AB_PASS_PERCENTAGE_FIELD } from "../constants";
+import type { AbSystem } from "../experiment/context";
 import type { VariantPercentageEntry } from "./buildPercentagePlan";
 
 export async function applyVariantPercentage({
@@ -7,64 +9,44 @@ export async function applyVariantPercentage({
   entry,
   isPublish,
   req,
+  system,
 }: {
   collectionSlug: string;
   entry: VariantPercentageEntry;
   isPublish: boolean;
   req: PayloadRequest;
+  system: AbSystem;
 }): Promise<void> {
-  const { payload } = req;
   const { desired, draftPercentage, isDirty, publishedPercentage, variantId } = entry;
   const collection = collectionSlug as CollectionSlug;
+  const data = { [AB_PASS_PERCENTAGE_FIELD]: desired } as never;
 
   const shouldPublish =
     isPublish && publishedPercentage !== null && publishedPercentage !== desired;
 
   if (shouldPublish && !isDirty) {
-    await payload.update({
-      collection,
-      id: variantId,
-      data: {
-        [AB_PASS_PERCENTAGE_FIELD]: desired,
-      },
-      overrideAccess: true,
-      req,
-    });
-
+    await system.update({ collection, id: variantId, data });
     return;
   }
 
   if (desired !== draftPercentage) {
-    await payload.update({
-      collection,
-      id: variantId,
-      data: {
-        [AB_PASS_PERCENTAGE_FIELD]: desired,
-      },
-      draft: true,
-      overrideAccess: true,
-      req,
-    });
+    await system.update({ collection, id: variantId, data, draft: true });
   }
 
   if (!shouldPublish) return;
 
-  const raw = await payload.db.findOne({
+  // The Local API cannot publish one field without publishing the variant's unpublished draft content, so the published row is patched directly.
+  const raw = await req.payload.db.findOne({
     collection: collectionSlug,
-    where: {
-      id: { equals: variantId },
-    },
+    where: { id: { equals: variantId } },
     req,
   });
   if (!raw) return;
 
-  await payload.db.updateOne({
+  await req.payload.db.updateOne({
     collection: collectionSlug,
     id: variantId,
-    data: {
-      ...raw,
-      [AB_PASS_PERCENTAGE_FIELD]: desired,
-    },
+    data: { ...raw, [AB_PASS_PERCENTAGE_FIELD]: desired },
     req,
   });
 }

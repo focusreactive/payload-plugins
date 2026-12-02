@@ -6,11 +6,17 @@ export async function updateEdgeConfig(
   manifestKey: string,
   value: unknown
 ) {
-  const teamQuery = config.teamID ? `?teamId=${config.teamID}` : "";
+  const teamQuery = config.teamID ? `?teamId=${encodeURIComponent(config.teamID)}` : "";
 
-  await fetch(`https://api.vercel.com/v1/edge-config/${config.configID}/items${teamQuery}`, {
-    method: "PATCH",
-    headers: buildHeaders(config),
-    body: JSON.stringify({ items: [{ operation: "upsert", key: manifestKey, value }] }),
-  });
+  const res = await fetch(
+    `https://api.vercel.com/v1/edge-config/${encodeURIComponent(config.configID)}/items${teamQuery}`,
+    {
+      method: "PATCH",
+      headers: buildHeaders(config),
+      body: JSON.stringify({ items: [{ operation: "upsert", key: manifestKey, value }] }),
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`Edge Config update failed with status ${res.status}`);
+  }
 }
