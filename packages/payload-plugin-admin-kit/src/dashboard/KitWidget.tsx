@@ -1,0 +1,224 @@
+import { RenderServerComponent } from "@payloadcms/ui/elements/RenderServerComponent";
+import type { PayloadRequest, SanitizedPermissions, WidgetServerProps } from "payload";
+
+import { SLUG_PREFIX } from "../constants.js";
+import { readRange } from "../data.js";
+import { kitOptions } from "../options.js";
+import { viewerRoles } from "../roles.js";
+import type {
+  AdminKitOptions,
+  MetricModel,
+  MetricSpec,
+  MetricsModel,
+  MetricsSpec,
+  PhotoCardSpec,
+  TimeSeriesSpec,
+  WidgetSpec,
+  WidgetState,
+} from "../types.js";
+import { WidgetFrame } from "../ui/frame/WidgetFrame.js";
+import { type KindContext, ready, refusal, specLabel } from "./context.js";
+import { loadActions } from "./kinds/actions.js";
+import { loadBreakdown } from "./kinds/breakdown.js";
+import { loadHealth } from "./kinds/health.js";
+import { loadHeatmap } from "./kinds/heatmap.js";
+import { loadMetric, loadMetrics } from "./kinds/metric.js";
+import { loadPhoto } from "./kinds/photo.js";
+import { loadQueue } from "./kinds/queue.js";
+import { loadRanked } from "./kinds/ranked.js";
+import { loadRecent } from "./kinds/recent.js";
+import { loadRecords } from "./kinds/records.js";
+import { loadScheduled } from "./kinds/scheduled.js";
+import { seriesBucket, loadSeries } from "./kinds/series.js";
+import { loadStale } from "./kinds/stale.js";
+import { collectionName, labelText, translate } from "./shared.js";
+import {
+  ActionsView,
+  BreakdownView,
+  HealthView,
+  HeatmapView,
+  type MetricTile,
+  MetricsView,
+  PhotoView,
+  RankedView,
+  RowsView,
+  SeriesView,
+} from "./views.js";
+
+export type RenderArgs = {
+  req: PayloadRequest;
+  permissions: SanitizedPermissions | undefined;
+  options: AdminKitOptions;
+  key: string;
+  spec: WidgetSpec;
+  serverProps: Record<string, unknown>;
+};
+
+const tileOf = (req: PayloadRequest, key: string, spec: MetricSpec): MetricTile => ({
+  key,
+  ...(spec.icon
+    ? { icon: RenderServerComponent({ Component: spec.icon, importMap: req.payload.importMap }) }
+    : {}),
+  ...(spec.description ? { caption: labelText(req, spec.description, "") } : {}),
+  ...(spec.empty ? { empty: labelText(req, spec.empty, "") } : {}),
+});
+
+const asBand = async (
+  key: string,
+  label: string,
+  result: Promise<WidgetState<MetricModel>>
+): Promise<WidgetState<MetricsModel>> => {
+  const settled = await result;
+  return settled.state === "ready" ? ready({ items: [{ key, label, result: settled }] }) : settled;
+};
+
+type Frame = { title: string; description?: string; emptyText?: string };
+
+const bandTiles = ({ req, options }: KindContext, spec: MetricsSpec) => {
+  const widgets = options.dashboard?.widgets ?? {};
+  return spec.items.flatMap((item) => {
+    const entry = widgets[item];
+    return entry?.kind === "metric" ? [tileOf(req, item, entry)] : [];
+  });
+};
+
+const seriesView = (ctx: KindContext, spec: TimeSeriesSpec, frame: Frame) => (
+  <SeriesView
+    {...frame}
+    compare={spec.compare === "previous-period"}
+    data={loadSeries(ctx, spec)}
+    description={
+      frame.description ??
+      translate(ctx.req)(seriesBucket(spec, ctx.range) === "day" ? "seriesDaily" : "seriesWeekly")
+    }
+    mark={spec.mark ?? "line"}
+    skeleton="chart"
+    tone={spec.tone ?? "feature"}
+    until={ctx.range.to.toISOString().slice(0, 10)}
+  />
+);
+
+const photoView = (ctx: KindContext, spec: PhotoCardSpec, frame: Frame) => {
+  const { req } = ctx;
+  const label = spec.collection
+    ? collectionName(req, spec.collection, "singular").toLocaleLowerCase(req.i18n.language)
+    : "";
+  return (
+    <PhotoView
+      {...frame}
+      data={loadPhoto(ctx, spec)}
+      editLabel={translate(req)("photoEdit", { label })}
+    />
+  );
+};
+
+const kindView = (
+  ctx: KindContext,
+  spec: WidgetSpec,
+  { frame, serverProps }: { frame: Frame; serverProps: Record<string, unknown> }
+) => {
+  const { req, range, key } = ctx;
+  const t = translate(req);
+
+  switch (spec.kind) {
+    case "metric":
+      return (
+        <MetricsView
+          {...frame}
+          data={asBand(key, frame.title, loadMetric(ctx, spec))}
+          days={range.days}
+          tiles={[tileOf(req, key, spec)]}
+        />
+      );
+    case "metrics":
+      return (
+        <MetricsView
+          {...frame}
+          data={loadMetrics(ctx, spec)}
+          days={range.days}
+          tiles={bandTiles(ctx, spec)}
+        />
+      );
+    case "timeSeries":
+      return seriesView(ctx, spec, frame);
+    case "breakdown":
+      return <BreakdownView {...frame} data={loadBreakdown(ctx, spec)} form={spec.form} />;
+    case "rankedList":
+      return (
+        <RankedView {...frame} data={loadRanked(ctx, spec)} thumbnails={Boolean(spec.image)} />
+      );
+    case "recordList":
+      return <RowsView {...frame} data={loadRecords(ctx, spec)} />;
+    case "queue":
+      return <RowsView {...frame} data={loadQueue(ctx, spec)} />;
+    case "recent":
+      return <RowsView {...frame} data={loadRecent(ctx, spec)} />;
+    case "scheduled":
+      return <RowsView {...frame} data={loadScheduled(ctx, spec)} glyph="calendar" />;
+    case "stale":
+      return (
+        <RowsView
+          {...frame}
+          data={loadStale(ctx, spec)}
+          description={frame.description ?? t("staleTitle", { days: spec.days })}
+        />
+      );
+    case "contentHealth":
+      return <HealthView {...frame} data={loadHealth(ctx, spec)} />;
+    case "quickActions":
+      return <ActionsView {...frame} data={loadActions(ctx, spec)} />;
+    case "photoCard":
+      return photoView(ctx, spec, frame);
+    case "heatmap":
+      return <HeatmapView {...frame} data={loadHeatmap(ctx, spec)} />;
+    case "custom":
+      return RenderServerComponent({
+        Component: spec.Component,
+        importMap: req.payload.importMap,
+        serverProps: { ...serverProps, range, spec },
+      });
+    default:
+      return null;
+  }
+};
+
+export const renderWidget = ({ req, permissions, options, key, spec, serverProps }: RenderArgs) => {
+  const title = specLabel(req, spec, key);
+  const refused = refusal(spec, {
+    options,
+    roles: viewerRoles(options, req.user),
+    permissions,
+  });
+  if (refused) {
+    const label = refused.collection ? collectionName(req, refused.collection) : title;
+    return <WidgetFrame noAccess={label} state="no-access" title={title} />;
+  }
+
+  const range = readRange(req, options.dashboard);
+  const frame: Frame = {
+    title,
+    ...(spec.description ? { description: labelText(req, spec.description, "") } : {}),
+    ...(spec.empty ? { emptyText: labelText(req, spec.empty, "") } : {}),
+  };
+  return kindView({ req, permissions, range, options, key }, spec, { frame, serverProps });
+};
+
+export const KitWidget = (props: WidgetServerProps) => {
+  const { req, permissions, widgetSlug } = props;
+  const options = kitOptions(req.payload.config);
+  const key = widgetSlug.startsWith(SLUG_PREFIX)
+    ? widgetSlug.slice(SLUG_PREFIX.length)
+    : widgetSlug;
+  const widgets = options.dashboard?.widgets ?? {};
+  const spec = Object.hasOwn(widgets, key) ? widgets[key] : undefined;
+  if (!spec) {
+    return (
+      <WidgetFrame
+        error={{ message: translate(req)("widgetMissing", { key }) }}
+        state="error"
+        title={key}
+      />
+    );
+  }
+  return renderWidget({ req, permissions, options, key, spec, serverProps: props });
+};

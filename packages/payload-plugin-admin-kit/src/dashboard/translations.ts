@@ -1,32 +1,57 @@
 export const en = {
-  widgetError: "This widget could not be loaded. Reload the page to try again.",
   widgetViewAll: "View all",
+  widgetTooMany: "Too many records to chart here.",
+  widgetMissing: "No widget “{{key}}” in the dashboard catalog. Edit the dashboard to remove it.",
 
-  workQueueTitle: "Work queue",
-  workQueueField: "Queue",
-  workQueuePick:
-    "Choose a queue for this widget: edit the dashboard and open the widget's settings.",
+  rangeLabel: "Date range",
+  rangeDays: "{{days}} days",
+
+  metricVsPrevious: "vs previous {{days}} days",
+
+  seriesDaily: "Daily counts",
+  seriesWeekly: "Weekly counts",
+
+  rowWaiting: "{{age}} waiting",
+
+  workQueueUnknown: "No queue named “{{queue}}” in the admin kit's queues.",
   workQueueMissing:
     "No shared preset named “{{preset}}” on {{collection}}. Create it in the list, share it with everyone, or fix the name in the admin kit's queues.",
-  workQueueEmpty: "Nothing in this queue right now.",
 
-  quickCreateTitle: "Create",
-  quickCreateItem: "New {{label}}",
-  quickCreateEmpty: "You can't create documents in any collection.",
+  scheduledPublish: "Publish · {{time}}",
+  scheduledUnpublish: "Unpublish · {{time}}",
 
-  scheduledTitle: "Scheduled",
-  scheduledPublish: "Publishes {{when}}",
-  scheduledUnpublish: "Unpublishes {{when}}",
-  scheduledEmpty: "Nothing is scheduled. Schedule a publish from a document's Publish button.",
-
-  staleWidget: "Stale content",
   staleTitle: "Not updated in {{days}} days",
-  staleUpdated: "Updated {{when}}",
-  staleEmpty: "Everything here was updated in the last {{days}} days.",
 
-  recentTitle: "Recent activity",
-  recentBy: "{{who}} · {{when}}",
-  recentEmpty: "No changes yet.",
+  recentBy: "{{who}} · {{where}}",
+
+  photoEdit: "Edit {{label}}",
+
+  galleryTitle: "Widget gallery",
+  galleryIntro: "{{count}} widgets with live data, and every widget kind in each preview state.",
+  galleryOnFor: "On by default for {{roles}}",
+  galleryAvailable: "Available",
+  galleryEveryone: "everyone else",
+  galleryStates: "Preview states",
+  galleryStateLoading: "Loading",
+  galleryStateEmpty: "Empty",
+  galleryStateNoAccess: "No access",
+  galleryStateError: "Error",
+
+  kindMetric: "Metrics",
+  kindMetrics: "Metric bands",
+  kindTimeSeries: "Trends",
+  kindBreakdown: "Breakdowns",
+  kindRankedList: "Rankings",
+  kindRecordList: "Records",
+  kindQueue: "Work queues",
+  kindContentHealth: "Content health",
+  kindQuickActions: "Actions",
+  kindPhotoCard: "Featured",
+  kindHeatmap: "Patterns",
+  kindRecent: "Activity",
+  kindScheduled: "Scheduled",
+  kindStale: "Stale content",
+  kindCustom: "Project widgets",
 };
 
 export type DashboardKey = keyof typeof en;

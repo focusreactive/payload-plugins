@@ -1,159 +1,210 @@
-import type { Config, Field, SanitizedConfig, Widget, WidgetInstance } from "payload";
+import {
+  type Config,
+  getAccessResults,
+  type PayloadRequest,
+  type SanitizedConfig,
+  type SanitizedPermissions,
+  type Widget,
+  type WidgetInstance,
+} from "payload";
 
-import { NAMESPACE, RSC } from "../constants.js";
+import { GALLERY_PATH, RSC, widgetSlug } from "../constants.js";
 import { viewerRoles } from "../roles.js";
-import type { AdminKitOptions, LegacyAdminKitOptions, LegacyDashboardOptions } from "../types.js";
-import type { DashboardKey } from "./translations.js";
+import { withDependencies } from "../sidebar/dependencies.js";
+import type {
+  AdminKitOptions,
+  DashboardLayouts,
+  DashboardOptions,
+  LayoutItem,
+  WidgetSpec,
+} from "../types.js";
+import { refusal, specCollections } from "./context.js";
 
-export const WIDGETS = {
-  workQueue: "admin-kit-work-queue",
-  quickCreate: "admin-kit-quick-create",
-  scheduled: "admin-kit-scheduled",
-  stale: "admin-kit-stale",
-  recent: "admin-kit-recent",
-} as const;
+const KIT_WIDGET = `${RSC}#KitWidget`;
+const HEADER = `${RSC}#DashboardHeader`;
 
-type AnyOptions = AdminKitOptions | LegacyAdminKitOptions;
+export const GALLERY_VIEW = "widget-gallery";
 
-const component = (name: string) => `${RSC}#${name}`;
-
-const label =
-  (key: DashboardKey): Widget["label"] =>
-  ({ t }) =>
-    (t as (key: string) => string)(`${NAMESPACE}:${key}`);
-
-const schedulesPublish = (config: Config): boolean =>
-  [...(config.collections ?? []), ...(config.globals ?? [])].some(({ versions }) => {
-    const drafts = typeof versions === "object" ? versions.drafts : undefined;
-    return typeof drafts === "object" && Boolean(drafts.schedulePublish);
-  });
-
-const queueFields = (options: AnyOptions): Field[] | undefined => {
-  const queues = Object.entries(options.queues ?? {});
-  if (queues.length === 0) {
-    return undefined;
-  }
-  return [
-    {
-      name: "queue",
-      type: "select",
-      label: label("workQueueField") as never,
-      options: queues.map(([key, queue]) => ({ label: queue.label, value: key })),
-    },
-  ];
-};
-
-const kitWidgets = (config: Config, options: AnyOptions): Widget[] => {
-  const fields = queueFields(options);
-  return [
-    {
-      slug: WIDGETS.workQueue,
-      Component: component("WorkQueueWidget"),
-      label: label("workQueueTitle"),
-      minWidth: "medium",
-      ...(fields ? { fields } : {}),
-    },
-    {
-      slug: WIDGETS.quickCreate,
-      Component: component("QuickCreateWidget"),
-      label: label("quickCreateTitle"),
-      minWidth: "small",
-    },
-    ...(schedulesPublish(config)
-      ? [
-          {
-            slug: WIDGETS.scheduled,
-            Component: component("ScheduledWidget"),
-            label: label("scheduledTitle"),
-            minWidth: "medium",
-          } satisfies Widget,
-        ]
-      : []),
-    {
-      slug: WIDGETS.stale,
-      Component: component("StaleWidget"),
-      label: label("staleWidget"),
-      minWidth: "medium",
-    },
-    {
-      slug: WIDGETS.recent,
-      Component: component("RecentActivityWidget"),
-      label: label("recentTitle"),
-      minWidth: "medium",
-    },
-  ];
-};
-
-export const layoutFor = (
-  layouts: LegacyDashboardOptions["layouts"],
-  roles: string[]
-): WidgetInstance[] => {
+export const layoutFor = (layouts: DashboardLayouts, roles: string[]): LayoutItem[] => {
   const role = roles.find((name) => Object.hasOwn(layouts, name));
   return (role ? layouts[role] : undefined) ?? layouts.default;
 };
 
-export const applyDashboard = (config: Config, options: AnyOptions): Config => {
-  const { dashboard } = options as LegacyAdminKitOptions;
+const kitWidget = (key: string, spec: WidgetSpec): Widget => ({
+  slug: widgetSlug(key),
+  Component: KIT_WIDGET,
+  label: spec.label,
+  ...(spec.minWidth ? { minWidth: spec.minWidth } : {}),
+  ...(spec.kind === "custom" && spec.maxWidth ? { maxWidth: spec.maxWidth } : {}),
+  ...(spec.kind === "custom" && spec.fields ? { fields: spec.fields } : {}),
+});
+
+const registerWidgets = (current: Widget[], dashboard: DashboardOptions): Widget[] => {
+  const added = Object.entries(dashboard.widgets).flatMap(([key, spec]) => {
+    const slug = widgetSlug(key);
+    const existing = current.find((widget) => widget.slug === slug);
+    if (existing && existing.Component !== KIT_WIDGET) {
+      throw new Error(
+        `admin-kit: dashboard widget "${key}" cannot be registered: another widget already uses the slug "${slug}".`
+      );
+    }
+    return existing ? [] : [kitWidget(key, spec)];
+  });
+  return [...current, ...added];
+};
+
+const shownTo = async (
+  dashboard: DashboardOptions,
+  options: AdminKitOptions,
+  req: PayloadRequest
+): Promise<WidgetInstance[]> => {
+  const roles = viewerRoles(options, req.user);
+  const items = layoutFor(dashboard.layouts, roles);
+  const specOf = (item: LayoutItem) =>
+    "widget" in item && Object.hasOwn(dashboard.widgets, item.widget)
+      ? dashboard.widgets[item.widget]
+      : undefined;
+  const needsAccess = items.some((item) => {
+    const spec = specOf(item);
+    return spec && (spec.kind === "metrics" || specCollections(spec, options).length > 0);
+  });
+  const permissions: SanitizedPermissions | undefined = needsAccess
+    ? await getAccessResults({ req })
+    : undefined;
+
+  return items.flatMap((item): WidgetInstance[] => {
+    if ("payloadWidget" in item) {
+      return [
+        {
+          widgetSlug: item.payloadWidget,
+          width: item.width,
+          ...(item.data ? { data: item.data } : {}),
+        } as WidgetInstance,
+      ];
+    }
+    const spec = specOf(item);
+    if (spec && refusal(spec, { options, roles, permissions })) {
+      return [];
+    }
+    return [{ widgetSlug: widgetSlug(item.widget), width: item.width } as WidgetInstance];
+  });
+};
+
+const withHeader = (config: Config): Config => {
+  const before = config.admin?.components?.beforeDashboard ?? [];
+  if (before.includes(HEADER)) {
+    return config;
+  }
+  return {
+    ...config,
+    admin: {
+      ...config.admin,
+      components: { ...config.admin?.components, beforeDashboard: [...before, HEADER] },
+    },
+  };
+};
+
+export const applyDashboard = (config: Config, options: AdminKitOptions): Config => {
+  const { dashboard } = options;
   if (!dashboard) {
     return config;
   }
   const current = config.admin?.dashboard;
-  const registered = new Set((current?.widgets ?? []).map((widget) => widget.slug));
-  const added = [...kitWidgets(config, options), ...(dashboard.widgets ?? [])].filter((widget) => {
-    if (registered.has(widget.slug)) {
-      return false;
-    }
-    registered.add(widget.slug);
-    return true;
-  });
-  return {
+  const withWidgets: Config = {
     ...config,
     admin: {
       ...config.admin,
       dashboard: {
         ...current,
-        widgets: [...(current?.widgets ?? []), ...added],
-        defaultLayout: ({ req }) =>
-          layoutFor(dashboard.layouts, viewerRoles(options as AdminKitOptions, req.user)),
+        widgets: registerWidgets(current?.widgets ?? [], dashboard),
+        defaultLayout: ({ req }) => shownTo(dashboard, options, req),
+      },
+    },
+  };
+  return withDependencies(
+    withHeader(withWidgets),
+    Object.values(dashboard.widgets).flatMap((spec) => {
+      if (spec.kind === "custom") {
+        return [spec.Component];
+      }
+      return spec.kind === "metric" && spec.icon ? [spec.icon] : [];
+    })
+  );
+};
+
+export const withGallery = (options: AdminKitOptions): AdminKitOptions => {
+  const gallery = options.dashboard?.gallery;
+  if (!gallery) {
+    return options;
+  }
+  return {
+    ...options,
+    views: {
+      ...options.views,
+      [GALLERY_VIEW]: {
+        path: gallery.path ?? GALLERY_PATH,
+        Component: `${RSC}#WidgetGallery`,
+        label: "Widget gallery",
+        roles: gallery.roles ?? ["admin"],
       },
     },
   };
 };
 
-const layoutWarnings = (config: SanitizedConfig, options: AnyOptions): string[] => {
-  const layouts = (options as LegacyAdminKitOptions).dashboard?.layouts;
-  if (!layouts) {
-    return [];
-  }
-  const known = new Set((config.admin.dashboard?.widgets ?? []).map((widget) => widget.slug));
-  return Object.entries(layouts).flatMap(([role, layout]) =>
-    layout
-      .filter((instance) => !known.has(instance.widgetSlug))
-      .map(
-        (instance) =>
-          `admin-kit: dashboard layout "${role}" names the widget "${instance.widgetSlug}", which no plugin registers. Register it in dashboard.widgets or remove it from the layout.`
-      )
+const layoutWarnings = (config: SanitizedConfig, dashboard: DashboardOptions): string[] => {
+  const registered = new Set((config.admin.dashboard?.widgets ?? []).map((widget) => widget.slug));
+  return Object.entries(dashboard.layouts).flatMap(([role, layout]) =>
+    layout.flatMap((item) => {
+      if ("widget" in item) {
+        return Object.hasOwn(dashboard.widgets, item.widget)
+          ? []
+          : [
+              `admin-kit: dashboard layout "${role}" names the widget "${item.widget}", which is not in dashboard.widgets. Add it to the catalog or remove it from the layout.`,
+            ];
+      }
+      return registered.has(item.payloadWidget)
+        ? []
+        : [
+            `admin-kit: dashboard layout "${role}" names the Payload widget "${item.payloadWidget}", which no plugin registers. Register it or remove it from the layout.`,
+          ];
+    })
   );
 };
 
-const timestampWarnings = (config: SanitizedConfig, options: AnyOptions): string[] =>
-  (
-    [
-      ["stale", (options as LegacyAdminKitOptions).dashboard?.stale?.collections],
-      ["recent", (options as LegacyAdminKitOptions).dashboard?.recent?.collections],
-    ] as const
-  ).flatMap(([widget, slugs]) =>
-    (slugs ?? [])
-      .filter((slug) =>
-        config.collections.some((entry) => entry.slug === slug && entry.timestamps === false)
-      )
-      .map(
-        (slug) =>
-          `admin-kit: dashboard.${widget}.collections lists "${slug}", which has timestamps: false, so the ${widget} widget skips it.`
-      )
+const bandWarnings = (dashboard: DashboardOptions): string[] =>
+  Object.entries(dashboard.widgets).flatMap(([key, spec]) =>
+    spec.kind === "metrics"
+      ? spec.items
+          .filter((item) => dashboard.widgets[item]?.kind !== "metric")
+          .map(
+            (item) =>
+              `admin-kit: dashboard widget "${key}" lists "${item}", which is not a metric in dashboard.widgets, so the band leaves it out.`
+          )
+      : []
   );
 
-export const dashboardWarnings = (config: SanitizedConfig, options: AnyOptions): string[] => [
-  ...layoutWarnings(config, options),
-  ...timestampWarnings(config, options),
-];
+const timestampWarnings = (config: SanitizedConfig, dashboard: DashboardOptions): string[] =>
+  Object.entries(dashboard.widgets).flatMap(([key, spec]) =>
+    spec.kind === "stale" || spec.kind === "recent"
+      ? spec.collections
+          .filter((slug) =>
+            config.collections.some((entry) => entry.slug === slug && entry.timestamps === false)
+          )
+          .map(
+            (slug) =>
+              `admin-kit: dashboard widget "${key}" lists "${slug}", which has timestamps: false, so the widget skips it.`
+          )
+      : []
+  );
+
+export const dashboardWarnings = (config: SanitizedConfig, options: AdminKitOptions): string[] => {
+  const { dashboard } = options;
+  if (!dashboard) {
+    return [];
+  }
+  return [
+    ...layoutWarnings(config, dashboard),
+    ...bandWarnings(dashboard),
+    ...timestampWarnings(config, dashboard),
+  ];
+};

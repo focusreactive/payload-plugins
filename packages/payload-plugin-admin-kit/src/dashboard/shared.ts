@@ -5,8 +5,9 @@ import type {
   SanitizedCollectionConfig,
   SanitizedPermissions,
   StaticLabel,
+  Where,
 } from "payload";
-import { formatAdminURL } from "payload/shared";
+import { combineWhereConstraints, formatAdminURL } from "payload/shared";
 
 import { NAMESPACE } from "../constants.js";
 import type { DashboardKey } from "./translations.js";
@@ -28,10 +29,41 @@ export const adminHref = (req: PayloadRequest, path: `/${string}`) =>
 export const documentHref = (req: PayloadRequest, collection: string, id: string | number) =>
   adminHref(req, `/collections/${collection}/${encodeURIComponent(String(id))}`);
 
+const queryPairs = (value: unknown, prefix: string): string[] => {
+  if (value === null || value === undefined) {
+    return [];
+  }
+  if (typeof value === "object") {
+    return Object.entries(value).flatMap(([key, item]) => queryPairs(item, `${prefix}[${key}]`));
+  }
+  return [`${encodeURIComponent(prefix)}=${encodeURIComponent(String(value))}`];
+};
+
+export const listHref = (req: PayloadRequest, collection: string, where?: Where) => {
+  const base = adminHref(req, `/collections/${collection}`);
+  const query = where ? queryPairs(where, "where") : [];
+  return query.length > 0 ? `${base}?${query.join("&")}` : base;
+};
+
+export const allOf = (...wheres: (Where | undefined)[]): Where | undefined => {
+  const present = wheres.filter((where): where is Where => where !== undefined);
+  return present.length > 1 ? combineWhereConstraints(present) : present[0];
+};
+
+export const between = (field: string, from: Date, to?: Date): Where => ({
+  [field]: {
+    greater_than_equal: from.toISOString(),
+    ...(to ? { less_than: to.toISOString() } : {}),
+  },
+});
+
 export const collectionConfig = (
   req: PayloadRequest,
   slug: string
 ): SanitizedCollectionConfig | undefined => req.payload.collections[slug]?.config;
+
+export const hasDrafts = (req: PayloadRequest, slug: string) =>
+  Boolean(collectionConfig(req, slug)?.versions?.drafts);
 
 export const collectionName = (
   req: PayloadRequest,
@@ -55,9 +87,6 @@ export const documentTitle = (
 export const canRead = (permissions: SanitizedPermissions | undefined, collection: string) =>
   Boolean(permissions?.collections?.[collection]?.read);
 
-export const canCreate = (permissions: SanitizedPermissions | undefined, collection: string) =>
-  Boolean(permissions?.collections?.[collection]?.create);
-
 export const visibleCollections = (req: PayloadRequest): SanitizedCollectionConfig[] =>
   req.payload.config.collections.filter(({ admin }) => {
     const hidden = admin?.hidden;
@@ -73,22 +102,3 @@ export const readableCollections = (
     const config = collectionConfig(req, slug);
     return config !== undefined && config.timestamps !== false && canRead(permissions, slug);
   });
-
-const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
-  ["year", 365 * 24 * 3600],
-  ["month", 30 * 24 * 3600],
-  ["week", 7 * 24 * 3600],
-  ["day", 24 * 3600],
-  ["hour", 3600],
-  ["minute", 60],
-];
-
-export const formatRelative = (date: Date, now: Date, locale: string): string => {
-  const seconds = Math.round((date.getTime() - now.getTime()) / 1000);
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-  const unit = UNITS.find(([, size]) => Math.abs(seconds) >= size);
-  return unit ? format.format(Math.round(seconds / unit[1]), unit[0]) : format.format(0, "minute");
-};
-
-export const formatDateTime = (date: Date, locale: string): string =>
-  new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(date);

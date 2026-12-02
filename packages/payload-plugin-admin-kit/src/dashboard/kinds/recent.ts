@@ -1,10 +1,8 @@
-import type { PayloadRequest, SanitizedPermissions, Where, WidgetServerProps } from "payload";
+import type { PayloadRequest, SanitizedPermissions, Where } from "payload";
 
-import { findAsViewer, listWhere } from "../data.js";
-import { kitOptions } from "../options.js";
-import type { LegacyAdminKitOptions } from "../types.js";
-import { WidgetFrame } from "../ui/WidgetFrame.js";
-import { failedFrame, Rows, When } from "./parts.js";
+import { findAsViewer, listWhere } from "../../data.js";
+import type { Range, RecentSpec, RowsModel, WidgetState } from "../../types.js";
+import { type KindContext, ready, settle, specLabel } from "../context.js";
 import {
   BATCH,
   collectBatches,
@@ -13,24 +11,33 @@ import {
   targetKey,
   targetLink,
   type Target,
-} from "./readable.js";
+} from "../readable.js";
 import {
   canRead,
   collectionConfig,
+  collectionName,
   documentHref,
   documentTitle,
   readableCollections,
   translate,
-} from "./shared.js";
+} from "../shared.js";
 
 const DEFAULT_LIMIT = 8;
 
-export type RecentItem = { key: string; title: string; href: string; when: Date; who?: string };
+export type RecentItem = {
+  key: string;
+  title: string;
+  href: string;
+  when: Date;
+  who?: string;
+  collection?: string;
+};
 
 type Scope = {
   permissions: SanitizedPermissions | undefined;
-  collections: string[] | undefined;
+  collections: string[];
   limit: number;
+  since?: Date;
 };
 
 type AuditEvent = {
@@ -56,12 +63,13 @@ const auditTarget = (event: AuditEvent): Target | undefined => {
 const fromAudit = async (
   req: PayloadRequest,
   auditSlug: string,
-  { permissions, collections, limit }: Scope
+  { permissions, collections, limit, since }: Scope
 ): Promise<RecentItem[]> => {
   const where: Where = {
     and: [
       { "target.kind": { in: ["collection", "global"] } },
-      ...(collections ? [{ "target.slug": { in: collections } }] : []),
+      ...(collections.length > 0 ? [{ "target.slug": { in: collections } }] : []),
+      ...(since ? [{ occurredAt: { greater_than_equal: since.toISOString() } }] : []),
     ],
   };
   const seen = new Set<string>();
@@ -101,6 +109,7 @@ const fromAudit = async (
           key: String(event.id),
           when: new Date(event.occurredAt),
           who: event.actor?.label ?? undefined,
+          ...("collection" in target ? { collection: target.collection } : {}),
           ...targetLink(req, target, event.target?.label || undefined),
         }));
     },
@@ -110,13 +119,17 @@ const fromAudit = async (
 
 const fromUpdatedAt = async (
   req: PayloadRequest,
-  { permissions, collections, limit }: Scope
+  { permissions, collections, limit, since }: Scope
 ): Promise<RecentItem[]> => {
   const results = await Promise.all(
     readableCollections(req, permissions, collections).map(async (collection) => {
       const { docs } = await findAsViewer(req, {
         collection,
-        where: await listWhere(req, collection),
+        where: await listWhere(
+          req,
+          collection,
+          since ? { updatedAt: { greater_than_equal: since.toISOString() } } : undefined
+        ),
         sort: "-updatedAt",
         limit,
         pagination: false,
@@ -128,6 +141,7 @@ const fromUpdatedAt = async (
         title: documentTitle(req, collection, doc),
         href: documentHref(req, collection, doc.id as string | number),
         when: new Date(doc.updatedAt as string),
+        collection,
       }));
     })
   );
@@ -137,13 +151,18 @@ const fromUpdatedAt = async (
     .slice(0, limit);
 };
 
-export const loadRecent = (
+export const recentItems = (
   req: PayloadRequest,
-  permissions: SanitizedPermissions | undefined
+  permissions: SanitizedPermissions | undefined,
+  spec: RecentSpec,
+  range?: Range
 ): Promise<RecentItem[]> => {
-  const { collections, limit = DEFAULT_LIMIT } =
-    (kitOptions(req.payload.config) as LegacyAdminKitOptions).dashboard?.recent ?? {};
-  const scope = { permissions, collections, limit };
+  const scope = {
+    permissions,
+    collections: spec.collections,
+    limit: spec.limit ?? DEFAULT_LIMIT,
+    since: spec.range ? range?.from : undefined,
+  };
   const auditSlug = (req.payload.config.custom?.auditLog as { slug?: unknown } | undefined)?.slug;
   return typeof auditSlug === "string" &&
     collectionConfig(req, auditSlug) &&
@@ -152,34 +171,24 @@ export const loadRecent = (
     : fromUpdatedAt(req, scope);
 };
 
-export const RecentActivityWidget = async ({ req, permissions }: WidgetServerProps) => {
-  const t = translate(req);
-  const now = new Date();
-  let items: RecentItem[];
-  try {
-    items = await loadRecent(req, permissions);
-  } catch (error) {
-    return failedFrame(req, t("recentTitle"), error);
-  }
-  return (
-    <WidgetFrame empty={t("recentEmpty")} title={t("recentTitle")}>
-      {items.length > 0 ? (
-        <Rows
-          rows={items.map((item) => ({
-            key: item.key,
-            href: item.href,
-            title: item.title,
-            meta: (
-              <When
-                date={item.when}
-                now={now}
-                req={req}
-                text={item.who ? (when) => t("recentBy", { who: item.who, when }) : undefined}
-              />
-            ),
-          }))}
-        />
-      ) : null}
-    </WidgetFrame>
-  );
-};
+export const loadRecent = (ctx: KindContext, spec: RecentSpec): Promise<WidgetState<RowsModel>> =>
+  settle(ctx, { label: specLabel(ctx.req, spec, ctx.key) }, async () => {
+    const items = await recentItems(ctx.req, ctx.permissions, spec, ctx.range);
+    if (items.length === 0) {
+      return { state: "empty" };
+    }
+    const t = translate(ctx.req);
+    return ready({
+      rows: items.map((item) => {
+        const source = item.collection ? collectionName(ctx.req, item.collection) : undefined;
+        const meta = item.who ? t("recentBy", { who: item.who, where: source ?? "" }) : source;
+        return {
+          id: item.key,
+          title: item.title,
+          href: item.href,
+          ...(meta ? { meta } : {}),
+          aside: { kind: "date" as const, date: item.when.toISOString() },
+        };
+      }),
+    });
+  });

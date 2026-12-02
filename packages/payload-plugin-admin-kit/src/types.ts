@@ -5,8 +5,6 @@ import type {
   StaticLabel,
   TypedUser,
   Where,
-  Widget,
-  WidgetInstance,
   WidgetWidth,
 } from "payload";
 import type { ReactNode } from "react";
@@ -483,19 +481,6 @@ export type DashboardOptions = {
   widgets: Record<string, WidgetSpec>;
   layouts: DashboardLayouts;
   gallery?: GalleryOptions;
-};
-
-// Pre-redesign dashboard shape read by the old widgets and their specs; goes with stream D.
-export type LegacyDashboardOptions = {
-  layouts: { default: WidgetInstance[] } & Record<string, WidgetInstance[]>;
-  widgets?: Widget[];
-  quickCreate?: string[];
-  stale?: { collections: string[]; days: number };
-  recent?: { collections?: string[]; limit?: number };
-};
-
-export type LegacyAdminKitOptions = Omit<AdminKitOptions, "dashboard"> & {
-  dashboard?: LegacyDashboardOptions;
 };
 
 export type AdminKitOptions = {

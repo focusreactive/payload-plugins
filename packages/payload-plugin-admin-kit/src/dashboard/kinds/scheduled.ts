@@ -1,7 +1,12 @@
-import type { PayloadRequest, SanitizedPermissions, Where, WidgetServerProps } from "payload";
+import {
+  getAccessResults,
+  type PayloadRequest,
+  type SanitizedPermissions,
+  type Where,
+} from "payload";
 
-import { WidgetFrame } from "../ui/WidgetFrame.js";
-import { failedFrame, Rows, When } from "./parts.js";
+import type { RowsModel, ScheduledSpec, WidgetState } from "../../types.js";
+import { type KindContext, ready, settle, specLabel } from "../context.js";
 import {
   BATCH,
   canPublishTarget,
@@ -11,8 +16,8 @@ import {
   targetKey,
   targetLink,
   type Target,
-} from "./readable.js";
-import { documentTitle, translate } from "./shared.js";
+} from "../readable.js";
+import { documentTitle, translate } from "../shared.js";
 
 const SHOWN = 50;
 
@@ -34,6 +39,8 @@ export type ScheduledItem = {
   type: "publish" | "unpublish";
 };
 
+export type ScheduledScope = Pick<ScheduledSpec, "collections" | "globals" | "queue">;
+
 const targetOf = (job: Job): Target | undefined => {
   const { doc, global } = job.input ?? {};
   if (doc) {
@@ -46,17 +53,24 @@ const targetOf = (job: Job): Target | undefined => {
   return global ? { global } : undefined;
 };
 
-export const loadScheduled = async (
+const inScope = (target: Target, { collections, globals }: ScheduledScope) =>
+  "global" in target
+    ? !globals || globals.includes(target.global)
+    : !collections || collections.includes(target.collection);
+
+export const scheduledTargets = async (
   req: PayloadRequest,
-  permissions: SanitizedPermissions | undefined,
-  now = new Date()
+  spec: ScheduledScope = {},
+  { permissions, now = new Date() }: { permissions?: SanitizedPermissions; now?: Date } = {}
 ): Promise<{ items: ScheduledItem[]; incomplete: boolean }> => {
+  const access = permissions ?? (await getAccessResults({ req }));
   const where: Where = {
     and: [
       { taskSlug: { equals: "schedulePublish" } },
       { waitUntil: { greater_than: now.toISOString() } },
       { completedAt: { exists: false } },
       { hasError: { not_equals: true } },
+      ...(spec.queue ? [{ queue: { equals: spec.queue } }] : []),
     ],
   };
   const { rows, exhausted } = await collectBatches({
@@ -77,16 +91,18 @@ export const loadScheduled = async (
     keep: async (jobs) => {
       const scheduled = jobs.flatMap((job) => {
         const target = targetOf(job);
-        return target && job.waitUntil ? [{ job, target, when: new Date(job.waitUntil) }] : [];
+        return target && job.waitUntil && inScope(target, spec)
+          ? [{ job, target, when: new Date(job.waitUntil) }]
+          : [];
       });
       const readable = await readableTargets(
         req,
-        permissions,
+        access,
         scheduled.map(({ target }) => target)
       );
       const visible = scheduled.filter(({ target }) => isReadable(readable, target));
       const mayPublish = await Promise.all(
-        visible.map(({ target }) => canPublishTarget(req, permissions, target))
+        visible.map(({ target }) => canPublishTarget(req, access, target))
       );
       return visible
         .filter((_, index) => mayPublish[index])
@@ -111,41 +127,32 @@ export const loadScheduled = async (
   return { items: rows.slice(0, SHOWN), incomplete: rows.length > SHOWN || !exhausted };
 };
 
-export const ScheduledWidget = async ({ req, permissions }: WidgetServerProps) => {
-  const t = translate(req);
-  const now = new Date();
-  let scheduled: Awaited<ReturnType<typeof loadScheduled>>;
-  try {
-    scheduled = await loadScheduled(req, permissions, now);
-  } catch (error) {
-    return failedFrame(req, t("scheduledTitle"), error);
-  }
-  const { items, incomplete } = scheduled;
-  return (
-    <WidgetFrame
-      count={incomplete ? `${items.length}+` : items.length}
-      empty={t("scheduledEmpty")}
-      title={t("scheduledTitle")}
-    >
-      {items.length > 0 ? (
-        <Rows
-          rows={items.map((item) => ({
-            key: item.key,
-            href: item.href,
-            title: item.title,
-            meta: (
-              <When
-                date={item.when}
-                now={now}
-                req={req}
-                text={(when) =>
-                  t(item.type === "publish" ? "scheduledPublish" : "scheduledUnpublish", { when })
-                }
-              />
-            ),
-          }))}
-        />
-      ) : null}
-    </WidgetFrame>
-  );
-};
+export const loadScheduled = (
+  ctx: KindContext,
+  spec: ScheduledSpec
+): Promise<WidgetState<RowsModel>> =>
+  settle(ctx, { label: specLabel(ctx.req, spec, ctx.key) }, async () => {
+    const { items } = await scheduledTargets(ctx.req, spec, { permissions: ctx.permissions });
+    if (items.length === 0) {
+      return { state: "empty" };
+    }
+    const t = translate(ctx.req);
+    const time = new Intl.DateTimeFormat(ctx.req.i18n.language, {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone: "UTC",
+    });
+    return ready({
+      total: items.length,
+      rows: items.map((item) => ({
+        id: item.key,
+        title: item.title,
+        href: item.href,
+        meta: t(item.type === "publish" ? "scheduledPublish" : "scheduledUnpublish", {
+          time: `${time.format(item.when)} UTC`,
+        }),
+        aside: { kind: "date" as const, date: item.when.toISOString() },
+      })),
+    });
+  });
