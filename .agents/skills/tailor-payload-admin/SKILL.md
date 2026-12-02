@@ -53,7 +53,7 @@ Before any edit, confirm that the app runs with seed data and one signed-in test
 Then:
 
 1. Take the "before" click counts for every job and role with [`references/agent-check.md`](references/agent-check.md), on the admin as it is now.
-2. Build the approved direction with [`references/implementation.md`](references/implementation.md). Done when the dev server boots with no import-map error and every role signs in.
+2. Build the approved direction with [`references/implementation.md`](references/implementation.md). Done when the dev server boots with no import-map error, every role signs in, and the project's type check or `next build` passes.
 3. Run the whole agent check in [`references/agent-check.md`](references/agent-check.md), fix what it finds, and run it again. Done when the check's report has no open defect, or each open one is listed in the hand-over with why it stays.
 4. Hand over to the session owner: the click table before and after per role, the screenshots, the fresh-eyes review, what was not built and why, and for a live client the "What's new in your admin" note.
 

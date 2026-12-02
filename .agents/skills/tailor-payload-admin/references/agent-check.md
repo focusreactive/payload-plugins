@@ -26,9 +26,9 @@ For every job in the findings and every role that does it, count the clicks from
 - **After**: on the built admin, with the same jobs, roles and end screens.
 - Put both in the "Clicks per job" table of `docs/admin-experience.md`.
 
-The bar: every main job starts from the dashboard or the sidebar in one click, and no job takes more clicks after than before. A job that misses either is a defect.
+The bar: every main job starts from the dashboard in one click, and no job takes more clicks after than before. A job that misses either is a defect.
 
-Payload starts with the sidebar closed at 1440 pixels wide and narrower, so there a job reachable only from the sidebar costs two clicks (open the menu, then the entry). Count at both widths of the walk, and give every main job a one-click route on the dashboard.
+The dashboard carries the bar because Payload starts with the sidebar closed at 1440 pixels wide and narrower, which covers both widths of the walk: there a job reachable only from the sidebar costs two clicks (open the menu, then the entry).
 
 ## The walk
 

@@ -18,7 +18,7 @@
 2. Query presets for every queue (below).
 3. Client widgets and views, only for what the options cannot express.
 4. `payload generate:importmap`, then `payload generate:types`, through the project's own scripts.
-5. Start the dev server and sign in as each role, then run the project's type check or `next build`. Done when the server log has no import-map error, every role reaches `/admin`, and the type check or build passes, because some mistakes (a layout `width` below a widget's `minWidth`) run in dev and fail only there.
+5. Start the dev server and sign in as each role, then run the project's type check or `next build`. Done when the server log has no import-map error, every role reaches `/admin`, and the type check or build passes, because some mistakes (a layout `width` below a widget's `minWidth`) run in dev and fail only in the type check or build.
 
 ## Installing the kit
 
