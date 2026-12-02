@@ -214,13 +214,13 @@ describe("where the toolbar of a row goes", () => {
     });
   });
 
-  it("moves above it rather than away from its row when the window ends on the right", () => {
+  it("moves to the left of it when the window ends on the right", () => {
     const place = placed({
       obstacles: [new DOMRect(900, 72, 100, 24)],
       target: new DOMRect(850, 100, 150, 300),
     });
 
-    expect(place).toMatchObject({ isMovedAside: true, left: 849, top: 40 });
+    expect(place).toMatchObject({ isMovedAside: true, left: 776, top: 71 });
   });
 
   it("moves above or below it when neither side is free", () => {
