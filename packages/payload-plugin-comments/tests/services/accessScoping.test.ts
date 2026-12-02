@@ -87,8 +87,28 @@ describe("getDocumentTitles", () => {
 
     expect(res).toEqual({ success: true, data: { pages: { "1": "Home" } } });
     expect(payload.find).toHaveBeenCalledWith(
-      expect.objectContaining({ collection: "pages", overrideAccess: false, user: USER })
+      expect.objectContaining({
+        collection: "pages",
+        select: { title: true },
+        overrideAccess: false,
+        user: USER,
+      })
     );
+  });
+
+  it("does not read commentable collections that have no configured title field", async () => {
+    const payload = makePayload();
+
+    const res = await getDocumentTitles(ctx(payload), {
+      comments: [
+        { collectionSlug: "posts", documentId: 1 } as Comment,
+        { collectionSlug: "users", documentId: 2 } as Comment,
+      ],
+    });
+
+    // The UI shows the id for collections missing from the response.
+    expect(res).toEqual({ success: true, data: {} });
+    expect(payload.find).not.toHaveBeenCalled();
   });
 
   it("refuses collections the plugin is not configured for", async () => {
@@ -112,6 +132,7 @@ describe("getDocumentTitles", () => {
     } as never);
 
     expect(res).toEqual({ success: true, data: { pages: { "1": "Home" } } });
+    expect(payload.find.mock.calls[0][0].select).toEqual({ title: true });
   });
 
   it("falls back to ids when the caller has no read access", async () => {
@@ -127,7 +148,7 @@ describe("getDocumentTitles", () => {
 });
 
 describe("fetchFieldLabels", () => {
-  it("resolves labels for configured collections, reading as the caller", async () => {
+  it("resolves labels for commentable collections, reading as the caller", async () => {
     const payload = makePayload();
     payload.findByID.mockResolvedValue({ id: 1, title: "Home" });
 
@@ -142,7 +163,7 @@ describe("fetchFieldLabels", () => {
     }
   });
 
-  it("refuses unconfigured collections and globals", async () => {
+  it("skips collections and globals that are not in the Payload config", async () => {
     const payload = makePayload();
 
     const res = await fetchFieldLabels(ctx(payload), {
@@ -155,6 +176,147 @@ describe("fetchFieldLabels", () => {
     expect(res).toEqual({ success: true, data: {} });
     expect(payload.findByID).not.toHaveBeenCalled();
     expect(payload.findGlobal).not.toHaveBeenCalled();
+  });
+});
+
+describe("fetchFieldLabels response content", () => {
+  const SECRET_VALUES = ["Top secret title", "sk-live-123", "hidden@example.com", "Block secret"];
+
+  function payloadWithRows() {
+    const payload = makePayload({
+      collections: {
+        pages: {
+          config: {
+            fields: [
+              { name: "title", type: "text", label: "Title" },
+              {
+                name: "items",
+                type: "array",
+                label: "Items",
+                fields: [{ name: "apiKey", type: "text", label: "API key" }],
+              },
+              {
+                name: "layout",
+                type: "blocks",
+                label: "Layout",
+                blocks: [
+                  {
+                    slug: "hero",
+                    fields: [{ name: "heading", type: "text", label: "Heading" }],
+                  },
+                ],
+              },
+              {
+                name: "meta",
+                type: "group",
+                label: "Meta",
+                fields: [{ name: "contact", type: "email", label: "Contact" }],
+              },
+            ],
+          },
+        },
+      },
+      globals: {
+        header: {
+          config: {
+            fields: [
+              {
+                name: "links",
+                type: "array",
+                label: "Links",
+                fields: [{ name: "url", type: "text", label: "URL" }],
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    payload.findByID.mockResolvedValue({
+      id: 1,
+      title: "Top secret title",
+      items: [{ id: "row-a", apiKey: "sk-live-123" }],
+      layout: [{ id: "row-b", blockType: "hero", heading: "Block secret" }],
+      meta: { contact: "hidden@example.com" },
+    });
+    payload.findGlobal.mockResolvedValue({
+      links: [{ id: "row-c", url: "sk-live-123" }],
+    });
+
+    return payload;
+  }
+
+  it("returns only labels, row ids and positions — never a field value", async () => {
+    const payload = payloadWithRows();
+
+    const res = await fetchFieldLabels(ctx(payload), {
+      comments: [
+        { collectionSlug: "pages", documentId: 1, fieldPath: "title" },
+        { collectionSlug: "pages", documentId: 1, fieldPath: "items.row-a.apiKey" },
+        { collectionSlug: "pages", documentId: 1, fieldPath: "layout.row-b.heading" },
+        { collectionSlug: "pages", documentId: 1, fieldPath: "meta.contact" },
+        { globalSlug: "header", fieldPath: "links.row-c.url" },
+      ] as Comment[],
+    });
+
+    expect(res).toEqual({
+      success: true,
+      data: {
+        pages: {
+          1: {
+            title: [{ type: "field", label: "Title" }],
+            "items.row-a.apiKey": [
+              { type: "field", label: "Items" },
+              { type: "row", id: "row-a", position: 0 },
+              { type: "field", label: "API key" },
+            ],
+            "layout.row-b.heading": [
+              { type: "field", label: "Layout" },
+              { type: "row", id: "row-b", position: 0 },
+              { type: "field", label: "Heading" },
+            ],
+            "meta.contact": [
+              { type: "field", label: "Meta" },
+              { type: "field", label: "Contact" },
+            ],
+          },
+        },
+        header: {
+          0: {
+            "links.row-c.url": [
+              { type: "field", label: "Links" },
+              { type: "row", id: "row-c", position: 0 },
+              { type: "field", label: "URL" },
+            ],
+          },
+        },
+      },
+    });
+
+    const json = JSON.stringify(res);
+    for (const value of SECRET_VALUES) expect(json).not.toContain(value);
+  });
+
+  it("reads documents only with the caller's access and without populating relations", async () => {
+    const payload = payloadWithRows();
+
+    await fetchFieldLabels(ctx(payload), {
+      comments: [
+        { collectionSlug: "pages", documentId: 1, fieldPath: "items.row-a.apiKey" },
+        { globalSlug: "header", fieldPath: "links.row-c.url" },
+      ] as Comment[],
+    });
+
+    expect(payload.findByID.mock.calls[0][0]).toMatchObject({
+      overrideAccess: false,
+      user: USER,
+      depth: 0,
+    });
+    expect(payload.findGlobal.mock.calls[0][0]).toMatchObject({
+      overrideAccess: false,
+      user: USER,
+      depth: 0,
+    });
   });
 });
 

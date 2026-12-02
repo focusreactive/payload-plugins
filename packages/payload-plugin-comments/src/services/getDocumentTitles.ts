@@ -1,9 +1,9 @@
 import type { CollectionSlug } from "payload";
 import { getDefaultErrorMessage } from "../utils/error/getDefaultErrorMessage";
 import type { Response, Comment, BaseDocument, DocumentTitles, ServiceContext } from "../types";
-import { getCommentsPluginConfig } from "../utils/access/getCommentsPluginConfig";
-
-const DEFAULT_TITLE_FIELD = "id";
+import { getTitleFieldConfig } from "../utils/access/getCommentsPluginConfig";
+import { getValueByPath } from "../utils/general/getValueByPath";
+import { buildPathSelect } from "../utils/general/buildPathSelect";
 
 export interface GetDocumentTitlesArgs {
   comments: Comment[];
@@ -23,30 +23,30 @@ function buildDocumentTitlesFromDocs(
   for (const doc of docs) {
     const key = String(doc.id);
 
-    const value = doc[titleField];
-
-    result[key] = value == null ? key : String(value);
+    result[key] = getValueByPath(doc, titleField) ?? key;
   }
 
   return result;
 }
 
+/**
+ * Reads titles only for collections with a configured `titleField`, selecting
+ * only that field, with the caller's access. The request picks which document
+ * ids; it never picks the collection set or the field. Every other collection
+ * is answered with id-as-title and no database read.
+ */
 export async function getDocumentTitles(
   { payload, user }: ServiceContext,
   { comments, locale }: GetDocumentTitlesArgs
 ): Promise<Response<DocumentTitles>> {
   try {
-    // Collections and title fields come from the server-side plugin config only;
-    // the request decides which documents, never which collection or field.
-    const pluginConfig = getCommentsPluginConfig(payload);
-    const enabledCollections = new Set(pluginConfig.collections);
-    const documentTitleFields = pluginConfig.documentTitleFields ?? {};
+    const titleFields = getTitleFieldConfig(payload);
 
     const documentIdsMap = new Map<string, Set<number>>();
 
     for (const { collectionSlug, documentId } of Array.isArray(comments) ? comments : []) {
       if (!collectionSlug || documentId == null) continue;
-      if (!enabledCollections.has(collectionSlug)) continue;
+      if (!titleFields.has(collectionSlug)) continue;
 
       if (!documentIdsMap.has(collectionSlug)) {
         documentIdsMap.set(collectionSlug, new Set());
@@ -59,7 +59,7 @@ export async function getDocumentTitles(
 
     await Promise.all(
       [...documentIdsMap.entries()].map(async ([slug, ids]) => {
-        const titleField = documentTitleFields[slug] ?? DEFAULT_TITLE_FIELD;
+        const titleField = titleFields.get(slug)!;
 
         try {
           const { docs } = await payload.find({
@@ -69,11 +69,13 @@ export async function getDocumentTitles(
                 in: [...ids],
               },
             },
+            select: buildPathSelect(titleField),
             limit: ids.size,
+            pagination: false,
             depth: 0,
             overrideAccess: false,
             user,
-            locale,
+            locale: locale ?? undefined,
           });
 
           documentTitles[slug] = buildDocumentTitlesFromDocs(
