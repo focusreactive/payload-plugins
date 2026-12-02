@@ -6,6 +6,7 @@ import { COMMENTS_ENDPOINT_PATHS } from "../../src/constants";
 import { commentsEndpoints } from "../../src/endpoints";
 import { commentsPlugin } from "../../src/plugin";
 import { createComment } from "../../src/services/createComment";
+import { deleteComment } from "../../src/services/deleteComment";
 import { fetchMentionableUsers } from "../../src/services/fetchMentionableUsers";
 import { findAllComments } from "../../src/services/findAllComments";
 import { resolveComment } from "../../src/services/resolveComment";
@@ -63,11 +64,13 @@ function makePayload(customConfig: Record<string, unknown> = {}) {
     // Payload would populate relations by default; the plugin asks for depth 0.
     create: vi.fn(async () => ({ ...STORED_COMMENT, author: USERS[0], resolvedBy: null })),
     update: vi.fn(async () => ({ ...STORED_COMMENT, resolvedBy: USERS[0] })),
+    delete: vi.fn(async () => ({ ...STORED_COMMENT, author: USERS[0] })),
     logger: { error: vi.fn() },
   } as unknown as Payload & {
     find: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
+    delete: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -185,6 +188,20 @@ describe("create and resolve responses", () => {
   });
 });
 
+describe("delete response", () => {
+  it("returns only the deleted comment's id", async () => {
+    const payload = makePayload();
+
+    const res = await deleteComment(ctx(payload), { id: 10 });
+
+    expect(payload.delete).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 10, depth: 0, overrideAccess: false, user: ADMIN })
+    );
+    expect(res).toEqual({ success: true, data: { id: 10 } });
+    expectNoPrivateUserData(res);
+  });
+});
+
 describe("mentionable users", () => {
   it("queries the admin user collection for the name field only", async () => {
     const payload = makePayload();
@@ -226,6 +243,7 @@ describe("users of other auth collections", () => {
       expect(payload.find).not.toHaveBeenCalled();
       expect(payload.create).not.toHaveBeenCalled();
       expect(payload.update).not.toHaveBeenCalled();
+      expect(payload.delete).not.toHaveBeenCalled();
     }
   );
 
