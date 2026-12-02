@@ -5,6 +5,7 @@ export async function fetchManifest<TVariantData extends object>(
   path: string
 ): Promise<TVariantData[] | null> {
   try {
+    // security-allow server-fetch: reads the public manifest from the serverURL in the project's config, in edge middleware where safeFetch cannot run
     const res = await fetch(`${serverURL}${apiRoute}/globals/${encodeURIComponent(slug)}`, {
       cache: "no-store",
     });

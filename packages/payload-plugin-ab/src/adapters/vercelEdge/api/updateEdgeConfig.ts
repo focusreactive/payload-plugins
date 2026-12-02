@@ -8,6 +8,7 @@ export async function updateEdgeConfig(
 ) {
   const teamQuery = config.teamID ? `?teamId=${encodeURIComponent(config.teamID)}` : "";
 
+  // security-allow server-fetch: the host is fixed to api.vercel.com; this module also loads in edge middleware, where safeFetch cannot run
   const res = await fetch(
     `https://api.vercel.com/v1/edge-config/${encodeURIComponent(config.configID)}/items${teamQuery}`,
     {
