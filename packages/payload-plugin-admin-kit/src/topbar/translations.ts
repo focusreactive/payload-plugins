@@ -11,8 +11,6 @@ export const en = {
   searchClose: "Close",
   createButton: "Create",
   createItem: "New {{label}}",
-  createSaved: "{{label}} created",
-  createOpen: "Open",
   themeToDark: "Switch to dark theme",
   themeToLight: "Switch to light theme",
 };

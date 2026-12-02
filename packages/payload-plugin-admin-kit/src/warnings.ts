@@ -5,6 +5,7 @@ import { parseTokens, tokenWarnings } from "./branding/tokens.js";
 import { dashboardWarnings } from "./dashboard/config.js";
 import { PRESETS, presetWhere } from "./data.js";
 import { checkSidebarPlacement, unplacedMessage } from "./drift.js";
+import { settingsWarnings } from "./settings/entries.js";
 import { createWarnings, searchWarnings } from "./topbar/config.js";
 import type { AdminKitOptions, QueueOptions } from "./types.js";
 
@@ -96,6 +97,7 @@ export const devWarnings = async (
     ...dashboardWarnings(payload.config, options),
     ...searchWarnings(payload.config, options),
     ...createWarnings(payload.config, options),
+    ...settingsWarnings(payload.config, options),
     ...(await queueWarnings(payload, options)),
   ];
 };

@@ -81,7 +81,7 @@ describe("adminKitPlugin", () => {
     expect(onInit).toBeTypeOf("function");
   });
 
-  it("wires the full option shape: shell, search, create, lists, dashboard, gallery and tokens", () => {
+  it("wires the full option shape: shell, search, create, lists, settings, dashboard and tokens", () => {
     const config = apply(
       {
         roles: (user) => [String((user as { role?: string } | null)?.role ?? "")],
@@ -96,6 +96,7 @@ describe("adminKitPlugin", () => {
         search: { sources: [{ collection: "pages", fields: ["title"] }] },
         create: { collections: ["pages"] },
         lists: { pages: { chips: { presets: ["Drafts"] } } },
+        settings: { entries: [{ global: "site", roles: ["admin"] }] },
         dashboard: {
           widgets: {
             pages: metric({ label: "Pages", collection: "pages" }),
@@ -107,7 +108,6 @@ describe("adminKitPlugin", () => {
               { widget: "create", width: "small" },
             ],
           },
-          gallery: { roles: ["admin"] },
         },
       },
       {
@@ -115,6 +115,7 @@ describe("adminKitPlugin", () => {
         collections: [
           { slug: "pages", enableQueryPresets: true, fields: [{ name: "title", type: "text" }] },
         ],
+        globals: [{ slug: "site", fields: [] }],
       } as Config
     );
 
@@ -123,25 +124,30 @@ describe("adminKitPlugin", () => {
     expect(components?.actions).toEqual([
       `${RSC}#SearchAction`,
       `${RSC}#ThemeAction`,
+      `${RSC}#SettingsAction`,
       `${RSC}#CreateAction`,
     ]);
-    expect(config.endpoints?.map((endpoint) => endpoint.path)).toEqual(["/admin-kit/search"]);
+    expect(config.endpoints?.map((endpoint) => endpoint.path)).toEqual([
+      "/admin-kit/search",
+      "/admin-kit/dashboard-settings",
+    ]);
     expect(components?.providers).toEqual(
       expect.arrayContaining([expect.objectContaining({ path: `${RSC}#TokensStyle` })])
     );
     expect(components?.beforeDashboard).toEqual(
       expect.arrayContaining([expect.stringContaining(`${RSC}#DashboardHeader`)])
     );
-    expect(components?.views?.["admin-kit-widget-gallery"]).toMatchObject({
-      path: "/widget-gallery",
-    });
+    expect(Object.values(components?.views ?? {}).map((view) => view.path)).toEqual(["/host"]);
     expect(config.admin?.dashboard?.widgets?.map((widget) => widget.slug)).toEqual(
       expect.arrayContaining(["admin-kit-pages", "admin-kit-create"])
     );
     expect(
       config.collections?.find(({ slug }) => slug === "pages")?.admin?.components?.beforeListTable
     ).toEqual(expect.arrayContaining([expect.objectContaining({ path: `${RSC}#PresetChips` })]));
-    expect(config.custom?.adminKit.dashboard.gallery).toEqual({ roles: ["admin"] });
+    expect(config.custom?.adminKit.settings).toEqual({
+      entries: [{ global: "site", roles: ["admin"] }],
+    });
+    expect(config.custom?.adminKit.dashboard).not.toHaveProperty("gallery");
     expect(config.i18n?.translations?.en).toMatchObject({
       adminKit: expect.objectContaining({ aggregateOther: expect.any(String) }),
     });
@@ -156,7 +162,8 @@ describe("adminKitPlugin", () => {
       string,
       { adminKit: Record<string, string> }
     >;
-    expect(translations.en?.adminKit.galleryTitle).toBe("Widget gallery");
+    expect(translations.en?.adminKit.settingsTitle).toBe("Settings");
+    expect(translations.de?.adminKit.settingsReset).toBe("Reset to default");
     expect(translations.de?.adminKit.navCount_one).toBe("{{count}} Eintrag");
     expect(translations.de?.adminKit.navCount_other).toBe("{{count}} items");
   });
@@ -175,6 +182,7 @@ describe("adminKitPlugin", () => {
 
     expect(i18n.t("adminKit:navCount" as never, { count: 2 } as never)).toBe("2 items");
     expect(i18n.t("adminKit:widgetViewAll" as never)).toBe("View all");
+    expect(i18n.t("adminKit:settingsDashboard" as never)).toBe("Dashboard");
   });
 
   it("lets the project override a string in one language over the kit's", () => {
@@ -190,7 +198,7 @@ describe("adminKitPlugin", () => {
       { adminKit: Record<string, string> }
     >;
     expect(translations.de?.adminKit.widgetViewAll).toBe("Alle ansehen");
-    expect(translations.de?.adminKit.galleryTitle).toBe("Widget gallery");
+    expect(translations.de?.adminKit.settingsTitle).toBe("Settings");
     expect(translations.en?.adminKit.widgetViewAll).toBe("View all");
   });
 
@@ -246,6 +254,7 @@ describe("adminKitPlugin", () => {
       sidebar: { sections: [{ groups: [{ label: "Content", entries: [] }] }] },
       queues: { review: { collection: "pages", preset: "In review", label: "In review" } },
       branding: { tokens: lowSidebarInk() },
+      settings: { entries: [{ global: "missing" }] },
     };
     const config = apply(options, { ...hostConfig(), onInit: hostInit } as Config);
     const { payload, warn } = fakePayload(config, 0);
@@ -257,6 +266,7 @@ describe("adminKitPlugin", () => {
     expect(messages.some((message) => message.includes('"pages"'))).toBe(true);
     expect(messages.some((message) => message.includes("dark theme"))).toBe(true);
     expect(messages.some((message) => message.includes('preset "In review"'))).toBe(true);
+    expect(messages.some((message) => message.includes('global "missing"'))).toBe(true);
   });
 
   it("names a queue whose collection has no query presets", async () => {

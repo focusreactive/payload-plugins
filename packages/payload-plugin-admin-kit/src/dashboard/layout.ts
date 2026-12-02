@@ -2,14 +2,9 @@ import type { WidgetWidth } from "payload";
 
 import type { DashboardSettings, LayoutPref, WidgetSpec } from "../types.js";
 
-export type SettingsWidget = DashboardSettings["widgets"][number] &
-  Pick<LayoutPref, "minWidth" | "maxWidth">;
+export type SettingsWidget = DashboardSettings["widgets"][number];
 
-export type SettingsState = Omit<DashboardSettings, "widgets"> & {
-  widgets: SettingsWidget[];
-  saved: boolean;
-  recorded: string[];
-};
+export type SettingsState = DashboardSettings;
 
 export type LayoutValue = { layouts?: LayoutPref[] | null; adminKit?: { defaults?: string[] } };
 

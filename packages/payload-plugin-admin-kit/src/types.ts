@@ -508,10 +508,14 @@ export type DashboardSettings = {
     label: string;
     description?: string;
     defaultWidth: WidgetWidth;
+    minWidth?: WidgetWidth;
+    maxWidth?: WidgetWidth;
   }[];
   layout: LayoutPref[];
   roleDefaults: string[];
   newDefaults: string[];
+  saved: boolean;
+  recorded: string[];
 };
 
 export type AdminKitOptions = {
