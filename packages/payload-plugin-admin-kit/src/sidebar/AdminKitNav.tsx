@@ -5,15 +5,18 @@ import {
   type PayloadRequest,
   type ServerProps,
 } from "payload";
+import { formatAdminURL } from "payload/shared";
 
+import { GALLERY_PATH, NAMESPACE } from "../constants.js";
 import { countAsViewer, resolveQueue } from "../data.js";
-import { DefaultNav, getNavPrefs, Logout, NavHamburger, NavWrapper } from "../payload-compat.js";
+import { DefaultNav, getNavPrefs, Logout, NavHamburger } from "../payload-compat.js";
 import { SettingsMenuButton } from "../payload-compat.client.js";
 import { kitOptions } from "../options.js";
-import type { AdminKitOptions, SidebarEntry, SidebarSection } from "../types.js";
+import type { AdminKitOptions, Image, SidebarEntry, SidebarSection } from "../types.js";
 import { positionKey, resolveSidebar, visibleSidebar } from "./resolve.js";
-import { viewerRoles } from "../roles.js";
-import { SidebarClient } from "./SidebarClient.js";
+import { allowedFor, viewerRoles } from "../roles.js";
+import { ShellNav } from "./ShellNav.js";
+import { type NavLink, SidebarClient } from "./SidebarClient.js";
 
 type NavProps = { req?: PayloadRequest } & ServerProps;
 type Read = { position: string; count?: number; queue?: string; presetId?: string | number };
@@ -91,6 +94,28 @@ const readSidebar = async (
   return { counts, presets };
 };
 
+const BrandLink = ({ adminRoute, logo }: { adminRoute: string; logo: Image }) => (
+  <a className="admin-kit-shell-nav__brand" href={formatAdminURL({ adminRoute, path: "" })}>
+    <img alt={logo.alt} src={logo.src} />
+  </a>
+);
+
+const galleryLink = (
+  options: AdminKitOptions,
+  roles: string[],
+  adminRoute: string,
+  i18n: NavProps["i18n"]
+): NavLink | undefined => {
+  const gallery = options.dashboard?.gallery;
+  if (!(gallery && allowedFor(gallery.roles ?? ["admin"], roles))) {
+    return undefined;
+  }
+  return {
+    href: formatAdminURL({ adminRoute, path: gallery.path ?? GALLERY_PATH }),
+    label: i18n.t(`${NAMESPACE}:widgetGallery` as never),
+  };
+};
+
 export const AdminKitNav = async (props: NavProps) => {
   const {
     documentSubViewType,
@@ -137,13 +162,17 @@ export const AdminKitNav = async (props: NavProps) => {
     RenderServerComponent({ clientProps, Component, importMap, key, serverProps });
   const { afterNav, afterNavLinks, beforeNav, beforeNavLinks, logout, settingsMenu } =
     payload.config.admin.components;
+  const adminRoute = payload.config.routes.admin;
+  const { logo } = options.branding ?? {};
+  const gallery = galleryLink(options, viewer.roles, adminRoute, i18n);
 
   return (
-    <NavWrapper baseClass="nav">
+    <ShellNav>
       {slot(beforeNav)}
       <nav className="nav__wrap">
+        {logo ? <BrandLink adminRoute={adminRoute} logo={logo} /> : null}
         {slot(beforeNavLinks)}
-        <SidebarClient navPreferences={navPreferences} sidebar={sidebar} />
+        <SidebarClient gallery={gallery} navPreferences={navPreferences} sidebar={sidebar} />
         {slot(afterNavLinks)}
         <div className="nav__controls">
           <SettingsMenuButton
@@ -166,6 +195,6 @@ export const AdminKitNav = async (props: NavProps) => {
           <NavHamburger baseClass="nav" />
         </div>
       </div>
-    </NavWrapper>
+    </ShellNav>
   );
 };

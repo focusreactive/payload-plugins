@@ -6,7 +6,9 @@ vi.mock("../src/payload-compat.js", () => ({
   getNavPrefs: async () => ({ groups: { Site: { open: false } } }),
   Logout: () => null,
   NavHamburger: () => null,
-  NavWrapper: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock("../src/sidebar/ShellNav.js", () => ({
+  ShellNav: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("payload", () => ({
   createLocalReq: vi.fn(async ({ user }: { user: unknown }, payload: unknown) => ({
@@ -28,6 +30,7 @@ vi.mock("../src/data.js", async (importOriginal) => ({
 }));
 
 const { DefaultNav } = await import("../src/payload-compat.js");
+const { ShellNav } = await import("../src/sidebar/ShellNav.js");
 const { SidebarClient } = await import("../src/sidebar/SidebarClient.js");
 const { countAsViewer, resolveQueue } = await import("../src/data.js");
 const { createLocalReq } = await import("payload");
@@ -70,6 +73,14 @@ const props = (custom: Record<string, unknown>) =>
     visibleEntities: { collections: ["pages"], globals: [] },
     viewType: "list",
   }) as unknown as Props;
+
+const withGallery = (roles?: string[]) => ({
+  adminKit: {
+    branding: { logo: { src: "/logo.svg", alt: "Brewline" } },
+    dashboard: { widgets: {}, layouts: { default: [] }, gallery: roles ? { roles } : {} },
+    sidebar: { sections: [{ groups: [{ label: "Site", entries: [{ collection: "pages" }] }] }] },
+  },
+});
 
 describe("AdminKitNav", () => {
   it("returns Payload's DefaultNav with the props it was given when there is no sidebar option", async () => {
@@ -210,5 +221,52 @@ describe("AdminKitNav", () => {
       collection: "pages",
       where: undefined,
     });
+  });
+
+  it("renders the sidebar inside the kit's ShellNav instead of Payload's NavWrapper", async () => {
+    const element = (await AdminKitNav(
+      props({
+        adminKit: {
+          sidebar: {
+            sections: [{ groups: [{ label: "Site", entries: [{ collection: "pages" }] }] }],
+          },
+        },
+      })
+    )) as ReactElement;
+
+    expect(element.type).toBe(ShellNav);
+    expect(findElement(element, SidebarClient)).toBeDefined();
+  });
+
+  it("passes the gallery link only to roles the gallery allows, and shows the brand logo", async () => {
+    const gallery = async (custom: Record<string, unknown>, role: string) => {
+      const element = await AdminKitNav({
+        ...props(custom),
+        req: { user: { id: 1, role } },
+      } as unknown as Props);
+      return {
+        element,
+        gallery: (findElement(element, SidebarClient)?.props as { gallery?: unknown } | undefined)
+          ?.gallery,
+      };
+    };
+
+    const admin = await gallery(withGallery(), "admin");
+    const editor = await gallery(withGallery(), "editor");
+    const editorAllowed = await gallery(withGallery(["editor"]), "editor");
+    const none = await gallery({ adminKit: { sidebar: withGallery().adminKit.sidebar } }, "admin");
+
+    expect(admin.gallery).toEqual({
+      href: "/admin/widget-gallery",
+      label: "adminKit:widgetGallery",
+    });
+    expect(editor.gallery).toBeUndefined();
+    expect(editorAllowed.gallery).toEqual(admin.gallery);
+    expect(none.gallery).toBeUndefined();
+    const nav = findElement(admin.element, "nav")?.props as { children: ReactNode[] };
+    const brand = Children.toArray(nav.children).find(
+      (child) => isValidElement(child) && "logo" in (child.props as object)
+    ) as ReactElement<{ logo: unknown }>;
+    expect(brand.props.logo).toEqual({ src: "/logo.svg", alt: "Brewline" });
   });
 });

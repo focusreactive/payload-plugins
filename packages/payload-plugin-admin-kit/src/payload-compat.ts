@@ -3,7 +3,7 @@ import { PREFERENCE_KEYS } from "payload/shared";
 import { cache } from "react";
 
 export { DefaultNav } from "@payloadcms/next/rsc";
-export { NavHamburger, NavWrapper } from "@payloadcms/next/client";
+export { NavHamburger } from "@payloadcms/next/client";
 export { Logout } from "@payloadcms/ui";
 export { EntityType, groupNavItems } from "@payloadcms/ui/shared";
 export { formatAdminURL, PREFERENCE_KEYS } from "payload/shared";

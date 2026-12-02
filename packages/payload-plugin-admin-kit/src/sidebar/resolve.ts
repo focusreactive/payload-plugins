@@ -178,6 +178,7 @@ export const resolveSidebar = (args: ResolveArgs): ResolvedSidebar => {
               label: text(group.label),
               icon: renderIcon(group.icon),
               reserveIcon: entries.some((entry) => entry.icon),
+              collapsible: group.collapsible ?? true,
               entries,
             };
           })

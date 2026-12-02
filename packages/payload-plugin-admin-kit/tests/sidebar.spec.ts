@@ -1,12 +1,37 @@
+// @vitest-environment jsdom
 import type { I18nClient } from "@payloadcms/translations";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { Config, SanitizedConfig, SanitizedPermissions } from "payload";
-import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { activeEntries, isCurrentPage, needsReload } from "../src/sidebar/active.js";
 import { queueHref } from "../src/data.js";
 import { applySidebar } from "../src/sidebar/config.js";
 import { resolveSidebar, type ResolveArgs } from "../src/sidebar/resolve.js";
 import type { AdminKitOptions, ResolvedSidebar } from "../src/types.js";
+
+const navigation = { pathname: "/admin", preset: "" };
+const setPreference = vi.fn(async () => undefined);
+
+vi.mock("next/navigation.js", () => ({
+  usePathname: () => navigation.pathname,
+  useSearchParams: () =>
+    new URLSearchParams(navigation.preset ? { preset: navigation.preset } : {}),
+}));
+vi.mock("@payloadcms/ui", () => ({
+  ChevronIcon: () => null,
+  useConfig: () => ({ config: { routes: { admin: "/admin" }, admin: { routes: {} } } }),
+  usePreferences: () => ({ setPreference }),
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
+vi.mock("../src/payload-compat.client.js", () => ({
+  BrowseByFolderButton: () => null,
+  Link: ({ children, prefetch: _prefetch, ...props }: Record<string, unknown>) =>
+    createElement("a", props, children as never),
+}));
+
+const { SidebarClient } = await import("../src/sidebar/SidebarClient.js");
 
 const config = {
   routes: { admin: "/admin" },
@@ -546,5 +571,114 @@ describe("applySidebar", () => {
         },
       })
     ).toThrow(/two sidebar groups are labelled "Site"/u);
+  });
+});
+
+describe("resolveSidebar groups", () => {
+  it("makes a group collapsible unless it says otherwise", () => {
+    const sidebar = resolve({
+      sidebar: {
+        sections: [
+          {
+            groups: [
+              { label: "Site", entries: [{ collection: "pages" }] },
+              { label: "Settings", collapsible: false, entries: [{ global: "header" }] },
+            ],
+          },
+        ],
+      },
+    });
+
+    expect(sidebar.sections[0]?.groups.map((group) => group.collapsible)).toEqual([true, false]);
+  });
+});
+
+describe("SidebarClient", () => {
+  const sidebar = resolve({
+    sidebar: {
+      sections: [
+        {
+          groups: [
+            { label: "Site", entries: [{ collection: "pages" }, { collection: "posts" }] },
+            { label: "Lab", entries: [{ collection: "playground" }] },
+            { label: "Settings", collapsible: false, entries: [{ global: "header" }] },
+          ],
+        },
+      ],
+    },
+  });
+
+  const show = async (
+    navPreferences: { groups?: Record<string, { open?: boolean }> } | null,
+    gallery?: { href: string; label: string }
+  ) => {
+    await act(async () => {
+      render(
+        createElement(SidebarClient, { sidebar: Promise.resolve(sidebar), navPreferences, gallery })
+      );
+    });
+  };
+
+  const toggle = (label: string) => screen.getByRole("button", { name: label });
+
+  afterEach(() => {
+    cleanup();
+    setPreference.mockClear();
+    navigation.pathname = "/admin";
+  });
+
+  it("puts Dashboard first, as the current page on the dashboard", async () => {
+    await show(null);
+
+    const links = screen.getAllByRole("link");
+    expect(links[0]?.textContent).toContain("general:dashboard");
+    expect(links[0]?.getAttribute("href")).toBe("/admin");
+    expect(links[0]?.getAttribute("aria-current")).toBe("page");
+  });
+
+  it("opens groups by default and closes the ones the viewer's nav preference closed", async () => {
+    await show({ groups: { Lab: { open: false } } });
+
+    expect(toggle("Site").getAttribute("aria-expanded")).toBe("true");
+    expect(toggle("Lab").getAttribute("aria-expanded")).toBe("false");
+    const fold = document.querySelector(`[id="${toggle("Lab").getAttribute("aria-controls")}"]`);
+    expect(fold?.textContent).toContain("Playground");
+  });
+
+  it("opens the group that holds the current page even when the preference closed it", async () => {
+    navigation.pathname = "/admin/collections/playground/4";
+
+    await show({ groups: { Lab: { open: false } } });
+
+    expect(toggle("Lab").getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("toggles a group and writes Payload's nav preference for its label", async () => {
+    await show(null);
+
+    await act(async () => {
+      fireEvent.click(toggle("Site"));
+    });
+
+    expect(toggle("Site").getAttribute("aria-expanded")).toBe("false");
+    expect(setPreference).toHaveBeenCalledWith("nav", { groups: { Site: { open: false } } }, true);
+  });
+
+  it("renders a non-collapsible group as a plain label with its entries", async () => {
+    await show({ groups: { Settings: { open: false } } });
+
+    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
+    expect(screen.getByText("Settings")).toBeTruthy();
+    expect(screen.getByText("Header")).toBeTruthy();
+  });
+
+  it("pins the gallery link at the bottom when given, current on its page", async () => {
+    navigation.pathname = "/admin/widget-gallery";
+
+    await show(null, { href: "/admin/widget-gallery", label: "Widget gallery" });
+
+    const links = screen.getAllByRole("link");
+    expect(links.at(-1)?.textContent).toBe("Widget gallery");
+    expect(links.at(-1)?.getAttribute("aria-current")).toBe("page");
   });
 });

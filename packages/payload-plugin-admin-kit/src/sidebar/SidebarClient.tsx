@@ -1,17 +1,60 @@
 "use client";
 
-import { useConfig, useTranslation } from "@payloadcms/ui";
+import { ChevronIcon, useConfig, usePreferences, useTranslation } from "@payloadcms/ui";
 import { usePathname, useSearchParams } from "next/navigation.js";
-import { formatAdminURL } from "payload/shared";
-import { Fragment, Suspense, use } from "react";
+import { formatAdminURL, PREFERENCE_KEYS } from "payload/shared";
+import { Fragment, type ReactNode, Suspense, use, useEffect, useId, useState } from "react";
 
-import { BrowseByFolderButton, Link, NavGroup } from "../payload-compat.client.js";
-import type { ResolvedEntry, ResolvedSidebar } from "../types.js";
+import { BrowseByFolderButton, Link } from "../payload-compat.client.js";
+import type { ResolvedEntry, ResolvedGroup, ResolvedSidebar } from "../types.js";
 import { activeEntries, isCurrentPage, needsReload } from "./active.js";
 import { NAMESPACE } from "../constants.js";
 import "./Sidebar.css";
 
 type NavPreferences = { groups?: Record<string, { open?: boolean }> } | null | undefined;
+
+export type NavLink = { href: string; label: string };
+
+const HomeIcon = () => (
+  <svg fill="none" height="16" viewBox="0 0 16 16" width="16">
+    <path
+      d="M2.5 7 8 2.5 13.5 7v6a.5.5 0 0 1-.5.5h-3V10H6v3.5H3a.5.5 0 0 1-.5-.5V7Z"
+      stroke="currentColor"
+      strokeLinejoin="round"
+      strokeWidth="1.3"
+    />
+  </svg>
+);
+
+const GridIcon = () => (
+  <svg fill="none" height="16" viewBox="0 0 16 16" width="16">
+    <path
+      d="M2.5 2.5h4v4h-4zM9.5 2.5h4v4h-4zM2.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z"
+      stroke="currentColor"
+      strokeLinejoin="round"
+      strokeWidth="1.3"
+    />
+  </svg>
+);
+
+const FixedLink = ({
+  href,
+  label,
+  icon,
+  current,
+}: NavLink & { icon: ReactNode; current: boolean }) => (
+  <Link
+    aria-current={current ? "page" : undefined}
+    className="nav__link admin-kit-nav__fixed"
+    href={href}
+    prefetch={false}
+  >
+    <span aria-hidden="true" className="admin-kit-nav__icon">
+      {icon}
+    </span>
+    <span className="nav__link-label">{label}</span>
+  </Link>
+);
 
 const NavEntry = ({
   entry,
@@ -29,7 +72,6 @@ const NavEntry = ({
   const { t } = useTranslation();
   const content = (
     <>
-      {active ? <div className="nav__link-indicator" /> : null}
       {entry.icon || reserveIcon ? (
         <span aria-hidden="true" className="admin-kit-nav__icon">
           {entry.icon}
@@ -46,28 +88,100 @@ const NavEntry = ({
       )}
     </>
   );
+  const shared = { "data-active": active ? "" : undefined, id: entry.id };
   if (isCurrentPage(entry, pathname, preset)) {
     return (
-      <div className="nav__link" id={entry.id}>
+      <div aria-current="page" className="nav__link" {...shared}>
         {content}
       </div>
     );
   }
   if (needsReload(entry, pathname, preset)) {
     return (
-      <a className="nav__link" href={entry.href} id={entry.id}>
+      <a className="nav__link" href={entry.href} {...shared}>
         {content}
       </a>
     );
   }
   return (
-    <Link className="nav__link" href={entry.href} id={entry.id} prefetch={false}>
+    <Link className="nav__link" href={entry.href} prefetch={false} {...shared}>
       {content}
     </Link>
   );
 };
 
-type SidebarProps = { sidebar: Promise<ResolvedSidebar>; navPreferences: NavPreferences };
+const SidebarGroup = ({
+  group,
+  holdsCurrent,
+  preferredOpen,
+  children,
+}: {
+  group: ResolvedGroup;
+  holdsCurrent: boolean;
+  preferredOpen: boolean | undefined;
+  children: ReactNode;
+}) => {
+  const id = useId();
+  const { setPreference } = usePreferences();
+  const [open, setOpen] = useState(preferredOpen !== false || holdsCurrent);
+
+  useEffect(() => {
+    if (holdsCurrent) {
+      setOpen(true);
+    }
+  }, [holdsCurrent]);
+
+  const icon = group.icon ? (
+    <span aria-hidden="true" className="admin-kit-nav__group-icon">
+      {group.icon}
+    </span>
+  ) : null;
+
+  if (group.collapsible === false) {
+    return (
+      <div className="admin-kit-nav__group">
+        <p className="admin-kit-nav__group-label">
+          {icon}
+          <span className="admin-kit-nav__group-text">{group.label}</span>
+        </p>
+        <div className="admin-kit-nav__entries">{children}</div>
+      </div>
+    );
+  }
+
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    void setPreference(PREFERENCE_KEYS.NAV, { groups: { [group.label]: { open: next } } }, true);
+  };
+
+  return (
+    <div className="admin-kit-nav__group">
+      <button
+        aria-controls={id}
+        aria-expanded={open}
+        className="admin-kit-nav__group-label admin-kit-nav__group-toggle"
+        onClick={toggle}
+        type="button"
+      >
+        {icon}
+        <span className="admin-kit-nav__group-text">{group.label}</span>
+        <span aria-hidden="true" className="admin-kit-nav__chevron">
+          <ChevronIcon direction="right" />
+        </span>
+      </button>
+      <div className="admin-kit-nav__fold" data-open={open ? "" : undefined} id={id}>
+        <div className="admin-kit-nav__entries">{children}</div>
+      </div>
+    </div>
+  );
+};
+
+type SidebarProps = {
+  sidebar: Promise<ResolvedSidebar>;
+  navPreferences: NavPreferences;
+  gallery?: NavLink;
+};
 
 const Sidebar = ({ sidebar: pending, navPreferences }: SidebarProps) => {
   const sidebar = use(pending);
@@ -95,29 +209,23 @@ const Sidebar = ({ sidebar: pending, navPreferences }: SidebarProps) => {
         <Fragment key={section.title ?? `section-${sectionIndex}`}>
           {section.title ? <p className="admin-kit-nav__section">{section.title}</p> : null}
           {section.groups.map((group) => (
-            <div
-              className="admin-kit-nav__group"
-              data-icon={group.icon ? "" : undefined}
+            <SidebarGroup
+              group={group}
+              holdsCurrent={group.entries.some((entry) => active.has(entry))}
               key={group.label}
+              preferredOpen={navPreferences?.groups?.[group.label]?.open}
             >
-              {group.icon ? (
-                <span aria-hidden="true" className="admin-kit-nav__group-icon">
-                  {group.icon}
-                </span>
-              ) : null}
-              <NavGroup isOpen={navPreferences?.groups?.[group.label]?.open} label={group.label}>
-                {group.entries.map((entry, index) => (
-                  <NavEntry
-                    active={active.has(entry)}
-                    entry={entry}
-                    key={`${entry.id}-${index}`}
-                    pathname={pathname}
-                    preset={preset}
-                    reserveIcon={group.reserveIcon && !entry.icon}
-                  />
-                ))}
-              </NavGroup>
-            </div>
+              {group.entries.map((entry, index) => (
+                <NavEntry
+                  active={active.has(entry)}
+                  entry={entry}
+                  key={`${entry.id}-${index}`}
+                  pathname={pathname}
+                  preset={preset}
+                  reserveIcon={group.reserveIcon && !entry.icon}
+                />
+              ))}
+            </SidebarGroup>
           ))}
         </Fragment>
       ))}
@@ -125,8 +233,29 @@ const Sidebar = ({ sidebar: pending, navPreferences }: SidebarProps) => {
   );
 };
 
-export const SidebarClient = (props: SidebarProps) => (
-  <Suspense fallback={null}>
-    <Sidebar {...props} />
-  </Suspense>
-);
+export const SidebarClient = (props: SidebarProps) => {
+  const pathname = usePathname();
+  const { config } = useConfig();
+  const { t } = useTranslation();
+  const home = formatAdminURL({ adminRoute: config.routes.admin, path: "" });
+  const { gallery } = props;
+
+  return (
+    <div className="admin-kit-nav">
+      <FixedLink
+        current={pathname === home || pathname === `${home}/`}
+        href={home}
+        icon={<HomeIcon />}
+        label={t("general:dashboard")}
+      />
+      <Suspense fallback={null}>
+        <Sidebar {...props} />
+      </Suspense>
+      {gallery ? (
+        <div className="admin-kit-nav__foot">
+          <FixedLink {...gallery} current={pathname === gallery.href} icon={<GridIcon />} />
+        </div>
+      ) : null}
+    </div>
+  );
+};

@@ -3,7 +3,7 @@
 import { GearIcon, Popup, useTranslation } from "@payloadcms/ui";
 import { Fragment, type ReactNode } from "react";
 
-export { BrowseByFolderButton, Link, NavGroup } from "@payloadcms/ui";
+export { BrowseByFolderButton, Link } from "@payloadcms/ui";
 
 export const SettingsMenuButton = ({ settingsMenu }: { settingsMenu?: ReactNode[] }) => {
   const { t } = useTranslation();

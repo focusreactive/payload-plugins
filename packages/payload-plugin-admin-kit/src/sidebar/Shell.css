@@ -1,0 +1,62 @@
+@layer payload {
+  .admin-kit-shell-nav {
+    --nav-padding-block-start: 24px;
+    --nav-padding-block-end: 16px;
+    --nav-padding-inline-start: 15px;
+    --nav-padding-inline-end: 15px;
+    border-inline: 0;
+    background: var(--ak-sidebar, var(--theme-elevation-50));
+    color: var(--ak-sidebar-ink, var(--theme-text));
+  }
+
+  .admin-kit-shell-nav .nav__wrap {
+    gap: 0;
+  }
+
+  .admin-kit-shell-nav__brand {
+    display: block;
+    width: 134px;
+    margin: 1px 9px 31px;
+  }
+
+  .admin-kit-shell-nav__brand img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .admin-kit-shell-nav .nav__controls {
+    width: 100%;
+    gap: 4px;
+    margin-top: 4px;
+    padding-inline: 9px;
+  }
+
+  .admin-kit-shell-nav .nav__controls > :first-child {
+    margin-top: 0;
+  }
+
+  .admin-kit-shell-nav .nav__controls a,
+  .admin-kit-shell-nav .nav__controls button {
+    color: var(--ak-sidebar-row, var(--theme-elevation-800));
+  }
+
+  /* Payload opens the nav only through navOpen, which its NavProvider clears at ≤1440 px. */
+  @media (min-width: 1024px) {
+    .template-default:has(> .admin-kit-shell-nav),
+    .template-default--nav-hydrated:has(> .admin-kit-shell-nav) {
+      grid-template-columns: var(--nav-width) minmax(0, 1fr);
+    }
+
+    .template-default > .admin-kit-shell-nav {
+      display: unset;
+      opacity: 1;
+    }
+
+    .admin-kit-shell-nav .nav__header,
+    .template-default:has(> .admin-kit-shell-nav) .template-default__nav-overlay,
+    div:has(> .template-default > .admin-kit-shell-nav) > .template-default__nav-toggler-wrapper {
+      display: none;
+    }
+  }
+}
