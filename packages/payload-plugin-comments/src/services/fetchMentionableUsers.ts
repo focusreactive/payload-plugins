@@ -1,26 +1,20 @@
 import type { Where } from "payload";
-import type { CommentsPluginConfigStorage, Response, ServiceContext, User } from "../types";
-import { getValueByPath } from "../utils/general/getValueByPath";
+import type { Response, ServiceContext, User } from "../types";
 import { getDefaultErrorMessage } from "../utils/error/getDefaultErrorMessage";
+import { buildPathSelect } from "../utils/general/buildPathSelect";
+import {
+  getAdminUserSlug,
+  getUsernameFieldPath,
+  toMentionableUser,
+} from "../utils/user/publicUser";
 import { getCurrentTenantId } from "./getCurrentTenantId";
-import { FALLBACK_USERNAME, USERNAME_DEFAULT_FIELD_PATH } from "../constants";
-
-// Unlike resolveUsername, never falls back to the user's email.
-function resolveMentionLabel(user: User, usernameFieldPath: string): string {
-  if (usernameFieldPath === "email") return FALLBACK_USERNAME;
-
-  return getValueByPath(user, usernameFieldPath) ?? FALLBACK_USERNAME;
-}
 
 export async function fetchMentionableUsers({
   payload,
   headers,
 }: ServiceContext): Promise<Response<User[]>> {
   try {
-    const pluginConfig = payload.config.admin?.custom?.commentsPlugin as
-      | CommentsPluginConfigStorage
-      | undefined;
-    const usernameFieldPath = pluginConfig?.usernameFieldPath ?? USERNAME_DEFAULT_FIELD_PATH;
+    const usernameFieldPath = getUsernameFieldPath(payload);
 
     const tenantId = getCurrentTenantId(payload, headers);
 
@@ -31,21 +25,18 @@ export async function fetchMentionableUsers({
       : {};
 
     const usersRes = await payload.find({
-      collection: "users",
+      collection: getAdminUserSlug(payload),
       overrideAccess: true,
       limit: 200,
+      depth: 0,
       where: Object.keys(where).length ? where : undefined,
-      select: {
-        id: true,
-        [usernameFieldPath]: true,
-      },
+      select: buildPathSelect(usernameFieldPath),
     });
 
     // Only id + display name leave the server. Never fall back to the email.
-    const data = usersRes.docs.map((user) => ({
-      id: user.id,
-      [usernameFieldPath]: resolveMentionLabel(user as User, usernameFieldPath),
-    })) as User[];
+    const data = (usersRes.docs as unknown as User[]).map((user) =>
+      toMentionableUser(user, usernameFieldPath)
+    );
 
     return {
       success: true,

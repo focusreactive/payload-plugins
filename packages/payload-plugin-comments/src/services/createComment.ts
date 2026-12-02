@@ -2,6 +2,7 @@ import { getDefaultErrorMessage } from "../utils/error/getDefaultErrorMessage";
 import type { Response, Comment, ServiceContext } from "../types";
 import { DEFAULT_COLLECTION_SLUG, FALLBACK_USERNAME } from "../constants";
 import { sendMentionEmails } from "./sendMentionEmails";
+import { attachCommentUsers } from "../utils/user/publicUser";
 
 export interface CreateCommentArgs {
   documentId?: number | null;
@@ -58,12 +59,16 @@ export async function createComment(
           mentions,
         };
 
-    const comment = (await payload.create({
+    const created = await payload.create({
       collection: DEFAULT_COLLECTION_SLUG,
       data,
+      depth: 0,
       overrideAccess: false,
       user,
-    })) as Comment;
+    });
+
+    // Same user shape as the comment list, so optimistic and refetched data match.
+    const [comment] = await attachCommentUsers(payload, [created as unknown as Comment]);
 
     if (mentionIds.length > 0) {
       sendMentionEmails({
@@ -78,7 +83,7 @@ export async function createComment(
 
     return {
       success: true,
-      data: comment,
+      data: comment as Comment,
     };
   } catch (err) {
     return {
