@@ -99,7 +99,9 @@ export type TranslateCollectionPluginConfig = TranslatorPluginConfig;
  *     plugins: [
  *       translatorPlugin({
  *         collections: [Posts, Pages],
- *         translationProvider: createOpenAIProvider({ apiKey: process.env.OPENAI_API_KEY }),
+ *         translationProvider: createTranslationProvider({
+ *           complete: openAIComplete({ client: new OpenAI(), model: 'gpt-5.4-mini' }),
+ *         }),
  *         runner: createPayloadJobsRunner(),
  *         access: accessPolicy.plugins.translator,
  *       }),
