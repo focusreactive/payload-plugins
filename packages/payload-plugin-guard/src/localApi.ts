@@ -31,6 +31,9 @@ type FindByIDOptions<S extends CollectionSlug, T extends Sel<S>> = Parameters<
 type CreateOptions<S extends CollectionSlug, T extends Sel<S>> = Parameters<
   typeof local.create<S, T>
 >[0];
+type DuplicateOptions<S extends CollectionSlug, T extends Sel<S>> = Parameters<
+  typeof local.duplicate<S, T>
+>[0];
 type UpdateOptions<S extends CollectionSlug, T extends Sel<S>> = ByID<
   Parameters<typeof local.update<S, T>>[0]
 >;
@@ -69,6 +72,9 @@ export interface Caller {
   ): Promise<Doc<S, T> | null>;
   update<S extends CollectionSlug, T extends Sel<S> = Sel<S>>(
     options: { collection: S } & Strip<UpdateOptions<S, T>>
+  ): Promise<Doc<S, T> | null>;
+  duplicate<S extends CollectionSlug, T extends Sel<S> = Sel<S>>(
+    options: { collection: S } & Strip<DuplicateOptions<S, T>>
   ): Promise<Doc<S, T> | null>;
   delete<S extends CollectionSlug>(
     options: { collection: S } & Strip<DeleteOptions<S, Sel<S>>>
@@ -151,7 +157,15 @@ export type HasSystemBrand<T, D extends number = 6> = [D] extends [never]
 
 type AnyOptions = Record<string, unknown> & { collection?: string; slug?: string };
 type Api = Record<
-  "find" | "findByID" | "create" | "update" | "delete" | "count" | "findGlobal" | "updateGlobal",
+  | "find"
+  | "findByID"
+  | "create"
+  | "update"
+  | "duplicate"
+  | "delete"
+  | "count"
+  | "findGlobal"
+  | "updateGlobal",
   (options: AnyOptions) => Promise<unknown>
 >;
 
@@ -283,14 +297,16 @@ export const caller = (req: PayloadRequest): Caller => {
       )
     );
 
+  const findByID = (options: AnyOptions) =>
+    whenForbidden(() => api.findByID(as("findByID", options)), notFound);
+
   const methods = {
     find: (options: AnyOptions) =>
       whenForbidden(
         () => api.find(as("find", options)),
         () => emptyPage(options)
       ),
-    findByID: (options: AnyOptions) =>
-      whenForbidden(() => api.findByID(as("findByID", options)), notFound),
+    findByID,
     create: async (options: AnyOptions) => {
       const created = (await api.create(as("create", options))) as { id: unknown };
       return await readBack(options, created.id);
@@ -298,6 +314,15 @@ export const caller = (req: PayloadRequest): Caller => {
     update: async (options: AnyOptions) => {
       await whenForbidden(() => api.update(as("update", options)), notFound);
       return await readBack(options, options.id);
+    },
+    duplicate: async (options: AnyOptions) => {
+      await findByID({
+        ...readBackOptions(options),
+        collection: options.collection,
+        id: options.id,
+      });
+      const copy = (await api.duplicate(as("duplicate", options))) as { id: unknown };
+      return await readBack(options, copy.id);
     },
     delete: async (options: AnyOptions) => {
       await whenForbidden(() => api.delete(as("delete", options)), notFound);

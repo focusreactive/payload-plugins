@@ -1,4 +1,4 @@
-import { createLocalReq, NotFound, type PayloadRequest, type TypedUser } from "payload";
+import { createLocalReq, Forbidden, NotFound, type PayloadRequest, type TypedUser } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { caller, project, system } from "../../src";
@@ -6,9 +6,11 @@ import { bootFixture, type Booted, createUser, PASSWORD } from "../support/fixtu
 
 let booted: Booted;
 let editorReq: PayloadRequest;
+let viewerReq: PayloadRequest;
 let customerReq: PayloadRequest;
 let ownPageId: number | string;
 let otherPageId: number | string;
+let viewerPageId: number | string;
 
 const asUser = (doc: object, collection: "users" | "customers") =>
   ({ ...doc, collection }) as unknown as TypedUser;
@@ -27,6 +29,7 @@ beforeAll(async () => {
   const { payload } = booted;
   const editor = await createUser(payload, "editor@test.local", ["editor"]);
   const other = await createUser(payload, "other@test.local", ["editor"]);
+  const viewer = await createUser(payload, "viewer@test.local", ["viewer"]);
   const customer = await payload.create({
     collection: "customers",
     data: { email: "customer@test.local", password: PASSWORD },
@@ -46,7 +49,15 @@ beforeAll(async () => {
       overrideAccess: true,
     })
   ).id;
+  viewerPageId = (
+    await payload.create({
+      collection: "pages",
+      data: { title: "Viewer's", owner: viewer.id as number },
+      overrideAccess: true,
+    })
+  ).id;
   editorReq = await createLocalReq({ user: asUser(editor, "users") }, payload);
+  viewerReq = await createLocalReq({ user: asUser(viewer, "users") }, payload);
   customerReq = await createLocalReq({ user: asUser(customer, "customers") }, payload);
 });
 
@@ -117,6 +128,48 @@ describe("caller", () => {
       data: { title: "Given away", owner: 123_456 },
     });
     expect(unreadable).toBeNull();
+  });
+
+  it("duplicates a readable document as the caller and returns the copy as the caller may read it", async () => {
+    const copy = await caller(editorReq).duplicate({
+      collection: "pages",
+      id: ownPageId,
+      data: { title: "Own, copied" },
+    });
+    expect(copy?.id).not.toBe(ownPageId);
+    expect(copy?.title).toBe("Own, copied");
+    expect(copy?.secretNote).toBeUndefined();
+    const stored = await booted.payload.findByID({ collection: "pages", id: copy?.id as number });
+    expect(stored.secretNote).toBe("own secret");
+  });
+
+  it("refuses to duplicate a document the caller cannot read, exactly like a missing one", async () => {
+    const missing = await errorOf(
+      caller(editorReq).duplicate({ collection: "pages", id: 999_999 })
+    );
+    const refused = await errorOf(
+      caller(editorReq).duplicate({
+        collection: "pages",
+        id: otherPageId,
+        overrideAccess: true,
+      } as never)
+    );
+    const foreign = await errorOf(
+      caller(customerReq).duplicate({ collection: "pages", id: ownPageId })
+    );
+    for (const error of [refused, foreign]) {
+      expect(error).toBeInstanceOf(NotFound);
+      expect(error.message).toBe(missing.message);
+    }
+  });
+
+  it("refuses to duplicate when the caller may read the document but not create one", async () => {
+    const before = await booted.payload.count({ collection: "pages" });
+    const error = await errorOf(
+      caller(viewerReq).duplicate({ collection: "pages", id: viewerPageId })
+    );
+    expect(error).toBeInstanceOf(Forbidden);
+    expect(await booted.payload.count({ collection: "pages" })).toEqual(before);
   });
 
   it("answers can() with the caller's own rights on a document", async () => {
