@@ -389,7 +389,7 @@ export type VeOpenFormsRequestMessage = {
   type: typeof VE_OPEN_FORMS_REQUEST_TYPE;
 };
 
-export const VE_ADMIN_CAPABILITIES = ["rows"] as const;
+export const VE_ADMIN_CAPABILITIES = ["rows", "templates"] as const;
 
 export type VeAdminCapability = (typeof VE_ADMIN_CAPABILITIES)[number];
 
@@ -516,4 +516,22 @@ export type VeRowOptionsAnswerMessage = {
   type: typeof VE_ROW_OPTIONS_ANSWER_TYPE;
   requestId: string;
   options: VeRowOptions | null;
+};
+
+export const VE_BLOCK_TEMPLATES_PATH = "/visual-editing/block-templates";
+
+export const VE_BLOCK_TEMPLATE_PATH = "/visual-editing/block-template";
+
+export type VeBlockTemplateOption = {
+  id: string;
+  label: string;
+  blockType: string;
+  imageURL?: string;
+  imageAltText?: string;
+};
+
+export type VeBlockTemplateData = {
+  id: string;
+  blockType: string;
+  data: Record<string, unknown>;
 };

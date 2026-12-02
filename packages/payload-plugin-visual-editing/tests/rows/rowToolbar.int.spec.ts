@@ -968,6 +968,22 @@ describe("the toolbar of a row", () => {
       expect(transformOf()).toBe("translate(39px, 71px)");
     });
 
+    it("clear of the status of an operation, which stays where it is, so no button of the toolbar lies under its Undo", () => {
+      const status = document.createElement("div");
+      status.setAttribute("data-ve-layer", "status");
+      document.body.append(status);
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(status, new DOMRect(60, 70, 140, 30));
+
+      toolbar.show(section, EVERY_ACTION);
+      const placed = toolbar.rect() as DOMRect;
+      status.remove();
+
+      const liesOverTheStatus =
+        placed.left < 200 && placed.right > 60 && placed.top < 100 && placed.bottom > 70;
+      expect(liesOverTheStatus).toBe(false);
+    });
+
     it("beside the toggle of visual editing instead of over it", () => {
       const toggle = document.createElement("div");
       toggle.setAttribute("data-ve-toggle", "");

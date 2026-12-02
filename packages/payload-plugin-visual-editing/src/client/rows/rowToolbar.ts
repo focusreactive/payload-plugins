@@ -44,10 +44,15 @@ export interface RowToolbar {
   onPlaced(listener: () => void): void;
   holdsFocus(): boolean;
   focus(): void;
+  waitToAdd(isWaiting: boolean): void;
   dispose(): void;
 }
 
 export const ROWS_LAYER = "rows";
+
+const BUSY_ATTR = "aria-busy";
+
+const UNAVAILABLE_ATTR = "aria-disabled";
 
 export const DATA_VE_ROW_FRAME_ATTR = "data-ve-row-frame";
 
@@ -72,6 +77,10 @@ const FRAME_WIDTH = 1;
 const BADGE_LAYER = `[${DATA_VE_LAYER_ATTR}="badge"]`;
 
 const TOGGLE = `[${DATA_VE_TOGGLE_ATTR}]`;
+
+const STATUS = `[${DATA_VE_LAYER_ATTR}="status"]`;
+
+const PARTS_THAT_STAY_PUT = `${TOGGLE}, ${STATUS}`;
 
 const BADGE_PARTS = `.${LABEL_CLASS}, [${DATA_VE_ACTION_ATTR}]`;
 
@@ -225,6 +234,10 @@ const TEMPLATE = `
     background: var(--ve-row-accent);
     filter: brightness(1.15);
   }
+  .plus[aria-busy="true"] {
+    cursor: progress;
+    opacity: 0.6;
+  }
   button:focus-visible {
     outline: 2px solid var(--ve-row-accent-text);
     outline-offset: -2px;
@@ -311,6 +324,18 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
   const plusBefore = buttonOf(ROW_ACTIONS.addBefore);
   const plusAfter = buttonOf(ROW_ACTIONS.addAfter);
 
+  const waitToAdd = (isWaiting: boolean) => {
+    for (const plus of [plusBefore, plusAfter]) {
+      if (isWaiting) {
+        plus.setAttribute(BUSY_ATTR, "true");
+        plus.setAttribute(UNAVAILABLE_ATTR, "true");
+      } else {
+        plus.removeAttribute(BUSY_ATTR);
+        plus.removeAttribute(UNAVAILABLE_ATTR);
+      }
+    }
+  };
+
   const askToConfirm = (isAsked: boolean) => {
     rowActions.hidden = isAsked;
     confirmation.hidden = !isAsked;
@@ -348,15 +373,15 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       .filter(hasArea);
   };
 
-  const obstaclesOfTheToggle = (): DOMRect[] =>
-    [...document.querySelectorAll<HTMLElement>(TOGGLE)]
-      .map((toggle) => measure.boxOf(toggle))
+  const obstaclesThatStayPut = (): DOMRect[] =>
+    [...document.querySelectorAll<HTMLElement>(PARTS_THAT_STAY_PUT)]
+      .map((part) => measure.boxOf(part))
       .filter(hasArea);
 
   const obstaclesKeptClear = (): DOMRect[] => {
     const ofTheBadge = followsTheBadge ? obstaclesOfTheBadge() : [];
     if (ofTheBadge.length > 0) avoidedForTheRow = ofTheBadge;
-    return [...avoidedForTheRow, ...obstaclesOfTheToggle()];
+    return [...avoidedForTheRow, ...obstaclesThatStayPut()];
   };
 
   const placeAnew = () => {
@@ -478,7 +503,8 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
   const runAction = (event: MouseEvent) => {
     const button = event.target instanceof Element ? event.target.closest("button") : null;
     const action = button?.getAttribute(DATA_VE_ROW_ACTION_ATTR);
-    if (!button || button.disabled) return;
+    if (!button || button.disabled || button.getAttribute(BUSY_ATTR) === "true") return;
+    if (action === ROW_ACTIONS.addBefore || action === ROW_ACTIONS.addAfter) button.focus();
     if (action === ROW_ACTIONS.addBefore) actions?.add("before");
     if (action === ROW_ACTIONS.addAfter) actions?.add("after");
     if (action === ROW_ACTIONS.parent) actions?.selectParent();
@@ -500,6 +526,11 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
   };
 
   const followKeys = (event: KeyboardEvent) => {
+    if (plusBefore.getAttribute(BUSY_ATTR) === "true") {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (event.key === NEXT_KEY || event.key === PREVIOUS_KEY) {
       event.preventDefault();
       focusBeside(event.key === NEXT_KEY ? 1 : -1);
@@ -611,5 +642,6 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
         reachedByArrows()[0]?.focus();
       }
     },
+    waitToAdd,
   };
 }

@@ -38,6 +38,7 @@ const admin = vi.hoisted(() => {
     permissions: EVERY_FIELD as object,
     postToPreview: postMessage,
     dispatchFields: vi.fn(),
+    getFormState: vi.fn(),
     isFormDisabled: false,
     isModified: false,
     holdsFiles: false,
@@ -76,8 +77,8 @@ vi.mock("@payloadcms/ui", () => ({
     previewWindowType: "iframe",
     url: `${PREVIEW_ORIGIN}/en/home`,
   }),
-  useServerFunctions: () => ({ getFormState: () => Promise.resolve({ state: null }) }),
   useLocale: () => ({ code: "en" }),
+  useServerFunctions: () => ({ getFormState: admin.getFormState }),
 }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -437,7 +438,7 @@ describe("InlineEditReceiver", () => {
       expect(toldOpenForms()).toEqual([
         {
           open: [],
-          supports: ["rows"],
+          supports: ["rows", "templates"],
           takesEdits: { ...PAGE, locale: "en" },
           type: VE_OPEN_FORMS_TYPE,
         },

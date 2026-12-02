@@ -16,6 +16,7 @@ import {
 import { topLevelNameOf } from "../../shared/fieldKey.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
 import { jsonBodyOf } from "../endpointJson.js";
+import { isFromTheOriginOfTheServer } from "../requestOrigin.js";
 import { isLocaleOf } from "../localeCodesKeyingValues.js";
 import { schemaCacheOf } from "../schemaCache.js";
 import { storedDocumentOf } from "../storedDocument.js";
@@ -76,6 +77,8 @@ export const FIELD_CHANGED_SINCE_SHOWN = refusalOfStatus(CHANGED_SINCE_SHOWN);
 export const DOCUMENT_NOT_UPDATABLE = refusalOfStatus(FORBIDDEN);
 
 const NOT_SIGNED_IN = refusalOfStatus(SIGNED_OUT);
+
+const FROM_ANOTHER_ORIGIN = refusalOfStatus(FORBIDDEN);
 
 export const BODY_UNREADABLE: Refusal = { reason: REQUEST_UNREADABLE, status: UNREADABLE };
 
@@ -156,9 +159,11 @@ const afterEarlierAnswersOf = async <Answered>(
 
 const isSignedIn = (req: PayloadRequest): req is SignedInRequest => Boolean(req.user);
 
+const NOT_CACHED = { "Cache-Control": "no-store" };
+
 const respond = (body: object, status: number, req: PayloadRequest): Response =>
   Response.json(body, {
-    headers: headersWithCors({ headers: new Headers({ "Cache-Control": "no-store" }), req }),
+    headers: headersWithCors({ headers: new Headers(NOT_CACHED), req }),
     status,
   });
 
@@ -167,10 +172,12 @@ type SignedInEndpoint<Asked, Answer extends object> = {
   readAsked(body: unknown): Asked | null;
   answer(req: SignedInRequest, asked: Asked): Promise<Answer | Refusal>;
   refusedAnswer: object;
+  fromTheAdminAlone?: boolean;
 };
 
 export const signedInEndpoint = <Asked, Answer extends object>({
   answer,
+  fromTheAdminAlone = false,
   path,
   readAsked,
   refusedAnswer,
@@ -180,6 +187,9 @@ export const signedInEndpoint = <Asked, Answer extends object>({
 
   return {
     handler: async (req) => {
+      if (fromTheAdminAlone && !isFromTheOriginOfTheServer(req)) {
+        return refuse(FROM_ANOTHER_ORIGIN, req);
+      }
       if (!isSignedIn(req)) return refuse(NOT_SIGNED_IN, req);
 
       const asked = readAsked(await jsonBodyOf(req));

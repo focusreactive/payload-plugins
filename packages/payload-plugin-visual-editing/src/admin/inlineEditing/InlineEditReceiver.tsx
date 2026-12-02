@@ -21,9 +21,9 @@ import {
 } from "./pageMessages.js";
 import { answerRowsRequest } from "./rowsRequest.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
-import { useRowStateBuilder } from "./useRowStateBuilder.js";
+import { useRowTemplates } from "./useRowTemplates.js";
 
-const ROWS: readonly VeAdminCapability[] = ["rows"];
+const ROWS: readonly VeAdminCapability[] = ["rows", "templates"];
 
 const NO_CAPABILITIES: readonly VeAdminCapability[] = [];
 
@@ -51,7 +51,7 @@ export function InlineEditReceiver({
   const openForms = useContext(OpenFormsContext);
   const { config } = useConfig();
   const supports = rowOperations ? ROWS : NO_CAPABILITIES;
-  const rowStateBuilder = useRowStateBuilder();
+  const rowTemplates = useRowTemplates();
 
   const { document, form } = useOpenDocumentForm(excludeFieldNames, (message, opened, open) => {
     if (isAnnouncedByThePage(message)) {
@@ -60,7 +60,7 @@ export function InlineEditReceiver({
     }
     const rowsRequest = rowOperations ? rowsRequestOf(message, opened) : null;
     if (rowsRequest) {
-      void answerRowsRequest(rowsRequest, open, rowStateBuilder);
+      void answerRowsRequest(rowsRequest, open, rowTemplates);
       return;
     }
     const endpointRequest = endpointRequestOf(message);

@@ -224,6 +224,7 @@ describe("a row removed while Payload still loads the row added before it", () =
 
   describe("with the state of the new row built by Payload before it is added", () => {
     const builder = {
+      dataOf: async () => null,
       stateOf(schemaPath: string, data: Record<string, unknown>) {
         const { fieldSchemaMap } = buildFieldSchemaMap({
           collectionSlug: NOTES,

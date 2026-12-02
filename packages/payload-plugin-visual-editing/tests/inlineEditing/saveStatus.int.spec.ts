@@ -5,7 +5,9 @@ import type { SaveStatus } from "../../src/client/inlineEditing/saveStatus";
 import {
   createSaveStatus,
   DATA_VE_SAVE_STATUS_ATTR,
+  DISMISS_LABEL,
   NOTICE_SHOWN_MS,
+  SHOWN_AFTER_HELD_MS,
   SAVED_DOCUMENT_SHOWN_MS,
   SAVED_SHOWN_MS,
 } from "../../src/client/inlineEditing/saveStatus";
@@ -317,7 +319,7 @@ describe("the save status", () => {
       vi.spyOn(status, "getBoundingClientRect").mockImplementation(
         () => new DOMRect(0, 0, 150, 32)
       );
-      saveStatus.placeAgain();
+      window.dispatchEvent(new Event("resize"));
     };
 
     const placedAt = () => [host()?.style.left, host()?.style.top];
@@ -352,6 +354,240 @@ describe("the save status", () => {
       sized();
 
       expect(placedAt()).toEqual(["40px", "60px"]);
+    });
+
+    describe("once it is shown", () => {
+      const moveTheRowTo = (top: number) =>
+        vi
+          .spyOn(row, "getBoundingClientRect")
+          .mockImplementation(() => new DOMRect(40, top, 800, 300));
+
+      beforeEach(() => {
+        toolbar = new DOMRect(600, 71, 120, 28);
+        moveTheRowTo(100);
+        notifyOfTheRow();
+      });
+
+      it("stays where it appeared when its row moves or is rendered again, so a click aimed at Undo still hits it", () => {
+        const first = placedAt();
+
+        moveTheRowTo(420);
+        saveStatus.placeAgain();
+        window.dispatchEvent(new Event("scroll"));
+        const rendered = document.createElement("section");
+        document.body.append(rendered);
+        vi.spyOn(rendered, "getBoundingClientRect").mockImplementation(
+          () => new DOMRect(40, 500, 800, 200)
+        );
+        saveStatus.follow(rendered, () => [toolbar]);
+        rendered.remove();
+
+        expect(first).toEqual(["40px", "408px"]);
+        expect(placedAt()).toEqual(first);
+      });
+
+      it("stays there for the next notice as well, and when its row is gone from the page", () => {
+        const first = placedAt();
+
+        row.remove();
+        saveStatus.placeAgain();
+        saveStatus.notify({ label: "Undone" });
+
+        expect(placedAt()).toEqual(first);
+      });
+
+      it("finds a new place inside the window for a longer notice that would end past its edge where the one before stood", () => {
+        Object.defineProperty(window, "innerWidth", { configurable: true, value: 300 });
+        const status = host() as HTMLElement;
+        vi.spyOn(status, "getBoundingClientRect").mockImplementation(
+          () => new DOMRect(0, 0, 280, 32)
+        );
+
+        saveStatus.notify({ label: "Saved as a draft of Footer · a long name" });
+
+        const [left] = placedAt().map((px) => Number.parseFloat(px ?? ""));
+        expect(Number.isNaN(left) || (left as number) + 280 <= 300 - 8).toBe(true);
+        expect(placedAt()).not.toEqual(["40px", "408px"]);
+      });
+
+      it("finds a new place for the next notice when the toolbar has come to lie where it stood", () => {
+        const first = placedAt();
+        const [left, top] = first.map((px) => Number.parseFloat(px ?? "")) as [number, number];
+
+        toolbar = new DOMRect(left + 20, top, 120, 28);
+        saveStatus.notify({ label: "Saved as a draft of Footer · Cadence" });
+
+        const [movedLeft, movedTop] = placedAt().map((px) => Number.parseFloat(px ?? "")) as [
+          number,
+          number,
+        ];
+        const isApart =
+          movedLeft + 150 <= toolbar.left ||
+          toolbar.right <= movedLeft ||
+          movedTop + 32 <= toolbar.top ||
+          toolbar.bottom <= movedTop;
+        expect(isApart).toBe(true);
+      });
+
+      it("stays as well when the toolbar of the row the pointer went to comes to lie where it is", () => {
+        const first = placedAt();
+
+        toolbar = new DOMRect(30, 400, 120, 28);
+        saveStatus.placeAgain();
+        saveStatus.follow(row, () => [toolbar]);
+
+        expect(placedAt()).toEqual(first);
+      });
+
+      it("stays in its place when its row is gone and the page under it is something else, and takes no click but on its button", () => {
+        const first = placedAt();
+        const styles = host()?.shadowRoot?.querySelector("style")?.textContent ?? "";
+
+        row.remove();
+        saveStatus.placeAgain();
+        window.dispatchEvent(new Event("scroll"));
+
+        expect(placedAt()).toEqual(first);
+        expect(styles).toMatch(/:host \{[^}]*pointer-events: none;/u);
+        expect(styles).toMatch(/button,\s*a \{\s*pointer-events: auto;/u);
+      });
+
+      it("can be dismissed when it asks for a reload, which no time takes away", () => {
+        const dismiss = () =>
+          host()?.shadowRoot?.querySelector<HTMLButtonElement>("[data-dismiss]") ?? null;
+        expect(dismiss()?.hidden).toBe(true);
+
+        saveStatus.notify({ asksToReload: true, hasFailed: true, label: "Changed elsewhere" });
+
+        expect(dismiss()?.hidden).toBe(false);
+        expect(dismiss()?.getAttribute("aria-label")).toBe(DISMISS_LABEL);
+
+        dismiss()?.click();
+
+        expect(host()).toBeNull();
+      });
+
+      it("is taken back by the one who gave it, and only while it is still the notice shown", () => {
+        saveStatus.notify({ hasFailed: true, label: "Not answering", staysUntilDismissed: true });
+        saveStatus.withdraw("Another notice");
+        expect(host()).not.toBeNull();
+
+        saveStatus.withdraw("Not answering");
+        expect(host()).toBeNull();
+      });
+
+      it("stays until it is dismissed when it says so, as the word that the admin does not answer does", () => {
+        vi.useFakeTimers();
+        saveStatus.notify({
+          hasFailed: true,
+          label: "The admin is not answering",
+          staysUntilDismissed: true,
+        });
+
+        vi.advanceTimersByTime(NOTICE_SHOWN_MS * 5);
+        const dismiss = host()?.shadowRoot?.querySelector<HTMLButtonElement>("[data-dismiss]");
+        expect(dismiss?.hidden).toBe(false);
+
+        dismiss?.click();
+        vi.useRealTimers();
+
+        expect(host()).toBeNull();
+      });
+
+      describe("and its time runs", () => {
+        const over = (type: string) => host()?.dispatchEvent(new Event(type));
+
+        beforeEach(() => {
+          vi.useFakeTimers();
+          saveStatus.notify({ action: { label: "Undo", run: vi.fn() }, label: "Moved" });
+        });
+
+        afterEach(() => {
+          vi.useRealTimers();
+        });
+
+        it("is gone after its time when nothing holds it", () => {
+          vi.advanceTimersByTime(NOTICE_SHOWN_MS);
+
+          expect(host()).toBeNull();
+        });
+
+        it("stays for as long as the pointer is over it, then for the time it had left", () => {
+          vi.advanceTimersByTime(NOTICE_SHOWN_MS - 3000);
+          over("pointerenter");
+          vi.advanceTimersByTime(NOTICE_SHOWN_MS * 3);
+          expect(host()).not.toBeNull();
+
+          over("pointerleave");
+          vi.advanceTimersByTime(2999);
+          expect(host()).not.toBeNull();
+
+          vi.advanceTimersByTime(1);
+          expect(host()).toBeNull();
+        });
+
+        it("stays a moment after the pointer left it at the very end of its time", () => {
+          vi.advanceTimersByTime(NOTICE_SHOWN_MS - 100);
+          over("pointerenter");
+          over("pointerleave");
+
+          vi.advanceTimersByTime(SHOWN_AFTER_HELD_MS - 1);
+          expect(host()).not.toBeNull();
+
+          vi.advanceTimersByTime(1);
+          expect(host()).toBeNull();
+        });
+
+        it("stays while the focus is in it, such as on Undo reached with the keyboard", async () => {
+          const undo = host()?.shadowRoot?.querySelector("button") as HTMLButtonElement;
+          undo.focus();
+          vi.advanceTimersByTime(NOTICE_SHOWN_MS * 2);
+          expect(host()).not.toBeNull();
+
+          undo.blur();
+          await vi.advanceTimersByTimeAsync(NOTICE_SHOWN_MS);
+
+          expect(host()).toBeNull();
+        });
+
+        it("keeps a notice that comes while the pointer is over it, such as Undone after a press on Undo", () => {
+          over("pointerenter");
+          saveStatus.notify({ label: "Undone" });
+          vi.advanceTimersByTime(NOTICE_SHOWN_MS * 2);
+          expect(host()).not.toBeNull();
+
+          over("pointerleave");
+          vi.advanceTimersByTime(NOTICE_SHOWN_MS);
+
+          expect(host()).toBeNull();
+        });
+      });
+
+      it("is placed by its row again once it was gone and another notice comes", () => {
+        saveStatus.remove();
+        moveTheRowTo(300);
+
+        notifyOfTheRow();
+
+        expect(placedAt()).toEqual(["40px", "608px"]);
+      });
+
+      it("gives its place up for the status of an edit, which follows what is edited", () => {
+        const edited = document.createElement("p");
+        document.body.append(edited);
+        const at = vi
+          .spyOn(edited, "getBoundingClientRect")
+          .mockImplementation(() => new DOMRect(300, 200, 200, 20));
+        saveStatus.follow(edited);
+        saveStatus.show("saving");
+        expect(placedAt()).toEqual(["300px", "228px"]);
+
+        at.mockImplementation(() => new DOMRect(300, 260, 200, 20));
+        saveStatus.placeAgain();
+
+        expect(placedAt()).toEqual(["300px", "288px"]);
+        edited.remove();
+      });
     });
 
     it("goes beside the toolbar on its line, after its end, so the next click still hits the toolbar", () => {
@@ -427,13 +663,16 @@ describe("the save status", () => {
       expect(placedAt()).toEqual(["", ""]);
     });
 
-    it("moves out of the way again when the toolbar moves onto it", () => {
+    it("stays when the toolbar moves onto it, and lies above the toolbar", () => {
       notifyOfTheRow();
 
       toolbar = new DOMRect(160, 71, 120, 28);
       saveStatus.placeAgain();
 
-      expect(placedAt()).toEqual(["288px", "71px"]);
+      expect(placedAt()).toEqual(["167px", "71px"]);
+      expect(host()?.shadowRoot?.querySelector("style")?.textContent).toContain(
+        "z-index: 2147483647"
+      );
     });
 
     it("keeps the place of an edit status for a text edited after that", () => {

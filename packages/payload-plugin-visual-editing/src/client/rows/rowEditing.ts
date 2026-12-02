@@ -1,4 +1,11 @@
-import type { VeRowOperation, VeRowOptions, VeRowSide } from "../../shared/protocol.js";
+import type {
+  VeBlockOption,
+  VeBlockTemplateOption,
+  VeRowOperation,
+  VeRowOptions,
+  VeRowSide,
+} from "../../shared/protocol.js";
+import type { PickerItem, PickerSource } from "./blockPicker.js";
 
 import { DATA_VE_ROW_ACTIVE_ATTR } from "../../shared/protocol.js";
 import type { FieldTracker } from "../overlay/fieldTracker.js";
@@ -7,7 +14,12 @@ import type { RowAvailability } from "./rowAvailability.js";
 import type { FieldOfRows, RowOperations, RowsDone } from "./rowOperations.js";
 import type { PageRow, PageRows } from "./rowTargets.js";
 
-import { rowAddressOf, ROWS_CHANGED, rowsFieldAddressOf } from "../../shared/rowOperation.js";
+import {
+  rowAddressOf,
+  ROWS_CHANGED,
+  ROWS_STILL_LOADING,
+  rowsFieldAddressOf,
+} from "../../shared/rowOperation.js";
 import { FIELD_PATH_SEPARATOR } from "../../shared/fieldKey.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
 import { DATA_VE_EDITING_ATTR } from "../inlineEditing/textEditing.js";
@@ -79,7 +91,21 @@ const ADDS_A_ROW: ReadonlySet<VeRowOperation["type"]> = new Set(["add", "duplica
 
 export const BLOCKS_SOURCE = "blocks";
 
+export const PRESETS_SOURCE = "presets";
+
+export const TEMPLATES_KEPT_MS = 60_000;
+
+export const TEMPLATES_WAIT_MS = 1500;
+
 const BLOCKS_LABEL = "Blocks";
+
+const PRESETS_LABEL = "Presets";
+
+type KnownTemplates = {
+  asked: Promise<VeBlockTemplateOption[] | null>;
+  until: number;
+  answered: VeBlockTemplateOption[] | null;
+};
 
 const TOOLBAR_KEY = "F10";
 
@@ -103,6 +129,20 @@ const liesBeside = (row: DOMRect, other: DOMRect): boolean =>
   other.top < row.bottom &&
   (other.left >= row.right || other.right <= row.left);
 
+const presetsOf = (
+  templates: readonly VeBlockTemplateOption[],
+  blocks: readonly VeBlockOption[]
+): PickerItem[] =>
+  blocks.flatMap((block) =>
+    templates
+      .filter(({ blockType }) => blockType === block.slug)
+      .map(({ blockType: _blockType, ...template }) => ({
+        ...template,
+        group: block.label,
+        keywords: [block.slug],
+      }))
+  );
+
 export function createRowEditing(
   main: HTMLElement,
   tracker: FieldTracker,
@@ -111,6 +151,7 @@ export function createRowEditing(
 ): RowEditing {
   const targets = createRowTargets(main, tracker);
   const optionsOfFields = new Map<string, VeRowOptions>();
+  const templatesOfFields = new Map<string, KnownTemplates>();
   let chain: readonly PageRow[] = [];
   let level = 0;
   let waitingOperations = 0;
@@ -135,6 +176,7 @@ export function createRowEditing(
   let emptyRows: PageRows | null = null;
   let focusesTheNewRow = false;
   let rowToFocus: string | null = null;
+  let isWaitingForTemplates = false;
   const picker = createBlockPicker(document);
 
   const optionsOf = (field: FieldOfRows): VeRowOptions | undefined =>
@@ -282,6 +324,31 @@ export function createRowEditing(
     return null;
   };
 
+  const keepTheAnswer = async (fieldAddress: string, known: KnownTemplates) => {
+    const templates = await known.asked;
+    if (templates !== null) {
+      known.answered = templates;
+      return;
+    }
+    known.until = 0;
+    const isTheLatest = templatesOfFields.get(fieldAddress) === known;
+    if (isTheLatest && known.answered === null) templatesOfFields.delete(fieldAddress);
+  };
+
+  const knownTemplatesOf = (field: FieldOfRows): KnownTemplates => {
+    const fieldAddress = rowsFieldAddressOf(field);
+    const known = templatesOfFields.get(fieldAddress);
+    if (known && Date.now() <= known.until) return known;
+    const asked: KnownTemplates = {
+      answered: known?.answered ?? null,
+      asked: operations.templatesOf(field),
+      until: Date.now() + TEMPLATES_KEPT_MS,
+    };
+    templatesOfFields.set(fieldAddress, asked);
+    void keepTheAnswer(fieldAddress, asked);
+    return asked;
+  };
+
   const askForOptionsOf = async (field: FieldOfRows, rowId?: string) => {
     const fieldAddress = rowsFieldAddressOf(field);
     const options = await operations.optionsOf(field, rowId);
@@ -289,6 +356,7 @@ export function createRowEditing(
     const offered = options && offeredFor(fieldAddress, options);
     if (offered) optionsOfFields.set(fieldAddress, offered);
     else optionsOfFields.delete(fieldAddress);
+    if (offered?.kind === "blocks" && takesNewRow(offered)) knownTemplatesOf(field);
     showActiveRow();
   };
 
@@ -339,7 +407,12 @@ export function createRowEditing(
 
   const runOn = (target: PageRow | PageRows, operation: VeRowOperation) => {
     const expected = optionsAfter(optionsOf(target), operation);
-    if (!expected) return;
+    if (!expected) {
+      showStatusAt(target.root, toolbar.taken);
+      operations.refuse(ROWS_STILL_LOADING);
+      if (waitingOperations === 0) askForOptions();
+      return;
+    }
     const runsAlone = operation.type !== "move";
     if (runsAlone && isBusyWithOneOperation) return;
     if (runsAlone) {
@@ -361,34 +434,67 @@ export function createRowEditing(
     if (row) runOn(row, operationOf(row));
   };
 
-  const addBeside = (side: VeRowSide) => {
+  const templatesInTime = async (field: FieldOfRows): Promise<VeBlockTemplateOption[]> => {
+    const known = knownTemplatesOf(field);
+    if (known.answered !== null) return known.answered;
+    let overdue: ReturnType<typeof setTimeout> | undefined;
+    const noneInTime = new Promise<null>((resolve) => {
+      overdue = setTimeout(resolve, TEMPLATES_WAIT_MS, null);
+    });
+    isWaitingForTemplates = true;
+    toolbar.waitToAdd(true);
+    try {
+      return (await Promise.race([known.asked, noneInTime])) ?? [];
+    } catch {
+      return [];
+    } finally {
+      clearTimeout(overdue);
+      isWaitingForTemplates = false;
+      toolbar.waitToAdd(false);
+    }
+  };
+
+  const addBeside = async (side: VeRowSide) => {
     const target = activeRow() ?? activeEmptyRows();
     const options = target && optionsOf(target);
-    if (!target || !options || !takesNewRow(options)) return;
+    if (!target || !options || !takesNewRow(options) || isWaitingForTemplates) return;
     const beside = "rowId" in target ? target.rowId : null;
-    const addRow = (blockType?: string) =>
-      runOn(target, { beside, side, type: "add", ...(blockType !== undefined && { blockType }) });
-    const [onlyBlock, ...otherBlocks] = options.blocks;
-    if (options.kind === "array") addRow();
-    else if (onlyBlock && otherBlocks.length === 0) addRow(onlyBlock.slug);
-    else {
-      picker.open(
-        [
-          {
-            id: BLOCKS_SOURCE,
-            items: options.blocks.map(({ slug, ...block }) => ({ ...block, id: slug })),
-            label: BLOCKS_LABEL,
-          },
-        ],
-        ({ item }) => addRow(item.id)
-      );
+    const addRow = (blockType?: string, templateId?: string) =>
+      runOn(target, {
+        beside,
+        side,
+        type: "add",
+        ...(blockType !== undefined && { blockType }),
+        ...(templateId !== undefined && { templateId }),
+      });
+    if (options.kind === "array") {
+      addRow();
+      return;
     }
+    const templates = await templatesInTime(target);
+    const presets = presetsOf(templates, options.blocks);
+    const [onlyBlock, ...otherBlocks] = options.blocks;
+    if (presets.length === 0 && onlyBlock && otherBlocks.length === 0) {
+      addRow(onlyBlock.slug);
+      return;
+    }
+    const blocks: PickerSource = {
+      id: BLOCKS_SOURCE,
+      items: options.blocks.map(({ slug, ...block }) => ({ ...block, id: slug, keywords: [slug] })),
+      label: BLOCKS_LABEL,
+    };
+    const ofPresets: PickerSource = { id: PRESETS_SOURCE, items: presets, label: PRESETS_LABEL };
+    picker.open(presets.length > 0 ? [blocks, ofPresets] : [blocks], ({ item, sourceId }) => {
+      const template = templates.find(({ id }) => sourceId === PRESETS_SOURCE && id === item.id);
+      if (template) addRow(template.blockType, template.id);
+      else addRow(item.id);
+    });
   };
 
   toolbar.onPlaced(placeStatus);
 
   toolbar.listen({
-    add: addBeside,
+    add: (side) => void addBeside(side),
     duplicate: () => run(({ rowId }) => ({ rowId, type: "duplicate" })),
     leave() {
       if (focusedOnThePage?.isConnected) focusedOnThePage.focus();

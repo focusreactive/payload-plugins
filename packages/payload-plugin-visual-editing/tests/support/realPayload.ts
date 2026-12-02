@@ -6,6 +6,7 @@ import type {
   FieldAccess,
   GlobalConfig,
   Payload,
+  Plugin,
 } from "payload";
 
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
@@ -182,6 +183,8 @@ export type RealPayloadOptions = {
   globals?: GlobalConfig[];
   cors?: string[];
   withoutLocales?: boolean;
+  pluginsBefore?: Plugin[];
+  pluginsAfter?: Plugin[];
 };
 
 const ignoreReadPage: ReadPage = () => undefined;
@@ -198,6 +201,8 @@ export async function startRealPayload({
   globals = [],
   onPageReadBeforeThePlugin = ignoreReadPage,
   plugin = {},
+  pluginsAfter = [],
+  pluginsBefore = [],
   userDepth,
   withoutLocales = false,
 }: RealPayloadOptions): Promise<Payload> {
@@ -287,11 +292,13 @@ export async function startRealPayload({
       localization: { defaultLocale: "en", fallback: true, locales: ["en", "de"] },
     }),
     plugins: [
+      ...pluginsBefore,
       visualEditingPlugin({
         excludeFieldNames: EXCLUDED_FIELD_NAMES,
         skipCollections: SKIPPED_COLLECTIONS,
         ...plugin,
       }),
+      ...pluginsAfter,
     ],
     secret: "real-payload-test",
     telemetry: false,

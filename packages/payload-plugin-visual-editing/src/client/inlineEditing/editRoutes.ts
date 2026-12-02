@@ -98,6 +98,8 @@ type PinnedRoute = Route & { field: VeEditedField };
 
 const NO_ADMIN: Route = { form: null, proxy: null };
 
+const noTemplatesKnown = (): Promise<null> => Promise.resolve(null);
+
 export function createEditRoutes({
   adminForms = null,
   endpoints,
@@ -166,7 +168,9 @@ export function createEditRoutes({
     rowExecutorOf(document) {
       const adminWindow = currentAdmin();
       if (!adminWindow || !adminForms?.supports("rows")) return null;
-      return adminForms.routeOf(document) === "form" ? endpoints.adminAt(adminWindow).rows : null;
+      if (adminForms.routeOf(document) !== "form") return null;
+      const { rows } = endpoints.adminAt(adminWindow);
+      return adminForms.supports("templates") ? rows : { ...rows, templatesOf: noTemplatesKnown };
     },
     releaseFinished(isFinished) {
       for (const [address, pinned] of pinnedRoutes) {

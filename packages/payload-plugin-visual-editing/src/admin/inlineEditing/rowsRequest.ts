@@ -6,7 +6,7 @@ import { VE_ROW_OPERATION_ANSWER_TYPE, VE_ROW_OPTIONS_ANSWER_TYPE } from "../../
 import { NO_ROW_ANSWER, refusedRows, ROWS_NOT_EDITABLE } from "../../shared/rowOperation.js";
 import type { FormState } from "payload";
 
-import type { RowStateBuilder, TurnOfARowOperation } from "./rowOperation.js";
+import type { RowTemplates, TurnOfARowOperation } from "./rowOperation.js";
 
 import { operateOnRows, rowOptionsOf, turnOfARowOperation } from "./rowOperation.js";
 import { hasFormRendered } from "./settlingRows.js";
@@ -48,7 +48,7 @@ const operateInTurn = async (
 export async function answerRowsRequest(
   request: RowsRequest,
   form: OpenDocumentForm,
-  builder: RowStateBuilder
+  builder: RowTemplates
 ): Promise<void> {
   if ("operation" in request) {
     const turn = turnOfARowOperation(builder, Date.now(), request.operation?.type === "add");

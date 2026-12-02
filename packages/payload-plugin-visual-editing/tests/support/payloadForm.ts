@@ -6,15 +6,18 @@ import { pathToFileURL } from "node:url";
 
 import type {
   RowActions,
-  RowStateBuilder,
+  RowTemplates,
   TurnOfARowOperation,
 } from "../../src/admin/inlineEditing/rowOperation";
 
 import { turnOfARowOperation } from "../../src/admin/inlineEditing/rowOperation";
 
-export const emptyRowBuilder: RowStateBuilder = { stateOf: async () => ({}) };
+export const emptyRowBuilder: RowTemplates = {
+  dataOf: async () => null,
+  stateOf: async () => ({}),
+};
 
-export const turnOf = (builder: RowStateBuilder = emptyRowBuilder): TurnOfARowOperation =>
+export const turnOf = (builder: RowTemplates = emptyRowBuilder): TurnOfARowOperation =>
   turnOfARowOperation(builder);
 
 type FieldReducer = (state: FormState, action: object) => FormState;

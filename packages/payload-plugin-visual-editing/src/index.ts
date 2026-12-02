@@ -15,6 +15,7 @@ import { createSchemaCache, withSchemaCache } from "./server/schemaCache.js";
 import { createStripStegaHook } from "./server/hooks/stripStegaHook.js";
 import { visualEditingEndpoints } from "./server/endpoints.js";
 import type { RenderHtml } from "./server/endpoints.js";
+import type { BlockTemplates } from "./server/rowTemplates/blockTemplates.js";
 import {
   withDocumentControlsCollection,
   withDocumentControlsGlobal,
@@ -75,12 +76,18 @@ export type VisualEditingPluginConfig = {
   instantPreview?: boolean;
   inlineEditing?: boolean;
   rowOperations?: boolean;
+  blockTemplates?: BlockTemplates;
   renderHtml?: RenderHtml;
   readWholeDocument?: boolean;
   imageDescriptionField?: string;
 };
 
 export type { RenderHtml } from "./server/endpoints.js";
+export type {
+  BlockTemplate,
+  BlockTemplates,
+  BlockTemplatesArgs,
+} from "./server/rowTemplates/blockTemplates.js";
 
 export const visualEditingPlugin =
   (pluginConfig: VisualEditingPluginConfig = {}): Plugin =>
@@ -127,6 +134,7 @@ export const visualEditingPlugin =
         ? [
             ...(config.endpoints ?? []),
             ...visualEditingEndpoints({
+              blockTemplates: pluginConfig.blockTemplates,
               imageDescriptionField,
               inlineEditing,
               readWholeDocument: pluginConfig.readWholeDocument,

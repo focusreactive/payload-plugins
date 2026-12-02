@@ -10,6 +10,7 @@ export type StatusNotice = {
   label: string;
   hasFailed?: boolean;
   asksToReload?: boolean;
+  staysUntilDismissed?: boolean;
   action?: { label: string; run(): void };
 };
 
@@ -31,6 +32,7 @@ type ShownStatus = {
   document: SavedDocument | null;
   button: { label: string; run(): void } | null;
   shownMs: number | null;
+  isDismissable?: boolean;
 };
 
 export const DATA_VE_SAVE_STATUS_ATTR = "data-ve-save-status";
@@ -42,6 +44,8 @@ export const SAVED_DOCUMENT_SHOWN_MS = SAVED_SHOWN_MS * 3;
 export const NOTICE_SHOWN_MS = SAVED_SHOWN_MS * 4;
 
 export const NOTICE_STATUS = "notice";
+
+export const SHOWN_AFTER_HELD_MS = 1500;
 
 const FAILED_STATUS: EditStatus = "failed";
 
@@ -82,6 +86,10 @@ const labelOf = (status: EditStatus, refusal: SaveRefusal): string =>
 const asksToReload = (status: EditStatus, refusal: SaveRefusal): boolean =>
   status === "failed" && refusal === CHANGED_ELSEWHERE;
 
+const DISMISS_ATTR = "data-dismiss";
+
+export const DISMISS_LABEL = "Dismiss";
+
 const TEMPLATE = `
 <style>
   :host {
@@ -89,7 +97,8 @@ const TEMPLATE = `
     position: fixed;
     right: 20px;
     bottom: 20px;
-    z-index: 2147483646;
+    z-index: 2147483647;
+    pointer-events: none;
     --ve-surface: #ffffff;
     --ve-border: rgba(0, 0, 0, 0.1);
     --ve-text: #141414;
@@ -139,6 +148,16 @@ const TEMPLATE = `
     font-weight: 600;
     cursor: pointer;
   }
+  button,
+  a {
+    pointer-events: auto;
+  }
+  button[${DISMISS_ATTR}] {
+    padding: 2px 6px;
+    background: transparent;
+    color: inherit;
+    font-size: 15px;
+  }
   button:focus-visible,
   a:focus-visible {
     outline: 2px solid var(--ve-text);
@@ -162,7 +181,7 @@ const TEMPLATE = `
     cursor: pointer;
   }
 </style>
-<div role="status"><span></span><a target="_blank" rel="noopener noreferrer" hidden></a><button type="button" hidden></button></div>
+<div role="status"><span></span><a target="_blank" rel="noopener noreferrer" hidden></a><button type="button" hidden></button><button type="button" ${DISMISS_ATTR} aria-label="${DISMISS_LABEL}" title="${DISMISS_LABEL}" hidden>×</button></div>
 `;
 
 const reloadThePage = (doc: Document) => () => doc.defaultView?.location.reload();
@@ -185,6 +204,8 @@ type Place = { left: number; top: number };
 
 const NOTHING_KEPT_CLEAR: KeptClear = () => [];
 
+const IN_THE_CORNER = "corner";
+
 const liesOver = ({ left, top }: Place, { height, width }: DOMRect, taken: DOMRect): boolean =>
   left < taken.right && taken.left < left + width && top < taken.bottom && taken.top < top + height;
 
@@ -201,7 +222,6 @@ export function createSaveStatus(
   onReload: () => void = reloadThePage(doc)
 ): SaveStatus {
   let host: HTMLElement | null = null;
-  let shownLabel: string | null = null;
   let hiding: ReturnType<typeof setTimeout> | null = null;
   let runButton: (() => void) | null = null;
   let shownSave: EditStatus | null = null;
@@ -209,6 +229,12 @@ export function createSaveStatus(
   let shownDocument: SavedDocument | null = null;
   let edited: Element | null = null;
   let keptClear = NOTHING_KEPT_CLEAR;
+  let placedAt: Place | typeof IN_THE_CORNER | null = null;
+  let keepsItsPlace = false;
+  let leftToShowMs: number | null = null;
+  let hidesAt = 0;
+  let shownLabel: string | null = null;
+  let isUnderThePointer = false;
   const view = doc.defaultView ?? window;
 
   const placeInTheCorner = (placed: HTMLElement) => {
@@ -246,19 +272,35 @@ export function createSaveStatus(
     return free === ownCorner ? null : (free ?? null);
   };
 
-  const place = () => {
-    if (!host) return;
+  const fitsTheViewAt = (at: Place | typeof IN_THE_CORNER, box: DOMRect): boolean =>
+    at === IN_THE_CORNER ||
+    (at.left >= GAP_PX &&
+      at.top >= GAP_PX &&
+      at.left + box.width <= view.innerWidth - GAP_PX &&
+      at.top + box.height <= view.innerHeight - GAP_PX);
+
+  const liesClearAt = (at: Place | typeof IN_THE_CORNER, box: DOMRect): boolean =>
+    at === IN_THE_CORNER || !keptClear().some((rect) => liesOver(at, box, rect));
+
+  const staysWhereItIs = (box: DOMRect): boolean =>
+    keepsItsPlace && placedAt !== null && fitsTheViewAt(placedAt, box);
+
+  const placeFor = (box: DOMRect): Place | null => {
     const rect = edited?.isConnected ? edited.getBoundingClientRect() : null;
-    if (!rect || !isInView(rect, view)) {
-      placeInTheCorner(host);
-      return;
-    }
-    const box = host.getBoundingClientRect();
+    if (!rect || !isInView(rect, view)) return null;
     const below = rect.bottom + GAP_PX;
     const fitsBelow = below + box.height <= view.innerHeight - GAP_PX;
     const top = fitsBelow ? below : Math.max(GAP_PX, rect.top - GAP_PX - box.height);
     const left = within(rect.left, GAP_PX, view.innerWidth - box.width - GAP_PX);
-    const free = clearOfWhatIsTaken({ left, top }, box) ?? freeCornerFor(box);
+    return clearOfWhatIsTaken({ left, top }, box) ?? freeCornerFor(box);
+  };
+
+  const place = () => {
+    if (!host) return;
+    const box = host.getBoundingClientRect();
+    if (staysWhereItIs(box)) return;
+    const free = placeFor(box);
+    placedAt = free ?? IN_THE_CORNER;
     if (!free) {
       placeInTheCorner(host);
       return;
@@ -271,6 +313,17 @@ export function createSaveStatus(
     });
   };
 
+  const placeTheNotice = () => {
+    const box = host?.getBoundingClientRect();
+    if (box && placedAt !== null && !liesClearAt(placedAt, box)) placedAt = null;
+    place();
+  };
+
+  const placeAnew = () => {
+    placedAt = null;
+    place();
+  };
+
   const stopHiding = () => {
     if (hiding !== null) clearTimeout(hiding);
     hiding = null;
@@ -278,12 +331,44 @@ export function createSaveStatus(
 
   const remove = () => {
     stopHiding();
+    leftToShowMs = null;
+    isUnderThePointer = false;
     view.removeEventListener("scroll", place, true);
-    view.removeEventListener("resize", place);
+    view.removeEventListener("resize", placeAnew);
     host?.remove();
     host = null;
     shownLabel = null;
     shownSave = null;
+    placedAt = null;
+    keepsItsPlace = false;
+  };
+
+  const isHeldByTheEditor = (): boolean =>
+    isUnderThePointer || Boolean(host?.shadowRoot?.activeElement);
+
+  const hideAfter = (ms: number) => {
+    stopHiding();
+    leftToShowMs = ms;
+    if (isHeldByTheEditor()) return;
+    hidesAt = Date.now() + ms;
+    hiding = setTimeout(remove, ms);
+  };
+
+  const keepWhileHeld = () => {
+    if (hiding === null) return;
+    leftToShowMs = Math.max(hidesAt - Date.now(), 0);
+    stopHiding();
+  };
+
+  const hideOnceLetGo = () => {
+    if (hiding !== null || leftToShowMs === null || isHeldByTheEditor()) return;
+    hideAfter(Math.max(leftToShowMs, SHOWN_AFTER_HELD_MS));
+  };
+
+  const holdUnderThePointer = (isUnder: boolean) => {
+    isUnderThePointer = isUnder;
+    if (isUnder) keepWhileHeld();
+    else hideOnceLetGo();
   };
 
   const mount = (): HTMLElement => {
@@ -293,12 +378,17 @@ export function createSaveStatus(
     const shadow = mounted.attachShadow({ mode: "open" });
     shadow.innerHTML = TEMPLATE;
     shadow.querySelector("button")?.addEventListener("click", () => runButton?.());
+    shadow.querySelector(`[${DISMISS_ATTR}]`)?.addEventListener("click", () => remove());
     shadow.querySelector("a")?.addEventListener("click", (event) => {
       shownDocument?.open(event);
     });
+    mounted.addEventListener("pointerenter", () => holdUnderThePointer(true));
+    mounted.addEventListener("pointerleave", () => holdUnderThePointer(false));
+    mounted.addEventListener("focusin", keepWhileHeld);
+    mounted.addEventListener("focusout", () => queueMicrotask(hideOnceLetGo));
     doc.body.append(mounted);
     view.addEventListener("scroll", place, { capture: true, passive: true });
-    view.addEventListener("resize", place, { passive: true });
+    view.addEventListener("resize", placeAnew, { passive: true });
     return mounted;
   };
 
@@ -315,7 +405,14 @@ export function createSaveStatus(
   const retryOrReload = (isReloadAsked: boolean): ShownStatus["button"] =>
     isReloadAsked ? { label: RELOAD_LABEL, run: onReload } : { label: RETRY_LABEL, run: onRetry };
 
-  const display = ({ button, document, label, shownMs, status }: ShownStatus) => {
+  const display = ({
+    button,
+    document,
+    isDismissable = false,
+    label,
+    shownMs,
+    status,
+  }: ShownStatus) => {
     stopHiding();
     host ??= mount();
     const shadow = host.shadowRoot;
@@ -338,8 +435,11 @@ export function createSaveStatus(
       control.hidden = button === null;
       control.textContent = button?.label ?? "";
     }
-    place();
-    if (shownMs !== null) hiding = setTimeout(remove, shownMs);
+    const dismiss = shadow?.querySelector<HTMLButtonElement>(`[${DISMISS_ATTR}]`);
+    if (dismiss) dismiss.hidden = !isDismissable;
+    placeTheNotice();
+    leftToShowMs = null;
+    if (shownMs !== null) hideAfter(shownMs);
   };
 
   return {
@@ -349,14 +449,23 @@ export function createSaveStatus(
       place();
     },
     placeAgain: place,
-    notify({ action, asksToReload: isReloadAsked = false, hasFailed = false, label }) {
+    notify({
+      action,
+      asksToReload: isReloadAsked = false,
+      hasFailed = false,
+      label,
+      staysUntilDismissed = false,
+    }) {
       if (KEPT_OVER_A_NOTICE.has(shownSave)) return;
       shownSave = null;
+      if (!keepsItsPlace) placedAt = null;
+      keepsItsPlace = true;
       display({
         button: isReloadAsked ? retryOrReload(true) : action ? takenOnce(action) : null,
         document: null,
+        isDismissable: isReloadAsked || staysUntilDismissed,
         label,
-        shownMs: isReloadAsked ? null : NOTICE_SHOWN_MS,
+        shownMs: isReloadAsked || staysUntilDismissed ? null : NOTICE_SHOWN_MS,
         status: hasFailed ? FAILED_STATUS : NOTICE_STATUS,
       });
     },
@@ -374,6 +483,7 @@ export function createSaveStatus(
       const document = status === "saved" ? saved : null;
       const savedShownMs = document ? SAVED_DOCUMENT_SHOWN_MS : SAVED_SHOWN_MS;
       shownSave = status;
+      keepsItsPlace = false;
       display({
         button: status === FAILED_STATUS ? retryOrReload(asksToReload(status, refusal)) : null,
         document,

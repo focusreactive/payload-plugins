@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { StatusNotice } from "../../src/client/inlineEditing/saveStatus";
 import type { RowExecutor } from "../../src/client/rows/rowExecutor";
@@ -9,6 +9,7 @@ import {
   createRowOperations,
   inverseOf,
   MOVES_UNDONE_TOGETHER_MS,
+  PENDING_TOLD_AFTER_MS,
 } from "../../src/client/rows/rowOperations";
 
 const PAGE = { collectionSlug: "pages", docId: "7", kind: "collection" } as const;
@@ -63,6 +64,8 @@ describe("the operation that takes one back", () => {
   });
 });
 
+const LAUNCH_HERO = { blockType: "hero", id: "t-1", label: "Launch hero" };
+
 describe("row operations of the page", () => {
   let answers: VeRowOperationAnswer[];
   let operated: { field: object; operation: VeRowOperation }[];
@@ -84,6 +87,7 @@ describe("row operations of the page", () => {
         return Promise.resolve(answers.shift() ?? { ok: true });
       },
       optionsOf: vi.fn(() => Promise.resolve(null)),
+      templatesOf: vi.fn(() => Promise.resolve([LAUNCH_HERO])),
     };
     operations = createRowOperations({
       executorOf: () => executor,
@@ -113,6 +117,11 @@ describe("row operations of the page", () => {
     await operations.optionsOf(LAYOUT, "a");
 
     expect(executor?.optionsOf).toHaveBeenCalledWith(LAYOUT_IN_ENGLISH, "a");
+  });
+
+  it("ask the templates of a field in the locale of the page", async () => {
+    expect(await operations.templatesOf(LAYOUT)).toEqual([LAUNCH_HERO]);
+    expect(executor?.templatesOf).toHaveBeenCalledWith(LAYOUT_IN_ENGLISH);
   });
 
   it("say what was done, offer Undo and tell which row to follow", async () => {
@@ -336,6 +345,67 @@ describe("row operations of the page", () => {
     expect(done).toHaveLength(1);
   });
 
+  describe("whose answer takes a while", () => {
+    let answer: (given: VeRowOperationAnswer) => void;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      executor = {
+        operate: () =>
+          new Promise<VeRowOperationAnswer>((resolve) => {
+            answer = resolve;
+          }),
+        optionsOf: () => Promise.resolve(null),
+        templatesOf: () => Promise.resolve([]),
+      };
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("say nothing at first, then that the operation is on its way, with nothing to press", async () => {
+      const ran = operations.run(LAYOUT, {
+        beside: "a",
+        blockType: "hero",
+        side: "after",
+        type: "add",
+      });
+
+      await vi.advanceTimersByTimeAsync(PENDING_TOLD_AFTER_MS - 1);
+      expect(notices).toEqual([]);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(notices).toEqual([{ label: "Adding…" }]);
+
+      answer({ newRowId: "new", ok: true });
+      await ran;
+      expect(lastNotice()).toMatchObject({ label: "Added" });
+      expect(notices).toHaveLength(2);
+    });
+
+    it("say so for each kind of operation, and then why it was refused", async () => {
+      const ran = operations.run(LAYOUT, { rowId: "a", type: "duplicate" });
+      await vi.advanceTimersByTimeAsync(PENDING_TOLD_AFTER_MS);
+      expect(lastNotice().label).toBe("Duplicating…");
+
+      answer({ ok: false, refusal: "busy" });
+      await ran;
+
+      expect(lastNotice().label).toBe("Still loading, try again");
+    });
+
+    it("say nothing in between for an answer that comes soon", async () => {
+      const ran = operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+      await vi.advanceTimersByTimeAsync(PENDING_TOLD_AFTER_MS - 1);
+      answer({ ok: true });
+      await ran;
+      await vi.advanceTimersByTimeAsync(PENDING_TOLD_AFTER_MS);
+
+      expect(notices.map(({ label }) => label)).toEqual(["Moved"]);
+    });
+  });
+
   it("run one after the other, an Undo pressed while another operation runs as well", async () => {
     const asked: string[] = [];
     const answerOf: Record<string, (answer: VeRowOperationAnswer) => void> = {};
@@ -347,6 +417,7 @@ describe("row operations of the page", () => {
         });
       },
       optionsOf: () => Promise.resolve(null),
+      templatesOf: () => Promise.resolve([]),
     };
     const moved = operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
     await vi.waitFor(() => expect(asked).toEqual(["move"]));
@@ -375,15 +446,18 @@ describe("row operations of the page", () => {
     expect(isDone).toBe(false);
     expect(lastNotice().label).toBe("Not done");
     expect(await operations.optionsOf(LAYOUT, "a")).toBeNull();
+    expect(await operations.templatesOf(LAYOUT)).toBeNull();
   });
 
   it("fail when the executor throws", async () => {
     executor = {
       operate: () => Promise.reject(new Error("closed")),
       optionsOf: () => Promise.reject(new Error("closed")),
+      templatesOf: () => Promise.reject(new Error("closed")),
     };
 
     expect(await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" })).toBe(false);
     expect(await operations.optionsOf(LAYOUT, "a")).toBeNull();
+    expect(await operations.templatesOf(LAYOUT)).toBeNull();
   });
 });

@@ -4,6 +4,7 @@ import type { ReferencedBlocks, SchemaField } from "../../shared/editableSchema/
 import type { FieldStep } from "../../shared/fieldKey.js";
 import type {
   VeBlockOption,
+  VeBlockTemplateData,
   VeLiveDocument,
   VeRowOperation,
   VeRowOperationAnswer,
@@ -90,14 +91,22 @@ export type RowStateBuilder = {
   ): Promise<FormState | null>;
 };
 
+export type RowTemplates = RowStateBuilder & {
+  dataOf(
+    field: VeRowsField,
+    templateId: string,
+    signal?: AbortSignal
+  ): Promise<VeBlockTemplateData | null>;
+};
+
 export type TurnOfARowOperation = {
-  builder: RowStateBuilder;
+  builder: RowTemplates;
   mutatesBefore: Deadline;
   answersBefore: Deadline;
 };
 
 export const turnOfARowOperation = (
-  builder: RowStateBuilder,
+  builder: RowTemplates,
   arrivedAt: number = Date.now(),
   buildsARow = false
 ): TurnOfARowOperation => ({
@@ -409,8 +418,7 @@ const placeOfANewRow = (
   const held = heldRowsOf(form, field, operation.beside ?? undefined);
   if (!held) return refusing(ROWS_CHANGED);
   if (!mayChange(form, held)) return refusing(ROWS_NOT_EDITABLE);
-  const { blockType, templateId } = operation;
-  if (templateId !== undefined || !takesBlock(held.config, held.offeredBlocks, blockType)) {
+  if (!takesBlock(held.config, held.offeredBlocks, operation.blockType)) {
     return refusing(ROWS_NOT_EDITABLE);
   }
   const rowIndex = indexBeside(held, operation);
@@ -425,18 +433,42 @@ const schemaPathOfARow = ({ schemaPath }: RowsFieldConfig, blockType: string | u
 
 type BuiltRow = { subFieldState: FormState };
 
-const stateOfAnEmptyRow = async (
-  { builder, mutatesBefore }: TurnOfARowOperation,
+type DataOfARow = { data: Record<string, unknown> };
+
+const dataOfANewRow = async (
+  { builder }: TurnOfARowOperation,
+  field: VeRowsField,
+  { blockType, templateId }: AddedRow,
+  signal: AbortSignal
+): Promise<DataOfARow | Refused> => {
+  if (templateId === undefined) return { data: NOTHING_HELD_YET };
+  if (blockType === undefined) return refusing(ROWS_NOT_EDITABLE);
+  const template = await builder.dataOf(field, templateId, signal);
+  if (!template) return refusing(ROW_OPERATION_FAILED);
+  return template.blockType === blockType ? { data: template.data } : refusing(ROWS_NOT_EDITABLE);
+};
+
+type StateOfARow = { state: FormState | null };
+
+const stateOfANewRowFor = async (
+  turn: TurnOfARowOperation,
+  field: VeRowsField,
   { config }: HeldRows,
-  blockType: string | undefined
+  operation: AddedRow
 ): Promise<BuiltRow | Refused> => {
   try {
-    const built = await withinDeadline(
-      (signal) => builder.stateOf(schemaPathOfARow(config, blockType), NOTHING_HELD_YET, signal),
-      mutatesBefore
-    );
+    const built = await withinDeadline(async (signal): Promise<StateOfARow | Refused> => {
+      const asked = await dataOfANewRow(turn, field, operation, signal);
+      if ("refused" in asked) return asked;
+      if (signal.aborted) return refusing(ROWS_STILL_LOADING);
+      const schemaPath = schemaPathOfARow(config, operation.blockType);
+      return { state: await turn.builder.stateOf(schemaPath, asked.data, signal) };
+    }, turn.mutatesBefore);
     if (built === TIMED_OUT) return refusing(ROWS_STILL_LOADING);
-    return built ? { subFieldState: stateOfANewRow(built) } : refusing(ROW_OPERATION_FAILED);
+    if ("refused" in built) return built;
+    return built.state
+      ? { subFieldState: stateOfANewRow(built.state) }
+      : refusing(ROW_OPERATION_FAILED);
   } catch {
     return refusing(ROW_OPERATION_FAILED);
   }
@@ -450,7 +482,7 @@ const add = async (
 ): Promise<VeRowOperationAnswer> => {
   const asked = placeOfANewRow(form, field, operation);
   if ("refused" in asked) return asked.refused;
-  const built = await stateOfAnEmptyRow(turn, asked.held, operation.blockType);
+  const built = await stateOfANewRowFor(turn, field, asked.held, operation);
   if ("refused" in built) return built.refused;
   if (!(await haveRowsSettled(form, turn.mutatesBefore))) return refusedRows(ROWS_STILL_LOADING);
   const place = placeOfANewRow(form, field, operation);

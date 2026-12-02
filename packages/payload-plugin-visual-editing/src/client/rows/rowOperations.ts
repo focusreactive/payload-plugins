@@ -1,4 +1,5 @@
 import type {
+  VeBlockTemplateOption,
   VeDocument,
   VeRowOperation,
   VeRowOperationAnswer,
@@ -26,6 +27,7 @@ export type FieldOfRows = VeDocument & { path: string; key?: string };
 export interface RowOperations {
   isOfferedFor(document: VeDocument): boolean;
   optionsOf(field: FieldOfRows, rowId?: string): Promise<VeRowOptions | null>;
+  templatesOf(field: FieldOfRows): Promise<VeBlockTemplateOption[] | null>;
   run(field: FieldOfRows, operation: VeRowOperation, canBeUndone?: boolean): Promise<boolean>;
   refuse(refusal: VeRowRefusal): void;
   takeBack(refusal: VeRowRefusal): void;
@@ -48,6 +50,17 @@ export const DONE_LABELS: Record<OperationType, string> = {
   restore: "Restored",
   setVisibility: "Visibility changed",
 };
+
+export const PENDING_LABELS: Record<OperationType, string> = {
+  add: "Adding…",
+  duplicate: "Duplicating…",
+  move: "Moving…",
+  remove: "Removing…",
+  restore: "Restoring…",
+  setVisibility: "Changing visibility…",
+};
+
+export const PENDING_TOLD_AFTER_MS = 300;
 
 export const ROW_REFUSAL_LABELS: Record<VeRowRefusal, string> = {
   busy: "Still loading, try again",
@@ -135,11 +148,17 @@ export function createRowOperations({
     field: VeRowsField,
     operation: VeRowOperation
   ): Promise<VeRowOperationAnswer> => {
+    const tellItIsPending = setTimeout(
+      () => notify({ label: PENDING_LABELS[operation.type] }),
+      PENDING_TOLD_AFTER_MS
+    );
     await earlier;
     try {
       return (await executorOf(field)?.operate(field, operation)) ?? NO_ROW_ANSWER;
     } catch {
       return NO_ROW_ANSWER;
+    } finally {
+      clearTimeout(tellItIsPending);
     }
   };
 
@@ -204,6 +223,14 @@ export function createRowOperations({
       const field = fieldInTheLocaleOfThePage(row);
       try {
         return (await executorOf(field)?.optionsOf(field, rowId)) ?? null;
+      } catch {
+        return null;
+      }
+    },
+    async templatesOf(row) {
+      const field = fieldInTheLocaleOfThePage(row);
+      try {
+        return (await executorOf(field)?.templatesOf(field)) ?? null;
       } catch {
         return null;
       }
