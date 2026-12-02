@@ -19,6 +19,8 @@ export type ToolbarPlacing = {
 
 export const OBSTACLE_GAP_PX = 4;
 
+const SHORT_ROW_IN_TOOLBARS = 2;
+
 const overlaps = (one: Box, other: Box): boolean =>
   one.left < other.right &&
   other.left < one.right &&
@@ -53,14 +55,21 @@ export const placeRowToolbar = ({
   if (isFree(atTheCorner)) return { ...atTheCorner, isMovedAside: false, side };
 
   const inTheWay = obstacles.filter((obstacle) => overlaps(boxAt(atTheCorner, toolbar), obstacle));
-  const aside = inTheWay
+  const besideWhatIsInTheWay = inTheWay
     .flatMap((obstacle) => [
       { left: obstacle.right + OBSTACLE_GAP_PX, top },
       { left: obstacle.left - OBSTACLE_GAP_PX - toolbar.width, top },
       { left, top: obstacle.top - OBSTACLE_GAP_PX - toolbar.height },
       { left, top: obstacle.bottom + OBSTACLE_GAP_PX },
     ])
-    .find(isFree);
+    .filter(isFree);
+  const isAShortRow = target.bottom - target.top <= toolbar.height * SHORT_ROW_IN_TOOLBARS;
+  const beginsAtTheRow = (place: { left: number; top: number }): boolean =>
+    place.top === top && place.left >= target.left - frameWidth && place.left < target.right;
+  const belowTheRow = { left, top: target.bottom + frameWidth };
+  const atAShortRow =
+    besideWhatIsInTheWay.find(beginsAtTheRow) ?? (isFree(belowTheRow) ? belowTheRow : undefined);
+  const aside = (isAShortRow ? atAShortRow : undefined) ?? besideWhatIsInTheWay.at(0);
   return aside
     ? { ...aside, isMovedAside: true, side }
     : { ...atTheCorner, isMovedAside: false, side };

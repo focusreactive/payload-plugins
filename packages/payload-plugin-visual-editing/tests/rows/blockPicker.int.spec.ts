@@ -8,6 +8,7 @@ import {
   DATA_VE_BLOCK_PICKER_ATTR,
   FOUND_LABEL,
   NOTHING_FOUND,
+  OPENED_JUST_NOW_MS,
 } from "../../src/client/rows/blockPicker";
 
 const BLOCKS: PickerSource = {
@@ -223,13 +224,31 @@ describe("the picker of a block for a new row", () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
+  it("stays open for a second click that comes right after the one that opened it, though the browser counts it as a click of its own", () => {
+    vi.useFakeTimers();
+    picker.open([BLOCKS], onPick);
+    const backdrop = shadow().querySelector<HTMLElement>(".backdrop");
+
+    vi.advanceTimersByTime(OPENED_JUST_NOW_MS - 1);
+    backdrop?.click();
+    expect(host()).not.toBeNull();
+
+    vi.advanceTimersByTime(1);
+    backdrop?.click();
+    expect(host()).toBeNull();
+    vi.useRealTimers();
+  });
+
   it("picks nothing on Cancel, on a click beside the dialog or on Escape", () => {
     picker.open([BLOCKS], onPick);
     shadow().querySelector<HTMLButtonElement>('[data-action="cancel"]')?.click();
     expect(host()).toBeNull();
 
+    vi.useFakeTimers();
     picker.open([BLOCKS], onPick);
+    vi.advanceTimersByTime(OPENED_JUST_NOW_MS);
     shadow().querySelector<HTMLElement>(".backdrop")?.click();
+    vi.useRealTimers();
     expect(host()).toBeNull();
 
     picker.open([BLOCKS], onPick);
