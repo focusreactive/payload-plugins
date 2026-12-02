@@ -57,7 +57,7 @@
     "format:check": "ultracite check",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check-types": "tsgo --noEmit -p tsconfig.check.json"
+    "check-types": "tsgo --noEmit -p tsconfig.check.json && tsgo --noEmit -p tests/tsconfig.json"
   },
   "peerDependencies": {
     "@payloadcms/richtext-lexical": "^3.90.0",
@@ -80,6 +80,7 @@
     "openai": "^4.50.0"
   },
   "devDependencies": {
+    "@payloadcms/db-sqlite": "3.90.1",
     "@payloadcms/richtext-lexical": "3.90.1",
     "@payloadcms/ui": "3.90.1",
     "@swc/cli": "0.4.0",

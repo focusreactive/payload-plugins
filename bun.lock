@@ -570,6 +570,7 @@
         "zod": "^3.23.0",
       },
       "devDependencies": {
+        "@payloadcms/db-sqlite": "3.90.1",
         "@payloadcms/richtext-lexical": "3.90.1",
         "@payloadcms/ui": "3.90.1",
         "@swc/cli": "0.4.0",
