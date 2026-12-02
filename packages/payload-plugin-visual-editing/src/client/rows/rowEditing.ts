@@ -763,7 +763,8 @@ export function createRowEditing(
     const address = rowAddressOf(field, rowId);
     const waited = setTimeout(() => {
       waitsForNewRows.delete(waited);
-      if (targets.rowAt(address)) return;
+      const shown = targets.rowAt(address)?.root;
+      if (shown && hasArea(measure.boxOf(shown))) return;
       const rowIds = optionsOfFields.get(rowsFieldAddressOf(field))?.rowIds ?? [];
       const index = rowIds.indexOf(rowId);
       if (index === NO_ROW) return;

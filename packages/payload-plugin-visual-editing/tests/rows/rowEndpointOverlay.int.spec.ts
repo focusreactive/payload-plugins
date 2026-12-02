@@ -15,6 +15,7 @@ import {
   ROW_ACTIONS,
   ROWS_LAYER,
 } from "../../src/client/rows/rowToolbar";
+import { applyVisualEditingRow } from "../../src/client/visualEditingRow";
 import {
   VE_BLOCK_TEMPLATES_PATH,
   VE_DOCUMENT_WRITTEN_TYPE,
@@ -600,6 +601,25 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
       expect.objectContaining({ ...HEADER, key: "sections.empty", path: "sections.1" })
     );
     expect(undo()).toBeDefined();
+  });
+
+  it("says so as well for a new row the site renders as an element that takes no room, as an item without a label", async () => {
+    await start();
+    await pointAtARow(links);
+    operationReply = () => done({ newRowId: "empty", rowsLeft: ["promo", "links", "empty"] });
+    await press(ROW_ACTIONS.addAfter);
+    pickerCards()[0]?.click();
+    await settle();
+    const empty = element("section");
+    applyVisualEditingRow(empty, { global: "header" }, "sections", "empty");
+    empty.getBoundingClientRect = () => new DOMRect(0, 400, 0, 24);
+    links.after(empty);
+    await settle();
+
+    await vi.advanceTimersByTimeAsync(ROW_SHOWN_OR_TOLD_MS);
+
+    expect(statusLabel()).toBe("Added — not shown on this page");
+    expect(statusLink()?.hidden).toBe(false);
   });
 
   it("says nothing more of a new row the page shows in time", async () => {
