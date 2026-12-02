@@ -102,7 +102,7 @@ const ensureRecord = async (
         parentCollection: ctx.collection,
         locale: locale ?? null,
         startedAt: new Date().toISOString(),
-      } as never,
+      },
     });
   }
 };
@@ -119,7 +119,7 @@ const unpublishVariants = async (ctx: ExperimentContext, system: AbSystem, paren
       await system.update({
         collection: ctx.collection,
         id: variant.id as Id,
-        data: { _status: "draft" } as never,
+        data: { _status: "draft" },
       });
     }
   });

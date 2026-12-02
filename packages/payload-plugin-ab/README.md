@@ -342,6 +342,8 @@ The document rights come from the policy entries you already wrote for the colle
   A variant cannot have variants, and with `tenantField` it must have its original's tenant.
 - `_abPendingPercentages`, the split staged on the original page, needs `splitTraffic` and takes whole percentages from 1 to 99.
 - Errors from the endpoint carry a generic message; details go to the server log.
+  Refusals (401 and 403) from the endpoint and from the plugin's hooks are logged at `warn` with the capability and the caller's kind.
+- `GET /api/ab/capabilities` answers a logged-in admin user with `{ "createVariant": boolean, "splitTraffic": boolean }` for that user, so custom admin UI can hide controls; the server still checks every write.
 
 ### What the plugin owns
 
@@ -392,9 +394,10 @@ The manifest is rebuilt from what is stored after every save; when the published
 ### Plugin Options
 
 ```ts
-interface AbTestingPluginConfig {
-  storage: StorageAdapter;
-  collections: Record<string, CollectionABConfig>;
+// abTestingPlugin<TVariantData>(options) ties the storage adapter and generateVariantData to one variant type.
+interface AbTestingPluginConfig<TVariantData extends object = object> {
+  storage: StorageAdapter<TVariantData>;
+  collections: Record<string, CollectionABConfig<TVariantData>>;
   access: { createVariant: Gate; splitTraffic: Gate }; // required: accessPolicy.plugins.ab
   enabled?: boolean; // default: true; when false, only the plugin's own collection and global are registered
   debug?: boolean; // show the manifest global and the experiments collection in the admin. default: false
@@ -690,7 +693,7 @@ generatePath: ({ doc, locale }) => {
 2. Create `src/access.policy.ts` if the project has none, or extend it, with the entries from [Step 1](#step-1-grant-the-plugins-capabilities-in-your-access-policy), and wrap the config with `withAccessPolicy`.
 3. Pass `access: accessPolicy.plugins.ab` to `abTestingPlugin`.
    There is no default.
-4. Drop the type argument: `abTestingPlugin<MyVariantData>({ ... })` becomes `abTestingPlugin({ ... })`.
+4. The type argument stays: `abTestingPlugin<MyVariantData>({ ... })` types `storage` and `generateVariantData` together, as before.
 5. Custom storage adapters: `write(path, variants)` and `clear(path)` no longer receive `payload`, and `createGlobal` is gone.
    An adapter that keeps the manifest in a Payload global returns `{ globalSlug, read }`, and the plugin creates and writes that global.
    Code that read `abAdapter.createGlobal(false).slug` reads `abAdapter.globalSlug`.

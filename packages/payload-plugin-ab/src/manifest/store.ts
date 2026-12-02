@@ -33,7 +33,7 @@ const globalStore = (
       const current = await system.findGlobal({ slug });
       const manifest = edit(asManifest((current as { manifest?: unknown }).manifest));
       if (manifest) {
-        await system.updateGlobal({ slug, data: { manifest } as never });
+        await system.updateGlobal({ slug, data: { manifest } });
       }
     });
   return {
