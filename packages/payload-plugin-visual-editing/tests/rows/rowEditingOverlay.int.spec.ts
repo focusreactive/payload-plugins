@@ -627,6 +627,19 @@ describe("row operations on the page", () => {
       expect(grid.hasAttribute("data-ve-row-active")).toBe(true);
     });
 
+    it("move to the row the pointer rests on beside the toolbar, though it rests close to the toolbar", async () => {
+      start();
+      await enterTheRowAt(FROM);
+      const { left, top } = placeOfTheToolbar();
+
+      pointAt(hero, { x: left - 13, y: top + 4 });
+      await vi.advanceTimersByTimeAsync(TOOLBAR_AIM_STALL_MS);
+      await answerOptions();
+
+      expect(hero.hasAttribute("data-ve-row-active")).toBe(true);
+      expect(grid.hasAttribute("data-ve-row-active")).toBe(false);
+    });
+
     it("stay on their row while the pointer rests right at the toolbar outside the element of the page", async () => {
       const outside = element("div");
       document.body.append(outside);
