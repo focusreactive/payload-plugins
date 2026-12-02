@@ -1113,6 +1113,24 @@ describe("row operations on the page", () => {
       expect(statusButton().hidden).toBe(true);
     });
 
+    it("taking the Undo of the operation before off the status the moment the next one is pressed", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid);
+      await press(ROW_ACTIONS.down);
+      await answerOperation();
+      expect(statusButton().hidden).toBe(false);
+      const sent = posted(VE_ROW_OPERATION_TYPE).length;
+
+      button(ROW_ACTIONS.duplicate).click();
+      expect(statusButton().hidden).toBe(true);
+      statusButton().click();
+      await settle();
+
+      await answerOptions();
+      const after = posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).slice(sent);
+      expect(after.map(({ operation }) => operation.type)).toEqual(["duplicate"]);
+    });
+
     it("as a removal only after the editor confirmed it, undone by the token the form answered", async () => {
       start();
       await pointAtRowOfAnOpenForm(grid);
