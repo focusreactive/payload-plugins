@@ -12,6 +12,7 @@ export type WidgetBodyProps<M> = FrameProps & {
   render: (model: M) => ReactNode;
 };
 
+// use() suspends again on a new promise, so each loader promise maps to one guarded copy.
 const settled = new WeakMap<Promise<unknown>, Promise<WidgetState<unknown>>>();
 
 const fallBack = async <M,>(data: Promise<WidgetState<M>>): Promise<WidgetState<M>> => {
