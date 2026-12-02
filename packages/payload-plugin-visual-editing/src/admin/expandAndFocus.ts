@@ -363,6 +363,25 @@ const scrollSmoothlyIntoView = (el: HTMLElement): void => {
   }
 };
 
+const FOCUS_BUDGET_MS = 4000;
+
+const hasFocus = (el: HTMLElement): boolean =>
+  document.activeElement === el || el.contains(document.activeElement);
+
+// A row Payload just expanded mounts its fields before it shows them (its height animates from a
+// hidden state), and `focus()` on an element that is not shown does nothing: try again until the
+// element holds the focus, unless the editor pressed a key or the pointer meanwhile.
+const focusUntilItHolds = async (el: HTMLElement, walk: Walk): Promise<void> => {
+  const deadline = Date.now() + FOCUS_BUDGET_MS;
+  const userInput = watchUserInput();
+  await waitFor(() => {
+    if (userInput.hasActed() || Date.now() >= deadline || !el.isConnected) return true;
+    if (isReachable(el)) el.focus({ preventScroll: true });
+    return hasFocus(el);
+  }, walk);
+  userInput.stopWatching();
+};
+
 const focusAndReveal = async (
   fieldEl: HTMLElement,
   walk: Walk,
@@ -376,7 +395,7 @@ const focusAndReveal = async (
   const focusable = await focusableOf(fieldEl, walk);
   if (takesFocus) {
     const target = focusable ?? (await reachableControlOf(fieldEl, walk));
-    target?.focus({ preventScroll: true });
+    if (target) await focusUntilItHolds(target, walk);
   }
   if (isOutOfView(fieldEl)) scrollSmoothlyIntoView(fieldEl);
 
