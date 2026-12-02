@@ -220,6 +220,23 @@ describe("where the toolbar of a row goes", () => {
       ...overrides,
     });
 
+  it("goes below a narrow row rather than far aside of it, when what is in its way leaves no place at the row", () => {
+    const narrowRow = new DOMRect(700, 40, 80, 24);
+    const toggle = new DOMRect(800, 16, 180, 32);
+
+    const { left, top } = placeRowToolbar({
+      covers: [],
+      frameWidth: 1,
+      obstacles: [toggle],
+      target: narrowRow,
+      toolbar: { height: 28, width: 260 },
+      viewport: { height: 800, width: 1000 },
+    });
+
+    expect(left).toBe(699);
+    expect(top).toBe(65);
+  });
+
   it("is above the left corner of the frame", () => {
     expect(placed()).toEqual({ isMovedAside: false, left: 39, side: "above", top: 71 });
   });
@@ -805,7 +822,7 @@ describe("the toolbar of a row", () => {
       expect(button(ROW_ACTIONS.addAfter).style.transform).toBe("translate(29px, 239px)");
     });
 
-    it("beside the badge of a field for a row no wider than the toolbar and the badge together", () => {
+    it("below a short row no wider than the toolbar and the badge of its field together, where the buttons stay at the row", () => {
       const { labelElement } = badgeOver(new DOMRect(132, 72, 51, 24));
       const page = drawnToolbar([[section, new DOMRect(44, 100, 138, 56)]]);
       page.draw(labelElement, new DOMRect(132, 72, 51, 24));
@@ -817,8 +834,9 @@ describe("the toolbar of a row", () => {
 
       toolbar.show(section, EVERY_ACTION);
 
-      expect(toolbarElement().style.transform).toBe("translate(187px, 71px)");
+      const placed = toolbarElement().style.transform;
       Reflect.deleteProperty(document.documentElement, "clientWidth");
+      expect(placed).toBe("translate(43px, 157px)");
     });
 
     it("beside the badge of whichever overlay of the page shows one", () => {
