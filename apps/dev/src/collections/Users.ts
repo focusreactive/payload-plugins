@@ -40,7 +40,7 @@ export const Users: CollectionConfig = {
       name: "role",
       type: "select",
       options: [...ROLES],
-      defaultValue: "author",
+      defaultValue: ({ user }) => (user ? "author" : "admin"),
       validate: validateRole,
       saveToJWT: true,
       access: { update: isAdmin },

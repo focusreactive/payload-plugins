@@ -1,4 +1,4 @@
-import type { Payload, TypedUser } from "payload";
+import { createLocalReq, registerFirstUserOperation, type Payload, type TypedUser } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { roleOf } from "../../collections/Users";
@@ -6,6 +6,7 @@ import { bootDevAppPayload, PASSWORD } from "./bootAuditPayload";
 
 let ctx: { payload: Payload; cleanup: () => Promise<void> };
 let admin: TypedUser;
+let firstUser: TypedUser;
 
 const asAdmin = (data: Record<string, unknown>) =>
   ctx.payload.create({
@@ -17,6 +18,12 @@ const asAdmin = (data: Record<string, unknown>) =>
 
 beforeAll(async () => {
   ctx = await bootDevAppPayload();
+  const registered = await registerFirstUserOperation({
+    collection: ctx.payload.collections.users,
+    data: { email: "first@example.com", password: PASSWORD } as never,
+    req: await createLocalReq({}, ctx.payload),
+  });
+  firstUser = { ...registered.user, collection: "users" } as TypedUser;
   const created = await ctx.payload.create({
     collection: "users",
     data: { email: "role-admin@example.com", password: PASSWORD, role: "admin" },
@@ -28,6 +35,10 @@ afterAll(async () => {
 });
 
 describe("apps/dev users: role", () => {
+  it("makes the first user, created on an empty users table, an admin", () => {
+    expect(roleOf(firstUser)).toBe("admin");
+  });
+
   it("gives a user created without a role the author role", async () => {
     const created = await asAdmin({ email: "defaulted@example.com" });
     expect(created.role).toBe("author");
