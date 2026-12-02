@@ -5,8 +5,9 @@ import type { Config, Payload } from "payload";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { presetWhere } from "../src/data.js";
-import { adminKitPlugin } from "../src/index.js";
+import { adminKitPlugin, metric, quickActions } from "../src/index.js";
 import type { AdminKitOptions } from "../src/types.js";
+import { brewlineTokens } from "./brewline-tokens.js";
 
 const RSC = "@focus-reactive/payload-plugin-admin-kit/rsc";
 
@@ -23,6 +24,12 @@ const hostConfig = (): Config =>
 
 const apply = (options?: AdminKitOptions, config = hostConfig()) =>
   adminKitPlugin(options)(config) as Config;
+
+const lowSidebarInk = () => {
+  const tokens = brewlineTokens();
+  tokens.dark.sidebarInk = "#3a4a40";
+  return tokens;
+};
 
 const fakePayload = (config: Config, presets?: number, enabled = ["pages"]) => {
   const warn = vi.fn();
@@ -65,6 +72,81 @@ describe("adminKitPlugin", () => {
     expect(config.collections).toBe(host.collections);
   });
 
+  it("leaves the host config untouched with no options, apart from translations, custom and onInit", () => {
+    const host = hostConfig();
+    const { i18n, custom, onInit, ...rest } = adminKitPlugin()(host) as Config;
+    expect(rest).toEqual(host);
+    expect(i18n?.translations).toBeDefined();
+    expect(custom).toEqual({ adminKit: {} });
+    expect(onInit).toBeTypeOf("function");
+  });
+
+  it("wires the full option shape: shell, search, create, lists, dashboard, gallery and tokens", () => {
+    const config = apply(
+      {
+        roles: (user) => [String((user as { role?: string } | null)?.role ?? "")],
+        branding: {
+          tokens: brewlineTokens(),
+          fonts: { body: "Inter, sans-serif" },
+          radius: { s: 8, m: 12, l: 18 },
+        },
+        sidebar: {
+          sections: [{ groups: [{ label: "Content", entries: [{ collection: "pages" }] }] }],
+        },
+        search: { sources: [{ collection: "pages", fields: ["title"] }] },
+        create: { collections: ["pages"] },
+        lists: { pages: { chips: { presets: ["Drafts"] } } },
+        dashboard: {
+          widgets: {
+            pages: metric({ label: "Pages", collection: "pages" }),
+            create: quickActions({ label: "Create" }),
+          },
+          layouts: {
+            default: [
+              { widget: "pages", width: "small" },
+              { widget: "create", width: "small" },
+            ],
+          },
+          gallery: { roles: ["admin"] },
+        },
+      },
+      {
+        ...hostConfig(),
+        collections: [
+          { slug: "pages", enableQueryPresets: true, fields: [{ name: "title", type: "text" }] },
+        ],
+      } as Config
+    );
+
+    const components = config.admin?.components;
+    expect(JSON.stringify(components?.Nav)).toContain(`${RSC}#AdminKitNav`);
+    expect(components?.actions).toEqual([
+      `${RSC}#SearchAction`,
+      `${RSC}#ThemeAction`,
+      `${RSC}#CreateAction`,
+    ]);
+    expect(config.endpoints?.map((endpoint) => endpoint.path)).toEqual(["/admin-kit/search"]);
+    expect(components?.providers).toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: `${RSC}#TokensStyle` })])
+    );
+    expect(components?.beforeDashboard).toEqual(
+      expect.arrayContaining([expect.stringContaining(`${RSC}#DashboardHeader`)])
+    );
+    expect(components?.views?.["admin-kit-widget-gallery"]).toMatchObject({
+      path: "/widget-gallery",
+    });
+    expect(config.admin?.dashboard?.widgets?.map((widget) => widget.slug)).toEqual(
+      expect.arrayContaining(["admin-kit-pages", "admin-kit-create"])
+    );
+    expect(
+      config.collections?.find(({ slug }) => slug === "pages")?.admin?.components?.beforeListTable
+    ).toEqual(expect.arrayContaining([expect.objectContaining({ path: `${RSC}#PresetChips` })]));
+    expect(config.custom?.adminKit.dashboard.gallery).toEqual({ roles: ["admin"] });
+    expect(config.i18n?.translations?.en).toMatchObject({
+      adminKit: expect.objectContaining({ aggregateOther: expect.any(String) }),
+    });
+  });
+
   it("merges its strings under adminKit and keeps the host's own", () => {
     const config = apply({}, {
       ...hostConfig(),
@@ -74,7 +156,7 @@ describe("adminKitPlugin", () => {
       string,
       { adminKit: Record<string, string> }
     >;
-    expect(translations.en?.adminKit.workQueueTitle).toBe("Work queue");
+    expect(translations.en?.adminKit.galleryTitle).toBe("Widget gallery");
     expect(translations.de?.adminKit.navCount_one).toBe("{{count}} Eintrag");
     expect(translations.de?.adminKit.navCount_other).toBe("{{count}} items");
   });
@@ -92,7 +174,7 @@ describe("adminKitPlugin", () => {
     });
 
     expect(i18n.t("adminKit:navCount" as never, { count: 2 } as never)).toBe("2 items");
-    expect(i18n.t("adminKit:quickCreateTitle" as never)).toBe("Create");
+    expect(i18n.t("adminKit:widgetViewAll" as never)).toBe("View all");
   });
 
   it("lets the project override a string in one language over the kit's", () => {
@@ -100,16 +182,16 @@ describe("adminKitPlugin", () => {
       ...hostConfig(),
       i18n: {
         supportedLanguages: { en, de },
-        translations: { de: { adminKit: { quickCreateTitle: "Erstellen" } } },
+        translations: { de: { adminKit: { widgetViewAll: "Alle ansehen" } } },
       },
     } as Config);
     const translations = config.i18n?.translations as Record<
       string,
       { adminKit: Record<string, string> }
     >;
-    expect(translations.de?.adminKit.quickCreateTitle).toBe("Erstellen");
-    expect(translations.de?.adminKit.workQueueTitle).toBe("Work queue");
-    expect(translations.en?.adminKit.quickCreateTitle).toBe("Create");
+    expect(translations.de?.adminKit.widgetViewAll).toBe("Alle ansehen");
+    expect(translations.de?.adminKit.galleryTitle).toBe("Widget gallery");
+    expect(translations.en?.adminKit.widgetViewAll).toBe("View all");
   });
 
   it("throws on a duplicate group label", () => {
@@ -163,7 +245,7 @@ describe("adminKitPlugin", () => {
     const options: AdminKitOptions = {
       sidebar: { sections: [{ groups: [{ label: "Content", entries: [] }] }] },
       queues: { review: { collection: "pages", preset: "In review", label: "In review" } },
-      branding: { accent: "#1a1a6e" },
+      branding: { tokens: lowSidebarInk() },
     };
     const config = apply(options, { ...hostConfig(), onInit: hostInit } as Config);
     const { payload, warn } = fakePayload(config, 0);
@@ -332,7 +414,7 @@ describe("adminKitPlugin", () => {
 
   it("logs nothing in production", async () => {
     vi.stubEnv("NODE_ENV", "production");
-    const config = apply({ branding: { accent: "#1a1a6e" } });
+    const config = apply({ branding: { tokens: lowSidebarInk() } });
     const { payload, warn } = fakePayload(config, 0);
     await config.onInit?.(payload);
     expect(warn).not.toHaveBeenCalled();

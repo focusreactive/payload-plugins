@@ -1,10 +1,11 @@
 import type { Payload } from "payload";
 
-import { accentWarnings, parseAccent } from "./branding/accent.js";
 import type { ReplacedGraphic } from "./branding/config.js";
+import { parseTokens, tokenWarnings } from "./branding/tokens.js";
 import { dashboardWarnings } from "./dashboard/config.js";
 import { PRESETS, presetWhere } from "./data.js";
 import { checkSidebarPlacement, unplacedMessage } from "./drift.js";
+import { createWarnings, searchWarnings } from "./topbar/config.js";
 import type { AdminKitOptions, QueueOptions } from "./types.js";
 
 const presetWarning = async (
@@ -91,8 +92,10 @@ export const devWarnings = async (
     ...graphicWarnings(replaced.graphics ?? []),
     ...(unplaced.length > 0 ? [unplacedMessage(unplaced)] : []),
     ...viewWarnings(options),
-    ...(options.branding?.accent ? accentWarnings(parseAccent(options.branding.accent)) : []),
+    ...(options.branding?.tokens ? tokenWarnings(parseTokens(options.branding.tokens)) : []),
     ...dashboardWarnings(payload.config, options),
+    ...searchWarnings(payload.config, options),
+    ...createWarnings(payload.config, options),
     ...(await queueWarnings(payload, options)),
   ];
 };

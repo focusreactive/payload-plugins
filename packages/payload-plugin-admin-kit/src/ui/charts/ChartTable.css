@@ -2,10 +2,6 @@
   margin: 0;
 }
 
-.admin-kit-chart__bar {
-  fill: var(--admin-kit-accent, var(--color-blue-500));
-}
-
 .admin-kit-chart__table {
   position: absolute;
   width: 1px;

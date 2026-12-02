@@ -5,6 +5,8 @@ import { metric, metrics } from "../../src/dashboard/factories.js";
 import type { AdminKitOptions } from "../../src/types.js";
 import { calls, daysBefore, fakeReq, forbidden, range, readable } from "../dashboard-fakes.js";
 
+type FakeArgs = NonNullable<Parameters<typeof fakeReq>[0]>;
+
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
 const { loadMetric, loadMetrics } = await import("../../src/dashboard/kinds/metric.js");
@@ -25,7 +27,7 @@ const quotes = metric({
 });
 
 const context = (
-  find: Parameters<typeof fakeReq>[0]["find"] = () => ({ docs: rows }),
+  find: FakeArgs["find"] = () => ({ docs: rows }),
   options: AdminKitOptions = {}
 ) => ({
   req: fakeReq({ collections: { quoteRequests: { label: "Quote request" } }, find, options }),

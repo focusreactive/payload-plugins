@@ -154,36 +154,6 @@ export const canReadGlobal = async (req: PayloadRequest, slug: string): Promise<
 
 const DAY = 24 * 60 * 60 * 1000;
 
-export const countsByDay = (
-  req: PayloadRequest,
-  {
-    collection,
-    field = "createdAt",
-    days,
-    where,
-  }: { collection: string; field?: "createdAt" | "updatedAt"; days: number; where?: Where }
-): Promise<{ date: string; count: number }[]> => {
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
-  const starts = Array.from(
-    { length: days },
-    (_, index) => new Date(today.getTime() - (days - 1 - index) * DAY)
-  );
-  return Promise.all(
-    starts.map(async (start) => {
-      const end = new Date(start.getTime() + DAY);
-      const range: Where = {
-        [field]: { greater_than_equal: start.toISOString(), less_than: end.toISOString() },
-      };
-      const count = await countAsViewer(req, {
-        collection,
-        where: combineWhereConstraints([where, range]),
-      });
-      return { date: start.toISOString().slice(0, 10), count };
-    })
-  );
-};
-
 export class AggregateLimitError extends Error {
   readonly collection: string;
   readonly maxRows: number;

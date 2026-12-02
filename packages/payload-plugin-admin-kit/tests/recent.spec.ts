@@ -105,10 +105,8 @@ describe("recent activity", () => {
 
   it("finds a readable event behind more unreadable ones than one read holds", async () => {
     const hidden = Array.from({ length: 55 }, (_, index) => pageEvent(index + 1, `hidden${index}`));
-    const req = auditReq([...hidden, pageEvent(56, "seen")], (id) => id === "seen", {
-      dashboard: { layouts: { default: [] }, recent: { limit: 1 } },
-    });
-    const items = await recentItems(req, readable("activity", "pages"), spec());
+    const req = auditReq([...hidden, pageEvent(56, "seen")], (id) => id === "seen");
+    const items = await recentItems(req, readable("activity", "pages"), spec({ limit: 1 }));
     expect(items.map((item) => item.title)).toEqual(["Page seen"]);
   });
 

@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { contentHealth, photoCard, recordList } from "../../src/dashboard/factories.js";
 import { calls, daysBefore, fakeReq, forbidden, range, readable } from "../dashboard-fakes.js";
 
+type FakeArgs = NonNullable<Parameters<typeof fakeReq>[0]>;
+
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
 const { loadRecords } = await import("../../src/dashboard/kinds/records.js");
@@ -19,10 +21,7 @@ const statusField = {
   ],
 } as unknown as FlattenedField;
 
-const context = (
-  find: Parameters<typeof fakeReq>[0]["find"],
-  count: Parameters<typeof fakeReq>[0]["count"] = () => 0
-) => ({
+const context = (find: FakeArgs["find"], count: FakeArgs["count"] = () => 0) => ({
   req: fakeReq({
     collections: {
       page: { useAsTitle: "title", drafts: true, fields: [statusField], label: "Page" },

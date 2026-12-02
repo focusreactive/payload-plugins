@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   canReadGlobal,
   countAsViewer,
-  countsByDay,
   findAsViewer,
   listWhere,
   presetWhere,
@@ -229,37 +228,5 @@ describe("canReadGlobal", () => {
       },
     });
     await expect(canReadGlobal(failing, "header")).rejects.toThrow("database is down");
-  });
-});
-
-describe("countsByDay", () => {
-  it("returns every day of the range, zeros included, oldest first", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-12-01T15:00:00Z"));
-    try {
-      const req = fakeReq({ collections: { tags: {} } });
-      const days = await countsByDay(req, { collection: "tags", days: 3 });
-      expect(days).toEqual([
-        { date: "2026-11-29", count: 0 },
-        { date: "2026-11-30", count: 0 },
-        { date: "2026-12-01", count: 0 },
-      ]);
-      expect(req.calls.map((call) => call.args.where)).toEqual([
-        {
-          and: [
-            {
-              createdAt: {
-                greater_than_equal: "2026-11-29T00:00:00.000Z",
-                less_than: "2026-11-30T00:00:00.000Z",
-              },
-            },
-          ],
-        },
-        expect.anything(),
-        expect.anything(),
-      ]);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 });

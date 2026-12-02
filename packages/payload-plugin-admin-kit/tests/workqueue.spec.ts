@@ -4,6 +4,8 @@ import { queue } from "../src/dashboard/factories.js";
 import { queueHref } from "../src/data.js";
 import { calls, daysBefore, fakeReq, range, readable } from "./dashboard-fakes.js";
 
+type FakeArgs = NonNullable<Parameters<typeof fakeReq>[0]>;
+
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
 const { loadQueue } = await import("../src/dashboard/kinds/queue.js");
@@ -12,7 +14,7 @@ const options = {
   queues: { review: { collection: "pages", preset: "Pages in review", label: "In review" } },
 };
 
-const context = (find: Parameters<typeof fakeReq>[0]["find"]) => ({
+const context = (find: FakeArgs["find"]) => ({
   req: fakeReq({ collections: { pages: { useAsTitle: "title", drafts: true } }, options, find }),
   permissions: readable("pages"),
   range: range(30),
