@@ -1,6 +1,6 @@
-import type { CollectionConfig, Endpoint } from "payload";
+import type { CollectionConfig } from "payload";
 
-import type { AccessGuard } from "../../../types/AccessGuard.js";
+import type { TranslatorAccess, TranslatorGuard } from "../../shared/access/index.js";
 import type { RawPayloadComponentExport } from "../../../types/PayloadComponentExport.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import type { TranslationProvider } from "../../../core/domain/translation-providers/index.js";
@@ -20,7 +20,8 @@ export type TranslationContext = {
   readonly collections: CollectionConfig[];
   /** The plugin's resolved settings, relayed whole — see `src/settings.ts`. */
   readonly settings: TranslatorSettings;
-  readonly access?: AccessGuard;
+  /** The project's gate for each translator capability. */
+  readonly access: TranslatorAccess;
   readonly taskRunnerFactory: TaskRunnerFactory;
   /** Deep-cloned localized field schema per managed collection slug. */
   readonly schemaMap: CollectionSchemaMap;
@@ -54,12 +55,12 @@ export interface TranslationLevel {
  * Public-ready shape, kept internal until external levels are needed.
  *
  * A level contributes via these generic primitives; it never mutates the raw
- * Payload config. The plugin deduplicates endpoints by method + path on apply.
+ * Payload config. The plugin registers each route bundle once per key on apply.
  * @internal
  */
 export interface LevelContext extends TranslationContext {
-  /** Register endpoints. Deduplicated by method + path when applied. */
-  addEndpoints(endpoints: Endpoint[]): void;
+  /** Register a bundle of guarded endpoints. A key registered twice registers once. */
+  addRoutes(key: string, register: (guard: TranslatorGuard) => void): void;
   /** Attach an admin component to a slot on every managed collection. */
   addCollectionComponent(
     slot: CollectionAdminSlot,

@@ -1,26 +1,21 @@
-import type { Endpoint } from "payload";
+import type { TranslatorGuard } from "../../shared/index.js";
+import { parseInput } from "../../shared/index.js";
 
-import { withErrorHandler, withAccessCheck } from "../../shared/index.js";
-import type { AccessGuard } from "../../shared/index.js";
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-
-import type { EnqueueConfig } from "./model.js";
+import type { EnqueueDeps } from "./handler.js";
 import { EnqueueTranslationHandler } from "./handler.js";
+import { EnqueueInputSchema } from "./model.js";
 
-/**
- * Creates the enqueue translation endpoint
- */
-export function createEnqueueRoute(
-  taskRunnerFactory: TaskRunnerFactory,
-  config: EnqueueConfig,
-  access?: AccessGuard,
-  basePath = "/translate"
-): Endpoint {
-  const handler = new EnqueueTranslationHandler(config, taskRunnerFactory);
-
-  return {
-    path: `${basePath}/enqueue`,
+export function registerEnqueueRoute(
+  guard: TranslatorGuard,
+  deps: Omit<EnqueueDeps, "guard">
+): void {
+  const handler = new EnqueueTranslationHandler({ ...deps, guard });
+  guard.endpoint({
+    kind: "panel",
+    capability: "translate",
     method: "post",
-    handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access),
-  };
+    path: "/enqueue",
+    input: (raw) => parseInput(EnqueueInputSchema, raw),
+    handler: handler.handle,
+  });
 }

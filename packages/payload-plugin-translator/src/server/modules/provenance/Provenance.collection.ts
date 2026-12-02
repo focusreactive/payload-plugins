@@ -1,27 +1,26 @@
 import type { CollectionConfig } from "payload";
 
+import type { TranslatorGuard } from "../../shared/access/index.js";
+
 import type { ManagedCollectionsConfig } from "./Provenance.shapes.js";
 
 export const DEFAULT_PROVENANCE_SLUG = "translator-provenance";
-
-const PROVENANCE_MARKER = "translatorProvenance";
 
 /**
  * Provenance sidecar collection. Only `text`/`date` fields and one composite index, so the same
  * config works on Postgres, SQLite and Mongo; the unique `(collectionSlug, documentId, targetLocale)`
  * index is the upsert key.
+ *
+ * Its access comes from the project's policy; every write is locked to the plugin's own code.
  */
-export function makeProvenanceCollection(slug: string = DEFAULT_PROVENANCE_SLUG): CollectionConfig {
-  return {
+export function makeProvenanceCollection(
+  guard: TranslatorGuard,
+  slug: string = DEFAULT_PROVENANCE_SLUG
+): CollectionConfig {
+  return guard.collection({
     slug,
+    locked: ["create", "update", "delete"],
     admin: { hidden: true },
-    access: {
-      read: () => false,
-      create: () => false,
-      update: () => false,
-      delete: () => false,
-    },
-    custom: { [PROVENANCE_MARKER]: true },
     fields: [
       { name: "collectionSlug", type: "text", required: true, index: true },
       { name: "documentId", type: "text", required: true, index: true },
@@ -32,22 +31,13 @@ export function makeProvenanceCollection(slug: string = DEFAULT_PROVENANCE_SLUG)
       { name: "dismissedFingerprint", type: "text" },
     ],
     indexes: [{ fields: ["collectionSlug", "documentId", "targetLocale"], unique: true }],
-  };
+  });
 }
 
-/** True for the plugin's own sidecar. Keyed on `custom`, not the slug, which the consumer may change. */
-export function isProvenanceCollection(collection: { custom?: unknown }): boolean {
-  return (collection.custom as Record<string, unknown> | undefined)?.[PROVENANCE_MARKER] === true;
-}
-
-export function ensureProvenanceCollectionRegistered(
+export function registerProvenanceCollection(
   host: ManagedCollectionsConfig,
+  guard: TranslatorGuard,
   slug: string
 ): void {
-  const alreadyAdded = host.collections?.some(
-    (collection) => collection.slug === slug && isProvenanceCollection(collection)
-  );
-  if (!alreadyAdded) {
-    host.collections = [...(host.collections ?? []), makeProvenanceCollection(slug)];
-  }
+  host.collections = [...(host.collections ?? []), makeProvenanceCollection(guard, slug)];
 }

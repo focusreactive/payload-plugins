@@ -1,44 +1,31 @@
-import type { PayloadRequest } from "payload";
+import type { PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 
-import { ServerResponse } from "../../shared/index.js";
+import { collectionOf, parseInput } from "../../shared/index.js";
+import type { TranslatorGuard } from "../../shared/index.js";
 import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-import { isCollectionAvailable, visibleIds } from "../_lib/collection-utils.js";
 
 import {
   GetDocumentStatusInputSchema,
   latestTaskPerTargetLocale,
   taskToJobStatusOutput,
 } from "./model.js";
-import type { GetDocumentStatusConfig } from "./model.js";
 
-/**
- * Gets the translation status for a specific document
- */
+export type GetDocumentStatusDeps = {
+  taskRunnerFactory: TaskRunnerFactory;
+  guard: TranslatorGuard;
+};
+
+/** The latest translation job per target locale of one document the caller can read. */
 export class GetDocumentStatusHandler {
-  constructor(
-    private readonly config: GetDocumentStatusConfig,
-    private readonly taskRunnerFactory: TaskRunnerFactory
-  ) {}
+  constructor(private readonly deps: GetDocumentStatusDeps) {}
 
-  async handle(req: PayloadRequest): Promise<Response> {
-    const validationResult = GetDocumentStatusInputSchema.safeParse(req.routeParams);
-    if (validationResult.error) {
-      return ServerResponse.validationError(validationResult.error.issues);
-    }
+  handle = async ({ params, req, caller }: PanelHandlerArgs<undefined>) => {
+    const { collection_slug, collection_id } = parseInput(GetDocumentStatusInputSchema, params);
+    const collection = collectionOf(this.deps.guard, collection_slug);
+    if (!(await caller.can("read", { collection, id: collection_id }))) return { data: [] };
 
-    const { collection_slug, collection_id } = validationResult.data;
-
-    const collectionSlug = isCollectionAvailable(collection_slug, this.config.availableCollections);
-    if (!collectionSlug) {
-      return ServerResponse.badRequest("Collection not available for translation");
-    }
-
-    const visible = await visibleIds(req.payload, collectionSlug, [collection_id], req.user);
-    if (!visible.has(collection_id)) return ServerResponse.success([]);
-
-    const runner = this.taskRunnerFactory.create(req.payload);
-    const tasks = await runner.findByCollection(collectionSlug, { documentIds: [collection_id] });
-
-    return ServerResponse.success(latestTaskPerTargetLocale(tasks).map(taskToJobStatusOutput));
-  }
+    const runner = this.deps.taskRunnerFactory.create(req.payload);
+    const tasks = await runner.findByCollection(collection, { documentIds: [collection_id] });
+    return { data: latestTaskPerTargetLocale(tasks).map(taskToJobStatusOutput) };
+  };
 }

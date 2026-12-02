@@ -1,7 +1,8 @@
+import { project, system } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionSlug, Payload, Where } from "payload";
 
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
-import { freshReq } from "../../shared/payload/RequestScope.shapes.js";
+import { localRequest } from "../../shared/payload/acting.js";
 import type {
   ProvenanceKey,
   ProvenanceStore,
@@ -65,6 +66,9 @@ function toStoredData(record: ProvenanceReceipt): Record<string, unknown> {
   };
 }
 
+const plain = <T>(result: { docs: unknown[] }): T[] =>
+  project(result, (value) => value.docs) as unknown as T[];
+
 /**
  * Payload-backed {@link ProvenanceStore}. All Payload coupling for provenance lives here; the core
  * knows only the port. Records are keyed by `(collectionSlug, documentId, targetLocale)`; `upsert`
@@ -72,6 +76,10 @@ function toStoredData(record: ProvenanceReceipt): Record<string, unknown> {
  *
  * The sidecar holds custom fields that no generated collection type describes, so the slug is cast to
  * `CollectionSlug` once; the record shape is guaranteed by {@link makeProvenanceCollection}.
+ *
+ * The sidecar is closed to every user by the project's policy; the plugin writes it only after the
+ * caller's own rights on the translated document were checked, so every call here runs with access
+ * off and only on the sidecar's own slug.
  */
 export class PayloadProvenanceStore implements ProvenanceStore {
   private readonly payload: Payload;
@@ -84,33 +92,24 @@ export class PayloadProvenanceStore implements ProvenanceStore {
     this.scope = scope;
   }
 
-  private req(): { transactionID?: string | number } {
-    return freshReq(this.scope);
+  private async store(reason: string, scope: RequestScope = this.scope) {
+    return system(await localRequest(this.payload, { scope }), reason, [this.collection]);
   }
 
   async upsert(record: ProvenanceReceipt): Promise<void> {
     const data = toStoredData(record);
+    const store = await this.store("record what a translation was made from");
     const existing = await this.findDoc(record);
     if (existing === null) {
       try {
-        await this.payload.create({ req: this.req(), collection: this.collection, data });
+        await store.create({ collection: this.collection, data });
       } catch (error) {
         const raceWinner = await this.findDoc(record);
         if (raceWinner === null) throw error;
-        await this.payload.update({
-          req: this.req(),
-          collection: this.collection,
-          id: raceWinner.id,
-          data,
-        });
+        await store.update({ collection: this.collection, id: raceWinner.id, data });
       }
     } else {
-      await this.payload.update({
-        req: this.req(),
-        collection: this.collection,
-        id: existing.id,
-        data,
-      });
+      await store.update({ collection: this.collection, id: existing.id, data });
     }
   }
 
@@ -120,47 +119,41 @@ export class PayloadProvenanceStore implements ProvenanceStore {
   }
 
   async findByDocument(collectionSlug: string, documentId: string): Promise<ProvenanceReceipt[]> {
-    const result = await this.payload.find({
-      req: this.req(),
-      collection: this.collection,
-      where: documentWhere(collectionSlug, documentId),
-      depth: 0,
-      pagination: false,
-    });
-    return (result.docs as ProvenanceDoc[]).map(toRecord);
+    return (await this.findDocs(documentWhere(collectionSlug, documentId))).map(toRecord);
   }
 
   async dismiss(key: ProvenanceKey, dismissedFingerprint: SourceFingerprint): Promise<void> {
     const existing = await this.findDoc(key);
     if (existing === null) return;
-    await this.payload.update({
-      req: this.req(),
+    const store = await this.store("acknowledge that a translation is behind its source");
+    await store.update({
       collection: this.collection,
       id: existing.id,
       data: { dismissedFingerprint: serializeSourceFingerprint(dismissedFingerprint) },
     });
   }
 
-  /**
-   * Deliberately outside the caller's transaction, unlike every other write here: a failed sidecar
-   * delete must never roll back the document delete that triggered it.
-   */
   async deleteByDocument(collectionSlug: string, documentId: string): Promise<void> {
-    await this.payload.delete({
-      collection: this.collection,
-      where: documentWhere(collectionSlug, documentId),
-    });
+    const docs = await this.findDocs(documentWhere(collectionSlug, documentId), {});
+    const store = await this.store("drop the translation records of a deleted document", {});
+    for (const doc of docs) {
+      await store.delete({ collection: this.collection, id: doc.id });
+    }
   }
 
-  private async findDoc(key: ProvenanceKey): Promise<ProvenanceDoc | null> {
-    const result = await this.payload.find({
-      req: this.req(),
+  private async findDocs(where: Where, scope: RequestScope = this.scope): Promise<ProvenanceDoc[]> {
+    const store = await this.store("read what translations were made from", scope);
+    const result = await store.find({
       collection: this.collection,
-      where: keyWhere(key),
-      limit: 1,
+      where,
       depth: 0,
       pagination: false,
     });
-    return (result.docs[0] as ProvenanceDoc | undefined) ?? null;
+    return plain<ProvenanceDoc>(result);
+  }
+
+  private async findDoc(key: ProvenanceKey): Promise<ProvenanceDoc | null> {
+    const [doc] = await this.findDocs(keyWhere(key));
+    return doc ?? null;
   }
 }

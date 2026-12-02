@@ -11,7 +11,8 @@ export class NextApiError extends Error {
 }
 
 type ApiErrorResponse = {
-  message: string;
+  message?: string;
+  error?: string;
   details?: ZodIssue[];
 };
 
@@ -21,7 +22,7 @@ export async function handleNextApiError<R>(callback: () => Promise<R>) {
   } catch (e) {
     if (e instanceof FetchError && e.data) {
       const payload = e.data as ApiErrorResponse;
-      throw new NextApiError(payload.message, payload.details);
+      throw new NextApiError(payload.message ?? payload.error ?? "Request failed", payload.details);
     }
     if (e instanceof Error) {
       throw new NextApiError(e.message);

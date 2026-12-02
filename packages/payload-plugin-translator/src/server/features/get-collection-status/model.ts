@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { CollectionSlug } from "payload";
 
 import type { TaskStatus } from "../../modules/task-runner/index.js";
 
@@ -30,12 +29,4 @@ export type GetCollectionStatusOutput = {
   docs: CollectionStatusItem[];
   /** The failures in `docs` reach back only this far, in ms. */
   failed_window_ms: number;
-};
-
-/**
- * Handler configuration
- */
-export type GetCollectionStatusConfig = {
-  availableCollections: Set<CollectionSlug>;
-  failedWindowMs: number;
 };

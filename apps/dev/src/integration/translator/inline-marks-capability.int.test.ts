@@ -68,7 +68,7 @@ describe("the flag on, the provider silent about marks", () => {
     });
     const id = String((created as { id: string | number }).id);
 
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         source_lng: "en",
         target_lng: "de",

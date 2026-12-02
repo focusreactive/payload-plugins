@@ -87,20 +87,15 @@ export const accessPolicy = defineAccessPolicy({
     ab: { createVariant: isEditor, splitTraffic: isAdmin },
     "comments-plugin": { view: isEditor, comment: isEditor, resolve: isEditor, moderate: isAdmin },
     analytics: { viewAnalytics: isEditor, viewSessions: isAdmin, viewAbResults: isEditor },
+    translator: {
+      translate: isStaff,
+      translateInBulk: isEditor,
+      publish: isEditor,
+      manageJobs: isAdmin,
+    },
   },
   allowedEndpoints: [
     ...awaitingMigration("scheduling", [["get", "/scheduled-publish/run"]]),
-    ...awaitingMigration("translator", [
-      ["post", "/translate/enqueue"],
-      ["post", "/translate/run/:id"],
-      ["delete", "/translate/cancel"],
-      ["delete", "/translate/cancel-by-collection/:collection_slug"],
-      ["get", "/translate/document/:collection_slug/:collection_id"],
-      ["get", "/translate/collection/:collection_slug"],
-      ["get", "/translate/stale/:collection_slug/:collection_id"],
-      ["post", "/translate/stale/dismiss"],
-      ["post", "/translate/field"],
-    ]),
     ...awaitingMigration("seo", [["post", "/seo/generate"]]),
     {
       method: "get",

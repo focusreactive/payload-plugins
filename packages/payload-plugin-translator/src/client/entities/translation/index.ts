@@ -5,12 +5,14 @@ import { useQueueDocumentTranslation } from "./api/mutations/useQueueDocumentTra
 import { useRunDocumentTranslation } from "./api/mutations/useRunDocumentTranslation.js";
 import { useCollectionTranslationStatus } from "./api/queries/useCollectionTranslationStatus.js";
 import { useDocumentStaleness } from "./api/queries/useDocumentStaleness.js";
+import { useTranslatorCapabilities } from "./api/queries/useTranslatorCapabilities.js";
 import { useDocumentTranslation } from "./api/queries/useDocumentTranslation.js";
 
 export { TranslationStatusList } from "./ui/TranslationStatusList/index.js";
 export { AutoTranslateMarker } from "./ui/AutoTranslateMarker/index.js";
 
 export const TranslationsApi = {
+  useTranslatorCapabilities,
   useRunDocumentTranslation,
   useQueueDocumentTranslation,
   useDocumentTranslation,

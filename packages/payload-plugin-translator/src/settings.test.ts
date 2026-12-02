@@ -1,20 +1,27 @@
 import { describe, it, expect } from "vitest";
 
-import { DEFAULT_FAILED_WINDOW_MS, resolveSettings } from "./settings.js";
+import {
+  DEFAULT_FAILED_WINDOW_MS,
+  DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
+  resolveSettings,
+} from "./settings.js";
 
 describe("resolveSettings", () => {
   it("fills every setting from nothing", () => {
     expect(resolveSettings({})).toEqual({
-      basePath: "/translate",
+      maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
       failedWindowMs: DEFAULT_FAILED_WINDOW_MS,
       targetSelection: "single",
       inlineMarks: false,
     });
   });
 
-  it("normalises a base path the caller wrote loosely", () => {
-    expect(resolveSettings({ basePath: "i18n/" }).basePath).toBe("/i18n");
-  });
+  it.each([0, -5, 1.5, Number.NaN])(
+    "refuses %p as a per-request document cap, which would leave the bulk translation unbounded or unusable",
+    (maxDocumentsPerRequest) => {
+      expect(() => resolveSettings({ maxDocumentsPerRequest })).toThrow(/maxDocumentsPerRequest/u);
+    }
+  );
 
   it("keeps a window of zero instead of reading it as unset", () => {
     expect(

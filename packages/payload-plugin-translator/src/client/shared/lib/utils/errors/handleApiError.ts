@@ -11,7 +11,8 @@ export class TranslationApiError extends Error {
 }
 
 type ApiErrorResponse = {
-  message: string;
+  message?: string;
+  error?: string;
   details?: ZodIssue[];
 };
 
@@ -21,7 +22,10 @@ export async function handleApiError<R>(callback: () => Promise<R>) {
   } catch (e) {
     if (e instanceof FetchError && e.data) {
       const payload = e.data as ApiErrorResponse;
-      throw new TranslationApiError(payload.message, payload.details);
+      throw new TranslationApiError(
+        payload.message ?? payload.error ?? "Request failed",
+        payload.details
+      );
     }
     if (e instanceof Error) {
       throw new TranslationApiError(e.message);

@@ -30,7 +30,7 @@ type BulkTranslationDashboardProps = {
   targetSelection: TargetSelectionMode;
 };
 
-export default function BulkTranslationDashboard({
+function BulkTranslationPanel({
   hasDrafts,
   autoTranslate,
   targetSelection,
@@ -121,4 +121,11 @@ export default function BulkTranslationDashboard({
       )}
     </CollectionTranslationPopup>
   );
+}
+
+/** Shown only to users who may translate in bulk; the publish choice only to those who may publish. */
+export default function BulkTranslationDashboard(props: BulkTranslationDashboardProps) {
+  const capabilities = TranslationsApi.useTranslatorCapabilities();
+  if (!(capabilities.translate && capabilities.translateInBulk)) return null;
+  return <BulkTranslationPanel {...props} hasDrafts={props.hasDrafts && capabilities.publish} />;
 }

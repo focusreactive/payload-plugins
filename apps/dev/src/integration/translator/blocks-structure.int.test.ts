@@ -21,7 +21,7 @@ const enqueue = (
   target: string,
   strategy: "overwrite" | "skip_existing" = "overwrite"
 ) =>
-  callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+  callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
       source_lng: "en",
       target_lng: target,

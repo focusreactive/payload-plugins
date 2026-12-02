@@ -1,4 +1,4 @@
-import { createFieldRoute } from "../../server/features/translate-field/index.js";
+import { registerFieldRoute } from "../../server/features/translate-field/index.js";
 
 import type {
   LevelContext,
@@ -6,7 +6,7 @@ import type {
 } from "../../server/modules/translation-levels/index.js";
 
 /**
- * Field-level translation surface: a synchronous `POST {basePath}/field` endpoint that translates
+ * Field-level translation surface: a synchronous `POST /translator/field` endpoint that translates
  * a single declared field **from a chosen source locale** — it reads the field's value from the
  * saved document in that locale and translates it into the active locale. No runner, no queue, no
  * persistence. Unlike `documentLevel` / `collectionLevel`, it contributes no admin component: the
@@ -29,15 +29,13 @@ import type {
 export function fieldLevel(): TranslationLevel {
   return {
     extend(ctx: LevelContext) {
-      ctx.addEndpoints([
-        createFieldRoute({
+      ctx.addRoutes("field-translation-api", (guard) =>
+        registerFieldRoute(guard, {
           schemaMap: ctx.schemaMap,
           translationProvider: ctx.translationProvider,
-          access: ctx.access,
-          basePath: ctx.settings.basePath,
           inlineMarks: ctx.settings.inlineMarks,
-        }),
-      ]);
+        })
+      );
     },
   };
 }

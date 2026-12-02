@@ -1,313 +1,243 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { Payload, PayloadRequest, CollectionSlug } from "payload";
+import type { Gate } from "@focus-reactive/payload-plugin-guard";
+
 import { EnqueueTranslationHandler } from "../handler.js";
-import type { EnqueueConfig } from "../model.js";
-import type { TaskRunnerFactory, TaskRunner } from "../../../modules/task-runner/index.js";
+import type { EnqueueInput } from "../model.js";
+import type { TaskRunner } from "../../../modules/task-runner/index.js";
+import type { TranslatorAccess } from "../../../shared/index.js";
+import { EDITOR, guardManaging, panelArgs, respond } from "../../_lib/__tests__/panelHarness.js";
 
-// Mock collection-utils
-vi.mock("../../_lib/collection-utils.js", () => ({
-  isCollectionAvailable: vi.fn((slug: string, available: Set<string>) =>
-    available.has(slug) ? slug : null
-  ),
-  getAllCollectionIds: vi.fn().mockResolvedValue(["doc-1", "doc-2", "doc-3"]),
-}));
+const allow = (() => true) as unknown as Gate;
+const deny = (() => false) as unknown as Gate;
 
-describe("EnqueueTranslationHandler", () => {
-  let handler: EnqueueTranslationHandler;
-  let mockTaskRunner: TaskRunner;
-  let mockTaskRunnerFactory: TaskRunnerFactory;
-  let config: EnqueueConfig;
-  const warn = vi.fn();
+const LOCALES = { locales: ["en", "de", "fr", "es"] };
 
-  // Bare request: no localization configured. Used for the validation, collection-availability, and
-  // localization-guard paths — all of which reject before any locale resolution.
-  const createMockRequest = (body: unknown): PayloadRequest =>
-    ({
-      payload: {} as Payload,
-      json: vi.fn().mockResolvedValue(body),
-    }) as unknown as PayloadRequest;
+let runner: TaskRunner;
+let access: TranslatorAccess;
+let updatable: Set<string>;
+const warn = vi.fn();
 
-  // Request whose payload carries a configured locale set + logger. Translation is meaningless without
-  // localization, so every success-path test runs against this.
-  const createLocalizedRequest = (body: unknown): PayloadRequest =>
-    ({
-      payload: {
-        config: { localization: { locales: ["en", "de", "fr", "es"] } },
-        logger: { warn },
-      },
-      json: vi.fn().mockResolvedValue(body),
-    }) as unknown as PayloadRequest;
-
-  const enqueuedTasks = () => (mockTaskRunner.enqueue as any).mock.calls[0][0];
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    warn.mockClear();
-
-    mockTaskRunner = {
-      enqueue: vi.fn().mockResolvedValue(undefined),
-      cancel: vi.fn(),
-      run: vi.fn(),
-      findByCollection: vi.fn(),
-    };
-
-    mockTaskRunnerFactory = {
-      create: vi.fn().mockReturnValue(mockTaskRunner),
-    };
-
-    config = {
-      availableCollections: new Set(["posts", "pages"] as CollectionSlug[]),
-    };
-
-    handler = new EnqueueTranslationHandler(config, mockTaskRunnerFactory);
+const handlerWith = (maxDocumentsPerRequest = 500) =>
+  new EnqueueTranslationHandler({
+    access,
+    taskRunnerFactory: { create: () => runner },
+    maxDocumentsPerRequest,
+    guard: guardManaging("posts"),
   });
 
-  describe("locale validation", () => {
-    // `source_lng` is only ever used to exclude itself from the target list, so an unconfigured code
-    // used to travel straight through to `payload.findByID({ locale })` and read a locale the project
-    // does not have.
-    it("rejects a source locale the project does not have", async () => {
-      const req = createLocalizedRequest({
-        source_lng: "zz",
-        target_lng: "de",
-        collection_slug: "posts",
-        collection_id: ["doc-1"],
-      });
+const caller = (documents: string[]) => ({
+  find: vi.fn(async ({ where, limit }: { where?: { id: { in: string[] } }; limit?: number }) => {
+    const ids = where ? documents.filter((id) => where.id.in.includes(id)) : documents;
+    return { docs: ids.slice(0, limit).map((id) => ({ id })), totalDocs: ids.length };
+  }),
+  can: vi.fn(async (_operation: string, { id }: { id: string }) => updatable.has(id)),
+});
 
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
-      expect(mockTaskRunner.enqueue).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("validation", () => {
-    it("returns validation error for missing required fields", async () => {
-      const req = createMockRequest({});
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
-    });
-
-    it("returns validation error for missing source_lng", async () => {
-      const req = createMockRequest({
-        target_lng: "de",
-        collection_slug: "posts",
-        collection_id: ["doc-1"],
-      });
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
-    });
-  });
-
-  describe("collection availability", () => {
-    it("returns bad request for unavailable collection", async () => {
-      const req = createMockRequest({
-        source_lng: "en",
-        target_lng: "de",
-        collection_slug: "users",
-        collection_id: ["doc-1"],
-        strategy: "overwrite",
-      });
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
-      const body = await response.json();
-      expect(body.message).toContain("not available for translation");
-    });
-  });
-
-  describe("localization guard (D2)", () => {
-    // Without localization there is no valid target locale: a phantom locale would either orphan rows
-    // or, with no localization at all, overwrite the single unlocalized field — wiping the source.
-    it("returns 400 and enqueues nothing when localization is not enabled", async () => {
-      const req = createMockRequest({
-        source_lng: "en",
-        target_lng: "de",
-        collection_slug: "posts",
-        collection_id: ["doc-1"],
-        strategy: "overwrite",
-      });
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
-      const body = await response.json();
-      expect(body.message).toContain("Localization is not enabled");
-      expect(mockTaskRunner.enqueue).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("success responses", () => {
-    it("enqueues tasks for specific documents", async () => {
-      const req = createLocalizedRequest({
-        source_lng: "en",
-        target_lng: "de",
-        collection_slug: "posts",
-        collection_id: ["doc-1", "doc-2"],
-        strategy: "overwrite",
-      });
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(200);
-      const body = await response.json();
-      expect(body.data).toEqual({ success: true, queued: 2 });
-    });
-
-    it("calls runner.enqueue with correct tasks", async () => {
-      const req = createLocalizedRequest({
-        source_lng: "en",
-        target_lng: "fr",
-        collection_slug: "posts",
-        collection_id: ["doc-123"],
-        strategy: "skip_existing",
-      });
-
-      await handler.handle(req);
-
-      expect(mockTaskRunner.enqueue).toHaveBeenCalledWith(
-        [
-          {
-            collectionSlug: "posts",
-            collectionId: "doc-123",
-            sourceLng: "en",
-            targetLng: "fr",
-            strategy: "skip_existing",
-            publishOnTranslation: false,
-          },
-        ],
-        { requester: null }
-      );
-    });
-
-    // Note: select_all test skipped - requires non-empty collection_id in schema validation
-    // This is a schema design decision that should be tested at integration level
-
-    it("creates task runner with request payload", async () => {
-      const mockPayload = {
-        collections: {},
-        config: { localization: { locales: ["en", "de", "fr", "es"] } },
-        logger: { warn },
-      } as unknown as Payload;
-      const req = createLocalizedRequest({
-        source_lng: "en",
-        target_lng: "de",
-        collection_slug: "posts",
-        collection_id: ["doc-1"],
-        strategy: "overwrite",
-      });
-      (req as any).payload = mockPayload;
-
-      await handler.handle(req);
-
-      expect(mockTaskRunnerFactory.create).toHaveBeenCalledWith(mockPayload);
-    });
-  });
-
-  describe("multi-target fan-out", () => {
-    it("fans out one task per (document x target) — 2 docs x 2 targets = 4 (AC3)", async () => {
-      const req = createLocalizedRequest({
-        source_lng: "en",
-        target_lng: ["de", "fr"],
-        collection_slug: "posts",
-        collection_id: ["doc-1", "doc-2"],
-      });
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(200);
-      expect((await response.json()).data.queued).toBe(4);
-      const tasks = enqueuedTasks();
-      expect(tasks).toHaveLength(4);
-      expect(tasks.map((t: any) => `${t.collectionId}:${t.targetLng}`)).toEqual([
-        "doc-1:de",
-        "doc-1:fr",
-        "doc-2:de",
-        "doc-2:fr",
-      ]);
-    });
-
-    it("drops an unknown target locale, logs it, and still runs the valid one (AC4)", async () => {
-      const req = createLocalizedRequest({
-        source_lng: "en",
-        target_lng: ["de", "xx"],
-        collection_slug: "posts",
-        collection_id: ["doc-1"],
-      });
-
-      await handler.handle(req);
-
-      const tasks = enqueuedTasks();
-      expect(tasks.map((t: any) => t.targetLng)).toEqual(["de"]);
-      expect(warn).toHaveBeenCalledTimes(1);
-      expect(warn.mock.calls[0][0]).toContain("xx");
-    });
-
-    it("de-dups duplicate targets to one task per locale (AC5)", async () => {
-      const req = createLocalizedRequest({
-        source_lng: "en",
-        target_lng: ["de", "de", "fr"],
-        collection_slug: "posts",
-        collection_id: ["doc-1"],
-      });
-
-      await handler.handle(req);
-
-      expect(enqueuedTasks().map((t: any) => t.targetLng)).toEqual(["de", "fr"]);
-    });
-
-    it("excludes the source locale from targets (AC6)", async () => {
-      const req = createLocalizedRequest({
-        source_lng: "en",
-        target_lng: ["en", "de"],
-        collection_slug: "posts",
-        collection_id: ["doc-1"],
-      });
-
-      await handler.handle(req);
-
-      expect(enqueuedTasks().map((t: any) => t.targetLng)).toEqual(["de"]);
-    });
-
-    it("returns 400 when every requested locale is the source or unknown", async () => {
-      const req = createLocalizedRequest({
-        source_lng: "en",
-        target_lng: ["en", "xx"],
-        collection_slug: "posts",
-        collection_id: ["doc-1"],
-      });
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
-      expect(mockTaskRunner.enqueue).not.toHaveBeenCalled();
-    });
-
-    it("keeps a scalar target working end-to-end when localization is configured (back-compat, AC1)", async () => {
-      const req = createLocalizedRequest({
-        source_lng: "en",
-        target_lng: "de",
-        collection_slug: "posts",
-        collection_id: ["doc-1"],
-      });
-
-      await handler.handle(req);
-
-      expect(enqueuedTasks()).toEqual([
-        {
-          collectionSlug: "posts",
-          collectionId: "doc-1",
-          sourceLng: "en",
-          targetLng: "de",
+const call = (input: Partial<EnqueueInput>, documents = ["doc-1", "doc-2", "doc-3"], max = 500) =>
+  respond(() =>
+    handlerWith(max).handle(
+      panelArgs({
+        input: {
+          source_lng: "en",
+          target_lng: "de",
+          collection_slug: "posts",
+          collection_id: ["doc-1"],
           strategy: "overwrite",
-          publishOnTranslation: false,
-        },
-      ]);
+          publish_on_translation: false,
+          ...input,
+        } as EnqueueInput,
+        caller: caller(documents) as never,
+        req: { payload: { config: { localization: LOCALES }, logger: { warn } } } as never,
+      })
+    )
+  );
+
+const enqueued = () => vi.mocked(runner.enqueue).mock.calls[0];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  access = { translate: allow, translateInBulk: allow, publish: allow, manageJobs: deny };
+  updatable = new Set(["doc-1", "doc-2", "doc-3"]);
+  runner = {
+    enqueue: vi.fn().mockResolvedValue(undefined),
+    cancel: vi.fn(),
+    run: vi.fn(),
+    findByIds: vi.fn(),
+    findByCollection: vi.fn(),
+  } as unknown as TaskRunner;
+});
+
+describe("who a queued translation acts as", () => {
+  it("records the caller who pressed Translate as the requester", async () => {
+    await call({});
+
+    expect(enqueued()?.[1]).toEqual({
+      requester: { userId: EDITOR.id, userCollection: EDITOR.collection },
     });
+  });
+});
+
+describe("what the caller must hold", () => {
+  it("refuses more than one document without the bulk capability", async () => {
+    access.translateInBulk = deny;
+
+    const res = await call({ collection_id: ["doc-1", "doc-2"] });
+
+    expect(res.status).toBe(403);
+    expect(runner.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("refuses select-all without the bulk capability", async () => {
+    access.translateInBulk = deny;
+
+    const res = await call({ select_all: true });
+
+    expect(res.status).toBe(403);
+    expect(runner.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("refuses publishing without the publish capability", async () => {
+    access.publish = deny;
+
+    const res = await call({ publish_on_translation: true });
+
+    expect(res.status).toBe(403);
+    expect(runner.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("refuses the whole request when one named document is not editable by the caller", async () => {
+    updatable.delete("doc-2");
+
+    const res = await call({ collection_id: ["doc-1", "doc-2"] });
+
+    expect(res.status).toBe(403);
+    expect(runner.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("refuses a document the caller cannot read", async () => {
+    const res = await call({ collection_id: ["doc-9"] }, ["doc-1"]);
+
+    expect(res.status).toBe(403);
+  });
+
+  it("refuses a collection the plugin does not manage", async () => {
+    const res = await call({ collection_slug: "users" });
+
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("how much one request may queue", () => {
+  it("queues only the documents the caller may edit when selecting all", async () => {
+    updatable.delete("doc-2");
+
+    await call({ select_all: true });
+
+    expect(enqueued()?.[0].map((task: { collectionId: string }) => task.collectionId)).toEqual([
+      "doc-1",
+      "doc-3",
+    ]);
+  });
+
+  it("refuses select-all over the per-request cap instead of queueing part of it", async () => {
+    const res = await call({ select_all: true }, ["doc-1", "doc-2", "doc-3"], 2);
+
+    expect(res.status).toBe(400);
+    expect(runner.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("refuses more named documents than the per-request cap", async () => {
+    const res = await call({ collection_id: ["doc-1", "doc-2", "doc-3"] }, undefined, 2);
+
+    expect(res.status).toBe(400);
+    expect(runner.enqueue).not.toHaveBeenCalled();
+  });
+});
+
+describe("locale validation", () => {
+  it("rejects a source locale the project does not have", async () => {
+    const res = await call({ source_lng: "xx" });
+
+    expect(res.status).toBe(400);
+    expect(runner.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 and enqueues nothing when localization is not enabled", async () => {
+    const res = await respond(() =>
+      handlerWith().handle(
+        panelArgs({
+          input: {
+            source_lng: "en",
+            target_lng: "de",
+            collection_slug: "posts",
+            collection_id: ["doc-1"],
+          } as unknown as EnqueueInput,
+          caller: caller(["doc-1"]) as never,
+          req: { payload: { config: {} } } as never,
+        })
+      )
+    );
+
+    expect(res.status).toBe(400);
+    expect(runner.enqueue).not.toHaveBeenCalled();
+  });
+});
+
+describe("multi-target fan-out", () => {
+  it("fans out one task per (document x target)", async () => {
+    const res = await call({ target_lng: ["de", "fr"], collection_id: ["doc-1", "doc-2"] });
+
+    expect(res.body.data.queued).toBe(4);
+    expect(
+      enqueued()?.[0].map(
+        (task: { collectionId: string; targetLng: string }) =>
+          `${task.collectionId}:${task.targetLng}`
+      )
+    ).toEqual(["doc-1:de", "doc-1:fr", "doc-2:de", "doc-2:fr"]);
+  });
+
+  it("drops an unknown target locale, logs it, and still runs the valid one", async () => {
+    await call({ target_lng: ["de", "xx"] });
+
+    expect(enqueued()?.[0].map((task: { targetLng: string }) => task.targetLng)).toEqual(["de"]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.[0]).toContain("xx");
+  });
+
+  it("de-dups duplicate targets to one task per locale", async () => {
+    await call({ target_lng: ["de", "de", "fr"] });
+
+    expect(enqueued()?.[0].map((task: { targetLng: string }) => task.targetLng)).toEqual([
+      "de",
+      "fr",
+    ]);
+  });
+
+  it("excludes the source locale from targets", async () => {
+    await call({ target_lng: ["en", "de"] });
+
+    expect(enqueued()?.[0].map((task: { targetLng: string }) => task.targetLng)).toEqual(["de"]);
+  });
+
+  it("returns 400 when every requested locale is the source or unknown", async () => {
+    const res = await call({ target_lng: ["en", "xx"] });
+
+    expect(res.status).toBe(400);
+    expect(runner.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("queues a scalar target as one task", async () => {
+    await call({ strategy: "skip_existing" });
+
+    expect(enqueued()?.[0]).toEqual([
+      {
+        collectionSlug: "posts",
+        collectionId: "doc-1",
+        sourceLng: "en",
+        targetLng: "de",
+        strategy: "skip_existing",
+        publishOnTranslation: false,
+      },
+    ]);
   });
 });

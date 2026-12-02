@@ -5,6 +5,8 @@ import { configureAutoTranslate } from "../AutoTranslate.wiring.js";
 import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../../core/domain/auto-translate/index.js";
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
 import type { TaskRunnerFactory } from "../../task-runner/index.js";
+import { accessWith } from "../../../features/_lib/__tests__/jobFixtures.js";
+import { guardManaging } from "../../../features/_lib/__tests__/panelHarness.js";
 
 const collectionWith = (targets: string[]) => ({
   slug: "posts",
@@ -21,9 +23,10 @@ const buildConfig = (locales: string[] | false, targets: string[]) => {
   const autoTranslate = configureAutoTranslate(
     [collection],
     new Map() as CollectionSchemaMap,
-    (() => ({})) as unknown as TaskRunnerFactory
+    (() => ({})) as unknown as TaskRunnerFactory,
+    accessWith()
   );
-  autoTranslate.configure(new Set(["posts"]))(config);
+  autoTranslate.configure(new Set(["posts"]), guardManaging())(config);
 
   const written = (config.collections?.[0] as { custom?: Record<string, { targets: string[] }> })
     ?.custom?.[AUTO_TRANSLATE_CUSTOM_KEY];

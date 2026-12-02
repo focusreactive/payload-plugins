@@ -4,6 +4,12 @@ import type { Payload } from "payload";
 import { PayloadJobsTaskRunner } from "../PayloadJobsTaskRunner.js";
 import type { PayloadJobsRunnerConfig } from "../config.js";
 
+vi.mock("payload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("payload")>()),
+  createLocalReq: (await import("../../../../shared/payload/__tests__/fakeLocalReq.js"))
+    .fakeLocalReq,
+}));
+
 const testContext = {
   handler: vi.fn().mockResolvedValue(undefined),
   collections: [],
@@ -16,7 +22,12 @@ describe("PayloadJobsTaskRunner — cancel reaches only the plugin's own jobs", 
 
   beforeEach(() => {
     payload = {
-      find: vi.fn().mockResolvedValue({ docs: [] }),
+      find: vi.fn().mockResolvedValue({
+        docs: [
+          { id: "job-1", input: {}, createdAt: "", updatedAt: "" },
+          { id: "job-2", input: {}, createdAt: "", updatedAt: "" },
+        ],
+      }),
       delete: vi.fn().mockResolvedValue(undefined),
       jobs: { cancel: vi.fn().mockResolvedValue(undefined) },
     } as unknown as Payload & { jobs: { cancel: ReturnType<typeof vi.fn> } };

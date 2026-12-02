@@ -1,1 +1,1 @@
-export { createCancelByCollectionRoute } from "./route.js";
+export { registerCancelByCollectionRoute } from "./route.js";

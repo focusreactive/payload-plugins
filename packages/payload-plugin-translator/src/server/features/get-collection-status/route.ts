@@ -1,26 +1,17 @@
-import type { Endpoint } from "payload";
+import type { TranslatorGuard } from "../../shared/index.js";
 
-import { withErrorHandler, withAccessCheck } from "../../shared/index.js";
-import type { AccessGuard } from "../../shared/index.js";
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-
-import type { GetCollectionStatusConfig } from "./model.js";
+import type { GetCollectionStatusDeps } from "./handler.js";
 import { GetCollectionStatusHandler } from "./handler.js";
 
-/**
- * Creates the get collection status endpoint
- */
-export function createGetCollectionStatusRoute(
-  config: GetCollectionStatusConfig,
-  taskRunnerFactory: TaskRunnerFactory,
-  access?: AccessGuard,
-  basePath = "/translate"
-): Endpoint {
-  const handler = new GetCollectionStatusHandler(config, taskRunnerFactory);
-
-  return {
-    path: `${basePath}/collection/:collection_slug`,
+export function registerGetCollectionStatusRoute(
+  guard: TranslatorGuard,
+  deps: Omit<GetCollectionStatusDeps, "guard">
+): void {
+  guard.endpoint({
+    kind: "panel",
+    capability: "translate",
     method: "get",
-    handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access),
-  };
+    path: "/collection/:collection_slug",
+    handler: new GetCollectionStatusHandler({ ...deps, guard }).handle,
+  });
 }

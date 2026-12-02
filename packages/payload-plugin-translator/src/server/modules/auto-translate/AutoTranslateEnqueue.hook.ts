@@ -1,9 +1,12 @@
-import type { CollectionAfterChangeHook } from "payload";
+import { principalOf } from "@focus-reactive/payload-plugin-guard";
+import type { CollectionAfterChangeHook, PayloadRequest } from "payload";
 import { hasDraftsEnabled } from "payload/shared";
 
-import { authCollectionsOf, identityOf } from "../../shared/payload/identityOf.js";
+import { holds } from "../../shared/access/index.js";
+import type { TranslatorAccess, TranslatorGuard } from "../../shared/access/index.js";
 import { swallowOrThrow } from "../../shared/payload/swallowOrThrow.js";
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
+import { asRequester } from "../../shared/payload/RequestScope.shapes.js";
+import type { Requester, RequestScope } from "../../shared/payload/RequestScope.shapes.js";
 
 import { hasSourceContentChanged } from "../../../core/domain/auto-translate/index.js";
 import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../core/domain/auto-translate/index.js";
@@ -18,20 +21,33 @@ import type {
 import { buildAutoTranslateTasks, passesPublishGate } from "./AutoTranslate.policy.js";
 import type { AutoTranslateManagedConfig } from "./AutoTranslate.shapes.js";
 
-/** A hook is a bare function with no `custom` bag, so the idempotency marker lives on the function itself. */
-type MarkedHook = CollectionAfterChangeHook & { __translatorAutoTranslate?: boolean };
-
 type AutoTranslateHookDeps = {
   resolvePolicy: AutoTranslatePolicyResolver;
   schemaMap: CollectionSchemaMap;
   taskRunnerFactory: TaskRunnerFactory;
+  access: TranslatorAccess;
+  guard: TranslatorGuard;
 };
 
-/** `afterChange` hook that enqueues translations when a document's source-locale content changes. */
-export function makeAutoTranslateHook(deps: AutoTranslateHookDeps): CollectionAfterChangeHook {
-  const { resolvePolicy, schemaMap, taskRunnerFactory } = deps;
+/** The admin-panel user behind the save, if they hold `translate`; the translation acts as them. */
+async function requesterOf(
+  req: PayloadRequest,
+  access: TranslatorAccess
+): Promise<Requester | null> {
+  const principal = await principalOf(req);
+  if (principal.kind !== "panel" || !(await holds(access.translate, req))) return null;
+  return asRequester(principal.user.id, principal.user.collection);
+}
 
-  const hook: MarkedHook = async ({ doc, previousDoc, req, collection }) => {
+/**
+ * `afterChange` hook that enqueues translations when a document's source-locale content changes. A
+ * change made without such a user (a script, a seed, a front-end user) queues nothing: there would be
+ * no rights to translate with.
+ */
+export function makeAutoTranslateHook(deps: AutoTranslateHookDeps): CollectionAfterChangeHook {
+  const { resolvePolicy, schemaMap, taskRunnerFactory, access, guard } = deps;
+
+  return guard.hook<CollectionAfterChangeHook>(async ({ doc, previousDoc, req, collection }) => {
     const transactionID = await req.transactionID;
     const scope: RequestScope = transactionID == null ? {} : { transactionID };
 
@@ -76,10 +92,23 @@ export function makeAutoTranslateHook(deps: AutoTranslateHookDeps): CollectionAf
         });
         if (tasks.length === 0) return;
 
-        await taskRunnerFactory.create(req.payload).enqueue(tasks, {
-          ...scope,
-          ...identityOf(req, authCollectionsOf(req.payload), req.payload.logger),
-        });
+        const requester = await requesterOf(req, access);
+        if (!requester) {
+          req.payload.logger.warn({
+            collection: collection.slug,
+            documentId: String(doc.id),
+            msg: "translator: auto-translate skipped - the change was not made by an admin user who holds the translate capability",
+          });
+          return;
+        }
+        const publishes = await holds(access.publish, req);
+
+        await taskRunnerFactory
+          .create(req.payload)
+          .enqueue(
+            publishes ? tasks : tasks.map((task) => ({ ...task, publishOnTranslation: false })),
+            { ...scope, requester }
+          );
       },
       (error) =>
         req.payload.logger.error({
@@ -91,10 +120,7 @@ export function makeAutoTranslateHook(deps: AutoTranslateHookDeps): CollectionAf
     );
 
     return doc;
-  };
-
-  hook.__translatorAutoTranslate = true;
-  return hook;
+  });
 }
 
 export function injectAutoTranslateHook(
@@ -105,11 +131,7 @@ export function injectAutoTranslateHook(
   for (const collection of config.collections ?? []) {
     if (!enabledSlugs.has(collection.slug)) continue;
     collection.hooks ??= {};
-    collection.hooks.afterChange ??= [];
-    const alreadyInjected = collection.hooks.afterChange.some(
-      (existing) => (existing as MarkedHook).__translatorAutoTranslate === true
-    );
-    if (!alreadyInjected) collection.hooks.afterChange.push(hook);
+    collection.hooks.afterChange = [...(collection.hooks.afterChange ?? []), hook];
   }
 }
 
