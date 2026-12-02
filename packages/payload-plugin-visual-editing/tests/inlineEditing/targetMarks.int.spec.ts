@@ -306,7 +306,7 @@ describe("the colour of a target follows where its click goes", () => {
       expect(open).toHaveBeenCalledWith(URL_OF_THE_GLOBAL, "_blank");
       expect(blocked.defaultPrevented).toBe(false);
       expect(label().getAttribute("href")).toBe(URL_OF_THE_GLOBAL);
-      expect(label().target).toBe("_blank");
+      expect(label().getAttribute("target")).toBe("_blank");
       expect(postToAdmin).not.toHaveBeenCalled();
     });
 
