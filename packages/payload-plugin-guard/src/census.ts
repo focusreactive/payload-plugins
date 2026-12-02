@@ -1,6 +1,6 @@
 import type { Endpoint, Payload, SanitizedConfig } from "payload";
 
-import { registry } from "./registry";
+import { type AppliedPolicy, registry } from "./registry";
 
 export interface CensusEndpoint {
   scope: "root" | "collection" | "global";
@@ -105,11 +105,55 @@ export const census = (payload: Payload): CensusReport => {
   };
 };
 
-export const freezeEndpoints = (config: SanitizedConfig) => {
-  Object.freeze(config.endpoints);
-  for (const entity of [...config.collections, ...config.globals]) {
-    if (entity.endpoints) {
-      Object.freeze(entity.endpoints);
-    }
-  }
+const isOgRoute = (endpoint: Endpoint) => endpoint.method === "get" && endpoint.path === "/og";
+
+const isNextOgRoute = (value: unknown) =>
+  typeof value === "object" &&
+  value !== null &&
+  Object.keys(value).sort().join(",") === "handler,method,path" &&
+  isOgRoute(value as Endpoint) &&
+  typeof (value as Endpoint).handler === "function";
+
+const refuse = () => {
+  throw new TypeError("[guard] endpoints cannot change after the endpoint census");
+};
+
+const isAppend = (target: Endpoint[], key: string | symbol) =>
+  typeof key === "string" && /^\d+$/u.test(key) && Number(key) >= target.length;
+
+// The Next.js REST route of Payload pushes `GET /og` on the first API request unless one exists; its handler cannot be imported here, so it is recognised by when it arrives: after the policy was applied and outside onInit.
+export const watchRootEndpoints = (config: SanitizedConfig, applied: AppliedPolicy) => {
+  const target = config.endpoints;
+  const ogExpected = !target.some(isOgRoute);
+  let phase: "before-init" | "init" | "frozen" = "before-init";
+  config.endpoints = new Proxy(target, {
+    set: (array, key, value) => {
+      if (isAppend(array, key)) {
+        if (ogExpected && phase !== "init" && isNextOgRoute(value) && !array.some(isOgRoute)) {
+          applied.coreHandlers.add((value as Endpoint).handler);
+          return Reflect.set(array, key, value);
+        }
+      } else if (key === "length" && value === array.length) {
+        return true;
+      }
+      return phase === "frozen" ? refuse() : Reflect.set(array, key, value);
+    },
+    defineProperty: (array, key, descriptor) =>
+      phase === "frozen" ? refuse() : Reflect.defineProperty(array, key, descriptor),
+    deleteProperty: (array, key) =>
+      phase === "frozen" ? refuse() : Reflect.deleteProperty(array, key),
+  });
+  return {
+    init: () => {
+      phase = "init";
+    },
+    freeze: () => {
+      phase = "frozen";
+      for (const entity of [...config.collections, ...config.globals]) {
+        if (entity.endpoints) {
+          Object.freeze(entity.endpoints);
+        }
+      }
+    },
+  };
 };

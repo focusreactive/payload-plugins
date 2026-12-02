@@ -3,7 +3,7 @@ import type { SanitizedConfig } from "payload";
 export type PredicateKind = "gate" | "filter";
 
 export interface AppliedPolicy {
-  coreHandlers: ReadonlySet<unknown>;
+  coreHandlers: Set<unknown>;
   graphQL: unknown;
 }
 

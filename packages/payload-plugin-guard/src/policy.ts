@@ -1,10 +1,10 @@
 import { buildConfig, type Payload, type SanitizedConfig } from "payload";
 
-import { census, freezeEndpoints } from "./census";
+import { census, watchRootEndpoints } from "./census";
 import { type FieldOperation, fieldsByPath } from "./fields";
 import { type Filter, forVersions, type Gate, isForVersions, kindOf, nobody } from "./predicates";
 import { descriptorsOf, type PluginDescriptor } from "./plugin";
-import { registry } from "./registry";
+import { type AppliedPolicy, registry } from "./registry";
 
 export interface AllowedEndpoint {
   method: string;
@@ -450,6 +450,26 @@ const failWith = (title: string, problems: readonly string[]) => {
   }
 };
 
+const adoptShallowCopy = (
+  original: SanitizedConfig,
+  actual: SanitizedConfig,
+  applied: AppliedPolicy
+) => {
+  if (actual === original) {
+    return;
+  }
+  const keys = new Set([...Reflect.ownKeys(original), ...Reflect.ownKeys(actual)]);
+  const changed = [...keys].filter(
+    (key) => Reflect.get(original, key) !== Reflect.get(actual, key)
+  );
+  if (changed.length > 0) {
+    throw new Error(
+      `[guard] Payload got a copy of the config that withAccessPolicy() returned, with ${changed.map(String).join(", ")} changed after the policy was applied. Make that change inside buildConfig() or in a plugin, and give Payload the config that withAccessPolicy() returns.`
+    );
+  }
+  registry.applied.set(actual, applied);
+};
+
 export const withAccessPolicy = async (
   policy: PolicyShape,
   input: SanitizedConfig | Promise<SanitizedConfig>
@@ -474,15 +494,16 @@ export const withAccessPolicy = async (
   failWith("the access policy does not match the config", check.problems);
 
   const allowedEndpoints = policy.allowedEndpoints ?? [];
-  registry.applied.set(config, {
-    coreHandlers: core.handlers,
-    graphQL: await loadGraphQL(),
-  });
+  const applied: AppliedPolicy = { coreHandlers: core.handlers, graphQL: await loadGraphQL() };
+  registry.applied.set(config, applied);
+  const rootEndpoints = watchRootEndpoints(config, applied);
   const onInit = config.onInit;
   config.onInit = async (payload) => {
+    adoptShallowCopy(config, payload.config, applied);
+    rootEndpoints.init();
     await onInit?.(payload);
     failWith("the endpoint census failed", censusProblems(payload, allowedEndpoints));
-    freezeEndpoints(payload.config);
+    rootEndpoints.freeze();
   };
   return config;
 };

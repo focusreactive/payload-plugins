@@ -11,6 +11,7 @@ import {
   handleEndpoints,
   type Payload,
   type PayloadRequest,
+  type SanitizedConfig,
 } from "payload";
 
 import {
@@ -114,6 +115,7 @@ export const baseCollections = (): CollectionConfig[] => [
 export interface BootOptions {
   policy?: Parameters<typeof withAccessPolicy>[0];
   extend?: (config: Config) => Config;
+  afterPolicy?: (config: SanitizedConfig) => SanitizedConfig;
 }
 
 export const buildFixtureConfig = (dir: string, options: BootOptions = {}) => {
@@ -143,7 +145,11 @@ export interface Booted {
 
 export const bootFixture = async (options: BootOptions = {}): Promise<Booted> => {
   const dir = temporaryDirectory();
-  const config = await withAccessPolicy(options.policy ?? policy, buildFixtureConfig(dir, options));
+  const applied = await withAccessPolicy(
+    options.policy ?? policy,
+    buildFixtureConfig(dir, options)
+  );
+  const config = options.afterPolicy ? options.afterPolicy(applied) : applied;
   const payload = await getPayload({ config }).catch((error: unknown) => {
     rmSync(dir, { recursive: true, force: true });
     throw error;

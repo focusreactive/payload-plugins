@@ -375,6 +375,7 @@
       "version": "0.0.0",
       "devDependencies": {
         "@payloadcms/db-sqlite": "3.90.1",
+        "@payloadcms/next": "3.90.1",
         "@types/node": "22.19.9",
         "payload": "3.90.1",
         "tsup": "8.0.0",
