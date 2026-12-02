@@ -366,6 +366,13 @@ export const SearchDialog = ({ endpoint, goTo, create }: Omit<PanelProps, "onGo"
           setOpen(false);
           trigger.current?.focus();
         }}
+        onKeyDown={(event) => {
+          // Inside Payload's admin the native Escape never closes the dialog, so close it here.
+          if (event.key === "Escape") {
+            event.preventDefault();
+            dialog.current?.close();
+          }
+        }}
         ref={dialog}
       >
         {open ? <SearchPanel create={create} endpoint={endpoint} goTo={goTo} onGo={onGo} /> : null}

@@ -105,6 +105,24 @@ describe("top bar client", () => {
     vi.useRealTimers();
   });
 
+  it("SearchDialog closes on Escape from the input and returns focus to the trigger", () => {
+    render(
+      createElement(SearchDialog, { endpoint: "/api/admin-kit/search", goTo: [], create: [] })
+    );
+    const trigger = screen.getByRole("button");
+    act(() => {
+      fireEvent.click(trigger);
+    });
+    const input = screen.getByRole("combobox");
+
+    act(() => {
+      fireEvent.keyDown(input, { key: "Escape" });
+    });
+
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it("the Create menu focuses its first item, moves with arrows, closes on Escape and opens the drawer", () => {
     render(
       createElement(CreateLauncher, {

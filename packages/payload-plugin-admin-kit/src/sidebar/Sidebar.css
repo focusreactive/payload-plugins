@@ -7,6 +7,16 @@
     gap: 2px;
   }
 
+  .admin-kit-nav .browse-by-folder-button {
+    border-color: var(--ak-sidebar-line, var(--theme-elevation-150));
+    color: var(--ak-sidebar-row, var(--theme-elevation-800));
+  }
+
+  .admin-kit-nav .browse-by-folder-button:hover {
+    background: var(--ak-sidebar-hover, var(--theme-elevation-100));
+    color: var(--ak-sidebar-ink, var(--theme-text));
+  }
+
   .admin-kit-nav .nav__link {
     gap: 10px;
     width: 100%;
