@@ -8,7 +8,7 @@ import {
   type WidgetInstance,
 } from "payload";
 
-import { GALLERY_PATH, RSC, widgetSlug } from "../constants.js";
+import { RSC, widgetSlug } from "../constants.js";
 import { viewerRoles } from "../roles.js";
 import { withDependencies } from "../sidebar/dependencies.js";
 import type {
@@ -22,8 +22,6 @@ import { refusal, specCollections } from "./context.js";
 
 const KIT_WIDGET = `${RSC}#KitWidget`;
 const HEADER = `${RSC}#DashboardHeader`;
-
-export const GALLERY_VIEW = "widget-gallery";
 
 export const layoutFor = (layouts: DashboardLayouts, roles: string[]): LayoutItem[] => {
   const role = roles.find((name) => Object.hasOwn(layouts, name));
@@ -53,41 +51,44 @@ const registerWidgets = (current: Widget[], dashboard: DashboardOptions): Widget
   return [...current, ...added];
 };
 
+const specOf = (dashboard: DashboardOptions, item: LayoutItem): WidgetSpec | undefined =>
+  "widget" in item && Object.hasOwn(dashboard.widgets, item.widget)
+    ? dashboard.widgets[item.widget]
+    : undefined;
+
+export const visibleLayout = (
+  dashboard: DashboardOptions,
+  { options, roles, permissions }: Parameters<typeof refusal>[1]
+): LayoutItem[] =>
+  layoutFor(dashboard.layouts, roles).filter((item) => {
+    const spec = specOf(dashboard, item);
+    return !(spec && refusal(spec, { options, roles, permissions }));
+  });
+
 const shownTo = async (
   dashboard: DashboardOptions,
   options: AdminKitOptions,
   req: PayloadRequest
 ): Promise<WidgetInstance[]> => {
   const roles = viewerRoles(options, req.user);
-  const items = layoutFor(dashboard.layouts, roles);
-  const specOf = (item: LayoutItem) =>
-    "widget" in item && Object.hasOwn(dashboard.widgets, item.widget)
-      ? dashboard.widgets[item.widget]
-      : undefined;
-  const needsAccess = items.some((item) => {
-    const spec = specOf(item);
+  const needed = layoutFor(dashboard.layouts, roles).some((item) => {
+    const spec = specOf(dashboard, item);
     return spec && (spec.kind === "metrics" || specCollections(spec, options).length > 0);
   });
-  const permissions: SanitizedPermissions | undefined = needsAccess
+  const permissions: SanitizedPermissions | undefined = needed
     ? await getAccessResults({ req })
     : undefined;
 
-  return items.flatMap((item): WidgetInstance[] => {
-    if ("payloadWidget" in item) {
-      return [
-        {
-          widgetSlug: item.payloadWidget,
-          width: item.width,
-          ...(item.data ? { data: item.data } : {}),
-        } as WidgetInstance,
-      ];
-    }
-    const spec = specOf(item);
-    if (spec && refusal(spec, { options, roles, permissions })) {
-      return [];
-    }
-    return [{ widgetSlug: widgetSlug(item.widget), width: item.width } as WidgetInstance];
-  });
+  return visibleLayout(dashboard, { options, roles, permissions }).map(
+    (item) =>
+      ("payloadWidget" in item
+        ? {
+            widgetSlug: item.payloadWidget,
+            width: item.width,
+            ...(item.data ? { data: item.data } : {}),
+          }
+        : { widgetSlug: widgetSlug(item.widget), width: item.width }) as WidgetInstance
+  );
 };
 
 const withHeader = (config: Config): Config => {
@@ -130,25 +131,6 @@ export const applyDashboard = (config: Config, options: AdminKitOptions): Config
       return spec.kind === "metric" && spec.icon ? [spec.icon] : [];
     })
   );
-};
-
-export const withGallery = (options: AdminKitOptions): AdminKitOptions => {
-  const gallery = options.dashboard?.gallery;
-  if (!gallery) {
-    return options;
-  }
-  return {
-    ...options,
-    views: {
-      ...options.views,
-      [GALLERY_VIEW]: {
-        path: gallery.path ?? GALLERY_PATH,
-        Component: `${RSC}#WidgetGallery`,
-        label: "Widget gallery",
-        roles: gallery.roles ?? ["admin"],
-      },
-    },
-  };
 };
 
 const layoutWarnings = (config: SanitizedConfig, dashboard: DashboardOptions): string[] => {

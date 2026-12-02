@@ -27,33 +27,6 @@ export const en = {
   recentBy: "{{who}} · {{where}}",
 
   photoEdit: "Edit {{label}}",
-
-  galleryTitle: "Widget gallery",
-  galleryIntro: "{{count}} widgets with live data, and every widget kind in each preview state.",
-  galleryOnFor: "On by default for {{roles}}",
-  galleryAvailable: "Available",
-  galleryEveryone: "everyone else",
-  galleryStates: "Preview states",
-  galleryStateLoading: "Loading",
-  galleryStateEmpty: "Empty",
-  galleryStateNoAccess: "No access",
-  galleryStateError: "Error",
-
-  kindMetric: "Metrics",
-  kindMetrics: "Metric bands",
-  kindTimeSeries: "Trends",
-  kindBreakdown: "Breakdowns",
-  kindRankedList: "Rankings",
-  kindRecordList: "Records",
-  kindQueue: "Work queues",
-  kindContentHealth: "Content health",
-  kindQuickActions: "Actions",
-  kindPhotoCard: "Featured",
-  kindHeatmap: "Patterns",
-  kindRecent: "Activity",
-  kindScheduled: "Scheduled",
-  kindStale: "Stale content",
-  kindCustom: "Project widgets",
 };
 
 export type DashboardKey = keyof typeof en;
