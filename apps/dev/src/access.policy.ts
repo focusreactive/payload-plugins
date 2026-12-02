@@ -56,8 +56,8 @@ export const accessPolicy = defineAccessPolicy({
     playground: { ...staffContent, readVersions: isStaff },
     "ab-experiments": { create: nobody, read: isStaff, update: nobody, delete: nobody },
     presets: staffContent,
-    comments: staffContent,
-    "comment-reads": staffContent,
+    comments: { create: nobody, read: nobody, update: nobody, delete: nobody },
+    "comment-reads": { create: nobody, read: nobody, update: nobody, delete: nobody },
     "translator-provenance": { create: nobody, read: nobody, update: nobody, delete: nobody },
     // Not migrated yet: the workflows plugin derives read from each subject collection's read, which is isStaff here.
     "workflow-instances": { create: nobody, read: isStaff, update: nobody, delete: nobody },
@@ -85,23 +85,10 @@ export const accessPolicy = defineAccessPolicy({
   jobs: { run: isAdmin, queue: isAdmin, cancel: isAdmin },
   plugins: {
     ab: { createVariant: isEditor, splitTraffic: isAdmin },
+    "comments-plugin": { view: isEditor, comment: isEditor, resolve: isEditor, moderate: isAdmin },
   },
   allowedEndpoints: [
     ...awaitingMigration("scheduling", [["get", "/scheduled-publish/run"]]),
-    ...awaitingMigration(
-      "comments",
-      [
-        "list",
-        "create",
-        "delete",
-        "resolve",
-        "mark-read",
-        "unread-mentions-count",
-        "mentionable-users",
-        "document-titles",
-        "field-labels",
-      ].map((action) => ["post", `/comments-plugin/${action}`] as const)
-    ),
     ...awaitingMigration("translator", [
       ["post", "/translate/enqueue"],
       ["post", "/translate/run/:id"],
