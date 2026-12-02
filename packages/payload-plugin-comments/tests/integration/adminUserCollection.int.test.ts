@@ -12,9 +12,10 @@ import {
   PASSWORD,
 } from "../support/fixture";
 
-const { send, afterChange } = vi.hoisted(() => ({
+const { send, afterChange, beforeDelete } = vi.hoisted(() => ({
   send: vi.fn(async (_email: { to: string }) => ({ data: { id: "stub" }, error: null })),
   afterChange: vi.fn(),
+  beforeDelete: vi.fn(),
 }));
 
 vi.mock("resend", () => ({
@@ -34,7 +35,7 @@ beforeAll(async () => {
   booted = await boot(
     editorsFixture({
       fields: [{ name: "note", type: "text" }],
-      hooks: { afterChange: [afterChange] },
+      hooks: { afterChange: [afterChange], beforeDelete: [beforeDelete] },
       admin: { group: "Review" },
     })
   );
@@ -113,15 +114,28 @@ describe("project overrides of the comments collection", () => {
     const names = collection?.fields.flatMap((field) => ("name" in field ? [field.name] : []));
     expect(names).toEqual(expect.arrayContaining(["text", "author", "note"]));
     expect(collection?.admin.group).toBe("Review");
-    expect(collection?.hooks.beforeDelete.length).toBeGreaterThan(0);
     afterChange.mockClear();
-    await call(
+    const response = await call(
       booted,
       "/create",
-      { collectionSlug: "pages", documentId: pageId, text: "hook" },
+      { collectionSlug: "pages", documentId: pageId, text: `@(${ids.second})` },
       headers.lead
     );
+    const { id } = (await response.json()) as { id: number };
     expect(afterChange).toHaveBeenCalledTimes(1);
+    await booted.payload.create({
+      collection: "comment-reads" as never,
+      data: { comment: id, user: ids.second, readAt: new Date().toISOString() } as never,
+      overrideAccess: true,
+    });
+    await call(booted, "/delete", { id }, headers.lead);
+    expect(beforeDelete).toHaveBeenCalledTimes(1);
+    const { totalDocs } = await booted.payload.count({
+      collection: "comment-reads" as never,
+      where: { comment: { equals: id } },
+      overrideAccess: true,
+    });
+    expect(totalDocs).toBe(0);
   });
 
   it("do not open the collection's REST access", async () => {

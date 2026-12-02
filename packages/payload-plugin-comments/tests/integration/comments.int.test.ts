@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MAX_COMMENT_LENGTH, MAX_MENTIONS } from "../../src/constants";
-import { type Booted, boot, call, SERVER_URL } from "../support/fixture";
+import { type Booted, boot, call, createStaff, SERVER_URL } from "../support/fixture";
 import { type Seed, seedTenants } from "../support/seed";
 
 const { send } = vi.hoisted(() => ({
@@ -162,8 +162,17 @@ describe("server-controlled fields", () => {
     expect(doc.mentions[0]?.displayNameSnapshot).toBe("Viewer A");
   });
 
-  it("never stores or returns an email address", async () => {
-    const comment = await create(onPageA(`hi @(${seed.staff.viewer.id})`), seed.headers.editor);
+  it("never stores or returns an email address, even for a user without a display name", async () => {
+    const nameless = await createStaff(booted.payload, "users", {
+      email: "nameless@test.local",
+      roles: ["viewer"],
+      tenants: [seed.tenantA],
+    });
+    const comment = await create(
+      onPageA(`hi @(${seed.staff.viewer.id}) @(${nameless.id})`),
+      seed.headers.editor
+    );
+    expect(comment.mentions).toHaveLength(2);
     expect(JSON.stringify(await stored(comment.id))).not.toContain("@test.local");
     const responses = [
       await call(booted, "/list", {}, seed.headers.editor),
