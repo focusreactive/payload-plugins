@@ -11,8 +11,14 @@ import type {
   Plugin,
 } from "payload";
 
-import { buildEndpoint, type EndpointDefinition, type EndpointMethod } from "./endpoint";
+import {
+  buildCapabilitiesEndpoint,
+  buildEndpoint,
+  type EndpointDefinition,
+  type EndpointMethod,
+} from "./endpoint";
 import { GuardError } from "./errors";
+import { isRefusal, logRefusal } from "./log";
 import { type Caller, caller, type System, system } from "./localApi";
 import { type Gate, kindOf, nobody } from "./predicates";
 import { registry } from "./registry";
@@ -52,10 +58,14 @@ type OwnedGlobal = Omit<GlobalConfig, "access" | "endpoints"> & {
   overrides?: Overrides<GlobalConfig>;
 };
 
-interface HookTools {
+export interface HookTools {
   caller: Caller;
   system: (reason: string) => System<GuardSlug>;
 }
+
+type AnyHook = (args: never) => unknown;
+
+export type HookArgs<H extends AnyHook> = Parameters<H>[0] & HookTools;
 
 export interface Guard<TCaps extends string> {
   endpoint<const M extends EndpointMethod, I = undefined, R = unknown>(
@@ -68,7 +78,7 @@ export interface Guard<TCaps extends string> {
     fieldName: string,
     value: (args: { req: PayloadRequest; operation: "create" | "update" }) => unknown
   ): CollectionBeforeChangeHook;
-  hook<A extends { req: PayloadRequest }, R>(fn: (args: A & HookTools) => R): (args: A) => R;
+  hook<H extends AnyHook>(fn: (args: HookArgs<H>) => ReturnType<H>): H;
   slug(input: unknown): GuardSlug;
 }
 
@@ -171,6 +181,23 @@ const stamp =
     return data;
   };
 
+interface HookCallArgs {
+  req: PayloadRequest;
+  collection?: { slug: string } | null;
+  global?: { slug: string } | null;
+  field?: { name?: string };
+  operation?: string;
+}
+
+const hookLabel = ({ collection, global, field, operation }: HookCallArgs) =>
+  [
+    collection ? `collections.${collection.slug}` : global ? `globals.${global.slug}` : "",
+    field?.name ? `field ${field.name}` : "",
+    operation ?? "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
 const createGuard = <TCaps extends string>(
   descriptor: PluginDescriptor,
   owned: Owned,
@@ -178,7 +205,8 @@ const createGuard = <TCaps extends string>(
 ) => {
   const slugs = [...owned.collections, ...owned.globals, ...managed] as GuardSlug[];
   const owner = { ...descriptor, slugs };
-  const endpoints: Endpoint[] = [];
+  const endpoints: Endpoint[] =
+    descriptor.capabilities.length > 0 ? [buildCapabilitiesEndpoint(owner)] : [];
   let open = true;
   const during =
     <A extends unknown[], R>(what: string, run: (...args: A) => R) =>
@@ -206,12 +234,25 @@ const createGuard = <TCaps extends string>(
     ),
     serverField,
     stamp,
-    hook: (fn) => (args) =>
-      fn({
-        ...args,
-        caller: caller(args.req),
-        system: (reason: string) => system(args.req, reason, slugs),
-      }),
+    hook: <H extends AnyHook>(fn: (args: HookArgs<H>) => ReturnType<H>) =>
+      (async (args: HookCallArgs) => {
+        try {
+          return await fn({
+            ...args,
+            caller: caller(args.req),
+            system: (reason: string) => system(args.req, reason, slugs),
+          } as HookArgs<H>);
+        } catch (error) {
+          if (isRefusal(error)) {
+            await logRefusal(args.req, {
+              plugin: descriptor.name,
+              status: error.status,
+              hook: hookLabel(args),
+            });
+          }
+          throw error;
+        }
+      }) as unknown as H,
     slug: (input) => {
       if (typeof input === "string" && managed.includes(input)) {
         return input as GuardSlug;
@@ -256,6 +297,8 @@ const checkAccessOption = (name: string, capabilities: readonly string[], access
   }
 };
 
+const PLUGIN_NAME = /^[a-z][a-z0-9-]*$/u;
+
 export const descriptorsOf = (config: { custom?: Record<string, unknown> }): PluginDescriptor[] =>
   (config.custom?.[GUARD_KEY] as { plugins?: PluginDescriptor[] } | undefined)?.plugins ?? [];
 
@@ -266,6 +309,11 @@ export const createGuardedPlugin =
   (options: GuardedPluginOptions<TOptions, TCaps>): Plugin =>
   async (incoming) => {
     const { name, capabilities } = definition;
+    if (!PLUGIN_NAME.test(name)) {
+      throw new TypeError(
+        `[guard] the plugin name "${name}" must be lowercase letters, digits and dashes; it becomes the endpoint path prefix`
+      );
+    }
     checkAccessOption(name, capabilities, options?.access);
     const existing = descriptorsOf(incoming);
     if (existing.some((plugin) => plugin.name === name)) {

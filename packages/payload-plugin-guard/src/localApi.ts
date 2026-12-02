@@ -10,6 +10,7 @@ import {
   type Where,
 } from "payload";
 
+import { type PublishedFieldValue, updatePublishedWithoutDraft } from "./publishedFields";
 import { registry } from "./registry";
 
 declare const local: BasePayload;
@@ -23,7 +24,7 @@ type Sel<S extends CollectionSlug> = TypedCollectionSelect[S];
 type GSel<S extends GlobalSlug> = TypedGlobalSelect[S];
 
 type FindOptions<S extends CollectionSlug, T extends Sel<S>> = Parameters<
-  typeof local.find<S, T>
+  typeof local.find<S, T, boolean>
 >[0];
 type FindByIDOptions<S extends CollectionSlug, T extends Sel<S>> = Parameters<
   typeof local.findByID<S, false, T>
@@ -48,11 +49,25 @@ type UpdateGlobalOptions<S extends GlobalSlug, T extends GSel<S>> = Parameters<
   typeof local.updateGlobal<S, T>
 >[0];
 
+type FindVersionsOptions<S extends CollectionSlug> = Parameters<typeof local.findVersions<S>>[0];
+type FindVersionByIDOptions<S extends CollectionSlug> = Parameters<
+  typeof local.findVersionByID<S>
+>[0];
+type RestoreVersionOptions<S extends CollectionSlug> = Parameters<
+  typeof local.restoreVersion<S>
+>[0];
+type FindGlobalVersionsOptions<S extends GlobalSlug> = Parameters<
+  typeof local.findGlobalVersions<S>
+>[0];
+type Versions<S extends CollectionSlug> = Awaited<ReturnType<typeof local.findVersions<S>>>;
+type Version<S extends CollectionSlug> = Awaited<ReturnType<typeof local.findVersionByID<S>>>;
+type GlobalVersions<S extends GlobalSlug> = Awaited<ReturnType<typeof local.findGlobalVersions<S>>>;
+
 type Doc<S extends CollectionSlug, T extends Sel<S>> = Awaited<
   ReturnType<typeof local.findByID<S, false, T>>
 >;
 type FindResult<S extends CollectionSlug, T extends Sel<S>> = Awaited<
-  ReturnType<typeof local.find<S, T>>
+  ReturnType<typeof local.find<S, T, boolean>>
 >;
 type GlobalDoc<S extends GlobalSlug, T extends GSel<S>> = Awaited<
   ReturnType<typeof local.findGlobal<S, T>>
@@ -88,6 +103,18 @@ export interface Caller {
   updateGlobal<S extends GlobalSlug, T extends GSel<S> = GSel<S>>(
     options: { slug: S } & Strip<UpdateGlobalOptions<S, T>>
   ): Promise<GlobalDoc<S, T> | null>;
+  findVersions<S extends CollectionSlug>(
+    options: { collection: S } & Strip<FindVersionsOptions<S>>
+  ): Promise<Versions<S>>;
+  findVersionByID<S extends CollectionSlug>(
+    options: { collection: S } & Strip<FindVersionByIDOptions<S>>
+  ): Promise<Version<S>>;
+  restoreVersion<S extends CollectionSlug>(
+    options: { collection: S } & Strip<RestoreVersionOptions<S>>
+  ): Promise<Doc<S, Sel<S>> | null>;
+  findGlobalVersions<S extends GlobalSlug>(
+    options: { slug: S } & Strip<FindGlobalVersionsOptions<S>>
+  ): Promise<GlobalVersions<S>>;
   can(
     operation: CallerOperation,
     target: { collection: CollectionSlug; id?: number | string }
@@ -130,6 +157,24 @@ export interface System<A extends string> {
   updateGlobal<S extends A & GlobalSlug, T extends GSel<S> = GSel<S>>(
     options: { slug: S } & SystemStrip<UpdateGlobalOptions<S, T>>
   ): Promise<SystemResult<GlobalDoc<S, T>>>;
+  findVersions<S extends A & CollectionSlug>(
+    options: { collection: S } & SystemStrip<FindVersionsOptions<S>>
+  ): Promise<SystemResult<Versions<S>>>;
+  findVersionByID<S extends A & CollectionSlug>(
+    options: { collection: S } & SystemStrip<FindVersionByIDOptions<S>>
+  ): Promise<SystemResult<Version<S>>>;
+  restoreVersion<S extends A & CollectionSlug>(
+    options: { collection: S } & SystemStrip<RestoreVersionOptions<S>>
+  ): Promise<SystemResult<Doc<S, Sel<S>>>>;
+  findGlobalVersions<S extends A & GlobalSlug>(
+    options: { slug: S } & SystemStrip<FindGlobalVersionsOptions<S>>
+  ): Promise<SystemResult<GlobalVersions<S>>>;
+  /** Sets scalar fields on the published document and leaves its draft alone; false when the document has no published version. */
+  updatePublishedWithoutDraft<S extends A & CollectionSlug>(options: {
+    collection: S;
+    id: number | string;
+    data: Record<string, PublishedFieldValue>;
+  }): Promise<boolean>;
 }
 
 type Unbranded<T> = T extends (...args: never[]) => unknown
@@ -165,7 +210,11 @@ type Api = Record<
   | "delete"
   | "count"
   | "findGlobal"
-  | "updateGlobal",
+  | "updateGlobal"
+  | "findVersions"
+  | "findVersionByID"
+  | "restoreVersion"
+  | "findGlobalVersions",
   (options: AnyOptions) => Promise<unknown>
 >;
 
@@ -297,22 +346,25 @@ export const caller = (req: PayloadRequest): Caller => {
       )
     );
 
-  const findByID = (options: AnyOptions) =>
-    whenForbidden(() => api.findByID(as("findByID", options)), notFound);
+  const pageOrEmpty = (method: keyof Api) => (options: AnyOptions) =>
+    whenForbidden(
+      () => api[method](as(method, options)),
+      () => emptyPage(options)
+    );
+  const oneOrNotFound = (method: keyof Api) => (options: AnyOptions) =>
+    whenForbidden(() => api[method](as(method, options)), notFound);
+  const findByID = oneOrNotFound("findByID");
+  const findVersionByID = oneOrNotFound("findVersionByID");
 
   const methods = {
-    find: (options: AnyOptions) =>
-      whenForbidden(
-        () => api.find(as("find", options)),
-        () => emptyPage(options)
-      ),
+    find: pageOrEmpty("find"),
     findByID,
     create: async (options: AnyOptions) => {
       const created = (await api.create(as("create", options))) as { id: unknown };
       return await readBack(options, created.id);
     },
     update: async (options: AnyOptions) => {
-      await whenForbidden(() => api.update(as("update", options)), notFound);
+      await oneOrNotFound("update")(options);
       return await readBack(options, options.id);
     },
     duplicate: async (options: AnyOptions) => {
@@ -325,7 +377,7 @@ export const caller = (req: PayloadRequest): Caller => {
       return await readBack(options, copy.id);
     },
     delete: async (options: AnyOptions) => {
-      await whenForbidden(() => api.delete(as("delete", options)), notFound);
+      await oneOrNotFound("delete")(options);
       return { id: options.id };
     },
     count: (options: AnyOptions) =>
@@ -340,6 +392,14 @@ export const caller = (req: PayloadRequest): Caller => {
         api.findGlobal(as("findGlobal", { ...readBackOptions(options), slug: options.slug }))
       );
     },
+    findVersions: pageOrEmpty("findVersions"),
+    findVersionByID,
+    restoreVersion: async (options: AnyOptions) => {
+      await findVersionByID({ collection: options.collection, id: options.id, depth: 0 });
+      const restored = (await oneOrNotFound("restoreVersion")(options)) as { id: unknown };
+      return await readBack(options, restored.id);
+    },
+    findGlobalVersions: pageOrEmpty("findGlobalVersions"),
     can: (operation: CallerOperation, target: { collection: string; id?: number | string }) =>
       can(req, operation, target),
   };
@@ -356,11 +416,14 @@ export const system = <const A extends CollectionSlug | GlobalSlug>(
   }
   const api = req.payload as unknown as Api;
   const allowed = new Set<string>(allowedSlugs);
-  const run = (method: keyof Api) => async (options: AnyOptions) => {
+  const assertAllowed = (options: AnyOptions) => {
     const slug = options.collection ?? options.slug ?? "";
     if (!allowed.has(slug)) {
       throw new Error(`[guard] system(${reason}) is not allowed on "${slug}"`);
     }
+  };
+  const run = (method: keyof Api) => async (options: AnyOptions) => {
+    assertAllowed(options);
     assertByID(method, options);
     return brand(
       await api[method]({
@@ -380,6 +443,18 @@ export const system = <const A extends CollectionSlug | GlobalSlug>(
     "count",
     "findGlobal",
     "updateGlobal",
+    "findVersions",
+    "findVersionByID",
+    "restoreVersion",
+    "findGlobalVersions",
   ];
-  return Object.fromEntries(methods.map((method) => [method, run(method)])) as unknown as System<A>;
+  return {
+    ...Object.fromEntries(methods.map((method) => [method, run(method)])),
+    updatePublishedWithoutDraft: async (
+      options: Parameters<typeof updatePublishedWithoutDraft>[1]
+    ) => {
+      assertAllowed(options);
+      return await updatePublishedWithoutDraft(req, options);
+    },
+  } as unknown as System<A>;
 };

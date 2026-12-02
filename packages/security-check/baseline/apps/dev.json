@@ -1,0 +1,20 @@
+{
+  "local-api": [
+    "src/app/(frontend)/[slug]/page.tsx: payload.find({ collection: \"pages\", depth: 1, limit: 1, locale, where: { and: [{ slug: { equals: slug } }, { _status: { equals: \"published\" } }], }, })",
+    "src/payload.config.ts: req.payload .findByID({ collection: \"pages\", id, depth: 0, overrideAccess: true })",
+    "src/seed.ts: payload.create({ collection: \"articles\", locale: \"en\", data })",
+    "src/seed.ts: payload.create({ collection: \"pages\", locale: \"en\", data })",
+    "src/seed.ts: payload.create({ collection: \"playground\", locale: \"en\", data: { title: \"Deep nest sample (en)\", layout: [ { blockType: \"deepNest\", // group → collapsible → row (heading/subheading) + richText (intro)",
+    "src/seed.ts: payload.create({ collection: \"users\", data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD, title: \"Dev Admin\", roles: [\"admin\"] }, })",
+    "src/seed.ts: payload.delete({ collection, where: { id: { exists: true } } })",
+    "src/seed.ts: payload.find({ collection: \"users\", where: { email: { equals: ADMIN_EMAIL } }, limit: 1, })",
+    "src/seed.ts: payload.updateGlobal({ slug: \"header\", data: { name: \"Dev Site\" } })"
+  ],
+  "payload-db": [
+    "src/lib/database/resolveAdapter.ts: payload.db",
+    "src/lib/database/resolveAdapter.ts: payload.db"
+  ],
+  "use-server": [
+    "src/app/(payload)/layout.tsx: \"use server\";"
+  ]
+}

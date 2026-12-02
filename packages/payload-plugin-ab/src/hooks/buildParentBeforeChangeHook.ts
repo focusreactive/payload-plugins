@@ -1,3 +1,4 @@
+import type { HookArgs } from "@focus-reactive/payload-plugin-guard";
 import {
   type CollectionBeforeChangeHook,
   type CollectionSlug,
@@ -13,11 +14,10 @@ import {
   AB_PENDING_PERCENTAGES_FIELD,
   AB_VARIANT_OF_FIELD,
 } from "../constants";
-import { LATEST_DRAFT, type WithTools } from "../experiment/context";
 import { buildPercentagePlan } from "../utils/buildPercentagePlan";
 import { resolveId } from "../utils/resolveId";
 
-type Args = WithTools<CollectionBeforeChangeHook>;
+type Args = HookArgs<CollectionBeforeChangeHook>;
 
 const shareOf = (doc: Record<string, unknown>) => {
   const value = doc[AB_PASS_PERCENTAGE_FIELD];
@@ -46,7 +46,7 @@ export function buildParentBeforeChangeHook(parentCollectionSlug: string) {
       const { docs: siblings } = await read().find({
         collection,
         where: { and: conditions },
-        ...LATEST_DRAFT,
+        draft: true,
         pagination: false,
       });
 
@@ -81,7 +81,7 @@ export function buildParentBeforeChangeHook(parentCollectionSlug: string) {
     const where: Where = { [AB_VARIANT_OF_FIELD]: { equals: ownId } };
     const findArgs = { collection, where, pagination: false } as const;
 
-    const draftResult = await read().find({ ...findArgs, ...LATEST_DRAFT });
+    const draftResult = await read().find({ ...findArgs, draft: true });
     if (draftResult.docs.length === 0) return data;
     const publishedResult = await read().find({ ...findArgs, draft: false });
 

@@ -1,0 +1,36 @@
+{
+  "local-api": [
+    "src/server/features/_lib/collection-utils.ts: payload.find({ collection: collectionSlug, pagination: false, depth: 0, select: { id: true }, ...enforcedAtTheRead(user), })",
+    "src/server/features/_lib/collection-utils.ts: payload.find({ collection: collectionSlug, pagination: false, depth: 0, select: { id: true }, where: { id: { in: [...ids] } }, ...enforcedAtTheRead(user), })",
+    "src/server/features/translate-document/handler.ts: payload.findByID({ req: freshReq(scope), collection, id: collectionId, locale: targetLng, fallbackLocale: false, depth: 0, ...enforcedAtTheRead(requester), draft: true, })",
+    "src/server/features/translate-document/handler.ts: payload.update({ req: freshReq(scope), ...enforcedAtTheWrite(requester), collection: input.collection, id: input.collectionId, data: translatedData, ...write, locale: input.targetLng, fallbackLocale: ",
+    "src/server/features/translate-document/handler.ts: payload.update({ req: freshReq(scope), ...enforcedAtTheWrite(requester), collection: input.collection, id: input.collectionId, data: { _status: publish.status }, publishSpecificLocale: publish.publish",
+    "src/server/features/translate-document/translationPermission.ts: payload.findByID({ collection, id: requester.userId, depth: payload.collections[collection]?.config?.auth?.depth, overrideAccess: true, })",
+    "src/server/modules/provenance/Provenance.store.ts: this.payload.create({ req: this.req(), collection: this.collection, data })",
+    "src/server/modules/provenance/Provenance.store.ts: this.payload.delete({ collection: this.collection, where: documentWhere(collectionSlug, documentId), })",
+    "src/server/modules/provenance/Provenance.store.ts: this.payload.find({ req: this.req(), collection: this.collection, where: documentWhere(collectionSlug, documentId), depth: 0, pagination: false, })",
+    "src/server/modules/provenance/Provenance.store.ts: this.payload.find({ req: this.req(), collection: this.collection, where: keyWhere(key), limit: 1, depth: 0, pagination: false, })",
+    "src/server/modules/provenance/Provenance.store.ts: this.payload.update({ req: this.req(), collection: this.collection, id: existing.id, data, })",
+    "src/server/modules/provenance/Provenance.store.ts: this.payload.update({ req: this.req(), collection: this.collection, id: existing.id, data: { dismissedFingerprint: serializeSourceFingerprint(dismissedFingerprint) }, })",
+    "src/server/modules/provenance/Provenance.store.ts: this.payload.update({ req: this.req(), collection: this.collection, id: raceWinner.id, data, })",
+    "src/server/modules/task-runner/payload-jobs-runner/PayloadJobsTaskRunner.ts: this.payload.delete({ collection: this.config.jobsCollection, where: { and: [this.ownJobs(), { id: { in: taskIds } }] }, })",
+    "src/server/modules/task-runner/payload-jobs-runner/PayloadJobsTaskRunner.ts: this.payload.find({ req: freshReq(scope), collection: this.config.jobsCollection, depth: 0, pagination: false, where: { and }, })",
+    "src/server/modules/task-runner/payload-jobs-runner/PayloadJobsTaskRunner.ts: this.payload.update({ collection: this.config.jobsCollection, depth: 0, where: { and: [ this.ownJobs(), { processing: { equals: true } }, { completedAt: { exists: false } }, { updatedAt: { less_than: ",
+    "src/server/modules/task-runner/payload-jobs-runner/PayloadJobsTaskRunner.ts: this.payload.update({ collection: this.config.jobsCollection, depth: 0, where: { id: { equals: taskId } }, data: { processing: false, hasError: false, error: null, waitUntil: null }, })",
+    "src/server/shared/payload/sourceDocument.ts: payload.findByID({ req: freshReq(scope ?? {}), collection, id, locale, depth: 0, ...enforcedAtTheRead(user), ...CURRENT_VERSION_OF_THIS_LOCALE_ONLY, })"
+  ],
+  "payload-db": [
+    "src/server/modules/task-runner/payload-jobs-runner/PayloadJobsTaskRunner.ts: this.payload.db"
+  ],
+  "raw-endpoint": [
+    "src/server/features/cancel-by-collection/route.ts: { path: `${basePath}/cancel-by-collection/:collection_slug`, method: \"delete\", handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access), }",
+    "src/server/features/cancel/route.ts: { path: `${basePath}/cancel`, method: \"delete\", handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access), }",
+    "src/server/features/enqueue-translation/route.ts: { path: `${basePath}/enqueue`, method: \"post\", handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access), }",
+    "src/server/features/get-collection-status/route.ts: { path: `${basePath}/collection/:collection_slug`, method: \"get\", handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access), }",
+    "src/server/features/get-document-status/route.ts: { path: `${basePath}/document/:collection_slug/:collection_id`, method: \"get\", handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access), }",
+    "src/server/features/run-translation/route.ts: { path: `${basePath}/run/:id`, method: \"post\", handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access), }",
+    "src/server/features/staleness/route.ts: { path: `${basePath}/stale/:collection_slug/:collection_id`, method: \"get\", handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access), }",
+    "src/server/features/staleness/route.ts: { path: `${basePath}/stale/dismiss`, method: \"post\", handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access), }",
+    "src/server/features/translate-field/route.ts: { path: `${basePath}/field`, method: \"post\", handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access), }"
+  ]
+}

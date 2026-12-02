@@ -184,6 +184,69 @@ describe("caller", () => {
   });
 });
 
+describe("caller versions", () => {
+  const versionOf = async (parent: number | string) => {
+    const { docs } = await booted.payload.findVersions({
+      collection: "pages",
+      where: { parent: { equals: parent } },
+      sort: "createdAt",
+    });
+    return docs[0]?.id as number | string;
+  };
+
+  it("reads only the versions the caller may read, a refused one like a missing one", async () => {
+    const own = await caller(editorReq).findVersions({ collection: "pages" });
+    const parents = own.docs.map((doc) => doc.parent);
+    expect(parents).toContain(ownPageId);
+    expect(parents).not.toContain(otherPageId);
+    expect(parents).not.toContain(viewerPageId);
+    expect((await caller(customerReq).findVersions({ collection: "pages" })).totalDocs).toBe(0);
+    const ownVersion = await caller(editorReq).findVersionByID({
+      collection: "pages",
+      id: String(await versionOf(ownPageId)),
+    });
+    expect(ownVersion.parent).toBe(ownPageId);
+    const refused = await errorOf(
+      caller(editorReq).findVersionByID({
+        collection: "pages",
+        id: String(await versionOf(otherPageId)),
+      })
+    );
+    const missing = await errorOf(
+      caller(editorReq).findVersionByID({ collection: "pages", id: "999999" })
+    );
+    expect(refused).toBeInstanceOf(NotFound);
+    expect(refused.message).toBe(missing.message);
+  });
+
+  it("restores only a version the caller may read and update", async () => {
+    const restored = await caller(editorReq).restoreVersion({
+      collection: "pages",
+      id: String(await versionOf(ownPageId)),
+    });
+    expect(restored?.title).toBe("Own");
+    expect(restored?.secretNote).toBeUndefined();
+    const refused = await errorOf(
+      caller(editorReq).restoreVersion({
+        collection: "pages",
+        id: String(await versionOf(otherPageId)),
+      })
+    );
+    expect(refused).toBeInstanceOf(NotFound);
+  });
+
+  it("reads global versions only with readVersions", async () => {
+    await booted.payload.updateGlobal({ slug: "settings", data: { siteName: "Versioned" } });
+    expect((await caller(editorReq).findGlobalVersions({ slug: "settings" })).totalDocs).toBe(0);
+    const versions = await system(editorReq, "read settings history for a test", [
+      "settings",
+    ]).findGlobalVersions({
+      slug: "settings",
+    });
+    expect(project(versions, (result) => result.totalDocs)).toBeGreaterThan(0);
+  });
+});
+
 describe("system", () => {
   it("needs a reason and refuses slugs outside its list", async () => {
     expect(() => system(editorReq, " ", ["pages"])).toThrow(/reason/u);
@@ -199,5 +262,65 @@ describe("system", () => {
     expect(pages.totalDocs).toBeGreaterThanOrEqual(2);
     const titles = project(pages, (result) => result.docs.map((doc) => doc.secretNote));
     expect(titles).toContain("other secret");
+  });
+
+  it("updates fields of the published document and leaves the draft as the latest version", async () => {
+    const { payload } = booted;
+    const page = await payload.create({
+      collection: "pages",
+      data: { title: "Published", owner: 1, _status: "published" },
+      overrideAccess: true,
+    });
+    await payload.update({
+      collection: "pages",
+      id: page.id,
+      data: { title: "Draft title" },
+      draft: true,
+      overrideAccess: true,
+    });
+    const pages = system(editorReq, "move a page's owner for a test", ["pages"]);
+    expect(
+      await pages.updatePublishedWithoutDraft({
+        collection: "pages",
+        id: page.id,
+        data: { owner: 42 },
+      })
+    ).toBe(true);
+    const published = await payload.findByID({ collection: "pages", id: page.id, draft: false });
+    expect(published).toMatchObject({ title: "Published", owner: 42 });
+    const latest = await payload.findByID({ collection: "pages", id: page.id, draft: true });
+    expect(latest.title).toBe("Draft title");
+
+    const draftOnly = await payload.create({
+      collection: "pages",
+      data: { title: "Never published" },
+      draft: true,
+      overrideAccess: true,
+    });
+    expect(
+      await pages.updatePublishedWithoutDraft({
+        collection: "pages",
+        id: draftOnly.id,
+        data: { owner: 7 },
+      })
+    ).toBe(false);
+  });
+
+  it("refuses updatePublishedWithoutDraft outside its slugs, fields and value types", async () => {
+    const pages = system(editorReq, "probe the published-field write for a test", ["pages"]);
+    const id = ownPageId;
+    await expect(
+      pages.updatePublishedWithoutDraft({ collection: "users" as "pages", id, data: { owner: 1 } })
+    ).rejects.toThrow(/not allowed on "users"/u);
+    await expect(
+      pages.updatePublishedWithoutDraft({ collection: "pages", id, data: { missing: 1 } })
+    ).rejects.toThrow(/scalar fields; "missing"/u);
+    await expect(
+      pages.updatePublishedWithoutDraft({ collection: "pages", id, data: { owner: "1" } })
+    ).rejects.toThrow(/"owner" takes a number/u);
+    const notes = system(editorReq, "probe a collection without drafts", ["notes-log"]);
+    await expect(
+      notes.updatePublishedWithoutDraft({ collection: "notes-log", id, data: { text: "x" } })
+    ).rejects.toThrow(/only for collections with drafts/u);
   });
 });

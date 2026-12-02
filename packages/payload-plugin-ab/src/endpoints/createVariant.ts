@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { type Caller, GuardError } from "@focus-reactive/payload-plugin-guard";
+import { GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionSlug } from "payload";
 
 import {
@@ -31,7 +31,7 @@ export const parseCreateVariantInput =
 
 export const createVariant =
   (options: AbTestingPluginConfig) =>
-  async ({ input, caller }: { input: CreateVariantInput; caller: Caller }) => {
+  async ({ input, caller }: PanelHandlerArgs<CreateVariantInput>) => {
     const { collection, id } = input;
     const slugField = options.collections[collection]?.slugField ?? DEFAULT_SLUG_FIELD;
     const parent = (await caller.findByID({ collection, id, depth: 0 })) as unknown as Record<
@@ -55,7 +55,7 @@ export const createVariant =
         [slugField]: slug,
         [AB_VARIANT_OF_FIELD]: id,
         [AB_PASS_PERCENTAGE_FIELD]: AB_INITIAL_PERCENTAGE,
-      } as never,
+      },
     })) as unknown as Record<string, unknown> | null;
 
     return Response.json(

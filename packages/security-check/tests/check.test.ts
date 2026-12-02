@@ -1,0 +1,125 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { baselineOf, compare, fingerprint, pruned } from "../src/baseline";
+import type { Occurrence, Rule } from "../src/rules";
+import { createScanner } from "../src/workspace";
+
+const dir = fileURLToPath(new URL("fixtures/workspace", import.meta.url));
+let occurrences: Occurrence[];
+
+beforeAll(() => {
+  occurrences = createScanner()({
+    key: "fixtures/workspace",
+    dir,
+    scope: { localApi: true, rawEndpoint: true },
+    skip: undefined,
+  });
+});
+
+const EXPORT = /export (?:const|async function|function) (\w+)/u;
+
+const exportAround = (file: string, line: number) => {
+  const lines = readFileSync(join(dir, file), "utf-8").split("\n").slice(0, line).reverse();
+  const match = lines.map((text) => EXPORT.exec(text)).find(Boolean);
+  return match?.[1] ?? "file";
+};
+
+const summary = (rule: Rule, file: string) =>
+  occurrences
+    .filter((occurrence) => occurrence.rule === rule && occurrence.file === `src/${file}`)
+    .map((occurrence) => {
+      const name = exportAround(occurrence.file, occurrence.line);
+      return occurrence.allow
+        ? `${name} ${occurrence.allow.accepted ? "accepted" : "refused"}`
+        : name;
+    });
+
+describe("rules", () => {
+  it("catches Local API calls on Payload without a literal overrideAccess: false", () => {
+    expect(summary("local-api", "localApi.ts")).toEqual([
+      "caught",
+      "caughtThroughRequest",
+      "caughtWhenOverridden",
+      "allowed accepted",
+      "rejected refused",
+    ]);
+  });
+
+  it("is not confused by Array.prototype.find or another object's find", () => {
+    const codes = occurrences.map((occurrence) => occurrence.code);
+    expect(codes.some((code) => code.includes("[1, 2, 3].find"))).toBe(false);
+    expect(codes.some((code) => code.includes("notPayload.find"))).toBe(false);
+  });
+
+  it("catches payload.db, also destructured, but not another object's db", () => {
+    expect(summary("payload-db", "db.ts")).toEqual([
+      "caught",
+      "caughtDestructured",
+      "allowed accepted",
+      "rejected refused",
+    ]);
+  });
+
+  it("catches use server directives in files and functions, not the string", () => {
+    expect(summary("use-server", "useServer.ts")).toEqual(["file", "caughtInFunction"]);
+    expect(summary("use-server", "allowedUseServer.ts")).toEqual(["file accepted"]);
+  });
+
+  it("catches raw HTML sinks but not a read of innerHTML", () => {
+    expect(summary("raw-html", "html.tsx")).toEqual([
+      "caught",
+      "caughtAssignment",
+      "caughtAssignment",
+      "allowed accepted",
+      "rejected refused",
+    ]);
+  });
+
+  it("catches server fetch with a computed URL, not with a constant one or in client code", () => {
+    expect(summary("server-fetch", "fetch.ts")).toEqual([
+      "caught",
+      "caughtOnGlobal",
+      "allowed accepted",
+      "rejected refused",
+    ]);
+    expect(summary("server-fetch", "clientFetch.ts")).toEqual([]);
+  });
+
+  it("catches endpoint object literals but not an endpoint passed in", () => {
+    expect(summary("raw-endpoint", "endpoints.ts")).toEqual([
+      "collection",
+      "typed",
+      "pushed",
+      "allowed accepted",
+      "rejected refused",
+    ]);
+  });
+});
+
+const violation = (rule: Rule, code: string): Occurrence => ({
+  rule,
+  file: "src/a.ts",
+  line: 1,
+  code,
+});
+
+describe("baseline", () => {
+  it("fails only on violations beyond the baseline and reports entries that are gone", () => {
+    const baseline = baselineOf([
+      violation("local-api", "payload.find()"),
+      violation("raw-html", "x"),
+    ]);
+    const result = compare(
+      [violation("local-api", "payload.find()"), violation("local-api", "payload.find()")],
+      baseline
+    );
+    expect(result.fresh.map(fingerprint)).toEqual(["src/a.ts: payload.find()"]);
+    expect(result.stale).toEqual([{ rule: "raw-html", entry: "src/a.ts: x" }]);
+    expect(result.remaining).toEqual({ "local-api": 1 });
+    expect(pruned(baseline, result.stale)).toEqual({ "local-api": ["src/a.ts: payload.find()"] });
+  });
+});

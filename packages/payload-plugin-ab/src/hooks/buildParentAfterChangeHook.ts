@@ -1,13 +1,14 @@
+import type { HookArgs } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionAfterChangeHook } from "payload";
 
 import { AB_CASCADE_CONTEXT_KEY, AB_PENDING_CONTEXT_KEY, AB_VARIANT_OF_FIELD } from "../constants";
-import { type ExperimentContext, inCascade, type WithTools } from "../experiment/context";
+import { type ExperimentContext, inCascade } from "../experiment/context";
 import { syncExperiment } from "../experiment/syncExperiment";
 import { applyVariantPercentage } from "../utils/applyVariantPercentage";
 import type { VariantPercentageEntry } from "../utils/buildPercentagePlan";
 import { resolveId } from "../utils/resolveId";
 
-type Args = WithTools<CollectionAfterChangeHook>;
+type Args = HookArgs<CollectionAfterChangeHook>;
 
 export function buildParentAfterChangeHook(context: Omit<ExperimentContext, "req" | "system">) {
   return async ({ doc, previousDoc, req, system }: Args) => {
@@ -36,7 +37,6 @@ export function buildParentAfterChangeHook(context: Omit<ExperimentContext, "req
             collectionSlug: context.collection,
             entry,
             isPublish: doc._status !== "draft",
-            req,
             system: writer,
           });
         }

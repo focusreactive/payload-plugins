@@ -32,6 +32,23 @@ afterEach(() => {
 });
 
 describe("abTestingPlugin options", () => {
+  it("ties the storage adapter and generateVariantData to its type argument", () => {
+    const storage = payloadGlobalAdapter<{ bucket: string }>();
+    expect(
+      abTestingPlugin<{ bucket: string }>({
+        storage,
+        collections: { pages: { generatePath, generateVariantData: () => ({ bucket: "b" }) } },
+        access,
+      })
+    ).toBeTypeOf("function");
+    abTestingPlugin<{ bucket: string }>({
+      storage,
+      // @ts-expect-error the variant data must match the type argument
+      collections: { pages: { generatePath, generateVariantData: () => ({ other: 1 }) } },
+      access,
+    });
+  });
+
   it("requires access", async () => {
     await expect(
       abTestingPlugin({
@@ -59,7 +76,10 @@ describe("abTestingPlugin options", () => {
 
   it("finds the slug field inside a row", async () => {
     const config = await apply({ collections: { posts: { generatePath } } });
-    expect(config.endpoints?.map((endpoint) => endpoint.path)).toEqual(["/ab/variants"]);
+    expect(config.endpoints?.map((endpoint) => endpoint.path)).toEqual([
+      "/ab/capabilities",
+      "/ab/variants",
+    ]);
   });
 
   it("registers only its own collection and global when disabled", async () => {
@@ -73,7 +93,7 @@ describe("abTestingPlugin options", () => {
       "ab-experiments",
     ]);
     expect(config.globals?.map((global) => global.slug)).toEqual(["_abManifest"]);
-    expect(config.endpoints ?? []).toEqual([]);
+    expect(config.endpoints?.map((endpoint) => endpoint.path)).toEqual(["/ab/capabilities"]);
   });
 });
 

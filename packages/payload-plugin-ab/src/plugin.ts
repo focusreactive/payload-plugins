@@ -1,19 +1,13 @@
-import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
-import type {
-  CollectionAfterChangeHook,
-  CollectionAfterDeleteHook,
-  CollectionBeforeChangeHook,
-  CollectionBeforeDeleteHook,
-  CollectionConfig,
-  CollectionSlug,
-  Config,
-  FieldHook,
-} from "payload";
+import {
+  createGuardedPlugin,
+  type GuardedPluginOptions,
+} from "@focus-reactive/payload-plugin-guard";
+import type { CollectionConfig, CollectionSlug, Config, Plugin } from "payload";
 
 import { buildExperimentsCollection } from "./collections/buildExperimentsCollection";
 import { DEFAULT_SLUG_FIELD, GUARD_NAME } from "./constants";
 import { createVariant, parseCreateVariantInput } from "./endpoints/createVariant";
-import { experimentsSlugOf, type WithTools } from "./experiment/context";
+import { experimentsSlugOf } from "./experiment/context";
 import { buildParentAfterChangeHook } from "./hooks/buildParentAfterChangeHook";
 import {
   buildParentAfterDeleteHook,
@@ -63,7 +57,7 @@ const manifestGlobal = (slug: string, debug: boolean) => ({
   ],
 });
 
-export const abTestingPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapability>({
+const guardedAbPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapability>({
   name: GUARD_NAME,
   capabilities: ["createVariant", "splitTraffic"],
   owns: (options) => ({
@@ -101,17 +95,13 @@ export const abTestingPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapa
       handler: createVariant(options),
     });
 
-    const withTools = <H extends (args: never) => unknown>(
-      fn: (args: WithTools<H>) => ReturnType<H>
-    ): H => guard.hook<Parameters<H>[0], ReturnType<H>>(fn) as unknown as H;
-
     const withAb = (collection: CollectionConfig): CollectionConfig => {
       const abConfig: CollectionABConfig | undefined = options.collections[collection.slug];
       if (!abConfig) return collection;
       const slug = collection.slug as CollectionSlug;
       const context = { collection: slug, abConfig, options };
       const patched = injectAdminFields(collection, abConfig, {
-        variantLink: withTools<FieldHook>(
+        variantLink: guard.hook(
           buildVariantLinkHook({ collection: slug, access, tenantField: abConfig.tenantField })
         ),
         pendingPercentages: buildPendingPercentagesHook(access),
@@ -122,19 +112,19 @@ export const abTestingPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapa
           ...patched.hooks,
           beforeChange: [
             ...(patched.hooks?.beforeChange ?? []),
-            withTools<CollectionBeforeChangeHook>(buildParentBeforeChangeHook(slug)),
+            guard.hook(buildParentBeforeChangeHook(slug)),
           ],
           afterChange: [
             ...(patched.hooks?.afterChange ?? []),
-            withTools<CollectionAfterChangeHook>(buildParentAfterChangeHook(context)),
+            guard.hook(buildParentAfterChangeHook(context)),
           ],
           beforeDelete: [
             ...(patched.hooks?.beforeDelete ?? []),
-            withTools<CollectionBeforeDeleteHook>(buildParentBeforeDeleteHook(context)),
+            guard.hook(buildParentBeforeDeleteHook(context)),
           ],
           afterDelete: [
             ...(patched.hooks?.afterDelete ?? []),
-            withTools<CollectionAfterDeleteHook>(buildParentAfterDeleteHook(context)),
+            guard.hook(buildParentAfterDeleteHook(context)),
           ],
         },
       };
@@ -143,3 +133,7 @@ export const abTestingPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapa
     return { ...config, ...owned, collections: owned.collections.map(withAb) };
   },
 });
+
+export const abTestingPlugin: <TVariantData extends object = object>(
+  options: GuardedPluginOptions<AbTestingPluginConfig<TVariantData>, AbCapability>
+) => Plugin = guardedAbPlugin;

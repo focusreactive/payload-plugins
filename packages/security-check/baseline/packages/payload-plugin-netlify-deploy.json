@@ -1,0 +1,12 @@
+{
+  "server-fetch": [
+    "src/lib/netlify.ts: fetch(`${NETLIFY_API}${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, \"Content-Type\": \"application/json\", ...init.headers, }, cache: \"no-store\", signal: AbortSignal.timeout(REQUEST_TI"
+  ],
+  "raw-endpoint": [
+    "src/endpoints.ts: { // Throws the build away: a running one is cancelled, a finished preview is deleted from // Netlify, so nobody is offered it again. What is live is never touched. path: `${ENDPOINT}/discard`, method",
+    "src/endpoints.ts: { path: `${ENDPOINT}/build`, method: \"post\", handler: handle(async (context) => { const { req, api, site } = context; if (!(await allowed(options.access?.build, req))) { return fail(\"You are not allow",
+    "src/endpoints.ts: { path: `${ENDPOINT}/log`, method: \"get\", handler: handle(async (context) => { const deployId = new URL(context.req.url || \"\", \"http://internal\").searchParams.get( \"deploy\" ); const deploy = await dep",
+    "src/endpoints.ts: { path: `${ENDPOINT}/publish`, method: \"post\", handler: handle(async (context) => { if (!(await allowed(options.access?.publish, context.req))) { return fail(\"You are not allowed to publish.\", 403); }",
+    "src/endpoints.ts: { path: `${ENDPOINT}/status`, method: \"get\", handler: handle(async ({ req, api, site, target }) => { const deploys: NetlifyDeploy[] = await api.deploys(site.id, 8); const phase = phaseOf(deploys[0], s"
+  ]
+}

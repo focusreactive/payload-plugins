@@ -41,13 +41,14 @@
     "format:check": "ultracite check",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/tsconfig.json"
+    "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/tsconfig.json && tsgo --noEmit -p tests/untyped/tsconfig.json"
   },
   "peerDependencies": {
     "payload": "^3.90.0"
   },
   "devDependencies": {
     "@payloadcms/db-sqlite": "3.90.1",
+    "@payloadcms/next": "3.90.1",
     "@types/node": "22.19.9",
     "payload": "3.90.1",
     "tsup": "8.0.0",

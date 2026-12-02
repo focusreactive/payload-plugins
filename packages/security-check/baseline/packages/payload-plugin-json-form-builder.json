@@ -1,0 +1,9 @@
+{
+  "local-api": [
+    "src/field/flatten.ts: req.payload.find({ collection, depth: 0, limit: names.length, pagination: false, req, where: { filename: { in: names } }, })",
+    "src/field/flatten.ts: req.payload.findGlobal({ slug: at.global, depth: 0, req })"
+  ],
+  "raw-html": [
+    "src/components/JsonRichText.tsx: dangerouslySetInnerHTML={{ __html: html }}"
+  ]
+}

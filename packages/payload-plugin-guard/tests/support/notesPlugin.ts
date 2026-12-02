@@ -1,6 +1,9 @@
+import type { CollectionBeforeChangeHook } from "payload";
+
 import { createGuardedPlugin, GuardError, project } from "../../src";
 
 export const MACHINE_SECRET = "machine-secret-for-tests";
+export const REFUSED_TITLE = "Refused by a hook";
 
 const textOf = (raw: unknown) => {
   const text = (raw as { text?: unknown } | undefined)?.text;
@@ -182,6 +185,18 @@ export const notesPlugin = createGuardedPlugin<NotesOptions, "publish" | "read">
                   ...collection.fields,
                   guard.serverField({ name: "notesStamp", type: "text" as const }),
                 ],
+                hooks: {
+                  ...collection.hooks,
+                  beforeChange: [
+                    ...(collection.hooks?.beforeChange ?? []),
+                    guard.hook<CollectionBeforeChangeHook>(({ data }) => {
+                      if (data.title === REFUSED_TITLE) {
+                        throw new GuardError(403, "This title is refused by the notes plugin");
+                      }
+                      return data;
+                    }),
+                  ],
+                },
               }
             : collection
         ),

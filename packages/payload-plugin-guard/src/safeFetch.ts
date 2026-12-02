@@ -66,5 +66,6 @@ export const safeFetch = async (
   if (addresses.length === 0 || addresses.some(isPrivateAddress)) {
     throw new GuardError(400, "This URL is not allowed");
   }
+  // security-allow server-fetch: this is safeFetch itself, after the host and address checks above
   return await fetch(target, { ...init, redirect: "manual" });
 };

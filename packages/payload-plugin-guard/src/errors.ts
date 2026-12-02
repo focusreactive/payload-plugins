@@ -1,11 +1,11 @@
-export class GuardError extends Error {
-  readonly status: number;
+import { APIError } from "payload";
+
+export class GuardError extends APIError {
   readonly publicMessage: string;
 
   constructor(status: number, publicMessage: string) {
-    super(publicMessage);
+    super(publicMessage, status, null, status < 500);
     this.name = "GuardError";
-    this.status = status;
     this.publicMessage = publicMessage;
   }
 }

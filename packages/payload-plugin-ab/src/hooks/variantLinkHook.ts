@@ -1,12 +1,12 @@
+import type { HookArgs } from "@focus-reactive/payload-plugin-guard";
 import { type CollectionSlug, type FieldHook, Forbidden, ValidationError } from "payload";
 
 import { AB_INITIAL_PERCENTAGE, AB_PASS_PERCENTAGE_FIELD, AB_VARIANT_OF_FIELD } from "../constants";
-import { LATEST_DRAFT, type WithTools } from "../experiment/context";
 import type { AbAccess } from "../types/config";
 import { getNestedValue } from "../utils/getNestedValue";
 import { resolveId } from "../utils/resolveId";
 
-type Args = WithTools<FieldHook>;
+type Args = HookArgs<FieldHook>;
 type Doc = Record<string, unknown>;
 
 const invalid = (message: string) =>
@@ -68,7 +68,7 @@ export const buildVariantLinkHook =
     const { docs } = await read.find({
       collection,
       where: { id: { equals: parentId } },
-      ...LATEST_DRAFT,
+      draft: true,
       limit: 1,
     });
     const parent = docs[0] as Doc | undefined;

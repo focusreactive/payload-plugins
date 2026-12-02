@@ -66,15 +66,15 @@ export interface CollectionABConfig<TVariantData extends object = object> {
   }) => TVariantData;
 }
 
-export interface AbTestingPluginConfig {
+export interface AbTestingPluginConfig<TVariantData extends object = object> {
   /** When false, only the plugin's own collection and global are registered. Default: true */
   enabled?: boolean;
   /** If true, the manifest global and the experiments collection are visible in the admin panel. Default: false */
   debug?: boolean;
   /** Map of parent collection slug => A/B config for that collection. */
-  collections: Record<string, CollectionABConfig>;
+  collections: Record<string, CollectionABConfig<TVariantData>>;
   /** Storage adapter instance. */
-  storage: StorageAdapter;
+  storage: StorageAdapter<TVariantData>;
   /**
    * Slug for the plugin-owned collection that records each experiment's `startedAt`.
    * Default: 'ab-experiments'. Must match the analytics plugin's `ab.experimentsCollectionSlug` if overridden.

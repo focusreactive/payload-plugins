@@ -11,6 +11,7 @@ import {
   handleEndpoints,
   type Payload,
   type PayloadRequest,
+  type SanitizedConfig,
 } from "payload";
 
 import {
@@ -77,7 +78,7 @@ export const policy = defineAccessPolicy({
     "payload-migrations": { create: nobody, read: isAdmin, update: nobody, delete: nobody },
   },
   globals: {
-    settings: { read: anyone, update: isAdmin },
+    settings: { read: anyone, update: isAdmin, readVersions: isAdmin },
   },
   jobs: { run: isAdmin, queue: isAdmin, cancel: isAdmin },
   plugins: { notes: { publish: isEditor, read: isStaff } },
@@ -114,6 +115,7 @@ export const baseCollections = (): CollectionConfig[] => [
 export interface BootOptions {
   policy?: Parameters<typeof withAccessPolicy>[0];
   extend?: (config: Config) => Config;
+  afterPolicy?: (config: SanitizedConfig) => SanitizedConfig;
 }
 
 export const buildFixtureConfig = (dir: string, options: BootOptions = {}) => {
@@ -127,7 +129,7 @@ export const buildFixtureConfig = (dir: string, options: BootOptions = {}) => {
     db: sqliteAdapter({ client: { url: `file:${join(dir, "test.db")}` } }),
     admin: { user: "users" },
     collections: baseCollections(),
-    globals: [{ slug: "settings", fields: [{ name: "siteName", type: "text" }] }],
+    globals: [{ slug: "settings", versions: true, fields: [{ name: "siteName", type: "text" }] }],
     plugins: [notesPlugin({ access: policy.plugins.notes, secret: MACHINE_SECRET })],
   };
   return buildConfig(options.extend ? options.extend(config) : config);
@@ -143,7 +145,11 @@ export interface Booted {
 
 export const bootFixture = async (options: BootOptions = {}): Promise<Booted> => {
   const dir = temporaryDirectory();
-  const config = await withAccessPolicy(options.policy ?? policy, buildFixtureConfig(dir, options));
+  const applied = await withAccessPolicy(
+    options.policy ?? policy,
+    buildFixtureConfig(dir, options)
+  );
+  const config = options.afterPolicy ? options.afterPolicy(applied) : applied;
   const payload = await getPayload({ config }).catch((error: unknown) => {
     rmSync(dir, { recursive: true, force: true });
     throw error;

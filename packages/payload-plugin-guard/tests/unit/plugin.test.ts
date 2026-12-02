@@ -52,4 +52,31 @@ describe("guard.collection overrides", () => {
     const plugin = logPlugin({ access: {} as never });
     await expect(plugin({} as Config)).rejects.toThrow(/access.read must be a gate/u);
   });
+
+  it("reserves GET /capabilities for the guard's lookup", async () => {
+    const reserved = createGuardedPlugin({
+      name: "reserved",
+      capabilities: ["read"],
+      setup: ({ config, guard }) => {
+        guard.endpoint({
+          kind: "panel",
+          capability: "read",
+          method: "get",
+          path: "/capabilities",
+          handler: () => ({}),
+        });
+        return config;
+      },
+    });
+    await expect(reserved({ access: { read } })({} as Config)).rejects.toThrow(/reserved/u);
+  });
+
+  it("refuses a plugin name that is not a plain path segment", async () => {
+    const plugin = createGuardedPlugin({
+      name: "users/login",
+      capabilities: ["read"],
+      setup: ({ config }) => config,
+    });
+    await expect(plugin({ access: { read } })({} as Config)).rejects.toThrow(/plugin name/u);
+  });
 });

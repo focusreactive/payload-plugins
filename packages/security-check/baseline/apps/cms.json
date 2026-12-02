@@ -1,0 +1,64 @@
+{
+  "local-api": [
+    "src/blocks/GlobalSectionSlot/GlobalBlockRenderer.tsx: payload.findByID({ collection: \"globalBlock\", context: { visualEditing: draft }, depth: PAGE_RENDER_DEPTH, disableErrors: true, draft, id: referenceId, locale: resolvedLocale, overrideAccess: true, })",
+    "src/collections/Footer/hooks/revalidateResourcesUsingFooter.ts: payload.find({ collection: \"page\", select: { breadcrumbs: true, id: true, }, where: { footer: { equals: doc.id, }, }, })",
+    "src/collections/Footer/hooks/revalidateResourcesUsingFooter.ts: payload.findGlobal({ depth: 1, slug: \"site-settings\", })",
+    "src/collections/GlobalBlock/findPagesUsingGlobalBlock.ts: req.payload.find({ collection: \"page\", depth: 0, draft, locale, overrideAccess: true, pagination: false, req, select: { title: true }, where: { \"blocks.reference\": { equals: id } }, })",
+    "src/collections/GlobalBlock/hooks/revalidatePagesUsingGlobalBlock.ts: payload.find({ collection: \"page\", depth: 0, locale, overrideAccess: true, pagination: false, req, select: { breadcrumbs: true, slug: true }, where: { _status: { equals: \"published\" }, id: { in: pageI",
+    "src/collections/GlobalBlock/hooks/revalidatePagesUsingGlobalBlock.ts: req.payload.findByID({ collection: \"globalBlock\", depth: 0, id: doc.id, overrideAccess: true, req, select: { _status: true }, })",
+    "src/collections/Header/hooks/revalidateResourcesUsingHeader.ts: payload.find({ collection: \"page\", select: { breadcrumbs: true, id: true, }, where: { header: { equals: doc.id, }, }, })",
+    "src/collections/Header/hooks/revalidateResourcesUsingHeader.ts: payload.findGlobal({ depth: 1, slug: \"site-settings\", })",
+    "src/collections/Page/hooks/indexEmbedding.ts: req.payload.findByID({ collection: \"page\", depth: DEPTH_FOR_RELATED_TEXT, disableErrors: true, id, locale, overrideAccess: true, req, })",
+    "src/collections/Page/hooks/publishedPath.ts: req.payload.findByID({ collection: \"page\", depth: 0, disableErrors: true, draft: false, id, locale: req.locale ?? undefined, overrideAccess: true, req, select: { _status: true, breadcrumbs: true }, })",
+    "src/lib/auth/utils/user.ts: payload.create({ collection: \"users\", data: { email, name: displayName, password: randomPassword, role: \"admin\", }, })",
+    "src/lib/auth/utils/user.ts: payload.find({ collection: \"users\", depth: 0, limit: 1, where: { email: { equals: email, }, }, })",
+    "src/lib/dal/getDefaultMediaId.ts: payload.find({ collection: \"media\", depth: 0, limit: 1, // `keepSingleDefaultImage` keeps one ticked; should older data hold several, the newest wins. sort: \"-updatedAt\", where: { isDefaultImage: { eq",
+    "src/lib/dal/getDocument.ts: payload.find({ collection, depth, where: { slug: { equals: slug, }, }, })",
+    "src/lib/dal/getDocument.ts: payload.findByID({ collection, depth, draft: false, id, })",
+    "src/lib/dal/getGlobals.ts: payload.findGlobal({ context: { visualEditing: draft }, depth, draft, locale, slug, })",
+    "src/lib/dal/getPostBySlug.ts: payload.find({ collection: BLOG_CONFIG.collection, context: { visualEditing: draft }, draft, limit: 1, locale: resolvedLocale, overrideAccess: true, pagination: false, where: { slug: { equals: slug },",
+    "src/lib/dal/getPosts.ts: payload.find({ collection: BLOG_CONFIG.collection, depth: 2, limit, locale, overrideAccess: true, page, select: { authors: true, categories: true, excerpt: true, heroImage: true, meta: true, published",
+    "src/lib/dal/getRedirects.ts: payload.find({ collection: \"redirects\", depth: 2, limit: 0, locale, pagination: false, })",
+    "src/lib/dal/getRelatedPosts.ts: payload.find({ collection: BLOG_CONFIG.collection, context: { visualEditing: draft }, depth: 1, draft, limit: remaining, locale, overrideAccess: true, select: { categories: true, heroImage: true, publ",
+    "src/lib/dal/getSoleRelationId.ts: payload.find({ collection, depth: 0, limit: 2, })",
+    "src/lib/dal/searchPosts.ts: payload.find({ collection: BLOG_CONFIG.collection, depth: 2, limit: ids.length, locale, overrideAccess: true, pagination: false, select: { authors: true, categories: true, excerpt: true, heroImage: tr",
+    "src/lib/fields/slugField.ts: req.payload.find({ collection: otherCollection, limit: 1, overrideAccess: true, where: { slug: { equals: value } }, })",
+    "src/lib/hooks/keepSingleDefaultImage.ts: req.payload.update({ collection: \"media\", context: { [CONTEXT_FLAG]: true }, data: { isDefaultImage: false }, depth: 0, req, where: { and: [{ isDefaultImage: { equals: true } }, { id: { not_equals: do",
+    "src/lib/hooks/protectOtherEnvironmentFiles.ts: req.payload.findByID({ collection: collection.slug as \"media\", depth: 0, id, req, })",
+    "src/lib/plugins/index.ts: req.payload .findByID({ collection: \"page\", id, depth: 0, overrideAccess: true, })",
+    "src/lib/plugins/index.ts: req.payload .findByID({ collection: \"posts\", id, depth: 0, overrideAccess: true, })",
+    "src/lib/plugins/mcp/tools/uploadImage/index.ts: req.payload.create({ collection: \"media\", context: auditActorOf(req), data: { alt }, file, overrideAccess: true, })",
+    "src/lib/search/getDocumentSearchData.ts: payload.findByID({ collection: \"page\", depth: 1, id: documentId, locale: locale as Locale, })",
+    "src/lib/search/getDocumentSearchData.ts: payload.findByID({ collection: \"posts\", depth: 1, id: documentId, locale: locale as Locale, })"
+  ],
+  "payload-db": [
+    "src/collections/Page/hooks/indexEmbedding.ts: req.payload.db",
+    "src/collections/Page/hooks/indexEmbedding.ts: req.payload.db",
+    "src/collections/Posts/hooks/indexEmbedding.ts: req.payload.db",
+    "src/collections/Posts/hooks/indexEmbedding.ts: req.payload.db",
+    "src/lib/dal/searchPosts.ts: payload.db",
+    "src/lib/search/search.ts: payload.db"
+  ],
+  "use-server": [
+    "src/app/(payload)/layout.tsx: \"use server\";",
+    "src/components/shared/RichText/renderUnsavedRichText.tsx: \"use server\";",
+    "src/lib/search/dbOperations.ts: \"use server\";",
+    "src/lib/search/generateEmbedding.ts: \"use server\";",
+    "src/lib/search/getDocumentSearchData.ts: \"use server\";",
+    "src/lib/search/runSemanticSearch.ts: \"use server\";",
+    "src/lib/search/search.ts: \"use server\";"
+  ],
+  "raw-html": [
+    "src/blocks/RawHtml/Component.tsx: dangerouslySetInnerHTML={{ __html: html ?? \"\" }}",
+    "src/components/seo/components/JsonLd/index.tsx: dangerouslySetInnerHTML={{ __html: JSON.stringify( stripMarkers(data), null, process.env.NODE_ENV === \"development\" ? 2 : 0 ), }}"
+  ],
+  "server-fetch": [
+    "src/app/(payload)/api/auth/oidc/callback/route.ts: fetch(discovery.token_endpoint, { body: new URLSearchParams(tokenParams), headers: { \"Content-Type\": \"application/x-www-form-urlencoded\" }, method: \"POST\", })",
+    "src/app/(payload)/api/auth/oidc/callback/route.ts: fetch(discovery.userinfo_endpoint, { headers: { Authorization: `Bearer ${accessToken}` }, })",
+    "src/app/(payload)/api/auth/oidc/callback/route.ts: fetch(discovery.userinfo_endpoint, { headers: { Authorization: `Bearer ${accessToken}` }, })",
+    "src/lib/auth/oidc/discovery.ts: fetch(url, { next: { revalidate: 3600 } })",
+    "src/lib/plugins/mcp/tools/uploadImage/resolveSource.ts: fetch(source)",
+    "src/lib/plugins/seo/previewPaths.ts: fetch(url, { credentials: \"include\" })",
+    "src/lib/utils/deployment/triggerVercelDeploy.ts: fetch(hookUrl, { method: \"POST\" })"
+  ]
+}

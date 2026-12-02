@@ -8,6 +8,7 @@ import {
 
 import { GuardError } from "./errors";
 import { safeEqual } from "./helpers";
+import { isRefusal, logRefusal, type Refusal } from "./log";
 import {
   type Caller,
   caller,
@@ -24,20 +25,20 @@ export type EndpointMethod = "get" | "post" | "put" | "patch" | "delete";
 type BodyMethod = Exclude<EndpointMethod, "get">;
 type GuardSlug = CollectionSlug | GlobalSlug;
 
-interface RequestArgs<I> {
+export interface PublicHandlerArgs<I> {
   input: I;
   req: PayloadRequest;
   params: Record<string, string | undefined>;
   query: Record<string, unknown>;
 }
 
-export interface PanelHandlerArgs<I> extends RequestArgs<I> {
+export interface PanelHandlerArgs<I> extends PublicHandlerArgs<I> {
   caller: Caller;
   system: (reason: string) => System<GuardSlug>;
   principal: Extract<Principal, { kind: "panel" }>;
 }
 
-export interface MachineHandlerArgs<I> extends RequestArgs<I> {
+export interface MachineHandlerArgs<I> extends PublicHandlerArgs<I> {
   system: (reason: string) => System<GuardSlug>;
 }
 
@@ -61,7 +62,7 @@ type KindOption<TCaps extends string, I, R> =
     }
   | {
       kind: "public";
-      handler: Handler<RequestArgs<I>, R>;
+      handler: Handler<PublicHandlerArgs<I>, R>;
     };
 
 type ReturnCheck<R> =
@@ -96,6 +97,8 @@ interface AnyDefinition {
   handler: (args: never) => unknown;
 }
 
+const DEFAULT_CHANNELS: readonly Channel[] = ["session"];
+const CAPABILITIES_PATH = "/capabilities";
 const BODY_METHODS: ReadonlySet<string> = new Set(["post", "put", "patch", "delete"]);
 const DEFAULT_MAX_BODY_BYTES = 65_536;
 const STATUS_TEXT: Record<number, string> = {
@@ -164,14 +167,16 @@ const readInput = async (req: PayloadRequest, definition: AnyDefinition) => {
   return parseInput(definition, raw);
 };
 
-const failure = (req: PayloadRequest, error: unknown) => {
-  if (error instanceof GuardError) {
-    return reply(error.status, error.publicMessage);
+const failure = async (req: PayloadRequest, error: unknown, refusal: Omit<Refusal, "status">) => {
+  if (isRefusal(error)) {
+    await logRefusal(req, { ...refusal, status: error.status });
   }
-  req.payload.logger.error({ err: error }, `[guard] ${req.method} ${req.pathname} failed`);
   const status =
     error instanceof APIError && error.status >= 400 && error.status < 500 ? error.status : 500;
-  return reply(status);
+  if (status === 500) {
+    req.payload.logger.error({ err: error }, `[guard] ${req.method} ${req.pathname} failed`);
+  }
+  return error instanceof GuardError ? reply(error.status, error.publicMessage) : reply(status);
 };
 
 const bearerToken = (req: PayloadRequest) => {
@@ -179,27 +184,35 @@ const bearerToken = (req: PayloadRequest) => {
   return header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
 };
 
+const refuse = (status: 401 | 403): never => {
+  throw new GuardError(status, STATUS_TEXT[status] as string);
+};
+
+const panelPrincipal = async (req: PayloadRequest, channels: readonly Channel[]) => {
+  const principal = await principalOf(req);
+  if (principal.kind === "anonymous") {
+    return refuse(401);
+  }
+  if (principal.kind === "foreign" || !channels.includes(principal.channel)) {
+    return refuse(403);
+  }
+  return principal;
+};
+
 const authorize = async (
   req: PayloadRequest,
   owner: EndpointOwner,
   definition: AnyDefinition
-): Promise<Response | Principal | undefined> => {
+): Promise<Principal | undefined> => {
   if (definition.kind === "machine") {
-    return safeEqual(bearerToken(req), definition.secret ?? "") ? undefined : reply(401);
+    return safeEqual(bearerToken(req), definition.secret ?? "") ? undefined : refuse(401);
   }
   if (definition.kind === "public") {
     return undefined;
   }
-  const principal = await principalOf(req);
-  if (principal.kind === "anonymous") {
-    return reply(401);
-  }
-  const channels = definition.channels ?? ["session"];
-  if (principal.kind === "foreign" || !channels.includes(principal.channel)) {
-    return reply(403);
-  }
+  const principal = await panelPrincipal(req, definition.channels ?? DEFAULT_CHANNELS);
   const allowed = await owner.access[definition.capability as string]?.({ req });
-  return allowed === true ? principal : reply(403);
+  return allowed === true ? principal : refuse(403);
 };
 
 const validate = (owner: EndpointOwner, definition: AnyDefinition) => {
@@ -217,6 +230,9 @@ const validate = (owner: EndpointOwner, definition: AnyDefinition) => {
   ) {
     throw problem(`capability "${definition.capability}" is not declared by the plugin`);
   }
+  if (definition.method === "get" && definition.path === CAPABILITIES_PATH) {
+    throw problem(`GET ${CAPABILITIES_PATH} is reserved for the guard's capability lookup`);
+  }
   if (BODY_METHODS.has(definition.method) && typeof definition.input !== "function") {
     throw problem(`input is required for ${definition.method.toUpperCase()}`);
   }
@@ -230,15 +246,19 @@ export const buildEndpoint = (
   if (definition.kind === "machine" && !definition.secret) {
     return undefined;
   }
+  const path = `/${owner.name}${definition.path}`;
+  const refusal = {
+    plugin: owner.name,
+    kind: definition.kind,
+    endpoint: `${definition.method.toUpperCase()} ${path}`,
+    ...(definition.capability ? { capability: definition.capability } : {}),
+  };
   const handler = async (req: PayloadRequest) => {
     try {
       if (BODY_METHODS.has(definition.method) && !isJson(req.headers.get("content-type"))) {
         return reply(415);
       }
       const authorized = await authorize(req, owner, definition);
-      if (authorized instanceof Response) {
-        return authorized;
-      }
       const input = await readInput(req, definition);
       const base = {
         input,
@@ -262,9 +282,33 @@ export const buildEndpoint = (
       }
       return result === undefined ? new Response(null, { status: 204 }) : Response.json(result);
     } catch (error) {
-      return failure(req, error);
+      return await failure(req, error, refusal);
     }
   };
   registry.handlers.add(handler);
-  return { method: definition.method, path: `/${owner.name}${definition.path}`, handler };
+  return { method: definition.method, path, handler };
+};
+
+export const buildCapabilitiesEndpoint = (owner: EndpointOwner): Endpoint => {
+  const path = `/${owner.name}${CAPABILITIES_PATH}`;
+  const handler = async (req: PayloadRequest) => {
+    try {
+      await panelPrincipal(req, DEFAULT_CHANNELS);
+      const held = await Promise.all(
+        owner.capabilities.map(async (capability) => [
+          capability,
+          (await owner.access[capability]?.({ req })) === true,
+        ])
+      );
+      return Response.json(Object.fromEntries(held), { headers: { "Cache-Control": "no-store" } });
+    } catch (error) {
+      return await failure(req, error, {
+        plugin: owner.name,
+        kind: "panel",
+        endpoint: `GET ${path}`,
+      });
+    }
+  };
+  registry.handlers.add(handler);
+  return { method: "get", path, handler };
 };
