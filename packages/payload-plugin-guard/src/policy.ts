@@ -494,6 +494,10 @@ export const withAccessPolicy = async (
   failWith("the access policy does not match the config", check.problems);
 
   const allowedEndpoints = policy.allowedEndpoints ?? [];
+  config.loggingLevels = {
+    GuardError: "info",
+    ...config.loggingLevels,
+  } as typeof config.loggingLevels;
   const applied: AppliedPolicy = { coreHandlers: core.handlers, graphQL: await loadGraphQL() };
   registry.applied.set(config, applied);
   const rootEndpoints = watchRootEndpoints(config, applied);

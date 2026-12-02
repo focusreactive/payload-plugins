@@ -13,6 +13,7 @@ import type {
 
 import { buildEndpoint, type EndpointDefinition, type EndpointMethod } from "./endpoint";
 import { GuardError } from "./errors";
+import { isRefusal, logRefusal } from "./log";
 import { type Caller, caller, type System, system } from "./localApi";
 import { type Gate, kindOf, nobody } from "./predicates";
 import { registry } from "./registry";
@@ -175,6 +176,23 @@ const stamp =
     return data;
   };
 
+interface HookCallArgs {
+  req: PayloadRequest;
+  collection?: { slug: string } | null;
+  global?: { slug: string } | null;
+  field?: { name?: string };
+  operation?: string;
+}
+
+const hookLabel = ({ collection, global, field, operation }: HookCallArgs) =>
+  [
+    collection ? `collections.${collection.slug}` : global ? `globals.${global.slug}` : "",
+    field?.name ? `field ${field.name}` : "",
+    operation ?? "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
 const createGuard = <TCaps extends string>(
   descriptor: PluginDescriptor,
   owned: Owned,
@@ -211,12 +229,24 @@ const createGuard = <TCaps extends string>(
     serverField,
     stamp,
     hook: <H extends AnyHook>(fn: (args: HookArgs<H>) => ReturnType<H>) =>
-      ((args: { req: PayloadRequest }) =>
-        fn({
-          ...args,
-          caller: caller(args.req),
-          system: (reason: string) => system(args.req, reason, slugs),
-        } as HookArgs<H>)) as unknown as H,
+      (async (args: HookCallArgs) => {
+        try {
+          return await fn({
+            ...args,
+            caller: caller(args.req),
+            system: (reason: string) => system(args.req, reason, slugs),
+          } as HookArgs<H>);
+        } catch (error) {
+          if (isRefusal(error)) {
+            await logRefusal(args.req, {
+              plugin: descriptor.name,
+              status: error.status,
+              hook: hookLabel(args),
+            });
+          }
+          throw error;
+        }
+      }) as unknown as H,
     slug: (input) => {
       if (typeof input === "string" && managed.includes(input)) {
         return input as GuardSlug;

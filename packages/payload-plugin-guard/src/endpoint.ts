@@ -8,6 +8,7 @@ import {
 
 import { GuardError } from "./errors";
 import { safeEqual } from "./helpers";
+import { isRefusal, logRefusal, type Refusal } from "./log";
 import {
   type Caller,
   caller,
@@ -164,14 +165,16 @@ const readInput = async (req: PayloadRequest, definition: AnyDefinition) => {
   return parseInput(definition, raw);
 };
 
-const failure = (req: PayloadRequest, error: unknown) => {
-  if (error instanceof GuardError) {
-    return reply(error.status, error.publicMessage);
+const failure = async (req: PayloadRequest, error: unknown, refusal: Omit<Refusal, "status">) => {
+  if (isRefusal(error)) {
+    await logRefusal(req, { ...refusal, status: error.status });
   }
-  req.payload.logger.error({ err: error }, `[guard] ${req.method} ${req.pathname} failed`);
   const status =
     error instanceof APIError && error.status >= 400 && error.status < 500 ? error.status : 500;
-  return reply(status);
+  if (status === 500) {
+    req.payload.logger.error({ err: error }, `[guard] ${req.method} ${req.pathname} failed`);
+  }
+  return error instanceof GuardError ? reply(error.status, error.publicMessage) : reply(status);
 };
 
 const bearerToken = (req: PayloadRequest) => {
@@ -179,27 +182,31 @@ const bearerToken = (req: PayloadRequest) => {
   return header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
 };
 
+const refuse = (status: 401 | 403): never => {
+  throw new GuardError(status, STATUS_TEXT[status] as string);
+};
+
 const authorize = async (
   req: PayloadRequest,
   owner: EndpointOwner,
   definition: AnyDefinition
-): Promise<Response | Principal | undefined> => {
+): Promise<Principal | undefined> => {
   if (definition.kind === "machine") {
-    return safeEqual(bearerToken(req), definition.secret ?? "") ? undefined : reply(401);
+    return safeEqual(bearerToken(req), definition.secret ?? "") ? undefined : refuse(401);
   }
   if (definition.kind === "public") {
     return undefined;
   }
   const principal = await principalOf(req);
   if (principal.kind === "anonymous") {
-    return reply(401);
+    return refuse(401);
   }
   const channels = definition.channels ?? ["session"];
   if (principal.kind === "foreign" || !channels.includes(principal.channel)) {
-    return reply(403);
+    return refuse(403);
   }
   const allowed = await owner.access[definition.capability as string]?.({ req });
-  return allowed === true ? principal : reply(403);
+  return allowed === true ? principal : refuse(403);
 };
 
 const validate = (owner: EndpointOwner, definition: AnyDefinition) => {
@@ -230,15 +237,19 @@ export const buildEndpoint = (
   if (definition.kind === "machine" && !definition.secret) {
     return undefined;
   }
+  const path = `/${owner.name}${definition.path}`;
+  const refusal = {
+    plugin: owner.name,
+    kind: definition.kind,
+    endpoint: `${definition.method.toUpperCase()} ${path}`,
+    ...(definition.capability ? { capability: definition.capability } : {}),
+  };
   const handler = async (req: PayloadRequest) => {
     try {
       if (BODY_METHODS.has(definition.method) && !isJson(req.headers.get("content-type"))) {
         return reply(415);
       }
       const authorized = await authorize(req, owner, definition);
-      if (authorized instanceof Response) {
-        return authorized;
-      }
       const input = await readInput(req, definition);
       const base = {
         input,
@@ -262,9 +273,9 @@ export const buildEndpoint = (
       }
       return result === undefined ? new Response(null, { status: 204 }) : Response.json(result);
     } catch (error) {
-      return failure(req, error);
+      return await failure(req, error, refusal);
     }
   };
   registry.handlers.add(handler);
-  return { method: definition.method, path: `/${owner.name}${definition.path}`, handler };
+  return { method: definition.method, path, handler };
 };

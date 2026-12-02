@@ -1,7 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { bootFixture, type Booted, createUser, json, login, PASSWORD } from "../support/fixture";
-import { MACHINE_SECRET } from "../support/notesPlugin";
+import { MACHINE_SECRET, REFUSED_TITLE } from "../support/notesPlugin";
 
 const API_KEY = "admin-api-key-for-tests";
 
@@ -222,5 +222,56 @@ describe("plugin-owned data", () => {
     expect(forged.notesStamp ?? null).toBeNull();
     const stamped = await call("/notes/stamp-page", json({ id: adminPageId }, editor));
     expect(stamped).toMatchObject({ status: 200, body: { notesStamp: "stamped by the plugin" } });
+  });
+});
+
+describe("logging", () => {
+  const logged = async (run: () => Promise<unknown>) => {
+    const warn = vi.spyOn(booted.payload.logger, "warn");
+    const error = vi.spyOn(booted.payload.logger, "error");
+    try {
+      await run();
+      return {
+        warnings: warn.mock.calls.map(([fields]) => (fields as { guard?: unknown }).guard),
+        errors: error.mock.calls.length,
+        text: JSON.stringify(warn.mock.calls),
+      };
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+    }
+  };
+
+  it("warns about a refused capability with the plugin, capability and principal, never the body", async () => {
+    const refused = await logged(() => call("/notes/echo", json({ text: "secret body" }, viewer)));
+    expect(refused.warnings).toEqual([
+      expect.objectContaining({
+        plugin: "notes",
+        capability: "publish",
+        endpoint: "POST /notes/echo",
+        status: 403,
+        principal: expect.objectContaining({ kind: "panel", channel: "session" }),
+      }),
+    ]);
+    expect(refused.text).not.toContain("secret body");
+    const anonymous = await logged(() => call("/notes/echo", json({ text: "hi" })));
+    expect(anonymous.warnings).toEqual([
+      expect.objectContaining({ status: 401, principal: { kind: "anonymous", channel: "none" } }),
+    ]);
+  });
+
+  it("does not log a routine not-found answer", async () => {
+    const missing = await logged(() => call("/notes/page/999999", { headers: viewer }));
+    expect(missing).toMatchObject({ warnings: [], errors: 0 });
+  });
+
+  it("answers a GuardError from a guarded hook with its status and warns with the hook", async () => {
+    const result = await logged(() => call("/pages", json({ title: REFUSED_TITLE }, editor)));
+    expect(result.warnings).toEqual([
+      expect.objectContaining({ plugin: "notes", status: 403, hook: "collections.pages create" }),
+    ]);
+    const response = await call("/pages", json({ title: REFUSED_TITLE }, editor));
+    expect(response.status).toBe(403);
+    expect(response.text).toContain("This title is refused by the notes plugin");
   });
 });
