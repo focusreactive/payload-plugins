@@ -273,4 +273,51 @@ describe("the colour of a target follows where its click goes", () => {
       expect(draws(colorOf(label()), ACCENT_ADMIN_VAR)).toBe(true);
     });
   });
+
+  describe("opening another document from a Live Preview frame", () => {
+    const postToAdmin = vi.fn();
+
+    beforeEach(() => {
+      postToAdmin.mockClear();
+      stubAdminWindow({ postMessage: postToAdmin });
+    });
+
+    afterEach(() => restorePreviewWindow());
+
+    const URL_OF_THE_GLOBAL = `${ADMIN_ORIGIN}/admin/globals/settings?veFocus=tagline`;
+
+    it("opens the tab from the page, inside the click, and asks the admin for nothing", () => {
+      open.mockReturnValue({} as Window);
+      start();
+
+      const event = click(tagline);
+
+      expect(open).toHaveBeenCalledWith(URL_OF_THE_GLOBAL, "_blank");
+      expect(event.defaultPrevented).toBe(true);
+      expect(postToAdmin).not.toHaveBeenCalled();
+    });
+
+    it("does the same for the Edit badge, and leaves its link alone when the browser blocks the popup", () => {
+      start();
+      hover(tagline);
+
+      const blocked = click(label());
+
+      expect(open).toHaveBeenCalledWith(URL_OF_THE_GLOBAL, "_blank");
+      expect(blocked.defaultPrevented).toBe(false);
+      expect(label().getAttribute("href")).toBe(URL_OF_THE_GLOBAL);
+      expect(label().target).toBe("_blank");
+      expect(postToAdmin).not.toHaveBeenCalled();
+    });
+
+    it("still asks the admin to focus a field of the document the page is about", () => {
+      start({ document: { collection: "page", id: 1 } });
+      hover(heading);
+
+      click(label());
+
+      expect(open).not.toHaveBeenCalled();
+      expect(postToAdmin).toHaveBeenCalledTimes(1);
+    });
+  });
 });

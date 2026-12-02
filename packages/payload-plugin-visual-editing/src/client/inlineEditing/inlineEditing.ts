@@ -65,6 +65,7 @@ const HIDDEN = "hidden";
 export interface InlineEditing {
   markOf(target: HTMLElement, config: TargetConfig): TargetMark;
   marksChanged(listener: () => void): () => void;
+  opensInANewTab(document: VeDocument): boolean;
   editInPlace(target: HTMLElement, event: MouseEvent, openField: () => void): ClickTaken;
   actionOf(target: HTMLElement): BadgeAction | null;
   ownerOf: OwnerOf;
@@ -336,6 +337,10 @@ export function createInlineEditing(
       return taken;
     },
     markOf,
+    opensInANewTab: (document) =>
+      routes.currentAdmin() !== null &&
+      owners.isOther(document) &&
+      adminForms.routeOf(document) !== "admin",
     marksChanged(listener) {
       markListeners.add(listener);
       return () => {

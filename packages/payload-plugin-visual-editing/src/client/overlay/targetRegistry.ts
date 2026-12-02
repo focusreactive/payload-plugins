@@ -23,6 +23,7 @@ export type TargetRegistryCtx = {
   adminOrigin: string;
   adminBasePath: string;
   locale?: string;
+  opensInANewTab?: (document: VeDocument) => boolean;
 };
 
 export interface TargetRegistry {
@@ -54,6 +55,7 @@ export function createTargetRegistry(): TargetRegistry {
       href,
       adminOrigin: ctx.adminOrigin,
       locale,
+      opensInANewTab: () => ctx.opensInANewTab?.(veDocumentOf(marker)) ?? false,
     });
     return { href, clickHandler };
   };

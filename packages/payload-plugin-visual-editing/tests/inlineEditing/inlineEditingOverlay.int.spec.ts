@@ -31,6 +31,7 @@ import {
 import { markedText, markedTextNode } from "../support/markedData";
 import { click, overlayCtx } from "../support/overlay";
 import {
+  ADMIN_ORIGIN,
   postFromAdmin,
   restorePreviewWindow,
   stubAdminWindow,
@@ -1994,9 +1995,8 @@ describe("editing text on the page", () => {
       click(style);
 
       expect(style.hasAttribute("contenteditable")).toBe(false);
-      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([
-        expect.objectContaining({ ...HEADER, key: "nav.r2.style", path: "nav.1.style" }),
-      ]);
+      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([]);
+      expect(open).toHaveBeenCalledWith(`${ADMIN_ORIGIN}/admin/edit`, "_blank");
     });
 
     it("saves a text of another document without the white space its template puts around it", async () => {
@@ -2019,9 +2019,8 @@ describe("editing text on the page", () => {
       click(categoryName);
 
       expect(categoryName.hasAttribute("contenteditable")).toBe(false);
-      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([
-        expect.objectContaining({ ...CATEGORY, path: "name" }),
-      ]);
+      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([]);
+      expect(open).toHaveBeenCalledWith(`${ADMIN_ORIGIN}/admin/edit`, "_blank");
     });
 
     it("opens a document a drawer of the admin holds in the admin", async () => {
@@ -2046,7 +2045,8 @@ describe("editing text on the page", () => {
       click(headerLabel);
 
       expect(headerLabel.hasAttribute("contenteditable")).toBe(false);
-      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toHaveLength(1);
+      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toHaveLength(0);
+      expect(open).toHaveBeenCalledTimes(1);
     });
   });
 
