@@ -9,11 +9,11 @@ Our Payload projects ship the stock admin: Payload's collection-card dashboard a
 | Project | Dashboard | Sidebar | Workflow behind it |
 | --- | --- | --- | --- |
 | Brewline (`focusreactive/brewline-ecom-demo`) | Stock cards | Developer categories ("Settings" first, "Global Components") | Quote pipeline (new → in progress → quoted → closed) hidden in a plain list |
-| Tornos (client) | Stock cards | 10 groups in config order, system groups visible | Review and translation workflows behind one nav link; `DESIGN.md` asks for a dashboard that was never built |
-| PDK (migration demo) | Stock cards | Starter defaults | None yet; the RFP asks for roles, scheduling and review |
-| Better Places (migration demo) | Custom work-queue view | Ordered, relabelled, hidden by role | Fact checks, price freshness, cross-brand counterparts |
+| A client site | Stock cards | 10 groups in config order, system groups visible | Review and translation workflows behind one nav link; `DESIGN.md` asks for a dashboard that was never built |
+| Migration demo A | Stock cards | Starter defaults | None yet; the RFP asks for roles, scheduling and review |
+| Migration demo B | Custom work-queue view | Ordered, relabelled, hidden by role | Fact checks, price freshness, cross-brand counterparts |
 
-Better Places was built from a single prompt and is **not** the target: it proves Payload can be customised, and shows poor visuals, UI bugs and UX issues. It is the "before" to measure against.
+Migration demo B was built from a single prompt and is **not** the target: it proves Payload can be customised, and shows poor visuals, UI bugs and UX issues. It is the "before" to measure against.
 
 The aim is an admin that is both unique to the client and better than stock Payload. Anything that improves Payload for every client goes into a package.
 
@@ -91,5 +91,5 @@ If the app cannot run with seed data and a test user per role, the skill stops a
 3. Kit: dashboard base widget, data helpers and generic widgets, composed with the workflows widget.
 4. Skill: steps 1–3 (sources, findings, prototype). Can start alongside 1–3, since it produces specs and mock-ups only.
 5. Skill: step 4 and the agent check. Depends on 1–4.
-6. Pilot on Brewline (the quote pipeline), then Tornos (rich evidence, review and translation workflows). Compare both against Better Places.
+6. Pilot on Brewline (the quote pipeline), then a client site (rich evidence, review and translation workflows). Compare both against migration demo B.
 7. Install the kit in `create-ideal-cms`, wire `cms-demo` to the skill, and move the admin rules out of `editor-native-schema.md`.
