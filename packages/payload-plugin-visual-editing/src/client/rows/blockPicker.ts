@@ -270,6 +270,8 @@ const stepOf = (key: string, columns: number): number | null => {
 const shownSourceOf = (open: OpenPick): PickerSource | undefined =>
   open.sources.find(({ id }) => id === open.shownSourceId);
 
+export const OPENED_JUST_NOW_MS = 700;
+
 const isTheRestOfADoubleClick = ({ detail }: MouseEvent): boolean => detail > 1;
 
 export function createBlockPicker(doc: Document): BlockPicker {
@@ -425,8 +427,10 @@ export function createBlockPicker(doc: Document): BlockPicker {
     const { backdrop, cancel, grid, search, tabs } = open.parts;
     tabs.hidden = sources.length < 2;
     tabs.replaceChildren(...sources.map(tabOf));
+    const openedAt = Date.now();
     backdrop.addEventListener("click", (event) => {
-      if (!isTheRestOfADoubleClick(event)) close();
+      const isRightAfterItOpened = Date.now() - openedAt < OPENED_JUST_NOW_MS;
+      if (!isTheRestOfADoubleClick(event) && !isRightAfterItOpened) close();
     });
     cancel.addEventListener("click", close);
     search.addEventListener("input", () => list(open));
