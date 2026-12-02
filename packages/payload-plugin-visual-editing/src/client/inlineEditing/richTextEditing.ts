@@ -31,6 +31,7 @@ import { RICH_TEXT_STATE_TIME_LIMIT_MS } from "./adminEditChannel.js";
 import { isPageField } from "./pageFields.js";
 import { editorOf } from "./richTextEditor.js";
 import { readPositionAtPoint, rendersTheState } from "./readText.js";
+import { letPointerThroughCovers } from "../caret.js";
 import { contentOf, hide, readOnlyCopyOf, showAsStarting, twinOf } from "./richTextTwin.js";
 
 export type RichTextEditingCtx = {
@@ -81,6 +82,7 @@ type Edit = {
   showsWhatWasSaved: boolean;
   saving: FieldEdit<VeEditorState>;
   stopWatchingWrapper(): void;
+  stopLettingThrough(): void;
   previous: ReadOnlyTwin | null;
   session: EditSession;
   showAgain(): void;
@@ -261,6 +263,7 @@ export function createRichTextEditing({
     forget(ended.held.field);
     const isOnThePage = ended.twin.isConnected && ended.wrapper.isConnected;
     ended.stopWatchingWrapper();
+    ended.stopLettingThrough();
     const keepsTwin =
       keepsWhatWasTyped &&
       isOnThePage &&
@@ -350,6 +353,7 @@ export function createRichTextEditing({
       session,
       showAgain,
       showsWhatWasSaved: false,
+      stopLettingThrough: letPointerThroughCovers(twin),
       stopWatchingWrapper: () => rendersOfTheSite.disconnect(),
       twin,
       wasChanged: false,
