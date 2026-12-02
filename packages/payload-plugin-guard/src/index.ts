@@ -2,7 +2,14 @@ export { census, type CensusReport } from "./census";
 export { GuardError } from "./errors";
 export { escapeHtml, publicUser, safeEqual, sandboxHeaders } from "./helpers";
 export { type Caller, caller, project, type System, system } from "./localApi";
-export { createGuardedPlugin } from "./plugin";
+export type { MachineHandlerArgs, PanelHandlerArgs, PublicHandlerArgs } from "./endpoint";
+export {
+  createGuardedPlugin,
+  type Guard,
+  type GuardedPluginOptions,
+  type HookArgs,
+  type HookTools,
+} from "./plugin";
 export { type AccessPolicy, defineAccessPolicy, withAccessPolicy } from "./policy";
 export {
   and,

@@ -23,7 +23,7 @@ type Sel<S extends CollectionSlug> = TypedCollectionSelect[S];
 type GSel<S extends GlobalSlug> = TypedGlobalSelect[S];
 
 type FindOptions<S extends CollectionSlug, T extends Sel<S>> = Parameters<
-  typeof local.find<S, T>
+  typeof local.find<S, T, boolean>
 >[0];
 type FindByIDOptions<S extends CollectionSlug, T extends Sel<S>> = Parameters<
   typeof local.findByID<S, false, T>
@@ -52,7 +52,7 @@ type Doc<S extends CollectionSlug, T extends Sel<S>> = Awaited<
   ReturnType<typeof local.findByID<S, false, T>>
 >;
 type FindResult<S extends CollectionSlug, T extends Sel<S>> = Awaited<
-  ReturnType<typeof local.find<S, T>>
+  ReturnType<typeof local.find<S, T, boolean>>
 >;
 type GlobalDoc<S extends GlobalSlug, T extends GSel<S>> = Awaited<
   ReturnType<typeof local.findGlobal<S, T>>

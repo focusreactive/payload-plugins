@@ -24,20 +24,20 @@ export type EndpointMethod = "get" | "post" | "put" | "patch" | "delete";
 type BodyMethod = Exclude<EndpointMethod, "get">;
 type GuardSlug = CollectionSlug | GlobalSlug;
 
-interface RequestArgs<I> {
+export interface PublicHandlerArgs<I> {
   input: I;
   req: PayloadRequest;
   params: Record<string, string | undefined>;
   query: Record<string, unknown>;
 }
 
-export interface PanelHandlerArgs<I> extends RequestArgs<I> {
+export interface PanelHandlerArgs<I> extends PublicHandlerArgs<I> {
   caller: Caller;
   system: (reason: string) => System<GuardSlug>;
   principal: Extract<Principal, { kind: "panel" }>;
 }
 
-export interface MachineHandlerArgs<I> extends RequestArgs<I> {
+export interface MachineHandlerArgs<I> extends PublicHandlerArgs<I> {
   system: (reason: string) => System<GuardSlug>;
 }
 
@@ -61,7 +61,7 @@ type KindOption<TCaps extends string, I, R> =
     }
   | {
       kind: "public";
-      handler: Handler<RequestArgs<I>, R>;
+      handler: Handler<PublicHandlerArgs<I>, R>;
     };
 
 type ReturnCheck<R> =

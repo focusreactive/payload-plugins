@@ -52,10 +52,14 @@ type OwnedGlobal = Omit<GlobalConfig, "access" | "endpoints"> & {
   overrides?: Overrides<GlobalConfig>;
 };
 
-interface HookTools {
+export interface HookTools {
   caller: Caller;
   system: (reason: string) => System<GuardSlug>;
 }
+
+type AnyHook = (args: never) => unknown;
+
+export type HookArgs<H extends AnyHook> = Parameters<H>[0] & HookTools;
 
 export interface Guard<TCaps extends string> {
   endpoint<const M extends EndpointMethod, I = undefined, R = unknown>(
@@ -68,7 +72,7 @@ export interface Guard<TCaps extends string> {
     fieldName: string,
     value: (args: { req: PayloadRequest; operation: "create" | "update" }) => unknown
   ): CollectionBeforeChangeHook;
-  hook<A extends { req: PayloadRequest }, R>(fn: (args: A & HookTools) => R): (args: A) => R;
+  hook<H extends AnyHook>(fn: (args: HookArgs<H>) => ReturnType<H>): H;
   slug(input: unknown): GuardSlug;
 }
 
@@ -206,12 +210,13 @@ const createGuard = <TCaps extends string>(
     ),
     serverField,
     stamp,
-    hook: (fn) => (args) =>
-      fn({
-        ...args,
-        caller: caller(args.req),
-        system: (reason: string) => system(args.req, reason, slugs),
-      }),
+    hook: <H extends AnyHook>(fn: (args: HookArgs<H>) => ReturnType<H>) =>
+      ((args: { req: PayloadRequest }) =>
+        fn({
+          ...args,
+          caller: caller(args.req),
+          system: (reason: string) => system(args.req, reason, slugs),
+        } as HookArgs<H>)) as unknown as H,
     slug: (input) => {
       if (typeof input === "string" && managed.includes(input)) {
         return input as GuardSlug;
