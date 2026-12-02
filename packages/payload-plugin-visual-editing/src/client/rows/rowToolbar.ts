@@ -77,6 +77,10 @@ const BADGE_LAYER = `[${DATA_VE_LAYER_ATTR}="badge"]`;
 
 const TOGGLE = `[${DATA_VE_TOGGLE_ATTR}]`;
 
+const STATUS = `[${DATA_VE_LAYER_ATTR}="status"]`;
+
+const PARTS_THAT_STAY_PUT = `${TOGGLE}, ${STATUS}`;
+
 const BADGE_PARTS = `.${LABEL_CLASS}, [${DATA_VE_ACTION_ATTR}]`;
 
 const RADIUS_ASIDE = "6px";
@@ -360,15 +364,15 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       .filter(hasArea);
   };
 
-  const obstaclesOfTheToggle = (): DOMRect[] =>
-    [...document.querySelectorAll<HTMLElement>(TOGGLE)]
-      .map((toggle) => measure.boxOf(toggle))
+  const obstaclesThatStayPut = (): DOMRect[] =>
+    [...document.querySelectorAll<HTMLElement>(PARTS_THAT_STAY_PUT)]
+      .map((part) => measure.boxOf(part))
       .filter(hasArea);
 
   const obstaclesKeptClear = (): DOMRect[] => {
     const ofTheBadge = followsTheBadge ? obstaclesOfTheBadge() : [];
     if (ofTheBadge.length > 0) avoidedForTheRow = ofTheBadge;
-    return [...avoidedForTheRow, ...obstaclesOfTheToggle()];
+    return [...avoidedForTheRow, ...obstaclesThatStayPut()];
   };
 
   const placeAnew = () => {
