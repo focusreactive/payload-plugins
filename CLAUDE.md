@@ -6,7 +6,7 @@
 - Type-check: tsgo (`@typescript/native-preview`) in `check-types` scripts.
 - Lint + format: Ultracite 7 (oxlint + oxfmt), not ESLint or Prettier.
 - Git hooks: Lefthook, installed by `prepare`.
-  Pre-commit runs `ultracite fix` on staged files, pre-push runs `turbo run check-types`.
+  Pre-commit runs `ultracite fix` on staged files, pre-push runs `turbo run check-types` and `bun run check-security`.
 
 ## Layout
 
@@ -24,6 +24,7 @@
   A test or fixture in this repo is not a consumer.
 - Plugin admin UI must look native in Payload and the same across plugins; follow the `payload-plugin-ui` skill before building or changing it.
 - When behaviour changes for a project that uses the plugin, update the package `README.md` in the same change.
+- Plugin and app code follows the `plugin-security` skill (guard API, policy file, allowed exceptions); load it before changing access, endpoints, the Local API, hooks, outbound requests or rendering, and when reviewing a diff.
 
 ## How to work
 
@@ -57,6 +58,7 @@ bunx turbo run dev --filter=dev               # sandbox app on :4040 (plain `bun
 bun run check-types
 bun run lint                                  # `bun run lint:fix` to fix
 bun run test
+bun run check-security                        # static security checker, also in pre-push
 bunx multi-semantic-release --dry-run --ignore-private-packages  # preview a release
 ```
 
@@ -73,7 +75,9 @@ On every push to `main`, `.github/workflows/release.yml` runs `multi-semantic-re
 Each package is released on its own, from the commits since its last tag that touched files inside its directory.
 The file location picks the package, not the commit scope.
 
-The bump comes from the commit type (`.releaserc.json`): `fix`, `docs`, `refactor` give a patch, `feat` a minor, `feat!` or `BREAKING CHANGE` a major, and `chore` releases nothing.
+The bump comes from the commit type (`.releaserc.json`): `fix`, `docs`, `refactor` give a patch, `feat` a minor, and `chore` releases nothing.
+A major needs a `BREAKING CHANGE:` footer in the commit body.
+The analyzer uses the angular preset, which does not parse `feat!:`, so a `feat!:` commit without that footer releases nothing.
 
 - Never bump `version` in `package.json` by hand: semantic-release owns it.
 - npm publishing authenticates only through npm Trusted Publishing (OIDC); there is no npm token for publishing.
