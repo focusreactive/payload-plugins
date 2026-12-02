@@ -49,7 +49,7 @@ Record every one of these, as each role:
 - a count that differs from the row count of the list its link opens;
 - a word from the banned list in [`admin-rules.md`](admin-rules.md) anywhere in the sidebar or on the dashboard;
 - broken layout in either theme or width: overlapping text, clipped labels, a widget overflowing its cell, text below the accent's contrast;
-- the kit's dev-startup warnings (unplaced collections, accent contrast, unknown widget slugs, a queue whose preset is not found or whose title more than one shared preset carries, a queue on a collection without query presets), read from the dev server log. Each starts with `admin-kit:`.
+- the kit's dev-startup warnings (unplaced collections and views, a view without a sidebar, a replaced `admin.components.Nav`, accent contrast, unknown widget slugs, a queue whose preset is not found or whose title more than one shared preset carries, a queue on a collection without query presets), read from the dev server log. Each starts with `admin-kit:`.
 
 Fix each defect, then walk the affected role again.
 

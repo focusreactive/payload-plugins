@@ -103,6 +103,7 @@ export const adminKitOptions: AdminKitOptions = {
 - Group labels must be unique across the tree, because Payload keeps a group's open state by its label. The kit throws at startup on a duplicate.
 - Entity entries keep Payload's element ids (`nav-<slug>`, `nav-global-<slug>`); a queue is `nav-queue-<key>`, a view `nav-view-<key>`.
 - With `sidebar` set, a collection or global that is neither placed nor in `hidden` is not in the nav. See [Drift check](#drift-check).
+- The kit sets `admin.components.Nav`. With `sidebar` set it replaces a Nav the project already has, and the development startup log names the replaced component. Without `sidebar` the project's own Nav stays in place.
 
 ### Queues
 
@@ -129,7 +130,9 @@ A queue names a shared [query preset](https://payloadcms.com/docs/query-presets/
    });
    ```
 
-Only shared presets count, and the oldest wins when two share a title. A queue whose preset is missing is hidden, and the development startup log says so.
+A queue takes an optional `icon` (a Payload component path), used by its sidebar entries unless the entry sets its own.
+
+Only shared presets count, and the oldest wins when two share a title. A queue whose preset is missing is hidden, and the development startup log says so, as it does for a queue on a collection without `enableQueryPresets`.
 
 Payload keeps the last `?preset=` of a list in the viewer's preferences. When a collection has a queue entry, its plain entry links `?preset=` (empty), which clears that, so "Pages" always opens every page.
 
@@ -138,8 +141,9 @@ Payload keeps the last `?preset=` of a list in the viewer's preferences. When a 
 Each view becomes an admin route at `path`, inside Payload's frame, with a nav entry for `{ view: key }`.
 
 - A visitor who is not signed in is sent to the login and back. A user Payload denies the admin gets Payload's unauthorized screen. A user without one of the view's `roles` gets a not-found.
-- `Component` is a server component. It receives the server props Payload gives an admin view (`initPageResult`, `params`, `searchParams`, …).
-- A path may not be `/`, be or start with `/collections` or `/globals`, or equal one of Payload's admin routes. The kit throws at startup on such a path and on two views with one path.
+- `Component` is a server component. It receives the server props Payload gives an admin view (`initPageResult`, `params`, `searchParams`, …). `icon` is an optional Payload component path, used by the view's sidebar entries unless the entry sets its own.
+- A view reaches the nav only through a `{ view: key }` entry in `sidebar.sections`. With `sidebar` set, a view no entry uses fails the [drift check](#drift-check) and is named in the startup warning; without `sidebar` the startup log warns that the view has no nav link.
+- A path may not be `/`, be or start with `/collections` or `/globals`, or equal one of Payload's admin routes. The kit throws at startup on such a path, on two views with one path, and on a path or generated key (`admin-kit-<key>`) that another entry of `admin.components.views` already holds.
 
 ### Branding
 
@@ -157,10 +161,10 @@ Each key sets one thing and leaves the rest of the host's config alone:
 | slug | shows |
 | --- | --- |
 | `admin-kit-work-queue` | the rows of a queue, its count and "View all". Choose the queue with `data: { queue: "<key>" }` in the layout or in the widget's settings |
-| `admin-kit-quick-create` | a create button per collection in `quickCreate` (default: every visible collection) the viewer may create |
-| `admin-kit-scheduled` | upcoming scheduled publishes and unpublishes the viewer may read. Registered only when a collection or global has `versions.drafts.schedulePublish` |
-| `admin-kit-stale` | documents not updated in `stale.days` (default 90) across `stale.collections` (default every visible collection), oldest first |
-| `admin-kit-recent` | the latest changes. With [`payload-plugin-audit-log`](../payload-plugin-audit-log) installed and readable, from its events with who and when; otherwise the latest `updatedAt` across `recent.collections`, with when but not who |
+| `admin-kit-quick-create` | a create button per collection in `quickCreate` (default: every visible collection) the viewer may both read and create |
+| `admin-kit-scheduled` | upcoming scheduled publishes and unpublishes of documents the viewer may read and update, as Payload's Schedule drawer shows them. Shows 50 rows at most, with a count like `50+` when the list may be longer. Registered only when a collection or global has `versions.drafts.schedulePublish` |
+| `admin-kit-stale` | documents not updated in `stale.days` (default 90) across `stale.collections` (default every visible collection with timestamps), oldest first |
+| `admin-kit-recent` | the latest changes, one row per document, newest first: `recent.limit` rows (default 8) across `recent.collections` (default every visible collection with timestamps). With [`payload-plugin-audit-log`](../payload-plugin-audit-log) installed and readable, from its events with who and when; otherwise the latest `updatedAt`, with when but not who |
 
 A layout naming an unknown slug is a development warning, not an error, because plugins register widgets after the kit runs.
 
@@ -182,7 +186,7 @@ it("places every collection and global in the admin sidebar", async () => {
 });
 ```
 
-`checkSidebarPlacement(config)` returns `{ unplaced }` without throwing.
+`checkSidebarPlacement(config)` returns `{ unplaced }` without throwing: slugs, and `view:<key>` for a configured view that no `{ view }` entry places.
 
 ## Your own widgets and views
 
