@@ -126,6 +126,52 @@ describe("applyTopBar", () => {
     expect(applied.endpoints ?? []).toEqual([]);
   });
 
+  it("orders the actions Search, Theme, Settings, Create and registers each endpoint once", () => {
+    const options = {
+      search: { sources: [{ collection: "page", fields: ["title"] }] },
+      create: { collections: ["page"] },
+      settings: { entries: [{ collection: "users", icon: "./Icons#Users" }] },
+      dashboard: { widgets: {}, layouts: { default: [] } },
+    };
+
+    const applied = applyTopBar(applyTopBar(base, options), options);
+
+    expect(applied.admin?.components?.actions).toEqual([
+      "./Existing#Action",
+      "@focus-reactive/payload-plugin-admin-kit/rsc#SearchAction",
+      "@focus-reactive/payload-plugin-admin-kit/rsc#ThemeAction",
+      "@focus-reactive/payload-plugin-admin-kit/rsc#SettingsAction",
+      "@focus-reactive/payload-plugin-admin-kit/rsc#CreateAction",
+    ]);
+    expect(applied.endpoints?.map((endpoint) => [endpoint.method, endpoint.path])).toEqual([
+      ["get", "/admin-kit/search"],
+      ["get", "/admin-kit/dashboard-settings"],
+    ]);
+    expect(applied.admin?.dependencies).toEqual({
+      "admin-kit:./Icons#Users": { path: "./Icons#Users", type: "component" },
+    });
+  });
+
+  it("adds Settings with the dashboard alone, and with settings alone without the endpoint", () => {
+    const dashboardOnly = applyTopBar(base, {
+      dashboard: { widgets: {}, layouts: { default: [] } },
+    });
+    expect(dashboardOnly.admin?.components?.actions).toEqual([
+      "./Existing#Action",
+      "@focus-reactive/payload-plugin-admin-kit/rsc#SettingsAction",
+    ]);
+    expect(dashboardOnly.endpoints?.map((endpoint) => endpoint.path)).toEqual([
+      "/admin-kit/dashboard-settings",
+    ]);
+
+    const settingsOnly = applyTopBar(base, { settings: { entries: [{ collection: "users" }] } });
+    expect(settingsOnly.admin?.components?.actions).toEqual([
+      "./Existing#Action",
+      "@focus-reactive/payload-plugin-admin-kit/rsc#SettingsAction",
+    ]);
+    expect(settingsOnly.endpoints ?? []).toEqual([]);
+  });
+
   it("does not add its actions twice when the plugin runs twice", () => {
     const options = { create: { collections: ["page"] } };
 

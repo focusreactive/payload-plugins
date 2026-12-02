@@ -7,6 +7,8 @@ import type {
   SanitizedPermissions,
   WidgetInstance,
 } from "payload";
+import { readFileSync } from "node:fs";
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminKitOptions, DashboardOptions } from "../src/types.js";
@@ -26,10 +28,10 @@ vi.mock("payload", async (original) => ({
   }),
 }));
 
-const { applyDashboard, dashboardWarnings, layoutFor, withGallery } =
+const { applyDashboard, dashboardWarnings, layoutFor, visibleLayout } =
   await import("../src/dashboard/config.js");
 const factories = await import("../src/dashboard/factories.js");
-const { applyViews } = await import("../src/views/config.js");
+const { adminKitPlugin } = await import("../src/plugin.js");
 
 const WORKFLOWS = "workflows-plugin";
 const KIT_WIDGET = "@focus-reactive/payload-plugin-admin-kit/rsc#KitWidget";
@@ -281,35 +283,36 @@ describe("with the workflows widget", () => {
   });
 });
 
-describe("gallery", () => {
-  it("registers a protected view for admins by default", () => {
-    const resolved = withGallery({ ...options, dashboard: { ...dashboard, gallery: {} } });
-    const config = applyViews(baseConfig(), resolved);
-    const views = config.admin?.components?.views ?? {};
-    expect(views["admin-kit-widget-gallery"]).toEqual({
-      path: "/widget-gallery",
-      exact: true,
-      Component: {
-        path: "@focus-reactive/payload-plugin-admin-kit/rsc#ProtectedView",
-        serverProps: { viewKey: "widget-gallery" },
-      },
-    });
-    expect(resolved.views?.["widget-gallery"]).toMatchObject({
-      roles: ["admin"],
-      Component: "@focus-reactive/payload-plugin-admin-kit/rsc#WidgetGallery",
-    });
-  });
+describe("widget gallery removed", () => {
+  it("registers no gallery view, component or sidebar link", async () => {
+    const config = await adminKitPlugin({ ...options, sidebar: { sections: [] } })(baseConfig());
 
-  it("takes the configured roles and path, and adds nothing without gallery", () => {
-    const resolved = withGallery({
-      ...options,
-      dashboard: { ...dashboard, gallery: { roles: ["owner"], path: "/widgets" } },
-    });
-    expect(resolved.views?.["widget-gallery"]).toMatchObject({
-      path: "/widgets",
-      roles: ["owner"],
-    });
-    expect(withGallery(options)).toBe(options);
+    expect(JSON.stringify(config.admin?.components ?? {})).not.toMatch(/gallery/iu);
+    expect(Object.keys(config.admin?.components?.views ?? {})).toEqual([]);
+  });
+});
+
+describe("Payload's dashboard edit menu", () => {
+  it("is hidden by the kit's dashboard CSS, separator included", () => {
+    const css = readFileSync(new URL("../src/dashboard/dashboard.css", import.meta.url), "utf-8");
+
+    expect(css).toMatch(
+      /\.step-nav:has\(\.dashboard-breadcrumb-select\) > :not\(\.step-nav__home\) \{\s*display: none;/u
+    );
+  });
+});
+
+describe("visibleLayout", () => {
+  it("keeps the role's layout in order, minus widgets the viewer is refused", () => {
+    const permissions = {
+      collections: { page: { read: true } },
+    } as unknown as SanitizedPermissions;
+
+    expect(
+      visibleLayout(dashboard, { options, roles: ["editor"], permissions }).map((item) =>
+        "widget" in item ? item.widget : item.payloadWidget
+      )
+    ).toEqual(["band", "pagesUpdated", WORKFLOWS]);
   });
 });
 

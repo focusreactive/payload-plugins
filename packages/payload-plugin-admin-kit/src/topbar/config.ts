@@ -2,10 +2,13 @@ import type { Config, SanitizedConfig } from "payload";
 
 import { RSC, SEARCH_LIMIT } from "../constants.js";
 import { searchEndpoint } from "../search/endpoint.js";
+import { settingsEndpoint } from "../settings/endpoint.js";
+import { withDependencies } from "../sidebar/dependencies.js";
 import type { AdminKitOptions } from "../types.js";
 
 const SEARCH_ACTION = `${RSC}#SearchAction`;
 const THEME_ACTION = `${RSC}#ThemeAction`;
+const SETTINGS_ACTION = `${RSC}#SettingsAction`;
 const CREATE_ACTION = `${RSC}#CreateAction`;
 
 const actionPath = (action: unknown): unknown =>
@@ -15,6 +18,7 @@ export const applyTopBar = (config: Config, options: AdminKitOptions): Config =>
   const wanted = [
     ...(options.search ? [SEARCH_ACTION] : []),
     ...(options.sidebar || options.search || options.create ? [THEME_ACTION] : []),
+    ...(options.settings || options.dashboard ? [SETTINGS_ACTION] : []),
     ...(options.create ? [CREATE_ACTION] : []),
   ];
   if (wanted.length === 0) {
@@ -22,22 +26,30 @@ export const applyTopBar = (config: Config, options: AdminKitOptions): Config =>
   }
   const actions = config.admin?.components?.actions ?? [];
   const present = new Set(actions.map(actionPath));
-  const endpoint = searchEndpoint(options);
   const endpoints = config.endpoints ?? [];
-  const hasEndpoint = endpoints.some(
-    (existing) => existing.path === endpoint.path && existing.method === endpoint.method
+  const added = [
+    ...(options.search ? [searchEndpoint(options)] : []),
+    ...(options.dashboard ? [settingsEndpoint(options)] : []),
+  ].filter(
+    (endpoint) =>
+      !endpoints.some(
+        (existing) => existing.path === endpoint.path && existing.method === endpoint.method
+      )
   );
-  return {
-    ...config,
-    admin: {
-      ...config.admin,
-      components: {
-        ...config.admin?.components,
-        actions: [...actions, ...wanted.filter((action) => !present.has(action))],
+  return withDependencies(
+    {
+      ...config,
+      admin: {
+        ...config.admin,
+        components: {
+          ...config.admin?.components,
+          actions: [...actions, ...wanted.filter((action) => !present.has(action))],
+        },
       },
+      endpoints: added.length > 0 ? [...endpoints, ...added] : config.endpoints,
     },
-    endpoints: options.search && !hasEndpoint ? [...endpoints, endpoint] : config.endpoints,
-  };
+    (options.settings?.entries ?? []).map((entry) => entry.icon)
+  );
 };
 
 type Collections = Pick<SanitizedConfig, "collections">;
