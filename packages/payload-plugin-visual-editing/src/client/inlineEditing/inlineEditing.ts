@@ -210,7 +210,9 @@ export function createInlineEditing(
   const rows = createRowOperations({
     executorOf(rowsDocument) {
       const { inlineEditing, rowOperations = true } = getCtx();
-      return inlineEditing && rowOperations ? routes.rowExecutorOf(rowsDocument) : null;
+      return inlineEditing && rowOperations
+        ? routes.rowExecutorOf(rowsDocument, isTheTurnOfTheAdminOver)
+        : null;
     },
     getLocale: () => getCtx().locale,
     notify: (notice) => saveStatus?.notify(notice),

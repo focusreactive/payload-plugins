@@ -331,7 +331,7 @@ describe("the routes of the edits of a page", () => {
       const endpoints = endpointsInMemory();
       const routes = routesNextTo(admin, toldForms(headerThroughTheEndpoint, true), endpoints);
 
-      expect(routes.rowExecutorOf(PAGE)).toBe(endpoints.adminAt(admin).rows);
+      expect(routes.rowExecutorOf(PAGE, false)).toBe(endpoints.adminAt(admin).rows);
     });
 
     const LINKS = { ...HEADER, locale: "en", path: "links" };
@@ -370,7 +370,7 @@ describe("the routes of the edits of a page", () => {
       const routes = routesNextTo(admin, toldForms(headerThrough("endpoint"), true), endpoints);
 
       const answer = await routes
-        .rowExecutorOf(HEADER)
+        .rowExecutorOf(HEADER, false)
         ?.operate(LINKS, { by: 1, rowId: "a", type: "move" });
 
       expect(answer).toEqual({ ok: true });
@@ -401,7 +401,7 @@ describe("the routes of the edits of a page", () => {
         admin,
         toldForms(headerThrough("endpoint"), true),
         endpoints
-      ).rowExecutorOf(HEADER);
+      ).rowExecutorOf(HEADER, false);
 
       expect(await executor?.optionsOf(LINKS)).toEqual(options);
       await executor?.operate(LINKS, { by: 1, rowId: "a", type: "move" });
@@ -423,7 +423,7 @@ describe("the routes of the edits of a page", () => {
         admin,
         toldForms(headerThrough("endpoint"), true),
         endpoints
-      ).rowExecutorOf(HEADER);
+      ).rowExecutorOf(HEADER, false);
       tellsItsRows(endpoints);
       const refusedWith = async (answer: object) => {
         endpoints.replyOnce(() => Promise.resolve({ answer, ok: false }));
@@ -463,7 +463,7 @@ describe("the routes of the edits of a page", () => {
         admin,
         toldForms(headerThrough("endpoint"), true),
         endpoints
-      ).rowExecutorOf(HEADER);
+      ).rowExecutorOf(HEADER, false);
 
       await executor?.operate(LINKS, { rowId: "a", type: "remove" });
       await executor?.operate(LINKS, { rowId: "b", type: "remove" });
@@ -490,7 +490,7 @@ describe("the routes of the edits of a page", () => {
         adminWindow(),
         toldForms(headerThrough("endpoint"), true),
         endpoints
-      ).rowExecutorOf(HEADER);
+      ).rowExecutorOf(HEADER, false);
 
       await executor?.operate(LINKS, { rowId: "a", type: "remove" });
       await executor?.operate(LINKS, { rowId: "a", type: "remove" });
@@ -515,7 +515,7 @@ describe("the routes of the edits of a page", () => {
           adminWindow(),
           toldForms(headerThrough("endpoint"), true),
           endpoints
-        ).rowExecutorOf(HEADER);
+        ).rowExecutorOf(HEADER, false);
         const first = await executor?.operate(LINKS, { rowId: "a", type: "duplicate" });
         const second = await executor?.operate(LINKS, { rowId: "a", type: "duplicate" });
         return { endpoints, first, second };
@@ -548,7 +548,7 @@ describe("the routes of the edits of a page", () => {
     it("is nothing for a document a drawer of the admin holds or whose route is not known", () => {
       const admin = adminWindow();
       const routeOfHeader = (route: AdminFormRoute) =>
-        routesNextTo(admin, toldForms(headerThrough(route), true)).rowExecutorOf(HEADER);
+        routesNextTo(admin, toldForms(headerThrough(route), true)).rowExecutorOf(HEADER, false);
 
       expect(routeOfHeader("admin")).toBeNull();
       expect(routeOfHeader("unknown")).toBeNull();
@@ -563,8 +563,8 @@ describe("the routes of the edits of a page", () => {
         win: framedPage(adminWindow()) as unknown as Window,
       });
 
-      expect(routes.rowExecutorOf(HEADER)).toBeNull();
-      expect(routes.rowExecutorOf(PAGE)).not.toBeNull();
+      expect(routes.rowExecutorOf(HEADER, false)).toBeNull();
+      expect(routes.rowExecutorOf(PAGE, false)).not.toBeNull();
     });
 
     it("is nothing next to an admin that does not say it supports rows, or told nothing", () => {
@@ -574,9 +574,23 @@ describe("the routes of the edits of a page", () => {
         routesNextTo(
           admin,
           toldForms(() => "form")
-        ).rowExecutorOf(PAGE)
+        ).rowExecutorOf(PAGE, false)
       ).toBeNull();
-      expect(routesNextTo(admin, null).rowExecutorOf(PAGE)).toBeNull();
+      expect(routesNextTo(admin, null).rowExecutorOf(PAGE, false)).toBeNull();
+    });
+
+    it("is the endpoint of the page itself in a window an admin opened that told it nothing, such as the tab of the Preview button, once the admin had its turn", () => {
+      const endpoints = endpointsInMemory();
+      const routes = createEditRoutes({
+        adminForms: { ...toldForms(() => "unknown"), isKnown: () => false },
+        endpoints,
+        holdsAnyForm: () => false,
+        win: pageOpenedBy(adminWindow()) as unknown as Window,
+      });
+
+      expect(routes.rowExecutorOf(PAGE, false)).toBeNull();
+      expect(routes.rowExecutorOf(PAGE, true)).not.toBeNull();
+      expect(routes.rowExecutorOf(HEADER, true)).toBe(routes.rowExecutorOf(PAGE, true));
     });
 
     it("is the endpoint, asked by the page itself, in a page of its own, which tells the site of each write", async () => {
@@ -595,7 +609,7 @@ describe("the routes of the edits of a page", () => {
       });
 
       await routes
-        .rowExecutorOf(PAGE)
+        .rowExecutorOf(PAGE, false)
         ?.operate({ ...PAGE, path: "layout" }, { rowId: "a", type: "remove" });
 
       expect(endpoints.posted).toMatchObject([

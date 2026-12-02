@@ -92,7 +92,7 @@ export interface EditRoutes {
   pin(field: VeEditedField): void;
   releaseFinished(isFinished: IsFinished): void;
   senderOf(field: VeEditedField): EditSender;
-  rowExecutorOf(document: VeDocument): RowExecutor | null;
+  rowExecutorOf(document: VeDocument, hasTheAdminHadItsTurn: boolean): RowExecutor | null;
   endpointOfDocuments(hasTheAdminHadItsTurn: boolean): EndpointCaller | null;
 }
 
@@ -188,10 +188,11 @@ export function createEditRoutes({
     pin(field) {
       pinnedRoutes.set(editedFieldAddressOf(field), { ...newRouteOf(field), field });
     },
-    rowExecutorOf(document) {
+    rowExecutorOf(document, hasTheAdminHadItsTurn) {
       const adminWindow = currentAdmin();
       if (!adminWindow) {
-        return findAdminWindow(win) === null && editsOtherDocuments() ? rowsOfThePage : null;
+        const mayStillBeTold = findAdminWindow(win) !== null && !hasTheAdminHadItsTurn;
+        return !mayStillBeTold && editsOtherDocuments() ? rowsOfThePage : null;
       }
       if (!adminForms?.supports("rows")) return null;
       const route = adminForms.routeOf(document);
