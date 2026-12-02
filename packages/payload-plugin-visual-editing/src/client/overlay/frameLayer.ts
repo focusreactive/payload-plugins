@@ -10,7 +10,7 @@ import {
   idleBorderOf,
 } from "./constants.js";
 import { clipUnderCovers } from "./covers.js";
-import { areaOf, hasArea, liveMeasure, measureTargets } from "./targetGeometry.js";
+import { areaOf, hasArea, isPinned, liveMeasure, measureTargets } from "./targetGeometry.js";
 import { rectInZoomOf } from "./zoom.js";
 
 export const placeFrame = (
@@ -28,7 +28,7 @@ export const placeFrame = (
   box.style.transform = `translate(${origin.x}px, ${origin.y}px)`;
   box.style.width = `${width + borderWidth * 2}px`;
   box.style.height = `${height + borderWidth * 2}px`;
-  clipUnderCovers(box, origin, geometry.coversOutside(target));
+  clipUnderCovers(box, origin, geometry.coversBeneathFrame(target));
 };
 
 export interface FrameLayer {
@@ -89,7 +89,8 @@ export function createFrameLayer(
   window.addEventListener("transitionend", schedule, { capture: true, passive: true });
   window.addEventListener("animationend", schedule, { capture: true, passive: true });
   const movesAFrame = (restyled: Node): boolean =>
-    [...frames.keys()].some((target) => restyled.contains(target) || target.contains(restyled));
+    [...frames.keys()].some((target) => restyled.contains(target) || target.contains(restyled)) ||
+    (restyled instanceof Element && isPinned(restyled, measure));
   const restyles = new MutationObserver((records) => {
     if ([...new Set(records.map(({ target }) => target))].some(movesAFrame)) schedule();
   });

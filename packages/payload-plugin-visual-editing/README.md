@@ -230,7 +230,7 @@ Frames and the badge are drawn above the whole page, so they would also cross a 
 <header className="sticky top-0" data-ve-cover>
 ```
 
-The cover hides nothing of its own content: a field rendered inside it keeps its whole frame.
+The cover hides nothing of its own content: a field rendered inside it keeps its whole frame. A layer that is `position: fixed` or `sticky` and draws over a field (a text, an icon, media or a background colour that is not fully transparent), such as a full-screen mobile menu, hides the frame of that field without the mark; a pinned layer that draws nothing there hides nothing, and the fields the layer holds keep their frames. This is judged at the middle and near both ends of the frame, so a layer that covers only a corner needs the mark.
 
 Inside the admin, visual editing runs only in the Live Preview iframe. A page shown in any other iframe of the admin, such as a card that previews the document in a custom field, shows no toggle, no outlines, no instant preview and no editing on the page. The `data-visual-editing` attribute of the iframe decides instead, when it is there: `"on"` turns visual editing on in another iframe, `"off"` turns it off in the Live Preview:
 
