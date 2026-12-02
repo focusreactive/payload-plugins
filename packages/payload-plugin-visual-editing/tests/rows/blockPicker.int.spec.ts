@@ -206,6 +206,22 @@ describe("the picker of a block for a new row", () => {
     expect(shadow().activeElement).toBe(search());
   });
 
+  it("keeps the focus where it is on a press beside its controls, as the second click of a double click that lands on the dialog", () => {
+    picker.open([BLOCKS], onPick);
+    const beside = new MouseEvent("mousedown", { bubbles: true, cancelable: true, composed: true });
+    const onACard = new MouseEvent("mousedown", {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+
+    shadow().querySelector(".grid")?.dispatchEvent(beside);
+    cards()[0]?.dispatchEvent(onACard);
+
+    expect(beside.defaultPrevented).toBe(true);
+    expect(onACard.defaultPrevented).toBe(false);
+  });
+
   it("stays open for a second click that comes right after the one that opened it, though the browser counts it as a click of its own", () => {
     vi.useFakeTimers();
     picker.open([BLOCKS], onPick);
