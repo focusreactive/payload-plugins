@@ -212,7 +212,7 @@ Each key sets one thing and leaves the rest of the host's config alone:
 
 ### Create
 
-`create.collections` adds "+ Create" to the top bar. Entries are slugs or `{ collection, label?, roles? }`. The menu lists the collections the viewer may create; each opens Payload's own document drawer, with its fields, validation, drafts and access. After a create the drawer stays open on the new document, with Payload's own success toast, and the page behind it refreshes. The same list is the default for the `quickActions` widget.
+`create.collections` adds "+ Create" to the top bar. Entries are slugs or `{ collection, label?, roles? }`. The menu lists the collections the viewer may create; each opens Payload's own document drawer, with its fields, validation, drafts and access. After a create, Payload itself opens the new document, with its own success toast. The same list is the default for the `quickActions` widget.
 
 ### Settings
 
