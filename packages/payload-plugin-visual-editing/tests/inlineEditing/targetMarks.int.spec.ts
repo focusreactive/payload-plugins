@@ -20,7 +20,13 @@ import { defaultBuildAdminEditUrl } from "../../src/shared/buildAdminEditUrl";
 
 import { markedText } from "../support/markedData";
 import { click, overlayCtx } from "../support/overlay";
-import { ADMIN_ORIGIN } from "../support/previewWindow";
+import { VE_OPEN_FORMS_TYPE } from "../../src/shared/protocol";
+import {
+  ADMIN_ORIGIN,
+  postFromAdmin,
+  restorePreviewWindow,
+  stubAdminWindow,
+} from "../support/previewWindow";
 
 const PAGE = { collectionSlug: "page", docId: "1", kind: "collection" } as const;
 
@@ -235,6 +241,36 @@ describe("the colour of a target follows where its click goes", () => {
       expect(document.documentElement.hasAttribute(DATA_VE_MODE_ATTR)).toBe(false);
       expect(style()).toBeNull();
       expect(heading.hasAttribute(DATA_VE_MARK_ATTR)).toBe(false);
+    });
+  });
+
+  describe("in a Live Preview frame while another admin tab shows another document", () => {
+    const VARIANT = { collectionSlug: "page", docId: "25", kind: "collection" } as const;
+
+    afterEach(() => restorePreviewWindow());
+
+    it("keeps the document of the hosting admin as the page's own (amber, never teal; no live form values are held in this test)", async () => {
+      const hostingAdmin = { postMessage: vi.fn() };
+      const otherTab = { postMessage: vi.fn() };
+      stubAdminWindow(hostingAdmin);
+      const variantField = document.createElement("h2");
+      variantField.textContent = markedText("Variant", { ...VARIANT, path: "title" });
+      main.append(variantField);
+      start();
+
+      postFromAdmin(
+        { open: [PAGE], takesEdits: { ...PAGE, locale: "en" }, type: VE_OPEN_FORMS_TYPE },
+        { source: hostingAdmin }
+      );
+      postFromAdmin(
+        { open: [VARIANT], takesEdits: { ...VARIANT, locale: "en" }, type: VE_OPEN_FORMS_TYPE },
+        { source: otherTab }
+      );
+
+      expect(heading.getAttribute(DATA_VE_MARK_ATTR)).toBe("admin");
+      expect(variantField.getAttribute(DATA_VE_MARK_ATTR)).toBe("global");
+      hover(heading);
+      expect(draws(colorOf(label()), ACCENT_ADMIN_VAR)).toBe(true);
     });
   });
 });
