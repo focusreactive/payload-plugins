@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { AnalyticsShell } from "../../../src/components/AnalyticsView/AnalyticsShell";
 import { setPluginConfig, setResolvedLayout } from "../../../src/config";
 import { resolveLayout } from "../../../src/services/layout/resolveLayout";
-import type { AnalyticsPluginConfig } from "../../../src/types/config";
+import type { AnalyticsOptions } from "../../../src/types/config";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
@@ -15,17 +15,17 @@ vi.mock("next/dynamic", () => ({
   default: () => () => null,
 }));
 
-const baseConfig: AnalyticsPluginConfig = {
+const baseConfig = {
   ga4: {
     propertyId: "1",
     measurementId: "G-X",
     serviceAccount: { clientEmail: "x", privateKey: "x" },
   },
-};
+} as AnalyticsOptions;
+const { resolved, registry } = resolveLayout(baseConfig);
 
 beforeAll(() => {
   setPluginConfig(baseConfig);
-  const { resolved, registry } = resolveLayout(baseConfig);
   setResolvedLayout(resolved, registry);
 });
 
@@ -43,7 +43,7 @@ describe("AnalyticsShell", () => {
         .mockResolvedValue(Response.json({}, { headers: { "Content-Type": "application/json" } }))
     );
 
-    render(<AnalyticsShell title="Analytics" />);
+    render(<AnalyticsShell title="Analytics" layout={resolved} clientRegistry={{}} />);
     expect(screen.getByRole("heading", { name: /Analytics/iu })).toBeInTheDocument();
     expect(screen.getByRole("tab", { selected: true })).toHaveTextContent("Overview");
     expect(screen.getByRole("button", { name: /Refresh/iu })).toBeInTheDocument();

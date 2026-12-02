@@ -3,8 +3,8 @@
 import { toast, useConfig } from "@payloadcms/ui";
 import { useCallback, useEffect, useState } from "react";
 
-import { ENDPOINT } from "../lib/constants.js";
-import type { DeployLog, DeployStatus } from "../types.js";
+import { PLUGIN_NAME } from "../lib/constants.js";
+import type { DeployCapabilities, DeployLog, DeployStatus } from "../types.js";
 
 export type DeployAction = "build" | "discard" | "publish";
 
@@ -31,21 +31,39 @@ export const useDeploy = ({ collection, id, open, refreshKey }: Args) => {
       routes: { api },
     },
   } = useConfig();
-  const base = `${serverURL || ""}${api}${ENDPOINT}`;
-  const query =
-    collection && id !== null
-      ? `collection=${encodeURIComponent(collection)}&id=${encodeURIComponent(String(id))}`
-      : "";
+  const base = `${serverURL || ""}${api}/${PLUGIN_NAME}`;
+  const target = collection && id !== null ? { collection, id: String(id) } : null;
+  const query = target ? new URLSearchParams(target).toString() : "";
   const withQuery = (path: string, extra = "") =>
     `${base}${path}?${[query, extra].filter(Boolean).join("&")}`;
 
+  const [can, setCan] = useState<DeployCapabilities | null>(null);
   const [status, setStatus] = useState<DeployStatus | null>(null);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [log, setLog] = useState<DeployLog | null>(null);
   const [pending, setPending] = useState<DeployAction | null>(null);
 
+  useEffect(() => {
+    let alive = true;
+    const lookUp = async () => {
+      const res = await fetch(`${base}/capabilities`, { credentials: "include" }).catch(() => null);
+      const body: DeployCapabilities | null = res?.ok ? await res.json().catch(() => null) : null;
+      if (alive) {
+        setCan(body);
+        setMissing(!body?.viewStatus);
+      }
+    };
+    lookUp();
+    return () => {
+      alive = false;
+    };
+  }, [base]);
+
   const load = useCallback(async () => {
+    if (!can?.viewStatus) {
+      return;
+    }
     const res = await fetch(withQuery("/status"), { credentials: "include" }).catch(() => null);
     if (!res) {
       setError("The CMS did not answer.");
@@ -58,13 +76,13 @@ export const useDeploy = ({ collection, id, open, refreshKey }: Args) => {
     }
     const body = await res.json().catch(() => null);
     if (!res.ok) {
-      setError(body?.errors?.[0]?.message ?? `Netlify status failed (${res.status}).`);
+      setError(body?.error ?? `Netlify status failed (${res.status}).`);
       return;
     }
     setMissing(false);
     setError(null);
     setStatus(body);
-  }, [base, query]);
+  }, [base, query, can]);
 
   const phase = status?.phase;
   const active = phase === "queued" || phase === "building" || pending !== null;
@@ -94,7 +112,10 @@ export const useDeploy = ({ collection, id, open, refreshKey }: Args) => {
 
   const deployId = status?.current?.id ?? null;
   const wantLog =
-    open && deployId !== null && (phase === "queued" || phase === "building" || phase === "failed");
+    open &&
+    Boolean(can?.viewLog) &&
+    deployId !== null &&
+    (phase === "queued" || phase === "building" || phase === "failed");
 
   useEffect(() => {
     setLog(null);
@@ -132,16 +153,16 @@ export const useDeploy = ({ collection, id, open, refreshKey }: Args) => {
   const act = useCallback(
     async (action: DeployAction, body: Record<string, string> = {}) => {
       setPending(action);
-      const res = await fetch(withQuery(`/${action}`), {
+      const res = await fetch(`${base}/${action}`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...target, ...body }),
       }).catch(() => null);
       const result = res ? await res.json().catch(() => null) : null;
       if (!res?.ok) {
         setPending(null);
-        toast.error(result?.errors?.[0]?.message ?? "The request to Netlify failed.");
+        toast.error(result?.error ?? "The request to Netlify failed.");
         await load();
         return;
       }
@@ -159,6 +180,7 @@ export const useDeploy = ({ collection, id, open, refreshKey }: Args) => {
   );
 
   return {
+    can,
     status,
     missing,
     error,

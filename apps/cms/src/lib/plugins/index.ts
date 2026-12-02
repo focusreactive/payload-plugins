@@ -131,6 +131,11 @@ const isAdminUser = gate(
   ({ req }) => req.user?.collection === "users" && "role" in req.user && req.user.role === "admin"
 );
 
+// Editors only work on the blog; site analytics stay with the other roles.
+const siteAnalyticsUser = gate(
+  ({ req }) => req.user?.collection === "users" && !isEditor(req.user)
+);
+
 const runAfter = (earlier: Plugin, plugin: Plugin): Plugin =>
   Object.assign(plugin, { order: (earlier.order ?? 0) + 1 });
 
@@ -424,8 +429,11 @@ export const plugins: Plugin[] = [
   }),
 
   analyticsPlugin({
-    // Editors only work on the blog; site analytics stay with the other roles.
-    access: ({ req }) => Boolean(req.user) && !isEditor(req.user),
+    access: {
+      viewAnalytics: siteAnalyticsUser,
+      viewSessions: siteAnalyticsUser,
+      viewAbResults: siteAnalyticsUser,
+    },
     ga4: {
       measurementId: process.env.GA4_MEASUREMENT_ID!,
       propertyId: process.env.GA4_PROPERTY_ID!,

@@ -65,15 +65,16 @@
     "format": "ultracite fix",
     "format:check": "ultracite check",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/integration/tsconfig.json"
   },
   "peerDependencies": {
-    "@payloadcms/next": "^3.0.0",
-    "@payloadcms/ui": "^3.0.0",
+    "@payloadcms/next": "^3.90.0",
+    "@payloadcms/ui": "^3.90.0",
     "@tanstack/react-query": "^5.59.0",
     "lucide-react": "^0.469.0",
     "next": "^14.1.0 || ^15.0.0",
-    "payload": "^3.0.0",
+    "payload": "^3.90.0",
     "react": "^18.0.0 || ^19.0.0",
     "react-day-picker": "^9.0.0",
     "react-dom": "^18.0.0 || ^19.0.0",
@@ -91,6 +92,7 @@
     }
   },
   "dependencies": {
+    "@focus-reactive/payload-plugin-guard": "workspace:*",
     "@google-analytics/data": "^5.2.2",
     "class-variance-authority": "0.7.1",
     "clsx": "^2.1.1",
@@ -98,10 +100,12 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@focus-reactive/payload-plugin-ab": "workspace:*",
+    "@payloadcms/db-sqlite": "3.90.1",
     "@payloadcms/next": "3.90.1",
     "@payloadcms/ui": "3.90.1",
-    "@tanstack/react-query": "^5.59.0",
     "@tailwindcss/postcss": "^4.0.0",
+    "@tanstack/react-query": "^5.59.0",
     "@testing-library/dom": "^10.4.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",

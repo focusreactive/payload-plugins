@@ -42,7 +42,7 @@ const DeviceCategorySchema = z.enum(["desktop", "mobile", "tablet", "other"]);
 
 export const SessionsListQuerySchema = AnalyticsQuerySchema.extend({
   limit: z.number().int().min(1).max(250).default(50),
-  cursor: z.string().optional(),
+  cursor: z.string().max(1024).optional(),
   hadLeadAction: z.boolean().optional(),
   source: z.string().min(1).max(200).optional(),
   device: DeviceCategorySchema.optional(),
