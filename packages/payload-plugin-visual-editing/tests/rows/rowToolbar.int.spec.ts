@@ -15,6 +15,7 @@ import {
   DATA_VE_ROW_ACTION_ATTR,
   DATA_VE_ROW_FRAME_ATTR,
   DATA_VE_ROW_HIDDEN_FRAME_ATTR,
+  DATA_VE_ROW_OWNER_ATTR,
   HIDE_LABEL,
   ROW_ACTIONS,
   ROWS_LAYER,
@@ -544,6 +545,25 @@ describe("the toolbar of a row", () => {
     expect(toolbarElement().style.display).toBe("inline-flex");
     expect(frameElement().style.display).toBe("block");
     expect(frameElement().style.width).toBe("602px");
+  });
+
+  it("names the document of the row after its buttons, so the buttons sit at the row, and no document for a row of the page itself or an empty field", () => {
+    const owner = () =>
+      shadowOfTheLayer().querySelector<HTMLElement>(`[${DATA_VE_ROW_OWNER_ATTR}]`) as HTMLElement;
+
+    toolbar.show(section, { ...EVERY_ACTION, owner: "Header" });
+    expect(owner().hidden).toBe(false);
+    expect(owner().textContent).toBe("Header");
+    expect(owner().compareDocumentPosition(button(ROW_ACTIONS.up))).toBe(
+      Node.DOCUMENT_POSITION_PRECEDING
+    );
+
+    toolbar.show(section, EVERY_ACTION);
+    expect(owner().hidden).toBe(true);
+
+    toolbar.show(section, { ...EVERY_ACTION, owner: "Header" });
+    toolbar.showEmpty(section, false);
+    expect(owner().hidden).toBe(true);
   });
 
   describe("with a row that can be hidden", () => {

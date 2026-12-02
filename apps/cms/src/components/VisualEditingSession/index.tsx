@@ -8,13 +8,16 @@ import { useCoalescedRouterRefresh } from "@/components/LivePreviewListener/useC
 
 const loadRichTextEditor = () => import("@focus-reactive/payload-plugin-visual-editing/rich-text");
 
-export const VisualEditingSession: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const VisualEditingSession: React.FC<{
+  children: React.ReactNode;
+  isEditorSignedIn: boolean;
+}> = ({ children, isEditorSignedIn }) => {
   const requestRefresh = useCoalescedRouterRefresh();
 
   return (
     <VisualEditing.Provider
       available
-      framedOnly
+      framedOnly={!isEditorSignedIn}
       instantPreview
       inlineEditing
       adminBasePath="/admin"

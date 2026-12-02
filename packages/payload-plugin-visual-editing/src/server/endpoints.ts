@@ -18,6 +18,8 @@ import { isPlainObject } from "../shared/plainObject.js";
 import { VE_PREVIEW_GRANT_PATH, VE_UNSAVED_RICH_TEXT_PATH } from "../shared/protocol.js";
 import { documentAddressOf, isVeDocument, veDocumentOf } from "../shared/veDocument.js";
 import { PREVIEW_GRANT_TTL_MS, readPreviewGrant, signPreviewGrant } from "./previewGrant.js";
+import { rowOperationEndpoint } from "./rowOperation/rowOperationEndpoint.js";
+import { rowOptionsEndpoint } from "./rowOperation/rowOptionsEndpoint.js";
 
 export type RenderHtml = (args: {
   value: unknown;
@@ -140,12 +142,14 @@ const unsavedRichTextEndpoint = ({
 
 export const visualEditingEndpoints = ({
   blockTemplates,
+  rowVisibilityField,
   imageDescriptionField,
   inlineEditing,
   ...options
 }: UnsavedRichTextEndpointOptions & {
   imageDescriptionField: string;
   blockTemplates?: BlockTemplates;
+  rowVisibilityField?: string;
 }): Endpoint[] => [
   grantEndpoint,
   unsavedRichTextEndpoint(options),
@@ -158,6 +162,8 @@ export const visualEditingEndpoints = ({
         documentInfoEndpoint,
         blockTemplatesEndpoint(blockTemplates),
         blockTemplateEndpoint(blockTemplates),
+        rowOperationEndpoint({ blockTemplates, rowVisibilityField }),
+        rowOptionsEndpoint({ blockTemplates, rowVisibilityField }),
       ]
     : []),
 ];

@@ -143,6 +143,7 @@ export const visualEditingPlugin =
               inlineEditing,
               readWholeDocument: pluginConfig.readWholeDocument,
               renderHtml: pluginConfig.renderHtml,
+              rowVisibilityField: pluginConfig.rowVisibilityField,
             }),
           ]
         : config.endpoints,

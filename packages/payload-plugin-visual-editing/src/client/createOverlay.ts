@@ -96,6 +96,7 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
     }
     rowEditing ??= createRowEditing(main, tracker, {
       operations: inlineEditing.rows,
+      ownerOf: inlineEditing.ownerOf,
       placeStatus: inlineEditing.placeStatus,
       showStatusAt: inlineEditing.showStatusAt,
     });

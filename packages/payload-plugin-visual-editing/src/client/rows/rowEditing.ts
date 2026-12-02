@@ -5,6 +5,7 @@ import type {
   VeRowOptions,
   VeRowSide,
 } from "../../shared/protocol.js";
+import type { VeDocument } from "../../shared/protocol.js";
 import type { PickerItem, PickerSource } from "./blockPicker.js";
 
 import { DATA_VE_ROW_ACTIVE_ATTR } from "../../shared/protocol.js";
@@ -20,8 +21,8 @@ import {
   ROWS_STILL_LOADING,
   rowsFieldAddressOf,
 } from "../../shared/rowOperation.js";
-import { FIELD_PATH_SEPARATOR } from "../../shared/fieldKey.js";
-import { documentAddressOf } from "../../shared/veDocument.js";
+import { FIELD_PATH_SEPARATOR, pathOf } from "../../shared/fieldKey.js";
+import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 import { DATA_VE_EDITING_ATTR } from "../inlineEditing/textEditing.js";
 import {
   grownBy,
@@ -46,6 +47,7 @@ export type RowEditingDeps = {
   operations: RowOperations;
   showStatusAt(element: Element, keptClear: () => readonly DOMRect[]): void;
   placeStatus(): void;
+  ownerOf?(document: VeDocument): string | null;
 };
 
 export interface RowEditing {
@@ -55,6 +57,8 @@ export interface RowEditing {
 export const ROW_CLEAR_GRACE_MS = 250;
 
 export const ROW_FOLLOWED_MS = 10_000;
+
+export const ROW_SHOWN_OR_TOLD_MS = 5000;
 
 type Followed = {
   address: string;
@@ -123,6 +127,8 @@ const ACTIVE_ROW = `[${DATA_VE_ROW_ACTIVE_ATTR}]`;
 
 const addressOf = (row: PageRow): string => rowAddressOf(row, row.rowId);
 
+const isARow = (target: PageRow | PageRows): target is PageRow => "rowId" in target;
+
 const isInTheOrderOfThePage = (roots: readonly HTMLElement[]): boolean =>
   roots.every((root, position) => {
     const next = roots[position + 1];
@@ -157,7 +163,7 @@ const presetsOf = (
 export function createRowEditing(
   main: HTMLElement,
   tracker: FieldTracker,
-  { operations, placeStatus, showStatusAt }: RowEditingDeps,
+  { operations, ownerOf = () => null, placeStatus, showStatusAt }: RowEditingDeps,
   measure: Measure = liveMeasure
 ): RowEditing {
   const targets = createRowTargets(main, tracker);
@@ -284,6 +290,7 @@ export function createRowEditing(
       hasParent,
       isBesideItsRows: liesBesideItsRows(row),
       isHidden: isHiddenIn(optionsOf(row), row.rowId),
+      owner: ownerOf(veDocumentOf(row)),
     });
     if (rowToFocus !== addressOf(row)) return;
     rowToFocus = null;
@@ -475,8 +482,8 @@ export function createRowEditing(
     const target = activeRow() ?? activeEmptyRows();
     const options = target && optionsOf(target);
     if (!target || !options || !takesNewRow(options) || isWaitingForTemplates) return;
-    const beside = "rowId" in target ? target.rowId : (options.rowIds.at(-1) ?? null);
-    const sideOfTheRow = "rowId" in target || beside === null ? side : SIDE_AT_THE_END;
+    const beside = isARow(target) ? target.rowId : (options.rowIds.at(-1) ?? null);
+    const sideOfTheRow = isARow(target) || beside === null ? side : SIDE_AT_THE_END;
     const addRow = (blockType?: string, templateId?: string) =>
       runOn(target, {
         beside,
@@ -770,8 +777,28 @@ export function createRowEditing(
     activate(rows, levelOf(rows, addressOf(shown)));
   };
 
-  const followDoneRow = ({ field, rowId }: RowsDone) => {
+  const waitsForNewRows = new Set<ReturnType<typeof setTimeout>>();
+
+  const tellIfNeverShown = (field: RowsDone["field"], rowId: string) => {
+    const address = rowAddressOf(field, rowId);
+    const waited = setTimeout(() => {
+      waitsForNewRows.delete(waited);
+      const shown = targets.rowAt(address)?.root;
+      if (shown && hasArea(measure.boxOf(shown))) return;
+      const rowIds = optionsOfFields.get(rowsFieldAddressOf(field))?.rowIds ?? [];
+      const index = rowIds.indexOf(rowId);
+      if (index === NO_ROW) return;
+      operations.tellNotShown(field, {
+        key: pathOf([field.key ?? field.path, rowId]),
+        path: pathOf([field.path, String(index)]),
+      });
+    }, ROW_SHOWN_OR_TOLD_MS);
+    waitsForNewRows.add(waited);
+  };
+
+  const followDoneRow = ({ field, isNew, rowId }: RowsDone) => {
     fieldsChangedHere.add(rowsFieldAddressOf(field));
+    if (isNew && rowId !== null) tellIfNeverShown(field, rowId);
     const address = rowId === null ? null : rowAddressOf(field, rowId);
     rowToFocus = focusesTheNewRow ? address : null;
     focusesTheNewRow = false;
@@ -816,6 +843,7 @@ export function createRowEditing(
   return {
     dispose() {
       stopClearing();
+      for (const waited of waitsForNewRows) clearTimeout(waited);
       markActive(null);
       document.removeEventListener("pointerdown", leaveTheWayOnAPressElsewhere, true);
       document.removeEventListener("click", leaveAClickThatMissedItsRow, true);

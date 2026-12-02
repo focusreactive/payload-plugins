@@ -14,6 +14,7 @@ export type { SearchPostsOptions } from "./searchPosts";
 export { getCachedDocument, getCachedDocumentByID } from "./getDocument";
 export { getAllDocuments } from "./getAllDocuments";
 export { getPreviewDocument } from "./getPreviewDocument";
+export { isEditingTheDraft } from "./isEditingTheDraft";
 
 export { getCachedGlobal, formatGlobalCacheTag, revalidateGlobalTags } from "./getGlobals";
 export { getSiteSettings } from "./getSiteSettings";

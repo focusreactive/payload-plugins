@@ -7,18 +7,21 @@ import { resolveLocale } from "@/lib/utils/resolveLocale";
 import { SectionContainer } from "@/components/shared";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
 import { prepareLinkProps } from "@/lib/adapters/prepareLinkProps";
+import type { WithEditedRows } from "@/lib/visualEditing/editedRows";
+import { rowAttrsOf } from "@/lib/visualEditing/editedRows";
 import type { LogosBlock } from "@/payload-types";
 
-export const LogosBlockComponent: React.FC<LogosBlock> = async ({
+export const LogosBlockComponent: React.FC<WithEditedRows<LogosBlock>> = async ({
   items,
   alignVariant,
   label,
   section,
   id,
+  editedRows,
 }) => {
   const locale = await resolveLocale();
 
-  const logoItems: ILogoItem[] = (items ?? []).map(({ image, link }) => {
+  const logoItems: ILogoItem[] = (items ?? []).map(({ id: itemId, image, link }) => {
     const { image: rawImage } = image;
     const width = typeof rawImage === "number" ? 90 : (rawImage.width ?? 90);
     const height = typeof rawImage === "number" ? 30 : (rawImage.height ?? 30);
@@ -31,6 +34,7 @@ export const LogosBlockComponent: React.FC<LogosBlock> = async ({
         height,
       }),
       link: link ? prepareLinkProps(link, locale) : undefined,
+      rowAttrs: rowAttrsOf(editedRows, "items", itemId),
     };
   });
 

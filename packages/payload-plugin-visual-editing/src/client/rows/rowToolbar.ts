@@ -22,6 +22,7 @@ export type RowToolbarState = Omit<RowAvailability, "visibility"> & {
   hasParent: boolean;
   isBesideItsRows?: boolean;
   isHidden?: boolean;
+  owner?: string | null;
   visibility?: RowVisibilityChange | null;
 };
 
@@ -78,6 +79,8 @@ export const ROW_ACTIONS = {
 } as const;
 
 export const DATA_VE_ROW_HIDDEN_FRAME_ATTR = "data-ve-row-frame-hidden";
+
+export const DATA_VE_ROW_OWNER_ATTR = "data-ve-row-owner";
 
 export const HIDE_LABEL = "Hide";
 
@@ -213,6 +216,17 @@ const TEMPLATE = `
     align-items: center;
     gap: 2px;
   }
+  [${DATA_VE_ROW_OWNER_ATTR}] {
+    max-width: 120px;
+    padding: 0 6px;
+    overflow: hidden;
+    font: 600 11px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [${DATA_VE_ROW_OWNER_ATTR}][hidden] {
+    display: none;
+  }
   [role="group"][hidden] {
     display: none;
   }
@@ -277,6 +291,7 @@ const TEMPLATE = `
 <div role="toolbar" aria-label="${TOOLBAR_LABEL}">
   <div role="group">${iconButton("parent")}${iconButton("up")}${iconButton("down")}${iconButton("duplicate")}${iconButton("visibility")}${iconButton("remove")}</div>
   <div role="group" hidden><span>${CONFIRM_QUESTION}</span>${textButton("confirm-removal")}${textButton("keep-row")}</div>
+  <span ${DATA_VE_ROW_OWNER_ATTR} hidden></span>
 </div>
 ${plusButton("add-before")}${plusButton("add-after")}
 `;
@@ -365,6 +380,13 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
         plus.removeAttribute(UNAVAILABLE_ATTR);
       }
     }
+  };
+
+  const showOwner = (owner: string | null) => {
+    const label = shadow.querySelector<HTMLElement>(`[${DATA_VE_ROW_OWNER_ATTR}]`);
+    if (!label) return;
+    label.hidden = owner === null;
+    label.textContent = owner ?? "";
   };
 
   const showVisibility = ({ isHidden = false, visibility = null }: RowToolbarState) => {
@@ -653,6 +675,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       for (const action of ACTIONS_OF_A_ROW) buttonOf(action).hidden = true;
       buttonOf(ROW_ACTIONS.visibility).hidden = true;
       frame.removeAttribute(DATA_VE_ROW_HIDDEN_FRAME_ATTR);
+      showOwner(null);
       buttonOf(ROW_ACTIONS.parent).hidden = !hasParent;
       shownPluses = [{ button: plusBefore, edge: "middle" }];
       nameTheButton(plusBefore, ADD_TO_EMPTY_LABEL);
@@ -661,6 +684,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     show(root, state) {
       const { add, down, duplicate, hasParent, isBesideItsRows = false, remove, up } = state;
       showVisibility(state);
+      showOwner(state.owner ?? null);
       const heldFocus = shadow.activeElement !== null;
       hasToolbar = true;
       const [before, after] = edgesOfTheRows(root, isBesideItsRows);

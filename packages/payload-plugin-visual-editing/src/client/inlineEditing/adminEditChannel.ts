@@ -27,6 +27,8 @@ import { readEditedField, readRichTextEdit, readSaveRefusal } from "../../shared
 import { readPickedMediaAnswer } from "../../shared/mediaOption.js";
 import {
   VE_BLOCK_TEMPLATES_PATH,
+  VE_ROW_OPERATION_PATH,
+  VE_ROW_OPTIONS_PATH,
   VE_DOCUMENT_SAVED_TYPE,
   VE_ENDPOINT_ANSWER_TYPE,
   VE_ENDPOINT_REQUEST_TYPE,
@@ -68,6 +70,14 @@ export const MEDIA_API_TIME_LIMIT_MS = 60_000;
 export const ROW_ANSWER_TIME_LIMIT_MS = 5000;
 
 export const ROW_ADD_ANSWER_TIME_LIMIT_MS = 10_000;
+
+export const ROW_ENDPOINT_TIME_LIMIT_MS = 10_000;
+
+const PATHS_OF_ROWS: ReadonlySet<string> = new Set([
+  VE_BLOCK_TEMPLATES_PATH,
+  VE_ROW_OPERATION_PATH,
+  VE_ROW_OPTIONS_PATH,
+]);
 
 export const CLOSED_ADMIN_CHECK_MS = 500;
 
@@ -307,7 +317,11 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
   const endpointOf = (adminWindow: Window): EndpointCaller => ({
     post: async (path, body) =>
       endpointReplyOf(
-        await askTheAdmin(adminWindow, { body, path, type: VE_ENDPOINT_REQUEST_TYPE })
+        await askTheAdmin(
+          adminWindow,
+          { body, path, type: VE_ENDPOINT_REQUEST_TYPE },
+          PATHS_OF_ROWS.has(path) ? ROW_ENDPOINT_TIME_LIMIT_MS : undefined
+        )
       ),
   });
 

@@ -124,6 +124,8 @@ export function createInlineEditing(
 
   const routes = createEditRoutes({
     adminForms,
+    editsOtherDocuments: () => getCtx().otherDocuments !== "admin",
+    onEdited: () => getCtx().onEdited?.(),
     endpoints: endpointsOf(channel, () => getCtx().payloadApi, window),
     holdsAnyForm: () => openForms?.holdsAnyForm() ?? false,
     win: window,
@@ -208,10 +210,26 @@ export function createInlineEditing(
   const rows = createRowOperations({
     executorOf(rowsDocument) {
       const { inlineEditing, rowOperations = true } = getCtx();
-      return inlineEditing && rowOperations ? routes.rowExecutorOf(rowsDocument) : null;
+      return inlineEditing && rowOperations
+        ? routes.rowExecutorOf(rowsDocument, isTheTurnOfTheAdminOver)
+        : null;
     },
     getLocale: () => getCtx().locale,
     notify: (notice) => saveStatus?.notify(notice),
+    rowInTheAdminOf(rowsDocument, { key, path }) {
+      const { adminBasePath, adminOrigin, buildAdminEditUrl, locale } = getCtx();
+      const identity = { ...veDocumentOf(rowsDocument), key, path };
+      const href = adminUrlIn(
+        adminOrigin,
+        buildAdminEditUrl({ ...identity, adminBasePath, locale })
+      );
+      return {
+        href,
+        name: owners.nameOf(rowsDocument) ?? "",
+        open: buildOverlayClickHandler({ ...identity, adminOrigin, href, locale }),
+      };
+    },
+    savedDocumentOf: (rowsDocument) => savedDocumentOf?.(rowsDocument) ?? null,
     withdraw: (label) => saveStatus?.withdraw(label),
   });
 

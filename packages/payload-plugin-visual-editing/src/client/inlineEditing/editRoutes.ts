@@ -18,9 +18,11 @@ import type { AdminFormRoute, AdminForms } from "./adminForms.js";
 
 import { directEndpointCaller } from "../../shared/endpointCaller.js";
 import { payloadMediaApi } from "../../shared/mediaApi.js";
-import { editedFieldAddressOf } from "../../shared/veDocument.js";
+import { VE_DOCUMENT_WRITTEN_TYPE } from "../../shared/protocol.js";
+import { editedFieldAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 
 import { findAdminWindow, isFramedByAdmin } from "../adminWindow.js";
+import { endpointRowExecutor } from "../rows/endpointRowExecutor.js";
 
 export interface AdminOfThePage {
   readonly endpoint: EndpointCaller;
@@ -71,6 +73,8 @@ export type EditRoutesDeps = {
   holdsAnyForm(): boolean;
   endpoints: Endpoints;
   adminForms?: AdminForms | null;
+  editsOtherDocuments?(): boolean;
+  onEdited?(): void;
 };
 
 export type IsFinished = (field: VeEditedField) => boolean;
@@ -88,7 +92,7 @@ export interface EditRoutes {
   pin(field: VeEditedField): void;
   releaseFinished(isFinished: IsFinished): void;
   senderOf(field: VeEditedField): EditSender;
-  rowExecutorOf(document: VeDocument): RowExecutor | null;
+  rowExecutorOf(document: VeDocument, hasTheAdminHadItsTurn: boolean): RowExecutor | null;
   endpointOfDocuments(hasTheAdminHadItsTurn: boolean): EndpointCaller | null;
 }
 
@@ -102,11 +106,30 @@ const noTemplatesKnown = (): Promise<null> => Promise.resolve(null);
 
 export function createEditRoutes({
   adminForms = null,
+  editsOtherDocuments = () => true,
   endpoints,
+  onEdited = () => undefined,
   holdsAnyForm,
   win,
 }: EditRoutesDeps): EditRoutes {
   const pinnedRoutes = new Map<string, PinnedRoute>();
+  const rowsOfThePage = endpointRowExecutor(endpoints.ofThePage, () => onEdited());
+  const rowsOfAdmins = new WeakMap<Window, RowExecutor>();
+
+  const rowsThroughTheAdmin = (adminWindow: Window): RowExecutor => {
+    const known = rowsOfAdmins.get(adminWindow);
+    if (known) return known;
+    const admin = endpoints.adminAt(adminWindow);
+    const executor = endpointRowExecutor(admin.endpoint, ({ locale, ...field }) =>
+      admin.tell({
+        ...veDocumentOf(field),
+        ...(locale !== undefined && { locale }),
+        type: VE_DOCUMENT_WRITTEN_TYPE,
+      })
+    );
+    rowsOfAdmins.set(adminWindow, executor);
+    return executor;
+  };
 
   const currentAdmin = (): Window | null => {
     const adminWindow = findAdminWindow(win);
@@ -165,10 +188,19 @@ export function createEditRoutes({
     pin(field) {
       pinnedRoutes.set(editedFieldAddressOf(field), { ...newRouteOf(field), field });
     },
-    rowExecutorOf(document) {
+    rowExecutorOf(document, hasTheAdminHadItsTurn) {
       const adminWindow = currentAdmin();
-      if (!adminWindow || !adminForms?.supports("rows")) return null;
-      if (adminForms.routeOf(document) !== "form") return null;
+      if (!adminWindow) {
+        const mayStillBeTold = findAdminWindow(win) !== null && !hasTheAdminHadItsTurn;
+        return !mayStillBeTold && editsOtherDocuments() ? rowsOfThePage : null;
+      }
+      if (!adminForms?.supports("rows")) return null;
+      const route = adminForms.routeOf(document);
+      if (route === "endpoint") {
+        const isOffered = adminForms.supports("row-endpoints") && editsOtherDocuments();
+        return isOffered ? rowsThroughTheAdmin(adminWindow) : null;
+      }
+      if (route !== "form") return null;
       const { rows } = endpoints.adminAt(adminWindow);
       return adminForms.supports("templates") ? rows : { ...rows, templatesOf: noTemplatesKnown };
     },

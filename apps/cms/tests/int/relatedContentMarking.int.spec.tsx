@@ -64,8 +64,16 @@ describe("the content a draft page shows from other documents", () => {
 });
 
 describe("the visual editing session of the site", () => {
-  it("runs only in the Live Preview frame and its pop-up window", () => {
-    renderToStaticMarkup(<VisualEditingSession>page</VisualEditingSession>);
+  it("runs in every tab of a draft for a signed-in editor, such as the tab of the Preview button", () => {
+    renderToStaticMarkup(<VisualEditingSession isEditorSignedIn>page</VisualEditingSession>);
+
+    expect(demo.providerProps).toMatchObject({ available: true, framedOnly: false });
+  });
+
+  it("runs only in the Live Preview frame and its pop-up window for a draft read without a signed-in editor", () => {
+    renderToStaticMarkup(
+      <VisualEditingSession isEditorSignedIn={false}>page</VisualEditingSession>
+    );
 
     expect(demo.providerProps).toMatchObject({ available: true, framedOnly: true });
   });

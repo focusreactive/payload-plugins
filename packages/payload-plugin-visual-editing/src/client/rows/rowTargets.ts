@@ -9,6 +9,7 @@ import { readMarkedRow, readMarkedRows } from "../visualEditingRow.js";
 
 export type PageRow = VeDocument & {
   path: string;
+  key?: string;
   rowId: string;
   root: HTMLElement;
 };
@@ -30,7 +31,7 @@ export interface RowTargets {
   dispose(): void;
 }
 
-type RowOfAMarker = VeDocument & { path: string; rowId: string };
+type RowOfAMarker = VeDocument & { path: string; rowId: string; key?: string };
 
 type MarkedText = { textNode: Text; documentAddress: string; rowAddresses: readonly string[] };
 
@@ -65,7 +66,14 @@ const rowsOfMarker = (match: FieldMatch): RowOfAMarker[] => {
   return pathSegments.flatMap((segment, position) => {
     const rowId = keySegments[position];
     if (position === 0 || !isRowIndex(segment) || rowId === undefined) return [];
-    return [{ ...veDocumentOf(match), path: pathOf(pathSegments.slice(0, position)), rowId }];
+    return [
+      {
+        ...veDocumentOf(match),
+        key: pathOf(keySegments.slice(0, position)),
+        path: pathOf(pathSegments.slice(0, position)),
+        rowId,
+      },
+    ];
   });
 };
 
@@ -222,9 +230,16 @@ export function createRowTargets(main: HTMLElement, tracker: FieldTracker): RowT
       return root ? [{ ...withMarkers.row, root }] : [];
     });
 
+    const keyOfMarkers = (row: PageRow): string | undefined =>
+      rowsWithMarkers().get(addressOf(row))?.row.key;
+    const markedWithKeys = marked.map((row) => {
+      const key = row.key ?? keyOfMarkers(row);
+      return key === undefined ? row : { ...row, key };
+    });
+
     const byRoot = new Map<HTMLElement, PageRow[]>();
     const byAddress = new Map<string, PageRow>();
-    for (const row of [...marked, ...foundByMarkers]) {
+    for (const row of [...markedWithKeys, ...foundByMarkers]) {
       byRoot.set(row.root, [...(byRoot.get(row.root) ?? []), row]);
       if (!byAddress.has(addressOf(row))) byAddress.set(addressOf(row), row);
     }

@@ -7,19 +7,24 @@ import type {
   VeRowRefusal,
   VeRowsField,
 } from "../../shared/protocol.js";
-import type { StatusNotice } from "../inlineEditing/saveStatus.js";
+import type { SavedDocument, StatusNotice } from "../inlineEditing/saveStatus.js";
 import type { RowExecutor } from "./rowExecutor.js";
 
 import { NO_ROW_ANSWER, rowAddressOf, ROWS_CHANGED } from "../../shared/rowOperation.js";
+import { documentAddressOf } from "../../shared/veDocument.js";
 import { NOTICE_SHOWN_MS } from "../inlineEditing/saveStatus.js";
 
-export type RowsDone = { field: VeRowsField; rowId: string | null };
+export type RowsDone = { field: VeRowsField; rowId: string | null; isNew: boolean };
+
+export type RowInTheAdmin = { path: string; key: string };
 
 export type RowOperationsDeps = {
   executorOf(document: VeDocument): RowExecutor | null;
   getLocale(): string | undefined;
   notify(notice: StatusNotice): void;
+  savedDocumentOf?(document: VeDocument): SavedDocument | null;
   withdraw?(label: string): void;
+  rowInTheAdminOf?(document: VeDocument, row: RowInTheAdmin): SavedDocument | null;
 };
 
 export type FieldOfRows = VeDocument & { path: string; key?: string };
@@ -36,6 +41,7 @@ export interface RowOperations {
   ): Promise<boolean>;
   refuse(refusal: VeRowRefusal): void;
   takeBack(refusal: VeRowRefusal): void;
+  tellNotShown(field: FieldOfRows, row: RowInTheAdmin): void;
   onDone(listener: (done: RowsDone) => void): () => void;
 }
 
@@ -72,6 +78,12 @@ export const HIDING_LABEL = "Hiding…";
 export const SHOWING_LABEL = "Showing…";
 
 export const DUPLICATED_HIDDEN_LABEL = "Duplicated, hidden";
+
+export const REMOVED_FOR_GOOD_LABEL = "Removed, too large to undo";
+
+export const NOT_SHOWN_LABEL = "Added — not shown on this page";
+
+const ADDS_A_ROW: ReadonlySet<string> = new Set(["add", "duplicate"]);
 
 const doneLabelOf = (operation: VeRowOperation, isOfAHiddenRow: boolean): string => {
   if (operation.type === "duplicate" && isOfAHiddenRow) return DUPLICATED_HIDDEN_LABEL;
@@ -134,7 +146,9 @@ export function createRowOperations({
   executorOf,
   getLocale,
   notify,
+  savedDocumentOf = () => null,
   withdraw = () => undefined,
+  rowInTheAdminOf = () => null,
 }: RowOperationsDeps): RowOperations {
   const doneListeners = new Set<(done: RowsDone) => void>();
 
@@ -143,7 +157,11 @@ export function createRowOperations({
     operation: VeRowOperation,
     answer: VeRowOperationAnswer
   ) => {
-    const done = { field, rowId: affectedRowOf(operation, answer) };
+    const done = {
+      field,
+      isNew: ADDS_A_ROW.has(operation.type) && answer.newRowId !== undefined,
+      rowId: affectedRowOf(operation, answer),
+    };
     for (const listener of doneListeners) listener(done);
   };
 
@@ -165,7 +183,7 @@ export function createRowOperations({
     };
   };
 
-  let earlierAnswer: Promise<unknown> = Promise.resolve();
+  const earlierAnswers = new Map<string, Promise<unknown>>();
 
   const operateAfter = async (
     earlier: Promise<unknown>,
@@ -190,8 +208,9 @@ export function createRowOperations({
     field: VeRowsField,
     operation: VeRowOperation
   ): Promise<VeRowOperationAnswer> => {
-    const answer = operateAfter(earlierAnswer, field, operation);
-    earlierAnswer = answer;
+    const address = documentAddressOf(field);
+    const answer = operateAfter(earlierAnswers.get(address) ?? Promise.resolve(), field, operation);
+    earlierAnswers.set(address, answer);
     return answer;
   };
 
@@ -204,6 +223,7 @@ export function createRowOperations({
   };
 
   let movesOfOneRow: MovesOfOneRow | null = null;
+  let undoOfTheLastOperation: StatusNotice["action"] | null = null;
 
   const inversesOf = (
     field: VeRowsField,
@@ -261,6 +281,16 @@ export function createRowOperations({
     },
     refuse: (refusal) => tellRefusal(refusal),
     takeBack: (refusal) => withdraw(ROW_REFUSAL_LABELS[refusal]),
+    tellNotShown(field, row) {
+      const undoOfTheRow = undoOfTheLastOperation;
+      undoOfTheLastOperation = null;
+      notify({
+        label: NOT_SHOWN_LABEL,
+        opens: rowInTheAdminOf(field, row),
+        staysUntilDismissed: true,
+        ...(undoOfTheRow && { action: undoOfTheRow }),
+      });
+    },
     async run(row, operation, canBeUndone = true, isOfAHiddenRow = false) {
       const field = fieldInTheLocaleOfThePage(row);
       const answer = await operate(field, operation);
@@ -272,9 +302,15 @@ export function createRowOperations({
       if (operation.type !== "move") movesOfOneRow = null;
       const inverse = canBeUndone ? inverseOf(operation, answer) : NO_INVERSE;
       const inverses = inverse ? inversesOf(field, operation, inverse) : null;
+      const savedAsADraftOf = executorOf(field)?.savesADraft ? savedDocumentOf(field) : null;
+      const action = inverses && { label: UNDO_LABEL, run: once(() => undo(field, inverses)) };
+      undoOfTheLastOperation = action;
       notify({
-        label: doneLabelOf(operation, isOfAHiddenRow),
-        ...(inverses && { action: { label: UNDO_LABEL, run: once(() => undo(field, inverses)) } }),
+        ...(savedAsADraftOf && !answer.cannotBeUndone && { document: savedAsADraftOf }),
+        label: answer.cannotBeUndone
+          ? REMOVED_FOR_GOOD_LABEL
+          : doneLabelOf(operation, isOfAHiddenRow),
+        ...(action && { action }),
       });
       tellDone(field, operation, answer);
       return true;

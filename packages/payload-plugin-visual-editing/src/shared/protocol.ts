@@ -17,6 +17,7 @@ export const DATA_VE_ROW_COLLECTION_ATTR = "data-ve-row-collection";
 export const DATA_VE_ROW_KIND_ATTR = "data-ve-row-kind";
 export const DATA_VE_ROW_LOCALE_ATTR = "data-ve-row-locale";
 export const DATA_VE_ROW_HIDDEN_ATTR = "data-ve-row-hidden";
+export const DATA_VE_ROW_KEY_ATTR = "data-ve-row-key";
 export const DATA_VE_ROW_ACTIVE_ATTR = "data-ve-row-active";
 
 export const DATA_VE_ROWS_ATTR = "data-ve-rows";
@@ -34,6 +35,7 @@ export const VE_ROW_ATTRS: readonly string[] = [
   DATA_VE_ROW_KIND_ATTR,
   DATA_VE_ROW_LOCALE_ATTR,
   DATA_VE_ROW_HIDDEN_ATTR,
+  DATA_VE_ROW_KEY_ATTR,
 ];
 
 export const VE_IDENTITY_ATTRS: readonly string[] = [
@@ -391,7 +393,7 @@ export type VeOpenFormsRequestMessage = {
   type: typeof VE_OPEN_FORMS_REQUEST_TYPE;
 };
 
-export const VE_ADMIN_CAPABILITIES = ["rows", "templates"] as const;
+export const VE_ADMIN_CAPABILITIES = ["rows", "templates", "row-endpoints"] as const;
 
 export type VeAdminCapability = (typeof VE_ADMIN_CAPABILITIES)[number];
 
@@ -472,6 +474,7 @@ export type VeRowOperationAnswer = {
   refusal?: VeRowRefusal;
   newRowId?: string;
   restoreToken?: string;
+  cannotBeUndone?: boolean;
   inOneLocaleOnly?: boolean;
 };
 
@@ -525,6 +528,10 @@ export type VeRowOptionsAnswerMessage = {
 export const VE_BLOCK_TEMPLATES_PATH = "/visual-editing/block-templates";
 
 export const VE_BLOCK_TEMPLATE_PATH = "/visual-editing/block-template";
+
+export const VE_ROW_OPERATION_PATH = "/visual-editing/row-operation";
+
+export const VE_ROW_OPTIONS_PATH = "/visual-editing/row-options";
 
 export type VeBlockTemplateOption = {
   id: string;

@@ -17,6 +17,8 @@ import {
   VE_MEDIA_UPLOAD_THROUGH_THE_ADMIN,
   VE_PREVIEW_GRANT_PATH,
   VE_RICH_TEXT_VALUE_PATH,
+  VE_ROW_OPERATION_PATH,
+  VE_ROW_OPTIONS_PATH,
 } from "../../src/shared/protocol";
 
 const API = "https://cms.example.com/api";
@@ -53,6 +55,8 @@ describe("the endpoints the admin calls for the preview page", () => {
     VE_MEDIA_OPTIONS_PATH,
     VE_DOCUMENTS_PATH,
     VE_BLOCK_TEMPLATES_PATH,
+    VE_ROW_OPERATION_PATH,
+    VE_ROW_OPTIONS_PATH,
   ])("takes a request for %s", (path) => {
     expect(endpointRequestOf(requestOf(path))).toEqual({
       body: HEADER_LABEL,

@@ -8,6 +8,9 @@ import type {
 } from "./ui/types";
 import React from "react";
 
+import type { PageDocument } from "@focus-reactive/payload-plugin-visual-editing/client";
+
+import { rowAttrsAt } from "@/lib/visualEditing/editedRows";
 import { resolveLocale } from "@/lib/utils/resolveLocale";
 import { withoutVisualEditing } from "@/lib/utils/withoutVisualEditing";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
@@ -68,13 +71,32 @@ function mapFeatured(
   };
 }
 
-function mapNavItem(item: PayloadNavItem, locale: string): HeaderNavItem | null {
+const NAV_ITEMS_FIELD = "navItems";
+
+const ACTIONS_FIELD = "actions";
+
+const linksFieldOf = (navItem: number | string) => `${NAV_ITEMS_FIELD}.${navItem}.dropdown.links`;
+
+function mapNavItem(
+  item: PayloadNavItem,
+  index: number,
+  locale: string,
+  editedDocument?: PageDocument
+): HeaderNavItem | null {
+  const rowAttrs = rowAttrsAt(editedDocument, NAV_ITEMS_FIELD, item.id);
+
   if (item.type === "link") {
     const resolved = resolveHeaderLink(item.link, locale, item.label);
     if (!resolved) {
       return null;
     }
-    return { kind: "link", label: item.label, href: resolved.href, newTab: resolved.newTab };
+    return {
+      kind: "link",
+      label: item.label,
+      href: resolved.href,
+      newTab: resolved.newTab,
+      rowAttrs,
+    };
   }
 
   const dropdown = item.dropdown;
@@ -91,6 +113,12 @@ function mapNavItem(item: PayloadNavItem, locale: string): HeaderNavItem | null 
         label: entry.title,
         newTab: resolved.newTab,
         description: entry.description ?? undefined,
+        rowAttrs: rowAttrsAt(
+          editedDocument,
+          linksFieldOf(index),
+          entry.id,
+          item.id ? linksFieldOf(item.id) : undefined
+        ),
       },
     ];
   });
@@ -102,10 +130,15 @@ function mapNavItem(item: PayloadNavItem, locale: string): HeaderNavItem | null 
     featured:
       featuredEnabled && dropdown?.featured ? mapFeatured(dropdown.featured, locale) : undefined,
     links,
+    rowAttrs,
   };
 }
 
-function mapAction(action: PayloadAction, locale: string): HeaderAction | null {
+function mapAction(
+  action: PayloadAction,
+  locale: string,
+  editedDocument?: PageDocument
+): HeaderAction | null {
   const { link } = action;
   const { href } = prepareLinkProps(link, locale);
   if (!href) {
@@ -116,6 +149,7 @@ function mapAction(action: PayloadAction, locale: string): HeaderAction | null {
     label: link.label,
     newTab: link.newTab ?? false,
     variant: actionAppearanceToVariant[link.appearance ?? "default"] ?? ButtonVariant.Primary,
+    rowAttrs: rowAttrsAt(editedDocument, ACTIONS_FIELD, action.id),
   };
 }
 
@@ -130,6 +164,10 @@ export async function Header({ data: rawData, disableActive, editable = false }:
 
   const logo: Media | null = typeof data.logo === "object" ? data.logo : null;
 
+  const editedDocument: PageDocument | undefined = editable
+    ? { collection: "header", id: data.id }
+    : undefined;
+
   const props: IHeaderProps = {
     brand: {
       href: "/",
@@ -137,11 +175,12 @@ export async function Header({ data: rawData, disableActive, editable = false }:
       logo: logo ? prepareMediaProps({ image: logo }) : null,
     },
     navItems: (data.navItems ?? [])
-      .map((item) => mapNavItem(item, locale))
+      .map((item, index) => mapNavItem(item, index, locale, editedDocument))
       .filter((item): item is HeaderNavItem => item !== null),
     actions: (data.actions ?? [])
-      .map((action) => mapAction(action, locale))
+      .map((action) => mapAction(action, locale, editedDocument))
       .filter((action): action is HeaderAction => action !== null),
+    staysOpenWhileEdited: editable,
   };
 
   return <HeaderClient {...props} disableActive={disableActive} />;

@@ -34,6 +34,7 @@ export function Logos({ items, alignVariant, label }: ILogosProps) {
               "hover:opacity-100",
               "sm:h-7.5"
             )}
+            {...item.rowAttrs}
           >
             <LogoItem {...item} />
           </div>

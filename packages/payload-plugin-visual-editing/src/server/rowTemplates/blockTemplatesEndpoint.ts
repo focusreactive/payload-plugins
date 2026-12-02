@@ -31,7 +31,7 @@ const NO_TEMPLATE: TemplateAnswer = { template: null };
 const referencedBlocksOf = ({ payload }: SignedInRequest): Record<string, unknown> =>
   Object.fromEntries((payload.config.blocks ?? []).map((block) => [block.slug, block]));
 
-const templatesFor = async (
+export const templatesFor = async (
   req: SignedInRequest,
   field: VeRowsField,
   ofThePlugin: BlockTemplates | undefined,

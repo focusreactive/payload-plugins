@@ -22,6 +22,7 @@ export function HeaderActions({ actions }: HeaderActionsProps) {
             size={ButtonSize.Small}
             variant={action.variant}
             className="pr-5"
+            {...action.rowAttrs}
           >
             <NextLink href={action.href} {...newTabProps}>
               {action.label}
