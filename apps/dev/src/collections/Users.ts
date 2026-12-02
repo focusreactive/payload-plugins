@@ -8,7 +8,6 @@ const validateRole: SelectFieldSingleValidation = (value, { operation, previousV
   if (value) {
     return ROLES.includes(value as Role) || `Pick one of: ${ROLES.join(", ")}.`;
   }
-  // A request without a user is trusted code (the seed); a legacy row may be saved as it is.
   return (operation === "update" && !previousValue) || !req.user || "Pick a role.";
 };
 
