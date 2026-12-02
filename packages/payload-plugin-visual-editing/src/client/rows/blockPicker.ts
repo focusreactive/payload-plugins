@@ -529,7 +529,8 @@ export function createBlockPicker(doc: Document): BlockPicker {
     const openedAt = Date.now();
     backdrop.addEventListener("click", (event) => {
       const isRightAfterItOpened = Date.now() - openedAt < OPENED_JUST_NOW_MS;
-      if (!isTheRestOfADoubleClick(event) && !isRightAfterItOpened) close();
+      if (isTheRestOfADoubleClick(event) || isRightAfterItOpened) search.focus();
+      else close();
     });
     cancel.addEventListener("click", close);
     search.addEventListener("input", () => list(open));
