@@ -372,7 +372,12 @@ describe("InlineEditReceiver", () => {
 
     it("as soon as it hears the page, with the document whose form takes the edits", () => {
       expect(toldOpenForms()).toEqual([
-        { open: [], takesEdits: { ...PAGE, locale: "en" }, type: VE_OPEN_FORMS_TYPE },
+        {
+          open: [],
+          supports: ["rows"],
+          takesEdits: { ...PAGE, locale: "en" },
+          type: VE_OPEN_FORMS_TYPE,
+        },
       ]);
       expect(admin.postToPreview).toHaveBeenCalledWith(expect.anything(), PREVIEW_ORIGIN);
     });

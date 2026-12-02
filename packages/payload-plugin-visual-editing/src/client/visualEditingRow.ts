@@ -1,0 +1,67 @@
+import type { DocKind, VeDocument } from "../shared/protocol.js";
+import type { PageDocument } from "./documents/owners.js";
+
+import {
+  DATA_VE_ROW_ATTR,
+  DATA_VE_ROW_COLLECTION_ATTR,
+  DATA_VE_ROW_DOC_ID_ATTR,
+  DATA_VE_ROW_KIND_ATTR,
+  DATA_VE_ROW_LOCALE_ATTR,
+  DATA_VE_ROW_PATH_ATTR,
+} from "../shared/protocol.js";
+import { veDocumentOfPage } from "./documents/owners.js";
+
+export type VisualEditingRowOptions = { locale?: string };
+
+export type VisualEditingRowAttrs = Record<string, string>;
+
+export type MarkedRow = VeDocument & { path: string; rowId: string; readInLocale?: string };
+
+const DOC_KINDS: readonly string[] = ["collection", "global"] satisfies DocKind[];
+
+export const visualEditingRow = (
+  owner: PageDocument,
+  path: string,
+  rowId: string | number,
+  { locale }: VisualEditingRowOptions = {}
+): VisualEditingRowAttrs => {
+  const { collectionSlug, docId, kind } = veDocumentOfPage(owner);
+  return {
+    [DATA_VE_ROW_ATTR]: String(rowId),
+    [DATA_VE_ROW_COLLECTION_ATTR]: collectionSlug,
+    [DATA_VE_ROW_KIND_ATTR]: kind,
+    [DATA_VE_ROW_PATH_ATTR]: path,
+    ...(docId !== undefined && { [DATA_VE_ROW_DOC_ID_ATTR]: docId }),
+    ...(locale !== undefined && { [DATA_VE_ROW_LOCALE_ATTR]: locale }),
+  };
+};
+
+export const applyVisualEditingRow = (
+  element: HTMLElement,
+  owner: PageDocument,
+  path: string,
+  rowId: string | number,
+  options?: VisualEditingRowOptions
+): void => {
+  for (const [name, value] of Object.entries(visualEditingRow(owner, path, rowId, options))) {
+    element.setAttribute(name, value);
+  }
+};
+
+export const readMarkedRow = (element: Element): MarkedRow | null => {
+  const rowId = element.getAttribute(DATA_VE_ROW_ATTR);
+  const path = element.getAttribute(DATA_VE_ROW_PATH_ATTR);
+  const collectionSlug = element.getAttribute(DATA_VE_ROW_COLLECTION_ATTR);
+  const kind = element.getAttribute(DATA_VE_ROW_KIND_ATTR);
+  if (!rowId || !path || !collectionSlug || !DOC_KINDS.includes(kind ?? "")) return null;
+  const docId = element.getAttribute(DATA_VE_ROW_DOC_ID_ATTR);
+  const readInLocale = element.getAttribute(DATA_VE_ROW_LOCALE_ATTR);
+  return {
+    collectionSlug,
+    kind: kind as DocKind,
+    path,
+    rowId,
+    ...(docId !== null && { docId }),
+    ...(readInLocale !== null && { readInLocale }),
+  };
+};

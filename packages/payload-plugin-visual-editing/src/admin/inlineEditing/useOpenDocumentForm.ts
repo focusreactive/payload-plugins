@@ -25,9 +25,12 @@ import type {
   VeOpenFormsMessage,
   VeRichTextStateMessage,
   VeRichTextStateRefusedMessage,
+  VeRowOperationAnswerMessage,
+  VeRowOptionsAnswerMessage,
 } from "../../shared/protocol.js";
 import type { PreviewWindow } from "../instantPreview/usePreviewWindow.js";
 import type { OpenForm } from "./formEdit.js";
+import type { RowsForm } from "./rowOperation.js";
 
 import { VE_FIELD_EDIT_REFUSED_TYPE } from "../../shared/protocol.js";
 import { isPlainObject } from "../../shared/plainObject.js";
@@ -35,6 +38,7 @@ import { isSameValue } from "../../shared/sameValue.js";
 import { useEditableSchema } from "../instantPreview/useEditableSchema.js";
 import { usePreviewWindow } from "../instantPreview/usePreviewWindow.js";
 import { openDocumentOf } from "../openField/openDocument.js";
+import { createRemovedRows } from "./removedRows.js";
 
 export type VeToldToThePage =
   | VeEndpointAnswerMessage
@@ -45,7 +49,9 @@ export type VeToldToThePage =
   | VeMediaUploadAnswerMessage
   | VeOpenFormsMessage
   | VeRichTextStateMessage
-  | VeRichTextStateRefusedMessage;
+  | VeRichTextStateRefusedMessage
+  | VeRowOperationAnswerMessage
+  | VeRowOptionsAnswerMessage;
 
 export type FormUpdate = { path: string; value: unknown; initialValue?: unknown };
 
@@ -59,6 +65,7 @@ export interface OpenDocumentForm {
   document(): VeLiveDocument | null;
   isOpen(): boolean;
   held<Held>(read: (form: OpenForm) => Held | null): Held | null;
+  rows(): RowsForm | null;
   write(update: FormUpdate): void;
   tell(message: VeToldToThePage): void;
   refuse(field: VeEditedField, reason: SaveRefusal): void;
@@ -72,6 +79,7 @@ type OfTheLatestRender = {
   editableSchema: EditableSchema;
   permissions: SanitizedDocumentPermissions | undefined;
   getFields(): FormState;
+  rows: Pick<RowsForm, "actions" | "entity" | "hasSeveralLocales" | "referencedBlocks">;
   write(update: FormUpdate): void;
   previewWindow: PreviewWindow;
   hear: HearPreviewPage;
@@ -97,14 +105,22 @@ export function useOpenDocumentForm(
   excludeFieldNames: string[] | undefined,
   hear: HearPreviewPage
 ): OpenDocument {
-  const { disabled: isFormDisabled, dispatchFields, getFields, setModified } = useForm();
+  const {
+    addFieldRow,
+    disabled: isFormDisabled,
+    dispatchFields,
+    getFields,
+    moveFieldRow,
+    removeFieldRow,
+    setModified,
+  } = useForm();
   const isModified = useFormModified();
   const isSavingInTheBackground = useFormBackgroundProcessing();
   const valuesBeforeTheEdits = useRef<FormValues | null>(null);
   const lastWriteAt = useRef(0);
   const mayHaveBeenAutosaved = useRef(false);
   const { id, collectionSlug, docPermissions, globalSlug } = useDocumentInfo();
-  const { getEntityConfig } = useConfig();
+  const { config, getEntityConfig } = useConfig();
   const entity = collectionSlug
     ? getEntityConfig({ collectionSlug })
     : globalSlug
@@ -130,6 +146,20 @@ export function useOpenDocumentForm(
       isFormDisabled: Boolean(isFormDisabled),
       permissions: docPermissions,
       previewWindow,
+      rows: {
+        actions: {
+          add: addFieldRow,
+          duplicate({ path, rowIndex }) {
+            dispatchFields({ path, rowIndex, type: "DUPLICATE_ROW" });
+            setModified(true);
+          },
+          move: moveFieldRow,
+          remove: removeFieldRow,
+        },
+        entity: entity && { fields: entity.fields, slug: entity.slug },
+        hasSeveralLocales: config.localization ? config.localization.localeCodes.length > 1 : false,
+        referencedBlocks: config.blocksMap,
+      },
       write: ({ initialValue, path, value }) => {
         const values = valuesOf(getFields());
         const writtenAt = Date.now();
@@ -160,6 +190,8 @@ export function useOpenDocumentForm(
     };
   });
 
+  const [removedRows] = useState(createRemovedRows);
+
   const [form] = useState<OpenDocumentForm>(() => {
     const tell = (message: VeToldToThePage) => {
       const shown = latest.current?.previewWindow;
@@ -178,6 +210,18 @@ export function useOpenDocumentForm(
         });
       },
       isOpen: () => isHearing.current && Boolean(latest.current?.previewWindow.origin),
+      rows() {
+        const current = latest.current;
+        if (!current?.document) return null;
+        return {
+          ...current.rows,
+          document: current.document,
+          isDisabled: current.isFormDisabled,
+          permissions: current.permissions,
+          readFormState: () => latest.current?.getFields() ?? {},
+          removedRows,
+        };
+      },
       refuse(field, reason) {
         tell({ ...field, reason, type: VE_FIELD_EDIT_REFUSED_TYPE });
       },

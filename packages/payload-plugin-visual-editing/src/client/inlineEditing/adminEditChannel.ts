@@ -15,7 +15,10 @@ import type {
   VeRichTextEditMessage,
   VeRichTextStateRequestMessage,
   VePickedMedia,
+  VeRowOperationMessage,
+  VeRowOptionsRequestMessage,
 } from "../../shared/protocol.js";
+import type { RowExecutor } from "../rows/rowExecutor.js";
 import type { VeRichTextFormats } from "../../shared/richText/formats.js";
 import type { SavedDocument } from "../saveEvents.js";
 
@@ -40,7 +43,12 @@ import {
   VE_RICH_TEXT_STATE_REFUSED_TYPE,
   VE_RICH_TEXT_STATE_TYPE,
   VE_RICH_TEXT_STRUCTURE_TYPE,
+  VE_ROW_OPERATION_ANSWER_TYPE,
+  VE_ROW_OPERATION_TYPE,
+  VE_ROW_OPTIONS_ANSWER_TYPE,
+  VE_ROW_OPTIONS_REQUEST_TYPE,
 } from "../../shared/protocol.js";
+import { readRowOperationAnswer, readRowOptions } from "../../shared/rowOperation.js";
 import { readFormats } from "../../shared/richText/formats.js";
 import { editedFieldAddressOf } from "../../shared/veDocument.js";
 import { adminOriginOf, hearTheAdmin } from "../adminWindow.js";
@@ -51,6 +59,8 @@ export const MEDIA_PICK_TIME_LIMIT_MS = 60_000;
 export const RICH_TEXT_STATE_TIME_LIMIT_MS = 4000;
 
 export const MEDIA_API_TIME_LIMIT_MS = 60_000;
+
+export const ROW_ANSWER_TIME_LIMIT_MS = 5000;
 
 export const CLOSED_ADMIN_CHECK_MS = 500;
 
@@ -82,6 +92,7 @@ export interface AdminEditChannel {
   mediaApiOf(adminWindow: Window): MediaApi;
   endpointOf(adminWindow: Window): EndpointCaller;
   endpointMediaApiOf(adminWindow: Window): MediaApi;
+  rowsOf(adminWindow: Window): RowExecutor;
   tell(adminWindow: Window, message: VeToldOfAnEdit): void;
   onRefusedEdit(listener: (field: VeEditedField, refusal: SaveRefusal) => void): () => void;
   onDocumentNews(listener: (news: DocumentNews) => void): () => void;
@@ -106,7 +117,9 @@ type Requests<Request extends VeEditedField, Answer> = AdminRequests<Request, An
 type RequestOfTheAdmin =
   | Omit<VeMediaOptionsRequestMessage, "requestId">
   | Omit<VeMediaUploadMessage, "requestId">
-  | Omit<VeEndpointRequestMessage, "requestId">;
+  | Omit<VeEndpointRequestMessage, "requestId">
+  | Omit<VeRowOperationMessage, "requestId">
+  | Omit<VeRowOptionsRequestMessage, "requestId">;
 
 type AskedOfTheAdmin = {
   answerType: string;
@@ -118,6 +131,8 @@ const ANSWER_TYPE_OF: Record<RequestOfTheAdmin["type"], string> = {
   [VE_ENDPOINT_REQUEST_TYPE]: VE_ENDPOINT_ANSWER_TYPE,
   [VE_MEDIA_OPTIONS_REQUEST_TYPE]: VE_MEDIA_OPTIONS_ANSWER_TYPE,
   [VE_MEDIA_UPLOAD_TYPE]: VE_MEDIA_UPLOAD_ANSWER_TYPE,
+  [VE_ROW_OPERATION_TYPE]: VE_ROW_OPERATION_ANSWER_TYPE,
+  [VE_ROW_OPTIONS_REQUEST_TYPE]: VE_ROW_OPTIONS_ANSWER_TYPE,
 };
 
 const endpointReplyOf = (message: PlainObject | null): EndpointReply =>
@@ -239,7 +254,11 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
     asked.resolve(answer);
   };
 
-  const askTheAdmin = (adminWindow: Window, request: RequestOfTheAdmin) =>
+  const askTheAdmin = (
+    adminWindow: Window,
+    request: RequestOfTheAdmin,
+    timeLimitMs = MEDIA_API_TIME_LIMIT_MS
+  ) =>
     new Promise<PlainObject | null>((resolve) => {
       if (isDisposed || adminWindow.closed) {
         resolve(null);
@@ -249,7 +268,7 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
       const requestId = `${requestIdPrefix}-${requestCount}`;
       const askedAt = Date.now();
       const watch = setInterval(() => {
-        const isOverdue = Date.now() - askedAt >= MEDIA_API_TIME_LIMIT_MS;
+        const isOverdue = Date.now() - askedAt >= timeLimitMs;
         if (adminWindow.closed || isOverdue) settleRequest(requestId, null);
       }, CLOSED_ADMIN_CHECK_MS);
       askedOfTheAdmin.set(requestId, {
@@ -298,6 +317,25 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
       ),
   });
 
+  const rowsOf = (adminWindow: Window): RowExecutor => ({
+    operate: async (field, operation) =>
+      readRowOperationAnswer(
+        await askTheAdmin(
+          adminWindow,
+          { ...field, operation, type: VE_ROW_OPERATION_TYPE },
+          ROW_ANSWER_TIME_LIMIT_MS
+        )
+      ),
+    async optionsOf(field, rowId) {
+      const answer = await askTheAdmin(
+        adminWindow,
+        { ...field, type: VE_ROW_OPTIONS_REQUEST_TYPE, ...(rowId !== undefined && { rowId }) },
+        ROW_ANSWER_TIME_LIMIT_MS
+      );
+      return readRowOptions(answer?.options);
+    },
+  });
+
   const hearRefusedEdit = (message: PlainObject) => {
     const refused = readEditedField(message);
     if (!refused) return;
@@ -332,6 +370,7 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
     onDocumentNews: (listener) => listen(newsListeners, listener),
     onRefusedEdit: (listener) => listen(refusedEditListeners, listener),
     richTextStates,
+    rowsOf,
     tell,
   };
 }

@@ -3,6 +3,7 @@
 import { useModal } from "@payloadcms/ui";
 import { useEffect, useRef } from "react";
 
+import { onNextFrame } from "../lib/nextFrame.js";
 import { useLatest } from "./useLatest.js";
 
 export const usePanelModal = (slug: string, onClosedByDrawer: () => void) => {
@@ -13,9 +14,9 @@ export const usePanelModal = (slug: string, onClosedByDrawer: () => void) => {
 
   // One frame later than the parent, so Escape (closes the latest `openedOn`) closes the top panel.
   useEffect(() => {
-    const frame = requestAnimationFrame(() => openModal(slug));
+    const cancelOpening = onNextFrame(() => openModal(slug));
     return () => {
-      cancelAnimationFrame(frame);
+      cancelOpening();
       closeModal(slug);
     };
   }, [closeModal, openModal, slug]);

@@ -1,0 +1,59 @@
+import type { FormState } from "payload";
+
+import { createRequire } from "node:module";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+import type { RowActions } from "../../src/admin/inlineEditing/rowOperation";
+
+type FieldReducer = (state: FormState, action: object) => FormState;
+
+export type PayloadForm = {
+  actions: RowActions;
+  read(): FormState;
+  valueAt(formPath: string): unknown;
+  rowIdsOf(formPath: string): string[];
+  applyLater(ms: number): void;
+};
+
+const FIELD_REDUCER_OF_PAYLOAD = "../../forms/Form/fieldReducer.js";
+
+const loadFieldReducer = async (): Promise<FieldReducer> => {
+  const entryOfTheUi = createRequire(import.meta.url).resolve("@payloadcms/ui");
+  const reducerFile = path.resolve(path.dirname(entryOfTheUi), FIELD_REDUCER_OF_PAYLOAD);
+  const loaded = (await import(pathToFileURL(reducerFile).href)) as { fieldReducer: FieldReducer };
+  return loaded.fieldReducer;
+};
+
+export const payloadFormOf = async (initialState: FormState): Promise<PayloadForm> => {
+  const fieldReducer = await loadFieldReducer();
+  let state = structuredClone(initialState);
+  let appliedAfterMs: number | null = null;
+
+  const dispatch = (action: object) => {
+    const apply = () => {
+      state = fieldReducer(state, action);
+    };
+    if (appliedAfterMs === null) apply();
+    else setTimeout(apply, appliedAfterMs);
+  };
+
+  return {
+    actions: {
+      add: ({ blockType, path: formPath, rowIndex, subFieldState }) =>
+        dispatch({ blockType, path: formPath, rowIndex, subFieldState, type: "ADD_ROW" }),
+      duplicate: ({ path: formPath, rowIndex }) =>
+        dispatch({ path: formPath, rowIndex, type: "DUPLICATE_ROW" }),
+      move: ({ moveFromIndex, moveToIndex, path: formPath }) =>
+        dispatch({ moveFromIndex, moveToIndex, path: formPath, type: "MOVE_ROW" }),
+      remove: ({ path: formPath, rowIndex }) =>
+        dispatch({ path: formPath, rowIndex, type: "REMOVE_ROW" }),
+    },
+    applyLater(ms) {
+      appliedAfterMs = ms;
+    },
+    read: () => state,
+    rowIdsOf: (formPath) => (state[formPath]?.rows ?? []).map(({ id }) => id),
+    valueAt: (formPath) => state[formPath]?.value,
+  };
+};

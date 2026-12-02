@@ -1,11 +1,13 @@
 import type { EndpointCaller } from "../../shared/endpointCaller.js";
 import type { MediaApi } from "../../shared/mediaApi.js";
 import type {
+  VeDocument,
   VeEditedField,
   VePickedMedia,
   VePickMediaMessage,
   VeRichTextStateRequestMessage,
 } from "../../shared/protocol.js";
+import type { RowExecutor } from "../rows/rowExecutor.js";
 import type {
   AdminAnswers,
   AdminEditChannel,
@@ -24,6 +26,7 @@ export interface AdminOfThePage {
   readonly endpoint: EndpointCaller;
   readonly endpointMediaApi: MediaApi;
   readonly formMediaApi: MediaApi;
+  readonly rows: RowExecutor;
   tell(message: VeToldOfAnEdit): void;
   pickMedia(request: VePickMediaMessage, answers: AdminAnswers<VePickedMedia>): boolean;
   askForTheState(
@@ -53,6 +56,7 @@ export const endpointsOf = (
       channel.mediaPicks.ask(adminWindow, request, answers);
       return true;
     },
+    rows: channel.rowsOf(adminWindow),
     tell: (message) => channel.tell(adminWindow, message),
   }),
   mediaApiOfThePage: payloadMediaApi(payloadApi, win),
@@ -84,6 +88,7 @@ export interface EditRoutes {
   pin(field: VeEditedField): void;
   releaseFinished(isFinished: IsFinished): void;
   senderOf(field: VeEditedField): EditSender;
+  rowExecutorOf(document: VeDocument): RowExecutor | null;
   endpointOfDocuments(hasTheAdminHadItsTurn: boolean): EndpointCaller | null;
 }
 
@@ -157,6 +162,11 @@ export function createEditRoutes({
     },
     pin(field) {
       pinnedRoutes.set(editedFieldAddressOf(field), { ...newRouteOf(field), field });
+    },
+    rowExecutorOf(document) {
+      const adminWindow = currentAdmin();
+      if (!adminWindow || !adminForms?.supports("rows")) return null;
+      return adminForms.routeOf(document) === "form" ? endpoints.adminAt(adminWindow).rows : null;
     },
     releaseFinished(isFinished) {
       for (const [address, pinned] of pinnedRoutes) {

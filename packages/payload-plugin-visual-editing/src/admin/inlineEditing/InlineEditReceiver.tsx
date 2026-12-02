@@ -3,7 +3,7 @@
 import { useConfig } from "@payloadcms/ui";
 import { useContext, useEffect } from "react";
 
-import type { VeLiveDocument } from "../../shared/protocol.js";
+import type { VeAdminCapability, VeLiveDocument } from "../../shared/protocol.js";
 import type { OpenForms } from "../openField/openForms.js";
 import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
 
@@ -17,24 +17,48 @@ import {
   editOfDocument,
   endpointRequestOf,
   isAnnouncedByThePage,
+  rowsRequestOf,
 } from "./pageMessages.js";
+import { answerRowsRequest } from "./rowsRequest.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
+
+const ROWS: readonly VeAdminCapability[] = ["rows"];
+
+const NO_CAPABILITIES: readonly VeAdminCapability[] = [];
 
 const tellOpenForms = (
   openForms: OpenForms,
   form: OpenDocumentForm,
-  document: VeLiveDocument | null
+  document: VeLiveDocument | null,
+  supports: readonly VeAdminCapability[]
 ) => {
-  form.tell({ open: openForms.documents(), takesEdits: document, type: VE_OPEN_FORMS_TYPE });
+  form.tell({
+    open: openForms.documents(),
+    supports: [...supports],
+    takesEdits: document,
+    type: VE_OPEN_FORMS_TYPE,
+  });
 };
 
-export function InlineEditReceiver({ excludeFieldNames }: { excludeFieldNames?: string[] }) {
+export function InlineEditReceiver({
+  excludeFieldNames,
+  rowOperations = true,
+}: {
+  excludeFieldNames?: string[];
+  rowOperations?: boolean;
+}) {
   const openForms = useContext(OpenFormsContext);
   const { config } = useConfig();
+  const supports = rowOperations ? ROWS : NO_CAPABILITIES;
 
   const { document, form } = useOpenDocumentForm(excludeFieldNames, (message, opened, open) => {
     if (isAnnouncedByThePage(message)) {
-      tellOpenForms(openForms, open, opened);
+      tellOpenForms(openForms, open, opened, supports);
+      return;
+    }
+    const rowsRequest = rowOperations ? rowsRequestOf(message, opened) : null;
+    if (rowsRequest) {
+      void answerRowsRequest(rowsRequest, open);
       return;
     }
     const endpointRequest = endpointRequestOf(message);
@@ -63,10 +87,10 @@ export function InlineEditReceiver({ excludeFieldNames }: { excludeFieldNames?: 
 
   useEffect(() => {
     if (!documentKey) return;
-    const tell = () => tellOpenForms(openForms, form, form.document());
+    const tell = () => tellOpenForms(openForms, form, form.document(), supports);
     tell();
     return openForms.subscribe(tell);
-  }, [documentKey, form, openForms]);
+  }, [documentKey, form, openForms, supports]);
 
   return null;
 }

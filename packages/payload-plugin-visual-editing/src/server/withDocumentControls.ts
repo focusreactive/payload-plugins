@@ -17,6 +17,7 @@ export type DocumentControlsOptions = {
   imageDescriptionField: string;
   inlineEditing: boolean;
   instantPreview: boolean;
+  rowOperations: boolean;
 };
 
 type SlotName = "edit" | "elements";
@@ -41,6 +42,7 @@ const documentControlsOf = (
     imageDescriptionField,
     inlineEditing,
     instantPreview,
+    rowOperations,
   }: DocumentControlsOptions
 ): CustomComponent[] => {
   const isPreviewed = hasLivePreview(entity, slugsPreviewedByRoot);
@@ -53,7 +55,7 @@ const documentControlsOf = (
       : []),
     ...(inlineEditing && isPreviewed
       ? [
-          { clientProps, path: INLINE_EDIT_RECEIVER_PATH },
+          { clientProps: { ...clientProps, rowOperations }, path: INLINE_EDIT_RECEIVER_PATH },
           {
             clientProps: { ...clientProps, imageDescriptionField },
             path: MEDIA_PICK_RECEIVER_PATH,

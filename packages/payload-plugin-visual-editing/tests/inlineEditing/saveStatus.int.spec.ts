@@ -5,6 +5,7 @@ import type { SaveStatus } from "../../src/client/inlineEditing/saveStatus";
 import {
   createSaveStatus,
   DATA_VE_SAVE_STATUS_ATTR,
+  NOTICE_SHOWN_MS,
   SAVED_DOCUMENT_SHOWN_MS,
   SAVED_SHOWN_MS,
 } from "../../src/client/inlineEditing/saveStatus";
@@ -124,6 +125,130 @@ describe("the save status", () => {
     expect(document.querySelector("style, button")).toBeNull();
   });
 
+  describe("of a notice, such as an operation on a row", () => {
+    const shownStatus = () =>
+      host()?.shadowRoot?.querySelector('[role="status"]')?.getAttribute("data-status");
+
+    it("says the notice in its own words, without a button", () => {
+      saveStatus.notify({ label: "Moved" });
+
+      expect(label()).toBe("Moved");
+      expect(shownStatus()).toBe("notice");
+      expect(retryButton()?.hidden).toBe(true);
+    });
+
+    it("offers the action of the notice and runs it, not a retry", () => {
+      const undo = vi.fn();
+      saveStatus.notify({ action: { label: "Undo", run: undo }, label: "Moved" });
+
+      expect(retryButton()?.textContent).toBe("Undo");
+      retryButton()?.click();
+
+      expect(undo).toHaveBeenCalledOnce();
+      expect(onRetry).not.toHaveBeenCalled();
+    });
+
+    it("leaves the page after a while, and its action with it", () => {
+      saveStatus.notify({ action: { label: "Undo", run: vi.fn() }, label: "Moved" });
+
+      vi.advanceTimersByTime(NOTICE_SHOWN_MS - 1);
+      expect(host()).not.toBeNull();
+
+      vi.advanceTimersByTime(1);
+      expect(host()).toBeNull();
+    });
+
+    it("takes its action off at once when told, so a press on it runs nothing", () => {
+      const run = vi.fn();
+      saveStatus.notify({ action: { label: "Undo", run }, label: "Moved" });
+
+      saveStatus.withdrawTheAction();
+      retryButton()?.click();
+
+      expect(retryButton()?.hidden).toBe(true);
+      expect(run).not.toHaveBeenCalled();
+      expect(label()).toBe("Moved");
+    });
+
+    it("keeps the Retry of a save that failed when told to take the action of a notice off", () => {
+      saveStatus.show("failed");
+
+      saveStatus.withdrawTheAction();
+
+      expect(retryButton()?.hidden).toBe(false);
+    });
+
+    it("keeps its words on one line at their own width and cuts a long name short, so it never shrinks into a column", () => {
+      const styles = host()?.shadowRoot?.querySelector("style")?.textContent ?? "";
+      saveStatus.notify({ label: "Moved" });
+      const shown = host()?.shadowRoot?.querySelector("style")?.textContent ?? styles;
+
+      expect(shown).toContain("width: max-content");
+      expect(shown).toContain("white-space: nowrap");
+      expect(shown).toContain("text-overflow: ellipsis");
+    });
+
+    it("looks like a failure when it tells one", () => {
+      saveStatus.notify({ hasFailed: true, label: "Not done" });
+
+      expect(shownStatus()).toBe("failed");
+      expect(retryButton()?.hidden).toBe(true);
+    });
+
+    it("asks to reload the page and stays until the editor does", () => {
+      saveStatus.notify({ asksToReload: true, hasFailed: true, label: "Changed elsewhere" });
+
+      vi.advanceTimersByTime(NOTICE_SHOWN_MS * 2);
+      expect(retryButton()?.textContent).toBe("Reload");
+      retryButton()?.click();
+
+      expect(onReload).toHaveBeenCalledOnce();
+    });
+
+    it("never takes the place of a save that failed, whose Retry stays", () => {
+      const undo = vi.fn();
+      saveStatus.show("failed");
+
+      saveStatus.notify({ action: { label: "Undo", run: undo }, label: "Moved" });
+      retryButton()?.click();
+
+      expect(label()).toBe("Not saved");
+      expect(onRetry).toHaveBeenCalledOnce();
+      expect(undo).not.toHaveBeenCalled();
+    });
+
+    it("never takes the place of a save that is on its way", () => {
+      saveStatus.show("saving");
+
+      saveStatus.notify({ label: "Moved" });
+
+      expect(label()).toBe("Saving…");
+    });
+
+    it("is shown again after a save that ended or once the status left the page", () => {
+      saveStatus.show("saved");
+      saveStatus.notify({ label: "Moved" });
+      expect(label()).toBe("Moved");
+
+      saveStatus.show("failed");
+      saveStatus.remove();
+      saveStatus.notify({ label: "Duplicated" });
+      expect(label()).toBe("Duplicated");
+    });
+
+    it("gives way to the status of a save that follows, whose button retries again", () => {
+      const undo = vi.fn();
+      saveStatus.notify({ action: { label: "Undo", run: undo }, label: "Moved" });
+
+      saveStatus.show("failed");
+      retryButton()?.click();
+
+      expect(label()).toBe("Not saved");
+      expect(onRetry).toHaveBeenCalledOnce();
+      expect(undo).not.toHaveBeenCalled();
+    });
+  });
+
   describe("of a save of another document", () => {
     const link = () => host()?.shadowRoot?.querySelector("a");
     const open = vi.fn();
@@ -167,6 +292,138 @@ describe("the save status", () => {
 
       expect(label()).toBe("In the admin form, not saved yet");
       expect(link()?.hidden).toBe(true);
+    });
+  });
+
+  describe("of an operation on a row taller than the window, whose toolbar sits above its corner", () => {
+    let row: HTMLElement;
+    let toolbar: DOMRect;
+    let badge: DOMRect[];
+    const size = { innerHeight: window.innerHeight, innerWidth: window.innerWidth };
+
+    const sized = () => {
+      const status = host() as HTMLElement;
+      vi.spyOn(status, "getBoundingClientRect").mockImplementation(
+        () => new DOMRect(0, 0, 150, 32)
+      );
+      saveStatus.placeAgain();
+    };
+
+    const placedAt = () => [host()?.style.left, host()?.style.top];
+
+    const notifyOfTheRow = () => {
+      saveStatus.follow(row, () => [toolbar, ...badge]);
+      saveStatus.notify({ action: { label: "Undo", run: vi.fn() }, label: "Moved" });
+      sized();
+    };
+
+    beforeEach(() => {
+      Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 1000 });
+      row = document.createElement("section");
+      document.body.append(row);
+      vi.spyOn(row, "getBoundingClientRect").mockImplementation(
+        () => new DOMRect(40, 100, 800, 1500)
+      );
+      toolbar = new DOMRect(39, 71, 120, 28);
+      badge = [];
+    });
+
+    afterEach(() => {
+      row.remove();
+      Object.defineProperty(window, "innerHeight", { configurable: true, value: size.innerHeight });
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: size.innerWidth });
+    });
+
+    it("would lie over the toolbar where the status of an edit goes, above the corner of the row", () => {
+      saveStatus.follow(row);
+      saveStatus.notify({ label: "Moved" });
+      sized();
+
+      expect(placedAt()).toEqual(["40px", "60px"]);
+    });
+
+    it("goes beside the toolbar on its line, after its end, so the next click still hits the toolbar", () => {
+      notifyOfTheRow();
+
+      expect(placedAt()).toEqual(["167px", "71px"]);
+    });
+
+    it("goes past the Edit badge as well when that lies after the toolbar", () => {
+      badge = [new DOMRect(165, 71, 60, 24)];
+
+      notifyOfTheRow();
+
+      const [left, top] = placedAt().map((px) => Number.parseFloat(px ?? ""));
+      for (const taken of [toolbar, ...badge]) {
+        const isApart =
+          (left as number) + 150 <= taken.left ||
+          taken.right <= (left as number) ||
+          (top as number) + 32 <= taken.top ||
+          taken.bottom <= (top as number);
+        expect(isApart).toBe(true);
+      }
+    });
+
+    it("goes before the toolbar when the window ends after it", () => {
+      toolbar = new DOMRect(872, 71, 120, 28);
+      vi.spyOn(row, "getBoundingClientRect").mockImplementation(
+        () => new DOMRect(873, 100, 120, 1500)
+      );
+
+      notifyOfTheRow();
+
+      expect(placedAt()).toEqual(["714px", "71px"]);
+    });
+
+    it("lies whole inside a narrow window beside a toolbar near its right edge, before the toolbar", () => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 1215 });
+      toolbar = new DOMRect(1000, 600, 213, 28);
+      vi.spyOn(row, "getBoundingClientRect").mockImplementation(
+        () => new DOMRect(1001, 629, 178, 24)
+      );
+
+      notifyOfTheRow();
+
+      const [left] = placedAt().map((px) => Number.parseFloat(px ?? ""));
+      expect((left as number) + 150).toBeLessThanOrEqual(1215 - 8);
+      expect(left as number).toBeGreaterThanOrEqual(8);
+    });
+
+    it("goes below the toolbar when neither side of it is free", () => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 200 });
+      toolbar = new DOMRect(8, 71, 184, 28);
+
+      notifyOfTheRow();
+
+      expect(placedAt()).toEqual(["40px", "107px"]);
+    });
+
+    it("goes to its corner when no place by the row is free", () => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 200 });
+      toolbar = new DOMRect(0, 0, 200, 800);
+
+      notifyOfTheRow();
+
+      expect(placedAt()).toEqual(["", ""]);
+    });
+
+    it("moves out of the way again when the toolbar moves onto it", () => {
+      notifyOfTheRow();
+
+      toolbar = new DOMRect(160, 71, 120, 28);
+      saveStatus.placeAgain();
+
+      expect(placedAt()).toEqual(["288px", "71px"]);
+    });
+
+    it("keeps the place of an edit status for a text edited after that", () => {
+      notifyOfTheRow();
+
+      saveStatus.follow(row);
+      saveStatus.show("unsaved");
+
+      expect(placedAt()).toEqual(["40px", "60px"]);
     });
   });
 

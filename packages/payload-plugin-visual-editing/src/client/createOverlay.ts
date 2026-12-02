@@ -5,12 +5,14 @@ import type { KeepsShape } from "./instantPreview/liveFields.js";
 import type { OwnerOptions } from "./documents/owners.js";
 import type { OtherDocuments } from "./inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "./inlineEditing/shownImage.js";
+import type { RowEditing } from "./rows/rowEditing.js";
 
 import { createEditTargets } from "./overlay/editTargets.js";
 import { createFieldTracker } from "./overlay/fieldTracker.js";
 import { cleanHeadOutside } from "./overlay/markerCleaner.js";
 import { createInlineEditing } from "./inlineEditing/inlineEditing.js";
 import { createInstantPreview } from "./instantPreview/instantPreview.js";
+import { createRowEditing } from "./rows/rowEditing.js";
 
 export type OverlayCtx = OwnerOptions & {
   buildAdminEditUrl: BuildAdminEditUrl;
@@ -26,6 +28,7 @@ export type OverlayCtx = OwnerOptions & {
   richTextEditor?: RichTextEditorLoader;
   buildImageUrl?: BuildImageUrl;
   otherDocuments?: OtherDocuments;
+  rowOperations?: boolean;
 };
 
 export interface Overlay {
@@ -54,6 +57,7 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
         otherDocuments,
         payloadApi = "",
         richTextEditor,
+        rowOperations,
       } = getCtx();
       return {
         adminBasePath,
@@ -69,6 +73,7 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
         otherDocuments,
         payloadApi,
         richTextEditor,
+        rowOperations,
       };
     },
     instantPreview
@@ -76,10 +81,30 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
 
   let appliedMode: VisualEditingMode = "off";
   let removeEditTargets: (() => void) | null = null;
+  let rowEditing: RowEditing | null = null;
+
+  const editsRows = (): boolean => {
+    const { inlineEditing: isOn = false, mode, rowOperations = true } = getCtx();
+    return mode !== "off" && isOn && rowOperations;
+  };
+
+  const applyRowEditing = () => {
+    if (!editsRows()) {
+      rowEditing?.dispose();
+      rowEditing = null;
+      return;
+    }
+    rowEditing ??= createRowEditing(main, tracker, {
+      operations: inlineEditing.rows,
+      placeStatus: inlineEditing.placeStatus,
+      showStatusAt: inlineEditing.showStatusAt,
+    });
+  };
 
   const applyMode = () => {
     const { mode } = getCtx();
     inlineEditing.sync();
+    applyRowEditing();
     if (mode === appliedMode) return;
     appliedMode = mode;
     removeEditTargets?.();
@@ -99,6 +124,7 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
   return {
     applyMode,
     dispose() {
+      rowEditing?.dispose();
       removeEditTargets?.();
       inlineEditing.dispose();
       instantPreview?.stop();
