@@ -177,6 +177,30 @@ describe("preset chips", () => {
       ["all", true],
     ]);
   });
+
+  it("marks All as current when the stored preset is empty", async () => {
+    const chips = await loadChips(fakeReq(), {
+      collection: "quotes",
+      presets: ["New"],
+      active: "",
+    });
+    expect(chips.map((chip) => [chip.key, chip.active])).toEqual([
+      ["p-new", false],
+      ["all", true],
+    ]);
+  });
+
+  it("marks no chip as current when the stored preset is not one of the chips", async () => {
+    const chips = await loadChips(fakeReq(), {
+      collection: "quotes",
+      presets: ["New"],
+      active: "p-private",
+    });
+    expect(chips.map((chip) => [chip.key, chip.active])).toEqual([
+      ["p-new", false],
+      ["all", false],
+    ]);
+  });
 });
 
 const statusField = {

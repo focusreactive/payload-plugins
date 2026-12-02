@@ -41,7 +41,7 @@ export const loadChips = async (
     label: req.i18n.t(`${NAMESPACE}:${"listAll" satisfies ListKey}` as never),
     count: await countAsViewer(req, { collection }),
     href: `${formatAdminURL({ adminRoute, path: `/collections/${collection}` })}?preset=`,
-    active: !chips.some((chip) => chip.active),
+    active: active === undefined || active === null || active === "",
   };
   return [...chips, all];
 };
