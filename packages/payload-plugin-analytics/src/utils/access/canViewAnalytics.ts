@@ -1,14 +1,17 @@
+import { principalOf } from "@focus-reactive/payload-plugin-guard";
 import type { PayloadRequest } from "payload";
 import { getPluginConfig, isPluginConfigured } from "../../config";
-import { resolveAccess } from "../../services/access/resolveAccess";
+import type { AnalyticsCapability } from "../../types/config";
 
-/**
- * Whether the admin view and its header link are shown to this request's user: the plugin is
- * configured (GA4 credentials present) and the plugin's `access` rule — the same one that guards
- * the data endpoints — lets them in.
- */
-export async function canViewAnalytics(req: PayloadRequest): Promise<boolean> {
+// Mirrors the guard's endpoint check for the server components, which the guard does not cover.
+export async function canViewAnalytics(
+  req: PayloadRequest,
+  capability: AnalyticsCapability = "viewAnalytics"
+): Promise<boolean> {
   if (!isPluginConfigured()) return false;
 
-  return await resolveAccess(getPluginConfig(), req);
+  const principal = await principalOf(req);
+  if (principal.kind !== "panel" || principal.channel !== "session") return false;
+
+  return (await getPluginConfig().access[capability]({ req })) === true;
 }

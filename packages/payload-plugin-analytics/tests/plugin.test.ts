@@ -1,15 +1,24 @@
+import { gate } from "@focus-reactive/payload-plugin-guard";
 import type { Config } from "payload";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { analyticsPlugin } from "../src/plugin";
-import type { AnalyticsPluginConfig } from "../src/types/config";
+import type { AnalyticsOptions } from "../src/types/config";
 
-const validConfig: AnalyticsPluginConfig = {
+const nobody = gate(() => false);
+const access = { viewAnalytics: nobody, viewSessions: nobody, viewAbResults: nobody };
+
+const validConfig: AnalyticsOptions = {
+  access,
   ga4: {
     measurementId: "G-ABC123",
     propertyId: "12345",
     serviceAccount: { clientEmail: "x@x.iam.gserviceaccount.com", privateKey: "pk" },
   },
 };
+
+const CAPABILITIES_PATH = "/analytics/capabilities";
+const queryEndpoints = (out: Config) =>
+  (out.endpoints ?? []).filter((endpoint) => endpoint.path !== CAPABILITIES_PATH);
 
 const incoming = {} as Config;
 
@@ -20,7 +29,7 @@ afterEach(() => {
 // Without usable GA4 credentials the plugin adds no endpoints, but keeps its admin components
 // registered so the generated import map does not depend on env vars.
 const expectAdminComponentsOnly = (out: Config) => {
-  expect(out.endpoints ?? []).toHaveLength(0);
+  expect(queryEndpoints(out)).toHaveLength(0);
   expect((out.admin?.components?.views as Record<string, { path?: string }>)?.analytics?.path).toBe(
     "/analytics"
   );
@@ -30,20 +39,26 @@ const expectAdminComponentsOnly = (out: Config) => {
 };
 
 describe("analyticsPlugin", () => {
-  it("happy path — adds 10 endpoints to incoming config", () => {
-    const out = analyticsPlugin(validConfig)(incoming);
-    expect(out).not.toBe(incoming);
-    expect(out.endpoints?.length).toBe(10);
+  it("happy path — adds 10 endpoints to incoming config", async () => {
+    const out = await analyticsPlugin(validConfig)(incoming);
+    expect(queryEndpoints(out)).toHaveLength(10);
   });
 
-  it("disabled — short-circuits with no validation", () => {
-    const out = analyticsPlugin({ disabled: true } as AnalyticsPluginConfig)(incoming);
-    expect(out).toBe(incoming);
+  it("refuses to start without an access option", async () => {
+    await expect(
+      analyticsPlugin({ ...validConfig, access: undefined } as never)(incoming)
+    ).rejects.toThrow(/"access" option is required/u);
   });
 
-  it("warns and disables on invalid measurementId regex", () => {
+  it("disabled — short-circuits with no validation", async () => {
+    const out = await analyticsPlugin({ disabled: true, access } as AnalyticsOptions)(incoming);
+    expect(queryEndpoints(out)).toHaveLength(0);
+    expect(out.admin).toBeUndefined();
+  });
+
+  it("warns and disables on invalid measurementId regex", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const out = analyticsPlugin({
+    const out = await analyticsPlugin({
       ...validConfig,
       ga4: { ...validConfig.ga4, measurementId: "invalid" },
     })(incoming);
@@ -51,9 +66,9 @@ describe("analyticsPlugin", () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("not a valid GA4 ID"));
   });
 
-  it("warns and disables on missing propertyId", () => {
+  it("warns and disables on missing propertyId", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const out = analyticsPlugin({
+    const out = await analyticsPlugin({
       ...validConfig,
       ga4: { ...validConfig.ga4, propertyId: "" },
     })(incoming);
@@ -61,9 +76,9 @@ describe("analyticsPlugin", () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("propertyId is missing"));
   });
 
-  it("warns on missing serviceAccount fields but does not throw", () => {
+  it("warns on missing serviceAccount fields but does not throw", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const out = analyticsPlugin({
+    const out = await analyticsPlugin({
       ...validConfig,
       ga4: { ...validConfig.ga4, serviceAccount: { clientEmail: "", privateKey: "" } },
     })(incoming);
@@ -71,33 +86,39 @@ describe("analyticsPlugin", () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("serviceAccount"));
   });
 
-  it("warns and disables when ga4 is missing entirely (and disabled is not set)", () => {
+  it("warns and disables when ga4 is missing entirely (and disabled is not set)", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const out = analyticsPlugin({} as AnalyticsPluginConfig)(incoming);
+    const out = await analyticsPlugin({ access } as AnalyticsOptions)(incoming);
     expectAdminComponentsOnly(out);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("ga4 config is missing"));
   });
 });
 
 describe("analyticsPlugin import map stability", () => {
-  it("registers the same admin components with and without GA4 credentials", () => {
+  it("registers the same admin components with and without GA4 credentials", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const withGa4 = analyticsPlugin(validConfig)({} as Config);
-    const withoutGa4 = analyticsPlugin({ ...validConfig, ga4: undefined } as never)({} as Config);
+    const withGa4 = await analyticsPlugin(validConfig)({} as Config);
+    const withoutGa4 = await analyticsPlugin({ ...validConfig, ga4: undefined } as never)(
+      {} as Config
+    );
     expect(withoutGa4.admin?.components).toEqual(withGa4.admin?.components);
     expect(withoutGa4.admin?.dependencies).toEqual(withGa4.admin?.dependencies);
   });
 });
 
 describe("analyticsPlugin endpoint registration", () => {
-  it("registers all 10 endpoints with correct paths and POST method", () => {
-    const out = analyticsPlugin(validConfig)({
+  it("registers all 10 endpoints with correct paths and POST method", async () => {
+    const out = await analyticsPlugin(validConfig)({
       admin: {},
       collections: [],
       endpoints: [],
     } as Config);
-    expect(out.endpoints).toHaveLength(10);
-    expect(out.endpoints?.map((e) => e.path).sort()).toEqual([
+    expect(queryEndpoints(out)).toHaveLength(10);
+    expect(
+      queryEndpoints(out)
+        .map((e) => e.path)
+        .sort()
+    ).toEqual([
       "/analytics/journeys",
       "/analytics/kpis",
       "/analytics/lead-actions",
@@ -109,40 +130,41 @@ describe("analyticsPlugin endpoint registration", () => {
       "/analytics/top-pages",
       "/analytics/top-sources",
     ]);
-    for (const e of out.endpoints ?? []) expect(e.method).toBe("post");
+    for (const e of queryEndpoints(out)) expect(e.method).toBe("post");
   });
 
-  it("preserves existing endpoints in incomingConfig", () => {
+  it("preserves existing endpoints in incomingConfig", async () => {
     const incomingWithEndpoint = {
       endpoints: [{ path: "/keep", method: "get", handler: async () => Response.json({}) }],
     } as unknown as Config;
-    const out = analyticsPlugin(validConfig)(incomingWithEndpoint);
+    const out = await analyticsPlugin(validConfig)(incomingWithEndpoint);
     expect(out.endpoints?.[0]?.path).toBe("/keep");
-    expect(out.endpoints?.length).toBe(11);
+    expect(queryEndpoints(out)).toHaveLength(11);
   });
 
-  it("returns incoming config unchanged when disabled", () => {
-    const incomingEmpty = { endpoints: [] } as Config;
-    expect(analyticsPlugin({ disabled: true, ga4: validConfig.ga4 })(incomingEmpty)).toBe(
-      incomingEmpty
-    );
+  it("registers no query endpoints when disabled", async () => {
+    const out = await analyticsPlugin({ ...validConfig, disabled: true })({
+      endpoints: [],
+    } as Config);
+    expect(queryEndpoints(out)).toHaveLength(0);
   });
 
-  it("registers /admin/analytics view", () => {
-    const result = analyticsPlugin(validConfig)({} as Config);
-    expect((result as any).admin.components.views.analytics.path).toBe("/analytics");
+  it("registers /admin/analytics view", async () => {
+    const result = await analyticsPlugin(validConfig)({} as Config);
+    const views = result.admin?.components?.views as Record<string, { path?: string }> | undefined;
+    expect(views?.analytics?.path).toBe("/analytics");
   });
 
-  it("registers leadActions.adminRegistry into admin.components.providers", () => {
-    const result = analyticsPlugin({
+  it("registers leadActions.adminRegistry into admin.components.providers", async () => {
+    const result = await analyticsPlugin({
       ...validConfig,
       leadActions: { adminRegistry: "@/lead-actions-admin#default" },
     })({} as Config);
     expect(result.admin?.components?.providers).toContain("@/lead-actions-admin#default");
   });
 
-  it("does not add a provider when leadActions.adminRegistry is unset", () => {
-    const result = analyticsPlugin(validConfig)({} as Config);
+  it("does not add a provider when leadActions.adminRegistry is unset", async () => {
+    const result = await analyticsPlugin(validConfig)({} as Config);
     expect(result.admin?.components?.providers ?? []).not.toContain("@/lead-actions-admin#default");
   });
 });
