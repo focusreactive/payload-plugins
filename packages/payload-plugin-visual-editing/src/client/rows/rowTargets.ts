@@ -204,6 +204,9 @@ export function createRowTargets(main: HTMLElement, tracker: FieldTracker): RowT
       texts.some(({ textNode }) => parent.contains(textNode) && !holder.contains(textNode)) ||
       marked.some(({ root }) => parent.contains(root) && !holder.contains(root));
 
+    const addsAFieldOfRows = (parent: Element, root: Element): boolean =>
+      [...parent.querySelectorAll(MARKED_FIELD_OF_ROWS)].some((field) => !root.contains(field));
+
     const rootAroundMarkers = ({ row, textNodes }: RowWithMarkers): HTMLElement | null => {
       const holder = elementHolding(textNodes);
       if (!holder || holder === main || !main.contains(holder)) return null;
@@ -215,6 +218,7 @@ export function createRowTargets(main: HTMLElement, tracker: FieldTracker): RowT
         parent = parent.parentElement
       ) {
         if (addsMarkedContent(parent, holder) || holdsContentBeside(parent, root)) break;
+        if (addsAFieldOfRows(parent, root)) break;
         root = parent;
       }
       return root;
