@@ -9,7 +9,10 @@ import {
   ACCENT_ADMIN_VAR,
   ACCENT_GLOBAL_VAR,
   ACCENT_VAR,
+  CURSOR_STYLE_ID,
   DATA_VE_FRAME_ATTR,
+  DATA_VE_MARK_ATTR,
+  DATA_VE_MODE_ATTR,
   LABEL_CLASS,
 } from "../../src/client/overlay/constants";
 import { applyVisualEditingField } from "../../src/client/visualEditingField";
@@ -194,5 +197,44 @@ describe("the colour of a target follows where its click goes", () => {
     hover(heading);
 
     expect(draws(colorOf(label()), ACCENT_VAR)).toBe(true);
+  });
+
+  describe("the cursor and the mode the page can see", () => {
+    const style = () => document.querySelector(`#${CURSOR_STYLE_ID}`);
+    const markOf = (element: HTMLElement) => element.getAttribute(DATA_VE_MARK_ATTR);
+
+    it("stamps the mark of each target, which the cursor rules read", () => {
+      start();
+
+      expect([heading, navLabel, tagline].map(markOf)).toEqual(["inline", "admin", "global"]);
+      expect(style()?.textContent).toContain("cursor:text !important");
+      expect(style()?.textContent).toContain("cursor:pointer !important");
+    });
+
+    it("follows the mode on the page root and keeps the style only while the mode is on", () => {
+      start({ mode: "off" });
+      expect(style()).toBeNull();
+      expect(document.documentElement.hasAttribute(DATA_VE_MODE_ATTR)).toBe(false);
+
+      const ctx = overlayCtx({
+        buildAdminEditUrl: defaultBuildAdminEditUrl,
+        inlineEditing: true,
+        mode: "hover",
+      });
+      overlay.dispose();
+      overlay = createOverlay(main, () => ctx);
+      expect(document.documentElement.getAttribute(DATA_VE_MODE_ATTR)).toBe("hover");
+      expect(style()).not.toBeNull();
+
+      ctx.mode = "always";
+      overlay.applyMode();
+      expect(document.documentElement.getAttribute(DATA_VE_MODE_ATTR)).toBe("always");
+
+      ctx.mode = "off";
+      overlay.applyMode();
+      expect(document.documentElement.hasAttribute(DATA_VE_MODE_ATTR)).toBe(false);
+      expect(style()).toBeNull();
+      expect(heading.hasAttribute(DATA_VE_MARK_ATTR)).toBe(false);
+    });
   });
 });

@@ -7,7 +7,13 @@ import type { TargetConfig, TargetRegistryCtx } from "./targetRegistry.js";
 
 import { DATA_VE_PATH_ATTR } from "../../shared/protocol.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
-import { LABEL_CLASS } from "./constants.js";
+import {
+  CURSOR_STYLE,
+  CURSOR_STYLE_ID,
+  DATA_VE_MARK_ATTR,
+  DATA_VE_MODE_ATTR,
+  LABEL_CLASS,
+} from "./constants.js";
 import { createEditBadge } from "./editBadge.js";
 import { createFrameLayer } from "./frameLayer.js";
 import {
@@ -190,10 +196,15 @@ export function createEditTargets(
     hover.point(hoveredTarget(element, point, measureNow()), point);
   };
 
+  const stampMark = (target: HTMLElement) => {
+    target.setAttribute(DATA_VE_MARK_ATTR, markOfTarget(target));
+  };
+
   const registerTarget = (target: HTMLElement, marker: Marker) => {
     const existing = registry.get(target);
     if (existing && addressesSameField(existing, marker)) return;
     registry.upsert(target, marker, getCtx());
+    stampMark(target);
     if (existing) {
       hover.refresh(target);
     } else {
@@ -203,6 +214,7 @@ export function createEditTargets(
   };
 
   const releaseTarget = (target: HTMLElement) => {
+    target.removeAttribute(DATA_VE_MARK_ATTR);
     hover.detach(target);
     frames?.remove(target);
     registry.remove(target);
@@ -274,8 +286,14 @@ export function createEditTargets(
     if (!element || isOfTheOverlay(element) || !element.closest("a[href]")) return;
     event.preventDefault();
   };
+  const cursorStyle = document.createElement("style");
+  cursorStyle.id = CURSOR_STYLE_ID;
+  cursorStyle.textContent = CURSOR_STYLE;
+  document.head.append(cursorStyle);
+  document.documentElement.setAttribute(DATA_VE_MODE_ATTR, getCtx().mode);
   const stopFollowingMarks =
     getCtx().marksChanged?.(() => {
+      for (const target of registry.targets()) stampMark(target);
       frames?.refresh();
       for (const target of registry.targets()) hover.refresh(target);
     }) ?? (() => undefined);
@@ -288,6 +306,9 @@ export function createEditTargets(
     main.removeEventListener("click", openFieldOnTargetClick, true);
     main.removeEventListener("pointermove", hoverTargetBeneath, true);
     stopFollowingMarks();
+    cursorStyle.remove();
+    document.documentElement.removeAttribute(DATA_VE_MODE_ATTR);
+    for (const target of registry.targets()) target.removeAttribute(DATA_VE_MARK_ATTR);
     targetsAtPoint.dispose();
     geometryOfTheFrame.dispose();
     stopTracking();

@@ -1,5 +1,19 @@
 export const DATA_VE_TARGET_ATTR = "data-ve-target";
 export const DATA_VE_FOR_ATTR = "data-ve-for";
+export const DATA_VE_MARK_ATTR = "data-ve-mark";
+export const DATA_VE_MODE_ATTR = "data-ve-mode";
+export const CURSOR_STYLE_ID = "ve-target-cursor-style";
+const CURSOR_BY_MARK: Record<string, string> = {
+  admin: "pointer",
+  global: "pointer",
+  inline: "text",
+};
+export const CURSOR_STYLE = Object.entries(CURSOR_BY_MARK)
+  .map(
+    ([mark, cursor]) =>
+      `[${DATA_VE_TARGET_ATTR}][${DATA_VE_MARK_ATTR}="${mark}"]:not([data-ve-editing]),[${DATA_VE_TARGET_ATTR}][${DATA_VE_MARK_ATTR}="${mark}"]:not([data-ve-editing]) *{cursor:${cursor} !important}`
+  )
+  .join("\n");
 export const LABEL_CLASS = "ve-edit-label";
 export const DATA_VE_LAYER_ATTR = "data-ve-layer";
 
