@@ -20,7 +20,7 @@ export default buildConfig({
 });
 ```
 
-Then run `payload generate:importmap`. With no options the kit changes nothing you can see: the nav is Payload's own.
+Then run `payload generate:importmap`. With no options the kit changes nothing you can see and leaves `admin.components.Nav` alone.
 
 The plugin carries `order: 100`, so Payload applies it after the workflows, MCP and audit-log plugins wherever it sits in `plugins`.
 
@@ -103,7 +103,8 @@ export const adminKitOptions: AdminKitOptions = {
 - Group labels must be unique across the tree, because Payload keeps a group's open state by its label. The kit throws at startup on a duplicate.
 - Entity entries keep Payload's element ids (`nav-<slug>`, `nav-global-<slug>`); a queue is `nav-queue-<key>`, a view `nav-view-<key>`.
 - With `sidebar` set, a collection or global that is neither placed nor in `hidden` is not in the nav. See [Drift check](#drift-check).
-- The kit sets `admin.components.Nav`. With `sidebar` set it replaces a Nav the project already has, and the development startup log names the replaced component. Without `sidebar` the project's own Nav stays in place.
+- Only `sidebar` makes the kit set `admin.components.Nav`. It then replaces a Nav the project already has, and the development startup log names the replaced component. Without `sidebar` the kit leaves `admin.components.Nav` as it found it: the project's own Nav, or Payload's.
+- The nav renders at once and its entries stream in when their counts and queue lookups finish.
 
 ### Queues
 

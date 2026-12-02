@@ -108,25 +108,27 @@ describe("AdminKitNav", () => {
       })
     );
 
-    const client = findElement(element, SidebarClient);
-    expect(client?.props).toMatchObject({
-      navPreferences: { groups: { Site: { open: false } } },
-      sidebar: {
-        sections: [
-          {
-            groups: [
-              {
-                label: "Site",
-                icon: "rendered:./icons#Site",
-                entries: [
-                  { id: "nav-pages", href: "/admin/collections/pages?preset=", count: 12 },
-                  { id: "nav-queue-review", href: "/admin/collections/pages?preset=7", count: 3 },
-                ],
-              },
-            ],
-          },
-        ],
-      },
+    const client = findElement(element, SidebarClient)?.props as unknown as {
+      navPreferences: unknown;
+      sidebar: Promise<unknown>;
+    };
+    expect(client.navPreferences).toEqual({ groups: { Site: { open: false } } });
+    expect(client.sidebar).toBeInstanceOf(Promise);
+    expect(await client.sidebar).toMatchObject({
+      sections: [
+        {
+          groups: [
+            {
+              label: "Site",
+              icon: "rendered:./icons#Site",
+              entries: [
+                { id: "nav-pages", href: "/admin/collections/pages?preset=", count: 12 },
+                { id: "nav-queue-review", href: "/admin/collections/pages?preset=7", count: 3 },
+              ],
+            },
+          ],
+        },
+      ],
     });
     expect(countAsViewer).toHaveBeenCalledWith(expect.anything(), {
       collection: "pages",
@@ -166,9 +168,9 @@ describe("AdminKitNav", () => {
     );
 
     const client = findElement(element, SidebarClient)?.props as unknown as {
-      sidebar: { sections: { groups: { entries: { id: string; count?: number }[] }[] }[] };
+      sidebar: Promise<{ sections: { groups: { entries: { id: string; count?: number }[] }[] }[] }>;
     };
-    const resolved = client.sidebar.sections[0]?.groups[0]?.entries;
+    const resolved = (await client.sidebar).sections[0]?.groups[0]?.entries;
     expect(resolved?.map((entry) => [entry.id, entry.count])).toEqual([
       ["nav-pages", 12],
       ["nav-pages-2", 3],
@@ -196,7 +198,10 @@ describe("AdminKitNav", () => {
 
     const element = await AdminKitNav(given);
 
-    expect(findElement(element, SidebarClient)).toBeDefined();
+    const client = findElement(element, SidebarClient)?.props as unknown as {
+      sidebar: Promise<unknown>;
+    };
+    await client.sidebar;
     expect(createLocalReq).toHaveBeenCalledWith(
       expect.objectContaining({ user: { id: 1, role: "editor" } }),
       given.payload

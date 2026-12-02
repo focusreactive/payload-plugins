@@ -120,19 +120,15 @@ export const AdminKitNav = async (props: NavProps) => {
     visibleEntities,
     roles: viewerRoles(options, viewerReq.user),
   };
-  const { counts, presets } = await readSidebar(viewerReq, visibleSidebar(viewer), options);
-
   const { importMap } = payload;
   const renderIcon = (icon: PayloadComponent | undefined) =>
     icon ? RenderServerComponent({ Component: icon, importMap }) : null;
-  const sidebar = resolveSidebar({
-    ...viewer,
-    config: payload.config,
-    i18n,
-    counts,
-    presets,
-    renderIcon,
-  });
+  const readAndResolve = async () => {
+    const { counts, presets } = await readSidebar(viewerReq, visibleSidebar(viewer), options);
+    return resolveSidebar({ ...viewer, config: payload.config, i18n, counts, presets, renderIcon });
+  };
+  // Not awaited: a nav that suspends on these reads makes Next 16's dev debug channel fail the page.
+  const sidebar = readAndResolve();
   const navPreferences = await getNavPrefs(viewerReq);
 
   const clientProps = { documentSubViewType, viewType };

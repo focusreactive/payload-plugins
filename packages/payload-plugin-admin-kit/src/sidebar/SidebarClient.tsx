@@ -3,7 +3,7 @@
 import { useConfig, useTranslation } from "@payloadcms/ui";
 import { usePathname, useSearchParams } from "next/navigation.js";
 import { formatAdminURL } from "payload/shared";
-import { Fragment } from "react";
+import { Fragment, Suspense, use } from "react";
 
 import { BrowseByFolderButton, Link, NavGroup } from "../payload-compat.client.js";
 import type { ResolvedEntry, ResolvedSidebar } from "../types.js";
@@ -67,13 +67,10 @@ const NavEntry = ({
   );
 };
 
-export const SidebarClient = ({
-  sidebar,
-  navPreferences,
-}: {
-  sidebar: ResolvedSidebar;
-  navPreferences: NavPreferences;
-}) => {
+type SidebarProps = { sidebar: Promise<ResolvedSidebar>; navPreferences: NavPreferences };
+
+const Sidebar = ({ sidebar: pending, navPreferences }: SidebarProps) => {
+  const sidebar = use(pending);
   const pathname = usePathname();
   const preset = useSearchParams()?.get("preset") ?? "";
   const { config } = useConfig();
@@ -127,3 +124,9 @@ export const SidebarClient = ({
     </>
   );
 };
+
+export const SidebarClient = (props: SidebarProps) => (
+  <Suspense fallback={null}>
+    <Sidebar {...props} />
+  </Suspense>
+);

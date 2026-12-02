@@ -505,10 +505,8 @@ describe("same-list navigation", () => {
 });
 
 describe("applySidebar", () => {
-  it("always sets the kit's Nav and adds group, entry and queue icons to admin.dependencies", () => {
-    expect(applySidebar({} as Config, {}).admin?.components?.Nav).toBe(
-      "@focus-reactive/payload-plugin-admin-kit/rsc#AdminKitNav"
-    );
+  it("sets the kit's Nav only with a sidebar, and adds group, entry and queue icons to admin.dependencies", () => {
+    expect(applySidebar({} as Config, {}).admin?.components?.Nav).toBeUndefined();
 
     const applied = applySidebar({} as Config, {
       queues: { review: { ...queues.review, icon: { path: "./icons", exportName: "Review" } } },
@@ -527,6 +525,9 @@ describe("applySidebar", () => {
       },
     });
 
+    expect(applied.admin?.components?.Nav).toBe(
+      "@focus-reactive/payload-plugin-admin-kit/rsc#AdminKitNav"
+    );
     expect(Object.keys(applied.admin?.dependencies ?? {})).toEqual([
       "admin-kit:./icons#Site",
       "admin-kit:./icons#Page",

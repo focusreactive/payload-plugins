@@ -48,13 +48,14 @@ afterEach(() => {
 });
 
 describe("adminKitPlugin", () => {
-  it("with no options sets only Nav, custom.adminKit, translations and order", () => {
+  it("with no options sets only custom.adminKit, translations and order, and leaves Nav unset", () => {
     const host = hostConfig();
     const plugin = adminKitPlugin();
     const config = plugin(host) as Config;
 
     expect(plugin.order).toBe(100);
-    expect(config.admin?.components?.Nav).toBe(`${RSC}#AdminKitNav`);
+    expect(config.admin?.components?.Nav).toBeUndefined();
+    expect(config.admin?.components).toEqual(host.admin?.components);
     expect(config.custom?.adminKit).toEqual({});
     expect(config.admin?.components?.graphics).toBe(host.admin?.components?.graphics);
     expect(config.admin?.components?.views).toBe(host.admin?.components?.views);

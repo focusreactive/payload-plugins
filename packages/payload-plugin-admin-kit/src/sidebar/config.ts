@@ -32,9 +32,11 @@ export const replacedNav = (config: Config, options: AdminKitOptions): string | 
 };
 
 export const applySidebar = (config: Config, options: AdminKitOptions): Config => {
+  if (!options.sidebar) {
+    return config;
+  }
   assertUniqueGroupLabels(options);
-  const projectNav = config.admin?.components?.Nav;
-  const groups = (options.sidebar?.sections ?? []).flatMap((section) => section.groups);
+  const groups = options.sidebar.sections.flatMap((section) => section.groups);
   const icons = [
     ...groups.flatMap((group) => [group.icon, ...group.entries.map((entry) => entry.icon)]),
     ...Object.values(options.queues ?? {}).map((queue) => queue.icon),
@@ -46,7 +48,7 @@ export const applySidebar = (config: Config, options: AdminKitOptions): Config =
         ...config.admin,
         components: {
           ...config.admin?.components,
-          Nav: projectNav && !options.sidebar ? projectNav : NAV,
+          Nav: NAV,
         },
       },
     },
