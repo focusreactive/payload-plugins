@@ -1,7 +1,7 @@
 import type { SanitizedPermissions } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import type { AdminKitOptions } from "../src/types.js";
+import type { LegacyAdminKitOptions as AdminKitOptions } from "../src/types.js";
 import { fakeReq } from "./dashboard-fakes.js";
 
 vi.mock("@payloadcms/ui", () => ({ Button: () => null }));

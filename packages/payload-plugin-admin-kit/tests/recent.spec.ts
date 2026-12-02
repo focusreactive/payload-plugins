@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { AdminKitOptions } from "../src/types.js";
+import type { LegacyAdminKitOptions as AdminKitOptions } from "../src/types.js";
 import { calls, fakeReq, idsIn, page, readable } from "./dashboard-fakes.js";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null, Pill: () => null }));

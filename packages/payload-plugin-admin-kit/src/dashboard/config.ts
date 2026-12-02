@@ -2,7 +2,7 @@ import type { Config, Field, SanitizedConfig, Widget, WidgetInstance } from "pay
 
 import { NAMESPACE, RSC } from "../constants.js";
 import { viewerRoles } from "../roles.js";
-import type { AdminKitOptions, DashboardOptions } from "../types.js";
+import type { AdminKitOptions, LegacyAdminKitOptions, LegacyDashboardOptions } from "../types.js";
 import type { DashboardKey } from "./translations.js";
 
 export const WIDGETS = {
@@ -12,6 +12,8 @@ export const WIDGETS = {
   stale: "admin-kit-stale",
   recent: "admin-kit-recent",
 } as const;
+
+type AnyOptions = AdminKitOptions | LegacyAdminKitOptions;
 
 const component = (name: string) => `${RSC}#${name}`;
 
@@ -26,7 +28,7 @@ const schedulesPublish = (config: Config): boolean =>
     return typeof drafts === "object" && Boolean(drafts.schedulePublish);
   });
 
-const queueFields = (options: AdminKitOptions): Field[] | undefined => {
+const queueFields = (options: AnyOptions): Field[] | undefined => {
   const queues = Object.entries(options.queues ?? {});
   if (queues.length === 0) {
     return undefined;
@@ -41,7 +43,7 @@ const queueFields = (options: AdminKitOptions): Field[] | undefined => {
   ];
 };
 
-const kitWidgets = (config: Config, options: AdminKitOptions): Widget[] => {
+const kitWidgets = (config: Config, options: AnyOptions): Widget[] => {
   const fields = queueFields(options);
   return [
     {
@@ -83,15 +85,15 @@ const kitWidgets = (config: Config, options: AdminKitOptions): Widget[] => {
 };
 
 export const layoutFor = (
-  layouts: DashboardOptions["layouts"],
+  layouts: LegacyDashboardOptions["layouts"],
   roles: string[]
 ): WidgetInstance[] => {
   const role = roles.find((name) => Object.hasOwn(layouts, name));
   return (role ? layouts[role] : undefined) ?? layouts.default;
 };
 
-export const applyDashboard = (config: Config, options: AdminKitOptions): Config => {
-  const { dashboard } = options;
+export const applyDashboard = (config: Config, options: AnyOptions): Config => {
+  const { dashboard } = options as LegacyAdminKitOptions;
   if (!dashboard) {
     return config;
   }
@@ -111,14 +113,15 @@ export const applyDashboard = (config: Config, options: AdminKitOptions): Config
       dashboard: {
         ...current,
         widgets: [...(current?.widgets ?? []), ...added],
-        defaultLayout: ({ req }) => layoutFor(dashboard.layouts, viewerRoles(options, req.user)),
+        defaultLayout: ({ req }) =>
+          layoutFor(dashboard.layouts, viewerRoles(options as AdminKitOptions, req.user)),
       },
     },
   };
 };
 
-const layoutWarnings = (config: SanitizedConfig, options: AdminKitOptions): string[] => {
-  const layouts = options.dashboard?.layouts;
+const layoutWarnings = (config: SanitizedConfig, options: AnyOptions): string[] => {
+  const layouts = (options as LegacyAdminKitOptions).dashboard?.layouts;
   if (!layouts) {
     return [];
   }
@@ -133,11 +136,11 @@ const layoutWarnings = (config: SanitizedConfig, options: AdminKitOptions): stri
   );
 };
 
-const timestampWarnings = (config: SanitizedConfig, options: AdminKitOptions): string[] =>
+const timestampWarnings = (config: SanitizedConfig, options: AnyOptions): string[] =>
   (
     [
-      ["stale", options.dashboard?.stale?.collections],
-      ["recent", options.dashboard?.recent?.collections],
+      ["stale", (options as LegacyAdminKitOptions).dashboard?.stale?.collections],
+      ["recent", (options as LegacyAdminKitOptions).dashboard?.recent?.collections],
     ] as const
   ).flatMap(([widget, slugs]) =>
     (slugs ?? [])
@@ -150,7 +153,7 @@ const timestampWarnings = (config: SanitizedConfig, options: AdminKitOptions): s
       )
   );
 
-export const dashboardWarnings = (config: SanitizedConfig, options: AdminKitOptions): string[] => [
+export const dashboardWarnings = (config: SanitizedConfig, options: AnyOptions): string[] => [
   ...layoutWarnings(config, options),
   ...timestampWarnings(config, options),
 ];

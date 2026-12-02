@@ -2,6 +2,7 @@ import type { PayloadRequest, SanitizedPermissions, WidgetServerProps } from "pa
 
 import { findAsViewer, listWhere } from "../data.js";
 import { kitOptions } from "../options.js";
+import type { LegacyAdminKitOptions } from "../types.js";
 import { WidgetFrame } from "../ui/WidgetFrame.js";
 import { failedFrame, Rows, When } from "./parts.js";
 import { documentHref, documentTitle, readableCollections, translate } from "./shared.js";
@@ -17,7 +18,7 @@ export const loadStale = async (
   permissions: SanitizedPermissions | undefined,
   now = new Date()
 ): Promise<{ days: number; items: StaleItem[]; totalDocs: number }> => {
-  const stale = kitOptions(req.payload.config).dashboard?.stale;
+  const stale = (kitOptions(req.payload.config) as LegacyAdminKitOptions).dashboard?.stale;
   const days = stale?.days ?? DEFAULT_DAYS;
   const slugs = readableCollections(req, permissions, stale?.collections);
   const before = new Date(now.getTime() - days * DAY).toISOString();

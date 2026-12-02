@@ -1,7 +1,7 @@
 import type { PayloadRequest, SanitizedPermissions } from "payload";
 import { vi } from "vitest";
 
-import type { AdminKitOptions } from "../src/types.js";
+import type { LegacyAdminKitOptions as AdminKitOptions } from "../src/types.js";
 
 type Args = Record<string, unknown> & { collection?: string; where?: unknown };
 type Result = { docs: unknown[]; totalDocs?: number };

@@ -3,7 +3,10 @@ import type { Config, Plugin, PayloadRequest, SanitizedConfig, WidgetInstance } 
 import { describe, expect, it } from "vitest";
 
 import { applyDashboard, dashboardWarnings, layoutFor, WIDGETS } from "../src/dashboard/config.js";
-import type { AdminKitOptions, DashboardOptions } from "../src/types.js";
+import type {
+  LegacyAdminKitOptions as AdminKitOptions,
+  LegacyDashboardOptions as DashboardOptions,
+} from "../src/types.js";
 
 const WORKFLOWS = "workflows-plugin";
 

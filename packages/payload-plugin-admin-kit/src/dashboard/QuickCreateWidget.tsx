@@ -2,6 +2,7 @@ import { Button } from "@payloadcms/ui";
 import type { PayloadRequest, SanitizedPermissions, WidgetServerProps } from "payload";
 
 import { kitOptions } from "../options.js";
+import type { LegacyAdminKitOptions } from "../types.js";
 import { WidgetFrame } from "../ui/WidgetFrame.js";
 import {
   adminHref,
@@ -17,7 +18,8 @@ export const quickCreateLinks = (
   permissions: SanitizedPermissions | undefined
 ): { slug: string; href: string; label: string }[] => {
   const visible = visibleCollections(req).map(({ slug }) => slug);
-  const slugs = kitOptions(req.payload.config).dashboard?.quickCreate ?? visible;
+  const slugs =
+    (kitOptions(req.payload.config) as LegacyAdminKitOptions).dashboard?.quickCreate ?? visible;
   return slugs
     .filter(
       (slug) => visible.includes(slug) && canRead(permissions, slug) && canCreate(permissions, slug)

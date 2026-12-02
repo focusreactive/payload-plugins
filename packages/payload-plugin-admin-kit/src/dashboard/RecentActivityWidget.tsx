@@ -2,6 +2,7 @@ import type { PayloadRequest, SanitizedPermissions, Where, WidgetServerProps } f
 
 import { findAsViewer, listWhere } from "../data.js";
 import { kitOptions } from "../options.js";
+import type { LegacyAdminKitOptions } from "../types.js";
 import { WidgetFrame } from "../ui/WidgetFrame.js";
 import { failedFrame, Rows, When } from "./parts.js";
 import {
@@ -141,7 +142,7 @@ export const loadRecent = (
   permissions: SanitizedPermissions | undefined
 ): Promise<RecentItem[]> => {
   const { collections, limit = DEFAULT_LIMIT } =
-    kitOptions(req.payload.config).dashboard?.recent ?? {};
+    (kitOptions(req.payload.config) as LegacyAdminKitOptions).dashboard?.recent ?? {};
   const scope = { permissions, collections, limit };
   const auditSlug = (req.payload.config.custom?.auditLog as { slug?: unknown } | undefined)?.slug;
   return typeof auditSlug === "string" &&
