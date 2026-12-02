@@ -203,11 +203,6 @@ const options: AdminKitOptions = {
               { collection: "presets", icon: icon("PresetsIcon") },
             ],
           },
-          {
-            label: "Site",
-            icon: icon("SiteIcon"),
-            entries: [{ global: "header", label: "Site header", icon: icon("HeaderIcon") }],
-          },
         ],
       },
       {
@@ -217,7 +212,7 @@ const options: AdminKitOptions = {
           {
             label: "Team",
             icon: icon("TeamIcon"),
-            entries: [{ collection: "users", icon: icon("UsersIcon") }, { view: "team" }],
+            entries: [{ view: "team" }],
           },
           {
             label: "System",
@@ -262,6 +257,23 @@ const options: AdminKitOptions = {
     collections: ["pages", "articles", "media", { collection: "users", roles: ["admin"] }],
   },
   lists: { pages: { chips: { presets: ["Pages in review", "Published pages"] } } },
+  settings: {
+    entries: [
+      {
+        collection: "users",
+        description: "Accounts and roles of the people who use this admin",
+        icon: icon("UsersIcon"),
+        roles: ["admin"],
+      },
+      {
+        global: "header",
+        label: "Site header",
+        description: "Navigation links shown on every page",
+        icon: icon("HeaderIcon"),
+        roles: ["admin", "editor"],
+      },
+    ],
+  },
   dashboard: {
     header: {
       default: {
@@ -306,7 +318,6 @@ const options: AdminKitOptions = {
         { payloadWidget: "workflows-plugin", width: "full" },
       ],
     },
-    gallery: { roles: ["admin"] },
   },
 };
 

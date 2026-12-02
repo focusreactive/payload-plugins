@@ -58,6 +58,7 @@ import { CommentsHeaderButton as CommentsHeaderButton_30d38dd40c31eff500900a16a2
 import { default as default_0f4aa67c74e567cc226cf63e7dc32b9d } from '@focus-reactive/payload-plugin-analytics/components/AnalyticsView/AnalyticsHeaderAction'
 import { SearchAction as SearchAction_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
 import { ThemeAction as ThemeAction_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
+import { SettingsAction as SettingsAction_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
 import { CreateAction as CreateAction_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
 import { DashboardHeader as DashboardHeader_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
 import { LoginBrand as LoginBrand_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
@@ -80,17 +81,15 @@ import { SandboxIcon as SandboxIcon_fd7897acfd9501c4b2c705e216c37426 } from '../
 import { LibraryIcon as LibraryIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
 import { MediaIcon as MediaIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
 import { PresetsIcon as PresetsIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
-import { SiteIcon as SiteIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
-import { HeaderIcon as HeaderIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
 import { TeamIcon as TeamIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
-import { UsersIcon as UsersIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
 import { SystemIcon as SystemIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
 import { WorkflowIcon as WorkflowIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
 import { AuditIcon as AuditIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
 import { KeyIcon as KeyIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
 import { ReviewIcon as ReviewIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
 import { TeamOverviewView as TeamOverviewView_bce8e6b4b071fb868097809b7a69404c } from '../../../components/admin/TeamOverviewView'
-import { WidgetGallery as WidgetGallery_40877387b3bc7ada71a5879710e3fcc6 } from '@focus-reactive/payload-plugin-admin-kit/rsc'
+import { UsersIcon as UsersIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
+import { HeaderIcon as HeaderIcon_fd7897acfd9501c4b2c705e216c37426 } from '../../../components/admin/icons'
 import { PagesPerDayWidget as PagesPerDayWidget_237c50eb8593d06f061a8e8b487a68b1 } from '../../../components/admin/PagesPerDayWidget'
 
 /** @type import('payload').ImportMap */
@@ -155,6 +154,7 @@ export const importMap = {
   "@focus-reactive/payload-plugin-analytics/components/AnalyticsView/AnalyticsHeaderAction#default": default_0f4aa67c74e567cc226cf63e7dc32b9d,
   "@focus-reactive/payload-plugin-admin-kit/rsc#SearchAction": SearchAction_40877387b3bc7ada71a5879710e3fcc6,
   "@focus-reactive/payload-plugin-admin-kit/rsc#ThemeAction": ThemeAction_40877387b3bc7ada71a5879710e3fcc6,
+  "@focus-reactive/payload-plugin-admin-kit/rsc#SettingsAction": SettingsAction_40877387b3bc7ada71a5879710e3fcc6,
   "@focus-reactive/payload-plugin-admin-kit/rsc#CreateAction": CreateAction_40877387b3bc7ada71a5879710e3fcc6,
   "@focus-reactive/payload-plugin-admin-kit/rsc#DashboardHeader": DashboardHeader_40877387b3bc7ada71a5879710e3fcc6,
   "@focus-reactive/payload-plugin-admin-kit/rsc#LoginBrand": LoginBrand_40877387b3bc7ada71a5879710e3fcc6,
@@ -177,16 +177,14 @@ export const importMap = {
   "/components/admin/icons#LibraryIcon": LibraryIcon_fd7897acfd9501c4b2c705e216c37426,
   "/components/admin/icons#MediaIcon": MediaIcon_fd7897acfd9501c4b2c705e216c37426,
   "/components/admin/icons#PresetsIcon": PresetsIcon_fd7897acfd9501c4b2c705e216c37426,
-  "/components/admin/icons#SiteIcon": SiteIcon_fd7897acfd9501c4b2c705e216c37426,
-  "/components/admin/icons#HeaderIcon": HeaderIcon_fd7897acfd9501c4b2c705e216c37426,
   "/components/admin/icons#TeamIcon": TeamIcon_fd7897acfd9501c4b2c705e216c37426,
-  "/components/admin/icons#UsersIcon": UsersIcon_fd7897acfd9501c4b2c705e216c37426,
   "/components/admin/icons#SystemIcon": SystemIcon_fd7897acfd9501c4b2c705e216c37426,
   "/components/admin/icons#WorkflowIcon": WorkflowIcon_fd7897acfd9501c4b2c705e216c37426,
   "/components/admin/icons#AuditIcon": AuditIcon_fd7897acfd9501c4b2c705e216c37426,
   "/components/admin/icons#KeyIcon": KeyIcon_fd7897acfd9501c4b2c705e216c37426,
   "/components/admin/icons#ReviewIcon": ReviewIcon_fd7897acfd9501c4b2c705e216c37426,
   "/components/admin/TeamOverviewView#TeamOverviewView": TeamOverviewView_bce8e6b4b071fb868097809b7a69404c,
-  "@focus-reactive/payload-plugin-admin-kit/rsc#WidgetGallery": WidgetGallery_40877387b3bc7ada71a5879710e3fcc6,
+  "/components/admin/icons#UsersIcon": UsersIcon_fd7897acfd9501c4b2c705e216c37426,
+  "/components/admin/icons#HeaderIcon": HeaderIcon_fd7897acfd9501c4b2c705e216c37426,
   "/components/admin/PagesPerDayWidget#PagesPerDayWidget": PagesPerDayWidget_237c50eb8593d06f061a8e8b487a68b1
 }
