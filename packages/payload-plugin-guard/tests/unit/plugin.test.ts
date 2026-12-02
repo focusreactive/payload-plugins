@@ -70,4 +70,13 @@ describe("guard.collection overrides", () => {
     });
     await expect(reserved({ access: { read } })({} as Config)).rejects.toThrow(/reserved/u);
   });
+
+  it("refuses a plugin name that is not a plain path segment", async () => {
+    const plugin = createGuardedPlugin({
+      name: "users/login",
+      capabilities: ["read"],
+      setup: ({ config }) => config,
+    });
+    await expect(plugin({ access: { read } })({} as Config)).rejects.toThrow(/plugin name/u);
+  });
 });

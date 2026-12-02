@@ -297,6 +297,8 @@ const checkAccessOption = (name: string, capabilities: readonly string[], access
   }
 };
 
+const PLUGIN_NAME = /^[a-z][a-z0-9-]*$/u;
+
 export const descriptorsOf = (config: { custom?: Record<string, unknown> }): PluginDescriptor[] =>
   (config.custom?.[GUARD_KEY] as { plugins?: PluginDescriptor[] } | undefined)?.plugins ?? [];
 
@@ -307,6 +309,11 @@ export const createGuardedPlugin =
   (options: GuardedPluginOptions<TOptions, TCaps>): Plugin =>
   async (incoming) => {
     const { name, capabilities } = definition;
+    if (!PLUGIN_NAME.test(name)) {
+      throw new TypeError(
+        `[guard] the plugin name "${name}" must be lowercase letters, digits and dashes; it becomes the endpoint path prefix`
+      );
+    }
     checkAccessOption(name, capabilities, options?.access);
     const existing = descriptorsOf(incoming);
     if (existing.some((plugin) => plugin.name === name)) {
