@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { Payload, PayloadRequest } from "payload";
+import type { CollectionSlug, Payload, PayloadRequest } from "payload";
 import { CancelHandler } from "./handler.js";
-import type { TaskRunner, TaskRunnerFactory } from "../../modules/task-runner/index.js";
+import type { Task, TaskRunner, TaskRunnerFactory } from "../../modules/task-runner/index.js";
+
+const readableDocument = () =>
+  ({ find: vi.fn().mockResolvedValue({ docs: [{ id: "doc-1" }] }) }) as unknown as Payload;
+
+const jobsOfReadableDocument = (ids: string[]) =>
+  ids.map((id) => ({ id, input: { collectionSlug: "posts", collectionId: "doc-1" } }) as Task);
 
 describe("CancelHandler", () => {
   let handler: CancelHandler;
@@ -10,7 +16,8 @@ describe("CancelHandler", () => {
 
   const createMockRequest = (body: unknown): PayloadRequest =>
     ({
-      payload: {} as Payload,
+      payload: readableDocument(),
+      user: { id: "editor" },
       json: vi.fn().mockResolvedValue(body),
     }) as unknown as PayloadRequest;
 
@@ -19,14 +26,21 @@ describe("CancelHandler", () => {
       enqueue: vi.fn(),
       cancel: vi.fn().mockResolvedValue(undefined),
       run: vi.fn(),
-      findByCollection: vi.fn(),
+      findByCollection: vi
+        .fn()
+        .mockResolvedValue(
+          jobsOfReadableDocument(["task-1", "task-2", "task-3", "1", "2", "uuid-abc"])
+        ),
     };
 
     mockTaskRunnerFactory = {
       create: vi.fn().mockReturnValue(mockTaskRunner),
     };
 
-    handler = new CancelHandler(mockTaskRunnerFactory);
+    handler = new CancelHandler(
+      { availableCollections: new Set(["posts" as CollectionSlug]) },
+      mockTaskRunnerFactory
+    );
   });
 
   describe("validation", () => {
@@ -97,9 +111,8 @@ describe("CancelHandler", () => {
     });
 
     it("creates task runner with request payload", async () => {
-      const mockPayload = { collections: {} } as Payload;
       const req = createMockRequest({ ids: ["task-1"] });
-      (req as any).payload = mockPayload;
+      const mockPayload = req.payload;
 
       await handler.handle(req);
 

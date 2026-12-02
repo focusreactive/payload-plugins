@@ -1,11 +1,15 @@
-import type { PayloadRequest } from "payload";
+import type { CollectionSlug, PayloadRequest } from "payload";
 
 import { ServerResponse } from "../../shared/index.js";
 import { authCollectionsOf, identityOf } from "../../shared/payload/identityOf.js";
 import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
 import { extractLocaleCodes } from "../../modules/auto-translate/index.js";
 import type { LocalizationLike } from "../../modules/auto-translate/index.js";
-import { isCollectionAvailable, getAllCollectionIds } from "../_lib/collection-utils.js";
+import {
+  isCollectionAvailable,
+  getAllCollectionIds,
+  visibleIds,
+} from "../_lib/collection-utils.js";
 
 import { Locales } from "../../../core/domain/locales/index.js";
 
@@ -26,15 +30,8 @@ export class EnqueueTranslationHandler {
     if (validationResult.error)
       return ServerResponse.validationError(validationResult.error.issues);
 
-    const {
-      source_lng,
-      target_lng,
-      collection_slug,
-      collection_id,
-      select_all,
-      strategy,
-      publish_on_translation,
-    } = validationResult.data;
+    const { source_lng, target_lng, collection_slug, strategy, publish_on_translation } =
+      validationResult.data;
 
     const collectionSlug = isCollectionAvailable(collection_slug, this.config.availableCollections);
     if (!collectionSlug) {
@@ -77,9 +74,10 @@ export class EnqueueTranslationHandler {
       );
     }
 
-    const collectionIds = select_all
-      ? await getAllCollectionIds(req.payload, collectionSlug, req.user)
-      : collection_id;
+    const collectionIds = await this.requestedIds(req, collectionSlug, validationResult.data);
+    if (!collectionIds) {
+      return ServerResponse.forbidden("Some of the requested documents are not available to you");
+    }
 
     const runner = this.taskRunnerFactory.create(req.payload);
     const tasks = collectionIds.flatMap((id) =>
@@ -103,5 +101,17 @@ export class EnqueueTranslationHandler {
       queued: tasks.length,
       ...(assigned ? { assignments: toAssignmentOutputs(assigned) } : {}),
     });
+  }
+
+  /** `null` when the caller cannot read every document they named. */
+  private async requestedIds(
+    req: PayloadRequest,
+    collectionSlug: CollectionSlug,
+    { collection_id, select_all }: { collection_id: string[]; select_all?: boolean }
+  ): Promise<string[] | null> {
+    if (select_all) return getAllCollectionIds(req.payload, collectionSlug, req.user);
+
+    const visible = await visibleIds(req.payload, collectionSlug, collection_id, req.user);
+    return collection_id.every((id) => visible.has(id)) ? collection_id : null;
   }
 }

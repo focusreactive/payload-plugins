@@ -27,6 +27,7 @@ function setup(user: unknown) {
     payload: {
       config: { localization: LOCALIZATION },
       logger: { warn: vi.fn(), error: vi.fn() },
+      find: vi.fn().mockResolvedValue({ docs: [{ id: "doc-1" }] }),
     },
   } as unknown as PayloadRequest;
 

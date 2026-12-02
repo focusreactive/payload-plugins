@@ -44,8 +44,8 @@ export function createTranslationRoutes({
   };
   return [
     createEnqueueRoute(taskRunnerFactory, collectionConfig, access, basePath),
-    createRunRoute(taskRunnerFactory, access, basePath),
-    createCancelRoute(taskRunnerFactory, access, basePath),
+    createRunRoute(collectionConfig, taskRunnerFactory, access, basePath),
+    createCancelRoute(collectionConfig, taskRunnerFactory, access, basePath),
     createCancelByCollectionRoute(collectionConfig, taskRunnerFactory, access, basePath),
     createGetDocumentStatusRoute(collectionConfig, taskRunnerFactory, access, basePath),
     createGetCollectionStatusRoute(

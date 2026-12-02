@@ -109,7 +109,7 @@ export default buildConfig({
         withAutoTranslate(Playground, { targets: ["de", "fr", "es"], debounceMs: 2000 }),
       ],
       targetSelection: "multi",
-      access: { check: ({ req }) => Boolean(req.user) },
+      access: { check: ({ req }) => req.user?.collection === req.payload.config.admin.user },
       runner: resolveTranslatorRunner(),
       translationProvider: resolveTranslationProvider(),
       levels: [documentLevel(), collectionLevel(), fieldLevel()],

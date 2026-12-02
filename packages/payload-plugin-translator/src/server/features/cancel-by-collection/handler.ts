@@ -2,7 +2,7 @@ import type { PayloadRequest } from "payload";
 
 import { ServerResponse } from "../../shared/index.js";
 import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-import { isCollectionAvailable } from "../_lib/collection-utils.js";
+import { documentAccess, isCollectionAvailable } from "../_lib/collection-utils.js";
 
 import { CancelByCollectionInputSchema } from "./model.js";
 import type { CancelConfig } from "./model.js";
@@ -27,8 +27,12 @@ export class CancelByCollectionHandler {
       return ServerResponse.badRequest("Collection not available for translation");
 
     const runner = this.taskRunnerFactory.create(req.payload);
-    const rows = await runner.findByCollection(collectionSlug, { excludeCompleted: true });
-    if (rows.length === 0) return ServerResponse.noContent();
+    const found = await runner.findByCollection(collectionSlug, { excludeCompleted: true });
+    if (found.length === 0) return ServerResponse.noContent();
+
+    const documentIds = [...new Set(found.map((row) => String(row.input.collectionId)))];
+    const accessOf = await documentAccess(req.payload, collectionSlug, documentIds, req.user);
+    const rows = found.filter((row) => accessOf(String(row.input.collectionId)) !== "hidden");
 
     // A job is cancellable only while none of its locales is in flight, so this excludes rather
     // than selects: one running locale protects the whole job.

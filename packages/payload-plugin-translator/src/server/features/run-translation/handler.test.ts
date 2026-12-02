@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { Payload, PayloadRequest } from "payload";
+import type { CollectionSlug, Payload, PayloadRequest } from "payload";
 import { RunTranslationHandler } from "./handler.js";
-import type { TaskRunnerFactory, TaskRunner } from "../../modules/task-runner/index.js";
+import type { TaskRunnerFactory, TaskRunner, Task } from "../../modules/task-runner/index.js";
+
+const readableDocument = () =>
+  ({ find: vi.fn().mockResolvedValue({ docs: [{ id: "doc-1" }] }) }) as unknown as Payload;
+
+const jobsOfReadableDocument = (ids: string[]) =>
+  ids.map((id) => ({ id, input: { collectionSlug: "posts", collectionId: "doc-1" } }) as Task);
 
 describe("RunTranslationHandler", () => {
   let handler: RunTranslationHandler;
@@ -10,7 +16,8 @@ describe("RunTranslationHandler", () => {
 
   const createMockRequest = (params: Record<string, string> = {}): PayloadRequest =>
     ({
-      payload: {} as Payload,
+      payload: readableDocument(),
+      user: { id: "editor" },
       routeParams: params,
     }) as unknown as PayloadRequest;
 
@@ -19,14 +26,27 @@ describe("RunTranslationHandler", () => {
       enqueue: vi.fn(),
       cancel: vi.fn(),
       run: vi.fn().mockResolvedValue({ success: true }),
-      findByCollection: vi.fn(),
+      findByCollection: vi
+        .fn()
+        .mockResolvedValue(
+          jobsOfReadableDocument([
+            "task-123",
+            "task-456",
+            "non-existent",
+            "completed-task",
+            "running-task",
+          ])
+        ),
     };
 
     mockTaskRunnerFactory = {
       create: vi.fn().mockReturnValue(mockTaskRunner),
     };
 
-    handler = new RunTranslationHandler(mockTaskRunnerFactory);
+    handler = new RunTranslationHandler(
+      { availableCollections: new Set(["posts" as CollectionSlug]) },
+      mockTaskRunnerFactory
+    );
   });
 
   describe("validation", () => {
@@ -71,9 +91,8 @@ describe("RunTranslationHandler", () => {
     });
 
     it("creates task runner with request payload", async () => {
-      const mockPayload = { collections: {} } as Payload;
       const req = createMockRequest({ id: "task-123" });
-      (req as any).payload = mockPayload;
+      const mockPayload = req.payload;
 
       await handler.handle(req);
 
