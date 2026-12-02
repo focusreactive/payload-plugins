@@ -1,3 +1,4 @@
+import { keepGesturesInside } from "./gesturesInside.js";
 import type { OpeningLoader } from "./openingLoader.js";
 import type {
   VeEditedField,
@@ -371,7 +372,7 @@ export function createRichTextEditing({
       session,
       showAgain,
       showsWhatWasSaved: false,
-      stopLettingThrough: letPointerThroughCovers(twin),
+      stopLettingThrough: stopShowing(letPointerThroughCovers(twin), keepGesturesInside(twin)),
       stopWatchingWrapper: () => rendersOfTheSite.disconnect(),
       twin,
       wasChanged: false,

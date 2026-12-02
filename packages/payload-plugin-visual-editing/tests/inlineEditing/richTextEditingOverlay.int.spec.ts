@@ -724,6 +724,29 @@ describe("editing rich text on the page", () => {
       });
     });
 
+    describe("a gesture that starts in the editor", () => {
+      it("does not reach the page above it while the edit lasts, and does before and after", async () => {
+        const heard = vi.fn();
+        main.addEventListener("pointerdown", heard);
+        const gesture = () => new MouseEvent("pointerdown", { bubbles: true, cancelable: true });
+
+        wrapper.dispatchEvent(gesture());
+        expect(heard).toHaveBeenCalledTimes(1);
+
+        const twin = await beginEdit();
+        twin.querySelector("p")?.dispatchEvent(gesture());
+        expect(heard).toHaveBeenCalledTimes(1);
+
+        pressOutside();
+        await settle();
+        expect(twin.isConnected).toBe(false);
+        main.dispatchEvent(gesture());
+        expect(heard).toHaveBeenCalledTimes(2);
+        wrapper.dispatchEvent(gesture());
+        expect(heard).toHaveBeenCalledTimes(3);
+      });
+    });
+
     describe("a click that waits for the state", () => {
       it("shows on the wrapper that the edit is starting, until it starts", async () => {
         click(wrapper);

@@ -4,6 +4,7 @@ import type { FieldMatch, FieldTracker } from "../overlay/fieldTracker.js";
 import type { Point } from "../caret.js";
 import type { FieldEdit } from "./editTransport.js";
 
+import { keepGesturesInside } from "./gesturesInside.js";
 import { holdsLineBreak, oneLineOf } from "../../shared/fieldEdit.js";
 import { edgesLeftIn, shownTextOf, valueIn } from "../../shared/shownValue.js";
 import { DEFAULT_ACCENT } from "../overlay/constants.js";
@@ -850,9 +851,11 @@ export function createTextEditing({ beginEdit, tracker }: TextEditingDeps): Text
       );
       const stopListening = listen(edit, isPlainTextOnly);
       const stopLettingThrough = letPointerThroughCovers(editedElement);
+      const stopKeepingGestures = keepGesturesInside(editedElement);
       edit.stopListening = () => {
         stopListening();
         stopLettingThrough();
+        stopKeepingGestures();
       };
       edit.hideFrame = showEditingFrame(editedElement);
       editing = edit;

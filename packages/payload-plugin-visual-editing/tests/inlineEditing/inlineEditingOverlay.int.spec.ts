@@ -1410,6 +1410,62 @@ describe("editing text on the page", () => {
       );
     });
 
+    describe("a gesture that starts in the text being edited", () => {
+      const GESTURES = ["pointerdown", "mousedown", "touchstart", "dragstart"];
+      let heard: string[];
+
+      const gesturesFrom = (element: Element) =>
+        GESTURES.map(
+          (name) =>
+            element.dispatchEvent(new Event(name, { bubbles: true, cancelable: true })) && name
+        );
+
+      beforeEach(() => {
+        heard = [];
+        for (const name of GESTURES) main.addEventListener(name, () => heard.push(name));
+      });
+
+      it("reaches the page above it before the edit and after it, and not while it lasts", async () => {
+        gesturesFrom(heading);
+        expect(heard).toEqual(GESTURES);
+
+        click(heading);
+        heard = [];
+        const results = gesturesFrom(heading);
+        expect(heard).toEqual([]);
+        expect(results).toEqual(GESTURES);
+
+        heading.dispatchEvent(new FocusEvent("blur"));
+        await flushMutations();
+        gesturesFrom(heading);
+        expect(heard).toEqual(GESTURES);
+      });
+
+      it("is not cancelled, and the editor of the page still hears it", () => {
+        click(heading);
+        const onTheText = vi.fn();
+        heading.addEventListener("pointerdown", onTheText);
+
+        heading.dispatchEvent(new Event("pointerdown", { bubbles: true, cancelable: true }));
+
+        expect(onTheText).toHaveBeenCalledTimes(1);
+        document.getSelection()?.collapse(textIn(heading), 2);
+        expect(document.getSelection()?.anchorOffset).toBe(2);
+      });
+
+      it("leaves a press outside the text to the page, and the press ends the edit", async () => {
+        click(heading);
+        heard = [];
+
+        main.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+        heading.dispatchEvent(new FocusEvent("blur"));
+        await flushMutations();
+
+        expect(heard).toEqual(["pointerdown"]);
+        expect(heading.hasAttribute("contenteditable")).toBe(false);
+      });
+    });
+
     it("ends the edit when the text loses the focus", async () => {
       click(heading);
       type(heading, "Hello world");
