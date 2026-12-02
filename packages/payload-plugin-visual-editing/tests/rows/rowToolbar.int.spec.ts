@@ -278,11 +278,11 @@ describe("where the toolbar of a row goes", () => {
 
   it("moves to the left of it when the window ends on the right", () => {
     const place = placed({
-      obstacles: [new DOMRect(900, 72, 100, 24)],
-      target: new DOMRect(850, 100, 150, 300),
+      obstacles: [new DOMRect(900, 12, 100, 24)],
+      target: new DOMRect(850, 40, 150, 300),
     });
 
-    expect(place).toMatchObject({ isMovedAside: true, left: 776, top: 71 });
+    expect(place).toMatchObject({ isMovedAside: true, left: 776, top: 11 });
   });
 
   it("moves above or below it when neither side is free", () => {
@@ -300,6 +300,26 @@ describe("where the toolbar of a row goes", () => {
 
     expect(above).toMatchObject({ isMovedAside: true, left: 0, top: 40 });
     expect(below).toMatchObject({ isMovedAside: true, left: 0, top: 64 });
+  });
+
+  it("goes below a narrow row whose badge takes its corner, rather than far aside of it or above the badge", () => {
+    const narrowRow = new DOMRect(500, 100, 60, 24);
+    const badge = new DOMRect(510, 72, 50, 24);
+
+    const { left, top } = placed({
+      obstacles: [badge],
+      target: narrowRow,
+      toolbar: { height: 28, width: 160 },
+    });
+
+    expect({ left, top }).toEqual({ left: 499, top: 125 });
+  });
+
+  it("goes below a short row before it goes above or aside of what is in its way", () => {
+    const wide = new DOMRect(40, 60, 900, 40);
+    const { left, top } = placed({ obstacles: [wide], target: new DOMRect(300, 100, 80, 24) });
+
+    expect({ left, top }).toEqual({ left: 299, top: 125 });
   });
 
   it("never lies over the badge and the button of an image at once", () => {
@@ -980,6 +1000,22 @@ describe("the toolbar of a row", () => {
       toolbar.show(rendered, EVERY_ACTION);
       expect(transformOf()).not.toBe(placed);
       rendered.remove();
+    });
+
+    it("where it is while its row stays the same, though the badge of another field of the row shows up beside it", async () => {
+      const { badgeLayer, labelElement } = badgeOver(new DOMRect(100, 72, 60, 24));
+      const page = drawnToolbar([[section, new DOMRect(40, 100, 600, 300)]]);
+      page.draw(labelElement, new DOMRect(100, 72, 60, 24));
+      toolbar.show(section, EVERY_ACTION);
+      expect(transformOf()).toBe("translate(164px, 71px)");
+
+      page.draw(labelElement, new DOMRect(500, 72, 60, 24));
+      badgeLayer.style.left = "1px";
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+
+      expect(transformOf()).toBe("translate(164px, 71px)");
     });
 
     it("telling where it lies, and nowhere while it is hidden", () => {
