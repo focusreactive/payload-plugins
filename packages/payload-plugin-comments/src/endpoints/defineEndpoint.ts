@@ -2,6 +2,7 @@ import type { Endpoint } from "payload";
 import { PLUGIN_NAME } from "../constants";
 import type { Response as ServiceResponse, ServiceContext } from "../types";
 import { getDefaultErrorMessage } from "../utils/error/getDefaultErrorMessage";
+import { isAdminUser } from "../utils/access/isAdminUser";
 
 type EndpointService<TArgs, TData> = (
   context: ServiceContext,
@@ -18,6 +19,10 @@ export function defineEndpoint<TArgs, TData>(
     handler: async (req) => {
       if (!req.user) {
         return Response.json({ success: false, error: "Unauthorized" }, { status: 401 });
+      }
+
+      if (!isAdminUser(req.payload, req.user)) {
+        return Response.json({ success: false, error: "Forbidden" }, { status: 403 });
       }
 
       let args: TArgs;
