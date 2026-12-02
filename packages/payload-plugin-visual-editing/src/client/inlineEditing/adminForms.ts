@@ -41,6 +41,10 @@ const readToldForms = (message: PlainObject): ToldForms | null => {
   return { open, takesEdits: readTakesEdits(message.takesEdits) };
 };
 
+export const ASK_AGAIN_MS = 300;
+
+const ASKS_BEFORE_GIVING_UP = 6;
+
 export function createAdminForms(win: Window, adminOrigin: () => string): AdminForms {
   const listeners = new Set<() => void>();
   let told: ToldForms | null = null;
@@ -54,10 +58,21 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
 
   const opener = isFramedByAdmin(win) ? null : findAdminWindow(win);
   const request: VeOpenFormsRequestMessage = { type: VE_OPEN_FORMS_REQUEST_TYPE };
-  opener?.postMessage(request, adminOriginOf(adminOrigin(), win));
+  const ask = () => opener?.postMessage(request, adminOriginOf(adminOrigin(), win));
+  ask();
+  // The admin hears its window from the moment its form is open: a request sent earlier is lost.
+  let asked = 1;
+  const asking = opener
+    ? setInterval(() => {
+        asked += 1;
+        if (told !== null || opener.closed || asked > ASKS_BEFORE_GIVING_UP) clearInterval(asking);
+        else ask();
+      }, ASK_AGAIN_MS)
+    : undefined;
 
   return {
     dispose() {
+      clearInterval(asking);
       stopHearing();
       listeners.clear();
     },
