@@ -272,7 +272,15 @@ export function createSaveStatus(
     return free === ownCorner ? null : (free ?? null);
   };
 
-  const staysWhereItIs = (): boolean => keepsItsPlace && placedAt !== null;
+  const fitsTheViewAt = (at: Place | typeof IN_THE_CORNER, box: DOMRect): boolean =>
+    at === IN_THE_CORNER ||
+    (at.left >= GAP_PX &&
+      at.top >= GAP_PX &&
+      at.left + box.width <= view.innerWidth - GAP_PX &&
+      at.top + box.height <= view.innerHeight - GAP_PX);
+
+  const staysWhereItIs = (box: DOMRect): boolean =>
+    keepsItsPlace && placedAt !== null && fitsTheViewAt(placedAt, box);
 
   const placeFor = (box: DOMRect): Place | null => {
     const rect = edited?.isConnected ? edited.getBoundingClientRect() : null;
@@ -286,8 +294,9 @@ export function createSaveStatus(
 
   const place = () => {
     if (!host) return;
-    if (staysWhereItIs()) return;
-    const free = placeFor(host.getBoundingClientRect());
+    const box = host.getBoundingClientRect();
+    if (staysWhereItIs(box)) return;
+    const free = placeFor(box);
     placedAt = free ?? IN_THE_CORNER;
     if (!free) {
       placeInTheCorner(host);

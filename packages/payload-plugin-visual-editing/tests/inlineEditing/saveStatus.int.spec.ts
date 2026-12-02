@@ -396,6 +396,20 @@ describe("the save status", () => {
         expect(placedAt()).toEqual(first);
       });
 
+      it("finds a new place inside the window for a longer notice that would end past its edge where the one before stood", () => {
+        Object.defineProperty(window, "innerWidth", { configurable: true, value: 300 });
+        const status = host() as HTMLElement;
+        vi.spyOn(status, "getBoundingClientRect").mockImplementation(
+          () => new DOMRect(0, 0, 280, 32)
+        );
+
+        saveStatus.notify({ label: "Saved as a draft of Footer · a long name" });
+
+        const [left] = placedAt().map((px) => Number.parseFloat(px ?? ""));
+        expect(Number.isNaN(left) || (left as number) + 280 <= 300 - 8).toBe(true);
+        expect(placedAt()).not.toEqual(["40px", "408px"]);
+      });
+
       it("stays as well when the toolbar of the row the pointer went to comes to lie where it is", () => {
         const first = placedAt();
 
