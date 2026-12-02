@@ -282,12 +282,6 @@ export function createSaveStatus(
   const liesClearAt = (at: Place | typeof IN_THE_CORNER, box: DOMRect): boolean =>
     at === IN_THE_CORNER || !keptClear().some((rect) => liesOver(at, box, rect));
 
-  const placeTheNotice = () => {
-    const box = host?.getBoundingClientRect();
-    if (box && placedAt !== null && !liesClearAt(placedAt, box)) placedAt = null;
-    place();
-  };
-
   const staysWhereItIs = (box: DOMRect): boolean =>
     keepsItsPlace && placedAt !== null && fitsTheViewAt(placedAt, box);
 
@@ -317,6 +311,12 @@ export function createSaveStatus(
       right: AUTO,
       top: `${free.top}px`,
     });
+  };
+
+  const placeTheNotice = () => {
+    const box = host?.getBoundingClientRect();
+    if (box && placedAt !== null && !liesClearAt(placedAt, box)) placedAt = null;
+    place();
   };
 
   const placeAnew = () => {
