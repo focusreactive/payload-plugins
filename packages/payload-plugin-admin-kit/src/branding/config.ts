@@ -2,13 +2,14 @@ import type { Config, CustomComponent } from "payload";
 
 import { RSC } from "../constants.js";
 import type { AdminKitOptions, BrandingOptions } from "../types.js";
-import { accentColors, parseAccent } from "./accent.js";
+import { parseFonts, parseRadius, parseTokens, tokensCss } from "./tokens.js";
 
 type Provider = NonNullable<
   NonNullable<NonNullable<Config["admin"]>["components"]>["providers"]
 >[number];
 
 const BRAND_IMAGE = `${RSC}#BrandImage`;
+const TOKENS_STYLE = `${RSC}#TokensStyle`;
 
 export type ReplacedGraphic = { name: "Logo" | "Icon"; option: "logo" | "icon"; path: string };
 
@@ -44,13 +45,22 @@ const loginBrand = (login: NonNullable<BrandingOptions["login"]>): CustomCompone
       } as CustomComponent)
     : undefined;
 
-const accentStyle = (accent: NonNullable<BrandingOptions["accent"]>): Provider => {
-  const { light, dark } = parseAccent(accent);
-  return {
-    path: `${RSC}#AccentStyle`,
-    serverProps: { light: accentColors(light), dark: accentColors(dark) },
-  } as Provider;
-};
+const tokensStyle = ({ tokens, fonts, radius }: BrandingOptions): Provider | undefined =>
+  tokens || fonts || radius
+    ? ({
+        path: TOKENS_STYLE,
+        serverProps: {
+          css: tokensCss({
+            ...(tokens ? { tokens: parseTokens(tokens) } : {}),
+            ...(fonts ? { fonts: parseFonts(fonts) } : {}),
+            ...(radius ? { radius: parseRadius(radius) } : {}),
+          }),
+        },
+      } as Provider)
+    : undefined;
+
+const isTokensStyle = (provider: Provider): boolean =>
+  (typeof provider === "object" && provider ? provider.path : provider) === TOKENS_STYLE;
 
 export const applyBranding = (config: Config, options: AdminKitOptions): Config => {
   const branding = options.branding;
@@ -70,7 +80,7 @@ export const applyBranding = (config: Config, options: AdminKitOptions): Config 
     ...(branding.icon ? { Icon: brandImage(branding.icon, "icon") } : {}),
   };
   const login = branding.login ? loginBrand(branding.login) : undefined;
-  const accent = branding.accent ? accentStyle(branding.accent) : undefined;
+  const style = tokensStyle(branding);
 
   return {
     ...config,
@@ -83,7 +93,14 @@ export const applyBranding = (config: Config, options: AdminKitOptions): Config 
           ? { graphics: { ...components.graphics, ...graphics } }
           : {}),
         ...(login ? { beforeLogin: [...(components.beforeLogin ?? []), login] } : {}),
-        ...(accent ? { providers: [...(components.providers ?? []), accent] } : {}),
+        ...(style
+          ? {
+              providers: [
+                ...(components.providers ?? []).filter((provider) => !isTokensStyle(provider)),
+                style,
+              ],
+            }
+          : {}),
       },
     },
   };

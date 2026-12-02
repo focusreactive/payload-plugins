@@ -141,8 +141,6 @@ export type BrandingOptions = {
   tokens?: { light: ThemeTokens; dark: ThemeTokens };
   fonts?: FontOptions;
   radius?: RadiusOptions;
-  // Pre-redesign option read only by AccentStyle and warnings.ts; goes when stream A deletes AccentStyle.
-  accent?: string | { light: string; dark: string };
 };
 
 export type SearchSource = {
