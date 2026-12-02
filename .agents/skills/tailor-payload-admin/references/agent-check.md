@@ -26,16 +26,25 @@ For every job in the findings and every role that does it, count the clicks from
 - **After**: on the built admin, with the same jobs, roles and end screens.
 - Put both in the "Clicks per job" table of `docs/admin-experience.md`.
 
-The bar: every main job starts from the dashboard in one click, and no job takes more clicks after than before. A job that misses either is a defect.
-
-The dashboard carries the bar because Payload starts with the sidebar closed at 1440 pixels wide and narrower, which covers both widths of the walk: there a job reachable only from the sidebar costs two clicks (open the menu, then the entry).
+The bar: every main job starts from the dashboard or the sidebar in one click, and no job takes more clicks after than before. A job that misses either is a defect.
 
 ## The walk
 
-For every role, walk every job of that role from the dashboard or the sidebar, and open each sidebar entry and each dashboard widget link once. Then take screenshots of the dashboard, the sidebar with every group open, one list, one edit view and the login screen:
+Clear each test user's saved dashboard layout first, because a saved layout hides the role's new default.
+
+For every role, walk every job of that role from the dashboard, the sidebar or "+ Create", and open each sidebar entry and each dashboard widget link once. Then, as each role:
+
+- switch the date range through 7, 30 and 90 days and check that every number and chart changes and the URL keeps `?range=`;
+- hover and arrow-key through one chart and read its tooltip;
+- open ⌘K, search a record from the demo data, open it with the arrow keys and Enter, and check that no group the role cannot read appears;
+- open "+ Create", check it lists only what the role may create, and create one record in the drawer;
+- collapse a sidebar group, reload, and check it stays collapsed and opens when you visit a page inside it;
+- as a gallery role, open the Widget gallery and check every widget renders and each kind shows its loading, empty, no-access and error states.
+
+Take screenshots of the dashboard, the sidebar with every group open, the search dialog, the create drawer, the gallery, the restyled list and edit views and the login screen:
 
 - in the light theme and the dark theme, forcing each one: set the theme in Payload's account settings, or emulate `prefers-color-scheme` in the browser (`agent-browser set media light` or `dark`, then reload), because Payload's automatic theme follows the browser and an unforced run takes the same theme twice;
-- at 1440 and 1280 pixels wide;
+- at 1280, 1440 and 1920 pixels wide;
 - in every admin language the config enables (`i18n.supportedLanguages`), at one width and theme for the second and later languages.
 
 Name each file `<role>-<screen>-<theme>-<width>[-<lang>].png`, and keep them with the run's evidence, outside the client repo's source.
@@ -50,8 +59,10 @@ Record every one of these, as each role:
 - an entry, count or widget a role sees but must not, or one it needs and cannot see (compare with the findings' Roles table);
 - a count that differs from the row count of the list its link opens;
 - a word from the banned list in [`admin-rules.md`](admin-rules.md) anywhere in the sidebar or on the dashboard;
-- broken layout in either theme or width: overlapping text, clipped labels, a widget overflowing its cell, text below the accent's contrast;
-- the kit's dev-startup warnings (unplaced collections and views, a view without a sidebar, a replaced `admin.components.Nav` or graphics `Logo`/`Icon`, accent contrast, unknown widget slugs, a queue whose preset is not found or whose title more than one shared preset carries, a queue on a collection without query presets), read from the dev server log. Each starts with `admin-kit:`.
+- broken layout in either theme or width: overlapping text, clipped labels, a widget overflowing its cell, cards in a row of different heights, text below 4.5:1 contrast;
+- a screen that looks like stock Payload or could pass for another client's admin: default greys, default type, a widget with no question behind it;
+- a widget whose empty text does not say what fills it;
+- the kit's dev-startup warnings (unplaced collections and views, a view without a sidebar, a replaced `admin.components.Nav` or graphics `Logo`/`Icon`, token contrast, unknown widget keys in a layout, a queue or chip whose preset is not found or whose title more than one shared preset carries, a queue on a collection without query presets), read from the dev server log. Each starts with `admin-kit:`.
 
 Fix each defect, then walk the affected role again.
 

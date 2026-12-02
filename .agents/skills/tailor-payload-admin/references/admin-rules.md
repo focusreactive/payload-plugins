@@ -14,7 +14,7 @@
 - Validation messages
 - What never appears in the admin
 
-The sidebar and dashboard rules apply to what this skill builds now. The edit-view and list rules (grouping, right column, SEO, descriptions, row titles, validation) are proposed in the prototype and built only after the session owner approves them (SKILL.md, Rules, Scope).
+The sidebar, dashboard, search and Create rules apply to what this skill builds now. The edit-view and list rules (grouping, right column, SEO, descriptions, row titles, validation) are proposed in the prototype and built only after the session owner approves them (SKILL.md, Rules, Scope).
 
 ## The bar
 
@@ -84,6 +84,7 @@ Every field an editor can type into carries a description that states the conseq
 
 Include, wherever it applies: the limit in characters or count, what empty does, and one example of a real value when the format is not obvious.
 The same holds for a dashboard widget: its title says what the editor does with it ("New quote requests"), not what it is ("Work queue").
+A widget's empty text says what fills it and, where the editor can act, how: "Quote requests will appear here as they come in", "No page drafts. Start a page or edit an existing one". Never "No data", because an empty widget that names its source reads as waiting, not broken.
 
 ## Row titles and collapsed lists
 
