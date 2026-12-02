@@ -17,18 +17,24 @@ import { NAMESPACE } from "../constants.js";
 import type { CreateItem } from "../types.js";
 import "./TopBar.css";
 
-export type CreateLauncherProps = { collections: CreateItem[]; variant: "menu" | "tiles" };
+export type CreateLauncherProps = {
+  collections: CreateItem[];
+  variant: "menu" | "tiles";
+  icons?: Record<string, ReactNode>;
+};
 
 const CreateOption = ({
   item,
   className,
   role,
   onOpen,
+  icon,
 }: {
   item: CreateItem;
   className: string;
   role?: "menuitem";
   onOpen?: () => void;
+  icon?: ReactNode;
 }) => {
   const { t } = useTranslation();
   const router = useRouter();
@@ -51,7 +57,7 @@ const CreateOption = ({
         type="button"
       >
         <span aria-hidden="true" className="admin-kit-create__icon">
-          <PlusIcon />
+          {icon ?? <PlusIcon />}
         </span>
         <span>{text("createItem", { label: item.label })}</span>
       </button>
@@ -153,7 +159,7 @@ const CreateMenu = ({ collections }: { collections: CreateItem[] }) => {
   );
 };
 
-export const CreateLauncher = ({ collections, variant }: CreateLauncherProps): ReactNode => {
+export const CreateLauncher = ({ collections, variant, icons }: CreateLauncherProps): ReactNode => {
   if (collections.length === 0) {
     return null;
   }
@@ -163,7 +169,12 @@ export const CreateLauncher = ({ collections, variant }: CreateLauncherProps): R
   return (
     <div className="admin-kit-create-tiles">
       {collections.map((item) => (
-        <CreateOption className="admin-kit-create-tiles__tile" item={item} key={item.slug} />
+        <CreateOption
+          className="admin-kit-create-tiles__tile"
+          icon={icons?.[item.slug]}
+          item={item}
+          key={item.slug}
+        />
       ))}
     </div>
   );

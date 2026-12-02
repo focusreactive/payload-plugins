@@ -13,6 +13,8 @@ export const en = {
 
   rowWaiting: "{{age}} waiting",
 
+  queueWaiting: "{{count}} waiting · oldest first",
+
   workQueueUnknown: "No queue named “{{queue}}” in the admin kit's queues.",
   workQueueMissing:
     "No shared preset named “{{preset}}” on {{collection}}. Create it in the list, share it with everyone, or fix the name in the admin kit's queues.",

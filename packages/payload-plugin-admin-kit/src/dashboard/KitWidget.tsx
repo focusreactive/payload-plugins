@@ -74,6 +74,29 @@ const asBand = async (
 
 type Frame = { title: string; description?: string; emptyText?: string };
 
+type Links = { linkLabel?: string };
+
+const collectionIcons = ({ req, options }: KindContext) =>
+  Object.fromEntries(
+    (options.sidebar?.sections ?? []).flatMap((section) =>
+      section.groups.flatMap((group) =>
+        group.entries.flatMap((entry) =>
+          "collection" in entry && entry.icon
+            ? [
+                [
+                  entry.collection,
+                  RenderServerComponent({
+                    Component: entry.icon,
+                    importMap: req.payload.importMap,
+                  }),
+                ],
+              ]
+            : []
+        )
+      )
+    )
+  );
+
 const bandTiles = ({ req, options }: KindContext, spec: MetricsSpec) => {
   const widgets = options.dashboard?.widgets ?? {};
   return spec.items.flatMap((item) => {
@@ -112,13 +135,49 @@ const photoView = (ctx: KindContext, spec: PhotoCardSpec, frame: Frame) => {
   );
 };
 
+type RowsSpec = Extract<
+  WidgetSpec,
+  { kind: "recordList" | "queue" | "recent" | "scheduled" | "stale" }
+>;
+
+const rowsView = (ctx: KindContext, spec: RowsSpec, frame: Frame & Links) => {
+  switch (spec.kind) {
+    case "recordList":
+      return <RowsView {...frame} data={loadRecords(ctx, spec)} glyph={spec.row?.glyph} />;
+    case "queue":
+      return (
+        <RowsView
+          {...frame}
+          data={loadQueue(ctx, spec)}
+          glyph={spec.row?.glyph}
+          summary="queueWaiting"
+        />
+      );
+    case "recent":
+      return <RowsView {...frame} data={loadRecent(ctx, spec)} />;
+    case "scheduled":
+      return <RowsView {...frame} data={loadScheduled(ctx, spec)} glyph="calendar" />;
+    default:
+      return (
+        <RowsView
+          {...frame}
+          data={loadStale(ctx, spec)}
+          description={frame.description ?? translate(ctx.req)("staleTitle", { days: spec.days })}
+        />
+      );
+  }
+};
+
 const kindView = (
   ctx: KindContext,
   spec: WidgetSpec,
-  { frame, serverProps }: { frame: Frame; serverProps: Record<string, unknown> }
+  {
+    frame,
+    links,
+    serverProps,
+  }: { frame: Frame; links: Links; serverProps: Record<string, unknown> }
 ) => {
   const { req, range, key } = ctx;
-  const t = translate(req);
 
   switch (spec.kind) {
     case "metric":
@@ -145,28 +204,23 @@ const kindView = (
       return <BreakdownView {...frame} data={loadBreakdown(ctx, spec)} form={spec.form} />;
     case "rankedList":
       return (
-        <RankedView {...frame} data={loadRanked(ctx, spec)} thumbnails={Boolean(spec.image)} />
-      );
-    case "recordList":
-      return <RowsView {...frame} data={loadRecords(ctx, spec)} />;
-    case "queue":
-      return <RowsView {...frame} data={loadQueue(ctx, spec)} />;
-    case "recent":
-      return <RowsView {...frame} data={loadRecent(ctx, spec)} />;
-    case "scheduled":
-      return <RowsView {...frame} data={loadScheduled(ctx, spec)} glyph="calendar" />;
-    case "stale":
-      return (
-        <RowsView
+        <RankedView
           {...frame}
-          data={loadStale(ctx, spec)}
-          description={frame.description ?? t("staleTitle", { days: spec.days })}
+          {...links}
+          data={loadRanked(ctx, spec)}
+          thumbnails={Boolean(spec.image)}
         />
       );
+    case "recordList":
+    case "queue":
+    case "recent":
+    case "scheduled":
+    case "stale":
+      return rowsView(ctx, spec, { ...frame, ...links });
     case "contentHealth":
       return <HealthView {...frame} data={loadHealth(ctx, spec)} />;
     case "quickActions":
-      return <ActionsView {...frame} data={loadActions(ctx, spec)} />;
+      return <ActionsView {...frame} data={loadActions(ctx, spec)} icons={collectionIcons(ctx)} />;
     case "photoCard":
       return photoView(ctx, spec, frame);
     case "heatmap":
@@ -200,7 +254,8 @@ export const renderWidget = ({ req, permissions, options, key, spec, serverProps
     ...(spec.description ? { description: labelText(req, spec.description, "") } : {}),
     ...(spec.empty ? { emptyText: labelText(req, spec.empty, "") } : {}),
   };
-  return kindView({ req, permissions, range, options, key }, spec, { frame, serverProps });
+  const links: Links = spec.linkLabel ? { linkLabel: labelText(req, spec.linkLabel, "") } : {};
+  return kindView({ req, permissions, range, options, key }, spec, { frame, links, serverProps });
 };
 
 export const KitWidget = (props: WidgetServerProps) => {

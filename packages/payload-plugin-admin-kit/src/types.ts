@@ -320,8 +320,11 @@ type Queried<Query, Model> =
 
 export type WidgetLink = "list" | { preset: string } | { href: string };
 
+export type RowGlyph = "document" | "person" | "calendar";
+
 export type RowSpec = {
   title: string;
+  glyph?: RowGlyph;
   meta?: string | string[];
   status?: string;
   aside?: { field: string } | "age" | "date";
@@ -331,6 +334,7 @@ export type RowSpec = {
 type WidgetBase = {
   label: Label;
   description?: Label;
+  linkLabel?: Label;
   empty?: Label;
   minWidth?: WidgetWidth;
   roles?: Roles;

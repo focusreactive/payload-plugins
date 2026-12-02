@@ -1,0 +1,116 @@
+import { createElement as h, type ReactNode } from "react";
+import { prerenderToNodeStream } from "react-dom/static";
+import { describe, expect, it, vi } from "vitest";
+
+import type { ActionsModel, RowsModel, WidgetState } from "../../src/types.js";
+
+vi.mock("next/navigation.js", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+
+vi.mock("@payloadcms/ui", () => ({
+  useTranslation: () => ({
+    t: (key: string, vars?: Record<string, unknown>) =>
+      vars ? `${key}(${Object.values(vars).join(",")})` : key,
+    i18n: { language: "en" },
+  }),
+  useConfig: () => ({ config: { routes: { admin: "/admin" } } }),
+  useDocumentDrawer: () => [() => null, () => null, { openDrawer: vi.fn(), closeDrawer: vi.fn() }],
+  toast: { success: vi.fn() },
+  PlusIcon: () => h("i", { className: "plus" }),
+  Link: ({
+    href,
+    className,
+    children,
+  }: {
+    href: string;
+    className?: string;
+    children: ReactNode;
+  }) => h("a", { href, className }, children),
+  Button: ({ children }: { children: ReactNode }) => h("button", { type: "button" }, children),
+}));
+
+const { ActionsView, RowsView } = await import("../../src/dashboard/views.js");
+
+const settled = async (node: ReactNode) => {
+  const { prelude } = await prerenderToNodeStream(node);
+  let html = "";
+  for await (const chunk of prelude) {
+    html += String(chunk);
+  }
+  return html;
+};
+
+const rows = (total: number): Promise<WidgetState<RowsModel>> =>
+  Promise.resolve({
+    state: "ready",
+    model: {
+      total,
+      href: "/admin/collections/leads",
+      rows: [{ id: "1", title: "Ada", href: "/admin/collections/leads/1" }],
+    },
+  });
+
+describe("RowsView", () => {
+  it("names the list link with the widget's link label", async () => {
+    const html = await settled(
+      h(RowsView, { title: "Latest leads", data: rows(3), linkLabel: "View leads" })
+    );
+    expect(html).toContain("View leads");
+    expect(html).not.toContain("widgetViewAll");
+  });
+
+  it("falls back to View all without a link label", async () => {
+    const html = await settled(h(RowsView, { title: "Latest leads", data: rows(3) }));
+    expect(html).toContain("adminKit:widgetViewAll");
+  });
+
+  it("draws the row glyph the spec names", async () => {
+    const person = await settled(
+      h(RowsView, { title: "Latest leads", data: rows(3), glyph: "person" })
+    );
+    const document = await settled(h(RowsView, { title: "Latest leads", data: rows(3) }));
+    expect(person).toContain("M10 9.5a3 3 0 1 0 0-6");
+    expect(document).not.toContain("M10 9.5a3 3 0 1 0 0-6");
+  });
+
+  it("puts the queue's waiting count under the title, unless a description is set", async () => {
+    const summary = await settled(
+      h(RowsView, { title: "New quote requests", data: rows(15), summary: "queueWaiting" })
+    );
+    expect(summary).toContain("adminKit:queueWaiting(15)");
+
+    const described = await settled(
+      h(RowsView, {
+        title: "New quote requests",
+        description: "Oldest first",
+        data: rows(15),
+        summary: "queueWaiting",
+      })
+    );
+    expect(described).toContain("Oldest first");
+    expect(described).not.toContain("queueWaiting");
+  });
+});
+
+describe("ActionsView", () => {
+  const actions: Promise<WidgetState<ActionsModel>> = Promise.resolve({
+    state: "ready",
+    model: {
+      items: [
+        { slug: "page", label: "Page" },
+        { slug: "media", label: "Media" },
+      ],
+    },
+  });
+
+  it("shows a collection's own icon on its tile and the plus elsewhere", async () => {
+    const html = await settled(
+      h(ActionsView, {
+        title: "Quick create",
+        data: actions,
+        icons: { page: h("b", { className: "page-icon" }) },
+      })
+    );
+    expect(html.match(/page-icon/gu)).toHaveLength(1);
+    expect(html.match(/class="plus"/gu)).toHaveLength(1);
+  });
+});

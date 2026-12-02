@@ -9,6 +9,7 @@ import { NAMESPACE } from "../constants.js";
 import { CreateLauncher } from "../topbar/CreateLauncher.js";
 import type {
   ActionsModel,
+  RowGlyph,
   BreakdownModel,
   HealthModel,
   HeatmapModel,
@@ -110,9 +111,7 @@ const GLYPHS = {
   person: "M10 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM4 17c.6-3 3-4.5 6-4.5s5.4 1.5 6 4.5",
 } as const;
 
-export type Glyph = keyof typeof GLYPHS;
-
-const GlyphIcon = ({ glyph }: { glyph: Glyph }) => (
+const GlyphIcon = ({ glyph }: { glyph: RowGlyph }) => (
   <svg aria-hidden="true" fill="none" height="15" viewBox="0 0 20 20" width="15">
     <path
       d={GLYPHS[glyph]}
@@ -151,7 +150,7 @@ const Aside = ({ aside }: { aside: RowAside }) => {
   );
 };
 
-const Row = ({ row, glyph }: { row: RowItem; glyph: Glyph }) => (
+const Row = ({ row, glyph }: { row: RowItem; glyph: RowGlyph }) => (
   <li>
     <Link
       className="admin-kit-row"
@@ -190,16 +189,25 @@ const Row = ({ row, glyph }: { row: RowItem; glyph: Glyph }) => (
 const viewAll = (href: string | undefined, label: string): FrameLink | undefined =>
   href ? { href, label } : undefined;
 
+type Linked = { linkLabel?: string };
+
 export const RowsView = ({
   data,
   glyph = "document",
+  linkLabel,
+  summary,
   ...frame
-}: Streamed<RowsModel> & { glyph?: Glyph }) => {
+}: Streamed<RowsModel> & Linked & { glyph?: RowGlyph; summary?: "queueWaiting" }) => {
   const { text } = useDashText();
   return (
     <KitBody
       data={data}
-      decorate={(model) => ({ action: frame.action ?? viewAll(model.href, text("widgetViewAll")) })}
+      decorate={(model) => ({
+        action: frame.action ?? viewAll(model.href, linkLabel ?? text("widgetViewAll")),
+        ...(summary && !frame.description && model.total !== undefined
+          ? { description: text(summary, { count: model.total }) }
+          : {}),
+      })}
       frame={{ skeleton: "list", ...frame }}
       render={(model) => (
         <ul className="admin-kit-rows">
@@ -276,13 +284,16 @@ export const BreakdownView = ({
 export const RankedView = ({
   data,
   thumbnails = false,
+  linkLabel,
   ...frame
-}: Streamed<RankedModel> & { thumbnails?: boolean }) => {
+}: Streamed<RankedModel> & Linked & { thumbnails?: boolean }) => {
   const { locale, text } = useDashText();
   return (
     <KitBody
       data={data}
-      decorate={(model) => ({ action: frame.action ?? viewAll(model.href, text("widgetViewAll")) })}
+      decorate={(model) => ({
+        action: frame.action ?? viewAll(model.href, linkLabel ?? text("widgetViewAll")),
+      })}
       frame={frame}
       render={(model) => (
         <RankedBars
@@ -337,13 +348,17 @@ export const HealthView = ({ data, ...frame }: Streamed<HealthModel>) => {
   );
 };
 
-export const ActionsView = ({ data, ...frame }: Streamed<ActionsModel>) => (
+export const ActionsView = ({
+  data,
+  icons,
+  ...frame
+}: Streamed<ActionsModel> & { icons?: Record<string, ReactNode> }) => (
   <KitBody
     data={data}
     frame={frame}
     render={(model) => (
       <div className="admin-kit-actions">
-        <CreateLauncher collections={model.items} variant="tiles" />
+        <CreateLauncher collections={model.items} icons={icons} variant="tiles" />
       </div>
     )}
   />

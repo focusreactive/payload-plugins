@@ -1,7 +1,14 @@
 import type { WidgetServerProps } from "payload";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { custom, metric, quickActions, timeSeries } from "../../src/dashboard/factories.js";
+import {
+  custom,
+  metric,
+  queue,
+  quickActions,
+  recordList,
+  timeSeries,
+} from "../../src/dashboard/factories.js";
 import type { AdminKitOptions } from "../../src/types.js";
 import { fakeReq, readable } from "../dashboard-fakes.js";
 
@@ -32,8 +39,31 @@ const options: AdminKitOptions = {
       quotes: metric({ label: "Quote requests", collection: "quoteRequests" }),
       create: quickActions({ label: "Quick create" }),
       chart: custom({ label: "Chart", Component: "./Chart#Chart" }),
+      leads: recordList({
+        label: "Latest leads",
+        linkLabel: "View leads",
+        collection: "quoteRequests",
+        sort: "-createdAt",
+        row: { title: "company", glyph: "person" },
+      }),
+      waiting: queue({ label: "New quote requests", queue: "new" }),
     },
     layouts: { default: [] },
+  },
+  sidebar: {
+    sections: [
+      {
+        groups: [
+          {
+            label: "Sales",
+            entries: [
+              { collection: "quoteRequests", icon: "./icons#Quote" },
+              { collection: "users" },
+            ],
+          },
+        ],
+      },
+    ],
   },
 };
 
@@ -93,9 +123,23 @@ describe("KitWidget", () => {
     expect(element.props).toMatchObject({ state: "error" });
   });
 
-  it("renders quick actions as create tiles", async () => {
+  it("renders quick actions as create tiles with the sidebar's collection icons", () => {
     const { element } = render("admin-kit-create");
     expect(element.type).toBe(views.ActionsView);
+    expect(Object.keys(element.props.icons as object)).toEqual(["quoteRequests"]);
+    expect(rendered.props).toMatchObject({ Component: "./icons#Quote" });
+  });
+
+  it("passes a record list its link label and row glyph", () => {
+    const { element } = render("admin-kit-leads");
+    expect(element.type).toBe(views.RowsView);
+    expect(element.props).toMatchObject({ linkLabel: "View leads", glyph: "person" });
+  });
+
+  it("gives a queue the waiting summary and the default link label", () => {
+    const { element } = render("admin-kit-waiting");
+    expect(element.props).toMatchObject({ summary: "queueWaiting" });
+    expect(element.props.linkLabel).toBeUndefined();
   });
 
   it("renders a custom widget with the range and its data", () => {
