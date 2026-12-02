@@ -17,7 +17,7 @@ describe("a caret put by the pointer in the padding beside a line of text", () =
     // for a point on the line's last glyph.
     Object.assign(document, {
       caretPositionFromPoint: (x: number) => ({
-        offset: x >= 116 && x <= 482 ? TEXT.length : 0,
+        offset: x > 116 && x <= 482 ? TEXT.length : 0,
         offsetNode: node,
       }),
     });
