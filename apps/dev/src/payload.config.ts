@@ -168,7 +168,7 @@ export default withAccessPolicy(
             if (collection !== "pages" || !id) return "";
 
             const doc = await req.payload
-              .findByID({ collection: "pages", id, depth: 0, overrideAccess: true })
+              .findByID({ collection: "pages", id, depth: 0, overrideAccess: false, req })
               .catch(() => null);
             const slug = (doc as { slug?: string } | null)?.slug;
 
@@ -176,6 +176,7 @@ export default withAccessPolicy(
           },
         },
         mocks: true,
+        access: accessPolicy.plugins.analytics,
       }),
       seoPlugin({
         collections: [

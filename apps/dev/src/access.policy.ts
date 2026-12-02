@@ -85,6 +85,7 @@ export const accessPolicy = defineAccessPolicy({
   jobs: { run: isAdmin, queue: isAdmin, cancel: isAdmin },
   plugins: {
     ab: { createVariant: isEditor, splitTraffic: isAdmin },
+    analytics: { viewAnalytics: isEditor, viewSessions: isAdmin, viewAbResults: isEditor },
   },
   allowedEndpoints: [
     ...awaitingMigration("scheduling", [["get", "/scheduled-publish/run"]]),
@@ -113,28 +114,6 @@ export const accessPolicy = defineAccessPolicy({
       ["post", "/translate/stale/dismiss"],
       ["post", "/translate/field"],
     ]),
-    ...awaitingMigration(
-      "analytics",
-      [
-        "kpis",
-        "top-pages",
-        "top-events",
-        "top-sources",
-        "top-devices",
-        "top-countries",
-        "lead-actions",
-        "sessions",
-        "sessions/:id",
-        "journeys",
-        "ab/kpis",
-        "ab/experiments",
-        "ab/experiment/header",
-        "ab/experiment/exposure",
-        "ab/experiment/outcome",
-        "ab/experiment/timeseries",
-        "ab/experiment/lead-breakdown",
-      ].map((report) => ["post", `/analytics/${report}`] as const)
-    ),
     ...awaitingMigration("seo", [["post", "/seo/generate"]]),
     {
       method: "get",
