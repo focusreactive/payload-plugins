@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 
 import { applyBranding } from "../src/branding/config.js";
 import { LoginBrand } from "../src/branding/LoginBrand.js";
+import { parseTokens, tokensCss } from "../src/branding/tokens.js";
+import { brewlineTokens } from "./brewline-tokens.js";
 
 const RSC = "@focus-reactive/payload-plugin-admin-kit/rsc";
 
@@ -37,7 +39,9 @@ describe("applyBranding", () => {
         logo: { src: "/brand/logo.svg", alt: "Brewline" },
         icon: { src: "/brand/icon.svg", alt: "Brewline" },
         login: { image: { src: "/brand/login.jpg", alt: "Roastery" }, tagline: "Roasted daily" },
-        accent: "#1a56db",
+        tokens: brewlineTokens(),
+        fonts: { display: "Newsreader, serif" },
+        radius: { s: 8, m: 12, l: 18 },
       },
     });
     const admin = result.admin ?? {};
@@ -67,11 +71,14 @@ describe("applyBranding", () => {
     expect(components.afterLogin).toEqual(["./host#SsoButtons"]);
     expect(components.providers).toHaveLength(2);
     expect(components.providers?.[0]).toBe("./host#Provider");
-    expect(components.providers?.[1]).toMatchObject({
-      path: `${RSC}#AccentStyle`,
+    expect(components.providers?.[1]).toEqual({
+      path: `${RSC}#TokensStyle`,
       serverProps: {
-        light: { accent: "#1a56db", fg: "#ffffff" },
-        dark: { accent: "#1a56db", fg: "#ffffff" },
+        css: tokensCss({
+          tokens: parseTokens(brewlineTokens()),
+          fonts: { display: "Newsreader, serif" },
+          radius: { s: 8, m: 12, l: 18 },
+        }),
       },
     });
   });
@@ -100,8 +107,35 @@ describe("applyBranding", () => {
     expect(result.admin?.components?.graphics?.Logo).toBeDefined();
   });
 
-  it("throws at config time on an accent that is not #rrggbb", () => {
-    expect(() => applyBranding(host(), { branding: { accent: "tomato" } })).toThrow(/#rrggbb/u);
+  it("adds the tokens provider once when the plugin runs twice", () => {
+    const options = { branding: { tokens: brewlineTokens() } };
+    const twice = applyBranding(applyBranding(host(), options), options);
+    const providers = twice.admin?.components?.providers ?? [];
+    expect(providers).toHaveLength(2);
+    expect(providers[0]).toBe("./host#Provider");
+    expect(providers[1]).toMatchObject({ path: `${RSC}#TokensStyle` });
+  });
+
+  it("adds the provider for fonts or radii alone", () => {
+    const result = applyBranding(host(), { branding: { radius: { s: 4, m: 6, l: 10 } } });
+    expect(result.admin?.components?.providers?.[1]).toEqual({
+      path: `${RSC}#TokensStyle`,
+      serverProps: { css: tokensCss({ radius: { s: 4, m: 6, l: 10 } }) },
+    });
+  });
+
+  it("throws at config time on a bad token, font or radius, naming the option", () => {
+    const tokens = brewlineTokens();
+    tokens.dark.accent = "tomato";
+    expect(() => applyBranding(host(), { branding: { tokens } })).toThrow(
+      "branding.tokens.dark.accent"
+    );
+    expect(() => applyBranding(host(), { branding: { fonts: { body: "x;}" } } })).toThrow(
+      "branding.fonts.body"
+    );
+    expect(() => applyBranding(host(), { branding: { radius: { s: 4, m: 6, l: 99 } } })).toThrow(
+      "branding.radius.l"
+    );
   });
 });
 
