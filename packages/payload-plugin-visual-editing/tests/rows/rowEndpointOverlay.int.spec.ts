@@ -8,6 +8,7 @@ import type { VeBlockTemplateOption, VeRowOptions } from "../../src/shared/proto
 import { createOverlay } from "../../src/client/createOverlay";
 import { DATA_VE_SAVE_STATUS_ATTR } from "../../src/client/inlineEditing/saveStatus";
 import { DATA_VE_BLOCK_PICKER_ATTR } from "../../src/client/rows/blockPicker";
+import { ROW_SHOWN_OR_TOLD_MS } from "../../src/client/rows/rowEditing";
 import {
   DATA_VE_ROW_ACTION_ATTR,
   DATA_VE_ROW_OWNER_ATTR,
@@ -580,6 +581,49 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
       base: ["promo", "empty", "links"],
       operation: { by: -1, rowId: "links", type: "move" },
     });
+  });
+
+  it("says that a new row is not shown on the page when the site renders nothing of it, with the way to open that row in the admin and its Undo", async () => {
+    await start();
+    await pointAtARow(links);
+    operationReply = () => done({ newRowId: "empty", rowsLeft: ["promo", "empty", "links"] });
+    await press(ROW_ACTIONS.addBefore);
+    pickerCards()[0]?.click();
+    await settle();
+    await settle();
+
+    await vi.advanceTimersByTimeAsync(ROW_SHOWN_OR_TOLD_MS);
+
+    expect(statusLabel()).toBe("Added — not shown on this page");
+    expect(statusLink()?.textContent).toBe("Open");
+    expect(ctx.buildAdminEditUrl).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ...HEADER, key: "sections.empty", path: "sections.1" })
+    );
+    expect(undo()).toBeDefined();
+  });
+
+  it("says nothing more of a new row the page shows in time", async () => {
+    await start();
+    await pointAtARow(links);
+    operationReply = () => done({ newRowId: "copy", rowsLeft: ["promo", "links", "copy"] });
+    await press(ROW_ACTIONS.duplicate);
+    links.after(
+      drawn(
+        element(
+          "section",
+          element(
+            "p",
+            markedText("Docs", { ...HEADER, key: "sections.copy.title", path: "sections.2.title" })
+          )
+        ),
+        400
+      )
+    );
+    await settle();
+
+    await vi.advanceTimersByTimeAsync(ROW_SHOWN_OR_TOLD_MS);
+
+    expect(statusLabel()).not.toBe("Added — not shown on this page");
   });
 
   it("shows no toolbar when the page leaves other documents to the admin", async () => {

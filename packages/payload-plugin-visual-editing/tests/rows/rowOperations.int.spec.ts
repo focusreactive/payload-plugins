@@ -129,7 +129,7 @@ describe("row operations of the page", () => {
 
     expect(isDone).toBe(true);
     expect(lastNotice()).toMatchObject({ action: { label: "Undo" }, label: "Moved" });
-    expect(done).toEqual([{ field: LAYOUT_IN_ENGLISH, rowId: "a" }]);
+    expect(done).toEqual([{ field: LAYOUT_IN_ENGLISH, isNew: false, rowId: "a" }]);
   });
 
   it("say Hidden for a row that was hidden, with an Undo that shows it, and Shown the other way", async () => {
@@ -151,7 +151,7 @@ describe("row operations of the page", () => {
     await operations.run(LAYOUT, { rowId: "a", type: "duplicate" });
 
     expect(lastNotice().label).toBe("Duplicated");
-    expect(done).toEqual([{ field: LAYOUT_IN_ENGLISH, rowId: "copy" }]);
+    expect(done).toEqual([{ field: LAYOUT_IN_ENGLISH, isNew: true, rowId: "copy" }]);
   });
 
   it("follow no row after a removal", async () => {
@@ -160,7 +160,7 @@ describe("row operations of the page", () => {
     await operations.run(LAYOUT, { rowId: "b", type: "remove" });
 
     expect(lastNotice().label).toBe("Removed");
-    expect(done).toEqual([{ field: LAYOUT_IN_ENGLISH, rowId: null }]);
+    expect(done).toEqual([{ field: LAYOUT_IN_ENGLISH, isNew: false, rowId: null }]);
   });
 
   it("say that a row came back in one language only when its owner says so, instead of Undone", async () => {
@@ -188,7 +188,7 @@ describe("row operations of the page", () => {
       operation: { by: 1, rowId: "b", type: "move" },
     });
     expect(lastNotice().action).toBeUndefined();
-    expect(done.at(-1)).toEqual({ field: LAYOUT_IN_ENGLISH, rowId: "b" });
+    expect(done.at(-1)).toEqual({ field: LAYOUT_IN_ENGLISH, isNew: false, rowId: "b" });
   });
 
   it("undo every move of a series of moves of one row, the latest first", async () => {
@@ -300,7 +300,7 @@ describe("row operations of the page", () => {
     await vi.waitFor(() => expect(lastNotice().label).toBe("Undone"));
 
     expect(operated.at(-1)?.operation).toEqual({ token: "t-1", type: "restore" });
-    expect(done.at(-1)).toEqual({ field: LAYOUT_IN_ENGLISH, rowId: "b" });
+    expect(done.at(-1)).toEqual({ field: LAYOUT_IN_ENGLISH, isNew: false, rowId: "b" });
   });
 
   it("undo a duplication by removing the copy", async () => {

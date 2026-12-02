@@ -21,7 +21,7 @@ import {
   ROWS_STILL_LOADING,
   rowsFieldAddressOf,
 } from "../../shared/rowOperation.js";
-import { FIELD_PATH_SEPARATOR } from "../../shared/fieldKey.js";
+import { FIELD_PATH_SEPARATOR, pathOf } from "../../shared/fieldKey.js";
 import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 import { DATA_VE_EDITING_ATTR } from "../inlineEditing/textEditing.js";
 import {
@@ -57,6 +57,8 @@ export interface RowEditing {
 export const ROW_CLEAR_GRACE_MS = 250;
 
 export const ROW_FOLLOWED_MS = 10_000;
+
+export const ROW_SHOWN_OR_TOLD_MS = 5000;
 
 type Followed = {
   address: string;
@@ -739,8 +741,27 @@ export function createRowEditing(
     activate(rows, levelOf(rows, addressOf(shown)));
   };
 
-  const followDoneRow = ({ field, rowId }: RowsDone) => {
+  const waitsForNewRows = new Set<ReturnType<typeof setTimeout>>();
+
+  const tellIfNeverShown = (field: RowsDone["field"], rowId: string) => {
+    const address = rowAddressOf(field, rowId);
+    const waited = setTimeout(() => {
+      waitsForNewRows.delete(waited);
+      if (targets.rowAt(address)) return;
+      const rowIds = optionsOfFields.get(rowsFieldAddressOf(field))?.rowIds ?? [];
+      const index = rowIds.indexOf(rowId);
+      if (index === NO_ROW) return;
+      operations.tellNotShown(field, {
+        key: pathOf([field.key ?? field.path, rowId]),
+        path: pathOf([field.path, String(index)]),
+      });
+    }, ROW_SHOWN_OR_TOLD_MS);
+    waitsForNewRows.add(waited);
+  };
+
+  const followDoneRow = ({ field, isNew, rowId }: RowsDone) => {
     fieldsChangedHere.add(rowsFieldAddressOf(field));
+    if (isNew && rowId !== null) tellIfNeverShown(field, rowId);
     const address = rowId === null ? null : rowAddressOf(field, rowId);
     rowToFocus = focusesTheNewRow ? address : null;
     focusesTheNewRow = false;
@@ -784,6 +805,7 @@ export function createRowEditing(
   return {
     dispose() {
       stopClearing();
+      for (const waited of waitsForNewRows) clearTimeout(waited);
       document.removeEventListener("pointerdown", leaveTheWayOnAPressElsewhere, true);
       document.removeEventListener("click", leaveAClickThatMissedItsRow, true);
       document.removeEventListener("pointermove", followThePointer, true);

@@ -214,6 +214,19 @@ export function createInlineEditing(
     },
     getLocale: () => getCtx().locale,
     notify: (notice) => saveStatus?.notify(notice),
+    rowInTheAdminOf(rowsDocument, { key, path }) {
+      const { adminBasePath, adminOrigin, buildAdminEditUrl, locale } = getCtx();
+      const identity = { ...veDocumentOf(rowsDocument), key, path };
+      const href = adminUrlIn(
+        adminOrigin,
+        buildAdminEditUrl({ ...identity, adminBasePath, locale })
+      );
+      return {
+        href,
+        name: owners.nameOf(rowsDocument) ?? "",
+        open: buildOverlayClickHandler({ ...identity, adminOrigin, href, locale }),
+      };
+    },
     savedDocumentOf: (rowsDocument) => savedDocumentOf?.(rowsDocument) ?? null,
     withdraw: (label) => saveStatus?.withdraw(label),
   });
