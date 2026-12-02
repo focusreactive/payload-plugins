@@ -18,7 +18,7 @@ export default defineConfig({
     // per file + fresh process per file avoids that.
     fileParallelism: false,
     pool: "forks",
-    isolate: true,
+    poolOptions: { forks: { singleFork: false, isolate: true } },
   },
   esbuild: { jsx: "automatic" },
 });
