@@ -25,6 +25,7 @@ import { DATA_VE_RICH_TEXT_TOOLBAR_ATTR } from "../../src/client/inlineEditing/r
 import { RICH_TEXT_STATE_TIME_LIMIT_MS } from "../../src/client/inlineEditing/adminEditChannel";
 import {
   RICH_TEXT_CHECK_PAUSE_MS,
+  RICH_TEXT_RENDER_TIME_LIMIT_MS,
   RICH_TEXT_STATE_FRESH_MS,
 } from "../../src/client/inlineEditing/richTextEditing";
 import {
@@ -1594,19 +1595,87 @@ describe("editing rich text on the page", () => {
       expect(statusLabel()).toBe("In the admin form, not saved yet");
     });
 
-    it("removes the twin and shows the wrapper when the edit is committed", async () => {
-      await hoverUntilReady();
-      answerState();
-      click(wrapper);
-      const twin = twinOf(wrapper);
-      typeInto(twin, "Hello there");
+    describe("when the edit is committed", () => {
+      const commitTyped = async () => {
+        await hoverUntilReady();
+        answerState();
+        click(wrapper);
+        const twin = twinOf(wrapper);
+        typeInto(twin, "Hello there");
+        pressOutside();
+        return twin;
+      };
 
-      pressOutside();
+      it("keeps a read-only twin of what was typed over the wrapper, which still holds the old text", async () => {
+        const twin = await commitTyped();
 
-      expect(twin.isConnected).toBe(false);
-      expect(twinOf(wrapper)?.hasAttribute(DATA_VE_EDITED_ATTR) ?? false).toBe(false);
-      expect(isShown(wrapper)).toBe(true);
-      expect(messagesOfType(postToAdmin, VE_RICH_TEXT_EDIT_TYPE)).toHaveLength(1);
+        const kept = twinOf(wrapper);
+        expect(twin.isConnected).toBe(false);
+        expect(kept.hasAttribute(DATA_VE_EDITED_ATTR)).toBe(true);
+        expect(kept.hasAttribute("contenteditable")).toBe(false);
+        expect(kept.querySelector("p")?.textContent).toBe("Hello there");
+        expect(isShown(wrapper)).toBe(false);
+        expect(messagesOfType(postToAdmin, VE_RICH_TEXT_EDIT_TYPE)).toHaveLength(1);
+      });
+
+      it("shows the wrapper and removes the twin once the page renders the edited text", async () => {
+        await commitTyped();
+        const kept = twinOf(wrapper);
+
+        wrapper.querySelector("p")!.textContent = "Hello there";
+        await settle();
+
+        expect(kept.isConnected).toBe(false);
+        expect(isShown(wrapper)).toBe(true);
+      });
+
+      it("keeps the twin over a render of the old text", async () => {
+        await commitTyped();
+        const kept = twinOf(wrapper);
+
+        wrapper.querySelector("p")!.textContent = "Hello";
+        await settle();
+
+        expect(kept.isConnected).toBe(true);
+        expect(isShown(wrapper)).toBe(false);
+      });
+
+      it("shows the wrapper when the render never arrives", async () => {
+        await commitTyped();
+        const kept = twinOf(wrapper);
+
+        await vi.advanceTimersByTimeAsync(RICH_TEXT_RENDER_TIME_LIMIT_MS - 1);
+        expect(isShown(wrapper)).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(kept.isConnected).toBe(false);
+        expect(isShown(wrapper)).toBe(true);
+      });
+
+      it("shows the wrapper at once when it already renders what was typed", async () => {
+        await hoverUntilReady();
+        answerState();
+        click(wrapper);
+        typeInto(twinOf(wrapper), "Hello there");
+        wrapper.querySelector("p")!.textContent = "Hello there";
+        await settle();
+
+        pressOutside();
+
+        expect(twinOf(wrapper)?.hasAttribute(DATA_VE_EDITED_ATTR) ?? false).toBe(false);
+        expect(isShown(wrapper)).toBe(true);
+      });
+
+      it("shows the wrapper at once after a commit that changed nothing", async () => {
+        await hoverUntilReady();
+        answerState();
+        click(wrapper);
+
+        pressOutside();
+
+        expect(twinOf(wrapper)?.hasAttribute(DATA_VE_EDITED_ATTR) ?? false).toBe(false);
+        expect(isShown(wrapper)).toBe(true);
+      });
     });
 
     describe("with a node the page cannot edit", () => {
