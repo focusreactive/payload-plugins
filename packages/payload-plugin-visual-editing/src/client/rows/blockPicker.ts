@@ -273,6 +273,12 @@ const initialOf = (label: string): string => label.trim().charAt(0).toUpperCase(
 
 const NOT_A_CARD = -1;
 
+const keepTheFocus = (event: Event) => {
+  const [pressed] = event.composedPath();
+  if (pressed instanceof Element && pressed.closest(FOCUSABLE)) return;
+  event.preventDefault();
+};
+
 const DOWN_KEY = "ArrowDown";
 
 const UP_KEY = "ArrowUp";
@@ -512,6 +518,7 @@ export function createBlockPicker(doc: Document): BlockPicker {
     host.setAttribute("popover", SHOWN_BY_THE_PICKER_ALONE);
     const shadow = host.attachShadow({ mode: "open" });
     shadow.innerHTML = TEMPLATE;
+    shadow.addEventListener("mousedown", keepTheFocus);
     const open: OpenPick = {
       focusedBefore: focusedElementOf(doc),
       host,
