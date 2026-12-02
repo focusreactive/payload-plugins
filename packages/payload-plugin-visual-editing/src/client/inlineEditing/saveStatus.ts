@@ -279,6 +279,9 @@ export function createSaveStatus(
       at.left + box.width <= view.innerWidth - GAP_PX &&
       at.top + box.height <= view.innerHeight - GAP_PX);
 
+  const liesClearAt = (at: Place | typeof IN_THE_CORNER, box: DOMRect): boolean =>
+    at === IN_THE_CORNER || !keptClear().some((rect) => liesOver(at, box, rect));
+
   const staysWhereItIs = (box: DOMRect): boolean =>
     keepsItsPlace && placedAt !== null && fitsTheViewAt(placedAt, box);
 
@@ -308,6 +311,12 @@ export function createSaveStatus(
       right: AUTO,
       top: `${free.top}px`,
     });
+  };
+
+  const placeTheNotice = () => {
+    const box = host?.getBoundingClientRect();
+    if (box && placedAt !== null && !liesClearAt(placedAt, box)) placedAt = null;
+    place();
   };
 
   const placeAnew = () => {
@@ -428,7 +437,7 @@ export function createSaveStatus(
     }
     const dismiss = shadow?.querySelector<HTMLButtonElement>(`[${DISMISS_ATTR}]`);
     if (dismiss) dismiss.hidden = !isDismissable;
-    place();
+    placeTheNotice();
     leftToShowMs = null;
     if (shownMs !== null) hideAfter(shownMs);
   };
