@@ -69,6 +69,12 @@ describe("click on a highlighted target", () => {
     expect(anchorClick).toHaveBeenCalledTimes(1);
   });
 
+  it("lets a middle click follow the link", () => {
+    const event = click(label, { button: 1 });
+
+    expect(event.defaultPrevented).toBe(false);
+  });
+
   it("lets a non-primary button click through to the page", () => {
     const event = click(label, { button: 1 });
 
@@ -77,14 +83,14 @@ describe("click on a highlighted target", () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
-  it("lets a click that ends a text selection through to the page", () => {
+  it("lets a click that ends a text selection reach the page, without following the link", () => {
     document.getSelection()?.selectAllChildren(label);
 
     const event = click(label);
 
     expect(open).not.toHaveBeenCalled();
     expect(anchorClick).toHaveBeenCalledTimes(1);
-    expect(event.defaultPrevented).toBe(false);
+    expect(event.defaultPrevented).toBe(true);
   });
 
   it("keeps the second click of a double-click from following the link", () => {
@@ -114,5 +120,61 @@ describe("click on a highlighted target", () => {
 
     expect(open).not.toHaveBeenCalled();
     expect(anchorClick).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("links while visual editing is on", () => {
+  let main: HTMLElement;
+  let plain: HTMLAnchorElement;
+  let button: HTMLButtonElement;
+  let overlay: ReturnType<typeof createOverlay>;
+  let mode: "hover" | "off";
+
+  beforeEach(() => {
+    document.body.innerHTML = "";
+    main = document.createElement("main");
+    plain = document.createElement("a");
+    plain.href = "#about";
+    plain.textContent = "About";
+    button = document.createElement("button");
+    button.textContent = "Menu";
+    main.append(plain, button);
+    document.body.append(main);
+    mode = "hover";
+    overlay = createOverlay(main, () => overlayCtx({ mode }));
+  });
+
+  afterEach(() => overlay.dispose());
+
+  it("does not navigate on a click on a link no field marks", () => {
+    expect(click(plain).defaultPrevented).toBe(true);
+  });
+
+  it("still lets the page's own handlers of that link run", () => {
+    const heard = vi.fn();
+    plain.addEventListener("click", heard);
+
+    click(plain);
+
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not navigate on a click the keyboard made on the link", () => {
+    expect(click(plain, { detail: 0 }).defaultPrevented).toBe(true);
+  });
+
+  it("lets a modifier click on the link through", () => {
+    expect(click(plain, { ctrlKey: true }).defaultPrevented).toBe(false);
+  });
+
+  it("leaves a button to the page", () => {
+    expect(click(button).defaultPrevented).toBe(false);
+  });
+
+  it("lets the links work again once the mode is off", () => {
+    mode = "off";
+    overlay.applyMode();
+
+    expect(click(plain).defaultPrevented).toBe(false);
   });
 });

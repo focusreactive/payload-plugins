@@ -268,15 +268,23 @@ export function createEditTargets(
     event.stopPropagation();
     config.clickHandler(event);
   };
+  const keepLinkFromNavigating = (event: MouseEvent) => {
+    if (!isPlainPrimaryClick(event)) return;
+    const element = elementOf(event);
+    if (!element || isOfTheOverlay(element) || !element.closest("a[href]")) return;
+    event.preventDefault();
+  };
   const stopFollowingMarks =
     getCtx().marksChanged?.(() => {
       frames?.refresh();
       for (const target of registry.targets()) hover.refresh(target);
     }) ?? (() => undefined);
+  main.addEventListener("click", keepLinkFromNavigating, true);
   main.addEventListener("click", openFieldOnTargetClick, true);
   main.addEventListener("pointermove", hoverTargetBeneath, true);
 
   return () => {
+    main.removeEventListener("click", keepLinkFromNavigating, true);
     main.removeEventListener("click", openFieldOnTargetClick, true);
     main.removeEventListener("pointermove", hoverTargetBeneath, true);
     stopFollowingMarks();
