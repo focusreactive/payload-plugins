@@ -114,6 +114,21 @@ describe("the roots of the rows of a page", () => {
       expect(targets.rowsAround(sections)).toEqual({ ...PAGE, path: "layout", root: sections });
     });
 
+    it("is never swallowed by the root of a row of another field, though it is empty and shows nothing beside that row", () => {
+      const hero = element(
+        "header",
+        element("h1", textOfRow("Welcome", "hero.0.title", "hero.top.title"))
+      );
+      const sections = element("div");
+      applyVisualEditingRows(sections, OWNER, "layout");
+      const page = element("div", hero, sections);
+      main.append(element("div", page));
+      track();
+
+      expect(rootOf("hero", "top")).toBe(hero);
+      expect(targets.rowsAround(sections)).toMatchObject({ path: "layout", root: sections });
+    });
+
     it("is never taken as the root of the only row it holds", () => {
       const only = element(
         "section",
