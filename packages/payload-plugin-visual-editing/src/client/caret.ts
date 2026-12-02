@@ -8,6 +8,8 @@ type TextRect = { textNode: Text; rect: DOMRect };
 
 const RECT_INSET_PX = 1;
 
+const HIT_TOLERANCE_PX = 2;
+
 type DocumentWithCaretFromPoint = Document & {
   caretPositionFromPoint?: (x: number, y: number) => CaretPosition | null;
   caretRangeFromPoint?: (x: number, y: number) => Range | null;
@@ -170,6 +172,22 @@ const nearestTextRect = (texts: readonly Text[], point: Point): TextRect | null 
   return nearest;
 };
 
+// In the padding beside the text, Chrome answers offset 0 of the text node whatever side the point is on, so the
+// answer is the browser's only when the point is on the text; with no rects to check (no layout) it is trusted.
+const isOnTheText = (textNode: Text, { x, y }: Point): boolean => {
+  const rects = rectsOf(textNode);
+  return (
+    rects.length === 0 ||
+    rects.some(
+      ({ rect }) =>
+        x >= rect.left - HIT_TOLERANCE_PX &&
+        x <= rect.right + HIT_TOLERANCE_PX &&
+        y >= rect.top - HIT_TOLERANCE_PX &&
+        y <= rect.bottom + HIT_TOLERANCE_PX
+    )
+  );
+};
+
 export const textPositionAtPoint = (
   doc: Document,
   texts: readonly Text[],
@@ -178,7 +196,7 @@ export const textPositionAtPoint = (
 ): TextPosition | null => {
   const scope = commonAncestorOf(texts);
   const hit = caretAtPoint(doc, point, scope);
-  if (hit && texts.includes(hit.offsetNode as Text)) {
+  if (hit && texts.includes(hit.offsetNode as Text) && isOnTheText(hit.offsetNode as Text, point)) {
     return positionIn(texts, hit.offsetNode as Text, hit.offset, lengthOf);
   }
   const nearest = nearestTextRect(texts, point);
@@ -216,7 +234,12 @@ export const placeCaretAtPoint = (
 ): void => {
   const caret = caretAtPoint(element.ownerDocument, point, element);
   const selection = element.ownerDocument.getSelection();
-  if (caret && selection && texts.includes(caret.offsetNode as Text)) {
+  if (
+    caret &&
+    selection &&
+    texts.includes(caret.offsetNode as Text) &&
+    isOnTheText(caret.offsetNode as Text, point)
+  ) {
     selection.collapse(caret.offsetNode, caret.offset);
     return;
   }
