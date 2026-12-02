@@ -29,20 +29,45 @@ export const stateForThePage = ({ value }: RichTextOfForm): VeEditorState =>
 const formatsOfAnswer = (answer: unknown): VeRichTextFormats | null =>
   isPlainObject(answer) ? readFormats(answer.formats) : null;
 
+const FORMATS_KEPT_MS = 60_000;
+
+type AskedFormats = { at: number; formats: Promise<VeRichTextFormats | null> };
+
+// The formats are the field's configuration, not its value: one answer serves the hover that asks ahead, the
+// click, and a second asker in the same tick. The map lives here, as the component that asks is rendered again.
+const askedFormats = new Map<string, AskedFormats>();
+
+const postForFormats = async (
+  apiUrl: string,
+  field: VeEditedField
+): Promise<VeRichTextFormats | null> => {
+  try {
+    const response = await fetch(`${apiUrl}${VE_RICH_TEXT_VALUE_PATH}`, {
+      body: JSON.stringify(field),
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    });
+    return response.ok ? formatsOfAnswer(await response.json()) : null;
+  } catch {
+    return null;
+  }
+};
+
+export const forgetAskedFormats = (): void => askedFormats.clear();
+
 export const fetchEditorFormatsFrom =
   (apiUrl: string): FetchEditorFormats =>
-  async (field) => {
-    try {
-      const response = await fetch(`${apiUrl}${VE_RICH_TEXT_VALUE_PATH}`, {
-        body: JSON.stringify(field),
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        method: "POST",
-      });
-      return response.ok ? formatsOfAnswer(await response.json()) : null;
-    } catch {
-      return null;
-    }
+  (field) => {
+    const key = `${apiUrl}|${editedFieldAddressOf(field)}`;
+    const asked = askedFormats.get(key);
+    if (asked && Date.now() - asked.at < FORMATS_KEPT_MS) return asked.formats;
+    const formats = postForFormats(apiUrl, field).then((answer) => {
+      if (answer === null && askedFormats.get(key)?.formats === formats) askedFormats.delete(key);
+      return answer;
+    });
+    askedFormats.set(key, { at: Date.now(), formats });
+    return formats;
   };
 
 export function richTextFormEditOf(

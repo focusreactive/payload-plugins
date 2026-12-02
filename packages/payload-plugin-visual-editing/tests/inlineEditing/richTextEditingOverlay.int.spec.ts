@@ -742,6 +742,38 @@ describe("editing rich text on the page", () => {
         expect(wrapper.hasAttribute(DATA_VE_EDIT_STARTING_ATTR)).toBe(false);
       });
 
+      it("keeps the text of the page shown, and asks for the state once, while it waits", async () => {
+        fetchApi.mockImplementation(() => new Promise(() => undefined));
+
+        click(wrapper);
+        click(wrapper);
+        await vi.advanceTimersByTimeAsync(RICH_TEXT_STATE_TIME_LIMIT_MS - 1);
+
+        expect(wrapper.style.display).toBe("");
+        expect(wrapper.nextElementSibling?.hasAttribute(DATA_VE_EDITING_ATTR) ?? false).toBe(false);
+        expect(requestsTo(VE_RICH_TEXT_VALUE_PATH)).toHaveLength(1);
+      });
+
+      it("does not cancel the open the first click began when a second click comes while it waits", async () => {
+        click(wrapper);
+        click(wrapper);
+
+        await settle();
+
+        expect(twinOf(wrapper).hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+        expect(open).not.toHaveBeenCalled();
+      });
+
+      it("opens the field in the admin when the state does not come in time, and the text stays shown", async () => {
+        fetchApi.mockImplementation(() => new Promise(() => undefined));
+        click(wrapper);
+
+        await vi.advanceTimersByTimeAsync(RICH_TEXT_STATE_TIME_LIMIT_MS);
+
+        expect(wrapper.style.display).toBe("");
+        expect(open).toHaveBeenCalledTimes(1);
+      });
+
       it("shows nothing for a click that starts the edit at once", async () => {
         await hoverUntilReady();
 

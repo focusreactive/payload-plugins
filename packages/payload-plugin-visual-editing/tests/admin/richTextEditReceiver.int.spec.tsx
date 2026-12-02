@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RichTextEditReceiver } from "../../src/admin/inlineEditing/RichTextEditReceiver";
+import { forgetAskedFormats } from "../../src/admin/inlineEditing/richTextFormEdit";
 import {
   VE_FIELD_EDIT_REFUSED_TYPE,
   VE_RICH_TEXT_EDIT_ENDED_TYPE,
@@ -198,6 +199,7 @@ describe("RichTextEditReceiver", () => {
     act(() => root.render(<RichTextEditReceiver excludeFieldNames={["internal"]} />));
 
   beforeEach(() => {
+    forgetAskedFormats();
     admin.fields = {
       body: { value: heldState() },
       internal: { value: heldState() },
@@ -238,6 +240,23 @@ describe("RichTextEditReceiver", () => {
         },
         PREVIEW_ORIGIN
       );
+    });
+
+    it("asks the endpoint once for the same request heard twice, and not again for a later click", async () => {
+      await post();
+      await post();
+      await post();
+
+      expect(askEndpoint).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks again after an answer that held no formats", async () => {
+      askEndpoint.mockImplementationOnce(() => Promise.reject(new TypeError("Failed to fetch")));
+
+      await post();
+      await post();
+
+      expect(askEndpoint).toHaveBeenCalledTimes(2);
     });
 
     it("asks the rich text value endpoint for the formats the editor of the field allows", async () => {
