@@ -322,12 +322,22 @@ const aggregateByCounts = async (query: Query): Promise<AggregateResult> => {
       byKey(window),
       comparing ? byKey(window?.previous) : undefined,
     ]);
-    const tallies = new Map<string, Tally>();
-    for (const [index, key] of [...keys, OTHER_GROUP].entries()) {
-      const tally = { value: values[index] ?? 0, previous: previous?.[index] ?? 0 };
-      if (key !== OTHER_GROUP || tally.value > 0 || tally.previous > 0) {
-        tallies.set(key, tally);
-      }
+    const tallies = new Map<string, Tally>(
+      keys.map((key, index) => [
+        key,
+        { value: values[index] ?? 0, previous: previous?.[index] ?? 0 },
+      ])
+    );
+    const keyed = (period: keyof Tally) =>
+      sumOf([...tallies.values()].map((tally) => tally[period]));
+    // keys can miss draft-only values, so Other takes the rest of the total;
+    // a field with several values per document can sum past it, hence the max.
+    const rest = {
+      value: Math.max(values[keys.length] ?? 0, total - keyed("value")),
+      previous: Math.max(previous?.[keys.length] ?? 0, (previousTotal ?? 0) - keyed("previous")),
+    };
+    if (rest.value > 0 || rest.previous > 0) {
+      tallies.set(OTHER_GROUP, rest);
     }
     const { groups, other } = await finishGroups(req, { ...args, groupBy }, tallies, comparing);
     return {

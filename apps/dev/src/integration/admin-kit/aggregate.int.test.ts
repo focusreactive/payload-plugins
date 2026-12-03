@@ -64,6 +64,7 @@ const collections: CollectionConfig[] = [
       { name: "owner", type: "relationship", relationTo: "users" },
     ],
   },
+  { slug: "parity", versions: { drafts: true }, fields: [{ name: "category", type: "text" }] },
 ];
 
 let kit: AdminKitBoot;
@@ -122,6 +123,12 @@ beforeAll(async () => {
     await payload.create({
       collection: "drafted",
       data: { ...data, _status: "published" } as never,
+    });
+  }
+  for (const category of ["c2", "c0", undefined, "c1", "c0"]) {
+    await payload.create({
+      collection: "parity",
+      data: { ...(category ? { category } : {}), _status: "published" } as never,
     });
   }
 });
@@ -234,7 +241,7 @@ describe("grouping a drafts collection over the row cap on real SQLite", () => {
     expect(result.groups?.map(({ key, value }) => [key, value])).toEqual([["before", 1]]);
   });
 
-  it("throws AggregateLimitError when the drafts it reads for values pass the row cap", async () => {
+  it("falls back to the published values above the row cap, counting the rest as Other", async () => {
     const req = await asUser(editor);
     const find = req.payload.find.bind(req.payload);
     const spy = vi.spyOn(req.payload, "find").mockImplementation((async (args: {
@@ -252,14 +259,35 @@ describe("grouping a drafts collection over the row cap on real SQLite", () => {
       return { docs, totalDocs: docs.length };
     }) as never);
     try {
+      expect(await viewerList(req, { collection: "drafted" }).distinct("category", 10)).toEqual([
+        "before",
+      ]);
+      const result = await aggregate(req, {
+        collection: "drafted",
+        groupBy: "category",
+        maxRows: 0,
+      });
+      expect(result.total).toBe(1);
+      expect(result.groups?.map(({ key, value }) => [key, value])).toEqual([["before", 0]]);
+      expect(result.other?.value).toBe(1);
       await expect(
-        viewerList(req, { collection: "drafted" }).distinct("category", 10)
-      ).rejects.toBeInstanceOf(AggregateLimitError);
-      await expect(
-        aggregate(req, { collection: "drafted", groupBy: "category", maxRows: 0 })
+        aggregate(req, { collection: "drafted", groupBy: "category", countBy: "row", maxRows: 0 })
       ).rejects.toBeInstanceOf(AggregateLimitError);
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe("distinct with and without drafts on real SQLite", () => {
+  it("returns the same values, nulls, order and limit", async () => {
+    const req = await asUser(admin);
+    const read = (draft: boolean, limit: number) =>
+      viewerList(req, { collection: "parity", draft }).distinct("category", limit);
+    const published = await read(false, 10);
+    expect(published).toHaveLength(4);
+    expect(published).toContain(null);
+    expect(await read(true, 10)).toEqual(published);
+    expect(await read(true, 2)).toEqual(await read(false, 2));
   });
 });

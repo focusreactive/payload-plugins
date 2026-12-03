@@ -2,7 +2,6 @@ import type { PaginatedDocs, Payload, PayloadRequest, SelectType, Where } from "
 import { combineWhereConstraints, formatAdminURL } from "payload/shared";
 
 import { MAX_ROWS } from "./constants.js";
-import { AggregateLimitError } from "./limit.js";
 import { keyOf, segments, selectOf, valuesAt } from "./paths.js";
 
 export type ListWindow = { field: string; from: Date; to: Date };
@@ -117,6 +116,19 @@ const listHref = (req: PayloadRequest, args: ViewerListArgs): string => {
   return `${list}?${[preset, ...queryPairs(where, "where")].join("&")}`;
 };
 
+const distinctIn = (docs: Record<string, unknown>[], field: string) => {
+  const values = new Map<string, unknown>();
+  for (const doc of docs) {
+    const found = valuesAt(doc, segments(field));
+    for (const value of found.length > 0 ? found : [null]) {
+      if (!values.has(keyOf(value))) {
+        values.set(keyOf(value), value);
+      }
+    }
+  }
+  return [...values.values()];
+};
+
 const build = (
   req: PayloadRequest,
   args: ViewerListArgs,
@@ -140,19 +152,31 @@ const build = (
     return docs.length > maxRows ? undefined : docs;
   };
 
+  const publishedDistinct = async (field: string, limit: number) => {
+    const { values } = await req.payload.findDistinct({
+      collection,
+      field,
+      where: await documents(),
+      limit,
+      depth: 0,
+      ...asViewer(req),
+    } as Parameters<Payload["findDistinct"]>[0]);
+    return values.map((row) => (row as Record<string, unknown>)[field]);
+  };
+
   // Payload's findDistinct reads the main table, not the latest drafts that rows() returns.
   const draftDistinct = async (field: string, limit: number) => {
-    const docs = await capped({ select: selectOf([field]) });
-    if (!docs) {
-      throw new AggregateLimitError(collection, MAX_ROWS);
-    }
-    const values = new Map<string, unknown>();
-    for (const value of docs.flatMap((doc) => valuesAt(doc, segments(field)))) {
-      if (!values.has(keyOf(value))) {
-        values.set(keyOf(value), value);
-      }
-    }
-    return [...values.values()].slice(0, limit);
+    const { docs } = await find({
+      select: selectOf([field]),
+      sort: field,
+      depth: 0,
+      pagination: false,
+      limit: MAX_ROWS + 1,
+    });
+    // Above the cap the published values stand in; aggregate counts what they miss as Other.
+    return docs.length > MAX_ROWS
+      ? publishedDistinct(field, limit)
+      : distinctIn(docs, field).slice(0, limit);
   };
 
   return {
@@ -174,20 +198,8 @@ const build = (
       return { docs, totalDocs };
     },
     capped,
-    distinct: async (field, limit) => {
-      if (draft) {
-        return draftDistinct(field, limit);
-      }
-      const { values } = await req.payload.findDistinct({
-        collection,
-        field,
-        where: await documents(),
-        limit,
-        depth: 0,
-        ...asViewer(req),
-      } as Parameters<Payload["findDistinct"]>[0]);
-      return values.map((row) => (row as Record<string, unknown>)[field]);
-    },
+    distinct: (field, limit) =>
+      draft ? draftDistinct(field, limit) : publishedDistinct(field, limit),
     narrow: (by) =>
       build(
         req,
