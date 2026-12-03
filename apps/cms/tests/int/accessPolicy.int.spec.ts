@@ -24,6 +24,16 @@ vi.mock("next/cache", () => ({
   unstable_cache: (fn: unknown) => fn,
 }));
 
+vi.mock("@/lib/auth/oidc/discovery", () => ({
+  getDiscovery: async () => ({
+    authorization_endpoint: "https://idp.example.com/authorize",
+    issuer: "https://idp.example.com",
+    jwks_uri: "https://idp.example.com/jwks",
+    token_endpoint: "https://idp.example.com/token",
+  }),
+  providerHosts: () => ["idp.example.com"],
+}));
+
 vi.mock("@/components/shared/RichText/Body", () => ({ RichTextBody: () => null }));
 
 vi.mock("@/lib/search/generateEmbedding", () => ({
@@ -272,6 +282,25 @@ describe("route handlers and server actions of the CMS template", () => {
     const { GET } = await import("@/app/(payload)/api/auth/oidc/route");
 
     expect((await GET(routeRequest("/api/auth/oidc"))).status).toBe(404);
+  });
+
+  it("starts single sign-on with a redirect to the provider and the state cookies", async () => {
+    vi.stubEnv("OIDC_ISSUER", "https://idp.example.com");
+    vi.stubEnv("OIDC_CLIENT_ID", "client");
+    vi.stubEnv("OIDC_CLIENT_SECRET", "not-a-real-secret");
+    vi.stubEnv("OIDC_ALLOWED_EMAIL_DOMAINS", "example.com");
+    vi.stubEnv("OIDC_USE_PKCE", "true");
+    const { GET } = await import("@/app/(payload)/api/auth/oidc/route");
+
+    const response = await GET(routeRequest("/api/auth/oidc"));
+    vi.unstubAllEnvs();
+
+    expect(response.status).toBe(307);
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(`${location.origin}${location.pathname}`).toBe("https://idp.example.com/authorize");
+    expect(location.searchParams.get("code_challenge_method")).toBe("S256");
+    const cookies = response.headers.getSetCookie().map((cookie) => cookie.split("=")[0]);
+    expect(cookies.toSorted()).toEqual(["oidc_code_verifier", "oidc_state"]);
   });
 
   it("sends a refused or failed sign-in back to the login page", async () => {
