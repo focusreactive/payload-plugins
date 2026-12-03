@@ -1,5 +1,6 @@
 import { RenderServerComponent } from "@payloadcms/ui/elements/RenderServerComponent";
 import type { PayloadRequest, SanitizedPermissions, WidgetServerProps } from "payload";
+import { isValidElement, type ReactElement } from "react";
 
 import { SLUG_PREFIX } from "../constants.js";
 import { readRange } from "../data.js";
@@ -258,7 +259,7 @@ export const renderWidget = ({ req, permissions, options, key, spec, serverProps
   return kindView({ req, permissions, range, options, key }, spec, { frame, links, serverProps });
 };
 
-export const KitWidget = (props: WidgetServerProps) => {
+const widgetView = (props: WidgetServerProps) => {
   const { req, permissions, widgetSlug } = props;
   const options = kitOptions(req.payload.config);
   const key = widgetSlug.startsWith(SLUG_PREFIX)
@@ -276,4 +277,22 @@ export const KitWidget = (props: WidgetServerProps) => {
     );
   }
   return renderWidget({ req, permissions, options, key, spec, serverProps: props });
+};
+
+const settled = async (view: ReactElement<{ data: Promise<unknown> }>) => {
+  try {
+    await view.props.data;
+  } catch {
+    // WidgetBody shows the error frame for a failed read.
+  }
+  return view;
+};
+
+export const KitWidget = (props: WidgetServerProps) => {
+  const view = widgetView(props);
+  // Next 16 dev only: widget reads that finish after the shell has flushed break React's debug channel.
+  const streamed = isValidElement<{ data?: unknown }>(view) && view.props.data instanceof Promise;
+  return process.env.NODE_ENV === "development" && streamed
+    ? settled(view as ReactElement<{ data: Promise<unknown> }>)
+    : view;
 };

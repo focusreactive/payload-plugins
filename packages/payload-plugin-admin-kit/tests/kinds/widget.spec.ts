@@ -1,5 +1,5 @@
 import type { WidgetServerProps } from "payload";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
   custom,
@@ -149,5 +149,22 @@ describe("KitWidget", () => {
       Component: "./Chart#Chart",
       serverProps: { widgetData: {}, range: { days: 30 } },
     });
+  });
+});
+
+describe("KitWidget under next dev", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("finishes the widget's reads before it renders", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const { element, req } = render("admin-kit-requests");
+
+    expect(element).toBeInstanceOf(Promise);
+    const view = (await element) as unknown as { type: unknown; props: Record<string, unknown> };
+    expect(req.payload.find).toHaveBeenCalled();
+    expect(view.type).toBe(views.SeriesView);
+    await expect(view.props.data).resolves.toEqual({ state: "empty" });
   });
 });
