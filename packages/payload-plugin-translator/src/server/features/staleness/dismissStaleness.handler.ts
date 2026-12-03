@@ -1,6 +1,8 @@
 import { GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 
 import { collectionOf } from "../../shared/index.js";
+import { extractLocaleCodes } from "../../modules/auto-translate/index.js";
+import type { LocalizationLike } from "../../modules/auto-translate/index.js";
 import { actingAs } from "../../shared/payload/acting.js";
 import { mayWrite } from "../translate-document/translationPermission.js";
 
@@ -16,6 +18,12 @@ export class DismissStalenessHandler {
   handle = async ({ input, req, principal }: PanelHandlerArgs<DismissStalenessInput>) => {
     const { collection_slug, collection_id, target_lng } = input;
     const collection = collectionOf(this.config.guard, collection_slug);
+    const knownLocales = extractLocaleCodes(
+      req.payload.config?.localization as LocalizationLike | undefined
+    );
+    if (!knownLocales?.has(target_lng)) {
+      throw new GuardError(400, "The target locale is not one of this project's locales");
+    }
     const acting = actingAs(req.payload, principal.user);
 
     const allowed = await mayWrite({
