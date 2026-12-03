@@ -87,6 +87,20 @@ beforeAll(async () => {
         ],
       },
       {
+        slug: "tickets",
+        fields: [
+          {
+            name: "topic",
+            type: "select",
+            options: [
+              { label: "Billing", value: "billing" },
+              { label: "Shipping", value: "shipping" },
+            ],
+          },
+          { name: "country", type: "text" },
+        ],
+      },
+      {
         slug: "secrets",
         admin: { useAsTitle: "title" },
         access: { read: ({ req }) => (req.user as { role?: string } | null)?.role === "admin" },
@@ -141,6 +155,16 @@ beforeAll(async () => {
     });
   }
   await payload.create({ collection: "secrets", data: { title: "Acme margin" } as never });
+
+  const tickets = [
+    { topic: "billing", country: "DE" },
+    { topic: "shipping", country: "FR" },
+    { topic: "billing" },
+    {},
+  ];
+  for (const data of tickets) {
+    await payload.create({ collection: "tickets", data: data as never });
+  }
 });
 
 afterAll(async () => {
@@ -180,6 +204,38 @@ describe("aggregate on real SQLite", () => {
     expect(result.total).toBe(4);
     expect(result.buckets).toHaveLength(7);
     expect(result.buckets?.reduce((sum, bucket) => sum + bucket.value, 0)).toBe(4);
+  });
+});
+
+describe("aggregate over the row cap on real SQLite", () => {
+  const groups = async (groupBy: string, maxRows?: number) => {
+    const result = await aggregate(await asUser(admin), {
+      collection: "tickets",
+      groupBy,
+      maxRows,
+    });
+    return result.groups
+      ?.map(({ label, value }) => [label, value])
+      .sort(([a], [b]) => String(a).localeCompare(String(b)));
+  };
+
+  it("counts select documents with no option under Other, as rows mode does", async () => {
+    expect(await groups("topic", 0)).toEqual([
+      ["Billing", 2],
+      ["Other", 1],
+      ["Shipping", 1],
+    ]);
+    expect(await groups("topic", 0)).toEqual(await groups("topic"));
+  });
+
+  it("counts distinct-value documents with no value under Other, with no null group", async () => {
+    const counted = await groups("country", 0);
+    expect(counted).toEqual([
+      ["DE", 1],
+      ["FR", 1],
+      ["Other", 2],
+    ]);
+    expect(counted).toEqual(await groups("country"));
   });
 });
 

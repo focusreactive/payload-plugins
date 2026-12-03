@@ -419,7 +419,10 @@ const knownValues = async (
     depth: 0,
     ...asViewer(req),
   } as Parameters<Payload["findDistinct"]>[0]);
-  const keys = values.map((row) => keyOf((row as Record<string, unknown>)[args.groupBy]));
+  const keys = values
+    .map((row) => (row as Record<string, unknown>)[args.groupBy])
+    .filter((value) => value !== null && value !== undefined)
+    .map(keyOf);
   return keys.length > DISTINCT_LIMIT ? undefined : keys;
 };
 
@@ -461,19 +464,23 @@ const aggregateByCounts = async (query: Query): Promise<AggregateResult> => {
       throw new AggregateLimitError(args.collection, maxRows);
     }
     const byKey = (span?: Span) =>
-      Promise.all(keys.map((key) => countIn(query, span, { [groupBy]: { equals: key } })));
+      Promise.all([
+        ...keys.map((key) => countIn(query, span, { [groupBy]: { equals: key } })),
+        countIn(query, span, { [groupBy]: { exists: false } }),
+      ]);
     const [total, previousTotal, values, previous] = await Promise.all([
       countIn(query, window),
       comparing ? countIn(query, window?.previous) : undefined,
       byKey(window),
       comparing ? byKey(window?.previous) : undefined,
     ]);
-    const tallies = new Map(
-      keys.map((key, index) => [
-        key,
-        { value: values[index] ?? 0, previous: previous?.[index] ?? 0 },
-      ])
-    );
+    const tallies = new Map<string, Tally>();
+    for (const [index, key] of [...keys, OTHER_GROUP].entries()) {
+      const tally = { value: values[index] ?? 0, previous: previous?.[index] ?? 0 };
+      if (key !== OTHER_GROUP || tally.value > 0 || tally.previous > 0) {
+        tallies.set(key, tally);
+      }
+    }
     const { groups } = await finishGroups(req, { ...args, groupBy }, tallies, comparing);
     return {
       mode: "counts",

@@ -420,21 +420,24 @@ describe("aggregate", () => {
     it("counts each select option for a grouped count", async () => {
       const req = fakeReq({
         collections: { quotes: { docs: many(4), fields: [statusField] } },
-        count: (args) => (String(JSON.stringify(args.where)).includes('"new"') ? 3 : 1),
+        count: (args) => {
+          const where = String(JSON.stringify(args.where));
+          return where.includes('"exists":false') ? 0 : where.includes('"new"') ? 3 : 1;
+        },
       });
       const result = await aggregate(req, { collection: "quotes", groupBy: "status", maxRows: 3 });
       expect(result.groups).toEqual([
         { key: "new", label: "New", value: 3 },
         { key: "quoted", label: "Quoted", value: 1 },
       ]);
-      expect(callsOf(req).filter((call) => call.op === "count")).toHaveLength(3);
+      expect(callsOf(req).filter((call) => call.op === "count")).toHaveLength(4);
     });
 
     it("asks for distinct values when the field has no options, up to 25", async () => {
       const req = fakeReq({
         collections: { quotes: { docs: many(4) } },
         distinct: ["DE", "FR"],
-        count: () => 2,
+        count: (args) => (String(JSON.stringify(args.where)).includes('"exists":false') ? 0 : 2),
       });
       const result = await aggregate(req, { collection: "quotes", groupBy: "country", maxRows: 3 });
       expect(result.groups?.map((group) => group.key)).toEqual(["DE", "FR"]);
@@ -450,6 +453,45 @@ describe("aggregate", () => {
       await expect(
         aggregate(tooMany, { collection: "quotes", groupBy: "country", maxRows: 3 })
       ).rejects.toBeInstanceOf(AggregateLimitError);
+    });
+
+    it("counts documents with no value under Other, never as a null group", async () => {
+      const missing = (args: Call) => String(JSON.stringify(args.where)).includes('"exists":false');
+      const req = fakeReq({
+        collections: { quotes: { docs: many(4) } },
+        distinct: ["DE", null],
+        count: (args) => {
+          const where = String(JSON.stringify(args.where));
+          return missing(args) ? 2 : where.includes('"DE"') ? 1 : 5;
+        },
+      });
+      const result = await aggregate(req, { collection: "quotes", groupBy: "country", maxRows: 3 });
+      expect(result.groups).toEqual([
+        { key: "DE", label: "DE", value: 1 },
+        { key: "__other", label: "adminKit:aggregateOther", value: 2 },
+      ]);
+      expect(
+        callsOf(req).find((call) => call.op === "count" && missing(call.args))?.args.where
+      ).toEqual({ country: { exists: false } });
+    });
+
+    it("leaves Other out of a select count when every document has a value", async () => {
+      const req = fakeReq({
+        collections: { quotes: { docs: many(4), fields: [statusField] } },
+        count: (args) => {
+          const where = String(JSON.stringify(args.where));
+          return where.includes('"exists":false') || where.includes('"quoted"') ? 0 : 4;
+        },
+      });
+      const result = await aggregate(req, {
+        collection: "quotes",
+        date: "createdAt",
+        range: range(7),
+        groupBy: "status",
+        compare: true,
+        maxRows: 3,
+      });
+      expect(result.groups?.map((group) => group.key)).toEqual(["new", "quoted"]);
     });
 
     it("throws AggregateLimitError for a sum, a row count or groups by bucket", async () => {
