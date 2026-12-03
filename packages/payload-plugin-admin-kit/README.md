@@ -269,7 +269,7 @@ The default layout leaves out widgets whose collection the viewer cannot read an
 
 Each user shows and hides widgets in the [settings dialog](#settings). Payload's own "Dashboard ▾" edit menu (edit mode, add widget, reset) is hidden, so its unfiltered widget list is out of reach.
 
-`header` sets the page heading per role (`{ default: { eyebrow?, title, description? }, <role>: … }`), with a date range control. The range is `?range=<days>`, one of `ranges` (default `[7, 30, 90]`, default `defaultRange` 30); any other value falls back to the default. Every widget on the page reads it.
+`header` sets the page heading per role (`{ default: { eyebrow?, title, description? }, <role>: … }`), with a date range control. The range is `?range=<days>`, one of `ranges` (default `[7, 30, 90]`). Any other value falls back to the start range: `defaultRange` if `ranges` includes it, else 30 if offered, else the first range. Every widget on the page reads it.
 
 Widgets are built with factories from the package root. Every kind takes `label`, `description?`, `empty?` (the empty-state text), `linkLabel?` (the list link, default "View all"), `minWidth?` and `roles?`. Data kinds also take `where?`, `draft?` and `load({ req, range })`, which replaces the kit's query and keeps its presentation.
 
@@ -362,7 +362,7 @@ There are two ways to add a client's own widget:
    };
    ```
 
-- Read through `aggregate`, `findAsViewer` and `countAsViewer` from the package root. They force `overrideAccess: false` with the viewer, add the collection's list base filter, count drafts the way the list does, and leave the request's locale as they found it. `aggregate` buckets by day or week (`bucketFor(days)`), compares with the previous period, groups (select labels, relation titles; unreadable keys fold into "Other") and sums. Above `maxRows` a count falls back to one count per bucket or group; it throws `AggregateLimitError` only for a sum, `countBy: "row"`, grouped buckets, or groups it cannot list.
+- Read through `aggregate`, `findAsViewer` and `countAsViewer` from the package root. They force `overrideAccess: false` with the viewer, add the collection's list base filter, count drafts the way the list does, and leave the request's locale as they found it. `aggregate` buckets by day or week (`bucketFor(days)`), compares with the previous period, groups (select labels, relation titles; unreadable keys fold into "Other") and sums. Above `maxRows` a count falls back to one count per bucket or group, and documents with no value for the group count under "Other"; it throws `AggregateLimitError` only for a sum, `countBy: "row"`, grouped buckets, or groups it cannot list.
 - `readRange(req)` gives the page's range `{ days, from, to, previous }`. `scheduledTargets(req, spec)` lists the scheduled publishes the `scheduled` kind shows.
 - From `@focus-reactive/payload-plugin-admin-kit/ui`: `WidgetFrame` (`state`: `ready`, `loading`, `empty`, `no-access`, `error`), `WidgetBody` (streams a promise of `WidgetState` into the frame from a client component), the charts `LineChart`, `ChartLegend`, `Columns` (also stacked), `Sparkline`, `SegmentedBar`, `RankedBars`, `Heatmap`, and `CreateLauncher`. Charts use only the `--ak-chart-*`, `--ak-feature*` and `--ak-breakdown-*` colours.
 - The option types (`AdminKitOptions`, `WidgetSpec`, `ThemeTokens`, `SearchSource`, `LayoutItem`, …) are exported from the package root.
@@ -373,6 +373,7 @@ There are two ways to add a client's own widget:
 - Counts and queue lookups are plain reads on every admin page render: one per counted entry and two per queue. A chip list reads one count per chip.
 - Recent activity without the audit-log plugin cannot say who made a change.
 - A saved dashboard layout gets new role defaults only by the user's choice in the settings dialog, never automatically.
+- Every item in a stored `dashboard-layout` preference's `layouts` array needs a string `id`. Payload's own dashboard (3.90.1, `ModularDashboard`) returns 500 on anything else, before the kit runs. The kit never writes such items.
 - Payload's dashboard edit menu is hidden by its class name (`.dashboard-breadcrumb-select`); a Payload upgrade that renames it brings the menu back.
 - Drawers do not animate beyond Payload's own slide.
 - Without `sidebar`, settings entries stay in Payload's own nav too; hide them there with `admin.group: false`.
