@@ -3,6 +3,7 @@ import type { PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 import { collectionOf, jobRights } from "../../shared/index.js";
 import type { TranslatorAccess, TranslatorGuard } from "../../shared/index.js";
 import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
+import { cancellableRows } from "../_lib/bulkCancel.js";
 
 import type { CancelByCollectionInput } from "./model.js";
 
@@ -35,14 +36,10 @@ export class CancelByCollectionHandler {
       action: "cancel",
     });
 
-    // One running locale protects the whole job, and so does one the caller may not act on.
-    const protectedIds = new Set(
-      rows.filter((row) => row.status === "running" || !allowed(row)).map((row) => row.id)
-    );
-    const queuedJobIds = [...new Set(rows.map((row) => row.id))].filter(
-      (id) => !protectedIds.has(id)
-    );
-    if (queuedJobIds.length > 0) await runner.cancel(queuedJobIds);
-    return undefined;
+    const cancellable = cancellableRows(rows, allowed);
+    if (cancellable.length === 0) return undefined;
+
+    await runner.cancel([...new Set(cancellable.map((row) => row.id))]);
+    return { data: { cancelled: cancellable.length } };
   };
 }

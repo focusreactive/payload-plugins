@@ -598,6 +598,10 @@ plugins: {
 The capability says who may act at all.
 The document rights come from the policy entries you already wrote for the collection: a user who cannot update a post cannot translate into it, whatever capabilities they hold.
 The admin shows the document's **Translate** control and the field-level translate button only to a user who holds `translate` and may update the document, and a refused request is shown as a message instead of being dropped.
+The bulk dashboard above a list shows only to a user who holds `translate` and `translateInBulk` and may update documents in that collection.
+When the user may not update every selected document, the dashboard says how many it queued, or that it queued nothing.
+A job in a document's translation status offers Retry, Run now and Cancel only to a user the server would let run and cancel it.
+The bulk **Cancel translations** button shows only when the user may cancel at least one queued translation in the collection, because without `manageJobs` it cancels only the user's own; afterwards the admin says how many it cancelled.
 
 - Only an admin-panel user (a user of `admin.user` whose `access.admin` allows them) can call the plugin.
   Anonymous callers get `401`; users of another auth collection and users without the capability get `403`.
@@ -683,6 +687,8 @@ Requests with a body must send `Content-Type: application/json`.
 
 `POST /enqueue` takes `source_lng`, `target_lng` (one locale or a list), `collection_slug` and `collection_id[]`, plus optional `select_all`, `strategy` (`'overwrite' | 'skip_existing'`, default `'overwrite'`) and `publish_on_translation` (default `false`). Field names are snake_case.
 If the caller may not translate one of the `collection_id` documents, the answer is `403` and nothing is queued.
+It answers `{ "data": { "success": true, "queued": <translations>, "documents": <documents> } }`.
+With `select_all` it queues only the documents the caller may update, so `documents` can be lower than the number of documents in the collection.
 
 A script calls these endpoints as a user of `admin.user`: it signs in with `POST /api/<admin user slug>/login` and sends `Authorization: JWT <token>`.
 An API key is refused, because the endpoints accept only the session channel.

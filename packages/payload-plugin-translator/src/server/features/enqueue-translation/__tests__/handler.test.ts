@@ -131,12 +131,13 @@ describe("how much one request may queue", () => {
   it("queues only the documents the caller may edit when selecting all", async () => {
     updatable.delete("doc-2");
 
-    await call({ select_all: true });
+    const res = await call({ select_all: true });
 
     expect(enqueued()?.[0].map((task: { collectionId: string }) => task.collectionId)).toEqual([
       "doc-1",
       "doc-3",
     ]);
+    expect(res.body.data.documents, "the admin compares it with how many were selected").toBe(2);
   });
 
   it("refuses select-all over the per-request cap instead of queueing part of it", async () => {

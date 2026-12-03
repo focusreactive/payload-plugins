@@ -95,6 +95,7 @@ export class EnqueueTranslationHandler {
       data: {
         success: true,
         queued: tasks.length,
+        documents: collectionIds.length,
         ...(assigned ? { assignments: toAssignmentOutputs(assigned) } : {}),
       },
     };

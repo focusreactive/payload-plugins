@@ -16,6 +16,8 @@ export type TranslationStatusRow = {
   at?: string;
   /** Set together with a transient `state` (failed/running/pending) — the job id run/cancel act on. */
   jobId?: string;
+  /** Whether the user may run or cancel `jobId`, as the server answered for that job. */
+  canManage?: boolean;
   /** Failure reason, present only for `state === "failed"`, so the row can surface why it failed. */
   error?: string;
 };
@@ -91,6 +93,7 @@ export function buildTranslationStatusRows(input: {
         state: existing && !TRANSIENT.has(state) ? existing.state : state,
         at: run.updated_at,
         jobId: TRANSIENT.has(state) ? run.id : existing?.jobId,
+        canManage: TRANSIENT.has(state) ? run.can_manage : existing?.canManage,
         error: run.status === "failed" ? run.error?.message : undefined,
       });
     }

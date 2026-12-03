@@ -129,7 +129,7 @@ describe("CancelByCollectionHandler", () => {
       const req = createMockRequest({ collection_slug: "posts" });
       const response = await handle(req);
 
-      expect(response.status).toBe(204);
+      expect(await response.json()).toEqual({ data: { cancelled: 2 } });
       expect(mockTaskRunner.cancel).toHaveBeenCalledWith(["task-1", "task-3"]);
     });
 

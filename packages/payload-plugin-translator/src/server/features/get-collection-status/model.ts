@@ -29,4 +29,6 @@ export type GetCollectionStatusOutput = {
   docs: CollectionStatusItem[];
   /** The failures in `docs` reach back only this far, in ms. */
   failed_window_ms: number;
+  /** How many pending entries in `docs` a collection-wide cancel by the caller would stop. */
+  cancellable_pending: number;
 };
