@@ -40,6 +40,10 @@
     background: none;
   }
 
+  .collection-list .table tbody td {
+    border-radius: 0;
+  }
+
   .collection-list .table tbody tr + tr td {
     border-top: 1px solid var(--theme-border-color);
   }
