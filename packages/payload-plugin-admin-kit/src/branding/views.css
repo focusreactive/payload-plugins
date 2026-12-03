@@ -44,17 +44,10 @@
     border-top: 1px solid var(--theme-border-color);
   }
 
-  /* Payload's bar is a full-width Gutter padded by --gutter-h; the card sits on that gutter instead. */
-  @media (min-width: 1025px) {
-    .doc-controls.gutter {
-      width: auto;
-      margin-inline: var(--gutter-h);
-      border: 1px solid var(--theme-border-color);
-      border-radius: var(--style-radius-m);
-      background: var(--theme-elevation-0);
-      box-shadow: var(--ak-shadow-card);
-      padding-inline: 14px;
-    }
+  /* No padding-inline: Payload's gutter padding is what lines the bar's content up with the fields. */
+  .doc-controls {
+    border-block: 1px solid var(--theme-border-color);
+    background: var(--theme-elevation-0);
   }
 
   .doc-controls__divider {
