@@ -29,6 +29,7 @@ src/lib/dal/                  (import root: @/dal)
 ├── README.md
 ├── index.ts                  ← public barrel (import from '@/dal')
 ├── payload-client.ts         ← the ONLY caller of getPayload({ config })
+├── getSiteReader.ts          ← who the site reads as: the signed-in admin user in draft mode, else an anonymous visitor
 ├── getPageBySlug.ts          ← page reads
 ├── getPostBySlug.ts · getPosts.ts · getRelatedPosts.ts   ← post reads + listing + related
 ├── getGlobals.ts · getSiteSettings.ts · getBlogPageSettings.ts   ← globals
@@ -59,6 +60,12 @@ already have a transactional `req.payload` and must use it:
 The rule: **inside Payload's request lifecycle, use `req.payload` — outside it,
 use the DAL.** Hooks that read sibling data must pass `req` through so the
 operation joins the surrounding transaction.
+
+## Access
+
+Every read runs with access control: pass `overrideAccess: false` and the `user` from `getSiteReader()`.
+An anonymous visitor reads only published documents, as `src/access.policy.ts` says.
+Draft reads happen only in draft mode, for the signed-in admin user, with that user's access.
 
 ## How to add a new method
 
