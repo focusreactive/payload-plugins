@@ -35,11 +35,6 @@ export const findAsViewer = (
   args: Omit<FindArgs, ViewerForced>
 ): Promise<PaginatedDocs> => req.payload.find({ ...args, ...asViewer(req) } as FindArgs);
 
-export const countAsViewer = (
-  req: PayloadRequest,
-  { collection, where }: { collection: string; where?: Where }
-): Promise<number> => viewerList(req, { collection, where }).count();
-
 export const presetWhere = ({
   collection,
   preset,

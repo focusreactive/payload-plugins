@@ -17,7 +17,7 @@ type Roles = string[];
 export type Image = { src: string; alt: string };
 
 export type SidebarEntry = (
-  | { collection: string; count?: boolean | Where }
+  | { collection: string; count?: true }
   | { global: string }
   | { queue: string; count?: boolean }
   | { view: string }

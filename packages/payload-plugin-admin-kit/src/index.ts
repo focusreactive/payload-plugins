@@ -1,13 +1,6 @@
 export { adminKitPlugin } from "./plugin.js";
 export { assertSidebarPlacement, checkSidebarPlacement } from "./drift.js";
-export {
-  AggregateLimitError,
-  aggregate,
-  bucketFor,
-  countAsViewer,
-  findAsViewer,
-  readRange,
-} from "./data.js";
+export { AggregateLimitError, aggregate, bucketFor, findAsViewer, readRange } from "./data.js";
 export {
   breakdown,
   contentHealth,

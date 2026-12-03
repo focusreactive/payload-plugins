@@ -378,6 +378,15 @@ describe("resolveSidebar", () => {
     ]);
   });
 
+  it("takes no filtered count on a collection entry: that is a queue", () => {
+    const filtered: SidebarEntry = {
+      collection: "pages",
+      // @ts-expect-error A filtered count belongs to a queue, whose list shows the same rows.
+      count: { _status: { equals: "draft" } },
+    };
+    expect(filtered).toBeDefined();
+  });
+
   it("keeps two entries for one collection apart: own count, own element id", () => {
     const sidebar = resolve(
       {
@@ -389,11 +398,7 @@ describe("resolveSidebar", () => {
                   label: "Pages",
                   entries: [
                     { collection: "pages", count: true },
-                    {
-                      collection: "pages",
-                      label: "Drafts",
-                      count: { _status: { equals: "draft" } },
-                    },
+                    { collection: "pages", label: "Drafts", count: true },
                     { collection: "pages" },
                   ],
                 },
