@@ -28,6 +28,10 @@ I want to add a Netlify deploy button to my Payload CMS v3 project using
 - Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
   no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
 - Do not invent roles. Ask me which roles get each capability.
+- Write every policy entry by hand in `src/access.policy.ts`, and grant each capability and each
+  collection right explicitly to the roles I name. Nothing is open by default.
+- When the boot or a request fails, fix the cause or ask me. Never use `anyone`, a looser gate,
+  `overrideAccess` or a removed or disabled check to make an error go away.
 - Do not add `overrideAccess: true` anywhere, and do not add `access` to the plugin's collections.
 - The Netlify token goes only into the server's environment, never into a `NEXT_PUBLIC_` variable.
 
@@ -398,20 +402,53 @@ For a document's button, `collection` and `id` go in the query string of `GET` r
 
 ## Migrating from 1.x
 
-2.0 moves the plugin onto `@focus-reactive/payload-plugin-guard`.
+2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md); [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
+Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default: an entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
 
-1. Upgrade Payload to 3.90 or later and install `@focus-reactive/payload-plugin-guard`.
-2. Create `src/access.policy.ts` if the project has none, or extend it, with the entries from [setup step 4](#4-grant-the-capabilities-in-your-access-policy), and wrap the config with `withAccessPolicy`.
-3. Replace `access: { build, publish }` with `access: accessPolicy.plugins["netlify-deploy"]`.
-   There is no default: 1.x let any signed-in user of any auth collection build, discard and publish, and showed the status and logs to anyone signed in.
-   `build` no longer covers discarding; grant `discard` separately, and grant `viewStatus` and `viewLog` to the roles that should see the drawer and the log.
-4. Every action on a document's button now also needs read access to that document.
-5. `POST /netlify-deploy/discard` and `/publish` take `collection` and `id` in the JSON body instead of the query string, and every `POST` needs `Content-Type: application/json`.
-6. Error bodies are `{ "error": "<message>" }` instead of `{ "errors": [{ "message": "…" }] }`, and they no longer repeat Netlify's answer.
-7. Who started a build is kept in the plugin's `netlify-deploy-builds` collection instead of `payload.kv`, as a user id instead of a name or email.
-   Builds started before the upgrade show as started outside Payload.
-   The build title sent to Netlify no longer names the user.
-8. The status response no longer has a `can` field; read `GET /netlify-deploy/capabilities` instead.
+### What changes
+
+- Payload and every `@payloadcms/*` package 3.90 or later, with the React and Next versions Payload 3.90 requires, Node 22.22 or later, and `@focus-reactive/payload-plugin-guard` installed next to the plugin.
+- `access: { build, publish }` is replaced by five capabilities, with no default: 1.x let any signed-in user of any auth collection build, discard and publish, and showed the status and logs to anyone signed in.
+  `build` no longer covers discarding.
+- Every action on a document's button also needs read access to that document.
+- The endpoint paths under `/api/netlify-deploy/` are unchanged, but `POST /netlify-deploy/discard` and `/publish` take `collection` and `id` in the JSON body instead of the query string, and every `POST` needs `Content-Type: application/json`.
+- Error bodies are `{ "error": "<message>" }` instead of `{ "errors": [{ "message": "…" }] }`, and they no longer repeat Netlify's answer.
+- Who started a build is kept in the new `netlify-deploy-builds` collection instead of `payload.kv`, as a user id instead of a name or email, and the build title sent to Netlify no longer names the user.
+  Builds started before the upgrade show as started outside Payload.
+- The status response no longer has a `can` field; read `GET /netlify-deploy/capabilities` instead.
+
+### Steps
+
+1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later, run the server on Node 22.22 or later, and install the guard:
+   `pnpm add @focus-reactive/payload-plugin-guard @focus-reactive/payload-plugin-netlify-deploy`.
+2. Add the plugin's entries to `src/access.policy.ts`, with gates for your own roles; if the project has no policy file yet, write it first as the [guide](../../docs/upgrading-to-guard.md#steps) describes.
+
+   ```ts
+   // src/access.policy.ts, inside defineAccessPolicy({ ... })
+   collections: {
+     "netlify-deploy-locks": { create: nobody, read: nobody, update: nobody, delete: nobody },
+     "netlify-deploy-builds": { create: nobody, read: nobody, update: nobody, delete: nobody },
+   },
+   plugins: {
+     "netlify-deploy": {
+       viewStatus: isEditor,
+       viewLog: isEditor,
+       build: isEditor,
+       discard: isEditor,
+       publish: isAdmin,
+     },
+   },
+   ```
+
+   - `viewStatus`: see the button, the site's state, recent deploys and who started them.
+   - `viewLog`: read a build's log, which contains whatever the build prints.
+   - `build`: start a build.
+   - `discard`: cancel a running build or delete a finished preview; never a published deploy.
+   - `publish`: put a finished preview live.
+   - Every capability also needs read access to the document the button sits on; the two collections are written and read only by the plugin, so every operation stays `nobody`.
+3. Pass `access: accessPolicy.plugins["netlify-deploy"]` to `netlifyDeployPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
+4. Database: `netlify-deploy-locks` and `netlify-deploy-builds` are new collections; on SQL databases without schema push, run `payload migrate:create` and then `payload migrate`.
+5. Re-test: an anonymous `GET /api/netlify-deploy/status` answers 401, a user without `build` gets 403 from `POST /api/netlify-deploy/build`, and `GET /api/netlify-deploy-builds` as an admin answers 403; then start a build, read its log, publish a preview and discard another as the roles you granted.
 
 ## Good to know
 

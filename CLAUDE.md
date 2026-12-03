@@ -59,6 +59,7 @@ bun run check-types
 bun run lint                                  # `bun run lint:fix` to fix
 bun run test
 bun run check-security                        # static security checker, also in pre-push
+bun run check-audit                           # `bun audit` of the lockfile, exceptions with a reason and expiry in scripts/audit-ignore.json, also in CI
 bunx multi-semantic-release --dry-run --ignore-private-packages  # preview a release
 ```
 

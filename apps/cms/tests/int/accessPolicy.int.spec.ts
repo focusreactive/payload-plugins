@@ -214,6 +214,38 @@ describe("access policy of the CMS template", () => {
     expect((body.doc as { role: string }).role).toBe("editor");
   });
 
+  it("refuses changes to user accounts to an MCP API key, even one of an admin", async () => {
+    const userWithRole = async (role: keyof typeof tokens) => {
+      const { docs } = await payload.find({
+        collection: "users",
+        limit: 1,
+        where: { email: { equals: `${role}@example.com` } },
+      });
+      return docs[0]!;
+    };
+    const admin = await userWithRole("admin");
+    const editor = await userWithRole("editor");
+    const key = await payload.create({
+      collection: "payload-mcp-api-keys",
+      data: { label: "users test", user: admin.id },
+    });
+    const asKey = { ...key, collection: "payload-mcp-api-keys" as const };
+
+    await expect(
+      payload.update({
+        collection: "users",
+        data: { name: "Changed by a key" },
+        id: editor.id,
+        overrideAccess: false,
+        user: asKey,
+      })
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      payload.delete({ collection: "users", id: editor.id, overrideAccess: false, user: asKey })
+    ).rejects.toMatchObject({ status: 403 });
+    expect((await payload.findByID({ collection: "users", id: editor.id })).name).toBe("editor");
+  });
+
   it("does not return an unpublished page to an anonymous search", async () => {
     const published = await publishPage("search-published");
     const unpublished = await publishPage("search-unpublished");
@@ -310,6 +342,45 @@ describe("route handlers and server actions of the CMS template", () => {
 
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe(`${SERVER}/admin/login?error=sso`);
+  });
+
+  it("provisions single sign-on accounts only for verified, allow-listed emails, never as admin", async () => {
+    const { claimsOf } = await import("@/lib/auth/oidc/claims");
+    const { getOIDCConfig, isAllowedEmail } = await import("@/lib/auth/oidc/config");
+    const { findOrCreateSsoUser } = await import("@/lib/auth/utils/user");
+    const { createLocalReq } = await import("payload");
+
+    expect(claimsOf({ email: "a@example.com" }).emailVerified).toBe(false);
+    expect(claimsOf({ email: "a@example.com", email_verified: "false" }).emailVerified).toBe(false);
+
+    try {
+      vi.stubEnv("OIDC_ISSUER", "https://idp.example.com");
+      vi.stubEnv("OIDC_CLIENT_ID", "client");
+      vi.stubEnv("OIDC_CLIENT_SECRET", "not-a-real-secret");
+      vi.stubEnv("OIDC_ALLOWED_EMAILS", "");
+      vi.stubEnv("OIDC_ALLOWED_EMAIL_DOMAINS", "");
+      expect(getOIDCConfig()).toBeNull();
+
+      vi.stubEnv("OIDC_ALLOWED_EMAIL_DOMAINS", "example.com");
+      vi.stubEnv("OIDC_DEFAULT_ROLE", "admin");
+      expect(getOIDCConfig()).toBeNull();
+
+      vi.stubEnv("OIDC_DEFAULT_ROLE", "");
+      const oidc = getOIDCConfig()!;
+      expect(oidc.defaultRole).toBe("editor");
+      expect(isAllowedEmail(oidc, "New@Example.com")).toBe(true);
+      expect(isAllowedEmail(oidc, "new@example.com.attacker.test")).toBe(false);
+      expect(isAllowedEmail(oidc, "new@other.test")).toBe(false);
+
+      const user = await findOrCreateSsoUser(
+        await createLocalReq({}, payload),
+        { displayName: "SSO", email: "sso-new@example.com" },
+        oidc.defaultRole
+      );
+      expect(user.role).toBe("editor");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("renders unsaved rich text only for staff, with checked render options", async () => {

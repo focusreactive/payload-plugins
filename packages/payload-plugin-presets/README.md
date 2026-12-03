@@ -24,6 +24,10 @@ I want reusable block presets in my Payload CMS v3 admin with
 - Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
   no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
 - Do not invent roles. Ask me who may use, save and delete presets.
+- Write every policy entry by hand in `src/access.policy.ts`, and grant each capability and each
+  collection right explicitly to the roles I name. Nothing is open by default.
+- When the boot or a request fails, fix the cause or ask me. Never use `anyone`, a looser gate,
+  `overrideAccess` or a removed or disabled check to make an error go away.
 - Do not add `overrideAccess: true` anywhere, and do not pass `overrides.access` to the plugin.
 
 ## How the plugin works
@@ -261,14 +265,37 @@ The plugin includes built-in translations for English and Spanish. Keys are unde
 
 ## Migrating from 0.x
 
-1.0 moves the plugin onto `@focus-reactive/payload-plugin-guard`.
+1.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md); [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
+Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default: an entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
 
-1. Upgrade Payload to 3.90 or later and install `@focus-reactive/payload-plugin-guard`.
-2. Create `src/access.policy.ts` if the project has none, or extend it, with the entries from [Register the Plugin](#1-register-the-plugin), and wrap the config with `withAccessPolicy`.
-3. Pass `access: accessPolicy.plugins["presets-plugin"]` to `presetsPlugin`; it is required.
-4. Move the rules from `overrides.access` into the policy entry for the presets collection.
-   `overrides.access` is refused at boot.
-   In 0.x a project that left `overrides.access` out let every logged-in user of any auth collection read, save and delete presets.
+### What changes
+
+- Payload and every `@payloadcms/*` package 3.90 or later, with the React and Next versions Payload 3.90 requires, Node 22.22 or later, and `@focus-reactive/payload-plugin-guard` installed next to the plugin.
+- `access` is a required option; the plugin declares no capabilities, so it is the empty `presets-plugin` entry of the policy.
+- `overrides.access` is refused at boot: the rules move into the policy entry for the presets collection.
+  In 0.x a project that left `overrides.access` out let every logged-in user of any auth collection read, save and delete presets.
+
+### Steps
+
+1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later, run the server on Node 22.22 or later, and install the guard:
+   `pnpm add @focus-reactive/payload-plugin-guard @focus-reactive/payload-plugin-presets`.
+2. Add the plugin's entries to `src/access.policy.ts`, with gates for your own roles; if the project has no policy file yet, write it first as the [guide](../../docs/upgrading-to-guard.md#steps) describes.
+
+   ```ts
+   // src/access.policy.ts, inside defineAccessPolicy({ ... })
+   collections: {
+     presets: { create: isEditor, read: panelUser, update: isEditor, delete: isEditor },
+   },
+   plugins: {
+     "presets-plugin": {},
+   },
+   ```
+
+   - `presets` (or the slug in `slug`): `read` decides who sees presets in the blocks drawer, `create` and `update` who saves and renames them, `delete` who deletes them.
+   - Applying a preset changes only the open form; saving the document still needs the user's own update right on it.
+3. Pass `access: accessPolicy.plugins["presets-plugin"]` to `presetsPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
+4. Database: no migration; the presets collection keeps its columns.
+5. Re-test: an anonymous `GET /api/presets` answers 403, and a user of another auth collection or without `create` cannot save a preset; then save, apply, rename and delete a preset as an editor.
 
 ## License
 

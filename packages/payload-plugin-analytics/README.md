@@ -22,6 +22,10 @@ I want to add an analytics dashboard to my Payload CMS v3 + Next.js project usin
 - Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
   no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
 - Do not invent roles. Ask me which roles may see each part of the dashboard.
+- Write every policy entry by hand in `src/access.policy.ts`, and grant each capability and each
+  collection right explicitly to the roles I name. Nothing is open by default.
+- When the boot or a request fails, fix the cause or ask me. Never use `anyone`, a looser gate,
+  `overrideAccess` or a removed or disabled check to make an error go away.
 - Do not add `overrideAccess: true` anywhere, also not in `resolvePagePath` or in a custom block's `fetch`.
 
 ## How it works
@@ -886,20 +890,45 @@ interface AbIntegrationConfig {
 
 ## Migrating from 1.x
 
-2.0 moves the plugin onto `@focus-reactive/payload-plugin-guard`.
+2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md); [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
+Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default: an entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
 
-1. Upgrade Payload to 3.90 or later and install `@focus-reactive/payload-plugin-guard`.
-2. Create `src/access.policy.ts` if the project has none, or extend it, with the entry from [Step 1](#step-1-grant-the-plugins-capabilities-in-your-access-policy), and wrap the config with `withAccessPolicy`.
-3. Replace the `access` function with `access: accessPolicy.plugins.analytics`.
-   There is no default: 1.x let any logged-in user of any auth collection in.
-   A former `access: ({ req }) => ...` rule becomes the `viewAnalytics` gate, written with `gate()`; decide separately who gets `viewSessions` and `viewAbResults`.
-   The `AccessFn` type is gone.
-4. Give the roles with `viewAbResults` read access to `ab-experiments` in the policy: the tab now reads experiments with the user's rights.
-5. With `pages`, users see only the pages they may read; check that your page collections' `read` rules let the analytics roles read the pages they should report on.
-   In `resolvePagePath`, replace `overrideAccess: true` with `overrideAccess: false` and pass `req`.
-6. Endpoints refuse bodies that are not `application/json`, cap their row limits, allow 120 requests a minute per user, and answer errors with a generic message.
-7. The tracking keeps only campaign parameters of the query string in `page_path`, `page_location` and `page_referrer`, so GA4 reports that grouped by full query strings see them collapse.
-8. `ga4Provider` loads nothing for a measurement id that is not of the form `G-XXXXXXX`.
+### What changes
+
+- Payload and every `@payloadcms/*` package 3.90 or later, with the React and Next versions Payload 3.90 requires, Node 22.22 or later, and `@focus-reactive/payload-plugin-guard` installed next to the plugin.
+- The `access` function is replaced by three capabilities, and the `AccessFn` type is gone.
+  There is no default: 1.x let any logged-in user of any auth collection in.
+  A former `access: ({ req }) => ...` rule becomes the `viewAnalytics` gate; decide separately who gets `viewSessions` and `viewAbResults`.
+- The A/B tab reads `ab-experiments` with the user's own rights, so the roles with `viewAbResults` need read access to it in the policy.
+- With `pages`, page reports cover only the pages the user may read; check that the `read` rules of your page collections let the analytics roles read the pages they should report on.
+  In `resolvePagePath`, replace `overrideAccess: true` with `overrideAccess: false` and pass `req`.
+- The endpoint paths under `/api/analytics/` are unchanged, but they refuse bodies that are not `application/json`, cap their row limits, allow 120 requests a minute per user, and answer errors with a generic message.
+- The tracking keeps only campaign parameters of the query string in `page_path`, `page_location` and `page_referrer`, so GA4 reports that grouped by full query strings see them collapse.
+- `ga4Provider` loads nothing for a measurement id that is not of the form `G-XXXXXXX`.
+
+### Steps
+
+1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later, run the server on Node 22.22 or later, and install the guard:
+   `pnpm add @focus-reactive/payload-plugin-guard @focus-reactive/payload-plugin-analytics`.
+2. Add the plugin's entries to `src/access.policy.ts`, with gates for your own roles; if the project has no policy file yet, write it first as the [guide](../../docs/upgrading-to-guard.md#steps) describes.
+
+   ```ts
+   // src/access.policy.ts, inside defineAccessPolicy({ ... })
+   plugins: {
+     analytics: {
+       viewAnalytics: isMarketer,
+       viewSessions: isAdmin,
+       viewAbResults: isMarketer,
+     },
+   },
+   ```
+
+   - `viewAnalytics`: open the dashboard: the Overview and Lead Actions tabs, journeys and custom blocks.
+   - `viewSessions`: see the Sessions tab, each visitor's sessions and their events.
+   - `viewAbResults`: see the A/B tab, limited to the experiments the user may read in `ab-experiments`.
+3. Pass `access: accessPolicy.plugins.analytics` to `analyticsPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
+4. Database: no migration; the plugin owns no collection or global.
+5. Re-test: an anonymous `POST /api/analytics/kpis` answers 401, a user without `viewAnalytics` gets 403 and a 404 for the admin view, and a user without `viewSessions` gets 403 from `POST /api/analytics/sessions`; then open the dashboard as each analytics role and check that page reports list only the pages that role may read.
 
 ---
 

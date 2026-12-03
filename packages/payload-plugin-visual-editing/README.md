@@ -24,6 +24,10 @@ I want to add click-to-edit to my Payload CMS v3 project using
 - Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
   no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
 - Do not invent roles. Ask me which roles get each capability.
+- Write every policy entry by hand in `src/access.policy.ts`, and grant each capability and each
+  collection right explicitly to the roles I name. Nothing is open by default.
+- When the boot or a request fails, fix the cause or ask me. Never use `anyone`, a looser gate,
+  `overrideAccess` or a removed or disabled check to make an error go away.
 - Do not add `overrideAccess: true` anywhere. Every draft read of the site passes `overrideAccess: false`
   and the user it reads for.
 - Never enable draft mode, and never read a draft, for a request that is not from a signed-in user of
@@ -1245,21 +1249,42 @@ The plugin reads with the plugin's own rights in two places, never returning wha
 - The preview grant names a user; the endpoint loads that user by the id the signed grant holds, to check their session and capability again.
 - An edit on the page is written into the stored draft of the top-level field, so the fields of a row the editor cannot read stay as they are; the plugin reads that field as it is stored, and saves the result with the editor's access.
 
-## Upgrading from 1.8.0
+## Upgrading from 1.x
 
-2.0 moves the plugin onto `@focus-reactive/payload-plugin-guard`.
+2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md); [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
+Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default: an entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
 
-1. Upgrade Payload and `@payloadcms/ui` to 3.90 or later and install `@focus-reactive/payload-plugin-guard`.
-2. Create `src/access.policy.ts` if the project has none, or extend it, with the `plugins["visual-editing"]` entry from [Access](#access), and wrap the config with `withAccessPolicy`.
-3. Pass `access: accessPolicy.plugins["visual-editing"]` to the plugin.
-4. Make your preview route check who asks before it turns draft mode on, and read drafts with `overrideAccess: false` and the user, see [setup step 3](#3-add-draft-mode-routes) and [step 5](#5-read-drafts-in-the-frontend-page).
-5. `enrichment` now defaults to `'explicit'`. Pass `context: { visualEditing: draft }` on the draft reads of the preview, or set `enrichment: 'auto'` to keep marking every Local API draft read.
-6. A page on another origin than Payload that reads unsaved rich text needs its origin in `cors` of the Payload config: the page now posts JSON, which a browser sends with a CORS preflight, and the endpoint no longer answers every origin itself.
-7. Preview grants from 1.x are no longer accepted; the admin asks for a new one when the page loads.
-   A grant now ends with the session it was given in, and with the `preview` capability of its user.
-8. `readUnsavedRichText` answers `null` for a user of another auth collection or without the `preview` capability.
-9. The endpoints of editing on the page refuse a user without `editInline` with `403`, and a body sent with another `Content-Type` than `application/json` with `415` instead of `400`.
-   `rich-text-value` and `media-options` now also need the update access to the document.
+### What changes
+
+- Payload and every `@payloadcms/*` package 3.90 or later, with the React and Next versions Payload 3.90 requires, Node 22.22 or later, and `@focus-reactive/payload-plugin-guard` installed next to the plugin.
+- `access` is a required option with two capabilities and no default.
+- Your preview route must check who asks before it turns draft mode on, and read drafts with `overrideAccess: false` and the user; see [setup step 3](#3-add-draft-mode-routes) and [step 5](#5-read-drafts-in-the-frontend-page).
+- `enrichment` defaults to `'explicit'`: pass `context: { visualEditing: draft }` on the draft reads of the preview, or set `enrichment: 'auto'` to keep marking every Local API draft read.
+- A page on another origin than Payload that reads unsaved rich text needs its origin in `cors` of the Payload config: the page posts JSON, which a browser sends with a CORS preflight, and the endpoint no longer answers every origin itself.
+- Preview grants from 1.x are no longer accepted; the admin asks for a new one when the page loads.
+  A grant ends with the session it was given in, and with the `preview` capability of its user.
+- `readUnsavedRichText` answers `null` for a user of another auth collection, an API key user, or a user without `preview`.
+- The endpoints of editing on the page refuse a user without `editInline` with 403, and a body sent with another `Content-Type` than `application/json` with 415 instead of 400.
+  `rich-text-value` and `media-options` also need update access to the document.
+
+### Steps
+
+1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later, run the server on Node 22.22 or later, and install the guard:
+   `pnpm add @focus-reactive/payload-plugin-guard @focus-reactive/payload-plugin-visual-editing`.
+2. Add the plugin's entries to `src/access.policy.ts`, with gates for your own roles; if the project has no policy file yet, write it first as the [guide](../../docs/upgrading-to-guard.md#steps) describes.
+
+   ```ts
+   // src/access.policy.ts, inside defineAccessPolicy({ ... })
+   plugins: {
+     "visual-editing": { preview: isEditor, editInline: isEditor },
+   },
+   ```
+
+   - `preview`: get a preview grant for a document the user may read, read its unsaved rich text with that grant, and have `readUnsavedRichText` answer them.
+   - `editInline`: edit text, rich text and images on the page; every save also needs update access to the document and the field.
+3. Pass `access: accessPolicy.plugins["visual-editing"]` to `visualEditingPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
+4. Database: no migration; the plugin owns no collection or global.
+5. Re-test: the preview route without a signed-in admin user or the secret answers 401 and leaves draft mode off; `POST /api/visual-editing/field-edit` from a user without `editInline` answers 403; then open Live Preview, type in a rich text field, and edit a text on the page as an editor.
 
 ## Upgrading from 1.7.1
 

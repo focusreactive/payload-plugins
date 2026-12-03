@@ -27,6 +27,10 @@ I want to add A/B testing to my Payload CMS v3 + Next.js project using
   no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
   The one exception is `anyone` on the manifest global's read, which the site middleware needs.
 - Do not invent roles. Ask me which roles may create variants and which may change the traffic split.
+- Write every policy entry by hand in `src/access.policy.ts`, and grant each capability and each
+  collection right explicitly to the roles I name. Nothing is open by default.
+- When the boot or a request fails, fix the cause or ask me. Never use `anyone`, a looser gate,
+  `overrideAccess` or a removed or disabled check to make an error go away.
 - Do not add `overrideAccess: true` anywhere, and do not add `access` to the plugin's collection or global.
 
 ## How it works
@@ -687,25 +691,51 @@ generatePath: ({ doc, locale }) => {
 
 ## Migrating from 2.x
 
-3.0 moves the plugin onto `@focus-reactive/payload-plugin-guard`.
+3.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md); [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
+Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default: an entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
 
-1. Upgrade Payload to 3.90 or later and install `@focus-reactive/payload-plugin-guard`.
-2. Create `src/access.policy.ts` if the project has none, or extend it, with the entries from [Step 1](#step-1-grant-the-plugins-capabilities-in-your-access-policy), and wrap the config with `withAccessPolicy`.
-3. Pass `access: accessPolicy.plugins.ab` to `abTestingPlugin`.
-   There is no default.
-4. The type argument stays: `abTestingPlugin<MyVariantData>({ ... })` types `storage` and `generateVariantData` together, as before.
-5. Custom storage adapters: `write(path, variants)` and `clear(path)` no longer receive `payload`, and `createGlobal` is gone.
-   An adapter that keeps the manifest in a Payload global returns `{ globalSlug, read }`, and the plugin creates and writes that global.
-   Code that read `abAdapter.createGlobal(false).slug` reads `abAdapter.globalSlug`.
-6. The variant endpoint moved from `POST /api/_ab/duplicate` with `{ collectionSlug, docId, slugField }` to `POST /api/ab/variants` with `{ collection, id }`.
-   The slug field comes from `slugField` in the plugin config.
-   The Variants panel already uses the new endpoint.
-7. `generatePath` and `generateVariantData` receive documents at depth 0, not 1.
-8. REST and GraphQL writes to `ab-experiments` and `_abManifest` are refused for everyone, and `ab-experiments` is no longer readable by anyone by default: your policy decides.
-9. The middleware ignores rewrite paths under `/api`, `/admin` and `/_next`, and shares that are not whole numbers from 1 to 99.
-   A variant at 100% is no longer served.
-10. Unpublishing an original page unpublishes its variants, and deleting it deletes them, instead of leaving them as standalone published pages.
-11. Upload and auth collections can no longer be configured, and `slugField` must be a top-level field of the collection.
+### What changes
+
+- Payload and every `@payloadcms/*` package 3.90 or later, with the React and Next versions Payload 3.90 requires, Node 22.22 or later, and `@focus-reactive/payload-plugin-guard` installed next to the plugin.
+- `access` is a required option with no default; the plugin's two capabilities replace the old open endpoint.
+- The variant endpoint moved from `POST /api/_ab/duplicate` with `{ collectionSlug, docId, slugField }` to `POST /api/ab/variants` with `{ collection, id }`.
+  The slug field comes from `slugField` in the plugin config, and the Variants panel already uses the new endpoint.
+- Setting or changing `_abVariantOf`, or changing a variant's `_abPassPercentage`, is checked on the server for every caller, over REST, GraphQL and the Local API with `overrideAccess: false`: it needs the capability and update rights on the original page.
+- REST and GraphQL writes to `ab-experiments` and `_abManifest` are refused for everyone, and who reads `ab-experiments` is decided by your policy; it is no longer readable by anyone by default.
+- Custom storage adapters: `write(path, variants)` and `clear(path)` no longer receive `payload`, and `createGlobal` is gone.
+  An adapter that keeps the manifest in a Payload global returns `{ globalSlug, read }`, and the plugin creates and writes that global; code that read `abAdapter.createGlobal(false).slug` reads `abAdapter.globalSlug`.
+- `generatePath` and `generateVariantData` receive documents at depth 0, not 1.
+- The middleware ignores rewrite paths under `/api`, `/admin` and `/_next`, and shares that are not whole numbers from 1 to 99; a variant at 100% is no longer served.
+- Unpublishing an original page unpublishes its variants, and deleting it deletes them, instead of leaving them as standalone published pages.
+- Upload and auth collections can no longer be configured, and `slugField` must be a top-level field of the collection.
+- The type argument stays: `abTestingPlugin<MyVariantData>({ ... })` types `storage` and `generateVariantData` together, as before.
+
+### Steps
+
+1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later, run the server on Node 22.22 or later, and install the guard:
+   `pnpm add @focus-reactive/payload-plugin-guard @focus-reactive/payload-plugin-ab`.
+2. Add the plugin's entries to `src/access.policy.ts`, with gates for your own roles; if the project has no policy file yet, write it first as the [guide](../../docs/upgrading-to-guard.md#steps) describes.
+
+   ```ts
+   // src/access.policy.ts, inside defineAccessPolicy({ ... })
+   collections: {
+     "ab-experiments": { create: nobody, read: panelUser, update: nobody, delete: nobody },
+   },
+   globals: {
+     _abManifest: { read: anyone, update: nobody },
+   },
+   plugins: {
+     ab: { createVariant: isMarketer, splitTraffic: isAdmin },
+   },
+   ```
+
+   - `createVariant`: copy a page as a variant, or link a document to an original page; the user also needs read and create rights in the collection and update rights on the original.
+   - `splitTraffic`: change a variant's share of traffic; the user also needs update rights on the original.
+   - `ab-experiments`: the experiment records, written only by the plugin; `read` decides who sees them, also in the analytics A/B tab.
+   - `_abManifest` (with the payload-global adapter): the routing manifest, written only by the plugin; `read` must be `anyone`, because the site middleware reads it without a session.
+3. Pass `access: accessPolicy.plugins.ab` to `abTestingPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
+4. Database: no migration; the plugin's collection, global and fields keep their columns.
+5. Re-test: an anonymous `POST /api/ab/variants` answers 401 and one from a user without `createVariant` 403; a REST write to `/api/globals/_abManifest` as an admin answers 403; a user with `createVariant` creates a variant from the Variants panel; a user with `splitTraffic` publishes a new split, and the middleware serves the variant at its share.
 
 ---
 

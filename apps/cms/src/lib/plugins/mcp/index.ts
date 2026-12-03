@@ -199,6 +199,11 @@ export const mcpPluginConfig = mcpPlugin({
   overrideApiKeyCollection: (collection) => ({
     ...collection,
     admin: { ...collection.admin, defaultColumns: ["label", "user", "updatedAt"] },
+    // Payload's reveal endpoint runs read and update access, which the policy limits to the key's own user.
+    auth: {
+      ...(typeof collection.auth === "object" ? collection.auth : {}),
+      useAPIKey: { reveal: true },
+    },
     fields: [
       {
         name: "claudeCodeCommand",
