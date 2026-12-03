@@ -169,6 +169,11 @@ const rest = async (who: string, path: string) => {
 
 const ids = (values: string[]) => [...values].sort();
 
+const refusal = (error: { code?: string; message?: string }) => ({
+  code: error.code,
+  named: error.message?.includes("A one") ?? false,
+});
+
 /** While set, `visibility.fromDocument` throws (a host lookup that fails). */
 let broken = false;
 const NOT_UPDATED = /^The document was not saved: its workflow visibility could not be updated/u;
@@ -276,6 +281,28 @@ describe("visibility: each tenant sees only its own workflows", () => {
         (error: { code?: string }) => error.code
       )
     ).toBe("unknown-instance");
+  });
+
+  it("a run the user cannot see can be neither moved nor stopped, and its view is not returned", async () => {
+    const instanceId = runs["A one"] as string;
+    const before = await getWorkflowState(payload, {
+      collection: "pages",
+      id: pages["A one"] as string | number,
+      user: root,
+    });
+    expect(
+      await fireWorkflowAction(payload, { instanceId, action: "approve", user: bob }).catch(refusal)
+    ).toEqual({ code: "unknown-instance", named: false });
+    expect(await abortWorkflow(payload, { instanceId, user: bob }).catch(refusal)).toEqual({
+      code: "unknown-instance",
+      named: false,
+    });
+    const after = await getWorkflowState(payload, {
+      collection: "pages",
+      id: pages["A one"] as string | number,
+      user: root,
+    });
+    expect(after.instances).toEqual(before.instances);
   });
 
   it("the runs collection: find, count and findByID with the user's access", async () => {

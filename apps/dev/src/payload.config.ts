@@ -26,6 +26,7 @@ import sharp from "sharp";
 import { accessPolicy } from "./access.policy";
 import { Articles } from "./collections/Articles";
 import { Media } from "./collections/Media";
+import { Members } from "./collections/Members";
 import { Pages } from "./collections/Pages";
 import { Playground } from "./collections/Playground";
 import { Users } from "./collections/Users";
@@ -60,7 +61,7 @@ export default withAccessPolicy(
       },
       user: Users.slug,
     },
-    collections: [Users, Media, Pages, Articles, Playground],
+    collections: [Users, Media, Pages, Articles, Playground, Members],
     db: resolveDbAdapter(),
     jobs: {
       deleteJobOnComplete: false,
