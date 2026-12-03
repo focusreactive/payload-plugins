@@ -38,18 +38,14 @@ type ConfigInput = SanitizedConfig | Promise<SanitizedConfig>;
 type ProjectSystem = <const S extends GuardSlug>(reason: string, slugs: readonly S[]) => System<S>;
 type HeadersSource = () => Iterable<[string, string]> | Promise<Iterable<[string, string]>>;
 
-export interface ProjectPublicArgs<I> {
+export interface ProjectHandlerArgs<I> {
   input: I;
   caller: Caller;
+  system: ProjectSystem;
 }
 
-export interface ProjectPanelArgs<I> extends ProjectPublicArgs<I> {
+export interface ProjectPanelArgs<I> extends ProjectHandlerArgs<I> {
   principal: Extract<Principal, { kind: "panel" }>;
-  system: ProjectSystem;
-}
-
-export interface ProjectMachineArgs<I> extends ProjectPublicArgs<I> {
-  system: ProjectSystem;
 }
 
 interface RouteExtra {
@@ -67,11 +63,11 @@ type KindOption<I, R, Extra, Token> =
   | ({
       kind: "machine";
       secret: string | undefined;
-      handler: Handler<ProjectMachineArgs<I> & Extra, R>;
+      handler: Handler<ProjectHandlerArgs<I> & Extra, R>;
     } & Token)
   | {
       kind: "public";
-      handler: Handler<ProjectPublicArgs<I> & Extra, R>;
+      handler: Handler<ProjectHandlerArgs<I> & Extra, R>;
     };
 
 type RouteInput<M extends RouteMethod, I> = M extends BodyMethod
@@ -176,12 +172,9 @@ const argsOf = (
   principal: Principal | undefined,
   input: unknown
 ) => {
-  const base = { input, caller: caller(req) };
   const bound: ProjectSystem = (reason, slugs) => system(req, reason, slugs);
-  if (definition.kind === "panel") {
-    return { ...base, principal, system: bound };
-  }
-  return definition.kind === "machine" ? { ...base, system: bound } : base;
+  const base = { input, caller: caller(req), system: bound };
+  return definition.kind === "panel" ? { ...base, principal } : base;
 };
 
 // Next ends a request early (redirect(), notFound(), dynamic rendering) by throwing an error with a digest.

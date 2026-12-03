@@ -476,8 +476,11 @@ export const search = action({
 | --- | --- | --- |
 | `panel` | a principal of the admin user collection on a channel in `channels` (default `["session"]`) whom `gate` admits; 401 for anonymous, 403 otherwise | `input`, `caller`, `system`, `principal` |
 | `machine` | a request that presents `secret`, compared in constant time; an empty secret answers 404 | `input`, `caller` (anonymous), `system` |
-| `public` | anyone | `input`, `caller` |
+| `public` | anyone | `input`, `caller` (with the request's rights), `system` |
 
+- `system(reason, slugs)` is the same in every kind: access off, limited to `slugs`, results branded until `project()`.
+  A `public` handler gets it too, because project code has no `req` to call `system` with otherwise, and a route that anyone may call still has work no visitor may do directly, such as provisioning the user of a verified sign-in.
+  Since anyone can trigger it, keep it to work whose outcome does not depend on who calls, and return only what `project()` lets through.
 - `config` is the config `withAccessPolicy` returned, or the promise of it, such as the `@payload-config` import.
   When Payload cannot start for it, the config did not go through `withAccessPolicy`, or its boot failed, a route answers a generic 500 and an action `{ ok: false, status: 500, error }`, and the error is logged with `console.error`, since there is no Payload logger to use.
 - `gate` is a gate, such as one from the policy file; anything else throws when the route or action is defined.

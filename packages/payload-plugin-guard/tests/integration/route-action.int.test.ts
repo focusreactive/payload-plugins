@@ -100,6 +100,30 @@ const projected = route({
   },
 });
 
+const pageTotal = action({
+  config,
+  headers,
+  name: "page-total",
+  kind: "public",
+  input: () => undefined,
+  handler: async ({ system }) => {
+    const pages = await system("count every page for a public total", ["pages"]).count({
+      collection: "pages",
+    });
+    return project(pages, (result) => result.totalDocs);
+  },
+});
+
+const pageTotalLeak = action({
+  config,
+  headers,
+  name: "page-total-leak",
+  kind: "public",
+  input: () => undefined,
+  handler: async ({ system }): Promise<unknown> =>
+    await system("read every page for a test", ["pages"]).find({ collection: "pages" }),
+});
+
 const publish = action({
   config,
   headers,
@@ -273,6 +297,16 @@ describe("action", () => {
       ok: false,
       status: 401,
       error: "Unauthorized",
+    });
+  });
+
+  it("gives a public handler a system that is limited to its slugs and branded", async () => {
+    headersOfAction = new Headers();
+    expect(await pageTotal()).toEqual({ ok: true, data: 3 });
+    expect(await pageTotalLeak()).toEqual({
+      ok: false,
+      status: 500,
+      error: "Internal Server Error",
     });
   });
 
