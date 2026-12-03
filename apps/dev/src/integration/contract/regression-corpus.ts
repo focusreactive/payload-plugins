@@ -610,7 +610,6 @@ export const REGRESSION_CORPUS: CorpusEntry[] = [
     method: "GET",
     path: "/payload-locked-documents?depth=0",
     expect: { refused: true },
-    open: "Payload's default access on document locks admits any signed-in user",
   },
   {
     name: "a user of another auth collection cannot remove an editor's document lock",
@@ -618,6 +617,5 @@ export const REGRESSION_CORPUS: CorpusEntry[] = [
     method: "DELETE",
     path: "/payload-locked-documents?where[id][exists]=true",
     expect: { refused: true, unchanged: { collection: "payload-locked-documents" } },
-    open: "Payload's default access on document locks admits any signed-in user",
   },
 ];

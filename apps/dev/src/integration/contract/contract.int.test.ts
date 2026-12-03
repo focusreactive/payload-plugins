@@ -106,10 +106,8 @@ const ROUTE_OPERATIONS: Record<"collection" | "global", Record<string, Operation
 };
 const JOB_ROUTES = new Set(["GET /run", "GET /handle-schedules"]);
 const KNOWN_GAPS: Record<string, string> = {
-  "payload-locked-documents foreign":
-    "a signed-in user of another auth collection can list, create, change and delete document locks",
-  "payload-preferences foreign":
-    "a signed-in user of another auth collection can create and delete admin preference rows of its own",
+  "payload-preferences foreign REST":
+    "Payload's own preference routes let any signed-in user store and delete preference rows of its own",
 };
 const BODY_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 const MISSING_ID = 987_654_321;
@@ -491,7 +489,7 @@ const TRANSPORTS = { REST: restProblems, GraphQL: graphQLProblems };
 describe.each(entities)("$scope $slug", ({ scope, slug }) => {
   for (const principal of outsiders) {
     for (const [transport, problemsOf] of Object.entries(TRANSPORTS)) {
-      const gap = KNOWN_GAPS[`${slug} ${principal.name}`];
+      const gap = KNOWN_GAPS[`${slug} ${principal.name} ${transport}`];
       (gap ? it.fails : it)(
         `refuses ${principal.name} over ${transport} whatever the policy refuses${gap ? ` (open: ${gap})` : ""}`,
         async () => {
