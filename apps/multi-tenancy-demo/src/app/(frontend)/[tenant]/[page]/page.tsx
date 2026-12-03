@@ -33,8 +33,6 @@ export default async function ContentPage({ params }: Props) {
   // The isolation guarantee in one query: match BOTH the page slug AND this
   // tenant. A slug that only exists under another tenant finds nothing here, so
   // we 404 - that's why /openai/safety and /anthropic/research don't resolve.
-  // `draft` (Next.js draft mode with a signed-in user) switches to draft content under Live
-  // Preview, which is when the visual-editing plugin embeds its edit markers.
   const { docs: pages } = await payload.find({
     collection: "pages",
     context: { visualEditing: draft },

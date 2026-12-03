@@ -15,8 +15,7 @@ import { Users } from "./collections/Users";
 
 const baseDir = path.dirname(fileURLToPath(import.meta.url));
 
-// The guard refuses endpoints on a collection. This one only refreshes the admin's tenant
-// selector in the browser; the selector also gets its options when the admin page renders.
+// The guard refuses endpoints on a collection; this one only refreshes the tenant selector, which also loads on render.
 const withoutTenantOptionsEndpoint: Plugin = (config) => ({
   ...config,
   collections: config.collections?.map((collection) =>
