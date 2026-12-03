@@ -4,7 +4,11 @@ import {
   type BasePayload,
   type CollectionSlug,
   type GlobalSlug,
+  type PaginatedDocs,
   type PayloadRequest,
+  type SelectType,
+  type TransformCollectionWithSelect,
+  type TransformGlobalWithSelect,
   type TypedCollectionSelect,
   type TypedGlobalSelect,
   type Where,
@@ -26,30 +30,18 @@ type ByID<T> = Omit<T, "id" | "where"> & { id: number | string; where?: never };
 type Sel<S extends CollectionSlug> = TypedCollectionSelect[S];
 type GSel<S extends GlobalSlug> = TypedGlobalSelect[S];
 
-type FindOptions<S extends CollectionSlug, T extends Sel<S>> = Parameters<
-  typeof local.find<S, T, boolean>
+type FindOptions<S extends CollectionSlug> = Parameters<typeof local.find<S, Sel<S>, boolean>>[0];
+type FindByIDOptions<S extends CollectionSlug> = Parameters<
+  typeof local.findByID<S, false, Sel<S>>
 >[0];
-type FindByIDOptions<S extends CollectionSlug, T extends Sel<S>> = Parameters<
-  typeof local.findByID<S, false, T>
->[0];
-type CreateOptions<S extends CollectionSlug, T extends Sel<S>> = Parameters<
-  typeof local.create<S, T>
->[0];
-type DuplicateOptions<S extends CollectionSlug, T extends Sel<S>> = Parameters<
-  typeof local.duplicate<S, T>
->[0];
-type UpdateOptions<S extends CollectionSlug, T extends Sel<S>> = ByID<
-  Parameters<typeof local.update<S, T>>[0]
->;
-type DeleteOptions<S extends CollectionSlug, T extends Sel<S>> = ByID<
-  Parameters<typeof local.delete<S, T>>[0]
->;
+type CreateOptions<S extends CollectionSlug> = Parameters<typeof local.create<S, Sel<S>>>[0];
+type DuplicateOptions<S extends CollectionSlug> = Parameters<typeof local.duplicate<S, Sel<S>>>[0];
+type UpdateOptions<S extends CollectionSlug> = ByID<Parameters<typeof local.update<S, Sel<S>>>[0]>;
+type DeleteOptions<S extends CollectionSlug> = ByID<Parameters<typeof local.delete<S, Sel<S>>>[0]>;
 type CountOptions<S extends CollectionSlug> = Parameters<typeof local.count<S>>[0];
-type FindGlobalOptions<S extends GlobalSlug, T extends GSel<S>> = Parameters<
-  typeof local.findGlobal<S, T>
->[0];
-type UpdateGlobalOptions<S extends GlobalSlug, T extends GSel<S>> = Parameters<
-  typeof local.updateGlobal<S, T>
+type FindGlobalOptions<S extends GlobalSlug> = Parameters<typeof local.findGlobal<S, GSel<S>>>[0];
+type UpdateGlobalOptions<S extends GlobalSlug> = Parameters<
+  typeof local.updateGlobal<S, GSel<S>>
 >[0];
 
 type FindVersionsOptions<S extends CollectionSlug> = Parameters<typeof local.findVersions<S>>[0];
@@ -66,54 +58,70 @@ type Versions<S extends CollectionSlug> = Awaited<ReturnType<typeof local.findVe
 type Version<S extends CollectionSlug> = Awaited<ReturnType<typeof local.findVersionByID<S>>>;
 type GlobalVersions<S extends GlobalSlug> = Awaited<ReturnType<typeof local.findGlobalVersions<S>>>;
 
-type Doc<S extends CollectionSlug, T extends Sel<S>> = Awaited<
-  ReturnType<typeof local.findByID<S, false, T>>
+// Payload's types take the slug alone: with a select type parameter as well they become a union too complex to represent for a large generated config, so `X` narrows the result instead.
+type Selected<X, Whole, Narrow> = [X] extends [never]
+  ? Whole
+  : [X] extends [SelectType]
+    ? Narrow
+    : Whole;
+type Picked<X> = Extract<X, SelectType>;
+type On<S, X> = { collection: S; select?: X };
+type OnGlobal<S, X> = { slug: S; select?: X };
+
+type Doc<S extends CollectionSlug, X = never> = Selected<
+  X,
+  Awaited<ReturnType<typeof local.findByID<S, false, Sel<S>>>>,
+  TransformCollectionWithSelect<S, Picked<X>>
 >;
-type FindResult<S extends CollectionSlug, T extends Sel<S>> = Awaited<
-  ReturnType<typeof local.find<S, T, boolean>>
+type FindResult<S extends CollectionSlug, X> = Selected<
+  X,
+  Awaited<ReturnType<typeof local.find<S, Sel<S>, boolean>>>,
+  PaginatedDocs<TransformCollectionWithSelect<S, Picked<X>>>
 >;
-type GlobalDoc<S extends GlobalSlug, T extends GSel<S>> = Awaited<
-  ReturnType<typeof local.findGlobal<S, T>>
+type GlobalDoc<S extends GlobalSlug, X> = Selected<
+  X,
+  Awaited<ReturnType<typeof local.findGlobal<S, GSel<S>>>>,
+  TransformGlobalWithSelect<S, Picked<X>>
 >;
 
 export type CallerOperation = "create" | "read" | "update" | "delete";
 
 export interface Caller {
-  find<S extends CollectionSlug, T extends Sel<S> = Sel<S>>(
-    options: { collection: S } & Strip<FindOptions<S, T>>
-  ): Promise<FindResult<S, T>>;
-  findByID<S extends CollectionSlug, T extends Sel<S> = Sel<S>>(
-    options: { collection: S } & Strip<FindByIDOptions<S, T>>
-  ): Promise<Doc<S, T>>;
+  find<S extends CollectionSlug, X extends Sel<S> = never>(
+    options: On<S, X> & Strip<FindOptions<S>>
+  ): Promise<FindResult<S, X>>;
+  findByID<S extends CollectionSlug, X extends Sel<S> = never>(
+    options: On<S, X> & Strip<FindByIDOptions<S>>
+  ): Promise<Doc<S, X>>;
   /** Like `findByID`, but `null` for a document that is missing or that the caller may not read. */
-  findByIDOrNull<S extends CollectionSlug, T extends Sel<S> = Sel<S>>(
-    options: { collection: S } & Strip<FindByIDOptions<S, T>>
-  ): Promise<Doc<S, T> | null>;
-  create<S extends CollectionSlug, T extends Sel<S> = Sel<S>>(
-    options: { collection: S } & Strip<CreateOptions<S, T>>
-  ): Promise<Doc<S, T> | null>;
-  update<S extends CollectionSlug, T extends Sel<S> = Sel<S>>(
-    options: { collection: S } & Strip<UpdateOptions<S, T>>
-  ): Promise<Doc<S, T> | null>;
-  duplicate<S extends CollectionSlug, T extends Sel<S> = Sel<S>>(
-    options: { collection: S } & Strip<DuplicateOptions<S, T>>
-  ): Promise<Doc<S, T> | null>;
+  findByIDOrNull<S extends CollectionSlug, X extends Sel<S> = never>(
+    options: On<S, X> & Strip<FindByIDOptions<S>>
+  ): Promise<Doc<S, X> | null>;
+  create<S extends CollectionSlug, X extends Sel<S> = never>(
+    options: On<S, X> & Strip<CreateOptions<S>>
+  ): Promise<Doc<S, X> | null>;
+  update<S extends CollectionSlug, X extends Sel<S> = never>(
+    options: On<S, X> & Strip<UpdateOptions<S>>
+  ): Promise<Doc<S, X> | null>;
+  duplicate<S extends CollectionSlug, X extends Sel<S> = never>(
+    options: On<S, X> & Strip<DuplicateOptions<S>>
+  ): Promise<Doc<S, X> | null>;
   delete<S extends CollectionSlug>(
-    options: { collection: S } & Strip<DeleteOptions<S, Sel<S>>>
+    options: { collection: S } & Strip<DeleteOptions<S>>
   ): Promise<{ id: number | string }>;
   count<S extends CollectionSlug>(
     options: { collection: S } & Strip<CountOptions<S>>
   ): Promise<{ totalDocs: number }>;
-  findGlobal<S extends GlobalSlug, T extends GSel<S> = GSel<S>>(
-    options: { slug: S } & Strip<FindGlobalOptions<S, T>>
-  ): Promise<GlobalDoc<S, T>>;
+  findGlobal<S extends GlobalSlug, X extends GSel<S> = never>(
+    options: OnGlobal<S, X> & Strip<FindGlobalOptions<S>>
+  ): Promise<GlobalDoc<S, X>>;
   /** Like `findGlobal`, but `null` when the caller may not read the global. */
-  findGlobalOrNull<S extends GlobalSlug, T extends GSel<S> = GSel<S>>(
-    options: { slug: S } & Strip<FindGlobalOptions<S, T>>
-  ): Promise<GlobalDoc<S, T> | null>;
-  updateGlobal<S extends GlobalSlug, T extends GSel<S> = GSel<S>>(
-    options: { slug: S } & Strip<UpdateGlobalOptions<S, T>>
-  ): Promise<GlobalDoc<S, T> | null>;
+  findGlobalOrNull<S extends GlobalSlug, X extends GSel<S> = never>(
+    options: OnGlobal<S, X> & Strip<FindGlobalOptions<S>>
+  ): Promise<GlobalDoc<S, X> | null>;
+  updateGlobal<S extends GlobalSlug, X extends GSel<S> = never>(
+    options: OnGlobal<S, X> & Strip<UpdateGlobalOptions<S>>
+  ): Promise<GlobalDoc<S, X> | null>;
   findVersions<S extends CollectionSlug>(
     options: { collection: S } & Strip<FindVersionsOptions<S>>
   ): Promise<Versions<S>>;
@@ -122,7 +130,7 @@ export interface Caller {
   ): Promise<Version<S>>;
   restoreVersion<S extends CollectionSlug>(
     options: { collection: S } & Strip<RestoreVersionOptions<S>>
-  ): Promise<Doc<S, Sel<S>> | null>;
+  ): Promise<Doc<S> | null>;
   findGlobalVersions<S extends GlobalSlug>(
     options: { slug: S } & Strip<FindGlobalVersionsOptions<S>>
   ): Promise<GlobalVersions<S>>;
@@ -144,34 +152,34 @@ type SystemStrip<T> = T extends unknown
   : never;
 
 export interface System<A extends string> {
-  find<S extends A & CollectionSlug, T extends Sel<S> = Sel<S>>(
-    options: { collection: S } & SystemStrip<FindOptions<S, T>>
-  ): Promise<SystemResult<FindResult<S, T>>>;
-  findByID<S extends A & CollectionSlug, T extends Sel<S> = Sel<S>>(
-    options: { collection: S } & SystemStrip<FindByIDOptions<S, T>>
-  ): Promise<SystemResult<Doc<S, T>>>;
+  find<S extends A & CollectionSlug, X extends Sel<S> = never>(
+    options: On<S, X> & SystemStrip<FindOptions<S>>
+  ): Promise<SystemResult<FindResult<S, X>>>;
+  findByID<S extends A & CollectionSlug, X extends Sel<S> = never>(
+    options: On<S, X> & SystemStrip<FindByIDOptions<S>>
+  ): Promise<SystemResult<Doc<S, X>>>;
   /** Like `findByID`, but `null` for a missing document. */
-  findByIDOrNull<S extends A & CollectionSlug, T extends Sel<S> = Sel<S>>(
-    options: { collection: S } & SystemStrip<FindByIDOptions<S, T>>
-  ): Promise<SystemResult<Doc<S, T>> | null>;
-  create<S extends A & CollectionSlug, T extends Sel<S> = Sel<S>>(
-    options: { collection: S } & SystemStrip<CreateOptions<S, T>>
-  ): Promise<SystemResult<Doc<S, T>>>;
-  update<S extends A & CollectionSlug, T extends Sel<S> = Sel<S>>(
-    options: { collection: S } & SystemStrip<UpdateOptions<S, T>>
-  ): Promise<SystemResult<Doc<S, T>>>;
-  delete<S extends A & CollectionSlug, T extends Sel<S> = Sel<S>>(
-    options: { collection: S } & SystemStrip<DeleteOptions<S, T>>
-  ): Promise<SystemResult<Doc<S, T>>>;
+  findByIDOrNull<S extends A & CollectionSlug, X extends Sel<S> = never>(
+    options: On<S, X> & SystemStrip<FindByIDOptions<S>>
+  ): Promise<SystemResult<Doc<S, X>> | null>;
+  create<S extends A & CollectionSlug, X extends Sel<S> = never>(
+    options: On<S, X> & SystemStrip<CreateOptions<S>>
+  ): Promise<SystemResult<Doc<S, X>>>;
+  update<S extends A & CollectionSlug, X extends Sel<S> = never>(
+    options: On<S, X> & SystemStrip<UpdateOptions<S>>
+  ): Promise<SystemResult<Doc<S, X>>>;
+  delete<S extends A & CollectionSlug, X extends Sel<S> = never>(
+    options: On<S, X> & SystemStrip<DeleteOptions<S>>
+  ): Promise<SystemResult<Doc<S, X>>>;
   count<S extends A & CollectionSlug>(
     options: { collection: S } & SystemStrip<CountOptions<S>>
   ): Promise<{ totalDocs: number }>;
-  findGlobal<S extends A & GlobalSlug, T extends GSel<S> = GSel<S>>(
-    options: { slug: S } & SystemStrip<FindGlobalOptions<S, T>>
-  ): Promise<SystemResult<GlobalDoc<S, T>>>;
-  updateGlobal<S extends A & GlobalSlug, T extends GSel<S> = GSel<S>>(
-    options: { slug: S } & SystemStrip<UpdateGlobalOptions<S, T>>
-  ): Promise<SystemResult<GlobalDoc<S, T>>>;
+  findGlobal<S extends A & GlobalSlug, X extends GSel<S> = never>(
+    options: OnGlobal<S, X> & SystemStrip<FindGlobalOptions<S>>
+  ): Promise<SystemResult<GlobalDoc<S, X>>>;
+  updateGlobal<S extends A & GlobalSlug, X extends GSel<S> = never>(
+    options: OnGlobal<S, X> & SystemStrip<UpdateGlobalOptions<S>>
+  ): Promise<SystemResult<GlobalDoc<S, X>>>;
   findVersions<S extends A & CollectionSlug>(
     options: { collection: S } & SystemStrip<FindVersionsOptions<S>>
   ): Promise<SystemResult<Versions<S>>>;
@@ -180,7 +188,7 @@ export interface System<A extends string> {
   ): Promise<SystemResult<Version<S>>>;
   restoreVersion<S extends A & CollectionSlug>(
     options: { collection: S } & SystemStrip<RestoreVersionOptions<S>>
-  ): Promise<SystemResult<Doc<S, Sel<S>>>>;
+  ): Promise<SystemResult<Doc<S>>>;
   findGlobalVersions<S extends A & GlobalSlug>(
     options: { slug: S } & SystemStrip<FindGlobalVersionsOptions<S>>
   ): Promise<SystemResult<GlobalVersions<S>>>;

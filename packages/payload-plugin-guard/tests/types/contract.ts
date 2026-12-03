@@ -81,7 +81,12 @@ export async function callerOptions() {
   const title: string | null | undefined = page.title;
   // @ts-expect-error system is limited to the slugs it was given
   await system(req, "read pages", ["pages"]).find({ collection: "users" });
-  return title;
+  const titles = await caller(req).find({ collection: "pages", select: { title: true } });
+  // @ts-expect-error only the selected fields are typed
+  const unselected: unknown = titles.docs[0]?.secretNote;
+  // @ts-expect-error select takes only fields of the collection
+  await caller(req).findByID({ collection: "pages", id: 1, select: { missing: true } });
+  return [title, titles.docs[0]?.title, unselected];
 }
 
 export const typedPlugin = createGuardedPlugin<{ label?: string }, "read">({

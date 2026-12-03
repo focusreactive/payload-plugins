@@ -41,7 +41,7 @@
     "format:check": "ultracite check",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/tsconfig.json && tsgo --noEmit -p tests/untyped/tsconfig.json"
+    "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/tsconfig.json && tsgo --noEmit -p tests/untyped/tsconfig.json && tsgo --noEmit -p tests/large/tsconfig.json"
   },
   "peerDependencies": {
     "payload": "^3.90.0"

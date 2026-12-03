@@ -7,5 +7,5 @@
     "declarationMap": false
   },
   "include": ["../src/**/*", "./**/*", "../vitest.config.ts", "../tsup.config.ts"],
-  "exclude": ["./untyped"]
+  "exclude": ["./untyped", "./large"]
 }
