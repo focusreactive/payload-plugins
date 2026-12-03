@@ -169,6 +169,11 @@ const rest = async (who: string, path: string) => {
 
 const ids = (values: string[]) => [...values].sort();
 
+const refusal = (error: { code?: string; message?: string }) => ({
+  code: error.code,
+  named: error.message?.includes("A one") ?? false,
+});
+
 /** While set, `visibility.fromDocument` throws (a host lookup that fails). */
 let broken = false;
 const NOT_UPDATED = /^The document was not saved: its workflow visibility could not be updated/u;
@@ -284,10 +289,6 @@ describe("visibility: each tenant sees only its own workflows", () => {
       collection: "pages",
       id: pages["A one"] as string | number,
       user: root,
-    });
-    const refusal = (error: { code?: string; message?: string }) => ({
-      code: error.code,
-      named: error.message?.includes("A one") ?? false,
     });
     expect(
       await fireWorkflowAction(payload, { instanceId, action: "approve", user: bob }).catch(refusal)
