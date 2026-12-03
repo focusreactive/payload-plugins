@@ -41,10 +41,10 @@ const checkCollections = (config: Config, options: AbTestingPluginConfig) => {
   }
 };
 
-const manifestGlobal = (slug: string, debug: boolean) => ({
+const manifestGlobal = (slug: string) => ({
   slug,
   locked: ["update"] as const,
-  admin: { hidden: !debug, group: "System" },
+  admin: { hidden: true },
   fields: [
     {
       name: "manifest",
@@ -78,7 +78,7 @@ const guardedAbPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapability>
       ],
       globals: [
         ...(config.globals ?? []),
-        ...(globalSlug === undefined ? [] : [guard.global(manifestGlobal(globalSlug, debug))]),
+        ...(globalSlug === undefined ? [] : [guard.global(manifestGlobal(globalSlug))]),
       ],
     };
     if (!enabled) {

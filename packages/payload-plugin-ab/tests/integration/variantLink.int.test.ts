@@ -156,6 +156,31 @@ describe("a split staged on the original page", () => {
     expect((await stored(variant.id))._abPassPercentage).toBe(1);
   });
 
+  it("lets a user without splitTraffic save a draft of a page under test, with the fields the admin form sends", async () => {
+    const parent = await page({ slug: "draft-save", owner: editorId });
+    const variant = await variantOf(parent.id, "draft-save--v", 20);
+    const response = await booted.request(
+      `/pages/${parent.id}?draft=true`,
+      json(
+        {
+          title: "Edited in a draft",
+          slug: "draft-save",
+          owner: editorId,
+          tenant: "a",
+          _status: "draft",
+          _abPassPercentage: null,
+          _abVariantOf: null,
+          _abPendingPercentages: null,
+        },
+        headers.editor,
+        "PATCH"
+      )
+    );
+    expect(response.status).toBe(200);
+    expect((await stored(parent.id)).title).toBe("Edited in a draft");
+    expect((await stored(variant.id))._abPassPercentage).toBe(20);
+  });
+
   it("refuses fractional, negative and out-of-range percentages", async () => {
     const parent = await page({ slug: "pending-bad", owner: editorId });
     const variant = await variantOf(parent.id, "pending-bad--v");

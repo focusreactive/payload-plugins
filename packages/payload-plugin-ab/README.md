@@ -337,6 +337,13 @@ export const config = {
 The capability says who may act at all.
 The document rights come from the policy entries you already wrote for the collection.
 
+The A/B test panel in the sidebar of the original page shows only what the user can do:
+
+- **Create variant** and **Add variant** need `createVariant`, update rights on the page and create rights in the collection.
+- The traffic split can be changed only with `splitTraffic` and update rights on the page; everyone else sees the shares as read-only text, so their saves never carry a split the server would refuse.
+- **Stop test** and **Delete variant** need delete rights in the collection.
+- A user who can create no variant sees no panel on a page without a test.
+
 - `POST /api/ab/variants` takes `{ "collection": "<slug>", "id": "<id>" }`.
   The collection must be one of the configured collections, and the slug field comes from `slugField` in the config.
   The copy is made with the caller's own rights and mirrors the original's status: a draft original gives a draft variant.
@@ -404,7 +411,7 @@ interface AbTestingPluginConfig<TVariantData extends object = object> {
   collections: Record<string, CollectionABConfig<TVariantData>>;
   access: { createVariant: Gate; splitTraffic: Gate }; // required: accessPolicy.plugins.ab
   enabled?: boolean; // default: true; when false, only the plugin's own collection and global are registered
-  debug?: boolean; // show the manifest global and the experiments collection in the admin. default: false
+  debug?: boolean; // show the experiments collection in the admin. default: false
   experimentsCollectionSlug?: string; // default: 'ab-experiments'
 }
 ```
@@ -492,8 +499,8 @@ const storage = payloadGlobalAdapter({
 ```
 
 The plugin creates and owns the global, and your policy needs an entry for it (see [Access and capabilities](#access-and-capabilities)).
-It is hidden from the admin by default.
-Set `debug: true` in plugin options to show it, read-only, under the **System** group.
+It is never shown in the admin: it is a copy of the running experiments that only the plugin writes, for the middleware to read.
+To inspect it, read `GET /api/globals/_abManifest`, or set `debug: true` to see the experiments collection it is built from.
 
 ### vercelEdgeAdapter
 
