@@ -132,7 +132,7 @@ export const adminKitOptions: AdminKitOptions = {
 ### Sidebar
 
 - `sections` replace Payload's groups: sections in order, each with an optional `title`, groups in order inside them, entries in order inside groups. The Dashboard link sits above them.
-- Entries: `{ collection, count? }` (`count` is `true` or a `where`), `{ global }` (opens the global's document), `{ queue }` and `{ view }` (below). Each takes an optional `label`, `icon` and `roles`.
+- Entries: `{ collection, count? }` (`count: true` shows how many rows the collection's list shows; for a filtered count, use a [queue](#queues)), `{ global }` (opens the global's document), `{ queue }` and `{ view }` (below). Each takes an optional `label`, `icon` and `roles`.
 - `icon` on a group or an entry is a Payload component path; the kit adds it to the import map. A collection entry's icon is also used on that collection's Quick create tile.
 - Groups collapse. The toggle carries `aria-expanded`, the open state is Payload's own per-user nav preference (kept by label), and the group holding the current page is always open. `collapsible: false` makes a group a plain heading.
 - The sidebar keeps its scroll position from page to page, per browser tab (`sessionStorage`).
@@ -174,9 +174,11 @@ A queue names a shared [query preset](https://payloadcms.com/docs/query-presets/
 
 A queue takes an optional `icon` (a Payload component path), used by its sidebar entries unless the entry sets its own.
 
-Only shared presets count, and the oldest wins when two share a title. A queue whose preset is missing is hidden, and the development startup log says so, as it does for a queue on a collection without `enableQueryPresets`.
+Only shared presets count, and the oldest wins when two share a title. A queue whose preset is missing is hidden, and the development startup log says so. A queue on a collection without `enableQueryPresets`, or on a collection the config does not have, throws at startup.
 
-Payload keeps the last `?preset=` of a list in the viewer's preferences. When a collection has a queue entry, its plain entry links `?preset=` (empty), which clears that, so "Pages" always opens every page.
+Payload keeps the last `?preset=` of a list in the viewer's preferences. When a collection has a queue entry, or its entry shows a count, its plain entry links `?preset=` (empty), which clears that, so "Pages" always opens every page and the count matches the list.
+
+A queue entry is marked current when the open list has its preset: from the URL's `preset`, or, when the URL has none, from the preset the list stored for the viewer.
 
 ### Views
 
@@ -223,7 +225,8 @@ A gear in the top bar opens a settings dialog. It shows when `dashboard` is set,
 - Put configuration there (accounts, API keys, redirects, site-wide settings) and keep what editors compose pages with in the sidebar. With `sidebar` set, these entries leave the sidebar; the development startup log warns about an entry that is also placed in `sidebar.sections`, or that names an unknown slug. Without `sidebar`, Payload's own nav still lists them: hide them there with `admin.group: false`.
 - **Dashboard** comes with `dashboard`. It lists the catalog widgets the viewer may read, plus the Payload widgets of the viewer's role layout, each with a switch. A switch shows or hides that widget on the viewer's own dashboard at once; nobody else's dashboard changes. A widget turned on that is in the role layout lands after its nearest default neighbour at the role's width; any other is appended at its kind's width (`metrics` full; `timeSeries`, `heatmap`, `photoCard` large; the rest small, within `minWidth`/`maxWidth`).
 - **Reset to default** brings the role layout back. It is enabled once the viewer has saved a layout.
-- The layout is Payload's own `dashboard-layout` preference, with one key Payload ignores: `{ layouts, adminKit: { defaults } }`, where `defaults` lists the role defaults the viewer has already seen. Reset writes `{ layouts: null, adminKit: { defaults } }`, which Payload reads as "use the default layout". The state is served by `GET /api/admin-kit/dashboard-settings` (signed-in admin users only, 401 otherwise).
+- The layout is Payload's own `dashboard-layout` preference, with one key Payload ignores: `{ layouts, adminKit: { defaults } }`, where `defaults` lists the role defaults the viewer has already seen. Reset writes `{ layouts: null, adminKit: { defaults } }`, which Payload reads as "use the default layout".
+- `/api/admin-kit/dashboard-settings` serves the state and writes it, for signed-in admin users only (401 otherwise; 404 without `dashboard`). `GET` answers the state. `POST` takes one intent, `{ intent: "show" | "hide", widget: "<key>" }` or `{ intent: "reset" }`, writes the caller's own `dashboard-layout` preference with the caller's access, and answers the new state; a malformed body or a widget the viewer's catalog does not offer gets 400. The dialog flips a switch at once, sends its intents one after another, and puts the switch back with an error toast when a write fails. When one user writes from two tabs, the last write wins.
 - When a project adds a widget to a role's layout, viewers with a saved layout see "New for your role" in the dialog, and a dot on the gear on the dashboard, until they switch it on or off. A layout saved before the kit's settings existed has no `defaults`, so every role default missing from it shows once as new.
 - The dialog is a native modal `<dialog>`: focus moves into it and stays there, Escape or the close button closes it and focus returns to the gear. Switches are `role="switch"` buttons with their label and description.
 
@@ -271,7 +274,7 @@ Each user shows and hides widgets in the [settings dialog](#settings). Payload's
 
 `header` sets the page heading per role (`{ default: { eyebrow?, title, description? }, <role>: … }`), with a date range control. The range is `?range=<days>`, one of `ranges` (default `[7, 30, 90]`). Any other value falls back to the start range: `defaultRange` if `ranges` includes it, else 30 if offered, else the first range. Every widget on the page reads it. In development the kit warns when `ranges` is empty or holds anything but positive whole numbers, and when `defaultRange` is not in `ranges`.
 
-Widgets are built with factories from the package root. Every kind takes `label`, `description?`, `empty?` (the empty-state text), `linkLabel?` (the list link, default "View all"), `minWidth?` and `roles?`. Data kinds also take `where?`, `draft?` and `load({ req, range })`, which replaces the kit's query and keeps its presentation.
+Widgets are built with factories from the package root. Every kind takes `label`, `description?`, `empty?` (the empty-state text), `linkLabel?` (the list link, default "View all"), `minWidth?` and `roles?`. Data kinds also take `where?`, `draft?` and `load({ req, range })`, which replaces the kit's query and keeps its presentation. A `load` that resolves `undefined` shows the empty state, as does a model with nothing in it: a zero total, no rows, an empty heatmap. A metric at 0 still shows its figure.
 
 | Kind | Spec | Shows |
 | --- | --- | --- |
@@ -292,6 +295,14 @@ Widgets are built with factories from the package root. Every kind takes `label`
 | `custom` | `Component, fields?, maxWidth?` | your own server component (below) |
 
 `row` is `{ title, glyph?: "document" \| "person" \| "calendar", meta?, status?, aside?: { field } \| "age" \| "date", image? }`; paths may be dotted (`items.name`). `link` is `"list"`, `{ preset: "<title>" }` or `{ href }`.
+
+A link opens the rows its number counts:
+
+- A dated widget's links (`"list"`, `{ preset }`, a breakdown group, a ranked row, a record list's "View all", a time series) filter the list to the dashboard's range as well as the widget's `where`.
+- Every link to a list sends `preset`. Without a saved view it is empty (`?preset=`), which clears a preset Payload stored for that list. With one it is the preset's id; when the link also filters, it repeats the preset's own `where`, because a `where` in the URL replaces the preset's. A `{ preset }` whose preset is missing links the widget's own list instead.
+- Payload reads the list URL with qs, which keeps 10 levels and 20 items per list. A filter beyond either is left out, and the link opens the list with only its `preset`.
+
+`draft` defaults to whether the collection has drafts, and then the latest draft of each document counts, as in Payload's list. `draft: false` counts published documents only, but Payload's list always shows the latest drafts, so its link opens more rows than it counts.
 
 Every widget shows a skeleton while it loads, then its content, an empty state, a no-access state or an error state with a retry. Charts carry a visually hidden table of their values and can be inspected with the pointer or the arrow keys.
 
@@ -329,14 +340,31 @@ it("places every collection and global in the admin sidebar", async () => {
 
 There are two ways to add a client's own widget:
 
-1. **A kit kind with its own `load`.** The kit keeps the frame, states and chart; `load({ req, range })` returns the kind's model type (`MetricModel`, `SeriesModel`, `BreakdownModel`, `RankedModel`, `RowsModel`, … from the package root).
+1. **A kit kind with its own `load`.** The kit keeps the frame, states and chart; `load({ req, range })` returns the kind's model type (`MetricModel`, `SeriesModel`, `BreakdownModel`, `RankedModel`, `RowsModel`, `PhotoModel`, … from the package root), or `undefined` for the empty state.
 
    ```ts
-   rankedList({
-     label: "Most requested products",
-     load: async ({ req, range }) => ({ rows: await topProducts(req, range) }),
+   import { photoCard, viewerList } from "@focus-reactive/payload-plugin-admin-kit";
+
+   photoCard({
+     label: "Latest image",
+     load: async ({ req }) => {
+       const images = viewerList(req, { collection: "media" });
+       const {
+         docs: [doc],
+       } = await images.rows({ sort: "-createdAt", limit: 1, depth: 0 });
+       if (!doc) {
+         return undefined;
+       }
+       return {
+         title: String(doc.alt ?? doc.id),
+         href: images.documentHref(doc.id as number),
+         ...(doc.url ? { image: { src: String(doc.url), alt: String(doc.alt ?? "") } } : {}),
+       };
+     },
    });
    ```
+
+   A dated figure of your own: `const list = viewerList(req, { collection: "orders", where, window: { field: "createdAt", from: range.from, to: range.to } }); return { value: await list.count(), href: list.href };`.
 
 2. **`custom({ Component })`.** A server component that gets Payload's widget props plus `range` and its `spec`. Payload 3.84 passes no `user`: read the viewer from `req.user`.
 
@@ -362,15 +390,17 @@ There are two ways to add a client's own widget:
    };
    ```
 
-- Read through `aggregate`, `findAsViewer` and `countAsViewer` from the package root. They force `overrideAccess: false` with the viewer, add the collection's list base filter, count drafts the way the list does, and leave the request's locale as they found it. `aggregate` buckets by day or week (`bucketFor(days)`), compares with the previous period, groups (select labels, relation titles; unreadable keys fold into "Other") and sums. Above `maxRows` a count falls back to one count per bucket or group, and documents with no value for the group count under "Other"; it throws `AggregateLimitError` only for a sum, `countBy: "row"`, grouped buckets, or groups it cannot list.
+- Read lists through `viewerList(req, { collection, where?, window?, draft? })` from the package root. It is the list the viewer would see in the admin: the viewer's access (`overrideAccess: false`), the collection's list base filter, drafts as the list counts them (`draft` defaults to whether the collection has drafts), and `window: { field, from, to }` as `from` ≤ field < `to`. It gives `count()`, `rows({ sort?, limit?, page?, depth?, select? })`, `capped({ select?, maxRows? })` (every matching row, or `undefined` above `maxRows`), `distinct(field, limit)`, `narrow({ where?, window? })` for a sub-list, `href` (the list URL with the same filter, as for widget links above) and `documentHref(id)`. Reads leave the request's locale as they found it.
+- `findAsViewer(req, args)` is Payload's `find` with the viewer's access and nothing else: no base filter, no draft rule. Use it to read documents by id or from a collection that has no list.
+- `aggregate(req, args)` reads a viewer list. It buckets by day or week (`bucketFor(days)`), compares with the previous period, groups (select labels, relation titles) and sums. `groups` holds the named groups; unreadable keys and documents with no value for the group fold into `result.other` (`{ label, value, previous? }`), and a bucket's share of them into `bucket.other`. Above `maxRows` a count falls back to one count per bucket or group; it throws `AggregateLimitError` only for a sum, `countBy: "row"`, grouped buckets, or groups it cannot list.
 - `readRange(req)` gives the page's range `{ days, from, to, previous }`. `scheduledTargets(req, spec)` lists the scheduled publishes the `scheduled` kind shows.
-- From `@focus-reactive/payload-plugin-admin-kit/ui`: `WidgetFrame` (`state`: `ready`, `loading`, `empty`, `no-access`, `error`), `WidgetBody` (streams a promise of `WidgetState` into the frame from a client component), the charts `LineChart`, `ChartLegend`, `Columns` (also stacked), `Sparkline`, `SegmentedBar`, `RankedBars`, `Heatmap`, and `CreateLauncher`. Charts use only the `--ak-chart-*`, `--ak-feature*` and `--ak-breakdown-*` colours.
+- From `@focus-reactive/payload-plugin-admin-kit/ui`: `WidgetFrame` (`state`: `ready`, `loading`, `empty`, `no-access`, `error`), `WidgetBody` (streams a promise of `WidgetState` into the frame from a client component, with an error frame if the promise rejects; `decorate(model)` adds frame props from the model, `shell(model)` renders the ready state without the frame, `fallback` replaces the loading frame), the charts `LineChart`, `ChartLegend`, `Columns` (also stacked), `Sparkline`, `SegmentedBar`, `RankedBars`, `Heatmap`, and `CreateLauncher`. Charts use only the `--ak-chart-*`, `--ak-feature*` and `--ak-breakdown-*` colours.
 - The option types (`AdminKitOptions`, `WidgetSpec`, `ThemeTokens`, `SearchSource`, `LayoutItem`, …) are exported from the package root.
 - `widgetData` is whatever the browser sent: check it against your config before using it.
 
 ## Known limits
 
-- Counts and queue lookups are plain reads on every admin page render: one per counted entry and two per queue. A chip list reads one count per chip, plus one preset read when the user's stored preset is not one of the chips.
+- Counts and queue lookups are plain reads on every admin page render: one per counted entry and two per queue. A preset is looked up once per request, however many entries, chips and widgets name it. A chip list reads one count per chip, plus one preset read when the user's stored preset is not one of the chips. On a collection list page without `preset` in the URL, the sidebar also reads the viewer's stored preset for that list.
 - On a collection without drafts, totals, chip counts and sidebar counts use Payload's `count` operation, so a collection hook that scopes reads only when `operation` is `"read"` does not apply to them, as it doesn't to Payload's own `/count` endpoint. Scope what a role sees with `access.read` or `admin.baseFilter`.
 - Recent activity without the audit-log plugin cannot say who made a change.
 - A saved dashboard layout gets new role defaults only by the user's choice in the settings dialog, never automatically.
