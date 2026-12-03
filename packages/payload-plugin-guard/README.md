@@ -424,6 +424,72 @@ Their types are exported as `Caller` and `System`, for helpers that take them as
   The hook type comes from where the hook is placed (`hooks: { afterChange: [guard.hook(...)] }`) or is named: `guard.hook<CollectionAfterChangeHook>(fn)`.
   A hook written in another file types its arguments with `HookArgs<CollectionAfterChangeHook>`.
 
+## Routes and server actions in project code
+
+`route()` and `action()` give a Next.js route handler and a `"use server"` action of the project the same checks as `guard.endpoint`.
+The handler never gets `payload`: it gets `caller`, which acts with the rights of the request's user, and for `panel` and `machine` also `system(reason, slugs)`, the standalone system.
+
+```ts
+// src/app/(frontend)/next/preview/route.ts
+import config from "@payload-config";
+import { route } from "@focus-reactive/payload-plugin-guard";
+import { redirect } from "next/navigation";
+import { isEditor } from "@/access.policy";
+
+export const GET = route({
+  config,
+  method: "GET",
+  kind: "panel",
+  gate: isEditor,
+  input: (raw) => ({ path: String((raw as { path?: unknown }).path ?? "/") }),
+  handler: ({ input }) => {
+    redirect(input.path.startsWith("/") ? input.path : "/");
+  },
+});
+```
+
+```ts
+// src/lib/search/search.ts
+"use server";
+
+import config from "@payload-config";
+import { action } from "@focus-reactive/payload-plugin-guard";
+import { headers } from "next/headers";
+
+export const search = action({
+  config,
+  headers,
+  name: "search",
+  kind: "public",
+  input: (raw) => ({ query: String((raw as { query?: unknown }).query ?? "").slice(0, 200) }),
+  handler: async ({ input, caller }) => {
+    const pages = await caller.find({ collection: "pages", where: { title: { like: input.query } } });
+    return pages.docs.map((page) => ({ id: page.id, title: page.title }));
+  },
+});
+```
+
+| Kind | Who gets in | Handler gets |
+| --- | --- | --- |
+| `panel` | a principal of the admin user collection on a channel in `channels` (default `["session"]`) whom `gate` admits; 401 for anonymous, 403 otherwise | `input`, `caller`, `system`, `principal` |
+| `machine` | a request that presents `secret`, compared in constant time; an empty secret answers 404 | `input`, `caller` (anonymous), `system` |
+| `public` | anyone | `input`, `caller` |
+
+- `config` is the config `withAccessPolicy` returned, or the promise of it, such as the `@payload-config` import; a config without the policy throws on the first request.
+- `gate` is a gate, such as one from the policy file; anything else throws when the route or action is defined.
+- A route also hands the handler `request` and the route's `params`.
+  `method` must match the request (a `GET` route also answers `HEAD`), or it answers 405.
+  `POST`, `PUT`, `PATCH` and `DELETE` need `Content-Type: application/json` and an `input` parser, and the body is capped at `maxBodyBytes` (64 KiB by default).
+  A `GET` parser gets the search parameters as an object.
+  A `machine` route reads the secret from `Authorization: Bearer <secret>`, or from `token(request)`, for a link that carries it in the query, such as the preview link of Live Preview.
+- An action takes `headers` (pass `headers` from `next/headers`), a `name` for the log, and an `input` parser for its one argument, capped at `maxInputBytes` (64 KiB by default, form data included).
+  A `machine` action reads `Authorization: Bearer <secret>`.
+  It answers `{ ok: true, data }` or `{ ok: false, status, error }`.
+- The answers to a refusal, invalid input and a thrown error are the same generic bodies an endpoint gives, and the refusals are logged and heard by `onRefusal` with `plugin` left out.
+- `redirect()`, `notFound()` and the other errors Next throws to end a request (an error with a `digest`) pass through unchanged.
+- Returning a `system()` result without `project()` answers 500, as in an endpoint.
+- `bun run check-security` accepts a `"use server"` file whose every exported value is an `action()` call, without a `security-allow` comment.
+
 ## Endpoint census
 
 After the project's `onInit`, the guard walks the final config and classifies every endpoint as Payload core, made by the guard, or unregistered.

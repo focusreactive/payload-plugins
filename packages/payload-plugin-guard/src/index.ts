@@ -1,4 +1,5 @@
 export { holdsCapability } from "./capability";
+export { action, route } from "./route";
 export { census, type CensusReport } from "./census";
 export { GuardError } from "./errors";
 export {
