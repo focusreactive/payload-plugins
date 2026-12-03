@@ -38,7 +38,7 @@ const run = async (
   return { result: await aggregateList(req, list, args), asked: lists.asked, req };
 };
 
-const missing = (where: unknown) => String(JSON.stringify(where)).includes('"exists":false');
+const named = (where: unknown) => String(JSON.stringify(where)).includes('"in":');
 
 describe("readRange", () => {
   it("ends the window at the end of today in UTC and puts an equal window before it", () => {
@@ -393,7 +393,7 @@ describe("aggregate over a viewer list", () => {
       expect(result.groups?.map((group) => group.key).sort()).toEqual(["DE", "FR"]);
       expect(asked.find(({ op }) => op === "distinct")?.read).toEqual({
         field: "country",
-        limit: 26,
+        limit: 27,
       });
       const tooMany = many(30, (index) => ({ country: `c${index}` }));
       await expect(
@@ -411,8 +411,8 @@ describe("aggregate over a viewer list", () => {
       );
       expect(result.groups).toEqual([{ key: "DE", label: "DE", value: 1 }]);
       expect(result.other).toEqual({ label: "adminKit:aggregateOther", value: 3 });
-      expect(asked.find(({ args }) => missing(args.where))?.args.where).toEqual({
-        country: { exists: false },
+      expect(asked.find(({ args }) => named(args.where))?.args.where).toEqual({
+        country: { in: ["DE"] },
       });
     });
 

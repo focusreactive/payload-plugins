@@ -273,7 +273,7 @@ const knownValues = async (
   if (options) {
     return options.map((option) => option.value);
   }
-  const keys = (await list.distinct(args.groupBy, DISTINCT_LIMIT + 1))
+  const keys = (await list.distinct(args.groupBy, DISTINCT_LIMIT + 2))
     .filter((value) => value !== null && value !== undefined)
     .map(keyOf);
   return keys.length > DISTINCT_LIMIT ? undefined : keys;
@@ -314,7 +314,7 @@ const aggregateByCounts = async (query: Query): Promise<AggregateResult> => {
     const byKey = (span?: Span) =>
       Promise.all([
         ...keys.map((key) => countIn(query, span, { [groupBy]: { equals: key } })),
-        countIn(query, span, { [groupBy]: { exists: false } }),
+        keys.length > 0 ? countIn(query, span, { [groupBy]: { in: keys } }) : 0,
       ]);
     const [total, previousTotal, values, previous] = await Promise.all([
       countIn(query, window),
@@ -328,12 +328,9 @@ const aggregateByCounts = async (query: Query): Promise<AggregateResult> => {
         { value: values[index] ?? 0, previous: previous?.[index] ?? 0 },
       ])
     );
-    const keyed = (period: keyof Tally) =>
-      sumOf([...tallies.values()].map((tally) => tally[period]));
-    // keys can miss draft-only values; a field with several values per document sums past total.
     const rest = {
-      value: Math.max(values[keys.length] ?? 0, total - keyed("value")),
-      previous: Math.max(previous?.[keys.length] ?? 0, (previousTotal ?? 0) - keyed("previous")),
+      value: total - (values[keys.length] ?? 0),
+      previous: (previousTotal ?? 0) - (previous?.[keys.length] ?? 0),
     };
     if (rest.value > 0 || rest.previous > 0) {
       tallies.set(OTHER_GROUP, rest);

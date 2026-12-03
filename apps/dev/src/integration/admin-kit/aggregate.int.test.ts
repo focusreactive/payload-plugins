@@ -60,11 +60,13 @@ const collections: CollectionConfig[] = [
     },
     fields: [
       { name: "category", type: "text" },
+      { name: "tags", type: "text", hasMany: true },
       { name: "archived", type: "checkbox" },
       { name: "owner", type: "relationship", relationTo: "users" },
     ],
   },
   { slug: "parity", versions: { drafts: true }, fields: [{ name: "category", type: "text" }] },
+  { slug: "spread", fields: [{ name: "kind", type: "text" }] },
 ];
 
 let kit: AdminKitBoot;
@@ -113,12 +115,12 @@ beforeAll(async () => {
   await payload.update({
     collection: "drafted",
     id: published.id,
-    data: { category: "after" } as never,
+    data: { category: "after", tags: ["x"] } as never,
     draft: true,
   });
   for (const data of [
     { category: "archived", owner: editor.id, archived: true },
-    { category: "theirs", owner: admin.id },
+    { category: "theirs", owner: admin.id, tags: ["a", "b"] },
   ]) {
     await payload.create({
       collection: "drafted",
@@ -130,6 +132,9 @@ beforeAll(async () => {
       collection: "parity",
       data: { ...(category ? { category } : {}), _status: "published" } as never,
     });
+  }
+  for (const kind of [...Array.from({ length: 26 }, (_, index) => `k${index}`), null, null]) {
+    await payload.create({ collection: "spread", data: (kind ? { kind } : {}) as never });
   }
 });
 
@@ -241,10 +246,9 @@ describe("grouping a drafts collection over the row cap on real SQLite", () => {
     expect(result.groups?.map(({ key, value }) => [key, value])).toEqual([["before", 1]]);
   });
 
-  it("falls back to the published values above the row cap, counting the rest as Other", async () => {
-    const req = await asUser(editor);
+  const overTheCap = (req: PayloadRequest) => {
     const find = req.payload.find.bind(req.payload);
-    const spy = vi.spyOn(req.payload, "find").mockImplementation((async (args: {
+    return vi.spyOn(req.payload, "find").mockImplementation((async (args: {
       collection: string;
       limit?: number;
       pagination?: boolean;
@@ -258,6 +262,11 @@ describe("grouping a drafts collection over the row cap on real SQLite", () => {
       }));
       return { docs, totalDocs: docs.length };
     }) as never);
+  };
+
+  it("falls back to the published values above the row cap, counting the rest as Other", async () => {
+    const req = await asUser(editor);
+    const spy = overTheCap(req);
     try {
       expect(await viewerList(req, { collection: "drafted" }).distinct("category", 10)).toEqual([
         "before",
@@ -276,6 +285,41 @@ describe("grouping a drafts collection over the row cap on real SQLite", () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it("counts a document whose values only a draft has in Other on a hasMany field", async () => {
+    const req = await asUser(admin);
+    const spy = overTheCap(req);
+    try {
+      const result = await aggregate(req, { collection: "drafted", groupBy: "tags", maxRows: 0 });
+      expect(result.total).toBe(2);
+      expect(result.groups?.map(({ key, value }) => [key, value])).toEqual([
+        ["a", 1],
+        ["b", 1],
+      ]);
+      expect(result.other?.value).toBe(1);
+      const grouped = (result.groups ?? []).reduce((sum, group) => sum + group.value, 0);
+      expect(grouped + (result.other?.value ?? 0)).toBeGreaterThanOrEqual(result.total);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe("the 25-value limit on real SQLite", () => {
+  it("counts only the values, not documents with none", async () => {
+    const req = await asUser(admin);
+    await expect(
+      aggregate(req, { collection: "spread", groupBy: "kind", maxRows: 0 })
+    ).rejects.toBeInstanceOf(AggregateLimitError);
+    const result = await aggregate(req, {
+      collection: "spread",
+      groupBy: "kind",
+      where: { kind: { not_equals: "k25" } },
+      maxRows: 0,
+    });
+    expect(result.groups).toHaveLength(25);
+    expect(result.other?.value).toBe(2);
   });
 });
 
