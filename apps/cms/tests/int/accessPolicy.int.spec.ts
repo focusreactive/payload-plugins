@@ -215,18 +215,16 @@ describe("access policy of the CMS template", () => {
   });
 
   it("refuses changes to user accounts to an MCP API key, even one of an admin", async () => {
-    const [admin, editor] = await Promise.all(
-      ["admin", "editor"].map(
-        async (role) =>
-          (
-            await payload.find({
-              collection: "users",
-              limit: 1,
-              where: { email: { equals: `${role}@example.com` } },
-            })
-          ).docs[0]!
-      )
-    );
+    const userWithRole = async (role: keyof typeof tokens) => {
+      const { docs } = await payload.find({
+        collection: "users",
+        limit: 1,
+        where: { email: { equals: `${role}@example.com` } },
+      });
+      return docs[0]!;
+    };
+    const admin = await userWithRole("admin");
+    const editor = await userWithRole("editor");
     const key = await payload.create({
       collection: "payload-mcp-api-keys",
       data: { label: "users test", user: admin.id },
