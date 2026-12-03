@@ -1,46 +1,77 @@
-import type { Config, Plugin } from "payload";
+import type { Payload, TaskConfig } from "payload";
+
+import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
+
 import type { SchedulePublicationPluginConfig } from "./types";
-import { DEFAULT_QUEUE, PLUGIN_NAME } from "./constants";
+import { DEFAULT_QUEUE, PLUGIN_NAME, SCHEDULE_PUBLISH_TASK } from "./constants";
+import { refuseUnlessTheSchedulerMayPublish, scheduleInputOf } from "./schedulingUser";
 import { applySchedulePublish } from "./utils/applySchedulePublish";
-import { warnUnknownSlugs } from "./utils/warnUnknownSlugs";
 import { overrideJobs } from "./utils/overrideJobs";
-import { overrideEndpoints } from "./utils/overrideEndpoints";
+import { warnUnknownSlugs } from "./utils/warnUnknownSlugs";
 
 const PREFIX = `[${PLUGIN_NAME}]`;
 
-export function schedulePublicationPlugin(options: SchedulePublicationPluginConfig): Plugin {
-  const {
-    collections = [],
-    globals = [],
-    queue = DEFAULT_QUEUE,
-    secret,
-    schedulePublish,
-  } = options;
+type TaskHandler = Extract<TaskConfig["handler"], (...args: never[]) => unknown>;
 
-  return (config: Config): Config => {
-    if (!secret || typeof secret !== "string") {
+// Payload adds its schedulePublish task after every plugin has run, so it can only be wrapped once Payload is up.
+const runAsTheSchedulerOnly = (payload: Payload) => {
+  const task = payload.config.jobs.tasks?.find(({ slug }) => slug === SCHEDULE_PUBLISH_TASK);
+  if (!task || typeof task.handler !== "function") {
+    return;
+  }
+  const publish = task.handler as TaskHandler;
+  task.handler = (async (args: Parameters<TaskHandler>[0]) => {
+    await refuseUnlessTheSchedulerMayPublish(args.req, scheduleInputOf(args.input));
+    return publish(args);
+  }) as TaskHandler;
+};
+
+export const schedulePublicationPlugin = createGuardedPlugin<
+  SchedulePublicationPluginConfig,
+  never
+>({
+  name: PLUGIN_NAME,
+  capabilities: [],
+  setup: ({ config, options, guard }) => {
+    const {
+      collections = [],
+      globals = [],
+      queue = DEFAULT_QUEUE,
+      secret,
+      schedulePublish,
+    } = options;
+
+    if (secret) {
+      guard.endpoint({
+        kind: "machine",
+        secret,
+        method: "get",
+        path: "/run",
+        handler: async ({ req }) => {
+          // security-allow local-api: the bearer secret authenticates the cron; each due job re-checks the user who scheduled it
+          await req.payload.jobs.run({ overrideAccess: true, queue });
+          return { ok: true };
+        },
+      });
+    } else {
       console.warn(
-        `${PREFIX} Disabled: required option "secret" is missing or empty (likely CRON_SECRET not set). Scheduled-publish endpoints not registered.`
+        `${PREFIX} The "secret" option is empty (likely CRON_SECRET is not set), so GET /api/${PLUGIN_NAME}/run is not registered.`
       );
-      return config;
     }
 
     warnUnknownSlugs(collections, config.collections, "collection");
     warnUnknownSlugs(globals, config.globals, "global");
 
-    const updatedCollections = applySchedulePublish(
-      config.collections,
-      collections,
-      schedulePublish
-    );
-    const updatedGlobals = applySchedulePublish(config.globals, globals, schedulePublish);
-
+    const onInit = config.onInit;
     return {
       ...config,
-      collections: updatedCollections ?? config.collections,
-      globals: updatedGlobals ?? config.globals,
+      collections: applySchedulePublish(config.collections, collections, schedulePublish),
+      globals: applySchedulePublish(config.globals, globals, schedulePublish),
       jobs: overrideJobs(config.jobs, queue),
-      endpoints: overrideEndpoints(config.endpoints, secret, queue),
+      onInit: async (payload) => {
+        runAsTheSchedulerOnly(payload);
+        await onInit?.(payload);
+      },
     };
-  };
-}
+  },
+});

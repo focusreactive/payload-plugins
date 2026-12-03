@@ -486,7 +486,11 @@
     "packages/payload-plugin-scheduling": {
       "name": "@focus-reactive/payload-plugin-scheduling",
       "version": "1.3.0",
+      "dependencies": {
+        "@focus-reactive/payload-plugin-guard": "workspace:*",
+      },
       "devDependencies": {
+        "@payloadcms/db-sqlite": "3.90.1",
         "@types/node": "22.19.9",
         "payload": "3.90.1",
         "tsup": "8.0.0",
@@ -494,7 +498,7 @@
         "vitest": "^2.1.8",
       },
       "peerDependencies": {
-        "payload": "^3.0.0",
+        "payload": "^3.90.0",
       },
     },
     "packages/payload-plugin-seo": {
