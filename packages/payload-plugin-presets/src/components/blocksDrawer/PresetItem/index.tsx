@@ -2,7 +2,7 @@
 
 import { MediaData, Preset } from "../../shared";
 import { useEffect, useRef, useState } from "react";
-import { useTranslation, useDocumentDrawer } from "@payloadcms/ui";
+import { useAuth, useTranslation, useDocumentDrawer } from "@payloadcms/ui";
 import { usePresetsConfig } from "../../usePresetsConfig.js";
 import { TrashIcon } from "@payloadcms/ui/icons/Trash";
 import { EditIcon } from "@payloadcms/ui/icons/Edit";
@@ -86,6 +86,10 @@ export function PresetItem({
   const { preview } = preset ?? {};
 
   const { t } = useTranslation();
+  const { slug } = usePresetsConfig();
+  const rights = useAuth().permissions?.collections?.[slug];
+  const canUpdate = Boolean(rights?.update);
+  const canDelete = Boolean(rights?.delete);
 
   const [media, setMedia] = useState<MediaData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -188,7 +192,7 @@ export function PresetItem({
           </button>
 
           <div className="preset-item__actions">
-            {preset?.id && (
+            {preset?.id && canUpdate && (
               <EditPresetButton
                 presetId={preset.id}
                 onAfterSave={onPresetUpdate}
@@ -202,7 +206,7 @@ export function PresetItem({
                 }}
               />
             )}
-            {preset?.name && (
+            {preset?.name && canDelete && (
               <button
                 className="preset-action remove-preset"
                 type="button"

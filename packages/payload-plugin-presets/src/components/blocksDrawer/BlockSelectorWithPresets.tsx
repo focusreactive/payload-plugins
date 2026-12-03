@@ -3,19 +3,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import * as Popover from "@radix-ui/react-popover";
-import {
-  useTranslation,
-  ShimmerEffect,
-  ChevronIcon,
-  ConfirmationModal,
-  useModal,
-} from "@payloadcms/ui";
+import { useTranslation, ShimmerEffect, ChevronIcon, useModal } from "@payloadcms/ui";
 import type { ClientBlock } from "payload";
 import { usePresetsConfig } from "../usePresetsConfig.js";
 import { DefaultBlockImage } from "../shared/index.js";
 import type { Preset } from "../shared/index.js";
 import "./BlockSelectorWithPresets.scss";
 import { PresetItem } from "./PresetItem/index.js";
+import { DeletePresetModal } from "./DeletePresetModal.js";
 
 type BlockSelectorWithPresetsProps = {
   blocks: (ClientBlock | string)[];
@@ -251,7 +246,6 @@ const BlockCard: React.FC<BlockCardProps> = ({
 }) => {
   const [deletingPreset, setDeletingPreset] = useState<Preset | null>(null);
   const { openModal } = useModal();
-  const { slug: presetsCollectionSlug } = usePresetsConfig();
   const { t } = useTranslation();
   const presetListRef = useRef<HTMLDivElement>(null);
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
@@ -346,25 +340,13 @@ const BlockCard: React.FC<BlockCardProps> = ({
       </Popover.Root>
 
       {deletingPreset && (
-        <ConfirmationModal
-          className="confirmation-modal"
+        <DeletePresetModal
           modalSlug={modalSlug}
-          heading={t("presetsPlugin:deletePreset:heading" as never)}
-          body={t("presetsPlugin:deletePreset:body" as never, {
-            name: deletingPreset.name,
-          })}
-          confirmingLabel={t("presetsPlugin:deletePreset:confirming" as never)}
-          confirmLabel={t("presetsPlugin:deletePreset:confirm" as never)}
-          cancelLabel={t("presetsPlugin:deletePreset:cancel" as never)}
-          onConfirm={async () => {
-            const res = await fetch(`/api/${presetsCollectionSlug}/${deletingPreset.id}`, {
-              method: "DELETE",
-            });
-            if (res.ok) {
-              onDelete(deletingPreset.id);
-              setDeletingPreset(null);
-              onClose();
-            }
+          preset={deletingPreset}
+          onDeleted={() => {
+            onDelete(deletingPreset.id);
+            setDeletingPreset(null);
+            onClose();
           }}
         />
       )}
