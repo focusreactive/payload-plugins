@@ -9,6 +9,7 @@ import type {
   GlobalSlug,
   PayloadRequest,
   Plugin,
+  SanitizedConfig,
 } from "payload";
 
 import {
@@ -26,7 +27,7 @@ import {
 } from "./descriptor";
 import { GuardError } from "./errors";
 import { isRefusal, logRefusal } from "./log";
-import { type Caller, caller, type System, system } from "./localApi";
+import { type Caller, caller, pluginSystem, type System } from "./localApi";
 import { type Gate, kindOf, nobody } from "./predicates";
 import { registry } from "./registry";
 
@@ -72,6 +73,7 @@ export interface Guard<TCaps extends string> {
   ): CollectionBeforeChangeHook;
   hook<H extends AnyHook>(fn: (args: HookArgs<H>) => ReturnType<H>): H;
   slug(input: unknown): GuardSlug;
+  system(req: PayloadRequest, reason: string): System<GuardSlug>;
 }
 
 export interface GuardedPluginDefinition<TOptions, TCaps extends string> {
@@ -82,6 +84,10 @@ export interface GuardedPluginDefinition<TOptions, TCaps extends string> {
     globals?: readonly string[];
   };
   manages?: (options: GuardedPluginOptions<TOptions, TCaps>) => readonly string[];
+  reads?: (
+    options: GuardedPluginOptions<TOptions, TCaps>,
+    config: SanitizedConfig
+  ) => readonly string[];
   setup: (args: {
     config: Config;
     options: GuardedPluginOptions<TOptions, TCaps>;
@@ -193,10 +199,22 @@ const hookLabel = ({ collection, global, field, operation }: HookCallArgs) =>
 const createGuard = <TCaps extends string>(
   descriptor: PluginDescriptor,
   owned: Owned,
-  managed: readonly string[]
+  managed: readonly string[],
+  readsOf: (config: SanitizedConfig) => readonly string[]
 ) => {
-  const slugs = [...owned.collections, ...owned.globals, ...managed] as GuardSlug[];
-  const owner = { ...descriptor, slugs };
+  const slugs = [...owned.collections, ...owned.globals, ...managed];
+  const reads = new WeakMap<SanitizedConfig, readonly string[]>();
+  const boundSystem = (req: PayloadRequest, reason: string) => {
+    const { config } = req.payload;
+    if (!reads.has(config)) {
+      reads.set(config, readsOf(config));
+    }
+    return pluginSystem(req, reason, slugs, {
+      owner: descriptor,
+      reads: reads.get(config) ?? [],
+    });
+  };
+  const owner = { ...descriptor, system: boundSystem };
   const endpoints: Endpoint[] =
     descriptor.capabilities.length > 0 ? [buildCapabilitiesEndpoint(owner)] : [];
   let open = true;
@@ -232,7 +250,7 @@ const createGuard = <TCaps extends string>(
           return await fn({
             ...args,
             caller: caller(args.req),
-            system: (reason: string) => system(args.req, reason, slugs),
+            system: (reason: string) => boundSystem(args.req, reason),
           } as HookArgs<H>);
         } catch (error) {
           if (isRefusal(error)) {
@@ -251,6 +269,7 @@ const createGuard = <TCaps extends string>(
       }
       throw new GuardError(400, "Unknown collection");
     },
+    system: boundSystem,
   };
 
   const close = () => {
@@ -318,7 +337,8 @@ export const createGuardedPlugin =
     const { guard, close } = createGuard<TCaps>(
       descriptor,
       { collections: owns.collections ?? [], globals: owns.globals ?? [] },
-      definition.manages?.(options) ?? []
+      definition.manages?.(options) ?? [],
+      (sanitized) => definition.reads?.(options, sanitized) ?? []
     );
     const config = await definition.setup({ config: incoming, options, guard });
     const endpoints = close();

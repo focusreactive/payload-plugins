@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { caller, project, system } from "../../src";
 import { bootFixture, type Booted, createUser, PASSWORD } from "../support/fixture";
+import { notesGuard } from "../support/notesPlugin";
 
 let booted: Booted;
 let editorReq: PayloadRequest;
@@ -326,9 +327,16 @@ describe("system", () => {
 });
 
 describe("row writes", () => {
+  const notesSystem = (reason: string) => {
+    if (!notesGuard.system) {
+      throw new Error("the notes plugin did not run");
+    }
+    return notesGuard.system(editorReq, reason);
+  };
+
   it("inserts, compare-and-sets and deletes rows of a collection the plugin owns and locks", async () => {
     const { payload } = booted;
-    const notes = system(editorReq, "write notes rows for a test", ["notes-log"]);
+    const notes = notesSystem("write notes rows for a test");
     await notes.insertRow({ collection: "notes-log", data: { text: "row one", author: 5 } });
     const [row] = (
       await payload.find({ collection: "notes-log", where: { text: { equals: "row one" } } })
@@ -357,22 +365,52 @@ describe("row writes", () => {
     ).toBe(0);
   });
 
-  it("refuses row writes outside the plugin's slugs and on collections it does not lock", async () => {
-    const pages = system(editorReq, "probe row writes for a test", ["pages"]);
-    await expect(
-      pages.insertRow({ collection: "notes-log" as "pages", data: { text: "x" } })
-    ).rejects.toThrow(/not allowed on "notes-log"/u);
-    await expect(pages.insertRow({ collection: "pages", data: { title: "x" } })).rejects.toThrow(
-      /locks "create"; "pages" is not one/u
+  it("refuses row writes on a collection the plugin manages but does not own", async () => {
+    const notes = notesSystem("probe row writes for a test");
+    await expect(notes.insertRow({ collection: "pages", data: { title: "x" } })).rejects.toThrow(
+      /the plugin "notes" owns and locks "create"; "pages" is not one/u
     );
     await expect(
-      pages.updateRowIf({ collection: "pages", id: ownPageId, data: { title: "x" } })
+      notes.updateRowIf({ collection: "pages", id: ownPageId, data: { title: "x" } })
     ).rejects.toThrow(/locks "update"/u);
     await expect(
-      pages.deleteRows({ collection: "pages", where: { id: { equals: ownPageId } } })
+      notes.deleteRows({ collection: "pages", where: { id: { equals: ownPageId } } })
     ).rejects.toThrow(/locks "delete"/u);
     expect((await booted.payload.findByID({ collection: "pages", id: ownPageId })).title).toBe(
       "Own"
     );
+  });
+
+  it("refuses every row write on the standalone system, even on a locked collection", async () => {
+    const standalone = system(editorReq, "probe row writes for a test", ["notes-log"]);
+    await expect(
+      standalone.insertRow({ collection: "notes-log", data: { text: "x" } })
+    ).rejects.toThrow(/need the system of a guarded plugin/u);
+    await expect(
+      standalone.deleteRows({ collection: "notes-log", where: { id: { exists: true } } })
+    ).rejects.toThrow(/need the system of a guarded plugin/u);
+  });
+});
+
+describe("read-only slugs of a plugin", () => {
+  it("lets the plugin's system read the slugs it lists in reads() and refuses every write", async () => {
+    if (!notesGuard.system) {
+      throw new Error("the notes plugin did not run");
+    }
+    const users = notesGuard.system(editorReq, "read users for a test");
+    const found = await users.find({ collection: "users", where: { roles: { equals: "viewer" } } });
+    expect(project(found, (result) => result.totalDocs)).toBe(1);
+    await expect(
+      users.create({ collection: "users", data: { email: "x@test.local", password: PASSWORD } })
+    ).rejects.toThrow(/may only read "users"/u);
+    await expect(
+      users.update({ collection: "users", id: viewerPageId, data: { name: "x" } })
+    ).rejects.toThrow(/may only read "users"/u);
+    await expect(users.delete({ collection: "users", id: viewerPageId })).rejects.toThrow(
+      /may only read "users"/u
+    );
+    await expect(
+      users.updatePublishedWithoutDraft({ collection: "users", id: 1, data: { name: "x" } })
+    ).rejects.toThrow(/may only read "users"/u);
   });
 });

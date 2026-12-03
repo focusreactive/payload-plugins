@@ -1,6 +1,7 @@
 import {
   createGuardedPlugin,
   type Gate,
+  type Guard,
   type GuardedPluginOptions,
 } from "@focus-reactive/payload-plugin-guard";
 import type {
@@ -157,6 +158,7 @@ export type WorkflowsSettings = Required<
   Pick<WorkflowsPluginOptions, "visibility"> & {
     access: Record<WorkflowsCapability, Gate>;
     documentAccess: Record<WorkflowOperation, DocumentRight>;
+    system: Guard<WorkflowsCapability>["system"];
   };
 
 const defaultRoles = (user: TypedUser): string[] => {
@@ -381,6 +383,7 @@ const guardedWorkflowsPlugin = createGuardedPlugin<WorkflowsPluginOptions, Workf
       rules: options.rules ?? {},
       documentAccess: documentAccessOf(options.documentAccess),
       access: options.access,
+      system: guard.system,
       ...(options.visibility ? { visibility: options.visibility } : {}),
     };
     const subjects = new Set(enabled ? subjectsOf(options) : []);

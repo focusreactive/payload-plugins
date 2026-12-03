@@ -1,6 +1,6 @@
 import type { CollectionBeforeChangeHook } from "payload";
 
-import { createGuardedPlugin, GuardError, project } from "../../src";
+import { createGuardedPlugin, type Guard, GuardError, project } from "../../src";
 
 export const MACHINE_SECRET = "machine-secret-for-tests";
 export const REFUSED_TITLE = "Refused by a hook";
@@ -21,6 +21,8 @@ const idOf = (raw: unknown) => {
   return { id };
 };
 
+export const notesGuard: { system?: Guard<"publish" | "read">["system"] } = {};
+
 export interface NotesOptions {
   secret?: string;
 }
@@ -30,7 +32,9 @@ export const notesPlugin = createGuardedPlugin<NotesOptions, "publish" | "read">
   capabilities: ["publish", "read"],
   owns: () => ({ collections: ["notes-log"] }),
   manages: () => ["pages"],
+  reads: (_options, config) => [config.admin.user],
   setup: ({ config, options, guard }) => {
+    notesGuard.system = guard.system;
     guard.endpoint({
       kind: "panel",
       capability: "publish",
@@ -92,7 +96,7 @@ export const notesPlugin = createGuardedPlugin<NotesOptions, "publish" | "read">
       method: "get",
       path: "/outside",
       handler: async ({ system }) => {
-        await system("read users for a test").find({ collection: "users" as "pages" });
+        await system("read customers for a test").find({ collection: "customers" as "pages" });
         return { reached: true };
       },
     });

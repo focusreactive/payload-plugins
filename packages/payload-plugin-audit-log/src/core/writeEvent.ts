@@ -1,7 +1,7 @@
-import { system } from "@focus-reactive/payload-plugin-guard";
 import { createLocalReq } from "payload";
 import type { CollectionSlug, Payload, PayloadRequest } from "payload";
 import { CUSTOM_CONFIG_KEY } from "../constants";
+import { auditSystemOf } from "./auditSystem";
 import type { AuditAction, AuditEvent, AuditTarget } from "../types";
 import { logError } from "../utils/logError";
 import { clientInfoOf } from "./clientInfo";
@@ -74,9 +74,10 @@ function buildEventOrLog(
 const detachedReq = (payload: Payload) => createLocalReq({}, payload);
 
 const insertEvent = (req: PayloadRequest, slug: string, event: AuditEvent) =>
-  system(req, "appends an event to the audit log, which nobody may write", [
-    slug as CollectionSlug,
-  ]).insertRow({ collection: slug as CollectionSlug, data: event });
+  auditSystemOf(req, "appends an event to the audit log, which nobody may write").insertRow({
+    collection: slug as CollectionSlug,
+    data: event,
+  });
 
 export async function writeAuditEvent(
   payload: Payload,

@@ -5,6 +5,7 @@ import {
   type AuditCapability,
   CUSTOM_CONFIG_KEY,
   DEFAULT_FOLDERS_SLUG,
+  SYSTEM_CONFIG_KEY,
   DEFAULT_SLUG,
   GUARD_NAME,
 } from "./constants";
@@ -98,6 +99,7 @@ export const auditLogPlugin = createGuardedPlugin<AuditLogPluginOptions, AuditCa
       custom: {
         ...config.custom,
         [CUSTOM_CONFIG_KEY]: { slug: opts.slug, recordIpAndUserAgent: opts.recordIpAndUserAgent },
+        [SYSTEM_CONFIG_KEY]: guard.system,
       },
       hooks: {
         ...config.hooks,

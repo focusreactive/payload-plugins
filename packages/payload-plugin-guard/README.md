@@ -245,6 +245,13 @@ export const abPlugin = createGuardedPlugin<AbOptions, "duplicate" | "manage">({
 
 A plugin name is lowercase letters, digits and dashes, because it is the prefix of every endpoint path.
 
+The definition lists the slugs the plugin's `system` may touch:
+
+- `owns`: the collections and globals the plugin creates with `guard.collection` and `guard.global`.
+- `manages`: the project's collections and globals the plugin reads and writes, the only slugs `guard.slug` accepts.
+- `reads`: slugs the plugin's `system` may only read, such as the admin user collection; every write to them is refused.
+  It gets the options and the sanitized config, so `reads: (_options, config) => [config.admin.user]` names the admin user collection whatever the project called it.
+
 The project passes the gates from its policy; `access` is a required option with no default:
 
 ```ts
@@ -275,7 +282,7 @@ These are exported so a plugin can pass the facade or its pieces into helpers in
 
 | Type | What it is |
 | --- | --- |
-| `Guard<TCaps>` | the `guard` facade given to `setup` |
+| `Guard<TCaps>` | the `guard` facade given to `setup`; `Guard<TCaps>["system"]` types a stored `guard.system` |
 | `GuardedPluginOptions<TOptions, TCaps>` | the plugin's options with the required `access` |
 | `HookArgs<H>` | the arguments of a Payload hook type `H` plus `caller` and `system` |
 | `HookTools` | `{ caller, system }` as hooks get them |
@@ -343,7 +350,8 @@ const can = (await response.json()) as { createVariant: boolean; splitTraffic: b
 - `restoreVersion` needs the caller's own read right on the version and update right on the document, and returns the document as the caller may read it, or `null`.
 - Reads accept `draft: true` for any collection, including ones the plugin cannot type.
 
-`system(reason)` runs with access off, at depth 0 by default, and only on the slugs the plugin `owns` and `manages`.
+`system(reason)` runs with access off, at depth 0 by default, and only on the slugs the plugin `owns` and `manages`, plus reads of the slugs it lists in `reads`.
+Endpoint handlers and `guard.hook` get it bound to the plugin; `guard.system(req, reason)` gives the same `system` anywhere else in the plugin, such as a job handler, a hook added without `guard.hook` or a helper that only has `req`.
 Its results are branded: an endpoint refuses to return them, or anything inside them, until they go through `project(result, (value) => ...)`, which returns plain data.
 It has the same methods as `caller` except `duplicate` and `can`, plus writes the Local API cannot express:
 
@@ -351,13 +359,15 @@ It has the same methods as `caller` except `duplicate` and `can`, plus writes th
   It takes only top-level, unlocalized, single-value scalar fields (text, textarea, email, number, checkbox, date, select, radio) and checks each value's type.
   It writes the stored document through the database adapter: no hooks, no validation, no new version.
   It returns `false` when the document has no published version.
-- `insertRow({ collection, data })`, `updateRowIf({ collection, id, where, data })` and `deleteRows({ collection, where })` write rows of a collection the plugin owns and locks for that operation (`create`, `update`, `delete`), through the database adapter: no hooks, no validation, no versions, no access.
+- `insertRow({ collection, data })`, `updateRowIf({ collection, id, where, data })` and `deleteRows({ collection, where })` write rows of a collection the calling plugin owns and locks for that operation (`create`, `update`, `delete`), through the database adapter: no hooks, no validation, no versions, no access.
   They are for stores only the plugin writes: an append-only log that a hook refuses to change, or a compare-and-set that must be one statement.
   `updateRowIf` updates the row with `id` only while it also matches `where`, and returns `null` when it no longer does.
-  A collection that is not owned by a guarded plugin, or whose plugin does not lock the operation, is refused.
+  A collection that the calling plugin does not own, or whose operation it does not lock, is refused, even when another plugin owns and locks it.
+  Only the `system` of a guarded plugin writes rows: the standalone `system(req, reason, slugs)` refuses them.
 
 These and `updatePublishedWithoutDraft` are the guard's only database writes, so a plugin never needs `payload.db`.
 Outside a plugin, the same functions are available as `caller(req)` and `system(req, reason, slugs)`.
+The standalone `system` has the same reads and writes on the slugs it is given, except row writes, because it belongs to no plugin that could own and lock a collection.
 Their types are exported as `Caller` and `System`, for helpers that take them as an argument.
 
 ### Owned data and fields

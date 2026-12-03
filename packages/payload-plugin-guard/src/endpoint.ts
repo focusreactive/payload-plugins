@@ -15,7 +15,6 @@ import {
   carriesSystemBrand,
   type HasSystemBrand,
   type System,
-  system,
 } from "./localApi";
 import type { Gate } from "./predicates";
 import { type Channel, type Principal, principalOf } from "./principal";
@@ -82,7 +81,7 @@ export interface EndpointOwner {
   name: string;
   capabilities: readonly string[];
   access: Record<string, Gate>;
-  slugs: readonly GuardSlug[];
+  system: (req: PayloadRequest, reason: string) => System<GuardSlug>;
 }
 
 interface AnyDefinition {
@@ -266,7 +265,7 @@ export const buildEndpoint = (
         params: (req.routeParams ?? {}) as Record<string, string | undefined>,
         query: req.query,
       };
-      const bound = (reason: string) => system(req, reason, owner.slugs);
+      const bound = (reason: string) => owner.system(req, reason);
       const args =
         definition.kind === "panel"
           ? { ...base, caller: caller(req), system: bound, principal: authorized }

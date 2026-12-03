@@ -49,7 +49,9 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
 
 - Rule: read and write as the requesting user with `caller`; use `system(reason)` only for the plugin's own bookkeeping that no user may do directly, and never to return data the caller could not read; never call the Local API on `payload` without `overrideAccess: false`, and never use `payload.db`.
 - Why: `caller` applies the policy and hides refused documents as missing; `system` turns access off, so a mistake there is a data leak.
-- Use: `caller.find/findByID/create/update/duplicate/delete/count/findGlobal/updateGlobal/findVersions/findVersionByID/restoreVersion/findGlobalVersions/can`; `system(reason)` with the same reads and writes, limited to the plugin's `owns` and `manages` slugs, results branded until `project(result, fn)`; `system(reason).updatePublishedWithoutDraft(...)` for the one write the Local API cannot express; in hooks, `guard.hook(fn)` gives both.
+- Use: `caller.find/findByID/create/update/duplicate/delete/count/findGlobal/updateGlobal/findVersions/findVersionByID/restoreVersion/findGlobalVersions/can`; `system(reason)` with the same reads and writes, limited to the plugin's `owns` and `manages` slugs plus reads of its `reads` slugs, results branded until `project(result, fn)`; `system(reason).updatePublishedWithoutDraft(...)` for the one write the Local API cannot express; in hooks, `guard.hook(fn)` gives both; in a job, a plain hook or a helper with only `req`, `guard.system(req, reason)`.
+- A slug the plugin only reads (the admin user collection, `payload-jobs`) goes in `reads`, never in `manages` and never into a standalone `system(req, reason, [slug])`.
+- Row writes (`insertRow`, `updateRowIf`, `deleteRows`) work only on the plugin's own `system`, on a collection it owns and locks for that operation.
 - Reviewer: every `system` call has a reason that says what it does and why the caller's rights are not enough; no `project()` returns more than the caller may see; a document the caller asked for by id was read with `caller` first or checked with `caller.can`.
 
 ### 6. Slugs and field names come only from server config
@@ -149,7 +151,7 @@ Distilled from `packages/payload-plugin-ab`.
 
 1. Read the plugin and list every endpoint, hook, Local API call, owned collection or global, admin component that shows or hides something, outbound request and HTML sink.
 2. Name the capabilities: one per thing a user may do, in the plugin's own words (`createVariant`, `splitTraffic`).
-3. Wrap the factory with `createGuardedPlugin({ name, capabilities, owns, manages, setup })`; the name is lowercase with dashes and becomes the endpoint prefix.
+3. Wrap the factory with `createGuardedPlugin({ name, capabilities, owns, manages, reads, setup })`; the name is lowercase with dashes and becomes the endpoint prefix.
    If the factory took a type argument, keep it by annotating the exported constant with a generic signature over `GuardedPluginOptions` (guard README, "Generic options").
 4. Move every endpoint to `guard.endpoint` at a root path, with a kind, an `input` parser and caps; delete collection-level endpoints.
    Write handlers in their own files typed with `PanelHandlerArgs`, `MachineHandlerArgs` or `PublicHandlerArgs`.
