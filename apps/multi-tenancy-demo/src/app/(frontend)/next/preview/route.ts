@@ -1,26 +1,23 @@
+import config from "@payload-config";
+import { GuardError, route } from "@focus-reactive/payload-plugin-guard";
 import { draftMode } from "next/headers";
 import { redirect } from "next/navigation";
-import { getPayload } from "payload";
 
-import config from "@/payload.config";
+import { accessPolicy } from "@/access.policy";
+import { localPath } from "@/lib/localPath";
 
-// Enables Next.js draft mode, then redirects to the requested frontend path.
-// Live Preview points its iframe here so the page renders draft content (with
-// the stega markers the visual-editing overlay needs).
-export async function GET(req: Request) {
-  const path = new URL(req.url).searchParams.get("path");
-
-  // Same-origin relative paths only - block open redirects.
-  if (!path || !path.startsWith("/") || path.startsWith("//")) {
-    return new Response("Invalid path", { status: 400 });
-  }
-
-  const payload = await getPayload({ config });
-  const { user } = await payload.auth({ headers: req.headers });
-  if (user?.collection !== payload.config.admin.user) {
-    return new Response("Sign in to the admin to preview drafts", { status: 401 });
-  }
-
-  (await draftMode()).enable();
-  redirect(path);
-}
+export const GET = route({
+  config,
+  method: "GET",
+  kind: "panel",
+  gate: accessPolicy.plugins["visual-editing"].preview,
+  input: (raw) => {
+    const path = localPath(String((raw as { path?: unknown }).path ?? ""));
+    if (!path) throw new GuardError(400, "Invalid path");
+    return { path };
+  },
+  handler: async ({ input }) => {
+    (await draftMode()).enable();
+    redirect(input.path);
+  },
+});
