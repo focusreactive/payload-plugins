@@ -10,7 +10,6 @@ import type { Locale } from "@/lib/types";
 export interface GetPostsOptions {
   page?: number;
   limit?: number;
-  overrideAccess?: boolean;
   locale?: Locale;
   category?: string;
 }
@@ -27,7 +26,7 @@ async function getPostsQuery(
     depth: 2,
     limit,
     locale,
-    overrideAccess: true,
+    overrideAccess: false,
     page,
     select: {
       authors: true,

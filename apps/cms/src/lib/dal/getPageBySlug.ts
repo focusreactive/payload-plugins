@@ -1,4 +1,3 @@
-import { draftMode } from "next/headers";
 import type { Payload, RequiredDataFromCollectionSlug } from "payload";
 import { cache } from "react";
 
@@ -9,6 +8,7 @@ import type { Locale } from "@/lib/types";
 import { getPayloadClient } from "@/dal/payload-client";
 
 import { getAllDocuments } from "./getAllDocuments";
+import { getSiteReader, type SiteReader } from "./getSiteReader";
 
 export const PAGE_RENDER_DEPTH = 3;
 
@@ -16,7 +16,7 @@ export async function getPageBySlugQuery(
   payload: Payload,
   pathSegmentsNorm: string[],
   resolvedLocale: Locale,
-  draft: boolean
+  { draft, user }: SiteReader
 ): Promise<RequiredDataFromCollectionSlug<"page"> | null> {
   const targetUrl = `/${pathSegmentsNorm.join("/")}`;
   const lastSegment = pathSegmentsNorm.at(-1)!;
@@ -25,7 +25,7 @@ export async function getPageBySlugQuery(
     depth: PAGE_RENDER_DEPTH,
     draft,
     locale: resolvedLocale,
-    overrideAccess: true,
+    user,
     where: {
       slug: { equals: lastSegment },
       ...(!draft && {
@@ -43,14 +43,14 @@ const getPageBySlugCached = cache(
     locale?: Locale
   ): Promise<RequiredDataFromCollectionSlug<"page"> | null> => {
     const pathSegments = JSON.parse(segmentsKey) as string[];
-    const { isEnabled: draft } = await draftMode();
+    const reader = await getSiteReader();
     const resolvedLocale = await resolveLocale(locale);
     const pathSegmentsNorm = pathSegments.length === 0 ? ["home"] : [...pathSegments];
     const pathKey = pathSegmentsNorm.join("/");
     const payload = await getPayloadClient();
 
-    if (draft) {
-      return getPageBySlugQuery(payload, pathSegmentsNorm, resolvedLocale, true);
+    if (reader.draft) {
+      return getPageBySlugQuery(payload, pathSegmentsNorm, resolvedLocale, reader);
     }
 
     const res = cacheTag({
@@ -60,7 +60,7 @@ const getPageBySlugCached = cache(
     });
 
     return scopedCache(
-      () => getPageBySlugQuery(payload, pathSegmentsNorm, resolvedLocale, false),
+      () => getPageBySlugQuery(payload, pathSegmentsNorm, resolvedLocale, reader),
       [pathKey, resolvedLocale],
       {
         tags: [res, cacheTag({ type: "pagePaths" })],

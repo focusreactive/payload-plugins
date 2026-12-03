@@ -5,7 +5,6 @@ import {
   createLivePreviewEditComponents,
   createLivePreviewVersions,
 } from "@/lib/config/livePreview";
-import { anyone, author, or, superAdmin, user } from "@/lib/access";
 import { generatePreviewPath } from "@/lib/utils/generatePreviewPath";
 import { buildUrl } from "@/lib/utils/path/buildUrl";
 import { PUBLIC_URL_FIELD_NAME, publicUrlField } from "@/lib/fields/publicUrlField";
@@ -21,12 +20,6 @@ import { revalidateDelete, revalidatePage } from "./hooks/revalidatePage";
 import { validateReservedSlug, validateReservedPath } from "./hooks/validateReservedSlug";
 
 export const Page: CollectionConfig<"page"> = {
-  access: {
-    create: or(superAdmin, user, author),
-    delete: or(superAdmin, user, author),
-    read: anyone,
-    update: or(superAdmin, user, author),
-  },
   admin: {
     components: {
       edit: createLivePreviewEditComponents(),
@@ -35,28 +28,24 @@ export const Page: CollectionConfig<"page"> = {
     group: "Content",
     livePreview: {
       url: ({ data, locale }) =>
-        generatePreviewPath({
-          collection: "page",
-          path: buildUrl({
+        generatePreviewPath(
+          buildUrl({
             collection: "page",
             breadcrumbs: data?.breadcrumbs,
             absolute: false,
             locale: locale.code ?? locale.fallbackLocale,
-          }),
-          slug: data?.slug,
-        }),
+          })
+        ),
     },
     preview: (data, { locale }) =>
-      generatePreviewPath({
-        collection: "page",
-        path: buildUrl({
+      generatePreviewPath(
+        buildUrl({
           collection: "page",
           breadcrumbs: data?.breadcrumbs as PageType["breadcrumbs"],
           absolute: false,
           locale,
-        }),
-        slug: data?.slug as string,
-      }),
+        })
+      ),
     useAsTitle: "title",
   },
   defaultPopulate: {

@@ -25,7 +25,7 @@ export async function findPagesUsingGlobalBlock({
         depth: 0,
         draft,
         locale,
-        overrideAccess: true,
+        overrideAccess: false,
         pagination: false,
         req,
         select: { title: true },

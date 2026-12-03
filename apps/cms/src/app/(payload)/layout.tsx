@@ -15,6 +15,7 @@ interface Args {
 }
 
 const serverFunction: ServerFunctionClient = async function serverFunction(args) {
+  // security-allow use-server: Payload's admin server function, which authenticates every call itself
   "use server";
   return handleServerFunctions({
     ...args,

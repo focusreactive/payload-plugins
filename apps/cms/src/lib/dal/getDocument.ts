@@ -11,6 +11,7 @@ async function getDocument(collection: Collection, slug: string, depth = 0) {
   const page = await payload.find({
     collection,
     depth,
+    overrideAccess: false,
     where: {
       slug: {
         equals: slug,
@@ -33,6 +34,7 @@ async function getDocumentByID(
       depth,
       draft: false,
       id,
+      overrideAccess: false,
     });
     return doc as Config["collections"][Collection];
   } catch {

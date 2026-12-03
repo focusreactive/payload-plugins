@@ -23,7 +23,7 @@ async function changesPublishedContent({
     collection: "globalBlock",
     depth: 0,
     id: doc.id,
-    overrideAccess: true,
+    overrideAccess: false,
     req,
     select: { _status: true },
   });
@@ -52,7 +52,7 @@ export const revalidatePagesUsingGlobalBlock: CollectionAfterChangeHook<GlobalBl
       collection: "page",
       depth: 0,
       locale,
-      overrideAccess: true,
+      overrideAccess: false,
       pagination: false,
       req,
       select: { breadcrumbs: true, slug: true },
