@@ -1,3 +1,5 @@
+"use client";
+
 import { useAuth, useConfig } from "@payloadcms/ui";
 import { useEffect, useState } from "react";
 
