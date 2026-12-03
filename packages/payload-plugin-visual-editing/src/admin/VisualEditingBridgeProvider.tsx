@@ -11,7 +11,7 @@ import { VE_FOCUS_KEY_PARAM, VE_FOCUS_PARAM, VE_MESSAGE_TYPE } from "../shared/p
 import { documentAddressOf } from "../shared/veDocument.js";
 import type { DocKind } from "../shared/protocol.js";
 import type { VeOpenFieldMessage } from "../shared/protocol.js";
-import { expandAndFocus, expandAndShow } from "./expandAndFocus.js";
+import { endWalks, expandAndFocus, expandAndShow } from "./expandAndFocus.js";
 import { answerFrameHellos } from "./frameSettings.js";
 import { openDocumentOf } from "./openField/openDocument.js";
 import { createOpenForms, currentFormPathOf, OpenFormsContext } from "./openField/openForms.js";
@@ -262,6 +262,8 @@ export function VisualEditingBridgeProvider({
   }, [getEntityConfig, adminBasePath, openForms, previewPages, linkedFocus]);
 
   useEffect(() => answerFrameHellos(window), []);
+
+  useEffect(() => endWalks, []);
 
   return (
     <PreviewPagesContext.Provider value={announcePreviewPage}>

@@ -173,6 +173,10 @@ type Walk = { isOver: () => boolean };
 
 let latestWalk = 0;
 
+export const endWalks = (): void => {
+  latestWalk += 1;
+};
+
 const startWalk = (budgetMs: number): Walk => {
   latestWalk += 1;
   const walk = latestWalk;
@@ -183,8 +187,8 @@ const startWalk = (budgetMs: number): Walk => {
 const waitFor = (predicate: () => boolean, walk: Walk): Promise<boolean> =>
   new Promise((resolve) => {
     const tick = () => {
-      if (predicate()) return resolve(true);
       if (walk.isOver()) return resolve(false);
+      if (predicate()) return resolve(true);
       setTimeout(tick, POLL_INTERVAL_MS);
     };
     tick();

@@ -36,7 +36,10 @@ vi.mock("@payloadcms/ui", () => ({
   useForm: () => ({ getFields: () => admin.formState as FormState }),
 }));
 
-vi.mock("../../src/admin/expandAndFocus", () => ({ expandAndFocus: admin.expandAndFocus }));
+vi.mock("../../src/admin/expandAndFocus", () => ({
+  endWalks: () => {},
+  expandAndFocus: admin.expandAndFocus,
+}));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
