@@ -5,7 +5,8 @@ export type FieldTranslationReason =
   | "localized-list"
   | "not-translatable"
   | "excluded"
-  | "nothing-translatable";
+  | "nothing-translatable"
+  | "too-long";
 
 export type FieldTranslationNotice = {
   level: "info" | "warning";

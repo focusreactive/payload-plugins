@@ -10,15 +10,18 @@ import type {
   FieldTranslationReason,
   FieldTranslationResult,
 } from "../../../types/wire/field-translation.js";
-import { FieldTranslationInputSchema, MAX_FIELD_VALUE_BYTES } from "./model.js";
+import { FieldTranslationInputSchema } from "./model.js";
 import type { FieldTranslationConfig } from "./model.js";
 import { resolveFieldSubtree } from "./resolveFieldSubtree.js";
+import { translatableTextLength } from "./translatableTextLength.js";
 import { refusalOfAnotherSource, reportRunOutcome } from "../_lib/index.js";
 import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
 import { mayInitiate } from "../../shared/access/permission.js";
 
-const byteLength = (value: unknown): number =>
-  new TextEncoder().encode(JSON.stringify(value) ?? "").length;
+const count = (characters: number): string => characters.toLocaleString("en-US");
+
+const tooLongMessage = (characters: number, limit: number): string =>
+  `This field holds ${count(characters)} characters of text, more than the ${count(limit)} this endpoint translates in one request. Split the text into blocks, or shorten the field.`;
 
 const noop = (
   level: FieldTranslationNotice["level"],
@@ -96,13 +99,6 @@ export class TranslateFieldHandler {
 
     const sourceValue = getByPath(sourceDoc as Record<string, unknown>, field_path);
 
-    if (byteLength(sourceValue) > MAX_FIELD_VALUE_BYTES) {
-      return ServerResponse.custom(
-        `Field value exceeds the ${MAX_FIELD_VALUE_BYTES}-byte limit`,
-        413
-      );
-    }
-
     const resolution = resolveFieldSubtree(fields, field_path, sourceValue, sourceDoc);
 
     if (resolution.status === "not-found") {
@@ -139,13 +135,20 @@ export class TranslateFieldHandler {
       );
     }
 
-    const { walk } = this.config;
+    const { walk, fieldTextLimit } = this.config;
+    const content = translatableFields(resolution.sourceData, resolution.schema, walk);
+
+    const characters = translatableTextLength(content);
+    if (characters > fieldTextLimit) {
+      return ServerResponse.success(
+        noop("warning", "too-long", tooLongMessage(characters, fieldTextLimit))
+      );
+    }
+
     const translated = await translateContent({
       schema: resolution.schema,
       sourceData: resolution.sourceData,
-      selection: translatableFields(resolution.sourceData, resolution.schema, walk).map(
-        (field) => field.address
-      ),
+      selection: content.map((field) => field.address),
       sourceLng: original,
       targetLng: target_lng,
       document: { collection: collection_slug, id: doc_id },

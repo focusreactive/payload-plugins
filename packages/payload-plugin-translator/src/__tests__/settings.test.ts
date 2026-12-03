@@ -1,12 +1,17 @@
 import { describe, it, expect } from "vitest";
 
-import { DEFAULT_FAILED_WINDOW_MS, resolveSettings } from "../settings.js";
+import {
+  DEFAULT_FAILED_WINDOW_MS,
+  DEFAULT_FIELD_TEXT_LIMIT,
+  resolveSettings,
+} from "../settings.js";
 
 describe("resolveSettings", () => {
   it("fills every setting from nothing", () => {
     expect(resolveSettings({})).toEqual({
       basePath: "/translate",
       failedWindowMs: DEFAULT_FAILED_WINDOW_MS,
+      fieldTextLimit: DEFAULT_FIELD_TEXT_LIMIT,
     });
   });
 
@@ -25,6 +30,17 @@ describe("resolveSettings", () => {
     "refuses %p as a failure window instead of carrying it to the query",
     (failedWindowMs) => {
       expect(() => resolveSettings({ failedWindowMs })).toThrow(/failedWindowMs/u);
+    }
+  );
+
+  it("carries a field text limit the host chose", () => {
+    expect(resolveSettings({ fieldTextLimit: 8000 }).fieldTextLimit).toBe(8000);
+  });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, -1, 0])(
+    "refuses %p as a field text limit instead of refusing every field",
+    (fieldTextLimit) => {
+      expect(() => resolveSettings({ fieldTextLimit })).toThrow(/fieldTextLimit/u);
     }
   );
 });

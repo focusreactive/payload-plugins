@@ -21,6 +21,16 @@ export type TranslatorSettingsOptions = {
    * @since 0.17.0
    */
   failedWindowMs?: number;
+  /**
+   * How much translatable text `POST {basePath}/field` takes in one request, counted in characters
+   * of extracted text — not the size of the stored value, which rich-text markup inflates.
+   *
+   * This route translates inside the HTTP request, so the ceiling is whatever your platform will
+   * wait for. Over the limit the route answers with a message instead of translating.
+   * @default 24000
+   * @since 1.0.0
+   */
+  fieldTextLimit?: number;
 };
 
 /**
@@ -31,10 +41,12 @@ export type TranslatorSettingsOptions = {
 export type TranslatorSettings = {
   basePath: string;
   failedWindowMs: number;
+  fieldTextLimit: number;
 };
 
 const DEFAULT_BASE_PATH = "/translate";
 export const DEFAULT_FAILED_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+export const DEFAULT_FIELD_TEXT_LIMIT = 24_000;
 
 const failedWindowOf = (failedWindowMs: number | undefined): number => {
   const resolved = failedWindowMs ?? DEFAULT_FAILED_WINDOW_MS;
@@ -46,7 +58,18 @@ const failedWindowOf = (failedWindowMs: number | undefined): number => {
   return resolved;
 };
 
+const fieldTextLimitOf = (fieldTextLimit: number | undefined): number => {
+  const resolved = fieldTextLimit ?? DEFAULT_FIELD_TEXT_LIMIT;
+  if (!Number.isFinite(resolved) || resolved <= 0) {
+    throw new TranslatorConfigError(
+      `[payload-plugin-translator] fieldTextLimit must be a positive finite number (got ${resolved})`
+    );
+  }
+  return resolved;
+};
+
 export const resolveSettings = (options: TranslatorSettingsOptions): TranslatorSettings => ({
   basePath: normalizePath(options.basePath ?? DEFAULT_BASE_PATH),
   failedWindowMs: failedWindowOf(options.failedWindowMs),
+  fieldTextLimit: fieldTextLimitOf(options.fieldTextLimit),
 });

@@ -5,13 +5,16 @@ import type { TranslationProvider } from "../../../../core/domain/translation-pr
 
 import { TranslateFieldHandler } from "../handler.js";
 import type { FieldTranslationConfig, FieldTranslationInput } from "../model.js";
-import { MAX_FIELD_VALUE_BYTES } from "../model.js";
 import { translationLanguages } from "../../_lib/index.js";
+
 import {
   nothingSent,
   pipelineResult,
   unanswered,
 } from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js";
+
+/** Small enough that a test can exceed it with a readable literal. */
+const FIELD_TEXT_LIMIT = 100;
 
 // Isolate the handler's orchestration (read → resolve → translate → response mapping)
 // from the pipeline itself.
@@ -70,6 +73,7 @@ beforeEach(() => {
       "posts" as CollectionSlug,
       [
         f({ name: "title", type: "text", localized: true }),
+        f({ name: "body", type: "richText", localized: true }),
         f({ name: "count", type: "number" }),
         f({
           name: "secret",
@@ -105,6 +109,7 @@ beforeEach(() => {
     schemaMap,
     translationProvider: provider,
     walk: translationLanguages(),
+    fieldTextLimit: FIELD_TEXT_LIMIT,
   };
   handler = new TranslateFieldHandler(config);
 });
@@ -310,14 +315,73 @@ describe("TranslateFieldHandler", () => {
     expect(translateContent).not.toHaveBeenCalled();
   });
 
-  it("413s when the source value is over the size cap (translateContent never called)", async () => {
+  it("refuses text over the limit as a named noop, without reaching the provider", async () => {
     const translateContent = await importTranslateContent();
 
     const res = await handler.handle(
-      reqWithDoc({ id: "p1", title: "x".repeat(MAX_FIELD_VALUE_BYTES + 1) })
+      reqWithDoc({ id: "p1", title: "x".repeat(FIELD_TEXT_LIMIT + 1) })
     );
-    expect(res.status).toBe(413);
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()).data;
+    expect(body.status).toBe("noop");
+    expect(body.notice.reason).toBe("too-long");
+    expect(body.notice.level).toBe("warning");
     expect(translateContent).not.toHaveBeenCalled();
+  });
+
+  it("names both the field's size and the limit, and does not send the editor to the panel", async () => {
+    const res = await handler.handle(
+      reqWithDoc({ id: "p1", title: "x".repeat(FIELD_TEXT_LIMIT + 1) })
+    );
+
+    const { message } = (await res.json()).data.notice;
+    expect(message).toContain(String(FIELD_TEXT_LIMIT + 1));
+    expect(message).toContain(String(FIELD_TEXT_LIMIT));
+    expect(message).not.toMatch(/document|panel/iu);
+  });
+
+  it("translates text that is one character inside the limit", async () => {
+    const translateContent = await importTranslateContent();
+    translateContent.mockResolvedValue(pipelineResult({ title: "Hallo" }));
+
+    const res = await handler.handle(reqWithDoc({ id: "p1", title: "x".repeat(FIELD_TEXT_LIMIT) }));
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.status).toBe("translated");
+    expect(translateContent).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts the text, not the markup: a value whose JSON dwarfs its text still translates", async () => {
+    const translateContent = await importTranslateContent();
+    translateContent.mockResolvedValue(pipelineResult({ body: "übersetzt" }));
+    // 40 characters of text spread over richly formatted runs — far past the limit once
+    // serialized, far inside it as text.
+    const runs = Array.from({ length: 20 }, () => ({
+      detail: 0,
+      format: 1,
+      mode: "normal",
+      style: "",
+      text: "ab",
+      type: "text",
+      version: 1,
+    }));
+    const body = {
+      root: {
+        type: "root",
+        version: 1,
+        children: [{ type: "paragraph", version: 1, children: runs }],
+      },
+    };
+    expect(JSON.stringify(body).length).toBeGreaterThan(FIELD_TEXT_LIMIT);
+
+    const res = await handler.handle(reqWithDoc({ id: "p1", body }, { field_path: "body" }));
+
+    expect((await res.json()).data.status).toBe("translated");
+    expect(translateContent).toHaveBeenCalledTimes(1);
+    // Without this the test would pass on a walk that found no text at all: zero characters
+    // are inside every limit.
+    expect(translateContent.mock.calls[0][0].selection.length).toBeGreaterThan(0);
   });
 
   it("400s an unknown collection (before any DB read)", async () => {

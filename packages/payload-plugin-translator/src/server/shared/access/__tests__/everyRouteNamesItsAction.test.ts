@@ -24,6 +24,7 @@ import type { TranslatorAction } from "../../../../types/TranslatorAction.js";
 import type { AccessGuard } from "../types.js";
 import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 import { translationLanguages } from "../../../features/_lib/index.js";
+import { DEFAULT_FIELD_TEXT_LIMIT } from "../../../../settings.js";
 
 const unreachable = (): never => {
   throw new Error("the guard refuses first, so nothing behind it may run");
@@ -110,7 +111,13 @@ const routeForEveryAction: Record<TranslatorAction, RouteUnderTest | null> = {
   "translate-field": {
     factory: "createFieldRoute",
     build: (access) =>
-      createFieldRoute({ access, schemaMap, translationProvider, walk: translationLanguages() }),
+      createFieldRoute({
+        access,
+        schemaMap,
+        translationProvider,
+        walk: translationLanguages(),
+        fieldTextLimit: DEFAULT_FIELD_TEXT_LIMIT,
+      }),
   },
 };
 

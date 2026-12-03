@@ -8,6 +8,7 @@ import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.
 import { createFieldRoute } from "../route.js";
 import { AnyAccessGuard } from "../../../shared/access/AnyAccessGuard.js";
 import { translationLanguages } from "../../_lib/index.js";
+import { DEFAULT_FIELD_TEXT_LIMIT } from "../../../../settings.js";
 
 const OPEN_ON_PURPOSE = new AnyAccessGuard();
 // Route-contract tests: pin path + method + access-guard wiring. Handler logic
@@ -24,6 +25,7 @@ describe("createFieldRoute (contract)", () => {
       schemaMap,
       translationProvider: provider,
       walk: translationLanguages(),
+      fieldTextLimit: DEFAULT_FIELD_TEXT_LIMIT,
       access: OPEN_ON_PURPOSE,
     });
     expect(endpoint.path).toBe("/translate/field");
@@ -35,6 +37,7 @@ describe("createFieldRoute (contract)", () => {
       schemaMap,
       translationProvider: provider,
       walk: translationLanguages(),
+      fieldTextLimit: DEFAULT_FIELD_TEXT_LIMIT,
       access: OPEN_ON_PURPOSE,
       basePath: "/i18n",
     });
@@ -46,6 +49,7 @@ describe("createFieldRoute (contract)", () => {
       schemaMap,
       translationProvider: provider,
       walk: translationLanguages(),
+      fieldTextLimit: DEFAULT_FIELD_TEXT_LIMIT,
       access: denyAccess,
     });
 
