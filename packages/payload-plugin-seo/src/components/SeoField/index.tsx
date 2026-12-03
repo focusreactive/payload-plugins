@@ -3,8 +3,7 @@
 import { FieldLabel, TextareaInput, TextInput, useField } from "@payloadcms/ui";
 import type { ChangeEvent, ReactNode } from "react";
 import { getSeoClientConfig } from "../../client-config/registry";
-import { measureDescription, measureTitle } from "../../measure/measure";
-import type { RangeOverride } from "../../measure/measure";
+import { measureDescription, measureTitle, type RangeOverride } from "../../measure/measure";
 import type { SeoFieldKind } from "../../server/generate/prompts";
 import { Tooltip, TooltipText, TooltipTitle } from "../../ui/Tooltip";
 import { cn, OUTLINE_BUTTON_CLASS } from "../../utils/style";

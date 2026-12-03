@@ -1,7 +1,6 @@
 import { vi } from "vitest";
 import { KEYPHRASES_COLLECTION_SLUG } from "../../../src/constants";
-import type { IndexRow, Where } from "./indexMatcher";
-import { matchesWhere } from "./indexMatcher";
+import { type IndexRow, matchesWhere, type Where } from "./indexMatcher";
 
 interface FindArgs {
   collection: string;

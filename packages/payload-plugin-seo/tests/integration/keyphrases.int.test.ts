@@ -104,7 +104,7 @@ describe("who may read and write keyphrases", () => {
   it("keeps the keyphrase rows out of the collection APIs, even for an admin", async () => {
     const [row] = await storedRows(sharedPage);
     const rest = `/${KEYPHRASES_COLLECTION_SLUG}`;
-    const sends = [
+    const requests = [
       booted.request(rest, { headers: as("admin") }),
       booted.request(`${rest}/${row?.id}`, { headers: as("admin") }),
       booted.request(
@@ -114,7 +114,7 @@ describe("who may read and write keyphrases", () => {
       booted.request(`${rest}/${row?.id}`, json({ keyphrases: [] }, as("admin"), "PATCH")),
       booted.request(`${rest}/${row?.id}`, { method: "DELETE", headers: as("admin") }),
     ];
-    for (const res of await Promise.all(sends)) {
+    for (const res of await Promise.all(requests)) {
       expect(res.status).toBe(403);
     }
     expect(await storedRows(sharedPage)).toHaveLength(1);

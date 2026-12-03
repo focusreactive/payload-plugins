@@ -2,8 +2,7 @@ import { caller } from "@focus-reactive/payload-plugin-guard";
 import type { PayloadRequest, Where } from "payload";
 import type { UsageDoc } from "../keyphrases/usage";
 import type { DocTarget } from "../keyphrases/docTarget";
-import type { FoundDoc } from "./findDocsByIds";
-import { findDocsByIds } from "./findDocsByIds";
+import { findDocsByIds, type FoundDoc } from "./findDocsByIds";
 
 export interface ReadableDoc {
   summary: UsageDoc;

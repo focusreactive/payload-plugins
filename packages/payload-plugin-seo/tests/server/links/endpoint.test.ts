@@ -14,8 +14,7 @@ import {
 import { registerLinkSuggestionsEndpoint } from "../../../src/server/links/endpoint";
 import { fakeGuard } from "../fixtures/fakeGuard";
 import { fakeIndexPayload } from "../fixtures/fakePayload";
-import type { IndexRow } from "../fixtures/indexMatcher";
-import { idsOf } from "../fixtures/indexMatcher";
+import { idsOf, type IndexRow } from "../fixtures/indexMatcher";
 
 const topic = (n: number) => `topic${String(n).padStart(2, "0")}`;
 

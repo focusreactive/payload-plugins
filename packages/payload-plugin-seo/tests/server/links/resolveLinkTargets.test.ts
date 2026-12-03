@@ -3,8 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setPluginConfig } from "../../../src/config";
 import { DEFAULT_SEO_THRESHOLDS } from "../../../src/constants";
 import { resolveLinkTargets } from "../../../src/server/links/resolveLinkTargets";
-import { idsOf } from "../fixtures/indexMatcher";
-import type { Where } from "../fixtures/indexMatcher";
+import { idsOf, type Where } from "../fixtures/indexMatcher";
 
 const docs: Record<string, Record<string, unknown>[]> = {
   posts: [{ id: 2, title: "Post two", slug: "post-two" }],
