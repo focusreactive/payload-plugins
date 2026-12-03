@@ -17,6 +17,10 @@ I want to edit Payload json fields as real admin forms with
 - Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
   no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
 - Do not invent roles. Ask me which roles may build forms and who may read and edit the plugin's global.
+- Write every policy entry by hand in `src/access.policy.ts`, and grant each capability and each
+  collection right explicitly to the roles I name. Nothing is open by default.
+- When the boot or a request fails, fix the cause or ask me. Never use `anyone`, a looser gate,
+  `overrideAccess` or a removed or disabled check to make an error go away.
 - Do not add `overrideAccess: true` anywhere, and do not add `access` to the plugin's global.
 
 ## How the plugin works
@@ -232,19 +236,41 @@ In that field's builder, two groups appear under *Add section*: **Attached secti
 
 ## Migrating from 1.x
 
-2.0 moves the plugin onto `@focus-reactive/payload-plugin-guard`.
+2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md); [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
+Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default: an entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
 
-1. Upgrade Payload to 3.90 or later and install `@focus-reactive/payload-plugin-guard`.
-2. Create `src/access.policy.ts` if the project has none, or extend it, with the entries from [Installation](#installation), and wrap the config with `withAccessPolicy`.
-3. Pass `access: accessPolicy.plugins["json-form-builder"]` to `jsonFormPlugin`.
-   There is no default.
-4. The `build` option of `jsonFormPlugin` and of `jsonField` is gone, and so is the `BuildGate` type.
-   Write the rule as the `build` gate in the policy; it applies to every json field.
-5. `global.access` is gone: the global's access comes from the policy entry for its slug.
-6. Who may build is now enforced on the server: a request that changes the shape of a form without `build` is refused with 403.
-7. Rich text values are sanitized when they are saved and when they are read.
-8. Users of other auth collections get plain values instead of the typed form, uploads are resolved only when the reader may read them, and the library is followed only for readers who may read its global.
-9. `jsonField()` needs the plugin: a json field read or written without it throws.
+### What changes
+
+- Payload and every `@payloadcms/*` package 3.90 or later, with the React and Next versions Payload 3.90 requires, Node 22.22 or later, and `@focus-reactive/payload-plugin-guard` installed next to the plugin.
+- `access` is a required option with no default.
+- The `build` option of `jsonFormPlugin` and of `jsonField` is gone, and so is the `BuildGate` type: the rule is the `build` gate in the policy, and it applies to every json field.
+- `global.access` is gone: the global's access comes from the policy entry for its slug.
+- Who may build is enforced on the server: a request that changes the shape of a form without `build` is refused with 403, over REST, GraphQL and the Local API as a user.
+- Rich text values are sanitized when they are saved and when they are read.
+- Users of other auth collections get plain values instead of the typed form, uploads are resolved only when the reader may read them, and the library is followed only for readers who may read its global.
+- `jsonField()` needs the plugin: a json field read or written without it throws.
+
+### Steps
+
+1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later, run the server on Node 22.22 or later, and install the guard:
+   `pnpm add @focus-reactive/payload-plugin-guard @focus-reactive/payload-plugin-json-form-builder`.
+2. Add the plugin's entries to `src/access.policy.ts`, with gates for your own roles; if the project has no policy file yet, write it first as the [guide](../../docs/upgrading-to-guard.md#steps) describes.
+
+   ```ts
+   // src/access.policy.ts, inside defineAccessPolicy({ ... })
+   globals: {
+     "json-form": { read: panelUser, update: isEditor },
+   },
+   plugins: {
+     "json-form-builder": { build: isAdmin },
+   },
+   ```
+
+   - `build`: change the shape of a form (add, rename and remove fields, change kinds and settings, attach and detach shared sections) and write into read-only fields; the user also needs update access to the document.
+   - `json-form` (or the slug in `global.slug`): the library of shared sections; `read` decides who may use them in forms, `update` who edits the library.
+3. Pass `access: accessPolicy.plugins["json-form-builder"]` to `jsonFormPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
+4. Database: no migration; the global and the json fields keep their columns.
+5. Re-test: as a user without `build`, a REST `PATCH` that adds a field to a form answers 403 while one that only fills in values succeeds; a stored rich text value with a `<script>` comes back sanitized; then build a form as a user with `build` and fill it in as an editor.
 
 ## Compatibility
 
