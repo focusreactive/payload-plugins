@@ -33,7 +33,7 @@
     "ultracite": "7.7.0"
   },
   "overrides": {
-    "@modelcontextprotocol/sdk": "1.27.1",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@payloadcms/db-mongodb": "3.90.1",
     "@payloadcms/db-postgres": "3.90.1",
     "@payloadcms/db-sqlite": "3.90.1",
