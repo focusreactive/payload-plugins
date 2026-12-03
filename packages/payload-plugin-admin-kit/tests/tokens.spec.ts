@@ -183,6 +183,20 @@ describe("tokensCss", () => {
     expect(variable(dark, "--theme-error-500")).toBe("#ffc7a6");
   });
 
+  it("mirrors the status ramps in the dark theme, as Payload's dark scale does", () => {
+    const surface = brewlineTokens().dark.surface;
+    for (const name of ["success", "warning", "error"]) {
+      const text = variable(dark, `--theme-${name}-750`) as string;
+      expect(contrastRatio(text, surface)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(variable(dark, `--theme-${name}-50`) as string, "#000000")).toBeLessThan(
+        contrastRatio(variable(dark, `--theme-${name}-950`) as string, "#000000")
+      );
+      expect(
+        contrastRatio(variable(light, `--theme-${name}-50`) as string, "#000000")
+      ).toBeGreaterThan(contrastRatio(variable(light, `--theme-${name}-950`) as string, "#000000"));
+    }
+  });
+
   it("writes every kit token, deriving line and muted from the ramp", () => {
     expect(variable(light, "--ak-accent")).toBe("#9a4a23");
     expect(variable(dark, "--ak-accent")).toBe("#e8a175");
@@ -283,5 +297,17 @@ describe("tokenWarnings", () => {
       ])
     );
     expect(warnings.find((warning) => warning.includes("chartPrevious"))).toContain("below 3:1");
+  });
+
+  it("checks status text, step 750 of each status ramp, on surface in each theme", () => {
+    const tokens = brewlineTokens();
+    tokens.dark.warning = "#2a2010";
+    tokens.dark.negative = "#3a1a14";
+    const warnings = tokenWarnings(parseTokens(tokens));
+    expect(warnings).toEqual([
+      expect.stringContaining("dark theme: warning (step 750) on surface"),
+      expect.stringContaining("dark theme: negative (step 750) on surface"),
+    ]);
+    expect(warnings[0]).toContain("below 4.5:1");
   });
 });

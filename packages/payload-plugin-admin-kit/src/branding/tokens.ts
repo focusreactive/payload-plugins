@@ -148,12 +148,13 @@ export const elevationRamp = (theme: ThemeTokens): Record<ElevationStep, string>
     ELEVATION_STEPS
   ) as Record<ElevationStep, string>;
 
-const statusRamp = (color: string): Record<number, string> =>
+// Payload's dark theme mirrors its status scales (step N reads step 1000 - N), so text steps turn light.
+const statusRamp = (color: string, theme: Theme): Record<number, string> =>
   ramp(
     new Map([
-      [0, "#ffffff"],
+      [0, theme === "light" ? "#ffffff" : "#000000"],
       [500, color],
-      [1000, "#000000"],
+      [1000, theme === "light" ? "#000000" : "#ffffff"],
     ]),
     STATUS_STEPS
   );
@@ -262,11 +263,14 @@ const resolved = (theme: ThemeTokens): Record<ColorToken, string> => {
   };
 };
 
-const themeVariables = (theme: ThemeTokens): [string, string][] => {
+const themeVariables = (theme: ThemeTokens, name: Theme): [string, string][] => {
   const colors = resolved(theme);
   const elevation = elevationRamp(theme);
-  const status = (name: string, color: string): [string, string][] =>
-    Object.entries(statusRamp(color)).map(([step, value]) => [`--theme-${name}-${step}`, value]);
+  const status = (scale: string, color: string): [string, string][] =>
+    Object.entries(statusRamp(color, name)).map(([step, value]) => [
+      `--theme-${scale}-${step}`,
+      value,
+    ]);
 
   return [
     ...COLOR_TOKENS.map((key): [string, string] => [TOKEN_VARS[key], colors[key]]),
@@ -328,12 +332,12 @@ export const tokensCss = ({
   radius?: RadiusOptions;
 }): string => {
   const root = [
-    ...(tokens ? [...themeVariables(tokens.light), ...FOCUS] : []),
+    ...(tokens ? [...themeVariables(tokens.light, "light"), ...FOCUS] : []),
     ...fontVariables(fonts),
     ...radiusVariables(radius),
   ];
   const dark = tokens
-    ? `html[data-theme="dark"]{${declarations(themeVariables(tokens.dark))}}`
+    ? `html[data-theme="dark"]{${declarations(themeVariables(tokens.dark, "dark"))}}`
     : "";
   return `@layer payload{:root{${declarations(root)}}${dark}${tokens ? ACCENT_RULES : ""}}`;
 };
@@ -353,14 +357,31 @@ const PAIRS: Pair[] = [
   ["chartPrevious", "feature", GRAPHIC_MIN],
 ];
 
+const STATUS_TEXT: ColorToken[] = ["positive", "warning", "negative"];
+const STATUS_TEXT_STEP = 750;
+
 export const tokenWarnings = (tokens: Tokens): string[] =>
   THEMES.flatMap((theme) => {
     const colors = resolved(tokens[theme]);
-    return PAIRS.flatMap(([foreground, background, minimum]) => {
-      const ratio = contrastRatio(colors[foreground], over(colors[background], colors.canvas));
+    const checks: [label: string, foreground: string, background: ColorToken, minimum: number][] = [
+      ...PAIRS.map(([foreground, background, minimum]): [string, string, ColorToken, number] => [
+        foreground,
+        colors[foreground],
+        background,
+        minimum,
+      ]),
+      ...STATUS_TEXT.map((token): [string, string, ColorToken, number] => [
+        `${token} (step ${STATUS_TEXT_STEP})`,
+        statusRamp(colors[token], theme)[STATUS_TEXT_STEP] as string,
+        "surface",
+        TEXT_MIN,
+      ]),
+    ];
+    return checks.flatMap(([label, foreground, background, minimum]) => {
+      const ratio = contrastRatio(foreground, over(colors[background], colors.canvas));
       return ratio < minimum
         ? [
-            `admin-kit: branding.tokens, ${theme} theme: ${foreground} on ${background} is ${ratioText(ratio)}, below ${minimum}:1.`,
+            `admin-kit: branding.tokens, ${theme} theme: ${label} on ${background} is ${ratioText(ratio)}, below ${minimum}:1.`,
           ]
         : [];
     });
