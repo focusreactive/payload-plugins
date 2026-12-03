@@ -23,7 +23,7 @@ import {
   type SanitizedConfig,
 } from "payload";
 
-import { createTestDatabase } from "../../lib/database/resolveAdapter";
+import { createTestDatabase } from "../testDatabase";
 import { keptAccessPolicy } from "../keptAccessPolicy";
 
 /** The editorial review in the short form (plain stage `actions`), with a role pool for the inbox. */
