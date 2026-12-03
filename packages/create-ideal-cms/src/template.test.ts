@@ -18,7 +18,6 @@ type Manifest = {
 };
 
 const REPOSITORY = fileURLToPath(new URL("../../..", import.meta.url));
-// Set by the platform or the tooling, never by the project's .env.
 const PLATFORM_VARIABLE = /^(?:CI|NODE_ENV|VERCEL_[A-Z_]+)$/u;
 const SOURCE_FILE = /\.(?:ts|tsx|mts|mjs)$/u;
 
