@@ -65,7 +65,7 @@ const catalogState = (
   };
   const text = (label: unknown, fallback: string) =>
     typeof label === "string" || (typeof label === "object" && label !== null)
-      ? (getTranslation(label as Record<string, string>, i18n) as string)
+      ? getTranslation(label as Record<string, string>, i18n)
       : fallback;
 
   const roleItems = visibleLayout(dashboard, { options, roles, permissions });

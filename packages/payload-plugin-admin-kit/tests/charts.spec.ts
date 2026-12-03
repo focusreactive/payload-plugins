@@ -23,6 +23,7 @@ const { Heatmap } = await import("../src/ui/charts/Heatmap.js");
 const { nextIndex } = await import("../src/ui/charts/ChartInspector.js");
 const { niceScale } = await import("../src/ui/charts/scale.js");
 
+// One renderer for every chart, each with its own props type.
 const render = (component: unknown, props: Record<string, unknown>) =>
   renderToStaticMarkup(h(component as never, props as never));
 

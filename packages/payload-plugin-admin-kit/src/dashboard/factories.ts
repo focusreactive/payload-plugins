@@ -5,8 +5,7 @@ type Input<K extends WidgetKind> =
 
 const kind =
   <K extends WidgetKind>(name: K) =>
-  (spec: Input<K>): WidgetSpecOf<K> =>
-    ({ kind: name, ...spec }) as unknown as WidgetSpecOf<K>;
+  (spec: Input<K>): Input<K> & { kind: K } => ({ kind: name, ...spec });
 
 export const metric = kind("metric");
 export const metrics = kind("metrics");

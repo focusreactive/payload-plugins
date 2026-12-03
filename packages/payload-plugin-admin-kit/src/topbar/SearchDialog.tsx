@@ -61,6 +61,7 @@ const useRemoteResults = (endpoint: string, query: string) => {
         if (!response.ok) {
           throw new Error(String(response.status));
         }
+        // The kit's own search endpoint answers with this shape.
         const body = (await response.json()) as SearchResponse;
         setGroups(body.groups);
         setStatus("idle");

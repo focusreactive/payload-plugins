@@ -29,6 +29,7 @@ const settle = <M,>(data: Promise<WidgetState<M>>): Promise<WidgetState<M>> => {
     safe = fallBack(data);
     settled.set(data, safe);
   }
+  // The entry was stored for this same data promise, so its model is M.
   return safe as Promise<WidgetState<M>>;
 };
 

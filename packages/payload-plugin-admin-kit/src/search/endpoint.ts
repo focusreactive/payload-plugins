@@ -1,5 +1,5 @@
 import { getTranslation } from "@payloadcms/translations";
-import { Forbidden, type Endpoint, type PayloadRequest } from "payload";
+import { Forbidden, type Endpoint, type PayloadRequest, type SelectIncludeType } from "payload";
 import { formatAdminURL } from "payload/shared";
 
 import { SEARCH_LIMIT, SEARCH_PATH, SEARCH_QUERY } from "../constants.js";
@@ -15,8 +15,8 @@ const valueAt = (doc: unknown, path: string): unknown =>
     return current && typeof current === "object" ? (current as Doc)[key] : undefined;
   }, doc);
 
-const selectFor = (paths: string[]): Doc => {
-  const select: Doc = {};
+const selectFor = (paths: string[]): SelectIncludeType => {
+  const select: SelectIncludeType = {};
   for (const path of paths) {
     const keys = path.split(".");
     let level = select;
@@ -26,8 +26,9 @@ const selectFor = (paths: string[]): Doc => {
         return;
       }
       const next = level[key];
-      level[key] = next && typeof next === "object" ? next : {};
-      level = level[key] as Doc;
+      const child = next && typeof next === "object" ? next : {};
+      level[key] = child;
+      level = child;
     });
   }
   return select;
@@ -65,14 +66,14 @@ const searchSource = async (
     limit: Math.min(source.limit ?? SEARCH_LIMIT, SEARCH_LIMIT),
     depth: source.image ? 1 : 0,
     select: selectFor(paths),
-  } as Parameters<typeof findAsViewer>[1]);
+  });
   if (docs.length === 0) {
     return undefined;
   }
   const adminRoute = req.payload.config.routes.admin;
   return {
     group: source.collection,
-    label: getTranslation(source.label ?? config.labels.plural, req.i18n) as string,
+    label: getTranslation(source.label ?? config.labels.plural, req.i18n),
     items: docs.map((doc: Doc) => {
       const id = String(doc.id);
       const title = text(valueAt(doc, titlePath)) ?? id;

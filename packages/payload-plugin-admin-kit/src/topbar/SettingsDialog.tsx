@@ -161,6 +161,7 @@ const useDashboardSettings = (endpoint: string, open: boolean) => {
       if (!response.ok) {
         throw new Error(String(response.status));
       }
+      // The kit's own settings endpoint answers with this shape.
       const next = (await response.json()) as SettingsState;
       if (current === loads.current) {
         setState(next);

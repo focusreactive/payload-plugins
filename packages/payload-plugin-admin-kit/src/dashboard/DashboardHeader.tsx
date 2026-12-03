@@ -72,7 +72,7 @@ export const DashboardHeader = ({
   if (!dashboard) {
     return null;
   }
-  const range = readRange({ query: searchParams ?? {} } as unknown as PayloadRequest, dashboard);
+  const range = readRange({ query: searchParams ?? {}, payload }, dashboard);
   const header = headerFor(dashboard.header, viewerRoles(options, user));
   const text = (label: HeaderSpec["title"] | undefined) =>
     label === undefined ? undefined : getTranslation(label, i18n);

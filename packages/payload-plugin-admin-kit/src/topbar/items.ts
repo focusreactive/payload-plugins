@@ -29,5 +29,5 @@ export const createItems = ({
     if (!(collection && permissions?.collections?.[slug]?.create && allowedFor(allowed, roles))) {
       return [];
     }
-    return [{ slug, label: getTranslation(label ?? collection.labels.singular, i18n) as string }];
+    return [{ slug, label: getTranslation(label ?? collection.labels.singular, i18n) }];
   });

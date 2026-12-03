@@ -1,8 +1,10 @@
 import { getTranslation, type I18nClient } from "@payloadcms/translations";
 import type {
+  LabelFunction,
   PayloadComponent,
   SanitizedConfig,
   SanitizedPermissions,
+  StaticLabel,
   VisibleEntities,
 } from "payload";
 import { formatAdminURL } from "payload/shared";
@@ -104,8 +106,7 @@ const entryResolver = (args: ResolveArgs) => {
   const url = (path: `/${string}`) => formatAdminURL({ adminRoute, path });
   const queued = queuedCollections(options);
   const ids = new Map<string, number>();
-  const text = (label: Parameters<typeof getTranslation>[0]) =>
-    getTranslation(label, i18n) as string;
+  const text = (label: StaticLabel | LabelFunction) => getTranslation(label, i18n);
   const uniqueId = (id: string) => {
     const uses = (ids.get(id) ?? 0) + 1;
     ids.set(id, uses);
@@ -115,7 +116,7 @@ const entryResolver = (args: ResolveArgs) => {
   const resolveEntry = (entry: SidebarEntry, position: string): ResolvedEntry | undefined => {
     const count = "count" in entry && entry.count ? counts[position] : undefined;
     const base = { count, icon: renderIcon(entry.icon) };
-    const label = (fallback: Parameters<typeof getTranslation>[0]) => text(entry.label ?? fallback);
+    const label = (fallback: StaticLabel | LabelFunction) => text(entry.label ?? fallback);
 
     if ("collection" in entry) {
       const collection = config.collections.find(({ slug }) => slug === entry.collection);

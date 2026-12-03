@@ -81,14 +81,14 @@ const shownTo = async (
     : undefined;
 
   return visibleLayout(dashboard, { options, roles, permissions }).map(
-    (item) =>
-      ("payloadWidget" in item
+    (item): WidgetInstance =>
+      "payloadWidget" in item
         ? {
             widgetSlug: item.payloadWidget,
             width: item.width,
             ...(item.data ? { data: item.data } : {}),
           }
-        : { widgetSlug: widgetSlug(item.widget), width: item.width }) as WidgetInstance
+        : { widgetSlug: widgetSlug(item.widget), width: item.width }
   );
 };
 

@@ -470,7 +470,7 @@ const BandSkeleton = ({ count, label }: { count: number; label: string }) => (
     aria-busy="true"
     aria-label={label}
     className="admin-kit-band"
-    style={{ "--admin-kit-band-count": count } as never}
+    style={{ "--admin-kit-band-count": count }}
   >
     {Array.from({ length: count }, (_, index) => (
       <div className="admin-kit-metric" key={index}>
@@ -498,7 +498,7 @@ export const MetricsView = ({
       <section
         aria-label={frame.title}
         className="admin-kit-band"
-        style={{ "--admin-kit-band-count": Math.max(1, model.items.length) } as never}
+        style={{ "--admin-kit-band-count": Math.max(1, model.items.length) }}
       >
         {model.items.map((item) => (
           <Tile

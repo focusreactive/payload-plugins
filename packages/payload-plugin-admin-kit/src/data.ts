@@ -181,7 +181,7 @@ export const startRange = (options?: RangeOptions): number => {
 };
 
 export const readRange = (
-  req: PayloadRequest,
+  req: Pick<PayloadRequest, "query"> & { payload: Pick<Payload, "config"> },
   options?: RangeOptions,
   now: Date = new Date()
 ): Range => {

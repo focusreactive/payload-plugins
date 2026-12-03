@@ -31,6 +31,7 @@ vi.mock("@payloadcms/ui", () => ({
 const { WidgetFrame } = await import("../src/ui/frame/WidgetFrame.js");
 const { WidgetBody } = await import("../src/ui/frame/WidgetBody.js");
 
+// Each case passes only the props its frame state needs.
 const frame = (props: Record<string, unknown>) =>
   renderToStaticMarkup(h(WidgetFrame, { title: "Quote requests", ...props } as never));
 

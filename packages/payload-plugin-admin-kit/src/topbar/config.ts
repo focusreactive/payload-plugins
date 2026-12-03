@@ -67,8 +67,8 @@ export const searchWarnings = (config: Collections, options: AdminKitOptions): s
     }
     const names = topLevelNames(collection);
     const paths = [source.title, source.subtitle, source.image, ...source.fields].filter(
-      (path) => path !== undefined && path !== ""
-    ) as string[];
+      (path): path is string => path !== undefined && path !== ""
+    );
     const unknown = [...new Set(paths)].filter(
       (path) => !names.has(path.split(".")[0] ?? path) && path !== "id"
     );

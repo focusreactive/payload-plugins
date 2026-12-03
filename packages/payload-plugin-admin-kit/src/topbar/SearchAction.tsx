@@ -53,7 +53,7 @@ const goToItems = (
     )
     .map(({ slug, labels }) => ({
       href: formatAdminURL({ adminRoute: config.routes.admin, path: `/collections/${slug}` }),
-      label: getTranslation(labels.plural, i18n) as string,
+      label: getTranslation(labels.plural, i18n),
     }));
   return [home, ...collections];
 };
