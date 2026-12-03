@@ -5,12 +5,26 @@ import { applyDashboard } from "./dashboard/config.js";
 import { applyLists } from "./list/config.js";
 import { applySidebar, replacedNav } from "./sidebar/config.js";
 import { applyTopBar } from "./topbar/config.js";
+import { assertSavedViews } from "./saved-view.js";
 import { withTranslations } from "./translations.js";
 import type { AdminKitOptions } from "./types.js";
 import { applyViews } from "./views/config.js";
 import { devWarnings } from "./warnings.js";
 
-const STEPS = [applySidebar, applyViews, applyTopBar, applyLists, applyDashboard, applyBranding];
+const checkSavedViews = (config: Config, options: AdminKitOptions): Config => {
+  assertSavedViews(config, options);
+  return config;
+};
+
+const STEPS = [
+  checkSavedViews,
+  applySidebar,
+  applyViews,
+  applyTopBar,
+  applyLists,
+  applyDashboard,
+  applyBranding,
+];
 
 export const adminKitPlugin = (options: AdminKitOptions = {}): Plugin =>
   Object.assign(

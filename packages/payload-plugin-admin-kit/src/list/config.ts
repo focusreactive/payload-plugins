@@ -9,11 +9,6 @@ const isChips = (component: PayloadComponent) =>
   typeof component === "object" && component !== null && component.path === CHIPS;
 
 const withChips = (collection: CollectionConfig, presets: string[]): CollectionConfig => {
-  if (!collection.enableQueryPresets) {
-    throw new Error(
-      `admin-kit: lists.${collection.slug}.chips reads shared query presets, so the "${collection.slug}" collection needs enableQueryPresets: true.`
-    );
-  }
   const own = collection.admin?.components?.beforeListTable ?? [];
   return {
     ...collection,

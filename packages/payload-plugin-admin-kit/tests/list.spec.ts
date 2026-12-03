@@ -36,9 +36,7 @@ vi.mock("@payloadcms/next/rsc", () => ({}));
 vi.mock("@payloadcms/next/client", () => ({}));
 
 const { applyLists } = await import("../src/list/config.js");
-const { presetWhere } = await import("../src/data.js");
 const { loadChips } = await import("../src/list/PresetChips.js");
-const { devWarnings } = await import("../src/warnings.js");
 const { StatusCell } = await import("../src/list/StatusCell.js");
 const { StackedCell } = await import("../src/list/StackedCell.js");
 const { StatusSteps } = await import("../src/list/StatusSteps.js");
@@ -128,17 +126,13 @@ describe("applyLists", () => {
     expect(applyLists(config, {})).toBe(config);
   });
 
-  it("names a listed slug that is not a collection, or one without query presets", () => {
+  it("names a listed slug that is not a collection", () => {
     expect(() => applyLists(config, { lists: { quote: { chips: { presets: ["New"] } } } })).toThrow(
       /lists\.quote/u
     );
     expect(() =>
       applyLists(config, { lists: { pages: { chips: { presets: ["New"] } } } })
     ).not.toThrow();
-    const without = { collections: [collection("pages", { enableQueryPresets: false })] } as Config;
-    expect(() =>
-      applyLists(without, { lists: { pages: { chips: { presets: ["New"] } } } })
-    ).toThrow(/enableQueryPresets/u);
   });
 });
 
@@ -235,48 +229,6 @@ describe("preset chips", () => {
       await loadChips(req, { collection: "quotes", presets: ["New"], active });
       expect(memoryOf(req).probes).toEqual([]);
     }
-  });
-});
-
-describe("chip dev warnings", () => {
-  const warningsFor = (totalDocs: number) => {
-    const count = vi.fn(async () => ({ totalDocs }));
-    const payload = {
-      config: {
-        collections: [{ slug: "quotes", admin: {}, flattenedFields: [] }],
-        globals: [],
-        admin: { user: "users", dashboard: {} },
-      },
-      collections: {
-        quotes: { config: { enableQueryPresets: true } },
-        "payload-query-presets": {},
-      },
-      count,
-    } as never;
-    return {
-      count,
-      warnings: devWarnings(payload, { lists: { quotes: { chips: { presets: ["Waiting"] } } } }),
-    };
-  };
-
-  it("names a chip whose title matches no shared preset", async () => {
-    const { count, warnings } = warningsFor(0);
-    expect(await warnings).toEqual([
-      'admin-kit: list chip "Waiting" names the preset "Waiting" on "quotes", but no shared preset has that title, so the chip is hidden. Create the preset in the list and share it with everyone, or fix the title in lists.quotes.chips.presets.',
-    ]);
-    expect(count).toHaveBeenCalledWith(
-      expect.objectContaining({ where: presetWhere({ collection: "quotes", preset: "Waiting" }) })
-    );
-  });
-
-  it("names a chip title that more than one shared preset carries", async () => {
-    expect(await warningsFor(2).warnings).toEqual([
-      'admin-kit: 2 shared presets on "quotes" are titled "Waiting"; list chip "Waiting" uses the oldest. Rename the others.',
-    ]);
-  });
-
-  it("stays silent for a chip title one shared preset carries", async () => {
-    expect(await warningsFor(1).warnings).toEqual([]);
   });
 });
 

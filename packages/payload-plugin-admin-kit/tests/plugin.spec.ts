@@ -4,7 +4,6 @@ import { en } from "@payloadcms/translations/languages/en";
 import type { Config, Payload } from "payload";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { presetWhere } from "../src/data.js";
 import { adminKitPlugin, metric, quickActions } from "../src/index.js";
 import type { AdminKitOptions } from "../src/types.js";
 import { brewlineTokens } from "./brewline-tokens.js";
@@ -21,6 +20,11 @@ const hostConfig = (): Config =>
       dashboard: { widgets: [{ slug: "host-widget", Component: "./W#W" }] },
     },
   }) as unknown as Config;
+
+const withPresets = (): Config => ({
+  ...hostConfig(),
+  collections: [{ slug: "pages", enableQueryPresets: true, fields: [] }],
+});
 
 const apply = (options?: AdminKitOptions, config = hostConfig()) =>
   adminKitPlugin(options)(config) as Config;
@@ -256,7 +260,7 @@ describe("adminKitPlugin", () => {
       branding: { tokens: lowSidebarInk() },
       settings: { entries: [{ global: "missing" }] },
     };
-    const config = apply(options, { ...hostConfig(), onInit: hostInit } as Config);
+    const config = apply(options, { ...withPresets(), onInit: hostInit } as Config);
     const { payload, warn } = fakePayload(config, 0);
 
     await config.onInit?.(payload);
@@ -269,41 +273,21 @@ describe("adminKitPlugin", () => {
     expect(messages.some((message) => message.includes('global "missing"'))).toBe(true);
   });
 
-  it("names a queue whose collection has no query presets", async () => {
-    const config = apply({
-      queues: { review: { collection: "pages", preset: "In review", label: "In review" } },
-    });
-    const { payload, warn } = fakePayload(config);
-    await config.onInit?.(payload);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("enableQueryPresets"));
+  it("throws at startup for a queue or chip list whose collection has no query presets", () => {
+    const review = { collection: "pages", preset: "In review", label: "In review" };
+    expect(() => apply({ queues: { review } })).toThrow(
+      'admin-kit: queues.review reads shared query presets, so the "pages" collection needs enableQueryPresets: true.'
+    );
+    expect(() => apply({ lists: { pages: { chips: { presets: ["New"] } } } })).toThrow(
+      'admin-kit: lists.pages.chips reads shared query presets, so the "pages" collection needs enableQueryPresets: true.'
+    );
+    expect(() => apply({ queues: { review } }, withPresets())).not.toThrow();
   });
 
-  it("names a collection without query presets and looks up only the queues whose collection has them", async () => {
-    const config = apply({
-      queues: {
-        review: { collection: "pages", preset: "In review", label: "In review" },
-        todo: { collection: "posts", preset: "To do", label: "To do" },
-      },
-    });
-    const { payload, warn } = fakePayload(config, 1);
-
-    await config.onInit?.(payload);
-
-    const messages = warn.mock.calls.map(([message]) => String(message));
-    expect(messages).toEqual([expect.stringContaining('Set enableQueryPresets: true on "posts"')]);
-    expect(vi.mocked(payload.count).mock.calls).toHaveLength(1);
-    expect(vi.mocked(payload.count).mock.calls[0]?.[0]).toMatchObject({
-      where: presetWhere({ collection: "pages", preset: "In review" }),
-    });
-  });
-
-  it("warns about a preset title more than one shared preset carries", async () => {
-    const config = apply({
-      queues: { review: { collection: "pages", preset: "In review", label: "In review" } },
-    });
-    const { payload, warn } = fakePayload(config, 2);
-    await config.onInit?.(payload);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("uses the oldest"));
+  it("throws at startup for a queue that names no collection", () => {
+    expect(() =>
+      apply({ queues: { todo: { collection: "post", preset: "To do", label: "To do" } } })
+    ).toThrow('admin-kit: queues.todo names no collection "post". Use a collection slug.');
   });
 
   it("warns that views need a sidebar to get a nav link, and names each unplaced view in a sidebar", async () => {

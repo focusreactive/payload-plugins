@@ -1,8 +1,8 @@
-import type { PayloadRequest, Where } from "payload";
+import type { Config, Payload, PayloadRequest, Where } from "payload";
 
 import { findAsViewer, PRESETS, presetWhere } from "./data.js";
 import { kitOptions } from "./options.js";
-import type { AdminKitOptions } from "./types.js";
+import type { AdminKitOptions, QueueOptions } from "./types.js";
 import { type ViewerList, type ViewerListArgs, viewerList } from "./viewer-list.js";
 
 export type SavedView = {
@@ -123,4 +123,86 @@ export const savedViews = (req: PayloadRequest): SavedViews => {
   });
   memo.set(req, views);
   return views;
+};
+
+const needsPresets = (option: string, slug: string) =>
+  new Error(
+    `admin-kit: ${option} reads shared query presets, so the "${slug}" collection needs enableQueryPresets: true.`
+  );
+
+export const assertSavedViews = (config: Config, options: AdminKitOptions): void => {
+  const collections = new Map((config.collections ?? []).map((entry) => [entry.slug, entry]));
+  for (const [key, queue] of Object.entries(options.queues ?? {})) {
+    const collection = collections.get(queue.collection);
+    if (!collection) {
+      throw new Error(
+        `admin-kit: queues.${key} names no collection "${queue.collection}". Use a collection slug.`
+      );
+    }
+    if (!collection.enableQueryPresets) {
+      throw needsPresets(`queues.${key}`, queue.collection);
+    }
+  }
+  for (const [slug, list] of Object.entries(options.lists ?? {})) {
+    const collection = collections.get(slug);
+    if (collection && (list.chips?.presets.length ?? 0) > 0 && !collection.enableQueryPresets) {
+      throw needsPresets(`lists.${slug}.chips`, slug);
+    }
+  }
+};
+
+type PresetUser = { kind: "queue" | "list chip"; name: string; option: string };
+
+const presetWarning = async (
+  payload: Payload,
+  { kind, name, option }: PresetUser,
+  { collection, preset }: Pick<QueueOptions, "collection" | "preset">
+): Promise<string | undefined> => {
+  const { totalDocs } = await payload.count({
+    collection: PRESETS,
+    overrideAccess: true,
+    where: presetWhere({ collection, preset }),
+  });
+  if (totalDocs === 0) {
+    return `admin-kit: ${kind} "${name}" names the preset "${preset}" on "${collection}", but no shared preset has that title, so the ${kind === "queue" ? "queue" : "chip"} is hidden. Create the preset in the list and share it with everyone, or fix the title in ${option}.`;
+  }
+  if (totalDocs > 1) {
+    return `admin-kit: ${totalDocs} shared presets on "${collection}" are titled "${preset}"; ${kind} "${name}" uses the oldest. Rename the others.`;
+  }
+  return undefined;
+};
+
+const lookUp = async (
+  payload: Payload,
+  user: PresetUser,
+  ref: Pick<QueueOptions, "collection" | "preset">
+): Promise<string | undefined> => {
+  try {
+    return await presetWarning(payload, user, ref);
+  } catch (error) {
+    return `admin-kit: could not look up the preset of ${user.kind} "${user.name}": ${error instanceof Error ? error.message : String(error)}`;
+  }
+};
+
+export const savedViewWarnings = async (
+  payload: Payload,
+  options: AdminKitOptions
+): Promise<string[]> => {
+  if (!payload.collections[PRESETS]) {
+    return [];
+  }
+  const queues = Object.entries(options.queues ?? {}).map(([key, queue]) =>
+    lookUp(payload, { kind: "queue", name: key, option: "queues" }, queue)
+  );
+  const chips = Object.entries(options.lists ?? {}).flatMap(([collection, list]) =>
+    (list.chips?.presets ?? []).map((preset) =>
+      lookUp(
+        payload,
+        { kind: "list chip", name: preset, option: `lists.${collection}.chips.presets` },
+        { collection, preset }
+      )
+    )
+  );
+  const found = await Promise.all([...queues, ...chips]);
+  return found.filter((warning) => warning !== undefined);
 };

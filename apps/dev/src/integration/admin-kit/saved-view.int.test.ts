@@ -8,7 +8,10 @@ import {
   loadChips,
   PresetChips,
 } from "../../../../../packages/payload-plugin-admin-kit/src/list/PresetChips";
-import { savedViews } from "../../../../../packages/payload-plugin-admin-kit/src/saved-view";
+import {
+  savedViews,
+  savedViewWarnings,
+} from "../../../../../packages/payload-plugin-admin-kit/src/saved-view";
 import { type AdminKitBoot, bootAdminKit } from "./boot";
 
 // The chips import the kit's Payload adapter, which re-exports admin UI the test never renders.
@@ -269,5 +272,20 @@ describe("preset chips", () => {
     for (const { req } of baseFilterCalls) {
       expect(req.headers.get("cookie")).toBe("payload-tenant=tenant-2");
     }
+  });
+});
+
+describe("saved view warnings", () => {
+  it("names a queue or chip whose title matches no shared preset, and a title two presets carry", async () => {
+    const warnings = await savedViewWarnings(kit.payload, {
+      queues: { review: { collection: "quotes", preset: "New", label: "New" } },
+      lists: { quotes: { chips: { presets: ["Quoted", "Waiting", "Mine"] } } },
+    });
+
+    expect(warnings).toEqual([
+      'admin-kit: 2 shared presets on "quotes" are titled "New"; queue "review" uses the oldest. Rename the others.',
+      'admin-kit: list chip "Waiting" names the preset "Waiting" on "quotes", but no shared preset has that title, so the chip is hidden. Create the preset in the list and share it with everyone, or fix the title in lists.quotes.chips.presets.',
+      'admin-kit: list chip "Mine" names the preset "Mine" on "quotes", but no shared preset has that title, so the chip is hidden. Create the preset in the list and share it with everyone, or fix the title in lists.quotes.chips.presets.',
+    ]);
   });
 });
