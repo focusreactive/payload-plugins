@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { quickActions } from "../src/dashboard/factories.js";
 import type { AdminKitOptions, CreateEntry } from "../src/types.js";
-import { configReq, sanitizedConfig } from "./config-fixture.js";
+import { sanitizedConfig, sanitizedReq } from "./config-fixture.js";
+import { memoryLists, range } from "./viewer-list-memory.js";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
@@ -21,7 +22,7 @@ const collection = (slug: string, singular: string, hidden?: boolean) => ({
 });
 
 const reqWith = async (options: AdminKitOptions = {}) =>
-  configReq(
+  sanitizedReq(
     await sanitizedConfig(
       [
         collection("pages", "Page"),
@@ -111,9 +112,10 @@ describe("quick actions", () => {
     const ctx = {
       req: withCreate,
       permissions: access,
-      range: undefined as never,
+      range: range(),
       options,
       key: "create",
+      lists: memoryLists({}),
     };
     expect(await loadActions(ctx, quickActions({ label: "Create" }))).toEqual({
       state: "ready",

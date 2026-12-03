@@ -22,7 +22,7 @@ export const sanitizedConfig = (
     custom: { adminKit: options },
   });
 
-export const configReq = (
+export const sanitizedReq = (
   config: SanitizedConfig,
   user: Record<string, unknown> = { id: 1, collection: "users", role: "editor" }
 ) =>
