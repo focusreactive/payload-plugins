@@ -5,13 +5,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { type AdminKitBoot, bootAdminKit } from "./boot";
 
-// @payloadcms/ui imports CSS that Node cannot load; the widget is only called, never rendered.
+// Imported by path so these mocks apply: via the package export Node loads @payloadcms/ui's CSS and fails.
 vi.mock("@payloadcms/ui", () => ({}));
 vi.mock("@payloadcms/ui/elements/RenderServerComponent", () => ({
   RenderServerComponent: () => null,
 }));
 
-// Through the package export Vitest hands the kit to Node unmocked, so it loads the CSS above.
 const { KitWidget } =
   await import("../../../../../packages/payload-plugin-admin-kit/dist/dashboard/KitWidget.js");
 
