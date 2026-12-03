@@ -576,19 +576,29 @@ export const aggregate = async (
     bucket: window ? args.bucket : undefined,
   };
 
+  if (!(args.sum || query.bucket || groupBy)) {
+    return aggregateByCounts(query);
+  }
+
   const read = window && {
     from: query.comparing ? window.previous.from : window.from,
     to: window.to,
   };
+  const where = and(query.base, read ? between(window.field, read) : undefined);
+  if ((await countFiltered(req, collection, where, query.draft)) > maxRows) {
+    return aggregateByCounts(query);
+  }
+
   const { docs } = await findAsViewer(req, {
     collection,
-    where: and(query.base, read ? between(window.field, read) : undefined),
+    where,
     select: selectOf([date, groupBy, args.sum]),
     depth: 0,
     pagination: false,
     limit: maxRows + 1,
     draft: query.draft,
   });
+  // Rows can land between the count and the read.
   if (docs.length > maxRows) {
     return aggregateByCounts(query);
   }

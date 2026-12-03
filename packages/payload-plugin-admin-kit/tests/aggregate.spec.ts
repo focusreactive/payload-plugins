@@ -140,7 +140,7 @@ describe("bucketFor", () => {
 });
 
 describe("aggregate", () => {
-  it("reads once as the viewer, selecting only the fields it needs, over both windows", async () => {
+  it("counts both windows, then reads once as the viewer, selecting only the fields it needs", async () => {
     const req = fakeReq({ collections: { quotes: { docs: [] } } });
     await aggregate(req, {
       collection: "quotes",
@@ -150,8 +150,15 @@ describe("aggregate", () => {
       groupBy: "items.product",
       sum: "items.quantity",
     });
-    expect(callsOf(req)).toHaveLength(1);
-    expect(callsOf(req)[0]?.args).toMatchObject({
+    const window = {
+      createdAt: {
+        greater_than_equal: "2026-11-19T00:00:00.000Z",
+        less_than: "2026-12-03T00:00:00.000Z",
+      },
+    };
+    expect(callsOf(req).map((call) => call.op)).toEqual(["count", "find"]);
+    expect(callsOf(req)[0]?.args).toMatchObject({ overrideAccess: false, where: window });
+    expect(callsOf(req)[1]?.args).toMatchObject({
       collection: "quotes",
       overrideAccess: false,
       user: req.user,
@@ -160,13 +167,20 @@ describe("aggregate", () => {
       pagination: false,
       limit: 10_001,
       select: { createdAt: true, items: { product: true, quantity: true } },
-      where: {
-        createdAt: {
-          greater_than_equal: "2026-11-19T00:00:00.000Z",
-          less_than: "2026-12-03T00:00:00.000Z",
-        },
-      },
+      where: window,
     });
+  });
+
+  it("counts a plain total without reading rows", async () => {
+    const req = fakeReq({ collections: { quotes: {} }, count: () => 12 });
+    const result = await aggregate(req, {
+      collection: "quotes",
+      date: "createdAt",
+      range: range(7),
+      compare: true,
+    });
+    expect(result).toMatchObject({ total: 12, previousTotal: 12 });
+    expect(callsOf(req).map((call) => call.op)).toEqual(["count", "count"]);
   });
 
   it("counts by day with the previous window aligned bucket by bucket", async () => {
@@ -313,7 +327,7 @@ describe("aggregate", () => {
       { key: "10", label: "Catalogue", value: 2 },
       { key: "__other", label: "adminKit:aggregateOther", value: 3 },
     ]);
-    expect(callsOf(req)[1]?.args).toMatchObject({
+    expect(callsOf(req).find((call) => call.args.collection === "downloads")?.args).toMatchObject({
       collection: "downloads",
       overrideAccess: false,
       where: { id: { in: ["10", "11", "12"] } },
@@ -360,10 +374,11 @@ describe("aggregate", () => {
 
   it("reads drafts on a drafts collection unless the widget says otherwise", async () => {
     const req = fakeReq({ collections: { pages: { drafts: true }, tags: {} } });
-    await aggregate(req, { collection: "pages" });
-    await aggregate(req, { collection: "pages", draft: false });
-    await aggregate(req, { collection: "tags" });
-    expect(callsOf(req).map((call) => call.args.draft)).toEqual([true, false, false]);
+    await aggregate(req, { collection: "pages", groupBy: "kind" });
+    await aggregate(req, { collection: "pages", groupBy: "kind", draft: false });
+    await aggregate(req, { collection: "tags", groupBy: "kind" });
+    const reads = callsOf(req).filter((call) => call.args.pagination === false);
+    expect(reads.map((call) => call.args.draft)).toEqual([true, false, false]);
   });
 
   it("applies the collection's base list filter with the widget's where", async () => {
@@ -392,6 +407,22 @@ describe("aggregate", () => {
       ],
     };
 
+    it("never reads rows once the count is over the cap", async () => {
+      const req = fakeReq({
+        collections: { quotes: { docs: many(4), fields: [statusField] } },
+        count: () => 4,
+      });
+      await aggregate(req, {
+        collection: "quotes",
+        date: "createdAt",
+        range: range(7),
+        bucket: "day",
+        maxRows: 3,
+      });
+      await aggregate(req, { collection: "quotes", groupBy: "status", maxRows: 3 });
+      expect(callsOf(req).filter((call) => call.op === "find")).toEqual([]);
+    });
+
     it("counts each bucket as the viewer instead", async () => {
       const req = fakeReq({ collections: { quotes: { docs: many(4) } }, count: () => 5 });
       const result = await aggregate(req, {
@@ -407,9 +438,9 @@ describe("aggregate", () => {
       expect(result.buckets?.[0]).toEqual({ start: "2026-11-26", value: 5, previous: 5 });
       expect(result.total).toBe(35);
       const counts = callsOf(req).filter((call) => call.op === "count");
-      expect(counts).toHaveLength(14);
+      expect(counts).toHaveLength(15);
       expect(counts.every((call) => call.args.overrideAccess === false)).toBe(true);
-      expect(counts[0]?.args.where).toEqual({
+      expect(counts[1]?.args.where).toEqual({
         createdAt: {
           greater_than_equal: "2026-11-26T00:00:00.000Z",
           less_than: "2026-11-27T00:00:00.000Z",
@@ -422,7 +453,10 @@ describe("aggregate", () => {
         collections: { quotes: { docs: many(4), fields: [statusField] } },
         count: (args) => {
           const where = String(JSON.stringify(args.where));
-          return where.includes('"exists":false') ? 0 : where.includes('"new"') ? 3 : 1;
+          if (where.includes('"exists":false')) {
+            return 0;
+          }
+          return where.includes('"new"') ? 3 : where.includes('"quoted"') ? 1 : 4;
         },
       });
       const result = await aggregate(req, { collection: "quotes", groupBy: "status", maxRows: 3 });
@@ -430,7 +464,7 @@ describe("aggregate", () => {
         { key: "new", label: "New", value: 3 },
         { key: "quoted", label: "Quoted", value: 1 },
       ]);
-      expect(callsOf(req).filter((call) => call.op === "count")).toHaveLength(4);
+      expect(callsOf(req).filter((call) => call.op === "count")).toHaveLength(5);
     });
 
     it("asks for distinct values when the field has no options, up to 25", async () => {
