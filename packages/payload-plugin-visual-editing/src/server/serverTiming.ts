@@ -5,7 +5,7 @@ export type Timings = {
   header(): string;
 };
 
-// Only phase names and durations: the header is read from the Network tab to tell what a slow answer is made of.
+// Phase names and durations only: nothing derived from content.
 export const timingsOf = (): Timings => {
   const startedAt = performance.now();
   const phases: [string, number][] = [];

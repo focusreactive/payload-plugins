@@ -45,11 +45,7 @@ const clipsItsContent = (style: CSSStyleDeclaration): boolean =>
     (value) => value !== "" && value !== "visible"
   );
 
-/**
- * The part of an element a visitor could see, ignoring what covers it: null when it is not displayed, is hidden,
- * has no opacity (also through an ancestor), has no size, or is clipped away by an ancestor that clips its content.
- * With `viewport` the part outside the window is left out too.
- */
+/** Ignores what covers the element (see `isSeenNow`); with `viewport`, also what is outside the window. */
 export const visiblePartOf = (win: Window, element: Element, viewport: boolean): Edges | null => {
   const own = element.getBoundingClientRect();
   if (!isDrawn(own)) return null;
@@ -84,11 +80,7 @@ const pinnedAncestorsOf = (win: Window, element: Element): Element[] => {
   return pinned;
 };
 
-/**
- * The bars the site pins to the top or the bottom edge of the window, which hide what is scrolled under them: the
- * elements marked `data-ve-cover`, and any `position: fixed` or `sticky` element found at the edge that spans most
- * of the width, is lower than 40% of the window and is seen. The layers of the plugin are never bars.
- */
+/** Bars pinned to the top/bottom edge: `data-ve-cover` elements and fixed/sticky ones spanning most of the width and under 40% of the window height. */
 export const pinnedBarsOf = (win: Window): Bars => {
   const doc = win.document;
   const { innerHeight: height, innerWidth: width } = win;
@@ -126,11 +118,7 @@ export const pinnedBarsOf = (win: Window): Bars => {
 const isInside = ({ left, right, top, bottom }: DOMRect, x: number, y: number): boolean =>
   x >= left && x <= right && y >= top && y <= bottom;
 
-/**
- * Whether a visitor sees the element where it is now: some part of it is in the window, clear of the pinned bars,
- * and at one of the centre and the corners of that part the page paints the element, or something inside it or
- * around it, and not an unrelated element on top. The layers of the plugin do not count as covering it.
- */
+/** Unlike `visiblePartOf`, also requires the page to paint the element (or its descendants/ancestors) at the centre or a corner; plugin layers do not cover. */
 export const isSeenNow = (win: Window, element: Element, bars: Bars): boolean => {
   const part = visiblePartOf(win, element, true);
   if (!part) return false;

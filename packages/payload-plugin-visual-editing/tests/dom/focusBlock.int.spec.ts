@@ -13,7 +13,7 @@ describe("the page follows the block the editor works on in the form", () => {
   let scrollTo: ReturnType<typeof vi.fn>;
   let reduced: boolean;
   let rects: Map<Element, DOMRect>;
-  let pinned: Set<Element>;
+  let pinnedToWindow: Set<Element>;
   const admin = { postMessage: vi.fn() };
 
   const block = (key: string, rect: DOMRect, docId = "7") => {
@@ -42,12 +42,11 @@ describe("the page follows the block the editor works on in the form", () => {
     rects = new Map();
     mode = "always";
     reduced = false;
-    pinned = new Set();
-    // A scroll moves what the page draws, but not what it pins to the window.
+    pinnedToWindow = new Set();
     scrollTo = vi.fn(({ top }: { top: number }) => {
       const delta = top - window.scrollY;
       for (const [element, rect] of rects) {
-        if (!pinned.has(element)) {
+        if (!pinnedToWindow.has(element)) {
           rects.set(element, new DOMRect(rect.x, rect.y - delta, rect.width, rect.height));
         }
       }
@@ -224,7 +223,7 @@ describe("the page follows the block the editor works on in the form", () => {
     header.setAttribute("data-ve-cover", "");
     document.body.append(header);
     rects.set(header, new DOMRect(0, 0, 800, 80));
-    pinned.add(header);
+    pinnedToWindow.add(header);
     block("blocks.bbb.title", new DOMRect(0, 1200, 800, 50));
 
     hear("blocks.bbb.title", "field");
@@ -262,7 +261,7 @@ describe("the page follows the block the editor works on in the form", () => {
     Object.assign(header.style, style);
     document.body.append(header);
     rects.set(header, rect);
-    pinned.add(header);
+    pinnedToWindow.add(header);
     Object.assign(document, {
       elementsFromPoint: (x: number, y: number) =>
         [...rects]

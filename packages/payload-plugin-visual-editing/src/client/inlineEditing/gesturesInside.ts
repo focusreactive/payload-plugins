@@ -2,10 +2,8 @@ const GESTURE_EVENTS = ["pointerdown", "mousedown", "touchstart", "dragstart"] a
 
 const stopAtTheElement = (event: Event) => event.stopPropagation();
 
-// A gesture that starts in an element being edited is the editing of its text: a drag to select must not reach the
-// page above it, where a row that scrolls by drag or a slider takes it. The events are stopped in the bubble phase
-// and never cancelled, so the selection and the editor keep working, and the handlers of the plugin on the
-// document hear them in the capture phase, before the element.
+// Stopped in the bubble phase and never cancelled: page drag-scrollers and sliders above don't take the selection drag,
+// while the document's capture handlers of the plugin still hear it.
 export const keepGesturesInside = (element: Element): (() => void) => {
   for (const name of GESTURE_EVENTS) {
     element.addEventListener(name, stopAtTheElement, { passive: true });

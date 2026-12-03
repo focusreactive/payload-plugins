@@ -177,8 +177,7 @@ const leftWithin = (left: number, size: DOMRect, win: Window): number =>
 const topWithin = (top: number, size: DOMRect, win: Window): number =>
   within(top, VIEWPORT_MARGIN_PX, win.innerHeight - size.height - VIEWPORT_MARGIN_PX);
 
-// The toolbar stays off the text being edited: above the field, or below it, when the viewport has room, and by
-// the selection only when it has not (a field taller than the viewport).
+// Never over the text being edited; null (fall back to the selection) when the viewport has no room, e.g. a field taller than it.
 const sideOfField = (size: DOMRect, field: DOMRect | null, win: Window): Side | null => {
   if (!field || (field.width === 0 && field.height === 0)) return null;
   const above = field.top - size.height - GAP_PX;
@@ -292,8 +291,6 @@ export function createToolbar(
     panel.style.transform = `translate(${left / zoom}px, ${top / zoom}px)`;
   };
 
-  // The menu opens on the side of the button where it fits, and where neither side holds it, on the roomier side,
-  // as high as that side is and scrolling.
   const placeMenu = () => {
     if (!menu || !dropdown || menu.hidden) return;
     menu.style.maxHeight = "";

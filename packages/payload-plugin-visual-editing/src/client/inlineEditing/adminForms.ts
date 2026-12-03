@@ -60,7 +60,7 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
   const request: VeOpenFormsRequestMessage = { type: VE_OPEN_FORMS_REQUEST_TYPE };
   const ask = () => opener?.postMessage(request, adminOriginOf(adminOrigin(), win));
   ask();
-  // The admin hears its window from the moment its form is open: a request sent earlier is lost.
+  // The admin listens only once its form is open, so an earlier request is lost: ask again.
   let asked = 1;
   const asking = opener
     ? setInterval(() => {

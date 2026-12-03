@@ -92,17 +92,14 @@ const EDITING = `[${DATA_VE_EDITING_ATTR}]`;
 const INVISIBLE_CARET = "caret";
 const TRANSPARENT = /^(?:transparent|rgba?\([^)]*,\s*0\)|rgba?\([^)]*\/\s*0\))$/u;
 
-// The caret is drawn in `caret-color`, which is the text colour unless the site sets it: text a site paints with
-// `background-clip: text` under `color: transparent` would show no caret at all.
+// The caret is drawn in `caret-color` (the text colour unless set): `color: transparent` text shows no caret.
 const hasInvisibleCaret = (element: Element): boolean => {
   const style = element.ownerDocument.defaultView?.getComputedStyle(element);
   if (!style) return false;
   const caret = style.caretColor && style.caretColor !== "auto" ? style.caretColor : style.color;
   return TRANSPARENT.test((caret ?? "").trim());
 };
-// A link or control around the edited text must not take the pointer from it: its stretched `::before` layer
-// (`inset: 0`) sat over the text, so a click could only place the caret at an edge, and a drag started the
-// native drag of the link instead of selecting text.
+// A link around the edited text has a stretched `::before` layer that takes the pointer: caret only at edges, and a drag starts the link's native drag.
 const EDITING_STYLE =
   `${EDITING}{cursor:text !important;outline:none !important;pointer-events:auto !important;` +
   "-webkit-user-select:text !important;user-select:text !important}" +

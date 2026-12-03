@@ -69,7 +69,7 @@ const TEMPLATE = `
 const within = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), Math.max(min, max));
 
-// The loader is a shadow root of its own, so the styles of the site cannot reach it.
+// A shadow root, so the site's styles cannot reach the loader.
 export function createOpeningLoader(doc: Document): OpeningLoader {
   const view = doc.defaultView ?? window;
   let host: HTMLElement | null = null;

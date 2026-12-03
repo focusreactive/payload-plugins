@@ -92,17 +92,14 @@ const coversAbove = (doc: Document, { x, y }: Point, scope: Element): HTMLElemen
   const covers: HTMLElement[] = [];
   for (const element of doc.elementsFromPoint?.(x, y) ?? []) {
     if (scope.contains(element)) break;
-    // The layers of the plugin (the toolbar, the status) are not the page's: letting the pointer through them
-    // would send a press on a toolbar button to the text beneath.
+    // Plugin layers (toolbar, status) are not page covers: letting the pointer through would hit the text beneath a toolbar button.
     if (element.closest(`[${DATA_VE_LAYER_ATTR}]`)) continue;
     if (element instanceof HTMLElement) covers.push(element);
   }
   return covers;
 };
 
-// A layer the page stretches over text (a `::before { inset: 0 }` of a link, a card overlay) takes the point,
-// so the browser names the layer, not the text. The covers over the text let the pointer through for the
-// moment of the question only, and the answer is the text's.
+// A page layer stretched over text (`::before { inset: 0 }`, card overlay) makes the browser answer with the layer, so covers are let through for one lookup.
 const caretAtPoint = (
   doc: DocumentWithCaretFromPoint,
   point: Point,
@@ -157,7 +154,7 @@ const rectsOf = (textNode: Text): TextRect[] => {
 const within = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), Math.max(min, max));
 
-// The inset keeps the point inside the rect: Chrome answers offset 0 for a point on the rect's right edge itself.
+// The inset keeps the point inside the rect: Chrome answers offset 0 for a point on the right edge.
 const pointIn = ({ bottom, left, right, top }: DOMRect, { x, y }: Point): Point => ({
   x: within(x, left + RECT_INSET_PX, right - RECT_INSET_PX),
   y: within(y, top + RECT_INSET_PX, bottom - RECT_INSET_PX),
@@ -178,8 +175,7 @@ const nearestTextRect = (texts: readonly Text[], point: Point): TextRect | null 
   return nearest;
 };
 
-// In the padding beside the text, Chrome answers offset 0 of the text node whatever side the point is on, so the
-// answer is the browser's only when the point is on the text; with no rects to check (no layout) it is trusted.
+// Chrome answers offset 0 for any point in the padding beside the text, so trust the browser only on the text (or with no layout).
 const isOnTheText = (textNode: Text, { x, y }: Point): boolean => {
   const rects = rectsOf(textNode);
   return (
@@ -259,9 +255,7 @@ export const placeCaretAtPoint = (
 
 const MOVE_EVENT = "pointermove";
 
-// While `element` is edited, a layer stretched over it by the page (see `caretAtPoint`) would take every press
-// meant for its text: the caret could not be put in the middle of a line, and a drag would start the drag of the
-// layer's link. The pointer is let through those layers while it is over the element.
+// Without this, a cover over the edited element (see `caretAtPoint`) takes every press: no mid-line caret, and a drag starts the link's native drag.
 export const letPointerThroughCovers = (element: HTMLElement): (() => void) => {
   const doc = element.ownerDocument;
   let held = new Map<HTMLElement, () => void>();

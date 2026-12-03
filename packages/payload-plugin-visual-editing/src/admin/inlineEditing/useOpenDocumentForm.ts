@@ -188,8 +188,7 @@ export function useOpenDocumentForm(
     };
   });
 
-  // Payload's autosave saves as a background task of the form and does not always report the update
-  // the page waits for: once the form is no longer modified after it was, the draft holds the edits.
+  // Background autosave may not report the update the page awaits: a form turning unmodified means the draft holds it.
   const wasModified = useRef(isModified);
   const isAutosaved = autosaveInterval !== NO_AUTOSAVE;
   useEffect(() => {

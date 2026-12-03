@@ -83,9 +83,6 @@ const NESTED_CONTROLS = 'a, button, input, select, textarea, [role="button"], [r
 
 const DRAWN = "svg, img, picture, video, canvas, audio, object, iframe";
 
-// A click inside the link or button that holds the text edits the text, also beside it: the page's own link
-// does not navigate while visual editing is on. The page keeps the click only where it draws something of its
-// own inside the control: another control, or an icon such as the chevron of an accordion head.
 const isOnWhatThePageDrawsInAControl = ({ textNode }: FieldMatch, event: MouseEvent): boolean => {
   const textElement = textNode.parentElement;
   const control = textElement?.closest(CONTROL);

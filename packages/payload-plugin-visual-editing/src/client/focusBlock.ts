@@ -27,7 +27,7 @@ import { isSeenNow, pinnedBarsOf, visiblePartOf } from "./pageVisibility.js";
 const MARGIN_PX = 16;
 const FRAME_SHOWN_MS = 1200;
 const FRAME_FADE_MS = 1200;
-// A smooth scroll has no end event everywhere: the frame follows `scrollend`, or a pause where it is missing.
+// `scrollend` is not everywhere: wait this long instead.
 const SCROLL_PAUSE_MS = 700;
 const EDITED = "[contenteditable='true'], [contenteditable='']";
 const MARKS: ReadonlySet<string> = new Set(["inline", "admin", "global"]);
@@ -65,10 +65,7 @@ const markedOf = (
   return { key: asked.key, marked, scope: message.scope === "field" ? "field" : "row" };
 };
 
-/**
- * What to show, most exact first: for a field each element marked with its key, one by one, then what is marked
- * inside it; then, for a field or a row, the elements of the row that holds it, and of the row that holds that.
- */
+/** Element groups to frame, most exact first: the field's own elements, then the rows holding it, innermost first. */
 const stagesOf = (doc: Document, message: PlainObject): Element[][] => {
   const asked = markedOf(doc, message);
   if (!asked) return [];
@@ -87,7 +84,6 @@ const markOf = (element: Element): TargetMark => {
   return mark !== null && MARKS.has(mark) ? (mark as TargetMark) : "inline";
 };
 
-// The frame a field gets under the pointer, drawn for a moment over its element, in the colour of its mark.
 const showFrames = (
   doc: Document,
   elements: readonly Element[],
@@ -161,13 +157,7 @@ const afterScroll = (win: Window, run: () => void) => {
   win.setTimeout(once, SCROLL_PAUSE_MS);
 };
 
-/**
- * Scrolls the page to what the editor works on in the admin form, and shows its frame for a moment. A field focused
- * in the form is its own element on the page; a row is the union of the elements marked with its id. It is shown
- * also when it is in view already, and scrolled to only when it is not. The scroll happens in every mode, as
- * navigation; the frames only where the marks show (not in Off), and without a fade for the editor who asks for
- * less motion. The page being edited inline is left alone.
- */
+/** Scrolling is navigation so it happens in every mode; only the frames are skipped in mode Off. */
 export function hearFocusedBlock(
   win: Window,
   adminOrigin: () => string,
@@ -197,9 +187,7 @@ export function hearFocusedBlock(
     hideFrames?.();
     hideFrames = null;
     if (modeOf() === "off") return;
-    // Framed once the page has settled: the first stage whose elements a visitor sees, so a target hidden, clipped
-    // away or under a bar falls to its row, and nothing seen means no frame.
-    const frame = () => {
+    const frameFirstSeenStage = () => {
       const settled = pinnedBarsOf(win);
       for (const stage of stages.slice(first)) {
         const seen = stage.filter((el) => isSeenNow(win, el, settled));
@@ -208,8 +196,8 @@ export function hearFocusedBlock(
         return;
       }
     };
-    if (isInView || reduced) frame();
-    else afterScroll(win, frame);
+    if (isInView || reduced) frameFirstSeenStage();
+    else afterScroll(win, frameFirstSeenStage);
   };
 
   const stopHearing = hearTheAdmin(win, adminOrigin, show);

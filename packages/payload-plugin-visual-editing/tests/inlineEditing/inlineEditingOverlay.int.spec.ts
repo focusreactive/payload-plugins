@@ -161,7 +161,7 @@ describe("editing text on the page", () => {
         beforeEach(() => {
           overlay.dispose();
           start({ mode });
-          // Chrome answers offset 0 for a point in the padding or on the rect's right edge, and by the glyph on the text.
+          // Chrome answers offset 0 for the padding and the rect's right edge.
           Object.assign(document, {
             caretPositionFromPoint: (x: number) => ({
               offset: x > LINE.left + 4 && x < LINE.right ? textIn(heading).data.length : 0,

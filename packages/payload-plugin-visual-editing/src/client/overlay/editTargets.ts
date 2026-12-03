@@ -167,8 +167,7 @@ export function createEditTargets(
     return target && geometryOfTheFrame().isPassedThrough(element, target, point) ? target : null;
   };
 
-  // The frame of a text is its whole block, wider than the letters: where a link or control over it (or around
-  // it) draws nothing, a point in that frame is the text's, as the point on its letters is.
+  // A text's frame is its whole block, wider than its letters: a point in it is the text's where a link over it draws nothing.
   const targetInFrame = (point: Point, geometry: TargetGeometry): HTMLElement | null => {
     const inFrame = registry.targets().filter((target) => {
       if (!isShown(target)) return false;

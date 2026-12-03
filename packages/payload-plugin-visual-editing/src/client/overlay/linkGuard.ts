@@ -11,7 +11,7 @@ export type LinkGuardOptions = {
 const isPlainPrimaryClick = (event: MouseEvent): boolean =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
-// The element a click or an Enter started on, also inside a shadow root, where the target is its host.
+// The first node of the composed path: inside a shadow root `event.target` is the host.
 const startOf = (event: MouseEvent): Element | null => {
   const [first] = event.composedPath();
   return first instanceof Element ? first : null;
@@ -38,11 +38,8 @@ const isInThePage = (link: Element, url: URL | null): boolean =>
     url.hash !== "" &&
     withoutHash(url.href) === withoutHash(link.ownerDocument.location.href));
 
-// In the Live Preview of the admin a link must not take the frame to a page where the plugin is not mounted. This
-// is for the mode Off, which hides the marks and the editing and leaves the page as it is, links included; the
-// modes that edit hold links back in their own way. Links that open another tab and in-page hash links go on. A link
-// to a page of the same origin goes to the preview the site names for it (`previewUrlOf`), and is kept from
-// navigating when the site names none; a link to another origin is always kept.
+// Mode Off only (editing modes hold links back themselves): a link must not take the frame to a page without the plugin.
+// Same-origin links go to the `previewUrlOf` URL or nowhere; other origins are always kept.
 export const keepLinksInThePreview = (
   main: HTMLElement,
   { navigate, previewUrlOf }: LinkGuardOptions = {}

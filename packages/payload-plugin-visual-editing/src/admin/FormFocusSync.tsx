@@ -16,10 +16,6 @@ const SETTLE_MS = 150;
 
 const EVENTS = ["focusin", "click"] as const;
 
-/**
- * Tells the Live Preview which block the editor works on in the form, so the page scrolls to it. A focus inside a
- * row of a blocks or array field and a click on the row's header both name the row; the deepest row wins.
- */
 export function FormFocusSync({ syncScroll = true }: { syncScroll?: boolean }) {
   const { getFields } = useForm();
   const { id, collectionSlug, globalSlug } = useDocumentInfo();
@@ -55,7 +51,6 @@ export function FormFocusSync({ syncScroll = true }: { syncScroll?: boolean }) {
     };
     const hear = (event: Event) => {
       const isFocus = event.type === "focusin";
-      // The clicks that open the containers on the way to a field the page asked for are the admin's own.
       if (!isFocus && isOpeningContainers()) return;
       const { target } = event;
       clearTimeout(timer);

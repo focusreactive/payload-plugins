@@ -201,8 +201,7 @@ body {
     color: color-mix(in srgb, var(--color-foreground) 80%, transparent);
   }
 
-  /* Inline code in every prose variant: Tailwind Typography otherwise wraps it in literal
-     backticks and bolds it, so `code` an editor formats reads as typed markdown. */
+  /* Tailwind Typography wraps inline code in backticks and bolds it: undo that so formatted `code` is not read as typed markdown. */
   .prose :not(pre) > code {
     background: var(--color-muted);
     color: var(--color-foreground);

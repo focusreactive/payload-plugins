@@ -33,8 +33,7 @@ const FORMATS_KEPT_MS = 60_000;
 
 type AskedFormats = { at: number; formats: Promise<VeRichTextFormats | null> };
 
-// The formats are the field's configuration, not its value: one answer serves the hover that asks ahead, the
-// click, and a second asker in the same tick. The map lives here, as the component that asks is rendered again.
+// Module-level because the asking component re-renders; formats are field config, so one answer serves every asker.
 const askedFormats = new Map<string, AskedFormats>();
 
 const postForFormats = async (

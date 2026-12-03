@@ -28,8 +28,6 @@ export const ACCENT_VAR = "--ve-accent";
 export const ACCENT_TEXT_VAR = "--ve-accent-text";
 export const DEFAULT_ACCENT = "#7c3aed";
 export const DEFAULT_ACCENT_TEXT = "#ffffff";
-// A target that opens in the admin (amber) and a target of a global (teal) are drawn in their own
-// colours, so an editor sees before the click whether it edits on the page or leaves for the admin.
 export const ACCENT_ADMIN_VAR = "--ve-accent-admin";
 export const ACCENT_GLOBAL_VAR = "--ve-accent-global";
 export const DEFAULT_ACCENT_ADMIN = "#d97706";

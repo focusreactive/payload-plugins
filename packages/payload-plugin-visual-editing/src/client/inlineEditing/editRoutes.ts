@@ -38,12 +38,7 @@ export interface Endpoints {
   adminAt(adminWindow: Window): AdminOfThePage;
 }
 
-/**
- * A page inside the Live Preview frame never calls the API of Payload itself: the browser may
- * refuse a cross-site call (a protected preview deployment answers it with a redirect, and the
- * page carries no session cookie of the API), while the admin, on the origin of the API, is
- * signed in. It asks the admin window that frames it, and calls itself only when nothing frames it.
- */
+/** In the Live Preview frame a cross-site API call is refused (protected previews redirect, no session cookie): relay through the signed-in admin. */
 const relayedThroughTheFrame = <Api extends object>(
   win: Window,
   direct: Api,

@@ -368,9 +368,7 @@ const FOCUS_BUDGET_MS = 4000;
 const hasFocus = (el: HTMLElement): boolean =>
   document.activeElement === el || el.contains(document.activeElement);
 
-// A row Payload just expanded mounts its fields before it shows them (its height animates from a
-// hidden state), and `focus()` on an element that is not shown does nothing: try again until the
-// element holds the focus, unless the editor pressed a key or the pointer meanwhile.
+// A freshly expanded row mounts its fields before showing them, and `focus()` on a hidden element is a no-op: retry.
 const focusUntilItHolds = async (el: HTMLElement, walk: Walk): Promise<void> => {
   const deadline = Date.now() + FOCUS_BUDGET_MS;
   const userInput = watchUserInput();
@@ -406,14 +404,8 @@ let revealsRunning = 0;
 const revealedFields = new Map<string, number>();
 const FOCUS_SETTLE_MS = 300;
 
-/** True while the admin walks its containers for a field the page asked for: the clicks that open them are its own. */
 export const isOpeningContainers = (): boolean => revealsRunning > 0;
 
-/**
- * True for the focus that opening a field for the page itself causes, and for no other: the one that lands in
- * that field (by its id) while it is opened and a moment after. A focus the editor makes anywhere else, or in the
- * same field long after, is the editor's.
- */
 export const isFocusOfARevealIn = (target: Element): boolean => {
   const now = Date.now();
   for (const [fieldId, endedAt] of revealedFields) {

@@ -8,10 +8,7 @@ type Rows = Readonly<
   >
 >;
 
-/**
- * The key (with row ids, as the page carries it) of the row of an array or blocks field at `formPath` (with row
- * indexes, as the form has it): `blocks.2` is `blocks.<id of the row>`. Null when a row is not in the form state.
- */
+/** `blocks.2.title` (form path, row indexes) to `blocks.<rowId>.title` (page key, row ids); null when a row is not in the form state. */
 export const rowKeyOfFormPath = (formPath: string, formState: Rows): string | null => {
   const key: string[] = [];
   const walked: string[] = [];
@@ -28,7 +25,6 @@ export const rowKeyOfFormPath = (formPath: string, formState: Rows): string | nu
   return key.join(FIELD_PATH_SEPARATOR);
 };
 
-/** The keys to look for on the page for a block key: the key itself, then the keys of the rows that hold it. */
 export const blockKeysToTry = (key: string): string[] => {
   const segments = key.split(FIELD_PATH_SEPARATOR);
   const keys: string[] = [];
