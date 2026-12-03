@@ -46,10 +46,16 @@ export const asViewer = (req: PayloadRequest) => ({
   fallbackLocale: req.fallbackLocale,
 });
 
+// combineWhereConstraints spreads a where's `and` list and drops the keys beside it.
+const andOnly = (where: Where): Where => {
+  const { and, ...rest } = where;
+  return Array.isArray(and) && Object.keys(rest).length > 0 ? { and: [...and, rest] } : where;
+};
+
 export const allOf = (...wheres: (Where | undefined)[]): Where | undefined => {
-  const present = wheres.filter(
-    (where): where is Where => where !== undefined && Object.keys(where).length > 0
-  );
+  const present = wheres
+    .filter((where): where is Where => where !== undefined && Object.keys(where).length > 0)
+    .map(andOnly);
   return present.length > 1 ? combineWhereConstraints(present) : present[0];
 };
 
@@ -100,18 +106,30 @@ const fitsQuery = (value: unknown, depth = 0): boolean => {
   return Object.values(value).every((item) => fitsQuery(item, depth + 1));
 };
 
-const product = (parts: Where[][][]): Where[][] =>
-  parts.reduce<Where[][]>(
+const withinLimit = (branches: Where[][] | undefined) =>
+  branches === undefined || branches.length > QS_ARRAY_LIMIT ? undefined : branches;
+
+const product = (parts: (Where[][] | undefined)[]): Where[][] | undefined =>
+  parts.reduce<Where[][] | undefined>(
     (branches, alternatives) =>
-      branches.flatMap((branch) => alternatives.map((alternative) => [...branch, ...alternative])),
+      branches &&
+      alternatives &&
+      withinLimit(
+        branches.flatMap((branch) => alternatives.map((alternative) => [...branch, ...alternative]))
+      ),
     [[]]
   );
 
-const branchesOf = (where: Where): Where[][] =>
+const branchesOf = (where: Where): Where[][] | undefined =>
   product(
     Object.entries(where).map(([key, value]) => {
       if (key === "or" && Array.isArray(value)) {
-        return value.length > 0 ? value.flatMap(branchesOf) : [[]];
+        const items = value.map(branchesOf);
+        if (!items.every((item) => item !== undefined)) {
+          return undefined;
+        }
+        const kept = items.flat().filter((branch) => branch.length > 0);
+        return kept.length > 0 ? withinLimit(kept) : [[]];
       }
       if (key === "and" && Array.isArray(value)) {
         return product(value.map(branchesOf));
@@ -121,10 +139,16 @@ const branchesOf = (where: Where): Where[][] =>
   );
 
 // Payload's filter panel reads only `or` of `and` lists of field conditions; any other nesting empties it.
-const builderShape = (where: Where): Where => {
+const builderShape = (where: Where): Where | undefined => {
   const branches = branchesOf(where);
-  const [only] = branches;
-  return only && branches.length === 1 ? { and: only } : { or: branches.map((and) => ({ and })) };
+  if (!branches) {
+    return undefined;
+  }
+  const distinct = branches.map((branch) => [
+    ...new Map(branch.map((condition) => [JSON.stringify(condition), condition])).values(),
+  ]);
+  const [only] = distinct;
+  return only && distinct.length === 1 ? { and: only } : { or: distinct.map((and) => ({ and })) };
 };
 
 const listHref = (req: PayloadRequest, args: ViewerListArgs): string => {

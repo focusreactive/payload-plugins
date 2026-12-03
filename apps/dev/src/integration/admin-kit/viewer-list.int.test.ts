@@ -177,7 +177,7 @@ describe("viewer list on real SQLite", () => {
       const { docs, totalDocs } = await list.rows();
       expect(await list.count()).toBe(expected);
       expect(totalDocs).toBe(expected);
-      expect(await listViewRows(req, list.href)).toEqual(ids(docs));
+      expect(await listViewRows(req, list.href), list.href).toEqual(ids(docs));
     }
   });
 
@@ -291,6 +291,19 @@ describe("viewer list on real SQLite", () => {
     );
   });
 
+  it("names a condition once when the widget's where repeats its saved view's", async () => {
+    const req = await kit.asUser(admin);
+    const draft: Where = { _status: { equals: "draft" } };
+    const inReview = viewerList(req, { collection: "notes", savedView: { id: 7, where: draft } });
+    expect(decodeURIComponent(inReview.narrow({ where: draft }).href)).toBe(
+      "/admin/collections/notes?preset=7&where[and][0][_status][equals]=draft"
+    );
+    const one = viewerList(req, { collection: "notes", savedView: presets.one });
+    expect(decodeURIComponent(one.narrow({ where: { category: { equals: "x" } } }).href)).toBe(
+      `/admin/collections/notes?preset=${String(presets.one.id)}&where[and][0][category][equals]=x`
+    );
+  });
+
   it("links a saved view in the filter builder's shape with the window in every branch", async () => {
     const req = await kit.asUser(admin);
     const gte = "2026-11-04T00:00:00.000Z";
@@ -321,6 +334,7 @@ describe("viewer list on real SQLite", () => {
   });
 
   it("opens to exactly the rows it reads, for every href shape", async () => {
+    const emptyItems: Where[] = [{}, { and: [] }, { or: [] }];
     for (const user of [editor, admin]) {
       const req = await kit.asUser(user);
       const lists = [
@@ -350,10 +364,29 @@ describe("viewer list on real SQLite", () => {
           where: { or: [{ category: { equals: "y" } }, { and: [{ title: { like: "Theirs" } }] }] },
           window: WINDOW,
         }),
+        viewerList(req, {
+          collection: "notes",
+          where: { title: { like: "Theirs" }, and: [{ category: { equals: "x" } }] },
+        }),
+        viewerList(req, {
+          collection: "notes",
+          where: {
+            title: { like: "Mine" },
+            and: [{ category: { not_equals: "z" } }],
+            or: [{ category: { equals: "x" } }, { category: { equals: "y" } }],
+          },
+        }),
+        ...emptyItems.map((empty) =>
+          viewerList(req, {
+            collection: "notes",
+            where: { or: [empty, { category: { equals: "x" } }] },
+            window: WINDOW,
+          })
+        ),
       ];
       for (const list of lists) {
         const { docs } = await list.rows({ limit: 100 });
-        expect(await listViewRows(req, list.href)).toEqual(ids(docs));
+        expect(await listViewRows(req, list.href), list.href).toEqual(ids(docs));
         expect(builderAccepts(list.href), list.href).toBe(true);
       }
     }
@@ -387,6 +420,16 @@ describe("viewer list on real SQLite", () => {
       );
     expect(branches(18)).toContain("where[or][1][and][19]");
     expect(branches(19)).toBe("/admin/collections/notes?preset=7");
+    const threeWays: Where = {
+      and: Array.from({ length: 12 }, (_, index) => ({
+        or: ["a", "b", "c"].map((letter) => ({ title: { equals: `${letter}${index}` } })),
+      })),
+    };
+    const started = performance.now();
+    expect(viewerList(req, { collection: "notes", where: threeWays, window: WINDOW }).href).toBe(
+      "/admin/collections/notes?preset="
+    );
+    expect(performance.now() - started).toBeLessThan(50);
     let deep: Where = { category: { equals: "x" } };
     for (let level = 0; level < 6; level += 1) {
       deep = { and: [{ or: [deep] }] };
