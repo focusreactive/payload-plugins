@@ -16,8 +16,29 @@ export type ResolvedSettingsEntry = {
 
 type Entities = Pick<SanitizedConfig, "collections" | "globals">;
 
-const entitySlug = (entry: SettingsEntry): string =>
-  "collection" in entry ? entry.collection : entry.global;
+const lookup = (config: Entities, entry: SettingsEntry) => {
+  if ("collection" in entry) {
+    const collection = config.collections.find(({ slug }) => slug === entry.collection);
+    return {
+      kind: "collection",
+      slug: entry.collection,
+      id: `settings-${entry.collection}`,
+      path: `/collections/${entry.collection}`,
+      entity: collection && {
+        label: collection.labels.plural,
+        description: collection.admin?.description,
+      },
+    } as const;
+  }
+  const global = config.globals.find(({ slug }) => slug === entry.global);
+  return {
+    kind: "global",
+    slug: entry.global,
+    id: `settings-global-${entry.global}`,
+    path: `/globals/${entry.global}`,
+    entity: global && { label: global.label, description: global.admin?.description },
+  } as const;
+};
 
 const describe = (description: unknown, i18n: I18nClient): string | undefined =>
   typeof description === "string" || (typeof description === "object" && description !== null)
@@ -44,31 +65,16 @@ export const settingsEntries = ({
     .flatMap((entry): ResolvedSettingsEntry[] => {
       const icon = renderIcon(entry.icon);
       const own = entry.description === undefined ? undefined : text(entry.description);
-      if ("collection" in entry) {
-        const collection = config.collections.find(({ slug }) => slug === entry.collection);
-        if (!collection) {
-          return [];
-        }
-        return [
-          {
-            id: `settings-${entry.collection}`,
-            href: formatAdminURL({ adminRoute, path: `/collections/${entry.collection}` }),
-            label: text(entry.label ?? collection.labels.plural),
-            description: own ?? describe(collection.admin?.description, i18n),
-            icon,
-          },
-        ];
-      }
-      const global = config.globals.find(({ slug }) => slug === entry.global);
-      if (!global) {
+      const { id, path, entity } = lookup(config, entry);
+      if (!entity) {
         return [];
       }
       return [
         {
-          id: `settings-global-${entry.global}`,
-          href: formatAdminURL({ adminRoute, path: `/globals/${entry.global}` }),
-          label: text(entry.label ?? global.label),
-          description: own ?? describe(global.admin?.description, i18n),
+          id,
+          href: formatAdminURL({ adminRoute, path }),
+          label: text(entry.label ?? entity.label),
+          description: own ?? describe(entity.description, i18n),
           icon,
         },
       ];
@@ -88,13 +94,8 @@ export const settingsWarnings = (config: Entities, options: AdminKitOptions): st
   );
 
   return (options.settings?.entries ?? []).flatMap((entry) => {
-    const slug = entitySlug(entry);
-    const kind = "collection" in entry ? "collection" : "global";
-    const known =
-      kind === "collection"
-        ? config.collections.some((collection) => collection.slug === slug)
-        : config.globals.some((global) => global.slug === slug);
-    if (!known) {
+    const { kind, slug, entity } = lookup(config, entry);
+    if (!entity) {
       return [
         `admin-kit: settings lists the ${kind} "${slug}", which does not exist, so Settings leaves it out. Fix the slug in settings.entries.`,
       ];

@@ -312,31 +312,26 @@
   background: var(--ak-accent-soft, var(--theme-elevation-50));
 }
 
-.admin-kit-badge[data-tone="positive"] {
-  color: var(--ak-positive, var(--theme-success-500));
+.admin-kit-badge:is([data-tone="positive"], [data-tone="warning"], [data-tone="negative"]) {
+  color: var(--admin-kit-badge-tone);
   background: color-mix(
     in srgb,
-    var(--ak-positive, var(--theme-success-500)) 14%,
+    var(--admin-kit-badge-tone) var(--admin-kit-badge-mix, 14%),
     var(--theme-elevation-0)
   );
+}
+
+.admin-kit-badge[data-tone="positive"] {
+  --admin-kit-badge-tone: var(--ak-positive, var(--theme-success-500));
 }
 
 .admin-kit-badge[data-tone="warning"] {
-  color: var(--ak-warning, var(--theme-warning-500));
-  background: color-mix(
-    in srgb,
-    var(--ak-warning, var(--theme-warning-500)) 15%,
-    var(--theme-elevation-0)
-  );
+  --admin-kit-badge-tone: var(--ak-warning, var(--theme-warning-500));
+  --admin-kit-badge-mix: 15%;
 }
 
 .admin-kit-badge[data-tone="negative"] {
-  color: var(--ak-negative, var(--theme-error-500));
-  background: color-mix(
-    in srgb,
-    var(--ak-negative, var(--theme-error-500)) 14%,
-    var(--theme-elevation-0)
-  );
+  --admin-kit-badge-tone: var(--ak-negative, var(--theme-error-500));
 }
 
 .admin-kit-health__count {

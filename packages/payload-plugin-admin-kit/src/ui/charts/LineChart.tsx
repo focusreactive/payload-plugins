@@ -35,10 +35,18 @@ export const ChartLegend = ({ previous = true }: { previous?: boolean }) => (
   </div>
 );
 
-const LinePaths = ({ points, compared }: { points: SeriesPoint[]; compared: boolean }) => {
+type Scale = ReturnType<typeof niceScale>;
+
+const LinePaths = ({
+  points,
+  compared,
+  scale: { top, ticks },
+}: {
+  points: SeriesPoint[];
+  compared: boolean;
+  scale: Scale;
+}) => {
   const gradient = useId();
-  const max = Math.max(...points.flatMap((point) => [point.current, point.previous ?? 0]));
-  const { top, ticks } = niceScale(max);
   const x = (index: number) => (spread(points.length, index) / 100) * WIDTH;
   const y = (value: number) => HEIGHT * (1 - value / top);
   const path = (values: number[]) =>
@@ -85,10 +93,15 @@ const LinePaths = ({ points, compared }: { points: SeriesPoint[]; compared: bool
   );
 };
 
-const LineAxes = ({ points, locale }: { points: SeriesPoint[]; locale: string }) => {
-  const { top, ticks } = niceScale(
-    Math.max(...points.flatMap((point) => [point.current, point.previous ?? 0]))
-  );
+const LineAxes = ({
+  points,
+  locale,
+  scale: { top, ticks },
+}: {
+  points: SeriesPoint[];
+  locale: string;
+  scale: Scale;
+}) => {
   return (
     <>
       {ticks.map((tick) => (
@@ -123,6 +136,7 @@ export const LineChart = ({ title, points, bucket, locale = "en", until }: LineC
     return <ChartEmpty />;
   }
 
+  const scale = niceScale(max);
   const labels = points.map((point) => bucketLabel(point.start, bucket, locale, until));
   const format = (value: number | undefined) => formatNumber(value ?? 0, locale);
   const lines = (point: SeriesPoint) => [
@@ -135,8 +149,8 @@ export const LineChart = ({ title, points, bucket, locale = "en", until }: LineC
   return (
     <figure className="admin-kit-chart admin-kit-line">
       <div className="admin-kit-chart__plot">
-        <LinePaths compared={compared} points={points} />
-        <LineAxes locale={locale} points={points} />
+        <LinePaths compared={compared} points={points} scale={scale} />
+        <LineAxes locale={locale} points={points} scale={scale} />
         <ChartInspector
           points={points.map((point, index) => ({
             x: spread(points.length, index),

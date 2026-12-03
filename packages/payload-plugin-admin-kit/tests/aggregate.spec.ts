@@ -455,7 +455,7 @@ describe("aggregate", () => {
         collections: { quotes: { docs: many(4), fields: [statusField] } },
         count: (args) => {
           const where = String(JSON.stringify(args.where));
-          if (where.includes('"exists":false')) {
+          if (missing(args)) {
             return 0;
           }
           return where.includes('"new"') ? 3 : where.includes('"quoted"') ? 1 : 4;
@@ -473,7 +473,7 @@ describe("aggregate", () => {
       const req = fakeReq({
         collections: { quotes: { docs: many(4) } },
         distinct: ["DE", "FR"],
-        count: (args) => (String(JSON.stringify(args.where)).includes('"exists":false') ? 0 : 2),
+        count: (args) => (missing(args) ? 0 : 2),
       });
       const result = await aggregate(req, { collection: "quotes", groupBy: "country", maxRows: 3 });
       expect(result.groups?.map((group) => group.key)).toEqual(["DE", "FR"]);
@@ -515,7 +515,7 @@ describe("aggregate", () => {
         collections: { quotes: { docs: many(4), fields: [statusField] } },
         count: (args) => {
           const where = String(JSON.stringify(args.where));
-          return where.includes('"exists":false') || where.includes('"quoted"') ? 0 : 4;
+          return missing(args) || where.includes('"quoted"') ? 0 : 4;
         },
       });
       const result = await aggregate(req, {
