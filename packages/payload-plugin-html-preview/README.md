@@ -363,6 +363,8 @@ Form controls and in-page anchors inside marked elements keep working; other lin
 
 The capability says who may see previews at all.
 The document rights come from the policy entries you already wrote for the collection: a document the caller cannot read answers like a missing one (404), and the site is never asked to render it.
+A user without `preview` gets no live preview URL, so Payload shows no live preview button for them.
+A click on another document in the preview opens it in a drawer only for a user who may update that collection; for anyone else the click does nothing.
 
 | Endpoint | Kind | What it does |
 | --- | --- | --- |
