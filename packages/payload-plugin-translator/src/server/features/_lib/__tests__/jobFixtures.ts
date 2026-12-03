@@ -57,3 +57,9 @@ export const callerUpdating = (...documents: string[]) => ({
     totalDocs: 0,
   })),
 });
+
+export const everyDocumentExists = () => ({
+  find: async ({ where }: { where: { id: { in: string[] } } }) => ({
+    docs: where.id.in.map((id) => ({ id })),
+  }),
+});

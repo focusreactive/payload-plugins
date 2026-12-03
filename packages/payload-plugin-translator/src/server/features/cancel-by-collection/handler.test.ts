@@ -3,7 +3,12 @@ import type { CollectionSlug } from "payload";
 import { CancelByCollectionHandler } from "./handler.js";
 import type { TaskRunnerFactory, TaskRunner, Task } from "../../modules/task-runner/index.js";
 import { guardManaging, panelArgs, respond } from "../_lib/__tests__/panelHarness.js";
-import { OTHER_USER, accessWith, allow } from "../_lib/__tests__/jobFixtures.js";
+import {
+  OTHER_USER,
+  accessWith,
+  allow,
+  everyDocumentExists,
+} from "../_lib/__tests__/jobFixtures.js";
 import { EDITOR } from "../_lib/__tests__/panelHarness.js";
 import { asRequester } from "../../shared/payload/RequestScope.shapes.js";
 
@@ -47,6 +52,7 @@ describe("CancelByCollectionHandler", () => {
           params,
           input: params as never,
           caller: visibleCaller as never,
+          system: everyDocumentExists as never,
           req: { payload } as never,
         })
       )

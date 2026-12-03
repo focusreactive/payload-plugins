@@ -16,21 +16,29 @@ export type CancelByCollectionDeps = {
 export class CancelByCollectionHandler {
   constructor(private readonly deps: CancelByCollectionDeps) {}
 
-  handle = async ({ input, req, caller, principal }: PanelHandlerArgs<CancelByCollectionInput>) => {
+  handle = async ({
+    input,
+    req,
+    caller,
+    system,
+    principal,
+  }: PanelHandlerArgs<CancelByCollectionInput>) => {
     const collectionSlug = collectionOf(this.deps.guard, input.collection_slug);
     const runner = this.deps.taskRunnerFactory.create(req.payload);
     const rows = await runner.findByCollection(collectionSlug, { excludeCompleted: true });
     const allowed = await jobRights({
       req,
       caller,
+      system,
       user: principal.user,
       access: this.deps.access,
+      tasks: rows,
+      action: "cancel",
     });
-    const answers = await Promise.all(rows.map(allowed));
 
     // One running locale protects the whole job, and so does one the caller may not act on.
     const protectedIds = new Set(
-      rows.filter((row, index) => row.status === "running" || !answers[index]).map((row) => row.id)
+      rows.filter((row) => row.status === "running" || !allowed(row)).map((row) => row.id)
     );
     const queuedJobIds = [...new Set(rows.map((row) => row.id))].filter(
       (id) => !protectedIds.has(id)
