@@ -27,19 +27,23 @@ type Forced = "overrideAccess" | "user" | "req" | "showHiddenFields" | "disableE
 type Strip<T> = T extends unknown ? Omit<T, Forced> & { [K in Forced]?: never } : never;
 type ByID<T> = Omit<T, "id" | "where"> & { id: number | string; where?: never };
 
-type Sel<S extends CollectionSlug> = TypedCollectionSelect[S];
-type GSel<S extends GlobalSlug> = TypedGlobalSelect[S];
+export type Sel<S extends CollectionSlug> = TypedCollectionSelect[S];
+export type GSel<S extends GlobalSlug> = TypedGlobalSelect[S];
 
-type FindOptions<S extends CollectionSlug> = Parameters<typeof local.find<S, Sel<S>, boolean>>[0];
-type FindByIDOptions<S extends CollectionSlug> = Parameters<
+export type FindOptions<S extends CollectionSlug> = Parameters<
+  typeof local.find<S, Sel<S>, boolean>
+>[0];
+export type FindByIDOptions<S extends CollectionSlug> = Parameters<
   typeof local.findByID<S, false, Sel<S>>
 >[0];
 type CreateOptions<S extends CollectionSlug> = Parameters<typeof local.create<S, Sel<S>>>[0];
 type DuplicateOptions<S extends CollectionSlug> = Parameters<typeof local.duplicate<S, Sel<S>>>[0];
 type UpdateOptions<S extends CollectionSlug> = ByID<Parameters<typeof local.update<S, Sel<S>>>[0]>;
 type DeleteOptions<S extends CollectionSlug> = ByID<Parameters<typeof local.delete<S, Sel<S>>>[0]>;
-type CountOptions<S extends CollectionSlug> = Parameters<typeof local.count<S>>[0];
-type FindGlobalOptions<S extends GlobalSlug> = Parameters<typeof local.findGlobal<S, GSel<S>>>[0];
+export type CountOptions<S extends CollectionSlug> = Parameters<typeof local.count<S>>[0];
+export type FindGlobalOptions<S extends GlobalSlug> = Parameters<
+  typeof local.findGlobal<S, GSel<S>>
+>[0];
 type UpdateGlobalOptions<S extends GlobalSlug> = Parameters<
   typeof local.updateGlobal<S, GSel<S>>
 >[0];
@@ -65,20 +69,20 @@ type Selected<X, Whole, Narrow> = [X] extends [never]
     ? Narrow
     : Whole;
 type Picked<X> = Extract<X, SelectType>;
-type On<S, X> = { collection: S; select?: X };
-type OnGlobal<S, X> = { slug: S; select?: X };
+export type On<S, X> = { collection: S; select?: X };
+export type OnGlobal<S, X> = { slug: S; select?: X };
 
-type Doc<S extends CollectionSlug, X = never> = Selected<
+export type Doc<S extends CollectionSlug, X = never> = Selected<
   X,
   Awaited<ReturnType<typeof local.findByID<S, false, Sel<S>>>>,
   TransformCollectionWithSelect<S, Picked<X>>
 >;
-type FindResult<S extends CollectionSlug, X> = Selected<
+export type FindResult<S extends CollectionSlug, X> = Selected<
   X,
   Awaited<ReturnType<typeof local.find<S, Sel<S>, boolean>>>,
   PaginatedDocs<TransformCollectionWithSelect<S, Picked<X>>>
 >;
-type GlobalDoc<S extends GlobalSlug, X> = Selected<
+export type GlobalDoc<S extends GlobalSlug, X> = Selected<
   X,
   Awaited<ReturnType<typeof local.findGlobal<S, GSel<S>>>>,
   TransformGlobalWithSelect<S, Picked<X>>
@@ -331,7 +335,7 @@ const whenForbidden = async <T, F>(run: () => Promise<T>, instead: () => F): Pro
   }
 };
 
-const orNull = async <T>(run: () => Promise<T>) => {
+export const orNull = async <T>(run: () => Promise<T>) => {
   try {
     return await run();
   } catch (error) {

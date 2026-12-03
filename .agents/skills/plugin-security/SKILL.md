@@ -22,7 +22,9 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
 - Rule: decide on who is calling, never on `Boolean(req.user)`, `!!req.user`, `() => true` or a check that only the user exists.
 - Why: the admin user collection holds low-role users and MCP agents, and a project can have other auth collections (customers), so "logged in" admits people the project never meant to.
 - Use: `principalOf(req)` gives `anonymous`, `foreign` or `panel` with the channel (`session`, `api-key`, `mcp`); `panelUser` is a floor that is combined with a role gate, never a grant on its own.
-- Reviewer: no new rule admits every user of a collection; `panelUser` appears only inside `and(...)` with a role gate, or on reads that every admin user may do.
+- Never tell the public site from other callers by `req.payloadAPI === "local"` or by a missing user: the admin panel renders its pages and answers its server functions through the Local API, with the signed-in user or with none.
+  The site's own reads go through `site(payload)` and the policy admits them with `siteRender`, in read rules only and limited to what every visitor may see.
+- Reviewer: no new rule admits every user of a collection; `panelUser` appears only inside `and(...)` with a role gate, or on reads that every admin user may do; no rule reads `req.payloadAPI` or the absence of `req.user` to grant access.
 
 ### 2. One policy file is the only source of access
 

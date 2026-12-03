@@ -35,7 +35,8 @@ It is built from predicates:
 
 - a gate (`gate(({ req }) => boolean)`) answers yes or no, and is the only thing `create`, field access, `admin`, jobs and capabilities accept;
 - a filter (`filter(({ req }) => boolean | Where)`) may also answer a `where`, for `read`, `update`, `delete`, `readVersions` and `unlock`;
-- `and`, `or`, `not`, `nobody`, `anyone` (only for reads that are meant to be public) and `panelUser` combine them.
+- `and`, `or`, `not`, `nobody`, `anyone` (only for reads that are meant to be public) and `panelUser` combine them;
+- `siteRender` is true only for the reads of the public site made through `site(payload)` (see below).
 
 `defineAccessPolicy({...}) satisfies AccessPolicy<Config>` checks the file against the generated types: a missing or unknown slug is a type error.
 Payload-internal collections (`payload-kv`, `payload-locked-documents`, `payload-preferences`, `payload-jobs`) may keep Payload's own access with `"payload-default"`; the guard still refuses users of other auth collections there.
@@ -72,6 +73,8 @@ Project code uses the same checks as the plugins.
 
 - `caller(req)` runs the Local API as the requesting user; a refused document looks missing.
 - `system(req, reason, slugs)` runs with access off, only on the listed slugs, for work no user may do directly; its results cannot be returned until they go through `project(result, fn)`.
+- `site(payload)` reads as the public site: the policy admits it where a read rule has `siteRender`, usually `and(siteRender, published)`.
+  The admin panel renders its pages and answers its server functions through the Local API too, with the signed-in user or with none, so a rule on `req.payloadAPI === "local"` or on a missing user opens those reads to every panel user; replace such a rule with `siteRender` and move the site's reads onto `site(payload)`.
 - A Next.js route handler is `route({ config, method, kind, ... })` and a `"use server"` action is `action({ config, headers, name, kind, input, ... })`.
   The kind is `panel` (a panel user on a listed channel whom `gate` admits), `machine` (a bearer secret) or `public` (anyone).
   The handler gets `caller` and `system`, never `payload`.
@@ -227,7 +230,7 @@ export const GET = route({
    Add the entries each plugin README lists, and a gate for every capability.
 5. Remove every `access` from collections, globals and fields, and pass `access: accessPolicy.plugins.<name>` to each guarded plugin.
 6. Wrap the config: `export default withAccessPolicy(accessPolicy, buildConfig({...}))`.
-7. Move route handlers and server actions onto `route()` and `action()`, and Local API calls in project code onto `caller(req)` or `system(req, reason, slugs)`.
+7. Move route handlers and server actions onto `route()` and `action()`, and Local API calls in project code onto `caller(req)`, `system(req, reason, slugs)` or, for the public site's own reads, `site(payload)`.
    A custom root endpoint the guard did not make goes into `allowedEndpoints` with a reason, and an endpoint on a collection or a global moves to the root.
 8. Run `payload generate:importmap`, and on SQL databases without schema push create and run a migration for the changes each plugin README names (`payload migrate:create`, then `payload migrate`).
 9. Start the app.
