@@ -20,7 +20,9 @@ import {
   FRAME_RADIUS,
 } from "./overlay/constants.js";
 import { placeFrame } from "./overlay/frameLayer.js";
-import { DATA_VE_COVER_ATTR } from "./overlay/targetGeometry.js";
+import { measureTargets } from "./overlay/targetGeometry.js";
+import type { Bars } from "./pageVisibility.js";
+import { isSeenNow, pinnedBarsOf, visiblePartOf } from "./pageVisibility.js";
 
 const MARGIN_PX = 16;
 const FRAME_SHOWN_MS = 1200;
@@ -36,8 +38,6 @@ const isReducedMotion = (win: Window): boolean =>
 type Box = { top: number; bottom: number; left: number; right: number };
 
 const isDrawn = ({ height, width }: DOMRect): boolean => width > 0 || height > 0;
-
-const isShown = (element: Element): boolean => isDrawn(element.getBoundingClientRect());
 
 const unionOf = (elements: readonly Element[]): Box | null => {
   const drawn = elements.map((element) => element.getBoundingClientRect()).filter(isDrawn);
@@ -65,38 +65,21 @@ const markedOf = (
   return { key: asked.key, marked, scope: message.scope === "field" ? "field" : "row" };
 };
 
-type Targets = { elements: Element[] };
-
 /**
- * What to show, from the most exact: for a field, the first of the elements marked with its key that is drawn,
- * then what is marked inside it; then, for a field or a row, the shown elements of the row that holds it, and of
- * the row that holds that. A target hidden at the moment (in a closed accordion or tab) falls to the next.
+ * What to show, most exact first: for a field each element marked with its key, one by one, then what is marked
+ * inside it; then, for a field or a row, the elements of the row that holds it, and of the row that holds that.
  */
-const targetsOf = (doc: Document, message: PlainObject): Targets | null => {
+const stagesOf = (doc: Document, message: PlainObject): Element[][] => {
   const asked = markedOf(doc, message);
-  if (!asked) return null;
+  if (!asked) return [];
   const { key, marked, scope } = asked;
   const keyOf = (element: Element) => element.getAttribute(DATA_VE_KEY_ATTR) ?? "";
-  if (scope === "field") {
-    const exact = marked.find((element) => keyOf(element) === key && isShown(element));
-    if (exact) return { elements: [exact] };
-  }
-  for (const candidate of blockKeysToTry(key)) {
-    const shown = marked.filter(
-      (element) => keyIsInside(keyOf(element), candidate) && isShown(element)
-    );
-    if (shown.length > 0) return { elements: shown };
-  }
-  return null;
-};
-
-const stickyTopOf = (doc: Document): number => {
-  let top = 0;
-  for (const cover of doc.querySelectorAll(`[${DATA_VE_COVER_ATTR}]`)) {
-    const rect = cover.getBoundingClientRect();
-    if (rect.top <= 1 && rect.bottom > top) top = rect.bottom;
-  }
-  return top;
+  const exact =
+    scope === "field" ? marked.filter((element) => keyOf(element) === key).map((one) => [one]) : [];
+  const rows = blockKeysToTry(key).map((candidate) =>
+    marked.filter((element) => keyIsInside(keyOf(element), candidate))
+  );
+  return [...exact, ...rows].filter((stage) => stage.length > 0);
 };
 
 const markOf = (element: Element): TargetMark => {
@@ -108,7 +91,8 @@ const markOf = (element: Element): TargetMark => {
 const showFrames = (
   doc: Document,
   elements: readonly Element[],
-  isStill: boolean
+  isStill: boolean,
+  bars: Bars
 ): (() => void) => {
   const win = doc.defaultView;
   const layer = doc.createElement("div");
@@ -135,7 +119,15 @@ const showFrames = (
       top: "0",
     });
     layer.append(frame);
-    placeFrame(frame, element, FRAME_ACTIVE_WIDTH);
+    const geometry = measureTargets(null);
+    placeFrame(frame, element, FRAME_ACTIVE_WIDTH, {
+      ...geometry,
+      coversBeneathFrame: (target) => [
+        ...geometry.coversBeneathFrame(target),
+        ...bars.top,
+        ...bars.bottom,
+      ],
+    });
   }
   doc.body.append(layer);
   const remove = () => layer.remove();
@@ -187,23 +179,34 @@ export function hearFocusedBlock(
   const show = (message: PlainObject) => {
     if (message.type !== VE_FOCUS_BLOCK_TYPE) return;
     if (doc.activeElement?.closest(EDITED)) return;
-    const targets = targetsOf(doc, message);
-    const box = targets && unionOf(targets.elements);
-    if (!targets || !box) return;
+    const stages = stagesOf(doc, message);
+    const first = stages.findIndex((stage) => stage.some((el) => visiblePartOf(win, el, false)));
+    const chosen =
+      first === -1 ? [] : (stages[first] ?? []).filter((el) => visiblePartOf(win, el, false));
+    const box = unionOf(chosen);
+    if (!box) return;
     const reduced = isReducedMotion(win);
-    const inset = stickyTopOf(doc);
-    const isInView = box.top >= inset && box.bottom <= win.innerHeight;
+    const bars = pinnedBarsOf(win);
+    const isInView = box.top >= bars.topInset && box.bottom <= win.innerHeight - bars.bottomInset;
     if (!isInView) {
       win.scrollTo({
         behavior: reduced ? "auto" : "smooth",
-        top: win.scrollY + box.top - inset - MARGIN_PX,
+        top: win.scrollY + box.top - bars.topInset - MARGIN_PX,
       });
     }
     hideFrames?.();
     hideFrames = null;
     if (modeOf() === "off") return;
+    // Framed once the page has settled: the first stage whose elements a visitor sees, so a target hidden, clipped
+    // away or under a bar falls to its row, and nothing seen means no frame.
     const frame = () => {
-      hideFrames = showFrames(doc, targets.elements, reduced);
+      const settled = pinnedBarsOf(win);
+      for (const stage of stages.slice(first)) {
+        const seen = stage.filter((el) => isSeenNow(win, el, settled));
+        if (seen.length === 0) continue;
+        hideFrames = showFrames(doc, seen, reduced, settled);
+        return;
+      }
     };
     if (isInView || reduced) frame();
     else afterScroll(win, frame);

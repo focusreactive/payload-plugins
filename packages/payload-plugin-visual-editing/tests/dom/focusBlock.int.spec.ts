@@ -13,6 +13,7 @@ describe("the page follows the block the editor works on in the form", () => {
   let scrollTo: ReturnType<typeof vi.fn>;
   let reduced: boolean;
   let rects: Map<Element, DOMRect>;
+  let pinned: Set<Element>;
   const admin = { postMessage: vi.fn() };
 
   const block = (key: string, rect: DOMRect, docId = "7") => {
@@ -41,7 +42,17 @@ describe("the page follows the block the editor works on in the form", () => {
     rects = new Map();
     mode = "always";
     reduced = false;
-    scrollTo = vi.fn();
+    pinned = new Set();
+    // A scroll moves what the page draws, but not what it pins to the window.
+    scrollTo = vi.fn(({ top }: { top: number }) => {
+      const delta = top - window.scrollY;
+      for (const [element, rect] of rects) {
+        if (!pinned.has(element)) {
+          rects.set(element, new DOMRect(rect.x, rect.y - delta, rect.width, rect.height));
+        }
+      }
+      Object.assign(window, { scrollY: top });
+    });
     stubAdminWindow(admin);
     Object.assign(window, { innerHeight: 600, scrollTo, scrollY: 1000 });
     window.matchMedia = vi.fn(() => ({ matches: reduced })) as never;
@@ -187,6 +198,8 @@ describe("the page follows the block the editor works on in the form", () => {
     for (const layer of document.querySelectorAll('[data-ve-layer="pulse"]')) layer.remove();
 
     mode = "off";
+    rects.set(element, new DOMRect(0, 1200, 800, 50));
+    Object.assign(window, { scrollY: 1000 });
     hear("blocks.bbb.title", "field");
     await vi.advanceTimersByTimeAsync(800);
 
@@ -211,6 +224,7 @@ describe("the page follows the block the editor works on in the form", () => {
     header.setAttribute("data-ve-cover", "");
     document.body.append(header);
     rects.set(header, new DOMRect(0, 0, 800, 80));
+    pinned.add(header);
     block("blocks.bbb.title", new DOMRect(0, 1200, 800, 50));
 
     hear("blocks.bbb.title", "field");
@@ -234,8 +248,121 @@ describe("the page follows the block the editor works on in the form", () => {
     expect(scrollTo).toHaveBeenCalledTimes(1);
 
     editor.remove();
+    for (const element of rects.keys()) rects.set(element, new DOMRect(0, 1200, 800, 50));
+    Object.assign(window, { scrollY: 1000 });
     hear("blocks.bbb.title", "field");
     expect(scrollTo).toHaveBeenCalledTimes(2);
+  });
+
+  const pinHeader = (
+    rect: DOMRect,
+    style: Partial<CSSStyleDeclaration> = { position: "fixed" }
+  ) => {
+    const header = document.createElement("header");
+    Object.assign(header.style, style);
+    document.body.append(header);
+    rects.set(header, rect);
+    pinned.add(header);
+    Object.assign(document, {
+      elementsFromPoint: (x: number, y: number) =>
+        [...rects]
+          .filter(([, r]) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
+          .map(([el]) => el),
+    });
+    return header;
+  };
+
+  afterEach(() => Reflect.deleteProperty(document, "elementsFromPoint"));
+
+  it("finds a fixed header the site did not mark, and scrolls the target below it", async () => {
+    pinHeader(new DOMRect(0, 0, 800, 90));
+    block("blocks.bbb.title", new DOMRect(0, 1200, 800, 50));
+
+    hear("blocks.bbb.title", "field");
+    await vi.advanceTimersByTimeAsync(800);
+
+    expect(scrollTo).toHaveBeenCalledWith({ behavior: "smooth", top: 1000 + 1200 - 90 - 16 });
+    expect(frames()).toHaveLength(1);
+  });
+
+  it("finds a sticky bar at the bottom, and keeps the target above it", async () => {
+    pinHeader(new DOMRect(0, 540, 800, 60), { position: "sticky" });
+    block("blocks.bbb.title", new DOMRect(0, 530, 800, 50));
+
+    hear("blocks.bbb.title", "field");
+    await vi.advanceTimersByTimeAsync(800);
+
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes for a bar neither a narrow element, a tall one, a hidden one, nor a layer of the plugin", async () => {
+    const narrow = pinHeader(new DOMRect(0, 0, 200, 90));
+    const tall = pinHeader(new DOMRect(0, 0, 800, 400));
+    const hidden = pinHeader(new DOMRect(0, 0, 800, 90), { opacity: "0", position: "fixed" });
+    const layer = pinHeader(new DOMRect(0, 0, 800, 90));
+    layer.setAttribute("data-ve-layer", "toolbar");
+    expect([narrow, tall, hidden, layer]).toHaveLength(4);
+    block("blocks.bbb.title", new DOMRect(0, 1200, 800, 50));
+
+    hear("blocks.bbb.title", "field");
+
+    expect(scrollTo).toHaveBeenCalledWith({ behavior: "smooth", top: 1000 + 1200 - 16 });
+  });
+
+  it("scrolls a target that sits under a bar out from under it, then frames it", async () => {
+    pinHeader(new DOMRect(0, 0, 800, 90));
+    block("blocks.bbb.title", new DOMRect(0, 20, 800, 40));
+    block("blocks.bbb.text", new DOMRect(0, 300, 800, 100));
+
+    hear("blocks.bbb.title", "field");
+    await vi.advanceTimersByTimeAsync(800);
+
+    expect(frames()).toHaveLength(1);
+  });
+
+  it("frames nothing when everything of it is hidden, clipped away or transparent, though it still scrolls", async () => {
+    const hiddenOnes = [
+      block("blocks.bbb.a", new DOMRect(0, 1200, 800, 50)),
+      block("blocks.bbb.b", new DOMRect(0, 1300, 800, 50)),
+      block("blocks.bbb.c", new DOMRect(0, 1400, 800, 50)),
+    ];
+    hiddenOnes[0]?.style.setProperty("visibility", "hidden");
+    hiddenOnes[1]?.style.setProperty("opacity", "0");
+    hiddenOnes[2]?.style.setProperty("display", "none");
+
+    hear("blocks.bbb", undefined);
+    await vi.advanceTimersByTimeAsync(800);
+
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(frames()).toHaveLength(0);
+  });
+
+  it("falls to the visible element of the row for a field that is clipped by an ancestor", async () => {
+    const clip = document.createElement("div");
+    clip.style.overflow = "hidden";
+    document.body.append(clip);
+    rects.set(clip, new DOMRect(0, 1200, 800, 10));
+    const clipped = block("blocks.bbb.title", new DOMRect(0, 1300, 800, 50));
+    clip.append(clipped);
+    block("blocks.bbb.text", new DOMRect(0, 1400, 800, 100));
+
+    hear("blocks.bbb.title", "field");
+    await vi.advanceTimersByTimeAsync(800);
+
+    expect(scrollTo).toHaveBeenCalledWith({ behavior: "smooth", top: 1000 + 1400 - 16 });
+    expect(frames()).toHaveLength(1);
+  });
+
+  it("frames nothing for a field an unrelated element covers", async () => {
+    block("blocks.bbb.title", new DOMRect(20, 100, 760, 50));
+    const cover = document.createElement("div");
+    document.body.append(cover);
+    rects.set(cover, new DOMRect(0, 0, 800, 600));
+    Object.assign(document, { elementsFromPoint: () => [cover] });
+
+    hear("blocks.bbb.title", "field");
+
+    expect(frames()).toHaveLength(0);
   });
 
   it("hears nothing from a window that is not the admin", () => {
