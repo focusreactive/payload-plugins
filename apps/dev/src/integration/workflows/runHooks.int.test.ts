@@ -4,9 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { bootWorkflowsPayload, type WorkflowsTestPayload } from "./bootWorkflowsPayload";
 
-// Regression: with `jobs.runHooks: true` (the scheduling plugin sets it) Payload 3.90's
-// `jobs.runByID` claims a job and never runs it, so effects stayed queued forever. Found by driving
-// the dev app, which has the scheduling plugin installed.
+// Regression: with `jobs.runHooks: true`, which a project may set, Payload 3.90's `jobs.runByID`
+// claims a job and never runs it, so effects stayed queued forever.
 let booted: WorkflowsTestPayload;
 
 beforeAll(async () => {
