@@ -343,6 +343,7 @@ The A/B test panel in the sidebar of the original page shows only what the user 
 - The traffic split can be changed only with `splitTraffic` and update rights on the page; everyone else sees the shares as read-only text, so their saves never carry a split the server would refuse.
 - **Stop test** and **Delete variant** need delete rights in the collection.
 - A user who can create no variant sees no panel on a page without a test.
+- Payload's **Duplicate** on a variant gives a standalone page outside the test, so it needs no capability and leaves the split as it was; a new variant comes only from **Add variant**.
 
 - `POST /api/ab/variants` takes `{ "collection": "<slug>", "id": "<id>" }`.
   The collection must be one of the configured collections, and the slug field comes from `slugField` in the config.

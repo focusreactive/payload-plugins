@@ -113,6 +113,23 @@ describe("linking a document to a parent over REST", () => {
   });
 });
 
+describe("duplicating a variant", () => {
+  it("gives a standalone page that leaves the test as it was, also for a user without createVariant", async () => {
+    const parent = await page({ slug: "dup-parent", owner: editorId });
+    const variant = await variantOf(parent.id, "dup-parent--v", 30);
+    const response = await booted.request(
+      `/pages/${variant.id}/duplicate`,
+      json({ slug: "dup-copy" }, headers.editor)
+    );
+    expect(response.status).toBe(200);
+    const { doc } = (await response.json()) as { doc: { id: number } };
+    const copy = await stored(doc.id);
+    expect(copy._abVariantOf).toBeFalsy();
+    expect(copy._abPassPercentage).toBeFalsy();
+    expect((await manifestOf(payload))?.["/en/dup-parent"]).toHaveLength(1);
+  });
+});
+
 describe("changing a variant's share of traffic", () => {
   it("needs the splitTraffic capability", async () => {
     const parent = await page({ slug: "share-parent", owner: editorId });
