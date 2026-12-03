@@ -228,6 +228,23 @@ describe("settingsEndpoint", () => {
     });
   });
 
+  it("reads a malformed stored layout without failing", async () => {
+    const layouts = [null, "x", { width: "small" }, { id: "admin-kit-trend-5", width: "large" }];
+    const { status, body } = await call({
+      user,
+      payload: payloadWith({ layouts, adminKit: { defaults: {} } }),
+      i18n,
+    });
+
+    expect(status).toBe(200);
+    expect(body).toMatchObject({
+      layout: [{ id: "admin-kit-trend-5", width: "large" }],
+      saved: true,
+      recorded: [],
+      newDefaults: ["quotes", "pages", WORKFLOWS],
+    });
+  });
+
   it("treats a reset layout as the role default", async () => {
     const { body } = await call({
       user,
@@ -541,6 +558,182 @@ describe("SettingsLauncher", () => {
       ).toHaveLength(2)
     );
     expect(ui.refresh).toHaveBeenCalled();
+  });
+
+  it("keeps the switches and Reset busy until the reload after Reset lands", async () => {
+    const reload = deferred<unknown>();
+    const saved = state({
+      saved: true,
+      recorded: ["quotes"],
+      layout: [
+        { id: "admin-kit-quotes-0", width: "small", minWidth: "x-small", maxWidth: "full" },
+        { id: "admin-kit-trend-1", width: "large", minWidth: "x-small", maxWidth: "full" },
+      ],
+    });
+    const posted: unknown[] = [];
+    let gets = 0;
+    globalThis.fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        posted.push(JSON.parse(String(init.body)));
+        return Response.json({}, { status: 200 });
+      }
+      gets += 1;
+      return Response.json(gets === 1 ? saved : await reload.promise);
+    }) as never;
+    await open();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "adminKit:settingsReset" }));
+    });
+    const quotes = screen.getByRole("switch", { name: "Quote requests" });
+    expect(quotes.getAttribute("aria-disabled")).toBe("true");
+    expect(
+      (screen.getByRole("button", { name: "adminKit:settingsReset" }) as HTMLButtonElement).disabled
+    ).toBe(true);
+    await act(async () => {
+      fireEvent.click(quotes);
+    });
+
+    await act(async () => {
+      reload.resolve(state());
+      await reload.promise;
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("switch", { name: "Trend" }).getAttribute("aria-checked")).toBe(
+        "false"
+      )
+    );
+    expect(posted).toEqual([{ value: { layouts: null, adminKit: { defaults: ["quotes"] } } }]);
+    expect(quotes.getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("loads the state again on every reopen, so a layout saved elsewhere is not overwritten", async () => {
+    const quotesOnly = [
+      { id: "admin-kit-quotes-0", width: "small", minWidth: "x-small", maxWidth: "full" },
+    ];
+    let server: unknown = state({ saved: true, layout: quotesOnly, recorded: ["quotes"] });
+    const posted: unknown[] = [];
+    globalThis.fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        posted.push(JSON.parse(String(init.body)));
+        return Response.json({}, { status: 200 });
+      }
+      return Response.json(server);
+    }) as never;
+    const gear = await open();
+    act(() => {
+      fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    });
+
+    const trend = {
+      id: "admin-kit-trend-9",
+      width: "large",
+      minWidth: "x-small",
+      maxWidth: "full",
+    };
+    server = state({ saved: true, layout: [...quotesOnly, trend], recorded: ["quotes", "trend"] });
+    act(() => {
+      fireEvent.click(gear);
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("switch", { name: "Trend" }).getAttribute("aria-checked")).toBe(
+        "true"
+      )
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("switch", { name: "Quote requests" }));
+    });
+
+    expect(posted).toEqual([
+      { value: { layouts: [trend], adminKit: { defaults: ["quotes", "trend"] } } },
+    ]);
+  });
+
+  it("loads again after a write that a reopen read past", async () => {
+    const { promise: pending, resolve: finish } = deferred<{ status: number }>();
+    const trend = {
+      id: "admin-kit-trend-9",
+      width: "large",
+      minWidth: "x-small",
+      maxWidth: "full",
+    };
+    let server: unknown = state();
+    let gets = 0;
+    globalThis.fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        await pending;
+        server = state({ saved: true, layout: [trend], recorded: ["quotes", "trend"] });
+        return Response.json({}, { status: 200 });
+      }
+      gets += 1;
+      return Response.json(server);
+    }) as never;
+    const gear = await open();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("switch", { name: "Trend" }));
+    });
+    act(() => {
+      fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    });
+    act(() => {
+      fireEvent.click(gear);
+    });
+    await waitFor(() => expect(gets).toBe(2));
+
+    await act(async () => {
+      finish({ status: 200 });
+      await pending;
+    });
+    await waitFor(() => expect(gets).toBe(3));
+    await waitFor(() =>
+      expect(screen.getByRole("switch", { name: "Trend" }).getAttribute("aria-checked")).toBe(
+        "true"
+      )
+    );
+  });
+
+  it("drops a load that a newer load has overtaken", async () => {
+    const first = deferred<unknown>();
+    const fresh = state({ layout: [] });
+    let gets = 0;
+    globalThis.fetch = vi.fn(async () => {
+      gets += 1;
+      return Response.json(gets === 1 ? await first.promise : fresh);
+    }) as never;
+    render(
+      createElement(SettingsLauncher, {
+        entries: [],
+        dashboard: true,
+        hasNew: false,
+        endpoint: "/api/admin-kit/dashboard-settings",
+        preferencesEndpoint: "/api/payload-preferences/dashboard-layout",
+      })
+    );
+    const gear = screen.getByRole("button", { name: /settingsButton/u });
+    act(() => {
+      fireEvent.click(gear);
+    });
+    act(() => {
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    });
+    act(() => {
+      fireEvent.click(gear);
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("switch", { name: "Quote requests" }).getAttribute("aria-checked")
+      ).toBe("false")
+    );
+
+    await act(async () => {
+      first.resolve(state());
+      await first.promise;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(
+      screen.getByRole("switch", { name: "Quote requests" }).getAttribute("aria-checked")
+    ).toBe("false");
   });
 
   it("keeps Reset off while the role default is in use", async () => {

@@ -117,6 +117,7 @@ export const SettingsLauncher = ({
               close();
               router.push(href);
             }}
+            open={open}
             preferencesEndpoint={preferencesEndpoint}
           />
         ) : null}

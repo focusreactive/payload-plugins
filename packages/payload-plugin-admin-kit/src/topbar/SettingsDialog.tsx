@@ -2,7 +2,15 @@
 
 import { toast, useConfig, useTranslation } from "@payloadcms/ui";
 import { usePathname, useRouter } from "next/navigation.js";
-import { type MouseEvent, type ReactNode, useCallback, useEffect, useId, useState } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import { NAMESPACE } from "../constants.js";
 import {
@@ -145,29 +153,39 @@ const postLayout = async (endpoint: string, value: LayoutValue) => {
   }
 };
 
-const useDashboardSettings = (endpoint: string) => {
+const useDashboardSettings = (endpoint: string, open: boolean) => {
   const [state, setState] = useState<SettingsState>();
   const [status, setStatus] = useState<Status>("loading");
+  const loads = useRef(0);
 
   const load = useCallback(async () => {
+    loads.current += 1;
+    const current = loads.current;
     setStatus("loading");
     try {
       const response = await fetch(endpoint, { credentials: "include" });
       if (!response.ok) {
         throw new Error(String(response.status));
       }
-      setState((await response.json()) as SettingsState);
-      setStatus("ready");
+      const next = (await response.json()) as SettingsState;
+      if (current === loads.current) {
+        setState(next);
+        setStatus("ready");
+      }
     } catch {
-      setStatus("error");
+      if (current === loads.current) {
+        setStatus("error");
+      }
     }
   }, [endpoint]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (open) {
+      void load();
+    }
+  }, [open, load]);
 
-  return { state, setState, status, load };
+  return { state, setState, status, load, loads };
 };
 
 const trim = (path: string) => path.replace(/\/+$/u, "");
@@ -175,7 +193,9 @@ const trim = (path: string) => path.replace(/\/+$/u, "");
 const useLayoutWrites = ({
   state,
   setState,
+  status,
   load,
+  loads,
   preferencesEndpoint,
 }: ReturnType<typeof useDashboardSettings> & { preferencesEndpoint: string }) => {
   const text = useText();
@@ -183,9 +203,10 @@ const useLayoutWrites = ({
   const pathname = usePathname();
   const { config } = useConfig();
   const [writing, setWriting] = useState(false);
+  const busy = writing || status === "loading";
 
   const write = async (value: LayoutValue, rollback: SettingsState) => {
-    setWriting(true);
+    const started = loads.current;
     try {
       await postLayout(preferencesEndpoint, value);
       if (trim(pathname ?? "") === trim(config.routes.admin)) {
@@ -197,12 +218,15 @@ const useLayoutWrites = ({
       toast.error(text("settingsSaveFailed"));
       return false;
     } finally {
-      setWriting(false);
+      // A load that began during the write (the modal reopened) may have read the layout before it.
+      if (loads.current !== started) {
+        void load();
+      }
     }
   };
 
-  const toggle = (widget: SettingsWidget, on: boolean) => {
-    if (!state || writing) {
+  const toggle = async (widget: SettingsWidget, on: boolean) => {
+    if (!state || busy) {
       return;
     }
     const slugs = new Map(state.widgets.map((item) => [item.key, item.slug]));
@@ -224,29 +248,39 @@ const useLayoutWrites = ({
       saved: true,
       newDefaults: state.newDefaults.filter((key) => key !== widget.key),
     });
-    void write({ layouts: layout, adminKit: { defaults: recorded } }, state);
+    setWriting(true);
+    try {
+      await write({ layouts: layout, adminKit: { defaults: recorded } }, state);
+    } finally {
+      setWriting(false);
+    }
   };
 
   const reset = async () => {
-    if (!state || writing) {
+    if (!state || busy) {
       return;
     }
-    if (await write({ layouts: null, adminKit: { defaults: state.roleDefaults } }, state)) {
-      await load();
+    setWriting(true);
+    try {
+      if (await write({ layouts: null, adminKit: { defaults: state.roleDefaults } }, state)) {
+        await load();
+      }
+    } finally {
+      setWriting(false);
     }
   };
 
-  return { writing, toggle, reset };
+  return { busy, toggle, reset };
 };
 
 const WidgetRows = ({
   state,
-  writing,
+  busy,
   onToggle,
   onReset,
 }: {
   state: SettingsState;
-  writing: boolean;
+  busy: boolean;
   onToggle: (widget: SettingsWidget, on: boolean) => void;
   onReset: () => void;
 }) => {
@@ -265,7 +299,7 @@ const WidgetRows = ({
       <ul className="admin-kit-settings__rows">
         {state.widgets.map((widget) => (
           <WidgetSwitch
-            busy={writing}
+            busy={busy}
             fresh={fresh.includes(widget.key)}
             key={widget.key}
             on={shown.has(widget.slug)}
@@ -276,7 +310,7 @@ const WidgetRows = ({
       </ul>
       <button
         className="admin-kit-settings__reset"
-        disabled={!state.saved || writing}
+        disabled={!state.saved || busy}
         onClick={onReset}
         type="button"
       >
@@ -287,19 +321,21 @@ const WidgetRows = ({
 };
 
 const DashboardSection = ({
+  open,
   endpoint,
   preferencesEndpoint,
   onFresh,
 }: {
+  open: boolean;
   endpoint: string;
   preferencesEndpoint: string;
   onFresh: (count: number) => void;
 }) => {
   const text = useText();
   const headingId = useId();
-  const settings = useDashboardSettings(endpoint);
+  const settings = useDashboardSettings(endpoint, open);
   const { state, status, load } = settings;
-  const { writing, toggle, reset } = useLayoutWrites({ ...settings, preferencesEndpoint });
+  const { busy, toggle, reset } = useLayoutWrites({ ...settings, preferencesEndpoint });
 
   useEffect(() => {
     if (state) {
@@ -319,7 +355,12 @@ const DashboardSection = ({
     );
   } else if (state) {
     body = (
-      <WidgetRows onReset={() => void reset()} onToggle={toggle} state={state} writing={writing} />
+      <WidgetRows
+        busy={busy}
+        onReset={() => void reset()}
+        onToggle={(widget, on) => void toggle(widget, on)}
+        state={state}
+      />
     );
   } else {
     body = (
@@ -332,11 +373,7 @@ const DashboardSection = ({
   }
 
   return (
-    <section
-      aria-busy={status === "loading" || writing}
-      aria-labelledby={headingId}
-      className="admin-kit-settings__section"
-    >
+    <section aria-busy={busy} aria-labelledby={headingId} className="admin-kit-settings__section">
       <h3 className="admin-kit-settings__section-label" id={headingId}>
         {text("settingsDashboard")}
       </h3>
@@ -347,6 +384,7 @@ const DashboardSection = ({
 };
 
 export type SettingsDialogProps = {
+  open: boolean;
   entries: ResolvedSettingsEntry[];
   dashboard: boolean;
   endpoint: string;
@@ -358,6 +396,7 @@ export type SettingsDialogProps = {
 };
 
 export const SettingsDialog = ({
+  open,
   entries,
   dashboard,
   endpoint,
@@ -388,6 +427,7 @@ export const SettingsDialog = ({
         {dashboard ? (
           <DashboardSection
             endpoint={endpoint}
+            open={open}
             onFresh={onFresh}
             preferencesEndpoint={preferencesEndpoint}
           />
