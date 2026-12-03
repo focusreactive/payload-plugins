@@ -10,6 +10,7 @@ describe("pushPageView page-context stamping", () => {
   afterEach(() => {
     clearPageContext();
     delete (globalThis as { gtag?: unknown }).gtag;
+    window.history.replaceState(null, "", "/");
   });
 
   it("stamps fr_page_ref and fr_content_locale when context is set", () => {
@@ -39,6 +40,5 @@ describe("pushPageView page-context stamping", () => {
     const params = gtag.mock.calls.find(([kind]) => kind === "event")![2];
     expect(params.page_location).toBe(expected);
     expect(JSON.stringify(gtag.mock.calls)).not.toMatch(/token|a%40b|a@b/u);
-    window.history.replaceState(null, "", "/");
   });
 });
