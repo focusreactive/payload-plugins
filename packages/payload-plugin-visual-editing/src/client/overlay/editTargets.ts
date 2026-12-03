@@ -3,9 +3,10 @@ import type { FieldMatch, FieldTracker } from "./fieldTracker.js";
 import type { Marker } from "./markerExtractor.js";
 import type { Measure, Point, TargetGeometry } from "./targetGeometry.js";
 import type { TargetConfig, TargetRegistryCtx } from "./targetRegistry.js";
+import type { VeDocument } from "../../shared/protocol.js";
 
 import { DATA_VE_PATH_ATTR } from "../../shared/protocol.js";
-import { documentAddressOf } from "../../shared/veDocument.js";
+import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 import { LABEL_CLASS } from "./constants.js";
 import { createEditBadge } from "./editBadge.js";
 import { createFrameLayer } from "./frameLayer.js";
@@ -34,6 +35,8 @@ export type EditTargetsCtx = TargetRegistryCtx & {
   editInPlace?: (target: HTMLElement, event: MouseEvent, openField: () => void) => ClickTaken;
   actionOf?: ActionOf;
   ownerOf?: OwnerOf;
+  isReadOnly?: (document: VeDocument) => boolean;
+  onDocumentsAnswered?: (listener: () => void) => () => void;
 };
 
 const isPlainPrimaryClick = (event: MouseEvent) =>
@@ -181,6 +184,7 @@ export function createEditTargets(
   };
 
   const registerTarget = (target: HTMLElement, marker: Marker) => {
+    if (getCtx().isReadOnly?.(veDocumentOf(marker))) return;
     const existing = registry.get(target);
     if (existing && addressesSameField(existing, marker)) return;
     registry.upsert(target, marker, getCtx());
@@ -235,6 +239,14 @@ export function createEditTargets(
     onFields: registerTargetsIn,
   });
 
+  const releaseTargetsOfReadOnlyDocuments = () => {
+    for (const target of registry.targets()) {
+      const config = registry.get(target);
+      if (config && getCtx().isReadOnly?.(config.document)) releaseTarget(target);
+    }
+  };
+  const stopWatchingDocuments = getCtx().onDocumentsAnswered?.(releaseTargetsOfReadOnlyDocuments);
+
   const openFieldOnTargetClick = (event: MouseEvent) => {
     if (!isPlainPrimaryClick(event) || isActivatedByTheKeyboard(event)) return;
     const geometry = measureNow();
@@ -267,6 +279,7 @@ export function createEditTargets(
     targetsAtPoint.dispose();
     geometryOfTheFrame.dispose();
     stopTracking();
+    stopWatchingDocuments?.();
     hover.dispose();
     frames?.dispose();
     registry.disposeAll();

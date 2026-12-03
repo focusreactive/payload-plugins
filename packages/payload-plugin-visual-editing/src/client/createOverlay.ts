@@ -90,7 +90,9 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
             ...getCtx(),
             actionOf: inlineEditing.actionOf,
             editInPlace: inlineEditing.editInPlace,
+            isReadOnly: inlineEditing.isReadOnly,
             mode,
+            onDocumentsAnswered: inlineEditing.onDocumentsAnswered,
             ownerOf: inlineEditing.ownerOf,
           }));
   };
