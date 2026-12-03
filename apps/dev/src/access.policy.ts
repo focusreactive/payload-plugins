@@ -101,6 +101,7 @@ export const accessPolicy = defineAccessPolicy({
     ab: { createVariant: isEditor, splitTraffic: isAdmin },
     "comments-plugin": { view: isEditor, comment: isEditor, resolve: isEditor, moderate: isAdmin },
     analytics: { viewAnalytics: isEditor, viewSessions: isAdmin, viewAbResults: isEditor },
+    seo: { viewKeyphrases: isStaff, editKeyphrases: isStaff, generate: isEditor },
     translator: {
       translate: isStaff,
       translateInBulk: isEditor,
@@ -112,7 +113,6 @@ export const accessPolicy = defineAccessPolicy({
   },
   allowedEndpoints: [
     ...awaitingMigration("scheduling", [["get", "/scheduled-publish/run"]]),
-    ...awaitingMigration("seo", [["post", "/seo/generate"]]),
     {
       method: "get",
       path: "/mcp",

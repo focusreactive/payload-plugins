@@ -5,11 +5,17 @@
 (() => {
   if (window.self === window.top) return;
 
-  const { message: EDIT_MESSAGE, scrollOffset: SCROLL_OFFSET } = document.currentScript.dataset;
+  const {
+    message: EDIT_MESSAGE,
+    scrollOffset: SCROLL_OFFSET,
+    scrollY: START_Y,
+  } = document.currentScript.dataset;
+  // The frame's origin is opaque and matches no target origin; what it posts is what the page shows.
+  const post = (message) => window.parent.postMessage({ type: EDIT_MESSAGE, ...message }, "*");
   const CONTROLS = 'button, input, select, textarea, label, summary, [role="button"]';
   const MARKED = "[data-payload-id], [data-payload-doc]";
 
-  // A link into this page — `#faq`, or `/nyc/#faq` while previewing /nyc/ — by whether its target
+  // A link into this page - `#faq`, or `/nyc/#faq` while previewing /nyc/ - by whether its target
   // is here. A bare `#`, or a hash nothing on the page answers to (a widget listening for it),
   // counts too when the link is written as a hash alone.
   const inPage = (link) => {
@@ -52,19 +58,19 @@
       e.preventDefault();
       e.stopPropagation();
       const { payloadId: id, payloadDoc: doc, payloadField: field } = el.dataset;
-      window.parent.postMessage({ type: EDIT_MESSAGE, id, doc, field }, window.location.origin);
+      post({ id, doc, field });
     },
     true
   );
 
-  // The row focused in the admin's form, innermost first: the first one on the page is shown — a
+  // The row focused in the admin's form, innermost first: the first one on the page is shown - a
   // hidden row is not rendered, its section is.
   const FOCUS_MS = 1500;
   const GAP = 16;
   const SCROLL_MS = 700;
 
   // Room for the site's fixed header, from the plugin's `scrollOffset`: `80px`, or the header's
-  // selector, measured now — it may have shrunk since the page scrolled.
+  // selector, measured now - it may have shrunk since the page scrolled.
   const headerOffset = () => {
     if (!SCROLL_OFFSET) return 0;
     if (/^\d+(\.\d+)?px$/u.test(SCROLL_OFFSET)) return parseFloat(SCROLL_OFFSET);
@@ -91,6 +97,18 @@
     return null;
   };
 
+  // An unsaved render replaces the page: it opens where the last one was scrolled to.
+  if (START_Y) {
+    const y = Number(START_Y);
+    window.scrollTo(0, y);
+    window.addEventListener("load", () => window.scrollTo(0, y));
+  }
+  let scrollTimer = null;
+  window.addEventListener("scroll", () => {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => post({ scrollY: Math.round(window.scrollY) }), 100);
+  });
+
   let focused = null;
   window.addEventListener("message", (e) => {
     if (e.source !== window.parent || e.data?.type !== EDIT_MESSAGE || !Array.isArray(e.data.ids))
@@ -116,7 +134,7 @@
     el.classList.add("payload-focused");
     setTimeout(() => el.classList.remove("payload-focused"), FOCUS_MS);
   });
-  // An in-page link resolves against `<base>` — the proxied site's files — so followed as is it
+  // An in-page link resolves against `<base>` - the proxied site's files - so followed as is it
   // would load the page from there, without the preview's styles. When the site's own script has
   // not taken the click (tabs, its own smooth scroll), the preview scrolls to the target itself and
   // still sets the hash, so a script waiting for `hashchange` hears it. A listener on window in the
@@ -136,7 +154,11 @@
     const oldURL = window.location.href;
     const url = new URL(oldURL);
     url.hash = anchor.id;
-    history.replaceState(history.state, "", url.href);
+    try {
+      history.replaceState(history.state, "", url.href);
+    } catch {
+      return;
+    }
     window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL: url.href }));
   });
 })();

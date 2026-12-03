@@ -11,17 +11,26 @@ import {
 } from "@payloadcms/ui";
 import { PREVIEW_MESSAGE } from "../lib/constants.js";
 import { locateRow, planTabs } from "../lib/locateRow.js";
+import { previewFrame } from "../lib/previewFrame.js";
 import { revealRow } from "../lib/revealRow.js";
+import { useSandboxedPreview } from "./useSandboxedPreview.js";
+import { useUnsavedRender } from "./useUnsavedRender.js";
 
 type Row = { id: string; collapsed?: boolean };
 type FormFields = Record<string, { rows?: Row[] } | undefined>;
 type DocTarget = { collectionSlug: string; id: DefaultDocumentIDType; field?: string };
-type EditMessage = { type?: unknown; id?: unknown; field?: unknown; doc?: unknown };
+type EditMessage = {
+  type?: unknown;
+  id?: unknown;
+  field?: unknown;
+  doc?: unknown;
+  scrollY?: unknown;
+};
 
 const SLUG = /^[\w-]+$/u;
 const FIELD = /^\w+$/u;
 
-// The row's form path, found by its id among every array and blocks field — ids survive reordering
+// The row's form path, found by its id among every array and blocks field - ids survive reordering
 // and hidden rows, and any template can print one, which an index path cannot promise.
 const pathOf = (fields: FormFields, id: string) => {
   for (const [path, field] of Object.entries(fields)) {
@@ -45,7 +54,7 @@ const focusedPath = (el: Element) => {
 };
 
 // The ids of every row on the way to `path`, innermost first, and the group named right after the
-// innermost one — what the preview looks for, falling back outwards when a row is not on the page.
+// innermost one - what the preview looks for, falling back outwards when a row is not on the page.
 const rowsOn = (fields: FormFields, path: string) => {
   const segments = path.split(".");
   const ids: string[] = [];
@@ -63,12 +72,12 @@ const rowsOn = (fields: FormFields, path: string) => {
 const reveal = (path: string, located: ReturnType<typeof locateRow>) =>
   located.then(({ target, opened }) => {
     if (target) return revealRow(target, opened);
-    console.warn(`Click-to-edit: nothing found for ${path} — has the admin's markup changed?`);
+    console.warn(`Click-to-edit: nothing found for ${path} - has the admin's markup changed?`);
   });
 
 type Preferences = { fields?: Record<string, { tabIndex?: number } | undefined> } | null;
 
-// Another document from the preview — the conference behind the header, a FAQ entry — in Payload's
+// Another document from the preview - the conference behind the header, a FAQ entry - in Payload's
 // own drawer, over the page and its unsaved edits. `field` is then opened inside the drawer.
 const DocumentTarget = ({ target, onClose }: { target: DocTarget; onClose: () => void }) => {
   const { config } = useConfig();
@@ -88,7 +97,7 @@ const DocumentTarget = ({ target, onClose }: { target: DocTarget; onClose: () =>
   useEffect(() => {
     // A tabs field opens on the tab saved in the document's preferences, under `tabs-<its index>`
     // (or its name, when it has one). Saved before the drawer opens, the document opens on the
-    // field's tab — nothing to click, and nothing to race.
+    // field's tab - nothing to click, and nothing to race.
     const open = async () => {
       const tabsIndex = fields.findIndex((field) => field.type === "tabs");
       const tabIndex = tabs[0];
@@ -131,12 +140,12 @@ const DocumentTarget = ({ target, onClose }: { target: DocTarget; onClose: () =>
 /**
  * Click-to-edit: the frame posts what was clicked, and this opens it; a field focused in the form is
  * posted back, and the frame shows its row.
- * - a row of this document (`id`, and `field` for a group in it) — in the form, tab and row opened;
- * - another document (`doc` = `collection:id`, optional `field`) — in a drawer.
+ * - a row of this document (`id`, and `field` for a group in it) - in the form, tab and row opened;
+ * - another document (`doc` = `collection:id`, optional `field`) - in a drawer.
  * Mounted in the document controls, which sit inside the form: the tab each level sits in is read
  * from the form's own data, and rows are expanded through its state.
  */
-export const ClickToEditListener = () => {
+export const ClickToEditListener = ({ unsaved = true }: { unsaved?: boolean }) => {
   const { config } = useConfig();
   const { collectionSlug, setDocFieldPreferences } = useDocumentInfo();
   const form = useForm();
@@ -144,6 +153,9 @@ export const ClickToEditListener = () => {
   latest.current = { form, setDocFieldPreferences };
   const [docTarget, setDocTarget] = useState<(DocTarget & { key: number }) | null>(null);
   const closeDoc = useCallback(() => setDocTarget(null), []);
+  const scrollY = useRef(0);
+  useSandboxedPreview();
+  useUnsavedRender(unsaved, scrollY);
 
   useEffect(() => {
     const fields =
@@ -165,7 +177,7 @@ export const ClickToEditListener = () => {
     const openRow = (id: string, field?: string) => {
       const rowPath = pathOf(latest.current.form.getFields() as FormFields, id);
       if (!rowPath)
-        return console.warn(`Click-to-edit: no row ${id} in this form — was it removed?`);
+        return console.warn(`Click-to-edit: no row ${id} in this form - was it removed?`);
       const path = field ? `${rowPath}.${field}` : rowPath;
       const tabs = planTabs(
         fields as never,
@@ -189,12 +201,17 @@ export const ClickToEditListener = () => {
       });
     };
 
+    // The frame's origin is opaque, so its messages are recognised by their source window.
     const onMessage = (event: MessageEvent) => {
-      const iframe = document.querySelector("#live-preview-iframe") as HTMLIFrameElement | null;
+      const iframe = previewFrame();
       if (!iframe || event.source !== iframe.contentWindow) return;
 
       const data = event.data as EditMessage | null;
       if (!data || data.type !== PREVIEW_MESSAGE) return;
+      if (typeof data.scrollY === "number") {
+        scrollY.current = data.scrollY;
+        return;
+      }
       const field =
         typeof data.field === "string" && FIELD.test(data.field) ? data.field : undefined;
       if (data.field !== undefined && !field) return;
@@ -208,7 +225,7 @@ export const ClickToEditListener = () => {
     // for every input in it.
     let lastFocus = "";
     const onFocus = (event: FocusEvent) => {
-      const iframe = document.querySelector("#live-preview-iframe") as HTMLIFrameElement | null;
+      const iframe = previewFrame();
       const path =
         iframe?.contentWindow && event.target instanceof Element ? focusedPath(event.target) : null;
       if (!iframe?.contentWindow || !path) return;
@@ -216,10 +233,8 @@ export const ClickToEditListener = () => {
       const key = `${ids.join(",")}|${field ?? ""}`;
       if (!ids.length || key === lastFocus) return;
       lastFocus = key;
-      iframe.contentWindow.postMessage(
-        { type: PREVIEW_MESSAGE, ids, field },
-        window.location.origin
-      );
+      // Any target: an opaque origin matches no other, and row ids are what the page printed.
+      iframe.contentWindow.postMessage({ type: PREVIEW_MESSAGE, ids, field }, "*");
     };
 
     window.addEventListener("message", onMessage);
