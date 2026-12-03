@@ -32,8 +32,20 @@ export function AnalyticsShell({
   sessionsEnabled,
   abEnabled,
 }: AnalyticsShellProps) {
-  const { tab, dateRange, comparison, sessions, setComparison, setDateRange, setSessions, setTab } =
-    useAnalyticsParams();
+  const {
+    tab: requestedTab,
+    dateRange,
+    comparison,
+    sessions,
+    setComparison,
+    setDateRange,
+    setSessions,
+    setTab,
+  } = useAnalyticsParams();
+  const tab =
+    (requestedTab === "sessions" && !sessionsEnabled) || (requestedTab === "ab" && !abEnabled)
+      ? "overview"
+      : requestedTab;
 
   const overviewTab = layout.tabs.find((t) => t.id === "overview");
   const leadActionsTab = layout.tabs.find((t) => t.id === "lead-actions");
@@ -89,7 +101,6 @@ export function AnalyticsShell({
         )}
 
         {tab === "sessions" &&
-          sessionsEnabled &&
           (SessionsTabComponent ? (
             <SessionsTabComponent
               dateRange={dateRange}
@@ -101,7 +112,7 @@ export function AnalyticsShell({
             <SessionsTab dateRange={dateRange} filters={sessions} onFiltersChange={setSessions} />
           ))}
 
-        {tab === "ab" && abEnabled && <AbTab dateRange={dateRange} comparison={comparison} />}
+        {tab === "ab" && <AbTab dateRange={dateRange} comparison={comparison} />}
       </div>
     </AnalyticsProviders>
   );
