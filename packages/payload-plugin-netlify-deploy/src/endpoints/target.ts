@@ -48,8 +48,7 @@ export const parseDeploy =
     return { ...parseTarget(slug)(raw), deployId };
   };
 
-// The site comes from the configuration and a document the caller may read, never from the
-// request, so a caller only reaches a site the configuration hands them.
+// The site comes from the configuration and a document the caller may read, never from the request.
 export const openSite = async (
   options: NetlifyDeployOptions,
   { input, caller, req }: PanelHandlerArgs<TargetInput>

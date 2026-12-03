@@ -36,7 +36,7 @@ export type NetlifyDeployOptions = {
   /**
    * The Netlify site to build: one site for the whole CMS (its id or domain), or a function that
    * finds each document's site, for a CMS that feeds many. Return null where a document has none.
-   * It is called only after the caller was shown to be able to read the document.
+   * The function is called only for a document the caller may read.
    */
   site: string | ((args: SiteArgs) => Promise<SiteTarget | null> | SiteTarget | null);
   /** Collections whose edit view gets the button, beside Save. */
@@ -64,7 +64,6 @@ export type DeploySummary = {
   tone: DeployTone;
   title: string | null;
   startedHere: boolean;
-  /** Who started it in Payload, when the reader may read that user and the name is not an email. */
   startedBy: string | null;
   createdAt: string;
   tookSeconds: number | null;

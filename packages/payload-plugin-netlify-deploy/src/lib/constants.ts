@@ -15,8 +15,7 @@ export const LOG_QUIET_MS = 800;
 export const LOG_MAX_MS = 6000;
 export const LOG_MAX_LINES = 500;
 
-// Netlify drops a title passed to its builds API, so the panel tells its own builds by the record
-// in BUILDS_SLUG instead; the title carries nothing about the user.
+// Netlify drops a build's title, so the panel tells its builds by their BUILDS_SLUG record; the title names no user.
 export const BUILD_TITLE = "Payload";
 
 export const LOCKS_SLUG = "netlify-deploy-locks";
