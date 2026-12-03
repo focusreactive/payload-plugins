@@ -263,9 +263,9 @@ and the `OpenFieldEventDetail` type are exported for components that want to rai
 
 ### Following the form
 
-The link also goes the other way. When the editor clicks the header of a row of a `blocks` or array field in the admin form, or focuses a field inside a row, the Live Preview (the iframe or the window it opens) scrolls smoothly to that block and pulses its frame once. The block is found by the id of its row, not its index: the page's elements whose `data-ve-key` starts with `blocks.<rowId>` make up the block, and the scroll goes to the union of their boxes. A field in a nested array targets the deepest row; where the page marks nothing of that row, the row that holds it is used.
+The link also goes the other way. When the editor focuses a field in the admin form, the Live Preview (the iframe or the window it opens) scrolls smoothly to that field and shows its frame for a moment, in the colour the field gets on hover (violet, amber or teal), then fades it. The field is found by its key with the ids of its rows, not their indexes: `blocks.<rowId>.title`, `blocks.<rowId>.cards.<cardId>.description`, `hero.heading.eyebrow`. A field inside a rich text editor, an upload, a relationship or a select counts as its field. When several elements carry the field, the first one that is shown is taken; when it is hidden at the moment (in a closed accordion or tab), the page falls back to the elements of its row, and then to the row that holds that.
 
-The page is left where it is when the block is in view already, and it makes room for a `data-ve-cover` header. With `prefers-reduced-motion` the scroll is instant and there is no pulse. The page scrolls in every mode, as navigation; the pulse shows in **Hover** and **Always**, not in **Off**. A focus that a click on the page caused (the page asked the admin to open the field), a press on the page in the last second and a page being edited inline never scroll the page back.
+A click on the header of a row of a `blocks` or array field, with no field focused, scrolls to the row and frames each of its elements with its normal frame. The page scrolls only when the target is out of view, and shows the frame also when it is in view already. It makes room for a `data-ve-cover` header. With `prefers-reduced-motion` the scroll is instant and the frame is shown for a moment without a fade. The page scrolls in every mode, as navigation; the frame shows in **Hover** and **Always**, not in **Off**. The only focus that does not scroll the page is the one the admin itself causes when it opens the field a click on the page asked for; a page being edited inline is left alone.
 
 Turn it off with `syncScroll: false` on the plugin; it is on by default:
 
@@ -273,7 +273,7 @@ Turn it off with `syncScroll: false` on the plugin; it is on by default:
 visualEditingPlugin({ instantPreview: true, syncScroll: false })
 ```
 
-The admin sends `{ type: 've:focus-block', collectionSlug, kind, docId?, locale?, key }` to the preview window, after a pause of 150 ms. It works on the page with `VisualEditing.Provider` and with `mountVisualEditing`. Limits: the page scrolls through `window`, not through a scrolling container of its own; a block the page marks with no `data-ve-key` (a field outside a row) is not followed.
+The admin sends `{ type: 've:focus-block', collectionSlug, kind, docId?, locale?, key, scope: 'field' | 'row' }` to the preview window, after a pause of 150 ms. It works on the page with `VisualEditing.Provider` and with `mountVisualEditing`. Limits: the page scrolls through `window`, not through a scrolling container of its own; an element of the page that carries no `data-ve-key` (a field outside a row the page marks without a key) is not followed.
 
 ## What gets a marker
 

@@ -403,12 +403,25 @@ const focusAndReveal = async (
 };
 
 let revealsRunning = 0;
-let lastRevealEndedAt = 0;
-const REVEAL_SETTLE_MS = 800;
+const revealedFields = new Map<string, number>();
+const FOCUS_SETTLE_MS = 300;
 
-/** True while the admin opens a field the page asked for, and a moment after: the focus is not the editor's own. */
-export const isRevealing = (): boolean =>
-  revealsRunning > 0 || Date.now() - lastRevealEndedAt < REVEAL_SETTLE_MS;
+/** True while the admin walks its containers for a field the page asked for: the clicks that open them are its own. */
+export const isOpeningContainers = (): boolean => revealsRunning > 0;
+
+/**
+ * True for the focus that opening a field for the page itself causes, and for no other: the one that lands in
+ * that field (by its id) while it is opened and a moment after. A focus the editor makes anywhere else, or in the
+ * same field long after, is the editor's.
+ */
+export const isFocusOfARevealIn = (target: Element): boolean => {
+  const now = Date.now();
+  for (const [fieldId, endedAt] of revealedFields) {
+    if (now - endedAt > FOCUS_SETTLE_MS) revealedFields.delete(fieldId);
+    else if (target.closest(`[id="${fieldId}"]`)) return true;
+  }
+  return false;
+};
 
 const expandAndReveal = async (
   chain: readonly ContainerInstruction[],
@@ -416,11 +429,12 @@ const expandAndReveal = async (
   takesFocus: boolean
 ): Promise<void> => {
   revealsRunning += 1;
+  if (fieldId) revealedFields.set(fieldId, Number.POSITIVE_INFINITY);
   try {
     await revealTheField(chain, fieldId, takesFocus);
   } finally {
     revealsRunning -= 1;
-    lastRevealEndedAt = Date.now();
+    if (fieldId) revealedFields.set(fieldId, Date.now());
   }
 };
 

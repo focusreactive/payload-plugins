@@ -26,16 +26,14 @@ describe("the page follows the block the editor works on in the form", () => {
     return element;
   };
 
-  const hear = (key: string) => {
+  const hear = (key: string, scope?: "field") => {
     const event = new MessageEvent("message", {
-      data: { ...POST, key },
+      data: { ...POST, key, ...(scope && { scope }) },
       origin: ADMIN_ORIGIN,
     });
     Object.defineProperty(event, "source", { value: admin });
     window.dispatchEvent(event);
   };
-
-  const pulses = () => document.querySelectorAll('[data-ve-layer="pulse"]');
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -66,76 +64,146 @@ describe("the page follows the block the editor works on in the form", () => {
     vi.useRealTimers();
   });
 
-  it("scrolls smoothly to the union of the marked elements of the row, found by its id", () => {
+  const frames = () =>
+    [...document.querySelectorAll('[data-ve-layer="pulse"]')].flatMap((layer) => [
+      ...layer.children,
+    ]);
+
+  it("scrolls to the field by the id of its row, and frames that element alone", async () => {
     block("blocks.aaa.title", new DOMRect(0, 900, 800, 50));
     block("blocks.bbb.title", new DOMRect(0, 1200, 800, 50));
     block("blocks.bbb.text", new DOMRect(0, 1300, 800, 200));
 
-    hear("blocks.bbb");
+    hear("blocks.bbb.title", "field");
+    await vi.advanceTimersByTimeAsync(800);
 
-    expect(scrollTo).toHaveBeenCalledWith({ behavior: "smooth", top: 1000 + 1200 - 0 - 16 });
+    expect(scrollTo).toHaveBeenCalledWith({ behavior: "smooth", top: 1000 + 1200 - 16 });
+    expect(frames()).toHaveLength(1);
   });
 
-  it("does not take the block at the same index for the one with the id", () => {
+  it("does not take the field of the row at the same index for the one with the id", () => {
     block("blocks.aaa.title", new DOMRect(0, 900, 800, 50));
 
-    hear("blocks.zzz");
+    hear("blocks.zzz.title", "field");
 
     expect(scrollTo).not.toHaveBeenCalled();
+    expect(frames()).toHaveLength(0);
   });
 
-  it("goes to the nested row, and to its outer row when the page marks nothing of the nested one", () => {
-    block("blocks.bbb.cards.c2.title", new DOMRect(0, 1400, 300, 40));
-    block("blocks.bbb.heading", new DOMRect(0, 1100, 800, 40));
+  it("goes to the field of a nested row, and of a group", async () => {
+    block("blocks.bbb.cards.c2.description", new DOMRect(0, 1400, 300, 40));
+    block("blocks.bbb.cards.c1.description", new DOMRect(0, 1500, 300, 40));
+    block("hero.heading.eyebrow", new DOMRect(0, 2000, 300, 40));
 
-    hear("blocks.bbb.cards.c2");
+    hear("blocks.bbb.cards.c2.description", "field");
     expect(scrollTo).toHaveBeenLastCalledWith({ behavior: "smooth", top: 1000 + 1400 - 16 });
 
-    hear("blocks.bbb.items.x9");
-    expect(scrollTo).toHaveBeenLastCalledWith({ behavior: "smooth", top: 1000 + 1100 - 16 });
+    hear("hero.heading.eyebrow", "field");
+    expect(scrollTo).toHaveBeenLastCalledWith({ behavior: "smooth", top: 1000 + 2000 - 16 });
+  });
+
+  it("takes the first shown of the elements that carry the field", async () => {
+    block("title", new DOMRect(0, 0, 0, 0));
+    const shown = block("title", new DOMRect(0, 1200, 800, 50));
+    block("title", new DOMRect(0, 1800, 800, 50));
+
+    hear("title", "field");
+    await vi.advanceTimersByTimeAsync(800);
+
+    expect(scrollTo).toHaveBeenCalledWith({ behavior: "smooth", top: 1000 + 1200 - 16 });
+    expect(frames()).toHaveLength(1);
+    expect(shown.isConnected).toBe(true);
+  });
+
+  it("falls back from a field the page does not mark to the row, framing each of its elements", async () => {
+    block("blocks.bbb.title", new DOMRect(0, 1200, 800, 50));
+    block("blocks.bbb.text", new DOMRect(0, 1300, 800, 200));
+
+    hear("blocks.bbb.eyebrow", "field");
+    await vi.advanceTimersByTimeAsync(800);
+
+    expect(scrollTo).toHaveBeenCalledWith({ behavior: "smooth", top: 1000 + 1200 - 16 });
+    expect(frames()).toHaveLength(2);
+  });
+
+  it("frames each element of a row for the header of the row", async () => {
+    block("blocks.bbb.title", new DOMRect(20, 100, 760, 50));
+    block("blocks.bbb.text", new DOMRect(20, 200, 760, 100));
+    block("blocks.aaa.title", new DOMRect(20, 400, 760, 50));
+
+    hear("blocks.bbb");
+
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(frames()).toHaveLength(2);
+  });
+
+  it("falls to the row when the element of the field is hidden, in a closed accordion", async () => {
+    block("blocks.bbb.title", new DOMRect(0, 0, 0, 0));
+    block("blocks.bbb.text", new DOMRect(0, 1300, 800, 200));
+
+    hear("blocks.bbb.title", "field");
+    await vi.advanceTimersByTimeAsync(800);
+
+    expect(scrollTo).toHaveBeenCalledWith({ behavior: "smooth", top: 1000 + 1300 - 16 });
+    expect(frames()).toHaveLength(1);
+  });
+
+  it("does nothing when nothing of it is shown", () => {
+    block("blocks.bbb.title", new DOMRect(0, 0, 0, 0));
+
+    hear("blocks.bbb.title", "field");
+
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(frames()).toHaveLength(0);
   });
 
   it("ignores the block of another document", () => {
     block("blocks.bbb.title", new DOMRect(0, 1200, 800, 50), "8");
 
-    hear("blocks.bbb");
+    hear("blocks.bbb.title", "field");
 
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
-  it("leaves a block that is in view, and pulses it", () => {
+  it("frames a field that is in view already without scrolling, every time", () => {
     block("blocks.bbb.title", new DOMRect(20, 100, 760, 200));
 
-    hear("blocks.bbb");
+    hear("blocks.bbb.title", "field");
+    expect(frames()).toHaveLength(1);
+
+    hear("blocks.bbb.title", "field");
+    hear("blocks.bbb.title", "field");
 
     expect(scrollTo).not.toHaveBeenCalled();
-    expect(pulses()).toHaveLength(1);
+    expect(frames()).toHaveLength(1);
   });
 
-  it("pulses a block after it was scrolled to, where the marks show, and not in the mode off", async () => {
-    block("blocks.bbb.title", new DOMRect(0, 1200, 800, 50));
-    hear("blocks.bbb");
+  it("frames in the colour of the mark of the element, and not in the mode off, which still scrolls", async () => {
+    const element = block("blocks.bbb.title", new DOMRect(0, 1200, 800, 50));
+    element.setAttribute("data-ve-mark", "global");
+    hear("blocks.bbb.title", "field");
     await vi.advanceTimersByTimeAsync(800);
-    expect(pulses()).toHaveLength(1);
-    pulses()[0]?.remove();
+    expect((frames()[0] as HTMLElement).style.border).toContain("var(--ve-accent-global");
+    for (const layer of document.querySelectorAll('[data-ve-layer="pulse"]')) layer.remove();
 
     mode = "off";
-    hear("blocks.bbb");
+    hear("blocks.bbb.title", "field");
     await vi.advanceTimersByTimeAsync(800);
 
     expect(scrollTo).toHaveBeenCalledTimes(2);
-    expect(pulses()).toHaveLength(0);
+    expect(frames()).toHaveLength(0);
   });
 
-  it("scrolls at once and does not pulse when the editor asks for less motion", async () => {
+  it("scrolls at once and shows the frame without a fade when the editor asks for less motion", async () => {
     reduced = true;
     block("blocks.bbb.title", new DOMRect(0, 1200, 800, 50));
 
-    hear("blocks.bbb");
-    await vi.advanceTimersByTimeAsync(800);
+    hear("blocks.bbb.title", "field");
 
     expect(scrollTo).toHaveBeenCalledWith({ behavior: "auto", top: 1000 + 1200 - 16 });
-    expect(pulses()).toHaveLength(0);
+    expect(frames()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1300);
+    expect(frames()).toHaveLength(0);
   });
 
   it("leaves room for a sticky header", () => {
@@ -145,30 +213,29 @@ describe("the page follows the block the editor works on in the form", () => {
     rects.set(header, new DOMRect(0, 0, 800, 80));
     block("blocks.bbb.title", new DOMRect(0, 1200, 800, 50));
 
-    hear("blocks.bbb");
+    hear("blocks.bbb.title", "field");
 
     expect(scrollTo).toHaveBeenCalledWith({ behavior: "smooth", top: 1000 + 1200 - 80 - 16 });
   });
 
-  it("does not answer a press on the page, or the page being edited, so the form never pulls it back", () => {
+  it("answers a message right after a press on the page, and leaves a page being edited alone", () => {
     block("blocks.bbb.title", new DOMRect(0, 1200, 800, 50));
     document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
 
-    hear("blocks.bbb");
-    expect(scrollTo).not.toHaveBeenCalled();
+    hear("blocks.bbb.title", "field");
+    expect(scrollTo).toHaveBeenCalledTimes(1);
 
-    vi.advanceTimersByTime(2000);
     const editor = document.createElement("div");
     editor.setAttribute("contenteditable", "true");
     editor.tabIndex = 0;
     document.body.append(editor);
     editor.focus();
-    hear("blocks.bbb");
-    expect(scrollTo).not.toHaveBeenCalled();
+    hear("blocks.bbb.title", "field");
+    expect(scrollTo).toHaveBeenCalledTimes(1);
 
     editor.remove();
-    hear("blocks.bbb");
-    expect(scrollTo).toHaveBeenCalledTimes(1);
+    hear("blocks.bbb.title", "field");
+    expect(scrollTo).toHaveBeenCalledTimes(2);
   });
 
   it("hears nothing from a window that is not the admin", () => {

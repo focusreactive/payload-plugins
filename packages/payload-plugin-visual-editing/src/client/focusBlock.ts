@@ -1,4 +1,5 @@
 import type { PlainObject } from "../shared/plainObject.js";
+import type { TargetMark } from "./overlay/constants.js";
 import type { VisualEditingMode } from "./visualEditingMode.js";
 
 import { blockKeysToTry, keyIsInside } from "../shared/blockKey.js";
@@ -11,14 +12,23 @@ import {
   VE_FOCUS_BLOCK_TYPE,
 } from "../shared/protocol.js";
 import { hearTheAdmin } from "./adminWindow.js";
-import { ACCENT_VAR, DATA_VE_LAYER_ATTR, DEFAULT_ACCENT } from "./overlay/constants.js";
+import {
+  activeBorderOf,
+  DATA_VE_LAYER_ATTR,
+  DATA_VE_MARK_ATTR,
+  FRAME_ACTIVE_WIDTH,
+  FRAME_RADIUS,
+} from "./overlay/constants.js";
+import { placeFrame } from "./overlay/frameLayer.js";
 import { DATA_VE_COVER_ATTR } from "./overlay/targetGeometry.js";
 
-// A press on the page asks the admin to focus its field, and the focus that follows must not bring the page back.
-const PAGE_GESTURE_QUIET_MS = 1500;
 const MARGIN_PX = 16;
-const PULSE_MS = 900;
+const FRAME_SHOWN_MS = 1200;
+const FRAME_FADE_MS = 1200;
+// A smooth scroll has no end event everywhere: the frame follows `scrollend`, or a pause where it is missing.
+const SCROLL_PAUSE_MS = 700;
 const EDITED = "[contenteditable='true'], [contenteditable='']";
+const MARKS: ReadonlySet<string> = new Set(["inline", "admin", "global"]);
 
 const isReducedMotion = (win: Window): boolean =>
   win.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -27,8 +37,10 @@ type Box = { top: number; bottom: number; left: number; right: number };
 
 const isDrawn = ({ height, width }: DOMRect): boolean => width > 0 || height > 0;
 
-const unionOf = (rects: readonly DOMRect[]): Box | null => {
-  const drawn = rects.filter(isDrawn);
+const isShown = (element: Element): boolean => isDrawn(element.getBoundingClientRect());
+
+const unionOf = (elements: readonly Element[]): Box | null => {
+  const drawn = elements.map((element) => element.getBoundingClientRect()).filter(isDrawn);
   if (drawn.length === 0) return null;
   return {
     bottom: Math.max(...drawn.map((rect) => rect.bottom)),
@@ -38,22 +50,44 @@ const unionOf = (rects: readonly DOMRect[]): Box | null => {
   };
 };
 
-const elementsOfBlock = (doc: Document, message: PlainObject): Element[] => {
+const markedOf = (
+  doc: Document,
+  message: PlainObject
+): { key: string; scope: string; marked: Element[] } | null => {
   const asked = readEditedField(message);
-  if (!asked) return [];
+  if (!asked) return null;
   const marked = [...doc.querySelectorAll(`[${DATA_VE_KEY_ATTR}]`)].filter(
     (element) =>
       element.getAttribute(DATA_VE_COLLECTION_ATTR) === asked.collectionSlug &&
       (element.getAttribute(DATA_VE_KIND_ATTR) ?? "collection") === asked.kind &&
       (asked.docId === undefined || element.getAttribute(DATA_VE_DOC_ID_ATTR) === asked.docId)
   );
-  for (const key of blockKeysToTry(asked.key)) {
-    const inside = marked.filter((element) =>
-      keyIsInside(element.getAttribute(DATA_VE_KEY_ATTR) ?? "", key)
-    );
-    if (inside.length > 0) return inside;
+  return { key: asked.key, marked, scope: message.scope === "field" ? "field" : "row" };
+};
+
+type Targets = { elements: Element[] };
+
+/**
+ * What to show, from the most exact: for a field, the first of the elements marked with its key that is drawn,
+ * then what is marked inside it; then, for a field or a row, the shown elements of the row that holds it, and of
+ * the row that holds that. A target hidden at the moment (in a closed accordion or tab) falls to the next.
+ */
+const targetsOf = (doc: Document, message: PlainObject): Targets | null => {
+  const asked = markedOf(doc, message);
+  if (!asked) return null;
+  const { key, marked, scope } = asked;
+  const keyOf = (element: Element) => element.getAttribute(DATA_VE_KEY_ATTR) ?? "";
+  if (scope === "field") {
+    const exact = marked.find((element) => keyOf(element) === key && isShown(element));
+    if (exact) return { elements: [exact] };
   }
-  return [];
+  for (const candidate of blockKeysToTry(key)) {
+    const shown = marked.filter(
+      (element) => keyIsInside(keyOf(element), candidate) && isShown(element)
+    );
+    if (shown.length > 0) return { elements: shown };
+  }
+  return null;
 };
 
 const stickyTopOf = (doc: Document): number => {
@@ -65,8 +99,63 @@ const stickyTopOf = (doc: Document): number => {
   return top;
 };
 
-// A smooth scroll has no end event everywhere: the pulse follows `scrollend`, or a pause where it is missing.
-const SCROLL_PAUSE_MS = 700;
+const markOf = (element: Element): TargetMark => {
+  const mark = element.getAttribute(DATA_VE_MARK_ATTR);
+  return mark !== null && MARKS.has(mark) ? (mark as TargetMark) : "inline";
+};
+
+// The frame a field gets under the pointer, drawn for a moment over its element, in the colour of its mark.
+const showFrames = (
+  doc: Document,
+  elements: readonly Element[],
+  isStill: boolean
+): (() => void) => {
+  const win = doc.defaultView;
+  const layer = doc.createElement("div");
+  layer.setAttribute(DATA_VE_LAYER_ATTR, "pulse");
+  Object.assign(layer.style, {
+    height: "0",
+    left: "0",
+    pointerEvents: "none",
+    position: "fixed",
+    top: "0",
+    width: "0",
+    zIndex: "2147483645",
+  });
+  for (const element of elements) {
+    if (!(element instanceof HTMLElement)) continue;
+    const frame = doc.createElement("div");
+    Object.assign(frame.style, {
+      border: activeBorderOf(markOf(element)),
+      borderRadius: FRAME_RADIUS,
+      boxSizing: "border-box",
+      left: "0",
+      pointerEvents: "none",
+      position: "absolute",
+      top: "0",
+    });
+    layer.append(frame);
+    placeFrame(frame, element, FRAME_ACTIVE_WIDTH);
+  }
+  doc.body.append(layer);
+  const remove = () => layer.remove();
+  if (isStill || typeof layer.animate !== "function") {
+    const timer = win?.setTimeout(remove, FRAME_SHOWN_MS);
+    return () => {
+      if (timer !== undefined) win?.clearTimeout(timer);
+      remove();
+    };
+  }
+  const fade = layer.animate([{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], {
+    duration: FRAME_FADE_MS,
+    easing: "ease-out",
+  });
+  fade.onfinish = remove;
+  return () => {
+    fade.cancel();
+    remove();
+  };
+};
 
 const afterScroll = (win: Window, run: () => void) => {
   let isDone = false;
@@ -80,40 +169,12 @@ const afterScroll = (win: Window, run: () => void) => {
   win.setTimeout(once, SCROLL_PAUSE_MS);
 };
 
-const pulse = (doc: Document, box: Box) => {
-  const win = doc.defaultView;
-  if (!win?.document.body) return;
-  const frame = doc.createElement("div");
-  frame.setAttribute(DATA_VE_LAYER_ATTR, "pulse");
-  Object.assign(frame.style, {
-    border: `2px solid var(${ACCENT_VAR}, ${DEFAULT_ACCENT})`,
-    borderRadius: "4px",
-    boxSizing: "border-box",
-    height: `${box.bottom - box.top}px`,
-    left: `${box.left}px`,
-    pointerEvents: "none",
-    position: "fixed",
-    top: `${box.top}px`,
-    width: `${box.right - box.left}px`,
-    zIndex: "2147483645",
-  });
-  doc.body.append(frame);
-  const remove = () => frame.remove();
-  if (typeof frame.animate !== "function") {
-    win.setTimeout(remove, PULSE_MS);
-    return;
-  }
-  frame.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], {
-    duration: PULSE_MS,
-    easing: "ease-out",
-  }).onfinish = remove;
-};
-
 /**
- * Scrolls the page to the block the editor works on in the admin form, and pulses its frame. The block is the union
- * of the marked elements of its row, found by the row's id. It is left alone when it is in view already, and while
- * the page is being edited or was just pressed (the focus in the form may be the page's own doing). The scroll
- * happens in every mode, as navigation; the pulse only where the marks show.
+ * Scrolls the page to what the editor works on in the admin form, and shows its frame for a moment. A field focused
+ * in the form is its own element on the page; a row is the union of the elements marked with its id. It is shown
+ * also when it is in view already, and scrolled to only when it is not. The scroll happens in every mode, as
+ * navigation; the frames only where the marks show (not in Off), and without a fade for the editor who asks for
+ * less motion. The page being edited inline is left alone.
  */
 export function hearFocusedBlock(
   win: Window,
@@ -121,21 +182,14 @@ export function hearFocusedBlock(
   modeOf: () => VisualEditingMode
 ): () => void {
   const doc = win.document;
-  let lastGestureAt = Number.NEGATIVE_INFINITY;
-  const noteGesture = () => {
-    lastGestureAt = Date.now();
-  };
-  doc.addEventListener("pointerdown", noteGesture, true);
-  doc.addEventListener("keydown", noteGesture, true);
+  let hideFrames: (() => void) | null = null;
 
   const show = (message: PlainObject) => {
     if (message.type !== VE_FOCUS_BLOCK_TYPE) return;
-    if (Date.now() - lastGestureAt < PAGE_GESTURE_QUIET_MS) return;
     if (doc.activeElement?.closest(EDITED)) return;
-    const box = unionOf(
-      elementsOfBlock(doc, message).map((element) => element.getBoundingClientRect())
-    );
-    if (!box) return;
+    const targets = targetsOf(doc, message);
+    const box = targets && unionOf(targets.elements);
+    if (!targets || !box) return;
     const reduced = isReducedMotion(win);
     const inset = stickyTopOf(doc);
     const isInView = box.top >= inset && box.bottom <= win.innerHeight;
@@ -145,21 +199,19 @@ export function hearFocusedBlock(
         top: win.scrollY + box.top - inset - MARGIN_PX,
       });
     }
-    if (reduced || modeOf() === "off") return;
-    const pulseBlock = () => {
-      const settled = unionOf(
-        elementsOfBlock(doc, message).map((element) => element.getBoundingClientRect())
-      );
-      if (settled) pulse(doc, settled);
+    hideFrames?.();
+    hideFrames = null;
+    if (modeOf() === "off") return;
+    const frame = () => {
+      hideFrames = showFrames(doc, targets.elements, reduced);
     };
-    if (isInView) pulseBlock();
-    else afterScroll(win, pulseBlock);
+    if (isInView || reduced) frame();
+    else afterScroll(win, frame);
   };
 
   const stopHearing = hearTheAdmin(win, adminOrigin, show);
   return () => {
     stopHearing();
-    doc.removeEventListener("pointerdown", noteGesture, true);
-    doc.removeEventListener("keydown", noteGesture, true);
+    hideFrames?.();
   };
 }

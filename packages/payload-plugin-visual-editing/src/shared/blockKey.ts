@@ -1,7 +1,11 @@
 import { FIELD_PATH_SEPARATOR, isRowIndex } from "./fieldKey.js";
 
 type Rows = Readonly<
-  Record<string, { readonly rows?: readonly { readonly id: number | string }[] } | undefined>
+  Record<
+    string,
+    | { readonly rows?: readonly { readonly id: number | string }[]; readonly value?: unknown }
+    | undefined
+  >
 >;
 
 /**

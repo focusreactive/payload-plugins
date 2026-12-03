@@ -122,9 +122,11 @@ export type VeAnnounceRequestMessage = {
 
 export const VE_FOCUS_BLOCK_TYPE = "ve:focus-block";
 
-/** The editor works on a block of the form: `key` is that of its row (`blocks.<rowId>`), or of the deepest row. */
+/** The editor works on a field or a block of the form: `key` has row ids (`blocks.<rowId>.title`, `blocks.<rowId>`). */
 export type VeFocusBlockMessage = VeEditedField & {
   type: typeof VE_FOCUS_BLOCK_TYPE;
+  /** `field`: `key` is that of the field the editor focused; `row` (the default): that of the row they work in. */
+  scope?: "field" | "row";
 };
 
 export const VE_DOCUMENT_SAVED_TYPE = "ve:document-saved";

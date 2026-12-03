@@ -7,8 +7,8 @@ import { useEffect, useRef } from "react";
 import type { VeFocusBlockMessage } from "../shared/protocol.js";
 
 import { VE_FOCUS_BLOCK_TYPE } from "../shared/protocol.js";
-import { focusedBlockKeyOf } from "./focusedBlock.js";
-import { isRevealing } from "./expandAndFocus.js";
+import { isFocusOfARevealIn, isOpeningContainers } from "./expandAndFocus.js";
+import { focusedTargetOf } from "./focusedBlock.js";
 import { usePreviewWindow } from "./instantPreview/usePreviewWindow.js";
 import { openDocumentOf } from "./openField/openDocument.js";
 
@@ -34,28 +34,32 @@ export function FormFocusSync({ syncScroll = true }: { syncScroll?: boolean }) {
   useEffect(() => {
     if (!syncScroll || !origin) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const tell = (target: EventTarget | null) => {
+    const tell = (target: EventTarget | null, isFocus: boolean) => {
       const current = latest.current;
       const document = openDocumentOf({
         collectionSlug: current.collectionSlug,
         globalSlug: current.globalSlug,
         id: current.id,
       });
-      const key = target instanceof Element ? focusedBlockKeyOf(target, current.getFields()) : null;
-      if (!document || !key) return;
+      const focused =
+        target instanceof Element ? focusedTargetOf(target, current.getFields()) : null;
+      if (!document || !focused) return;
+      if (isFocus && target instanceof Element && isFocusOfARevealIn(target)) return;
       const message: VeFocusBlockMessage = {
         ...document,
-        key,
+        ...focused,
         ...(current.locale && { locale: current.locale }),
         type: VE_FOCUS_BLOCK_TYPE,
       };
       current.post([message]);
     };
     const hear = (event: Event) => {
-      if (isRevealing()) return;
+      const isFocus = event.type === "focusin";
+      // The clicks that open the containers on the way to a field the page asked for are the admin's own.
+      if (!isFocus && isOpeningContainers()) return;
       const { target } = event;
       clearTimeout(timer);
-      timer = setTimeout(() => tell(target), SETTLE_MS);
+      timer = setTimeout(() => tell(target, isFocus), SETTLE_MS);
     };
     for (const name of EVENTS) document.addEventListener(name, hear, true);
     return () => {
