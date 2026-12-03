@@ -1,13 +1,9 @@
 import { draftMode } from "next/headers";
 import { redirect } from "next/navigation";
-import type { NextRequest } from "next/server";
 
-export async function GET(req: NextRequest): Promise<Response> {
-  const { searchParams } = new URL(req.url);
-  const path = searchParams.get("path") || "/";
+import { localPath } from "@/lib/utils/localPath";
 
-  const draft = await draftMode();
-  draft.disable();
-
-  redirect(path);
+export async function GET(request: Request): Promise<Response> {
+  (await draftMode()).disable();
+  redirect(localPath(new URL(request.url).searchParams.get("path")) ?? "/");
 }

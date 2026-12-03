@@ -26,7 +26,6 @@ async function generateSitemap(): Promise<Sitemap> {
           getAllDocuments(payload, "page", {
             depth: 1,
             locale,
-            overrideAccess: false,
             select: {
               breadcrumbs: true,
               meta: true,
@@ -40,7 +39,6 @@ async function generateSitemap(): Promise<Sitemap> {
           }),
           getAllDocuments(payload, BLOG_CONFIG.collection, {
             locale,
-            overrideAccess: false,
             select: {
               meta: true,
               publishedAt: true,

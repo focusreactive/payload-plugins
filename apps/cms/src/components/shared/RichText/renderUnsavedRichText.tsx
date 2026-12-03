@@ -1,3 +1,4 @@
+// security-allow use-server: works only in draft mode, and the plugin signs the caller in and reads as that user
 "use server";
 
 import { getUnsavedRichText } from "@/dal";

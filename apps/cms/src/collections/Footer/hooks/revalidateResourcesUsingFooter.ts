@@ -19,6 +19,8 @@ export const revalidateResourcesUsingFooter: CollectionAfterChangeHook<Footer> =
 
     const siteSettings = await payload.findGlobal({
       depth: 1,
+      overrideAccess: false,
+      req,
       slug: "site-settings",
     });
 
@@ -32,6 +34,8 @@ export const revalidateResourcesUsingFooter: CollectionAfterChangeHook<Footer> =
 
     const pages = await payload.find({
       collection: "page",
+      overrideAccess: false,
+      req,
       select: {
         breadcrumbs: true,
         id: true,

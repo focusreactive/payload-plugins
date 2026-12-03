@@ -1,5 +1,4 @@
 import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, PayloadRequest } from "payload";
-import type { Pool } from "pg";
 
 import { extractPageText } from "@/collections/Page/extractPageText";
 import { I18N_CONFIG } from "@/lib/config/i18n";
@@ -7,6 +6,7 @@ import type { Locale } from "@/lib/types";
 import type { Page } from "@/payload-types";
 import { upsertEmbedding, deleteEmbedding } from "@/lib/search/dbOperations";
 import { generateEmbedding } from "@/lib/search/generateEmbedding";
+import { vectorPool } from "@/lib/search/vectorPool";
 
 const DEPTH_FOR_RELATED_TEXT = 1;
 
@@ -21,14 +21,13 @@ async function upsertPageEmbedding({
 }): Promise<void> {
   try {
     const embedding = await generateEmbedding(extractPageText(page));
-    const { pool } = req.payload.db as unknown as { pool: Pool };
 
     await upsertEmbedding({
       collection: "page",
       documentId: String(page.id),
       embedding,
       locale,
-      pool,
+      pool: vectorPool(req.payload),
     });
   } catch (error) {
     req.payload.logger.error({ error }, "Failed to index page embedding");
@@ -44,7 +43,7 @@ async function reindexPageInEveryLocale({ id, req }: { id: number; req: PayloadR
       disableErrors: true,
       id,
       locale,
-      overrideAccess: true,
+      overrideAccess: false,
       req,
     });
 
@@ -77,11 +76,10 @@ export const indexPageEmbedding: CollectionAfterChangeHook<Page> = async ({
 
 export const deletePageEmbedding: CollectionAfterDeleteHook<Page> = async ({ doc, req }) => {
   try {
-    const { pool } = req.payload.db as unknown as { pool: Pool };
     await deleteEmbedding({
       collection: "page",
       documentId: String(doc.id),
-      pool,
+      pool: vectorPool(req.payload),
     });
   } catch (error) {
     req.payload.logger.error({ error }, "Failed to delete page embedding");

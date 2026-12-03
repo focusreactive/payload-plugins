@@ -11,6 +11,7 @@ export async function getRedirects(locale: Locale) {
     depth: 2,
     limit: 0,
     locale,
+    overrideAccess: false,
     pagination: false,
   });
 

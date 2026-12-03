@@ -18,7 +18,7 @@ export async function readPublishedPath(
     draft: false,
     id,
     locale: req.locale ?? undefined,
-    overrideAccess: true,
+    overrideAccess: false,
     req,
     select: { _status: true, breadcrumbs: true },
   });

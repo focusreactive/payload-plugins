@@ -84,7 +84,8 @@ export const createSharedSlugField = (currentCollection: "page" | "posts") => {
           const result = await req.payload.find({
             collection: otherCollection,
             limit: 1,
-            overrideAccess: true,
+            overrideAccess: false,
+            req,
             where: { slug: { equals: value } },
           });
 

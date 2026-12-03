@@ -14,6 +14,7 @@ vi.mock("next/headers", () => ({ draftMode: async () => ({ isEnabled: demo.draft
 vi.mock("@/dal", () => ({
   PAGE_RENDER_DEPTH: 3,
   getPayloadClient: async () => ({ findByID: demo.findByID }),
+  getSiteReader: async () => ({ draft: demo.draft, user: null }),
 }));
 
 vi.mock("@/blocks/contentBlockComponents", () => ({ renderContentBlock: () => null }));

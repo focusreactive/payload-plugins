@@ -1,9 +1,9 @@
-import { draftMode } from "next/headers";
-
 import { BLOG_CONFIG } from "@/lib/config/blog";
 import type { Locale } from "@/lib/types";
 import { getPayloadClient } from "@/dal/payload-client";
 import type { Post } from "@/payload-types";
+
+import { getSiteReader } from "./getSiteReader";
 
 const RELATED_POSTS_COUNT = 3;
 
@@ -21,7 +21,7 @@ export async function getRelatedPosts({
   post: Post;
   locale: Locale;
 }): Promise<Post[]> {
-  const { isEnabled: draft } = await draftMode();
+  const { draft, user } = await getSiteReader();
 
   const manualPosts = (post.relatedPosts ?? []).filter(
     (p): p is Post => typeof p === "object" && p !== null
@@ -51,7 +51,7 @@ export async function getRelatedPosts({
     draft,
     limit: remaining,
     locale,
-    overrideAccess: true,
+    overrideAccess: false,
     select: {
       categories: true,
       heroImage: true,
@@ -61,6 +61,7 @@ export async function getRelatedPosts({
       title: true,
     },
     sort: "-publishedAt",
+    user,
     where: {
       and: [
         { id: { not_in: excludeIds } },

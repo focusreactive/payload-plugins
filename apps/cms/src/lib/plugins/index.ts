@@ -1,7 +1,6 @@
 import { abTestingPlugin } from "@focus-reactive/payload-plugin-ab";
 import { analyticsPlugin } from "@focus-reactive/payload-plugin-analytics";
 import { auditLogPlugin } from "@focus-reactive/payload-plugin-audit-log";
-import { gate, panelUser } from "@focus-reactive/payload-plugin-guard";
 import { commentsPlugin } from "@focus-reactive/payload-plugin-comments";
 import { presetsPlugin } from "@focus-reactive/payload-plugin-presets";
 import { schedulePublicationPlugin } from "@focus-reactive/payload-plugin-scheduling";
@@ -35,7 +34,6 @@ import { getMediaStoragePrefix } from "@/lib/storage/mediaStoragePrefix";
 import { I18N_CONFIG } from "@/lib/config/i18n";
 import { abAdapter } from "@/lib/plugins/ab/abAdapter";
 import { buildVariantData } from "@/lib/plugins/ab/buildVariantData";
-import { superAdmin, or, user, isEditor } from "@/lib/access";
 import { BLOG_CONFIG } from "@/lib/config/blog";
 import { getServerSideURL } from "@/lib/utils/getURL";
 import { shouldIncludeLocalePrefix } from "@/lib/utils/localePrefix";
@@ -46,11 +44,9 @@ import { normalizeRedirectFields } from "@/lib/hooks/normalizeRedirectFields";
 import { revalidateRedirects } from "@/lib/hooks/revalidateRedirects";
 import type { Page } from "@/payload-types";
 
-import { mcpPluginConfig } from "./mcp";
-import { restrictApiAccess } from "./restrictApiAccess";
-import { restrictEditorAccess } from "./restrictEditorAccess";
+import { accessPolicy } from "@/access.policy";
 
-const ALL_OPERATIONS = ["create", "read", "update", "delete"] as const;
+import { mcpPluginConfig } from "./mcp";
 
 const withBlockNameCell = (field: Field): Field => {
   if (field.type !== "blocks" || field.name !== "presetBlock") return field;
@@ -86,12 +82,7 @@ const resolveAnalyticsPagePath = async (ref: string, req: PayloadRequest): Promi
 
   if (collection === "page") {
     const doc = await req.payload
-      .findByID({
-        collection: "page",
-        id,
-        depth: 0,
-        overrideAccess: true,
-      })
+      .findByID({ collection: "page", id, depth: 0, overrideAccess: false, req })
       .catch(() => null);
 
     return (
@@ -106,12 +97,7 @@ const resolveAnalyticsPagePath = async (ref: string, req: PayloadRequest): Promi
 
   if (collection === "posts") {
     const doc = await req.payload
-      .findByID({
-        collection: "posts",
-        id,
-        depth: 0,
-        overrideAccess: true,
-      })
+      .findByID({ collection: "posts", id, depth: 0, overrideAccess: false, req })
       .catch(() => null);
 
     return buildUrl({
@@ -126,21 +112,6 @@ const resolveAnalyticsPagePath = async (ref: string, req: PayloadRequest): Promi
 };
 
 const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365;
-
-const isAdminUser = gate(
-  ({ req }) => req.user?.collection === "users" && "role" in req.user && req.user.role === "admin"
-);
-
-const contentEditorUser = gate(
-  ({ req }) =>
-    req.user?.collection === "users" &&
-    (("role" in req.user && req.user.role === "admin") || isEditor(req.user))
-);
-
-// Editors only work on the blog; site analytics stay with the other roles.
-const siteAnalyticsUser = gate(
-  ({ req }) => req.user?.collection === "users" && !isEditor(req.user)
-);
 
 const runAfter = (earlier: Plugin, plugin: Plugin): Plugin =>
   Object.assign(plugin, { order: (earlier.order ?? 0) + 1 });
@@ -237,12 +208,6 @@ export const plugins: Plugin[] = [
         afterChange: [revalidateRedirects],
         beforeChange: [normalizeRedirectFields],
       },
-      access: {
-        create: or(superAdmin, user),
-        delete: or(superAdmin, user),
-        read: or(superAdmin, user),
-        update: or(superAdmin, user),
-      },
     },
     redirectTypeFieldOverride: {
       admin: {
@@ -290,7 +255,8 @@ export const plugins: Plugin[] = [
       faviconUrl: "/favicon.ico",
     },
     supportedLocales: I18N_CONFIG.locales.map((locale) => locale.code),
-    access: { viewKeyphrases: panelUser, editKeyphrases: panelUser, generate: panelUser },
+    generation: { apiKey: process.env.OPENAI_API_KEY },
+    access: accessPolicy.plugins.seo,
   }),
 
   nestedDocsPlugin({
@@ -308,7 +274,7 @@ export const plugins: Plugin[] = [
       plural: { en: "Section templates", es: "Plantillas de sección" },
       singular: { en: "Section template", es: "Plantilla de sección" },
     },
-    access: {},
+    access: accessPolicy.plugins["presets-plugin"],
     overrides: {
       admin: {
         defaultColumns: ["name", "preview", "presetBlock", "updatedAt"],
@@ -364,12 +330,7 @@ export const plugins: Plugin[] = [
     },
 
     usernameFieldPath: "name",
-    access: {
-      view: isAdminUser,
-      comment: isAdminUser,
-      resolve: isAdminUser,
-      moderate: isAdminUser,
-    },
+    access: accessPolicy.plugins["comments-plugin"],
   }),
 
   schedulePublicationPlugin({
@@ -379,7 +340,7 @@ export const plugins: Plugin[] = [
       timeIntervals: 60,
     },
     secret: process.env.CRON_SECRET,
-    access: {},
+    access: accessPolicy.plugins["scheduled-publish"],
   }),
 
   translatorPlugin({
@@ -395,12 +356,7 @@ export const plugins: Plugin[] = [
     ].map((col) =>
       JSON.parse(JSON.stringify(col, (_, v) => (typeof v === "function" ? undefined : v)))
     ),
-    access: {
-      translate: panelUser,
-      translateInBulk: panelUser,
-      publish: isAdminUser,
-      manageJobs: isAdminUser,
-    },
+    access: accessPolicy.plugins.translator,
     runner: createSyncRunner(),
     translationProvider: createOpenAIProvider({
       apiKey: process.env.OPENAI_API_KEY!,
@@ -432,16 +388,11 @@ export const plugins: Plugin[] = [
     },
     debug: isDev(),
     storage: abAdapter,
-    // Until this app moves to an access policy file, only admins run A/B tests.
-    access: { createVariant: isAdminUser, splitTraffic: isAdminUser },
+    access: accessPolicy.plugins.ab,
   }),
 
   analyticsPlugin({
-    access: {
-      viewAnalytics: siteAnalyticsUser,
-      viewSessions: siteAnalyticsUser,
-      viewAbResults: siteAnalyticsUser,
-    },
+    access: accessPolicy.plugins.analytics,
     ga4: {
       measurementId: process.env.GA4_MEASUREMENT_ID!,
       propertyId: process.env.GA4_PROPERTY_ID!,
@@ -464,7 +415,7 @@ export const plugins: Plugin[] = [
   }),
 
   visualEditingPlugin({
-    access: { editInline: contentEditorUser, preview: contentEditorUser },
+    access: accessPolicy.plugins["visual-editing"],
     adminBasePath: "/admin",
     enrichment: "explicit",
     inlineEditing: true,
@@ -490,42 +441,7 @@ export const plugins: Plugin[] = [
   runAfter(
     mcpPluginConfig,
     auditLogPlugin({
-      access: { export: isAdminUser },
+      access: accessPolicy.plugins["audit-log"],
     })
   ),
-
-  // Confines the `editor` role to the Blog group. Runs after every other plugin (its own `order`),
-  // so plugin-added collections/globals (redirects, presets, comments, A/B, MCP API keys…) are
-  // covered too.
-  restrictEditorAccess({
-    collections: {
-      [BLOG_CONFIG.collection]: { navigation: true, operations: ALL_OPERATIONS },
-      authors: { navigation: true, operations: ALL_OPERATIONS },
-      categories: { navigation: true, operations: ALL_OPERATIONS },
-      // Not in the editor's sidebar, but usable through a post's upload fields and drawers.
-      media: { operations: ["create", "read", "update"] },
-      // Browse media folders in the upload drawer, without reorganising them.
-      "payload-folders": { operations: ["read"] },
-      // Read-only targets of post fields: link references, testimonial sections, block presets.
-      page: { operations: ["read"] },
-      presets: { operations: ["read"] },
-      testimonials: { operations: ["read"] },
-      // Comment threads on the blog documents the editor works on.
-      "comment-reads": { operations: ALL_OPERATIONS },
-      comments: {
-        operations: ALL_OPERATIONS,
-        where: () => ({
-          collectionSlug: { in: [BLOG_CONFIG.collection, "authors", "categories"] },
-        }),
-      },
-      // Their own account only (sign-in, profile, password).
-      users: { operations: ["read", "update"], where: ({ id }) => ({ id: { equals: id } }) },
-    },
-  }),
-
-  // Must stay last so it also protects collections and globals added by the plugins above.
-  restrictApiAccess({
-    collectionsWithPublicFiles: ["media"],
-    globalsWithPublicRead: [abAdapter.globalSlug],
-  }),
 ];

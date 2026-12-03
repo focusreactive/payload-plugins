@@ -4,20 +4,10 @@ import { getOIDCConfig } from "@/lib/auth/oidc/config";
 import { getDiscovery } from "@/lib/auth/oidc/discovery";
 import { generatePKCE } from "@/lib/auth/oidc/pkce";
 
-/**
- * GET /api/auth/oidc
- * Start OIDC Authorization Code flow: state (+ PKCE), redirect to IdP.
- */
-export async function GET(request: Request) {
+export async function GET() {
   const config = getOIDCConfig();
   if (!config) {
-    return NextResponse.json(
-      {
-        error:
-          "OIDC not configured. Set OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET in environment variables.",
-      },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Single sign-on is not configured" }, { status: 404 });
   }
 
   try {
@@ -64,9 +54,6 @@ export async function GET(request: Request) {
     return response;
   } catch (error) {
     console.error("OIDC start error:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "OIDC start failed" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Single sign-on is unavailable" }, { status: 502 });
   }
 }
