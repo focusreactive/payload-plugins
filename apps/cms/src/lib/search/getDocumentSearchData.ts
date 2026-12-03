@@ -1,5 +1,3 @@
-"use server";
-
 import type { Payload } from "payload";
 
 import type { Locale } from "@/lib/types";
@@ -29,8 +27,10 @@ export async function getDocumentSearchData(
       doc = await payload.findByID({
         collection: "page",
         depth: 1,
+        draft: false,
         id: documentId,
         locale: locale as Locale,
+        overrideAccess: false,
       });
     } catch {
       return null;
@@ -72,8 +72,10 @@ export async function getDocumentSearchData(
       doc = await payload.findByID({
         collection: "posts",
         depth: 1,
+        draft: false,
         id: documentId,
         locale: locale as Locale,
+        overrideAccess: false,
       });
     } catch {
       return null;
