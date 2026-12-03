@@ -312,7 +312,7 @@ export type HeatmapModel = {
 
 export type LoadArgs = { req: PayloadRequest; range: Range };
 
-export type Loader<M> = (args: LoadArgs) => Promise<M>;
+export type Loader<M> = (args: LoadArgs) => Promise<M | undefined>;
 
 type Queried<Query, Model> =
   | (Query & { load?: undefined })
@@ -397,6 +397,7 @@ export type RecordListSpec = DataBase & {
 export type QueueSpec = WidgetBase & {
   kind: "queue";
   queue: string;
+  draft?: boolean;
   limit?: number;
   row?: RowSpec;
   lateAfterHours?: number;
@@ -427,6 +428,7 @@ export type HeatmapSpec = DataBase & {
 export type RecentSpec = WidgetBase & {
   kind: "recent";
   collections: string[];
+  draft?: boolean;
   limit?: number;
   range?: boolean;
 };
@@ -438,7 +440,12 @@ export type ScheduledSpec = WidgetBase & {
   queue?: string;
 };
 
-export type StaleSpec = WidgetBase & { kind: "stale"; collections: string[]; days: number };
+export type StaleSpec = WidgetBase & {
+  kind: "stale";
+  collections: string[];
+  days: number;
+  draft?: boolean;
+};
 
 export type CustomSpec = WidgetBase & {
   kind: "custom";

@@ -5,9 +5,8 @@ import type {
   SanitizedCollectionConfig,
   SanitizedPermissions,
   StaticLabel,
-  Where,
 } from "payload";
-import { combineWhereConstraints, formatAdminURL } from "payload/shared";
+import { formatAdminURL } from "payload/shared";
 
 import { kitText } from "../translations.js";
 import type { DashboardKey } from "./translations.js";
@@ -29,41 +28,10 @@ export const adminHref = (req: PayloadRequest, path: `/${string}`) =>
 export const documentHref = (req: PayloadRequest, collection: string, id: string | number) =>
   adminHref(req, `/collections/${collection}/${encodeURIComponent(String(id))}`);
 
-const queryPairs = (value: unknown, prefix: string): string[] => {
-  if (value === null || value === undefined) {
-    return [];
-  }
-  if (typeof value === "object") {
-    return Object.entries(value).flatMap(([key, item]) => queryPairs(item, `${prefix}[${key}]`));
-  }
-  return [`${encodeURIComponent(prefix)}=${encodeURIComponent(String(value))}`];
-};
-
-export const listHref = (req: PayloadRequest, collection: string, where?: Where) => {
-  const base = adminHref(req, `/collections/${collection}`);
-  const query = where ? queryPairs(where, "where") : [];
-  return query.length > 0 ? `${base}?${query.join("&")}` : base;
-};
-
-export const allOf = (...wheres: (Where | undefined)[]): Where | undefined => {
-  const present = wheres.filter((where): where is Where => where !== undefined);
-  return present.length > 1 ? combineWhereConstraints(present) : present[0];
-};
-
-export const between = (field: string, from: Date, to?: Date): Where => ({
-  [field]: {
-    greater_than_equal: from.toISOString(),
-    ...(to ? { less_than: to.toISOString() } : {}),
-  },
-});
-
 export const collectionConfig = (
   req: PayloadRequest,
   slug: string
 ): SanitizedCollectionConfig | undefined => req.payload.collections[slug]?.config;
-
-export const hasDrafts = (req: PayloadRequest, slug: string) =>
-  Boolean(collectionConfig(req, slug)?.versions?.drafts);
 
 export const collectionName = (
   req: PayloadRequest,

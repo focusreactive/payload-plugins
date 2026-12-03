@@ -1,20 +1,26 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { heatmap, timeSeries } from "../../src/dashboard/factories.js";
-import { daysBefore, fakeReq, range, readable } from "../dashboard-fakes.js";
+import { daysBefore, memoryContext, memoryHref } from "../viewer-list-memory.js";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
 const { loadSeries } = await import("../../src/dashboard/kinds/series.js");
 const { loadHeatmap } = await import("../../src/dashboard/kinds/heatmap.js");
 
-const context = (docs: unknown[], days = 30) => ({
-  req: fakeReq({ collections: { quoteRequests: {} }, find: () => ({ docs }) }),
-  permissions: readable("quoteRequests"),
-  range: range(days),
-  options: {},
-  key: "requests",
-});
+const context = (docs: Record<string, unknown>[], days = 30) =>
+  memoryContext({
+    rows: { quoteRequests: docs },
+    collections: { quoteRequests: {} },
+    days,
+    key: "requests",
+  });
+
+const window = {
+  field: "createdAt",
+  from: "2026-11-03T00:00:00.000Z",
+  to: "2026-12-03T00:00:00.000Z",
+};
 
 const requests = timeSeries({
   label: "Requests over time",
@@ -35,14 +41,33 @@ describe("time series", () => {
     );
     expect(result.state).toBe("ready");
     const { model } = result as Extract<typeof result, { state: "ready" }>;
-    expect(model).toMatchObject({
-      bucket: "day",
-      total: 2,
-      previousTotal: 1,
-      href: "/admin/collections/quoteRequests",
-    });
+    expect(model).toMatchObject({ bucket: "day", total: 2, previousTotal: 1 });
     expect(model.points).toHaveLength(30);
     expect(model.points.at(-1)).toEqual({ start: "2026-12-02", current: 2, previous: 1 });
+  });
+
+  it("links the list it counts, with the where and the window, when it names no link", async () => {
+    const where = { status: { equals: "new" } };
+    const result = await loadSeries(context([{ id: 1, createdAt: daysBefore(0), status: "new" }]), {
+      ...requests,
+      where,
+    });
+    const { model } = result as Extract<typeof result, { state: "ready" }>;
+    expect(memoryHref(model.href)).toEqual({
+      path: "memory:quoteRequests",
+      collection: "quoteRequests",
+      where,
+      window,
+    });
+  });
+
+  it("asks for the drafts the spec names, else the collection's own rule", async () => {
+    const ctx = context([]);
+    await loadSeries(ctx, { ...requests, draft: false });
+    expect(ctx.asked.every(({ args }) => args.draft === false)).toBe(true);
+    const plain = context([]);
+    await loadSeries(plain, requests);
+    expect(plain.asked.every(({ args }) => args.draft === undefined)).toBe(true);
   });
 
   it("bins by week at 90 days, or as the spec says", async () => {
@@ -64,6 +89,16 @@ describe("time series", () => {
       timeSeries({ label: "Units", load: async () => model })
     );
     expect(result).toEqual({ state: "ready", model });
+  });
+
+  it("shows the empty state when the project's load finds nothing", async () => {
+    const none = timeSeries({ label: "Units", load: async () => undefined });
+    expect(await loadSeries(context([]), none)).toEqual({ state: "empty" });
+    const zero = timeSeries({
+      label: "Units",
+      load: async () => ({ bucket: "day" as const, points: [], total: 0 }),
+    });
+    expect(await loadSeries(context([]), zero)).toEqual({ state: "empty" });
   });
 });
 
@@ -92,22 +127,39 @@ describe("heatmap", () => {
     expect(model.max).toBe(2);
   });
 
-  it("reads only the window, with the date selected", async () => {
+  it("reads only the window, with the date selected, capped at the row limit", async () => {
     const ctx = context([]);
     await loadHeatmap(ctx, { ...when, bins: 4 });
-    expect(ctx.req.payload.find).toHaveBeenCalledWith(
+    expect(ctx.asked).toEqual([
       expect.objectContaining({
+        op: "capped",
+        read: { select: { createdAt: true }, maxRows: 10_000 },
+      }),
+    ]);
+    expect(memoryHref(ctx.lists.open(ctx.asked[0]?.args ?? { collection: "" }).href)).toMatchObject(
+      {
         collection: "quoteRequests",
-        select: { createdAt: true },
-        where: {
-          createdAt: {
-            greater_than_equal: "2026-11-03T00:00:00.000Z",
-            less_than: "2026-12-03T00:00:00.000Z",
-          },
-        },
-        overrideAccess: false,
-      })
+        window,
+      }
     );
     expect(await loadHeatmap(ctx, when)).toEqual({ state: "empty" });
+  });
+
+  it("shows the limit error past the row limit", async () => {
+    const many = Array.from({ length: 10_001 }, (_, id) => ({ id, createdAt: daysBefore(1) }));
+    expect(await loadHeatmap(context(many), when)).toMatchObject({
+      state: "error",
+      message: "adminKit:widgetTooMany",
+    });
+  });
+
+  it("shows the empty state when the project's load finds nothing", async () => {
+    const none = heatmap({ label: "When", load: async () => undefined });
+    expect(await loadHeatmap(context([]), none)).toEqual({ state: "empty" });
+    const zero = heatmap({
+      label: "When",
+      load: async () => ({ rows: [], columns: [], cells: [], max: 0 }),
+    });
+    expect(await loadHeatmap(context([]), zero)).toEqual({ state: "empty" });
   });
 });

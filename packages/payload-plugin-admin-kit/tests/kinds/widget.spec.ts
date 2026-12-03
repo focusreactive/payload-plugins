@@ -10,9 +10,16 @@ import {
   timeSeries,
 } from "../../src/dashboard/factories.js";
 import type { AdminKitOptions } from "../../src/types.js";
-import { fakeReq, readable } from "../dashboard-fakes.js";
+import { configReq, memoryLists, readable } from "../viewer-list-memory.js";
 
 const rendered = vi.hoisted(() => ({ props: undefined as unknown }));
+const memory = vi.hoisted(() => ({ lists: undefined as unknown }));
+
+vi.mock("../../src/viewer-list.js", async (original) => ({
+  ...(await original<typeof import("../../src/viewer-list.js")>()),
+  viewerList: (_req: unknown, args: Parameters<ReturnType<typeof memoryLists>["open"]>[0]) =>
+    (memory.lists as ReturnType<typeof memoryLists>).open(args),
+}));
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 vi.mock("@payloadcms/ui/elements/RenderServerComponent", () => ({
@@ -68,18 +75,23 @@ const options: AdminKitOptions = {
 };
 
 const render = (slug: string, permissions = readable("quoteRequests"), query = {}) => {
-  const req = fakeReq({
+  const req = configReq({
     collections: { quoteRequests: { label: "Quote request" }, users: {} },
     options,
     query,
   });
+  const lists = memoryLists({});
+  memory.lists = lists;
   const element = KitWidget({
     req,
     permissions,
     widgetSlug: slug,
     widgetData: {},
   } as unknown as WidgetServerProps);
-  return { req, element: element as { type: unknown; props: Record<string, unknown> } };
+  return {
+    asked: lists.asked,
+    element: element as { type: unknown; props: Record<string, unknown> },
+  };
 };
 
 describe("KitWidget", () => {
@@ -89,7 +101,7 @@ describe("KitWidget", () => {
   });
 
   it("streams a time series into the feature card with the range from the URL", async () => {
-    const { element, req } = render("admin-kit-requests", undefined, { range: "7" });
+    const { element, asked } = render("admin-kit-requests", undefined, { range: "7" });
     expect(element.type).toBe(views.SeriesView);
     expect(element.props).toMatchObject({
       title: "Requests over time",
@@ -99,24 +111,23 @@ describe("KitWidget", () => {
       until: "2026-12-03",
     });
     await expect(element.props.data).resolves.toEqual({ state: "empty" });
-    expect(req.payload.find).toHaveBeenCalledWith(
-      expect.objectContaining({ collection: "quoteRequests", overrideAccess: false })
-    );
+    expect(asked[0]?.args).toMatchObject({
+      collection: "quoteRequests",
+      window: { field: "createdAt", from: new Date("2026-11-19T00:00:00Z") },
+    });
   });
 
   it("shows no access for a role the widget excludes, without reading", () => {
-    const { element, req } = render("admin-kit-team", readable("users"));
+    const { element, asked } = render("admin-kit-team", readable("users"));
     expect(element.type).toBe(WidgetFrame);
     expect(element.props).toMatchObject({ state: "no-access", noAccess: "Team" });
-    expect(req.payload.find).not.toHaveBeenCalled();
-    expect(req.payload.count).not.toHaveBeenCalled();
+    expect(asked).toEqual([]);
   });
 
   it("shows no access for a collection the viewer cannot read, without reading", () => {
-    const { element, req } = render("admin-kit-quotes", readable());
+    const { element, asked } = render("admin-kit-quotes", readable());
     expect(element.props).toMatchObject({ state: "no-access", noAccess: "Quote requests" });
-    expect(req.payload.find).not.toHaveBeenCalled();
-    expect(req.payload.count).not.toHaveBeenCalled();
+    expect(asked).toEqual([]);
   });
 
   it("names a widget slug the catalog no longer has", () => {
@@ -161,11 +172,11 @@ describe("KitWidget under next dev", () => {
 
   it("finishes the widget's reads before it renders", async () => {
     vi.stubEnv("NODE_ENV", "development");
-    const { element, req } = render("admin-kit-requests");
+    const { element, asked } = render("admin-kit-requests");
 
     expect(element).toBeInstanceOf(Promise);
     const view = (await element) as unknown as { type: unknown; props: Record<string, unknown> };
-    expect(req.payload.find).toHaveBeenCalled();
+    expect(asked.length).toBeGreaterThan(0);
     expect(view.type).toBe(views.SeriesView);
     await expect(view.props.data).resolves.toEqual({ state: "empty" });
   });

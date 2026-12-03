@@ -1,12 +1,15 @@
-import type { Where } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
 import { metric, metrics } from "../../src/dashboard/factories.js";
 import type { AdminKitOptions } from "../../src/types.js";
-import { daysBefore, fakeReq, forbidden, range, readable } from "../dashboard-fakes.js";
-
-type Row = Record<string, unknown>;
-type Read = (args: { collection?: string }) => Row[];
+import {
+  daysBefore,
+  type Doc,
+  forbidden,
+  memoryContext,
+  memoryHref,
+  readable,
+} from "../viewer-list-memory.js";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
@@ -27,37 +30,24 @@ const quotes = metric({
   compare: "previous-period",
 });
 
-const matches = (row: Row, where: Where | undefined): boolean =>
-  Object.entries(where ?? {}).every(([field, condition]) => {
-    if (field === "and") {
-      return (condition as Where[]).every((part) => matches(row, part));
-    }
-    return Object.entries(condition as Record<string, string>).every(([operator, value]) => {
-      if (operator === "greater_than_equal") {
-        return String(row[field]) >= value;
-      }
-      if (operator === "less_than") {
-        return String(row[field]) < value;
-      }
-      throw new Error(`fake count: unsupported operator ${operator}`);
-    });
-  });
+const window = {
+  field: "createdAt",
+  from: "2026-11-03T00:00:00.000Z",
+  to: "2026-12-03T00:00:00.000Z",
+};
 
-const context = (read: Read = () => rows, options: AdminKitOptions = {}) => ({
-  req: fakeReq({
+const context = (
+  docs: Doc[] = rows,
+  options: AdminKitOptions = {},
+  extra: Partial<Parameters<typeof memoryContext>[0]> = {}
+) =>
+  memoryContext({
+    rows: { quoteRequests: docs },
     collections: { quoteRequests: { label: "Quote request" } },
-    find: (args) => ({ docs: read(args) }),
-    count: (args) => read(args).filter((row) => matches(row, args.where as Where)).length,
     options,
-  }),
-  permissions: readable("quoteRequests"),
-  range: range(30),
-  options,
-  key: "quotes",
-});
-
-const counts = (req: ReturnType<typeof context>["req"]) =>
-  req.payload.count.mock.calls.map(([args]) => args);
+    key: "quotes",
+    ...extra,
+  });
 
 describe("metric", () => {
   it("counts the window and the one before it, read as the viewer", async () => {
@@ -66,13 +56,11 @@ describe("metric", () => {
       state: "ready",
       model: { value: 3, previous: 2 },
     });
-    expect(counts(ctx.req)).toHaveLength(2);
-    expect(counts(ctx.req)[0]).toMatchObject({
-      collection: "quoteRequests",
-      overrideAccess: false,
-      user: ctx.req.user,
-    });
-    expect(ctx.req.payload.find).not.toHaveBeenCalled();
+    expect(ctx.asked.map(({ op }) => op)).toEqual(["count", "count"]);
+    expect(ctx.asked.map(({ args }) => args.window?.from.toISOString())).toEqual([
+      window.from,
+      "2026-10-04T00:00:00.000Z",
+    ]);
   });
 
   it("gives no previous value without compare and a spark per bucket when asked", async () => {
@@ -97,20 +85,48 @@ describe("metric", () => {
     const result = await loadMetric(ctx, metric({ label: "Machines", load }));
     expect(result).toEqual({ state: "ready", model: { value: 12, previous: 9 } });
     expect(load).toHaveBeenCalledWith({ req: ctx.req, range: ctx.range });
-    expect(ctx.req.payload.find).not.toHaveBeenCalled();
-    expect(ctx.req.payload.count).not.toHaveBeenCalled();
+    expect(ctx.asked).toEqual([]);
   });
 
-  it("links the list or an href", async () => {
-    const list = await loadMetric(context(), { ...quotes, link: "list" });
-    expect(list).toMatchObject({ model: { href: "/admin/collections/quoteRequests" } });
-    const href = await loadMetric(context(), { ...quotes, link: { href: "/admin/somewhere" } });
-    expect(href).toMatchObject({ model: { href: "/admin/somewhere" } });
+  it("shows the empty state when the project's load returns nothing, and 0 as a value", async () => {
+    const none = metric({ label: "Machines", load: async () => undefined });
+    expect(await loadMetric(context(), none)).toEqual({ state: "empty" });
+    const zero = metric({ label: "Machines", load: async () => ({ value: 0 }) });
+    expect(await loadMetric(context(), zero)).toEqual({ state: "ready", model: { value: 0 } });
+  });
+
+  it("asks for the drafts the spec names", async () => {
+    const ctx = context();
+    await loadMetric(ctx, { ...quotes, draft: false });
+    expect(ctx.asked.every(({ args }) => args.draft === false)).toBe(true);
+  });
+
+  it("links the list it counts, window included, or an href", async () => {
+    const where = { status: { equals: "new" } };
+    const list = await loadMetric(context(), { ...quotes, where, link: "list" });
+    const href = (list as { model: { href?: string } }).model.href;
+    expect(memoryHref(href)).toEqual({
+      path: "memory:quoteRequests",
+      collection: "quoteRequests",
+      where,
+      window,
+    });
+    const own = await loadMetric(context(), { ...quotes, link: { href: "/admin/somewhere" } });
+    expect(own).toMatchObject({ model: { href: "/admin/somewhere" } });
   });
 
   it("links a shared preset by its title", async () => {
-    const ctx = context(({ collection }) =>
-      collection === "payload-query-presets" ? [{ id: 9 }] : rows
+    const ctx = context(
+      rows,
+      {},
+      {
+        rows: {
+          quoteRequests: rows,
+          "payload-query-presets": [
+            { id: 9, title: "New", relatedCollection: "quoteRequests", isShared: true },
+          ],
+        },
+      }
     );
     const result = await loadMetric(ctx, { ...quotes, link: { preset: "New" } });
     expect(result).toMatchObject({
@@ -119,9 +135,7 @@ describe("metric", () => {
   });
 
   it("shows no access when the read is refused", async () => {
-    const ctx = context(() => {
-      throw forbidden();
-    });
+    const ctx = context(rows, {}, { fail: { quoteRequests: forbidden } });
     expect(await loadMetric(ctx, quotes)).toEqual({
       state: "no-access",
       label: "Quote requests",
@@ -130,19 +144,26 @@ describe("metric", () => {
 
   it("shows the limit error with the list link when a sum has too many rows", async () => {
     const many = Array.from({ length: 10_001 }, (_, id) => ({ id, createdAt: daysBefore(1) }));
-    const ctx = context(() => many);
+    const ctx = context(many);
     const revenue = metric({ ...quotes, label: "Revenue", sum: "total" });
-    expect(await loadMetric(ctx, revenue)).toEqual({
-      state: "error",
-      message: "adminKit:widgetTooMany",
-      href: "/admin/collections/quoteRequests",
+    const result = await loadMetric(ctx, revenue);
+    expect(result).toMatchObject({ state: "error", message: "adminKit:widgetTooMany" });
+    expect(memoryHref((result as { href?: string }).href)).toEqual({
+      path: "memory:quoteRequests",
+      collection: "quoteRequests",
     });
   });
 
   it("logs any other failure and shows the error state", async () => {
-    const ctx = context(() => {
-      throw new Error("db down");
-    });
+    const ctx = context(
+      rows,
+      {},
+      {
+        fail: {
+          quoteRequests: () => new Error("db down"),
+        },
+      }
+    );
     expect(await loadMetric(ctx, quotes)).toEqual({ state: "error" });
     expect(ctx.req.payload.logger.error).toHaveBeenCalled();
   });
@@ -162,7 +183,7 @@ describe("metrics band", () => {
   };
 
   it("loads each listed metric and leaves out unknown keys, other kinds, unreadable ones and other roles", async () => {
-    const ctx = context(undefined, options);
+    const ctx = context(rows, options);
     const result = await loadMetrics(
       ctx,
       metrics({ label: "Band", items: ["quotes", "leads", "team", "create", "nope"] })
@@ -182,7 +203,7 @@ describe("metrics band", () => {
   });
 
   it("shows no access when no listed metric is readable", async () => {
-    const ctx = { ...context(undefined, options), permissions: readable() };
+    const ctx = { ...context(rows, options), permissions: readable() };
     expect(await loadMetrics(ctx, metrics({ label: "Band", items: ["quotes"] }))).toEqual({
       state: "no-access",
       label: "Band",

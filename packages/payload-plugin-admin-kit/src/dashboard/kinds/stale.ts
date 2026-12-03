@@ -1,7 +1,4 @@
-import type { PayloadRequest, SanitizedPermissions } from "payload";
-
 import { DAY } from "../../constants.js";
-import { findAsViewer, listWhere } from "../../data.js";
 import type { RowsModel, StaleSpec, WidgetState } from "../../types.js";
 import { type KindContext, ready, settle, specLabel } from "../context.js";
 import { collectionName, documentHref, documentTitle, readableCollections } from "../shared.js";
@@ -17,8 +14,7 @@ type StaleItem = {
 };
 
 export const staleItems = async (
-  req: PayloadRequest,
-  permissions: SanitizedPermissions | undefined,
+  { req, permissions, lists }: Pick<KindContext, "req" | "permissions" | "lists">,
   spec: StaleSpec,
   now = new Date()
 ): Promise<{ items: StaleItem[]; totalDocs: number }> => {
@@ -26,17 +22,12 @@ export const staleItems = async (
   const before = new Date(now.getTime() - spec.days * DAY).toISOString();
   const results = await Promise.all(
     slugs.map(async (collection) => {
-      const { docs, totalDocs } = await findAsViewer(req, {
-        collection,
-        where: await listWhere(req, collection, { updatedAt: { less_than: before } }),
-        sort: "updatedAt",
-        limit: ROWS,
-        draft: true,
-        depth: 0,
-      });
+      const { docs, totalDocs } = await lists
+        .open({ collection, where: { updatedAt: { less_than: before } }, draft: spec.draft })
+        .rows({ sort: "updatedAt", limit: ROWS, depth: 0 });
       return {
         totalDocs,
-        items: (docs as Record<string, unknown>[]).map((doc) => ({
+        items: docs.map((doc) => ({
           key: `${collection}:${String(doc.id)}`,
           title: documentTitle(req, collection, doc),
           href: documentHref(req, collection, doc.id as string | number),
@@ -57,7 +48,7 @@ export const staleItems = async (
 
 export const loadStale = (ctx: KindContext, spec: StaleSpec): Promise<WidgetState<RowsModel>> =>
   settle(ctx, { label: specLabel(ctx.req, spec, ctx.key) }, async () => {
-    const { items, totalDocs } = await staleItems(ctx.req, ctx.permissions, spec);
+    const { items, totalDocs } = await staleItems(ctx, spec);
     if (items.length === 0) {
       return { state: "empty" };
     }

@@ -1,4 +1,4 @@
-import type { PayloadRequest, SanitizedPermissions, Where } from "payload";
+import type { PayloadRequest, SanitizedPermissions } from "payload";
 
 import { AggregateLimitError, isForbidden, queueHref, resolveQueue } from "../data.js";
 import { allowedFor, viewerRoles } from "../roles.js";
@@ -10,7 +10,10 @@ import type {
   WidgetSpec,
   WidgetState,
 } from "../types.js";
-import { canRead, collectionName, labelText, listHref, translate } from "./shared.js";
+import type { ViewerList, ViewerListArgs } from "../viewer-list.js";
+import { canRead, collectionName, labelText, translate } from "./shared.js";
+
+export type KindLists = { open(args: ViewerListArgs): ViewerList };
 
 export type KindContext = {
   req: PayloadRequest;
@@ -18,6 +21,7 @@ export type KindContext = {
   range: Range;
   options: AdminKitOptions;
   key: string;
+  lists: KindLists;
 };
 
 export const ready = <M>(model: M): WidgetState<M> => ({ state: "ready", model });
@@ -40,7 +44,7 @@ export const settle = async <M>(
       return {
         state: "error",
         message: translate(ctx.req)("widgetTooMany"),
-        ...(collection ? { href: listHref(ctx.req, collection) } : {}),
+        ...(collection ? { href: ctx.lists.open({ collection }).href } : {}),
       };
     }
     ctx.req.payload.logger.error({ err: error, msg: `admin-kit: the "${ctx.key}" widget failed` });
@@ -57,35 +61,41 @@ export const settleQuery = <M, Q extends { collection: string }>(
   ctx: KindContext,
   spec: Pick<WidgetSpec, "label"> & ((Q & { load?: undefined }) | { load: Loader<M> }),
   query: (spec: Q) => Promise<WidgetState<M>>,
-  loaded: (model: M) => WidgetState<M> = ready
+  isEmpty: (model: M) => boolean = () => false
 ): Promise<WidgetState<M>> => {
   const label = labelText(ctx.req, spec.label, ctx.key);
   return spec.load
-    ? settle(ctx, { label }, async () =>
-        loaded(await spec.load({ req: ctx.req, range: ctx.range }))
-      )
+    ? settle(ctx, { label }, async () => {
+        const model = await spec.load({ req: ctx.req, range: ctx.range });
+        return model === undefined || isEmpty(model) ? { state: "empty" } : ready(model);
+      })
     : settle(ctx, { collection: spec.collection, label }, () => query(spec));
 };
 
+export const windowOf = (ctx: KindContext, date: string | undefined) =>
+  date ? { field: date, from: ctx.range.from, to: ctx.range.to } : undefined;
+
 export const linkHref = async (
-  req: PayloadRequest,
-  collection: string,
-  link: WidgetLink | undefined,
-  where?: Where
+  ctx: KindContext,
+  list: ViewerList,
+  link: WidgetLink | undefined
 ): Promise<string | undefined> => {
   if (!link) {
     return undefined;
   }
   if (link === "list") {
-    return listHref(req, collection, where);
+    return list.href;
   }
   if ("href" in link) {
     return link.href;
   }
-  const resolved = await resolveQueue(req, { collection, preset: link.preset });
+  const resolved = await resolveQueue(ctx.req, {
+    collection: list.collection,
+    preset: link.preset,
+  });
   return resolved
-    ? queueHref(req.payload.config.routes.admin, collection, resolved.presetId)
-    : listHref(req, collection);
+    ? queueHref(ctx.req.payload.config.routes.admin, list.collection, resolved.presetId)
+    : list.href;
 };
 
 export const specCollections = (spec: WidgetSpec, options: AdminKitOptions): string[] => {

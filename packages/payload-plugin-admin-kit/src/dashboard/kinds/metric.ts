@@ -1,4 +1,4 @@
-import { aggregate, bucketFor } from "../../data.js";
+import { aggregateList, bucketFor } from "../../data.js";
 import type {
   MetricModel,
   MetricSpec,
@@ -16,6 +16,7 @@ import {
   settle,
   settleQuery,
   specLabel,
+  windowOf,
 } from "../context.js";
 
 export const loadMetric = (
@@ -25,7 +26,13 @@ export const loadMetric = (
   settleQuery(ctx, widget, async (spec: QuerySpec<MetricSpec>) => {
     const { collection } = spec;
     const dated = spec.date !== undefined;
-    const result = await aggregate(ctx.req, {
+    const list = ctx.lists.open({
+      collection,
+      where: spec.where,
+      window: windowOf(ctx, spec.date),
+      draft: spec.draft,
+    });
+    const result = await aggregateList(ctx.req, list, {
       collection,
       where: spec.where,
       date: spec.date,
@@ -35,7 +42,7 @@ export const loadMetric = (
       sum: spec.sum,
       draft: spec.draft,
     });
-    const href = await linkHref(ctx.req, collection, spec.link, spec.where);
+    const href = await linkHref(ctx, list, spec.link);
     return ready({
       value: result.total,
       ...(result.previousTotal === undefined ? {} : { previous: result.previousTotal }),

@@ -2,7 +2,7 @@ import type { FlattenedField } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
 import { breakdown, rankedList } from "../../src/dashboard/factories.js";
-import { calls, daysBefore, fakeReq, idsIn, range, readable } from "../dashboard-fakes.js";
+import { daysBefore, type Doc, memoryContext, memoryHref } from "../viewer-list-memory.js";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
@@ -34,26 +34,21 @@ const quote = (id: number, values: Record<string, unknown>) => ({
   ...values,
 });
 
-const context = (docs: unknown[], related: unknown[] = []) => ({
-  req: fakeReq({
+const context = (docs: Doc[], related: Doc[] = []) =>
+  memoryContext({
+    rows: { quoteRequests: docs, products: related },
     collections: {
       quoteRequests: { fields: [status, country, items] },
       products: { useAsTitle: "name" },
     },
-    find: (args) =>
-      args.collection === "products"
-        ? {
-            docs: related.filter((doc) =>
-              idsIn(args).includes(String((doc as { id: unknown }).id))
-            ),
-          }
-        : { docs },
-  }),
-  permissions: readable("quoteRequests", "products"),
-  range: range(30),
-  options: {},
-  key: "pipeline",
-});
+    key: "pipeline",
+  });
+
+const window = {
+  field: "createdAt",
+  from: "2026-11-03T00:00:00.000Z",
+  to: "2026-12-03T00:00:00.000Z",
+};
 
 describe("breakdown", () => {
   const pipeline = breakdown({
@@ -64,7 +59,7 @@ describe("breakdown", () => {
     order: ["new", "inProgress", "quoted", "closed"],
   });
 
-  it("groups in the configured order with option labels and filtered list links", async () => {
+  it("groups in the configured order with option labels and list links that keep the window", async () => {
     const result = await loadBreakdown(
       context([
         quote(1, { status: "quoted" }),
@@ -83,13 +78,35 @@ describe("breakdown", () => {
             key: "new",
             label: "New",
             value: 1,
-            href: "/admin/collections/quoteRequests?where%5Bstatus%5D%5Bequals%5D=new",
+            href: expect.stringMatching(/^memory:quoteRequests/u),
           },
           expect.objectContaining({ key: "quoted", label: "Quoted", value: 2 }),
           expect.objectContaining({ key: "closed", value: 1 }),
         ],
       },
     });
+  });
+
+  it("links each group to the list narrowed to it, inside the widget's where and window", async () => {
+    const where = { country: { equals: "DE" } };
+    const result = await loadBreakdown(context([quote(1, { status: "new", country: "DE" })]), {
+      ...pipeline,
+      where,
+    });
+    const [group] = (result as { model: { groups: { href?: string }[] } }).model.groups;
+    expect(memoryHref(group?.href)).toEqual({
+      path: "memory:quoteRequests",
+      collection: "quoteRequests",
+      where: { and: [where, { status: { equals: "new" } }] },
+      window,
+    });
+  });
+
+  it("shows the empty state when the project's load finds nothing", async () => {
+    const none = breakdown({ label: "Pipeline", load: async () => undefined });
+    expect(await loadBreakdown(context([]), none)).toEqual({ state: "empty" });
+    const zero = breakdown({ label: "Pipeline", load: async () => ({ total: 0, groups: [] }) });
+    expect(await loadBreakdown(context([]), zero)).toEqual({ state: "empty" });
   });
 
   it("keeps the top groups and folds the rest into other", async () => {
@@ -174,7 +191,8 @@ describe("ranked list", () => {
         ],
       },
     });
-    const imageRead = calls(ctx.req)
+    const imageRead = ctx.req.payload.find.mock.calls
+      .map(([args]) => args as Record<string, unknown>)
       .filter((args) => args.collection === "products")
       .at(-1);
     expect(imageRead).toMatchObject({ depth: 2, overrideAccess: false });

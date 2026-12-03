@@ -1,11 +1,8 @@
-import type { PayloadRequest, Where } from "payload";
+import type { PayloadRequest } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
 import {
   canReadGlobal,
-  countAsViewer,
-  findAsViewer,
-  listWhere,
   presetWhere,
   queueHref,
   readRange,
@@ -14,10 +11,7 @@ import {
 } from "../src/data.js";
 
 type Call = Record<string, unknown>;
-type CollectionStub = {
-  versions?: { drafts?: boolean };
-  admin?: { baseFilter?: () => Where; baseListFilter?: () => Where };
-};
+type CollectionStub = { versions?: { drafts?: boolean } };
 
 const fakeReq = ({
   collections = {},
@@ -47,7 +41,7 @@ const fakeReq = ({
         {
           config: {
             ...config,
-            admin: { pagination: { defaultLimit: 10 }, ...config.admin },
+            admin: { pagination: { defaultLimit: 10 } },
           },
         },
       ])
@@ -79,81 +73,6 @@ const forced = (req: PayloadRequest) => ({
   user: req.user,
   locale: "en",
   fallbackLocale: false,
-});
-
-describe("findAsViewer", () => {
-  it("forces the viewer's access and the request's own locale over the caller's", async () => {
-    const req = fakeReq();
-    await findAsViewer(req, { collection: "pages", limit: 5 });
-    expect(req.calls[0]?.args).toMatchObject({ collection: "pages", limit: 5, ...forced(req) });
-  });
-
-  it("leaves the request's locale and fallbackLocale as they were after parallel reads", async () => {
-    const req = fakeReq();
-    await Promise.all([
-      findAsViewer(req, { collection: "pages" }),
-      countAsViewer(req, { collection: "pages" }),
-    ]);
-    expect(req.locale).toBe("en");
-    expect(req.fallbackLocale).toBe(false);
-    for (const call of req.calls) {
-      expect(call.args).toMatchObject({ locale: "en", fallbackLocale: false });
-    }
-  });
-});
-
-describe("listWhere", () => {
-  const mine: Where = { author: { equals: "u1" } };
-  const where: Where = { _status: { equals: "draft" } };
-
-  it("returns the caller's where when the collection has no base filter", async () => {
-    const req = fakeReq({ collections: { pages: {} } });
-    expect(await listWhere(req, "pages", where)).toEqual(where);
-    expect(await listWhere(req, "pages")).toBeUndefined();
-  });
-
-  it("adds baseFilter or baseListFilter to the caller's where", async () => {
-    for (const admin of [{ baseFilter: () => mine }, { baseListFilter: () => mine }]) {
-      const req = fakeReq({ collections: { pages: { admin } } });
-      expect(await listWhere(req, "pages", where)).toEqual({ and: [where, mine] });
-      expect(await listWhere(req, "pages")).toEqual({ and: [mine] });
-    }
-  });
-
-  it("calls the base filter the way the list view does", async () => {
-    const baseFilter = vi.fn(() => mine);
-    const req = fakeReq({ collections: { pages: { admin: { baseFilter } } } });
-    await listWhere(req, "pages");
-    expect(baseFilter).toHaveBeenCalledWith({ limit: 10, page: 0, req, sort: undefined });
-  });
-});
-
-describe("countAsViewer", () => {
-  it("reads drafts with find and returns totalDocs on a collection with drafts", async () => {
-    const req = fakeReq({ collections: { pages: { versions: { drafts: true } } }, totalDocs: 7 });
-    expect(await countAsViewer(req, { collection: "pages" })).toBe(7);
-    expect(req.calls).toHaveLength(1);
-    expect(req.calls[0]).toMatchObject({
-      op: "find",
-      args: { collection: "pages", draft: true, limit: 1, depth: 0, ...forced(req) },
-    });
-  });
-
-  it("uses count on a collection without drafts", async () => {
-    const req = fakeReq({ collections: { tags: {} }, totalDocs: 3 });
-    expect(await countAsViewer(req, { collection: "tags" })).toBe(3);
-    expect(req.calls[0]).toMatchObject({
-      op: "count",
-      args: { collection: "tags", ...forced(req) },
-    });
-  });
-
-  it("counts what the list shows, base filter included", async () => {
-    const mine: Where = { author: { equals: "u1" } };
-    const req = fakeReq({ collections: { tags: { admin: { baseFilter: () => mine } } } });
-    await countAsViewer(req, { collection: "tags" });
-    expect(req.calls[0]?.args.where).toEqual({ and: [mine] });
-  });
 });
 
 describe("queueHref", () => {

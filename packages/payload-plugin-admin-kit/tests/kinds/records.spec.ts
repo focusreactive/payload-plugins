@@ -2,9 +2,13 @@ import type { FlattenedField } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
 import { contentHealth, photoCard, recordList } from "../../src/dashboard/factories.js";
-import { calls, daysBefore, fakeReq, forbidden, range, readable } from "../dashboard-fakes.js";
-
-type FakeArgs = NonNullable<Parameters<typeof fakeReq>[0]>;
+import {
+  daysBefore,
+  type Doc,
+  forbidden,
+  memoryContext,
+  memoryHref,
+} from "../viewer-list-memory.js";
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
@@ -21,22 +25,24 @@ const statusField = {
   ],
 } as unknown as FlattenedField;
 
-const context = (find: FakeArgs["find"], count: FakeArgs["count"] = () => 0) => ({
-  req: fakeReq({
+const context = (rows: Record<string, Doc[]> = {}, fail?: Record<string, () => unknown>) =>
+  memoryContext({
+    rows,
+    fail,
     collections: {
       page: { useAsTitle: "title", drafts: true, fields: [statusField], label: "Page" },
       resourceLeads: { useAsTitle: "company" },
       articles: { useAsTitle: "title", drafts: true, label: "Story" },
       media: { label: "Image" },
     },
-    find,
-    count,
-  }),
-  permissions: readable("page", "resourceLeads", "articles", "media"),
-  range: range(30),
-  options: {},
-  key: "records",
-});
+    key: "records",
+  });
+
+const window = {
+  field: "createdAt",
+  from: "2026-11-03T00:00:00.000Z",
+  to: "2026-12-03T00:00:00.000Z",
+};
 
 describe("record list", () => {
   const pages = recordList({
@@ -47,8 +53,9 @@ describe("record list", () => {
   });
 
   it("maps rows to titles, meta, status labels and dates, newest drafts included", async () => {
-    const ctx = context(() => ({
-      docs: [
+    const more = Array.from({ length: 5 }, (_, index) => ({ id: 10 + index, title: `Z${index}` }));
+    const ctx = context({
+      page: [
         {
           id: 1,
           title: "Catalog",
@@ -57,16 +64,21 @@ describe("record list", () => {
           updatedAt: daysBefore(2),
         },
         { id: 2, title: "", slug: "/contact", _status: "draft", updatedAt: daysBefore(1) },
+        ...more,
       ],
-      totalDocs: 7,
-    }));
+    });
     const result = await loadRecords(ctx, pages);
     expect(result).toEqual({
       state: "ready",
       model: {
         total: 7,
-        href: "/admin/collections/page",
+        href: ctx.lists.open({ collection: "page" }).href,
         rows: [
+          expect.objectContaining({
+            id: "2",
+            title: "2",
+            status: { value: "draft", label: "Draft", tone: "accent" },
+          }),
           {
             id: "1",
             title: "Catalog",
@@ -75,27 +87,18 @@ describe("record list", () => {
             status: { value: "published", label: "Published", tone: "positive" },
             aside: { kind: "date", date: daysBefore(2) },
           },
-          expect.objectContaining({
-            id: "2",
-            title: "2",
-            status: { value: "draft", label: "Draft", tone: "accent" },
-          }),
+          ...Array.from({ length: 3 }, () => expect.anything()),
         ],
       },
     });
-    expect(calls(ctx.req)[0]).toMatchObject({
-      collection: "page",
-      sort: "title",
-      limit: 5,
-      draft: true,
-      depth: 0,
-      overrideAccess: false,
-    });
+    expect(ctx.asked).toEqual([
+      { op: "rows", args: { collection: "page" }, read: { sort: "title", limit: 5, depth: 0 } },
+    ]);
   });
 
   it("limits to the window on its date field, joins meta paths and reads relations one level deep", async () => {
-    const ctx = context(() => ({
-      docs: [
+    const ctx = context({
+      resourceLeads: [
         {
           id: 3,
           company: "Second Light",
@@ -104,7 +107,7 @@ describe("record list", () => {
           createdAt: daysBefore(0),
         },
       ],
-    }));
+    });
     const leads = recordList({
       label: "Latest resource leads",
       collection: "resourceLeads",
@@ -121,35 +124,31 @@ describe("record list", () => {
         ],
       },
     });
-    expect(calls(ctx.req)[0]).toMatchObject({
-      where: {
-        createdAt: {
-          greater_than_equal: "2026-11-03T00:00:00.000Z",
-          less_than: "2026-12-03T00:00:00.000Z",
-        },
-      },
-      sort: "-createdAt",
-      limit: 3,
-      depth: 1,
+    expect(ctx.asked[0]?.read).toEqual({ sort: "-createdAt", limit: 3, depth: 1 });
+    const { model } = result as { model: { href: string } };
+    expect(memoryHref(model.href)).toEqual({
+      path: "memory:resourceLeads",
+      collection: "resourceLeads",
+      window,
     });
   });
 
-  it("reads published documents only when draft is false", async () => {
-    const ctx = context(() => ({ docs: [] }));
+  it("asks for published documents only when draft is false", async () => {
+    const ctx = context();
     await loadRecords(ctx, { ...pages, draft: false });
-    expect(calls(ctx.req)[0]).toMatchObject({ draft: false });
+    expect(ctx.asked[0]?.args).toEqual({ collection: "page", draft: false });
+  });
+
+  it("shows the empty state when the project's load finds nothing", async () => {
+    const none = recordList({ label: "Rows", load: async () => undefined });
+    expect(await loadRecords(context(), none)).toEqual({ state: "empty" });
+    const zero = recordList({ label: "Rows", load: async () => ({ rows: [] }) });
+    expect(await loadRecords(context(), zero)).toEqual({ state: "empty" });
   });
 
   it("is empty without rows and shows no access when the read is refused", async () => {
-    expect(
-      await loadRecords(
-        context(() => ({ docs: [] })),
-        pages
-      )
-    ).toEqual({ state: "empty" });
-    const refused = context(() => {
-      throw forbidden();
-    });
+    expect(await loadRecords(context(), pages)).toEqual({ state: "empty" });
+    const refused = context({}, { page: forbidden });
     expect(await loadRecords(refused, pages)).toEqual({ state: "no-access", label: "Pages" });
   });
 });
@@ -165,39 +164,38 @@ describe("photo card", () => {
   });
 
   it("shows the first matching document with its image and edit link", async () => {
-    const ctx = context(() => ({
-      docs: [
+    const ctx = context({
+      articles: [
         {
           id: 5,
           title: "Harbor & Pine",
+          featured: true,
           coverImage: { image: { url: "/harbor.jpg", alt: "A bar" } },
         },
       ],
-    }));
+    });
     expect(await loadPhoto(ctx, featured)).toEqual({
       state: "ready",
       model: {
         title: "Harbor & Pine",
-        href: "/admin/collections/articles/5",
+        href: "memory:articles/5",
         eyebrow: "Featured story",
         image: { src: "/harbor.jpg", alt: "A bar" },
       },
     });
-    expect(calls(ctx.req)[0]).toMatchObject({
-      where: { featured: { equals: true } },
-      sort: "-publishedAt",
-      limit: 1,
-      depth: 2,
-    });
+    expect(ctx.asked).toEqual([
+      {
+        op: "rows",
+        args: { collection: "articles", where: { featured: { equals: true } } },
+        read: { sort: "-publishedAt", limit: 1, depth: 2 },
+      },
+    ]);
   });
 
-  it("is empty when nothing matches", async () => {
-    expect(
-      await loadPhoto(
-        context(() => ({ docs: [] })),
-        featured
-      )
-    ).toEqual({ state: "empty" });
+  it("is empty when nothing matches or the project's load returns nothing", async () => {
+    expect(await loadPhoto(context(), featured)).toEqual({ state: "empty" });
+    const none = photoCard({ label: "Latest", load: async () => undefined });
+    expect(await loadPhoto(context(), none)).toEqual({ state: "empty" });
   });
 });
 
@@ -211,10 +209,10 @@ describe("content health", () => {
   });
 
   it("counts each readable check as the viewer and leaves out the others", async () => {
-    const ctx = context(
-      () => ({ docs: [] }),
-      () => 4
-    );
+    const ctx = context({
+      media: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5, alt: "Bar" }],
+    });
+    const where = { alt: { exists: false } };
     expect(await loadHealth(ctx, health)).toEqual({
       state: "ready",
       model: {
@@ -222,13 +220,11 @@ describe("content health", () => {
           {
             label: "Images without alt",
             count: 4,
-            href: "/admin/collections/media?where%5Balt%5D%5Bexists%5D=false",
+            href: ctx.lists.open({ collection: "media", where }).href,
           },
         ],
       },
     });
-    expect(ctx.req.payload.count).toHaveBeenCalledWith(
-      expect.objectContaining({ collection: "media", overrideAccess: false })
-    );
+    expect(ctx.asked).toEqual([{ op: "count", args: { collection: "media", where } }]);
   });
 });

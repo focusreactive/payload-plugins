@@ -1,7 +1,14 @@
 import { OTHER_GROUP } from "../../constants.js";
-import { aggregate, findAsViewer } from "../../data.js";
+import { aggregateList, findAsViewer } from "../../data.js";
 import type { Image, RankedListSpec, RankedModel, WidgetState } from "../../types.js";
-import { type KindContext, linkHref, type QuerySpec, ready, settleQuery } from "../context.js";
+import {
+  type KindContext,
+  linkHref,
+  type QuerySpec,
+  ready,
+  settleQuery,
+  windowOf,
+} from "../context.js";
 import { documentHref } from "../shared.js";
 import { depthFor, imageAt, relationOf } from "../values.js";
 import { groupHref } from "./breakdown.js";
@@ -40,7 +47,13 @@ export const loadRanked = (
     widget,
     async (spec: QuerySpec<RankedListSpec>) => {
       const { collection, groupBy } = spec;
-      const result = await aggregate(ctx.req, {
+      const list = ctx.lists.open({
+        collection,
+        where: spec.where,
+        window: windowOf(ctx, spec.date),
+        draft: spec.draft,
+      });
+      const result = await aggregateList(ctx.req, list, {
         collection,
         where: spec.where,
         date: spec.date,
@@ -68,7 +81,7 @@ export const loadRanked = (
               spec.image
             )
           : new Map<string, Image>();
-      const href = await linkHref(ctx.req, collection, spec.link, spec.where);
+      const href = await linkHref(ctx, list, spec.link);
       return ready({
         total: result.total,
         ...(href ? { href } : {}),
@@ -82,10 +95,10 @@ export const loadRanked = (
             ...(image ? { image: { src: image.src, alt: image.alt || group.label } } : {}),
             href: related
               ? documentHref(ctx.req, related, group.key)
-              : groupHref(ctx.req, collection, { field: groupBy, key: group.key }, spec.where),
+              : groupHref(list, groupBy, group.key),
           };
         }),
       });
     },
-    (model) => (model.rows.length > 0 ? ready(model) : { state: "empty" })
+    (model) => model.rows.length === 0
   );

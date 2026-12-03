@@ -1,7 +1,12 @@
-import { findAsViewer, listWhere } from "../../data.js";
 import type { RecordListSpec, RowsModel, WidgetState } from "../../types.js";
-import { type KindContext, linkHref, type QuerySpec, ready, settleQuery } from "../context.js";
-import { allOf, between, hasDrafts, listHref } from "../shared.js";
+import {
+  type KindContext,
+  linkHref,
+  type QuerySpec,
+  ready,
+  settleQuery,
+  windowOf,
+} from "../context.js";
 import { depthFor, rowItem, rowPaths } from "../values.js";
 
 const DEFAULT_LIMIT = 5;
@@ -15,15 +20,15 @@ export const loadRecords = (
     widget,
     async (spec: QuerySpec<RecordListSpec>) => {
       const { collection } = spec;
-      const { docs, totalDocs } = await findAsViewer(ctx.req, {
+      const list = ctx.lists.open({
         collection,
-        where: allOf(
-          await listWhere(ctx.req, collection, spec.where),
-          spec.date ? between(spec.date, ctx.range.from, ctx.range.to) : undefined
-        ),
+        where: spec.where,
+        window: windowOf(ctx, spec.date),
+        draft: spec.draft,
+      });
+      const { docs, totalDocs } = await list.rows({
         sort: spec.sort,
         limit: spec.limit ?? DEFAULT_LIMIT,
-        draft: spec.draft ?? hasDrafts(ctx.req, collection),
         depth: depthFor({
           paths: rowPaths(spec.row),
           images: spec.row?.image ? [spec.row.image] : [],
@@ -34,13 +39,11 @@ export const loadRecords = (
       }
       return ready({
         total: totalDocs,
-        href:
-          (await linkHref(ctx.req, collection, spec.link, spec.where)) ??
-          listHref(ctx.req, collection, spec.where),
-        rows: (docs as Record<string, unknown>[]).map((doc) =>
+        href: (await linkHref(ctx, list, spec.link)) ?? list.href,
+        rows: docs.map((doc) =>
           rowItem(ctx.req, collection, doc, { row: spec.row, date: spec.date })
         ),
       });
     },
-    (model) => (model.rows.length > 0 ? ready(model) : { state: "empty" })
+    (model) => model.rows.length === 0
   );

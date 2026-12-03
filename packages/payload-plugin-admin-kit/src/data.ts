@@ -7,7 +7,7 @@ import type {
   SelectType,
   Where,
 } from "payload";
-import { combineWhereConstraints, formatAdminURL } from "payload/shared";
+import { formatAdminURL } from "payload/shared";
 
 import {
   DAY,
@@ -19,6 +19,7 @@ import {
 } from "./constants.js";
 import { kitOptions } from "./options.js";
 import { kitText } from "./translations.js";
+import { asViewer, type ViewerList, viewerList } from "./viewer-list.js";
 import type {
   AggregateArgs,
   AggregateBucket,
@@ -34,70 +35,15 @@ type FindArgs = Parameters<Payload["find"]>[0];
 
 export const PRESETS = "payload-query-presets";
 
-const asViewer = (req: PayloadRequest) => ({
-  overrideAccess: false,
-  req,
-  user: req.user,
-  locale: req.locale ?? undefined,
-  fallbackLocale: req.fallbackLocale,
-});
-
 export const findAsViewer = (
   req: PayloadRequest,
   args: Omit<FindArgs, ViewerForced>
 ): Promise<PaginatedDocs> => req.payload.find({ ...args, ...asViewer(req) } as FindArgs);
 
-export const listWhere = async (
-  req: PayloadRequest,
-  collection: string,
-  where?: Where
-): Promise<Where | undefined> => {
-  const config = req.payload.collections[collection]?.config;
-  const baseFilter = config?.admin?.baseFilter ?? config?.admin?.baseListFilter;
-  if (!(config && baseFilter)) {
-    return where;
-  }
-  const base = await baseFilter({
-    limit: config.admin.pagination?.defaultLimit,
-    page: 0,
-    req,
-    sort: typeof config.defaultSort === "string" ? config.defaultSort : undefined,
-  } as Parameters<typeof baseFilter>[0]);
-  const combined = combineWhereConstraints([where, base ?? undefined]);
-  return Object.keys(combined).length > 0 ? combined : undefined;
-};
-
-const hasDrafts = (req: PayloadRequest, collection: string): boolean =>
-  Boolean(req.payload.collections[collection]?.config.versions?.drafts);
-
-const countFiltered = async (
-  req: PayloadRequest,
-  collection: string,
-  where: Where | undefined,
-  draft: boolean
-): Promise<number> => {
-  if (draft) {
-    const result = await findAsViewer(req, { collection, where, draft: true, limit: 1, depth: 0 });
-    return result.totalDocs;
-  }
-  const { totalDocs } = await req.payload.count({
-    collection,
-    where,
-    ...asViewer(req),
-  } as Parameters<Payload["count"]>[0]);
-  return totalDocs;
-};
-
-export const countAsViewer = async (
+export const countAsViewer = (
   req: PayloadRequest,
   { collection, where }: { collection: string; where?: Where }
-): Promise<number> =>
-  countFiltered(
-    req,
-    collection,
-    await listWhere(req, collection, where),
-    hasDrafts(req, collection)
-  );
+): Promise<number> => viewerList(req, { collection, where }).count();
 
 export const presetWhere = ({
   collection,
@@ -136,10 +82,7 @@ export const resolveQueue = async (
   if (!preset) {
     return undefined;
   }
-  return {
-    presetId: preset.id,
-    where: await listWhere(req, queue.collection, preset.where ?? undefined),
-  };
+  return { presetId: preset.id, where: preset.where ?? undefined };
 };
 
 export const canReadGlobal = async (req: PayloadRequest, slug: string): Promise<boolean> => {
@@ -199,15 +142,6 @@ export const readRange = (
 };
 
 type Span = { from: Date; to: Date };
-
-const between = (field: string, { from, to }: Span): Where => ({
-  [field]: { greater_than_equal: from.toISOString(), less_than: to.toISOString() },
-});
-
-const and = (...wheres: (Where | undefined)[]): Where | undefined => {
-  const present = wheres.filter((where): where is Where => where !== undefined);
-  return present.length > 1 ? combineWhereConstraints(present) : present[0];
-};
 
 const spans = ({ from, to }: Span, bucket: Bucket | undefined): Span[] => {
   if (!bucket) {
@@ -420,23 +354,14 @@ const DISTINCT_LIMIT = 25;
 
 const knownValues = async (
   req: PayloadRequest,
-  args: AggregateArgs & { groupBy: string },
-  where: Where | undefined
+  list: ViewerList,
+  args: AggregateArgs & { groupBy: string }
 ): Promise<string[] | undefined> => {
   const options = optionsOf(groupField(req, args.collection, args.groupBy));
   if (options) {
     return options.map((option) => option.value);
   }
-  const { values } = await req.payload.findDistinct({
-    collection: args.collection,
-    field: args.groupBy,
-    where,
-    limit: DISTINCT_LIMIT + 1,
-    depth: 0,
-    ...asViewer(req),
-  } as Parameters<Payload["findDistinct"]>[0]);
-  const keys = values
-    .map((row) => (row as Record<string, unknown>)[args.groupBy])
+  const keys = (await list.distinct(args.groupBy, DISTINCT_LIMIT + 1))
     .filter((value) => value !== null && value !== undefined)
     .map(keyOf);
   return keys.length > DISTINCT_LIMIT ? undefined : keys;
@@ -444,9 +369,8 @@ const knownValues = async (
 
 type Query = {
   req: PayloadRequest;
+  list: ViewerList;
   args: AggregateArgs;
-  base: Where | undefined;
-  draft: boolean;
   maxRows: number;
   window?: Range & { field: string };
   comparing: boolean;
@@ -455,13 +379,13 @@ type Query = {
 
 const dayOf = (span: Span) => span.from.toISOString().slice(0, 10);
 
-const countIn = ({ req, args, base, draft, window }: Query, span?: Span, extra?: Where) =>
-  countFiltered(
-    req,
-    args.collection,
-    and(base, span && window ? between(window.field, span) : undefined, extra),
-    draft
-  );
+const countIn = ({ list, window }: Query, span?: Span, extra?: Where) =>
+  list
+    .narrow({
+      ...(extra ? { where: extra } : {}),
+      ...(span && window ? { window: { field: window.field, from: span.from, to: span.to } } : {}),
+    })
+    .count();
 
 const aggregateByCounts = async (query: Query): Promise<AggregateResult> => {
   const { req, args, window, comparing, bucket, maxRows } = query;
@@ -471,11 +395,7 @@ const aggregateByCounts = async (query: Query): Promise<AggregateResult> => {
   }
 
   if (groupBy) {
-    const keys = await knownValues(
-      req,
-      { ...args, groupBy },
-      and(query.base, window ? between(window.field, window) : undefined)
-    );
+    const keys = await knownValues(req, query.list, { ...args, groupBy });
     if (!keys) {
       throw new AggregateLimitError(args.collection, maxRows);
     }
@@ -573,17 +493,17 @@ const tallyRows = (docs: unknown[], { args, window, comparing, bucket }: Query) 
   return { current, slots, tallies, totals };
 };
 
-export const aggregate = async (
+export const aggregateList = async (
   req: PayloadRequest,
+  list: ViewerList,
   args: AggregateArgs
 ): Promise<AggregateResult> => {
-  const { collection, date, range, groupBy, maxRows = MAX_ROWS } = args;
+  const { date, range, groupBy, maxRows = MAX_ROWS } = args;
   const window = range && date ? { ...range, field: date } : undefined;
   const query: Query = {
     req,
+    list,
     args,
-    base: await listWhere(req, collection, args.where),
-    draft: args.draft ?? hasDrafts(req, collection),
     maxRows,
     window,
     comparing: Boolean(window && args.compare),
@@ -594,26 +514,21 @@ export const aggregate = async (
     return aggregateByCounts(query);
   }
 
-  const read = window && {
-    from: query.comparing ? window.previous.from : window.from,
-    to: window.to,
-  };
-  const where = and(query.base, read ? between(window.field, read) : undefined);
-  if ((await countFiltered(req, collection, where, query.draft)) > maxRows) {
+  const source = window
+    ? list.narrow({
+        window: {
+          field: window.field,
+          from: query.comparing ? window.previous.from : window.from,
+          to: window.to,
+        },
+      })
+    : list;
+  if ((await source.count()) > maxRows) {
     return aggregateByCounts(query);
   }
-
-  const { docs } = await findAsViewer(req, {
-    collection,
-    where,
-    select: selectOf([date, groupBy, args.sum]),
-    depth: 0,
-    pagination: false,
-    limit: maxRows + 1,
-    draft: query.draft,
-  });
+  const docs = await source.capped({ select: selectOf([date, groupBy, args.sum]), maxRows });
   // Rows can land between the count and the read.
-  if (docs.length > maxRows) {
+  if (!docs) {
     return aggregateByCounts(query);
   }
 
@@ -646,3 +561,18 @@ export const aggregate = async (
   }
   return result;
 };
+
+export const aggregate = (req: PayloadRequest, args: AggregateArgs): Promise<AggregateResult> =>
+  aggregateList(
+    req,
+    viewerList(req, {
+      collection: args.collection,
+      where: args.where,
+      draft: args.draft,
+      window:
+        args.range && args.date
+          ? { field: args.date, from: args.range.from, to: args.range.to }
+          : undefined,
+    }),
+    args
+  );

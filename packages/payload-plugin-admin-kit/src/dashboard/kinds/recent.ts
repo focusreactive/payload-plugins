@@ -1,6 +1,6 @@
 import type { PayloadRequest, SanitizedPermissions, Where } from "payload";
 
-import { findAsViewer, listWhere } from "../../data.js";
+import { findAsViewer } from "../../data.js";
 import type { Range, RecentSpec, RowsModel, WidgetState } from "../../types.js";
 import { type KindContext, ready, settle, specLabel } from "../context.js";
 import {
@@ -38,6 +38,7 @@ type Scope = {
   collections: string[];
   limit: number;
   since?: Date;
+  draft?: boolean;
 };
 
 type AuditEvent = {
@@ -118,25 +119,19 @@ const fromAudit = async (
 };
 
 const fromUpdatedAt = async (
-  req: PayloadRequest,
-  { permissions, collections, limit, since }: Scope
+  { req, lists }: Pick<KindContext, "req" | "lists">,
+  { permissions, collections, limit, since, draft }: Scope
 ): Promise<RecentItem[]> => {
   const results = await Promise.all(
     readableCollections(req, permissions, collections).map(async (collection) => {
-      const { docs } = await findAsViewer(req, {
-        collection,
-        where: await listWhere(
-          req,
+      const { docs } = await lists
+        .open({
           collection,
-          since ? { updatedAt: { greater_than_equal: since.toISOString() } } : undefined
-        ),
-        sort: "-updatedAt",
-        limit,
-        pagination: false,
-        draft: true,
-        depth: 0,
-      });
-      return (docs as Record<string, unknown>[]).map((doc) => ({
+          where: since ? { updatedAt: { greater_than_equal: since.toISOString() } } : undefined,
+          draft,
+        })
+        .rows({ sort: "-updatedAt", limit, depth: 0 });
+      return docs.map((doc) => ({
         key: `${collection}:${String(doc.id)}`,
         title: documentTitle(req, collection, doc),
         href: documentHref(req, collection, doc.id as string | number),
@@ -152,28 +147,28 @@ const fromUpdatedAt = async (
 };
 
 export const recentItems = (
-  req: PayloadRequest,
-  permissions: SanitizedPermissions | undefined,
-  spec: RecentSpec,
-  range?: Range
+  ctx: Pick<KindContext, "req" | "permissions" | "lists"> & { range?: Range },
+  spec: RecentSpec
 ): Promise<RecentItem[]> => {
+  const { req, permissions, range } = ctx;
   const scope = {
     permissions,
     collections: spec.collections,
     limit: spec.limit ?? DEFAULT_LIMIT,
     since: spec.range ? range?.from : undefined,
+    draft: spec.draft,
   };
   const auditSlug = (req.payload.config.custom?.auditLog as { slug?: unknown } | undefined)?.slug;
   return typeof auditSlug === "string" &&
     collectionConfig(req, auditSlug) &&
     canRead(permissions, auditSlug)
     ? fromAudit(req, auditSlug, scope)
-    : fromUpdatedAt(req, scope);
+    : fromUpdatedAt(ctx, scope);
 };
 
 export const loadRecent = (ctx: KindContext, spec: RecentSpec): Promise<WidgetState<RowsModel>> =>
   settle(ctx, { label: specLabel(ctx.req, spec, ctx.key) }, async () => {
-    const items = await recentItems(ctx.req, ctx.permissions, spec, ctx.range);
+    const items = await recentItems(ctx, spec);
     if (items.length === 0) {
       return { state: "empty" };
     }

@@ -1,4 +1,4 @@
-import { findAsViewer, queueHref, resolveQueue } from "../../data.js";
+import { resolveQueue } from "../../data.js";
 import type { QueueSpec, RowsModel, WidgetState } from "../../types.js";
 import { type KindContext, ready, settle, specLabel } from "../context.js";
 import { collectionName, translate } from "../shared.js";
@@ -17,7 +17,7 @@ export const loadQueue = (ctx: KindContext, spec: QueueSpec): Promise<WidgetStat
     async () => {
       if (spec.load) {
         const model = await spec.load({ req: ctx.req, range: ctx.range });
-        return model.rows.length > 0 ? ready(model) : { state: "empty" };
+        return model && model.rows.length > 0 ? ready(model) : { state: "empty" };
       }
       if (!queue) {
         return { state: "error", message: t("workQueueUnknown", { queue: spec.queue }) };
@@ -32,11 +32,13 @@ export const loadQueue = (ctx: KindContext, spec: QueueSpec): Promise<WidgetStat
           }),
         };
       }
-      const { docs, totalDocs } = await findAsViewer(ctx.req, {
+      const list = ctx.lists.open({
         collection: queue.collection,
-        where: resolved.where,
+        savedView: { id: resolved.presetId, where: resolved.where },
+        draft: spec.draft,
+      });
+      const { docs, totalDocs } = await list.rows({
         sort: "createdAt",
-        draft: true,
         limit: spec.limit ?? DEFAULT_LIMIT,
         depth: depthFor({
           paths: rowPaths(spec.row),
@@ -49,8 +51,8 @@ export const loadQueue = (ctx: KindContext, spec: QueueSpec): Promise<WidgetStat
       const now = Date.now();
       return ready({
         total: totalDocs,
-        href: queueHref(ctx.req.payload.config.routes.admin, queue.collection, resolved.presetId),
-        rows: (docs as Record<string, unknown>[]).map((doc) => {
+        href: list.href,
+        rows: docs.map((doc) => {
           const row = rowItem(ctx.req, queue.collection, doc, {
             row: { ...spec.row, aside: spec.row?.aside ?? "age" },
           });
