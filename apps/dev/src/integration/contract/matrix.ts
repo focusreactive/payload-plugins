@@ -25,7 +25,7 @@ export const MACHINE_SECRET = "contract-machine-secret-4f1c9a7e2b";
 const PASSWORD = "contract-password-1";
 const PAYLOAD_SECRET = "audit-dev-app-secret";
 
-export type PrincipalName = "anonymous" | "foreign" | "lowest" | "highest";
+export type PrincipalName = "anonymous" | "foreign" | "lowest" | "editor" | "highest";
 export type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 export type Operation = "read" | "readVersions" | "create" | "update" | "delete";
 export type Verdict = boolean | Where;
@@ -137,6 +137,7 @@ export const bootSandbox = async (): Promise<Sandbox> => {
   const { payload, cleanup } = await bootDevAppPayload();
   const foreign = await signIn(payload, "foreign", "members");
   const lowest = await signIn(payload, "lowest", "users", { roles: [] });
+  const editor = await signIn(payload, "editor", "users", { roles: ["editor"] });
   const highest = await signIn(payload, "highest", "users", { roles: ["admin"] });
   return {
     payload,
@@ -145,9 +146,18 @@ export const bootSandbox = async (): Promise<Sandbox> => {
       anonymous: { name: "anonymous", headers: {}, user: null },
       foreign: foreign.principal,
       lowest: lowest.principal,
+      editor: editor.principal,
       highest: highest.principal,
     },
-    secrets: [PAYLOAD_SECRET, MACHINE_SECRET, PASSWORD, foreign.token, lowest.token, highest.token],
+    secrets: [
+      PAYLOAD_SECRET,
+      MACHINE_SECRET,
+      PASSWORD,
+      foreign.token,
+      lowest.token,
+      editor.token,
+      highest.token,
+    ],
     cleanup,
   };
 };
@@ -247,7 +257,12 @@ export const allowedIds = async (sandbox: Sandbox, slug: string, verdict: Verdic
   return new Set(found.docs.map((doc) => (doc as { id: Id }).id));
 };
 
-export const snapshot = async (sandbox: Sandbox, scope: "collection" | "global", slug: string) => {
+export const snapshot = async (
+  sandbox: Sandbox,
+  scope: "collection" | "global",
+  slug: string,
+  where?: Where
+) => {
   if (scope === "global") {
     return JSON.stringify(
       await sandbox.payload.findGlobal({ slug: slug as never, overrideAccess: true })
@@ -258,6 +273,7 @@ export const snapshot = async (sandbox: Sandbox, scope: "collection" | "global",
     limit: 0,
     depth: 0,
     overrideAccess: true,
+    ...(where ? { where } : {}),
   });
   return JSON.stringify(
     found.docs.map((doc) => [(doc as { id: Id }).id, (doc as { updatedAt?: string }).updatedAt])
