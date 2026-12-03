@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionSlug, Field, Payload, PayloadRequest } from "payload";
 
-import { resolveSettings } from "../../../settings.js";
+import { DEFAULT_FIELD_TEXT_LIMIT, resolveSettings } from "../../../settings.js";
 import type { TranslationProvider } from "../../../core/domain/translation-providers/index.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import { storeDouble } from "../../modules/runs/__tests__/fixtures/runRecordStore.js";
@@ -60,7 +60,13 @@ function setup() {
     }),
     createGetDocumentStalenessRoute({ availableCollections, stalenessFactory }, access),
     createDismissStalenessRoute({ availableCollections, stalenessFactory }, access),
-    createFieldRoute({ access, schemaMap, translationProvider, walk: translationLanguages() }),
+    createFieldRoute({
+      access,
+      schemaMap,
+      translationProvider,
+      walk: translationLanguages(),
+      fieldTextLimit: DEFAULT_FIELD_TEXT_LIMIT,
+    }),
   ];
 
   const call = (method: string, path: string, req: Partial<PayloadRequest>) => {

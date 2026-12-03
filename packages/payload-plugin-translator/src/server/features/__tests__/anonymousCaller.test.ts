@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionSlug, Endpoint, Field, PayloadRequest } from "payload";
 
-import { resolveSettings } from "../../../settings.js";
+import { DEFAULT_FIELD_TEXT_LIMIT, resolveSettings } from "../../../settings.js";
 import { AnyAccessGuard } from "../../shared/access/AnyAccessGuard.js";
 import type { TranslationProvider } from "../../../core/domain/translation-providers/index.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
@@ -46,7 +46,13 @@ const buildEndpoints = () => {
     }),
     createGetDocumentStalenessRoute({ availableCollections, stalenessFactory }, access),
     createDismissStalenessRoute({ availableCollections, stalenessFactory }, access),
-    createFieldRoute({ access, schemaMap, translationProvider, walk: translationLanguages() }),
+    createFieldRoute({
+      access,
+      schemaMap,
+      translationProvider,
+      walk: translationLanguages(),
+      fieldTextLimit: DEFAULT_FIELD_TEXT_LIMIT,
+    }),
   ];
   return {
     endpoints,
