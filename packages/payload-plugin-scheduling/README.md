@@ -25,6 +25,10 @@ I want to add scheduled publication to my Payload CMS v3 project using
 - Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
   no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
 - Do not invent roles. Ask me which roles may publish each collection and global.
+- Write every policy entry by hand in `src/access.policy.ts`, and grant each capability and each
+  collection right explicitly to the roles I name. Nothing is open by default.
+- When the boot or a request fails, fix the cause or ask me. Never use `anyone`, a looser gate,
+  `overrideAccess` or a removed or disabled check to make an error go away.
 - Do not add `overrideAccess: true` anywhere.
 - The cron secret goes only into the server's environment, never into a `NEXT_PUBLIC_` variable.
 
@@ -272,15 +276,40 @@ The endpoint answers:
 
 ## Migrating from 1.x
 
-2.0 moves the plugin onto `@focus-reactive/payload-plugin-guard`.
+2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md); [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
+Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default: an entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
 
-1. Upgrade Payload to 3.90 or later and install `@focus-reactive/payload-plugin-guard`.
-2. Create `src/access.policy.ts` if the project has none, or extend it, with the entries from [setup step 2](#2-add-the-policy-entries), and wrap the config with `withAccessPolicy`.
-3. Pass `access: accessPolicy.plugins["scheduled-publish"]` to the plugin.
-4. A scheduled publish now runs with the rights of the user who scheduled it, checked when it is created and again when it runs.
-   Jobs created by code without a `user` are refused; schedule from the admin, or queue the job with a user who may update the document.
-5. Cancelling a pending schedule now needs the update right on its document.
-6. `secret` may be empty: the run endpoint is then not registered, instead of answering every request with 401.
+### What changes
+
+- Payload and every `@payloadcms/*` package 3.90 or later, with the React and Next versions Payload 3.90 requires, Node 22.22 or later, and `@focus-reactive/payload-plugin-guard` installed next to the plugin.
+- `access` is a required option; the plugin declares no capabilities, so it is the empty `scheduled-publish` entry of the policy.
+- A scheduled publish runs with the rights of the user who scheduled it, checked when it is created and again when it runs.
+  Jobs created by code without a `user` are refused; schedule from the admin, or queue the job with a user who may update the document.
+- Cancelling a pending schedule needs the update right on its document.
+- `secret` may be empty: the run endpoint is then not registered, instead of answering every request with 401.
+
+### Steps
+
+1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later, run the server on Node 22.22 or later, and install the guard:
+   `pnpm add @focus-reactive/payload-plugin-guard @focus-reactive/payload-plugin-scheduling`.
+2. Add the plugin's entries to `src/access.policy.ts`, with gates for your own roles; if the project has no policy file yet, write it first as the [guide](../../docs/upgrading-to-guard.md#steps) describes.
+
+   ```ts
+   // src/access.policy.ts, inside defineAccessPolicy({ ... })
+   collections: {
+     "payload-jobs": "payload-default",
+   },
+   jobs: { run: isAdmin, queue: isAdmin, cancel: isAdmin },
+   plugins: {
+     "scheduled-publish": {},
+   },
+   ```
+
+   - Who may schedule a publish is the `update` rule of the document's collection or global; there is no capability of its own.
+   - `jobs.run` decides who may call Payload's own `/api/payload-jobs/run`; keep it to admins.
+3. Pass `access: accessPolicy.plugins["scheduled-publish"]` to `schedulePublicationPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
+4. Database: no migration; the plugin adds no fields.
+5. Re-test: `GET /api/scheduled-publish/run` without the bearer secret answers 401, also with an admin's session cookie; schedule a publish as an editor and check that it runs; remove that editor's update right and check that the next due job fails and leaves the document as it was.
 
 ---
 
