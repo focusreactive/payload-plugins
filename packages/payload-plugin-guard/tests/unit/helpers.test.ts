@@ -1,3 +1,4 @@
+import { Agent } from "undici";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -93,6 +94,7 @@ describe("safeFetch", () => {
     expect(await response.text()).toBe("ok");
     expect(fetchStub).toHaveBeenCalledWith(new URL("https://93.184.215.14/data"), {
       headers: { accept: "text/plain" },
+      dispatcher: expect.any(Agent),
       redirect: "manual",
       signal: expect.any(AbortSignal),
     });
