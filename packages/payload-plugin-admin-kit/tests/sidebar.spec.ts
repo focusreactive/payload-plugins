@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import type { I18nClient } from "@payloadcms/translations";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, type RenderResult, screen } from "@testing-library/react";
 import type { Config, SanitizedConfig, SanitizedPermissions } from "payload";
 import { createElement } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { activeEntries, isCurrentPage, needsReload } from "../src/sidebar/active.js";
 import { queueHref } from "../src/data.js";
@@ -13,6 +13,7 @@ import type { AdminKitOptions, ResolvedSidebar } from "../src/types.js";
 
 const navigation = { pathname: "/admin", preset: "" };
 const setPreference = vi.fn(async () => undefined);
+const nav = { hydrated: true, navOpen: true, navRef: { current: null }, shouldAnimate: false };
 
 vi.mock("next/navigation.js", () => ({
   usePathname: () => navigation.pathname,
@@ -22,6 +23,7 @@ vi.mock("next/navigation.js", () => ({
 vi.mock("@payloadcms/ui", () => ({
   ChevronIcon: () => null,
   useConfig: () => ({ config: { routes: { admin: "/admin" }, admin: { routes: {} } } }),
+  useNav: () => nav,
   usePreferences: () => ({ setPreference }),
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -32,6 +34,7 @@ vi.mock("../src/payload-compat.client.js", () => ({
 }));
 
 const { SidebarClient } = await import("../src/sidebar/SidebarClient.js");
+const { ShellNav } = await import("../src/sidebar/ShellNav.js");
 
 const config = {
   routes: { admin: "/admin" },
@@ -714,5 +717,121 @@ describe("SidebarClient", () => {
       "Header",
     ]);
     expect(document.querySelector(".admin-kit-nav__foot")).toBeNull();
+  });
+});
+
+const scroller = () => document.querySelector(".nav__scroll") as HTMLElement;
+
+describe("sidebar scroll across navigation", () => {
+  const sidebar = resolve({
+    sidebar: {
+      sections: [
+        {
+          groups: [{ label: "Site", entries: [{ collection: "pages" }, { collection: "posts" }] }],
+        },
+        { groups: [{ label: "Lab", entries: [{ collection: "playground" }] }] },
+      ],
+    },
+  });
+
+  const offsets = new WeakMap<Element, number>();
+  const rowHeight = 40;
+  const scrollTop = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop");
+
+  // jsdom has no layout: let scrollTop clamp to the links rendered so far, as a browser does.
+  Object.defineProperty(Element.prototype, "scrollTop", {
+    configurable: true,
+    get() {
+      return offsets.get(this) ?? 0;
+    },
+    set(value: number) {
+      const max = this.querySelectorAll(".nav__link").length * rowHeight;
+      offsets.set(this, Math.min(value, max));
+    },
+  });
+
+  const shell = (pending: Promise<ResolvedSidebar>) =>
+    createElement(
+      ShellNav,
+      null,
+      createElement(SidebarClient, { sidebar: pending, navPreferences: null })
+    );
+
+  const scrollTo = (top: number) => {
+    scroller().scrollTop = top;
+    fireEvent.scroll(scroller());
+  };
+
+  afterEach(() => {
+    cleanup();
+    sessionStorage.clear();
+    navigation.pathname = "/admin";
+  });
+
+  afterAll(() => {
+    if (scrollTop) {
+      Object.defineProperty(Element.prototype, "scrollTop", scrollTop);
+    }
+  });
+
+  const leaveScrolledTo = async (top: number) => {
+    let page: RenderResult | undefined;
+    await act(async () => {
+      page = render(shell(Promise.resolve(sidebar)));
+    });
+    scrollTo(top);
+    expect(scroller().scrollTop).toBe(top);
+    page?.unmount();
+    navigation.pathname = "/admin/collections/playground";
+  };
+
+  beforeEach(() => {
+    window.matchMedia = vi.fn(() => ({
+      matches: true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+  });
+
+  it("comes back at the same scroll when the next page's nav renders with its list", async () => {
+    await leaveScrolledTo(120);
+
+    // React Flight hands over a promise that already settled in the payload as a fulfilled thenable.
+    const settled = Object.assign(Promise.resolve(sidebar), {
+      status: "fulfilled",
+      value: sidebar,
+    });
+    await act(async () => {
+      render(shell(settled));
+    });
+
+    expect(scroller().scrollTop).toBe(120);
+  });
+
+  it("comes back at the same scroll once a late list arrives, not clamped to the empty nav", async () => {
+    await leaveScrolledTo(120);
+
+    let arrive: ((value: ResolvedSidebar) => void) | undefined;
+    const pending = new Promise<ResolvedSidebar>((_resolve) => {
+      arrive = _resolve;
+    });
+    await act(async () => {
+      render(shell(pending));
+    });
+    expect(scroller().scrollTop).toBe(0);
+    await act(async () => {
+      arrive?.(sidebar);
+      await pending;
+    });
+
+    expect(scroller().scrollTop).toBe(120);
+  });
+
+  it("starts at the top in a tab that never scrolled the nav", async () => {
+    await act(async () => {
+      render(shell(Promise.resolve(sidebar)));
+    });
+
+    expect(scroller().scrollTop).toBe(0);
   });
 });

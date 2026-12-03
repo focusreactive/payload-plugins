@@ -135,6 +135,7 @@ export const adminKitOptions: AdminKitOptions = {
 - Entries: `{ collection, count? }` (`count` is `true` or a `where`), `{ global }` (opens the global's document), `{ queue }` and `{ view }` (below). Each takes an optional `label`, `icon` and `roles`.
 - `icon` on a group or an entry is a Payload component path; the kit adds it to the import map. A collection entry's icon is also used on that collection's Quick create tile.
 - Groups collapse. The toggle carries `aria-expanded`, the open state is Payload's own per-user nav preference (kept by label), and the group holding the current page is always open. `collapsible: false` makes a group a plain heading.
+- The sidebar keeps its scroll position from page to page, per browser tab (`sessionStorage`).
 - From 1024 px the sidebar stays open and clickable (220 px wide, 200 px up to 1280 px), and Payload's hamburger is hidden; below that Payload's own toggle returns.
 - Section titles are set in the display font, sentence case; group labels stay in the mono font.
 - An entity listed in `settings.entries` is left out of the sidebar and counts as placed. See [Settings](#settings).

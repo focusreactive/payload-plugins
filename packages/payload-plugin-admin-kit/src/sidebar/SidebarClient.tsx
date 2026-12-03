@@ -1,9 +1,18 @@
 "use client";
 
-import { ChevronIcon, useConfig, usePreferences, useTranslation } from "@payloadcms/ui";
+import { ChevronIcon, useConfig, useNav, usePreferences, useTranslation } from "@payloadcms/ui";
 import { usePathname, useSearchParams } from "next/navigation.js";
 import { formatAdminURL, PREFERENCE_KEYS } from "payload/shared";
-import { Fragment, type ReactNode, Suspense, use, useEffect, useId, useState } from "react";
+import {
+  Fragment,
+  type ReactNode,
+  Suspense,
+  use,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useState,
+} from "react";
 
 import { BrowseByFolderButton, Link } from "../payload-compat.client.js";
 import type { ResolvedEntry, ResolvedGroup, ResolvedSidebar } from "../types.js";
@@ -14,6 +23,49 @@ import "./Sidebar.css";
 type NavPreferences = { groups?: Record<string, { open?: boolean }> } | null | undefined;
 
 type NavLink = { href: string; label: string };
+
+const SCROLL_KEY = `${NAMESPACE}:nav-scroll`;
+
+const readScroll = () => {
+  try {
+    return Number(sessionStorage.getItem(SCROLL_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+};
+
+const saveScroll = (top: number) => {
+  try {
+    sessionStorage.setItem(SCROLL_KEY, String(top));
+  } catch {
+    // Blocked storage: the nav starts at the top on each page.
+  }
+};
+
+const useKeptScroll = () => {
+  const { navRef } = useNav();
+
+  useLayoutEffect(() => {
+    let live = true;
+    let scroller: HTMLElement | null = null;
+    const save = () => saveScroll(scroller?.scrollTop ?? 0);
+
+    // On a new page the whole nav mounts at once and navRef attaches after this effect; a microtask still runs before paint.
+    queueMicrotask(() => {
+      scroller = live ? navRef.current : null;
+      if (!scroller) {
+        return;
+      }
+      scroller.scrollTop = readScroll();
+      scroller.addEventListener("scroll", save, { passive: true });
+    });
+
+    return () => {
+      live = false;
+      scroller?.removeEventListener("scroll", save);
+    };
+  }, [navRef]);
+};
 
 const HomeIcon = () => (
   <svg fill="none" height="16" viewBox="0 0 16 16" width="16">
@@ -174,6 +226,7 @@ type SidebarProps = {
 const Sidebar = ({ sidebar: pending, navPreferences }: SidebarProps) => {
   const sidebar = use(pending);
   const pathname = usePathname();
+  useKeptScroll();
   const preset = useSearchParams()?.get("preset") ?? "";
   const { config } = useConfig();
 
