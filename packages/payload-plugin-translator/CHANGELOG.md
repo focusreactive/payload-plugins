@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-translator [0.19.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@0.19.0...@focus-reactive/payload-plugin-translator@0.19.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **translator:** require a signed-in caller and document access ([2947023](https://github.com/focusreactive/payload-plugins/commit/29470231b7db8aaccd5640a5aca0a8aa4661a7c1))
+
 # @focus-reactive/payload-plugin-translator [0.19.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@0.18.1...@focus-reactive/payload-plugin-translator@0.19.0) (2026-11-17)
 
 
