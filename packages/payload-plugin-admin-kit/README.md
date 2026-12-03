@@ -136,7 +136,7 @@ export const adminKitOptions: AdminKitOptions = {
 - `icon` on a group or an entry is a Payload component path; the kit adds it to the import map. A collection entry's icon is also used on that collection's Quick create tile.
 - Groups collapse. The toggle carries `aria-expanded`, the open state is Payload's own per-user nav preference (kept by label), and the group holding the current page is always open. `collapsible: false` makes a group a plain heading.
 - The sidebar keeps its scroll position from page to page, per browser tab (`sessionStorage`).
-- From 1024 px the sidebar stays open and clickable (220 px wide, 200 px up to 1280 px), and Payload's hamburger is hidden; below that Payload's own toggle returns.
+- From 1024 px the sidebar stays open and clickable, and Payload's hamburger is hidden. With `branding.tokens`, `fonts` or `radius`, it is 220 px wide (200 px up to 1280 px). Otherwise it keeps Payload's 275 px. Below 1024 px Payload's own toggle returns.
 - Section titles are set in the display font, sentence case; group labels stay in the mono font.
 - An entity listed in `settings.entries` is left out of the sidebar and counts as placed. See [Settings](#settings).
 - An entry the viewer cannot read never shows, whatever `roles` says. A `{ view }` entry shows to the view's own `roles`.
@@ -196,7 +196,7 @@ Each key sets one thing and leaves the rest of the host's config alone:
 - `login` adds an image banner and a tagline above Payload's login form. The tagline takes a string or a `{ en, de }` object.
 - `tokens` is `{ light, dark }`, one `ThemeTokens` object per theme (the type lists every key: `canvas`, `surface`, `input`, `ink`, `accent`, `accentHover`, `accentInk`, `accentSoft`, the `sidebar*`, `chip*`, `feature*` and `chart*` colours, `breakdown` (a list), `thumb`, `overlay`, `photoOverlay`, `positive`, `warning`, `negative`, `shadowCard`, `shadowOverlay`). `muted` and `line` are derived when left out. `elevation` takes optional anchors (`{ 50: "#…", 100: "#…" }`); Payload's 21 elevation steps are mixed in OKLab between them, from `surface` at 0 to `ink` at 1000.
   - The kit writes one `<style>` with `--ak-*` variables and maps them onto Payload's own: `--theme-bg`, `--theme-elevation-*`, `--theme-input-bg`, `--theme-text`, `--theme-border-color`, `--theme-overlay`, the `--theme-success-*`, `--theme-warning-*` and `--theme-error-*` ramps, primary buttons (a disabled button stays grey), the focus ring and the active nav mark. Lists and edit forms pick these up without any change to their views.
-  - On desktop (from 1025 px) the kit sets Payload's `--gutter-h` to the spec gutter, 32 px (25 px up to 1280 px), so lists, documents and drawers share the dashboard's edges, and the document bar sits on the content column. It also puts an 8 px gap between a list's preset bar and its search bar.
+  - With `tokens`, `fonts` or `radius` set, on desktop (from 1025 px) the kit sets Payload's `--gutter-h` to the spec gutter, 32 px (25 px up to 1280 px), so lists, documents and drawers share the dashboard's edges. The document bar stays full width, with its content on that gutter. It also puts an 8 px gap between a list's preset bar and its search bar.
   - Colours must be `#rgb`, `#rrggbb` or `#rrggbbaa`; shadows `none` or up to four px lengths and a hex colour (`0 2px 3px #241b1308`). Anything else throws at startup, naming the option.
   - In development the kit warns when, in either theme, ink on canvas or surface, accent text, sidebar ink on the sidebar or feature ink on the feature card falls below 4.5:1, or a chart line colour on the feature card below 3:1. Breakdown colours are exempt: every breakdown prints its labels and values as text.
 - `fonts` takes CSS `font-family` lists for `display` (titles and figures), `body` and `mono`. Values may hold letters, digits, spaces, commas, quotes and hyphens only. The kit does not load fonts: self-host them with `@font-face` in the project's `(payload)/custom.scss`, for example from the `@fontsource` packages.
@@ -206,7 +206,7 @@ Each key sets one thing and leaves the rest of the host's config alone:
 
 `search.sources` adds a ⌘K (Ctrl+K) button to the top bar. Each source is `{ collection, fields, title?, subtitle?, image?, label?, roles?, limit? }`.
 
-- The dialog queries `GET /api/admin-kit/search?q=`. A query is trimmed and must be 2–80 characters; anything shorter returns no groups. A request without a signed-in admin user gets 401.
+- The dialog queries `GET /api/admin-kit/search?q=`. A query is trimmed and cut to 80 characters; under 2 returns no groups. A request without a signed-in admin user gets 401.
 - Each source matches `like` on its own `fields` only, reads with the viewer's access (`overrideAccess: false`) and returns at most `limit` results, 10 at most. A source whose collection the viewer cannot read is dropped from the results, as is a source whose `roles` exclude the viewer.
 - Results show `title` (default: the collection's `useAsTitle`), `subtitle` and an `image` (an upload field) and open the document. Two more groups come from the browser: "Go to" (the viewer's sidebar entries) and "Create" (the viewer's create menu).
 - In development the kit warns about a source that names no collection or a field the collection does not have.
@@ -362,7 +362,7 @@ There are two ways to add a client's own widget:
    };
    ```
 
-- Read through `aggregate`, `findAsViewer` and `countAsViewer` from the package root. They force `overrideAccess: false` with the viewer, add the collection's list base filter, count drafts the way the list does, and leave the request's locale as they found it. `aggregate` buckets by day or week (`bucketFor(days)`), compares with the previous period, groups (select labels, relation titles; unreadable keys fold into "Other") and sums; it throws `AggregateLimitError` above `maxRows`.
+- Read through `aggregate`, `findAsViewer` and `countAsViewer` from the package root. They force `overrideAccess: false` with the viewer, add the collection's list base filter, count drafts the way the list does, and leave the request's locale as they found it. `aggregate` buckets by day or week (`bucketFor(days)`), compares with the previous period, groups (select labels, relation titles; unreadable keys fold into "Other") and sums. Above `maxRows` a count falls back to one count per bucket or group; it throws `AggregateLimitError` only for a sum, `countBy: "row"`, grouped buckets, or groups it cannot list.
 - `readRange(req)` gives the page's range `{ days, from, to, previous }`. `scheduledTargets(req, spec)` lists the scheduled publishes the `scheduled` kind shows.
 - From `@focus-reactive/payload-plugin-admin-kit/ui`: `WidgetFrame` (`state`: `ready`, `loading`, `empty`, `no-access`, `error`), `WidgetBody` (streams a promise of `WidgetState` into the frame from a client component), the charts `LineChart`, `ChartLegend`, `Columns` (also stacked), `Sparkline`, `SegmentedBar`, `RankedBars`, `Heatmap`, and `CreateLauncher`. Charts use only the `--ak-chart-*`, `--ak-feature*` and `--ak-breakdown-*` colours.
 - The option types (`AdminKitOptions`, `WidgetSpec`, `ThemeTokens`, `SearchSource`, `LayoutItem`, …) are exported from the package root.
@@ -377,7 +377,7 @@ There are two ways to add a client's own widget:
 - Drawers do not animate beyond Payload's own slide.
 - Without `sidebar`, settings entries stay in Payload's own nav too; hide them there with `admin.group: false`.
 - Widths are Payload's fixed percentages, so a wide screen gets a centred content column, not more columns.
-- `src/branding/views.css` (list and document titles, table card, the document bar's position on the content column) and `src/sidebar/Shell.css` (the permanent sidebar on `.template-default` and the nav toggler) target Payload's class names, and a Payload upgrade can need them updated. Payload 4 drops `--theme-elevation-*`; the mapping lives in `src/branding/tokens.ts`.
+- `src/branding/views.css` (list and document titles, the table card, the document bar's band), `src/sidebar/Shell.css` (the permanent sidebar on `.template-default` and the nav toggler) and `src/dashboard/dashboard.css` (`.dashboard`, `.modular-dashboard > .widget` and `.step-nav:has(.dashboard-breadcrumb-select)`) target Payload's class names, and a Payload upgrade can need them updated. Payload 4 drops `--theme-elevation-*`; the mapping lives in `src/branding/tokens.ts`.
 - The kit copies two pieces of Payload's nav that 3.x does not export (`getNavPrefs`, the settings menu button); a Payload upgrade can need them updated.
 
 ## License
