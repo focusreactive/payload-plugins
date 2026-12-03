@@ -1,7 +1,7 @@
 import { OTHER_GROUP } from "../../constants.js";
 import { aggregate, findAsViewer } from "../../data.js";
 import type { Image, RankedListSpec, RankedModel, WidgetState } from "../../types.js";
-import { type KindContext, linkHref, ready, settle, specLabel } from "../context.js";
+import { type KindContext, linkHref, type QuerySpec, ready, settleQuery } from "../context.js";
 import { documentHref } from "../shared.js";
 import { depthFor, imageAt, relationOf } from "../values.js";
 import { groupHref } from "./breakdown.js";
@@ -33,21 +33,13 @@ const imagesOf = async (
 
 export const loadRanked = (
   ctx: KindContext,
-  spec: RankedListSpec
+  widget: RankedListSpec
 ): Promise<WidgetState<RankedModel>> =>
-  settle(
+  settleQuery(
     ctx,
-    {
-      collection: spec.load ? undefined : spec.collection,
-      label: specLabel(ctx.req, spec, ctx.key),
-    },
-    async () => {
-      if (spec.load) {
-        const model = await spec.load({ req: ctx.req, range: ctx.range });
-        return model.rows.length > 0 ? ready(model) : { state: "empty" };
-      }
-      const collection = spec.collection as string;
-      const groupBy = spec.groupBy as string;
+    widget,
+    async (spec: QuerySpec<RankedListSpec>) => {
+      const { collection, groupBy } = spec;
       const result = await aggregate(ctx.req, {
         collection,
         where: spec.where,
@@ -94,5 +86,6 @@ export const loadRanked = (
           };
         }),
       });
-    }
+    },
+    (model) => (model.rows.length > 0 ? ready(model) : { state: "empty" })
   );

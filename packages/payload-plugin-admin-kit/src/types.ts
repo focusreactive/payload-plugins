@@ -315,7 +315,7 @@ export type LoadArgs = { req: PayloadRequest; range: Range };
 export type Loader<M> = (args: LoadArgs) => Promise<M>;
 
 type Queried<Query, Model> =
-  | (Query & { load?: Loader<Model> })
+  | (Query & { load?: undefined })
   | (Partial<Query> & { load: Loader<Model> });
 
 export type WidgetLink = "list" | { preset: string } | { href: string };

@@ -2,7 +2,14 @@ import type { PayloadRequest, SanitizedPermissions, Where } from "payload";
 
 import { AggregateLimitError, queueHref, resolveQueue } from "../data.js";
 import { allowedFor, viewerRoles } from "../roles.js";
-import type { AdminKitOptions, Range, WidgetLink, WidgetSpec, WidgetState } from "../types.js";
+import type {
+  AdminKitOptions,
+  Loader,
+  Range,
+  WidgetLink,
+  WidgetSpec,
+  WidgetState,
+} from "../types.js";
 import { canRead, collectionName, labelText, listHref, translate } from "./shared.js";
 
 export type KindContext = {
@@ -46,6 +53,22 @@ export const settle = async <M>(
 
 export const specLabel = (req: PayloadRequest, spec: WidgetSpec, key: string) =>
   labelText(req, spec.label, key);
+
+export type QuerySpec<S> = Extract<S, { load?: undefined }>;
+
+export const settleQuery = <M, Q extends { collection: string }>(
+  ctx: KindContext,
+  spec: Pick<WidgetSpec, "label"> & ((Q & { load?: undefined }) | { load: Loader<M> }),
+  query: (spec: Q) => Promise<WidgetState<M>>,
+  loaded: (model: M) => WidgetState<M> = ready
+): Promise<WidgetState<M>> => {
+  const label = labelText(ctx.req, spec.label, ctx.key);
+  return spec.load
+    ? settle(ctx, { label }, async () =>
+        loaded(await spec.load({ req: ctx.req, range: ctx.range }))
+      )
+    : settle(ctx, { collection: spec.collection, label }, () => query(spec));
+};
 
 export const linkHref = async (
   req: PayloadRequest,

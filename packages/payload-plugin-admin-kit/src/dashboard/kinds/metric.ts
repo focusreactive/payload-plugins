@@ -10,48 +10,41 @@ import {
   contextRoles,
   type KindContext,
   linkHref,
+  type QuerySpec,
   ready,
   refusal,
   settle,
+  settleQuery,
   specLabel,
 } from "../context.js";
 
-const query = async (ctx: KindContext, spec: MetricSpec): Promise<MetricModel> => {
-  if (spec.load) {
-    return spec.load({ req: ctx.req, range: ctx.range });
-  }
-  const collection = spec.collection as string;
-  const dated = spec.date !== undefined;
-  const result = await aggregate(ctx.req, {
-    collection,
-    where: spec.where,
-    date: spec.date,
-    range: dated ? ctx.range : undefined,
-    compare: dated && spec.compare === "previous-period",
-    bucket: dated && spec.spark ? bucketFor(ctx.range.days) : undefined,
-    sum: spec.sum,
-    draft: spec.draft,
+export const loadMetric = (
+  ctx: KindContext,
+  widget: MetricSpec
+): Promise<WidgetState<MetricModel>> =>
+  settleQuery(ctx, widget, async (spec: QuerySpec<MetricSpec>) => {
+    const { collection } = spec;
+    const dated = spec.date !== undefined;
+    const result = await aggregate(ctx.req, {
+      collection,
+      where: spec.where,
+      date: spec.date,
+      range: dated ? ctx.range : undefined,
+      compare: dated && spec.compare === "previous-period",
+      bucket: dated && spec.spark ? bucketFor(ctx.range.days) : undefined,
+      sum: spec.sum,
+      draft: spec.draft,
+    });
+    const href = await linkHref(ctx.req, collection, spec.link, spec.where);
+    return ready({
+      value: result.total,
+      ...(result.previousTotal === undefined ? {} : { previous: result.previousTotal }),
+      ...(result.buckets && spec.spark
+        ? { spark: result.buckets.map((bucket) => bucket.value) }
+        : {}),
+      ...(href ? { href } : {}),
+    });
   });
-  const href = await linkHref(ctx.req, collection, spec.link, spec.where);
-  return {
-    value: result.total,
-    ...(result.previousTotal === undefined ? {} : { previous: result.previousTotal }),
-    ...(result.buckets && spec.spark
-      ? { spark: result.buckets.map((bucket) => bucket.value) }
-      : {}),
-    ...(href ? { href } : {}),
-  };
-};
-
-export const loadMetric = (ctx: KindContext, spec: MetricSpec): Promise<WidgetState<MetricModel>> =>
-  settle(
-    ctx,
-    {
-      collection: spec.load ? undefined : spec.collection,
-      label: specLabel(ctx.req, spec, ctx.key),
-    },
-    async () => ready(await query(ctx, spec))
-  );
 
 export const loadMetrics = (
   ctx: KindContext,

@@ -1,6 +1,6 @@
 import { findAsViewer, listWhere } from "../../data.js";
 import type { RecordListSpec, RowsModel, WidgetState } from "../../types.js";
-import { type KindContext, linkHref, ready, settle, specLabel } from "../context.js";
+import { type KindContext, linkHref, type QuerySpec, ready, settleQuery } from "../context.js";
 import { allOf, between, hasDrafts, listHref } from "../shared.js";
 import { depthFor, rowItem, rowPaths } from "../values.js";
 
@@ -8,20 +8,13 @@ const DEFAULT_LIMIT = 5;
 
 export const loadRecords = (
   ctx: KindContext,
-  spec: RecordListSpec
+  widget: RecordListSpec
 ): Promise<WidgetState<RowsModel>> =>
-  settle(
+  settleQuery(
     ctx,
-    {
-      collection: spec.load ? undefined : spec.collection,
-      label: specLabel(ctx.req, spec, ctx.key),
-    },
-    async () => {
-      if (spec.load) {
-        const model = await spec.load({ req: ctx.req, range: ctx.range });
-        return model.rows.length > 0 ? ready(model) : { state: "empty" };
-      }
-      const collection = spec.collection as string;
+    widget,
+    async (spec: QuerySpec<RecordListSpec>) => {
+      const { collection } = spec;
       const { docs, totalDocs } = await findAsViewer(ctx.req, {
         collection,
         where: allOf(
@@ -48,5 +41,6 @@ export const loadRecords = (
           rowItem(ctx.req, collection, doc, { row: spec.row, date: spec.date })
         ),
       });
-    }
+    },
+    (model) => (model.rows.length > 0 ? ready(model) : { state: "empty" })
   );
