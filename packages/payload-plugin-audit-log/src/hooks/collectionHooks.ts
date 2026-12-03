@@ -7,7 +7,7 @@ import type {
 } from "payload";
 import { API_KEY_HIDDEN_FIELDS, AUTH_HIDDEN_FIELDS } from "../constants";
 import { auditTarget, inLocale } from "../core/auditTarget";
-import { createChangeDiff } from "../core/changeDiff";
+import { changedPathsOrMarker, createChangeDiff, savedDocOrAsGiven } from "../core/changeDiff";
 import type { ChangeDiff } from "../core/changeDiff";
 import { classifyCollectionChange } from "../core/classify";
 import { usesApiKeys } from "../core/secretFields";
@@ -127,7 +127,6 @@ export function withCollectionAudit(
       docId: doc.id,
       data,
     });
-    if (flags.autosave) return;
     const savedIn = flags.savedIn ?? req;
     const diff = diffForSave({
       storedValuesOf: storedValuesOfConfig(sanitizedCollection as SanitizedFieldsShape),
@@ -137,7 +136,7 @@ export function withCollectionAudit(
       configuredLocales: configuredLocalesOf(req),
       secretFields: flags.secretFields,
     });
-    const savedDoc = diff.savedDoc(doc);
+    const savedDoc = await savedDocOrAsGiven(req.payload, diff, doc);
     const docAsStored = withoutFallbackValues(savedIn, doc, written);
     const publishes =
       operation === "update" &&
@@ -151,7 +150,7 @@ export function withCollectionAudit(
       flags: { ...flags, wasPublished },
     });
     const comparesWithLiveDoc = action === "doc.unpublish" || (autosave && publishes);
-    const changes =
+    const changes = await changedPathsOrMarker(req.payload, () =>
       operation === "create"
         ? diff.createdFields(doc)
         : changesOfUpdate(savedIn, diff, {
@@ -159,7 +158,8 @@ export function withCollectionAudit(
             liveDocBeforeSave: comparesWithLiveDoc ? liveDoc : undefined,
             written,
             doc: docAsStored,
-          });
+          })
+    );
     if (action === "doc.update" && changes.length === 0) return;
 
     await record(
@@ -170,6 +170,7 @@ export function withCollectionAudit(
         changes,
         overrideAccess: accessWasOverridden,
         occurredAt: flags.startedAt,
+        ...(flags.autosave ? { metadata: { autosave: true } } : {}),
       },
       savedIn
     );

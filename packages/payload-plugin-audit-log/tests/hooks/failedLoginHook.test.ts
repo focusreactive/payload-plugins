@@ -1,7 +1,20 @@
 import { AuthenticationError, LockedAuth, ValidationError } from "payload";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildFailedLoginHook } from "../../src/hooks/failedLoginHook";
 import { normalizeOptions } from "../../src/options";
+import { guardedConfig } from "../helpers/fakeRequest";
+
+vi.mock("payload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("payload")>()),
+  createLocalReq: async (_options: unknown, payload: unknown) => ({ context: {}, payload }),
+}));
+
+const fakePayload = (create: unknown, extra: Record<string, unknown> = {}) => ({
+  db: { create },
+  secret: "payload-secret",
+  config: guardedConfig(),
+  ...extra,
+});
 
 const withMinifiedName = <E extends Error>(error: E): E => Object.assign(error, { name: "Q" });
 
@@ -13,8 +26,8 @@ const setup = (error: Error, url = "https://example.com/api/users/login") => {
     payloadAPI: "REST",
     headers: new Headers(),
     url,
-    data: { email: "who@example.com", password: "secret" },
-    payload: { db: { create } },
+    data: { email: "who@example.com", password: "hunter2-password" },
+    payload: fakePayload(create),
   };
   return { create, args: { error, req, collection: { slug: "users" }, context: {} } };
 };
@@ -36,50 +49,94 @@ describe("failed login hook", () => {
     expect(error).toHaveBeenCalledTimes(1);
   });
 
-  it("records invalid credentials without the password and outside the transaction", async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const recorded = async (error: Error, data: Record<string, unknown>) => {
+    const { create, args } = setup(error);
+    args.req.data = data as typeof args.req.data;
+    await hook(args as never);
+    return create.mock.calls[0]?.[0].data;
+  };
+
+  it("records invalid credentials outside the transaction, with neither the identifier nor the password", async () => {
     const { create, args } = setup(new AuthenticationError());
     await hook(args as never);
     const call = create.mock.calls[0]?.[0];
-    expect(call.req).toBeUndefined();
+    expect(call.req.transactionID).toBeUndefined();
     expect(call.data).toMatchObject({
       action: "auth.login_failed",
       status: "failure",
-      actor: { type: "anonymous", label: "who@example.com" },
+      actor: { type: "anonymous" },
       target: { kind: "auth", slug: "users" },
-      metadata: { reason: "invalid_credentials" },
+      metadata: {
+        reason: "invalid_credentials",
+        identifierHash: expect.stringMatching(/^[0-9a-f]{32}$/u),
+      },
     });
-    expect(JSON.stringify(call.data)).not.toContain("secret");
+    expect(call.data.actor).not.toHaveProperty("label");
+    expect(JSON.stringify(call.data)).not.toContain("who@example.com");
+    expect(JSON.stringify(call.data)).not.toContain("hunter2-password");
   });
 
-  it("caps a submitted identifier at the longest valid email address", async () => {
-    const { create, args } = setup(new AuthenticationError());
-    args.req.data = { email: "a".repeat(10_000), password: "secret" };
-    await hook(args as never);
-    expect(create.mock.calls[0]?.[0].data.actor.label).toBe("a".repeat(254));
+  it("stores a password typed into the identifier field only as a keyed hash", async () => {
+    const data = await recorded(new AuthenticationError(), { email: "hunter2-password" });
+    expect(JSON.stringify(data)).not.toContain("hunter2-password");
+    expect(data.metadata.identifierHash).toMatch(/^[0-9a-f]{32}$/u);
+  });
+
+  it("gives the same identifier the same hash, whatever its case, and another identifier another", async () => {
+    const first = await recorded(new AuthenticationError(), { email: "Who@Example.com " });
+    const again = await recorded(new AuthenticationError(), { email: "who@example.com" });
+    const other = await recorded(new AuthenticationError(), { email: "other@example.com" });
+    expect(first.metadata.identifierHash).toBe(again.metadata.identifierHash);
+    expect(other.metadata.identifierHash).not.toBe(first.metadata.identifierHash);
+  });
+
+  it("records the failure without a hash when no identifier was sent", async () => {
+    const data = await recorded(new AuthenticationError(), { password: "hunter2-password" });
+    expect(data.metadata).toEqual({ reason: "invalid_credentials" });
+  });
+
+  it("records at most 30 failed logins a minute and counts the ones it left out", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-01T10:00:00.000Z") });
+    const create = vi.fn().mockResolvedValue({});
+    const payload = fakePayload(create);
+    const attempt = () =>
+      hook({
+        ...setup(new AuthenticationError()).args,
+        req: { ...setup(new AuthenticationError()).args.req, payload },
+      } as never);
+    for (let i = 0; i < 100; i += 1) await attempt();
+    expect(create).toHaveBeenCalledTimes(30);
+    vi.setSystemTime(new Date("2026-12-01T10:01:00.000Z"));
+    await attempt();
+    expect(create).toHaveBeenCalledTimes(31);
+    expect(create.mock.calls[30]?.[0].data.metadata).toMatchObject({ notRecordedBefore: 70 });
+    await attempt();
+    expect(create.mock.calls[31]?.[0].data.metadata).not.toHaveProperty("notRecordedBefore");
   });
 
   it("records locked accounts", async () => {
-    const { create, args } = setup(new LockedAuth());
-    await hook(args as never);
-    expect(create.mock.calls[0]?.[0].data.metadata).toEqual({ reason: "locked" });
+    const data = await recorded(new LockedAuth(), {});
+    expect(data.metadata).toEqual({ reason: "locked" });
   });
 
   it("recognises Payload auth errors whose class names were minified", async () => {
-    const invalid = setup(withMinifiedName(new AuthenticationError()));
-    await hook(invalid.args as never);
-    expect(invalid.create.mock.calls[0]?.[0].data.metadata).toEqual({
+    expect((await recorded(withMinifiedName(new AuthenticationError()), {})).metadata).toEqual({
       reason: "invalid_credentials",
     });
-    const locked = setup(withMinifiedName(new LockedAuth()));
-    await hook(locked.args as never);
-    expect(locked.create.mock.calls[0]?.[0].data.metadata).toEqual({ reason: "locked" });
+    expect((await recorded(withMinifiedName(new LockedAuth()), {})).metadata).toEqual({
+      reason: "locked",
+    });
   });
 
   it("recognises subclasses of Payload auth errors", async () => {
     class CustomAuthenticationError extends AuthenticationError {}
-    const { create, args } = setup(new CustomAuthenticationError());
-    await hook(args as never);
-    expect(create.mock.calls[0]?.[0].data.metadata).toEqual({ reason: "invalid_credentials" });
+    expect((await recorded(new CustomAuthenticationError(), {})).metadata).toEqual({
+      reason: "invalid_credentials",
+    });
   });
 
   it("ignores other errors and other routes", async () => {
@@ -90,6 +147,11 @@ describe("failed login hook", () => {
     await hook(b.args as never);
     expect(b.create).not.toHaveBeenCalled();
   });
+});
+
+const variable = (name: string) => ({
+  name: { value: name },
+  value: { kind: "Variable", name: { value: name } },
 });
 
 describe("failed login hook over GraphQL", () => {
@@ -104,12 +166,17 @@ describe("failed login hook over GraphQL", () => {
   const graphQLErrorWithoutCollection = (
     mutation: string,
     originalError: Error,
-    variables?: Record<string, unknown>
+    variables?: Record<string, unknown>,
+    field: Record<string, unknown> = {
+      name: { value: mutation },
+      arguments: [variable("email"), variable("password")],
+    }
   ) => {
     const create = vi.fn().mockResolvedValue({});
     const error = Object.assign(new Error("x"), {
       name: "GraphQLError",
-      path: [mutation],
+      path: [(field.alias as { value?: string } | undefined)?.value ?? mutation],
+      nodes: [field],
       originalError,
     });
     const req = {
@@ -119,28 +186,57 @@ describe("failed login hook over GraphQL", () => {
       headers: new Headers(),
       url: "https://example.com/api/graphql",
       data: { query: "mutation { ... }", variables },
-      payload: { db: { create }, collections },
+      payload: fakePayload(create, { collections }),
     };
     return { create, args: { error, req, context: {}, graphqlResult: {} } };
   };
+  const credentials = { email: "who@example.com", password: "hunter2-password" };
 
   it("maps login<Singular> to the auth collection and records the failure", async () => {
-    const { create, args } = graphQLErrorWithoutCollection("loginUser", new AuthenticationError(), {
-      email: "who@example.com",
-      password: "secret",
-    });
+    const { create, args } = graphQLErrorWithoutCollection(
+      "loginUser",
+      new AuthenticationError(),
+      credentials
+    );
     await hook(args as never);
     const call = create.mock.calls[0]?.[0];
-    expect(call.req).toBeUndefined();
+    expect(call.req.transactionID).toBeUndefined();
     expect(call.data).toMatchObject({
       action: "auth.login_failed",
       status: "failure",
       via: "graphql",
-      actor: { type: "anonymous", label: "who@example.com" },
+      actor: { type: "anonymous" },
       target: { kind: "auth", slug: "users" },
-      metadata: { reason: "invalid_credentials" },
+      metadata: { reason: "invalid_credentials", identifierHash: expect.any(String) },
     });
-    expect(JSON.stringify(call.data)).not.toContain("secret");
+    expect(JSON.stringify(call.data)).not.toContain("who@example.com");
+    expect(JSON.stringify(call.data)).not.toContain("hunter2-password");
+  });
+
+  it("records a login mutation sent under an alias, with the identifier written inline", async () => {
+    const { create, args } = graphQLErrorWithoutCollection(
+      "loginUser",
+      new AuthenticationError(),
+      undefined,
+      {
+        name: { value: "loginUser" },
+        alias: { value: "attempt" },
+        arguments: [
+          { name: { value: "email" }, value: { kind: "StringValue", value: "who@example.com" } },
+          { name: { value: "password" }, value: { kind: "StringValue", value: "x" } },
+        ],
+      }
+    );
+    await hook(args as never);
+    const rest = setup(new AuthenticationError());
+    await hook(rest.args as never);
+    expect(create.mock.calls[0]?.[0].data).toMatchObject({
+      target: { slug: "users" },
+      metadata: {
+        reason: "invalid_credentials",
+        identifierHash: rest.create.mock.calls[0]?.[0].data.metadata.identifierHash,
+      },
+    });
   });
 
   it("uses the collection's graphQL singular name and records locks", async () => {
@@ -153,7 +249,7 @@ describe("failed login hook over GraphQL", () => {
       target: { slug: "api-users" },
       metadata: { reason: "locked" },
     });
-    expect(create.mock.calls[0]?.[0].data.actor.label).toBeUndefined();
+    expect(create.mock.calls[0]?.[0].data.metadata).toEqual({ reason: "locked" });
   });
 
   it("ignores other mutations, other errors and collections without GraphQL login", async () => {

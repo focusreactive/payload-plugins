@@ -1,9 +1,17 @@
-import type { BaseDatabaseAdapter, CollectionConfig, Config, Payload, Plugin } from "payload";
+import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
+import type { BaseDatabaseAdapter, CollectionConfig, Config, Payload } from "payload";
 import { buildAuditCollection } from "./collection/auditCollection";
-import { CUSTOM_CONFIG_KEY, DEFAULT_FOLDERS_SLUG } from "./constants";
+import {
+  type AuditCapability,
+  CUSTOM_CONFIG_KEY,
+  DEFAULT_FOLDERS_SLUG,
+  DEFAULT_SLUG,
+  GUARD_NAME,
+} from "./constants";
 import { deferAuditWritesToCommit } from "./core/failOpenInsert";
 import { captureMainGlobals } from "./db/mainGlobalCapture";
 import { captureWrittenDocs } from "./db/writtenDocCapture";
+import { registerExportEndpoint } from "./export/exportEndpoint";
 import { withCollectionAudit } from "./hooks/collectionHooks";
 import { buildFailedLoginHook } from "./hooks/failedLoginHook";
 import { withGlobalAudit } from "./hooks/globalHooks";
@@ -57,8 +65,13 @@ const auditAdapter: AuditAdapter = (payload, adapter) => {
   captureWrittenDocs(payload, adapter);
 };
 
-export function auditLogPlugin(options: AuditLogPluginOptions = {}): Plugin {
-  return (config: Config): Config => {
+export const auditLogPlugin = createGuardedPlugin<AuditLogPluginOptions, AuditCapability>({
+  name: GUARD_NAME,
+  capabilities: ["export"],
+  owns: (options) => ({
+    collections: options.enabled === false ? [] : [options.slug ?? DEFAULT_SLUG],
+  }),
+  setup: ({ config, options, guard }) => {
     if (options.enabled === false) return config;
     const opts = normalizeOptions(options);
 
@@ -69,9 +82,11 @@ export function auditLogPlugin(options: AuditLogPluginOptions = {}): Plugin {
     const globals = auditEach(config.globals, opts.excludedGlobals, (global) =>
       withGlobalAudit(global, opts, config.blocks)
     );
-    const auditCollection = buildAuditCollection(opts, {
-      adminUserSlug: config.admin?.user ?? "users",
+    const auditCollection = guard.collection({
+      ...buildAuditCollection(opts),
+      locked: ["create", "update", "delete"],
     });
+    registerExportEndpoint(guard, opts);
     const jobs = withPurgeTask(config.jobs, opts);
 
     return {
@@ -90,5 +105,5 @@ export function auditLogPlugin(options: AuditLogPluginOptions = {}): Plugin {
       },
       ...(jobs ? { jobs } : {}),
     };
-  };
-}
+  },
+});

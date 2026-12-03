@@ -2,14 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  defineAccessPolicy,
-  filter,
-  gate as gateOf,
-  nobody,
-  withAccessPolicy,
-  type Filter,
-} from "@focus-reactive/payload-plugin-guard";
+import { gate as gateOf, nobody, withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
 import {
   WORKFLOW_BYPASS,
   defineWorkflow,
@@ -28,10 +21,10 @@ import {
   type Payload,
   type Plugin,
   type SanitizedConfig,
-  type Where,
 } from "payload";
 
 import { createTestDatabase } from "../../lib/database/resolveAdapter";
+import { keptAccessPolicy } from "../keptAccessPolicy";
 
 /** The editorial review in the short form (plain stage `actions`), with a role pool for the inbox. */
 export const review = defineWorkflow({
@@ -232,38 +225,9 @@ export const BASE_WORKFLOWS = [review, aiCheck, autoStart];
 
 const isUser = gateOf(({ req }) => req.user?.collection === "users");
 
-const OWN_COLLECTIONS = new Set(["workflow-instances", "workflow-events"]);
-const INTERNAL = ["payload-jobs", "payload-kv", "payload-locked-documents", "payload-preferences"];
-
-/**
- * An access policy that keeps the access each collection was configured with, so the suites keep
- * testing the plugin against the host's own rules; the plugin's collections take its read rules.
- */
-const policyKeeping = (config: SanitizedConfig) => {
-  const kept = (access: unknown): Filter =>
-    filter(async (args) => (access as (a: unknown) => boolean | Where)(args));
-  const entries = config.collections
-    .filter(({ slug }) => !OWN_COLLECTIONS.has(slug) && !INTERNAL.includes(slug))
-    .map((collection) => {
-      const { access } = collection;
-      return [
-        collection.slug,
-        {
-          create: gateOf(async (args) => Boolean(await access.create(args as never))),
-          read: kept(access.read),
-          update: kept(access.update),
-          delete: kept(access.delete),
-          ...(collection.versions ? { readVersions: kept(access.readVersions) } : {}),
-          ...(collection.auth ? { admin: isUser, unlock: kept(access.unlock) } : {}),
-          ...(collection.slug === "payload-mcp-api-keys"
-            ? { fields: { user: { create: nobody, update: nobody } } }
-            : {}),
-        },
-      ];
-    });
-  return defineAccessPolicy({
+const workflowsPolicy = (config: SanitizedConfig) =>
+  keptAccessPolicy(config, {
     collections: {
-      ...Object.fromEntries(entries),
       "workflow-instances": {
         create: nobody,
         read: readableWorkflowRuns,
@@ -276,10 +240,7 @@ const policyKeeping = (config: SanitizedConfig) => {
         update: nobody,
         delete: nobody,
       },
-      ...Object.fromEntries(INTERNAL.map((slug) => [slug, "payload-default" as const])),
-      "payload-migrations": { create: nobody, read: nobody, update: nobody, delete: nobody },
     },
-    globals: {},
     jobs: { run: isUser, queue: isUser, cancel: isUser },
     plugins: { workflows: { view: isUser, start: isUser, fire: isUser, abort: isUser } },
     allowedEndpoints: (["get", "post"] as const).map((method) => ({
@@ -288,7 +249,6 @@ const policyKeeping = (config: SanitizedConfig) => {
       reason: "Payload's MCP plugin, when a suite adds it; it authenticates MCP API keys itself",
     })),
   });
-};
 
 export type WorkflowsTestPayload = {
   payload: Payload;
@@ -444,7 +404,7 @@ export async function bootWorkflowsPayload(
     ],
   });
 
-  const config = await withAccessPolicy(policyKeeping(built), built);
+  const config = await withAccessPolicy(workflowsPolicy(built), built);
   const payload = await getPayload({ config });
 
   const cleanup = async () => {

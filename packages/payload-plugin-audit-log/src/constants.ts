@@ -1,4 +1,6 @@
 export const PLUGIN_NAME = "payload-plugin-audit-log";
+export const GUARD_NAME = "audit-log";
+export type AuditCapability = "export";
 export const LOG_PREFIX = `[${PLUGIN_NAME}]`;
 
 export const DEFAULT_SLUG = "audit-events";
@@ -10,8 +12,11 @@ export const DEFAULT_PURGE_CRON = "0 3 * * *";
 export const DEFAULT_PURGE_QUEUE = "default";
 export const MAX_EXPORT_ROWS = 100_000;
 export const MAX_WHERE_PATHS = 20;
+export const MAX_EXPORT_SEARCH_LENGTH = 200;
 export const TRUNCATED_MARKER = "…";
 export const MAX_LOGIN_IDENTIFIER_LENGTH = 254;
+export const FAILED_LOGIN_WINDOW_MS = 60_000;
+export const MAX_FAILED_LOGIN_EVENTS_PER_WINDOW = 30;
 export const MAX_IP_LENGTH = 64;
 export const MAX_USER_AGENT_LENGTH = 512;
 export const CUSTOM_CONFIG_KEY = "auditLog";

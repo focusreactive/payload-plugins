@@ -3,6 +3,27 @@ import type { Mock } from "vitest";
 
 type RecordedEvent = Record<string, any>;
 
+/** The guard's registration of this plugin, which the guard's row writes check before inserting. */
+export const guardedConfig = (slugs: readonly string[] = ["audit-events"]) => ({
+  custom: {
+    "@focus-reactive/payload-plugin-guard": {
+      plugins: [
+        {
+          name: "audit-log",
+          capabilities: ["export"],
+          access: {},
+          locked: {
+            collections: Object.fromEntries(
+              slugs.map((slug) => [slug, ["create", "update", "delete"]])
+            ),
+            globals: {},
+          },
+        },
+      ],
+    },
+  },
+});
+
 export function fakeRequest(overrides: Record<string, unknown> = {}) {
   const create = vi.fn().mockResolvedValue({});
   const error = vi.fn();
@@ -13,7 +34,7 @@ export function fakeRequest(overrides: Record<string, unknown> = {}) {
     payloadAPI: "local",
     headers: new Headers(),
     query: {},
-    payload: { db, logger: { error } },
+    payload: { db, logger: { error }, config: guardedConfig() },
     ...overrides,
   };
   return { req, db, create, error };

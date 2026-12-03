@@ -20,7 +20,7 @@ import { workflowsPlugin } from "@focus-reactive/payload-plugin-workflows";
 import { workflowMcpTools } from "@focus-reactive/payload-plugin-workflows/agent";
 import { mcpPlugin } from "@payloadcms/plugin-mcp";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
-import { buildConfig, type Plugin } from "payload";
+import { buildConfig } from "payload";
 import sharp from "sharp";
 
 import { accessPolicy } from "./access.policy";
@@ -41,15 +41,6 @@ import {
 } from "./lib/translator/devToggles";
 
 const baseDir = path.dirname(fileURLToPath(import.meta.url));
-
-const withoutCollectionEndpoints =
-  (slugs: readonly string[]): Plugin =>
-  (config) => ({
-    ...config,
-    collections: config.collections?.map((collection) =>
-      slugs.includes(collection.slug) ? { ...collection, endpoints: [] } : collection
-    ),
-  });
 
 export default withAccessPolicy(
   accessPolicy,
@@ -208,11 +199,7 @@ export default withAccessPolicy(
         mcp: { tools: workflowMcpTools() },
       }),
       // plugin-mcp has order 10; run after it so MCP keys and agents are audited.
-      Object.assign(auditLogPlugin(), { order: 11 }),
-      // The guard refuses collection-level endpoints and the audit-log plugin is not migrated yet, so its export is off in this app until it is.
-      Object.assign(withoutCollectionEndpoints(["audit-events"]), {
-        order: 12,
-      }),
+      Object.assign(auditLogPlugin({ access: accessPolicy.plugins["audit-log"] }), { order: 11 }),
     ],
     secret: process.env.PAYLOAD_SECRET || "",
     serverURL: process.env.NEXT_PUBLIC_SERVER_URL ?? "http://localhost:4040",

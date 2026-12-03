@@ -99,6 +99,7 @@ export const accessPolicy = defineAccessPolicy({
   plugins: {
     ab: { createVariant: isEditor, splitTraffic: isAdmin },
     workflows: { view: isStaff, start: isStaff, fire: isStaff, abort: isEditor },
+    "audit-log": { export: isAdmin },
   },
   allowedEndpoints: [
     ...awaitingMigration("scheduling", [["get", "/scheduled-publish/run"]]),

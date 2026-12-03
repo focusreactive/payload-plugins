@@ -150,7 +150,7 @@ describe("collection hooks", () => {
       },
     };
 
-    it("never fails a save whose documents cannot be compared, and logs why", async () => {
+    it("records a save whose documents cannot be compared, without its changed fields, and logs why", async () => {
       const { req, create, error } = fakeRequest();
       const doc = { id: 1, count: 2n };
       const afterChange = posts.hooks?.afterChange?.at(-1);
@@ -172,8 +172,11 @@ describe("collection hooks", () => {
           collection: postsCollection,
         })
       ).resolves.toMatchObject({ id: 1 });
-      expect(create).not.toHaveBeenCalled();
-      expect(error).toHaveBeenCalledTimes(2);
+      expect(recordedEvents(create).map((event) => [event.action, event.changes])).toEqual([
+        ["doc.update", ["…"]],
+        ["doc.update", ["meta"]],
+      ]);
+      expect(error).toHaveBeenCalledTimes(1);
       expect(error.mock.calls[0]?.[0]).toMatchObject({
         msg: expect.stringContaining("[payload-plugin-audit-log]"),
       });
@@ -379,7 +382,7 @@ describe("collection hooks", () => {
     });
   });
 
-  it("skips no-op saves and autosave ticks", async () => {
+  it("skips no-op saves and records autosave ticks", async () => {
     const noOp = fakeRequest();
     await runUpdate(posts.hooks, noOp.req, {
       previousDoc: { id: 1, title: "A" },
@@ -398,7 +401,9 @@ describe("collection hooks", () => {
       previousDoc: { id: 1, title: "A" },
       doc: { id: 1, title: "B" },
     });
-    expect(autosave.create).not.toHaveBeenCalled();
+    expect(recordedEvents(autosave.create)).toMatchObject([
+      { action: "doc.update", changes: ["title"], metadata: { autosave: true } },
+    ]);
   });
 
   describe("the autosave argument", () => {
@@ -499,7 +504,7 @@ describe("collection hooks", () => {
       ]);
     });
 
-    it("skips an autosave draft tick", async () => {
+    it("records an autosave draft tick, marked as autosave", async () => {
       const create = await runSave(
         autosavedPosts.hooks,
         "update",
@@ -509,7 +514,9 @@ describe("collection hooks", () => {
           doc: { id: 1, title: "B", _status: "draft" },
         }
       );
-      expect(create).not.toHaveBeenCalled();
+      expect(recordedEvents(create)).toMatchObject([
+        { action: "doc.update", changes: ["title"], metadata: { autosave: true } },
+      ]);
     });
   });
 
@@ -723,7 +730,7 @@ describe("collection hooks", () => {
       expect(recordedActions(create)).toEqual(["doc.unpublish", "doc.update"]);
     });
 
-    it("still skips the outer autosave when an afterChange hook updates the same document", async () => {
+    it("keeps the outer autosave apart when an afterChange hook updates the same document", async () => {
       const { req, create } = fakeRequest();
       const autosaved = audited({
         slug: "posts",
@@ -746,8 +753,12 @@ describe("collection hooks", () => {
         previousDoc: { id: 7, title: "A" },
         doc: { id: 7, title: "B" },
       });
-      expect(recordedActions(create)).toEqual(["doc.update"]);
-      expect(firstEvent(create)?.changes).toEqual(["title"]);
+      expect(
+        recordedEvents(create).map((event) => [event.changes, event.metadata?.autosave])
+      ).toEqual([
+        [["title"], undefined],
+        [["title"], true],
+      ]);
     });
   });
 
@@ -792,7 +803,7 @@ describe("collection hooks", () => {
     const actionsWithChanges = (create: ReturnType<typeof fakeRequest>["create"]) =>
       recordedEvents(create).map((event) => [event.action, event.changes]);
 
-    it("records the bulk update an afterChange hook runs and still skips the autosave tick", async () => {
+    it("records the bulk update an afterChange hook runs and the autosave tick apart", async () => {
       const { req, create } = fakeRequest();
       const tick = { title: "B", _status: "draft" };
       const tickReq = await runOperation(autosaved.hooks, req, "update", {
@@ -808,7 +819,10 @@ describe("collection hooks", () => {
         doc: { id: 7, title: "B", note: "a" },
         data: tick,
       });
-      expect(actionsWithChanges(create)).toEqual([["doc.update", ["note"]]]);
+      expect(actionsWithChanges(create)).toEqual([
+        ["doc.update", ["note"]],
+        ["doc.update", ["title"]],
+      ]);
     });
 
     it("keeps the restore and the bulk update an afterChange hook runs apart", async () => {
