@@ -418,8 +418,8 @@ export const runJobsInline = async (payload: Payload, jobs: JobId[]): Promise<bo
     // guard bypass, must not reach the next one.
     const req = await createLocalReq({ context: { [QUEUED_JOBS]: queued } }, payload);
     try {
-      // Not `jobs.runByID`: with `jobs.runHooks: true` (set by other plugins, e.g. scheduling)
-      // Payload 3.90 claims the job but never runs it. `run` with a `where` on the id does both.
+      // Not `jobs.runByID`: with `jobs.runHooks: true` Payload 3.90 claims the job but never runs
+      // it. `run` with a `where` on the id does both.
       await payload.jobs.run({ queue: JOBS_QUEUE, where: { id: { equals: id } }, limit: 1, req });
     } catch (error) {
       payload.logger.error({ err: error, msg: `workflows: effect job ${id} failed to run inline` });

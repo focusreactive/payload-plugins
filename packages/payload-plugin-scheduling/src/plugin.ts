@@ -1,34 +1,12 @@
-import type { Payload, TaskConfig } from "payload";
-
 import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
 
 import type { SchedulePublicationPluginConfig } from "./types";
-import { DEFAULT_QUEUE, JOBS_COLLECTION, PLUGIN_NAME, SCHEDULE_PUBLISH_TASK } from "./constants";
-import {
-  refuseUnlessTheSchedulerMayPublish,
-  type SchedulingSystem,
-  scheduleInputOf,
-} from "./schedulingUser";
+import { DEFAULT_QUEUE, JOBS_COLLECTION, PLUGIN_NAME } from "./constants";
 import { applySchedulePublish } from "./utils/applySchedulePublish";
-import { overrideJobs } from "./utils/overrideJobs";
+import { guardScheduleJobs } from "./utils/guardScheduleJobs";
 import { warnUnknownSlugs } from "./utils/warnUnknownSlugs";
 
 const PREFIX = `[${PLUGIN_NAME}]`;
-
-type TaskHandler = Extract<TaskConfig["handler"], (...args: never[]) => unknown>;
-
-// Payload adds its schedulePublish task after every plugin has run, so it can only be wrapped once Payload is up.
-const runAsTheSchedulerOnly = (payload: Payload, system: SchedulingSystem) => {
-  const task = payload.config.jobs.tasks?.find(({ slug }) => slug === SCHEDULE_PUBLISH_TASK);
-  if (!task || typeof task.handler !== "function") {
-    return;
-  }
-  const publish = task.handler as TaskHandler;
-  task.handler = (async (args: Parameters<TaskHandler>[0]) => {
-    await refuseUnlessTheSchedulerMayPublish(system, args.req, scheduleInputOf(args.input));
-    return publish(args);
-  }) as TaskHandler;
-};
 
 export const schedulePublicationPlugin = createGuardedPlugin<
   SchedulePublicationPluginConfig,
@@ -72,9 +50,8 @@ export const schedulePublicationPlugin = createGuardedPlugin<
       ...config,
       collections: applySchedulePublish(config.collections, collections, schedulePublish),
       globals: applySchedulePublish(config.globals, globals, schedulePublish),
-      jobs: overrideJobs(config.jobs, queue, guard.system),
       onInit: async (payload) => {
-        runAsTheSchedulerOnly(payload, guard.system);
+        guardScheduleJobs(payload, guard.system, queue);
         await onInit?.(payload);
       },
     };

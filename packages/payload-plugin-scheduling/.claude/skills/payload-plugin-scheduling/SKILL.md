@@ -109,7 +109,7 @@ cron.schedule("* * * * *", async () => {
 ## What the Plugin Adds
 
 1. **`versions.drafts.schedulePublish: true`** - injected into every configured collection and global, enabling the "Schedule Publish" date picker in the admin sidebar.
-2. **Job queue routing** - all `schedulePublish` jobs are routed to the `"scheduled-publish"` queue via a `beforeChange` hook on the jobs collection.
+2. **Job queue routing** - all `schedulePublish` jobs are routed to the `"scheduled-publish"` queue when Payload queues them; the plugin does not turn on `jobs.runHooks`, which fails every job on Payload 3.90.
 3. **`GET /api/scheduled-publish/run` endpoint** - processes all due jobs in the queue. Requires `Authorization: Bearer <secret>`.
 4. **Scheduler checks** - a job is accepted only for an admin user who may update the document, and runs only if that user still may use the admin and update it. Cancelling a pending schedule needs the same update right.
 
