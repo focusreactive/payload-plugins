@@ -47,7 +47,7 @@ export default function SSOButtons() {
             padding: "8px 12px",
           }}
         >
-          {decodeURIComponent(error)}
+          Single sign-on failed. Ask an administrator to check that your account may sign in.
         </div>
       ) : null}
 
