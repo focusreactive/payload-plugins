@@ -22,10 +22,6 @@ export const DismissStalenessInputSchema = z.object({
 
 export type DismissStalenessInput = z.infer<typeof DismissStalenessInputSchema>;
 
-/**
- * `provenanceServiceFactory` is absent when provenance is disabled - the handlers then report no
- * staleness (empty), so the endpoint contract stays stable either way.
- */
 export type StalenessConfig = Pick<TranslationContext, "provenanceServiceFactory"> & {
   guard: TranslatorGuard;
 };

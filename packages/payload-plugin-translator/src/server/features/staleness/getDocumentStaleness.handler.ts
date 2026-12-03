@@ -6,11 +6,7 @@ import { actingAs } from "../../shared/payload/acting.js";
 import { GetDocumentStalenessInputSchema } from "./model.js";
 import type { StalenessConfig } from "./model.js";
 
-/**
- * Reads per-locale staleness for a single document, as the caller. Best-effort: a recompute failure
- * (e.g. the consumer enabled provenance but has not run the SQL migration, so the sidecar table is
- * missing) degrades to an empty result and a log line - it must never fail the document panel.
- */
+/** Best-effort: a recompute failure, such as an unmigrated sidecar table, must not fail the panel. */
 export class GetDocumentStalenessHandler {
   constructor(private readonly config: StalenessConfig) {}
 

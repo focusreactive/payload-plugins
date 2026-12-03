@@ -37,23 +37,15 @@ type TranslatorOptions = TranslatorSettingsOptions & {
    */
   runner: TaskRunnerProvider;
   /**
-   * Which translation surfaces to enable, as level factories — `documentLevel()`,
-   * `collectionLevel()`, `fieldLevel()`. Omit for the
-   * default `[documentLevel(), collectionLevel()]`, which is exactly today's behaviour.
-   * Each level should appear at most once: endpoints are registered once, but admin
-   * components are not deduplicated, so a duplicated level renders a duplicated control.
+   * Which translation surfaces to enable.
+   * List each level once: a repeated level renders its admin control twice.
    * @default [documentLevel(), collectionLevel()]
    * @since 0.5.0
    */
   levels?: TranslationLevel[];
   /**
-   * Opt-in translation provenance — a durable, per-locale record of what source state each
-   * translation was derived from, stored in a plugin-managed sidecar collection. Set `true` (or `{}`)
-   * to enable with the default slug, or `{ slug }` to customise it. Omit (or `false`) to disable
-   * entirely — no collection, no migration, no behaviour change. **Enabling it on a SQL database adds
-   * a table**: generate and run a migration (`payload migrate:create` + `payload migrate`; dev push in
-   * development; MongoDB infers it with no migration). The sidecar needs an entry in the project's
-   * access policy. The lifecycle callbacks are unaffected by this flag.
+   * Records which source each translated locale came from, in a plugin-owned collection.
+   * On SQL it adds a table that needs a migration, and the collection needs a policy entry.
    * @since 0.7.0
    */
   provenance?:
@@ -76,10 +68,7 @@ type TranslatorOptions = TranslatorSettingsOptions & {
 };
 
 /**
- * The plugin's options. `access` is required and has no default: it maps each translator capability
- * (`translate`, `translateInBulk`, `publish`, `manageJobs`) to a gate from the project's access
- * policy, usually `accessPolicy.plugins.translator`.
- *
+ * The plugin's options; `access` is required, usually `accessPolicy.plugins.translator`.
  * @since 1.0.0 `access` takes capability gates instead of an access guard.
  */
 export type TranslatorPluginConfig = GuardedPluginOptions<TranslatorOptions, TranslatorCapability>;
@@ -87,29 +76,7 @@ export type TranslatorPluginConfig = GuardedPluginOptions<TranslatorOptions, Tra
 /** @deprecated Use `TranslatorPluginConfig` instead */
 export type TranslateCollectionPluginConfig = TranslatorPluginConfig;
 
-/**
- * Creates a translation plugin for Payload CMS collections. Its endpoints live under
- * `/api/translator/`, and every translation acts with the requesting user's own rights.
- *
- * @example
- * ```ts
- * export default withAccessPolicy(
- *   accessPolicy,
- *   buildConfig({
- *     plugins: [
- *       translatorPlugin({
- *         collections: [Posts, Pages],
- *         translationProvider: createTranslationProvider({
- *           complete: openAIComplete({ client: new OpenAI(), model: 'gpt-5.4-mini' }),
- *         }),
- *         runner: createPayloadJobsRunner(),
- *         access: accessPolicy.plugins.translator,
- *       }),
- *     ],
- *   })
- * )
- * ```
- */
+/** Translates localized collections; every translation acts with the requesting user's own rights. */
 export const translatorPlugin = createGuardedPlugin<TranslatorOptions, TranslatorCapability>({
   name: "translator",
   capabilities: TRANSLATOR_CAPABILITIES,

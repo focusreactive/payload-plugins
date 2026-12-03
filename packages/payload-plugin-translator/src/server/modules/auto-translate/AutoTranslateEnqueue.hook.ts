@@ -29,7 +29,6 @@ type AutoTranslateHookDeps = {
   guard: TranslatorGuard;
 };
 
-/** The admin-panel user behind the save, if they hold `translate`; the translation acts as them. */
 async function requesterOf(
   req: PayloadRequest,
   access: TranslatorAccess
@@ -39,11 +38,7 @@ async function requesterOf(
   return asRequester(principal.user.id, principal.user.collection);
 }
 
-/**
- * `afterChange` hook that enqueues translations when a document's source-locale content changes. A
- * change made without such a user (a script, a seed, a front-end user) queues nothing: there would be
- * no rights to translate with.
- */
+/** A save without an admin-panel user queues nothing: there would be no rights to translate with. */
 export function makeAutoTranslateHook(deps: AutoTranslateHookDeps): CollectionAfterChangeHook {
   const { resolvePolicy, schemaMap, taskRunnerFactory, access, guard } = deps;
 

@@ -9,6 +9,7 @@ import {
   accessWith,
   allow,
   callerUpdating,
+  everyDocumentExists,
   runnerWith,
   task,
 } from "../_lib/__tests__/jobFixtures.js";
@@ -22,7 +23,7 @@ const cancel = (
   const runner = runnerWith(tasks);
   const response = respond(() =>
     new CancelHandler({ access, taskRunnerFactory: { create: () => runner } }).handle(
-      panelArgs({ input: { ids }, caller: caller as never })
+      panelArgs({ input: { ids }, caller: caller as never, system: everyDocumentExists as never })
     )
   );
   return { runner, response };

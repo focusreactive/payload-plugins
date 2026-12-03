@@ -117,6 +117,18 @@ describe("a queued translation is decided by whoever asked for it", () => {
     expect(de.tagline, "its sibling must still be translated").toBe("de:Deferred line");
   });
 
+  it("a request with no session is refused and queues nothing", async () => {
+    const id = await seed("Anonymous", "Anonymous line");
+
+    const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
+      user: null,
+      body: { source_lng: "en", target_lng: ["de"], collection_slug: "docs", collection_id: [id] },
+    });
+
+    expect(res.status).toBe(401);
+    expect(await jobsFor(id)).toHaveLength(0);
+  });
+
   it("a job row that names no requester writes nothing", async () => {
     const id = await seed("Legacy", "Legacy line");
     await enqueueAs(id, editor);

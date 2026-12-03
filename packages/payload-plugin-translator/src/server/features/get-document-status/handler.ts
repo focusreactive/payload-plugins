@@ -15,7 +15,6 @@ export type GetDocumentStatusDeps = {
   guard: TranslatorGuard;
 };
 
-/** The latest translation job per target locale of one document the caller can read. */
 export class GetDocumentStatusHandler {
   constructor(private readonly deps: GetDocumentStatusDeps) {}
 

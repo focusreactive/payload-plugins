@@ -593,7 +593,7 @@ plugins: {
 | `translate` | translate one document or one field, read translation status and staleness, run or cancel their own jobs | read on the source locale and update on the target locale of each document |
 | `translateInBulk` | queue more than one document in one request, including "select all", and cancel their own jobs across a collection | the same rights, on every document |
 | `publish` | publish the target locale after translating it | the right to publish the document |
-| `manageJobs` | run or cancel jobs other users queued | update on the job's document |
+| `manageJobs` | run or cancel jobs other users queued | update on the job's document, or nothing to cancel a job whose document was deleted |
 
 The capability says who may act at all.
 The document rights come from the policy entries you already wrote for the collection: a user who cannot update a post cannot translate into it, whatever capabilities they hold.
@@ -604,8 +604,10 @@ The document rights come from the policy entries you already wrote for the colle
   A queued job stores that user and checks their current capabilities and rights again when it runs.
   A job whose user is gone, has lost a right, or that names no user, writes nothing.
 - A job that has given up (Payload marked it as errored) is not revived by `POST /api/translator/run`, so its provider budget is not spent again; queue a new translation instead.
+- A job whose document was deleted can still be cancelled by the user who queued it or by a holder of `manageJobs`, and is never run.
+- Every endpoint that names a collection refuses one that is not in `collections` with `400`.
 - Status reads show only documents the caller may read.
-- Dismissing a staleness flag needs update rights on the target locale.
+- Dismissing a staleness flag needs update rights on the target locale, which must be one of the project's locales.
 - Inputs are capped: `maxDocumentsPerRequest` documents per enqueue (default `500`), 100 ids per cancel, 256 KB per field value sent to the provider, and the request body size the guard allows.
   Errors carry a generic message; details go to the server log.
 - `GET /api/translator/capabilities` answers an admin-panel user with `{ "translate": boolean, "translateInBulk": boolean, "publish": boolean, "manageJobs": boolean }`, so custom admin UI can hide controls; the server still checks every request.
@@ -679,6 +681,10 @@ Requests with a body must send `Content-Type: application/json`.
 | `GET` | `/api/translator/capabilities` | none | What the signed-in user may do. |
 
 `POST /enqueue` takes `source_lng`, `target_lng` (one locale or a list), `collection_slug` and `collection_id[]`, plus optional `select_all`, `strategy` (`'overwrite' | 'skip_existing'`, default `'overwrite'`) and `publish_on_translation` (default `false`). Field names are snake_case.
+If the caller may not translate one of the `collection_id` documents, the answer is `403` and nothing is queued.
+
+A script calls these endpoints as a user of `admin.user`: it signs in with `POST /api/<admin user slug>/login` and sends `Authorization: JWT <token>`.
+An API key is refused, because the endpoints accept only the session channel.
 
 `POST /run` takes `{ "id": "<job id>" }`.
 
@@ -747,6 +753,7 @@ Switching the flag back off changes only future translations; documents already 
 > [!IMPORTANT]
 > In versions up to and including `0.13.4`, leaving out `access` left the translation endpoints open to anyone, signed in or not.
 > If you ran one of those versions without `access`, review the translations, the `payload-jobs` rows and your translation provider's usage from that period, and upgrade.
+> From `0.19.1`, a request without a session gets `401` whatever the guard.
 > From `1.0.0`, `access` has no default and every endpoint refuses anonymous callers.
 
 1. Upgrade Payload to 3.90 or later and install `@focus-reactive/payload-plugin-guard`.

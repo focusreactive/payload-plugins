@@ -20,7 +20,6 @@ export type TranslationContext = {
   readonly collections: CollectionConfig[];
   /** The plugin's resolved settings, relayed whole — see `src/settings.ts`. */
   readonly settings: TranslatorSettings;
-  /** The project's gate for each translator capability. */
   readonly access: TranslatorAccess;
   readonly taskRunnerFactory: TaskRunnerFactory;
   /** Deep-cloned localized field schema per managed collection slug. */
@@ -55,11 +54,11 @@ export interface TranslationLevel {
  * Public-ready shape, kept internal until external levels are needed.
  *
  * A level contributes via these generic primitives; it never mutates the raw
- * Payload config. The plugin registers each route bundle once per key on apply.
+ * Payload config.
  * @internal
  */
 export interface LevelContext extends TranslationContext {
-  /** Register a bundle of guarded endpoints. A key registered twice registers once. */
+  /** A key registered twice registers once. */
   addRoutes(key: string, register: (guard: TranslatorGuard) => void): void;
   /** Attach an admin component to a slot on every managed collection. */
   addCollectionComponent(

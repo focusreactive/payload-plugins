@@ -47,7 +47,8 @@ function makeStore(overrides: Partial<ProvenanceStore> = {}): ProvenanceStore {
 }
 
 let logger: { error: ReturnType<typeof vi.fn> };
-const payload = () => ({ logger }) as never;
+const payload = () =>
+  ({ logger, config: { localization: { locales: ["en", "de"], defaultLocale: "en" } } }) as never;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -198,6 +199,16 @@ describe("DismissStalenessHandler", () => {
   it("rejects a collection that is not managed", async () => {
     const res = await dismissWith(makeStore(), { ...body, collection_slug: "other" });
     expect(res.status).toBe(400);
+  });
+
+  it("refuses a target locale the project does not have, and records nothing", async () => {
+    const dismiss = vi.fn();
+    const store = makeStore({ find: vi.fn().mockResolvedValue(makeRecord()), dismiss });
+
+    const res = await dismissWith(store, { ...body, target_lng: "xx" });
+
+    expect(res.status).toBe(400);
+    expect(dismiss).not.toHaveBeenCalled();
   });
 
   it("refuses a caller who cannot edit the document in that locale, and records nothing", async () => {

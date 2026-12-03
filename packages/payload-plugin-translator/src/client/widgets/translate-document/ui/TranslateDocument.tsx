@@ -129,7 +129,6 @@ const TranslateDocumentPanel = ({
   );
 };
 
-/** Shown only to users who may translate; the publish choice only to those who may publish. */
 const TranslateDocument = (props: TranslateDocumentProps) => {
   const capabilities = TranslationsApi.useTranslatorCapabilities();
   if (!capabilities.translate) return null;

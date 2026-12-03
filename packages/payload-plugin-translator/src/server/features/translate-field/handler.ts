@@ -33,11 +33,8 @@ const noop = (
 const answer = (result: FieldTranslationResult) => ({ data: result });
 
 /**
- * `POST /translator/field`. Translates the **saved** value at `doc_id` in `source_lng` - the request
- * carries no value, so unsaved form edits are invisible — and writes nothing; the caller persists.
- * It still takes the right to edit the document in `target_lng`, since that is the only use of the
- * result and the translation is paid for. "Cannot translate" answers `200` with `status: "noop"`
- * and a `reason`; HTTP status is reserved for a bad or refused request.
+ * Writes nothing, yet takes the right to edit `target_lng`: that is the only use of the result, and
+ * the translation is paid for.
  */
 export class TranslateFieldHandler {
   constructor(private readonly config: FieldTranslationConfig & { guard: TranslatorGuard }) {}

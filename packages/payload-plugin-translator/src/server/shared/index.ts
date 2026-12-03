@@ -2,14 +2,7 @@
 export { parseInput, toClientErrorMessage, GENERIC_TRANSLATION_ERROR } from "./http/index.js";
 
 // Access control
-export {
-  TRANSLATOR_CAPABILITIES,
-  collectionOf,
-  demand,
-  everyAllowed,
-  holds,
-  jobRights,
-} from "./access/index.js";
+export { TRANSLATOR_CAPABILITIES, collectionOf, demand, holds, jobRights } from "./access/index.js";
 export type { TranslatorAccess, TranslatorCapability, TranslatorGuard } from "./access/index.js";
 
 // General utilities

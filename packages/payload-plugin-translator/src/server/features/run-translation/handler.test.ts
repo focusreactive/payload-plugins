@@ -9,6 +9,7 @@ import {
   accessWith,
   allow,
   callerUpdating,
+  everyDocumentExists,
   runnerWith,
   task,
 } from "../_lib/__tests__/jobFixtures.js";
@@ -16,7 +17,11 @@ import {
 const run = (runner: TaskRunner, access: TranslatorAccess, caller = callerUpdating("doc-1")) =>
   respond(() =>
     new RunTranslationHandler({ access, taskRunnerFactory: { create: () => runner } }).handle(
-      panelArgs({ input: { id: "job-1" }, caller: caller as never })
+      panelArgs({
+        input: { id: "job-1" },
+        caller: caller as never,
+        system: everyDocumentExists as never,
+      })
     )
   );
 

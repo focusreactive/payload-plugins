@@ -2,10 +2,7 @@ import { registerTranslationRoutes } from "../../server/features/registerTransla
 
 import type { LevelContext } from "../../server/modules/translation-levels/index.js";
 
-/**
- * Contribute the runner-agnostic document-translation API. Both `documentLevel` and
- * `collectionLevel` call this; the plugin registers a route bundle once per key.
- */
+/** Both document and collection levels call this; the shared key registers the routes once. */
 export function useDocTranslationApi(ctx: LevelContext): void {
   ctx.addRoutes("document-translation-api", (guard) => registerTranslationRoutes(guard, ctx));
 }

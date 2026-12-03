@@ -9,9 +9,7 @@ import type { TargetSelectionMode } from "./types/TargetSelection.js";
  */
 export type TranslatorSettingsOptions = {
   /**
-   * The most documents one translation request may queue, whether they were picked one by one or
-   * with "select all". A larger selection is refused, so a single click can never queue an
-   * unbounded amount of paid translation work.
+   * The most documents one request may queue, picked one by one or with "select all"; more is refused.
    * @default 500
    * @since 1.0.0
    */

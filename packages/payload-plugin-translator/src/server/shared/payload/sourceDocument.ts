@@ -10,14 +10,9 @@ export type SourceDocumentQuery = {
 };
 
 /**
- * The single source read: what "translate from X" resolves to, read with the acting user's own
- * rights, drafts included. Both translation write paths and the staleness recompute must go through
- * here, or the fingerprints they compare drift apart.
- *
- * `null` means the document is not available to this user, and does not say whether it was refused
- * or absent - the two answers are deliberately identical. The rights are asked before the read, not
- * learned from a thrown refusal: Payload rolls back the transaction a failing read joined, and inside
- * an editor's save that transaction is their work.
+ * Every source read goes through here, or the fingerprints compared for staleness drift apart.
+ * Rights are asked before the read: a failing read rolls back the transaction it joined, which can
+ * be the editor's save.
  */
 export async function fetchSourceDocument(
   query: SourceDocumentQuery

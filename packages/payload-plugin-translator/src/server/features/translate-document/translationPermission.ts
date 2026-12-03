@@ -50,14 +50,8 @@ async function evaluate(args: Parameters<EvaluateDocAccess>[0]): Promise<DocPerm
 }
 
 /**
- * Whether the collection's rules allow this exact payload to be written in `locale` by the acting
- * user.
- *
- * `data` must be the payload that write will send. Payload evaluates the same rule with the same
- * argument (`updateByID`: `executeAccess({ id, data, req })`), so a rule reading `data` gives one
- * answer here and a different one at the write if it is asked about anything else — and at the write
- * a refusal is a `Forbidden` inside the caller's transaction, which takes their save with it. Asking
- * Payload's own evaluator first is what keeps a refusal costing only the translation.
+ * `data` must be the payload the write will send: Payload asks the rule again with that `data` at the
+ * write, where a refusal is a `Forbidden` that rolls back the caller's own save.
  */
 export async function mayWrite(query: {
   acting: Acting;
@@ -79,12 +73,7 @@ export async function mayWrite(query: {
 
 const holds = async (gate: Gate, req: PayloadRequest) => (await gate({ req })) === true;
 
-/**
- * The stored requester, re-established as a user the translation acts as. Their rights are asked
- * again here, not remembered from when the job was queued: a user who has since lost the capability,
- * left the admin collection or been deleted gets nothing written. There is no path that writes
- * without a user - a job with nobody behind it is refused.
- */
+/** Rights are asked again when the job runs, not remembered from when it was queued. */
 export async function rebuildRequester(
   payload: Payload,
   scope: RequestScope,

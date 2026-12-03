@@ -10,8 +10,6 @@ export const DEFAULT_PROVENANCE_SLUG = "translator-provenance";
  * Provenance sidecar collection. Only `text`/`date` fields and one composite index, so the same
  * config works on Postgres, SQLite and Mongo; the unique `(collectionSlug, documentId, targetLocale)`
  * index is the upsert key.
- *
- * Its access comes from the project's policy; every write is locked to the plugin's own code.
  */
 export function makeProvenanceCollection(
   guard: TranslatorGuard,

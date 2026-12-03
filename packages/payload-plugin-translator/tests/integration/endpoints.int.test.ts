@@ -139,23 +139,26 @@ const allEndpoints = () => [
   { name: "DELETE /cancel-by-collection", send: bulkCancel },
 ];
 
+const expectEveryEndpointToRefuse = async (headers: Headers, status: number) => {
+  const providerCalls = provider.calls;
+  for (const endpoint of allEndpoints()) {
+    expect((await endpoint.send(headers)).status, endpoint.name).toBe(status);
+  }
+  expect(provider.calls, "a refusal costs nothing at the provider").toBe(providerCalls);
+  expect((await translatorJobs(booted.payload)).map((job) => job.id)).toEqual([jobId]);
+};
+
 describe("every translator endpoint refuses", () => {
   it("an anonymous caller", async () => {
-    for (const endpoint of allEndpoints()) {
-      expect((await endpoint.send(who.anonymous)).status, endpoint.name).toBe(401);
-    }
+    await expectEveryEndpointToRefuse(who.anonymous, 401);
   });
 
   it("a user of another auth collection", async () => {
-    for (const endpoint of allEndpoints()) {
-      expect((await endpoint.send(who.customer)).status, endpoint.name).toBe(403);
-    }
+    await expectEveryEndpointToRefuse(who.customer, 403);
   });
 
   it("an admin-panel user without the capability", async () => {
-    for (const endpoint of allEndpoints()) {
-      expect((await endpoint.send(who.viewer)).status, endpoint.name).toBe(403);
-    }
+    await expectEveryEndpointToRefuse(who.viewer, 403);
   });
 
   it("a capability holder without the right on the document", async () => {
