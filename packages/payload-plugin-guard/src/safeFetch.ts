@@ -48,24 +48,75 @@ const addressesOf = async (hostname: string) =>
     ? [hostname]
     : (await lookup(hostname, { all: true, verbatim: true })).map((entry) => entry.address);
 
+export interface PrivateHosts {
+  hosts: readonly string[];
+  reason: string;
+}
+
 export interface SafeFetchInit extends RequestInit {
   allowedHosts: readonly string[];
+  privateHosts?: PrivateHosts;
+  timeoutMs?: number;
 }
+
+const DEFAULT_TIMEOUT_MS = 10_000;
+const MIN_REASON_LENGTH = 10;
+
+const bare = (host: string) => host.replace(/^\[(.*)\]$/u, "$1").toLowerCase();
+
+const sameHost = (a: string, b: string) => bare(a) === bare(b);
+
+const checkPrivateHosts = (allowedHosts: readonly string[], privateHosts?: PrivateHosts) => {
+  if (!privateHosts) {
+    return [];
+  }
+  if (
+    typeof privateHosts.reason !== "string" ||
+    privateHosts.reason.trim().length < MIN_REASON_LENGTH
+  ) {
+    throw new TypeError(
+      "[guard] safeFetch privateHosts needs a reason that says why these hosts may resolve to private addresses"
+    );
+  }
+  const unlisted = privateHosts.hosts.filter(
+    (host) => !allowedHosts.some((allowed) => sameHost(allowed, host))
+  );
+  if (unlisted.length > 0) {
+    throw new TypeError(
+      `[guard] safeFetch privateHosts must also be in allowedHosts: ${unlisted.join(", ")}`
+    );
+  }
+  return privateHosts.hosts;
+};
+
+const timeoutOf = (timeoutMs: number) => {
+  if (!(Number.isFinite(timeoutMs) && timeoutMs > 0)) {
+    throw new TypeError("[guard] safeFetch timeoutMs must be a positive number of milliseconds");
+  }
+  return AbortSignal.timeout(timeoutMs);
+};
 
 export const safeFetch = async (
   url: string | URL,
-  { allowedHosts, ...init }: SafeFetchInit
+  { allowedHosts, privateHosts, timeoutMs = DEFAULT_TIMEOUT_MS, signal, ...init }: SafeFetchInit
 ): Promise<Response> => {
+  const mayBePrivate = checkPrivateHosts(allowedHosts, privateHosts);
+  const timeout = timeoutOf(timeoutMs);
   const target = new URL(url);
-  const hostname = target.hostname.replace(/^\[(.*)\]$/u, "$1").toLowerCase();
-  const allowed = allowedHosts.some((host) => host.toLowerCase() === hostname);
+  const hostname = bare(target.hostname);
+  const allowed = allowedHosts.some((host) => sameHost(host, hostname));
   if (!(allowed && (target.protocol === "https:" || target.protocol === "http:"))) {
     throw new GuardError(400, "This URL is not allowed");
   }
   const addresses = await addressesOf(hostname);
-  if (addresses.length === 0 || addresses.some(isPrivateAddress)) {
+  const privateAllowed = mayBePrivate.some((host) => sameHost(host, hostname));
+  if (addresses.length === 0 || (!privateAllowed && addresses.some(isPrivateAddress))) {
     throw new GuardError(400, "This URL is not allowed");
   }
   // security-allow server-fetch: this is safeFetch itself, after the host and address checks above
-  return await fetch(target, { ...init, redirect: "manual" });
+  return await fetch(target, {
+    ...init,
+    redirect: "manual",
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  });
 };

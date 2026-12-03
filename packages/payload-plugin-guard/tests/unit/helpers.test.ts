@@ -94,6 +94,25 @@ describe("safeFetch", () => {
     expect(fetchStub).toHaveBeenCalledWith(new URL("https://93.184.215.14/data"), {
       headers: { accept: "text/plain" },
       redirect: "manual",
+      signal: expect.any(AbortSignal),
     });
+  });
+
+  it("refuses a private allowance without a reason or for a host that is not allowed, and a bad timeout", async () => {
+    await expect(
+      safeFetch("http://127.0.0.1/", {
+        allowedHosts: ["127.0.0.1"],
+        privateHosts: { hosts: ["127.0.0.1"], reason: "local" },
+      })
+    ).rejects.toThrow(/needs a reason/u);
+    await expect(
+      safeFetch("http://127.0.0.1/", {
+        allowedHosts: ["example.com"],
+        privateHosts: { hosts: ["127.0.0.1"], reason: "the render service runs on this machine" },
+      })
+    ).rejects.toThrow(/must also be in allowedHosts: 127.0.0.1/u);
+    await expect(
+      safeFetch("https://93.184.215.14/", { allowedHosts: ["93.184.215.14"], timeoutMs: 0 })
+    ).rejects.toThrow(/timeoutMs/u);
   });
 });
