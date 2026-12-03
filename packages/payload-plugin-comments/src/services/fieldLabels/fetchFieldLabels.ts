@@ -49,12 +49,7 @@ const readOrNull = async (read: () => Promise<unknown>) => {
   }
 };
 
-/**
- * Resolves human-readable labels for commented field paths of the configured
- * collections and globals. The response only contains schema labels, array or
- * block row ids taken from the requested path, and row positions, never a field
- * value. Documents are read, only when a path goes through a row, as the caller.
- */
+// Answers with schema labels, row ids from the requested path and row positions, never a field value; rows are read as the caller.
 export const fetchFieldLabels = async ({
   input,
   caller,
