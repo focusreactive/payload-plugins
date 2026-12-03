@@ -39,3 +39,13 @@ describe("JSON-LD of a draft read", () => {
     expect(jsonLdOf(articleSchema(markedField("Hello", "title")))).toEqual(articleSchema("Hello"));
   });
 });
+
+describe("JSON-LD of text an editor typed", () => {
+  it("keeps the text inside its script element and states it unchanged", () => {
+    const headline = "</script><script>alert(1)</script> & more";
+    const html = renderToStaticMarkup(<JsonLd data={articleSchema(headline)} />);
+
+    expect(html.match(/<\/script>/gu)).toHaveLength(1);
+    expect(jsonLdOf(articleSchema(headline))).toEqual(articleSchema(headline));
+  });
+});

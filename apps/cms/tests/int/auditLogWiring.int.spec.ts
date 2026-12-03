@@ -7,15 +7,15 @@ import { signInOidcUser } from "@/lib/auth/oidc/signInOidcUser";
 import { overrideAuth } from "@/lib/plugins/mcp/overrideAuth";
 import { uploadImage } from "@/lib/plugins/mcp/tools/uploadImage";
 
-const { findOrCreateAdminUser, getPayloadClient, logAuditEvent, scopedActors, steps } = vi.hoisted(
-  () => ({
-    findOrCreateAdminUser: vi.fn(),
+const { findOrCreateSsoUser, getPayloadClient, localReq, logAuditEvent, scopedActors, steps } =
+  vi.hoisted(() => ({
+    findOrCreateSsoUser: vi.fn(),
+    localReq: { local: true },
     getPayloadClient: vi.fn(),
     logAuditEvent: vi.fn(),
     scopedActors: [] as unknown[],
     steps: [] as string[],
-  })
-);
+  }));
 
 vi.mock("@focus-reactive/payload-plugin-audit-log", () => ({
   CTX_ACTOR: "auditActor",
@@ -30,9 +30,14 @@ vi.mock("@focus-reactive/payload-plugin-audit-log", () => ({
   },
 }));
 
-vi.mock("@/lib/auth/utils/user", () => ({ findOrCreateAdminUser }));
+vi.mock("@/lib/auth/utils/user", () => ({ findOrCreateSsoUser }));
 
 vi.mock("@/dal", () => ({ getPayloadClient }));
+
+vi.mock("payload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("payload")>()),
+  createLocalReq: vi.fn(async () => localReq),
+}));
 
 vi.mock("@/lib/plugins/mcp/tools/uploadImage/resolveSource", () => ({
   resolveSource: vi.fn(async () => ({
@@ -85,7 +90,16 @@ describe("MCP overrideAuth", () => {
     });
   });
 
-  it("acts as the local dev agent on behalf of the local dev user without asking for a key", async () => {
+  it("asks for a key on localhost unless the local bypass is switched on", async () => {
+    const getDefaultMcpAccessSettings = vi.fn(async () => apiKey as never);
+
+    await overrideAuth(mcpRequest("http://localhost:3333/api/mcp"), getDefaultMcpAccessSettings);
+
+    expect(getDefaultMcpAccessSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("acts as the local dev agent on behalf of the local dev user when the local bypass is on", async () => {
+    vi.stubEnv("PAYLOAD_MCP_LOCAL_AUTH_BYPASS", "true");
     const req = mcpRequest("http://localhost:3333/api/mcp");
     const getDefaultMcpAccessSettings = vi.fn();
 
@@ -140,8 +154,8 @@ describe("OIDC sign-in", () => {
     logAuditEvent.mockImplementation(async () => {
       steps.push("log login");
     });
-    findOrCreateAdminUser.mockReset();
-    findOrCreateAdminUser.mockImplementation(async () => {
+    findOrCreateSsoUser.mockReset();
+    findOrCreateSsoUser.mockImplementation(async () => {
       steps.push(`provision as ${JSON.stringify(scopedActors.at(-1))}`);
       return ssoUser;
     });
@@ -156,9 +170,9 @@ describe("OIDC sign-in", () => {
 
     const headers = new Headers({ "x-forwarded-for": "203.0.113.7" });
 
-    const signedIn = await signInOidcUser(payload, claims, startSession, headers);
+    const signedIn = await signInOidcUser(payload, claims, "editor", startSession, headers);
 
-    expect(findOrCreateAdminUser).toHaveBeenCalledWith(payload, claims);
+    expect(findOrCreateSsoUser).toHaveBeenCalledWith(localReq, claims, "editor");
     expect(startSession).toHaveBeenCalledWith(ssoUser);
     expect(signedIn).toEqual({ session: { redirectFor: ssoUser }, user: ssoUser });
     expect(steps).toEqual([
@@ -178,6 +192,7 @@ describe("OIDC sign-in", () => {
       signInOidcUser(
         {} as never,
         claims,
+        "editor",
         async () => {
           throw failure;
         },
@@ -189,24 +204,22 @@ describe("OIDC sign-in", () => {
 });
 
 describe("OIDC callback route", () => {
-  it("redirects to the login page with the error when the Payload client cannot be created", async () => {
+  it("redirects to the login page with a generic error when the Payload client cannot be created", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SERVER_URL", "https://cms.example.com");
     getPayloadClient.mockRejectedValueOnce(new Error("db unavailable"));
 
     const response = await GET(new Request("https://cms.example.com/api/auth/oidc/callback"));
 
     expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toBe(
-      "https://cms.example.com/admin/login?error=db%20unavailable"
-    );
+    expect(response.headers.get("location")).toBe("https://cms.example.com/admin/login?error=sso");
   });
 });
 
 describe("MCP uploadImage", () => {
-  it("creates the media with the request's audit actor only, never a user next to overrideAccess", async () => {
-    const actor = { label: "Claude", type: "agent" };
+  it("creates the media as the API key's user, with the access of that user", async () => {
     const create = vi.fn(async () => ({ filename: "cat.png", id: 1, url: "/cat.png" }));
     const req = {
-      context: { auditActor: actor, other: "not passed" },
+      context: { auditActor: { label: "Claude", type: "agent" } },
       payload: { create },
       user: { email: "editor@example.com", id: 3 },
     } as unknown as PayloadRequest;
@@ -220,12 +233,9 @@ describe("MCP uploadImage", () => {
     const [args] = create.mock.calls[0] as unknown as [Record<string, unknown>];
     expect(args).toMatchObject({
       collection: "media",
-      context: { auditActor: actor },
       data: { alt: "A cat" },
-      overrideAccess: true,
+      overrideAccess: false,
+      req,
     });
-    expect(args.context).toEqual({ auditActor: actor });
-    expect(args).not.toHaveProperty("user");
-    expect(args).not.toHaveProperty("req");
   });
 });
