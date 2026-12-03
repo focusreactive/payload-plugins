@@ -92,14 +92,14 @@ const coversAbove = (doc: Document, { x, y }: Point, scope: Element): HTMLElemen
   const covers: HTMLElement[] = [];
   for (const element of doc.elementsFromPoint?.(x, y) ?? []) {
     if (scope.contains(element)) break;
-    // Plugin layers (toolbar, status) are not page covers: letting the pointer through would hit the text beneath a toolbar button.
+    // Plugin layers (toolbar, status) are not covers: passing the pointer through would hit the text under a button.
     if (element.closest(`[${DATA_VE_LAYER_ATTR}]`)) continue;
     if (element instanceof HTMLElement) covers.push(element);
   }
   return covers;
 };
 
-// A page layer stretched over text (`::before { inset: 0 }`, card overlay) makes the browser answer with the layer, so covers are let through for one lookup.
+// A page layer over the text (`::before { inset: 0 }`) wins the hit test, so covers are let through for one lookup.
 const caretAtPoint = (
   doc: DocumentWithCaretFromPoint,
   point: Point,
@@ -154,7 +154,7 @@ const rectsOf = (textNode: Text): TextRect[] => {
 const within = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), Math.max(min, max));
 
-// The inset keeps the point inside the rect: Chrome answers offset 0 for a point on the right edge.
+// Inset: Chrome answers offset 0 on the right edge.
 const pointIn = ({ bottom, left, right, top }: DOMRect, { x, y }: Point): Point => ({
   x: within(x, left + RECT_INSET_PX, right - RECT_INSET_PX),
   y: within(y, top + RECT_INSET_PX, bottom - RECT_INSET_PX),
@@ -175,7 +175,7 @@ const nearestTextRect = (texts: readonly Text[], point: Point): TextRect | null 
   return nearest;
 };
 
-// Chrome answers offset 0 for any point in the padding beside the text, so trust the browser only on the text (or with no layout).
+// Chrome answers offset 0 in the padding beside the text: trust it only on the text (or with no layout).
 const isOnTheText = (textNode: Text, { x, y }: Point): boolean => {
   const rects = rectsOf(textNode);
   return (
@@ -255,7 +255,7 @@ export const placeCaretAtPoint = (
 
 const MOVE_EVENT = "pointermove";
 
-// Without this, a cover over the edited element (see `caretAtPoint`) takes every press: no mid-line caret, and a drag starts the link's native drag.
+// Otherwise a cover over the edited element takes every press: no mid-line caret, and a drag drags the link.
 export const letPointerThroughCovers = (element: HTMLElement): (() => void) => {
   const doc = element.ownerDocument;
   let held = new Map<HTMLElement, () => void>();

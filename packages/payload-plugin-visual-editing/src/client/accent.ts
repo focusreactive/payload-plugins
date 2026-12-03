@@ -13,9 +13,9 @@ export type AccentOptions = {
   accentColor?: string;
   /** Text colour on the Edit badge. Defaults to white; use a dark one with a light accent. */
   accentTextColor?: string;
-  /** Colour of the frames and badge of a target that opens in the admin. Defaults to amber. */
+  /** Colour of targets that open in the admin. Default amber. */
   adminAccentColor?: string;
-  /** Colour of the frames and badge of a target of a global. Defaults to teal. */
+  /** Colour of targets in a global. Default teal. */
   globalAccentColor?: string;
 };
 

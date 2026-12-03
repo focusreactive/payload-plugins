@@ -1,7 +1,6 @@
 import { ACCENT_VAR, DATA_VE_LAYER_ATTR, DEFAULT_ACCENT } from "../overlay/constants.js";
 
 export interface OpeningLoader {
-  /** Shows the loader by `element` once the wait has lasted `OPENING_LOADER_DELAY_MS`; returns what ends it. */
   start(element: Element): () => void;
   dispose(): void;
 }
@@ -69,7 +68,7 @@ const TEMPLATE = `
 const within = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), Math.max(min, max));
 
-// A shadow root, so the site's styles cannot reach the loader.
+// Shadow root: site styles can't reach the loader.
 export function createOpeningLoader(doc: Document): OpeningLoader {
   const view = doc.defaultView ?? window;
   let host: HTMLElement | null = null;

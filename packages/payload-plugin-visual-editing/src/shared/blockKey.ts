@@ -8,7 +8,7 @@ type Rows = Readonly<
   >
 >;
 
-/** `blocks.2.title` (form path, row indexes) to `blocks.<rowId>.title` (page key, row ids); null when a row is not in the form state. */
+/** `blocks.2.title` → `blocks.<rowId>.title`; null if a row is missing from the form state. */
 export const rowKeyOfFormPath = (formPath: string, formState: Rows): string | null => {
   const key: string[] = [];
   const walked: string[] = [];

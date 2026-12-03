@@ -27,8 +27,7 @@ import { isSeenNow, pinnedBarsOf, visiblePartOf } from "./pageVisibility.js";
 const MARGIN_PX = 16;
 const FRAME_SHOWN_MS = 1200;
 const FRAME_FADE_MS = 1200;
-// `scrollend` is not everywhere: wait this long instead.
-const SCROLL_PAUSE_MS = 700;
+const SCROLL_END_FALLBACK_MS = 700;
 const EDITED = "[contenteditable='true'], [contenteditable='']";
 const MARKS: ReadonlySet<string> = new Set(["inline", "admin", "global"]);
 
@@ -65,7 +64,7 @@ const markedOf = (
   return { key: asked.key, marked, scope: message.scope === "field" ? "field" : "row" };
 };
 
-/** Element groups to frame, most exact first: the field's own elements, then the rows holding it, innermost first. */
+/** Groups to frame, most exact first: the field's elements, then its rows, innermost first. */
 const stagesOf = (doc: Document, message: PlainObject): Element[][] => {
   const asked = markedOf(doc, message);
   if (!asked) return [];
@@ -154,10 +153,10 @@ const afterScroll = (win: Window, run: () => void) => {
     run();
   };
   win.addEventListener("scrollend", once);
-  win.setTimeout(once, SCROLL_PAUSE_MS);
+  win.setTimeout(once, SCROLL_END_FALLBACK_MS);
 };
 
-/** Scrolling is navigation so it happens in every mode; only the frames are skipped in mode Off. */
+/** Scrolling happens in every mode; mode Off only skips the frames. */
 export function hearFocusedBlock(
   win: Window,
   adminOrigin: () => string,

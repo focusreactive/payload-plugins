@@ -1,6 +1,5 @@
 import { isOfTheOverlay } from "./targetGeometry.js";
 
-/** Given the absolute URL of a link of the page, the URL of its preview to load, or null to keep the link from navigating. */
 export type PreviewUrlOf = (url: URL) => string | URL | null | undefined;
 
 export type LinkGuardOptions = {
@@ -11,7 +10,7 @@ export type LinkGuardOptions = {
 const isPlainPrimaryClick = (event: MouseEvent): boolean =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
-// The first node of the composed path: inside a shadow root `event.target` is the host.
+// Inside a shadow root `event.target` is the host.
 const startOf = (event: MouseEvent): Element | null => {
   const [first] = event.composedPath();
   return first instanceof Element ? first : null;
@@ -38,8 +37,7 @@ const isInThePage = (link: Element, url: URL | null): boolean =>
     url.hash !== "" &&
     withoutHash(url.href) === withoutHash(link.ownerDocument.location.href));
 
-// Mode Off only (editing modes hold links back themselves): a link must not take the frame to a page without the plugin.
-// Same-origin links go to the `previewUrlOf` URL or nowhere; other origins are always kept.
+// Mode Off only (editing modes hold links themselves). Same-origin links go to `previewUrlOf` or nowhere; other origins never navigate.
 export const keepLinksInThePreview = (
   main: HTMLElement,
   { navigate, previewUrlOf }: LinkGuardOptions = {}

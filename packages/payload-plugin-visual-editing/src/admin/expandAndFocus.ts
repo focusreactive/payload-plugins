@@ -368,7 +368,7 @@ const FOCUS_BUDGET_MS = 4000;
 const hasFocus = (el: HTMLElement): boolean =>
   document.activeElement === el || el.contains(document.activeElement);
 
-// A freshly expanded row mounts its fields before showing them, and `focus()` on a hidden element is a no-op: retry.
+// A just-expanded row mounts its fields hidden, and `focus()` on a hidden element does nothing: retry.
 const focusUntilItHolds = async (el: HTMLElement, walk: Walk): Promise<void> => {
   const deadline = Date.now() + FOCUS_BUDGET_MS;
   const userInput = watchUserInput();

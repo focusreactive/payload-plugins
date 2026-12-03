@@ -77,7 +77,7 @@ export type VisualEditingPluginConfig = {
   renderHtml?: RenderHtml;
   readWholeDocument?: boolean;
   imageDescriptionField?: string;
-  /** Scroll the Live Preview to the block the editor works on in the form. Default `true`. */
+  /** Scroll the Live Preview to the block being edited in the form. Default `true`. */
   syncScroll?: boolean;
 };
 

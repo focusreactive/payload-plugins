@@ -33,7 +33,7 @@ const FORMATS_KEPT_MS = 60_000;
 
 type AskedFormats = { at: number; formats: Promise<VeRichTextFormats | null> };
 
-// Module-level because the asking component re-renders; formats are field config, so one answer serves every asker.
+// Module-level: the asker re-renders, and formats are field config, the same for every asker.
 const askedFormats = new Map<string, AskedFormats>();
 
 const postForFormats = async (

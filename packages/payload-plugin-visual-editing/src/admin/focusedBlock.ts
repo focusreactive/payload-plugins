@@ -13,7 +13,7 @@ const pathOfWrapperId = (id: string): string | null =>
     ? id.slice(FIELD_ID_PREFIX.length).replaceAll(FIELD_ID_SEPARATOR, FIELD_PATH_SEPARATOR)
     : null;
 
-// Payload wraps a field in `field-blocks__3__title`; array/blocks wrappers hold rows, so they are not fields.
+// Field wrappers are `field-blocks__3__title`; array/blocks wrappers hold rows, not fields.
 const fieldPathOf = (target: Element, formState: FormRows): string | null => {
   for (let at: Element | null = target; at; at = at.parentElement) {
     const path = pathOfWrapperId(at.id);
@@ -22,7 +22,7 @@ const fieldPathOf = (target: Element, formState: FormRows): string | null => {
   return null;
 };
 
-// Stops at the first row missing from the form state, so it never returns a row of another block.
+// Stops at the first row missing from the form state, so it never returns another block's row.
 const rowOnThePathOf = (fieldPath: string, formState: FormRows): FocusedTarget | null => {
   const segments = fieldPath.split(FIELD_PATH_SEPARATOR);
   let row: string | null = null;
@@ -44,7 +44,7 @@ const arrayPathOf = (prefix: string, formState: FormRows): string | null =>
       formState[path]?.rows !== undefined && path.replaceAll(FIELD_PATH_SEPARATOR, "-") === prefix
   ) ?? null;
 
-/** Row header containers are `blocks-row-2` / `blocks-2-cards-row-0`; Payload's `scroll-…-row-0` containers must not match. */
+/** Matches `blocks-row-2` / `blocks-2-cards-row-0`, never Payload's `scroll-…-row-0`. */
 export const focusedTargetOf = (target: Element, formState: FormRows): FocusedTarget | null => {
   const fieldPath = fieldPathOf(target, formState);
   if (fieldPath !== null) {

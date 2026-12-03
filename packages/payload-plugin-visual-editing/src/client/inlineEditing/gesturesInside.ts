@@ -2,8 +2,7 @@ const GESTURE_EVENTS = ["pointerdown", "mousedown", "touchstart", "dragstart"] a
 
 const stopAtTheElement = (event: Event) => event.stopPropagation();
 
-// Stopped in the bubble phase and never cancelled: page drag-scrollers and sliders above don't take the selection drag,
-// while the document's capture handlers of the plugin still hear it.
+// Stopped in the bubble phase, never cancelled: page sliders don't take the selection drag, the plugin's capture handlers still see it.
 export const keepGesturesInside = (element: Element): (() => void) => {
   for (const name of GESTURE_EVENTS) {
     element.addEventListener(name, stopAtTheElement, { passive: true });
