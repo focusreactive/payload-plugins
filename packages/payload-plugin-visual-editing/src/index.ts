@@ -91,6 +91,7 @@ export const visualEditingPlugin = createGuardedPlugin<
 >({
   capabilities: CAPABILITIES,
   name: PLUGIN_NAME,
+  reads: (_options, config) => [config.admin.user],
   setup: ({ config, guard, options: pluginConfig }) => {
     const skipCols = new Set([...INTERNAL_COLLECTIONS, ...(pluginConfig.skipCollections ?? [])]);
     const skipGlobals = new Set(pluginConfig.skipGlobals);

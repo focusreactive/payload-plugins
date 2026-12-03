@@ -4,7 +4,7 @@ import type { LiveRichTextField } from "../shared/protocol.js";
 import type { RegisterEndpoint, VisualEditingGuard } from "./guarded.js";
 import type { UnsavedRichTextDepth } from "./unsavedRichText/readAsUser.js";
 
-import { project, system } from "@focus-reactive/payload-plugin-guard";
+import { project } from "@focus-reactive/payload-plugin-guard";
 
 import { readUnsavedRichTextFor } from "../readUnsavedRichText.js";
 import { json } from "./endpointJson.js";
@@ -78,18 +78,18 @@ const holdsTheSession = (user: Record<string, unknown>, sid: string | undefined)
   Array.isArray(user.sessions) &&
   user.sessions.some((session) => isPlainObject(session) && session.id === sid);
 
-const grantedUserOf = async (req: PayloadRequest, token: unknown) => {
+const grantedUserOf = async (guard: VisualEditingGuard, req: PayloadRequest, token: unknown) => {
   const grant = readPreviewGrant(token, req.payload.secret, Date.now());
   const adminCollection = req.payload.config.admin.user as CollectionSlug;
   if (!grant || grant.userCollection !== adminCollection) return null;
   const auth = req.payload.collections[adminCollection]?.config.auth;
   const id = idOfCollection(req.payload, adminCollection, String(grant.userId));
   if (!auth || id === null) return null;
-  const found = await system(
-    req,
-    "load the admin user a signed preview grant names, to check their session and rights again",
-    [adminCollection]
-  )
+  const found = await guard
+    .system(
+      req,
+      "load the admin user a signed preview grant names, to check their session and rights again"
+    )
     .findByID({ collection: adminCollection, depth: auth.depth, id })
     .catch(() => null);
   if (!found) return null;
@@ -114,7 +114,7 @@ const unsavedRichTextEndpoint =
       handler: async ({ input, req }) => {
         if (!isPlainObject(input)) return json({ value: null }, 400);
 
-        const granted = await grantedUserOf(req, input.grant);
+        const granted = await grantedUserOf(guard, req, input.grant);
         if (!granted) return json({ value: null }, 401);
 
         const value = await readUnsavedRichTextFor({

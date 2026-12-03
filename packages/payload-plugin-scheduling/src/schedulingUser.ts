@@ -8,11 +8,13 @@ import {
 
 import {
   caller,
+  type Guard,
   GuardError,
   principalOf,
   project,
-  system,
 } from "@focus-reactive/payload-plugin-guard";
+
+export type SchedulingSystem = Guard<never>["system"];
 
 type Reference = { relationTo: string; value: number | string };
 
@@ -64,15 +66,18 @@ export const mayPublish = async (req: PayloadRequest, { doc, global }: ScheduleI
   return update === true;
 };
 
-const schedulingUserOf = async (req: PayloadRequest, { user }: ScheduleInput) => {
+const schedulingUserOf = async (
+  system: SchedulingSystem,
+  req: PayloadRequest,
+  { user }: ScheduleInput
+) => {
   const adminCollection = req.payload.config.admin.user as CollectionSlug;
   if (!user || user.relationTo !== adminCollection) {
     return refused("A scheduled publish needs the admin user who scheduled it");
   }
   const found = await system(
     req,
-    "load the user who scheduled this publish, so it runs with that user's own rights",
-    [adminCollection]
+    "load the user who scheduled this publish, so it runs with that user's own rights"
   )
     .findByID({ collection: adminCollection, id: idOf(req, user) })
     .catch(() => null);
@@ -83,10 +88,11 @@ const schedulingUserOf = async (req: PayloadRequest, { user }: ScheduleInput) =>
 };
 
 export const refuseUnlessTheSchedulerMayPublish = async (
+  system: SchedulingSystem,
   req: PayloadRequest,
   input: ScheduleInput
 ) => {
-  const user = await schedulingUserOf(req, input);
+  const user = await schedulingUserOf(system, req, input);
   const asUser = await createLocalReq({ user }, req.payload);
   const principal = await principalOf(asUser);
   if (principal.kind !== "panel") {

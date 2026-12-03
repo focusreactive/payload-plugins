@@ -1,4 +1,4 @@
-import type { Gate, GuardedPluginOptions } from "@focus-reactive/payload-plugin-guard";
+import type { Gate, Guard, GuardedPluginOptions } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionSlug, Config, TypedUser } from "payload";
 import { USERNAME_DEFAULT_FIELD_PATH } from "../constants";
 import type { CommentsCapability, CommentsPluginConfig } from "../types";
@@ -17,6 +17,7 @@ export interface Tenancy {
 
 export interface CommentsServer {
   access: Record<CommentsCapability, Gate>;
+  system: Guard<CommentsCapability>["system"];
   usersSlug: CollectionSlug;
   usernameFieldPath: string;
   collections: ReadonlySet<string>;
@@ -50,8 +51,13 @@ const tenancyOf = (tenant: CommentsPluginConfig["tenant"]): Tenancy | null => {
   };
 };
 
-export const commentsServer = (config: Config, options: CommentsOptions): CommentsServer => ({
+export const commentsServer = (
+  config: Config,
+  options: CommentsOptions,
+  system: CommentsServer["system"]
+): CommentsServer => ({
   access: options.access,
+  system,
   usersSlug: adminUserSlugOf(config) as CollectionSlug,
   usernameFieldPath: options.usernameFieldPath || USERNAME_DEFAULT_FIELD_PATH,
   collections: new Set(options.collections.map((entry) => entry.slug)),

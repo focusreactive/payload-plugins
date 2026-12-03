@@ -1,4 +1,4 @@
-import { project, system } from "@focus-reactive/payload-plugin-guard";
+import { project } from "@focus-reactive/payload-plugin-guard";
 import type { PayloadRequest, Where } from "payload";
 import { MENTIONABLE_USERS_LIMIT } from "../constants";
 import type { User } from "../types";
@@ -13,10 +13,6 @@ export interface Recipient {
   email: string;
 }
 
-// The admin user collection is not a comment target, so it is not among the plugin's managed slugs; this reader is limited to it.
-const users = (req: PayloadRequest, server: CommentsServer, reason: string) =>
-  system(req, reason, [server.usersSlug]);
-
 interface UserQuery {
   reason: string;
   where: Where | undefined;
@@ -29,7 +25,7 @@ const findUsers = (
   server: CommentsServer,
   { reason, where, limit, withEmail = false }: UserQuery
 ) =>
-  users(req, server, reason).find({
+  server.system(req, reason).find({
     collection: server.usersSlug,
     where,
     limit,
