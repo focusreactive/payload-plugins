@@ -265,19 +265,24 @@ describe("census", () => {
   });
 
   it("lets anonymous and foreign callers do only the reviewed operations on collections and globals", async () => {
-    const opened: string[] = [];
-    for (const scope of ["collections", "globals"] as const) {
-      for (const { slug } of config[scope]) {
+    const rules = (["collections", "globals"] as const).flatMap((scope) =>
+      config[scope].flatMap(({ slug }) => {
         const entry = policyEntry(scope, slug);
-        if (!entry || entry === "payload-default") continue;
-        for (const [operation, predicate] of Object.entries(entry)) {
-          for (const principal of outsiders) {
-            if (typeof predicate === "function" && !(await isDenied(predicate, principal))) {
-              opened.push(`${slug} ${operation} ${principal.name}`);
-            }
-          }
-        }
-      }
+        if (!entry || entry === "payload-default") return [];
+        return Object.entries(entry)
+          .filter(([, predicate]) => typeof predicate === "function")
+          .flatMap(([operation, predicate]) =>
+            outsiders.map((principal) => ({
+              key: `${slug} ${operation} ${principal.name}`,
+              predicate,
+              principal,
+            }))
+          );
+      })
+    );
+    const opened: string[] = [];
+    for (const { key, predicate, principal } of rules) {
+      if (!(await isDenied(predicate, principal))) opened.push(key);
     }
     expect(new Set(opened)).toEqual(new Set(Object.keys(PUBLIC_ACCESS)));
   });
