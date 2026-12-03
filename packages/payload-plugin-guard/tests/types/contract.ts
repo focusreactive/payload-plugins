@@ -147,3 +147,21 @@ typedPlugin({ access: {} });
 // @ts-expect-error a capability takes a gate, not a filter
 typedPlugin({ access: { read: ownPages } });
 typedPlugin({ access: { read: isAdmin }, label: "ok" });
+
+interface WithoutGlobals {
+  collections: { notes: object };
+  globals: Record<never, never>;
+  auth: Record<never, never>;
+}
+const notesEntry = { create: isAdmin, read: isAdmin, update: isAdmin, delete: isAdmin };
+const jobs = { run: isAdmin, queue: isAdmin, cancel: isAdmin };
+export const noGlobalsKey: AccessPolicy<WithoutGlobals> = {
+  collections: { notes: notesEntry },
+  jobs,
+  plugins: {},
+};
+// @ts-expect-error a config with globals needs the globals key
+export const missingGlobalsKey: AccessPolicy<Config> = {
+  ...noGlobalsKey,
+  collections: policy.collections,
+};

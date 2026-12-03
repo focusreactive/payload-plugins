@@ -133,16 +133,19 @@ It does three things, in this order:
 1. Assigns every entry to the config.
    A `readVersions` filter is rewritten for the versions collection, so it is written with the document's own field paths.
 2. Checks the policy against the config and throws one error that lists every problem:
-   a collection, global or field with no entry; an entry for a slug that does not exist; `"payload-default"` on a collection that is not Payload-internal; a hand-written access function left on a collection, global or field; a guarded plugin whose capabilities are missing from `plugins` or were given different gates; a plugin-locked operation that is not `nobody`.
+   a collection, global or field with no entry; an entry for a slug that does not exist; `"payload-default"` on a collection that is not Payload-internal; a hand-written access function left on a collection, global or field; a guarded plugin whose capabilities are missing from `plugins` or were given different gates; a plugin-locked operation that is not `nobody`; a guarded plugin whose name is a collection slug or starts with `globals`, because Payload routes those paths to the collection or to globals and never reaches the plugin's endpoints.
 3. Runs the endpoint census after the project's own `onInit` (see below).
 
 Rules worth knowing:
 
 - An auth collection needs `admin`; other collections cannot have it.
 - A collection or global with versions needs `readVersions`.
+- A config without globals may leave out the `globals` key; with globals, a missing key reports every global as missing.
 - `"payload-default"` keeps Payload's own access and is accepted only for `payload-preferences`, `payload-locked-documents`, `payload-jobs`, `payload-kv`, the folders collection and `payload-query-presets`.
   Query presets accept nothing else, because their access carries the per-preset sharing rules.
   `payload-migrations` needs a real entry: Payload gives it no access of its own, which lets any logged-in user read it.
+  The global `payload-jobs-stats`, which Payload adds when a task or workflow has a `schedule`, needs `{ read: nobody, update: nobody }`: the job scheduler reads and writes it through the database adapter, so no user needs it.
+  The boot error names the entry to write for both.
 - A plugin field with its own access fails the boot until the policy gives that field an entry.
 - Field paths go through groups, arrays, named tabs and blocks: `layout.hero.secret` is the field `secret` of the block `hero` in the blocks field `layout`, whether the block is inline or referenced by slug from `config.blocks`.
   A block referenced by slug is one set of fields wherever it is used, so every entry that reaches one of its fields must give it the same gates.

@@ -8,7 +8,7 @@ import {
 } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { filter, gate, nobody, withAccessPolicy } from "../../src";
+import { createGuardedPlugin, filter, gate, nobody, withAccessPolicy } from "../../src";
 import {
   bootFixture,
   type Booted,
@@ -312,5 +312,72 @@ describe("completeness", () => {
       })
     );
     expect(message).toContain('collections.payload-query-presets: only "payload-default"');
+  });
+
+  it("treats a missing globals key as empty, and reports the globals the config has", async () => {
+    const { globals: _globals, ...withoutGlobals } = policy;
+    expect(await problemsOf(() => withoutGlobals)).toContain(
+      "globals.settings: no entry in the policy"
+    );
+    const config = await withAccessPolicy(
+      withoutGlobals,
+      buildFixtureConfig(temporaryDirectory(), {
+        extend: (current) => ({ ...current, globals: [] }),
+      })
+    );
+    expect(config.globals).toEqual([]);
+  });
+
+  it("says which entry to write for Payload-internal slugs that cannot keep Payload's access", async () => {
+    const scheduled = (config: Config): Config => ({
+      ...config,
+      jobs: {
+        tasks: [
+          {
+            slug: "nightly",
+            handler: () => ({ output: {} }),
+            schedule: [{ cron: "0 0 * * *", queue: "nightly" }],
+          },
+        ],
+      },
+    });
+    const withJobs = withCollections({ "payload-jobs": "payload-default" });
+    expect(await problemsOf(withJobs, scheduled)).toContain(
+      "globals.payload-jobs-stats: no entry in the policy; write { read: nobody, update: nobody }"
+    );
+    const defaulted = await problemsOf(
+      (current) => ({
+        ...withJobs(current),
+        globals: { ...current.globals, "payload-jobs-stats": "payload-default" },
+      }),
+      scheduled
+    );
+    expect(defaulted).toContain(
+      "globals.payload-jobs-stats: a global takes an entry with read and update; write { read: nobody, update: nobody }"
+    );
+    expect(
+      await problemsOf(withCollections({ "payload-migrations": "payload-default" }))
+    ).toContain(
+      'collections.payload-migrations: "payload-default" is not accepted; write { create: nobody, read: <a gate for admins>, update: nobody, delete: nobody }'
+    );
+  });
+
+  it("refuses a plugin named like a collection, or starting with globals, naming both", async () => {
+    const named = (name: string) =>
+      createGuardedPlugin<object, never>({ name, capabilities: [], setup: ({ config }) => config });
+    const withPlugin = (name: string) => (config: Config) => ({
+      ...config,
+      plugins: [...(config.plugins ?? []), named(name)({ access: {} })],
+    });
+    const withEntry = (name: string) => (current: FixturePolicy) => ({
+      ...current,
+      plugins: { ...current.plugins, [name]: {} },
+    });
+    expect(await problemsOf(withEntry("pages"), withPlugin("pages"))).toContain(
+      'plugins.pages: the plugin "pages" has the slug of the collection "pages"'
+    );
+    expect(await problemsOf(withEntry("globals-sync"), withPlugin("globals-sync"))).toContain(
+      'plugins.globals-sync: the plugin name "globals-sync" starts with "globals"'
+    );
   });
 });

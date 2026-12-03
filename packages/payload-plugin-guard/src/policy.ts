@@ -62,17 +62,22 @@ interface GeneratedShape {
   auth: object;
 }
 
+type GlobalsPolicy<C extends GeneratedShape> = {
+  [S in keyof C["globals"] & string]: GlobalEntry;
+};
+
 export type AccessPolicy<C extends GeneratedShape> = {
   collections: { [S in keyof C["collections"] & string]: CollectionPolicy<C, S> };
-  globals: { [S in keyof C["globals"] & string]: GlobalEntry };
   jobs: JobsEntry;
   plugins: Record<string, Record<string, Gate>>;
   allowedEndpoints?: readonly AllowedEndpoint[];
-};
+} & ([keyof C["globals"] & string] extends [never]
+  ? { globals?: GlobalsPolicy<C> }
+  : { globals: GlobalsPolicy<C> });
 
 interface PolicyShape {
   collections: Record<string, CollectionEntry<boolean> | "payload-default">;
-  globals: Record<string, GlobalEntry>;
+  globals?: Record<string, GlobalEntry>;
   jobs: JobsEntry;
   plugins: Record<string, Record<string, Gate>>;
   allowedEndpoints?: readonly AllowedEndpoint[];
@@ -81,6 +86,19 @@ interface PolicyShape {
 export const defineAccessPolicy = <const P extends PolicyShape>(policy: P): P => policy;
 
 const QUERY_PRESETS = "payload-query-presets";
+
+// Payload-internal slugs that cannot keep Payload's own access, with the entry to write and why.
+const INTERNAL_ENTRIES: Record<string, string> = {
+  "collections.payload-migrations":
+    "write { create: nobody, read: <a gate for admins>, update: nobody, delete: nobody }; Payload gives it no access of its own, which lets any logged-in user read it",
+  "globals.payload-jobs-stats":
+    "write { read: nobody, update: nobody }; Payload's job scheduler keeps its state there and reads and writes it through the database adapter, so no user needs it",
+};
+
+const missingEntry = (where: string) =>
+  INTERNAL_ENTRIES[where]
+    ? `${where}: no entry in the policy; ${INTERNAL_ENTRIES[where]}`
+    : `${where}: no entry in the policy`;
 const COLLECTION_OPERATIONS = [
   "create",
   "read",
@@ -328,13 +346,15 @@ const applyCollections = (check: PolicyCheck, config: SanitizedConfig, policy: P
     const where = `collections.${collection.slug}`;
     const entry = policy.collections[collection.slug];
     if (entry === undefined) {
-      check.problem(`${where}: no entry in the policy`);
+      check.problem(missingEntry(where));
       continue;
     }
     if (entry === "payload-default") {
       if (!defaultable.has(collection.slug)) {
         check.problem(
-          `${where}: "payload-default" is accepted only for Payload-internal collections`
+          INTERNAL_ENTRIES[where]
+            ? `${where}: "payload-default" is not accepted; ${INTERNAL_ENTRIES[where]}`
+            : `${where}: "payload-default" is accepted only for Payload-internal collections`
         );
       }
       continue;
@@ -379,16 +399,24 @@ const applyCollections = (check: PolicyCheck, config: SanitizedConfig, policy: P
 };
 
 const applyGlobals = (check: PolicyCheck, config: SanitizedConfig, policy: PolicyShape) => {
+  const globals = policy.globals ?? {};
   for (const global of config.globals as unknown as Entity[]) {
     const where = `globals.${global.slug}`;
-    const entry = policy.globals[global.slug];
+    const entry: unknown = globals[global.slug];
     if (entry === undefined) {
-      check.problem(`${where}: no entry in the policy`);
+      check.problem(missingEntry(where));
       continue;
     }
-    check.unknownKeys(where, entry, [...GLOBAL_OPERATIONS, "fields"]);
+    if (typeof entry !== "object" || entry === null) {
+      check.problem(
+        `${where}: a global takes an entry with read and update${INTERNAL_ENTRIES[where] ? `; ${INTERNAL_ENTRIES[where]}` : ""}`
+      );
+      continue;
+    }
+    const typed = entry as GlobalEntry;
+    check.unknownKeys(where, typed, [...GLOBAL_OPERATIONS, "fields"]);
     for (const operation of GLOBAL_OPERATIONS) {
-      const value = entry[operation];
+      const value = typed[operation];
       const required = operation !== "readVersions" || Boolean(global.versions);
       if (check.predicate(`${where}.${operation}`, value, "filter", required)) {
         const forOperation =
@@ -398,11 +426,11 @@ const applyGlobals = (check: PolicyCheck, config: SanitizedConfig, policy: Polic
         check.assign(global.access as Access, operation, forOperation);
       }
     }
-    check.fields(where, global, entry.fields);
+    check.fields(where, global, typed.fields);
     check.audit(where, global, GLOBAL_OPERATIONS, true);
   }
   const slugs = new Set(config.globals.map((global) => global.slug as string));
-  for (const slug of Object.keys(policy.globals)) {
+  for (const slug of Object.keys(globals)) {
     if (!slugs.has(slug)) {
       check.problem(`globals.${slug}: no such global`);
     }
@@ -425,7 +453,7 @@ const applyJobs = (check: PolicyCheck, config: SanitizedConfig, policy: PolicySh
 const checkLocked = (check: PolicyCheck, plugin: PluginDescriptor, policy: PolicyShape) => {
   for (const kind of ["collections", "globals"] as const) {
     for (const [slug, operations] of Object.entries(plugin.locked[kind])) {
-      const entry: unknown = policy[kind][slug];
+      const entry: unknown = policy[kind]?.[slug];
       for (const operation of operations) {
         if (typeof entry !== "object" || (entry as Access)[operation] !== nobody) {
           check.problem(
@@ -445,9 +473,14 @@ const checkPlugins = (check: PolicyCheck, config: SanitizedConfig, policy: Polic
   );
   for (const plugin of descriptors) {
     const where = `plugins.${plugin.name}`;
-    if (collectionSlugs.has(plugin.name) || plugin.name === "globals") {
+    if (collectionSlugs.has(plugin.name)) {
       check.problem(
-        `${where}: the plugin name is also a collection route, which hides its endpoints`
+        `${where}: the plugin "${plugin.name}" has the slug of the collection "${plugin.name}"; Payload routes /api/${plugin.name}/* to the collection, so the plugin's endpoints are never reached. Rename the plugin`
+      );
+    }
+    if (plugin.name.startsWith("globals")) {
+      check.problem(
+        `${where}: the plugin name "${plugin.name}" starts with "globals"; Payload routes /api/globals* to globals, so the plugin's endpoints are never reached. Rename the plugin`
       );
     }
     checkLocked(check, plugin, policy);
