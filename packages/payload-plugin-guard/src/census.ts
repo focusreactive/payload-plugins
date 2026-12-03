@@ -48,42 +48,62 @@ const extensionNames = (
 const viewNames = (prefix: string, views: unknown) =>
   Object.keys((views ?? {}) as Record<string, unknown>).map((name) => `${prefix}${name}`);
 
+interface ConfigEndpoint {
+  scope: CensusEndpoint["scope"];
+  owner?: string;
+  method: string;
+  path: string;
+  handler: unknown;
+  key: string;
+}
+
+export const endpointsOf = (config: SanitizedConfig): ConfigEndpoint[] => {
+  const describe =
+    (scope: CensusEndpoint["scope"], owner?: string) =>
+    (endpoint: Endpoint): ConfigEndpoint => {
+      const method = endpoint.method.toUpperCase();
+      return {
+        scope,
+        ...(owner ? { owner } : {}),
+        method,
+        path: endpoint.path,
+        handler: endpoint.handler,
+        key: `${scope} ${method} ${endpoint.path}`,
+      };
+    };
+  return [
+    ...(config.endpoints ?? []).map(describe("root")),
+    ...config.collections.flatMap((collection) =>
+      (collection.endpoints || []).map(describe("collection", collection.slug))
+    ),
+    ...config.globals.flatMap((global) =>
+      (global.endpoints || []).map(describe("global", global.slug))
+    ),
+  ];
+};
+
 export const censusOf = (config: SanitizedConfig): CensusReport => {
   const applied = registry.applied.get(config);
   if (!applied) {
     throw new Error("[guard] census() needs a config that was passed through withAccessPolicy()");
   }
-  const origin = (handler: unknown): CensusEndpoint["origin"] => {
-    if (applied.coreHandlers.has(handler)) {
+  const origin = (handler: unknown, key: string): CensusEndpoint["origin"] => {
+    if (applied.coreHandlers.has(handler) || applied.coreSources.get(key) === String(handler)) {
       return "core";
     }
     return typeof handler === "function" && registry.handlers.has(handler)
       ? "guard"
       : "unregistered";
   };
-  const describe =
-    (scope: CensusEndpoint["scope"], owner?: string) =>
-    (endpoint: Endpoint): CensusEndpoint => ({
-      scope,
-      ...(owner ? { owner } : {}),
-      method: endpoint.method.toUpperCase(),
-      path: endpoint.path,
-      origin: origin(endpoint.handler),
-    });
   const graphQL = config.graphQL as {
     queries?: GraphQLExtension;
     mutations?: GraphQLExtension;
   };
   return {
-    endpoints: [
-      ...(config.endpoints ?? []).map(describe("root")),
-      ...config.collections.flatMap((collection) =>
-        (collection.endpoints || []).map(describe("collection", collection.slug))
-      ),
-      ...config.globals.flatMap((global) =>
-        (global.endpoints || []).map(describe("global", global.slug))
-      ),
-    ],
+    endpoints: endpointsOf(config).map(({ handler, key, ...endpoint }) => ({
+      ...endpoint,
+      origin: origin(handler, key),
+    })),
     graphQL: {
       queries: extensionNames(config, applied.graphQL, graphQL.queries),
       mutations: extensionNames(config, applied.graphQL, graphQL.mutations),

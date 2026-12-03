@@ -6,6 +6,7 @@ export type PredicateKind = "gate" | "filter";
 
 export interface AppliedPolicy {
   coreHandlers: Set<unknown>;
+  coreSources: ReadonlyMap<string, string>;
   graphQL: unknown;
   onRefusal?: RefusalListener;
 }

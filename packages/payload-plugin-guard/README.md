@@ -494,6 +494,8 @@ export const search = action({
 ## Endpoint census
 
 The census walks the config and classifies every endpoint as Payload core, made by the guard, or unregistered.
+Payload core is every endpoint Payload registers itself, including those of optional features such as API key reveal (`auth.useAPIKey.reveal`) and `orderable` collections.
+Core endpoints are recognised by handler identity against a reference config the guard builds; the handlers Payload creates anew for each config, such as the `POST /reorder` of `orderable`, are recognised by their place and their source text.
 It fails when an unregistered root endpoint is not in `policy.allowedEndpoints`, or when any custom endpoint sits on a collection or a global, where it can shadow Payload's own routes.
 
 It runs twice:

@@ -1,7 +1,7 @@
 import { buildConfig, type SanitizedConfig } from "payload";
 
 import { assertNotFailed, checkBeforeInit, failBoot } from "./boot";
-import { censusOf, lockEndpoints } from "./census";
+import { censusOf, endpointsOf, lockEndpoints } from "./census";
 import {
   type AccessibleField,
   type BlocksBySlug,
@@ -132,7 +132,7 @@ const buildReference = (config: SanitizedConfig) =>
     collections: [
       {
         slug: "guard-users",
-        auth: { maxLoginAttempts: 5, useAPIKey: true, verify: true },
+        auth: { maxLoginAttempts: 5, useAPIKey: { reveal: true }, verify: true },
         fields: [],
       },
       {
@@ -140,6 +140,7 @@ const buildReference = (config: SanitizedConfig) =>
         upload: true,
         folders: true,
         trash: true,
+        orderable: true,
         enableQueryPresets: true,
         versions: { drafts: true },
         fields: [],
@@ -148,6 +149,21 @@ const buildReference = (config: SanitizedConfig) =>
     globals: [{ slug: "guard-global", versions: { drafts: true }, fields: [] }],
     jobs: { tasks: [{ slug: "guard-task", handler: () => ({ output: {} }) }] },
   });
+
+// Payload creates some handlers per config, so they are recognised by their place and source text; the twin reference tells which.
+const coreHandlersOf = (reference: SanitizedConfig, twin: SanitizedConfig) => {
+  const theirs = endpointsOf(twin);
+  const handlers = new Set<unknown>();
+  const sources = new Map<string, string>();
+  for (const [index, endpoint] of endpointsOf(reference).entries()) {
+    if (endpoint.handler === theirs[index]?.handler) {
+      handlers.add(endpoint.handler);
+    } else {
+      sources.set(endpoint.key, String(endpoint.handler));
+    }
+  }
+  return { handlers, sources };
+};
 
 const coreOf = (reference: SanitizedConfig) => {
   const entities = [...reference.collections, ...reference.globals] as unknown as Entity[];
@@ -158,19 +174,10 @@ const coreOf = (reference: SanitizedConfig) => {
       [...objects].flatMap((field) => Object.values(field.access ?? {}))
     ),
   ];
-  const handlers = [
-    ...reference.endpoints,
-    ...entities.flatMap(
-      (entity) => (entity as { endpoints?: { handler: unknown }[] }).endpoints || []
-    ),
-  ].map((endpoint) => endpoint.handler);
-  return {
-    accessFunctions: new Set([
-      ...entities.flatMap(accessFunctionsOf),
-      ...Object.values(reference.jobs.access ?? {}),
-    ]),
-    handlers: new Set<unknown>(handlers),
-  };
+  return new Set([
+    ...entities.flatMap(accessFunctionsOf),
+    ...Object.values(reference.jobs.access ?? {}),
+  ]);
 };
 
 const loadGraphQL = async () => {
@@ -581,8 +588,9 @@ export const withAccessPolicy = async (
     throw new TypeError("[guard] withAccessPolicy(): onRefusal must be a function");
   }
   config.db = checkBeforeInit(config.db, (payload) => adoptShallowCopy(config, payload.config));
-  const core = coreOf(await buildReference(config));
-  const check = new PolicyCheck(core.accessFunctions, blocksBySlug(config.blocks));
+  const reference = await buildReference(config);
+  const core = coreHandlersOf(reference, await buildReference(config));
+  const check = new PolicyCheck(coreOf(reference), blocksBySlug(config.blocks));
   check.unknownKeys("policy", policy, [
     "collections",
     "globals",
@@ -605,6 +613,7 @@ export const withAccessPolicy = async (
   } as typeof config.loggingLevels;
   const applied: AppliedPolicy = {
     coreHandlers: core.handlers,
+    coreSources: core.sources,
     graphQL: await loadGraphQL(),
     ...(onRefusal && { onRefusal }),
   };
