@@ -203,7 +203,7 @@ describe("the CMS fetches only from the site, never through it", () => {
     siteUrls.set(ownPage, `${SITE}/pages/moved`);
     const res = await get(pagePath(ownPage), "editor");
     expect(res.status).toBe(502);
-    expect(await res.text()).not.toContain("site.test");
+    expect(await res.text()).not.toContain(new URL(SITE).host);
 
     const token = signAssetToken(booted.payload.secret, SITE);
     const file = await get(`/html-preview/asset/${token}/moved`);
