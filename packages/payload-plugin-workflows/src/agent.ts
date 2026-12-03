@@ -28,10 +28,7 @@ export interface WorkflowToolContext {
   req?: PayloadRequest;
 }
 
-/**
- * Tools never throw at the agent: a workflow refusal comes back as `{ error, code }` it can read
- * and act on; any other failure as a generic error, so no server detail reaches the agent.
- */
+/** A workflow refusal comes back as `{ error, code }`; any other failure as a generic error, so no server detail reaches the agent. */
 export const safely = async <T>(run: () => Promise<T> | T): Promise<T | ToolError> => {
   try {
     return await run();
@@ -50,7 +47,6 @@ export const UNTRUSTED_NOTICE =
 const fence = (text: string) =>
   `<untrusted>${text.replaceAll("<untrusted>", "").replaceAll("</untrusted>", "")}</untrusted>`;
 
-/** Every string inside `value`, fenced. */
 const fenceAll = (value: unknown): unknown => {
   if (typeof value === "string") {
     return fence(value);
@@ -64,14 +60,9 @@ const fenceAll = (value: unknown): unknown => {
   return value;
 };
 
-/** Keys whose values people write: run fields, a history entry's params and stop reason. */
-const WRITTEN = new Set(["fields", "params", "reason"]);
+const PEOPLE_WRITTEN_KEYS = new Set(["fields", "params", "reason"]);
 
-/**
- * An answer with people's text fenced: run fields, a history entry's params and stop reason, and
- * document titles. Action `params` are definitions and `reason` there is the plugin's own words,
- * so only history entries (they carry `seq`) and runs get theirs fenced.
- */
+// Action `params` and `reason` are the plugin's own words, so only runs and history entries (they carry `seq`) get theirs fenced.
 const markWritten = (value: unknown, inEntry = false): unknown => {
   if (Array.isArray(value)) {
     return value.map((entry) => markWritten(entry, inEntry));
@@ -90,7 +81,7 @@ const markWritten = (value: unknown, inEntry = false): unknown => {
           typeof subject.title === "string" ? { ...subject, title: fence(subject.title) } : subject,
         ];
       }
-      if (key === "fields" || ((entry || inEntry) && WRITTEN.has(key))) {
+      if (key === "fields" || ((entry || inEntry) && PEOPLE_WRITTEN_KEYS.has(key))) {
         return [key, fenceAll(child)];
       }
       return [key, markWritten(child, entry)];
@@ -98,7 +89,6 @@ const markWritten = (value: unknown, inEntry = false): unknown => {
   );
 };
 
-/** A tool's answer as the agent gets it: people's text fenced, and the notice saying so. */
 const forAgent = <T>(result: T): T =>
   result && typeof result === "object" && !Array.isArray(result) && !("error" in result)
     ? ({ ...(markWritten(result) as object), untrustedText: UNTRUSTED_NOTICE } as T)

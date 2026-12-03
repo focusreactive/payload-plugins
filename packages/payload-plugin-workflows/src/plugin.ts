@@ -109,13 +109,10 @@ export interface WorkflowVisibility {
   read: Access;
 }
 
-/** What the plugin lets a user do, each granted by a gate in the access policy. */
 export type WorkflowsCapability = "view" | "start" | "fire" | "abort";
 
-/** The operations that change a run. */
 export type WorkflowOperation = "start" | "fire" | "abort";
 
-/** The right on the subject document an operation needs on top of its capability. */
 export type DocumentRight = "read" | "update";
 
 export interface WorkflowsPluginOptions {
@@ -130,10 +127,8 @@ export interface WorkflowsPluginOptions {
   /** Roles of a user. Default: `user.roles` (array) or `user.role` (string), else none. */
   roles?: (user: TypedUser) => string[];
   /**
-   * Narrower rules per run: who may start a run, fire an action or abort a run. Only `true`
-   * allows. They run after the capability and the document right, so they narrow, never widen.
-   * `fire` also gets the stage, activity, action and run (`{ id, fields }`); `abort` the stage
-   * and run.
+   * Narrower rules per run, checked after the capability and the document right; only `true` allows.
+   * `fire` also gets the stage, activity, action and run (`{ id, fields }`); `abort` the stage and run.
    */
   rules?: { start?: WorkflowAccess; fire?: WorkflowAccess; abort?: WorkflowAccess };
   /**

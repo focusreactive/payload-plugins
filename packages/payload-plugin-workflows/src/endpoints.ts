@@ -31,9 +31,7 @@ const STATUS: Partial<Record<WorkflowErrorCode, number>> = {
 
 export const statusOf = (code: WorkflowErrorCode): number => STATUS[code] ?? 500;
 
-/** Longest name, id or action a request may send. */
-const NAME_MAX = 256;
-/** Most entries in a request's `fields` or `params`. */
+const NAME_MAX_LENGTH = 256;
 const ENTRIES_MAX = 50;
 
 const invalid = (): never => {
@@ -47,7 +45,9 @@ const recordOf = (value: unknown): Record<string, unknown> =>
 
 const name = (value: unknown): string => {
   const text = typeof value === "number" && Number.isFinite(value) ? String(value) : value;
-  return typeof text === "string" && text.length > 0 && text.length <= NAME_MAX ? text : invalid();
+  return typeof text === "string" && text.length > 0 && text.length <= NAME_MAX_LENGTH
+    ? text
+    : invalid();
 };
 
 const optional = <T>(value: unknown, parse: (value: unknown) => T): T | undefined =>
@@ -63,10 +63,7 @@ const count = (value: unknown): number => {
   return /^\d{1,9}$/u.test(text) ? Number(text) : invalid();
 };
 
-/**
- * Answers with an operation's result. A workflow refusal answers with its status, its message and
- * its code; any other error is the guard's generic answer, so no host text leaks.
- */
+// Only a workflow refusal answers with its own message; any other error gets the guard's generic answer, so no host text leaks.
 const respond = async (run: () => Promise<unknown>): Promise<Response> => {
   try {
     return Response.json(
@@ -86,13 +83,11 @@ const respond = async (run: () => Promise<unknown>): Promise<Response> => {
 
 const CHANNELS = ["session", "api-key", "mcp"] as const;
 
-/** Who an endpoint call acts as, and how it came in: the admin panel's session, else the API. */
 const actingAs = (principal: Principal) => ({
   user: principal.kind === "anonymous" ? null : principal.user,
   via: principal.channel === "session" ? ("admin" as const) : ("api" as const),
 });
 
-/** The plugin's REST endpoints, under `/api/workflows/`. */
 export const registerEndpoints = (guard: Guard<WorkflowsCapability>): void => {
   guard.endpoint({
     kind: "panel",

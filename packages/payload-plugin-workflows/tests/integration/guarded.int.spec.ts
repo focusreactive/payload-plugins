@@ -54,7 +54,6 @@ const start = (
 
 type State = "none" | "active" | "completed";
 
-/** A page owned by `owner` with the matrix workflow in `state`, set up by the admin. */
 const pageIn = async (state: State, owner: TypedUser) => {
   const page = await createPage(booted.payload, owner);
   let run: string | undefined;
@@ -116,11 +115,10 @@ describe("the endpoints refuse whoever may not call them", () => {
   }
 
   it("refuses a capability holder without the right on the document", async () => {
+    // The author cannot read the admin's page (404); the editor reads it but may not update it (403).
     const target = await pageIn("active", users.admin);
-    // The author cannot read the admin's page: the document and its run are unknown to them.
     expect((await call(cases[0], auth.author, target)).status).toBe(404);
     expect((await call(cases[1], auth.author, target)).status).toBe(404);
-    // The editor reads it but may not update it, which every operation needs by default.
     const fresh = await pageIn("none", users.admin);
     expect((await call(cases[2], auth.editor, fresh)).status).toBe(403);
     expect((await call(cases[3], auth.editor, target)).status).toBe(403);
@@ -187,11 +185,7 @@ describe("nobody writes the plugin's collections over REST", () => {
   });
 });
 
-/**
- * Who may do what, in which state. Editors and authors may update only their own pages, authors
- * and viewers read only their own; only editors and admins hold `abort`, viewers hold no operation.
- * `own` is a page the acting user owns, `other` one they do not.
- */
+// Editors and authors update only their own pages, authors and viewers read only their own; only editors and admins hold `abort`.
 const MATRIX: [Role, "start" | "fire" | "abort", State, "own" | "other", number][] = [
   ["admin", "start", "none", "other", 200],
   ["editor", "start", "none", "own", 200],

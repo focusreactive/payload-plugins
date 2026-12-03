@@ -12,10 +12,8 @@ export const SCHEMA_VERSION = 1;
 /** Most characters a `string` / `text` param or a stop reason takes by default. */
 export const TEXT_MAX_LENGTH = 5000;
 
-/** The plugin's name in the guard: its endpoints live under `/api/workflows/`. */
 export const PLUGIN_NAME = "workflows";
 
-/** The plugin's REST endpoints, relative to the API route. */
 export const ENDPOINTS = {
   state: `/${PLUGIN_NAME}/state`,
   history: `/${PLUGIN_NAME}/history`,

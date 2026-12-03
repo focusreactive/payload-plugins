@@ -1,6 +1,4 @@
-// Who may read workflow runs and their history, expressed as query constraints, so the database
-// applies it in every query. The plugin's own reads apply it always; the access policy applies it
-// to lists, counts, REST and GraphQL through `readableWorkflowRuns` and `readableWorkflowEvents`.
+// Who may read workflow runs and their history, as query constraints, so the database applies it in every query.
 //
 // Two ways to decide, by configuration:
 // - `visibility` set: the host's own access rule over facts the runs carry (e.g. a tenant), plus a
@@ -195,8 +193,8 @@ export const readWorkflowEvents: Access = async (args): Promise<boolean | Where>
 };
 
 /**
- * The runs a user may read, for the access policy: `"workflow-instances": { read:
- * readableWorkflowRuns, ... }`. Runs on documents the user may read, narrowed by `visibility`.
+ * For the access policy: `"workflow-instances": { read: readableWorkflowRuns }`.
+ * Runs on documents the user may read, narrowed by `visibility`.
  */
 export const readableWorkflowRuns: Filter = filter((args) => readWorkflows(args as AccessArgs));
 

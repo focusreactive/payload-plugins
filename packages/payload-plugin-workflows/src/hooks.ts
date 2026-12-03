@@ -200,12 +200,8 @@ const holds = (guard: GuardDef, operation: GuardOperation) => guard.operations.i
 const isTrashing = (data: Doc | undefined, originalDoc: Doc | undefined): boolean =>
   Boolean(data?.deletedAt) && !originalDoc?.deletedAt;
 
-/**
- * Whether each update of a request publishes, when its arguments decide it (`recordWriteIntent`):
- * `beforeChange` sees `_status` as filled in from the latest draft, before Payload sets a status
- * per locale. Keyed by `collection:id` (`collection:*` for a bulk update).
- */
-const liveWrites = new WeakMap<PayloadRequest, Map<string, boolean>>();
+// `beforeChange` sees `_status` filled in from the latest draft, before Payload sets a status per locale.
+const publishIntentByWrite = new WeakMap<PayloadRequest, Map<string, boolean>>();
 
 const writeKey = (collection: string, id: unknown) =>
   `${collection}:${id === undefined || id === null ? "*" : String(id)}`;
@@ -216,12 +212,7 @@ const localizesStatus = (collection: CollectionConfig): boolean =>
   typeof collection.versions.drafts === "object" &&
   Boolean(collection.versions.drafts.localizeStatus);
 
-/**
- * What an update's arguments say about publishing, before Payload sets the status: a draft save or
- * an unpublish never publishes; an explicit publish, one locale's publish, or any other save of a
- * collection with a status per locale (Payload publishes the request's locale after the hooks) does.
- * Otherwise the status the write ends with decides, in `beforeChange`.
- */
+// Payload publishes the request's locale after the hooks when the status is per locale, so any non-draft save there publishes.
 const recordWriteIntent: CollectionBeforeOperationHook = ({ args, collection, operation, req }) => {
   if (operation !== "update" || !hasDrafts(collection)) {
     return args;
@@ -241,17 +232,13 @@ const recordWriteIntent: CollectionBeforeOperationHook = ({ args, collection, op
     data?._status === "published" || Boolean(publishSpecificLocale) || localizesStatus(collection);
   const intent = savesDraft || unpublishes ? false : publishes || undefined;
   if (intent !== undefined) {
-    const writes = liveWrites.get(req) ?? new Map<string, boolean>();
+    const writes = publishIntentByWrite.get(req) ?? new Map<string, boolean>();
     writes.set(writeKey(collection.slug, id), intent);
-    liveWrites.set(req, writes);
+    publishIntentByWrite.set(req, writes);
   }
   return args;
 };
 
-/**
- * Whether a write publishes the document: on create, created published; on update, the intent its
- * arguments recorded (`recordWriteIntent`), else the status it writes.
- */
 const isPublishing = (
   req: PayloadRequest,
   collection: CollectionConfig,
@@ -261,7 +248,7 @@ const isPublishing = (
   if (!hasDrafts(collection)) {
     return false;
   }
-  const writes = originalDoc ? liveWrites.get(req) : undefined;
+  const writes = originalDoc ? publishIntentByWrite.get(req) : undefined;
   const live =
     writes?.get(writeKey(collection.slug, originalDoc?.id)) ??
     writes?.get(writeKey(collection.slug, undefined));

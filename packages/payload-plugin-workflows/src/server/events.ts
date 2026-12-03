@@ -208,8 +208,7 @@ export const insertEvents = async (
 
 /**
  * A page of a run's events, oldest first: the `limit` latest, or the `limit` before `before` (a
- * `seq`). As the system: callers check access. `as: "caller"` reads with the request user's
- * access: the policy's and the plugin's own rule (`readWorkflowEvents`).
+ * `seq`). `as: "caller"` reads with the request user's access; otherwise callers check access.
  */
 export const readEvents = async (
   req: PayloadRequest,
