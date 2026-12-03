@@ -135,7 +135,6 @@ export function createPageStore(): PageStore {
       const isWindowOfTheAdmin =
         win.self === win.top && Boolean(opener) && opener?.closed === false;
       change({
-        // Frame storage is apart from the window's: no stored mode in the Live Preview means the admin asked to edit.
         chosenMode: readStoredMode(win) ?? (isWindowOfTheAdmin ? "always" : null),
         isFramed: win.self !== win.top || findAdminWindow(win) !== null,
         isTurnedOffByFrame: isTurnedOffByItsFrame(win),

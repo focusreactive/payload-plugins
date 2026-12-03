@@ -60,7 +60,6 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
   const request: VeOpenFormsRequestMessage = { type: VE_OPEN_FORMS_REQUEST_TYPE };
   const ask = () => opener?.postMessage(request, adminOriginOf(adminOrigin(), win));
   ask();
-  // The admin listens only once its form is open: ask again.
   let asked = 1;
   const asking = opener
     ? setInterval(() => {

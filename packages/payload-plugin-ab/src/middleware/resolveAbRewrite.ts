@@ -6,12 +6,6 @@ import { pickUniformBucket } from "./utils/pickUniformBucket";
 import { DEFAULT_VISITOR_ID_COOKIE_NAME } from "../cookie/constants";
 import { defaultGetExpCookieName } from "../cookie/utils/defaultGetExpCookieName";
 
-/**
- * Cookies Next.js sets while Draft Mode / Preview Mode is on. Whoever carries one is an editor
- * looking at the document they asked for (Live Preview), never a visitor to bucket. Read off
- * the request directly: `draftMode()` is not reliable inside middleware, where it can answer
- * `false` for a request that does carry the cookie.
- */
 const NEXT_PREVIEW_COOKIES = ["__prerender_bypass", "__next_preview_data"];
 
 const DEFAULT_BUCKET_COOKIE_PREFIX = "payload_ab_bucket";

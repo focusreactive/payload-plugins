@@ -188,7 +188,6 @@ export function useOpenDocumentForm(
     };
   });
 
-  // Autosave may not report the update: a form turning unmodified means the draft holds it.
   const wasModified = useRef(isModified);
   const isAutosaved = autosaveInterval !== NO_AUTOSAVE;
   useEffect(() => {

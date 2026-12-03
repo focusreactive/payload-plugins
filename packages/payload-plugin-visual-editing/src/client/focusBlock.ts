@@ -64,7 +64,6 @@ const markedOf = (
   return { key: asked.key, marked, scope: message.scope === "field" ? "field" : "row" };
 };
 
-/** Groups to frame, most exact first: the field's elements, then its rows, innermost first. */
 const stagesOf = (doc: Document, message: PlainObject): Element[][] => {
   const asked = markedOf(doc, message);
   if (!asked) return [];
@@ -156,7 +155,6 @@ const afterScroll = (win: Window, run: () => void) => {
   win.setTimeout(once, SCROLL_END_FALLBACK_MS);
 };
 
-/** Scrolling happens in every mode; mode Off only skips the frames. */
 export function hearFocusedBlock(
   win: Window,
   adminOrigin: () => string,

@@ -201,7 +201,6 @@ body {
     color: color-mix(in srgb, var(--color-foreground) 80%, transparent);
   }
 
-  /* Undo Typography's backticks and bold on inline code: they read as typed markdown. */
   .prose :not(pre) > code {
     background: var(--color-muted);
     color: var(--color-foreground);

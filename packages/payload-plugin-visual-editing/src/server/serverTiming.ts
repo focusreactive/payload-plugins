@@ -5,7 +5,6 @@ export type Timings = {
   header(): string;
 };
 
-// Phase names and durations only, nothing from content.
 export const timingsOf = (): Timings => {
   const startedAt = performance.now();
   const phases: [string, number][] = [];

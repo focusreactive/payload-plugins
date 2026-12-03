@@ -122,10 +122,8 @@ export type VeAnnounceRequestMessage = {
 
 export const VE_FOCUS_BLOCK_TYPE = "ve:focus-block";
 
-/** `key` uses row ids: `blocks.<rowId>.title`, `blocks.<rowId>`. */
 export type VeFocusBlockMessage = VeEditedField & {
   type: typeof VE_FOCUS_BLOCK_TYPE;
-  /** `field`: the focused field; `row` (default): its row. */
   scope?: "field" | "row";
 };
 

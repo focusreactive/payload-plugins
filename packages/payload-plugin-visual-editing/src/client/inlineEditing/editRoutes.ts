@@ -38,7 +38,6 @@ export interface Endpoints {
   adminAt(adminWindow: Window): AdminOfThePage;
 }
 
-/** Cross-site API calls fail in the Live Preview frame (protected previews, no cookie): relay through the admin. */
 const relayedThroughTheFrame = <Api extends object>(
   win: Window,
   direct: Api,

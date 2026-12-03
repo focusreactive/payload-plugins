@@ -161,7 +161,6 @@ describe("editing text on the page", () => {
         beforeEach(() => {
           overlay.dispose();
           start({ mode });
-          // Chrome: offset 0 in the padding and on the right edge.
           Object.assign(document, {
             caretPositionFromPoint: (x: number) => ({
               offset: x > LINE.left + 4 && x < LINE.right ? textIn(heading).data.length : 0,

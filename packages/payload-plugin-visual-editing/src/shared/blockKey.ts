@@ -8,7 +8,6 @@ type Rows = Readonly<
   >
 >;
 
-/** `blocks.2.title` → `blocks.<rowId>.title`; null if a row is missing from the form state. */
 export const rowKeyOfFormPath = (formPath: string, formState: Rows): string | null => {
   const key: string[] = [];
   const walked: string[] = [];

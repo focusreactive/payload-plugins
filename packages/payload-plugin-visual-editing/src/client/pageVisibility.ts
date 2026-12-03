@@ -45,7 +45,6 @@ const clipsItsContent = (style: CSSStyleDeclaration): boolean =>
     (value) => value !== "" && value !== "visible"
   );
 
-/** Ignores covers (see `isSeenNow`); with `viewport`, clips to the window. */
 export const visiblePartOf = (win: Window, element: Element, viewport: boolean): Edges | null => {
   const own = element.getBoundingClientRect();
   if (!isDrawn(own)) return null;
@@ -80,7 +79,6 @@ const pinnedAncestorsOf = (win: Window, element: Element): Element[] => {
   return pinned;
 };
 
-/** Pinned bars: `data-ve-cover`, or fixed/sticky, most of the width, under 40% of the window height. */
 export const pinnedBarsOf = (win: Window): Bars => {
   const doc = win.document;
   const { innerHeight: height, innerWidth: width } = win;
@@ -118,7 +116,6 @@ export const pinnedBarsOf = (win: Window): Bars => {
 const isInside = ({ left, right, top, bottom }: DOMRect, x: number, y: number): boolean =>
   x >= left && x <= right && y >= top && y <= bottom;
 
-/** Like `visiblePartOf`, but the page must also paint the element at its centre or a corner; plugin layers don't count. */
 export const isSeenNow = (win: Window, element: Element, bars: Bars): boolean => {
   const part = visiblePartOf(win, element, true);
   if (!part) return false;

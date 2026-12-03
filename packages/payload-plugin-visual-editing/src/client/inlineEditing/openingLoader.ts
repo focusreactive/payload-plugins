@@ -68,7 +68,6 @@ const TEMPLATE = `
 const within = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), Math.max(min, max));
 
-// Shadow root: site styles can't reach the loader.
 export function createOpeningLoader(doc: Document): OpeningLoader {
   const view = doc.defaultView ?? window;
   let host: HTMLElement | null = null;

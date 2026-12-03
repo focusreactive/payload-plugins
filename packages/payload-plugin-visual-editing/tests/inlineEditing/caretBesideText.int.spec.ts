@@ -13,7 +13,6 @@ describe("a caret put by the pointer in the padding beside a line of text", () =
     element.textContent = TEXT;
     document.body.append(element);
     node = element.firstChild as Text;
-    // Chrome: offset 0 in the padding, the line end on the last glyph.
     Object.assign(document, {
       caretPositionFromPoint: (x: number) => ({
         offset: x > 120 && x < 482 ? TEXT.length : 0,
