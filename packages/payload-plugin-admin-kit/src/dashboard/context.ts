@@ -1,6 +1,6 @@
 import type { PayloadRequest, SanitizedPermissions, Where } from "payload";
 
-import { AggregateLimitError, queueHref, resolveQueue } from "../data.js";
+import { AggregateLimitError, isForbidden, queueHref, resolveQueue } from "../data.js";
 import { allowedFor, viewerRoles } from "../roles.js";
 import type {
   AdminKitOptions,
@@ -21,9 +21,6 @@ export type KindContext = {
 };
 
 export const ready = <M>(model: M): WidgetState<M> => ({ state: "ready", model });
-
-const isForbidden = (error: unknown) =>
-  error instanceof Error && (error as { status?: unknown }).status === 403;
 
 export const settle = async <M>(
   ctx: KindContext,

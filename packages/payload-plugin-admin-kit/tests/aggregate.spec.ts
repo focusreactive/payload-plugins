@@ -13,6 +13,7 @@ type CollectionStub = {
   fields?: FieldStub[];
   docs?: Doc[];
   forbidden?: boolean;
+  failing?: boolean;
   baseFilter?: () => Where;
 };
 
@@ -55,7 +56,10 @@ const fakeReq = ({
       await Promise.resolve();
       const config = stub(args.collection);
       if (config.forbidden) {
-        throw new Error("Forbidden");
+        throw Object.assign(new Error("Forbidden"), { status: 403 });
+      }
+      if (config.failing) {
+        throw new Error("Connection lost");
       }
       const docs = config.docs ?? [];
       const ids = ((args.where as { id?: { in?: unknown[] } } | undefined)?.id?.in ?? []).map(
@@ -349,6 +353,21 @@ describe("aggregate", () => {
     });
     const result = await aggregate(req, { collection: "leads", groupBy: "download" });
     expect(result.groups).toEqual([{ key: "__other", label: "adminKit:aggregateOther", value: 1 }]);
+  });
+
+  it("fails when the related titles cannot be read for any reason but access", async () => {
+    const req = fakeReq({
+      collections: {
+        leads: {
+          fields: [{ name: "download", type: "relationship", relationTo: "downloads" }],
+          docs: [{ id: 1, download: 10 }],
+        },
+        downloads: { failing: true },
+      },
+    });
+    await expect(aggregate(req, { collection: "leads", groupBy: "download" })).rejects.toThrow(
+      "Connection lost"
+    );
   });
 
   it("puts each bucket's groups on the bucket for stacked charts", async () => {

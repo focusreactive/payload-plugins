@@ -165,6 +165,9 @@ export class AggregateLimitError extends Error {
   }
 }
 
+export const isForbidden = (error: unknown) =>
+  error instanceof Error && "status" in error && error.status === 403;
+
 export const bucketFor = (days: number): Bucket => (days > 30 ? "week" : "day");
 
 const first = (value: unknown): unknown => (Array.isArray(value) ? value[0] : value);
@@ -366,8 +369,11 @@ const groupLabels = async (
         ];
       })
     );
-  } catch {
-    return new Map();
+  } catch (error) {
+    if (isForbidden(error)) {
+      return new Map();
+    }
+    throw error;
   }
 };
 
