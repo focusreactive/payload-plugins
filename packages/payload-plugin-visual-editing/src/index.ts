@@ -18,7 +18,6 @@ import { createStripStegaHook } from "./server/hooks/stripStegaHook.js";
 import { registerVisualEditingEndpoints } from "./server/endpoints.js";
 import type { RenderHtml } from "./server/endpoints.js";
 import { CAPABILITIES, PLUGIN_NAME } from "./server/guarded.js";
-import { withPreviewGate } from "./server/previewers.js";
 import {
   withDocumentControlsCollection,
   withDocumentControlsGlobal,
@@ -139,9 +138,7 @@ export const visualEditingPlugin = createGuardedPlugin<
 
     return {
       ...config,
-      custom: instantPreview
-        ? withPreviewGate(withSchemaCache(config.custom, schemaCache), pluginConfig.access.preview)
-        : config.custom,
+      custom: instantPreview ? withSchemaCache(config.custom, schemaCache) : config.custom,
       collections: config.collections?.map((collection) => {
         if (skipCols.has(collection.slug)) return collection;
         const withHooks: CollectionConfig = {

@@ -337,6 +337,21 @@ const can = (await response.json()) as { createVariant: boolean; splitTraffic: b
 - It lists only the asking plugin's capabilities and says nothing about other users.
 - Use it to hide or disable controls; every request is still checked on the server.
 
+### Capability check on the server
+
+`holdsCapability(req, { plugin, capability })` answers whether the request holds a capability of a guarded plugin, with the same checks as a panel endpoint: a panel user, on a listed channel (`channels`, default `["session"]`), whom the plugin's gate from the policy admits.
+Use it where no guarded endpoint runs: a server component of an admin view, a hook, or a check of a stored grant when the user it names comes back.
+
+```ts
+import { holdsCapability } from "@focus-reactive/payload-plugin-guard";
+
+const canSeeSessions = await holdsCapability(req, { plugin: "analytics", capability: "viewSessions" });
+```
+
+- It answers `false` to anonymous callers, foreign users and other channels; it never throws for them.
+- It throws when the plugin or the capability does not exist, or when the config did not go through `withAccessPolicy`, because that is a mistake in the code, not an answer.
+- A capability is never enough on its own: check the user's right on the document as well, as a panel endpoint does.
+
 ### Local API: `caller` and `system`
 
 `caller` runs the Local API as the requesting user, with `overrideAccess: false`; it does not accept `overrideAccess`, `user` or `showHiddenFields`.

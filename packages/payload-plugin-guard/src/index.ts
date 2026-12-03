@@ -1,3 +1,4 @@
+export { holdsCapability } from "./capability";
 export { census, type CensusReport } from "./census";
 export { GuardError } from "./errors";
 export {

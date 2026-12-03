@@ -35,7 +35,7 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
 
 - Rule: a plugin names each thing a user may do with it as a capability and takes `access: accessPolicy.plugins.<name>` as a required option with no default.
 - Why: who may act is a project decision; a plugin default would grant it silently.
-- Use: `createGuardedPlugin({ name, capabilities: [...], ... })`; the panel endpoint's `capability`, or `options.access.<capability>({ req })` inside a hook.
+- Use: `createGuardedPlugin({ name, capabilities: [...], ... })`; the panel endpoint's `capability`; outside an endpoint (admin views, hooks, re-checking a stored grant) `holdsCapability(req, { plugin, capability })`, never a hand-written principal check plus a gate call.
 - Reviewer: every state-changing action of the plugin is behind a capability; the capability is checked together with the caller's own Payload right on the target document (rule 5), never instead of it.
 
 ### 4. Endpoints come from `guard.endpoint`, at the root, with an explicit kind **[checked: raw-endpoint]**
