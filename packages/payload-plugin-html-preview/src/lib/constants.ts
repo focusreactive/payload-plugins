@@ -2,11 +2,8 @@
 // back to it when a field is focused.
 export const PREVIEW_MESSAGE = "payload-preview-edit";
 export const PLUGIN_NAME = "html-preview";
-// A document's saved page: /api/html-preview/page/pages/12.
 export const PAGE_PATH = "/page";
-// The page rendered from the editor's unsaved form data.
 export const RENDER_PATH = "/render";
-// The page's own files, fetched from the site: /api/html-preview/asset/<token>/css/app.css.
 export const ASSET_PATH = "/asset";
 // The plugin's own scripts and styles for the frame.
 export const FRAME_PATH = "/frame";

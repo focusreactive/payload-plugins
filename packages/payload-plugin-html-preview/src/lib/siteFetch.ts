@@ -4,7 +4,6 @@ import { SITE_TIMEOUT_MS } from "./constants.js";
 
 const isRedirect = (status: number) => status >= 300 && status < 400;
 
-// Null when the site is not one of `siteOrigins`, did not answer, or answered with a redirect.
 export const siteFetch = async (
   siteOrigins: readonly string[],
   url: string,
