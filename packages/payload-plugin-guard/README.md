@@ -10,7 +10,7 @@ The package is server-only and has no runtime dependencies; `payload` (`^3.90.0`
 - **An access policy file** that assigns access to every collection, global, field and job operation of the final config, and refuses to boot when anything is missing, unknown or still hand-written.
 - **Typed predicates**: gates (yes or no) and filters (yes, no or a `where`), with combinators.
 - **Guarded plugins**: a plugin declares named capabilities, the project grants each one with a gate, and the plugin's endpoints, collections and Local API calls go through the guard.
-- **An endpoint census** that runs at boot and fails it when an endpoint was registered outside the guard and was not reviewed.
+- **An endpoint census** that fails the config when an endpoint was registered outside the guard and was not reviewed.
 
 ## The policy file
 
@@ -128,13 +128,14 @@ export default withAccessPolicy(
 `withAccessPolicy` works on the sanitized config, so it also covers the collections Payload adds after the plugins have run.
 Give Payload the config it returns.
 An unchanged shallow copy (`{ ...config }`) also works; a copy with any key changed after the policy was applied stops the boot and names the changed keys, so make such changes inside `buildConfig` or in a plugin.
-It does three things, in this order:
+It does four things, in this order:
 
 1. Assigns every entry to the config.
    A `readVersions` filter is rewritten for the versions collection, so it is written with the document's own field paths.
 2. Checks the policy against the config and throws one error that lists every problem:
    a collection, global or field with no entry; an entry for a slug that does not exist; `"payload-default"` on a collection that is not Payload-internal; a hand-written access function left on a collection, global or field; a guarded plugin whose capabilities are missing from `plugins` or were given different gates; a plugin-locked operation that is not `nobody`; a guarded plugin whose name is a collection slug or starts with `globals`, because Payload routes those paths to the collection or to globals and never reaches the plugin's endpoints.
-3. Runs the endpoint census after the project's own `onInit` (see below).
+3. Runs the endpoint census on the config (see below).
+4. Runs the census again after the project's own `onInit`.
 
 Rules worth knowing:
 
@@ -262,7 +263,7 @@ abPlugin({ collections: ["pages"], cronSecret: process.env.AB_CRON_SECRET, acces
 ```
 
 `withAccessPolicy` checks that the plugin got exactly the gates in `policy.plugins.ab`.
-A guarded plugin refuses to start when the config did not go through `withAccessPolicy`.
+A guarded plugin refuses to start when the config did not go through `withAccessPolicy`, on every init.
 
 #### Generic options
 
@@ -492,9 +493,19 @@ export const search = action({
 
 ## Endpoint census
 
-After the project's `onInit`, the guard walks the final config and classifies every endpoint as Payload core, made by the guard, or unregistered.
-The boot fails when an unregistered root endpoint is not in `policy.allowedEndpoints`, or when any custom endpoint sits on a collection or a global, where it can shadow Payload's own routes.
-After the census the endpoint arrays are frozen.
+The census walks the config and classifies every endpoint as Payload core, made by the guard, or unregistered.
+It fails when an unregistered root endpoint is not in `policy.allowedEndpoints`, or when any custom endpoint sits on a collection or a global, where it can shadow Payload's own routes.
+
+It runs twice:
+
+- In `withAccessPolicy`, so a config with an endpoint the census refuses never reaches Payload: the promise `withAccessPolicy` returns rejects, and every Payload init that awaits it fails.
+- After the project's `onInit`, for the root endpoints added there.
+
+The endpoint lists cannot change outside these checks:
+
+- The collection and global endpoint arrays are frozen when the policy is applied.
+- The root endpoint array accepts changes only during the first `onInit` of the config, and is frozen after it.
+- A config whose `onInit` never runs, because Payload was started with `disableOnInit` or because Payload's development reload swapped it in, keeps the root list the first census checked.
 
 `@payloadcms/next` adds its Open Graph image route, `GET /og`, to the root endpoints on the first API request, which can come before or after the census.
 The guard treats it as core when it arrives after `withAccessPolicy` and outside `onInit`, and lets it in after the census; it is the only change the frozen root array accepts.
@@ -502,6 +513,18 @@ Its handler cannot be imported from outside the Next.js bundle, so it is recogni
 A `GET /og` registered in the config or during `onInit` is classified like any other endpoint.
 
 `census(payload)` returns the same report, with custom GraphQL queries and mutations, job tasks and workflows, and admin views.
+
+### A failed boot is final
+
+When a boot check of the guard fails for a config, the config stays refused for the life of the process:
+
+- Every later Payload init of that config fails with the same error.
+  This matters because Payload retries a failed init on the next request and skips `onInit` on that retry.
+- Access functions from the policy, guarded endpoints, `route()`, `action()`, `caller`, `system` and `holdsCapability` throw that error for a request of that config.
+
+The boot checks are the policy check, the census, the check that Payload got the config `withAccessPolicy` returned or an unchanged copy of it, and a guarded plugin's check that the config went through `withAccessPolicy`.
+The guard repeats the last two, and refuses a config whose boot failed, when Payload sets up the database adapter, which every init does, also one that skips `onInit`.
+A fixed config is a new config object, and the guard checks it anew.
 
 ## Helpers
 

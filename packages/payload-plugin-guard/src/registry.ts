@@ -12,6 +12,7 @@ export interface AppliedPolicy {
 
 interface Registry {
   applied: WeakMap<SanitizedConfig, AppliedPolicy>;
+  failedBoots: WeakMap<SanitizedConfig, Error>;
   branded: WeakSet<object>;
   handlers: WeakSet<object>;
   predicates: WeakMap<object, PredicateKind>;
@@ -24,6 +25,7 @@ const host = globalThis as typeof globalThis & { [KEY]?: Registry };
 // One registry per process, so two installed copies of the guard recognise each other's handlers and predicates.
 export const registry: Registry = (host[KEY] ??= {
   applied: new WeakMap(),
+  failedBoots: new WeakMap(),
   branded: new WeakSet(),
   handlers: new WeakSet(),
   predicates: new WeakMap(),

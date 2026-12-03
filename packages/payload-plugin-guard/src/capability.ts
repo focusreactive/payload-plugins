@@ -1,8 +1,8 @@
 import type { PayloadRequest } from "payload";
 
+import { assertBooted } from "./boot";
 import { descriptorsOf } from "./descriptor";
 import { type Channel, principalOf } from "./principal";
-import { registry } from "./registry";
 
 export interface CapabilityCheck {
   plugin: string;
@@ -15,9 +15,7 @@ export const holdsCapability = async (
   { plugin, capability, channels = ["session"] }: CapabilityCheck
 ): Promise<boolean> => {
   const { config } = req.payload;
-  if (!registry.applied.has(config)) {
-    throw new Error("[guard] holdsCapability() needs a config passed through withAccessPolicy()");
-  }
+  assertBooted(config, "holdsCapability()");
   const gate = descriptorsOf(config).find((descriptor) => descriptor.name === plugin)?.access[
     capability
   ];

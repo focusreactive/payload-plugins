@@ -8,12 +8,12 @@ import {
   type SanitizedConfig,
 } from "payload";
 
+import { assertBooted } from "./boot";
 import type { Handler, ReturnCheck } from "./endpoint";
 import { GuardError } from "./errors";
 import { type Caller, caller, type System, system } from "./localApi";
 import { type Gate, kindOf } from "./predicates";
 import type { Channel, Principal } from "./principal";
-import { registry } from "./registry";
 import {
   assertUnbranded,
   bearerToken,
@@ -126,9 +126,7 @@ const validate = (label: string, definition: AnyDefinition, needsInput: boolean)
 
 const payloadOf = async (config: ConfigInput): Promise<Payload> => {
   const payload = await getPayload({ config: await config });
-  if (!registry.applied.has(payload.config)) {
-    throw new Error("[guard] route() and action() need a config passed through withAccessPolicy()");
-  }
+  assertBooted(payload.config, "route() and action()");
   return payload;
 };
 

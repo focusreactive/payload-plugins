@@ -48,8 +48,7 @@ const extensionNames = (
 const viewNames = (prefix: string, views: unknown) =>
   Object.keys((views ?? {}) as Record<string, unknown>).map((name) => `${prefix}${name}`);
 
-export const census = (payload: Payload): CensusReport => {
-  const { config } = payload;
+export const censusOf = (config: SanitizedConfig): CensusReport => {
   const applied = registry.applied.get(config);
   if (!applied) {
     throw new Error("[guard] census() needs a config that was passed through withAccessPolicy()");
@@ -105,6 +104,8 @@ export const census = (payload: Payload): CensusReport => {
   };
 };
 
+export const census = (payload: Payload): CensusReport => censusOf(payload.config);
+
 const isOgRoute = (endpoint: Endpoint) => endpoint.method === "get" && endpoint.path === "/og";
 
 const isNextOgRoute = (value: unknown) =>
@@ -115,17 +116,19 @@ const isNextOgRoute = (value: unknown) =>
   typeof (value as Endpoint).handler === "function";
 
 const refuse = () => {
-  throw new TypeError("[guard] endpoints cannot change after the endpoint census");
+  throw new TypeError(
+    "[guard] endpoints cannot change after the endpoint census; add them in the config or in onInit"
+  );
 };
 
 const isAppend = (target: Endpoint[], key: string | symbol) =>
   typeof key === "string" && /^\d+$/u.test(key) && Number(key) >= target.length;
 
 // The Next.js REST route of Payload pushes `GET /og` on the first API request unless one exists; its handler cannot be imported here, so it is recognised by when it arrives: after the policy was applied and outside onInit.
-export const watchRootEndpoints = (config: SanitizedConfig, applied: AppliedPolicy) => {
+export const lockEndpoints = (config: SanitizedConfig, applied: AppliedPolicy) => {
   const target = config.endpoints;
   const ogExpected = !target.some(isOgRoute);
-  let phase: "before-init" | "init" | "frozen" = "before-init";
+  let phase: "checked" | "init" | "frozen" = "checked";
   config.endpoints = new Proxy(target, {
     set: (array, key, value) => {
       if (isAppend(array, key)) {
@@ -136,24 +139,26 @@ export const watchRootEndpoints = (config: SanitizedConfig, applied: AppliedPoli
       } else if (key === "length" && value === array.length) {
         return true;
       }
-      return phase === "frozen" ? refuse() : Reflect.set(array, key, value);
+      return phase === "init" ? Reflect.set(array, key, value) : refuse();
     },
     defineProperty: (array, key, descriptor) =>
-      phase === "frozen" ? refuse() : Reflect.defineProperty(array, key, descriptor),
+      phase === "init" ? Reflect.defineProperty(array, key, descriptor) : refuse(),
     deleteProperty: (array, key) =>
-      phase === "frozen" ? refuse() : Reflect.deleteProperty(array, key),
+      phase === "init" ? Reflect.deleteProperty(array, key) : refuse(),
   });
+  for (const entity of [...config.collections, ...config.globals]) {
+    if (entity.endpoints) {
+      Object.freeze(entity.endpoints);
+    }
+  }
   return {
-    init: () => {
-      phase = "init";
+    open: () => {
+      if (phase === "checked") {
+        phase = "init";
+      }
     },
     freeze: () => {
       phase = "frozen";
-      for (const entity of [...config.collections, ...config.globals]) {
-        if (entity.endpoints) {
-          Object.freeze(entity.endpoints);
-        }
-      }
     },
   };
 };

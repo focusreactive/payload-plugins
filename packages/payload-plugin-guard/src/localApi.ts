@@ -10,6 +10,7 @@ import {
   type Where,
 } from "payload";
 
+import { assertNotFailed } from "./boot";
 import { type PublishedFieldValue, updatePublishedWithoutDraft } from "./publishedFields";
 import type { PluginDescriptor } from "./descriptor";
 import { registry } from "./registry";
@@ -356,6 +357,7 @@ const can = async (
 };
 
 export const caller = (req: PayloadRequest): Caller => {
+  assertNotFailed(req.payload.config);
   const api = req.payload as unknown as Api;
   const as = (method: string, options: AnyOptions) => {
     assertByID(method, options);
@@ -465,6 +467,7 @@ const buildSystem = <A extends string>(
   if (typeof reason !== "string" || !reason.trim()) {
     throw new TypeError("[guard] system() needs a non-empty reason");
   }
+  assertNotFailed(req.payload.config);
   const api = req.payload as unknown as Api;
   const allowed = new Set<string>(allowedSlugs);
   const readOnly = new Set<string>(binding?.reads);
