@@ -35,7 +35,7 @@ import { getMediaStoragePrefix } from "@/lib/storage/mediaStoragePrefix";
 import { I18N_CONFIG } from "@/lib/config/i18n";
 import { abAdapter } from "@/lib/plugins/ab/abAdapter";
 import { buildVariantData } from "@/lib/plugins/ab/buildVariantData";
-import { superAdmin, or, authenticated, user, isEditor } from "@/lib/access";
+import { superAdmin, or, user, isEditor } from "@/lib/access";
 import { BLOG_CONFIG } from "@/lib/config/blog";
 import { getServerSideURL } from "@/lib/utils/getURL";
 import { shouldIncludeLocalePrefix } from "@/lib/utils/localePrefix";
@@ -301,13 +301,8 @@ export const plugins: Plugin[] = [
       plural: { en: "Section templates", es: "Plantillas de sección" },
       singular: { en: "Section template", es: "Plantilla de sección" },
     },
+    access: {},
     overrides: {
-      access: {
-        create: or(superAdmin, user),
-        delete: or(superAdmin, user),
-        read: authenticated,
-        update: or(superAdmin, user),
-      },
       admin: {
         defaultColumns: ["name", "preview", "presetBlock", "updatedAt"],
         group: ADMIN_GROUPS.visualSections,

@@ -8,31 +8,138 @@ A plugin for [Payload CMS](https://payloadcms.com/) that enables saving and appl
 - Apply presets to blocks with one click
 - Preview images for presets in admin panel
 - Custom blocks drawer with preset selection
-- Auto-discovers blocks — no block or collection modifications needed
+- Auto-discovers blocks - no block or collection modifications needed
 - Multi-language support (EN/ES)
+
+## AI Integration Prompt
+
+> Copy and paste this prompt into your AI assistant (Cursor, Claude, etc.) to add the plugin to an existing Payload project.
+
+```
+I want reusable block presets in my Payload CMS v3 admin with
+@focus-reactive/payload-plugin-presets. Follow these steps in order, and stop to ask me where a step says so.
+
+## Rules you must follow
+
+- Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
+  no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
+- Do not invent roles. Ask me who may use, save and delete presets.
+- Do not add `overrideAccess: true` anywhere, and do not pass `overrides.access` to the plugin.
+
+## How the plugin works
+
+The plugin adds a `presets` collection that stores one block's field values per preset, a "Save as preset"
+action on every block, and a blocks drawer that offers the saved presets. Editors save, apply, rename and
+delete presets through Payload's own REST API for that collection, so the collection's access in the
+project's access policy decides who may do what. The plugin has no capabilities of its own; its policy
+entry under `plugins` is empty.
+
+## Step 1: install
+
+pnpm add @focus-reactive/payload-plugin-presets @focus-reactive/payload-plugin-guard
+
+Check that `payload` is 3.90 or later; if it is not, upgrade it first.
+
+## Step 2: ask me about roles
+
+Look at the auth collection named in `admin.user` and the roles it has.
+Ask me: "Which roles may see and apply presets?", "Which roles may save and rename presets?" and
+"Which roles may delete presets?"
+Wait for my answers. Write each answer as a gate in the policy file in step 3.
+
+## Step 3: the access policy file
+
+Open `src/access.policy.ts`, or create it if the project has none, following the guard README
+(`defineAccessPolicy`, `gate`, `filter`, `nobody`, `anyone`, checked with `satisfies AccessPolicy<Config>`).
+If you create it, every collection and global of the config needs an entry: move each existing
+`access` of the project into the file, and ask me for every rule you cannot read from the code.
+Add these entries for this plugin:
+
+collections: {
+  presets: {
+    read: <the gate from my first answer>,
+    create: <the gate from my second answer>,
+    update: <the gate from my second answer>,
+    delete: <the gate from my third answer>,
+  },
+},
+plugins: {
+  "presets-plugin": {},
+},
+
+## Step 4: register the plugin and wrap the config
+
+// payload.config.ts
+import { buildConfig } from 'payload'
+import { withAccessPolicy } from '@focus-reactive/payload-plugin-guard'
+import { presetsPlugin } from '@focus-reactive/payload-plugin-presets'
+import { accessPolicy } from './access.policy'
+
+export default withAccessPolicy(
+  accessPolicy,
+  buildConfig({
+    // ...the existing config
+    plugins: [
+      presetsPlugin({ access: accessPolicy.plugins['presets-plugin'] }),
+    ],
+  })
+)
+
+Run `pnpm payload generate:importmap` and `pnpm payload generate:types`, and with a SQL adapter create and run a migration.
+
+## Step 5: verify, and show me the output
+
+With the app running, send each request and show me the status code.
+Every one of them must be refused. If one succeeds, the policy is wrong: stop and tell me.
+
+1. Anonymous preset creation, expect 403:
+   curl -i -X POST http://localhost:3000/api/presets -H 'Content-Type: application/json' -d '{"name":"x","presetBlock":[]}'
+2. The same request with the session cookie of a user whose role may not save presets, expect 403.
+3. DELETE /api/presets/<id> with the session cookie of a user whose role may not delete presets, expect 403.
+
+Then, as a user who may save presets, use "Save as preset" on a block and check that the preset appears in the blocks drawer.
+```
 
 ## Installation
 
 ```bash
-pnpm add @focus-reactive/payload-plugin-presets
-# or
-npm install @focus-reactive/payload-plugin-presets
+pnpm add @focus-reactive/payload-plugin-presets @focus-reactive/payload-plugin-guard
 ```
+
+Payload 3.90 or later is required.
 
 ## Usage
 
 ### 1. Register the Plugin
 
-```typescript
-// payload.config.ts
-import { presetsPlugin } from "@focus-reactive/payload-plugin-presets";
+The plugin is built on [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).
+Who may see, save and delete presets is written in the project's access policy file, as the access of the `presets` collection.
 
-export default buildConfig({
-  plugins: [presetsPlugin()],
-});
+```typescript
+// src/access.policy.ts, the entries for this plugin
+collections: {
+  presets: { read: isStaff, create: isEditor, update: isEditor, delete: isEditor },
+},
+plugins: {
+  "presets-plugin": {},
+},
 ```
 
-The plugin **auto-discovers all blocks** in your collections and globals and injects Save/Apply buttons and the enhanced blocks drawer automatically. No changes to blocks or collections are needed.
+```typescript
+// payload.config.ts
+import { withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
+import { presetsPlugin } from "@focus-reactive/payload-plugin-presets";
+import { accessPolicy } from "./access.policy";
+
+export default withAccessPolicy(
+  accessPolicy,
+  buildConfig({
+    plugins: [presetsPlugin({ access: accessPolicy.plugins["presets-plugin"] })],
+  })
+);
+```
+
+`isStaff` and `isEditor` stand for gates on your own roles; the guard README shows how to write them.
 
 ### 2. Regenerate the Import Map
 
@@ -41,7 +148,7 @@ npx payload generate:importmap
 # or: pnpm payload generate:importmap / bunx payload generate:importmap
 ```
 
-### 3. SQL adapters only — run a migration
+### 3. SQL adapters only - run a migration
 
 ```bash
 npx payload migrate:create create_presets
@@ -74,14 +181,11 @@ presetsPlugin({
   mediaCollection: "media",
   enabled: true,
 
-  // Optional: collection overrides
+  // Required: the plugin's entry in your access policy
+  access: accessPolicy.plugins["presets-plugin"],
+
+  // Optional: collection overrides; access comes from the policy
   overrides: {
-    access: {
-      create: authenticated,
-      read: authenticated,
-      update: authenticated,
-      delete: authenticated,
-    },
     fields: (defaultFields) => [...defaultFields, customField],
     hooks: {
       beforeChange: [myHook],
@@ -95,29 +199,51 @@ presetsPlugin({
 
 ## API Reference
 
-### `presetsPlugin(config?)`
+### `presetsPlugin(options)`
 
-Main plugin function. All options are optional.
+Main plugin function. `access` is required; the other options are optional.
 
 | Option            | Type           | Default                                    | Description                                                               |
 | ----------------- | -------------- | ------------------------------------------ | ------------------------------------------------------------------------- |
-| `presetTypes`     | `PresetType[]` | `[]`                                       | Per-block overrides for label and fields — both fall back automatically   |
+| `access`          | `{}`           | required                                   | `accessPolicy.plugins["presets-plugin"]` from your access policy        |
+| `presetTypes`     | `PresetType[]` | `[]`                                       | Per-block overrides for label and fields - both fall back automatically   |
 | `slug`            | `string`       | `'presets'`                                | Collection slug for presets                                               |
-| `labels`          | `object`       | —                                          | Collection labels                                                         |
+| `labels`          | `object`       | -                                          | Collection labels                                                         |
 | `enabled`         | `boolean`      | `true`                                     | Enable/disable plugin                                                     |
 | `packageName`     | `string`       | `'@focus-reactive/payload-plugin-presets'` | Override for component resolution (set to local path for dev without npm) |
 | `mediaCollection` | `string`       | `'media'`                                  | Media collection for preview images                                       |
-| `overrides`       | `object`       | —                                          | Collection overrides (access, fields, hooks, admin)                       |
+| `overrides`       | `object`       | -                                          | Collection overrides (fields, hooks, admin)                       |
 
 ### `PresetType`
 
 ```typescript
 interface PresetType {
-  slug: string; // Block slug to target — must match block.slug exactly
+  slug: string; // Block slug to target - must match block.slug exactly
   label?: string | { en: string; es?: string }; // Falls back to block.labels.singular or slug
   fields?: Field[]; // Falls back to block.fields automatically
 }
 ```
+
+## Access
+
+The plugin declares no capabilities: saving, applying, renaming and deleting presets are plain reads and writes of the `presets` collection, made with the user's own rights.
+The collection's entry in the access policy decides who may do each of them.
+
+- `read`: who sees presets in the blocks drawer and in the collection.
+- `create` and `update`: who saves and renames presets.
+- `delete`: who deletes presets from the drawer or the collection.
+
+Applying a preset changes only the form of the document being edited; saving that document needs the user's own update right on it.
+The collection is created through the guard, so it takes no `access` from the plugin or from `overrides`, and the boot fails while the policy has no entry for it.
+`access` is a required option; pass `accessPolicy.plugins["presets-plugin"]`, which is an empty object.
+
+### What the plugin owns
+
+| Slug | Kind | Written by | Read by |
+| --- | --- | --- | --- |
+| `presets` (or `slug`) | collection | your policy's `create`, `update` and `delete` | your policy's `read` |
+
+With `enabled: false` the collection is left out, and so is its policy entry.
 
 ## Translations
 
@@ -132,6 +258,17 @@ The plugin includes built-in translations for English and Spanish. Keys are unde
 - The plugin automatically strips internal keys (`id`, `blockType`, `blockName`, `experiment`) when saving presets
 - Preview images are optional but recommended for better UX in the blocks drawer
 - The plugin also transforms blocks fields inside globals
+
+## Migrating from 0.x
+
+1.0 moves the plugin onto `@focus-reactive/payload-plugin-guard`.
+
+1. Upgrade Payload to 3.90 or later and install `@focus-reactive/payload-plugin-guard`.
+2. Create `src/access.policy.ts` if the project has none, or extend it, with the entries from [Register the Plugin](#1-register-the-plugin), and wrap the config with `withAccessPolicy`.
+3. Pass `access: accessPolicy.plugins["presets-plugin"]` to `presetsPlugin`; it is required.
+4. Move the rules from `overrides.access` into the policy entry for the presets collection.
+   `overrides.access` is refused at boot.
+   In 0.x a project that left `overrides.access` out let every logged-in user of any auth collection read, save and delete presets.
 
 ## License
 
