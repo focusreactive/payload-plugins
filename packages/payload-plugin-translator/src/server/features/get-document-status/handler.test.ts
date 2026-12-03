@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { CollectionSlug } from "payload";
 import { GetDocumentStatusHandler } from "./handler.js";
 import type { TaskRunnerFactory, TaskRunner, Task } from "../../modules/task-runner/index.js";
-import { guardManaging, panelArgs, respond } from "../_lib/__tests__/panelHarness.js";
+import { EDITOR, guardManaging, panelArgs, respond } from "../_lib/__tests__/panelHarness.js";
+import { OTHER_USER, accessWith, everyDocumentExists } from "../_lib/__tests__/jobFixtures.js";
+import { asRequester } from "../../shared/payload/RequestScope.shapes.js";
 
 import { GENERIC_TRANSLATION_ERROR } from "../../shared/index.js";
 
@@ -44,6 +46,7 @@ describe("GetDocumentStatusHandler", () => {
           params,
           input: params as never,
           caller: visibleCaller as never,
+          system: everyDocumentExists as never,
           req: { payload } as never,
         })
       )
@@ -66,6 +69,7 @@ describe("GetDocumentStatusHandler", () => {
     };
 
     handler = new GetDocumentStatusHandler({
+      access: accessWith(),
       taskRunnerFactory: mockTaskRunnerFactory,
       guard: guardManaging("posts", "pages"),
     });
@@ -176,6 +180,32 @@ describe("GetDocumentStatusHandler", () => {
       expect(mockTaskRunner.findByCollection).toHaveBeenCalledWith("posts", {
         documentIds: ["doc-456"],
       });
+    });
+  });
+
+  describe("whether the caller may run or cancel each job", () => {
+    it("says no for a job another user queued when the caller does not manage jobs", async () => {
+      (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue([
+        createMockTask({ status: "pending", requester: OTHER_USER }),
+      ]);
+
+      const body = await (
+        await handle(createMockRequest({ collection_slug: "posts", collection_id: "doc-123" }))
+      ).json();
+
+      expect(body.data[0].can_manage).toBe(false);
+    });
+
+    it("says yes for the caller's own job on a document they may edit", async () => {
+      (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue([
+        createMockTask({ status: "pending", requester: asRequester(EDITOR.id, EDITOR.collection) }),
+      ]);
+
+      const body = await (
+        await handle(createMockRequest({ collection_slug: "posts", collection_id: "doc-123" }))
+      ).json();
+
+      expect(body.data[0].can_manage).toBe(true);
     });
   });
 

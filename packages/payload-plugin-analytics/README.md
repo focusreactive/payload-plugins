@@ -815,6 +815,7 @@ The capability says who may call it at all; what a report shows also follows the
   Variant names and shares come from the variant pages the user may read.
 - The admin view answers 404, and the chart icon in the header is hidden, for users without `viewAnalytics`.
   The Sessions and A/B tabs are hidden for users without `viewSessions` or `viewAbResults`.
+  A link to a hidden tab (`?tab=sessions`, `?tab=ab`) opens the Overview tab instead.
 
 Anonymous callers get 401; users of another auth collection and users without the capability get 403.
 A body that is not `application/json` gets 415, and a body over 64 KiB gets 413.

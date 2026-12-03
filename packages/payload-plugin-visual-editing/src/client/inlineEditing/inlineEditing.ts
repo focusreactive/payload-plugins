@@ -64,6 +64,8 @@ export interface InlineEditing {
   editInPlace(target: HTMLElement, event: MouseEvent, openField: () => void): ClickTaken;
   actionOf(target: HTMLElement): BadgeAction | null;
   ownerOf: OwnerOf;
+  isReadOnly(document: VeDocument): boolean;
+  onDocumentsAnswered(listener: () => void): () => void;
   sync(): void;
   dispose(): void;
 }
@@ -105,9 +107,13 @@ export function createInlineEditing(
 
   let isTheTurnOfTheAdminOver = false;
 
+  const documentsAnsweredListeners = new Set<() => void>();
   const documents = createDocuments({
     callerOf: () => routes.endpointOfDocuments(isTheTurnOfTheAdminOver),
     getLocale: () => getCtx().locale,
+    onAnswered: () => {
+      for (const listener of documentsAnsweredListeners) listener();
+    },
   });
   adminForms.onTold(documents.askWanted);
   const askOnceTheAdminHadItsTurn = setTimeout(() => {
@@ -278,6 +284,7 @@ export function createInlineEditing(
       void disposeOnceSaved(transport.dispose());
       adminForms.dispose();
       documents.dispose();
+      documentsAnsweredListeners.clear();
       clearTimeout(askOnceTheAdminHadItsTurn);
       window.removeEventListener(PAGE_LEFT_EVENT, saveBeforeThePageIsLeft);
       document.removeEventListener(VISIBILITY_EVENT, saveBeforeThePageIsHidden);
@@ -288,6 +295,12 @@ export function createInlineEditing(
       const taken = takeTheClick(target, event, openField);
       if (taken === true) saveStatus?.follow(target);
       return taken;
+    },
+    isReadOnly: (document) =>
+      getCtx().inlineEditing && documents.infoOf(document)?.reason === "read-only",
+    onDocumentsAnswered(listener) {
+      documentsAnsweredListeners.add(listener);
+      return () => documentsAnsweredListeners.delete(listener);
     },
     ownerOf: (document) => (getCtx().inlineEditing ? owners.ownerOf(document) : null),
     sync() {

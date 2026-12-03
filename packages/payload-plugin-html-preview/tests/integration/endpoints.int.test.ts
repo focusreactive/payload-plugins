@@ -1,3 +1,4 @@
+import { createLocalReq } from "payload";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signAssetToken } from "../../src/lib/assetToken";
@@ -117,6 +118,34 @@ describe("who may see a preview", () => {
     );
     expect(empty.status).toBe(400);
     expect(site.calls).toHaveLength(0);
+  });
+});
+
+describe("the admin's live preview", () => {
+  const previewUrl = async (who: Who) => {
+    const { payload } = booted;
+    const { url } = payload.collections.pages.config.admin.livePreview ?? {};
+    if (typeof url !== "function") {
+      throw new TypeError("pages has no live preview url function");
+    }
+    const { user } = await payload.auth({ headers: new Headers(headers[who]) });
+    const req = await createLocalReq({ user: user ?? undefined }, payload);
+    return url({
+      collectionConfig: payload.collections.pages.config,
+      data: { id: ownPage, updatedAt: "2026-01-01T00:00:00.000Z" },
+      locale: { code: "en", label: "" },
+      payload,
+      req,
+    });
+  };
+
+  it("is not offered to a user without the preview capability", async () => {
+    expect(await previewUrl("guest")).toBeNull();
+    expect(await previewUrl("customer")).toBeNull();
+  });
+
+  it("points a user with the preview capability at the page endpoint", async () => {
+    expect(await previewUrl("editor")).toContain(pagePath(ownPage));
   });
 });
 

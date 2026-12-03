@@ -113,6 +113,23 @@ describe("linking a document to a parent over REST", () => {
   });
 });
 
+describe("duplicating a variant", () => {
+  it("gives a standalone page that leaves the test as it was, also for a user without createVariant", async () => {
+    const parent = await page({ slug: "dup-parent", owner: editorId });
+    const variant = await variantOf(parent.id, "dup-parent--v", 30);
+    const response = await booted.request(
+      `/pages/${variant.id}/duplicate`,
+      json({ slug: "dup-copy" }, headers.editor)
+    );
+    expect(response.status).toBe(200);
+    const { doc } = (await response.json()) as { doc: { id: number } };
+    const copy = await stored(doc.id);
+    expect(copy._abVariantOf).toBeFalsy();
+    expect(copy._abPassPercentage).toBeFalsy();
+    expect((await manifestOf(payload))?.["/en/dup-parent"]).toHaveLength(1);
+  });
+});
+
 describe("changing a variant's share of traffic", () => {
   it("needs the splitTraffic capability", async () => {
     const parent = await page({ slug: "share-parent", owner: editorId });
@@ -154,6 +171,31 @@ describe("a split staged on the original page", () => {
     );
     expect(response.status).toBe(403);
     expect((await stored(variant.id))._abPassPercentage).toBe(1);
+  });
+
+  it("lets a user without splitTraffic save a draft of a page under test, with the fields the admin form sends", async () => {
+    const parent = await page({ slug: "draft-save", owner: editorId });
+    const variant = await variantOf(parent.id, "draft-save--v", 20);
+    const response = await booted.request(
+      `/pages/${parent.id}?draft=true`,
+      json(
+        {
+          title: "Edited in a draft",
+          slug: "draft-save",
+          owner: editorId,
+          tenant: "a",
+          _status: "draft",
+          _abPassPercentage: null,
+          _abVariantOf: null,
+          _abPendingPercentages: null,
+        },
+        headers.editor,
+        "PATCH"
+      )
+    );
+    expect(response.status).toBe(200);
+    expect((await stored(parent.id)).title).toBe("Edited in a draft");
+    expect((await stored(variant.id))._abPassPercentage).toBe(20);
   });
 
   it("refuses fractional, negative and out-of-range percentages", async () => {

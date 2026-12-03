@@ -52,7 +52,7 @@ import styles from "./styles.module.scss";
 const TranslateFieldControl = () => {
   const { value, path } = useField();
   const locale = useLocale();
-  const { collectionSlug, id } = useDocumentInfo();
+  const { collectionSlug, id, hasSavePermission } = useDocumentInfo();
   const { config } = useConfig();
   const { setModified } = useForm();
   const dispatchFields = useFormFields(([, dispatch]) => dispatch);
@@ -78,7 +78,9 @@ const TranslateFieldControl = () => {
   // fieldLevel is off while creating a document: from-locale reads the *saved* document's value,
   // which doesn't exist yet — so the control is hidden entirely on a new/unsaved doc. (Re-enable
   // once translating the unsaved value in place is supported.) All hooks above run unconditionally.
-  if (id === undefined || id === null || !capabilities.translate) return null;
+  if (id === undefined || id === null || !(capabilities.translate && hasSavePermission)) {
+    return null;
+  }
 
   // Source options: every locale except the one being edited (it's the fixed target).
   const sourceLocaleOptions = localeOptions.filter((option) => option.value !== targetCode);

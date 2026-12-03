@@ -14,13 +14,17 @@ export function useCancelCollectionTranslations() {
 
   return useMutation({
     mutationKey: ["cancel-collection-translations"],
-    mutationFn: async (variables: Variables): Promise<void> => {
-      await handleNextApiError(() =>
-        ofetch(`/api${basePath}/cancel-by-collection`, {
-          method: "delete",
-          body: { collection_slug: variables.collection },
-        })
+    mutationFn: async (variables: Variables): Promise<number> => {
+      const response = await handleNextApiError(() =>
+        ofetch<{ data: { cancelled: number } } | undefined>(
+          `/api${basePath}/cancel-by-collection`,
+          {
+            method: "delete",
+            body: { collection_slug: variables.collection },
+          }
+        )
       );
+      return response?.data.cancelled ?? 0;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["collection-translation-status"] });

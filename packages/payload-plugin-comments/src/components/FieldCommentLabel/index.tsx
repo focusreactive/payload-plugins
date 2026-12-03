@@ -19,6 +19,7 @@ import { useFieldBreadcrumb } from "./hooks/useFieldBreadcrumb";
 import { useCommentsDrawer } from "../../providers/CommentsDrawerProvider";
 import { IconButton } from "../IconButton";
 import { resolveFieldLabel } from "../CommentsPanel/utils/resolveFieldLabel";
+import { useCapabilities } from "../../api/queries/useCapabilitiesQuery";
 import { useCommentsQuery } from "../../api/queries/useCommentsQuery";
 import { useFieldLabelsQuery } from "../../api/queries/useFieldLabelsQuery";
 import { filterCommentsByLocale } from "../../utils/comment/filterCommentsByLocale";
@@ -51,6 +52,7 @@ export function FieldCommentLabel({ field, path: fieldPath }: Props) {
   const { user } = useAuth();
 
   const { openForField } = useCommentsDrawer();
+  const { view: canView, comment: canComment } = useCapabilities();
   const { mode, queryContext, collectionSlug, documentId, globalSlug } = useComments();
   const { data: allComments = [] } = useCommentsQuery(queryContext);
   const { data: fieldLabelRegistry } = useFieldLabelsQuery(queryContext);
@@ -97,7 +99,7 @@ export function FieldCommentLabel({ field, path: fieldPath }: Props) {
         unstyled={false}
       />
 
-      {fieldPath && (mode === "document" || mode === "global-document") && (
+      {canView && fieldPath && (mode === "document" || mode === "global-document") && (
         <div className="relative flex items-center">
           {!!openCommentsCount && (
             <IconButton
@@ -111,7 +113,7 @@ export function FieldCommentLabel({ field, path: fieldPath }: Props) {
               {openCommentsCount}
             </IconButton>
           )}
-          {!openCommentsCount && (
+          {!openCommentsCount && canComment && (
             <IconButton
               className={
                 "opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity [&_svg]:opacity-100"

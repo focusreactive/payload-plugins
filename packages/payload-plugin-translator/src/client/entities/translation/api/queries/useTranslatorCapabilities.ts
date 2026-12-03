@@ -1,3 +1,4 @@
+import { useAuth } from "@payloadcms/ui";
 import { useQuery } from "@tanstack/react-query";
 import { ofetch } from "ofetch";
 
@@ -19,8 +20,9 @@ const NONE: TranslatorCapabilities = {
 
 export function useTranslatorCapabilities(): TranslatorCapabilities {
   const { basePath } = useTranslateKitConfig();
+  const { user } = useAuth();
   const { data } = useQuery({
-    queryKey: ["translator-capabilities"],
+    queryKey: ["translator-capabilities", user?.id],
     queryFn: ({ signal }) =>
       ofetch<TranslatorCapabilities>(`/api${basePath}/capabilities`, { method: "get", signal }),
     staleTime: 60_000,

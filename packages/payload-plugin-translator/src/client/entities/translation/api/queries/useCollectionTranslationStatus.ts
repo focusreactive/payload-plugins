@@ -61,7 +61,11 @@ export function useCollectionTranslationStatus({ collection }: Props, options?: 
       for (const doc of data.docs) {
         if (doc.status in counts) counts[doc.status as ReportedStatus] += 1;
       }
-      return { counts, failedWindowMs: data.failed_window_ms };
+      return {
+        counts,
+        failedWindowMs: data.failed_window_ms,
+        cancellablePending: data.cancellable_pending,
+      };
     },
   });
 

@@ -53,7 +53,7 @@ export function injectAdminFields(
       condition: (data: Record<string, unknown>) => isVariant(data),
       description: "The original page this variant belongs to.",
     },
-    hooks: { beforeValidate: [hooks.variantLink] },
+    hooks: { beforeDuplicate: [() => null], beforeValidate: [hooks.variantLink] },
   };
 
   const passPercentageField: Field = {
@@ -66,6 +66,7 @@ export function injectAdminFields(
     admin: {
       hidden: true,
     },
+    hooks: { beforeDuplicate: [() => null] },
   };
 
   const variantsUiField: Field = {

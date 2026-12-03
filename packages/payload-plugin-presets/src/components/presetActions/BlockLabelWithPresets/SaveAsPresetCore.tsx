@@ -31,7 +31,8 @@ export function SaveAsPresetCore({ presetBlockData, rowIndex }: SaveAsPresetCore
     collectionSlug: slug,
   });
 
-  const { user } = useAuth();
+  const { user, permissions } = useAuth();
+  const canCreatePreset = Boolean(permissions?.collections?.[slug]?.create);
   const { getData } = useForm();
   const tenantId = getData()?.tenant ?? user?.tenant?.id ?? user?.tenant ?? null;
 
@@ -137,7 +138,8 @@ export function SaveAsPresetCore({ presetBlockData, rowIndex }: SaveAsPresetCore
     <>
       <div ref={anchorRef} style={{ display: "none" }} />
 
-      {presetType &&
+      {canCreatePreset &&
+        presetType &&
         portalContainer &&
         createPortal(
           <div>
@@ -168,19 +170,21 @@ export function SaveAsPresetCore({ presetBlockData, rowIndex }: SaveAsPresetCore
           portalContainer
         )}
 
-      <DocumentDrawer
-        initialData={data}
-        onSave={({ doc }) => {
-          const document = doc as Data;
+      {canCreatePreset && (
+        <DocumentDrawer
+          initialData={data}
+          onSave={({ doc }) => {
+            const document = doc as Data;
 
-          toast.success(
-            t("presetsPlugin:presetActions:successSaved" as never, {
-              name: document.name,
-            })
-          );
-          closeDrawer();
-        }}
-      />
+            toast.success(
+              t("presetsPlugin:presetActions:successSaved" as never, {
+                name: document.name,
+              })
+            );
+            closeDrawer();
+          }}
+        />
+      )}
     </>
   );
 }

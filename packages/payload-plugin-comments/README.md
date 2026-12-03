@@ -312,6 +312,8 @@ The stylesheet loads with the plugin's admin components; there is nothing to imp
 The capability says who may act at all.
 The document rights come from the policy entries you already wrote for the commented collections and globals.
 Every check runs on the server; the admin UI only hides what the capability lookup says the user cannot do.
+A user without `view` sees no comment controls at all: no bell in the header, no comment icon next to a field, and no comments drawer.
+A user with `view` but without `comment` sees the comments of a field but no icon to add one.
 
 - Comments can be created and listed only for a document or global the plugin is configured for, and only when the caller can read it with their own access.
   An unconfigured slug gets 400, and a document the caller cannot read gets 404.

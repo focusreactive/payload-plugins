@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { CollectionSlug } from "payload";
 import { GetCollectionStatusHandler } from "./handler.js";
 import type { TaskRunnerFactory, TaskRunner, Task } from "../../modules/task-runner/index.js";
-import { guardManaging, panelArgs, respond } from "../_lib/__tests__/panelHarness.js";
+import { EDITOR, guardManaging, panelArgs, respond } from "../_lib/__tests__/panelHarness.js";
+import { OTHER_USER, accessWith, everyDocumentExists } from "../_lib/__tests__/jobFixtures.js";
+import { asRequester } from "../../shared/payload/RequestScope.shapes.js";
 
 const everyDocumentIsVisible = () =>
   vi.fn(async (args: { where?: { id?: { in?: string[] } } }) => ({
@@ -46,6 +48,7 @@ describe("GetCollectionStatusHandler", () => {
           params,
           input: params as never,
           caller: visibleCaller as never,
+          system: everyDocumentExists as never,
           req: { payload } as never,
         })
       )
@@ -68,6 +71,7 @@ describe("GetCollectionStatusHandler", () => {
     };
 
     handler = new GetCollectionStatusHandler({
+      access: accessWith(),
       taskRunnerFactory: mockTaskRunnerFactory,
       failedWindowMs: 3 * 24 * 60 * 60 * 1000,
       guard: guardManaging("posts", "pages"),
@@ -93,7 +97,11 @@ describe("GetCollectionStatusHandler", () => {
 
       expect(response.status).toBe(200);
       const body = await response.json();
-      expect(body.data).toEqual({ docs: [], failed_window_ms: 259_200_000 });
+      expect(body.data).toEqual({
+        docs: [],
+        failed_window_ms: 259_200_000,
+        cancellable_pending: 0,
+      });
     });
 
     it("asks which documents are visible once, not once per row", async () => {
@@ -148,6 +156,39 @@ describe("GetCollectionStatusHandler", () => {
         excludeCompleted: true,
         excludeGivenUpBefore: expect.any(Date),
       });
+    });
+  });
+
+  describe("how many queued translations the caller may cancel", () => {
+    const OWN = asRequester(EDITOR.id, EDITOR.collection);
+
+    it("counts none queued by another user when the caller does not manage jobs", async () => {
+      (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue([
+        createMockTask({ status: "pending", requester: OTHER_USER }),
+      ]);
+
+      const body = await (await handle(createMockRequest({ collection_slug: "posts" }))).json();
+
+      expect(body.data.cancellable_pending).toBe(0);
+    });
+
+    it("counts the caller's own queued translations, but not those of a job already running", async () => {
+      (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue([
+        createMockTask({ id: "mine", status: "pending", requester: OWN }),
+        createMockTask({ id: "mine", status: "pending", requester: OWN, targetLng: "fr" }),
+        createMockTask({ id: "started", status: "running", requester: OWN, collectionId: "doc-9" }),
+        createMockTask({
+          id: "started",
+          status: "pending",
+          requester: OWN,
+          collectionId: "doc-9",
+          targetLng: "fr",
+        }),
+      ]);
+
+      const body = await (await handle(createMockRequest({ collection_slug: "posts" }))).json();
+
+      expect(body.data.cancellable_pending).toBe(2);
     });
   });
 });

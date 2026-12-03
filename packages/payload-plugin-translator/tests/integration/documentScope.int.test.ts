@@ -194,7 +194,7 @@ describe("a queued job whose document was deleted", () => {
     await queuedJobFor(editor, post.id);
     await deletePost(post.id);
 
-    expect((await cancelCollection(editor)).status).toBe(204);
+    expect(await (await cancelCollection(editor)).json()).toEqual({ data: { cancelled: 1 } });
     expect(await jobIds()).toEqual([]);
   });
 

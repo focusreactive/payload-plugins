@@ -24,7 +24,7 @@ export function registerTranslationRoutes(
   registerRunRoute(guard, { access, taskRunnerFactory });
   registerCancelRoute(guard, { access, taskRunnerFactory });
   registerCancelByCollectionRoute(guard, { access, taskRunnerFactory });
-  registerGetDocumentStatusRoute(guard, { taskRunnerFactory });
-  registerGetCollectionStatusRoute(guard, { taskRunnerFactory, failedWindowMs });
+  registerGetDocumentStatusRoute(guard, { access, taskRunnerFactory });
+  registerGetCollectionStatusRoute(guard, { access, taskRunnerFactory, failedWindowMs });
   registerStalenessRoutes(guard, { provenanceServiceFactory });
 }

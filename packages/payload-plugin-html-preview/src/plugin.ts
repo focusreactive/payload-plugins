@@ -1,4 +1,4 @@
-import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
+import { createGuardedPlugin, holdsCapability } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionConfig, Plugin } from "payload";
 
 import { assetHandler } from "./endpoints/asset.js";
@@ -27,8 +27,8 @@ const withPreview = (collection: CollectionConfig, unsaved: boolean): Collection
     ...collection.admin,
     livePreview: {
       ...collection.admin?.livePreview,
-      url: ({ data, req }) =>
-        data?.id
+      url: async ({ data, req }) =>
+        data?.id && (await holdsCapability(req, { plugin: PLUGIN_NAME, capability: "preview" }))
           ? `${req.payload.config.serverURL}${req.payload.config.routes.api}/${PLUGIN_NAME}${PAGE_PATH}/${collection.slug}/${data.id}?v=${encodeURIComponent(data.updatedAt ?? "")}`
           : null,
     },

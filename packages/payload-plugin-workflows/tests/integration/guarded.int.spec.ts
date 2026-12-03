@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { runWorkflowTool, UNTRUSTED_NOTICE } from "../../src/agent.js";
 import { abortWorkflow, fireWorkflowAction, startWorkflow } from "../../src/server/operations.js";
+import type { WorkflowState } from "../../src/server/queries.js";
 import {
   type Booted,
   boot,
@@ -22,7 +23,7 @@ const auth = {} as Record<Role | "customer", Record<string, string>>;
 beforeAll(async () => {
   booted = await boot();
   const { payload } = booted;
-  for (const role of ["admin", "editor", "author", "viewer"] as const) {
+  for (const role of ["admin", "editor", "author", "viewer", "reviewer"] as const) {
     users[role] = await createUser(payload, `${role}@example.com`, [role]);
     auth[role] = await login(booted, "users", `${role}@example.com`);
   }
@@ -234,6 +235,51 @@ describe("operations need more than read access", () => {
         user: users.viewer,
       })
     ).rejects.toMatchObject({ code: "not-allowed" });
+  });
+});
+
+describe("a run offers only the actions the server lets the caller take", () => {
+  const approveFor = async (role: Role, page: { id: number }) => {
+    const response = await booted.request(`/workflows/state?collection=pages&id=${page.id}`, {
+      headers: auth[role],
+    });
+    const state = (await response.json()) as WorkflowState;
+    return state.instances[0]?.activities[0]?.actions.find((action) => action.name === "approve");
+  };
+
+  const reviewedBy = async (role: Role, owner: TypedUser) => {
+    const page = await createPage(booted.payload, owner);
+    const run = await start("review", page, users.admin, { reviewer: users[role].id });
+    return { page, run };
+  };
+
+  it("refuses the assignee's actions when they may read but not update the document", async () => {
+    const own = await reviewedBy("author", users.author);
+    expect(await approveFor("author", own.page)).toMatchObject({ allowed: true });
+
+    const { page, run } = await reviewedBy("editor", users.admin);
+    expect(await approveFor("editor", page)).toMatchObject({
+      allowed: false,
+      reasonCode: "access",
+    });
+    const fired = await booted.request(
+      "/workflows/fire",
+      json({ instanceId: run.id, action: "approve" }, auth.editor)
+    );
+    expect(fired.status).toBe(403);
+  });
+
+  it("refuses the assignee's actions when they lack the fire capability", async () => {
+    const { page, run } = await reviewedBy("reviewer", users.reviewer);
+    expect(await approveFor("reviewer", page)).toMatchObject({
+      allowed: false,
+      reasonCode: "access",
+    });
+    const fired = await booted.request(
+      "/workflows/fire",
+      json({ instanceId: run.id, action: "approve" }, auth.reviewer)
+    );
+    expect(fired.status).toBe(403);
   });
 });
 

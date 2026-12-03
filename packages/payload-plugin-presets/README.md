@@ -234,8 +234,8 @@ The plugin declares no capabilities: saving, applying, renaming and deleting pre
 The collection's entry in the access policy decides who may do each of them.
 
 - `read`: who sees presets in the blocks drawer and in the collection.
-- `create` and `update`: who saves and renames presets.
-- `delete`: who deletes presets from the drawer or the collection.
+- `create` and `update`: who saves and renames presets. "Save as preset" and the create button of the preset picker are shown only to a user with `create`, and the edit button of a preset in the blocks drawer only to a user with `update`.
+- `delete`: who deletes presets from the drawer or the collection. The delete button of a preset in the blocks drawer is shown only to a user with `delete`, and a delete the server refuses is reported in a toast.
 
 Applying a preset changes only the form of the document being edited; saving that document needs the user's own update right on it.
 The collection is created through the guard, so it takes no `access` from the plugin or from `overrides`, and the boot fails while the policy has no entry for it.

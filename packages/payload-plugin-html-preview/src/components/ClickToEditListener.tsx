@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { DefaultDocumentIDType } from "payload";
 import {
+  useAuth,
   useConfig,
   useDocumentDrawer,
   useDocumentInfo,
@@ -10,6 +10,7 @@ import {
   usePreferences,
 } from "@payloadcms/ui";
 import { PREVIEW_MESSAGE } from "../lib/constants.js";
+import { type DocTarget, editableDocTarget } from "../lib/docTarget.js";
 import { locateRow, planTabs } from "../lib/locateRow.js";
 import { previewFrame } from "../lib/previewFrame.js";
 import { revealRow } from "../lib/revealRow.js";
@@ -18,7 +19,6 @@ import { useUnsavedRender } from "./useUnsavedRender.js";
 
 type Row = { id: string; collapsed?: boolean };
 type FormFields = Record<string, { rows?: Row[] } | undefined>;
-type DocTarget = { collectionSlug: string; id: DefaultDocumentIDType; field?: string };
 type EditMessage = {
   type?: unknown;
   id?: unknown;
@@ -148,9 +148,10 @@ const DocumentTarget = ({ target, onClose }: { target: DocTarget; onClose: () =>
 export const ClickToEditListener = ({ unsaved = true }: { unsaved?: boolean }) => {
   const { config } = useConfig();
   const { collectionSlug, setDocFieldPreferences } = useDocumentInfo();
+  const { permissions } = useAuth();
   const form = useForm();
-  const latest = useRef({ form, setDocFieldPreferences });
-  latest.current = { form, setDocFieldPreferences };
+  const latest = useRef({ form, setDocFieldPreferences, permissions });
+  latest.current = { form, setDocFieldPreferences, permissions };
   const [docTarget, setDocTarget] = useState<(DocTarget & { key: number }) | null>(null);
   const closeDoc = useCallback(() => setDocTarget(null), []);
   const scrollY = useRef(0);
@@ -189,16 +190,11 @@ export const ClickToEditListener = ({ unsaved = true }: { unsaved?: boolean }) =
     };
 
     const openDoc = (doc: string, field?: string) => {
-      const [slug, id] = doc.split(":");
+      const [slug] = doc.split(":");
       if (!config.collections.some((collection) => collection.slug === slug))
         return console.warn(`Click-to-edit: no collection ${slug}`);
-      // Postgres ids are numbers, MongoDB's are strings; the attribute is text either way.
-      setDocTarget({
-        collectionSlug: slug,
-        id: (/^\d+$/u.test(id) ? Number(id) : id) as DefaultDocumentIDType,
-        field,
-        key: Date.now(),
-      });
+      const target = editableDocTarget(doc, field, latest.current.permissions);
+      if (target) setDocTarget({ ...target, key: Date.now() });
     };
 
     // The frame's origin is opaque, so its messages are recognised by their source window.

@@ -1,6 +1,6 @@
 "use client";
 
-import { toast, useLocale, useSelection } from "@payloadcms/ui";
+import { toast, useAuth, useLocale, useSelection } from "@payloadcms/ui";
 import { SelectAllStatus } from "@payloadcms/ui/providers/Selection";
 import { useEffect, useMemo } from "react";
 
@@ -29,6 +29,18 @@ type BulkTranslationDashboardProps = {
   autoTranslate: AutoTranslateSummary | null;
   targetSelection: TargetSelectionMode;
 };
+
+const REFUSED = "Nothing was queued: you may not edit every selected document.";
+
+function reportShortfall(documents: number, selected: number) {
+  if (documents === 0) {
+    toast.error("Nothing was queued: you may not edit any of the selected documents.");
+  } else if (documents < selected) {
+    toast.warning(
+      `Queued ${documents} of ${selected} selected ${selected === 1 ? "document" : "documents"}: you may not edit the other ${selected - documents}.`
+    );
+  }
+}
 
 function BulkTranslationPanel({
   hasDrafts,
@@ -77,13 +89,14 @@ function BulkTranslationPanel({
 
   const handleSubmit = async (formData: FormValues) => {
     try {
-      await queueTranslationApi.mutateAsync({
+      const { documents } = await queueTranslationApi.mutateAsync({
         ...formData,
         collection_id: documentsSelection.selectedIDs,
         select_all: selectAll,
       });
+      reportShortfall(documents, selectedCount);
     } catch (e) {
-      handleFormError(e, form);
+      handleFormError(e, form, REFUSED);
     }
   };
 
@@ -125,6 +138,9 @@ function BulkTranslationPanel({
 
 export default function BulkTranslationDashboard(props: BulkTranslationDashboardProps) {
   const capabilities = TranslationsApi.useTranslatorCapabilities();
-  if (!(capabilities.translate && capabilities.translateInBulk)) return null;
+  const { permissions } = useAuth();
+  const { collection } = useCollectionDashboardUrlParams();
+  const mayUpdate = permissions?.collections?.[collection]?.update === true;
+  if (!(capabilities.translate && capabilities.translateInBulk && mayUpdate)) return null;
   return <BulkTranslationPanel {...props} hasDrafts={props.hasDrafts && capabilities.publish} />;
 }

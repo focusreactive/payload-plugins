@@ -119,7 +119,7 @@ Without this, the Variants sidebar panel will not appear in the admin UI.
 | Option        | Type                                 | Default | Description                                        |
 | ------------- | ------------------------------------ | ------- | -------------------------------------------------- |
 | `enabled`     | `boolean`                            | `true`  | Enable/disable the plugin entirely                 |
-| `debug`       | `boolean`                            | `false` | Show the `_abManifest` global in the admin sidebar |
+| `debug`       | `boolean`                            | `false` | Show the `ab-experiments` collection in the admin sidebar |
 | `collections` | `Record<string, CollectionABConfig>` | —       | **Required.** Key = collection slug                |
 | `storage`     | `StorageAdapter`                     | —       | **Required.** Where to store the variant manifest  |
 
@@ -202,7 +202,7 @@ Required env vars for Vercel Edge: `EDGE_CONFIG`, `EDGE_CONFIG_ID`, `VERCEL_REST
 5. **Modified slug field** — Hidden and read-only on variants (auto-generated as `{originalSlug}--{nanoid()}`).
 6. **`POST /api/ab/variants` endpoint**: creates a variant by copying the parent with the caller's own rights (needs the `createVariant` capability and update rights on the parent), setting a new slug and `_abPassPercentage: 1`.
 7. **Hooks** — `beforeChange` validates % sums; `afterChange` syncs percentages and recomputes the manifest; `afterDelete` clears stale manifest entries.
-8. **`_abManifest` global** — Hidden from admin by default (`debug: false`). Stores the variant routing table read by middleware.
+8. **`_abManifest` global** — Never shown in the admin; read it at `GET /api/globals/_abManifest`. Stores the variant routing table read by middleware.
 
 ---
 
@@ -307,7 +307,7 @@ export default async function Page({ params }) {
 - **Vercel Edge Config needs 4 env vars** — `EDGE_CONFIG`, `EDGE_CONFIG_ID`, `VERCEL_REST_API_ACCESS_TOKEN`, and optionally `VERCEL_TEAM_ID`. Missing any one causes adapter initialization failures.
 - **Total traffic percentage must not exceed 100** — The `beforeChange` hook validates that the sum of all variant `_abPassPercentage` values stays below 100. The original always gets the remainder.
 - **Variants are hidden from list views** — Variant documents (those with `_abVariantOf` set) are filtered out of collection list views. They are only accessible from the Variants panel on the original.
-- **Do not set `debug: true` in production** — This exposes the `_abManifest` global in the admin sidebar, which is intended only for development debugging.
+- **Do not set `debug: true` in production** — This exposes the `ab-experiments` collection in the admin sidebar, which is intended only for development debugging.
 - **SQL adapters need a migration** — After adding the plugin, run `payload migrate:create` and `payload migrate` to add the new hidden fields to the database.
 
 ---

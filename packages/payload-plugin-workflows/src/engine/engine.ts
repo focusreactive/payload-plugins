@@ -421,7 +421,7 @@ export type Verdict =
         "instance-not-active" | "activity-not-active" | "not-allowed"
       >;
       reason: string;
-      reasonCode: Exclude<ViewActionReason, "error">;
+      reasonCode: Exclude<ViewActionReason, "error" | "access">;
     };
 
 /**
