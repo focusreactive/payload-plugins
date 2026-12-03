@@ -19,7 +19,9 @@ import { createLocalReq, docAccessOperation, docAccessOperationGlobal } from "pa
 
 import type { VeDocument } from "../shared/protocol.js";
 
+import { topLevelNameOf } from "../shared/fieldKey.js";
 import { isPlainObject } from "../shared/plainObject.js";
+import { fieldEditContextOf } from "./hooks/storedValuesHook.js";
 
 type User = PayloadRequest["user"];
 
@@ -37,6 +39,7 @@ export type DraftSave = {
   locale: string | undefined;
   autosave: boolean;
   data: Record<string, unknown>;
+  key: string;
 };
 
 export interface StoredDocument {
@@ -262,10 +265,10 @@ export const storedDocumentOf = (payload: Payload, document: VeDocument): Stored
     },
     readAsTheEditor: async (read) =>
       kind.find(await callerOf(payload, read.user), readOptionsOf(read)),
-    saveDraft: async ({ autosave, data, locale, user }) => {
+    saveDraft: async ({ autosave, data, key, locale, user }) => {
       await kind.update(await callerOf(payload, user), {
         autosave,
-        context: UNMARKED,
+        context: { ...UNMARKED, ...fieldEditContextOf(document, key, data[topLevelNameOf(key)]) },
         data,
         depth: 0,
         draft: true,

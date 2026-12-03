@@ -131,7 +131,7 @@ const draftFieldOf = async (
       ),
     readShown: () => document.readAsTheEditor({ ...read, fallbackLocale: false }),
     readStored: () => document.readAsStored(read),
-    save: (data) => document.saveDraft({ autosave, data, locale, user }),
+    save: (data) => document.saveDraft({ autosave, data, key, locale, user }),
     schema,
     shown,
   };

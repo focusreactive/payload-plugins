@@ -195,6 +195,7 @@ describe("a stored document", () => {
     await pageDocument().saveDraft({
       autosave: false,
       data: { title: "Drafted" },
+      key: "title",
       locale: "en",
       user: editor,
     });
@@ -212,6 +213,7 @@ describe("a stored document", () => {
       pageDocument().saveDraft({
         autosave: false,
         data: { title: "No" },
+        key: "title",
         locale: "en",
         user: reader,
       })
@@ -222,6 +224,7 @@ describe("a stored document", () => {
     await pageDocument().saveDraft({
       autosave: false,
       data: { title: "Versioned" },
+      key: "title",
       locale: "en",
       user: editor,
     });
@@ -242,6 +245,7 @@ describe("a stored document", () => {
     await bulletin.saveDraft({
       autosave: false,
       data: { headline: "Announced" },
+      key: "headline",
       locale: "en",
       user: editor,
     });
@@ -259,6 +263,7 @@ describe("a stored document", () => {
     await bulletin.saveDraft({
       autosave: false,
       data: { headline: "Versioned" },
+      key: "headline",
       locale: "en",
       user: editor,
     });

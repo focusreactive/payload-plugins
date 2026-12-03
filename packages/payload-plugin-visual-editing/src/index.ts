@@ -1,4 +1,4 @@
-import type { CollectionConfig, GlobalConfig } from "payload";
+import type { CollectionConfig, Field, GlobalConfig } from "payload";
 
 import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
 
@@ -15,6 +15,7 @@ import {
 } from "./server/unsavedRichText/hooks.js";
 import { createSchemaCache, withSchemaCache } from "./server/schemaCache.js";
 import { createStripStegaHook } from "./server/hooks/stripStegaHook.js";
+import { withStoredValuesKept } from "./server/hooks/storedValuesHook.js";
 import { registerVisualEditingEndpoints } from "./server/endpoints.js";
 import type { RenderHtml } from "./server/endpoints.js";
 import { CAPABILITIES, PLUGIN_NAME } from "./server/guarded.js";
@@ -126,6 +127,7 @@ export const visualEditingPlugin = createGuardedPlugin<
     const globalUnsavedRichText = instantPreview
       ? [createGlobalUnsavedRichTextHook(schemaCache)]
       : [];
+    const fieldsOf = (fields: Field[]) => (inlineEditing ? withStoredValuesKept(fields) : fields);
 
     if (instantPreview) {
       registerVisualEditingEndpoints(guard, {
@@ -143,6 +145,7 @@ export const visualEditingPlugin = createGuardedPlugin<
         if (skipCols.has(collection.slug)) return collection;
         const withHooks: CollectionConfig = {
           ...collection,
+          fields: collection.auth ? collection.fields : fieldsOf(collection.fields),
           hooks: {
             ...collection.hooks,
             beforeChange: [...(collection.hooks?.beforeChange ?? []), stripStega],
@@ -156,6 +159,7 @@ export const visualEditingPlugin = createGuardedPlugin<
         if (skipGlobals.has(global.slug)) return global;
         const withHooks: GlobalConfig = {
           ...global,
+          fields: fieldsOf(global.fields),
           hooks: {
             ...global.hooks,
             beforeOperation: [...(global.hooks?.beforeOperation ?? []), globalBeforeOperation],
