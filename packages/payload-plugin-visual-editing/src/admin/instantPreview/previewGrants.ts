@@ -67,6 +67,7 @@ export function createPreviewGrants(fetchGrant: FetchGrant, now = Date.now): Pre
 export const fetchGrantFrom =
   (apiUrl: string): FetchGrant =>
   async (document) => {
+    // security-allow server-fetch: a browser call from the admin to this Payload API, not a server request
     const response = await fetch(`${apiUrl}${VE_PREVIEW_GRANT_PATH}`, {
       body: JSON.stringify(document),
       credentials: "include",

@@ -2,7 +2,7 @@ import type { EndpointReply } from "../../shared/endpointCaller.js";
 import type { VeEditedField, VeEndpointAnswerMessage } from "../../shared/protocol.js";
 import type { EndpointRequest, UploadRequest } from "./pageMessages.js";
 
-import { jsonOf } from "../../shared/endpointAnswer.js";
+import { answerOf } from "../../shared/endpointAnswer.js";
 import { NO_REPLY } from "../../shared/endpointCaller.js";
 import { REQUEST_UNREADABLE } from "../../shared/fieldEdit.js";
 import {
@@ -27,7 +27,7 @@ const bytesOf = (body: string): number => new TextEncoder().encode(body).length;
 const replyOf = async (sent: Promise<Response>): Promise<EndpointReply> => {
   try {
     const response = await sent;
-    return { answer: await jsonOf(response), ok: response.ok };
+    return { answer: await answerOf(response), ok: response.ok };
   } catch {
     return NO_REPLY;
   }

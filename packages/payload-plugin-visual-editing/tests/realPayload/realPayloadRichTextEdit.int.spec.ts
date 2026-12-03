@@ -3,12 +3,14 @@ import type { Access, FieldAccess, Payload, PayloadRequest } from "payload";
 import { createLocalReq } from "payload";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { answerOf as answerOfResponse } from "../../src/shared/endpointAnswer";
 import { VE_FIELD_EDIT_PATH, VE_RICH_TEXT_VALUE_PATH } from "../../src/shared/protocol";
 import { MAX_POSTED_EDITOR_STATE_LENGTH } from "../../src/shared/richText/postedEditorState";
 
 import { START_TIMEOUT_MS, richText, startRealPayload } from "../support/realPayload";
 import { article, page } from "../support/richTextPages";
 import { EDITOR, OUTSIDER, WRITER, signIn } from "../support/unsavedRichTextRequests";
+import { withBody } from "../support/accessPolicy";
 
 type Saved = { status: number; saved: unknown };
 
@@ -99,7 +101,7 @@ describe("editing rich text through the endpoints", () => {
       { req: { headers: sent } as Partial<PayloadRequest>, user: user ?? undefined },
       payload
     );
-    req.text = async () => JSON.stringify({ locale: "en", ...(body as object) });
+    withBody(req, JSON.stringify({ locale: "en", ...(body as object) }));
     return (await endpoint!.handler(req)) as Response;
   };
 
@@ -111,8 +113,8 @@ describe("editing rich text through the endpoints", () => {
 
   const valueOf = async (body: unknown, headers = editor): Promise<Valued> => {
     const response = await post(VE_RICH_TEXT_VALUE_PATH, body, headers);
-    const { formats, reason, value } = (await response.json()) as Valued;
-    return formats === null
+    const { formats, reason, value = null } = (await answerOfResponse(response)) as Valued;
+    return formats == null
       ? { reason, status: response.status, value }
       : { formats, status: response.status, value };
   };
@@ -858,7 +860,7 @@ describe("editing rich text through the endpoints", () => {
       };
 
       it("for a request without a user", async () => {
-        expect(await refused({}, new Headers())).toEqual({ saved: false, status: 401 });
+        expect(await refused({}, new Headers())).toEqual({ saved: undefined, status: 401 });
       });
 
       it("for a user who cannot read the document", async () => {

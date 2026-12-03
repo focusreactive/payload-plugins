@@ -1,4 +1,4 @@
-import type { Endpoint, SelectType } from "payload";
+import type { SelectType } from "payload";
 
 import type {
   VeDocument,
@@ -84,7 +84,7 @@ const infoOf = async (
   };
 };
 
-export const documentInfoEndpoint: Endpoint = signedInEndpoint({
+export const documentInfoEndpoint = signedInEndpoint({
   answer: async (req, asked: VeDocumentsRequest) => {
     if (!isLocaleOf(req.payload, asked.locale)) return BODY_UNREADABLE;
     const infos = await Promise.all(

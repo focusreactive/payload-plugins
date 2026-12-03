@@ -1,4 +1,6 @@
-import type { CollectionConfig, GlobalConfig, Plugin } from "payload";
+import type { CollectionConfig, GlobalConfig } from "payload";
+
+import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
 
 import type { ValueExcludePredicate } from "./excludeValues.js";
 import type { Enrichment } from "./server/markedReads.js";
@@ -13,8 +15,10 @@ import {
 } from "./server/unsavedRichText/hooks.js";
 import { createSchemaCache, withSchemaCache } from "./server/schemaCache.js";
 import { createStripStegaHook } from "./server/hooks/stripStegaHook.js";
-import { visualEditingEndpoints } from "./server/endpoints.js";
+import { registerVisualEditingEndpoints } from "./server/endpoints.js";
 import type { RenderHtml } from "./server/endpoints.js";
+import { CAPABILITIES, PLUGIN_NAME } from "./server/guarded.js";
+import { withPreviewGate } from "./server/previewers.js";
 import {
   withDocumentControlsCollection,
   withDocumentControlsGlobal,
@@ -69,8 +73,8 @@ export type VisualEditingPluginConfig = {
    *  Omit to use `defaultExcludeValues` (URL / slug / hash / ISO-date). */
   excludeValues?: ValueExcludePredicate[];
   adminBasePath?: string;
-  /** `'auto'` (default) enriches any Local API draft read outside the admin.
-   *  `'explicit'` enriches only reads that pass `context: { visualEditing: true }`. */
+  /** `'explicit'` (default) enriches only reads that pass `context: { visualEditing: true }`.
+   *  `'auto'` enriches any Local API draft read outside the admin. */
   enrichment?: Enrichment;
   instantPreview?: boolean;
   inlineEditing?: boolean;
@@ -81,14 +85,18 @@ export type VisualEditingPluginConfig = {
 
 export type { RenderHtml } from "./server/endpoints.js";
 
-export const visualEditingPlugin =
-  (pluginConfig: VisualEditingPluginConfig = {}): Plugin =>
-  (config) => {
+export const visualEditingPlugin = createGuardedPlugin<
+  VisualEditingPluginConfig,
+  (typeof CAPABILITIES)[number]
+>({
+  capabilities: CAPABILITIES,
+  name: PLUGIN_NAME,
+  setup: ({ config, guard, options: pluginConfig }) => {
     const skipCols = new Set([...INTERNAL_COLLECTIONS, ...(pluginConfig.skipCollections ?? [])]);
     const skipGlobals = new Set(pluginConfig.skipGlobals);
     const adminBasePath = pluginConfig.adminBasePath ?? "/admin";
     const excludeValues = pluginConfig.excludeValues ?? defaultExcludeValues;
-    const enrichment = pluginConfig.enrichment ?? "auto";
+    const enrichment = pluginConfig.enrichment ?? "explicit";
     const instantPreview = pluginConfig.instantPreview ?? false;
     const inlineEditing = instantPreview && (pluginConfig.inlineEditing ?? false);
     const excludeFieldNames = pluginConfig.excludeFieldNames ?? [];
@@ -119,20 +127,20 @@ export const visualEditingPlugin =
       ? [createGlobalUnsavedRichTextHook(schemaCache)]
       : [];
 
+    if (instantPreview) {
+      registerVisualEditingEndpoints(guard, {
+        imageDescriptionField,
+        inlineEditing,
+        readWholeDocument: pluginConfig.readWholeDocument,
+        renderHtml: pluginConfig.renderHtml,
+      });
+    }
+
     return {
       ...config,
-      endpoints: instantPreview
-        ? [
-            ...(config.endpoints ?? []),
-            ...visualEditingEndpoints({
-              imageDescriptionField,
-              inlineEditing,
-              readWholeDocument: pluginConfig.readWholeDocument,
-              renderHtml: pluginConfig.renderHtml,
-            }),
-          ]
-        : config.endpoints,
-      custom: instantPreview ? withSchemaCache(config.custom, schemaCache) : config.custom,
+      custom: instantPreview
+        ? withPreviewGate(withSchemaCache(config.custom, schemaCache), pluginConfig.access.preview)
+        : config.custom,
       collections: config.collections?.map((collection) => {
         if (skipCols.has(collection.slug)) return collection;
         const withHooks: CollectionConfig = {
@@ -174,4 +182,5 @@ export const visualEditingPlugin =
         },
       },
     };
-  };
+  },
+});

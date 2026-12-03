@@ -225,12 +225,12 @@ describe("a stored document", () => {
       locale: "en",
       user: editor,
     });
-    expect(await pageDocument().anyLatestVersionHolds("en", "title", holdsTitle("Versioned"))).toBe(
-      true
-    );
-    expect(await pageDocument().anyLatestVersionHolds("en", "title", holdsTitle("Never"))).toBe(
-      false
-    );
+    expect(
+      await pageDocument().anyLatestVersionHolds(editor, "en", "title", holdsTitle("Versioned"))
+    ).toBe(true);
+    expect(
+      await pageDocument().anyLatestVersionHolds(editor, "en", "title", holdsTitle("Never"))
+    ).toBe(false);
   });
 
   it("reads and saves a draft of a global", async () => {
@@ -262,11 +262,11 @@ describe("a stored document", () => {
       locale: "en",
       user: editor,
     });
-    expect(await bulletin.anyLatestVersionHolds("en", "headline", holdsHeadline("Versioned"))).toBe(
-      true
-    );
-    expect(await bulletin.anyLatestVersionHolds("en", "headline", holdsHeadline("Never"))).toBe(
-      false
-    );
+    expect(
+      await bulletin.anyLatestVersionHolds(editor, "en", "headline", holdsHeadline("Versioned"))
+    ).toBe(true);
+    expect(
+      await bulletin.anyLatestVersionHolds(editor, "en", "headline", holdsHeadline("Never"))
+    ).toBe(false);
   });
 });

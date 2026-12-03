@@ -3,6 +3,7 @@ import type { Config } from "payload";
 import type { VisualEditingPluginConfig } from "../../src/index";
 
 import { visualEditingPlugin } from "../../src/index";
+import { capabilitiesOfTheUsers } from "./accessPolicy";
 
 type Hook = (args: object) => unknown;
 
@@ -27,8 +28,17 @@ export const draftReadRequest = (
 
 type DraftReadRequest = ReturnType<typeof draftReadRequest>;
 
-export const readThroughPlugin = (baseConfig: Config, options?: VisualEditingPluginConfig) => {
-  const config = visualEditingPlugin(options)(baseConfig) as Config;
+export const withVisualEditing = async (
+  config: Config,
+  options: VisualEditingPluginConfig = {}
+): Promise<Config> =>
+  visualEditingPlugin({ enrichment: "auto", ...options, access: capabilitiesOfTheUsers() })(config);
+
+export const readThroughPlugin = async (
+  baseConfig: Config,
+  options?: VisualEditingPluginConfig
+) => {
+  const config = await withVisualEditing(baseConfig, options);
   const [collection] = config.collections ?? [];
   const [global] = config.globals ?? [];
   return {
