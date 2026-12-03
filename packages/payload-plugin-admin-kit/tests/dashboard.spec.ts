@@ -362,6 +362,24 @@ describe("dashboardWarnings", () => {
     ]);
   });
 
+  it("names a default range the chips don't offer, and ranges that aren't whole days", () => {
+    const warn = (range: { ranges?: number[]; defaultRange?: number }) =>
+      dashboardWarnings(sanitized(), {
+        dashboard: { widgets: {}, layouts: { default: [] }, ...range },
+      });
+    expect(warn({ ranges: [7, 14, 28] })).toEqual([]);
+    expect(warn({ ranges: [7, 14, 28], defaultRange: 30 })).toEqual([
+      expect.stringContaining(
+        "defaultRange 30 is not in dashboard.ranges, so the dashboard opens on 7 days"
+      ),
+    ]);
+    expect(warn({ defaultRange: 14 })).toEqual([expect.stringContaining("opens on 30 days")]);
+    expect(warn({ ranges: [] })).toEqual([expect.stringContaining("dashboard.ranges is []")]);
+    expect(warn({ ranges: [7, 0, 1.5] })).toEqual([
+      expect.stringContaining("dashboard.ranges is [7, 0, 1.5]"),
+    ]);
+  });
+
   it("names a stale or recent collection that has no timestamps", () => {
     const warnings = dashboardWarnings(sanitized(), {
       dashboard: {

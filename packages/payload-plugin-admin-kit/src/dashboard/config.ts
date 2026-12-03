@@ -8,7 +8,8 @@ import {
   type WidgetInstance,
 } from "payload";
 
-import { RSC, widgetSlug } from "../constants.js";
+import { DEFAULT_RANGES, RSC, widgetSlug } from "../constants.js";
+import { startRange } from "../data.js";
 import { viewerRoles } from "../roles.js";
 import { withDependencies } from "../sidebar/dependencies.js";
 import type {
@@ -179,6 +180,23 @@ const timestampWarnings = (config: SanitizedConfig, dashboard: DashboardOptions)
       : []
   );
 
+const rangeWarnings = (dashboard: DashboardOptions): string[] => {
+  const ranges: readonly number[] = dashboard.ranges ?? DEFAULT_RANGES;
+  const warnings: string[] = [];
+  if (ranges.length === 0 || !ranges.every((days) => Number.isInteger(days) && days > 0)) {
+    warnings.push(
+      `admin-kit: dashboard.ranges is [${ranges.join(", ")}]; list one or more positive whole numbers of days.`
+    );
+  }
+  const { defaultRange } = dashboard;
+  if (defaultRange !== undefined && !ranges.includes(defaultRange)) {
+    warnings.push(
+      `admin-kit: dashboard.defaultRange ${defaultRange} is not in dashboard.ranges, so the dashboard opens on ${startRange(dashboard)} days.`
+    );
+  }
+  return warnings;
+};
+
 export const dashboardWarnings = (config: SanitizedConfig, options: AdminKitOptions): string[] => {
   const { dashboard } = options;
   if (!dashboard) {
@@ -188,5 +206,6 @@ export const dashboardWarnings = (config: SanitizedConfig, options: AdminKitOpti
     ...layoutWarnings(config, dashboard),
     ...bandWarnings(dashboard),
     ...timestampWarnings(config, dashboard),
+    ...rangeWarnings(dashboard),
   ];
 };

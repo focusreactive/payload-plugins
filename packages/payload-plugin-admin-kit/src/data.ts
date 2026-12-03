@@ -170,15 +170,26 @@ export const bucketFor = (days: number): Bucket => (days > 30 ? "week" : "day");
 
 const first = (value: unknown): unknown => (Array.isArray(value) ? value[0] : value);
 
+type RangeOptions = Pick<DashboardOptions, "ranges" | "defaultRange">;
+
+export const startRange = (options?: RangeOptions): number => {
+  const ranges: readonly number[] = options?.ranges ?? DEFAULT_RANGES;
+  const preferred = options?.defaultRange;
+  if (preferred !== undefined && ranges.includes(preferred)) {
+    return preferred;
+  }
+  return ranges.includes(DEFAULT_RANGE) ? DEFAULT_RANGE : (ranges[0] ?? DEFAULT_RANGE);
+};
+
 export const readRange = (
   req: PayloadRequest,
-  options?: Pick<DashboardOptions, "ranges" | "defaultRange">,
+  options?: RangeOptions,
   now: Date = new Date()
 ): Range => {
   const dashboard = options ?? kitOptions(req.payload.config).dashboard;
   const ranges: readonly number[] = dashboard?.ranges ?? DEFAULT_RANGES;
   const asked = Number(first(req.query?.[RANGE_PARAM]));
-  const days = ranges.includes(asked) ? asked : (dashboard?.defaultRange ?? DEFAULT_RANGE);
+  const days = ranges.includes(asked) ? asked : startRange(dashboard);
 
   const to = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
   const from = new Date(to.getTime() - days * DAY);

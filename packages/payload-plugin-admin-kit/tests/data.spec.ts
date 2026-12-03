@@ -8,7 +8,9 @@ import {
   listWhere,
   presetWhere,
   queueHref,
+  readRange,
   resolveQueue,
+  startRange,
 } from "../src/data.js";
 
 type Call = Record<string, unknown>;
@@ -228,5 +230,24 @@ describe("canReadGlobal", () => {
       },
     });
     await expect(canReadGlobal(failing, "header")).rejects.toThrow("database is down");
+  });
+});
+
+describe("startRange", () => {
+  const opened = (options: Parameters<typeof startRange>[0]) =>
+    readRange({ query: {} } as unknown as PayloadRequest, options).days;
+
+  it("opens on a chip the ranges offer", () => {
+    expect(opened({ ranges: [7, 14, 28] })).toBe(7);
+    expect(opened({ ranges: [7, 30, 90] })).toBe(30);
+    expect(opened({ ranges: [7, 14, 28], defaultRange: 14 })).toBe(14);
+    expect(opened({ ranges: [7, 14, 28], defaultRange: 30 })).toBe(7);
+    expect(opened({ ranges: [7, 30], defaultRange: 90 })).toBe(30);
+  });
+
+  it("keeps the default of 30 days without ranges", () => {
+    expect(startRange()).toBe(30);
+    expect(startRange({ defaultRange: 90 })).toBe(90);
+    expect(startRange({ ranges: [] })).toBe(30);
   });
 });
