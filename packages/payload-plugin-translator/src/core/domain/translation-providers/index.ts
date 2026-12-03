@@ -14,3 +14,4 @@ export type {
   SegmentId,
   ValueFailureCode,
 } from "./TranslationProvider.interface.js";
+export type { CallBudget } from "./CallBudget.js";

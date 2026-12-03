@@ -1,3 +1,5 @@
+import type { CallBudget } from "./CallBudget.js";
+
 /**
  * Numeric index used as key in translation input and output.
  * Represents the position of text in the original document structure.
@@ -105,4 +107,12 @@ export type TranslationRequest = {
  */
 export interface TranslationProvider {
   translate(input: TranslationInput, request: TranslationRequest): Promise<TranslationOutput>;
+
+  /**
+   * What one call to this provider will take. Absent means no limit, which is what every provider
+   * written before this property meant and still means.
+   *
+   * @since 1.0.0
+   */
+  readonly callBudget?: CallBudget;
 }
