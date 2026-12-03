@@ -10,6 +10,13 @@ type FrameProps = Omit<WidgetFrameProps, "state" | "children" | "noAccess" | "er
 export type WidgetBodyProps<M> = FrameProps & {
   data: Promise<WidgetState<M>>;
   render: (model: M) => ReactNode;
+  decorate?: (model: M) => Partial<FrameProps>;
+  shell?: (model: M) => ReactNode;
+  fallback?: ReactNode;
+};
+
+type ResolvedProps<M> = Pick<WidgetBodyProps<M>, "data" | "render" | "decorate" | "shell"> & {
+  frame: FrameProps;
 };
 
 // use() suspends again on a new promise, so each loader promise maps to one guarded copy.
@@ -48,20 +55,14 @@ class Backstop extends Component<
   }
 }
 
-const Resolved = <M,>({
-  data,
-  render,
-  frame,
-}: {
-  data: Promise<WidgetState<M>>;
-  render: (model: M) => ReactNode;
-  frame: FrameProps;
-}) => {
+const Resolved = <M,>({ data, render, decorate, shell, frame }: ResolvedProps<M>) => {
   const result = use(settle(data));
   switch (result.state) {
     case "ready":
-      return (
-        <WidgetFrame {...frame} state="ready">
+      return shell ? (
+        shell(result.model)
+      ) : (
+        <WidgetFrame {...frame} {...decorate?.(result.model)} state="ready">
           {render(result.model)}
         </WidgetFrame>
       );
@@ -74,10 +75,17 @@ const Resolved = <M,>({
   }
 };
 
-export const WidgetBody = <M,>({ data, render, ...frame }: WidgetBodyProps<M>) => (
+export const WidgetBody = <M,>({
+  data,
+  render,
+  decorate,
+  shell,
+  fallback,
+  ...frame
+}: WidgetBodyProps<M>) => (
   <Backstop fallback={<WidgetFrame {...frame} state="error" />}>
-    <Suspense fallback={<WidgetFrame {...frame} state="loading" />}>
-      <Resolved data={data} frame={frame} render={render} />
+    <Suspense fallback={fallback ?? <WidgetFrame {...frame} state="loading" />}>
+      <Resolved data={data} decorate={decorate} frame={frame} render={render} shell={shell} />
     </Suspense>
   </Backstop>
 );

@@ -28,7 +28,8 @@ vi.mock("@payloadcms/ui", () => ({
   Button: ({ children }: { children: ReactNode }) => h("button", { type: "button" }, children),
 }));
 
-const { ActionsView, RowsView } = await import("../../src/dashboard/views.js");
+const { ActionsView, MetricsView, PhotoView, RowsView } =
+  await import("../../src/dashboard/views.js");
 
 const settled = async (node: ReactNode) => {
   const { prelude } = await prerenderToNodeStream(node);
@@ -48,6 +49,8 @@ const rows = (total: number): Promise<WidgetState<RowsModel>> =>
       rows: [{ id: "1", title: "Ada", href: "/admin/collections/leads/1" }],
     },
   });
+
+const rejected = (): Promise<never> => Promise.reject(new Error("database is down"));
 
 describe("RowsView", () => {
   it("names the list link with the widget's link label", async () => {
@@ -88,6 +91,26 @@ describe("RowsView", () => {
     );
     expect(described).toContain("Oldest first");
     expect(described).not.toContain("queueWaiting");
+  });
+});
+
+describe("a kit widget whose read rejects", () => {
+  it("shows the error frame, not a loading frame left for the client", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const framed = await settled(h(RowsView, { title: "Latest leads", data: rejected() }));
+    const band = await settled(
+      h(MetricsView, { title: "Totals", data: rejected(), tiles: [], days: 30 })
+    );
+    const photo = await settled(
+      h(PhotoView, { title: "Latest image", data: rejected(), editLabel: "Edit" })
+    );
+    spy.mockRestore();
+
+    for (const html of [framed, band, photo]) {
+      expect(html).toContain('data-state="error"');
+      expect(html).not.toContain('aria-busy="true"');
+      expect(html).not.toContain("database is down");
+    }
   });
 });
 

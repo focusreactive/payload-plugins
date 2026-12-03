@@ -133,6 +133,47 @@ describe("WidgetBody", () => {
     expect(failed).toContain("Too many");
   });
 
+  it("adds the model's frame props, or hands the whole widget to a shell", async () => {
+    const ready = Promise.resolve<WidgetState<{ value: number }>>({
+      state: "ready",
+      model: { value: 7 },
+    });
+    const decorated = await settled(
+      h(WidgetBody<{ value: number }>, {
+        title: "Quote requests",
+        data: ready,
+        decorate: (model) => ({ description: `${model.value} waiting` }),
+        render: (model) => h("strong", null, model.value),
+      })
+    );
+    expect(decorated).toContain("7 waiting");
+    expect(decorated).toContain("<strong>7</strong>");
+
+    const shelled = await settled(
+      h(WidgetBody<{ value: number }>, {
+        title: "Quote requests",
+        data: ready,
+        shell: (model) => h("aside", { className: "band" }, model.value),
+        render: () => null,
+      })
+    );
+    expect(shelled).toContain('<aside class="band">7</aside>');
+    expect(shelled).not.toContain("admin-kit-frame");
+  });
+
+  it("shows the given fallback while the loader is pending", () => {
+    const html = renderToStaticMarkup(
+      h(WidgetBody<{ value: number }>, {
+        title: "Quote requests",
+        data: new Promise<never>(() => undefined),
+        fallback: h("p", { className: "band-skeleton" }),
+        render: () => null,
+      })
+    );
+    expect(html).toContain('<p class="band-skeleton"></p>');
+    expect(html).not.toContain("admin-kit-frame");
+  });
+
   it("shows the error frame when a loader rejects anyway", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const html = await body(Promise.reject(new Error("boom")));

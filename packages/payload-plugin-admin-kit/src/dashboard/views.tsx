@@ -3,7 +3,7 @@
 import "./dashboard.css";
 
 import { Link, useTranslation } from "@payloadcms/ui";
-import { Component, type ReactNode, Suspense, use } from "react";
+import type { ReactNode } from "react";
 
 import { CreateLauncher } from "../topbar/CreateLauncher.js";
 import type {
@@ -29,7 +29,8 @@ import { RankedBars } from "../ui/charts/RankedBars.js";
 import { dayLabel } from "../ui/charts/scale.js";
 import { SegmentedBar } from "../ui/charts/SegmentedBar.js";
 import { Sparkline } from "../ui/charts/Sparkline.js";
-import { type FrameLink, WidgetFrame, type WidgetFrameProps } from "../ui/frame/WidgetFrame.js";
+import { WidgetBody } from "../ui/frame/WidgetBody.js";
+import type { FrameLink, WidgetFrameProps } from "../ui/frame/WidgetFrame.js";
 import { useKitText } from "../ui/KitText.js";
 
 type Frame = Omit<WidgetFrameProps, "state" | "children" | "noAccess" | "error" | "title"> & {
@@ -42,58 +43,6 @@ const useDashText = () => {
   const { i18n } = useTranslation();
   return { locale: i18n.language, text: useKitText() };
 };
-
-class Backstop extends Component<
-  { fallback: ReactNode; children: ReactNode },
-  { failed: boolean }
-> {
-  override state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  override render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
-
-type BodyProps<M> = {
-  data: Promise<WidgetState<M>>;
-  frame: Frame;
-  render: (model: M) => ReactNode;
-  decorate?: (model: M) => Partial<Frame>;
-  shell?: (model: M) => ReactNode;
-  fallback?: ReactNode;
-};
-
-const Settled = <M,>({ data, frame, render, decorate, shell }: BodyProps<M>) => {
-  const result = use(data);
-  switch (result.state) {
-    case "ready":
-      return shell ? (
-        shell(result.model)
-      ) : (
-        <WidgetFrame {...frame} {...decorate?.(result.model)} state="ready">
-          {render(result.model)}
-        </WidgetFrame>
-      );
-    case "no-access":
-      return <WidgetFrame {...frame} noAccess={result.label} state="no-access" />;
-    case "error":
-      return <WidgetFrame {...frame} error={result} state="error" />;
-    default:
-      return <WidgetFrame {...frame} state="empty" />;
-  }
-};
-
-const KitBody = <M,>(props: BodyProps<M>) => (
-  <Backstop fallback={<WidgetFrame {...props.frame} state="error" />}>
-    <Suspense fallback={props.fallback ?? <WidgetFrame {...props.frame} state="loading" />}>
-      <Settled {...props} />
-    </Suspense>
-  </Backstop>
-);
 
 const ChevronIcon = () => (
   <svg aria-hidden="true" className="admin-kit-row__chevron" fill="none" viewBox="0 0 16 16">
@@ -191,7 +140,7 @@ export const RowsView = ({
 }: Streamed<RowsModel> & Linked & { glyph?: RowGlyph; summary?: "queueWaiting" }) => {
   const { text } = useDashText();
   return (
-    <KitBody
+    <WidgetBody
       data={data}
       decorate={(model) => ({
         action: frame.action ?? viewAll(model.href, linkLabel ?? text("widgetViewAll")),
@@ -199,7 +148,8 @@ export const RowsView = ({
           ? { description: text(summary, { count: model.total }) }
           : {}),
       })}
-      frame={{ skeleton: "list", ...frame }}
+      skeleton="list"
+      {...frame}
       render={(model) => (
         <ul className="admin-kit-rows">
           {model.rows.map((row) => (
@@ -220,9 +170,10 @@ export const SeriesView = ({
 }: Streamed<SeriesModel> & { compare: boolean; until: string; mark?: "line" | "columns" }) => {
   const { locale } = useDashText();
   return (
-    <KitBody
+    <WidgetBody
       data={data}
-      frame={{ ...frame, aside: <ChartLegend previous={compare} /> }}
+      {...frame}
+      aside={<ChartLegend previous={compare} />}
       render={(model) =>
         mark === "columns" ? (
           <Columns
@@ -254,9 +205,9 @@ export const BreakdownView = ({
 }: Streamed<BreakdownModel> & { form?: "segmented" | "bars" }) => {
   const { locale } = useDashText();
   return (
-    <KitBody
+    <WidgetBody
       data={data}
-      frame={frame}
+      {...frame}
       render={(model) =>
         form === "bars" ? (
           <RankedBars
@@ -280,12 +231,12 @@ export const RankedView = ({
 }: Streamed<RankedModel> & Linked & { thumbnails?: boolean }) => {
   const { locale, text } = useDashText();
   return (
-    <KitBody
+    <WidgetBody
       data={data}
       decorate={(model) => ({
         action: frame.action ?? viewAll(model.href, linkLabel ?? text("widgetViewAll")),
       })}
-      frame={frame}
+      {...frame}
       render={(model) => (
         <RankedBars
           locale={locale}
@@ -301,9 +252,9 @@ export const RankedView = ({
 export const HeatmapView = ({ data, ...frame }: Streamed<HeatmapModel>) => {
   const { locale } = useDashText();
   return (
-    <KitBody
+    <WidgetBody
       data={data}
-      frame={frame}
+      {...frame}
       render={(model) => <Heatmap locale={locale} model={model} title={frame.title} />}
     />
   );
@@ -312,9 +263,9 @@ export const HeatmapView = ({ data, ...frame }: Streamed<HeatmapModel>) => {
 export const HealthView = ({ data, ...frame }: Streamed<HealthModel>) => {
   const { locale } = useDashText();
   return (
-    <KitBody
+    <WidgetBody
       data={data}
-      frame={frame}
+      {...frame}
       render={(model) => (
         <ul className="admin-kit-rows">
           {model.checks.map((check) => (
@@ -344,9 +295,9 @@ export const ActionsView = ({
   icons,
   ...frame
 }: Streamed<ActionsModel> & { icons?: Record<string, ReactNode> }) => (
-  <KitBody
+  <WidgetBody
     data={data}
-    frame={frame}
+    {...frame}
     render={(model) => (
       <div className="admin-kit-actions">
         <CreateLauncher collections={model.items} icons={icons} variant="tiles" />
@@ -366,9 +317,9 @@ export const PhotoView = ({
   editLabel,
   ...frame
 }: Streamed<PhotoModel> & { editLabel: string }) => (
-  <KitBody
+  <WidgetBody
     data={data}
-    frame={frame}
+    {...frame}
     render={() => null}
     shell={(model) => (
       <section className="admin-kit-photo" data-has-image={model.image ? "" : undefined}>
@@ -489,10 +440,10 @@ export const MetricsView = ({
   days,
   ...frame
 }: Streamed<MetricsModel> & { tiles: MetricTile[]; days: number }) => (
-  <KitBody
+  <WidgetBody
     data={data}
     fallback={<BandSkeleton count={Math.max(1, tiles.length)} label={frame.title} />}
-    frame={frame}
+    {...frame}
     render={() => null}
     shell={(model) => (
       <section
