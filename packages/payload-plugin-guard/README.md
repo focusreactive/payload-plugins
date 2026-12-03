@@ -3,14 +3,15 @@
 One guarded door for the `@focus-reactive/*` plugins for [Payload CMS](https://payloadcms.com/) v3.
 The project writes who may do what in one access policy file, and every plugin built on the guard reads its rights from that file instead of checking `req.user` on its own.
 
-The package is server-only and has no runtime dependencies; `payload` (`^3.90.0`) is its only peer dependency.
+The package is server-only and runs on Node.
+Its one runtime dependency is `undici`, which `safeFetch` uses to pin its connection; `payload` (`^3.90.0`) is its only peer dependency.
 
 ## What it gives you
 
 - **An access policy file** that assigns access to every collection, global, field and job operation of the final config, and refuses to boot when anything is missing, unknown or still hand-written.
 - **Typed predicates**: gates (yes or no) and filters (yes, no or a `where`), with combinators.
 - **Guarded plugins**: a plugin declares named capabilities, the project grants each one with a gate, and the plugin's endpoints, collections and Local API calls go through the guard.
-- **An endpoint census** that runs at boot and fails it when an endpoint was registered outside the guard and was not reviewed.
+- **An endpoint census** that fails the config when an endpoint was registered outside the guard and was not reviewed.
 
 ## The policy file
 
@@ -128,13 +129,14 @@ export default withAccessPolicy(
 `withAccessPolicy` works on the sanitized config, so it also covers the collections Payload adds after the plugins have run.
 Give Payload the config it returns.
 An unchanged shallow copy (`{ ...config }`) also works; a copy with any key changed after the policy was applied stops the boot and names the changed keys, so make such changes inside `buildConfig` or in a plugin.
-It does three things, in this order:
+It does four things, in this order:
 
 1. Assigns every entry to the config.
    A `readVersions` filter is rewritten for the versions collection, so it is written with the document's own field paths.
 2. Checks the policy against the config and throws one error that lists every problem:
    a collection, global or field with no entry; an entry for a slug that does not exist; `"payload-default"` on a collection that is not Payload-internal; a hand-written access function left on a collection, global or field; a guarded plugin whose capabilities are missing from `plugins` or were given different gates; a plugin-locked operation that is not `nobody`; a guarded plugin whose name is a collection slug or starts with `globals`, because Payload routes those paths to the collection or to globals and never reaches the plugin's endpoints.
-3. Runs the endpoint census after the project's own `onInit` (see below).
+3. Runs the endpoint census on the config (see below).
+4. Runs the census again after the project's own `onInit`.
 
 Rules worth knowing:
 
@@ -262,7 +264,7 @@ abPlugin({ collections: ["pages"], cronSecret: process.env.AB_CRON_SECRET, acces
 ```
 
 `withAccessPolicy` checks that the plugin got exactly the gates in `policy.plugins.ab`.
-A guarded plugin refuses to start when the config did not go through `withAccessPolicy`.
+A guarded plugin refuses to start when the config did not go through `withAccessPolicy`, on every init.
 
 #### Generic options
 
@@ -393,6 +395,7 @@ const canSeeSessions = await holdsCapability(req, { plugin: "analytics", capabil
 `system(reason)` runs with access off, at depth 0 by default, and only on the slugs the plugin `owns` and `manages`, plus reads of the slugs it lists in `reads`.
 Endpoint handlers and `guard.hook` get it bound to the plugin; `guard.system(req, reason)` gives the same `system` anywhere else in the plugin, such as a job handler, a hook added without `guard.hook` or a helper that only has `req`.
 Its results are branded: an endpoint refuses to return them, or anything inside them, until they go through `project(result, (value) => ...)`, which returns plain data.
+The handler of `guard.endpoint`, `route()` and `action()` does not compile when its return type carries the brand, and the response is checked again at runtime; a return typed `any`, such as a React element, compiles and is still checked at runtime.
 It has the same methods as `caller` except `duplicate`, `can` and `findGlobalOrNull` (`findByIDOrNull` answers `null` for a missing document), plus writes the Local API cannot express:
 
 - `updatePublishedWithoutDraft({ collection, id, data })` sets fields on the published document of a collection with drafts and leaves its latest draft as it is, for example a value that must go live without publishing the editor's unfinished changes.
@@ -473,9 +476,13 @@ export const search = action({
 | --- | --- | --- |
 | `panel` | a principal of the admin user collection on a channel in `channels` (default `["session"]`) whom `gate` admits; 401 for anonymous, 403 otherwise | `input`, `caller`, `system`, `principal` |
 | `machine` | a request that presents `secret`, compared in constant time; an empty secret answers 404 | `input`, `caller` (anonymous), `system` |
-| `public` | anyone | `input`, `caller` |
+| `public` | anyone | `input`, `caller` (with the request's rights), `system` |
 
-- `config` is the config `withAccessPolicy` returned, or the promise of it, such as the `@payload-config` import; a config without the policy throws on the first request.
+- `system(reason, slugs)` is the same in every kind: access off, limited to `slugs`, results branded until `project()`.
+  A `public` handler gets it too, because project code has no `req` to call `system` with otherwise, and a route that anyone may call still has work no visitor may do directly, such as provisioning the user of a verified sign-in.
+  Since anyone can trigger it, keep it to work whose outcome does not depend on who calls, and return only what `project()` lets through.
+- `config` is the config `withAccessPolicy` returned, or the promise of it, such as the `@payload-config` import.
+  When Payload cannot start for it, the config did not go through `withAccessPolicy`, or its boot failed, a route answers a generic 500 and an action `{ ok: false, status: 500, error }`, and the error is logged with `console.error`, since there is no Payload logger to use.
 - `gate` is a gate, such as one from the policy file; anything else throws when the route or action is defined.
 - A route also hands the handler `request` and the route's `params`.
   `method` must match the request (a `GET` route also answers `HEAD`), or it answers 405.
@@ -492,9 +499,21 @@ export const search = action({
 
 ## Endpoint census
 
-After the project's `onInit`, the guard walks the final config and classifies every endpoint as Payload core, made by the guard, or unregistered.
-The boot fails when an unregistered root endpoint is not in `policy.allowedEndpoints`, or when any custom endpoint sits on a collection or a global, where it can shadow Payload's own routes.
-After the census the endpoint arrays are frozen.
+The census walks the config and classifies every endpoint as Payload core, made by the guard, or unregistered.
+Payload core is every endpoint Payload registers itself, including those of optional features such as API key reveal (`auth.useAPIKey.reveal`) and `orderable` collections.
+Core endpoints are recognised by handler identity against a reference config the guard builds; the handlers Payload creates anew for each config, such as the `POST /reorder` of `orderable`, are recognised by their place and their source text.
+It fails when an unregistered root endpoint is not in `policy.allowedEndpoints`, or when any custom endpoint sits on a collection or a global, where it can shadow Payload's own routes.
+
+It runs twice:
+
+- In `withAccessPolicy`, so a config with an endpoint the census refuses never reaches Payload: the promise `withAccessPolicy` returns rejects, and every Payload init that awaits it fails.
+- After the project's `onInit`, for the root endpoints added there.
+
+The endpoint lists cannot change outside these checks:
+
+- The collection and global endpoint arrays are frozen when the policy is applied.
+- The root endpoint array accepts changes only during the first `onInit` of the config, and is frozen after it.
+- A config whose `onInit` never runs, because Payload was started with `disableOnInit` or because Payload's development reload swapped it in, keeps the root list the first census checked.
 
 `@payloadcms/next` adds its Open Graph image route, `GET /og`, to the root endpoints on the first API request, which can come before or after the census.
 The guard treats it as core when it arrives after `withAccessPolicy` and outside `onInit`, and lets it in after the census; it is the only change the frozen root array accepts.
@@ -502,6 +521,18 @@ Its handler cannot be imported from outside the Next.js bundle, so it is recogni
 A `GET /og` registered in the config or during `onInit` is classified like any other endpoint.
 
 `census(payload)` returns the same report, with custom GraphQL queries and mutations, job tasks and workflows, and admin views.
+
+### A failed boot is final
+
+When a boot check of the guard fails for a config, the config stays refused for the life of the process:
+
+- Every later Payload init of that config fails with the same error.
+  This matters because Payload retries a failed init on the next request and skips `onInit` on that retry.
+- Access functions from the policy, guarded endpoints, `caller`, `system` and `holdsCapability` throw that error for a request of that config; guarded endpoints, `route()` and `action()` answer it with a generic 500.
+
+The boot checks are the policy check, the census, the check that Payload got the config `withAccessPolicy` returned or an unchanged copy of it, and a guarded plugin's check that the config went through `withAccessPolicy`.
+The guard repeats the last two, and refuses a config whose boot failed, when Payload sets up the database adapter, which every init does, also one that skips `onInit`.
+A fixed config is a new config object, and the guard checks it anew.
 
 ## Helpers
 
@@ -511,6 +542,8 @@ A `GET /og` registered in the config or during `onInit` is classified like any o
   `allow` lifts only `scripts`, `forms`, `popups` or `modals` (`sandboxHeaders(["scripts"])` sends `sandbox allow-scripts`); the document always keeps an opaque origin, so its scripts never act as the CMS origin.
 - `publicUser(user, nameField)`: `{ id, name }`, never the email.
 - `safeFetch(url, { allowedHosts, timeoutMs, privateHosts, ...init })`: fetches only allowed hosts over http or https, refuses private, loopback and link-local addresses, and never follows redirects.
+  - The connection goes only to the addresses that were checked: the host is resolved once, and the request never resolves it again, so a host that answers a public address for the check and a private one afterwards cannot reach the private one.
+    Under the bun runtime, whose `fetch` cannot be pinned, `safeFetch` throws instead of fetching.
   - `timeoutMs` (10 seconds by default) aborts the request and the reading of its body; the call then rejects with a `TimeoutError`, and a `signal` you pass still aborts it too.
   - `privateHosts: { hosts, reason }` lets listed hosts resolve to private or loopback addresses, for a service the project runs on its own network, such as a local render service.
     Each host must also be in `allowedHosts`, both lists come from the project's config, never from a request, and the reason (at least ten characters) says why, so the allowance is visible in review.

@@ -1,5 +1,6 @@
 import type { PayloadRequest, Where } from "payload";
 
+import { assertNotFailed } from "./boot";
 import { principalOf } from "./principal";
 import { type PredicateKind, registry, singleton } from "./registry";
 
@@ -27,8 +28,12 @@ const register = <T>(
   fn: (args: PredicateArgs) => Promise<boolean | Where>,
   kind: PredicateKind
 ) => {
-  registry.predicates.set(fn, kind);
-  return fn as T;
+  const predicate = async (args: PredicateArgs) => {
+    assertNotFailed(args.req.payload?.config);
+    return await fn(args);
+  };
+  registry.predicates.set(predicate, kind);
+  return predicate as T;
 };
 
 export const kindOf = (value: unknown): PredicateKind | undefined =>

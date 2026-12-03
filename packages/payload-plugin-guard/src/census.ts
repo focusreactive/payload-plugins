@@ -48,43 +48,62 @@ const extensionNames = (
 const viewNames = (prefix: string, views: unknown) =>
   Object.keys((views ?? {}) as Record<string, unknown>).map((name) => `${prefix}${name}`);
 
-export const census = (payload: Payload): CensusReport => {
-  const { config } = payload;
+interface ConfigEndpoint {
+  scope: CensusEndpoint["scope"];
+  owner?: string;
+  method: string;
+  path: string;
+  handler: unknown;
+  key: string;
+}
+
+export const endpointsOf = (config: SanitizedConfig): ConfigEndpoint[] => {
+  const describe =
+    (scope: CensusEndpoint["scope"], owner?: string) =>
+    (endpoint: Endpoint): ConfigEndpoint => {
+      const method = endpoint.method.toUpperCase();
+      return {
+        scope,
+        ...(owner ? { owner } : {}),
+        method,
+        path: endpoint.path,
+        handler: endpoint.handler,
+        key: `${scope} ${method} ${endpoint.path}`,
+      };
+    };
+  return [
+    ...(config.endpoints ?? []).map(describe("root")),
+    ...config.collections.flatMap((collection) =>
+      (collection.endpoints || []).map(describe("collection", collection.slug))
+    ),
+    ...config.globals.flatMap((global) =>
+      (global.endpoints || []).map(describe("global", global.slug))
+    ),
+  ];
+};
+
+export const censusOf = (config: SanitizedConfig): CensusReport => {
   const applied = registry.applied.get(config);
   if (!applied) {
     throw new Error("[guard] census() needs a config that was passed through withAccessPolicy()");
   }
-  const origin = (handler: unknown): CensusEndpoint["origin"] => {
-    if (applied.coreHandlers.has(handler)) {
+  const origin = (handler: unknown, key: string): CensusEndpoint["origin"] => {
+    if (applied.coreHandlers.has(handler) || applied.coreSources.get(key) === String(handler)) {
       return "core";
     }
     return typeof handler === "function" && registry.handlers.has(handler)
       ? "guard"
       : "unregistered";
   };
-  const describe =
-    (scope: CensusEndpoint["scope"], owner?: string) =>
-    (endpoint: Endpoint): CensusEndpoint => ({
-      scope,
-      ...(owner ? { owner } : {}),
-      method: endpoint.method.toUpperCase(),
-      path: endpoint.path,
-      origin: origin(endpoint.handler),
-    });
   const graphQL = config.graphQL as {
     queries?: GraphQLExtension;
     mutations?: GraphQLExtension;
   };
   return {
-    endpoints: [
-      ...(config.endpoints ?? []).map(describe("root")),
-      ...config.collections.flatMap((collection) =>
-        (collection.endpoints || []).map(describe("collection", collection.slug))
-      ),
-      ...config.globals.flatMap((global) =>
-        (global.endpoints || []).map(describe("global", global.slug))
-      ),
-    ],
+    endpoints: endpointsOf(config).map(({ handler, key, ...endpoint }) => ({
+      ...endpoint,
+      origin: origin(handler, key),
+    })),
     graphQL: {
       queries: extensionNames(config, applied.graphQL, graphQL.queries),
       mutations: extensionNames(config, applied.graphQL, graphQL.mutations),
@@ -105,6 +124,8 @@ export const census = (payload: Payload): CensusReport => {
   };
 };
 
+export const census = (payload: Payload): CensusReport => censusOf(payload.config);
+
 const isOgRoute = (endpoint: Endpoint) => endpoint.method === "get" && endpoint.path === "/og";
 
 const isNextOgRoute = (value: unknown) =>
@@ -115,17 +136,19 @@ const isNextOgRoute = (value: unknown) =>
   typeof (value as Endpoint).handler === "function";
 
 const refuse = () => {
-  throw new TypeError("[guard] endpoints cannot change after the endpoint census");
+  throw new TypeError(
+    "[guard] endpoints cannot change after the endpoint census; add them in the config or in onInit"
+  );
 };
 
 const isAppend = (target: Endpoint[], key: string | symbol) =>
   typeof key === "string" && /^\d+$/u.test(key) && Number(key) >= target.length;
 
 // The Next.js REST route of Payload pushes `GET /og` on the first API request unless one exists; its handler cannot be imported here, so it is recognised by when it arrives: after the policy was applied and outside onInit.
-export const watchRootEndpoints = (config: SanitizedConfig, applied: AppliedPolicy) => {
+export const lockEndpoints = (config: SanitizedConfig, applied: AppliedPolicy) => {
   const target = config.endpoints;
   const ogExpected = !target.some(isOgRoute);
-  let phase: "before-init" | "init" | "frozen" = "before-init";
+  let phase: "checked" | "init" | "frozen" = "checked";
   config.endpoints = new Proxy(target, {
     set: (array, key, value) => {
       if (isAppend(array, key)) {
@@ -136,24 +159,26 @@ export const watchRootEndpoints = (config: SanitizedConfig, applied: AppliedPoli
       } else if (key === "length" && value === array.length) {
         return true;
       }
-      return phase === "frozen" ? refuse() : Reflect.set(array, key, value);
+      return phase === "init" ? Reflect.set(array, key, value) : refuse();
     },
     defineProperty: (array, key, descriptor) =>
-      phase === "frozen" ? refuse() : Reflect.defineProperty(array, key, descriptor),
+      phase === "init" ? Reflect.defineProperty(array, key, descriptor) : refuse(),
     deleteProperty: (array, key) =>
-      phase === "frozen" ? refuse() : Reflect.deleteProperty(array, key),
+      phase === "init" ? Reflect.deleteProperty(array, key) : refuse(),
   });
+  for (const entity of [...config.collections, ...config.globals]) {
+    if (entity.endpoints) {
+      Object.freeze(entity.endpoints);
+    }
+  }
   return {
-    init: () => {
-      phase = "init";
+    open: () => {
+      if (phase === "checked") {
+        phase = "init";
+      }
     },
     freeze: () => {
       phase = "frozen";
-      for (const entity of [...config.collections, ...config.globals]) {
-        if (entity.endpoints) {
-          Object.freeze(entity.endpoints);
-        }
-      }
     },
   };
 };

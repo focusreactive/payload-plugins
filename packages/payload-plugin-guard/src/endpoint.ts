@@ -1,5 +1,6 @@
 import type { CollectionSlug, Endpoint, GlobalSlug, PayloadRequest } from "payload";
 
+import { assertBooted } from "./boot";
 import { type Caller, caller, type HasSystemBrand, type System } from "./localApi";
 import type { Refusal } from "./log";
 import type { Gate } from "./predicates";
@@ -177,6 +178,7 @@ export const buildEndpoint = (
   };
   const handler = async (req: PayloadRequest) => {
     try {
+      assertBooted(req.payload.config, `the endpoint ${path}`);
       if (BODY_METHODS.has(definition.method) && !isJson(req.headers.get("content-type"))) {
         return reply(415);
       }
@@ -208,6 +210,7 @@ export const buildCapabilitiesEndpoint = (owner: EndpointOwner): Endpoint => {
   const path = `/${owner.name}${CAPABILITIES_PATH}`;
   const handler = async (req: PayloadRequest) => {
     try {
+      assertBooted(req.payload.config, `the endpoint ${path}`);
       await panelPrincipal(req, DEFAULT_CHANNELS);
       const held = await Promise.all(
         owner.capabilities.map(async (capability) => [

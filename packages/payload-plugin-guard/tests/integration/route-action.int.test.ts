@@ -1,5 +1,5 @@
 import type { SanitizedConfig } from "payload";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { action, GuardError, project, route } from "../../src";
 import {
@@ -98,6 +98,30 @@ const projected = route({
     const pages = await system("count pages for a test", ["pages"]).find({ collection: "pages" });
     return project(pages, (result) => ({ total: result.totalDocs }));
   },
+});
+
+const pageTotal = action({
+  config,
+  headers,
+  name: "page-total",
+  kind: "public",
+  input: () => undefined,
+  handler: async ({ system }) => {
+    const pages = await system("count every page for a public total", ["pages"]).count({
+      collection: "pages",
+    });
+    return project(pages, (result) => result.totalDocs);
+  },
+});
+
+const pageTotalLeak = action({
+  config,
+  headers,
+  name: "page-total-leak",
+  kind: "public",
+  input: () => undefined,
+  handler: async ({ system }): Promise<unknown> =>
+    await system("read every page for a test", ["pages"]).find({ collection: "pages" }),
 });
 
 const publish = action({
@@ -276,6 +300,16 @@ describe("action", () => {
     });
   });
 
+  it("gives a public handler a system that is limited to its slugs and branded", async () => {
+    headersOfAction = new Headers();
+    expect(await pageTotal()).toEqual({ ok: true, data: 3 });
+    expect(await pageTotalLeak()).toEqual({
+      ok: false,
+      status: 500,
+      error: "Internal Server Error",
+    });
+  });
+
   it("caps the input, counting form data too", async () => {
     headersOfAction = new Headers(editor);
     expect(await publish({ title: "x".repeat(100) })).toMatchObject({ ok: false, status: 413 });
@@ -304,5 +338,43 @@ describe("action", () => {
         handler: () => undefined,
       })
     ).toThrow("a panel kind needs a gate");
+  });
+});
+
+describe("route and action when Payload cannot start", () => {
+  it("answer a logged, generic 500 without the error text", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const unstartable = Promise.reject(new Error("connect to postgres://admin:hunter2@db failed"));
+    unstartable.catch(() => undefined);
+    const handler = route({
+      config: unstartable,
+      method: "GET",
+      kind: "public",
+      handler: () => "served",
+    });
+    const run = action({
+      config: unstartable,
+      headers,
+      name: "unstarted",
+      kind: "public",
+      input: () => undefined,
+      handler: () => "served",
+    });
+
+    const response = await handler(new Request("http://localhost/next/unstarted"));
+
+    expect(response.status).toBe(500);
+    expect(await response.text()).toBe(JSON.stringify({ error: "Internal Server Error" }));
+    expect(await run()).toEqual({ ok: false, status: 500, error: "Internal Server Error" });
+    expect(
+      logged.mock.calls.map(([message, error]) => [message, (error as Error).message])
+    ).toEqual([
+      [
+        "[guard] GET /next/unstarted could not start",
+        "connect to postgres://admin:hunter2@db failed",
+      ],
+      ["[guard] action unstarted could not start", "connect to postgres://admin:hunter2@db failed"],
+    ]);
+    logged.mockRestore();
   });
 });

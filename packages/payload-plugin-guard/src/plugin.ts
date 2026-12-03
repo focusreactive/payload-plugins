@@ -25,11 +25,11 @@ import {
   type GlobalOperation,
   type PluginDescriptor,
 } from "./descriptor";
+import { assertBooted, checkBeforeInit } from "./boot";
 import { GuardError } from "./errors";
 import { isRefusal, logRefusal, reasonOf } from "./log";
 import { type Caller, caller, pluginSystem, type System } from "./localApi";
 import { type Gate, kindOf, nobody } from "./predicates";
-import { registry } from "./registry";
 
 type GuardSlug = CollectionSlug | GlobalSlug;
 
@@ -357,18 +357,14 @@ export const createGuardedPlugin =
     );
     const config = await definition.setup({ config: incoming, options, guard });
     const endpoints = close();
-    const onInit = config.onInit;
     return {
       ...config,
+      ...(config.db && {
+        db: checkBeforeInit(config.db, (payload) =>
+          assertBooted(payload.config, `the plugin "${name}"`)
+        ),
+      }),
       endpoints: [...(config.endpoints ?? []), ...endpoints],
       custom: { ...config.custom, [GUARD_KEY]: { plugins: [...existing, descriptor] } },
-      onInit: async (payload) => {
-        if (!registry.applied.has(payload.config)) {
-          throw new Error(
-            `[guard] the plugin "${name}" needs the config to be passed through withAccessPolicy()`
-          );
-        }
-        await onInit?.(payload);
-      },
     };
   };

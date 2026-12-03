@@ -1,4 +1,5 @@
-import type { CollectionConfig, PayloadRequest } from "payload";
+import type { CollectionConfig, PayloadRequest, SanitizedConfig } from "payload";
+import type { JSX } from "react";
 
 import {
   type AccessPolicy,
@@ -6,13 +7,17 @@ import {
   createGuardedPlugin,
   filter,
   gate,
+  action,
   project,
+  route,
   system,
 } from "../../src";
 import type { Config } from "../payload-types";
 import { policy } from "../support/fixture";
 
 declare const req: PayloadRequest;
+declare const appConfig: SanitizedConfig;
+declare const element: JSX.Element;
 
 type Equal<A, B> =
   (<X>() => X extends A ? 1 : 2) extends <X>() => X extends B ? 1 : 2 ? true : false;
@@ -81,7 +86,12 @@ export async function callerOptions() {
   const title: string | null | undefined = page.title;
   // @ts-expect-error system is limited to the slugs it was given
   await system(req, "read pages", ["pages"]).find({ collection: "users" });
-  return title;
+  const titles = await caller(req).find({ collection: "pages", select: { title: true } });
+  // @ts-expect-error only the selected fields are typed
+  const unselected: unknown = titles.docs[0]?.secretNote;
+  // @ts-expect-error select takes only fields of the collection
+  await caller(req).findByID({ collection: "pages", id: 1, select: { missing: true } });
+  return [title, titles.docs[0]?.title, unselected];
 }
 
 export const typedPlugin = createGuardedPlugin<{ label?: string }, "read">({
@@ -107,6 +117,12 @@ export const typedPlugin = createGuardedPlugin<{ label?: string }, "read">({
         const pages = await sys("read pages").find({ collection: "pages" });
         return { first: pages.docs[0] };
       },
+    });
+    guard.endpoint({
+      kind: "public",
+      method: "get",
+      path: "/element",
+      handler: () => element,
     });
     guard.endpoint({
       kind: "panel",
@@ -208,3 +224,41 @@ export const missingGlobalsKey: AccessPolicy<Config> = {
   ...noGlobalsKey,
   collections: policy.collections,
 };
+
+export const elementRoute = route({
+  config: appConfig,
+  method: "GET",
+  kind: "public",
+  handler: () => element,
+});
+
+export const elementAction = action({
+  config: appConfig,
+  name: "render",
+  headers: () => [],
+  input: (raw) => raw,
+  kind: "public",
+  handler: () => element,
+});
+
+// @ts-expect-error a system result cannot be returned from a route without project()
+export const brandedRoute = route({
+  config: appConfig,
+  method: "GET",
+  kind: "machine",
+  secret: "secret",
+  handler: ({ system: sys }) =>
+    sys("read a page", ["pages"]).findByID({ collection: "pages", id: 1 }),
+});
+
+// @ts-expect-error a system result cannot be returned from an action without project()
+export const brandedAction = action({
+  config: appConfig,
+  name: "leak",
+  headers: () => [],
+  input: (raw) => raw,
+  kind: "machine",
+  secret: "secret",
+  handler: ({ system: sys }) =>
+    sys("read a page", ["pages"]).findByID({ collection: "pages", id: 1 }),
+});

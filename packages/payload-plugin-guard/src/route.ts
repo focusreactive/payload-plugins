@@ -3,17 +3,16 @@ import {
   createLocalReq,
   getPayload,
   type GlobalSlug,
-  type Payload,
   type PayloadRequest,
   type SanitizedConfig,
 } from "payload";
 
+import { assertBooted } from "./boot";
 import type { Handler, ReturnCheck } from "./endpoint";
 import { GuardError } from "./errors";
 import { type Caller, caller, type System, system } from "./localApi";
 import { type Gate, kindOf } from "./predicates";
 import type { Channel, Principal } from "./principal";
-import { registry } from "./registry";
 import {
   assertUnbranded,
   bearerToken,
@@ -29,6 +28,7 @@ import {
   reply,
   requireSecret,
   respond,
+  statusText,
 } from "./request";
 
 type GuardSlug = CollectionSlug | GlobalSlug;
@@ -38,18 +38,14 @@ type ConfigInput = SanitizedConfig | Promise<SanitizedConfig>;
 type ProjectSystem = <const S extends GuardSlug>(reason: string, slugs: readonly S[]) => System<S>;
 type HeadersSource = () => Iterable<[string, string]> | Promise<Iterable<[string, string]>>;
 
-export interface ProjectPublicArgs<I> {
+export interface ProjectHandlerArgs<I> {
   input: I;
   caller: Caller;
+  system: ProjectSystem;
 }
 
-export interface ProjectPanelArgs<I> extends ProjectPublicArgs<I> {
+export interface ProjectPanelArgs<I> extends ProjectHandlerArgs<I> {
   principal: Extract<Principal, { kind: "panel" }>;
-  system: ProjectSystem;
-}
-
-export interface ProjectMachineArgs<I> extends ProjectPublicArgs<I> {
-  system: ProjectSystem;
 }
 
 interface RouteExtra {
@@ -67,11 +63,11 @@ type KindOption<I, R, Extra, Token> =
   | ({
       kind: "machine";
       secret: string | undefined;
-      handler: Handler<ProjectMachineArgs<I> & Extra, R>;
+      handler: Handler<ProjectHandlerArgs<I> & Extra, R>;
     } & Token)
   | {
       kind: "public";
-      handler: Handler<ProjectPublicArgs<I> & Extra, R>;
+      handler: Handler<ProjectHandlerArgs<I> & Extra, R>;
     };
 
 type RouteInput<M extends RouteMethod, I> = M extends BodyMethod
@@ -124,19 +120,31 @@ const validate = (label: string, definition: AnyDefinition, needsInput: boolean)
   }
 };
 
-const payloadOf = async (config: ConfigInput): Promise<Payload> => {
+const localRequest = async (
+  config: ConfigInput,
+  headers: Headers,
+  url?: string,
+  method = "POST"
+) => {
   const payload = await getPayload({ config: await config });
-  if (!registry.applied.has(payload.config)) {
-    throw new Error("[guard] route() and action() need a config passed through withAccessPolicy()");
-  }
-  return payload;
-};
-
-const localRequest = (payload: Payload, headers: Headers, url?: string, method = "POST") =>
-  createLocalReq(
+  assertBooted(payload.config, "route() and action()");
+  return await createLocalReq(
     { req: { headers, method, ...(url && { url }) } as Partial<PayloadRequest> },
     payload
   );
+};
+
+const failureOf = async (
+  req: PayloadRequest | undefined,
+  error: unknown,
+  refusal: { kind: AnyDefinition["kind"]; endpoint: string }
+) => {
+  if (req) {
+    return await publicFailure(req, error, refusal);
+  }
+  console.error(`[guard] ${refusal.endpoint} could not start`, error);
+  return { status: 500, error: statusText(500) };
+};
 
 const authorize = async (
   req: PayloadRequest,
@@ -164,12 +172,9 @@ const argsOf = (
   principal: Principal | undefined,
   input: unknown
 ) => {
-  const base = { input, caller: caller(req) };
   const bound: ProjectSystem = (reason, slugs) => system(req, reason, slugs);
-  if (definition.kind === "panel") {
-    return { ...base, principal, system: bound };
-  }
-  return definition.kind === "machine" ? { ...base, system: bound } : base;
+  const base = { input, caller: caller(req), system: bound };
+  return definition.kind === "panel" ? { ...base, principal } : base;
 };
 
 // Next ends a request early (redirect(), notFound(), dynamic rendering) by throwing an error with a digest.
@@ -192,9 +197,9 @@ export const route = <const M extends RouteMethod, I = unknown, R = unknown>(
     request: Request,
     context?: { params?: Promise<Record<string, string | string[] | undefined>> }
   ): Promise<Response> => {
-    const payload = await payloadOf(definition.config);
-    const req = await localRequest(payload, request.headers, request.url, request.method);
+    let req: PayloadRequest | undefined;
     try {
+      req = await localRequest(definition.config, request.headers, request.url, request.method);
       if (
         request.method !== definition.method &&
         !(definition.method === "GET" && request.method === "HEAD")
@@ -218,9 +223,9 @@ export const route = <const M extends RouteMethod, I = unknown, R = unknown>(
       if (isNextSignal(error)) {
         throw error;
       }
-      const failed = await publicFailure(req, error, {
+      const failed = await failureOf(req, error, {
         kind: definition.kind,
-        endpoint: `${definition.method} ${req.pathname}`,
+        endpoint: `${definition.method} ${new URL(request.url).pathname}`,
       });
       return reply(failed.status, failed.error);
     }
@@ -252,10 +257,10 @@ export const action = <I = unknown, R = unknown>(typed: ActionDefinition<I, R>) 
   };
   validate(`action ${definition.name}`, definition, true);
   return async (raw?: unknown): Promise<ActionResult<R>> => {
-    const payload = await payloadOf(definition.config);
-    const headers = new Headers([...(await definition.headers())]);
-    const req = await localRequest(payload, headers);
+    let req: PayloadRequest | undefined;
     try {
+      const headers = new Headers([...(await definition.headers())]);
+      req = await localRequest(definition.config, headers);
       const principal = await authorize(req, definition, () => bearerToken(headers));
       if (byteSizeOf(raw) > (definition.maxInputBytes ?? DEFAULT_MAX_BODY_BYTES)) {
         throw new GuardError(413, "Payload Too Large");
@@ -272,7 +277,7 @@ export const action = <I = unknown, R = unknown>(typed: ActionDefinition<I, R>) 
       }
       return {
         ok: false,
-        ...(await publicFailure(req, error, {
+        ...(await failureOf(req, error, {
           kind: definition.kind,
           endpoint: `action ${definition.name}`,
         })),

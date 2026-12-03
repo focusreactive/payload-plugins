@@ -43,7 +43,7 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
 - Rule: a plugin registers endpoints only with `guard.endpoint({ kind, ... })`; never an endpoint object literal in `endpoints`, and never on a collection or a global.
 - Why: a collection-level endpoint can replace Payload's own update or delete route, and a hand-made endpoint skips the principal, channel, capability, content-type, body-size and output checks; the boot census refuses endpoints the guard did not make.
 - Use: `kind: "panel"` (capability, `channels` default `["session"]`), `kind: "machine"` (bearer secret, empty secret leaves it unregistered), `kind: "public"` (anyone, no `caller` or `system`); paths are `/<plugin name>/...`; `input` parses and caps the body, and comes before `handler` so the handler gets its type (after it the handler gets `unknown`); `GuardError(status, message)` chooses a public error.
-- Project code: a Next route handler is `route({ config, method, kind, ... })` and a `"use server"` action is `action({ config, headers, name, kind, input, ... })`, with the same kinds (a `panel` kind takes a `gate` from the policy file); their handlers get `caller` and never `payload`.
+- Project code: a Next route handler is `route({ config, method, kind, ... })` and a `"use server"` action is `action({ config, headers, name, kind, input, ... })`, with the same kinds (a `panel` kind takes a `gate` from the policy file); their handlers get `caller` and `system(reason, slugs)`, in every kind including `public`, and never `payload`.
 - Reviewer: each endpoint has the narrowest kind; `public` endpoints return nothing that needs a login; a `machine` secret comes from config, not code.
 
 ### 5. `caller` by default, `system` only when the caller's rights cannot do the job **[checked: local-api, payload-db]**
@@ -101,7 +101,7 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
 
 - Rule: server code fetches a URL that is not a constant only with `safeFetch(url, { allowedHosts })`.
 - Why: a URL built from content or config can be pointed at internal addresses (server-side request forgery) or follow a redirect there.
-- Use: `safeFetch` (host allow-list from config, http and https only, private and loopback addresses refused, no redirects, `timeoutMs` default 10 seconds); a host the project runs on its own network goes in `privateHosts: { hosts, reason }`, never behind a raw `fetch`.
+- Use: `safeFetch` (host allow-list from config, http and https only, private and loopback addresses refused, the connection pinned to the checked addresses, no redirects, `timeoutMs` default 10 seconds, Node only); a host the project runs on its own network goes in `privateHosts: { hosts, reason }`, never behind a raw `fetch`.
 - Reviewer: allowed hosts and `privateHosts` come from config, never from the request; an allowed raw `fetch` says why `safeFetch` cannot be used (for example edge middleware) and what fixes the host.
 
 ### 13. No secrets in client props, admin config or responses
@@ -134,7 +134,7 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
 
 ### 17. Allowed exceptions are explicit and visible
 
-- Rule: an occurrence of a checked rule stays only with `// security-allow <rule>: <reason>` on the line above (or `{/* ... */}` in JSX), where the reason says why it is safe in at least ten characters.
+- Rule: an occurrence of a checked rule stays only with `// security-allow <rule>: <reason>` in a comment on the lines right above it (`{/* ... */}` in JSX, never JSX text that only looks like a comment), where the reason says why it is safe in at least ten characters.
 - Why: the exception and its reason are in the diff and in the checker's output, so a reviewer sees every one.
 - Use: rules `local-api`, `payload-db`, `use-server`, `raw-html`, `server-fetch`, `raw-endpoint`; `bun run check-security` lists every allowed occurrence with its reason.
   A route handler or server action of project code goes through the guard's `route()` or `action()` instead of an allowed occurrence: a `"use server"` file whose every exported value is an `action()` call is not reported.
