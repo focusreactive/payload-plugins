@@ -3,8 +3,10 @@ import {
   type Endpoint,
   getAccessResults,
   type Payload,
+  type PayloadRequest,
   type SanitizedPermissions,
   type TypedUser,
+  type Where,
 } from "payload";
 import { PREFERENCE_KEYS } from "payload/shared";
 
@@ -15,9 +17,11 @@ import {
   defaultWidth,
   type LayoutValue,
   newDefaults,
+  recordedDefaults,
   type SettingsState,
   type SettingsWidget,
   storedLayout,
+  toggleWidget,
 } from "../dashboard/layout.js";
 import { viewerRoles } from "../roles.js";
 import type { AdminKitOptions, DashboardOptions, LayoutItem, LayoutPref } from "../types.js";
@@ -30,19 +34,28 @@ type Viewer = {
   options: AdminKitOptions;
 };
 
+export type LayoutIntent =
+  | { intent: "show"; widget: string }
+  | { intent: "hide"; widget: string }
+  | { intent: "reset" };
+
+const PREFERENCES = "payload-preferences";
+
+const layoutWhere = (user: TypedUser): Where => ({
+  and: [
+    { key: { equals: PREFERENCE_KEYS.DASHBOARD_LAYOUT } },
+    { "user.relationTo": { equals: user.collection } },
+    { "user.value": { equals: user.id } },
+  ],
+});
+
 const readLayout = async (payload: Payload, user: TypedUser): Promise<LayoutValue | undefined> => {
   const { docs } = await payload.find({
-    collection: "payload-preferences",
+    collection: PREFERENCES,
     depth: 0,
     limit: 1,
     pagination: false,
-    where: {
-      and: [
-        { key: { equals: PREFERENCE_KEYS.DASHBOARD_LAYOUT } },
-        { "user.relationTo": { equals: user.collection } },
-        { "user.value": { equals: user.id } },
-      ],
-    },
+    where: layoutWhere(user),
   });
   const value = docs[0]?.value;
   return value && typeof value === "object" ? (value as LayoutValue) : undefined;
@@ -140,21 +153,139 @@ export const dashboardState = async (viewer: Viewer): Promise<SettingsState | un
   };
 };
 
-export const settingsEndpoint = (options: AdminKitOptions): Endpoint & { method: "get" } => ({
-  path: SETTINGS_PATH,
-  method: "get",
-  handler: async (req) => {
-    const { user } = req;
-    if (!user || user.collection !== req.payload.config.admin.user) {
-      return Response.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    const state = await dashboardState({
-      payload: req.payload,
-      user,
-      i18n: req.i18n,
-      permissions: await getAccessResults({ req }),
-      options,
+const writeLayout = async (req: PayloadRequest, user: TypedUser, value: LayoutValue) => {
+  const { payload } = req;
+  const { docs } = await payload.find({
+    collection: PREFERENCES,
+    depth: 0,
+    limit: 1,
+    pagination: false,
+    where: layoutWhere(user),
+    overrideAccess: false,
+    req,
+  });
+  const existing = docs[0];
+  if (existing) {
+    await payload.update({
+      collection: PREFERENCES,
+      id: existing.id,
+      data: { value },
+      overrideAccess: false,
+      req,
     });
-    return state ? Response.json(state) : Response.json({ error: "No dashboard" }, { status: 404 });
-  },
+    return;
+  }
+  await payload.create({
+    collection: PREFERENCES,
+    data: {
+      key: PREFERENCE_KEYS.DASHBOARD_LAYOUT,
+      user: { relationTo: user.collection, value: user.id },
+      value,
+    } as never,
+    overrideAccess: false,
+    req,
+  });
+};
+
+const readBody = async (req: PayloadRequest): Promise<unknown> => {
+  try {
+    return await req.json?.();
+  } catch {
+    return undefined;
+  }
+};
+
+const parseIntent = (body: unknown): LayoutIntent | undefined => {
+  if (typeof body !== "object" || body === null) {
+    return undefined;
+  }
+  const { intent, widget } = body as Record<string, unknown>;
+  if (intent === "reset") {
+    return { intent };
+  }
+  return (intent === "show" || intent === "hide") && typeof widget === "string"
+    ? { intent, widget }
+    : undefined;
+};
+
+const nextLayout = (state: SettingsState, intent: LayoutIntent): LayoutValue | undefined => {
+  if (intent.intent === "reset") {
+    return { layouts: null, adminKit: { defaults: state.roleDefaults } };
+  }
+  const widget = state.widgets.find((entry) => entry.key === intent.widget);
+  if (!widget) {
+    return undefined;
+  }
+  const slugs = new Map(state.widgets.map((entry) => [entry.key, entry.slug]));
+  return {
+    layouts: toggleWidget(state.layout, widget, {
+      on: intent.intent === "show",
+      roleSlugs: state.roleDefaults.map((key) => slugs.get(key) ?? key),
+      now: Date.now(),
+    }),
+    adminKit: {
+      defaults: recordedDefaults({
+        recorded: state.recorded,
+        roleDefaults: state.roleDefaults,
+        newDefaults: state.newDefaults,
+        toggled: widget.key,
+      }),
+    },
+  };
+};
+
+const adminUser = (req: PayloadRequest) => {
+  const { user } = req;
+  return user && user.collection === req.payload.config.admin.user ? user : undefined;
+};
+
+const viewerOf = async (req: PayloadRequest, user: TypedUser, options: AdminKitOptions) => ({
+  payload: req.payload,
+  user,
+  i18n: req.i18n,
+  permissions: await getAccessResults({ req }),
+  options,
 });
+
+const unauthorized = () => Response.json({ error: "Unauthorized" }, { status: 401 });
+const noDashboard = () => Response.json({ error: "No dashboard" }, { status: 404 });
+
+export const settingsEndpoints = (options: AdminKitOptions): Endpoint[] => [
+  {
+    path: SETTINGS_PATH,
+    method: "get",
+    handler: async (req) => {
+      const user = adminUser(req);
+      if (!user) {
+        return unauthorized();
+      }
+      const state = await dashboardState(await viewerOf(req, user, options));
+      return state ? Response.json(state) : noDashboard();
+    },
+  },
+  {
+    path: SETTINGS_PATH,
+    method: "post",
+    handler: async (req) => {
+      const user = adminUser(req);
+      if (!user) {
+        return unauthorized();
+      }
+      const intent = parseIntent(await readBody(req));
+      if (!intent) {
+        return Response.json({ error: "Expected a show, hide or reset intent" }, { status: 400 });
+      }
+      const viewer = await viewerOf(req, user, options);
+      const state = await dashboardState(viewer);
+      if (!state) {
+        return noDashboard();
+      }
+      const value = nextLayout(state, intent);
+      if (!value) {
+        return Response.json({ error: "Unknown widget" }, { status: 400 });
+      }
+      await writeLayout(req, user, value);
+      return Response.json(await dashboardState(viewer));
+    },
+  },
+];

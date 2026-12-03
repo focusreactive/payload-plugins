@@ -2,7 +2,7 @@ import type { Config, SanitizedConfig } from "payload";
 
 import { RSC, SEARCH_LIMIT } from "../constants.js";
 import { searchEndpoint } from "../search/endpoint.js";
-import { settingsEndpoint } from "../settings/endpoint.js";
+import { settingsEndpoints } from "../settings/endpoint.js";
 import { withDependencies } from "../sidebar/dependencies.js";
 import type { AdminKitOptions } from "../types.js";
 
@@ -29,7 +29,7 @@ export const applyTopBar = (config: Config, options: AdminKitOptions): Config =>
   const endpoints = config.endpoints ?? [];
   const added = [
     ...(options.search ? [searchEndpoint(options)] : []),
-    ...(options.dashboard ? [settingsEndpoint(options)] : []),
+    ...(options.dashboard ? settingsEndpoints(options) : []),
   ].filter(
     (endpoint) =>
       !endpoints.some(

@@ -146,6 +146,7 @@ describe("applyTopBar", () => {
     expect(applied.endpoints?.map((endpoint) => [endpoint.method, endpoint.path])).toEqual([
       ["get", "/admin-kit/search"],
       ["get", "/admin-kit/dashboard-settings"],
+      ["post", "/admin-kit/dashboard-settings"],
     ]);
     expect(applied.admin?.dependencies).toEqual({
       "admin-kit:./Icons#Users": { path: "./Icons#Users", type: "component" },
@@ -160,8 +161,9 @@ describe("applyTopBar", () => {
       "./Existing#Action",
       "@focus-reactive/payload-plugin-admin-kit/rsc#SettingsAction",
     ]);
-    expect(dashboardOnly.endpoints?.map((endpoint) => endpoint.path)).toEqual([
-      "/admin-kit/dashboard-settings",
+    expect(dashboardOnly.endpoints?.map((endpoint) => [endpoint.method, endpoint.path])).toEqual([
+      ["get", "/admin-kit/dashboard-settings"],
+      ["post", "/admin-kit/dashboard-settings"],
     ]);
 
     const settingsOnly = applyTopBar(base, { settings: { entries: [{ collection: "users" }] } });

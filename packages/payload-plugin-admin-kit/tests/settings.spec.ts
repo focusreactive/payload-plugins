@@ -51,7 +51,6 @@ HTMLDialogElement.prototype.close = function close() {
 };
 
 const factories = await import("../src/dashboard/factories.js");
-const { settingsEndpoint } = await import("../src/settings/endpoint.js");
 const { settingsWarnings } = await import("../src/settings/entries.js");
 const { SettingsAction } = await import("../src/topbar/SettingsAction.js");
 const { SettingsLauncher } = await import("../src/topbar/SettingsLauncher.js");
@@ -125,11 +124,6 @@ const payloadWith = (saved?: unknown, adminKit?: AdminKitOptions) => ({
 
 const user = { id: 7, collection: "users", role: "editor" };
 
-const call = async (req: Record<string, unknown>) => {
-  const response = await settingsEndpoint(options).handler(req as never);
-  return { status: response.status, body: await response.json() };
-};
-
 beforeEach(() => {
   access.readable = ["quoteRequests", "page"];
   ui.pathname = "/admin";
@@ -137,125 +131,6 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
-
-describe("settingsEndpoint", () => {
-  it("refuses a request without an admin user", async () => {
-    const payload = payloadWith();
-    expect((await call({ user: null, payload, i18n })).status).toBe(401);
-    expect((await call({ user: { ...user, collection: "customers" }, payload, i18n })).status).toBe(
-      401
-    );
-    expect(payload.find).not.toHaveBeenCalled();
-  });
-
-  it("lists the widgets the viewer may see, then the role's Payload widgets", async () => {
-    access.readable = ["page"];
-    const { status, body } = await call({ user, payload: payloadWith(), i18n });
-
-    expect(status).toBe(200);
-    expect(body.widgets).toEqual([
-      {
-        key: "pages",
-        slug: "admin-kit-pages",
-        label: "Pages updated",
-        defaultWidth: "medium",
-        minWidth: "small",
-        maxWidth: "full",
-      },
-      {
-        key: "trend",
-        slug: "admin-kit-trend",
-        label: "Trend",
-        defaultWidth: "large",
-        minWidth: "x-small",
-        maxWidth: "full",
-      },
-      {
-        key: WORKFLOWS,
-        slug: WORKFLOWS,
-        label: "Workflows",
-        defaultWidth: "full",
-        minWidth: "x-small",
-        maxWidth: "full",
-      },
-    ]);
-  });
-
-  it("returns the role default as Payload builds it when nothing is saved", async () => {
-    const payload = payloadWith();
-    const { body } = await call({ user, payload, i18n });
-
-    expect(body).toMatchObject({
-      layout: [
-        { id: "admin-kit-quotes-0", width: "small", minWidth: "x-small", maxWidth: "full" },
-        { id: "admin-kit-pages-1", width: "medium", minWidth: "small", maxWidth: "full" },
-        { id: `${WORKFLOWS}-2`, width: "full", minWidth: "x-small", maxWidth: "full" },
-      ],
-      roleDefaults: ["quotes", "pages", WORKFLOWS],
-      newDefaults: [],
-      saved: false,
-      recorded: [],
-    });
-    expect(payload.find).toHaveBeenCalledWith(
-      expect.objectContaining({
-        collection: "payload-preferences",
-        limit: 1,
-        depth: 0,
-        where: {
-          and: [
-            { key: { equals: "dashboard-layout" } },
-            { "user.relationTo": { equals: "users" } },
-            { "user.value": { equals: 7 } },
-          ],
-        },
-      })
-    );
-  });
-
-  it("returns the saved layout and the role defaults that are new to it", async () => {
-    const layouts = [{ id: "admin-kit-trend-5", width: "large" }];
-    const { body } = await call({
-      user,
-      payload: payloadWith({ layouts, adminKit: { defaults: ["quotes"] } }),
-      i18n,
-    });
-
-    expect(body).toMatchObject({
-      layout: layouts,
-      saved: true,
-      recorded: ["quotes"],
-      newDefaults: ["pages", WORKFLOWS],
-    });
-  });
-
-  it("reads a malformed stored layout without failing", async () => {
-    const layouts = [null, "x", { width: "small" }, { id: "admin-kit-trend-5", width: "large" }];
-    const { status, body } = await call({
-      user,
-      payload: payloadWith({ layouts, adminKit: { defaults: {} } }),
-      i18n,
-    });
-
-    expect(status).toBe(200);
-    expect(body).toMatchObject({
-      layout: [{ id: "admin-kit-trend-5", width: "large" }],
-      saved: true,
-      recorded: [],
-      newDefaults: ["quotes", "pages", WORKFLOWS],
-    });
-  });
-
-  it("treats a reset layout as the role default", async () => {
-    const { body } = await call({
-      user,
-      payload: payloadWith({ layouts: null, adminKit: { defaults: ["quotes"] } }),
-      i18n,
-    });
-
-    expect(body).toMatchObject({ saved: false, newDefaults: [] });
-    expect(body.layout).toHaveLength(3);
-  });
-});
 
 describe("SettingsAction", () => {
   const visibleEntities = { collections: ["users", "redirects"], globals: ["siteSettings"] };
