@@ -3,7 +3,8 @@
 One guarded door for the `@focus-reactive/*` plugins for [Payload CMS](https://payloadcms.com/) v3.
 The project writes who may do what in one access policy file, and every plugin built on the guard reads its rights from that file instead of checking `req.user` on its own.
 
-The package is server-only and has no runtime dependencies; `payload` (`^3.90.0`) is its only peer dependency.
+The package is server-only and runs on Node.
+Its one runtime dependency is `undici`, which `safeFetch` uses to pin its connection; `payload` (`^3.90.0`) is its only peer dependency.
 
 ## What it gives you
 
@@ -536,6 +537,8 @@ A fixed config is a new config object, and the guard checks it anew.
   `allow` lifts only `scripts`, `forms`, `popups` or `modals` (`sandboxHeaders(["scripts"])` sends `sandbox allow-scripts`); the document always keeps an opaque origin, so its scripts never act as the CMS origin.
 - `publicUser(user, nameField)`: `{ id, name }`, never the email.
 - `safeFetch(url, { allowedHosts, timeoutMs, privateHosts, ...init })`: fetches only allowed hosts over http or https, refuses private, loopback and link-local addresses, and never follows redirects.
+  - The connection goes only to the addresses that were checked: the host is resolved once, and the request never resolves it again, so a host that answers a public address for the check and a private one afterwards cannot reach the private one.
+    Under the bun runtime, whose `fetch` cannot be pinned, `safeFetch` throws instead of fetching.
   - `timeoutMs` (10 seconds by default) aborts the request and the reading of its body; the call then rejects with a `TimeoutError`, and a `signal` you pass still aborts it too.
   - `privateHosts: { hosts, reason }` lets listed hosts resolve to private or loopback addresses, for a service the project runs on its own network, such as a local render service.
     Each host must also be in `allowedHosts`, both lists come from the project's config, never from a request, and the reason (at least ten characters) says why, so the allowance is visible in review.

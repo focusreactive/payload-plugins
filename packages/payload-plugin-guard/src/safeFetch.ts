@@ -1,5 +1,7 @@
 import { lookup } from "node:dns/promises";
-import { BlockList, isIP } from "node:net";
+import { BlockList, isIP, type LookupFunction } from "node:net";
+
+import { Agent } from "undici";
 
 import { GuardError } from "./errors";
 
@@ -21,7 +23,7 @@ const PRIVATE_IPV4 = [
 ];
 
 const PRIVATE_IPV6 = [
-  "::/127",
+  "::/96",
   "64:ff9b::/96",
   "100::/64",
   "2001:db8::/32",
@@ -96,10 +98,41 @@ const timeoutOf = (timeoutMs: number) => {
   return AbortSignal.timeout(timeoutMs);
 };
 
+const pinnedLookup =
+  (addresses: readonly string[]): LookupFunction =>
+  (_hostname, options, callback) => {
+    const entries = addresses
+      .map((address) => ({ address, family: isIP(address) }))
+      .filter((entry) => !options.family || entry.family === options.family);
+    const [first] = entries;
+    if (!first) {
+      callback(
+        Object.assign(new Error("[guard] no checked address of this family"), {
+          code: "ENOTFOUND",
+        }),
+        "",
+        0
+      );
+    } else if (options.all) {
+      callback(null, entries);
+    } else {
+      callback(null, first.address, first.family);
+    }
+  };
+
+const assertPinnable = () => {
+  if (process.versions.bun) {
+    throw new TypeError(
+      "[guard] safeFetch cannot pin the connection to the checked addresses under the bun runtime; run the server on Node"
+    );
+  }
+};
+
 export const safeFetch = async (
   url: string | URL,
   { allowedHosts, privateHosts, timeoutMs = DEFAULT_TIMEOUT_MS, signal, ...init }: SafeFetchInit
 ): Promise<Response> => {
+  assertPinnable();
   const mayBePrivate = checkPrivateHosts(allowedHosts, privateHosts);
   const timeout = timeoutOf(timeoutMs);
   const target = new URL(url);
@@ -113,10 +146,17 @@ export const safeFetch = async (
   if (addresses.length === 0 || (!privateAllowed && addresses.some(isPrivateAddress))) {
     throw new GuardError(400, "This URL is not allowed");
   }
-  // security-allow server-fetch: this is safeFetch itself, after the host and address checks above
-  return await fetch(target, {
+  const pinned = new Agent({ connect: { lookup: pinnedLookup(addresses) } });
+  const pinnedInit: RequestInit & { dispatcher: Agent } = {
     ...init,
+    dispatcher: pinned,
     redirect: "manual",
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-  });
+  };
+  try {
+    // security-allow server-fetch: this is safeFetch itself, connecting only to the addresses checked above
+    return await fetch(target, pinnedInit);
+  } finally {
+    void pinned.close();
+  }
 };

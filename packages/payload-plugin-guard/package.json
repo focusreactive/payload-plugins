@@ -43,6 +43,9 @@
     "test:watch": "vitest",
     "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/tsconfig.json && tsgo --noEmit -p tests/untyped/tsconfig.json && tsgo --noEmit -p tests/large/tsconfig.json"
   },
+  "dependencies": {
+    "undici": "^7.24.4"
+  },
   "peerDependencies": {
     "payload": "^3.90.0"
   },

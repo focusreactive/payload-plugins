@@ -101,7 +101,7 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
 
 - Rule: server code fetches a URL that is not a constant only with `safeFetch(url, { allowedHosts })`.
 - Why: a URL built from content or config can be pointed at internal addresses (server-side request forgery) or follow a redirect there.
-- Use: `safeFetch` (host allow-list from config, http and https only, private and loopback addresses refused, no redirects, `timeoutMs` default 10 seconds); a host the project runs on its own network goes in `privateHosts: { hosts, reason }`, never behind a raw `fetch`.
+- Use: `safeFetch` (host allow-list from config, http and https only, private and loopback addresses refused, the connection pinned to the checked addresses, no redirects, `timeoutMs` default 10 seconds, Node only); a host the project runs on its own network goes in `privateHosts: { hosts, reason }`, never behind a raw `fetch`.
 - Reviewer: allowed hosts and `privateHosts` come from config, never from the request; an allowed raw `fetch` says why `safeFetch` cannot be used (for example edge middleware) and what fixes the host.
 
 ### 13. No secrets in client props, admin config or responses
