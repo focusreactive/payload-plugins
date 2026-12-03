@@ -26,8 +26,6 @@ export const DEFAULT_RANGE = 30;
 
 export const MAX_ROWS = 10_000;
 
-export const OTHER_GROUP = "__other";
-
 export const TOKEN_VARS = {
   canvas: "--ak-canvas",
   surface: "--ak-surface",

@@ -1,4 +1,3 @@
-import { OTHER_GROUP } from "../../constants.js";
 import { aggregateList, findAsViewer } from "../../data.js";
 import type { Image, RankedListSpec, RankedModel, WidgetState } from "../../types.js";
 import {
@@ -65,7 +64,7 @@ export const loadRanked = (
         draft: spec.draft,
       });
       const top = (result.groups ?? [])
-        .filter((group) => group.key !== OTHER_GROUP && group.value > 0)
+        .filter((group) => group.value > 0)
         .slice(0, spec.top ?? DEFAULT_TOP);
       if (top.length === 0) {
         return { state: "empty" };

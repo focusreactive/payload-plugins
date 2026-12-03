@@ -242,10 +242,8 @@ describe("aggregate over a viewer list", () => {
       { collection: "leads", groupBy: "download" },
       leadsWith()
     );
-    expect(result.groups).toEqual([
-      { key: "10", label: "Catalogue", value: 2 },
-      { key: "__other", label: "adminKit:aggregateOther", value: 3 },
-    ]);
+    expect(result.groups).toEqual([{ key: "10", label: "Catalogue", value: 2 }]);
+    expect(result.other).toEqual({ label: "adminKit:aggregateOther", value: 3 });
     expect(req.payload.find).toHaveBeenCalledWith(
       expect.objectContaining({
         collection: "downloads",
@@ -264,7 +262,8 @@ describe("aggregate over a viewer list", () => {
       collection: "leads",
       groupBy: "download",
     });
-    expect(result.groups).toEqual([{ key: "__other", label: "adminKit:aggregateOther", value: 1 }]);
+    expect(result.groups).toEqual([]);
+    expect(result.other).toEqual({ label: "adminKit:aggregateOther", value: 1 });
   });
 
   it("fails when the related titles cannot be read for any reason but access", async () => {
@@ -291,6 +290,34 @@ describe("aggregate over a viewer list", () => {
     );
     expect(result.buckets?.[5]).toEqual({ start: "2026-12-01", value: 2, groups: { x: 1, y: 1 } });
     expect(result.buckets?.[6]).toEqual({ start: "2026-12-02", value: 1, groups: { x: 1 } });
+  });
+
+  it("keeps Other out of the groups and on its own field, in the result and in each bucket", async () => {
+    const quotes = [
+      { id: 1, createdAt: at("2026-12-01"), kind: "x" },
+      { id: 2, createdAt: at("2026-12-01") },
+      { id: 3, createdAt: at("2026-11-20") },
+    ];
+    const { result } = await run(
+      { quotes },
+      {
+        collection: "quotes",
+        date: "createdAt",
+        range: range(7),
+        bucket: "day",
+        groupBy: "kind",
+        compare: true,
+      }
+    );
+    expect(result.groups).toEqual([{ key: "x", label: "x", value: 1, previous: 0 }]);
+    expect(result.other).toEqual({ label: "adminKit:aggregateOther", value: 1, previous: 1 });
+    expect(result.buckets?.[5]).toEqual({
+      start: "2026-12-01",
+      value: 2,
+      previous: 0,
+      groups: { x: 1 },
+      other: 1,
+    });
   });
 
   describe("over the row cap", () => {
@@ -382,10 +409,8 @@ describe("aggregate over a viewer list", () => {
         { quotes },
         { collection: "quotes", groupBy: "country", maxRows: 3 }
       );
-      expect(result.groups).toEqual([
-        { key: "DE", label: "DE", value: 1 },
-        { key: "__other", label: "adminKit:aggregateOther", value: 3 },
-      ]);
+      expect(result.groups).toEqual([{ key: "DE", label: "DE", value: 1 }]);
+      expect(result.other).toEqual({ label: "adminKit:aggregateOther", value: 3 });
       expect(asked.find(({ args }) => missing(args.where))?.args.where).toEqual({
         country: { exists: false },
       });
@@ -405,6 +430,7 @@ describe("aggregate over a viewer list", () => {
         selects
       );
       expect(result.groups?.map((group) => group.key)).toEqual(["new", "quoted"]);
+      expect(result.other).toBeUndefined();
     });
 
     it("throws AggregateLimitError for a sum, a row count or groups by bucket", async () => {

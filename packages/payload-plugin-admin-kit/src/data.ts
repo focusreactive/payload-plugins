@@ -9,14 +9,7 @@ import type {
 } from "payload";
 import { formatAdminURL } from "payload/shared";
 
-import {
-  DAY,
-  DEFAULT_RANGE,
-  DEFAULT_RANGES,
-  MAX_ROWS,
-  OTHER_GROUP,
-  RANGE_PARAM,
-} from "./constants.js";
+import { DAY, DEFAULT_RANGE, DEFAULT_RANGES, MAX_ROWS, RANGE_PARAM } from "./constants.js";
 import { kitOptions } from "./options.js";
 import { kitText } from "./translations.js";
 import { asViewer, type ViewerList, viewerList } from "./viewer-list.js";
@@ -24,6 +17,7 @@ import type {
   AggregateArgs,
   AggregateBucket,
   AggregateGroup,
+  AggregateOther,
   AggregateResult,
   Bucket,
   DashboardOptions,
@@ -34,6 +28,8 @@ type ViewerForced = "overrideAccess" | "user" | "req" | "locale" | "fallbackLoca
 type FindArgs = Parameters<Payload["find"]>[0];
 
 export const PRESETS = "payload-query-presets";
+
+const OTHER_GROUP = "__other";
 
 export const findAsViewer = (
   req: PayloadRequest,
@@ -313,15 +309,16 @@ const groupLabels = async (
 
 type Tally = { value: number; previous: number };
 
-const OTHER_LAST = (a: AggregateGroup, b: AggregateGroup) =>
-  Number(a.key === OTHER_GROUP) - Number(b.key === OTHER_GROUP) || b.value - a.value;
-
 const finishGroups = async (
   req: PayloadRequest,
   args: AggregateArgs & { groupBy: string },
   tallies: Map<string, Tally>,
   comparing: boolean
-): Promise<{ groups: AggregateGroup[]; rename: (key: string) => string }> => {
+): Promise<{
+  groups: AggregateGroup[];
+  other?: AggregateOther;
+  rename: (key: string) => string;
+}> => {
   const known = [...tallies.keys()].filter((key) => key !== OTHER_GROUP);
   const labels =
     known.length > 0
@@ -338,16 +335,22 @@ const finishGroups = async (
       previous: current.previous + tally.previous,
     });
   }
-  const other = kitText(req.i18n.t, "aggregateOther");
+  const withPrevious = (tally: Tally) => ({
+    value: tally.value,
+    ...(comparing ? { previous: tally.previous } : {}),
+  });
   const groups = [...merged]
-    .map(([key, tally]) => ({
-      key,
-      label: key === OTHER_GROUP ? other : (labels.get(key) ?? key),
-      value: tally.value,
-      ...(comparing ? { previous: tally.previous } : {}),
-    }))
-    .sort(OTHER_LAST);
-  return { groups, rename };
+    .filter(([key]) => key !== OTHER_GROUP)
+    .map(([key, tally]) => ({ key, label: labels.get(key) ?? key, ...withPrevious(tally) }))
+    .sort((a, b) => b.value - a.value);
+  const folded = merged.get(OTHER_GROUP);
+  return {
+    groups,
+    ...(folded
+      ? { other: { label: kitText(req.i18n.t, "aggregateOther"), ...withPrevious(folded) } }
+      : {}),
+    rename,
+  };
 };
 
 const DISTINCT_LIMIT = 25;
@@ -417,12 +420,13 @@ const aggregateByCounts = async (query: Query): Promise<AggregateResult> => {
         tallies.set(key, tally);
       }
     }
-    const { groups } = await finishGroups(req, { ...args, groupBy }, tallies, comparing);
+    const { groups, other } = await finishGroups(req, { ...args, groupBy }, tallies, comparing);
     return {
       mode: "counts",
       total,
       ...(previousTotal === undefined ? {} : { previousTotal }),
       groups,
+      ...(other ? { other } : {}),
     };
   }
 
@@ -542,20 +546,29 @@ export const aggregateList = async (
     : undefined;
   if (finished) {
     result.groups = finished.groups;
+    if (finished.other) {
+      result.other = finished.other;
+    }
   }
   if (query.bucket) {
     result.buckets = current.map((span, index): AggregateBucket => {
       const slot = slots[index] ?? { value: 0, previous: 0, groups: new Map<string, number>() };
       const groups: Record<string, number> = {};
+      let other = 0;
       for (const [key, value] of slot.groups) {
         const name = finished?.rename(key) ?? key;
-        groups[name] = (groups[name] ?? 0) + value;
+        if (name === OTHER_GROUP) {
+          other += value;
+        } else {
+          groups[name] = (groups[name] ?? 0) + value;
+        }
       }
       return {
         start: dayOf(span),
         value: slot.value,
         ...(query.comparing ? { previous: slot.previous } : {}),
         ...(groupBy ? { groups } : {}),
+        ...(other > 0 ? { other } : {}),
       };
     });
   }

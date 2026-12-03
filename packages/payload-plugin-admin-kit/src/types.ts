@@ -212,9 +212,12 @@ export type AggregateBucket = {
   value: number;
   previous?: number;
   groups?: Record<string, number>;
+  other?: number;
 };
 
 export type AggregateGroup = { key: string; label: string; value: number; previous?: number };
+
+export type AggregateOther = { label: string; value: number; previous?: number };
 
 export type AggregateResult = {
   mode: "rows" | "counts";
@@ -222,6 +225,7 @@ export type AggregateResult = {
   previousTotal?: number;
   buckets?: AggregateBucket[];
   groups?: AggregateGroup[];
+  other?: AggregateOther;
 };
 
 export type FrameState = "ready" | "loading" | "empty" | "no-access" | "error";

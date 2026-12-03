@@ -32,6 +32,7 @@ export type {
   ActionsModel,
   AdminKitOptions,
   AggregateArgs,
+  AggregateOther,
   AggregateResult,
   BrandingOptions,
   BreakdownModel,

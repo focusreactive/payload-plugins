@@ -1,4 +1,3 @@
-import { OTHER_GROUP } from "../../constants.js";
 import { aggregateList } from "../../data.js";
 import type { AggregateGroup, BreakdownModel, BreakdownSpec, WidgetState } from "../../types.js";
 import type { ViewerList } from "../../viewer-list.js";
@@ -44,15 +43,10 @@ export const loadBreakdown = (
         return { state: "empty" };
       }
 
-      const groups = result.groups ?? [];
-      const folded = groups.find((group) => group.key === OTHER_GROUP)?.value ?? 0;
-      const named = ordered(
-        groups.filter((group) => group.key !== OTHER_GROUP),
-        spec.order
-      );
+      const named = ordered(result.groups ?? [], spec.order);
       const shown = spec.top === undefined ? named : named.slice(0, spec.top);
       const rest = named.slice(shown.length).reduce((sum, group) => sum + group.value, 0);
-      const other = folded + (spec.rest ? rest : 0);
+      const other = (result.other?.value ?? 0) + (spec.rest ? rest : 0);
       return ready({
         total: result.total,
         groups: shown.map((group) => ({
