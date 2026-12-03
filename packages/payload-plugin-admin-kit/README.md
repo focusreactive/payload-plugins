@@ -377,7 +377,6 @@ There are two ways to add a client's own widget:
 - Every item in a stored `dashboard-layout` preference's `layouts` array needs a string `id`. Payload's own dashboard (3.90.1, `ModularDashboard`) returns 500 on anything else, before the kit runs. The kit never writes such items.
 - Payload's dashboard edit menu is hidden by its class name (`.dashboard-breadcrumb-select`); a Payload upgrade that renames it brings the menu back.
 - Drawers do not animate beyond Payload's own slide.
-- Without `sidebar`, settings entries stay in Payload's own nav too; hide them there with `admin.group: false`.
 - Widths are Payload's fixed percentages, so a wide screen gets a centred content column, not more columns.
 - `src/branding/views.css` (list and document titles, the table card, the document bar's band), `src/sidebar/Shell.css` (the permanent sidebar on `.template-default` and the nav toggler) and `src/dashboard/dashboard.css` (`.dashboard`, `.modular-dashboard > .widget` and `.step-nav:has(.dashboard-breadcrumb-select)`) target Payload's class names, and a Payload upgrade can need them updated. Payload 4 drops `--theme-elevation-*`; the mapping lives in `src/branding/tokens.ts`.
 - The kit copies two pieces of Payload's nav that 3.x does not export (`getNavPrefs`, the settings menu button); a Payload upgrade can need them updated.

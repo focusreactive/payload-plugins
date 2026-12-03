@@ -1,6 +1,6 @@
 # Admin rules
 
-*Loaded at every step that names or places something an editor sees: findings (the client's words), the prototype, the implementation and the agent check. Carried over from the sales team's editor-native schema rules (the admin-shaping part), rewritten for Payload and this skill.*
+*Loaded at every step that names or places something an editor sees: findings (the client's words), the prototype, the implementation and the agent check.*
 
 ## Contents
 
