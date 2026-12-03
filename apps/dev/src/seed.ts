@@ -181,6 +181,7 @@ const run = async () => {
       (await payload.create({ collection: "users", data: { email, password, title, role } }));
     payload.logger.info(`${role} user ${email} ready`);
   }
+  // Found or created just above.
   const admin = (
     await payload.find({ collection: "users", where: { email: { equals: ADMIN_EMAIL } }, limit: 1 })
   ).docs[0] as User;

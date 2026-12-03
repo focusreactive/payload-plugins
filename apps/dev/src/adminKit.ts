@@ -20,6 +20,7 @@ import {
 
 import { roleOf } from "./collections/Users";
 import { dark, light } from "./lib/adminKit/tokens";
+import type { Media } from "./payload-types";
 
 const icon = (name: string) => `/components/admin/icons#${name}`;
 
@@ -139,7 +140,7 @@ const widgets = {
         limit: 1,
         depth: 0,
       });
-      const doc = docs[0] as { id: number; alt?: string; title?: string; url?: string } | undefined;
+      const doc: Media | undefined = docs[0];
       return {
         title: doc?.title ?? doc?.alt ?? "No images yet",
         href: doc ? `/admin/collections/media/${doc.id}` : "/admin/collections/media",
