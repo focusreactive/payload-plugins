@@ -37,13 +37,6 @@ export const LibraryIcon = () => (
   </Icon>
 );
 
-export const SiteIcon = () => (
-  <Icon>
-    <rect height="16" rx="2" width="18" x="3" y="4" />
-    <path d="M3 9h18" />
-  </Icon>
-);
-
 export const TeamIcon = () => (
   <Icon>
     <circle cx="9" cy="8" r="3.5" />
