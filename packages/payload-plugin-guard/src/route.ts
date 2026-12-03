@@ -179,45 +179,48 @@ const isNextSignal = (error: unknown) =>
   typeof (error as { digest?: unknown }).digest === "string";
 
 export const route = <const M extends RouteMethod, I = unknown, R = unknown>(
-  definition: RouteDefinition<M, I, R>
+  typed: RouteDefinition<M, I, R>
 ) => {
-  const any = definition as unknown as AnyDefinition & {
+  const definition = typed as unknown as AnyDefinition & {
     method: RouteMethod;
     maxBodyBytes?: number;
     token?: (request: Request) => string | null | undefined;
   };
-  validate(`route ${any.method}`, any, BODY_METHODS.has(any.method));
-  const hasBody = BODY_METHODS.has(any.method);
+  validate(`route ${definition.method}`, definition, BODY_METHODS.has(definition.method));
+  const hasBody = BODY_METHODS.has(definition.method);
   return async (
     request: Request,
     context?: { params?: Promise<Record<string, string | string[] | undefined>> }
   ): Promise<Response> => {
-    const payload = await payloadOf(any.config);
+    const payload = await payloadOf(definition.config);
     const req = await localRequest(payload, request.headers, request.url, request.method);
     try {
-      if (request.method !== any.method && !(any.method === "GET" && request.method === "HEAD")) {
+      if (
+        request.method !== definition.method &&
+        !(definition.method === "GET" && request.method === "HEAD")
+      ) {
         return reply(405);
       }
       if (hasBody && !isJson(request.headers.get("content-type"))) {
         return reply(415);
       }
-      const principal = await authorize(req, any, () =>
-        any.token ? any.token(request) : bearerToken(request.headers)
+      const principal = await authorize(req, definition, () =>
+        definition.token ? definition.token(request) : bearerToken(request.headers)
       );
       const raw = hasBody
-        ? parseJson(await readBody(request, any.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES))
+        ? parseJson(await readBody(request, definition.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES))
         : Object.fromEntries(new URL(request.url).searchParams);
-      const input = parseWith(any.input, raw);
+      const input = parseWith(definition.input, raw);
       const params = (await context?.params) ?? {};
-      const args = { ...argsOf(req, any, principal, input), request, params };
-      return respond(await (any.handler as (args: unknown) => unknown)(args));
+      const args = { ...argsOf(req, definition, principal, input), request, params };
+      return respond(await (definition.handler as (args: unknown) => unknown)(args));
     } catch (error) {
       if (isNextSignal(error)) {
         throw error;
       }
       const failed = await publicFailure(req, error, {
-        kind: any.kind,
-        endpoint: `${any.method} ${req.pathname}`,
+        kind: definition.kind,
+        endpoint: `${definition.method} ${req.pathname}`,
       });
       return reply(failed.status, failed.error);
     }
@@ -241,25 +244,25 @@ const byteSizeOf = (raw: unknown) => {
   }
 };
 
-export const action = <I = unknown, R = unknown>(definition: ActionDefinition<I, R>) => {
-  const any = definition as unknown as AnyDefinition & {
+export const action = <I = unknown, R = unknown>(typed: ActionDefinition<I, R>) => {
+  const definition = typed as unknown as AnyDefinition & {
     name: string;
     headers: HeadersSource;
     maxInputBytes?: number;
   };
-  validate(`action ${any.name}`, any, true);
+  validate(`action ${definition.name}`, definition, true);
   return async (raw?: unknown): Promise<ActionResult<R>> => {
-    const payload = await payloadOf(any.config);
-    const headers = new Headers([...(await any.headers())]);
+    const payload = await payloadOf(definition.config);
+    const headers = new Headers([...(await definition.headers())]);
     const req = await localRequest(payload, headers);
     try {
-      const principal = await authorize(req, any, () => bearerToken(headers));
-      if (byteSizeOf(raw) > (any.maxInputBytes ?? DEFAULT_MAX_BODY_BYTES)) {
+      const principal = await authorize(req, definition, () => bearerToken(headers));
+      if (byteSizeOf(raw) > (definition.maxInputBytes ?? DEFAULT_MAX_BODY_BYTES)) {
         throw new GuardError(413, "Payload Too Large");
       }
-      const input = parseWith(any.input, raw);
-      const data = await (any.handler as (args: unknown) => unknown)(
-        argsOf(req, any, principal, input)
+      const input = parseWith(definition.input, raw);
+      const data = await (definition.handler as (args: unknown) => unknown)(
+        argsOf(req, definition, principal, input)
       );
       assertUnbranded(data);
       return { ok: true, data: data as Awaited<R> };
@@ -269,7 +272,10 @@ export const action = <I = unknown, R = unknown>(definition: ActionDefinition<I,
       }
       return {
         ok: false,
-        ...(await publicFailure(req, error, { kind: any.kind, endpoint: `action ${any.name}` })),
+        ...(await publicFailure(req, error, {
+          kind: definition.kind,
+          endpoint: `action ${definition.name}`,
+        })),
       };
     }
   };
