@@ -3,7 +3,6 @@
 import config from "@payload-config";
 import { action } from "@focus-reactive/payload-plugin-guard";
 import { headers } from "next/headers";
-import type { ComponentProps, ReactElement } from "react";
 
 import { accessPolicy } from "@/access.policy";
 import { isProseVariant } from "@/components/richText/proseVariants";
@@ -44,8 +43,7 @@ export const renderUnsavedRichText = action({
     const { options, request } = (raw ?? {}) as Record<string, unknown>;
     return { options: optionsOf(options), request };
   },
-  // JSX.Element carries `any` props, which the guard's return-type check reads as possibly branded.
-  handler: async ({ input }): Promise<ReactElement<ComponentProps<typeof RichTextBody>> | null> => {
+  handler: async ({ input }) => {
     const content = await getUnsavedRichText(input.request);
     return content && <RichTextBody content={content} {...input.options} />;
   },
