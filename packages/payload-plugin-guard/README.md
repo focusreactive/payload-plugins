@@ -3,7 +3,8 @@
 One guarded door for the `@focus-reactive/*` plugins for [Payload CMS](https://payloadcms.com/) v3.
 The project writes who may do what in one access policy file, and every plugin built on the guard reads its rights from that file instead of checking `req.user` on its own.
 
-The package is server-only and runs on Node.
+The package is server-only and needs Node 22.22 or later (`engines.node` is `>=22.22.0`); it was verified on Node 22, 24 and 26.
+Run the server on Node, not on the bun runtime: there `safeFetch` throws, because bun's `fetch` cannot be pinned to the checked addresses, so every plugin request that goes through it fails.
 Its one runtime dependency is `undici`, which `safeFetch` uses to pin its connection; `payload` (`^3.90.0`) is its only peer dependency.
 
 ## What it gives you
