@@ -25,6 +25,7 @@ const published = filter(() => ({ _status: { equals: "published" } }));
 
 // The agent's MCP transport acts with the shared MCP key's grants, whoever is chatting.
 export const canUseContentAgent = isAdmin;
+export const canPreviewDrafts = isStaff;
 
 const reference = { create: isStaff, read: anyone, update: isStaff, delete: isAdmin } as const;
 const content = {
