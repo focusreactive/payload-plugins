@@ -25,6 +25,10 @@ I want to add editorial workflows to my Payload CMS v3 project using
 - Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
   no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
 - Do not invent roles. Ask me which roles get each capability of the plugin.
+- Write every policy entry by hand in `src/access.policy.ts`, and grant each capability and each
+  collection right explicitly to the roles I name. Nothing is open by default.
+- When the boot or a request fails, fix the cause or ask me. Never use `anyone`, a looser gate,
+  `overrideAccess` or a removed or disabled check to make an error go away.
 - Do not add `overrideAccess: true` anywhere, and do not add `access` to the plugin's collections.
 
 ## How it works
@@ -551,26 +555,49 @@ One action, from the button to the database: the drawer posts to `/api/workflows
 
 ### Migrating from 1.x
 
-2.0 moves the plugin onto `@focus-reactive/payload-plugin-guard`.
+2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md); [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
+Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default: an entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
 
-1. Upgrade Payload and `@payloadcms/ui` to 3.90 or later and install `@focus-reactive/payload-plugin-guard`.
-2. Create `src/access.policy.ts` if the project has none, or extend it, with the entries from [Setup](#setup), and wrap the config with `withAccessPolicy`.
-   The two collections take `readableWorkflowRuns` and `readableWorkflowEvents` as their `read`, and `nobody` for every write.
-3. Pass `access: accessPolicy.plugins.workflows` to `workflowsPlugin`, with gates for `view`, `start`, `fire` and `abort`.
-   There is no default: grant each capability to the roles that had it before.
-4. The narrowing callbacks that were `access: { start, fire, abort }` are now `rules: { start, fire, abort }`, with the same arguments.
-5. Starting, firing and aborting need update rights on the document by default, not only read rights.
-   Set `documentAccess: { fire: "read" }` (or `start`, `abort`) where people who may only read a document should take part in its workflow.
-6. The endpoints moved from `/api/workflow-instances/{state,history,start,fire,abort}` to `/api/workflows/{state,history,start,fire,abort}`.
-   POST bodies must be `Content-Type: application/json`, and errors answer `{ error, code }` instead of `{ errors: [{ message, code }] }`.
-   The drawer and the widget already use the new endpoints.
-7. An approval is bound to the content it approved: publishing after the document changed needs a new run.
-   The runs collection gains a hidden `approved` column, so SQL databases without push need a migration (`payload migrate:create`, then `payload migrate`).
-   Runs that completed before the upgrade carry no recorded version, so their documents need a new run before the next publish.
-8. A starter can no longer name themselves in an input field that a stage is assigned through.
-9. MCP calls count as an agent's on every path, so `agents: "deny"` refuses them on the endpoints too.
-10. A `req` passed to an operation must belong to its `user`; a request of another user is refused with `not-allowed`.
-11. On a collection with a status per locale (`versions.drafts.localizeStatus`), every save that is not a draft save or an unpublish counts as a publish, because Payload publishes the request's locale.
+#### What changes
+
+- Payload and every `@payloadcms/*` package 3.90 or later, with the React and Next versions Payload 3.90 requires, Node 22.22 or later, and `@focus-reactive/payload-plugin-guard` installed next to the plugin.
+- `access` holds four capabilities from the policy and has no default; the narrowing callbacks that were `access: { start, fire, abort }` are now `rules: { start, fire, abort }`, with the same arguments.
+- Starting, firing and aborting need update rights on the document by default, not only read rights; set `documentAccess: { fire: "read" }` (or `start`, `abort`) where people who may only read a document should take part in its workflow.
+- The endpoints moved from `/api/workflow-instances/{state,history,start,fire,abort}` to `/api/workflows/{state,history,start,fire,abort}`.
+  POST bodies must be `Content-Type: application/json`, and errors answer `{ error, code }` instead of `{ errors: [{ message, code }] }`; the drawer and the widget already use the new endpoints.
+- REST and GraphQL writes to `workflow-instances` and `workflow-events` are refused for everyone, and their reads go through `readableWorkflowRuns` and `readableWorkflowEvents`.
+- An approval is bound to the content it approved: publishing after the document changed needs a new run.
+  Runs that completed before the upgrade carry no recorded version, so their documents need a new run before the next publish.
+- A starter can no longer name themselves in an input field that a stage is assigned through.
+- MCP calls count as an agent's on every path, so `agents: "deny"` refuses them on the endpoints too.
+- A `req` passed to an operation must belong to its `user`; a request of another user is refused with `not-allowed`.
+- On a collection with a status per locale (`versions.drafts.localizeStatus`), every save that is not a draft save or an unpublish counts as a publish, because Payload publishes the request's locale.
+
+#### Steps
+
+1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later, run the server on Node 22.22 or later, and install the guard:
+   `pnpm add @focus-reactive/payload-plugin-guard @focus-reactive/payload-plugin-workflows`.
+2. Add the plugin's entries to `src/access.policy.ts`, with gates for your own roles; if the project has no policy file yet, write it first as the [guide](../../docs/upgrading-to-guard.md#steps) describes.
+
+   ```ts
+   // src/access.policy.ts, inside defineAccessPolicy({ ... })
+   collections: {
+     "workflow-instances": { create: nobody, read: readableWorkflowRuns, update: nobody, delete: nobody },
+     "workflow-events": { create: nobody, read: readableWorkflowEvents, update: nobody, delete: nobody },
+   },
+   plugins: {
+     workflows: { view: isAuthor, start: isAuthor, fire: isAuthor, abort: isEditor },
+   },
+   ```
+
+   - `view`: see workflows: the drawer, the dashboard widget, the state, history and list reads; the user also needs read access to the document.
+   - `start`: start a workflow; the user also needs the right named in `documentAccess.start`, `update` by default.
+   - `fire`: take a step, an action of a stage they may act in; the user also needs `documentAccess.fire`, `update` by default.
+   - `abort`: stop a workflow; the user also needs `documentAccess.abort`, `update` by default.
+   - `readableWorkflowRuns` and `readableWorkflowEvents` (exported by the plugin) let a user read the runs and events of documents they may read; writes stay `nobody`.
+3. Pass `access: accessPolicy.plugins.workflows` to `workflowsPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
+4. Database: the runs collection gains a hidden `approved` column; on SQL databases without schema push, run `payload migrate:create` and then `payload migrate`.
+5. Re-test: an anonymous `POST /api/workflows/start` answers 401, a user without `abort` gets 403 from `POST /api/workflows/abort`, and `POST /api/workflow-instances` as an admin answers 403; then start a workflow, take each step as its assignee, change the document after approval and check that publishing asks for a new run.
 
 ### Before 1.0
 
