@@ -33,6 +33,7 @@ export async function translateOrWrap(args: {
       translationProvider,
       selection,
       ...walk,
+      callPolicy: { mode: "single" },
     });
   } catch (error) {
     if (error instanceof APIError) throw error;

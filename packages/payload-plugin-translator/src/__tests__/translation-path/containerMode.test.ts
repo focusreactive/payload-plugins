@@ -16,12 +16,13 @@ import type { PipelineResult } from "../../core/translation-pipeline/types/index
 import { everySelectableAddress } from "./fixtures/selection.js";
 
 const translateAll = (
-  args: Omit<TranslateContentArgs, "selection" | "languages" | "hostLanguageId">
+  args: Omit<TranslateContentArgs, "selection" | "languages" | "hostLanguageId" | "callPolicy">
 ) =>
   translateContent({
     ...args,
     selection: everySelectableAddress(args.sourceData, args.schema),
     ...translationLanguages(),
+    callPolicy: { mode: "single" },
   });
 
 const schema: Field[] = [{ name: "body", type: "richText", localized: true }];

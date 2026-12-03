@@ -63,6 +63,7 @@ const translate = async (
     sourceLng: "en",
     targetLng: "fr",
     translationProvider,
+    callPolicy: { mode: "single" },
   });
 
 type Node = { text?: string; format?: number };

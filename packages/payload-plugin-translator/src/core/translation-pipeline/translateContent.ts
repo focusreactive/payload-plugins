@@ -8,6 +8,7 @@ import { TranslationPipeline } from "./TranslationPipeline.js";
 import type { LeafAddress } from "../domain/content-projection/idPath.js";
 import type { PipelineResult } from "./types/Pipeline.js";
 import type { RegisteredLanguage } from "../../traversal/index.js";
+import type { CallPolicy } from "./model/CallPolicy.js";
 
 export type TranslateContentArgs = {
   schema: FieldLike[];
@@ -25,6 +26,11 @@ export type TranslateContentArgs = {
   selection: readonly LeafAddress[];
   languages: readonly RegisteredLanguage[];
   hostLanguageId: string;
+  /**
+   * Whether this request may be divided. Required so that a new call site has to decide rather than
+   * inherit; not yet read, because nothing divides anything until the runner lands.
+   */
+  callPolicy: CallPolicy;
 };
 
 type TranslatedContent = PipelineResult;

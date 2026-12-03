@@ -13,12 +13,13 @@ import type { TranslateContentArgs } from "../../core/translation-pipeline/trans
 import { everySelectableAddress } from "./fixtures/selection.js";
 
 const translateAll = (
-  args: Omit<TranslateContentArgs, "selection" | "languages" | "hostLanguageId">
+  args: Omit<TranslateContentArgs, "selection" | "languages" | "hostLanguageId" | "callPolicy">
 ) =>
   translateContent({
     ...args,
     selection: everySelectableAddress(args.sourceData, args.schema),
     ...translationLanguages(),
+    callPolicy: { mode: "single" },
   });
 
 const fakeProvider: TranslationProvider = {
@@ -193,6 +194,7 @@ describe("translateContent", () => {
       translationProvider: fakeProvider,
       selection: [],
       ...translationLanguages(),
+      callPolicy: { mode: "single" },
     });
     expect(result).toEqual({ sent: false });
   });
@@ -208,6 +210,7 @@ describe("translateContent", () => {
       translationProvider: fakeProvider,
       selection: ["title"],
       ...translationLanguages(),
+      callPolicy: { mode: "single" },
     });
     expect(result).toEqual({
       sent: true,

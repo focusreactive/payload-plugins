@@ -229,6 +229,17 @@ describe("translateDocument", () => {
       );
     });
 
+    it("states its call policy, so a new route cannot inherit one by accident", async () => {
+      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      (translateContent as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(nothingSent);
+
+      await translateDocument(deps, mockPayload, createInput(), {});
+
+      expect(translateContent).toHaveBeenCalledWith(
+        expect.objectContaining({ callPolicy: { mode: "single" } })
+      );
+    });
+
     it("turns a bare error from the host's provider into one of ours", async () => {
       const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
       const fromHost = new Error("the host's own provider blew up");

@@ -133,6 +133,7 @@ describe("a block embedded in a rich text", () => {
       document: { collection: COLLECTION, id: DOCUMENT },
       translationProvider: shouting,
       ...walk,
+      callPolicy: { mode: "single" },
     });
 
     expect(result.sent).toBe(true);
@@ -153,6 +154,7 @@ describe("a block embedded in a rich text", () => {
       document: { collection: COLLECTION, id: DOCUMENT },
       translationProvider: shouting,
       ...walk,
+      callPolicy: { mode: "single" },
     });
 
     expect(result.sent).toBe(true);

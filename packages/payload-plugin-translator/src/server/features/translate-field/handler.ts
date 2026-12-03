@@ -154,6 +154,7 @@ export class TranslateFieldHandler {
       document: { collection: collection_slug, id: doc_id },
       translationProvider: this.config.translationProvider,
       ...walk,
+      callPolicy: { mode: "single" },
     });
 
     if (!translated.sent) {

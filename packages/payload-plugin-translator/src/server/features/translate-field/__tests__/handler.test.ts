@@ -129,6 +129,16 @@ describe("what the translation is told about the request", () => {
       "a prompt scoped to a collection must apply however the editor started the translation"
     ).toMatchObject({ document: { collection: "posts", id: "p1" } });
   });
+
+  it("forbids dividing the request, because this route answers inside one HTTP call", async () => {
+    const translateContent = await importTranslateContent();
+
+    await handler.handle(reqWithDoc({ id: "p1", title: "Title" }));
+
+    expect(translateContent.mock.calls[0]?.[0]).toMatchObject({
+      callPolicy: { mode: "single" },
+    });
+  });
 });
 
 describe("TranslateFieldHandler", () => {
