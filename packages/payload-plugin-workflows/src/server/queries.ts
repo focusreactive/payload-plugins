@@ -49,7 +49,6 @@ import {
 import { publishChecks } from "./publishing.js";
 import { subjectWhere, type InstanceDoc } from "./store.js";
 
-/** The request a read acts in for `user`, who must hold the `view` capability. */
 const viewing = async (
   payload: Payload,
   args: { user: TypedUser | null | undefined; req?: PayloadRequest }
@@ -62,8 +61,7 @@ const viewing = async (
   return { user, req };
 };
 
-/** `where` narrowed to the runs the plugin's own rule lets the request's user read. */
-const readable = async (req: PayloadRequest, where: Where): Promise<Where | null> => {
+const narrowedToReadable = async (req: PayloadRequest, where: Where): Promise<Where | null> => {
   const rule = await readWorkflows({ req });
   if (rule === false) {
     return null;
@@ -83,12 +81,11 @@ const SUMMARY_SELECT: SelectType = {
   updatedAt: true,
 };
 
-/** One page of runs as the request's user may read them, without a count (`pagination: false`). */
 const readRuns = async (
   req: PayloadRequest,
   args: { where: Where; sort: string; page?: number; limit: number; select?: SelectType }
 ): Promise<InstanceDoc[]> => {
-  const where = await readable(req, args.where);
+  const where = await narrowedToReadable(req, args.where);
   if (!where) {
     return [];
   }
@@ -105,9 +102,8 @@ const readRuns = async (
   return found.docs as unknown as InstanceDoc[];
 };
 
-/** How many runs the request's user may read match `where`. */
 const countRuns = async (req: PayloadRequest, where: Where): Promise<number> => {
-  const narrowed = await readable(req, where);
+  const narrowed = await narrowedToReadable(req, where);
   return narrowed ? (await caller(req).count({ collection: RUNS, where: narrowed })).totalDocs : 0;
 };
 

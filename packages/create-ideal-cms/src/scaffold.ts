@@ -10,7 +10,6 @@ const { version } = JSON.parse(
   readFileSync(new URL("../package.json", import.meta.url), "utf-8")
 ) as { version: string };
 
-// The release tag of this CLI version, so a project starts from the revision the CLI was released with.
 export const DEFAULT_REF = `create-ideal-cms@${version}`;
 
 const PRUNE_PATHS = [

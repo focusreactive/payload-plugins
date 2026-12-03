@@ -50,13 +50,14 @@ const blankOf = (row: unknown[]): unknown[][] => {
   }
 };
 
-// A new row is a blank copy of an existing one, and a duplicated row is a copy as it is.
 const rowsFit = (before: Node, after: Node): boolean => {
   if (after.rows !== undefined && !Array.isArray(after.rows)) return false;
   const shape = rowsOf(before)[0] ?? (Array.isArray(before.fields) ? before.fields : []);
-  const allowed = [shape, ...rowsOf(before)].map(unmarked).flatMap((row) => [row, ...blankOf(row)]);
+  const existingOrBlank = [shape, ...rowsOf(before)]
+    .map(unmarked)
+    .flatMap((row) => [row, ...blankOf(row)]);
   const fitsOne = (row: unknown) =>
-    Array.isArray(row) && allowed.some((own) => listFits(own, unmarked(row)));
+    Array.isArray(row) && existingOrBlank.some((own) => listFits(own, unmarked(row)));
   return (
     (after.fields === undefined || fitsOne(after.fields)) &&
     ((after.rows as unknown[] | undefined) ?? []).every(fitsOne)
@@ -79,8 +80,7 @@ const sectionsOf = (value: unknown): Node[] | undefined => {
 
 const named = (nodes: Node[], name: unknown) => nodes.filter((node) => node.name === name);
 
-// What a form's user may do without building it, as the form itself offers it: fill values in,
-// hide, reorder and delete sections, and add, hide, reorder and delete list rows.
+// Content is what the form itself offers: values, hiding, reordering and deleting sections, and list rows also added.
 export const changesOnlyContent = (previous: unknown, next: unknown): boolean => {
   const before = sectionsOf(previous);
   const after = sectionsOf(next);

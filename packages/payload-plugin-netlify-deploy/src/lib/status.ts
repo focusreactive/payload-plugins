@@ -46,7 +46,6 @@ const labelOf = (
   return { label: deploy.state, tone: "muted" };
 };
 
-/** A build started here, with the name of who started it when the reader may see it; null for a build from elsewhere. */
 export type BuildRecord = { by: string | null } | null;
 
 export const summarize = (

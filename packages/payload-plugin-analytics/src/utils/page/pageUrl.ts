@@ -30,7 +30,7 @@ function parse(url: string): URL | null {
   }
 }
 
-/** `page_location` and `page_referrer` for GA4, without the query strings and fragments it would collect by itself. */
+// GA4 would otherwise collect full query strings and fragments by itself.
 export function pageUrlParams(): { page_location: string; page_referrer: string } {
   const location = parse(window.location.href);
   const referrer = parse(document.referrer);

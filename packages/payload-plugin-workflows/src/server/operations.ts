@@ -1,8 +1,4 @@
-// What a person, an agent and the system do to runs: start, fire an action, abort, settle. Each
-// one checks the operation's capability, the caller's right on the document and the run's state
-// (`OPERATIONS`), then the host's `rules`, calls the engine, stores the result (store.ts) and
-// answers with the run's view. Endpoints, agent tools and hooks all land here. The operations
-// come last; above them, what they share: access, inline effects, the answer.
+// What a person, an agent and the system do to runs; endpoints, agent tools and hooks all land here.
 
 import { caller, principalOf } from "@focus-reactive/payload-plugin-guard";
 import {
@@ -81,11 +77,7 @@ export const languageOf = (req: PayloadRequest): string | undefined => req.i18n?
 export const titleIn = (req: PayloadRequest, label: Label | undefined, fallback: string): string =>
   labelText(label, languageOf(req)) ?? fallback;
 
-/**
- * How the caller came in, from the guard's principal: an MCP key is an agent whatever entry it
- * uses, an API key a script, a session someone in the admin. A caller that says it is an agent
- * stays one; nothing turns an agent into a person.
- */
+// An MCP key is an agent whatever entry it uses, and nothing turns a caller that says it is an agent into a person.
 export const viaOf = async (req: PayloadRequest, given?: Via): Promise<Via> => {
   const { channel } = await principalOf(req);
   if (channel === "mcp" || given === "agent") {
@@ -155,10 +147,7 @@ export const requireUser = (payload: Payload, user: TypedUser | null | undefined
   return user;
 };
 
-/**
- * The request an operation acts in for `user`: theirs when given (it must be the same user, so
- * the guard's checks and the operation see one person), else a fresh local one.
- */
+// A given request must carry the same user, so the guard's checks and the operation see one person.
 export const actingRequest = async (
   payload: Payload,
   user: TypedUser,
@@ -178,17 +167,11 @@ const callerOf = (payload: Payload, user: TypedUser, via: Via): Caller => ({
   roles: settingsOf(payload).roles(user),
 });
 
-/** A host rule for `user`, already authorized. Without a rule of its own: allowed. */
 export const allowedBy = async (
   check: WorkflowAccess | undefined,
   args: WorkflowAccessArgs
 ): Promise<boolean> => (check ? (await check(args)) === true : true);
 
-/**
- * Every operation that changes a run: the capability it needs, and the state it needs the run in
- * (`null`: no active run of the workflow on the document). The right it needs on the document is
- * `documentAccess`, `"update"` unless the host relaxed it.
- */
 export const OPERATIONS: Record<
   WorkflowOperation,
   { capability: WorkflowsCapability; precondition: (run: InstanceDoc | null) => boolean }
@@ -198,14 +181,10 @@ export const OPERATIONS: Record<
   abort: { capability: "abort", precondition: (run) => run?.status === "active" },
 };
 
-/** Whether the request's user holds a capability (its gate in the access policy). */
 export const holds = async (req: PayloadRequest, capability: WorkflowsCapability) =>
   (await settingsOf(req.payload).access[capability]({ req })) === true;
 
-/**
- * Refuses an operation unless the caller holds its capability and its right on the document. The
- * document has been read as the caller already; the run's state is checked with `OPERATIONS`.
- */
+// `read` needs no check here: the document has been read as the caller already.
 export const mayAuthorize = async (
   req: PayloadRequest,
   operation: WorkflowOperation,
@@ -232,7 +211,6 @@ const authorize = async (
   }
 };
 
-/** Refuses an operation on a run whose state does not allow it. */
 const requireState = (operation: WorkflowOperation, run: InstanceDoc | null): void => {
   if (!OPERATIONS[operation].precondition(run)) {
     throw run
@@ -241,7 +219,6 @@ const requireState = (operation: WorkflowOperation, run: InstanceDoc | null): vo
   }
 };
 
-/** A run as the caller may read it: the policy's read and the plugin's own rule, else unknown. */
 export const loadRunAs = async (req: PayloadRequest, id: JobId): Promise<InstanceDoc> => {
   const rule = await readWorkflows({ req });
   const found =
@@ -397,10 +374,7 @@ export const loadSubject = async (
   return (doc as Record<string, unknown> | null) ?? missing(subject, as);
 };
 
-/**
- * A run and its document as the caller may read them. A run on a document they cannot read is
- * the same unknown run, so a refusal never says which document a run belongs to.
- */
+// A run on a document the caller cannot read is the same unknown run, so a refusal never names its document.
 const readableRun = async (req: PayloadRequest, id: JobId) => {
   const run = await loadRunAs(req, id);
   const subject = await loadSubject(req, subjectOf(run), "caller").catch((error: unknown) => {
@@ -685,7 +659,6 @@ export interface AbortArgs {
   via?: Via;
 }
 
-/** Refuses a user who may not stop this run now, naming the hold when one is the reason. */
 const requireMayStop = async (
   req: PayloadRequest,
   run: InstanceDoc,

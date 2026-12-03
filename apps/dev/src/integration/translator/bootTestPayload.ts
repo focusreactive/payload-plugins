@@ -40,7 +40,6 @@ export const CRON_BATCH_LIMIT = 50;
  */
 export type TestPayload = {
   payload: Payload;
-  /** A seeded admin-panel user holding every translator capability; pass it as `user` on a save that should translate. */
   editor: HarnessUser;
   cleanup: () => Promise<void>;
   /**

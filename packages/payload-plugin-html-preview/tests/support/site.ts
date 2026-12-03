@@ -8,7 +8,6 @@ type Call = { url: string; method: string; headers: Headers; body?: string; redi
 const page = (title: string) =>
   `<!doctype html><html><head><title>${title}</title></head><body><h1>${title}</h1></body></html>`;
 
-// Stands in for the site's render endpoint and its files; records every request the CMS makes.
 export const fakeSite = () => {
   const calls: Call[] = [];
   const fetchStub = vi.fn(async (input: string | URL, init: RequestInit = {}) => {

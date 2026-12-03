@@ -90,11 +90,7 @@ const fieldRules = (entity: Entity, blocks: ReadonlyMap<string, BlockNode>): Fie
 const withFields = (entry: Record<string, unknown>, rules: FieldRules) =>
   Object.keys(rules).length > 0 ? { ...entry, fields: rules } : entry;
 
-/**
- * A policy that keeps the access each collection, global and field of a test config was written
- * with, so a suite keeps testing a plugin against the host's own rules; `own` gives the entries of
- * the plugin under test and anything else the suite decides itself.
- */
+// Keeps the access a test config was written with, so a suite tests a plugin against the host's own rules.
 export const keptAccessPolicy = (
   config: SanitizedConfig,
   own: Pick<PolicyInput, "plugins"> & Partial<Omit<PolicyInput, "plugins">>

@@ -9,8 +9,7 @@ import { previewFrame, showRender, showSaved } from "../lib/previewFrame.js";
 
 const DEBOUNCE_MS = 400;
 
-// The frame cannot post the form back itself: its origin is opaque, so its requests carry no
-// session. The admin asks for the render and shows it in the sandboxed frame.
+// The frame's opaque origin sends no session, so the admin asks for the render instead of the frame.
 export const useUnsavedRender = (enabled: boolean, scrollY: RefObject<number>) => {
   const { config } = useConfig();
   const { id, collectionSlug } = useDocumentInfo();

@@ -251,19 +251,18 @@ const isDate = (value: unknown): boolean =>
 const lengthProblem = (value: string, max = TEXT_MAX_LENGTH): string | null =>
   value.length > max ? `must be at most ${max} characters` : null;
 
-/** Most characters of a caller-supplied start value once serialised (a `json` field, a user id). */
-const START_VALUE_MAX = 16_384;
+const START_VALUE_MAX_JSON_LENGTH = 16_384;
 
-/** A problem with a caller-supplied start value beyond its type, or `null`. */
 const startValueProblem = (value: unknown): string | null => {
   if (typeof value === "string") {
     return lengthProblem(value);
   }
   const size = JSON.stringify(value ?? null)?.length ?? 0;
-  return size > START_VALUE_MAX ? `must be at most ${START_VALUE_MAX} characters as JSON` : null;
+  return size > START_VALUE_MAX_JSON_LENGTH
+    ? `must be at most ${START_VALUE_MAX_JSON_LENGTH} characters as JSON`
+    : null;
 };
 
-/** The fields some activity of the workflow is assigned through. */
 const assigneeFields = (def: WorkflowDefinition): Set<string> =>
   new Set(
     def.stages.flatMap((stage) =>
@@ -271,10 +270,7 @@ const assigneeFields = (def: WorkflowDefinition): Set<string> =>
     )
   );
 
-/**
- * Why caller-supplied start fields are refused, or `null`: each within its size, and none that
- * assigns an activity to the starter, who could otherwise pick themselves as their own reviewer.
- */
+// A starter who could fill an assignee field could pick themselves as their own reviewer.
 const startInputProblem = (def: WorkflowDefinition, fields: Patch, actor: Actor): string | null => {
   const assignees = assigneeFields(def);
   const problems = Object.entries(fields ?? {}).flatMap(([key, value]) => {

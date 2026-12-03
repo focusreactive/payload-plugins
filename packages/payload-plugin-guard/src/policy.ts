@@ -90,8 +90,7 @@ export const defineAccessPolicy = <const P extends PolicyShape>(policy: P): P =>
 
 const QUERY_PRESETS = "payload-query-presets";
 
-// Payload-internal slugs that cannot keep Payload's own access, with the entry to write and why.
-const INTERNAL_ENTRIES: Record<string, string> = {
+const ENTRY_HINTS_FOR_INTERNALS_WITHOUT_DEFAULT: Record<string, string> = {
   "collections.payload-migrations":
     "write { create: nobody, read: <a gate for admins>, update: nobody, delete: nobody }; Payload gives it no access of its own, which lets any logged-in user read it",
   "globals.payload-jobs-stats":
@@ -99,8 +98,8 @@ const INTERNAL_ENTRIES: Record<string, string> = {
 };
 
 const missingEntry = (where: string) =>
-  INTERNAL_ENTRIES[where]
-    ? `${where}: no entry in the policy; ${INTERNAL_ENTRIES[where]}`
+  ENTRY_HINTS_FOR_INTERNALS_WITHOUT_DEFAULT[where]
+    ? `${where}: no entry in the policy; ${ENTRY_HINTS_FOR_INTERNALS_WITHOUT_DEFAULT[where]}`
     : `${where}: no entry in the policy`;
 const COLLECTION_OPERATIONS = [
   "create",
@@ -374,8 +373,8 @@ const applyCollections = (check: PolicyCheck, config: SanitizedConfig, policy: P
     if (entry === "payload-default") {
       if (!defaultable.has(collection.slug)) {
         check.problem(
-          INTERNAL_ENTRIES[where]
-            ? `${where}: "payload-default" is not accepted; ${INTERNAL_ENTRIES[where]}`
+          ENTRY_HINTS_FOR_INTERNALS_WITHOUT_DEFAULT[where]
+            ? `${where}: "payload-default" is not accepted; ${ENTRY_HINTS_FOR_INTERNALS_WITHOUT_DEFAULT[where]}`
             : `${where}: "payload-default" is accepted only for Payload-internal collections`
         );
       }
@@ -432,7 +431,7 @@ const applyGlobals = (check: PolicyCheck, config: SanitizedConfig, policy: Polic
     }
     if (typeof entry !== "object" || entry === null) {
       check.problem(
-        `${where}: a global takes an entry with read and update${INTERNAL_ENTRIES[where] ? `; ${INTERNAL_ENTRIES[where]}` : ""}`
+        `${where}: a global takes an entry with read and update${ENTRY_HINTS_FOR_INTERNALS_WITHOUT_DEFAULT[where] ? `; ${ENTRY_HINTS_FOR_INTERNALS_WITHOUT_DEFAULT[where]}` : ""}`
       );
       continue;
     }

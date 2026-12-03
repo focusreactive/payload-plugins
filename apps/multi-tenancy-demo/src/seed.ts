@@ -9,9 +9,6 @@ import type { User } from "./payload-types";
 //   - an admin (role `admin`) associated with BOTH tenants (the selector can switch)
 //   - one editor per tenant (role `editor`), associated with only that tenant
 //
-// It creates the admin first and does every other write as that admin, through
-// the access policy.
-//
 // Run from apps/multi-tenancy-demo:
 //   bun run seed
 //

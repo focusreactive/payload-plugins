@@ -38,10 +38,6 @@ export interface PublishCheck {
 const sameVersion = (a: ApprovedVersion | null | undefined, b: ApprovedVersion | null) =>
   Boolean(a && b && a.version === b.version && a.updatedAt === b.updatedAt);
 
-/**
- * Why a publish is refused given the workflow's latest run on the document and the document's
- * latest version now; none: allowed.
- */
 const refusalOf = (
   req: PayloadRequest,
   workflow: WorkflowDefinition,
@@ -71,7 +67,6 @@ const refusalOf = (
   return undefined;
 };
 
-/** A value as a comparison of content sees it: empty is one value, ids and dates are text. */
 const normalized = (value: unknown): unknown => {
   if (value === undefined || value === null || value === "") {
     return null;
@@ -97,16 +92,12 @@ const normalized = (value: unknown): unknown => {
 
 const NOT_CONTENT = new Set(["id", "_status", "createdAt", "updatedAt", "deletedAt"]);
 
-/**
- * Whether a publish's data changes the document it publishes (`base`: the latest draft, which an
- * approval matched): an approval covers what was approved, not what a publish sends with it.
- */
+// An approval covers the latest draft it matched (`base`), not data a publish sends with it.
 export const changesContent = (data: Record<string, unknown>, base: Record<string, unknown>) =>
   Object.keys(data)
     .filter((key) => !NOT_CONTENT.has(key))
     .some((key) => JSON.stringify(normalized(data[key])) !== JSON.stringify(normalized(base[key])));
 
-/** A publish that would put content the approving run did not see live. */
 export const changedSinceApproval = (req: PayloadRequest, workflow: WorkflowDefinition) => {
   const title = titleIn(req, workflow.title, workflow.name);
   return `The document changed after the ${title} approved it; publishing it needs a new ${title}.`;
@@ -118,8 +109,7 @@ export const refusedPublish = (message: string | undefined): APIError =>
 
 /**
  * Each required workflow's latest run on the document (one indexed read each, full access) and
- * whether it lets a publish through: completed in an approving stage, unused, and approving the
- * document's latest version. A document not created yet (`id` undefined) has no runs.
+ * whether it lets a publish through. A document not created yet (`id` undefined) has no runs.
  */
 export const publishChecks = async (
   req: PayloadRequest,

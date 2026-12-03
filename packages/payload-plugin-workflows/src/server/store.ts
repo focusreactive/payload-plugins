@@ -171,8 +171,7 @@ export const runsCollection = (options: {
       // A completed run of a workflow `requiredToPublish`: when a publish went through on it. A
       // run lets one publish through; the next needs a new run.
       { name: "publishedAt", type: "date", admin: internal },
-      // A run that completed in an approving stage: the document version it approved. A publish
-      // goes through only while the document is still that version.
+      // The version an approving run approved: a publish goes through only while the document is still that version.
       { name: "approved", type: "json", admin: internal },
       // Who may see the run (`visibility`): the host's fields, written by the plugin only.
       ...(options.visibilityFields ?? []).map(
@@ -227,7 +226,6 @@ export interface Subject {
   id: string;
 }
 
-/** The latest version of the document when a run approved it. */
 export interface ApprovedVersion {
   version: string;
   updatedAt: string;
@@ -333,10 +331,6 @@ export const isRunning = async (req: PayloadRequest, workflow: string, subject: 
     })
   ).totalDocs > 0;
 
-/**
- * The document's latest version (any locale, draft or published), as a run approving it records
- * it; `null` when it has none.
- */
 export const latestVersionOf = async (
   req: PayloadRequest,
   subject: Subject
@@ -419,10 +413,7 @@ const queueEffects = async (
   return ids;
 };
 
-/**
- * A run entering an approving stage as it completes records the document version it approves, so
- * a publish of anything else is refused (`publishing.ts`).
- */
+// The recorded version makes `publishing.ts` refuse a publish of anything else.
 const approvalOf = async (
   req: PayloadRequest,
   def: WorkflowDefinition | undefined,

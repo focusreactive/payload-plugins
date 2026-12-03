@@ -4,11 +4,9 @@ import { isValidID, type CollectionSlug, type PayloadRequest } from "payload";
 import { EVENTS_SLUG, RUNS_SLUG } from "../constants.js";
 import type { WorkflowsSettings } from "../plugin.js";
 
-/** The plugin's own collections, as the Local API types them. */
 export const RUNS = RUNS_SLUG as CollectionSlug;
 export const EVENTS = EVENTS_SLUG as CollectionSlug;
 
-/** The plugin's own `system`: the runs, their events and the documents workflows run on. */
 export const systemOf = (req: PayloadRequest, reason: string): System<CollectionSlug> => {
   const settings = req.payload.config.custom?.workflows as WorkflowsSettings | undefined;
   if (!settings) {

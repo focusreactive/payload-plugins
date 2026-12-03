@@ -30,9 +30,7 @@ export const releaseLock = async (system: System, id: Id) => {
     .catch(() => undefined);
 };
 
-// The unique `site` column makes taking the lock one atomic insert. A lock older than
-// START_LOCK_MS is left over from a start that never finished; it is removed by its id, so two
-// requests that both find it stale cannot remove a fresh lock, and only one of them inserts again.
+// The unique `site` column makes taking the lock one insert; a stale lock is removed by its id, so a fresh one survives.
 export const acquireLock = async (system: System, site: string): Promise<Id | null> => {
   const taken = await createLock(system, site);
   if (taken !== null) {
@@ -87,7 +85,7 @@ const nameFieldOf = (req: PayloadRequest) => {
   return title && title !== "id" && field && field.type !== "email" ? title : null;
 };
 
-// Who started each build, read as the caller: a user the caller may not read stays unnamed.
+// Read as the caller: a user the caller may not read stays unnamed.
 export const recordsOf = async (
   { req, caller, system }: { req: PayloadRequest; caller: Caller; system: System },
   deployIds: string[]

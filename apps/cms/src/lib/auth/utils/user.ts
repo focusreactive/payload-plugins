@@ -9,7 +9,6 @@ export interface SSOUserInput {
   displayName: string;
 }
 
-/** Returns the account with this email, creating it with the given non-admin role on first sign-in. */
 export async function findOrCreateSsoUser(
   req: PayloadRequest,
   { email, displayName }: SSOUserInput,

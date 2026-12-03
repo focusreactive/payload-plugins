@@ -6,9 +6,7 @@ import { harnessUserOf } from "./bootTestPayload";
 /**
  * Invoke one of the translator plugin's registered HTTP endpoints IN-PROCESS, without an HTTP layer.
  *
- * The request is one Payload builds itself, carrying a JSON body and the caller as `req.user`, so the
- * guard in front of every route runs exactly as it does over HTTP. The caller defaults to the boot's
- * seeded editor; pass `user: null` to call anonymously.
+ * Payload builds the request itself, so the guard runs as over HTTP; `user` defaults to the seeded editor, `null` is anonymous.
  *
  * @returns the endpoint's HTTP status, and the parsed JSON body — `undefined` when the response
  * has no body (204).

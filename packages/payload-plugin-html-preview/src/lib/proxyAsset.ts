@@ -4,8 +4,7 @@ import { siteFetch } from "./siteFetch.js";
 
 const PASSED_HEADERS = ["content-type", "cache-control", "etag", "last-modified"];
 
-// One of the page's css, js, font or image files, fetched from the site. The frame's origin is
-// opaque, so fonts need the CORS header; the sandbox keeps a file opened on its own from running.
+// The frame's origin is opaque, so fonts need the CORS header; the sandbox keeps a file opened on its own from running.
 export const proxyAsset = async (
   siteOrigins: readonly string[],
   origin: string,

@@ -5,8 +5,7 @@ import type { NetlifyDeployOptions } from "../types.js";
 import { forgetBuild } from "./records.js";
 import { deployOf, type DeployInput, openSite } from "./target.js";
 
-// Throws the build away: a running one is cancelled, a finished preview is deleted from Netlify,
-// so nobody is offered it again. What is live is never touched.
+// A finished preview is deleted from Netlify, not only forgotten, so nobody is offered it again.
 export const discard =
   (options: NetlifyDeployOptions) => async (args: PanelHandlerArgs<DeployInput>) => {
     const context = await openSite(options, args);

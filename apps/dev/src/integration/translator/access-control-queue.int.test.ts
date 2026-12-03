@@ -117,7 +117,6 @@ describe("a queued translation is decided by whoever asked for it", () => {
     expect(de.tagline, "its sibling must still be translated").toBe("de:Deferred line");
   });
 
-  // A row queued before requesters were recorded names nobody; running it must not fall back to writing with access off.
   it("a job row that names no requester writes nothing", async () => {
     const id = await seed("Legacy", "Legacy line");
     await enqueueAs(id, editor);

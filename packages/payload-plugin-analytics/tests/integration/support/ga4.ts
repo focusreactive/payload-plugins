@@ -5,7 +5,6 @@ type Request = Record<string, unknown>;
 
 const noRows = (): Report => ({ rows: [] });
 
-/** Stands in for the GA4 Data API client: records every request, answers from `respond`. */
 export function fakeGa4() {
   const requests: Request[] = [];
   let respond: (request: Request) => Report = noRows;

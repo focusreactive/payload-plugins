@@ -98,7 +98,6 @@ export const policy = defineAccessPolicy({
   },
 });
 
-/** One stage to act in, then done: the permission matrix's workflow. */
 export const matrix = defineWorkflow({
   name: "matrix",
   collections: ["pages"],
@@ -113,7 +112,6 @@ export const matrix = defineWorkflow({
   ],
 });
 
-/** A review required to publish, with an assignee field and a step reserved for people. */
 export const review = defineWorkflow({
   name: "review",
   title: "Review",
@@ -266,7 +264,6 @@ export const createPage = async (payload: Payload, owner: TypedUser, title = "Pa
     overrideAccess: true,
   })) as unknown as { id: number };
 
-/** A Local API request acting as `user`, coming in through `strategy` when given. */
 export const requestAs = async (payload: Payload, user: TypedUser, strategy?: string) =>
   createLocalReq(
     { user: strategy ? ({ ...user, _strategy: strategy } as TypedUser) : user },

@@ -9,8 +9,7 @@ const sign = (secret: string, body: string) =>
     .update(body)
     .digest("base64url");
 
-// The frame has an opaque origin, so its file requests carry no session: a render hands it this
-// short-lived token, which names the one site origin its files may come from.
+// The opaque-origin frame sends no session for its files, so a render hands it a short-lived token for one site origin.
 export const signAssetToken = (secret: string, origin: string, now = Date.now()) => {
   const body = `${(now + ASSET_TOKEN_TTL_MS).toString(36)}.${Buffer.from(origin).toString("base64url")}`;
   return `${body}.${sign(secret, body)}`;
