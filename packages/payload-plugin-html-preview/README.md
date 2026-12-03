@@ -34,6 +34,10 @@ Follow these steps in order, and stop to ask me where a step says so.
 - Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
   no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
 - Do not invent roles. Ask me which roles may see previews.
+- Write every policy entry by hand in `src/access.policy.ts`, and grant each capability and each
+  collection right explicitly to the roles I name. Nothing is open by default.
+- When the boot or a request fails, fix the cause or ask me. Never use `anyone`, a looser gate,
+  `overrideAccess` or a removed or disabled check to make an error go away.
 - Do not add `overrideAccess: true` anywhere. In the `site` callback, read with `req` and
   `overrideAccess: false`.
 - Do not remove the sandbox, and do not serve the preview from the admin's origin any other way.
@@ -421,21 +425,41 @@ What it returns:
 
 ## Migrating from 1.x
 
-2.0 moves the plugin onto `@focus-reactive/payload-plugin-guard` and sandboxes the preview.
+2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md); [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
+Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default: an entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
 
-1. Upgrade Payload to 3.90 or later and install `@focus-reactive/payload-plugin-guard`.
-2. Create `src/access.policy.ts` if the project has none, or extend it with `plugins: { "html-preview": { preview: <gate> } }`, and wrap the config with `withAccessPolicy`.
-3. Pass `access: accessPolicy.plugins["html-preview"]` and `siteOrigins` to `htmlPreviewPlugin`.
-   There are no defaults; before, every logged-in user of any auth collection could see a preview, and the plugin fetched whatever URL `site` returned.
-4. Endpoints moved, and the admin uses the new ones without changes on your side:
-   - `GET /api/html-preview/<collection>/<id>` is now `GET /api/html-preview/page/<collection>/<id>`.
-   - `POST /api/html-preview/<collection>/<id>` with form data is now `POST /api/html-preview/render` with JSON.
-   - `GET /api/html-preview/<collection>/<id>/_/<path>` is now `GET /api/html-preview/asset/<token>/<path>`.
-   - `GET /api/html-preview-frame/<file>` is now `GET /api/html-preview/frame/<file>`.
-   Update a rate limiter's exemption to the new asset path.
-5. The preview needs read rights on the document; a document the caller cannot read is no longer passed to `site`.
-6. The site's redirects are no longer followed.
-7. The preview runs sandboxed in an opaque origin, which changes what the site's own scripts can do there; see [Good to know](#good-to-know).
+### What changes
+
+- Payload and every `@payloadcms/*` package 3.90 or later, with the React and Next versions Payload 3.90 requires, Node 22.22 or later, and `@focus-reactive/payload-plugin-guard` installed next to the plugin.
+- `access` and `siteOrigins` are required options with no defaults.
+  Before, every logged-in user of any auth collection could see a preview, and the plugin fetched whatever URL `site` returned.
+- The endpoints moved, and the admin uses the new ones without changes on your side:
+  - `GET /api/html-preview/<collection>/<id>` is now `GET /api/html-preview/page/<collection>/<id>`.
+  - `POST /api/html-preview/<collection>/<id>` with form data is now `POST /api/html-preview/render` with JSON.
+  - `GET /api/html-preview/<collection>/<id>/_/<path>` is now `GET /api/html-preview/asset/<token>/<path>`.
+  - `GET /api/html-preview-frame/<file>` is now `GET /api/html-preview/frame/<file>`.
+  Update a rate limiter's exemption to the new asset path.
+- The preview needs read rights on the document; a document the caller cannot read is no longer passed to `site`.
+- The site's redirects are no longer followed, and only `siteOrigins` are fetched.
+- The preview runs sandboxed in an opaque origin, which changes what the site's own scripts can do there; see [Good to know](#good-to-know).
+
+### Steps
+
+1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later, run the server on Node 22.22 or later, and install the guard:
+   `pnpm add @focus-reactive/payload-plugin-guard @focus-reactive/payload-plugin-html-preview`.
+2. Add the plugin's entries to `src/access.policy.ts`, with gates for your own roles; if the project has no policy file yet, write it first as the [guide](../../docs/upgrading-to-guard.md#steps) describes.
+
+   ```ts
+   // src/access.policy.ts, inside defineAccessPolicy({ ... })
+   plugins: {
+     "html-preview": { preview: isEditor },
+   },
+   ```
+
+   - `preview`: see the site's render of a document in the live preview, saved or with unsaved edits; the user also needs read access to the document.
+3. Pass `access: accessPolicy.plugins["html-preview"]` and `siteOrigins` (the origins `site` may point at) to `htmlPreviewPlugin`, read the document in `site` with `req` and `overrideAccess: false`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
+4. Database: no migration; the plugin owns no collection or global.
+5. Re-test: an anonymous `GET /api/html-preview/page/<collection>/<id>` answers 401 and one from a user without `preview` 403; then open the live preview as an editor, type in a field, click a block in the frame, and check that pages with many files still load through your rate limiter.
 
 ## What it relies on
 
