@@ -87,9 +87,6 @@ async function writeEnvFile(targetDir: string, answers: Answers): Promise<void> 
     envLine("PAYLOAD_SECRET", newSecret()),
     envLine("NEXT_PUBLIC_SERVER_URL", answers.publicServerUrl),
     "",
-    "# Used to validate preview requests",
-    envLine("PREVIEW_SECRET", newSecret()),
-    "",
     "# Authorizes the scheduled-publishing cron endpoint",
     envLine("CRON_SECRET", newSecret()),
     "",
@@ -101,10 +98,11 @@ async function writeEnvFile(targetDir: string, answers: Answers): Promise<void> 
     "# from https://platform.openai.com/api-keys to actually use these features.",
     envLine("OPENAI_API_KEY", answers.openaiApiKey || "sk-placeholder-replace-with-real-key"),
     "",
-    "# OIDC SSO (optional)",
+    "# OIDC SSO (optional); it stays off until the allow-list names who may sign in",
     envLine("OIDC_ISSUER", answers.oidcIssuer, true),
     envLine("OIDC_CLIENT_ID", answers.oidcClientId, true),
     envLine("OIDC_CLIENT_SECRET", answers.oidcClientSecret, true),
+    envLine("OIDC_ALLOWED_EMAIL_DOMAINS", answers.oidcAllowedEmailDomains, true),
     "",
   ];
   const file = join(targetDir, "apps/cms/.env");
