@@ -1625,6 +1625,27 @@ describe("one edit of rich text", () => {
         }
       );
 
+      it("sits above the field, off its text, when the selection is deep in a tall field", () => {
+        vi.spyOn(twin, "getBoundingClientRect").mockReturnValue(new DOMRect(40, 200, 300, 160));
+
+        selectAt(new DOMRect(150, 330, 90, 20));
+
+        expect(inlineToolbar().style.transform).toBe("translate(45px, 150px)");
+        expect(inlineToolbar().hasAttribute("data-below")).toBe(false);
+      });
+
+      it("sits below the field when there is no room above it, and by the selection when there is room for neither", () => {
+        const field = vi.spyOn(twin, "getBoundingClientRect");
+        field.mockReturnValue(new DOMRect(40, 20, 300, 160));
+        selectAt(new DOMRect(150, 100, 90, 20));
+        expect(inlineToolbar().style.transform).toBe("translate(45px, 190px)");
+        expect(inlineToolbar().hasAttribute("data-below")).toBe(true);
+
+        field.mockReturnValue(new DOMRect(40, 10, 300, 580));
+        select(0, 0, 4);
+        expect(inlineToolbar().style.transform).toBe("translate(45px, 50px)");
+      });
+
       it("flips below the selected text where there is no room above it", () => {
         selectAt(new DOMRect(40, 20, 300, 20));
 

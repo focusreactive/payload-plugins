@@ -1,3 +1,5 @@
+import { DATA_VE_LAYER_ATTR } from "./overlay/constants.js";
+
 export type Point = { x: number; y: number };
 
 export type TextPosition = { offset: number; isAtStart: boolean };
@@ -90,6 +92,9 @@ const coversAbove = (doc: Document, { x, y }: Point, scope: Element): HTMLElemen
   const covers: HTMLElement[] = [];
   for (const element of doc.elementsFromPoint?.(x, y) ?? []) {
     if (scope.contains(element)) break;
+    // The layers of the plugin (the toolbar, the status) are not the page's: letting the pointer through them
+    // would send a press on a toolbar button to the text beneath.
+    if (element.closest(`[${DATA_VE_LAYER_ATTR}]`)) continue;
     if (element instanceof HTMLElement) covers.push(element);
   }
   return covers;

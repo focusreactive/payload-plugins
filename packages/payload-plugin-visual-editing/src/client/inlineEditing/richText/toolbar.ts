@@ -21,6 +21,7 @@ export type ToolbarEvents = {
 
 export type ToolbarAnchors = {
   selection(): DOMRect | null;
+  field?(): DOMRect | null;
   link(): DOMRect | null;
 };
 
@@ -176,14 +177,35 @@ const leftWithin = (left: number, size: DOMRect, win: Window): number =>
 const topWithin = (top: number, size: DOMRect, win: Window): number =>
   within(top, VIEWPORT_MARGIN_PX, win.innerHeight - size.height - VIEWPORT_MARGIN_PX);
 
-const placeOver = (size: DOMRect, target: DOMRect, win: Window): Placed => {
+// The toolbar stays off the text being edited: above the field, or below it, when the viewport has room, and by
+// the selection only when it has not (a field taller than the viewport).
+const sideOfField = (size: DOMRect, field: DOMRect | null, win: Window): Side | null => {
+  if (!field || (field.width === 0 && field.height === 0)) return null;
+  const above = field.top - size.height - GAP_PX;
+  if (above >= VIEWPORT_MARGIN_PX) return { isBelow: false, top: above };
+  const below = field.bottom + GAP_PX;
+  if (below + size.height <= win.innerHeight - VIEWPORT_MARGIN_PX)
+    return { isBelow: true, top: below };
+  return null;
+};
+
+type Side = { isBelow: boolean; top: number };
+
+const placeOver = (
+  size: DOMRect,
+  target: DOMRect,
+  win: Window,
+  field: DOMRect | null = null
+): Placed => {
   const topAbove = target.top - size.height - GAP_PX;
+  const side = sideOfField(size, field, win);
   const isBelow =
-    topAbove < VIEWPORT_MARGIN_PX &&
-    target.bottom + GAP_PX + size.height <= win.innerHeight - VIEWPORT_MARGIN_PX;
+    side?.isBelow ??
+    (topAbove < VIEWPORT_MARGIN_PX &&
+      target.bottom + GAP_PX + size.height <= win.innerHeight - VIEWPORT_MARGIN_PX);
   const placed = {
     left: leftWithin(target.left + target.width / 2 - size.width / 2, size, win),
-    top: topWithin(isBelow ? target.bottom + GAP_PX : topAbove, size, win),
+    top: topWithin(side?.top ?? (isBelow ? target.bottom + GAP_PX : topAbove), size, win),
   };
   const toggle = toggleRectIn(win.document);
   if (!toggle || !covers(placed, size, toggle)) return { ...placed, isBelow };
@@ -281,7 +303,7 @@ export function createToolbar(
   const placeInline = (target: DOMRect | null): (Placed & { height: number }) | null => {
     if (inline.hidden || !target) return null;
     const size = inline.getBoundingClientRect();
-    const placed = placeOver(size, target, win);
+    const placed = placeOver(size, target, win, anchors.field?.() ?? null);
     moveTo(inline, placed);
     inline.toggleAttribute(BELOW_ATTR, placed.isBelow);
     const zoom = zoomOf(host);

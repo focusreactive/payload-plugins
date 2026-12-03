@@ -55,3 +55,52 @@ describe("a caret put by the pointer under a layer the page stretched over the t
     expect(cover.style.pointerEvents).toBe("");
   });
 });
+
+describe("the layers of the plugin over an edited text", () => {
+  afterEach(() => {
+    Reflect.deleteProperty(document, "elementsFromPoint");
+    document.body.innerHTML = "";
+  });
+
+  it("never get the pointer taken from them, so a press on a toolbar button is its own", () => {
+    document.body.innerHTML = "";
+    const text = document.createElement("p");
+    text.textContent = "Storefronts that combine";
+    const toolbar = document.createElement("div");
+    toolbar.setAttribute("data-ve-layer", "toolbar");
+    const pageCover = document.createElement("div");
+    document.body.append(pageCover, toolbar, text);
+    text.getBoundingClientRect = () => new DOMRect(0, 0, 100, 20);
+    Object.assign(document, { elementsFromPoint: () => [toolbar, pageCover, text] });
+    const stop = letPointerThroughCovers(text);
+
+    document.dispatchEvent(new MouseEvent("pointermove", { clientX: 5, clientY: 5 }));
+
+    expect(toolbar.style.pointerEvents).toBe("");
+    expect(pageCover.style.pointerEvents).toBe("none");
+    stop();
+  });
+
+  it("are not let through for the question of where the caret goes", () => {
+    document.body.innerHTML = "";
+    const text = document.createElement("p");
+    text.textContent = "Storefronts that combine";
+    const toolbar = document.createElement("div");
+    toolbar.setAttribute("data-ve-layer", "toolbar");
+    document.body.append(toolbar, text);
+    const node = text.firstChild as Text;
+    const seen: string[] = [];
+    Object.assign(document, {
+      caretPositionFromPoint: () => {
+        seen.push(toolbar.style.pointerEvents);
+        return { offset: 0, offsetNode: toolbar };
+      },
+      elementsFromPoint: () => [toolbar, text],
+    });
+
+    placeCaretAtPoint(text, { x: 5, y: 5 }, [node]);
+
+    expect(seen.every((value) => value === "")).toBe(true);
+    Reflect.deleteProperty(document, "caretPositionFromPoint");
+  });
+});
