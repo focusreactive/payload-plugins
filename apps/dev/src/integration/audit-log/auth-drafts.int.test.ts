@@ -144,6 +144,9 @@ describe("role changes in an auth collection with autosave", () => {
     expect(published.status).toBe(200);
 
     const log = await targetEvents(ctx.payload, "staff", staff.id, testStartedAt);
-    expect(log.map((event) => [event.action, event.changes])).toEqual([["doc.publish", ["role"]]]);
+    expect(log.map((event) => [event.action, event.changes])).toEqual([
+      ["doc.update", ["role", "_status"]],
+      ["doc.publish", ["role"]],
+    ]);
   });
 });

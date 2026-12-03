@@ -156,7 +156,10 @@ describe("an autosave publish whose afterChange hook saves the same document aga
     const plain = await publishAfterGermanAutosave("plain-pages");
     const rewritten = await publishAfterGermanAutosave("rewritten-pages");
 
-    expect(plain).toEqual([["doc.publish", ["title"]]]);
+    expect(plain).toEqual([
+      ["doc.update", ["title", "_status"]],
+      ["doc.publish", ["title"]],
+    ]);
     expect(rewritten).toEqual(plain);
   });
 
@@ -173,7 +176,10 @@ describe("an autosave publish whose afterChange hook saves the same document aga
     const plain = await publishGlobalAfterGermanAutosave("plain-settings");
     const rewritten = await publishGlobalAfterGermanAutosave("rewritten-settings");
 
-    expect(plain).toEqual([["global.publish", ["title"]]]);
+    expect(plain).toEqual([
+      ["global.update", ["title", "_status"]],
+      ["global.publish", ["title"]],
+    ]);
     expect(rewritten).toEqual(plain);
   });
 });
@@ -188,6 +194,7 @@ describe("a save that is not a draft save after an autosave", () => {
     await send("PATCH", `/plain-pages/${id}?locale=en`, { note: "n2" });
 
     expect(await docEventsOfThisTest("plain-pages", id)).toEqual([
+      ["doc.update", ["title", "_status"]],
       ["doc.unpublish", ["title", "note", "_status"]],
     ]);
   });
@@ -201,6 +208,7 @@ describe("a save that is not a draft save after an autosave", () => {
     await send("POST", "/globals/plain-settings?locale=en", { note: "n2" });
 
     expect(await globalEventsOfThisTest("plain-settings")).toEqual([
+      ["global.update", ["title", "_status"]],
       ["global.unpublish", ["title", "note", "_status"]],
     ]);
   });

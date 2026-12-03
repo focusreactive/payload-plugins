@@ -2,9 +2,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { gate as gateOf, nobody, withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
 import {
   WORKFLOW_BYPASS,
   defineWorkflow,
+  readableWorkflowEvents,
+  readableWorkflowRuns,
   workflowsPlugin,
   type EffectHandler,
   type WorkflowDefinition,
@@ -17,9 +20,11 @@ import {
   type Config,
   type Payload,
   type Plugin,
+  type SanitizedConfig,
 } from "payload";
 
 import { createTestDatabase } from "../../lib/database/resolveAdapter";
+import { keptAccessPolicy } from "../keptAccessPolicy";
 
 /** The editorial review in the short form (plain stage `actions`), with a role pool for the inbox. */
 export const review = defineWorkflow({
@@ -218,6 +223,33 @@ export const autoStart = defineWorkflow({
 
 export const BASE_WORKFLOWS = [review, aiCheck, autoStart];
 
+const isUser = gateOf(({ req }) => req.user?.collection === "users");
+
+const workflowsPolicy = (config: SanitizedConfig) =>
+  keptAccessPolicy(config, {
+    collections: {
+      "workflow-instances": {
+        create: nobody,
+        read: readableWorkflowRuns,
+        update: nobody,
+        delete: nobody,
+      },
+      "workflow-events": {
+        create: nobody,
+        read: readableWorkflowEvents,
+        update: nobody,
+        delete: nobody,
+      },
+    },
+    jobs: { run: isUser, queue: isUser, cancel: isUser },
+    plugins: { workflows: { view: isUser, start: isUser, fire: isUser, abort: isUser } },
+    allowedEndpoints: (["get", "post"] as const).map((method) => ({
+      method,
+      path: "/mcp",
+      reason: "Payload's MCP plugin, when a suite adds it; it authenticates MCP API keys itself",
+    })),
+  });
+
 export type WorkflowsTestPayload = {
   payload: Payload;
   notified: string[];
@@ -289,7 +321,8 @@ export async function bootWorkflowsPayload(
     /** Database transactions (default on). Off, hook-queued effects run inline. */
     transactions?: boolean;
     workflows?: WorkflowDefinition[];
-    access?: WorkflowsPluginOptions["access"];
+    rules?: WorkflowsPluginOptions["rules"];
+    documentAccess?: WorkflowsPluginOptions["documentAccess"];
     visibility?: WorkflowsPluginOptions["visibility"];
     localization?: Config["localization"];
     /** More collections, beside `users`, `clients`, `pages` and `posts`. */
@@ -308,7 +341,7 @@ export async function bootWorkflowsPayload(
     notified.push(instance.subject?.id ?? "?");
   };
 
-  const config = await buildConfig({
+  const built = await buildConfig({
     secret: "integration-test-secret",
     db,
     telemetry: false,
@@ -362,13 +395,16 @@ export async function bootWorkflowsPayload(
             throw new Error("handler boom");
           },
         },
-        ...(options.access ? { access: options.access } : {}),
+        access: { view: isUser, start: isUser, fire: isUser, abort: isUser },
+        ...(options.rules ? { rules: options.rules } : {}),
+        ...(options.documentAccess ? { documentAccess: options.documentAccess } : {}),
         ...(options.visibility ? { visibility: options.visibility } : {}),
       }),
       ...(options.plugins ?? []),
     ],
   });
 
+  const config = await withAccessPolicy(workflowsPolicy(built), built);
   const payload = await getPayload({ config });
 
   const cleanup = async () => {

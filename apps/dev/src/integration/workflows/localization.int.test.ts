@@ -192,13 +192,13 @@ describe("conditions see the document in the default locale", () => {
       user: editor,
     });
     await save(article.id, "Open", "en");
-    const findByID = vi.spyOn(payload, "findByID");
+    const find = vi.spyOn(payload, "find");
     await save(article.id, "Open", "en");
-    expect(findByID.mock.calls.filter(([args]) => args.collection === ARTICLES)).toHaveLength(0);
+    expect(find.mock.calls.filter(([args]) => args.collection === ARTICLES)).toHaveLength(0);
     await save(article.id, "Offen", "de");
     // Once for the guards (before), once for the settle (after).
     expect(
-      findByID.mock.calls.filter(([args]) => args.collection === ARTICLES && args.locale === "en")
+      find.mock.calls.filter(([args]) => args.collection === ARTICLES && args.locale === "en")
     ).toHaveLength(2);
   });
 });

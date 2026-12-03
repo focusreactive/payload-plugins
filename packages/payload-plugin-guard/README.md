@@ -345,13 +345,18 @@ const can = (await response.json()) as { createVariant: boolean; splitTraffic: b
 
 `system(reason)` runs with access off, at depth 0 by default, and only on the slugs the plugin `owns` and `manages`.
 Its results are branded: an endpoint refuses to return them, or anything inside them, until they go through `project(result, (value) => ...)`, which returns plain data.
-It has the same methods as `caller` except `duplicate` and `can`, plus one write the Local API cannot express:
+It has the same methods as `caller` except `duplicate` and `can`, plus writes the Local API cannot express:
 
 - `updatePublishedWithoutDraft({ collection, id, data })` sets fields on the published document of a collection with drafts and leaves its latest draft as it is, for example a value that must go live without publishing the editor's unfinished changes.
   It takes only top-level, unlocalized, single-value scalar fields (text, textarea, email, number, checkbox, date, select, radio) and checks each value's type.
   It writes the stored document through the database adapter: no hooks, no validation, no new version.
   It returns `false` when the document has no published version.
-  It is the guard's only database write, so a plugin never needs `payload.db`.
+- `insertRow({ collection, data })`, `updateRowIf({ collection, id, where, data })` and `deleteRows({ collection, where })` write rows of a collection the plugin owns and locks for that operation (`create`, `update`, `delete`), through the database adapter: no hooks, no validation, no versions, no access.
+  They are for stores only the plugin writes: an append-only log that a hook refuses to change, or a compare-and-set that must be one statement.
+  `updateRowIf` updates the row with `id` only while it also matches `where`, and returns `null` when it no longer does.
+  A collection that is not owned by a guarded plugin, or whose plugin does not lock the operation, is refused.
+
+These and `updatePublishedWithoutDraft` are the guard's only database writes, so a plugin never needs `payload.db`.
 Outside a plugin, the same functions are available as `caller(req)` and `system(req, reason, slugs)`.
 Their types are exported as `Caller` and `System`, for helpers that take them as an argument.
 

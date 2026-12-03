@@ -1,6 +1,6 @@
-// Who may read workflow runs and their history: the `read` access of both collections
-// (`workflow-instances` and `workflow-events`), expressed as query constraints, so the database
-// applies it in every query: lists, counts, REST, GraphQL and the plugin's own reads.
+// Who may read workflow runs and their history, expressed as query constraints, so the database
+// applies it in every query. The plugin's own reads apply it always; the access policy applies it
+// to lists, counts, REST and GraphQL through `readableWorkflowRuns` and `readableWorkflowEvents`.
 //
 // Two ways to decide, by configuration:
 // - `visibility` set: the host's own access rule over facts the runs carry (e.g. a tenant), plus a
@@ -8,6 +8,7 @@
 // - not set: each subject collection's own `read` access, a per-document rule resolved to the ids
 //   it allows (at most `READABLE_IDS_CAP`). Correct with no configuration, for small sites.
 
+import { caller, filter, type Filter } from "@focus-reactive/payload-plugin-guard";
 import type { Access, AccessArgs, CollectionSlug, PayloadRequest, Where } from "payload";
 
 import { READ_CACHE } from "../constants.js";
@@ -66,7 +67,7 @@ const byReadableIds = async (
   req: PayloadRequest,
   reads: { slug: string; result: boolean | Where }[]
 ): Promise<{ subjects: boolean | Where; hidden: string[] }> => {
-  const { payload, user } = req;
+  const { payload } = req;
   const or: Where[] = [];
   const hidden: string[] = [];
   let whole = true;
@@ -79,15 +80,12 @@ const byReadableIds = async (
     if (!result || typeof result !== "object") {
       continue;
     }
-    const found = await payload.find({
+    const found = await caller(req).find({
       collection: slug as CollectionSlug,
       select: { id: true },
       draft: true,
       limit: READABLE_IDS_CAP + 1,
       pagination: false,
-      overrideAccess: false,
-      user,
-      req,
     });
     if (found.docs.length > READABLE_IDS_CAP) {
       hidden.push(slug);
@@ -195,3 +193,14 @@ export const readWorkflowEvents: Access = async (args): Promise<boolean | Where>
     typeof rule.visible === "object" ? throughPath(rule.visible, "run") : rule.visible;
   return both(rule.subjects, visible);
 };
+
+/**
+ * The runs a user may read, for the access policy: `"workflow-instances": { read:
+ * readableWorkflowRuns, ... }`. Runs on documents the user may read, narrowed by `visibility`.
+ */
+export const readableWorkflowRuns: Filter = filter((args) => readWorkflows(args as AccessArgs));
+
+/** The events a user may read, for the access policy: exactly those of runs they may read. */
+export const readableWorkflowEvents: Filter = filter((args) =>
+  readWorkflowEvents(args as AccessArgs)
+);

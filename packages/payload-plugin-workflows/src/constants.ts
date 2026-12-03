@@ -12,16 +12,16 @@ export const SCHEMA_VERSION = 1;
 /** Most characters a `string` / `text` param or a stop reason takes by default. */
 export const TEXT_MAX_LENGTH = 5000;
 
-/**
- * The plugin's REST endpoints, relative to the API route. They live on the runs collection
- * (collection endpoints), so the plugin owns the namespace and no host collection can shadow them.
- */
+/** The plugin's name in the guard: its endpoints live under `/api/workflows/`. */
+export const PLUGIN_NAME = "workflows";
+
+/** The plugin's REST endpoints, relative to the API route. */
 export const ENDPOINTS = {
-  state: `/${RUNS_SLUG}/state`,
-  history: `/${RUNS_SLUG}/history`,
-  start: `/${RUNS_SLUG}/start`,
-  fire: `/${RUNS_SLUG}/fire`,
-  abort: `/${RUNS_SLUG}/abort`,
+  state: `/${PLUGIN_NAME}/state`,
+  history: `/${PLUGIN_NAME}/history`,
+  start: `/${PLUGIN_NAME}/start`,
+  fire: `/${PLUGIN_NAME}/fire`,
+  abort: `/${PLUGIN_NAME}/abort`,
 } as const;
 
 /** An admin component's import-map path: `client` for client components, `rsc` for server ones. */

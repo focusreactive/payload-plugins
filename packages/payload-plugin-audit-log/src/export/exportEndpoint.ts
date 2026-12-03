@@ -1,14 +1,20 @@
-import { Forbidden, QueryError, ValidationError } from "payload";
-import type { Endpoint, PayloadRequest, Where } from "payload";
+import type { Caller, Guard, PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
+import type { CollectionSlug, PayloadRequest, Where } from "payload";
 import { mergeListSearchAndWhere } from "payload/shared";
-import { MAX_EXPORT_ROWS, MAX_WHERE_PATHS } from "../constants";
+import {
+  type AuditCapability,
+  MAX_EXPORT_ROWS,
+  MAX_EXPORT_SEARCH_LENGTH,
+  MAX_WHERE_PATHS,
+} from "../constants";
 import { recordAuditEvent } from "../core/writeEvent";
 import type { ResolvedOptions } from "../options";
-import { logError } from "../utils/logError";
+import { isRecord } from "../utils/isRecord";
 import { whereFieldPaths } from "../utils/whereFieldPaths";
 import { csvHeader, csvRows, ndjsonRows } from "./serialize";
 
 type ExportFormat = "csv" | "ndjson";
+type ExportQuery = { format: ExportFormat; where: Where; search: string };
 type Row = { id: number | string; occurredAt: string };
 type Page = { docs: Row[]; hasMore: boolean };
 
@@ -19,19 +25,16 @@ const CONTENT_TYPE_BY_FORMAT: Record<ExportFormat, string> = {
   ndjson: "application/x-ndjson",
 };
 
-const errorResponse = (error: string, status: number): Response => {
-  const body = JSON.stringify({ error });
-  return new Response(body, { status, headers: { "content-type": "application/json" } });
+const parseExportQuery = (raw: unknown): ExportQuery => {
+  const query = isRecord(raw) ? raw : {};
+  const search = typeof query.search === "string" ? query.search : "";
+  if (search.length > MAX_EXPORT_SEARCH_LENGTH) throw new Error("search is too long");
+  return {
+    format: query.format === "ndjson" ? "ndjson" : "csv",
+    where: isRecord(query.where) ? (query.where as Where) : {},
+    search,
+  };
 };
-
-function firstPageFailureResponse(req: PayloadRequest, error: unknown): Response {
-  if (error instanceof Forbidden) return errorResponse("Forbidden", 403);
-  if (error instanceof QueryError || error instanceof ValidationError) {
-    return errorResponse(error.message, 400);
-  }
-  logError(req.payload, "could not read the audit log for the export", error);
-  return errorResponse("Internal Server Error", 500);
-}
 
 const olderThan = (row: Row): Where => ({
   or: [
@@ -40,40 +43,21 @@ const olderThan = (row: Row): Where => ({
   ],
 });
 
-type ListQuery = { where?: unknown; search?: unknown };
-
-const listQueryOf = (req: PayloadRequest): ListQuery => (req.query as ListQuery | undefined) ?? {};
-
-const requestedWhere = ({ where }: ListQuery): Where =>
-  where && typeof where === "object" ? (where as Where) : {};
-
-const requestedSearch = ({ search }: ListQuery): string =>
-  typeof search === "string" ? search : "";
-
-function requestedListWhere(req: PayloadRequest, slug: string): Where {
-  const query = listQueryOf(req);
-  const where = requestedWhere(query);
-  const collection = req.payload.collections[slug as never];
+function listWhere(req: PayloadRequest, slug: string, { where, search }: ExportQuery): Where {
+  const collection = req.payload.collections[slug as CollectionSlug];
   if (!collection) return where;
-  return mergeListSearchAndWhere({
-    collectionConfig: collection.config,
-    search: requestedSearch(query),
-    where,
-  });
+  return mergeListSearchAndWhere({ collectionConfig: collection.config, search, where });
 }
 
-function createPageReader(req: PayloadRequest, slug: string, where: Where) {
+function createPageReader(caller: Caller, slug: string, where: Where) {
   return async (after?: Row): Promise<Page> => {
-    const { docs } = await req.payload.find({
-      collection: slug as never,
+    const { docs } = await caller.find({
+      collection: slug as CollectionSlug,
       where: after ? { and: [where, olderThan(after)] } : where,
       sort: ["-occurredAt", "-id"],
       limit: PAGE_SIZE + 1,
       depth: 0,
       pagination: false,
-      overrideAccess: false,
-      user: req.user,
-      req,
     });
     const rows = docs as unknown as Row[];
     return { docs: rows.slice(0, PAGE_SIZE), hasMore: rows.length > PAGE_SIZE };
@@ -111,39 +95,34 @@ function streamPages(
   });
 }
 
-export function buildExportEndpoint(opts: ResolvedOptions): Endpoint {
-  return {
-    path: "/export",
+export const registerExportEndpoint = (guard: Guard<AuditCapability>, opts: ResolvedOptions) =>
+  guard.endpoint({
+    kind: "panel",
+    capability: "export",
+    channels: ["session", "api-key"],
     method: "get",
-    handler: async (req: PayloadRequest) => {
-      if (!req.user) return errorResponse("Unauthorized", 401);
-      const format: ExportFormat = req.searchParams.get("format") === "ndjson" ? "ndjson" : "csv";
-      const where = requestedListWhere(req, opts.slug);
-      const readPageAfter = createPageReader(req, opts.slug, where);
-
-      let firstPage: Page;
-      try {
-        firstPage = await readPageAfter();
-      } catch (error) {
-        return firstPageFailureResponse(req, error);
-      }
+    path: "/export",
+    input: parseExportQuery,
+    handler: async ({ input, req, caller }: PanelHandlerArgs<ExportQuery>) => {
+      const where = listWhere(req, opts.slug, input);
+      const readPageAfter = createPageReader(caller, opts.slug, where);
+      const firstPage = await readPageAfter();
 
       await recordAuditEvent(req, opts, {
         action: "audit.export",
         target: { kind: "audit", slug: opts.slug },
         metadata: {
-          format,
+          format: input.format,
           whereFields: whereFieldPaths(where).slice(0, MAX_WHERE_PATHS),
           maxRows: MAX_EXPORT_ROWS,
         },
       });
 
-      return new Response(streamPages(firstPage, readPageAfter, format), {
+      return new Response(streamPages(firstPage, readPageAfter, input.format), {
         headers: {
-          "content-type": CONTENT_TYPE_BY_FORMAT[format],
-          "content-disposition": `attachment; filename="audit-log.${format}"`,
+          "content-type": CONTENT_TYPE_BY_FORMAT[input.format],
+          "content-disposition": `attachment; filename="audit-log.${input.format}"`,
         },
       });
     },
-  };
-}
+  });

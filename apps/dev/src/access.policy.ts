@@ -7,6 +7,10 @@ import {
   nobody,
   panelUser,
 } from "@focus-reactive/payload-plugin-guard";
+import {
+  readableWorkflowEvents,
+  readableWorkflowRuns,
+} from "@focus-reactive/payload-plugin-workflows";
 import type { PayloadRequest } from "payload";
 
 import type { Config } from "./payload-types";
@@ -59,9 +63,18 @@ export const accessPolicy = defineAccessPolicy({
     comments: { create: nobody, read: nobody, update: nobody, delete: nobody },
     "comment-reads": { create: nobody, read: nobody, update: nobody, delete: nobody },
     "translator-provenance": { create: nobody, read: nobody, update: nobody, delete: nobody },
-    // Not migrated yet: the workflows plugin derives read from each subject collection's read, which is isStaff here.
-    "workflow-instances": { create: nobody, read: isStaff, update: nobody, delete: nobody },
-    "workflow-events": { create: nobody, read: isStaff, update: nobody, delete: nobody },
+    "workflow-instances": {
+      create: nobody,
+      read: readableWorkflowRuns,
+      update: nobody,
+      delete: nobody,
+    },
+    "workflow-events": {
+      create: nobody,
+      read: readableWorkflowEvents,
+      update: nobody,
+      delete: nobody,
+    },
     "audit-events": { create: nobody, read: isAdmin, update: nobody, delete: nobody },
     "payload-mcp-api-keys": {
       create: isUser,
@@ -93,6 +106,8 @@ export const accessPolicy = defineAccessPolicy({
       publish: isEditor,
       manageJobs: isAdmin,
     },
+    workflows: { view: isStaff, start: isStaff, fire: isStaff, abort: isEditor },
+    "audit-log": { export: isAdmin },
   },
   allowedEndpoints: [
     ...awaitingMigration("scheduling", [["get", "/scheduled-publish/run"]]),

@@ -174,8 +174,12 @@ describe("publishing after autosave ticks", () => {
     await updateDoc("pages", page.id, { _status: "published" });
 
     const log = await eventsOfThisTest("pages", page.id);
-    expect(actionsOf(log)).toEqual(["doc.create", "doc.publish"]);
-    const changes = log[1]?.changes as string[];
+    expect(actionsOf(log)).toEqual(["doc.create", "doc.update", "doc.update", "doc.publish"]);
+    expect(log.slice(1, 3).map((event) => event.metadata)).toEqual([
+      { autosave: true },
+      { autosave: true },
+    ]);
+    const changes = log[3]?.changes as string[];
     expect(changes).toContain("body");
     expect(changes).not.toContain("related");
     expect(changes).not.toContain("notes");
@@ -192,8 +196,8 @@ describe("publishing after autosave ticks", () => {
     await updateDoc("pages", page.id, { _status: "published" });
 
     const log = await eventsOfThisTest("pages", page.id);
-    expect(actionsOf(log)).toEqual(["doc.create", "doc.publish"]);
-    expect(log[1]?.changes).toEqual(expect.arrayContaining(["title", "body", "_status"]));
+    expect(actionsOf(log)).toEqual(["doc.create", "doc.update", "doc.publish"]);
+    expect(log[2]?.changes).toEqual(expect.arrayContaining(["title", "body", "_status"]));
   });
 });
 
@@ -252,6 +256,7 @@ describe("bulk publishing", () => {
       [second, "doc.publish", ["body", "_status"]],
       [first, "doc.unpublish", ["_status"]],
       [second, "doc.unpublish", ["_status"]],
+      [first, "doc.update", ["body"]],
     ]);
   });
 
@@ -269,6 +274,7 @@ describe("bulk publishing", () => {
     expect(await logOf(ids, unpublishedAt)).toEqual([
       [first, "doc.publish", ["_status"]],
       [second, "doc.publish", ["_status"]],
+      [first, "doc.update", ["body"]],
     ]);
   });
 });

@@ -1,4 +1,6 @@
-import type { Payload, PayloadRequest } from "payload";
+import { system } from "@focus-reactive/payload-plugin-guard";
+import { createLocalReq } from "payload";
+import type { CollectionSlug, Payload, PayloadRequest } from "payload";
 import { CUSTOM_CONFIG_KEY } from "../constants";
 import type { AuditAction, AuditEvent, AuditTarget } from "../types";
 import { logError } from "../utils/logError";
@@ -69,14 +71,21 @@ function buildEventOrLog(
   }
 }
 
+const detachedReq = (payload: Payload) => createLocalReq({}, payload);
+
+const insertEvent = (req: PayloadRequest, slug: string, event: AuditEvent) =>
+  system(req, "appends an event to the audit log, which nobody may write", [
+    slug as CollectionSlug,
+  ]).insertRow({ collection: slug as CollectionSlug, data: event });
+
 export async function writeAuditEvent(
   payload: Payload,
   slug: string,
   event: AuditEvent,
   req?: PayloadRequest
 ): Promise<void> {
-  await failOpenInsert(payload, req, (writeReq) =>
-    payload.db.create({ collection: slug, data: event as never, req: writeReq, returning: false })
+  await failOpenInsert(payload, req, async (writeReq) =>
+    insertEvent(writeReq ?? (await detachedReq(payload)), slug, event)
   );
 }
 

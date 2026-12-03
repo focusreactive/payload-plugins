@@ -847,6 +847,15 @@ export interface WorkflowInstance {
   activeKey: string;
   completedAt?: string | null;
   publishedAt?: string | null;
+  approved?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1599,6 +1608,7 @@ export interface WorkflowInstancesSelect<T extends boolean = true> {
   activeKey?: T;
   completedAt?: T;
   publishedAt?: T;
+  approved?: T;
   updatedAt?: T;
   createdAt?: T;
 }

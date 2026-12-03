@@ -37,6 +37,12 @@ const block = (author: unknown) => ({
   fields: { id: "b1", blockType: "quote", author },
 });
 
+const nestedTo = (leaf: string) => {
+  let nested: unknown = leaf;
+  for (let depth = 0; depth < 100_000; depth += 1) nested = { a: nested };
+  return nested;
+};
+
 describe("diffPaths", () => {
   it("pairs array and block rows by id, so an inserted row is the only change", () => {
     const hero = { id: "r1", blockType: "hero", title: "A" };
@@ -293,5 +299,13 @@ describe("diffPaths", () => {
     expect(
       createdPaths({ title: "A", seo: { description: null }, list: [], meta: { tags: ["x"] } })
     ).toEqual(["title", "meta"]);
+  });
+
+  it("compares and lists values nested deeper than the call stack allows recursion", () => {
+    expect(diffPaths({ data: nestedTo("first") }, { data: nestedTo("second") })).toEqual([
+      expect.stringMatching(/^data(\.a)+$/u),
+    ]);
+    expect(diffPaths({ data: nestedTo("same") }, { data: nestedTo("same") })).toEqual([]);
+    expect(createdPaths({ data: nestedTo("first") })).toEqual(["data"]);
   });
 });

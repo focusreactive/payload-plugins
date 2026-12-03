@@ -11,8 +11,6 @@ import {
   initTransaction,
   killTransaction,
   type CollectionConfig,
-  type CollectionSlug,
-  type Endpoint,
   type Field,
   type Payload,
   type PayloadRequest,
@@ -22,10 +20,10 @@ import {
 import { formatAdminURL } from "payload/shared";
 
 import { encodeAssignees } from "../assignees.js";
+import { approvingStages } from "../define.js";
 import type { TKey } from "../components/shared/format.js";
 import {
   EFFECT_TASK,
-  EVENTS_SLUG,
   JOBS_QUEUE,
   QUEUED_JOBS,
   RUNS_SLUG,
@@ -36,8 +34,8 @@ import { WorkflowError } from "../engine/errors.js";
 import { NAMESPACE } from "../translations.js";
 import { waitingOnOf } from "../engine/view.js";
 import type { Actor, InstanceState, Result, WorkflowDefinition } from "../types.js";
-import { readWorkflows } from "./access.js";
 import { insertEvents } from "./events.js";
+import { EVENTS, isStoredID, RUNS, systemOf } from "./guarded.js";
 import { transactionLost, transactionOf, writing } from "./transaction.js";
 
 /** A label in the admin's language, from the plugin's strings. */
@@ -59,19 +57,17 @@ const LIST_COLUMNS = {
 } as const;
 
 /**
- * Runs are read by users of the admin user collection, each only on documents they may read
- * (`readWorkflows`), and written by nobody over the API: state changes only through the plugin's
- * operations. In the admin it is the read-only list of
- * workflows ("Workflows"): a row links to its document, where the drawer shows and moves the run.
- * The plugin's REST endpoints are this collection's (`/api/workflow-instances/state`, …). With
- * `components: false` (the plugin disabled) it keeps its data and API but has no admin cells.
+ * Runs are read as the access policy says (`readableWorkflowRuns` keeps them to documents the
+ * user may read) and written by nobody over the API: state changes only through the plugin's
+ * operations. In the admin it is the read-only list of workflows ("Workflows"): a row links to its
+ * document, where the drawer shows and moves the run. With `components: false` (the plugin
+ * disabled) it keeps its data and API but has no admin cells.
  */
 export const runsCollection = (options: {
-  endpoints?: Endpoint[];
   components: boolean;
   /** The host's `visibility.fields`: read-only columns the read rule may query. */
   visibilityFields?: Field[];
-}): CollectionConfig => {
+}): Omit<CollectionConfig, "access" | "endpoints"> => {
   const cell = (entry: "client" | "rsc", name: string) =>
     options.components ? { components: { Cell: componentPath(entry, name) } } : {};
   return {
@@ -95,13 +91,6 @@ export const runsCollection = (options: {
       ...(options.components ? {} : { hidden: true }),
     },
     forceSelect: LIST_COLUMNS,
-    access: {
-      read: readWorkflows,
-      create: () => false,
-      update: () => false,
-      delete: () => false,
-    },
-    ...(options.endpoints ? { endpoints: options.endpoints } : {}),
     // The hooks' per-save lookup: a document's active runs.
     indexes: [{ fields: ["subjectCollection", "subjectId", "status"] }],
     fields: [
@@ -182,6 +171,9 @@ export const runsCollection = (options: {
       // A completed run of a workflow `requiredToPublish`: when a publish went through on it. A
       // run lets one publish through; the next needs a new run.
       { name: "publishedAt", type: "date", admin: internal },
+      // A run that completed in an approving stage: the document version it approved. A publish
+      // goes through only while the document is still that version.
+      { name: "approved", type: "json", admin: internal },
       // Who may see the run (`visibility`): the host's fields, written by the plugin only.
       ...(options.visibilityFields ?? []).map(
         (field) => ({ ...field, admin: { ...field.admin, readOnly: true } }) as Field
@@ -223,6 +215,7 @@ export interface InstanceDoc {
   activeKey: string;
   completedAt?: string | null;
   publishedAt?: string | null;
+  approved?: ApprovedVersion | null;
   createdAt: string;
   updatedAt: string;
   /** The host's visibility fields (`visibility.fields`), by name. */
@@ -232,6 +225,12 @@ export interface InstanceDoc {
 export interface Subject {
   collection: string;
   id: string;
+}
+
+/** The latest version of the document when a run approved it. */
+export interface ApprovedVersion {
+  version: string;
+  updatedAt: string;
 }
 
 export type JobId = string | number;
@@ -286,17 +285,20 @@ const toData = (state: InstanceState, def: WorkflowDefinition | undefined, subje
   };
 };
 
-// ---- Reads (full access: callers check access themselves) ----------------------------------
+// ---- Reads (the system's: callers check access themselves) ---------------------------------
 
 export const loadRun = async (req: PayloadRequest, id: JobId): Promise<InstanceDoc> => {
-  const doc = await req.payload.findByID({
-    collection: RUNS_SLUG as CollectionSlug,
-    id,
+  if (!isStoredID(req, RUNS, id)) {
+    throw new WorkflowError("unknown-instance", `There is no workflow run "${id}".`);
+  }
+  const found = await systemOf(req, "read a workflow run to move it").find({
+    collection: RUNS,
+    where: { id: { equals: id } },
     depth: 0,
-    overrideAccess: true,
-    disableErrors: true,
-    req,
+    limit: 1,
+    pagination: false,
   });
+  const [doc] = found.docs;
   if (!doc) {
     throw new WorkflowError("unknown-instance", `There is no workflow run "${id}".`);
   }
@@ -304,15 +306,13 @@ export const loadRun = async (req: PayloadRequest, id: JobId): Promise<InstanceD
 };
 
 export const findRuns = async (req: PayloadRequest, where: Where): Promise<InstanceDoc[]> => {
-  const result = await req.payload.find({
-    collection: RUNS_SLUG as CollectionSlug,
+  const result = await systemOf(req, "find the workflow runs on a document").find({
+    collection: RUNS,
     where,
     depth: 0,
     limit: 0,
     pagination: false,
     sort: "-createdAt",
-    overrideAccess: true,
-    req,
   });
   return result.docs as unknown as InstanceDoc[];
 };
@@ -327,13 +327,31 @@ export const subjectWhere = (subject: Subject, activeOnly: boolean): Where => ({
 
 export const isRunning = async (req: PayloadRequest, workflow: string, subject: Subject) =>
   (
-    await req.payload.count({
-      collection: RUNS_SLUG as CollectionSlug,
+    await systemOf(req, "check whether a workflow already runs on a document").count({
+      collection: RUNS,
       where: { activeKey: { equals: activeKeyOf(workflow, subject) } },
-      overrideAccess: true,
-      req,
     })
   ).totalDocs > 0;
+
+/**
+ * The document's latest version (any locale, draft or published), as a run approving it records
+ * it; `null` when it has none.
+ */
+export const latestVersionOf = async (
+  req: PayloadRequest,
+  subject: Subject
+): Promise<ApprovedVersion | null> => {
+  const found = await systemOf(req, "read the version a workflow approves").findVersions({
+    collection: subject.collection as never,
+    where: { parent: { equals: subject.id } },
+    sort: "-updatedAt",
+    limit: 1,
+    pagination: false,
+    depth: 0,
+  } as never);
+  const [latest] = found.docs as { id: string | number; updatedAt: string }[];
+  return latest ? { version: String(latest.id), updatedAt: String(latest.updatedAt) } : null;
+};
 
 // ---- Writes ---------------------------------------------------------------------------------
 
@@ -401,6 +419,24 @@ const queueEffects = async (
   return ids;
 };
 
+/**
+ * A run entering an approving stage as it completes records the document version it approves, so
+ * a publish of anything else is refused (`publishing.ts`).
+ */
+const approvalOf = async (
+  req: PayloadRequest,
+  def: WorkflowDefinition | undefined,
+  before: InstanceState | null,
+  after: InstanceState,
+  subject: Subject
+): Promise<{ approved?: ApprovedVersion | null }> =>
+  def &&
+  after.status === "completed" &&
+  before?.status !== "completed" &&
+  approvingStages(def).includes(after.stage)
+    ? { approved: await latestVersionOf(req, subject) }
+    : {};
+
 /** A write's events and effect jobs, after its run row: the jobs first, so events carry their ids. */
 const record = async (req: PayloadRequest, doc: InstanceDoc, result: Result): Promise<JobId[]> => {
   const jobs = await queueEffects(req, doc.id, result.effects);
@@ -432,27 +468,21 @@ export const createRun = async (
   const began = await transactionOf(req);
   try {
     return await inTransaction(req, async () => {
-      const doc = (await req.payload.create({
-        collection: RUNS_SLUG as CollectionSlug,
+      const system = systemOf(req, "create a workflow run");
+      const doc = (await system.create({
+        collection: RUNS,
         data: {
           ...visibility,
           ...toData(result.state, def, subject),
+          ...(await approvalOf(req, def, null, result.state, subject)),
           revision: 1,
         } as never,
         depth: 0,
-        overrideAccess: true,
-        req,
       })) as unknown as InstanceDoc;
       const latest = recheck ? await recheck(doc) : undefined;
       if (latest) {
         await writing(req, () =>
-          req.payload.db.updateOne({
-            collection: RUNS_SLUG,
-            id: doc.id,
-            data: latest,
-            req,
-            returning: false,
-          })
+          system.updateRowIf({ collection: RUNS, id: doc.id, data: latest })
         );
         Object.assign(doc, latest);
       }
@@ -509,18 +539,19 @@ export const mutateRun = async (
       if (!result || result.state === state) {
         return { doc, jobs: [] };
       }
+      const approval = await approvalOf(req, def, state, result.state, subjectOf(doc));
+      // SQL: a single conditional UPDATE (no read-then-write), `null` when the revision moved.
       const updated = await writing(req, () =>
-        req.payload.db.updateOne({
-          collection: RUNS_SLUG,
-          where: { and: [{ id: { equals: doc.id } }, { revision: { equals: doc.revision } }] },
+        systemOf(req, "move a workflow run").updateRowIf({
+          collection: RUNS,
+          id: doc.id,
+          where: { revision: { equals: doc.revision } },
           data: {
             ...toData(result.state, def, subjectOf(doc)),
+            ...approval,
             revision: doc.revision + 1,
             updatedAt: new Date().toISOString(),
           },
-          // SQL: a single conditional UPDATE (no read-then-write), `null` when the revision moved.
-          options: { atomic: true },
-          req,
         })
       );
       if (!updated) {
@@ -556,9 +587,10 @@ export const pruneWorkflows = async (
   const totals = { runs: 0, events: 0 };
   for (;;) {
     const req = await createLocalReq({}, payload);
+    const system = systemOf(req, "delete finished workflow runs past their retention");
     const deleted = await inTransaction(req, async () => {
-      const page = await payload.find({
-        collection: RUNS_SLUG as CollectionSlug,
+      const page = await system.find({
+        collection: RUNS,
         where: {
           and: [
             { status: { in: ["completed", "aborted"] } },
@@ -570,26 +602,15 @@ export const pruneWorkflows = async (
         limit: PRUNE_BATCH,
         pagination: false,
         depth: 0,
-        overrideAccess: true,
-        req,
       });
       const ids = page.docs.map((doc) => doc.id);
       if (ids.length === 0) {
         return 0;
       }
       const ofRuns: Where = { run: { in: ids } };
-      const { totalDocs } = await payload.count({
-        collection: EVENTS_SLUG as CollectionSlug,
-        where: ofRuns,
-        overrideAccess: true,
-        req,
-      });
-      await writing(req, () =>
-        payload.db.deleteMany({ collection: EVENTS_SLUG, where: ofRuns, req })
-      );
-      await writing(req, () =>
-        payload.db.deleteMany({ collection: RUNS_SLUG, where: { id: { in: ids } }, req })
-      );
+      const { totalDocs } = await system.count({ collection: EVENTS, where: ofRuns });
+      await writing(req, () => system.deleteRows({ collection: EVENTS, where: ofRuns }));
+      await writing(req, () => system.deleteRows({ collection: RUNS, where: { id: { in: ids } } }));
       totals.events += totalDocs;
       return ids.length;
     });

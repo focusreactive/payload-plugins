@@ -3,10 +3,12 @@ import { GRAPHQL_POST } from "@payloadcms/next/routes";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
+  authCookie,
   bootAuditPayload,
   createUser,
   eventsWithAction,
   loginHeaders,
+  PASSWORD,
   rest,
   targetEvents,
 } from "./bootAuditPayload";
@@ -34,17 +36,19 @@ const createPostOverRest = async (title: string, headers: Record<string, string>
   return { status: res.status, doc };
 };
 
-const graphqlLogin = (email: string, password: string) =>
+const graphql = (query: string, variables?: Record<string, unknown>) =>
   GRAPHQL_POST(Promise.resolve(ctx.payload.config))(
     new Request("http://localhost:3000/api/graphql", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        query:
-          "mutation ($email: String!, $password: String!) { loginUser(email: $email, password: $password) { token } }",
-        variables: { email, password },
-      }),
+      body: JSON.stringify({ query, variables }),
     })
+  );
+
+const graphqlLogin = (email: string, password: string) =>
+  graphql(
+    "mutation ($email: String!, $password: String!) { loginUser(email: $email, password: $password) { token } }",
+    { email, password }
   );
 
 describe("actors", () => {
@@ -126,19 +130,27 @@ describe("actors", () => {
     expect(event?.overrideAccess).toBe(false);
   });
 
-  it("REST from the admin panel is via admin", async () => {
-    const { doc } = await createPostOverRest("Via admin", {
+  it("REST with the admin panel's session cookie is via admin, and a Referer alone is not", async () => {
+    const login = await rest(ctx.payload, "POST", "/users/login", {
+      body: { email: "ed@example.com", password: PASSWORD },
+    });
+    const panel = await createPostOverRest("Via admin", { cookie: authCookie(login) });
+    const token = await createPostOverRest("Via token", {
       ...(await loginHeaders(ctx.payload, "ed@example.com")),
       referer: "http://localhost:3000/admin/collections/posts/create",
     });
-    const event = await firstEventOfPost(doc.id);
+    const event = await firstEventOfPost(panel.doc.id);
     expect(event?.actor).toMatchObject({ type: "user", label: "ed@example.com", source: "auth" });
     expect(event?.via).toBe("admin");
+    expect((await firstEventOfPost(token.doc.id))?.via).toBe("rest");
   });
 });
 
 describe("failed logins over GraphQL", () => {
-  it("are recorded with the auth collection, the reason and the submitted email", async () => {
+  const lastFailedLogin = async () =>
+    (await eventsWithAction(ctx.payload, "auth.login_failed")).at(-1);
+
+  it("are recorded with the auth collection, the reason and a hash of the submitted email, never the email", async () => {
     await createUser(ctx.payload, "gql@example.com");
     const failedBefore = await eventsWithAction(ctx.payload, "auth.login_failed");
 
@@ -151,10 +163,29 @@ describe("failed logins over GraphQL", () => {
     expect(failedAfter.at(-1)).toMatchObject({
       status: "failure",
       via: "graphql",
-      actor: { type: "anonymous", label: "gql@example.com" },
+      actor: { type: "anonymous" },
       target: { kind: "auth", slug: "users" },
-      metadata: { reason: "invalid_credentials" },
+      metadata: {
+        reason: "invalid_credentials",
+        identifierHash: expect.stringMatching(/^[0-9a-f]{32}$/u),
+      },
     });
+    expect(JSON.stringify(failedAfter.at(-1))).not.toContain("gql@example.com");
     expect(JSON.stringify(failedAfter.at(-1))).not.toContain("wrong-password-1");
+  });
+
+  it("records a login mutation sent under an alias with the email inline, with the same hash", async () => {
+    await graphqlLogin("alias@example.com", "wrong-password-1");
+    const plain = await lastFailedLogin();
+    await graphql(
+      'mutation { attempt: loginUser(email: "alias@example.com", password: "wrong-password-2") { token } }'
+    );
+    const aliased = await lastFailedLogin();
+    expect(aliased?.id).not.toBe(plain?.id);
+    expect(aliased).toMatchObject({
+      via: "graphql",
+      target: { kind: "auth", slug: "users" },
+      metadata: { reason: "invalid_credentials", identifierHash: plain?.metadata.identifierHash },
+    });
   });
 });

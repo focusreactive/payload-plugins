@@ -324,3 +324,55 @@ describe("system", () => {
     ).rejects.toThrow(/only for collections with drafts/u);
   });
 });
+
+describe("row writes", () => {
+  it("inserts, compare-and-sets and deletes rows of a collection the plugin owns and locks", async () => {
+    const { payload } = booted;
+    const notes = system(editorReq, "write notes rows for a test", ["notes-log"]);
+    await notes.insertRow({ collection: "notes-log", data: { text: "row one", author: 5 } });
+    const [row] = (
+      await payload.find({ collection: "notes-log", where: { text: { equals: "row one" } } })
+    ).docs;
+    expect(row?.author).toBe(5);
+    const id = row?.id as number;
+
+    const stale = await notes.updateRowIf({
+      collection: "notes-log",
+      id,
+      where: { author: { equals: 6 } },
+      data: { text: "lost race" },
+    });
+    expect(stale).toBeNull();
+    const won = await notes.updateRowIf({
+      collection: "notes-log",
+      id,
+      where: { author: { equals: 5 } },
+      data: { text: "row two", author: 6 },
+    });
+    expect(project(won, (value) => value?.text)).toBe("row two");
+
+    await notes.deleteRows({ collection: "notes-log", where: { id: { equals: id } } });
+    expect(
+      (await payload.count({ collection: "notes-log", where: { id: { equals: id } } })).totalDocs
+    ).toBe(0);
+  });
+
+  it("refuses row writes outside the plugin's slugs and on collections it does not lock", async () => {
+    const pages = system(editorReq, "probe row writes for a test", ["pages"]);
+    await expect(
+      pages.insertRow({ collection: "notes-log" as "pages", data: { text: "x" } })
+    ).rejects.toThrow(/not allowed on "notes-log"/u);
+    await expect(pages.insertRow({ collection: "pages", data: { title: "x" } })).rejects.toThrow(
+      /locks "create"; "pages" is not one/u
+    );
+    await expect(
+      pages.updateRowIf({ collection: "pages", id: ownPageId, data: { title: "x" } })
+    ).rejects.toThrow(/locks "update"/u);
+    await expect(
+      pages.deleteRows({ collection: "pages", where: { id: { equals: ownPageId } } })
+    ).rejects.toThrow(/locks "delete"/u);
+    expect((await booted.payload.findByID({ collection: "pages", id: ownPageId })).title).toBe(
+      "Own"
+    );
+  });
+});

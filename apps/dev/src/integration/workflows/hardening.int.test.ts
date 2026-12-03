@@ -244,7 +244,7 @@ describe("who may see and move a workflow", () => {
     expect((await runsOf(page.id))[0]?.stage).toBe("drafting");
   });
 
-  it("a caller who cannot read the document can neither see nor move its run", async () => {
+  it("a caller who cannot read the document can neither see nor move its run, nor learn its document", async () => {
     const { page, id } = await inReview("Secret");
     expect(
       await codeOf(getWorkflowState(payload, { collection: "pages", id: page.id, user: blind }))
@@ -258,9 +258,9 @@ describe("who may see and move a workflow", () => {
           user: blind,
         })
       )
-    ).toBe("unknown-subject");
+    ).toBe("unknown-instance");
     expect(await codeOf(abortWorkflow(payload, { instanceId: id, user: blind }))).toBe(
-      "unknown-subject"
+      "unknown-instance"
     );
   });
 
