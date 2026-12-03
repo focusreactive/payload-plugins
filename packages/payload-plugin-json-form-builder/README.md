@@ -192,6 +192,9 @@ Without `build`, a user who may update the document can do what the form itself 
 - hide, reorder and delete sections that are not read-only;
 - add, duplicate, hide, reorder and delete list rows, where a new row is a blank or exact copy of an existing one.
 
+On a document the user may not update, or one locked by another user, the form is read-only for everyone: inputs cannot be edited, sections and rows have no menu, and the builder (gear, *Add field* and the builder drawer) is not offered.
+A user with `build` can still switch between the Fields and JSON views there, and the JSON is read-only.
+
 Anything else in the request is refused with 403, whether it comes from the admin, REST, GraphQL or the Local API with a user.
 The Local API without a user, or with `overrideAccess: true` on an update, is trusted and not checked.
 A new document may only carry the field's `defaultValue`, and restoring a version with another shape needs `build`.
