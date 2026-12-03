@@ -209,17 +209,3 @@ jobs:
       - name: Integration tests
         working-directory: apps/content-agent-demo
         run: bun run test
-
-  claude-security-review:
-    name: Claude security review
-    # Placeholder, off until the repository variable CLAUDE_SECURITY_REVIEW is "true". The repo
-    # owner adds the Claude review step here: it reviews the pull request diff against the
-    # plugin-security skill (.agents/skills/plugin-security). Grant only the permissions that step
-    # needs (for example pull-requests: write to comment), and keep fork pull requests away from
-    # its API key.
-    if: vars.CLAUDE_SECURITY_REVIEW == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Not configured
-        run: echo "The Claude security review is not configured yet."
