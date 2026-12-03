@@ -17,7 +17,7 @@ import {
 import { BrowseByFolderButton, Link } from "../payload-compat.client.js";
 import type { ResolvedEntry, ResolvedGroup, ResolvedSidebar } from "../types.js";
 import { useKitText } from "../ui/KitText.js";
-import { activeEntries, isCurrentPage, needsReload } from "./active.js";
+import { activeEntries, isCurrentPage, needsReload, openPreset } from "./active.js";
 import { NAMESPACE } from "../constants.js";
 import "./Sidebar.css";
 
@@ -226,7 +226,7 @@ const Sidebar = ({ sidebar: pending, navPreferences }: SidebarProps) => {
   const sidebar = use(pending);
   const pathname = usePathname();
   useKeptScroll();
-  const preset = useSearchParams()?.get("preset") ?? "";
+  const preset = openPreset(sidebar.current, pathname, useSearchParams()?.get("preset"));
   const { config } = useConfig();
 
   const active = activeEntries(

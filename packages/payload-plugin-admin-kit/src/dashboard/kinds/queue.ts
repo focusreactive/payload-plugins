@@ -1,4 +1,3 @@
-import { resolveQueue } from "../../data.js";
 import type { QueueSpec, RowsModel, WidgetState } from "../../types.js";
 import { type KindContext, ready, settle, specLabel } from "../context.js";
 import { collectionName, translate } from "../shared.js";
@@ -22,8 +21,8 @@ export const loadQueue = (ctx: KindContext, spec: QueueSpec): Promise<WidgetStat
       if (!queue) {
         return { state: "error", message: t("workQueueUnknown", { queue: spec.queue }) };
       }
-      const resolved = await resolveQueue(ctx.req, queue);
-      if (!resolved) {
+      const view = await ctx.lists.savedViews.queue(spec.queue);
+      if (!view) {
         return {
           state: "error",
           message: t("workQueueMissing", {
@@ -34,7 +33,7 @@ export const loadQueue = (ctx: KindContext, spec: QueueSpec): Promise<WidgetStat
       }
       const list = ctx.lists.open({
         collection: queue.collection,
-        savedView: { id: resolved.presetId, where: resolved.where },
+        savedView: { id: view.id, where: view.where },
         draft: spec.draft,
       });
       const { docs, totalDocs } = await list.rows({

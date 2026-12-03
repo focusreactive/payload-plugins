@@ -42,7 +42,7 @@ export const loadMetric = (
       sum: spec.sum,
       draft: spec.draft,
     });
-    const href = await linkHref(ctx, list, spec.link);
+    const href = await linkHref(ctx, list, spec.link, windowOf(ctx, spec.date));
     return ready({
       value: result.total,
       ...(result.previousTotal === undefined ? {} : { previous: result.previousTotal }),

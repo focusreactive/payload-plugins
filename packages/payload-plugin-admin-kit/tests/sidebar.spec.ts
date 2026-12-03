@@ -5,11 +5,10 @@ import type { Config, SanitizedConfig, SanitizedPermissions } from "payload";
 import { createElement } from "react";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { activeEntries, isCurrentPage, needsReload } from "../src/sidebar/active.js";
-import { queueHref } from "../src/data.js";
+import { activeEntries, isCurrentPage, needsReload, openPreset } from "../src/sidebar/active.js";
 import { applySidebar } from "../src/sidebar/config.js";
-import { resolveSidebar, type ResolveArgs } from "../src/sidebar/resolve.js";
-import type { AdminKitOptions, ResolvedSidebar } from "../src/types.js";
+import { type EntryRead, resolveSidebar, type ResolveArgs } from "../src/sidebar/resolve.js";
+import type { AdminKitOptions, ResolvedSidebar, SidebarEntry } from "../src/types.js";
 
 const navigation = { pathname: "/admin", preset: "" };
 const setPreference = vi.fn(async () => undefined);
@@ -61,7 +60,16 @@ const i18n = {
   t: (key: string) => key,
 } as unknown as I18nClient;
 
-const resolve = (options: AdminKitOptions, overrides: Partial<ResolveArgs> = {}): ResolvedSidebar =>
+const configured = (options: AdminKitOptions): SidebarEntry[] =>
+  (options.sidebar?.sections ?? []).flatMap((section) =>
+    section.groups.flatMap((group) => group.entries)
+  );
+
+const resolve = (
+  options: AdminKitOptions,
+  overrides: Partial<ResolveArgs> = {},
+  reads: (EntryRead | undefined)[] = []
+): ResolvedSidebar =>
   resolveSidebar({
     options,
     config,
@@ -69,11 +77,20 @@ const resolve = (options: AdminKitOptions, overrides: Partial<ResolveArgs> = {})
     visibleEntities: { collections: ["pages", "posts", "playground"], globals: ["header"] },
     roles: ["editor"],
     i18n,
-    counts: {},
-    presets: {},
+    reads: new Map(
+      configured(options).flatMap((entry, index) => {
+        const read = reads[index];
+        return read ? [[entry, read] as const] : [];
+      })
+    ),
     renderIcon: (icon) => (icon ? `icon:${String(icon)}` : null),
     ...overrides,
   });
+
+const queueRead = (id: number): EntryRead => ({
+  href: `/admin/collections/pages?preset=${id}`,
+  preset: String(id),
+});
 
 const entries = (sidebar: ResolvedSidebar) =>
   sidebar.sections.flatMap((section) => section.groups.flatMap((group) => group.entries));
@@ -259,15 +276,12 @@ describe("resolveSidebar", () => {
       },
     };
 
-    const sidebar = resolve(options, {
-      presets: { review: 7, drafts: undefined },
-      counts: { "0.0.0": 3 },
-    });
+    const sidebar = resolve(options, {}, [{ ...queueRead(7), count: 3 }]);
 
     expect(entries(sidebar)).toEqual([
       expect.objectContaining({
         id: "nav-queue-review",
-        href: queueHref("/admin", "pages", 7),
+        href: "/admin/collections/pages?preset=7",
         label: "Pages in review",
         count: 3,
         active: { preset: "7" },
@@ -282,12 +296,12 @@ describe("resolveSidebar", () => {
         sidebar: { sections: [{ groups: [{ label: "Work", entries: [{ queue: "review" }] }] }] },
       },
       {
-        presets: { review: 7 },
         permissions: {
           ...readAll,
           collections: { ...readAll.collections, pages: { fields: {} } },
         } as SanitizedPermissions,
-      }
+      },
+      [queueRead(7)]
     );
 
     expect(entries(sidebar)).toEqual([]);
@@ -309,7 +323,8 @@ describe("resolveSidebar", () => {
           ],
         },
       },
-      { counts: { "0.0.0": 12, "0.0.1": 4 } }
+      {},
+      [{ count: 12 }, { count: 4 }]
     );
 
     expect(entries(sidebar).map((entry) => entry.count)).toEqual([12, undefined]);
@@ -352,7 +367,8 @@ describe("resolveSidebar", () => {
           ],
         },
       },
-      { presets: { review: 7 } }
+      {},
+      [queueRead(7)]
     );
 
     expect(entries(sidebar).map((entry) => entry.href)).toEqual([
@@ -386,7 +402,8 @@ describe("resolveSidebar", () => {
           ],
         },
       },
-      { counts: { "0.0.0": 12, "0.0.1": 3 } }
+      {},
+      [{ count: 12 }, { count: 3 }]
     );
 
     expect(entries(sidebar).map((entry) => [entry.id, entry.count])).toEqual([
@@ -485,7 +502,8 @@ describe("activeEntries", () => {
         ],
       },
     },
-    { presets: { review: 7, drafts: 9 } }
+    {},
+    [undefined, queueRead(7), queueRead(9)]
   );
   const all = entries(sidebar);
   const activeIds = (pathname: string, preset = "") =>
@@ -510,6 +528,48 @@ describe("activeEntries", () => {
   });
 });
 
+describe("openPreset", () => {
+  const current = { path: "/admin/collections/pages", preset: "7" };
+
+  it("takes the server's preset on the list it was worked out for, whatever the URL says", () => {
+    expect(openPreset(current, "/admin/collections/pages", null)).toBe("7");
+    expect(openPreset({ ...current, preset: "" }, "/admin/collections/pages", "9")).toBe("");
+  });
+
+  it("falls back to the URL preset on any other page", () => {
+    expect(openPreset(current, "/admin/collections/posts", "5")).toBe("5");
+    expect(openPreset(undefined, "/admin/collections/pages", null)).toBe("");
+  });
+});
+
+describe("collection entry links", () => {
+  it("uses the link read for a counted entry, so the count and its list agree", () => {
+    const sidebar = resolve(
+      {
+        sidebar: {
+          sections: [
+            {
+              groups: [
+                {
+                  label: "Site",
+                  entries: [{ collection: "posts", count: true }, { collection: "pages" }],
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {},
+      [{ count: 4, href: "/admin/collections/posts?preset=" }]
+    );
+
+    expect(entries(sidebar).map((entry) => [entry.href, entry.count])).toEqual([
+      ["/admin/collections/posts?preset=", 4],
+      ["/admin/collections/pages", undefined],
+    ]);
+  });
+});
+
 describe("same-list navigation", () => {
   const sidebar = resolve(
     {
@@ -527,7 +587,8 @@ describe("same-list navigation", () => {
         ],
       },
     },
-    { presets: { review: 7 } }
+    {},
+    [undefined, queueRead(7)]
   );
   const [plain, queue, posts] = entries(sidebar);
 
@@ -676,6 +737,39 @@ describe("SidebarClient", () => {
     await show({ groups: { Lab: { open: false } } });
 
     expect(toggle("Lab").getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("marks the queue whose preset the open list applies from preferences", async () => {
+    const queued = resolve(
+      {
+        queues,
+        sidebar: {
+          sections: [
+            {
+              groups: [{ label: "Pages", entries: [{ collection: "pages" }, { queue: "review" }] }],
+            },
+          ],
+        },
+      },
+      {},
+      [undefined, queueRead(7)]
+    );
+    navigation.pathname = "/admin/collections/pages";
+
+    await act(async () => {
+      render(
+        createElement(SidebarClient, {
+          sidebar: Promise.resolve({
+            ...queued,
+            current: { path: "/admin/collections/pages", preset: "7" },
+          }),
+          navPreferences: null,
+        })
+      );
+    });
+
+    const marked = [...document.querySelectorAll("[data-active]")].map((element) => element.id);
+    expect(marked).toEqual(["nav-queue-review"]);
   });
 
   it("toggles a group and writes Payload's nav preference for its label", async () => {

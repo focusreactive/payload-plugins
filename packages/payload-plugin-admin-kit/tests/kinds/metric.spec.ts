@@ -115,22 +115,28 @@ describe("metric", () => {
     expect(own).toMatchObject({ model: { href: "/admin/somewhere" } });
   });
 
-  it("links a shared preset by its title", async () => {
+  it("links a shared preset by its title, narrowed to the dashboard window", async () => {
+    const shared = { id: 9, title: "New", relatedCollection: "quoteRequests", isShared: true };
     const ctx = context(
       rows,
       {},
-      {
-        rows: {
-          quoteRequests: rows,
-          "payload-query-presets": [
-            { id: 9, title: "New", relatedCollection: "quoteRequests", isShared: true },
-          ],
-        },
-      }
+      { rows: { quoteRequests: rows, "payload-query-presets": [shared] } }
     );
     const result = await loadMetric(ctx, { ...quotes, link: { preset: "New" } });
-    expect(result).toMatchObject({
-      model: { href: "/admin/collections/quoteRequests?preset=9" },
+    expect(result.state === "ready" && memoryHref(result.model.href)).toEqual({
+      path: "memory:quoteRequests",
+      collection: "quoteRequests",
+      savedView: { id: 9 },
+      window,
+    });
+  });
+
+  it("falls back to the list link when no shared preset has the title", async () => {
+    const result = await loadMetric(context(), { ...quotes, link: { preset: "Gone" } });
+    expect(result.state === "ready" && memoryHref(result.model.href)).toEqual({
+      path: "memory:quoteRequests",
+      collection: "quoteRequests",
+      window,
     });
   });
 

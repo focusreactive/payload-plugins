@@ -1,5 +1,10 @@
+import type { PayloadRequest } from "payload";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
+
+import { kitOptions } from "../src/options.js";
+import type { ViewerListArgs } from "../src/viewer-list.js";
+import { memoryLists } from "./viewer-list-memory.js";
 
 vi.mock("@payloadcms/next/rsc", () => ({}));
 vi.mock("@payloadcms/next/client", () => ({}));
@@ -8,6 +13,7 @@ vi.mock("../src/payload-compat.js", async (importOriginal) => ({
   viewerReq: (await importOriginal<typeof import("../src/payload-compat.js")>()).viewerReq,
   DefaultNav: () => null,
   getNavPrefs: async () => ({ groups: { Site: { open: false } } }),
+  listPreset: vi.fn(async () => undefined),
   Logout: () => null,
   NavHamburger: () => null,
 }));
@@ -33,16 +39,49 @@ vi.mock("@payloadcms/ui/elements/RenderServerComponent", () => ({
   RenderServerComponent: ({ Component }: { Component?: unknown }) =>
     Component ? `rendered:${String(Component)}` : null,
 }));
-vi.mock("../src/data.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/data.js")>()),
-  countAsViewer: vi.fn(async (_req: unknown, { where }: { where?: unknown }) => (where ? 3 : 12)),
-  resolveQueue: vi.fn(async () => ({ presetId: 7, where: { _status: { equals: "draft" } } })),
+
+const pages = [
+  ...Array.from({ length: 9 }, (_, index) => ({ id: index + 1, _status: "published" })),
+  ...Array.from({ length: 3 }, (_, index) => ({ id: index + 10, _status: "draft" })),
+];
+const presets = [
+  {
+    id: 7,
+    title: "Pages in review",
+    relatedCollection: "pages",
+    isShared: true,
+    createdAt: "2026-11-01",
+    where: { _status: { equals: "draft" } },
+  },
+];
+const memories = new WeakMap<object, ReturnType<typeof memoryLists>>();
+const memoryOf = (req: PayloadRequest) => {
+  const known = memories.get(req);
+  if (known) {
+    return known;
+  }
+  const memory = memoryLists(
+    { pages, "payload-query-presets": presets },
+    { options: kitOptions(req.payload.config) }
+  );
+  memories.set(req, memory);
+  return memory;
+};
+
+vi.mock("../src/viewer-list.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/viewer-list.js")>()),
+  viewerList: vi.fn((req: PayloadRequest, args: ViewerListArgs) => memoryOf(req).open(args)),
+}));
+vi.mock("../src/saved-view.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/saved-view.js")>()),
+  savedViews: (req: PayloadRequest) => memoryOf(req).savedViews,
 }));
 
 const { DefaultNav } = await import("../src/payload-compat.js");
 const { ShellNav } = await import("../src/sidebar/ShellNav.js");
 const { SidebarClient } = await import("../src/sidebar/SidebarClient.js");
-const { countAsViewer, resolveQueue } = await import("../src/data.js");
+const { viewerList } = await import("../src/viewer-list.js");
+const { listPreset } = await import("../src/payload-compat.js");
 const { createLocalReq } = await import("payload");
 const { AdminKitNav } = await import("../src/sidebar/AdminKitNav.js");
 
@@ -64,25 +103,28 @@ const findElement = (node: ReactNode, type: unknown): ReactElement | undefined =
   return undefined;
 };
 
-const props = (custom: Record<string, unknown>) =>
-  ({
-    i18n: { language: "en", fallbackLanguage: "en", t: (key: string) => key },
-    payload: {
-      config: {
-        custom,
-        routes: { admin: "/admin" },
-        admin: { components: {} },
-        collections: [{ slug: "pages", labels: { plural: "Pages" } }],
-        globals: [],
-      },
-      importMap: {},
-      logger: { error: vi.fn() },
+const props = (custom: Record<string, unknown>, open: Record<string, unknown> = {}) => {
+  const payload = {
+    config: {
+      custom,
+      routes: { admin: "/admin" },
+      admin: { components: {} },
+      collections: [{ slug: "pages", labels: { plural: "Pages" } }],
+      globals: [],
     },
+    importMap: {},
+    logger: { error: vi.fn() },
+  };
+  return {
+    ...open,
+    i18n: { language: "en", fallbackLanguage: "en", t: (key: string) => key },
+    payload,
     permissions: { collections: { pages: { read: true, fields: {} } }, globals: {} },
-    req: { user: { id: 1, role: "editor" } },
+    req: { user: { id: 1, role: "editor" }, payload },
     visibleEntities: { collections: ["pages"], globals: [] },
     viewType: "list",
-  }) as unknown as Props;
+  } as unknown as Props;
+};
 
 const branded = {
   adminKit: {
@@ -142,24 +184,22 @@ describe("AdminKitNav", () => {
               label: "Site",
               icon: "rendered:./icons#Site",
               entries: [
-                { id: "nav-pages", href: "/admin/collections/pages?preset=", count: 12 },
-                { id: "nav-queue-review", href: "/admin/collections/pages?preset=7", count: 3 },
+                { id: "nav-pages", href: 'memory:pages?{"collection":"pages"}', count: 12 },
+                {
+                  id: "nav-queue-review",
+                  href: 'memory:pages?{"collection":"pages","savedView":{"id":7,"where":{"_status":{"equals":"draft"}}}}',
+                  count: 3,
+                  active: { preset: "7" },
+                },
               ],
             },
           ],
         },
       ],
     });
-    expect(countAsViewer).toHaveBeenCalledWith(expect.anything(), {
-      collection: "pages",
-      where: { _status: { equals: "draft" } },
-    });
   });
 
-  it("reads each entry by position, and looks a shared queue up once", async () => {
-    vi.mocked(resolveQueue).mockClear();
-    vi.mocked(countAsViewer).mockClear();
-
+  it("reads each entry by itself, and looks a shared queue up once", async () => {
     const element = await AdminKitNav(
       props({
         adminKit: {
@@ -174,7 +214,7 @@ describe("AdminKitNav", () => {
                     label: "Site",
                     entries: [
                       { collection: "pages", count: true },
-                      { collection: "pages", count: { _status: { equals: "draft" } } },
+                      { collection: "pages" },
                       { queue: "review", count: true },
                       { queue: "review" },
                     ],
@@ -193,11 +233,12 @@ describe("AdminKitNav", () => {
     const resolved = (await client.sidebar).sections[0]?.groups[0]?.entries;
     expect(resolved?.map((entry) => [entry.id, entry.count])).toEqual([
       ["nav-pages", 12],
-      ["nav-pages-2", 3],
+      ["nav-pages-2", undefined],
       ["nav-queue-review", 3],
       ["nav-queue-review-2", undefined],
     ]);
-    expect(resolveQueue).toHaveBeenCalledTimes(1);
+    const req = vi.mocked(viewerList).mock.calls.at(-1)?.[0] as PayloadRequest;
+    expect(memoryOf(req).lookups).toEqual([{ collection: "pages", title: "Pages in review" }]);
   });
 
   it("builds the viewer's request from the user when Payload passes none (not-found page)", async () => {
@@ -226,13 +267,67 @@ describe("AdminKitNav", () => {
       expect.objectContaining({ user: { id: 1, role: "editor" } }),
       given.payload
     );
-    const built = vi.mocked(countAsViewer).mock.calls.at(-1)?.[0] as unknown as {
-      headers: Headers;
+    const [built, args] = vi.mocked(viewerList).mock.calls.at(-1) ?? [];
+    expect((built as unknown as { headers: Headers }).headers.get("cookie")).toBe(
+      "payload-tenant=tenant-2"
+    );
+    expect(built).toMatchObject({ built: true });
+    expect(args).toEqual({ collection: "pages" });
+  });
+
+  describe("the open list's saved view", () => {
+    const queued = {
+      adminKit: {
+        queues: {
+          review: { collection: "pages", preset: "Pages in review", label: "Pages in review" },
+        },
+        sidebar: { sections: [{ groups: [{ label: "Site", entries: [{ queue: "review" }] }] }] },
+      },
     };
-    expect(built.headers.get("cookie")).toBe("payload-tenant=tenant-2");
-    expect(countAsViewer).toHaveBeenCalledWith(expect.objectContaining({ built: true }), {
-      collection: "pages",
-      where: undefined,
+    const currentOf = async (open: Record<string, unknown>) => {
+      const element = await AdminKitNav(props(queued, open));
+      const client = findElement(element, SidebarClient)?.props as unknown as {
+        sidebar: Promise<{ current?: unknown }>;
+      };
+      return (await client.sidebar).current;
+    };
+    const pagesList = { params: { segments: ["collections", "pages"] } };
+
+    it("takes the stored preset when the URL has none", async () => {
+      vi.mocked(listPreset).mockResolvedValueOnce(7);
+
+      expect(await currentOf({ ...pagesList, searchParams: {} })).toEqual({
+        path: "/admin/collections/pages",
+        preset: "7",
+      });
+    });
+
+    it("takes the URL preset over the stored one, an empty one meaning none", async () => {
+      vi.mocked(listPreset).mockClear();
+
+      expect(await currentOf({ ...pagesList, searchParams: { preset: "" } })).toEqual({
+        path: "/admin/collections/pages",
+        preset: "",
+      });
+      expect(listPreset).not.toHaveBeenCalled();
+    });
+
+    it("drops a stored preset the viewer can no longer read", async () => {
+      vi.mocked(listPreset).mockResolvedValueOnce(99);
+
+      expect(await currentOf({ ...pagesList, searchParams: {} })).toEqual({
+        path: "/admin/collections/pages",
+        preset: "",
+      });
+    });
+
+    it("reads no preference off a collection's list", async () => {
+      vi.mocked(listPreset).mockClear();
+
+      expect(
+        await currentOf({ params: { segments: ["collections", "pages", "4"] }, searchParams: {} })
+      ).toBeUndefined();
+      expect(listPreset).not.toHaveBeenCalled();
     });
   });
 

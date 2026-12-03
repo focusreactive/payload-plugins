@@ -37,8 +37,7 @@ const goToItems = (
       visibleEntities,
       roles,
       i18n,
-      counts: {},
-      presets: {},
+      reads: new Map(),
       renderIcon: () => null,
     });
     const entries = sidebar.sections.flatMap((section) =>

@@ -36,6 +36,7 @@ import { loadRecords } from "../../../../../packages/payload-plugin-admin-kit/sr
 import { loadSeries } from "../../../../../packages/payload-plugin-admin-kit/src/dashboard/kinds/series";
 import { staleItems } from "../../../../../packages/payload-plugin-admin-kit/src/dashboard/kinds/stale";
 import { readRange } from "../../../../../packages/payload-plugin-admin-kit/src/data";
+import { savedViews } from "../../../../../packages/payload-plugin-admin-kit/src/saved-view";
 import type { AdminKitOptions } from "../../../../../packages/payload-plugin-admin-kit/src/types";
 import { viewerList } from "../../../../../packages/payload-plugin-admin-kit/src/viewer-list";
 import { type AdminKitBoot, bootAdminKit } from "./boot";
@@ -144,7 +145,7 @@ const contextFor = async (user: TypedUser): Promise<KindContext> => {
     range: readRange(req, { ranges: [30], defaultRange: 30 }),
     options,
     key: "widget",
-    lists: { open: (args) => viewerList(req, args) },
+    lists: { open: (args) => viewerList(req, args), savedViews: savedViews(req) },
   };
 };
 
@@ -200,6 +201,17 @@ describe("every kind's numbers match the list its link opens", () => {
       const dated = metric({ label: "New", collection: "pages", date: "createdAt", link: "list" });
       const metricModel = ready(await loadMetric(ctx, dated));
       await opens(metricModel.value, metricModel.href);
+
+      const inReview = metric({
+        label: "In review",
+        collection: "pages",
+        date: "createdAt",
+        where: { status: { equals: "review" } },
+        link: { preset: "Pages in review" },
+      });
+      const reviewModel = ready(await loadMetric(ctx, inReview));
+      expect(reviewModel.href).toContain(`preset=${String(reviewPreset)}&where`);
+      await opens(reviewModel.value, reviewModel.href);
 
       const series = ready(
         await loadSeries(

@@ -18,6 +18,7 @@ import type {
   WidgetState,
 } from "../types.js";
 import { WidgetFrame } from "../ui/frame/WidgetFrame.js";
+import { savedViews } from "../saved-view.js";
 import { viewerList } from "../viewer-list.js";
 import { type KindContext, ready, refusal, specLabel } from "./context.js";
 import { loadActions } from "./kinds/actions.js";
@@ -257,7 +258,10 @@ const renderWidget = ({ req, permissions, options, key, spec, serverProps }: Ren
     ...(spec.empty ? { emptyText: labelText(req, spec.empty, "") } : {}),
   };
   const links: Links = spec.linkLabel ? { linkLabel: labelText(req, spec.linkLabel, "") } : {};
-  const lists = { open: (args: Parameters<typeof viewerList>[1]) => viewerList(req, args) };
+  const lists = {
+    open: (args: Parameters<typeof viewerList>[1]) => viewerList(req, args),
+    savedViews: savedViews(req),
+  };
   return kindView({ req, permissions, range, options, key, lists }, spec, {
     frame,
     links,

@@ -18,7 +18,6 @@ import type {
   SidebarEntry,
   SidebarSection,
 } from "../types.js";
-import { queueHref } from "../data.js";
 import { allowedFor } from "../roles.js";
 
 export type Viewer = {
@@ -28,16 +27,14 @@ export type Viewer = {
   roles: string[];
 };
 
+export type EntryRead = { count?: number; href?: string; preset?: string };
+
 export type ResolveArgs = Viewer & {
   config: SanitizedConfig;
   i18n: I18nClient;
-  counts: Record<string, number>;
-  presets: Record<string, string | number | undefined>;
+  reads: Map<SidebarEntry, EntryRead>;
   renderIcon: (icon: PayloadComponent | undefined) => ReactNode;
 };
-
-export const positionKey = (section: number, group: number, entry: number): string =>
-  `${section}.${group}.${entry}`;
 
 export const canSee = (entry: SidebarEntry, viewer: Viewer): boolean => {
   const { options, permissions, visibleEntities, roles } = viewer;
@@ -101,7 +98,7 @@ const queuedCollections = (options: AdminKitOptions): Set<string> =>
   );
 
 const entryResolver = (args: ResolveArgs) => {
-  const { options, config, i18n, counts, presets, renderIcon } = args;
+  const { options, config, i18n, reads, renderIcon } = args;
   const adminRoute = config.routes.admin;
   const url = (path: `/${string}`) => formatAdminURL({ adminRoute, path });
   const queued = queuedCollections(options);
@@ -113,8 +110,9 @@ const entryResolver = (args: ResolveArgs) => {
     return uses === 1 ? id : `${id}-${uses}`;
   };
 
-  const resolveEntry = (entry: SidebarEntry, position: string): ResolvedEntry | undefined => {
-    const count = "count" in entry && entry.count ? counts[position] : undefined;
+  const resolveEntry = (entry: SidebarEntry): ResolvedEntry | undefined => {
+    const read = reads.get(entry) ?? {};
+    const count = "count" in entry && entry.count ? read.count : undefined;
     const base = { count, icon: renderIcon(entry.icon) };
     const label = (fallback: StaticLabel | LabelFunction) => text(entry.label ?? fallback);
 
@@ -124,9 +122,10 @@ const entryResolver = (args: ResolveArgs) => {
         ...base,
         id: uniqueId(`nav-${entry.collection}`),
         href:
+          read.href ??
           url(`/collections/${entry.collection}`) +
-          // The list view keeps the last ?preset= in preferences; only an empty value clears it.
-          (queued.has(entry.collection) ? "?preset=" : ""),
+            // The list view keeps the last ?preset= in preferences; only an empty value clears it.
+            (queued.has(entry.collection) ? "?preset=" : ""),
         label: label(collection?.labels.plural ?? entry.collection),
         active: "path",
       };
@@ -143,17 +142,16 @@ const entryResolver = (args: ResolveArgs) => {
     }
     if ("queue" in entry) {
       const queue = options.queues?.[entry.queue];
-      const presetId = presets[entry.queue];
-      if (!queue || presetId === undefined) {
+      if (!(queue && read.href && read.preset !== undefined)) {
         return undefined;
       }
       return {
         ...base,
         icon: renderIcon(entry.icon ?? queue.icon),
         id: uniqueId(`nav-queue-${entry.queue}`),
-        href: queueHref(adminRoute, queue.collection, presetId),
+        href: read.href,
         label: label(queue.label),
-        active: { preset: String(presetId) },
+        active: { preset: read.preset },
       };
     }
     const view = options.views?.[entry.view];
@@ -179,14 +177,12 @@ export const resolveSidebar = (args: ResolveArgs): ResolvedSidebar => {
 
   return {
     sections: visibleSidebar(args)
-      .map((section, sectionIndex) => ({
+      .map((section) => ({
         title: section.title === undefined ? undefined : text(section.title),
         groups: section.groups
-          .map((group, groupIndex): ResolvedGroup => {
+          .map((group): ResolvedGroup => {
             const entries = group.entries
-              .map((entry, entryIndex) =>
-                resolveEntry(entry, positionKey(sectionIndex, groupIndex, entryIndex))
-              )
+              .map(resolveEntry)
               .filter((entry): entry is ResolvedEntry => entry !== undefined);
             return {
               label: text(group.label),

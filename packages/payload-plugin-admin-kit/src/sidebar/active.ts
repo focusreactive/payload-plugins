@@ -1,6 +1,12 @@
-import type { ResolvedEntry } from "../types.js";
+import type { ResolvedEntry, ResolvedSidebar } from "../types.js";
 
 export const listPath = (href: string): string => href.split("?")[0] ?? href;
+
+export const openPreset = (
+  current: ResolvedSidebar["current"],
+  pathname: string,
+  urlPreset: string | null | undefined
+): string => (current && current.path === pathname ? current.preset : (urlPreset ?? ""));
 
 const hrefPreset = (href: string): string | undefined =>
   new URLSearchParams(href.split("?")[1] ?? "").get("preset") ?? undefined;

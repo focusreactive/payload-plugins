@@ -561,4 +561,7 @@ export type ResolvedGroup = {
 
 export type ResolvedSection = { title?: string; groups: ResolvedGroup[] };
 
-export type ResolvedSidebar = { sections: ResolvedSection[] };
+export type ResolvedSidebar = {
+  sections: ResolvedSection[];
+  current?: { path: string; preset: string };
+};

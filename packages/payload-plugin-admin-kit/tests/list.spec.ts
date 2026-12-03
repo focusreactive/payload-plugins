@@ -1,8 +1,10 @@
-import { en } from "@payloadcms/translations/languages/en";
-import type { CollectionConfig, Config, PayloadRequest, Where } from "payload";
+import type { CollectionConfig, Config, PayloadRequest } from "payload";
 import { createElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { ViewerListArgs } from "../src/viewer-list.js";
+import { memoryLists } from "./viewer-list-memory.js";
 
 const field = { value: "new" as unknown, setValue: vi.fn() };
 
@@ -32,13 +34,10 @@ vi.mock("@payloadcms/ui", () => ({
 
 vi.mock("@payloadcms/next/rsc", () => ({}));
 vi.mock("@payloadcms/next/client", () => ({}));
-vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ cookie: "payload-tenant=tenant-2" }),
-}));
 
 const { applyLists } = await import("../src/list/config.js");
 const { presetWhere } = await import("../src/data.js");
-const { loadChips, PresetChips } = await import("../src/list/PresetChips.js");
+const { loadChips } = await import("../src/list/PresetChips.js");
 const { devWarnings } = await import("../src/warnings.js");
 const { StatusCell } = await import("../src/list/StatusCell.js");
 const { StackedCell } = await import("../src/list/StackedCell.js");
@@ -46,43 +45,49 @@ const { StatusSteps } = await import("../src/list/StatusSteps.js");
 
 const CHIPS = "@focus-reactive/payload-plugin-admin-kit/rsc#PresetChips";
 
-type Preset = { id: string; title: string; isShared: boolean; where: Where };
-
-const presets: Preset[] = [
-  { id: "p-new", title: "New", isShared: true, where: { status: { equals: "new" } } },
-  { id: "p-quoted", title: "Quoted", isShared: true, where: { status: { equals: "quoted" } } },
-  { id: "p-mine", title: "Mine", isShared: false, where: { status: { equals: "mine" } } },
-  { id: "p-private", title: "Private", isShared: false, where: { status: { equals: "new" } } },
+const quoteRows = [
+  ...Array.from({ length: 15 }, (_, index) => ({ id: `n${index}`, status: "new" })),
+  ...Array.from({ length: 53 }, (_, index) => ({ id: `q${index}`, status: "quoted" })),
+  ...Array.from({ length: 122 }, (_, index) => ({ id: `w${index}`, status: "won" })),
 ];
 
-const matches = (preset: Preset, where: Where) => {
-  const clauses = (where.and ?? [where]) as Where[];
-  return clauses.every((clause) => {
-    const [[key, condition]] = Object.entries(clause) as [[string, { equals: unknown }]];
-    return preset[key as keyof Preset] === condition.equals || key === "relatedCollection";
-  });
+const preset = (id: string, title: string, isShared: boolean, status: string) => ({
+  id,
+  title,
+  isShared,
+  relatedCollection: "quotes",
+  createdAt: "2026-11-01",
+  where: { status: { equals: status } },
+});
+
+const presets = [
+  preset("p-new", "New", true, "new"),
+  preset("p-quoted", "Quoted", true, "quoted"),
+  preset("p-mine", "Mine", false, "mine"),
+  preset("p-private", "Private", false, "new"),
+];
+
+const memories = new WeakMap<object, ReturnType<typeof memoryLists>>();
+const memoryOf = (req: PayloadRequest) => {
+  const known = memories.get(req);
+  if (known) {
+    return known;
+  }
+  const memory = memoryLists({ quotes: quoteRows, "payload-query-presets": presets });
+  memories.set(req, memory);
+  return memory;
 };
 
-const fakeReq = () => {
-  const payload = {
-    config: { routes: { admin: "/admin" } },
-    collections: { quotes: { config: { slug: "quotes", admin: {}, versions: false } } },
-    find: vi.fn(async ({ where }: { where: Where }) => {
-      const docs = presets.filter((preset) => matches(preset, where));
-      return { docs, totalDocs: docs.length };
-    }),
-    count: vi.fn(async ({ where }: { where?: Where }) => {
-      const status = (where as { status?: { equals: string } } | undefined)?.status?.equals;
-      return { totalDocs: status === "new" ? 15 : status === "quoted" ? 53 : 190 };
-    }),
-  };
-  return {
-    user: { id: "u1", collection: "users" },
-    locale: "en",
-    i18n: { t: (key: string) => key },
-    payload,
-  } as unknown as PayloadRequest & { payload: typeof payload };
-};
+vi.mock("../src/viewer-list.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/viewer-list.js")>()),
+  viewerList: (req: PayloadRequest, args: ViewerListArgs) => memoryOf(req).open(args),
+}));
+vi.mock("../src/saved-view.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/saved-view.js")>()),
+  savedViews: (req: PayloadRequest) => memoryOf(req).savedViews,
+}));
+
+const fakeReq = () => ({ i18n: { t: (key: string) => key } }) as unknown as PayloadRequest;
 
 const collection = (slug: string, extra: Partial<CollectionConfig> = {}): CollectionConfig => ({
   slug,
@@ -138,46 +143,44 @@ describe("applyLists", () => {
 });
 
 describe("preset chips", () => {
-  it("shows a chip per shared preset, in the configured order, counted as the viewer", async () => {
+  it("shows a chip per shared preset, in the configured order, with the count of its list", async () => {
     const req = fakeReq();
     const chips = await loadChips(req, {
       collection: "quotes",
       presets: ["Quoted", "Mine", "New", "Missing"],
       active: "p-new",
     });
+    const quoted = { id: "p-quoted", where: { status: { equals: "quoted" } } };
+    const fresh = { id: "p-new", where: { status: { equals: "new" } } };
     expect(chips).toEqual([
       {
         key: "p-quoted",
         label: "Quoted",
         count: 53,
-        href: "/admin/collections/quotes?preset=p-quoted",
+        href: `memory:quotes?${JSON.stringify({ collection: "quotes", savedView: quoted })}`,
         active: false,
       },
       {
         key: "p-new",
         label: "New",
         count: 15,
-        href: "/admin/collections/quotes?preset=p-new",
+        href: `memory:quotes?${JSON.stringify({ collection: "quotes", savedView: fresh })}`,
         active: true,
       },
       {
         key: "all",
         label: "adminKit:listAll",
         count: 190,
-        href: "/admin/collections/quotes?preset=",
+        href: 'memory:quotes?{"collection":"quotes"}',
         active: false,
       },
     ]);
-    for (const [args] of [...req.payload.find.mock.calls, ...req.payload.count.mock.calls]) {
-      expect(args).toMatchObject({ overrideAccess: false, user: req.user });
-    }
-    expect(req.payload.find.mock.calls[0]?.[0].where).toEqual({
-      and: [
-        { title: { equals: "Quoted" } },
-        { relatedCollection: { equals: "quotes" } },
-        { isShared: { equals: true } },
-      ],
-    });
+    expect(memoryOf(req).lookups.map((lookup) => lookup.title)).toEqual([
+      "Quoted",
+      "Mine",
+      "New",
+      "Missing",
+    ]);
   });
 
   it("marks All as current when no preset is applied", async () => {
@@ -223,47 +226,14 @@ describe("preset chips", () => {
       ["p-new", false],
       ["all", true],
     ]);
-    expect(req.payload.find).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        collection: "payload-query-presets",
-        where: { id: { equals: "p-deleted" } },
-        overrideAccess: false,
-        user: req.user,
-      })
-    );
+    expect(memoryOf(req).probes).toEqual(["p-deleted"]);
   });
 
   it("reads the stored preset only when it matches no chip", async () => {
     for (const active of ["p-new", "", undefined]) {
       const req = fakeReq();
       await loadChips(req, { collection: "quotes", presets: ["New"], active });
-      expect(req.payload.find).toHaveBeenCalledTimes(1);
-    }
-  });
-
-  it("counts with the incoming request's headers, so a tenant cookie reaches baseFilter", async () => {
-    const req = fakeReq();
-    const baseFilter = vi.fn(() => null);
-    req.payload.collections.quotes.config.admin = { baseFilter } as never;
-    const payload = Object.assign(req.payload, {
-      config: {
-        ...req.payload.config,
-        i18n: { fallbackLanguage: "en", supportedLanguages: { en } },
-      },
-      logger: { error: vi.fn() },
-    });
-
-    await PresetChips({
-      collectionSlug: "quotes",
-      i18n: req.i18n,
-      payload,
-      presets: ["New"],
-      user: req.user,
-    } as never);
-
-    expect(baseFilter).toHaveBeenCalled();
-    for (const [args] of baseFilter.mock.calls as unknown as [{ req: PayloadRequest }][]) {
-      expect(args.req.headers.get("cookie")).toBe("payload-tenant=tenant-2");
+      expect(memoryOf(req).probes).toEqual([]);
     }
   });
 });

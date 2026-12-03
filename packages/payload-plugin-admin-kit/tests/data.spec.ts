@@ -1,14 +1,7 @@
 import type { PayloadRequest } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  canReadGlobal,
-  presetWhere,
-  queueHref,
-  readRange,
-  resolveQueue,
-  startRange,
-} from "../src/data.js";
+import { canReadGlobal, presetWhere, readRange, startRange } from "../src/data.js";
 
 type Call = Record<string, unknown>;
 type CollectionStub = { versions?: { drafts?: boolean } };
@@ -75,13 +68,6 @@ const forced = (req: PayloadRequest) => ({
   fallbackLocale: false,
 });
 
-describe("queueHref", () => {
-  it("links the collection's list with the encoded preset id under the admin route", () => {
-    expect(queueHref("/admin", "pages", 7)).toBe("/admin/collections/pages?preset=7");
-    expect(queueHref("/cms", "pages", "a b/1")).toBe("/cms/collections/pages?preset=a%20b%2F1");
-  });
-});
-
 describe("presetWhere", () => {
   it("matches the shared presets with the queue's title on its collection", () => {
     expect(presetWhere({ collection: "pages", preset: "In review" })).toEqual({
@@ -91,36 +77,6 @@ describe("presetWhere", () => {
         { isShared: { equals: true } },
       ],
     });
-  });
-});
-
-describe("resolveQueue", () => {
-  it("asks for shared presets with the title on the collection, oldest first, as the viewer", async () => {
-    const req = fakeReq({
-      collections: { pages: {} },
-      docs: [{ id: 4, where: { _status: { equals: "draft" } } }],
-    });
-    const queue = await resolveQueue(req, { collection: "pages", preset: "In review" });
-    expect(queue).toEqual({ presetId: 4, where: { _status: { equals: "draft" } } });
-    expect(req.calls[0]?.args).toMatchObject({
-      collection: "payload-query-presets",
-      where: {
-        and: [
-          { title: { equals: "In review" } },
-          { relatedCollection: { equals: "pages" } },
-          { isShared: { equals: true } },
-        ],
-      },
-      sort: "createdAt",
-      limit: 1,
-      pagination: false,
-      ...forced(req),
-    });
-  });
-
-  it("returns undefined when no shared preset carries the title", async () => {
-    const req = fakeReq({ collections: { pages: {} } });
-    expect(await resolveQueue(req, { collection: "pages", preset: "Missing" })).toBeUndefined();
   });
 });
 

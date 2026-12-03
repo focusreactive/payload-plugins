@@ -7,7 +7,6 @@ import type {
   SelectType,
   Where,
 } from "payload";
-import { formatAdminURL } from "payload/shared";
 
 import { DAY, DEFAULT_RANGE, DEFAULT_RANGES, MAX_ROWS, RANGE_PARAM } from "./constants.js";
 import { kitOptions } from "./options.js";
@@ -54,32 +53,6 @@ export const presetWhere = ({
     { isShared: { equals: true } },
   ],
 });
-
-export const queueHref = (
-  adminRoute: string,
-  collection: string,
-  presetId: string | number
-): string =>
-  `${formatAdminURL({ adminRoute, path: `/collections/${collection}` })}?preset=${encodeURIComponent(String(presetId))}`;
-
-export const resolveQueue = async (
-  req: PayloadRequest,
-  queue: { collection: string; preset: string }
-): Promise<{ presetId: string | number; where?: Where } | undefined> => {
-  const { docs } = await findAsViewer(req, {
-    collection: PRESETS,
-    where: presetWhere(queue),
-    sort: "createdAt",
-    limit: 1,
-    pagination: false,
-    depth: 0,
-  });
-  const preset = docs[0] as { id: string | number; where?: Where | null } | undefined;
-  if (!preset) {
-    return undefined;
-  }
-  return { presetId: preset.id, where: preset.where ?? undefined };
-};
 
 export const canReadGlobal = async (req: PayloadRequest, slug: string): Promise<boolean> => {
   // With disableErrors a refused or unmatched read gives null; a never-saved readable global gives {}.

@@ -2,90 +2,114 @@ import { RenderServerComponent } from "@payloadcms/ui/elements/RenderServerCompo
 import type { PayloadComponent, PayloadRequest, ServerProps } from "payload";
 import { formatAdminURL } from "payload/shared";
 
-import { countAsViewer, resolveQueue } from "../data.js";
-import { DefaultNav, getNavPrefs, Logout, NavHamburger, viewerReq } from "../payload-compat.js";
+import {
+  DefaultNav,
+  getNavPrefs,
+  listPreset,
+  Logout,
+  NavHamburger,
+  viewerReq,
+} from "../payload-compat.js";
 import { SettingsMenuButton } from "../payload-compat.client.js";
 import { kitOptions } from "../options.js";
-import type { AdminKitOptions, Image, SidebarEntry, SidebarSection } from "../types.js";
-import { positionKey, resolveSidebar, visibleSidebar } from "./resolve.js";
+import { type SavedViews, savedViews } from "../saved-view.js";
+import type { Image, SidebarEntry, SidebarSection } from "../types.js";
+import { viewerList } from "../viewer-list.js";
+import { type EntryRead, type ResolveArgs, resolveSidebar, visibleSidebar } from "./resolve.js";
 import { viewerRoles } from "../roles.js";
 import { ShellNav } from "./ShellNav.js";
 import { SidebarClient } from "./SidebarClient.js";
 
 type NavProps = { req?: PayloadRequest } & ServerProps;
-type Read = { position: string; count?: number; queue?: string; presetId?: string | number };
-type Queue = Awaited<ReturnType<typeof resolveQueue>>;
-
-type Reader = {
-  req: PayloadRequest;
-  options: AdminKitOptions;
-  lookup: (key: string) => Promise<Queue>;
-};
 
 const readEntry = async (
-  { req, options, lookup }: Reader,
-  entry: SidebarEntry,
-  position: string
-): Promise<Read> => {
+  req: PayloadRequest,
+  views: SavedViews,
+  entry: SidebarEntry
+): Promise<EntryRead> => {
   if ("queue" in entry) {
-    const resolved = await lookup(entry.queue);
-    const queue = options.queues?.[entry.queue];
-    if (!(queue && resolved)) {
-      return { position, queue: entry.queue };
+    const view = await views.queue(entry.queue);
+    if (!view) {
+      return {};
     }
-    const count = entry.count
-      ? await countAsViewer(req, { collection: queue.collection, where: resolved.where })
-      : undefined;
-    return { position, count, queue: entry.queue, presetId: resolved.presetId };
+    return {
+      href: view.list.href,
+      preset: String(view.id),
+      ...(entry.count ? { count: await view.list.count() } : {}),
+    };
   }
   if ("collection" in entry && entry.count) {
-    const where = entry.count === true ? undefined : entry.count;
-    return { position, count: await countAsViewer(req, { collection: entry.collection, where }) };
+    const list = viewerList(req, { collection: entry.collection });
+    return { count: await list.count(), href: list.href };
   }
-  return { position };
+  return {};
 };
 
-const readSidebar = async (
-  req: PayloadRequest,
-  sections: SidebarSection[],
-  options: AdminKitOptions
-) => {
-  const queues = new Map<string, Promise<Queue>>();
-  const lookup = (key: string): Promise<Queue> => {
-    const queue = options.queues?.[key];
-    const known = queues.get(key) ?? Promise.resolve(queue ? resolveQueue(req, queue) : undefined);
-    queues.set(key, known);
-    return known;
-  };
+const entryName = (entry: SidebarEntry) => {
+  if ("queue" in entry) {
+    return `queue "${entry.queue}"`;
+  }
+  return "collection" in entry ? `collection "${entry.collection}"` : "an entry";
+};
+
+const readSidebar = async (req: PayloadRequest, sections: SidebarSection[]) => {
+  const views = savedViews(req);
+  const entries = sections.flatMap((section) => section.groups.flatMap((group) => group.entries));
   const reads = await Promise.all(
-    sections.flatMap((section, sectionIndex) =>
-      section.groups.flatMap((group, groupIndex) =>
-        group.entries.map((entry, entryIndex) => {
-          const position = positionKey(sectionIndex, groupIndex, entryIndex);
-          return readEntry({ req, options, lookup }, entry, position).catch(
-            (error: unknown): Read => {
-              req.payload.logger.error({
-                err: error,
-                msg: `admin-kit: sidebar read failed for entry ${position}`,
-              });
-              return { position };
-            }
-          );
-        })
-      )
+    entries.map((entry) =>
+      readEntry(req, views, entry).catch((error: unknown): EntryRead => {
+        req.payload.logger.error({
+          err: error,
+          msg: `admin-kit: sidebar read failed for ${entryName(entry)}`,
+        });
+        return {};
+      })
     )
   );
-  const counts: Record<string, number> = {};
-  const presets: Record<string, string | number | undefined> = {};
-  for (const read of reads) {
-    if (read.count !== undefined) {
-      counts[read.position] = read.count;
-    }
-    if (read.queue !== undefined) {
-      presets[read.queue] = read.presetId;
-    }
+  return new Map(entries.map((entry, index) => [entry, reads[index] ?? {}]));
+};
+
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+
+const openList = async (
+  req: PayloadRequest,
+  { params, searchParams }: Pick<ServerProps, "params" | "searchParams">
+) => {
+  const segments = params?.segments;
+  const [area, collection, ...rest] = Array.isArray(segments) ? segments : [];
+  if (area !== "collections" || !collection || rest.length > 0) {
+    return undefined;
   }
-  return { counts, presets };
+  const urlPreset =
+    searchParams && Object.hasOwn(searchParams, "preset")
+      ? (first(searchParams.preset) ?? "")
+      : undefined;
+  const stored = urlPreset === undefined ? await listPreset(req, collection) : undefined;
+  const current = await savedViews(req)
+    .current({ collection, urlPreset, stored })
+    .catch((error: unknown) => {
+      req.payload.logger.error({ err: error, msg: "admin-kit: the open list's saved view failed" });
+      return undefined;
+    });
+  return {
+    path: formatAdminURL({
+      adminRoute: req.payload.config.routes.admin,
+      path: `/collections/${collection}`,
+    }),
+    preset: current === undefined ? "" : String(current),
+  };
+};
+
+const readNav = async (
+  req: PayloadRequest,
+  args: Omit<ResolveArgs, "reads">,
+  open: Pick<ServerProps, "params" | "searchParams">
+) => {
+  const [reads, current] = await Promise.all([
+    readSidebar(req, visibleSidebar(args)),
+    openList(req, open),
+  ]);
+  return { ...resolveSidebar({ ...args, reads }), current };
 };
 
 const BrandLink = ({ adminRoute, logo }: { adminRoute: string; logo: Image }) => (
@@ -125,12 +149,12 @@ export const AdminKitNav = async (props: NavProps) => {
   const { importMap } = payload;
   const renderIcon = (icon: PayloadComponent | undefined) =>
     icon ? RenderServerComponent({ Component: icon, importMap }) : null;
-  const readAndResolve = async () => {
-    const { counts, presets } = await readSidebar(viewerRequest, visibleSidebar(viewer), options);
-    return resolveSidebar({ ...viewer, config: payload.config, i18n, counts, presets, renderIcon });
-  };
   // Not awaited: a nav that suspends on these reads makes Next 16's dev debug channel fail the page.
-  const sidebar = readAndResolve();
+  const sidebar = readNav(
+    viewerRequest,
+    { ...viewer, config: payload.config, i18n, renderIcon },
+    { params, searchParams }
+  );
   const navPreferences = await getNavPrefs(viewerRequest);
 
   const clientProps = { documentSubViewType, viewType };

@@ -44,3 +44,27 @@ export const getNavPrefs = cache(
     return result.docs[0]?.value as NavPreferences | undefined;
   }
 );
+
+export const listPreset = async (
+  req: PayloadRequest,
+  collection: string
+): Promise<string | number | undefined> => {
+  if (!req.user?.collection) {
+    return undefined;
+  }
+  const result = await req.payload.find({
+    collection: "payload-preferences",
+    depth: 0,
+    limit: 1,
+    pagination: false,
+    req,
+    where: {
+      and: [
+        { key: { equals: `collection-${collection}` } },
+        { "user.relationTo": { equals: req.user.collection } },
+        { "user.value": { equals: req.user.id } },
+      ],
+    },
+  });
+  return (result.docs[0]?.value as { preset?: string | number } | undefined)?.preset;
+};

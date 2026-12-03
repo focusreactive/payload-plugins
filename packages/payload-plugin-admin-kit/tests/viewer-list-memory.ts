@@ -7,6 +7,7 @@ import type {
 } from "payload";
 import { vi } from "vitest";
 
+import { savedViewsOf } from "../src/saved-view.js";
 import type { AdminKitOptions, Range } from "../src/types.js";
 import type { ListWindow, RowRead, ViewerList, ViewerListArgs } from "../src/viewer-list.js";
 
@@ -104,7 +105,10 @@ const both = (left?: Where, right?: Where): Where | undefined =>
 
 export const memoryLists = (
   rows: Record<string, Doc[]>,
-  { fail = {} }: { fail?: Record<string, () => unknown> } = {}
+  {
+    fail = {},
+    options = {},
+  }: { fail?: Record<string, () => unknown>; options?: AdminKitOptions } = {}
 ) => {
   const asked: Asked[] = [];
 
@@ -151,7 +155,30 @@ export const memoryLists = (
     };
   };
 
-  return { open, asked };
+  const presets = () => rows["payload-query-presets"] ?? [];
+  const lookups: { collection: string; title: string }[] = [];
+  const probes: (string | number)[] = [];
+  const savedViews = savedViewsOf({
+    options,
+    open,
+    lookup: async ({ collection, title }) => {
+      lookups.push({ collection, title });
+      const [oldest] = sorted(
+        presets().filter(
+          (doc) =>
+            doc.title === title && doc.relatedCollection === collection && doc.isShared === true
+        ),
+        "createdAt"
+      );
+      return oldest as { id: string | number; where?: Where } | undefined;
+    },
+    reads: async (id) => {
+      probes.push(id);
+      return presets().some((doc) => String(doc.id) === String(id));
+    },
+  });
+
+  return { open, savedViews, asked, lookups, probes };
 };
 
 type CollectionStub = {
@@ -268,14 +295,14 @@ export const memoryContext = ({
   fail?: Record<string, () => unknown>;
   custom?: Record<string, unknown>;
 } = {}) => {
-  const lists = memoryLists(rows, { fail });
+  const lists = memoryLists(rows, { fail, options });
   return {
     req: configReq({ collections, options, rows, custom }),
     permissions: permissions ?? readable(...Object.keys(collections)),
     range: range(days),
     options,
     key,
-    lists: { open: lists.open },
+    lists: { open: lists.open, savedViews: lists.savedViews },
     asked: lists.asked,
   };
 };

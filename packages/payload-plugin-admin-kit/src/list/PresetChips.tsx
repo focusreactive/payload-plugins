@@ -1,27 +1,14 @@
 import type { BeforeListTableServerProps, PayloadRequest } from "payload";
-import { formatAdminURL } from "payload/shared";
 
-import { countAsViewer, findAsViewer, PRESETS, queueHref, resolveQueue } from "../data.js";
 import { viewerReq } from "../payload-compat.js";
+import { savedViews } from "../saved-view.js";
 import { kitText } from "../translations.js";
+import { viewerList } from "../viewer-list.js";
 import "./list.css";
 
 type Chip = { key: string; label: string; count: number; href: string; active: boolean };
 
 const ALL = "all";
-
-const isSet = (active: string | number | null | undefined): active is string | number =>
-  active !== undefined && active !== null && active !== "";
-
-const stillReads = async (req: PayloadRequest, active: string | number): Promise<boolean> => {
-  const { docs } = await findAsViewer(req, {
-    collection: PRESETS,
-    where: { id: { equals: active } },
-    limit: 1,
-    depth: 0,
-  });
-  return docs.length > 0;
-};
 
 export const loadChips = async (
   req: PayloadRequest,
@@ -31,36 +18,32 @@ export const loadChips = async (
     active,
   }: { collection: string; presets: string[]; active?: string | number | null }
 ): Promise<Chip[]> => {
-  const adminRoute = req.payload.config.routes.admin;
+  const views = savedViews(req);
+  const found = await Promise.all(presets.map((title) => views.find({ collection, title })));
+  const current = await views.current({ collection, stored: active });
+
   const shared = await Promise.all(
-    presets.map(async (preset): Promise<Chip | undefined> => {
-      const resolved = await resolveQueue(req, { collection, preset });
-      if (!resolved) {
-        return undefined;
-      }
-      return {
-        key: String(resolved.presetId),
-        label: preset,
-        count: await countAsViewer(req, { collection, where: resolved.where }),
-        href: queueHref(adminRoute, collection, resolved.presetId),
-        active: isSet(active) && String(active) === String(resolved.presetId),
-      };
-    })
+    found.map(
+      async (view): Promise<Chip | undefined> =>
+        view
+          ? {
+              key: String(view.id),
+              label: view.title,
+              count: await view.list.count(),
+              href: view.list.href,
+              active: current !== undefined && String(current) === String(view.id),
+            }
+          : undefined
+    )
   );
-  const chips = shared.filter((chip): chip is Chip => chip !== undefined);
-  // Payload applies no preset when the stored one fails to read, so the list shows every row.
-  const applied =
-    isSet(active) && !chips.some((chip) => chip.active) && !(await stillReads(req, active))
-      ? undefined
-      : active;
   const all: Chip = {
     key: ALL,
     label: kitText(req.i18n.t, "listAll"),
-    count: await countAsViewer(req, { collection }),
-    href: `${formatAdminURL({ adminRoute, path: `/collections/${collection}` })}?preset=`,
-    active: !isSet(applied),
+    count: await viewerList(req, { collection }).count(),
+    href: views.clearHref(collection),
+    active: current === undefined,
   };
-  return [...chips, all];
+  return [...shared.filter((chip): chip is Chip => chip !== undefined), all];
 };
 
 type Props = BeforeListTableServerProps & { presets?: string[] };
