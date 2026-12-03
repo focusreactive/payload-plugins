@@ -198,7 +198,7 @@ Each key sets one thing and leaves the rest of the host's config alone:
   - The kit writes one `<style>` with `--ak-*` variables and maps them onto Payload's own: `--theme-bg`, `--theme-elevation-*`, `--theme-input-bg`, `--theme-text`, `--theme-border-color`, `--theme-overlay`, the `--theme-success-*`, `--theme-warning-*` and `--theme-error-*` ramps, primary buttons (a disabled button stays grey), the focus ring and the active nav mark. Lists and edit forms pick these up without any change to their views.
   - With `tokens`, `fonts` or `radius` set, on desktop (from 1025 px) the kit sets Payload's `--gutter-h` to the spec gutter, 32 px (25 px up to 1280 px), so lists, documents and drawers share the dashboard's edges. The document bar stays full width, with its content on that gutter. It also puts an 8 px gap between a list's preset bar and its search bar.
   - Colours must be `#rgb`, `#rrggbb` or `#rrggbbaa`; shadows `none` or up to four px lengths and a hex colour (`0 2px 3px #241b1308`). Anything else throws at startup, naming the option.
-  - In development the kit warns when, in either theme, ink on canvas or surface, accent text, sidebar ink on the sidebar or feature ink on the feature card falls below 4.5:1, or a chart line colour on the feature card below 3:1. Breakdown colours are exempt: every breakdown prints its labels and values as text.
+  - In development the kit warns when, in either theme, ink on canvas or surface, accent text, sidebar ink on the sidebar or feature ink on the feature card falls below 4.5:1, or a chart line colour on the feature card below 3:1. It also checks `positive`, `warning` and `negative` text (step 750 of their ramps) on `surface` at 4.5:1. Breakdown colours are exempt: every breakdown prints its labels and values as text.
 - `fonts` takes CSS `font-family` lists for `display` (titles and figures), `body` and `mono`. Values may hold letters, digits, spaces, commas, quotes and hyphens only. The kit does not load fonts: self-host them with `@font-face` in the project's `(payload)/custom.scss`, for example from the `@fontsource` packages.
 - `radius` is `{ s, m, l }` in px, integers 0–32, mapped to Payload's `--style-radius-*`.
 
@@ -269,7 +269,7 @@ The default layout leaves out widgets whose collection the viewer cannot read an
 
 Each user shows and hides widgets in the [settings dialog](#settings). Payload's own "Dashboard ▾" edit menu (edit mode, add widget, reset) is hidden, so its unfiltered widget list is out of reach.
 
-`header` sets the page heading per role (`{ default: { eyebrow?, title, description? }, <role>: … }`), with a date range control. The range is `?range=<days>`, one of `ranges` (default `[7, 30, 90]`). Any other value falls back to the start range: `defaultRange` if `ranges` includes it, else 30 if offered, else the first range. Every widget on the page reads it.
+`header` sets the page heading per role (`{ default: { eyebrow?, title, description? }, <role>: … }`), with a date range control. The range is `?range=<days>`, one of `ranges` (default `[7, 30, 90]`). Any other value falls back to the start range: `defaultRange` if `ranges` includes it, else 30 if offered, else the first range. Every widget on the page reads it. In development the kit warns when `ranges` is empty or holds anything but positive whole numbers, and when `defaultRange` is not in `ranges`.
 
 Widgets are built with factories from the package root. Every kind takes `label`, `description?`, `empty?` (the empty-state text), `linkLabel?` (the list link, default "View all"), `minWidth?` and `roles?`. Data kinds also take `where?`, `draft?` and `load({ req, range })`, which replaces the kit's query and keeps its presentation.
 
@@ -295,7 +295,7 @@ Widgets are built with factories from the package root. Every kind takes `label`
 
 Every widget shows a skeleton while it loads, then its content, an empty state, a no-access state or an error state with a retry. Charts carry a visually hidden table of their values and can be inspected with the pointer or the arrow keys.
 
-Aggregations read rows with the viewer's access, at most 10 000 per window. Above that a count falls back to one count per bucket or group, and a sum shows "Too many records to chart here".
+Aggregations run with the viewer's access. A plain total is a count and reads no rows. Buckets, groups and sums read rows, at most 10 000 per window; above that a count falls back to one count per bucket or group, and a sum shows "Too many records to chart here".
 
 A layout naming an unknown key is a development warning, not an error. A user who saved their own layout keeps it: a new role default shows as "New for your role" in the settings dialog until they switch it on or off, or press **Reset to default**.
 
@@ -370,7 +370,8 @@ There are two ways to add a client's own widget:
 
 ## Known limits
 
-- Counts and queue lookups are plain reads on every admin page render: one per counted entry and two per queue. A chip list reads one count per chip.
+- Counts and queue lookups are plain reads on every admin page render: one per counted entry and two per queue. A chip list reads one count per chip, plus one preset read when the user's stored preset is not one of the chips.
+- On a collection without drafts, totals, chip counts and sidebar counts use Payload's `count` operation, so a collection hook that scopes reads only when `operation` is `"read"` does not apply to them, as it doesn't to Payload's own `/count` endpoint. Scope what a role sees with `access.read` or `admin.baseFilter`.
 - Recent activity without the audit-log plugin cannot say who made a change.
 - A saved dashboard layout gets new role defaults only by the user's choice in the settings dialog, never automatically.
 - Every item in a stored `dashboard-layout` preference's `layouts` array needs a string `id`. Payload's own dashboard (3.90.1, `ModularDashboard`) returns 500 on anything else, before the kit runs. The kit never writes such items.

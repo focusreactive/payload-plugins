@@ -63,7 +63,7 @@ Record every one of these, as each role:
 - broken layout in either theme or width: overlapping text, clipped labels, a widget overflowing its cell, cards in a row of different heights, text below 4.5:1 contrast;
 - a screen that looks like stock Payload or could pass for another client's admin: default greys, default type, a widget with no question behind it;
 - a widget whose empty text does not say what fills it;
-- the kit's dev-startup warnings (unplaced collections and views, a view without a sidebar, a replaced `admin.components.Nav` or graphics `Logo`/`Icon`, token contrast, unknown widget keys in a layout, a queue or chip whose preset is not found or whose title more than one shared preset carries, a queue on a collection without query presets), read from the dev server log. Each starts with `admin-kit:`.
+- the kit's dev-startup warnings (unplaced collections and views, a view without a sidebar, a replaced `admin.components.Nav` or graphics `Logo`/`Icon`, token contrast, unknown widget keys in a layout, a queue or chip whose preset is not found or whose title more than one shared preset carries, a queue on a collection without query presets, a `ranges` list that isn't positive whole numbers, a `defaultRange` outside `ranges`, status text below 4.5:1), read from the dev server log. Each starts with `admin-kit:`.
 
 Fix each defect, then walk the affected role again.
 
