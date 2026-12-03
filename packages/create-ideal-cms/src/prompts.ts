@@ -27,6 +27,7 @@ export type Answers = {
   oidcIssuer: string;
   oidcClientId: string;
   oidcClientSecret: string;
+  oidcAllowedEmailDomains: string;
   initGit: boolean;
   packageManager: PackageManager;
   source: TemplateSource;
@@ -149,6 +150,7 @@ export async function collectAnswers(argv: {
   let oidcIssuer = "";
   let oidcClientId = "";
   let oidcClientSecret = "";
+  let oidcAllowedEmailDomains = "";
   if (wantsOidc) {
     oidcIssuer = unwrap(
       await text({
@@ -165,6 +167,13 @@ export async function collectAnswers(argv: {
       await password({
         message: "OIDC_CLIENT_SECRET",
         mask: "*",
+      })
+    );
+    oidcAllowedEmailDomains = unwrap(
+      await text({
+        message: "OIDC_ALLOWED_EMAIL_DOMAINS (comma-separated; only these may sign in)",
+        placeholder: "yourcompany.com",
+        validate: (value) => (value ? undefined : "Required, or SSO stays off."),
       })
     );
   }
@@ -208,6 +217,7 @@ export async function collectAnswers(argv: {
     oidcIssuer,
     oidcClientId,
     oidcClientSecret,
+    oidcAllowedEmailDomains,
     initGit,
     packageManager,
     source: templateSource(argv),

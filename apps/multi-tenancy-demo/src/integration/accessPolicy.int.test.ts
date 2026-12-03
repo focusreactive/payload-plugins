@@ -3,9 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { getPayload, handleEndpoints, type Payload } from "payload";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Page, User } from "../payload-types";
+
+const draft = vi.hoisted(() => ({ disable: vi.fn(), enable: vi.fn() }));
+
+vi.mock("next/headers", () => ({ draftMode: async () => draft }));
 
 const PASSWORD = "isolation-test-password";
 const dir = mkdtempSync(join(tmpdir(), "multi-tenancy-demo-"));
@@ -184,5 +188,49 @@ describe("multi-tenancy-demo access policy", () => {
       .sort();
     const listed = await idsOf(await request("/pages?limit=100", { headers: auth.admin }));
     expect(all.every((id) => listed.includes(id))).toBe(true);
+  });
+});
+
+const preview = async (path: string, headers: Record<string, string> = {}) => {
+  const { GET } = await import("@/app/(frontend)/next/preview/route");
+  return GET(
+    new Request(`http://localhost/next/preview?path=${encodeURIComponent(path)}`, { headers })
+  );
+};
+const redirectOf = (outcome: Promise<unknown>) =>
+  outcome
+    .then(() => null)
+    .catch((error: { digest?: string }) => error.digest?.split(";")[2] ?? null);
+
+describe("draft mode routes", () => {
+  beforeEach(() => {
+    draft.enable.mockClear();
+    draft.disable.mockClear();
+  });
+
+  it("refuses draft mode to anonymous visitors and users without a role", async () => {
+    expect((await preview("/a-published")).status).toBe(401);
+    expect((await preview("/a-published", auth.noRole)).status).toBe(403);
+    expect(draft.enable).not.toHaveBeenCalled();
+  });
+
+  it("starts draft mode for an editor and redirects only within the site", async () => {
+    expect(await redirectOf(preview("/a-published", auth.editorA))).toBe("/a-published");
+    expect(draft.enable).toHaveBeenCalledTimes(1);
+
+    expect((await preview("/\\evil.example", auth.editorA)).status).toBe(400);
+    expect(draft.enable).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves draft mode for anyone and never redirects off the site", async () => {
+    const { GET } = await import("@/app/(frontend)/next/exit-preview/route");
+    const exit = (path: string) =>
+      redirectOf(
+        GET(new Request(`http://localhost/next/exit-preview?path=${encodeURIComponent(path)}`))
+      );
+
+    expect(await exit("/a-published")).toBe("/a-published");
+    expect(await exit("//evil.example")).toBe("/");
+    expect(draft.disable).toHaveBeenCalledTimes(2);
   });
 });

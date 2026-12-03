@@ -1,22 +1,23 @@
-import { draftMode, headers } from "next/headers";
+import config from "@payload-config";
+import { GuardError, route } from "@focus-reactive/payload-plugin-guard";
+import { draftMode } from "next/headers";
 import { redirect } from "next/navigation";
-import { createLocalReq } from "payload";
 
 import { accessPolicy } from "@/access.policy";
-import { getPayloadClient } from "@/dal";
 import { localPath } from "@/lib/utils/localPath";
 
-export async function GET(request: Request): Promise<Response> {
-  const path = localPath(new URL(request.url).searchParams.get("path"));
-  if (!path) return new Response("Invalid path", { status: 400 });
-
-  const payload = await getPayloadClient();
-  const { user } = await payload.auth({ headers: await headers() });
-  const req = await createLocalReq({ user: user ?? undefined }, payload);
-  if (!(await accessPolicy.plugins["visual-editing"].preview({ req }))) {
-    return new Response("Sign in to the admin to preview drafts", { status: 401 });
-  }
-
-  (await draftMode()).enable();
-  redirect(path);
-}
+export const GET = route({
+  config,
+  method: "GET",
+  kind: "panel",
+  gate: accessPolicy.plugins["visual-editing"].preview,
+  input: (raw) => {
+    const path = localPath(String((raw as { path?: unknown }).path ?? ""));
+    if (!path) throw new GuardError(400, "Invalid path");
+    return { path };
+  },
+  handler: async ({ input }) => {
+    (await draftMode()).enable();
+    redirect(input.path);
+  },
+});

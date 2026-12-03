@@ -1,4 +1,5 @@
-import { safeEqual, safeFetch } from "@focus-reactive/payload-plugin-guard";
+import payloadConfig from "@payload-config";
+import { route, safeEqual, safeFetch } from "@focus-reactive/payload-plugin-guard";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -131,15 +132,29 @@ async function claimsFromTokens(
   return { ...fromUserInfo, name: claims.name ?? fromUserInfo.name };
 }
 
-async function signIn(request: Request, payload: Payload, origin: string): Promise<NextResponse> {
-  const config = getOIDCConfig();
-  if (!config) throw new Error("OIDC is not configured");
+const MAX_PARAM_LENGTH = 4096;
 
-  const url = new URL(request.url);
-  const code = url.searchParams.get("code");
-  const state = url.searchParams.get("state");
-  if (url.searchParams.has("error") || !code || !state) {
-    throw new Error(`Provider returned ${url.searchParams.get("error") ?? "no code"}`);
+const paramOf = (raw: unknown, name: string) => {
+  const value = (raw as Record<string, unknown>)[name];
+  return typeof value === "string" && value.length <= MAX_PARAM_LENGTH ? value : undefined;
+};
+
+interface ProviderAnswer {
+  code?: string;
+  state?: string;
+  error?: string;
+}
+
+async function signIn(
+  { code, error, state }: ProviderAnswer,
+  headers: Headers,
+  payload: Payload,
+  origin: string
+): Promise<NextResponse> {
+  const oidc = getOIDCConfig();
+  if (!oidc) throw new Error("OIDC is not configured");
+  if (error !== undefined || !code || !state) {
+    throw new Error(`Provider returned ${error ?? "no code"}`);
   }
 
   const cookieStore = await cookies();
@@ -148,17 +163,12 @@ async function signIn(request: Request, payload: Payload, origin: string): Promi
   cookieStore.delete({ name: OAUTH_STATE_COOKIE, path: "/" });
   cookieStore.delete({ name: OAUTH_VERIFIER_COOKIE, path: "/" });
   if (!(savedState && safeEqual(state, savedState))) throw new Error("Invalid state");
-  if (config.usePkce && !codeVerifier) throw new Error("Missing code_verifier");
+  if (oidc.usePkce && !codeVerifier) throw new Error("Missing code_verifier");
 
-  const discovery = await getDiscovery(config.issuer);
-  const tokens = await exchangeCode(
-    config,
-    discovery,
-    code,
-    config.usePkce ? codeVerifier : undefined
-  );
-  const claims = await claimsFromTokens(config, discovery, tokens);
-  if (!(claims.email && claims.emailVerified && isAllowedEmail(config, claims.email))) {
+  const discovery = await getDiscovery(oidc.issuer);
+  const tokens = await exchangeCode(oidc, discovery, code, oidc.usePkce ? codeVerifier : undefined);
+  const claims = await claimsFromTokens(oidc, discovery, tokens);
+  if (!(claims.email && claims.emailVerified && isAllowedEmail(oidc, claims.email))) {
     throw new Error(`Identity not allowed: ${claims.email ?? "no email"}`);
   }
 
@@ -169,23 +179,31 @@ async function signIn(request: Request, payload: Payload, origin: string): Promi
   const { user, session } = await signInOidcUser(
     payload,
     identity,
-    config.defaultRole,
+    oidc.defaultRole,
     (provisioned) => startAdminSession(payload, provisioned, origin),
-    request.headers
+    headers
   );
   payload.logger.info(`User ${user.email} logged in via OIDC SSO`);
   return session;
 }
 
-export async function GET(request: Request) {
-  const origin = new URL(getServerSideURL()).origin;
-  let payload: Payload | undefined;
-  try {
-    payload = await getPayloadClient();
-    return await signIn(request, payload, origin);
-  } catch (error) {
-    if (payload) payload.logger.warn({ err: error }, "OIDC sign-in refused");
-    else console.error("OIDC sign-in failed", error);
-    return loginPage(origin);
-  }
-}
+export const GET = route({
+  config: payloadConfig,
+  method: "GET",
+  kind: "public",
+  input: (raw): ProviderAnswer => ({
+    code: paramOf(raw, "code"),
+    error: paramOf(raw, "error"),
+    state: paramOf(raw, "state"),
+  }),
+  handler: async ({ input, request }) => {
+    const origin = new URL(getServerSideURL()).origin;
+    const payload = await getPayloadClient();
+    try {
+      return await signIn(input, request.headers, payload, origin);
+    } catch (error) {
+      payload.logger.warn({ err: error }, "OIDC sign-in refused");
+      return loginPage(origin);
+    }
+  },
+});

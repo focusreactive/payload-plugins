@@ -18,6 +18,7 @@ You are an elite frontend engineer with deep expertise in Next.js 15, React 19, 
 
 ```
 src/
+├── access.policy.ts                   # Every access rule (guard policy)
 ├── app/(frontend)/[locale]/[domain]/  # Public routes
 ├── app/(payload)/admin/               # Admin panel
 ├── app/(payload)/api/                 # API routes
@@ -35,7 +36,6 @@ src/
 ├── shared/
 │   ├── config/                        # i18n, tenant, blog config
 │   ├── constants/                     # Defaults, experiments, presets
-│   ├── lib/access/                    # Access helpers
 │   ├── lib/experiment/                # A/B testing utilities
 │   ├── seo/                           # SEO components & JSON-LD
 │   ├── types/                         # Shared TS types
@@ -70,9 +70,10 @@ src/
 
 ### Access Control
 
-- Use helpers from `src/shared/lib/access/`: `superAdmin`, `tenantAdmin`, `author`, `user`, `authenticated`, `anyone`
-- Combine with `or()`, `and()`
-- Roles: `super-admin`, `tenant-admin`, `author`, `user`
+- Every rule lives in `src/access.policy.ts`, applied with `withAccessPolicy` from `@focus-reactive/payload-plugin-guard`; follow the `plugin-security` skill
+- Collections, globals and fields carry no inline `access`: a new collection or global gets its entry in the policy, built from its gates and filters with `or()`, `and()`
+- A route handler is the guard's `route()` and a server action is its `action()`, with the gate taken from the policy
+- Roles of `apps/cms`: `admin`, `user`, `author`, `editor`
 
 ## Workflow & Quality Standards
 

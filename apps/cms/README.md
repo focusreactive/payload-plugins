@@ -187,7 +187,8 @@ The app does not boot when a collection, global, field rule or plugin capability
 The first account, created on the create-first-user screen, is an admin; every other new account starts as `editor`.
 Only an admin can create accounts or change a role, and an admin cannot delete their own account.
 Anonymous visitors read only published content, and only through the site: the REST and GraphQL APIs refuse them, except for media, whose files are public anyway.
-Draft mode starts only for a signed-in admin user, at `/next/preview?path=/<path>`.
+Draft mode starts only for a signed-in user whom the visual-editing `preview` capability admits (every role by default), at `/next/preview?path=/<path>`.
+Route handlers and server actions of the app go through the guard's `route()` and `action()`, with their gate from the policy file, so a new one is authenticated, size-capped and logged like a plugin endpoint.
 
 ## License
 

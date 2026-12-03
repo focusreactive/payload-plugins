@@ -1,8 +1,12 @@
 import { getPayload, handleEndpoints, type Migration, type Payload } from "payload";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 
 import { migrations } from "../migrations";
 import type { Post, User } from "../payload-types";
+
+const draftMode = vi.hoisted(() => ({ disable: vi.fn(), enable: vi.fn() }));
+
+vi.mock("next/headers", () => ({ draftMode: async () => draftMode }));
 
 const PASSWORD = "access-test-password";
 const MCP_KEY = "access-test-mcp-key";
@@ -178,5 +182,29 @@ describe("the MCP endpoint", () => {
   it("answers a valid key and refuses an unknown one", async () => {
     expect((await callMcp(MCP_KEY)).status).toBe(200);
     expect((await callMcp("not-a-key")).status).toBe(401);
+  });
+});
+
+const preview = async (path: string, headers: Record<string, string> = {}) => {
+  const { GET } = await import("@/app/(frontend)/next/preview/route");
+  return GET(
+    new Request(`http://localhost/next/preview?path=${encodeURIComponent(path)}`, { headers })
+  );
+};
+
+describe("the preview route", () => {
+  it("refuses draft mode to anonymous visitors and users without a role", async () => {
+    expect((await preview("/posts/draft-post")).status).toBe(401);
+    expect((await preview("/posts/draft-post", auth.noRole)).status).toBe(403);
+    expect(draftMode.enable).not.toHaveBeenCalled();
+  });
+
+  it("starts draft mode for an editor and redirects only within the site", async () => {
+    const redirected = await preview("/posts/draft-post", auth.editor).catch(
+      (error: { digest?: string }) => error.digest
+    );
+    expect(redirected).toContain(";/posts/draft-post;");
+    expect(draftMode.enable).toHaveBeenCalledTimes(1);
+    expect((await preview("/\\evil.example", auth.editor)).status).toBe(400);
   });
 });
