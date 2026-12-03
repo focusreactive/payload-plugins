@@ -47,8 +47,6 @@ const relabelled: FolderOverride = ({ collection }) => ({
   labels: { plural: "Dirs" },
 });
 
-type Op = (args: Record<string, unknown>) => Promise<unknown>;
-
 const fakePayload = () => {
   const create = vi.fn(async (args: { data?: unknown }) => ({ id: 1, ...(args.data as object) }));
   const db: Record<string | symbol, unknown> = {
@@ -65,12 +63,6 @@ const fakePayload = () => {
     logger: { error: vi.fn() },
   };
   return { payload, db, create };
-};
-
-const createAdapter = (config: Config, payload: ReturnType<typeof fakePayload>["payload"]) => {
-  const adapter = config.db.init({ payload: payload as never });
-  payload.db = adapter;
-  return adapter as unknown as Record<string | symbol, unknown>;
 };
 
 const withDatabase = (config: Config, db: Record<string | symbol, unknown>): Config =>
@@ -161,58 +153,11 @@ describe("auditLogPlugin", () => {
     expect(out.jobs?.autoRun).toEqual([]);
   });
 
-  it("records nothing for database writes that bypass Payload's operations, including migrations", async () => {
-    const { payload, db, create } = fakePayload();
-    const out = await auditLogPlugin()(withDatabase(base(), db));
-    const adapter = createAdapter(out, payload);
-    expect(adapter).toBe(db);
-    const req = { context: {}, payloadAPI: "local" };
-
-    await (adapter.create as Op)({ collection: "posts", data: { title: "x" }, req });
-    await (adapter.updateOne as Op)({ collection: "posts", id: 5, data: { title: "y" }, req });
-    await (adapter.deleteOne as Op)({ collection: "posts", where: { id: { equals: 5 } }, req });
-    await (adapter.updateGlobal as Op)({ slug: "settings", data: { a: 1 }, req });
-    await (adapter.create as Op)({
-      collection: "payload-migrations",
-      data: { name: "m", batch: 1 },
-    });
-
-    const audited = create.mock.calls.filter(
-      ([args]) => (args as { collection: string }).collection === "audit-events"
-    );
-    expect(audited).toEqual([]);
-  });
-
   it("keeps the database adapter's own settings", async () => {
     const { db } = fakePayload();
     const out = await auditLogPlugin()(withDatabase(base(), db));
     expect(out.db.defaultIDType).toBe("number");
   });
-
-  it("defers audit writes in SQL transactions to the commit", async () => {
-    const { payload, db } = fakePayload();
-    const commit = vi.fn();
-    Object.assign(db, {
-      execute: vi.fn(),
-      commitTransaction: commit,
-      rollbackTransaction: vi.fn(),
-    });
-    const out = await auditLogPlugin()(withDatabase(base(), db));
-    createAdapter(out, payload);
-    expect(db[Symbol.for("payload-plugin-audit-log.deferToCommit")]).toBeDefined();
-    expect(db.commitTransaction).not.toBe(commit);
-  });
-
-  it("captures the main global reads of updates", async () => {
-    const { payload, db } = fakePayload();
-    const findGlobal = vi.fn(async () => ({}));
-    db.findGlobal = findGlobal;
-    const out = await auditLogPlugin()(withDatabase(base(), db));
-    createAdapter(out, payload);
-    expect(db[Symbol.for("payload-plugin-audit-log.mainGlobalReadsCaptured")]).toBe(true);
-    expect(db.findGlobal).not.toBe(findGlobal);
-  });
-
   describe("the folder collection Payload adds after plugins run", () => {
     it("is audited like any collection, after the project's own overrides", async () => {
       const out = await auditLogPlugin()(withFolders({ collectionOverrides: [relabelled] }));

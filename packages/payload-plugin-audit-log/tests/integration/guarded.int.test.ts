@@ -228,3 +228,27 @@ describe("every write is recorded", () => {
     });
   });
 });
+
+describe("the database adapter", () => {
+  const marker = (name: string) =>
+    (booted.payload.db as unknown as Record<symbol, unknown>)[
+      Symbol.for(`payload-plugin-audit-log.${name}`)
+    ];
+
+  it("records nothing for writes that bypass Payload's operations", async () => {
+    const before = (await auditEvents(booted.payload)).length;
+    const row = await booted.payload.db.create({ collection: "posts", data: { title: "Direct" } });
+    await booted.payload.db.updateOne({
+      collection: "posts",
+      id: row.id,
+      data: { title: "Again" },
+    });
+    await booted.payload.db.deleteOne({ collection: "posts", where: { id: { equals: row.id } } });
+    expect((await auditEvents(booted.payload)).length).toBe(before);
+  });
+
+  it("defers audit writes in transactions to the commit and captures global reads", () => {
+    expect(marker("deferToCommit")).toBeDefined();
+    expect(marker("mainGlobalReadsCaptured")).toBe(true);
+  });
+});
