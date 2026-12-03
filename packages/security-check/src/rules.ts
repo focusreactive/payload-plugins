@@ -48,8 +48,8 @@ const LOCAL_API = new Set([
 const HTML_PROPERTIES = new Set(["innerHTML", "outerHTML"]);
 const FETCH_HOSTS = new Set(["globalThis", "window", "self"]);
 const MIN_REASON_LENGTH = 10;
-const ALLOW = /security-allow\s+([a-z-]+)\s*:\s*(.*?)\s*(?:\*\/\s*\}?)?$/u;
-const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\{\s*\/\*|\*)/u;
+const ALLOW = /security-allow\s+([a-z-]+)\s*:\s*([\s\S]*)/u;
+const COMMENT_MARKS = /^\/[/*]|\*\/$|^\s*\*(?!\/)/gmu;
 const MAX_CODE_LENGTH = 200;
 
 const isPayloadFile = (declaration: ts.Node) =>
@@ -183,15 +183,94 @@ const isEndpointsPush = (node: ts.Node) => {
   );
 };
 
-const allowFor = (lines: readonly string[], line: number, rule: Rule) => {
-  for (let index = line - 1; index >= 0 && COMMENT_LINE.test(lines[index] ?? ""); index -= 1) {
-    const match = ALLOW.exec(lines[index] ?? "");
-    if (match?.[1] === rule) {
-      const reason = match[2] ?? "";
-      return { reason, accepted: reason.length >= MIN_REASON_LENGTH };
+interface Span {
+  pos: number;
+  end: number;
+}
+
+// JSX text is not trivia, so comments come from the syntax tree, never from scanning lines of text.
+const commentsOf = (sourceFile: ts.SourceFile) => {
+  const { text } = sourceFile;
+  const comments = new Map<number, Span>();
+  const holders: Span[] = [];
+  const add = (ranges: ts.CommentRange[] | undefined) => {
+    for (const range of ranges ?? []) {
+      comments.set(range.pos, range);
     }
+  };
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxText(node)) {
+      return;
+    }
+    add(ts.getLeadingCommentRanges(text, node.pos));
+    if (ts.isJsxExpression(node) && !node.expression) {
+      const pos = node.getStart(sourceFile);
+      holders.push({ pos, end: node.end });
+      add(ts.getTrailingCommentRanges(text, pos + 1));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return { comments: [...comments.values()], holders };
+};
+
+const reasonOf = (text: string, rule: Rule) => {
+  const match = ALLOW.exec(text.replace(COMMENT_MARKS, ""));
+  if (match?.[1] !== rule) {
+    return undefined;
   }
-  return undefined;
+  const reason = (match[2] ?? "").replace(/\s+/gu, " ").trim();
+  return { reason, accepted: reason.length >= MIN_REASON_LENGTH };
+};
+
+const overlapping = (spans: Span[], { pos, end }: Span) =>
+  spans.filter((span) => span.pos < end && span.end > pos);
+
+const newlineStarts = (text: string) => {
+  const starts = [0];
+  for (let index = text.indexOf("\n"); index !== -1; index = text.indexOf("\n", index + 1)) {
+    starts.push(index + 1);
+  }
+  return starts;
+};
+
+// Lines are counted by "\n" as editors show them; TypeScript's own line map also breaks at U+2028 and a lone "\r".
+const linesOf = (sourceFile: ts.SourceFile) => {
+  const { text } = sourceFile;
+  const starts = newlineStarts(text);
+  const { comments, holders } = commentsOf(sourceFile);
+  const spanOf = (line: number): Span => ({
+    pos: starts[line] ?? 0,
+    end: starts[line + 1] ?? text.length,
+  });
+  const onlyComments = (line: number) => {
+    const span = spanOf(line);
+    const covered = [...overlapping(comments, span), ...overlapping(holders, span)].toSorted(
+      (a, b) => a.pos - b.pos
+    );
+    let rest = "";
+    let cursor = span.pos;
+    for (const cover of covered) {
+      rest += text.slice(cursor, Math.max(cursor, cover.pos));
+      cursor = Math.max(cursor, cover.end);
+    }
+    rest += text.slice(cursor, span.end);
+    return covered.length > 0 && rest.trim() === "";
+  };
+  return {
+    lineAt: (pos: number) => starts.findLastIndex((start) => start <= pos),
+    allowFor: (line: number, rule: Rule) => {
+      for (let above = line - 1; above >= 0 && onlyComments(above); above -= 1) {
+        for (const comment of overlapping(comments, spanOf(above))) {
+          const allow = reasonOf(text.slice(comment.pos, comment.end), rule);
+          if (allow) {
+            return allow;
+          }
+        }
+      }
+      return undefined;
+    },
+  };
 };
 
 interface Context {
@@ -332,11 +411,11 @@ export const scanFile = (
     scope,
     client: hasDirective(sourceFile.statements, "use client"),
   };
-  const lines = sourceFile.text.split("\n");
+  const lines = linesOf(sourceFile);
   const occurrences: Occurrence[] = [];
   const report = (rule: Rule, node: ts.Node) => {
-    const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
-    const allow = allowFor(lines, line, rule);
+    const line = lines.lineAt(node.getStart(sourceFile));
+    const allow = lines.allowFor(line, rule);
     occurrences.push({
       rule,
       file: sourceFile.fileName,

@@ -134,7 +134,7 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
 
 ### 17. Allowed exceptions are explicit and visible
 
-- Rule: an occurrence of a checked rule stays only with `// security-allow <rule>: <reason>` on the line above (or `{/* ... */}` in JSX), where the reason says why it is safe in at least ten characters.
+- Rule: an occurrence of a checked rule stays only with `// security-allow <rule>: <reason>` in a comment on the lines right above it (`{/* ... */}` in JSX, never JSX text that only looks like a comment), where the reason says why it is safe in at least ten characters.
 - Why: the exception and its reason are in the diff and in the checker's output, so a reviewer sees every one.
 - Use: rules `local-api`, `payload-db`, `use-server`, `raw-html`, `server-fetch`, `raw-endpoint`; `bun run check-security` lists every allowed occurrence with its reason.
   A route handler or server action of project code goes through the guard's `route()` or `action()` instead of an allowed occurrence: a `"use server"` file whose every exported value is an `action()` call is not reported.

@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -83,6 +84,50 @@ describe("rules", () => {
       "allowed accepted",
       "rejected refused",
     ]);
+  });
+
+  it("takes allow comments in JSX only from real comments, on the line an editor shows", () => {
+    expect(summary("raw-html", "jsxComments.tsx")).toEqual([
+      "allowedInJsxComment accepted",
+      "allowedInMultiLineJsxComment accepted",
+      "caughtUnderJsxText",
+      "allowedAfterLineSeparator accepted",
+    ]);
+    const lines = readFileSync(join(dir, "src/jsxComments.tsx"), "utf-8").split("\n");
+    for (const occurrence of occurrences.filter(({ file }) => file === "src/jsxComments.tsx")) {
+      expect(lines[occurrence.line - 1]).toContain("dangerouslySetInnerHTML");
+    }
+  });
+
+  it("reads the reason without the closing marks of a comment in a file with CRLF line ends", () => {
+    const workspace = mkdtempSync(join(tmpdir(), "security-check-"));
+    try {
+      mkdirSync(join(workspace, "src"));
+      copyFileSync(join(dir, "tsconfig.json"), join(workspace, "tsconfig.json"));
+      writeFileSync(
+        join(workspace, "src/crlf.tsx"),
+        [
+          "declare const html: string;",
+          "export const crlf = () => (",
+          "  <section>",
+          "    {/* security-allow raw-html: renders escaped text only */}",
+          "    <div dangerouslySetInnerHTML={{ __html: html }} />",
+          "  </section>",
+          ");",
+        ].join("\r\n")
+      );
+      const found = createScanner()({
+        key: "crlf",
+        dir: workspace,
+        scope: { localApi: true, rawEndpoint: true },
+        skip: undefined,
+      });
+      expect(found).toMatchObject([
+        { line: 5, allow: { reason: "renders escaped text only", accepted: true } },
+      ]);
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+    }
   });
 
   it("catches server fetch with a computed URL, not with a constant one or in client code", () => {
