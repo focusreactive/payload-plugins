@@ -8,7 +8,7 @@ import { getTheme } from "@/lib/themes";
 import { LivePreviewListener } from "../../_components/LivePreviewListener";
 import { SiteChrome } from "../../_components/SiteChrome";
 
-// Reads live tenant data per request — never prerender against an empty DB.
+// Reads live tenant data per request - never prerender against an empty DB.
 export const dynamic = "force-dynamic";
 
 interface Props {
@@ -35,12 +35,14 @@ export default async function ContentPage({ params }: Props) {
 
   // The isolation guarantee in one query: match BOTH the page slug AND this
   // tenant. A slug that only exists under another tenant finds nothing here, so
-  // we 404 — that's why /openai/safety and /anthropic/research don't resolve.
+  // we 404 - that's why /openai/safety and /anthropic/research don't resolve.
   // `draft` (tied to Next.js draft mode) switches to draft content under Live
   // Preview, which is when the visual-editing plugin embeds its edit markers.
   const { docs: pages } = await payload.find({
     collection: "pages",
+    context: { visualEditing: draft },
     draft,
+    overrideAccess: false,
     depth: 1,
     limit: 1,
     where: {
@@ -56,7 +58,9 @@ export default async function ContentPage({ params }: Props) {
   // Sibling pages for the header nav.
   const { docs: siblings } = await payload.find({
     collection: "pages",
+    context: { visualEditing: draft },
     draft,
+    overrideAccess: false,
     limit: 100,
     sort: "slug",
     where: { tenant: { equals: tenant.id } },

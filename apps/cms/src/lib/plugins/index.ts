@@ -131,6 +131,12 @@ const isAdminUser = gate(
   ({ req }) => req.user?.collection === "users" && "role" in req.user && req.user.role === "admin"
 );
 
+const contentEditorUser = gate(
+  ({ req }) =>
+    req.user?.collection === "users" &&
+    (("role" in req.user && req.user.role === "admin") || isEditor(req.user))
+);
+
 // Editors only work on the blog; site analytics stay with the other roles.
 const siteAnalyticsUser = gate(
   ({ req }) => req.user?.collection === "users" && !isEditor(req.user)
@@ -154,7 +160,7 @@ export const plugins: Plugin[] = [
     collections: ["page", "posts"],
     overrides: {
       admin: { defaultColumns: ["from", "type", "isActive", "updatedAt"], group: "Settings" },
-      // @ts-expect-error — `.map()` over the `Field` union returns spread object literals that TS
+      // @ts-expect-error - `.map()` over the `Field` union returns spread object literals that TS
       // will not re-narrow to `Field`, so the callback's return type is not assignable to
       // `FieldsOverride`'s `Field[]`.
       fields: ({ defaultFields }) => {
@@ -376,7 +382,8 @@ export const plugins: Plugin[] = [
     schedulePublish: {
       timeIntervals: 60,
     },
-    secret: process.env.CRON_SECRET!,
+    secret: process.env.CRON_SECRET,
+    access: {},
   }),
 
   translatorPlugin({
@@ -461,6 +468,7 @@ export const plugins: Plugin[] = [
   }),
 
   visualEditingPlugin({
+    access: { editInline: contentEditorUser, preview: contentEditorUser },
     adminBasePath: "/admin",
     enrichment: "explicit",
     inlineEditing: true,

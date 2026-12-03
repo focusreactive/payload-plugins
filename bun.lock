@@ -185,6 +185,7 @@
       "name": "multi-tenancy-demo",
       "version": "1.0.0",
       "dependencies": {
+        "@focus-reactive/payload-plugin-guard": "workspace:*",
         "@focus-reactive/payload-plugin-visual-editing": "workspace:*",
         "@payloadcms/db-sqlite": "3.90.1",
         "@payloadcms/live-preview-react": "3.90.1",
