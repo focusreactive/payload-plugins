@@ -20,6 +20,7 @@ export const ENDPOINTS = {
   start: `/${PLUGIN_NAME}/start`,
   fire: `/${PLUGIN_NAME}/fire`,
   abort: `/${PLUGIN_NAME}/abort`,
+  capabilities: `/${PLUGIN_NAME}/capabilities`,
 } as const;
 
 /** An admin component's import-map path: `client` for client components, `rsc` for server ones. */

@@ -4,6 +4,8 @@ import { useAuth, useConfig } from "@payloadcms/ui";
 import { formatAdminURL } from "payload/shared";
 import { useCallback, useEffect, useState } from "react";
 
+import { ENDPOINTS } from "../../constants.js";
+import type { WorkflowsCapability } from "../../plugin.js";
 import type { People } from "./format.js";
 
 type Query = Record<string, string | number | undefined>;
@@ -101,4 +103,40 @@ export const usePeople = (ids: string[]): People => {
   }, [api, slug, titleField, wanted]);
 
   return { me: user ? String(user.id) : undefined, labels };
+};
+
+/**
+ * Whether the signed-in user holds the `view` capability, from the plugin's capabilities lookup;
+ * `null` until it answers. A failed lookup counts as no.
+ */
+export const useCanView = (): boolean | null => {
+  const api = useWorkflowsApi();
+  const { user } = useAuth();
+  const userId = user?.id;
+  const [canView, setCanView] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    setCanView(null);
+    if (userId === undefined) {
+      return;
+    }
+    const controller = new AbortController();
+    const load = async () => {
+      try {
+        const held = await api<Partial<Record<WorkflowsCapability, boolean>>>(
+          ENDPOINTS.capabilities,
+          { signal: controller.signal }
+        );
+        setCanView(held.view === true);
+      } catch {
+        if (!controller.signal.aborted) {
+          setCanView(false);
+        }
+      }
+    };
+    void load();
+    return () => controller.abort();
+  }, [api, userId]);
+
+  return canView;
 };

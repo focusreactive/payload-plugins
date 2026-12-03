@@ -26,7 +26,7 @@ import { defineWorkflow } from "../../src/define.js";
 import { readableWorkflowEvents, readableWorkflowRuns } from "../../src/server/access.js";
 import { workflowsPlugin } from "../../src/plugin.js";
 
-export type Role = "admin" | "editor" | "author" | "viewer";
+export type Role = "admin" | "editor" | "author" | "viewer" | "reviewer";
 
 const rolesOf = (req: PayloadRequest): readonly string[] =>
   req.user?.collection === "users" ? ((req.user as { roles?: string[] }).roles ?? []) : [];
@@ -37,7 +37,8 @@ const hasRole = (...roles: Role[]) =>
 const isAdmin = hasRole("admin");
 const isEditor = hasRole("admin", "editor");
 const isWriter = hasRole("admin", "editor", "author");
-const isStaff = hasRole("admin", "editor", "author", "viewer");
+const isReviewer = hasRole("reviewer");
+const isStaff = hasRole("admin", "editor", "author", "viewer", "reviewer");
 const ownPages = filter(({ req }) =>
   req.user?.collection === "users" ? { owner: { equals: req.user.id } } : false
 );
@@ -45,7 +46,7 @@ const ownCustomer = filter(({ req }) =>
   req.user?.collection === "customers" ? { id: { equals: req.user.id } } : false
 );
 const readsPages = or(isEditor, and(isStaff, ownPages));
-const editsPages = or(isAdmin, and(isWriter, ownPages));
+const editsPages = or(isAdmin, and(or(isWriter, isReviewer), ownPages));
 
 export const policy = defineAccessPolicy({
   collections: {
@@ -94,7 +95,12 @@ export const policy = defineAccessPolicy({
   globals: {},
   jobs: { run: isAdmin, queue: isAdmin, cancel: isAdmin },
   plugins: {
-    workflows: { view: isWriter, start: isWriter, fire: isWriter, abort: isEditor },
+    workflows: {
+      view: or(isWriter, isReviewer),
+      start: isWriter,
+      fire: isWriter,
+      abort: isEditor,
+    },
   },
 });
 
@@ -174,7 +180,7 @@ export const boot = async (): Promise<Booted> => {
               name: "roles",
               type: "select",
               hasMany: true,
-              options: ["admin", "editor", "author", "viewer"],
+              options: ["admin", "editor", "author", "viewer", "reviewer"],
             },
           ],
         },

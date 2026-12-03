@@ -387,7 +387,8 @@ export interface ViewAction {
    * Why it is not allowed, machine-readable: `filter` (the action's own `filter` is false right
    * now), `assignment` (assigned to someone else, or the activity's roles), `roles` (the action's
    * roles), `agents` (reserved for a person: `agents: "deny"` and the caller is an agent),
-   * `not-active` (run or activity no longer active), `error` (a condition threw).
+   * `not-active` (run or activity no longer active), `error` (a condition threw), `access` (the
+   * caller lacks the `fire` capability or the document right `documentAccess.fire`).
    */
   reasonCode?: ViewActionReason;
   params: ViewParam[];
@@ -405,7 +406,8 @@ export type ViewActionReason =
   | "roles"
   | "agents"
   | "not-active"
-  | "error";
+  | "error"
+  | "access";
 
 export type StageState = "current" | "visited" | "unvisited";
 

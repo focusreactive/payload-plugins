@@ -450,12 +450,26 @@ export const titleOf = (
   return typeof value === "string" || typeof value === "number" ? String(value) : undefined;
 };
 
+const withActionsRefused = (projected: InstanceView): InstanceView => ({
+  ...projected,
+  activities: projected.activities.map((activity) => ({
+    ...activity,
+    actions: activity.actions.map((action) => ({
+      ...action,
+      allowed: false,
+      reason: "You are not allowed to move this workflow.",
+      reasonCode: "access" as const,
+    })),
+  })),
+});
+
 /**
  * The engine's view for `user`, plus what only the server knows: the run's id, its document, its
  * most recent events (one indexed read of at most `HISTORY_IN_VIEW` rows, whatever the history's
- * length) and whether `user` may abort it (`false` without a user). `via` is how they came in: it
- * changes nothing except for an agent, which may not take a step reserved for a person
- * (`agents: "deny"`). Callers have checked that `user` may read the run.
+ * length), whether `user` may abort it (`false` without a user), and every action refused
+ * (`reasonCode: "access"`) when `user` lacks the `fire` capability or its document right. `via`
+ * is how they came in: it changes nothing except for an agent, which may not take a step reserved
+ * for a person (`agents: "deny"`). Callers have checked that `user` may read the run.
  */
 export const presentRun = async (
   req: PayloadRequest,
@@ -476,13 +490,15 @@ export const presentRun = async (
     { events, language: languageOf(req) }
   );
   const title = titleOf(payload, doc.subjectCollection, subject);
+  const fireRefused =
+    doc.status === "active" && user !== null && !(await mayAuthorize(req, "fire", subjectOf(doc)));
   const canAbort =
     doc.status === "active" && user
       ? (await mayAuthorize(req, "abort", subjectOf(doc))) &&
         (await mayStop(req, doc, subject, user, via))
       : false;
   return {
-    ...projected,
+    ...(fireRefused ? withActionsRefused(projected) : projected),
     id: String(doc.id),
     canAbort,
     subject: { ...subjectOf(doc), ...(title === undefined ? {} : { title }) },
