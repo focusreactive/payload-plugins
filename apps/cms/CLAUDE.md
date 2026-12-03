@@ -11,7 +11,7 @@ bun run build                  # Production build (8GB memory limit)
 bun run lint                   # Lint + format check (Ultracite: oxlint + oxfmt)
 bun run check-types            # tsgo --noEmit
 bun run test:int               # Vitest integration tests
-bun run test:e2e               # Playwright E2E tests (Chromium)
+bun run test:e2e               # Playwright E2E tests (Chromium); starts the dev server on E2E_PORT (default 3333) unless one answers there
 bun run generate:types         # Regenerate Payload TypeScript types — run after schema changes
 bun run generate:importmap     # Regenerate Payload import map — run after adding/editing admin components
 bun run payload migrate:create # Create a new database migration (writes into src/lib/database/migrations)

@@ -1,21 +1,23 @@
-import type { Page } from "@playwright/test";
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-test.describe("Frontend", () => {
-  let page: Page;
+test.describe("the site", () => {
+  test("answers a path without a page with its not-found page and a way home", async ({ page }) => {
+    const response = await page.goto("/no-page-has-this-path");
 
-  test.beforeAll(async ({ browser }, testInfo) => {
-    const context = await browser.newContext();
-    page = await context.newPage();
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Go to Homepage" })).toHaveAttribute("href", "/");
   });
+});
 
-  test("can go on homepage", async ({ page }) => {
-    await page.goto("http://localhost:3000");
+test.describe("the admin", () => {
+  test("shows its login form", async ({ page }) => {
+    const response = await page.goto("/admin/login");
 
-    await expect(page).toHaveTitle(/Payload Blank Template/);
-
-    const heading = page.locator("h1").first();
-
-    await expect(heading).toHaveText("Welcome to your new project.");
+    expect(response?.status()).toBe(200);
+    await expect(page).toHaveTitle(/Login/);
+    await expect(page.getByLabel("Email")).toBeVisible();
+    await expect(page.getByLabel("Password")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Login" })).toBeVisible();
   });
 });
