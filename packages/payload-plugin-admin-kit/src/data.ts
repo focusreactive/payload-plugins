@@ -1,15 +1,10 @@
 import { getTranslation } from "@payloadcms/translations";
-import type {
-  FlattenedField,
-  PaginatedDocs,
-  Payload,
-  PayloadRequest,
-  SelectType,
-  Where,
-} from "payload";
+import type { FlattenedField, PaginatedDocs, Payload, PayloadRequest, Where } from "payload";
 
 import { DAY, DEFAULT_RANGE, DEFAULT_RANGES, MAX_ROWS, RANGE_PARAM } from "./constants.js";
+import { AggregateLimitError } from "./limit.js";
 import { kitOptions } from "./options.js";
+import { keyOf, segments, selectOf, valuesAt } from "./paths.js";
 import { kitText } from "./translations.js";
 import { asViewer, type ViewerList, viewerList } from "./viewer-list.js";
 import type {
@@ -22,6 +17,8 @@ import type {
   DashboardOptions,
   Range,
 } from "./types.js";
+
+export { AggregateLimitError, selectOf };
 
 type ViewerForced = "overrideAccess" | "user" | "req" | "locale" | "fallbackLocale";
 type FindArgs = Parameters<Payload["find"]>[0];
@@ -59,18 +56,6 @@ export const canReadGlobal = async (req: PayloadRequest, slug: string): Promise<
   } as Parameters<Payload["findGlobal"]>[0]);
   return doc !== null && doc !== undefined;
 };
-
-export class AggregateLimitError extends Error {
-  readonly collection: string;
-  readonly maxRows: number;
-
-  constructor(collection: string, maxRows: number) {
-    super(`More than ${maxRows} ${collection} documents to aggregate`);
-    this.name = "AggregateLimitError";
-    this.collection = collection;
-    this.maxRows = maxRows;
-  }
-}
 
 export const isForbidden = (error: unknown) =>
   error instanceof Error && "status" in error && error.status === 403;
@@ -117,50 +102,6 @@ const spans = ({ from, to }: Span, bucket: Bucket | undefined): Span[] => {
     from: new Date(from.getTime() + index * step),
     to: new Date(Math.min(to.getTime(), from.getTime() + (index + 1) * step)),
   }));
-};
-
-const segments = (path: string) => path.split(".");
-
-const valuesAt = (value: unknown, path: string[]): unknown[] => {
-  if (Array.isArray(value)) {
-    return value.flatMap((item) => valuesAt(item, path));
-  }
-  if (value === null || value === undefined) {
-    return [];
-  }
-  const [head, ...rest] = path;
-  if (head === undefined) {
-    return [value];
-  }
-  return typeof value === "object" ? valuesAt((value as Record<string, unknown>)[head], rest) : [];
-};
-
-const keyOf = (value: unknown): string => {
-  if (value && typeof value === "object") {
-    const object = value as { value?: unknown; id?: unknown };
-    return String(object.value ?? object.id);
-  }
-  return String(value);
-};
-
-export const selectOf = (paths: (string | undefined)[]): SelectType => {
-  const select: Record<string, unknown> = {};
-  for (const path of paths) {
-    if (!path) {
-      continue;
-    }
-    let node = select;
-    const parts = segments(path);
-    for (const [index, part] of parts.entries()) {
-      if (index === parts.length - 1) {
-        node[part] = true;
-      } else {
-        node[part] = typeof node[part] === "object" ? node[part] : {};
-        node = node[part] as Record<string, unknown>;
-      }
-    }
-  }
-  return (Object.keys(select).length > 0 ? select : { id: true }) as SelectType;
 };
 
 type Entry = { key?: string; value: number };

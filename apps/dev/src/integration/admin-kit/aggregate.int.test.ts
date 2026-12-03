@@ -1,4 +1,9 @@
-import { aggregate, readRange } from "@focus-reactive/payload-plugin-admin-kit";
+import {
+  AggregateLimitError,
+  aggregate,
+  readRange,
+  viewerList,
+} from "@focus-reactive/payload-plugin-admin-kit";
 import {
   type CollectionConfig,
   createLocalReq,
@@ -6,7 +11,7 @@ import {
   type PayloadRequest,
   type TypedUser,
 } from "payload";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { type AdminKitBoot, bootAdminKit } from "./boot";
 
@@ -41,6 +46,24 @@ const collections: CollectionConfig[] = [
     ],
   },
   { slug: "tickets", fields: [topic, { name: "country", type: "text" }] },
+  {
+    slug: "drafted",
+    admin: { baseListFilter: () => ({ archived: { not_equals: true } }) },
+    versions: { drafts: true },
+    access: {
+      read: ({ req }) =>
+        (req.user as { role?: string } | null)?.role === "admin"
+          ? true
+          : req.user
+            ? { owner: { equals: req.user.id } }
+            : false,
+    },
+    fields: [
+      { name: "category", type: "text" },
+      { name: "archived", type: "checkbox" },
+      { name: "owner", type: "relationship", relationTo: "users" },
+    ],
+  },
 ];
 
 let kit: AdminKitBoot;
@@ -80,6 +103,26 @@ beforeAll(async () => {
   ];
   for (const data of tickets) {
     await payload.create({ collection: "tickets", data: data as never });
+  }
+
+  const published = await payload.create({
+    collection: "drafted",
+    data: { category: "before", owner: editor.id, _status: "published" } as never,
+  });
+  await payload.update({
+    collection: "drafted",
+    id: published.id,
+    data: { category: "after" } as never,
+    draft: true,
+  });
+  for (const data of [
+    { category: "archived", owner: editor.id, archived: true },
+    { category: "theirs", owner: admin.id },
+  ]) {
+    await payload.create({
+      collection: "drafted",
+      data: { ...data, _status: "published" } as never,
+    });
   }
 });
 
@@ -159,5 +202,64 @@ describe("aggregate over the row cap on real SQLite", () => {
       other: { label: "Other", value: 2 },
     });
     expect(counted).toEqual(await groups("country"));
+  });
+});
+
+describe("grouping a drafts collection over the row cap on real SQLite", () => {
+  it("reads distinct values from the latest drafts the viewer's list shows", async () => {
+    const list = viewerList(await asUser(editor), { collection: "drafted" });
+    const { docs } = await list.rows();
+    expect(docs.map((doc) => doc.category)).toEqual(["after"]);
+    expect(await list.distinct("category", 10)).toEqual(["after"]);
+  });
+
+  it("puts every counted document in a named group or in Other", async () => {
+    const result = await aggregate(await asUser(editor), {
+      collection: "drafted",
+      groupBy: "category",
+      maxRows: 0,
+    });
+    expect(result.total).toBe(1);
+    expect(result.groups?.map(({ key, value }) => [key, value])).toEqual([["after", 1]]);
+    const grouped = (result.groups ?? []).reduce((sum, group) => sum + group.value, 0);
+    expect(grouped + (result.other?.value ?? 0)).toBe(result.total);
+  });
+
+  it("passes draft: false through to read the published values", async () => {
+    const result = await aggregate(await asUser(editor), {
+      collection: "drafted",
+      groupBy: "category",
+      draft: false,
+    });
+    expect(result.groups?.map(({ key, value }) => [key, value])).toEqual([["before", 1]]);
+  });
+
+  it("throws AggregateLimitError when the drafts it reads for values pass the row cap", async () => {
+    const req = await asUser(editor);
+    const find = req.payload.find.bind(req.payload);
+    const spy = vi.spyOn(req.payload, "find").mockImplementation((async (args: {
+      collection: string;
+      limit?: number;
+      pagination?: boolean;
+    }) => {
+      if (args.collection !== "drafted" || args.pagination !== false) {
+        return find(args as never);
+      }
+      const docs = Array.from({ length: args.limit ?? 0 }, (_, index) => ({
+        id: index,
+        category: `c${String(index)}`,
+      }));
+      return { docs, totalDocs: docs.length };
+    }) as never);
+    try {
+      await expect(
+        viewerList(req, { collection: "drafted" }).distinct("category", 10)
+      ).rejects.toBeInstanceOf(AggregateLimitError);
+      await expect(
+        aggregate(req, { collection: "drafted", groupBy: "category", maxRows: 0 })
+      ).rejects.toBeInstanceOf(AggregateLimitError);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

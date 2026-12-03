@@ -2,6 +2,8 @@ import type { PaginatedDocs, Payload, PayloadRequest, SelectType, Where } from "
 import { combineWhereConstraints, formatAdminURL } from "payload/shared";
 
 import { MAX_ROWS } from "./constants.js";
+import { AggregateLimitError } from "./limit.js";
+import { keyOf, segments, selectOf, valuesAt } from "./paths.js";
 
 export type ListWindow = { field: string; from: Date; to: Date };
 
@@ -129,6 +131,26 @@ const build = (
       ...asViewer(req),
     } as FindArgs)) as PaginatedDocs<Record<string, unknown>>;
 
+  const capped: ViewerList["capped"] = async ({ select, maxRows = MAX_ROWS }) => {
+    const { docs } = await find({ select, depth: 0, pagination: false, limit: maxRows + 1 });
+    return docs.length > maxRows ? undefined : docs;
+  };
+
+  // Payload's findDistinct reads the main table, not the latest drafts that rows() returns.
+  const draftDistinct = async (field: string, limit: number) => {
+    const docs = await capped({ select: selectOf([field]) });
+    if (!docs) {
+      throw new AggregateLimitError(collection, MAX_ROWS);
+    }
+    const values = new Map<string, unknown>();
+    for (const value of docs.flatMap((doc) => valuesAt(doc, segments(field)))) {
+      if (!values.has(keyOf(value))) {
+        values.set(keyOf(value), value);
+      }
+    }
+    return [...values.values()].slice(0, limit);
+  };
+
   return {
     collection,
     href: listHref(req, args),
@@ -147,11 +169,11 @@ const build = (
       const { docs, totalDocs } = await find(read);
       return { docs, totalDocs };
     },
-    capped: async ({ select, maxRows = MAX_ROWS }) => {
-      const { docs } = await find({ select, depth: 0, pagination: false, limit: maxRows + 1 });
-      return docs.length > maxRows ? undefined : docs;
-    },
+    capped,
     distinct: async (field, limit) => {
+      if (draft) {
+        return draftDistinct(field, limit);
+      }
       const { values } = await req.payload.findDistinct({
         collection,
         field,
