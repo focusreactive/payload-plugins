@@ -135,8 +135,9 @@ Every rule lives in `src/access.policy.ts`, passed to `withAccessPolicy` in `pay
 Collections, globals and plugins carry no inline `access`; the policy holds every collection and global by slug, field rules, jobs and plugin capabilities, and the app does not boot when one is missing.
 Roles, highest first: `admin`, `user` (site manager), `author` (pages), `editor` (blog only).
 A new collection or global needs its entry in the policy, and a new role gets nothing until the policy names it in `isStaff` and the predicates it should pass.
-Anonymous reads are allowed only through the Local API (`siteRender`) and only for published documents; REST and GraphQL refuse anonymous callers, except for media, whose files are public.
-Site reads go through `getSiteReader()` from `@/dal` and pass its `user` with `overrideAccess: false`.
+Anonymous reads are allowed only to the site's own render (`siteRender`) and only for published documents; REST, GraphQL and the admin panel refuse them, except for media, whose files are public.
+Site reads go through `getSite()` from `@/dal` and pass the `user` of `getSiteReader()`; a read made another way is not the site's and gets only the rights of its user.
+Hooks read with `system(req, reason, slugs)` when their bookkeeping must see every document, never by relying on a missing user.
 
 ### Custom Admin Components
 

@@ -11,7 +11,7 @@ import { capSearchQuery, isSearchRateLimited } from "@/lib/search/searchLimits";
 import { vectorPool } from "@/lib/search/vectorPool";
 
 import type { getPosts } from "./getPosts";
-import { getPayloadClient } from "./payload-client";
+import { getPayloadClient, getSite } from "./payload-client";
 import { runPostSemanticSearch } from "./runPostSemanticSearch";
 
 type PostsResult = Awaited<ReturnType<typeof getPosts>>;
@@ -61,12 +61,13 @@ async function searchPostsQuery(
     return emptyResult(page, limit);
   }
 
-  const { docs } = await payload.find({
+  const { docs } = await (
+    await getSite()
+  ).find({
     collection: BLOG_CONFIG.collection,
     depth: 2,
     limit: ids.length,
     locale,
-    overrideAccess: false,
     pagination: false,
     select: {
       authors: true,

@@ -1,3 +1,4 @@
+import { system } from "@focus-reactive/payload-plugin-guard";
 import { slugField as payloadSlugField } from "payload";
 import type { CheckboxField, FieldHook, PayloadRequest, TextField } from "payload";
 
@@ -81,13 +82,11 @@ export const createSharedSlugField = (currentCollection: "page" | "posts") => {
             return true;
           }
 
-          const result = await req.payload.find({
-            collection: otherCollection,
-            limit: 1,
-            overrideAccess: false,
+          const result = await system(
             req,
-            where: { slug: { equals: value } },
-          });
+            "check the slug against every document of the other collection, whoever may read it",
+            [otherCollection]
+          ).count({ collection: otherCollection, where: { slug: { equals: value } } });
 
           return result.totalDocs === 0 ? true : `This slug is already used by ${otherLabel}`;
         };

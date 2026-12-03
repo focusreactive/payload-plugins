@@ -1,6 +1,6 @@
 import { renderContentBlock } from "@/blocks/contentBlockComponents";
 import { isPublishedGlobalBlock } from "@/collections/GlobalBlock/slots";
-import { getPayloadClient, getSiteReader, PAGE_RENDER_DEPTH } from "@/dal";
+import { getSite, getSiteReader, PAGE_RENDER_DEPTH } from "@/dal";
 import { filterHiddenBlocks } from "@/lib/fields/section/filterHiddenBlocks";
 import type { Locale } from "@/lib/types";
 import { resolveLocale } from "@/lib/utils/resolveLocale";
@@ -23,17 +23,15 @@ export const GlobalBlockRenderer = async ({
 }) => {
   const { draft, user } = await getSiteReader();
   const resolvedLocale = await resolveLocale(locale);
-  const payload = await getPayloadClient();
-
-  const globalBlock = await payload.findByID({
+  const globalBlock = await (
+    await getSite()
+  ).findByIDOrNull({
     collection: "globalBlock",
     context: { visualEditing: draft },
     depth: PAGE_RENDER_DEPTH,
-    disableErrors: true,
     draft,
     id: referenceId,
     locale: resolvedLocale,
-    overrideAccess: false,
     user,
   });
 

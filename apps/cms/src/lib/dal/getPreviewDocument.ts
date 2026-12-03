@@ -1,4 +1,4 @@
-import { getPayloadClient } from "@/dal/payload-client";
+import { getSite } from "@/dal/payload-client";
 import type { Locale } from "@/lib/types";
 import type { StandalonePreviewCollection } from "@/lib/utils/standalonePreview";
 import { resolveLocale } from "@/lib/utils/resolveLocale";
@@ -25,17 +25,15 @@ export async function getPreviewDocument<TCollection extends StandalonePreviewCo
   const { draft, user } = await getSiteReader();
   if (!draft) return null;
 
-  const payload = await getPayloadClient();
-
-  const doc = await payload.findByID({
+  const doc = await (
+    await getSite()
+  ).findByIDOrNull({
     collection,
     context: { visualEditing: true },
     depth: PREVIEW_DEPTH[collection],
-    disableErrors: true,
     draft: true,
     id,
     locale: await resolveLocale(locale),
-    overrideAccess: false,
     user,
   });
 

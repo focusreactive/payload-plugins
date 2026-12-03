@@ -50,7 +50,7 @@ src/
 
 ### Data Access
 
-- App code reads through `@/dal` (`getPayloadClient()`, `getSiteReader()` or a domain method), never `getPayload({ config })`
+- App code reads through `@/dal` (`getSite()` with the `user` of `getSiteReader()`, or a domain method), never `getPayload({ config })`
 - Hooks, field `validate` and other code inside Payload's request lifecycle use `req.payload` and pass `req` on
 
 ### Localization (i18n)

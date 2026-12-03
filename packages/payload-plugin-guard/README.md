@@ -175,6 +175,7 @@ A `Gate` is accepted wherever a `Filter` is, never the other way round.
 | `nobody` | a gate that is always false |
 | `anyone` | a gate that is always true, for deliberately public reads |
 | `panelUser` | a gate that is true for a user of the admin user collection who may open the admin |
+| `siteRender` | a gate that is true only for a read made through `site(payload)`, see [Reads of the public site](#reads-of-the-public-site) |
 
 `principalOf(req)` returns who is calling: `anonymous`, `foreign` (a user of another auth collection, or one the admin collection's `access.admin` refuses) or `panel`, together with the channel (`session`, `api-key`, `mcp`).
 `panelUser` is a floor, never a grant: low-role users and MCP agents are `panel` too.
@@ -414,6 +415,35 @@ These and `updatePublishedWithoutDraft` are the guard's only database writes, so
 Outside a plugin, the same functions are available as `caller(req)` and `system(req, reason, slugs)`.
 The standalone `system` has the same reads and writes on the slugs it is given, except row writes, because it belongs to no plugin that could own and lock a collection.
 Their types are exported as `Caller` and `System`, for helpers that take them as an argument.
+
+### Reads of the public site
+
+A site that renders next to Payload reads its content through the Local API, with no user.
+Give those reads their own rule with the gate `siteRender`, and make them with `site(payload)`:
+
+```ts
+// src/access.policy.ts
+const published = filter(() => ({ _status: { equals: "published" } }));
+// ...
+pages: { read: or(isStaff, and(siteRender, published)), /* ... */ },
+```
+
+```ts
+// the site's data layer
+import { site } from "@focus-reactive/payload-plugin-guard";
+
+const { docs } = await site(payload).find({ collection: "pages", where: { slug: { equals: slug } } });
+```
+
+- `siteRender` is true for a read made through `site(payload)`, and for the reads Payload makes on its behalf: the relations it populates and the hooks that pass its `req` on.
+- It is false for REST, GraphQL, the MCP endpoint and every request of the admin panel.
+  The admin renders its pages and answers its server functions (form state, list and document views, folders) through the Local API, with the signed-in user or with none, so a rule on `req.payloadAPI === "local"` or on a missing user admits the admin panel too.
+- No request can set it: `site()` marks the read with an object only the guard holds, and no body, header or query equals it.
+- `site()` reads with `overrideAccess: false` and refuses `overrideAccess`, `req`, `showHiddenFields` and `disableErrors`.
+  It has `find`, `findByID`, `findByIDOrNull`, `count` and `findGlobal`, and no writes.
+- It takes `user`, for example the signed-in editor of a draft preview: the read then gets what the policy gives that user or the site.
+- Use `siteRender` only in read rules, and limit it to what every visitor may see, such as published documents: any server code that calls `site()` reads what it admits.
+- `site()` reads outside the transaction of a request; a hook reads with `caller(req)` or `system(req, reason, slugs)`.
 
 ### Owned data and fields
 

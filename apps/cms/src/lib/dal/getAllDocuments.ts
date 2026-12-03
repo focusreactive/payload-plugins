@@ -1,7 +1,8 @@
-import type { CollectionSlug, DataFromCollectionSlug, Payload, Where } from "payload";
+import type { CollectionSlug, DataFromCollectionSlug, Where } from "payload";
 
 import type { Locale } from "@/lib/types";
 import type { User } from "@/payload-types";
+import { getSite } from "@/dal/payload-client";
 
 interface GetAllDocumentsOptions {
   where?: Where;
@@ -19,7 +20,6 @@ interface FindOptions {
   select?: Record<string, boolean>;
   sort?: string;
   depth?: number;
-  overrideAccess: false;
   locale?: Locale;
   draft?: boolean;
   context?: { visualEditing?: boolean };
@@ -28,15 +28,14 @@ interface FindOptions {
 }
 
 export async function getAllDocuments<TSlug extends CollectionSlug>(
-  payload: Payload,
   collection: TSlug,
   options: GetAllDocumentsOptions = { locale: "en" as Locale }
 ): Promise<DataFromCollectionSlug<TSlug>[]> {
   const { where, select, sort = "-createdAt", depth = 0, locale, draft, user = null } = options;
 
-  const find = payload.find as unknown as (
-    args: FindOptions
-  ) => Promise<{ docs: DataFromCollectionSlug<TSlug>[] }>;
+  const { find } = (await getSite()) as unknown as {
+    find: (args: FindOptions) => Promise<{ docs: DataFromCollectionSlug<TSlug>[] }>;
+  };
 
   const result = await find({
     collection,
@@ -44,7 +43,6 @@ export async function getAllDocuments<TSlug extends CollectionSlug>(
     depth,
     draft,
     locale,
-    overrideAccess: false,
     pagination: false,
     select,
     sort,

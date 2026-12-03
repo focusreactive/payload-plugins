@@ -1,4 +1,3 @@
-import type { Payload } from "payload";
 import { cache } from "react";
 
 import { BLOG_CONFIG } from "@/lib/config/blog";
@@ -6,6 +5,7 @@ import { cacheTag } from "@/lib/utils/cacheTags";
 import { scopedCache } from "@/lib/utils/scopedCache";
 import { resolveLocale } from "@/lib/utils/resolveLocale";
 import type { Locale } from "@/lib/types";
+import { getSite } from "@/dal/payload-client";
 
 export interface GetPostsOptions {
   page?: number;
@@ -15,18 +15,18 @@ export interface GetPostsOptions {
 }
 
 async function getPostsQuery(
-  payload: Payload,
   page: number,
   limit: number,
   locale: Locale,
   category: string | undefined
 ) {
-  return await payload.find({
+  return await (
+    await getSite()
+  ).find({
     collection: BLOG_CONFIG.collection,
     depth: 2,
     limit,
     locale,
-    overrideAccess: false,
     page,
     select: {
       authors: true,
@@ -53,15 +53,9 @@ async function getPostsQuery(
 }
 
 const getPostsCached = cache(
-  async (
-    payload: Payload,
-    page: number,
-    limit: number,
-    locale: Locale,
-    category: string | undefined
-  ) =>
+  async (page: number, limit: number, locale: Locale, category: string | undefined) =>
     scopedCache(
-      () => getPostsQuery(payload, page, limit, locale, category),
+      () => getPostsQuery(page, limit, locale, category),
       [page.toString(), limit.toString(), locale, category ?? ""],
       {
         tags: [cacheTag({ locale, type: "postsList" })],
@@ -69,10 +63,10 @@ const getPostsCached = cache(
     )()
 );
 
-export const getPosts = async (payload: Payload, options: GetPostsOptions) => {
+export const getPosts = async (options: GetPostsOptions) => {
   const { page = 1, limit = BLOG_CONFIG.postsPerPage, locale, category } = options;
 
   const resolvedLocale = await resolveLocale(locale);
 
-  return getPostsCached(payload, page, limit, resolvedLocale, category);
+  return getPostsCached(page, limit, resolvedLocale, category);
 };

@@ -1,3 +1,4 @@
+import { system } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, PayloadRequest } from "payload";
 
 import { extractPageText } from "@/collections/Page/extractPageText";
@@ -36,15 +37,13 @@ async function upsertPageEmbedding({
 
 // Locale fallback lets an edit in one locale change the text of the other locales.
 async function reindexPageInEveryLocale({ id, req }: { id: number; req: PayloadRequest }) {
+  const pages = system(req, "read a published page to index it for the site search", ["page"]);
   for (const { code: locale } of I18N_CONFIG.locales) {
-    const page = await req.payload.findByID({
+    const page = await pages.findByIDOrNull({
       collection: "page",
       depth: DEPTH_FOR_RELATED_TEXT,
-      disableErrors: true,
       id,
       locale,
-      overrideAccess: false,
-      req,
     });
 
     if (page?._status === "published") {

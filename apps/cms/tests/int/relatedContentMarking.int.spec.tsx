@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const demo = vi.hoisted(() => ({
   draft: true,
-  findByID: vi.fn(async () => null),
+  findByIDOrNull: vi.fn(async () => null),
   providerProps: null as Record<string, unknown> | null,
 }));
 
@@ -13,7 +13,7 @@ vi.mock("next/headers", () => ({ draftMode: async () => ({ isEnabled: demo.draft
 
 vi.mock("@/dal", () => ({
   PAGE_RENDER_DEPTH: 3,
-  getPayloadClient: async () => ({ findByID: demo.findByID }),
+  getSite: async () => ({ findByIDOrNull: demo.findByIDOrNull }),
   getSiteReader: async () => ({ draft: demo.draft, user: null }),
 }));
 
@@ -38,7 +38,7 @@ const { GlobalBlockRenderer } = await import("@/blocks/GlobalSectionSlot/GlobalB
 const { VisualEditingSession } = await import("@/components/VisualEditingSession");
 
 beforeEach(() => {
-  demo.findByID.mockClear();
+  demo.findByIDOrNull.mockClear();
   demo.providerProps = null;
 });
 
@@ -48,7 +48,7 @@ describe("the content a draft page shows from other documents", () => {
 
     await GlobalBlockRenderer({ referenceId: 15 });
 
-    expect(demo.findByID).toHaveBeenCalledWith(
+    expect(demo.findByIDOrNull).toHaveBeenCalledWith(
       expect.objectContaining({ context: { visualEditing: true }, draft: true, id: 15 })
     );
   });
@@ -58,7 +58,7 @@ describe("the content a draft page shows from other documents", () => {
 
     await GlobalBlockRenderer({ referenceId: 15 });
 
-    expect(demo.findByID).toHaveBeenCalledWith(
+    expect(demo.findByIDOrNull).toHaveBeenCalledWith(
       expect.objectContaining({ context: { visualEditing: false }, draft: false })
     );
   });

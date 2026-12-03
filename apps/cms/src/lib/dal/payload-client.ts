@@ -1,3 +1,4 @@
+import { site } from "@focus-reactive/payload-plugin-guard";
 import configPromise from "@payload-config";
 import { getPayload } from "payload";
 import type { Payload } from "payload";
@@ -14,3 +15,6 @@ import { cache } from "react";
 export const getPayloadClient = cache(
   async (): Promise<Payload> => getPayload({ config: configPromise })
 );
+
+/** The Local API as the public site renders it: the reads `siteRender` admits in `access.policy.ts`. */
+export const getSite = cache(async () => site(await getPayloadClient()));
