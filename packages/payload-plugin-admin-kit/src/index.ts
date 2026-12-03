@@ -26,6 +26,8 @@ export {
   timeSeries,
 } from "./dashboard/factories.js";
 export { scheduledTargets } from "./dashboard/kinds/scheduled.js";
+export { viewerList } from "./viewer-list.js";
+export type { ListWindow, RowRead, ViewerList, ViewerListArgs } from "./viewer-list.js";
 export type {
   ActionsModel,
   AdminKitOptions,
