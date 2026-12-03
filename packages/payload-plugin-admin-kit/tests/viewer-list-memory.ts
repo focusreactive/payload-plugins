@@ -214,7 +214,6 @@ export const configReq = ({
     flattenedFields: stub.fields ?? [],
     admin: { useAsTitle: stub.useAsTitle, hidden: stub.hidden, pagination: { defaultLimit: 10 } },
   }));
-  // Related titles and thumbnails are id lookups through findAsViewer, not viewer lists.
   const find = vi.fn(async (args: { collection: string; where?: Where }) => {
     const docs = (rows[args.collection] ?? []).filter((doc) => matches(doc, args.where));
     return { docs, totalDocs: docs.length };
