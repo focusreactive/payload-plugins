@@ -222,17 +222,19 @@ type Unbranded<T> = T extends (...args: never[]) => unknown
 type Depth = [never, 0, 1, 2, 3, 4, 5];
 export type HasSystemBrand<T, D extends number = 6> = [D] extends [never]
   ? false
-  : T extends Response
+  : 0 extends 1 & T
     ? false
-    : T extends { readonly [SYSTEM]: true }
-      ? true
-      : T extends readonly (infer E)[]
-        ? HasSystemBrand<E, Depth[D]>
-        : T extends object
-          ? true extends { [K in keyof T]-?: HasSystemBrand<T[K], Depth[D]> }[keyof T]
-            ? true
-            : false
-          : false;
+    : T extends Response
+      ? false
+      : T extends { readonly [SYSTEM]: true }
+        ? true
+        : T extends readonly (infer E)[]
+          ? HasSystemBrand<E, Depth[D]>
+          : T extends object
+            ? true extends { [K in keyof T]-?: HasSystemBrand<T[K], Depth[D]> }[keyof T]
+              ? true
+              : false
+            : false;
 
 type AnyOptions = Record<string, unknown> & { collection?: string; slug?: string };
 type Api = Record<
