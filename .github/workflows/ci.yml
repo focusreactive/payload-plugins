@@ -1,0 +1,225 @@
+name: CI
+
+# Pull requests run this workflow directly. Pushes to main and major/* run it through
+# release.yml, which calls it and releases only when every job here passed on that commit.
+on:
+  pull_request:
+  workflow_call:
+    secrets:
+      PRIVATE_REPO_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  static:
+    name: Build, types, lint, security
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      - name: Build the packages
+        run: bunx turbo run build --filter='./packages/*'
+
+      - name: Check types
+        run: |
+          bunx turbo run check-types --filter='!content-agent-demo'
+          bunx tsgo --noEmit -p scripts
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Security check
+        run: bun run check-security
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Audit the published runtime dependencies
+        run: bun run check-audit
+
+  test-packages:
+    name: Package tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      - name: Build the packages
+        run: bunx turbo run build --filter='./packages/*'
+
+      - name: Test the packages
+        run: bunx turbo run test --filter='./packages/*'
+
+  test-apps-sqlite:
+    name: App tests (sqlite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      - name: Build the packages
+        run: bunx turbo run build --filter='./packages/*'
+
+      - name: apps/dev unit tests
+        working-directory: apps/dev
+        run: bun run test
+
+      - name: apps/dev integration tests
+        working-directory: apps/dev
+        run: bun run test:integration:sqlite
+
+      - name: apps/multi-tenancy-demo tests
+        working-directory: apps/multi-tenancy-demo
+        run: bun run test
+
+  test-cms:
+    name: cms tests (Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      - name: Build the packages
+        run: bunx turbo run build --filter='./packages/*'
+
+      - name: Generate a Payload secret for this run
+        run: |
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          echo "PAYLOAD_SECRET=$secret" >> "$GITHUB_ENV"
+
+      - name: Migrate the test database
+        working-directory: apps/cms
+        run: bun run migrate
+
+      - name: Integration tests
+        working-directory: apps/cms
+        run: bun run test:int
+
+  test-content-agent-demo:
+    name: content-agent-demo tests (Postgres)
+    # Needs PRIVATE_REPO_TOKEN, which pull requests from forks and from Dependabot do not get.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_POSTGRES_SERVER_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      # No Bun cache in this job: the store would hold the private payload-content-agent source.
+      # The token reaches git only through this step's environment and is never written to disk.
+      - name: Install dependencies
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: url.https://x-access-token:${{ secrets.PRIVATE_REPO_TOKEN }}@github.com/.insteadOf
+          GIT_CONFIG_VALUE_0: https://www.github.com/
+        run: bun install --frozen-lockfile
+
+      - name: Build the packages
+        run: bunx turbo run build --filter='./packages/*'
+
+      - name: Check types
+        run: bunx turbo run check-types --filter=content-agent-demo
+
+      - name: Integration tests
+        working-directory: apps/content-agent-demo
+        run: bun run test
+
+  claude-security-review:
+    name: Claude security review
+    # Placeholder, off until the repository variable CLAUDE_SECURITY_REVIEW is "true". The repo
+    # owner adds the Claude review step here: it reviews the pull request diff against the
+    # plugin-security skill (.agents/skills/plugin-security). Grant only the permissions that step
+    # needs (for example pull-requests: write to comment), and keep fork pull requests away from
+    # its API key.
+    if: vars.CLAUDE_SECURITY_REVIEW == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Not configured
+        run: echo "The Claude security review is not configured yet."
