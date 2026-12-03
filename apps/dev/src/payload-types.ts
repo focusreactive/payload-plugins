@@ -64,6 +64,7 @@ export type SupportedTimezones =
 export interface Config {
   auth: {
     users: UserAuthOperations;
+    'payload-mcp-api-keys': PayloadMcpApiKeyAuthOperations;
   };
   blocks: {};
   collections: {
@@ -78,6 +79,9 @@ export interface Config {
     'comment-reads': CommentRead;
     'translator-provenance': TranslatorProvenance;
     'translator-runs': TranslatorRun;
+    'workflow-instances': WorkflowInstance;
+    'workflow-events': WorkflowEvent;
+    'payload-mcp-api-keys': PayloadMcpApiKey;
     'audit-events': AuditEvent;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
@@ -98,6 +102,9 @@ export interface Config {
     'comment-reads': CommentReadsSelect<false> | CommentReadsSelect<true>;
     'translator-provenance': TranslatorProvenanceSelect<false> | TranslatorProvenanceSelect<true>;
     'translator-runs': TranslatorRunsSelect<false> | TranslatorRunsSelect<true>;
+    'workflow-instances': WorkflowInstancesSelect<false> | WorkflowInstancesSelect<true>;
+    'workflow-events': WorkflowEventsSelect<false> | WorkflowEventsSelect<true>;
+    'payload-mcp-api-keys': PayloadMcpApiKeysSelect<false> | PayloadMcpApiKeysSelect<true>;
     'audit-events': AuditEventsSelect<false> | AuditEventsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -120,12 +127,15 @@ export interface Config {
   };
   locale: 'en' | 'de' | 'fr' | 'es';
   widgets: {
+    'workflows-plugin': WorkflowsPluginWidget;
     collections: CollectionsWidget;
   };
-  user: User;
+  user: User | PayloadMcpApiKey;
   jobs: {
     tasks: {
       translate_document: TaskTranslateDocument;
+      workflowsPluginEffect: TaskWorkflowsPluginEffect;
+      workflowsPluginTick: TaskWorkflowsPluginTick;
       schedulePublish: TaskSchedulePublish;
       inline: {
         input: unknown;
@@ -138,6 +148,24 @@ export interface Config {
   };
 }
 export interface UserAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
+  };
+}
+export interface PayloadMcpApiKeyAuthOperations {
   forgotPassword: {
     email: string;
     password: string;
@@ -775,6 +803,163 @@ export interface TranslatorRun {
   createdAt: string;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-instances".
+ */
+export interface WorkflowInstance {
+  id: number;
+  workflow: string;
+  subjectCollection: string;
+  subjectId: string;
+  stage: string;
+  status: 'active' | 'completed' | 'aborted';
+  fields?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  activities?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  fired?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  visit: number;
+  visited?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  nextSeq: number;
+  startedBy?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  schemaVersion: number;
+  definitionVersion?: string | null;
+  assignees?: string | null;
+  revision: number;
+  activeKey: string;
+  completedAt?: string | null;
+  publishedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-events".
+ */
+export interface WorkflowEvent {
+  id: number;
+  run: number | WorkflowInstance;
+  seq: number;
+  type: string;
+  at: string;
+  workflow: string;
+  subjectCollection: string;
+  subjectId: string;
+  stage?: string | null;
+  actorId?: string | null;
+  via?: string | null;
+  cause?: string | null;
+  activity?: string | null;
+  action?: string | null;
+  transition?: string | null;
+  toStage?: string | null;
+  effect?: string | null;
+  status?: string | null;
+  detail?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+}
+/**
+ * API keys control which collections, resources, tools, and prompts MCP clients can access
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-mcp-api-keys".
+ */
+export interface PayloadMcpApiKey {
+  id: number;
+  /**
+   * The user that the API key is associated with.
+   */
+  user: number | User;
+  /**
+   * A useful label for the API key.
+   */
+  label?: string | null;
+  /**
+   * The purpose of the API key.
+   */
+  description?: string | null;
+  pages?: {
+    /**
+     * Allow clients to find pages.
+     */
+    find?: boolean | null;
+  };
+  'payload-mcp-tool'?: {
+    /**
+     * List the editorial workflows configured in this CMS: their names, the collections they run on and their stages.
+     */
+    workflowsListDefinitions?: boolean | null;
+    /**
+     * List workflow runs. scope 'mine' returns runs waiting on the current user; 'all' returns every run. Filter by workflow name and status.
+     */
+    workflowsListInstances?: boolean | null;
+    /**
+     * Get the workflow runs on one document: current stage, activities, the actions you may fire (with reasons when you may not and the params they take), holding guards and history. Also lists workflows that can be started on it, and, when a workflow is required before publishing (`requiredToPublish`), whether the document may be published now (`publish.clear`, else `publish.reason`).
+     */
+    workflowsGetState?: boolean | null;
+    /**
+     * Start a workflow on a document. Fails if it is already running there. `fields` may only set the workflow's input fields (declared with `input: true`); any other field is refused with code invalid-patch.
+     */
+    workflowsStart?: boolean | null;
+    /**
+     * Fire an action in a workflow run, exactly as a person clicking its button. Use workflows_get_state first to see which actions are allowed and what params they need. Name the activity only when the current stage has several.
+     */
+    workflowsFireAction?: boolean | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+  enableAPIKey?: boolean | null;
+  apiKey?: string | null;
+  apiKeyIndex?: string | null;
+  hasAPIKey?: boolean | null;
+  collection: 'payload-mcp-api-keys';
+}
+/**
  * Read-only journal of who changed what and when.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -903,7 +1088,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'translate_document' | 'schedulePublish';
+        taskSlug: 'inline' | 'translate_document' | 'workflowsPluginEffect' | 'workflowsPluginTick' | 'schedulePublish';
         taskID: string;
         input?:
           | {
@@ -937,7 +1122,9 @@ export interface PayloadJob {
       }[]
     | null;
   workflowSlug?: 'translate_document_locales' | null;
-  taskSlug?: ('inline' | 'translate_document' | 'schedulePublish') | null;
+  taskSlug?:
+    | ('inline' | 'translate_document' | 'workflowsPluginEffect' | 'workflowsPluginTick' | 'schedulePublish')
+    | null;
   queue?: string | null;
   waitUntil?: string | null;
   processing?: boolean | null;
@@ -994,12 +1181,29 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'translator-runs';
         value: number | TranslatorRun;
+      } | null)
+    | ({
+        relationTo: 'workflow-instances';
+        value: number | WorkflowInstance;
+      } | null)
+    | ({
+        relationTo: 'workflow-events';
+        value: number | WorkflowEvent;
+      } | null)
+    | ({
+        relationTo: 'payload-mcp-api-keys';
+        value: number | PayloadMcpApiKey;
       } | null);
   globalSlug?: string | null;
-  user: {
-    relationTo: 'users';
-    value: number | User;
-  };
+  user:
+    | {
+        relationTo: 'users';
+        value: number | User;
+      }
+    | {
+        relationTo: 'payload-mcp-api-keys';
+        value: number | PayloadMcpApiKey;
+      };
   updatedAt: string;
   createdAt: string;
 }
@@ -1009,10 +1213,15 @@ export interface PayloadLockedDocument {
  */
 export interface PayloadPreference {
   id: number;
-  user: {
-    relationTo: 'users';
-    value: number | User;
-  };
+  user:
+    | {
+        relationTo: 'users';
+        value: number | User;
+      }
+    | {
+        relationTo: 'payload-mcp-api-keys';
+        value: number | PayloadMcpApiKey;
+      };
   key?: string | null;
   value?:
     | {
@@ -1413,6 +1622,86 @@ export interface TranslatorRunsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-instances_select".
+ */
+export interface WorkflowInstancesSelect<T extends boolean = true> {
+  workflow?: T;
+  subjectCollection?: T;
+  subjectId?: T;
+  stage?: T;
+  status?: T;
+  fields?: T;
+  activities?: T;
+  fired?: T;
+  visit?: T;
+  visited?: T;
+  nextSeq?: T;
+  startedBy?: T;
+  schemaVersion?: T;
+  definitionVersion?: T;
+  assignees?: T;
+  revision?: T;
+  activeKey?: T;
+  completedAt?: T;
+  publishedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflow-events_select".
+ */
+export interface WorkflowEventsSelect<T extends boolean = true> {
+  run?: T;
+  seq?: T;
+  type?: T;
+  at?: T;
+  workflow?: T;
+  subjectCollection?: T;
+  subjectId?: T;
+  stage?: T;
+  actorId?: T;
+  via?: T;
+  cause?: T;
+  activity?: T;
+  action?: T;
+  transition?: T;
+  toStage?: T;
+  effect?: T;
+  status?: T;
+  detail?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-mcp-api-keys_select".
+ */
+export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
+  user?: T;
+  label?: T;
+  description?: T;
+  pages?:
+    | T
+    | {
+        find?: T;
+      };
+  'payload-mcp-tool'?:
+    | T
+    | {
+        workflowsListDefinitions?: T;
+        workflowsListInstances?: T;
+        workflowsGetState?: T;
+        workflowsStart?: T;
+        workflowsFireAction?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  enableAPIKey?: T;
+  apiKey?: T;
+  apiKeyIndex?: T;
+  hasAPIKey?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "audit-events_select".
  */
 export interface AuditEventsSelect<T extends boolean = true> {
@@ -1585,6 +1874,16 @@ export interface _AbManifestSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workflows-plugin_widget".
+ */
+export interface WorkflowsPluginWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "collections_widget".
  */
 export interface CollectionsWidget {
@@ -1606,6 +1905,29 @@ export interface TaskTranslateDocument {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskWorkflowsPluginEffect".
+ */
+export interface TaskWorkflowsPluginEffect {
+  input: {
+    instanceId: string;
+    effect: string;
+    activity: string;
+    action: string;
+    stage: string;
+    visit: string;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskWorkflowsPluginTick".
+ */
+export interface TaskWorkflowsPluginTick {
+  input?: unknown;
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "TaskSchedulePublish".
  */
 export interface TaskSchedulePublish {
@@ -1622,10 +1944,15 @@ export interface TaskSchedulePublish {
           value: number | Page;
         } | null);
     global?: string | null;
-    user?: {
-      relationTo: 'users';
-      value: number | User;
-    } | null;
+    user?:
+      | ({
+          relationTo: 'users';
+          value: number | User;
+        } | null)
+      | ({
+          relationTo: 'payload-mcp-api-keys';
+          value: number | PayloadMcpApiKey;
+        } | null);
   };
   output?: unknown;
 }

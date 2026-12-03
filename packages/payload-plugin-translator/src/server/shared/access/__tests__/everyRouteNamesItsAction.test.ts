@@ -54,7 +54,11 @@ const enqueueListRoute = (access: AccessGuard): Endpoint =>
   );
 
 const aRequest = (): PayloadRequest =>
-  ({ headers: new Headers(), user: null, payload: {} }) as unknown as PayloadRequest;
+  ({
+    headers: new Headers(),
+    user: { id: "anna", collection: "users" },
+    payload: {},
+  }) as unknown as PayloadRequest;
 
 const routeForEveryAction: Record<TranslatorAction, RouteUnderTest> = {
   enqueue: {

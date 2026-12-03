@@ -1,6 +1,6 @@
 import type { SignedInRequest } from "./draftField.js";
 
-import { idOfCollection } from "../unsavedRichText/postedRequest.js";
+import { idOfCollection } from "../storedDocument.js";
 
 export const readableMediaIdOf = async (
   { payload, user }: SignedInRequest,

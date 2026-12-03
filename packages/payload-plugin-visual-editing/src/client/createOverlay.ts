@@ -2,6 +2,9 @@ import type { VisualEditingMode } from "./visualEditingMode.js";
 import type { BuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
 import type { RichTextEditorLoader } from "./inlineEditing/richTextEditor.js";
 import type { KeepsShape } from "./instantPreview/liveFields.js";
+import type { OwnerOptions } from "./documents/owners.js";
+import type { OtherDocuments } from "./inlineEditing/pageFields.js";
+import type { BuildImageUrl } from "./inlineEditing/shownImage.js";
 
 import { createEditTargets } from "./overlay/editTargets.js";
 import { createFieldTracker } from "./overlay/fieldTracker.js";
@@ -9,7 +12,7 @@ import { cleanHeadOutside } from "./overlay/markerCleaner.js";
 import { createInlineEditing } from "./inlineEditing/inlineEditing.js";
 import { createInstantPreview } from "./instantPreview/instantPreview.js";
 
-export type OverlayCtx = {
+export type OverlayCtx = OwnerOptions & {
   buildAdminEditUrl: BuildAdminEditUrl;
   adminOrigin: string;
   adminBasePath: string;
@@ -21,6 +24,8 @@ export type OverlayCtx = {
   keepsRichTextShape?: KeepsShape;
   onEdited?: () => void;
   richTextEditor?: RichTextEditorLoader;
+  buildImageUrl?: BuildImageUrl;
+  otherDocuments?: OtherDocuments;
 };
 
 export interface Overlay {
@@ -36,14 +41,35 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
     tracker,
     () => {
       const {
+        adminBasePath,
         adminOrigin,
+        buildAdminEditUrl,
+        buildImageUrl,
+        document,
+        documentBadge,
+        documentLabel,
         inlineEditing: isOn = false,
         locale,
         onEdited,
+        otherDocuments,
         payloadApi = "",
         richTextEditor,
       } = getCtx();
-      return { adminOrigin, inlineEditing: isOn, locale, onEdited, payloadApi, richTextEditor };
+      return {
+        adminBasePath,
+        adminOrigin,
+        buildAdminEditUrl,
+        buildImageUrl,
+        document,
+        documentBadge,
+        documentLabel,
+        inlineEditing: isOn,
+        locale,
+        onEdited,
+        otherDocuments,
+        payloadApi,
+        richTextEditor,
+      };
     },
     instantPreview
   );
@@ -65,6 +91,7 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
             actionOf: inlineEditing.actionOf,
             editInPlace: inlineEditing.editInPlace,
             mode,
+            ownerOf: inlineEditing.ownerOf,
           }));
   };
   applyMode();

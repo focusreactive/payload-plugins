@@ -38,18 +38,21 @@ import { identityAttrsOf } from "../../src/client/withVisualEditingPath";
 import {
   DATA_VE_LOCALE_ATTR,
   DATA_VE_PATH_ATTR,
+  VE_DOCUMENT_SAVED_TYPE,
+  VE_ENDPOINT_ANSWER_TYPE,
+  VE_ENDPOINT_REQUEST_TYPE,
   VE_FIELD_EDIT_PATH,
   VE_FIELD_EDIT_REFUSED_TYPE,
+  VE_FIELD_PATCH_TYPE,
   VE_FIELD_SNAPSHOT_TYPE,
   VE_MESSAGE_TYPE,
-  VE_DOCUMENT_SAVED_TYPE,
-  VE_FIELD_PATCH_TYPE,
+  VE_OPEN_FORMS_TYPE,
   VE_RICH_TEXT_EDIT_ENDED_TYPE,
   VE_RICH_TEXT_EDIT_TYPE,
   VE_RICH_TEXT_STATE_REFUSED_TYPE,
-  VE_RICH_TEXT_STRUCTURE_TYPE,
   VE_RICH_TEXT_STATE_REQUEST_TYPE,
   VE_RICH_TEXT_STATE_TYPE,
+  VE_RICH_TEXT_STRUCTURE_TYPE,
   VE_RICH_TEXT_VALUE_PATH,
 } from "../../src/shared/protocol";
 
@@ -284,6 +287,210 @@ describe("editing rich text on the page", () => {
     open.mockRestore();
     document.getSelection()?.removeAllRanges();
     vi.useRealTimers();
+  });
+
+  describe("of rich text the site renders without markers, transformed or as it is stored", () => {
+    const heading = (value: string) => element("heading", [text(value)], { tag: "h2" });
+    const bulletList = (...items: string[]) =>
+      element(
+        "list",
+        items.map((item, index) => element("listitem", [text(item)], { value: index + 1 })),
+        { listType: "bullet", start: 1, tag: "ul" }
+      );
+
+    const renderUnmarked = (html: string) => {
+      wrapper.remove();
+      const rendered = document.createElement("article");
+      for (const [name, value] of Object.entries(identityAttrsOf({ ...PAGE, path: "body" }))) {
+        rendered.setAttribute(name, value);
+      }
+      rendered.setAttribute("data-ve-live-rich-text", "");
+      rendered.innerHTML = html;
+      main.append(rendered);
+      return rendered;
+    };
+
+    const clickOn = async (shown: HTMLElement, inside: string) => {
+      start({ instantPreview: false });
+      await settle();
+      hover(shown);
+      await settle();
+      click(shown.querySelector(inside) ?? shown);
+      await settle();
+    };
+
+    const isEditedInPlace = (shown: HTMLElement) =>
+      shown.nextElementSibling?.hasAttribute(DATA_VE_EDITING_ATTR) ??
+      shown.parentElement?.querySelector(`[${DATA_VE_EDITING_ATTR}]`) !== null;
+
+    it("opens the field in the admin when a paragraph is rendered as a table, as Markdown does", async () => {
+      storedState = stateOf(
+        heading("At a Glance"),
+        paragraph(text("| Plan | Price |\n| --- | --- |\n| Free | $0 |")),
+        paragraph(text("After the table"))
+      );
+      const shown = renderUnmarked(`
+        <h2>At a Glance <a class="hash-link" href="#glance" aria-hidden="true">#</a></h2>
+        <table><tr><th>Plan</th><th>Price</th></tr><tr><td>Free</td><td>$0</td></tr></table>
+        <p>After the table</p>
+      `);
+
+      await clickOn(shown, "p");
+
+      expect(main.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).toBeNull();
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it("edits in place the same body without the table", async () => {
+      storedState = stateOf(heading("At a Glance"), paragraph(text("After the table")));
+      const shown = renderUnmarked(`
+        <h2>At a Glance <a class="hash-link" href="#glance" aria-hidden="true">#</a></h2>
+        <p>After the table</p>
+      `);
+
+      await clickOn(shown, "p");
+
+      expect(isEditedInPlace(shown)).toBe(true);
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it("edits in place a heading, a list and a paragraph rendered as they are stored", async () => {
+      storedState = stateOf(
+        heading("Features"),
+        bulletList("Fast", "Typed"),
+        paragraph(text("Read on."))
+      );
+      const shown = renderUnmarked(`
+        <h2>Features</h2>
+        <ul>
+          <li>Fast</li>
+          <li>Typed</li>
+        </ul>
+        <p>Read on.</p>
+      `);
+
+      await clickOn(shown, "p");
+
+      expect(isEditedInPlace(shown)).toBe(true);
+      expect(open).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("on the first click right after the page loaded", () => {
+    const startsOrOpens = () =>
+      wrapper.style.outline !== "" ||
+      main.querySelector(`[${DATA_VE_EDITING_ATTR}]`) !== null ||
+      open.mock.calls.length > 0;
+
+    beforeEach(() => {
+      vi.spyOn(wrapper, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 900, 600, 80));
+    });
+
+    it("begins the edit before the state and the editor arrived, when the page clips with a box measured smaller than what it shows", async () => {
+      document.body.style.overflowX = "hidden";
+      document.body.style.overflowY = "auto";
+      vi.spyOn(document.body, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 600, 300));
+      main.style.display = "contents";
+      main.style.overflowX = "hidden";
+      main.style.overflowY = "hidden";
+      start();
+
+      click(wrapper.querySelector("p") ?? wrapper);
+      const tookTheClick = startsOrOpens() || requestsTo(VE_RICH_TEXT_VALUE_PATH).length > 0;
+      await settle();
+      document.body.style.overflowX = "";
+      document.body.style.overflowY = "";
+
+      expect(tookTheClick).toBe(true);
+      expect(main.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).not.toBeNull();
+    });
+
+    it("opens the field in the admin when the edit cannot begin once the state arrived", async () => {
+      storedState = stateOf(paragraph(text("A text the page does not show")));
+      start();
+
+      click(wrapper.querySelector("p") ?? wrapper);
+      await settle();
+
+      expect(main.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).toBeNull();
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("of rich text the site renders with the markers of its text", () => {
+    const markedLine = (tag: string, value: string, address: string) => {
+      const line = document.createElement(tag);
+      line.textContent = markedTextNode(value, address, SHAPE);
+      return line;
+    };
+
+    const renderMarked = (...lines: HTMLElement[]) => {
+      wrapper.remove();
+      const rendered = document.createElement("article");
+      for (const [name, value] of Object.entries(identityAttrsOf({ ...PAGE, path: "body" }))) {
+        rendered.setAttribute(name, value);
+      }
+      rendered.append(...lines);
+      main.append(rendered);
+      return rendered;
+    };
+
+    const clickOn = async (shown: HTMLElement, line: HTMLElement) => {
+      start({ instantPreview: false });
+      await settle();
+      hover(shown);
+      await settle();
+      click(line);
+      await settle();
+    };
+
+    it("opens the field in the admin when the stored text holds Markdown the site renders as a link and a heading", async () => {
+      storedState = stateOf(
+        paragraph(text("[TakeShape](https://takeshape.io) is a CMS.")),
+        paragraph(text("## Conclusion"))
+      );
+      const link = document.createElement("a");
+      link.href = "https://takeshape.io";
+      link.textContent = markedTextNode("TakeShape", "0.0", SHAPE);
+      const first = document.createElement("p");
+      first.append(link, markedTextNode(" is a CMS.", "0.1", SHAPE));
+      const shown = renderMarked(first, markedLine("h2", "Conclusion", "1.0"));
+
+      await clickOn(shown, first);
+
+      expect(main.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).toBeNull();
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens the field in the admin when a paragraph of Markdown is rendered as a table", async () => {
+      storedState = stateOf(
+        paragraph(text("| Plan | Price |\n| --- | --- |\n| Free | $0 |")),
+        paragraph(text("After the table"))
+      );
+      const table = document.createElement("table");
+      table.innerHTML = "<tr><th>Plan</th><th>Price</th></tr><tr><td>Free</td><td>$0</td></tr>";
+      const after = markedLine("p", "After the table", "1.0");
+      const shown = renderMarked(table, after);
+
+      await clickOn(shown, after);
+
+      expect(main.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).toBeNull();
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it("edits in place rich text rendered as it is stored", async () => {
+      storedState = stateOf(
+        element("heading", [text("Conclusion")], { tag: "h2" }),
+        paragraph(text("It fits."))
+      );
+      const last = markedLine("p", "It fits.", "1.0");
+      const shown = renderMarked(markedLine("h2", "Conclusion", "0.0"), last);
+
+      await clickOn(shown, last);
+
+      expect(main.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).not.toBeNull();
+      expect(open).not.toHaveBeenCalled();
+    });
   });
 
   describe("on a page of its own", () => {
@@ -984,7 +1191,7 @@ describe("editing rich text on the page", () => {
       });
     });
 
-    it("asks for the state again when the edit begins from a state it held too long", async () => {
+    it("asks for the state again when the edit begins from a state it held too long, and opens the field in the admin when the page has not rendered that newer state yet", async () => {
       await hoverUntilReady();
       storedState = stateOf(paragraph(text("Changed in the admin")));
       await vi.advanceTimersByTimeAsync(RICH_TEXT_STATE_FRESH_MS);
@@ -993,7 +1200,8 @@ describe("editing rich text on the page", () => {
       await settle();
 
       expect(requestsTo(VE_RICH_TEXT_VALUE_PATH)).toHaveLength(2);
-      expect(twinOf(wrapper).textContent).toBe("Changed in the admin");
+      expect(main.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).toBeNull();
+      expect(open).toHaveBeenCalledTimes(1);
     });
 
     it("begins at once from a state it was given a moment ago", async () => {
@@ -1207,6 +1415,36 @@ describe("editing rich text on the page", () => {
       expect(fetchApi).not.toHaveBeenCalled();
     });
 
+    it("asks the endpoint through the admin for the state of a document no form takes, and edits it here", async () => {
+      const other = renderRichText();
+      other.setAttribute("data-ve-doc-id", "2");
+      postFromAdmin({
+        open: [PAGE],
+        takesEdits: { ...PAGE, locale: "en" },
+        type: VE_OPEN_FORMS_TYPE,
+      });
+      await settle();
+
+      await hoverUntilReady(other);
+      type Request = { path: string; body: unknown; requestId: string };
+      const [request] = (
+        messagesOfType(postToAdmin, VE_ENDPOINT_REQUEST_TYPE) as unknown as Request[]
+      ).filter(({ path }) => path === VE_RICH_TEXT_VALUE_PATH);
+      postFromAdmin({
+        answer: { formats: FORMATS, value: STATE },
+        ok: true,
+        requestId: request?.requestId,
+        type: VE_ENDPOINT_ANSWER_TYPE,
+      });
+      await settle();
+      click(other);
+
+      expect(request?.body).toEqual({ ...BODY, docId: "2" });
+      expect(messagesOfType(postToAdmin, VE_RICH_TEXT_STATE_REQUEST_TYPE)).toEqual([]);
+      expect(twinOf(other)?.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+      expect(fetchApi).not.toHaveBeenCalled();
+    });
+
     it("asks nothing of a document the admin holds no form of", async () => {
       const other = renderRichText();
       other.setAttribute("data-ve-doc-id", "2");
@@ -1301,11 +1539,11 @@ describe("editing rich text on the page", () => {
       click(wrapper);
       typeInto(twinOf(wrapper), "Hello there");
       pressOutside();
-      expect(statusLabel()).toBe("Unsaved changes");
+      expect(statusLabel()).toBe("In the admin form, not saved yet");
 
       postFromAdmin({ ...BODY, reason: "not-editable", type: VE_RICH_TEXT_STATE_REFUSED_TYPE });
 
-      expect(statusLabel()).toBe("Unsaved changes");
+      expect(statusLabel()).toBe("In the admin form, not saved yet");
     });
 
     it("edits once the state arrived and leaves the form where it is, so the frame of the page never moves", async () => {
@@ -1333,7 +1571,7 @@ describe("editing rich text on the page", () => {
           type: VE_RICH_TEXT_EDIT_TYPE,
         },
       ]);
-      expect(statusLabel()).toBe("Unsaved changes");
+      expect(statusLabel()).toBe("In the admin form, not saved yet");
     });
 
     it("removes the twin and shows the wrapper when the edit is committed", async () => {

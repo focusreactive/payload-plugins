@@ -29,6 +29,47 @@ That failure blocks releases of all plugins, not just the new one.
 6. Merge the PR.
 7. The next `fix:`/`feat:`/`docs:` commit in the package is released by CI.
 
+## Reporting to the user
+
+Start by checking the real state of every step, then report it with the status block below.
+Send the block first, and again every time you stop and wait for the user.
+Nothing goes before it: no narration, no recap of commands.
+
+Check the state with:
+
+```bash
+git show origin/main:packages/<name>/package.json | grep '"private"'   # step 1 / 6
+curl -s -o /dev/null -w '%{http_code}\n' https://registry.npmjs.org/@focus-reactive%2f<name>   # step 3: 200 = published
+git ls-remote --tags origin "@focus-reactive/<name>@*"                 # step 5
+gh run list --repo focusreactive/payload-plugins --workflow release.yml --limit 1   # is Release green?
+```
+
+The trusted publisher (step 4) cannot be read from the CLI: mark it done only when the user confirms it.
+
+Status block format, one line per step, plain text, no table:
+
+```
+<name> first release
+
+✅ 1. Code on main
+✅ 3. Published 1.0.0 to npm
+❌ 4. Trusted publisher - not set (blocks every Release run)
+⏳ 5. Tag - waiting for step 4
+⏳ 7. First CI release
+⚠️ Release on main is failing now (run <id>): ENONPMTOKEN
+
+You: add the trusted publisher on npmjs.com -> @focus-reactive/<name> -> Settings -> Trusted Publisher -> GitHub Actions: focusreactive / payload-plugins / release.yml, environment empty. Reply "done".
+Me next: create the tag, then open the docs PR.
+```
+
+- ✅ done and verified by output, ❌ failed or missing, ⏳ pending, ⚠️ problem outside the step list (failing Release run, step order already broken).
+- Mark a step ✅ only after you have seen the output that proves it (`+ @focus-reactive/<name>@1.0.0`, the release URL, a green run).
+- A step that no longer applies (for example the package is already non-private on `main`, so there is no PR) gets `– skipped: <reason>`.
+- One `⚠️` line per problem, with the run id and the error text.
+- `You:` holds the single action the user must take now, with the exact command or click path, or is omitted.
+  `Me next:` says what you do once that is done.
+- Ask for the npm OTP in the `You:` line; never ask for it before build, tests and `npm pack --dry-run` have passed.
+
 ---
 
 ## 1. Package requirements

@@ -1,27 +1,42 @@
+import type { EndpointCaller, EndpointReply } from "../../shared/endpointCaller.js";
 import type { SaveRefusal } from "../../shared/fieldEdit.js";
+import type { MediaApi } from "../../shared/mediaApi.js";
 import type { PlainObject } from "../../shared/plainObject.js";
 import type {
+  VeDocumentWrittenMessage,
   VeEditedField,
   VeEditorState,
+  VeEndpointRequestMessage,
   VeFieldEditMessage,
+  VeMediaOptionsRequestMessage,
+  VeMediaUploadMessage,
   VePickMediaMessage,
   VeRichTextEditEndedMessage,
   VeRichTextEditMessage,
   VeRichTextStateRequestMessage,
-  VeShownMedia,
+  VePickedMedia,
 } from "../../shared/protocol.js";
 import type { VeRichTextFormats } from "../../shared/richText/formats.js";
 import type { SavedDocument } from "../saveEvents.js";
 
+import { NO_REPLY } from "../../shared/endpointCaller.js";
 import { readEditedField, readRichTextEdit, readSaveRefusal } from "../../shared/fieldEdit.js";
-import { shownMediaOf } from "../../shared/mediaOption.js";
+import { readPickedMediaAnswer } from "../../shared/mediaOption.js";
 import {
   VE_DOCUMENT_SAVED_TYPE,
+  VE_ENDPOINT_ANSWER_TYPE,
+  VE_ENDPOINT_REQUEST_TYPE,
   VE_FIELD_EDIT_REFUSED_TYPE,
   VE_FIELD_PATCH_TYPE,
   VE_FIELD_SNAPSHOT_TYPE,
+  VE_MEDIA_OPTIONS_ANSWER_TYPE,
+  VE_MEDIA_OPTIONS_PATH,
+  VE_MEDIA_OPTIONS_REQUEST_TYPE,
   VE_MEDIA_PICK_CANCELLED_TYPE,
   VE_MEDIA_PICKED_TYPE,
+  VE_MEDIA_UPLOAD_ANSWER_TYPE,
+  VE_MEDIA_UPLOAD_THROUGH_THE_ADMIN,
+  VE_MEDIA_UPLOAD_TYPE,
   VE_RICH_TEXT_STATE_REFUSED_TYPE,
   VE_RICH_TEXT_STATE_TYPE,
   VE_RICH_TEXT_STRUCTURE_TYPE,
@@ -35,7 +50,12 @@ export const MEDIA_PICK_TIME_LIMIT_MS = 60_000;
 
 export const RICH_TEXT_STATE_TIME_LIMIT_MS = 4000;
 
+export const MEDIA_API_TIME_LIMIT_MS = 60_000;
+
+export const CLOSED_ADMIN_CHECK_MS = 500;
+
 export type VeToldOfAnEdit =
+  | VeDocumentWrittenMessage
   | VeFieldEditMessage
   | VeRichTextEditMessage
   | VeRichTextEditEndedMessage;
@@ -57,8 +77,11 @@ export interface AdminRequests<Request extends VeEditedField, Answer> {
 export type DocumentNews = { document: SavedDocument; isSave: boolean };
 
 export interface AdminEditChannel {
-  mediaPicks: AdminRequests<VePickMediaMessage, VeShownMedia>;
+  mediaPicks: AdminRequests<VePickMediaMessage, VePickedMedia>;
   richTextStates: AdminRequests<VeRichTextStateRequestMessage, AnsweredRichText>;
+  mediaApiOf(adminWindow: Window): MediaApi;
+  endpointOf(adminWindow: Window): EndpointCaller;
+  endpointMediaApiOf(adminWindow: Window): MediaApi;
   tell(adminWindow: Window, message: VeToldOfAnEdit): void;
   onRefusedEdit(listener: (field: VeEditedField, refusal: SaveRefusal) => void): () => void;
   onDocumentNews(listener: (news: DocumentNews) => void): () => void;
@@ -80,6 +103,26 @@ type Requests<Request extends VeEditedField, Answer> = AdminRequests<Request, An
   hear(message: PlainObject): void;
 };
 
+type RequestOfTheAdmin =
+  | Omit<VeMediaOptionsRequestMessage, "requestId">
+  | Omit<VeMediaUploadMessage, "requestId">
+  | Omit<VeEndpointRequestMessage, "requestId">;
+
+type AskedOfTheAdmin = {
+  answerType: string;
+  watch: ReturnType<typeof setInterval>;
+  resolve(answer: PlainObject | null): void;
+};
+
+const ANSWER_TYPE_OF: Record<RequestOfTheAdmin["type"], string> = {
+  [VE_ENDPOINT_REQUEST_TYPE]: VE_ENDPOINT_ANSWER_TYPE,
+  [VE_MEDIA_OPTIONS_REQUEST_TYPE]: VE_MEDIA_OPTIONS_ANSWER_TYPE,
+  [VE_MEDIA_UPLOAD_TYPE]: VE_MEDIA_UPLOAD_ANSWER_TYPE,
+};
+
+const endpointReplyOf = (message: PlainObject | null): EndpointReply =>
+  message ? { answer: message.answer, ok: message.ok === true } : NO_REPLY;
+
 const NEWS_OF_A_DOCUMENT: ReadonlySet<unknown> = new Set([
   VE_RICH_TEXT_STRUCTURE_TYPE,
   VE_FIELD_PATCH_TYPE,
@@ -87,10 +130,10 @@ const NEWS_OF_A_DOCUMENT: ReadonlySet<unknown> = new Set([
   VE_DOCUMENT_SAVED_TYPE,
 ]);
 
-const MEDIA_PICK: Answering<VeShownMedia> = {
+const MEDIA_PICK: Answering<VePickedMedia> = {
   answerType: VE_MEDIA_PICKED_TYPE,
   cancelType: VE_MEDIA_PICK_CANCELLED_TYPE,
-  read: shownMediaOf,
+  read: readPickedMediaAnswer,
   refusalType: VE_FIELD_EDIT_REFUSED_TYPE,
   takesLateAnswers: true,
   timeLimitMs: MEDIA_PICK_TIME_LIMIT_MS,
@@ -177,11 +220,83 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
     adminWindow.postMessage(message, adminOriginOf(adminOrigin(), win));
   };
 
-  const mediaPicks = createRequests<VePickMediaMessage, VeShownMedia>(MEDIA_PICK, tell);
+  const mediaPicks = createRequests<VePickMediaMessage, VePickedMedia>(MEDIA_PICK, tell);
   const richTextStates = createRequests<VeRichTextStateRequestMessage, AnsweredRichText>(
     RICH_TEXT_STATE,
     tell
   );
+
+  const askedOfTheAdmin = new Map<string, AskedOfTheAdmin>();
+  let isDisposed = false;
+  const requestIdPrefix = Math.random().toString(36).slice(2);
+  let requestCount = 0;
+
+  const settleRequest = (requestId: string, answer: PlainObject | null) => {
+    const asked = askedOfTheAdmin.get(requestId);
+    if (!asked) return;
+    clearInterval(asked.watch);
+    askedOfTheAdmin.delete(requestId);
+    asked.resolve(answer);
+  };
+
+  const askTheAdmin = (adminWindow: Window, request: RequestOfTheAdmin) =>
+    new Promise<PlainObject | null>((resolve) => {
+      if (isDisposed || adminWindow.closed) {
+        resolve(null);
+        return;
+      }
+      requestCount += 1;
+      const requestId = `${requestIdPrefix}-${requestCount}`;
+      const askedAt = Date.now();
+      const watch = setInterval(() => {
+        const isOverdue = Date.now() - askedAt >= MEDIA_API_TIME_LIMIT_MS;
+        if (adminWindow.closed || isOverdue) settleRequest(requestId, null);
+      }, CLOSED_ADMIN_CHECK_MS);
+      askedOfTheAdmin.set(requestId, {
+        answerType: ANSWER_TYPE_OF[request.type],
+        resolve,
+        watch,
+      });
+      tell(adminWindow, { ...request, requestId });
+    });
+
+  const hearAnswerOfARequest = (message: PlainObject) => {
+    const { requestId, type } = message;
+    if (typeof requestId !== "string") return;
+    if (askedOfTheAdmin.get(requestId)?.answerType !== type) return;
+    settleRequest(requestId, message);
+  };
+
+  const mediaApiOf = (adminWindow: Window): MediaApi => ({
+    list: async (request) =>
+      endpointReplyOf(
+        await askTheAdmin(adminWindow, { ...request, type: VE_MEDIA_OPTIONS_REQUEST_TYPE })
+      ),
+    upload: async (field, collection, file) =>
+      endpointReplyOf(
+        await askTheAdmin(adminWindow, { ...field, collection, file, type: VE_MEDIA_UPLOAD_TYPE })
+      ),
+  });
+
+  const endpointOf = (adminWindow: Window): EndpointCaller => ({
+    post: async (path, body) =>
+      endpointReplyOf(
+        await askTheAdmin(adminWindow, { body, path, type: VE_ENDPOINT_REQUEST_TYPE })
+      ),
+  });
+
+  const endpointMediaApiOf = (adminWindow: Window): MediaApi => ({
+    list: async (request) => endpointOf(adminWindow).post(VE_MEDIA_OPTIONS_PATH, request),
+    upload: async (field, collection, file) =>
+      endpointReplyOf(
+        await askTheAdmin(adminWindow, {
+          body: { ...field, collection },
+          file,
+          path: VE_MEDIA_UPLOAD_THROUGH_THE_ADMIN,
+          type: VE_ENDPOINT_REQUEST_TYPE,
+        })
+      ),
+  });
 
   const hearRefusedEdit = (message: PlainObject) => {
     const refused = readEditedField(message);
@@ -192,6 +307,7 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
   const stopHearing = hearTheAdmin(win, adminOrigin, (message) => {
     mediaPicks.hear(message);
     richTextStates.hear(message);
+    hearAnswerOfARequest(message);
     if (message.type === VE_FIELD_EDIT_REFUSED_TYPE) hearRefusedEdit(message);
     if (!NEWS_OF_A_DOCUMENT.has(message.type)) return;
     const news = {
@@ -203,10 +319,15 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
 
   return {
     dispose() {
+      isDisposed = true;
       stopHearing();
+      for (const requestId of askedOfTheAdmin.keys()) settleRequest(requestId, null);
       refusedEditListeners.clear();
       newsListeners.clear();
     },
+    endpointMediaApiOf,
+    endpointOf,
+    mediaApiOf,
     mediaPicks,
     onDocumentNews: (listener) => listen(newsListeners, listener),
     onRefusedEdit: (listener) => listen(refusedEditListeners, listener),

@@ -2,11 +2,8 @@ import type { Field, FormState, SanitizedDocumentPermissions } from "payload";
 
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  fetchPickedMedia,
-  mediaPickOf,
-  pickOfDocument,
-} from "../../src/admin/inlineEditing/mediaPick";
+import { fetchPickedMedia, mediaPickOf } from "../../src/admin/inlineEditing/mediaPick";
+import { pickOfDocument } from "../../src/admin/inlineEditing/pageMessages";
 import { buildEditableSchema } from "../../src/shared/editableSchema/editableSchema";
 import { shownMediaOf } from "../../src/shared/mediaOption";
 import { VE_PICK_MEDIA_TYPE } from "../../src/shared/protocol";

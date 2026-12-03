@@ -136,6 +136,8 @@ RESEND_FROM_EMAIL=comments@yourdomain.com
 - Auto-cleanup: when a document is deleted, all its comments are deleted too.
 - usernameFieldPath supports dot-notation (e.g. "profile.displayName").
 - If RESEND_FROM_EMAIL is not set, mention emails are silently skipped.
+- The plugin endpoints (`/api/comments-plugin/*`) and the `comments` / `comment-reads` collections accept only users of the admin user collection (`admin.user`); users of other auth collections (e.g. MCP API keys) get 403.
+- Endpoints send users as `{ id, <usernameFieldPath> }` only (never emails or other user fields); document titles and field labels are read with the caller's access, and field labels never include field values. A user without a display name shows as "Unknown user".
 ```
 
 ---
@@ -312,7 +314,7 @@ interface CollectionEntry {
 }
 ```
 
-> **Note:** You do not need to list every collection. All collections (and all globals) automatically support comments. The `collections` array only sets display metadata like the title field.
+> **Note:** You do not need to list every collection. All collections (and all globals) automatically support comments. The `collections` array only sets display metadata like the title field. Only collections with a `titleField` are read for document titles (only that field, with the requesting user's access); all others show the document id.
 
 **Examples:**
 
@@ -327,7 +329,7 @@ commentsPlugin({
 
 ### `usernameFieldPath`
 
-Specifies which field on the `users` collection is used as the display name in comment UI and @mention autocomplete. Supports dot-notation for nested fields.
+Specifies which field on the `users` collection is used as the display name in comment UI and @mention autocomplete. Supports dot-notation for nested fields. This is the only user field the endpoints return; the email is never used as a display name.
 
 ```ts
 commentsPlugin({

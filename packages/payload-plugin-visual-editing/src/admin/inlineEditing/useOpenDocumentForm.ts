@@ -1,16 +1,28 @@
 import type { FormState, SanitizedDocumentPermissions } from "payload";
 
-import { useDocumentInfo, useForm, useLocale } from "@payloadcms/ui";
+import {
+  useConfig,
+  useDocumentInfo,
+  useForm,
+  useFormBackgroundProcessing,
+  useFormModified,
+  useLocale,
+} from "@payloadcms/ui";
+import { getAutosaveInterval } from "payload/shared";
 import { useEffect, useRef, useState } from "react";
 
 import type { EditableSchema } from "../../shared/editableSchema/editableSchema.js";
 import type { SaveRefusal } from "../../shared/fieldEdit.js";
 import type {
   VeEditedField,
+  VeEndpointAnswerMessage,
   VeFieldEditRefusedMessage,
   VeLiveDocument,
+  VeMediaOptionsAnswerMessage,
   VeMediaPickCancelledMessage,
   VeMediaPickedMessage,
+  VeMediaUploadAnswerMessage,
+  VeOpenFormsMessage,
   VeRichTextStateMessage,
   VeRichTextStateRefusedMessage,
 } from "../../shared/protocol.js";
@@ -18,14 +30,20 @@ import type { PreviewWindow } from "../instantPreview/usePreviewWindow.js";
 import type { OpenForm } from "./formEdit.js";
 
 import { VE_FIELD_EDIT_REFUSED_TYPE } from "../../shared/protocol.js";
+import { isPlainObject } from "../../shared/plainObject.js";
+import { isSameValue } from "../../shared/sameValue.js";
 import { useEditableSchema } from "../instantPreview/useEditableSchema.js";
 import { usePreviewWindow } from "../instantPreview/usePreviewWindow.js";
 import { openDocumentOf } from "../openField/openDocument.js";
 
 export type VeToldToThePage =
+  | VeEndpointAnswerMessage
   | VeFieldEditRefusedMessage
+  | VeMediaOptionsAnswerMessage
   | VeMediaPickCancelledMessage
   | VeMediaPickedMessage
+  | VeMediaUploadAnswerMessage
+  | VeOpenFormsMessage
   | VeRichTextStateMessage
   | VeRichTextStateRefusedMessage;
 
@@ -59,12 +77,41 @@ type OfTheLatestRender = {
   hear: HearPreviewPage;
 };
 
+type FormValues = Record<string, unknown>;
+
+const NO_AUTOSAVE = null;
+
+const autosaveIntervalOf = (entity: unknown): number | null => {
+  const versions = isPlainObject(entity) ? entity.versions : null;
+  const drafts = isPlainObject(versions) ? versions.drafts : null;
+  const autosave = isPlainObject(drafts) ? drafts.autosave : null;
+  if (!autosave) return NO_AUTOSAVE;
+  const interval = isPlainObject(autosave) ? autosave.interval : undefined;
+  return typeof interval === "number" ? interval : getAutosaveInterval({});
+};
+
+const valuesOf = (fields: FormState): FormValues =>
+  Object.fromEntries(Object.entries(fields).map(([path, { value }]) => [path, value]));
+
 export function useOpenDocumentForm(
   excludeFieldNames: string[] | undefined,
   hear: HearPreviewPage
 ): OpenDocument {
   const { disabled: isFormDisabled, dispatchFields, getFields, setModified } = useForm();
+  const isModified = useFormModified();
+  const isSavingInTheBackground = useFormBackgroundProcessing();
+  const valuesBeforeTheEdits = useRef<FormValues | null>(null);
+  const lastWriteAt = useRef(0);
+  const mayHaveBeenAutosaved = useRef(false);
   const { id, collectionSlug, docPermissions, globalSlug } = useDocumentInfo();
+  const { getEntityConfig } = useConfig();
+  const entity = collectionSlug
+    ? getEntityConfig({ collectionSlug })
+    : globalSlug
+      ? getEntityConfig({ globalSlug })
+      : null;
+  const holdsAFile = Boolean(entity && "upload" in entity && entity.upload);
+  const autosaveInterval = autosaveIntervalOf(entity);
   const editableSchema = useEditableSchema({ collectionSlug, globalSlug }, excludeFieldNames);
   const { code: locale } = useLocale();
   const previewWindow = usePreviewWindow();
@@ -84,13 +131,31 @@ export function useOpenDocumentForm(
       permissions: docPermissions,
       previewWindow,
       write: ({ initialValue, path, value }) => {
+        const values = valuesOf(getFields());
+        const writtenAt = Date.now();
+        if (!isModified) {
+          valuesBeforeTheEdits.current = values;
+          mayHaveBeenAutosaved.current = false;
+        } else if (
+          autosaveInterval !== NO_AUTOSAVE &&
+          (isSavingInTheBackground || writtenAt - lastWriteAt.current >= autosaveInterval)
+        ) {
+          mayHaveBeenAutosaved.current = true;
+        }
+        lastWriteAt.current = writtenAt;
         dispatchFields({
           path,
           type: "UPDATE",
           value,
           ...(initialValue !== undefined && { initialValue }),
         });
-        setModified(true);
+        const before = valuesBeforeTheEdits.current;
+        const isAsBefore =
+          !holdsAFile &&
+          !mayHaveBeenAutosaved.current &&
+          before !== null &&
+          isSameValue({ ...values, [path]: value }, before);
+        setModified(!isAsBefore);
       },
     };
   });

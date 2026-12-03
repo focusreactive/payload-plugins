@@ -13,11 +13,20 @@ export const DATA_VE_EDIT_STARTING_ATTR = "data-ve-edit-starting";
 
 export const DATA_VE_CARET_ON_ADDED_LINE_ATTR = "data-ve-caret-on-added-line";
 
+export const DATA_VE_RENDERED_EMPTY_ATTR = "data-ve-rendered-empty";
+
 const ADDED_LINE_BREAK_ATTR = "data-lexical-managed-linebreak";
 
 const HIDDEN_ADDED_LINE = `:not([${DATA_VE_CARET_ON_ADDED_LINE_ATTR}]) > br:not([${ADDED_LINE_BREAK_ATTR}]) + br[${ADDED_LINE_BREAK_ATTR}]`;
 
-export const ADDED_LINE_STYLE = `[${DATA_VE_EDITING_ATTR}] ${HIDDEN_ADDED_LINE},[${DATA_VE_EDITED_ATTR}] ${HIDDEN_ADDED_LINE}{display:none !important}`;
+const HIDDEN_LINE_OF_AN_EMPTY_BLOCK = `[${DATA_VE_RENDERED_EMPTY_ATTR}]:not([${DATA_VE_CARET_ON_ADDED_LINE_ATTR}]) > br[${ADDED_LINE_BREAK_ATTR}]:only-child`;
+
+const HIDDEN_LINES = [HIDDEN_ADDED_LINE, HIDDEN_LINE_OF_AN_EMPTY_BLOCK].flatMap((line) => [
+  `[${DATA_VE_EDITING_ATTR}] ${line}`,
+  `[${DATA_VE_EDITED_ATTR}] ${line}`,
+]);
+
+export const ADDED_LINE_STYLE = `${HIDDEN_LINES.join(",")}{display:none !important}`;
 
 const STARTING_STYLE_ID = "ve-rich-text-starting-style";
 const STARTING_STYLE = `[${DATA_VE_EDIT_STARTING_ATTR}]{outline:2px dashed var(${ACCENT_VAR}, ${DEFAULT_ACCENT}) !important;outline-offset:2px !important;cursor:progress !important}`;
@@ -133,18 +142,6 @@ export const showAsStarting = (wrapper: HTMLElement): (() => void) => {
   }
   wrapper.setAttribute(DATA_VE_EDIT_STARTING_ATTR, "");
   return () => wrapper.removeAttribute(DATA_VE_EDIT_STARTING_ATTR);
-};
-
-export const editableTextsIn = (shown: HTMLElement, leaves: ReadonlySet<Text>): Text[] => {
-  const walker = shown.ownerDocument.createTreeWalker(shown, NodeFilter.SHOW_TEXT);
-  const texts: Text[] = [];
-  while (walker.nextNode()) {
-    const text = walker.currentNode as Text;
-    if (text.length > 0) texts.push(text);
-  }
-  const tracked = texts.filter((text) => leaves.has(text));
-  if (tracked.length > 0) return tracked;
-  return texts.filter((text) => text.parentElement?.closest(`[${DATA_VE_OPAQUE_ATTR}]`) === null);
 };
 
 export const readOnlyCopyOf = (twin: HTMLElement): HTMLElement => {

@@ -57,7 +57,7 @@ const registeredRoutes = async (
 const anonymously = async (endpoint: Endpoint): Promise<Response> =>
   await endpoint.handler({
     headers: new Headers(),
-    user: null,
+    user: { id: "anna", collection: "users" },
     payload: {},
   } as unknown as PayloadRequest);
 

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import type { AdminFormRoute } from "../../src/client/inlineEditing/adminForms";
 import type { OpenForms, PageFieldsDeps } from "../../src/client/inlineEditing/pageFields";
 
-import type { VeDocument } from "../../src/shared/protocol";
+import type { VeDocument, VeDocumentInfo } from "../../src/shared/protocol";
 
 import { createPageFields } from "../../src/client/inlineEditing/pageFields";
 import { editedFieldAddressOf } from "../../src/shared/veDocument";
@@ -80,6 +81,21 @@ describe("the fields of the page", () => {
         field: TITLE_FIELD,
       });
     });
+
+    it("edits no text here that the page shows only part of, next to the admin either", () => {
+      const partOfTheTitle = { ...TITLE, showsPartOfTheValue: true as const };
+      const openForm = formsOf(PAGE, ["title"]);
+
+      expect(pageFieldsWith().editableFieldOf(partOfTheTitle, "text")).toEqual({
+        notEditable: "shows-part-of-the-value",
+      });
+      expect(
+        pageFieldsWith({ isNextToAdmin: () => true, openForms: openForm }).editableFieldOf(
+          partOfTheTitle,
+          "text"
+        )
+      ).toEqual({ notEditable: "shows-part-of-the-value" });
+    });
   });
 
   describe("on a page next to the admin", () => {
@@ -124,6 +140,89 @@ describe("the fields of the page", () => {
       expect(nextToAdmin(formsOf(OTHER_PAGE, [])).fieldOf(TITLE)).toMatchObject({
         field: TITLE_FIELD,
       });
+    });
+  });
+
+  describe("of another document", () => {
+    const HEADER = { collectionSlug: "header", docId: "3", kind: "collection" } as const;
+    const HEADER_LABEL = { ...HEADER, path: "nav.0.label", key: "nav.r1.label" };
+    const KINDS = ["text", "image", "rich-text"] as const;
+
+    const headerInfo = (info: Partial<VeDocumentInfo>) => (document: VeDocument) =>
+      document.collectionSlug === "header"
+        ? { ...HEADER, inline: "inline" as const, label: "Header", ...info }
+        : undefined;
+
+    const routedBy =
+      (headerRoute: AdminFormRoute) =>
+      (document: VeDocument): AdminFormRoute =>
+        document.collectionSlug === "header" ? headerRoute : "form";
+
+    const nextToAdmin = (deps: Partial<PageFieldsDeps> = {}) =>
+      pageFieldsWith({
+        isNextToAdmin: () => true,
+        openForms: formsOf(PAGE, ["title"]),
+        routeOf: routedBy("endpoint"),
+        ...deps,
+      });
+
+    it.each(KINDS)("edits %s of a document no form takes here, next to the admin", (kind) => {
+      expect(nextToAdmin().editableFieldOf(HEADER_LABEL, kind)).toMatchObject({
+        field: { ...HEADER, key: "nav.r1.label" },
+      });
+    });
+
+    it("edits a field of the document of the form only when the form holds it", () => {
+      const pageFields = nextToAdmin();
+
+      expect(pageFields.editableFieldOf(TITLE, "text")).toMatchObject({ field: TITLE_FIELD });
+      expect(pageFields.editableFieldOf({ ...TITLE, path: "lead" }, "text")).toEqual({
+        notEditable: "form-not-open",
+      });
+    });
+
+    it("opens a document a drawer of the admin holds in the admin", () => {
+      const pageFields = nextToAdmin({ routeOf: routedBy("admin") });
+
+      expect(pageFields.editableFieldOf(HEADER_LABEL, "text")).toEqual({
+        notEditable: "opens-in-admin",
+      });
+    });
+
+    it("opens a document without drafts or one the editor may only read in the admin", () => {
+      const pageFields = nextToAdmin({
+        infoOf: headerInfo({ inline: "admin", reason: "no-drafts" }),
+      });
+
+      expect(pageFields.editableFieldOf(HEADER_LABEL, "text")).toEqual({
+        notEditable: "opens-in-admin",
+      });
+    });
+
+    it("opens every other document in the admin when the site asks for it", () => {
+      const pageFields = nextToAdmin({ otherDocuments: () => "admin" });
+
+      expect(pageFields.editableFieldOf(HEADER_LABEL, "text")).toEqual({
+        notEditable: "opens-in-admin",
+      });
+      expect(pageFields.editableFieldOf(TITLE, "text")).toMatchObject({ field: TITLE_FIELD });
+    });
+
+    it("edits nothing of another document next to an admin that told of no forms, as before", () => {
+      const pageFields = nextToAdmin({ routeOf: () => "unknown" });
+
+      expect(pageFields.editableFieldOf(HEADER_LABEL, "text")).toEqual({
+        notEditable: "form-not-open",
+      });
+    });
+
+    it("opens a document without drafts in the admin on a page of its own as well", () => {
+      const pageFields = pageFieldsWith({ infoOf: headerInfo({ inline: "admin" }) });
+
+      expect(pageFields.editableFieldOf(HEADER_LABEL, "text")).toEqual({
+        notEditable: "opens-in-admin",
+      });
+      expect(pageFields.editableFieldOf(TITLE, "text")).toMatchObject({ field: TITLE_FIELD });
     });
   });
 });

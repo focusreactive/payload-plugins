@@ -1,7 +1,7 @@
 import type { AccessGuard } from "./types.js";
 
 /**
- * Lets every request through, including one that carried no session at all.
+ * Lets every signed-in user through. A request with no session is refused with 401 before any guard runs.
  *
  * Pass this to say so on purpose. The translation endpoints write to the host's documents and spend
  * money at the translation provider, so the plugin refuses to start without a decision either way —

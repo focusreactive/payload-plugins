@@ -1,5 +1,6 @@
 import type { Payload } from "payload";
 
+import { vercelStegaDecode } from "@vercel/stega";
 import { createLocalReq } from "payload";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -8,6 +9,8 @@ import type { ResolverField } from "../../src/admin/resolveContainerChain";
 import type { Site } from "../support/realPayload";
 
 import { resolveContainerChain } from "../../src/admin/resolveContainerChain";
+import { fromStegaPayload, valueLengthOfPayload } from "../../src/shared/shared";
+import { withoutMarker } from "../../src/shared/stegaText";
 
 import { everyMarkedTextIn, everyMetaIn, markersAt, metaAt, valueAt } from "../support/markedData";
 import { seedSite, START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
@@ -40,6 +43,18 @@ describe("a draft read through Payload", () => {
     expect(markersAt(home, "seo.description")).toEqual([
       { ...page(site.home), multiline: true, path: "seo.description" },
     ]);
+  });
+
+  it("says in the marker of every text field how long its value is", () => {
+    const markedFields = everyMarkedTextIn(home).filter((text) => {
+      const field = fromStegaPayload(vercelStegaDecode(text));
+      return field !== null && field.valueId === undefined;
+    });
+
+    expect(markedFields.length).toBeGreaterThan(5);
+    expect(markedFields.map((text) => valueLengthOfPayload(vercelStegaDecode(text)))).toEqual(
+      markedFields.map((text) => withoutMarker(text).length)
+    );
   });
 
   it("leaves a field the editor cannot change in the admin without a marker", () => {
@@ -204,9 +219,9 @@ describe("a draft read through Payload", () => {
   });
 
   describe("with a populated upload", () => {
-    it("marks the text of the media document as fields of that document", () => {
+    it("marks the text of the media document as fields of that document, and its description as the upload field", () => {
       expect(markersAt(home, "image.alt")).toEqual([
-        { collectionSlug: "media", docId: site.photo, kind: "collection", path: "alt" },
+        { ...page(site.home), path: "image", valueId: site.photo },
       ]);
       expect(markersAt(home, "image.credits.0.name")).toEqual([
         { collectionSlug: "media", docId: site.photo, kind: "collection", path: "credits.0.name" },
@@ -382,7 +397,7 @@ describe("a draft read through Payload", () => {
         path: "localizedRelated",
       });
       expect(markersAt(everyLocale, "localizedImage.en.alt")).toEqual([
-        { collectionSlug: "media", docId: site.photo, kind: "collection", path: "alt" },
+        { ...page(site.home), locale: "en", path: "localizedImage", valueId: site.photo },
       ]);
     });
 

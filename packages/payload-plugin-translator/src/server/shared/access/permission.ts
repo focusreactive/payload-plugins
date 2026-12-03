@@ -13,7 +13,7 @@ import { freshReq } from "../payload/RequestScope.shapes.js";
  */
 type Grant = boolean | { permission?: boolean };
 
-type DocPermissions = { update?: Grant };
+type DocPermissions = { read?: Grant; update?: Grant };
 
 /**
  * A user read back from storage. `collection` is required because Payload resolves the auth
@@ -166,9 +166,10 @@ function absenceIsNotARefusal(error: unknown): boolean {
 const NOT_LOCALISED = "";
 
 /**
- * Could this person save this document at all. Asked with empty `data`, so a host rule that reads
- * the payload answers a different question here than at the write — never authorise a write with
- * this; use {@link mayWrite}. A `null` user answers `true`.
+ * Could this person read and save this document at all. Asked with empty `data`, so a host rule that
+ * reads the payload answers a different question here than at the write — never authorise a write
+ * with this; use {@link mayWrite}. A `null` user answers `true`. A document they may change but not
+ * read is refused, so no route acts on a document whose existence it would not show them.
  *
  * The locale is this function's to pick, not a caller's: rights in Payload have no language, but
  * empty `data` makes Payload load the document to answer, and a rule reading the document would
@@ -183,7 +184,12 @@ export async function mayInitiate(
     ? query.payload.config.localization.defaultLocale
     : NOT_LOCALISED;
 
-  return checkTranslationPermission({ ...query, data: {}, scope: {}, targetLocale }).catch(
+  const { payload, collection, id, user } = query;
+  if (!user) return true;
+
+  const req = await buildLocalRequest({ user, req: freshReq({}), locale: targetLocale }, payload);
+  return evaluate({ id, collection: payload.collections[collection], data: {}, req }).then(
+    (permissions) => isGranted(permissions.read) && isGranted(permissions.update),
     absenceIsNotARefusal
   );
 }

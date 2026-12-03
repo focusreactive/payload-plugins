@@ -4,22 +4,24 @@ import { useConfig } from "@payloadcms/ui";
 import { useEffect, useRef } from "react";
 
 import type { VeEditedField } from "../../shared/protocol.js";
-import type { PostedRichTextEdit } from "./richTextFormEdit.js";
+import type { PostedRichTextEdit } from "./pageMessages.js";
 import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
 
 import { NOT_EDITABLE } from "../../shared/fieldEdit.js";
 import { VE_RICH_TEXT_STATE_REFUSED_TYPE, VE_RICH_TEXT_STATE_TYPE } from "../../shared/protocol.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
+import { allowedFormatsOf } from "../../shared/richText/formats.js";
 import {
-  allowedFormatsOf,
-  createRunningEdits,
   endedEditOfDocument,
-  fetchEditorFormatsFrom,
   richTextEditOfDocument,
+  stateRequestOfDocument,
+} from "./pageMessages.js";
+import {
+  createRunningEdits,
+  fetchEditorFormatsFrom,
   richTextFormEditOf,
   richTextOfForm,
   stateForThePage,
-  stateRequestOfDocument,
 } from "./richTextFormEdit.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 
@@ -41,7 +43,7 @@ export function RichTextEditReceiver({ excludeFieldNames }: { excludeFieldNames?
       form.tell({ ...field, reason: NOT_EDITABLE, type: VE_RICH_TEXT_STATE_REFUSED_TYPE });
       return;
     }
-    const formats = allowedFormatsOf(held, ofEditor);
+    const formats = allowedFormatsOf(ofEditor, held.value);
     runningEdits.answered(field, { formats, state: held.value });
     form.tell({ ...field, formats, state: stateForThePage(held), type: VE_RICH_TEXT_STATE_TYPE });
   };

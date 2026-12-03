@@ -1,6 +1,7 @@
 import type { Response, Comment, ServiceContext } from "../types";
 import { DEFAULT_COLLECTION_SLUG } from "../constants";
 import { getDefaultErrorMessage } from "../utils/error/getDefaultErrorMessage";
+import { attachCommentUsers } from "../utils/user/publicUser";
 
 export interface ResolveCommentArgs {
   id: number | string;
@@ -20,13 +21,17 @@ export async function resolveComment(
         resolvedBy: resolved ? user.id : null,
         resolvedAt: resolved ? new Date().toISOString() : null,
       },
+      depth: 0,
       overrideAccess: false,
       user,
     });
 
+    // Same user shape as the comment list.
+    const [comment] = await attachCommentUsers(payload, [res as unknown as Comment]);
+
     return {
       success: true,
-      data: res as unknown as Comment,
+      data: comment as Comment,
     };
   } catch (err) {
     return {

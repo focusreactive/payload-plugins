@@ -13,7 +13,7 @@ import type {
 } from "../../src/client/inlineEditing/editTransport";
 
 import { createAdminEditChannel } from "../../src/client/inlineEditing/adminEditChannel";
-import { createEditRoutes } from "../../src/client/inlineEditing/editRoutes";
+import { createEditRoutes, endpointsOf } from "../../src/client/inlineEditing/editRoutes";
 import {
   createEditTransport,
   EDIT_SAVE_PAUSE_MS,
@@ -107,15 +107,19 @@ describe("consecutive edits of one field on a page of its own", () => {
     vi.useFakeTimers({ toFake: [...TIMERS_OF_THE_PAUSE] });
     statuses = [];
     refusals = [];
+    const channel = createAdminEditChannel(pageWindow, () => "");
     transport = createEditTransport(
       () => ({ payloadApi: "" }),
       (status, refusal) => {
         statuses.push(status);
         refusals.push(refusal);
       },
-      pageWindow,
-      createEditRoutes({ holdsAnyForm: () => false, win: pageWindow }),
-      createAdminEditChannel(pageWindow, () => "")
+      createEditRoutes({
+        endpoints: endpointsOf(channel, () => "", pageWindow),
+        holdsAnyForm: () => false,
+        win: pageWindow,
+      }),
+      channel
     );
   });
 

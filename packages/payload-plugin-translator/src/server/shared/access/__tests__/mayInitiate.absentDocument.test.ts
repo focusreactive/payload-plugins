@@ -18,7 +18,9 @@ const ANNA = { collection: "users", id: "anna" };
 async function askAbout(findByID: ReturnType<typeof vi.fn>): Promise<boolean> {
   const payload = {
     collections: {
-      posts: { config: { slug: "posts", access: { update: () => true }, fields: [] } },
+      posts: {
+        config: { slug: "posts", access: { read: () => true, update: () => true }, fields: [] },
+      },
     },
     findByID,
     logger: { error: () => {} },

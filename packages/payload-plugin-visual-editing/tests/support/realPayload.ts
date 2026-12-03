@@ -178,6 +178,10 @@ export type RealPayloadOptions = {
   canReadMedia?: Access;
   canReadGuardedBody?: FieldAccess;
   userDepth?: number;
+  collections?: CollectionConfig[];
+  globals?: GlobalConfig[];
+  cors?: string[];
+  withoutLocales?: boolean;
 };
 
 const ignoreReadPage: ReadPage = () => undefined;
@@ -189,9 +193,13 @@ export async function startRealPayload({
   canReadGuardedBody,
   canReadMedia,
   canUpdate,
+  collections = [],
+  cors,
+  globals = [],
   onPageReadBeforeThePlugin = ignoreReadPage,
   plugin = {},
   userDepth,
+  withoutLocales = false,
 }: RealPayloadOptions): Promise<Payload> {
   const access = (canRead || canUpdate) && {
     ...(canRead && { read: canRead }),
@@ -201,6 +209,12 @@ export async function startRealPayload({
   const guardedBody: Field[] = canReadGuardedBody
     ? [
         { access: { read: canReadGuardedBody }, name: "guardedBody", type: "richText" },
+        {
+          access: { read: canReadGuardedBody },
+          fields: [{ name: "note", type: "richText" }],
+          name: "guardedGroup",
+          type: "group",
+        },
         { admin: { readOnly: true }, name: "lockedBody", type: "richText" },
         { hidden: true, name: "hiddenBody", type: "richText" },
         {
@@ -244,6 +258,7 @@ export async function startRealPayload({
   };
   const config = await buildConfig({
     blocks: [quoteBlock],
+    ...(cors && { cors }),
     collections: [
       pages,
       {
@@ -263,11 +278,14 @@ export async function startRealPayload({
         upload: { disableLocalStorage: true },
       },
       { slug: "documents", fields: uploadFields, upload: { disableLocalStorage: true } },
+      ...collections,
     ],
     db: sqliteAdapter({ client: { url: IN_MEMORY_DATABASE } }),
     editor: lexicalEditor(),
-    globals: [{ ...settings, access }, notice],
-    localization: { defaultLocale: "en", fallback: true, locales: ["en", "de"] },
+    globals: [{ ...settings, access }, notice, ...globals],
+    ...(!withoutLocales && {
+      localization: { defaultLocale: "en", fallback: true, locales: ["en", "de"] },
+    }),
     plugins: [
       visualEditingPlugin({
         excludeFieldNames: EXCLUDED_FIELD_NAMES,
