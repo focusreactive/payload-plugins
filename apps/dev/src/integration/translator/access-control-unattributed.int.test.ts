@@ -17,8 +17,7 @@ describe("a save that carried no identity", () => {
     await ctx?.cleanup();
   });
 
-  // Server-side code that writes with no user has nobody whose rights could bound the translation, so it queues none.
-  it("translates nothing", async () => {
+  it("translates nothing for a server-side write with no user whose rights could bound it", async () => {
     const created = await ctx.payload.create({
       collection: "docs" as "pages",
       locale: "en",
