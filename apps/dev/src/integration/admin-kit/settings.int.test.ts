@@ -318,7 +318,10 @@ describe("POST dashboard settings", () => {
   it("settles two overlapping first writes on one row", async () => {
     const find = payload.find.bind(payload);
     let empty = 0;
-    const bothEmpty = Promise.withResolvers<void>();
+    const gate: { release?: () => void } = {};
+    const bothEmpty = new Promise<void>((resolve) => {
+      gate.release = resolve;
+    });
     const spy = vi.spyOn(payload, "find").mockImplementation((async (
       args: Parameters<Payload["find"]>[0]
     ) => {
@@ -328,9 +331,9 @@ describe("POST dashboard settings", () => {
       if (writeLookup && result.docs.length === 0 && empty < 2) {
         empty += 1;
         if (empty === 2) {
-          bothEmpty.resolve();
+          gate.release?.();
         }
-        await bothEmpty.promise;
+        await bothEmpty;
       }
       return result;
     }) as never);
