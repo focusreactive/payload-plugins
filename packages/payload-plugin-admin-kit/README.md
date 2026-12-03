@@ -296,9 +296,10 @@ Widgets are built with factories from the package root. Every kind takes `label`
 
 `row` is `{ title, glyph?: "document" \| "person" \| "calendar", meta?, status?, aside?: { field } \| "age" \| "date", image? }`; paths may be dotted (`items.name`). `link` is `"list"`, `{ preset: "<title>" }` or `{ href }`.
 
-A link opens the rows its number counts:
+A link opens the rows its number counts, with one condition on a `{ preset }` link:
 
-- A dated widget's links (`"list"`, `{ preset }`, a breakdown group, a ranked row, a record list's "View all", a time series) filter the list to the dashboard's range as well as the widget's `where`.
+- A dated widget's links (`"list"`, a breakdown group, a ranked row, a record list's "View all", a time series) filter the list to the dashboard's range as well as the widget's `where`.
+- A `{ preset }` link opens the saved view narrowed by the widget's `where` and, on a dated widget, the range. It holds every counted row only when the widget's `where` selects within the saved view, so give the widget the saved view's `where` or a narrower one. A widget with no `where`, or a wider one, counts rows its link does not open.
 - Every link to a list sends `preset`. Without a saved view it is empty (`?preset=`), which clears a preset Payload stored for that list. With one it is the preset's id; when the link also filters, it repeats the preset's own `where`, because a `where` in the URL replaces the preset's. A `{ preset }` whose preset is missing links the widget's own list instead.
 - Payload reads the list URL with qs, which keeps 10 levels and 20 items per list. A filter beyond either is left out, and the link opens the list with only its `preset`.
 
