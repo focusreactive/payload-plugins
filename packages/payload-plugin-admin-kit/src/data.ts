@@ -520,8 +520,6 @@ const aggregateByCounts = async (query: Query): Promise<AggregateResult> => {
   return result;
 };
 
-const sameKey = (key: string) => key;
-
 const locate = (candidates: Span[], time: number) =>
   candidates.findIndex(({ from, to }) => time >= from.getTime() && time < to.getTime());
 
@@ -618,18 +616,19 @@ export const aggregate = async (
   if (query.comparing) {
     result.previousTotal = totals.previous;
   }
-  let rename = sameKey;
-  if (groupBy) {
-    const finished = await finishGroups(req, { ...args, groupBy }, tallies, query.comparing);
+  const finished = groupBy
+    ? await finishGroups(req, { ...args, groupBy }, tallies, query.comparing)
+    : undefined;
+  if (finished) {
     result.groups = finished.groups;
-    rename = finished.rename;
   }
   if (query.bucket) {
     result.buckets = current.map((span, index): AggregateBucket => {
       const slot = slots[index] ?? { value: 0, previous: 0, groups: new Map<string, number>() };
       const groups: Record<string, number> = {};
       for (const [key, value] of slot.groups) {
-        groups[rename(key)] = (groups[rename(key)] ?? 0) + value;
+        const name = finished?.rename(key) ?? key;
+        groups[name] = (groups[name] ?? 0) + value;
       }
       return {
         start: dayOf(span),

@@ -757,11 +757,6 @@ describe("sidebar scroll across navigation", () => {
       createElement(SidebarClient, { sidebar: pending, navPreferences: null })
     );
 
-  const scrollTo = (top: number) => {
-    scroller().scrollTop = top;
-    fireEvent.scroll(scroller());
-  };
-
   afterEach(() => {
     cleanup();
     sessionStorage.clear();
@@ -779,7 +774,8 @@ describe("sidebar scroll across navigation", () => {
     await act(async () => {
       page = render(shell(Promise.resolve(sidebar)));
     });
-    scrollTo(top);
+    scroller().scrollTop = top;
+    fireEvent.scroll(scroller());
     expect(scroller().scrollTop).toBe(top);
     page?.unmount();
     navigation.pathname = "/admin/collections/playground";

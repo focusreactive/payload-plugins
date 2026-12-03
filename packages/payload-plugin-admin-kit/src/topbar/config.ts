@@ -54,9 +54,6 @@ export const applyTopBar = (config: Config, options: AdminKitOptions): Config =>
 
 type Collections = Pick<SanitizedConfig, "collections">;
 
-const topLevelNames = (collection: Collections["collections"][number]): Set<string> =>
-  new Set(collection.flattenedFields.map((field) => field.name));
-
 export const searchWarnings = (config: Collections, options: AdminKitOptions): string[] =>
   (options.search?.sources ?? []).flatMap((source) => {
     const collection = config.collections.find(({ slug }) => slug === source.collection);
@@ -65,7 +62,7 @@ export const searchWarnings = (config: Collections, options: AdminKitOptions): s
         `admin-kit: search source "${source.collection}" names no collection, so it is skipped. Fix the slug in search.sources.`,
       ];
     }
-    const names = topLevelNames(collection);
+    const names = new Set(collection.flattenedFields.map((field) => field.name));
     const paths = [source.title, source.subtitle, source.image, ...source.fields].filter(
       (path): path is string => path !== undefined && path !== ""
     );
