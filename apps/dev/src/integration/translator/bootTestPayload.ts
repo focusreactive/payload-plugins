@@ -27,12 +27,12 @@ import { buildConfig } from "payload";
 import type { Block, CollectionConfig, Payload, SanitizedConfig } from "payload";
 import { getPayload } from "payload";
 
-import { createTestDatabase } from "../../lib/database/resolveAdapter";
+import { createTestDatabase } from "../testDatabase";
 import { fakeComplete } from "../../lib/translator/fakeComplete";
 import type { FakeTranslationOptions } from "../../lib/translator/fakeComplete";
 import { buildTestCollections } from "./testCollections";
 
-/** Payload's `autoRun.limit` default — these specs reproduce the cron's batching, not a run of one. */
+/** Payload's `autoRun.limit` default - these specs reproduce the cron's batching, not a run of one. */
 export const CRON_BATCH_LIMIT = 50;
 
 /**
@@ -44,9 +44,9 @@ export type TestPayload = {
   editor: HarnessUser;
   cleanup: () => Promise<void>;
   /**
-   * Running count of translation-provider invocations since boot. Unlike provenance rows — which are
+   * Running count of translation-provider invocations since boot. Unlike provenance rows - which are
    * UPSERTed per (collection, doc, targetLocale) and so are pinned at "one row per configured target"
-   * regardless of how many times translation actually runs — this counter increments on every real
+   * regardless of how many times translation actually runs - this counter increments on every real
    * `translate()` call. It moves when translation WORK happens, so a re-entry that spawns extra passes
    * is observable as a delta. Snapshot it before an action and diff after to attribute work to that
    * action (the loop-guard spec relies on this: one source publish must cause exactly one pass per
@@ -170,21 +170,21 @@ const policyFor = (lifted: ReturnType<typeof liftAccess>, built: SanitizedConfig
 };
 
 /**
- * Boot a real Payload for integration tests — translator-scoped (one caller today; the headless boot
+ * Boot a real Payload for integration tests - translator-scoped (one caller today; the headless boot
  * mechanics are structured to lift into a shared helper if a second plugin ever needs them).
  *
  * Design decisions that make the boot deterministic and headless (the load-bearing part):
- * - **Fresh namespace per boot** — a temp SQLite file, a Postgres schema or a Mongo database keyed by
+ * - **Fresh namespace per boot** - a temp SQLite file, a Postgres schema or a Mongo database keyed by
  *   `runId` (see `resolveTestDbAdapter`), so schema `push` is a clean CREATE with no data-loss branch
- *   — Payload never drops to the interactive "accept data loss?" prompt that would hang an
+ *   - Payload never drops to the interactive "accept data loss?" prompt that would hang an
  *   unattended/headless run. `cleanup()` drops the namespace and removes the temp dir even on failure.
  * - **One boot per process:** `getPayload` caches, so a second `bootTestPayload` in the same spec
- *   file returns the first — a case that needs its own boot needs its own file.
+ *   file returns the first - a case that needs its own boot needs its own file.
  * - **Sync runner:** a translation runs INLINE inside the triggering `afterChange`, so it is complete
- *   when the awaited `payload.update`/`create` resolves — no job autorun, no polling, no async race
+ *   when the awaited `payload.update`/`create` resolves - no job autorun, no polling, no async race
  *   in the specs.
- * - **Two in-process triggers:** the `/translator/enqueue` route via `callEndpoint`, and — when
- *   `opts.autoTranslate` is set — a source-locale publish firing the plugin's `afterChange` hook.
+ * - **Two in-process triggers:** the `/translator/enqueue` route via `callEndpoint`, and - when
+ *   `opts.autoTranslate` is set - a source-locale publish firing the plugin's `afterChange` hook.
  *   Both run the real pipeline through the local API, with no HTTP layer.
  *
  * @param opts.autoTranslate - stamped onto the `docs` collection. Omit it and nothing translates on
@@ -222,7 +222,7 @@ export async function bootTestPayload(opts?: {
    * `false` with the flag on to stand in for a third-party provider that cannot keep marks.
    */
   declareCapability?: boolean;
-  /** How the fake answers a marked value — reorder by default, keep order, or corrupt it. */
+  /** How the fake answers a marked value - reorder by default, keep order, or corrupt it. */
   fake?: FakeTranslationOptions;
   /** Also register the synchronous per-field surface, `POST /translator/field`. */
   fieldSurface?: boolean;

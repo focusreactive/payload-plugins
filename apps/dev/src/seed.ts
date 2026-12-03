@@ -8,14 +8,14 @@ import config from "./payload.config";
 //
 // Idempotent: the content collections (pages, articles, playground) are wiped and recreated on
 // every run, the admin user is find-or-created (never duplicated), and the Header global is
-// upserted. So you always end up with the same known dataset — safe to re-run after `rm dev.db`.
+// upserted. So you always end up with the same known dataset - safe to re-run after `rm dev.db`.
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "dev@example.com";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "dev123456";
 
 // --- Lexical node builders (Payload default editor) ------------------------------------------
 // Child nodes are typed loosely by Payload (root.children is `{ [k]: unknown; type; version }[]`),
-// so only the root needs the narrow `as const` on direction/format — the rest is free-form.
+// so only the root needs the narrow `as const` on direction/format - the rest is free-form.
 type LexNode = { type: string; version: number; [k: string]: unknown };
 type Inline = string | LexNode;
 
@@ -83,7 +83,7 @@ const li = (...children: Inline[]): LexNode => ({
 });
 
 // A list. Items may be plain strings, pre-built `li(...)` rows (for inline formatting), or a
-// nested `list(...)` (wrapped in a listitem to indent it) — so lists can nest arbitrarily.
+// nested `list(...)` (wrapped in a listitem to indent it) - so lists can nest arbitrarily.
 const list = (listType: "bullet" | "number", ...items: (string | LexNode)[]): LexNode => ({
   type: "list",
   listType,
@@ -99,7 +99,7 @@ const list = (listType: "bullet" | "number", ...items: (string | LexNode)[]): Le
   version: 1,
 });
 
-// Root wrapper. Pass block-level nodes. The `as const` on the root is required — Payload types
+// Root wrapper. Pass block-level nodes. The `as const` on the root is required - Payload types
 // root.direction/format as unions, and a bare string literal widens to `string` otherwise.
 const doc = (...children: LexNode[]) => ({
   root: {
@@ -113,7 +113,7 @@ const doc = (...children: LexNode[]) => ({
 });
 
 // hero + content blocks both pass through withSectionVisibility, which only adds an optional
-// hidden checkbox — no extra required data needed here.
+// hidden checkbox - no extra required data needed here.
 const heroBlock = (title: string, description: string, ctaLabel: string) => ({
   blockType: "hero" as const,
   title,
@@ -128,27 +128,36 @@ const contentBlock = (content: ReturnType<typeof doc>) => ({
 
 const run = async () => {
   const payload = await getPayload({ config });
-  const wipe = (collection: "pages" | "articles" | "playground") =>
-    payload.delete({ collection, where: { id: { exists: true } } });
 
   // --- Admin user (find-or-create; never duplicated) -----------------------------------------
+  // security-allow local-api: the seed looks up its own admin by email before any user exists to act as
   const existingUser = await payload.find({
     collection: "users",
     where: { email: { equals: ADMIN_EMAIL } },
     limit: 1,
   });
-  if (existingUser.docs.length === 0) {
-    await payload.create({
+  let admin = existingUser.docs[0];
+  if (admin) {
+    payload.logger.info(`Admin user ${ADMIN_EMAIL} already exists - left untouched`);
+  } else {
+    // security-allow local-api: creates the first admin, which no signed-in user exists yet to do
+    admin = await payload.create({
       collection: "users",
       data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD, title: "Dev Admin", roles: ["admin"] },
     });
-    payload.logger.info(`Created admin user ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
-  } else {
-    payload.logger.info(`Admin user ${ADMIN_EMAIL} already exists — left untouched`);
+    payload.logger.info(`Created admin user ${ADMIN_EMAIL}`);
   }
+  const user = { ...admin, collection: "users" as const };
+  const wipe = (collection: "pages" | "articles" | "playground") =>
+    payload.delete({ collection, where: { id: { exists: true } }, overrideAccess: false, user });
 
   // --- Header global (upsert) ----------------------------------------------------------------
-  await payload.updateGlobal({ slug: "header", data: { name: "Dev Site" } });
+  await payload.updateGlobal({
+    slug: "header",
+    data: { name: "Dev Site" },
+    overrideAccess: false,
+    user,
+  });
 
   // --- Pages (wipe + recreate) ---------------------------------------------------------------
   await wipe("pages");
@@ -156,7 +165,7 @@ const run = async () => {
     {
       title: "Home",
       slug: "home",
-      seoTitle: "Home — Dev Site",
+      seoTitle: "Home - Dev Site",
       metaDescription: "The landing page of the dev sandbox.",
       sections: [
         heroBlock(
@@ -187,7 +196,7 @@ const run = async () => {
               txt(".")
             ),
             quote(
-              "Rich text seeds make the editor feel real — headings, lists, links and emphasis."
+              "Rich text seeds make the editor feel real - headings, lists, links and emphasis."
             )
           )
         ),
@@ -196,7 +205,7 @@ const run = async () => {
     {
       title: "About",
       slug: "about",
-      seoTitle: "About — Dev Site",
+      seoTitle: "About - Dev Site",
       metaDescription: "About the dev sandbox.",
       sections: [
         heroBlock("About us", "Who we are and what this sandbox is for.", "Learn more"),
@@ -224,7 +233,13 @@ const run = async () => {
     },
   ];
   for (const data of pages) {
-    const created = await payload.create({ collection: "pages", locale: "en", data });
+    const created = await payload.create({
+      collection: "pages",
+      locale: "en",
+      data,
+      overrideAccess: false,
+      user,
+    });
     payload.logger.info(`Seeded page "${data.title}" id=${created.id}`);
   }
 
@@ -259,7 +274,7 @@ const run = async () => {
       // Every sentence here is one German forces out of English order: the participle or the
       // infinitive lands at the end of the clause, and negation moves behind the object. The
       // formatting and the links sit on exactly those travelling words, so a translation that
-      // keeps each piece in its source slot produces visibly broken German — which is what
+      // keeps each piece in its source slot produces visibly broken German - which is what
       // separates translating a container as one string from translating node by node.
       title: "Word order",
       content: doc(
@@ -342,15 +357,23 @@ const run = async () => {
     },
   ];
   for (const data of articles) {
-    const created = await payload.create({ collection: "articles", locale: "en", data });
+    const created = await payload.create({
+      collection: "articles",
+      locale: "en",
+      data,
+      overrideAccess: false,
+      user,
+    });
     payload.logger.info(`Seeded article "${data.title}" id=${created.id}`);
   }
 
-  // --- Playground (wipe + recreate) — deep-nest sample at EVERY nesting depth -----------------
+  // --- Playground (wipe + recreate) - deep-nest sample at EVERY nesting depth -----------------
   await wipe("playground");
   const playground = await payload.create({
     collection: "playground",
     locale: "en",
+    overrideAccess: false,
+    user,
     data: {
       title: "Deep nest sample (en)",
       layout: [
@@ -436,8 +459,8 @@ const run = async () => {
           nested: [
             {
               blockType: "inner",
-              innerText: "Inner text — one block deep (en)",
-              innerNote: "Inner note textarea — one block deep (en).",
+              innerText: "Inner text - one block deep (en)",
+              innerNote: "Inner note textarea - one block deep (en).",
               innerRich: doc(
                 heading("h3", "Inner rich (en)"),
                 para(
@@ -450,8 +473,8 @@ const run = async () => {
               leaves: [
                 {
                   blockType: "leaf",
-                  deepText: "Deep text — three blocks deep (en)",
-                  // The hardest data-aware case: structurally complex rich text three blocks deep —
+                  deepText: "Deep text - three blocks deep (en)",
+                  // The hardest data-aware case: structurally complex rich text three blocks deep -
                   // headings, mixed inline formatting, a nested list with a link, and a blockquote.
                   deepRich: doc(
                     heading("h2", "Deep heading (en)"),
@@ -495,7 +518,7 @@ try {
   await run();
   process.exit(0);
 } catch (error) {
-  // biome-ignore lint/suspicious/noConsole: standalone script — payload logger may be unavailable on failure
+  // biome-ignore lint/suspicious/noConsole: standalone script - payload logger may be unavailable on failure
   console.error(error);
   process.exit(1);
 }

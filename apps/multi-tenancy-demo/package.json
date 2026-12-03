@@ -18,7 +18,8 @@
     "check-types": "tsgo --noEmit",
     "payload": "cross-env NODE_OPTIONS=--no-deprecation payload",
     "seed": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed.ts",
-    "start": "cross-env NODE_OPTIONS=--no-deprecation next start"
+    "start": "cross-env NODE_OPTIONS=--no-deprecation next start",
+    "test": "vitest run"
   },
   "dependencies": {
     "@focus-reactive/payload-plugin-guard": "workspace:*",
@@ -40,7 +41,8 @@
     "@types/node": "22.19.9",
     "@types/react": "19.2.9",
     "@types/react-dom": "19.2.3",
-    "typescript": "5.9.2"
+    "typescript": "5.9.2",
+    "vitest": "^4.1.8"
   },
   "engines": {
     "node": "^18.20.2 || >=20.9.0"

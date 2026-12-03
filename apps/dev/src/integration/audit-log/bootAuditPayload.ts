@@ -27,7 +27,7 @@ import type {
 } from "payload";
 import type { MockInstance } from "vitest";
 
-import { createTestDatabase } from "../../lib/database/resolveAdapter";
+import { createTestDatabase } from "../testDatabase";
 import { keptAccessPolicy } from "../keptAccessPolicy";
 
 export type AuditTestPayload = {

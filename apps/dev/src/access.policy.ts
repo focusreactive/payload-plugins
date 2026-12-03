@@ -5,6 +5,7 @@ import {
   filter,
   gate,
   nobody,
+  or,
   panelUser,
 } from "@focus-reactive/payload-plugin-guard";
 import {
@@ -24,6 +25,7 @@ const isEditor = gate(({ req }) =>
 );
 const isStaff = panelUser;
 const isUser = gate(({ req }) => req.user?.collection === "users");
+const published = filter(() => ({ _status: { equals: "published" } }));
 const ownMcpKeys = filter(({ req }) =>
   req.user?.collection === "users" ? { user: { equals: req.user.id } } : false
 );
@@ -48,7 +50,7 @@ export const accessPolicy = defineAccessPolicy({
       fields: { roles: { create: isAdmin, update: isAdmin } },
     },
     media: { ...staffContent, read: anyone },
-    pages: { ...staffContent, readVersions: isStaff },
+    pages: { ...staffContent, read: or(isStaff, published), readVersions: isStaff },
     articles: { ...staffContent, readVersions: isStaff },
     playground: { ...staffContent, readVersions: isStaff },
     "ab-experiments": { create: nobody, read: isStaff, update: nobody, delete: nobody },
