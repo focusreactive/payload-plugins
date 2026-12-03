@@ -51,6 +51,17 @@ const PUBLIC_ENDPOINTS: Record<string, string> = {
   "payload-preferences GET /versions": "answered by the preference route GET /:key",
 };
 
+const PUBLIC_ACCESS: Record<string, string> = {
+  "pages read anonymous": "the site renders published pages; the read is filtered to them",
+  "pages read foreign": "the site renders published pages; the read is filtered to them",
+  "media read anonymous": "uploaded images are served on the public site",
+  "media read foreign": "uploaded images are served on the public site",
+  "_abManifest read anonymous": "the A/B middleware reads the rewrite table on every visit",
+  "_abManifest read foreign": "the A/B middleware reads the rewrite table on every visit",
+  "members read foreign": "a member reads only its own record",
+  "members update foreign": "a member changes only its own record",
+};
+
 const SURFACES: Record<"tasks" | "workflows" | "adminViews" | "graphQL", Record<string, string>> = {
   tasks: {
     translate_document: "translator",
@@ -251,6 +262,24 @@ describe("census", () => {
         }
       }
     }
+  });
+
+  it("lets anonymous and foreign callers do only the reviewed operations on collections and globals", async () => {
+    const opened: string[] = [];
+    for (const scope of ["collections", "globals"] as const) {
+      for (const { slug } of config[scope]) {
+        const entry = policyEntry(scope, slug);
+        if (!entry || entry === "payload-default") continue;
+        for (const [operation, predicate] of Object.entries(entry)) {
+          for (const principal of outsiders) {
+            if (typeof predicate === "function" && !(await isDenied(predicate, principal))) {
+              opened.push(`${slug} ${operation} ${principal.name}`);
+            }
+          }
+        }
+      }
+    }
+    expect(new Set(opened)).toEqual(new Set(Object.keys(PUBLIC_ACCESS)));
   });
 
   it("classifies every GraphQL field and generates valid operations for each", async () => {
