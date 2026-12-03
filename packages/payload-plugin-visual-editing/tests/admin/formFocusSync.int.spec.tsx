@@ -112,6 +112,78 @@ describe("what the editor works on in the form", () => {
     });
   });
 
+  describe("on the DOM of a real form, with Payload's scroll containers between the rows", () => {
+    const rows = (ids: string[]) => ({ rows: ids.map((id) => ({ id })) });
+    const REAL_FORM = {
+      blocks: rows(["b0", "b1", "b2", "b3", "b4", "b5", "b6", "b7"]),
+      "blocks.1.projects": rows(["p0", "p1"]),
+      "blocks.1.projects.0.details": rows(["d0"]),
+      "blocks.5.cards": rows(["c0", "c1"]),
+      "blocks.0.title": rows([]),
+      "blocks.0.eyebrow": { value: "E" },
+      "blocks.1.title": { value: "T" },
+    };
+
+    const dom = () => {
+      form.innerHTML = `
+        <div id="field-blocks">
+          <div id="blocks-row-0"><div id="blocks-0-title-row-0"></div><div id="scroll-_r_q_-row-0"></div><div id="blocks-0-title-row-1"></div><div id="scroll-_r_q_-row-1"></div>
+            <div id="field-blocks__0__eyebrow"><input id="e0"></div></div>
+          <div id="blocks-row-1"><div id="blocks-1-projects-row-0"><div id="scroll-_r_u_-row-0"></div><div id="blocks-1-projects-0-details-row-0"></div></div>
+            <div id="field-blocks__1__title"><input id="t1"></div></div>
+          <div id="blocks-row-3"><div id="scroll-_r_1r_-row-2"></div><div id="field-blocks__3__featuresLabel"><input id="f3"></div></div>
+          <div id="blocks-row-5"><div id="blocks-5-cards-row-0"></div></div>
+          <div id="blocks-row-7"><div id="scroll-_r_9_-row-0"></div><div id="field-blocks__7__title"><input id="t7"></div></div>
+        </div>`;
+      return (id: string) => form.querySelector(`#${id}`) as Element;
+    };
+
+    it("resolves a field of a row the form state holds no field entry of, to its own block", () => {
+      const at = dom();
+
+      expect(focusedTargetOf(at("f3"), REAL_FORM)).toEqual({
+        key: "blocks.b3.featuresLabel",
+        scope: "field",
+      });
+      expect(focusedTargetOf(at("t7"), REAL_FORM)).toEqual({
+        key: "blocks.b7.title",
+        scope: "field",
+      });
+    });
+
+    it("resolves the fields the form state holds, and ignores the scroll containers", () => {
+      const at = dom();
+
+      expect(focusedTargetOf(at("e0"), REAL_FORM)).toEqual({
+        key: "blocks.b0.eyebrow",
+        scope: "field",
+      });
+      expect(focusedTargetOf(at("t1"), REAL_FORM)).toEqual({
+        key: "blocks.b1.title",
+        scope: "field",
+      });
+      expect(focusedTargetOf(at("scroll-_r_1r_-row-2"), REAL_FORM)).toEqual({
+        key: "blocks.b3",
+        scope: "row",
+      });
+      expect(focusedTargetOf(at("scroll-_r_9_-row-0"), REAL_FORM)).toEqual({
+        key: "blocks.b7",
+        scope: "row",
+      });
+    });
+
+    it("falls to the nearest row it can name, never to the row of another block", () => {
+      const at = dom();
+      const withoutRows = { ...REAL_FORM, blocks: rows(["b0", "b1", "b2", "b3"]) };
+
+      expect(focusedTargetOf(at("t7"), withoutRows)).toBeNull();
+      expect(focusedTargetOf(inside(["field-blocks__3__cards__9__text"]), withoutRows)).toEqual({
+        key: "blocks.b3",
+        scope: "row",
+      });
+    });
+  });
+
   it("is none outside a field and a row, or for a row the form does not hold", () => {
     expect(focusedTargetOf(inside(["wrapper"]), FORM)).toBeNull();
     expect(focusedTargetOf(inside(["field-blocks"]), FORM)).toBeNull();
