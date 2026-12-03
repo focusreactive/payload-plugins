@@ -17,7 +17,6 @@ const NONE: TranslatorCapabilities = {
   manageJobs: false,
 };
 
-/** What the signed-in user may do with the translator; the server checks each again on use. */
 export function useTranslatorCapabilities(): TranslatorCapabilities {
   const { basePath } = useTranslateKitConfig();
   const { data } = useQuery({

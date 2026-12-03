@@ -5,10 +5,7 @@ import { createLocalReq } from "payload";
 import type { RequestScope } from "./RequestScope.shapes.js";
 import { freshReq } from "./RequestScope.shapes.js";
 
-/**
- * One user's rights, handed out as a fresh request per operation: Payload's Local API writes the
- * locale onto the request it is given, so two reads in different locales must never share one.
- */
+/** A fresh request per operation: the Local API writes the locale onto the request it is given. */
 export type Acting = {
   readonly user: TypedUser;
   req(locale?: string): Promise<PayloadRequest>;

@@ -50,11 +50,6 @@ async function existingDocuments(
   return new Set(found.flat());
 }
 
-/**
- * Whether the caller may run or cancel each job: it must be theirs, or they must hold `manageJobs`,
- * and they must be able to update the document the job writes to. A job whose document was deleted
- * can still be cancelled, and is never run.
- */
 export async function jobRights({
   req,
   caller,

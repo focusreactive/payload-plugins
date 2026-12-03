@@ -31,7 +31,6 @@ export const panelArgs = <I>(
     req: { payload: {}, ...overrides.req },
   }) as unknown as PanelHandlerArgs<I>;
 
-/** What the endpoint would answer: the guard turns a `GuardError` into its status and message. */
 export async function respond(run: () => Promise<unknown>): Promise<{ status: number; body: any }> {
   try {
     const result = await run();

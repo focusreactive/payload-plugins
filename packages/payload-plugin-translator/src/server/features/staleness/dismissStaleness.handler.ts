@@ -8,10 +8,7 @@ import { mayWrite } from "../translate-document/translationPermission.js";
 
 import type { DismissStalenessInput, StalenessConfig } from "./model.js";
 
-/**
- * Dismisses (acknowledges) staleness of one target locale for a document. Dismissing changes what
- * editors are told about that locale, so it takes the right to edit the document in that locale.
- */
+/** Dismissing changes what editors are told about a locale, so it takes the right to edit it. */
 export class DismissStalenessHandler {
   constructor(private readonly config: StalenessConfig) {}
 

@@ -1,12 +1,8 @@
 import { TranslatorError } from "../../../core/errors/index.js";
 import { markFailureReason } from "../../../core/domain/translation-providers/failureReason.js";
 
-/**
- * The job names no requester, or one that no longer resolves to a user of the admin collection.
- * `mustPropagate` is `false` even though a Payload lookup may have failed: the lookup runs outside
- * the caller's transaction, so nothing of theirs was rolled back.
- */
 export class RequesterMissing extends TranslatorError {
+  // The requester lookup runs outside the caller's transaction, so nothing of theirs rolled back.
   readonly mustPropagate = false;
 
   constructor(userId: unknown, userCollection: unknown) {

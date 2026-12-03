@@ -8,7 +8,6 @@ import type { CancelInput } from "./model.js";
 
 export type CancelDeps = { access: TranslatorAccess; taskRunnerFactory: TaskRunnerFactory };
 
-/** Cancels translation jobs by id; refused whole when the caller may not act on one of them. */
 export class CancelHandler {
   constructor(private readonly deps: CancelDeps) {}
 

@@ -35,7 +35,6 @@ export function resolveProvenanceSlug(option: ProvenanceOption): string | null {
  */
 export type ProvenanceModule = {
   serviceFactory?: ProvenanceServiceFactory;
-  /** The sidecar's slug, which the plugin owns; absent when provenance is disabled. */
   slug?: string;
   configure(managedSlugs: Set<string>, guard: TranslatorGuard): ConfigModifier;
 };

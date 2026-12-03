@@ -55,9 +55,8 @@ export interface TaskRunner {
   run(taskId: string): Promise<RunResult>;
 
   /**
-   * The tasks behind these handles, one per locale, each naming its document and requester, so the
-   * plugin can check the caller's rights before it cancels or runs them. A handle this runner does
-   * not know yields nothing.
+   * One task per locale for each handle, with its document and requester; an unknown handle yields
+   * nothing. The plugin checks the caller's rights on them before it runs or cancels.
    */
   findByIds(taskIds: string[]): Promise<Task[]>;
 

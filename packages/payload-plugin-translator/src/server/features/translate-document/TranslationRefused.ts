@@ -2,8 +2,6 @@ import { TranslatorError } from "../../../core/errors/index.js";
 import { markFailureReason } from "../../../core/domain/translation-providers/failureReason.js";
 
 /**
- * A translation the host's access rules, or the project's translator capabilities, refused.
- *
  * `toClientErrorMessage` collapses an unrecognised message to generic text outside development, so a
  * refusal built without `markFailureReason` reaches the panel looking like a provider outage.
  */

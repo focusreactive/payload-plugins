@@ -10,7 +10,6 @@ export type RunDeps = { access: TranslatorAccess; taskRunnerFactory: TaskRunnerF
 
 const notFound = () => new GuardError(404, "Queued task not found");
 
-/** Runs a queued translation now, for a caller who may act on that job. */
 export class RunTranslationHandler {
   constructor(private readonly deps: RunDeps) {}
 

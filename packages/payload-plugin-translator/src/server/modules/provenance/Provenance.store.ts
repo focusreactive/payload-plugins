@@ -76,10 +76,6 @@ const plain = <T>(result: { docs: unknown[] }): T[] =>
  *
  * The sidecar holds custom fields that no generated collection type describes, so the slug is cast to
  * `CollectionSlug` once; the record shape is guaranteed by {@link makeProvenanceCollection}.
- *
- * The sidecar is closed to every user by the project's policy; the plugin writes it only after the
- * caller's own rights on the translated document were checked, so every call here runs with access
- * off and only on the sidecar's own slug.
  */
 export class PayloadProvenanceStore implements ProvenanceStore {
   private readonly payload: Payload;

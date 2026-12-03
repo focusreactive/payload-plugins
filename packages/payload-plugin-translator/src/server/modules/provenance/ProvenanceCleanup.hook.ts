@@ -4,13 +4,7 @@ import type { TranslatorGuard } from "../../shared/access/index.js";
 import type { ManagedCollectionsConfig } from "./Provenance.shapes.js";
 import type { ProvenanceStoreFactory } from "./Provenance.store.js";
 
-/**
- * Build the `afterDelete` hook that cascade-deletes a document's provenance rows.
- *
- * Best-effort by design: the store's delete runs in its own transaction (the store does not thread
- * `req`), and any failure is swallowed and logged — so cleanup can never roll back or fail the user's
- * document delete. `id` is `number | string`, so it is stringified to match the stored `documentId`.
- */
+/** Best-effort, in its own transaction, so cleanup can never roll back the user's delete. */
 export function makeProvenanceCleanupHook(
   guard: TranslatorGuard,
   storeFactory: ProvenanceStoreFactory
@@ -30,11 +24,7 @@ export function makeProvenanceCleanupHook(
   });
 }
 
-/**
- * Attach the provenance cleanup hook to every managed (translatable) collection on `config`, appending
- * to any consumer-supplied `afterDelete` array. The sidecar collection is never in `managedSlugs`, so
- * it is never hooked (no recursion).
- */
+/** The sidecar is never in `managedSlugs`, so its own deletes are never hooked. */
 export function injectProvenanceCleanup(
   config: ManagedCollectionsConfig,
   guard: TranslatorGuard,

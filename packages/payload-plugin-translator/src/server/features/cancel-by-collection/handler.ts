@@ -12,7 +12,6 @@ export type CancelByCollectionDeps = {
   guard: TranslatorGuard;
 };
 
-/** Cancels the collection's queued jobs the caller may act on; jobs in flight are left alone. */
 export class CancelByCollectionHandler {
   constructor(private readonly deps: CancelByCollectionDeps) {}
 

@@ -1,10 +1,7 @@
 import { type Caller, GuardError } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionSlug } from "payload";
 
-/**
- * The ids among `ids` this caller can read, in one query: Payload folds a read rule into the query
- * rather than answering per document.
- */
+/** One query, not one per id: Payload folds the read rule into the `where`. */
 export async function visibleIds(
   caller: Caller,
   collection: CollectionSlug,
@@ -30,7 +27,6 @@ async function updatable(
   return ids.filter((_, index) => answers[index]);
 }
 
-/** Every document of the collection the caller can read and update, refused above `limit`. */
 export async function allTranslatableIds(
   caller: Caller,
   collection: CollectionSlug,
@@ -47,7 +43,6 @@ export async function allTranslatableIds(
   );
 }
 
-/** The documents named in the request, refused whole unless the caller can read and update each. */
 export async function requireTranslatable(
   caller: Caller,
   collection: CollectionSlug,

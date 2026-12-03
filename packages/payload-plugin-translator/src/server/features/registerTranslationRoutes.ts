@@ -14,12 +14,7 @@ export type TranslationRoutesDeps = Pick<
   "taskRunnerFactory" | "access" | "provenanceServiceFactory" | "settings"
 >;
 
-/**
- * The translator's HTTP surface as one bundle: the job API (enqueue / run / cancel /
- * cancel-by-collection / document status / collection status) plus the provenance-backed staleness
- * endpoints. The document and collection levels both contribute it; the plugin registers it once.
- * The staleness endpoints always register; without provenance they report no staleness.
- */
+/** The staleness endpoints register even without provenance, and then report nothing stale. */
 export function registerTranslationRoutes(
   guard: TranslatorGuard,
   { taskRunnerFactory, access, settings, provenanceServiceFactory }: TranslationRoutesDeps
