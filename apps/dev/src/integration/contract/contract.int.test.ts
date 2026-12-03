@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { accessPolicy } from "../../access.policy";
 import {
+  adminPanelRead,
   allowedIds,
   type Answer,
   bootSandbox,
@@ -504,6 +505,26 @@ describe.each(entities)("$scope $slug", ({ scope, slug }) => {
       );
     }
   }
+});
+
+describe.each(entities)("admin panel reads of $scope $slug", ({ scope, slug }) => {
+  it.each(Object.values(principals))("give $name no more than REST gives it", async (principal) => {
+    const answer = await rest(
+      config,
+      "GET",
+      `${entityOf(scope, slug)}?limit=100&depth=0&draft=true`,
+      {
+        headers: principal.headers,
+      }
+    );
+    const admin = await adminPanelRead(sandbox, scope, slug, principal);
+    if (answer.status === 401 || answer.status === 403) {
+      expect(admin, `${answer.status} over REST`).toEqual({ refused: true });
+    } else if (answer.status === 200 && !admin.refused) {
+      const restIds = new Set(returnedIds(answer.body));
+      expect(admin.ids.filter((id) => !restIds.has(id))).toEqual([]);
+    }
+  });
 });
 
 const collectionsWithHiddenDocs = await Promise.all(

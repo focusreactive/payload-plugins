@@ -8,6 +8,7 @@ import {
 } from "@payloadcms/next/routes";
 import {
   createLocalReq,
+  executeAuthStrategies,
   formatNames,
   type Payload,
   type PayloadRequest,
@@ -93,6 +94,33 @@ export const graphql = async (
   );
   const body = await response.text();
   return { status: response.status, body, json: JSON.parse(body) as GraphQLResult };
+};
+
+export type AdminRead = { refused: true } | { refused: false; ids: Id[] };
+
+// The request `initReq` of @payloadcms/next builds for admin pages and server functions, and the read its list and global views make with it.
+export const adminPanelRead = async (
+  sandbox: Sandbox,
+  scope: "collection" | "global",
+  slug: string,
+  principal: Principal
+): Promise<AdminRead> => {
+  const { payload } = sandbox;
+  const headers = new Headers({ "sec-fetch-site": "same-origin", ...principal.headers });
+  const { user } = await executeAuthStrategies({ canSetHeaders: false, headers, payload });
+  const req = await createLocalReq({ req: { headers, host: "localhost:4040", user } }, payload);
+  const read = { depth: 0, draft: true, overrideAccess: false, req, user: req.user } as const;
+  try {
+    if (scope === "global") {
+      await payload.findGlobal({ ...read, slug: slug as never });
+      return { refused: false, ids: [] };
+    }
+    const { docs } = await payload.find({ ...read, collection: slug as never, limit: 100 });
+    return { refused: false, ids: docs.map((doc) => (doc as { id: Id }).id) };
+  } catch (error) {
+    if ((error as { status?: number }).status === 403) return { refused: true };
+    throw error;
+  }
 };
 
 export interface GraphQLResult {
