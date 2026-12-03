@@ -342,6 +342,8 @@ A document only chooses which site is built, so reading it is the right that is 
 - Requests go only to `api.netlify.com` and the Netlify build log socket.
 - Errors carry a generic message; Netlify's own answer goes to the server log.
 - `GET /api/netlify-deploy/capabilities` answers a logged-in admin user with one boolean per capability; the button uses it to hide what the user may not do, and the server still checks every request.
+  The build log panel is shown only to users with `viewLog`.
+  An action the server refuses (403) shows "You don't have permission to do this." instead of the bare status text.
 - Netlify is never sent anything about the user: every build started here is titled `Payload`.
 - The history names who started a build with the admin collection's `useAsTitle` field, and only when the reader may read that user.
   When that field is the email or the id, no name is shown.
@@ -367,7 +369,8 @@ A document only chooses which site is built, so reading it is the right that is 
 | "Netlify has no such site or deploy" | the site id or domain is not one this token's account can see |
 | "A build of this site is already running" | a build started elsewhere is still running; wait for it or cancel it on Netlify |
 | "A build of this site is being started" | someone started one less than 30 seconds ago and Netlify may not list it yet |
-| The build starts, but no log appears | the user lacks `viewLog`, or the server runs Node older than 22 |
+| The build starts, but no log panel appears | the user lacks `viewLog` |
+| The log panel stays on "Waiting for the build log…" | the server runs Node older than 22 |
 | _Build and deploy_ where you expected _Start deploying_ | the site's auto-publishing is not locked (setup step 7) |
 
 ## How it works

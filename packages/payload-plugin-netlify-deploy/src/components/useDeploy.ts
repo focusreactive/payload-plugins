@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { PLUGIN_NAME } from "../lib/constants.js";
 import type { DeployCapabilities, DeployLog, DeployStatus } from "../types.js";
+import type { DeployView } from "./DeployPanel.js";
 
 export type DeployAction = "build" | "discard" | "publish";
 
@@ -15,6 +16,14 @@ const POLL_IDLE_MS = 60_000;
 const LOG_PAUSE_MS = 2500;
 // A build Netlify accepted can take a moment to show in its deploy list.
 const STARTING_MS = 20_000;
+
+export const showsBuildLog = (stage: DeployView, can: DeployCapabilities | null) =>
+  Boolean(can?.viewLog) && (stage === "queued" || stage === "building" || stage === "failed");
+
+export const failureMessage = (status: number | undefined, error: string | undefined) =>
+  status === 403
+    ? "You don't have permission to do this."
+    : (error ?? "The request to Netlify failed.");
 
 type Args = {
   collection: string | null;
@@ -111,11 +120,7 @@ export const useDeploy = ({ collection, id, open, refreshKey }: Args) => {
   }, [pending, phase]);
 
   const deployId = status?.current?.id ?? null;
-  const wantLog =
-    open &&
-    Boolean(can?.viewLog) &&
-    deployId !== null &&
-    (phase === "queued" || phase === "building" || phase === "failed");
+  const wantLog = open && deployId !== null && phase !== undefined && showsBuildLog(phase, can);
 
   useEffect(() => {
     setLog(null);
@@ -162,7 +167,7 @@ export const useDeploy = ({ collection, id, open, refreshKey }: Args) => {
       const result = res ? await res.json().catch(() => null) : null;
       if (!res?.ok) {
         setPending(null);
-        toast.error(result?.error ?? "The request to Netlify failed.");
+        toast.error(failureMessage(res?.status, result?.error));
         await load();
         return;
       }

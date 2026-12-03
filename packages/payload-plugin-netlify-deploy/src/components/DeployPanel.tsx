@@ -10,7 +10,7 @@ import type {
   DeploySummary,
   DeployTone,
 } from "../types.js";
-import type { DeployAction } from "./useDeploy.js";
+import { type DeployAction, showsBuildLog } from "./useDeploy.js";
 
 /** What the panel shows: Netlify's phase, overridden while a request of ours is on its way. */
 export type DeployView = DeployStatus["phase"] | "starting" | "publishing";
@@ -466,7 +466,7 @@ export const DeployPanel = ({
           )
       )}
 
-      {(view === "queued" || view === "building" || view === "failed") && (
+      {showsBuildLog(view, can) && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <p style={{ ...heading, flexGrow: 1 }}>
