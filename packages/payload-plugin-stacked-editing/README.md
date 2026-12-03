@@ -259,9 +259,13 @@ A row card's thumbnail is read from `GET /api/<collection>/<id>` with the editor
 
 ## Upgrading to 2.0
 
-Version 2.0 raises the `payload` and `@payloadcms/ui` peer dependencies to `^3.90.0`.
-Payload versions before 3.88 accept MCP API keys as REST credentials and leave the MCP key collection on default access, so the other plugins of this repository require 3.90 and this one follows.
-Nothing else changes: upgrade Payload to 3.90 or later and keep the plugin options as they are.
+Version 2.0 raises the `payload` and `@payloadcms/ui` peer dependencies to `^3.90.0`, and `react` to the versions Payload 3.90 requires (`^19.0.1`).
+The other plugins of this repository moved onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md), which relies on the access behaviour of Payload 3.90, and this one follows so a project upgrades them together; [Upgrading to the guard](../../docs/upgrading-to-guard.md) describes that upgrade.
+
+1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later.
+2. Keep the plugin options as they are: the plugin takes no `access` option and needs no entry in the access policy.
+3. Database: no migration.
+4. Re-test: open a document with nested arrays and blocks, open a row in its panel and go back through the breadcrumbs.
 
 ## Development
 
