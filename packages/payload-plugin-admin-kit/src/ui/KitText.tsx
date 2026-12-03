@@ -2,13 +2,11 @@
 
 import { useTranslation } from "@payloadcms/ui";
 
-import { NAMESPACE } from "../constants.js";
-import type { KitKey } from "../translations.js";
+import { type KitKey, kitText } from "../translations.js";
 
 export const useKitText = () => {
   const { t } = useTranslation();
-  return (key: KitKey, vars?: Record<string, string | number>): string =>
-    t(`${NAMESPACE}:${key}` as never, vars as never);
+  return (key: KitKey, vars?: Record<string, string | number>): string => kitText(t, key, vars);
 };
 
 export const KitText = ({ k, vars }: { k: KitKey; vars?: Record<string, string | number> }) => {

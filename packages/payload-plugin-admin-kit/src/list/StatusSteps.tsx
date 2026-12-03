@@ -4,7 +4,7 @@ import { getTranslation } from "@payloadcms/translations";
 import { FieldError, useConfig, useDocumentInfo, useField, useTranslation } from "@payloadcms/ui";
 import type { ClientField, SelectFieldClientProps } from "payload";
 
-import { NAMESPACE } from "../constants.js";
+import { kitText } from "../translations.js";
 import type { StatusStepsProps } from "../types.js";
 import type { ListKey } from "./translations.js";
 import "./list.css";
@@ -93,7 +93,7 @@ export const StatusSteps = ({ field, path, readOnly, dates = [], tones = {} }: P
             const own = OWN_LABELS[name];
             const fieldLabel = dateField && "label" in dateField ? dateField.label : undefined;
             const label = own
-              ? t(`${NAMESPACE}:${own}` as never)
+              ? kitText(t, own)
               : fieldLabel
                 ? getTranslation(fieldLabel as string, i18n)
                 : name;

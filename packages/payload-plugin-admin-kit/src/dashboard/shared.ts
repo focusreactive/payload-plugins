@@ -9,13 +9,13 @@ import type {
 } from "payload";
 import { combineWhereConstraints, formatAdminURL } from "payload/shared";
 
-import { NAMESPACE } from "../constants.js";
+import { kitText } from "../translations.js";
 import type { DashboardKey } from "./translations.js";
 
 export const translate =
   (req: PayloadRequest) =>
   (key: DashboardKey, vars?: Record<string, unknown>): string =>
-    req.i18n.t(`${NAMESPACE}:${key}` as never, vars as never);
+    kitText(req.i18n.t, key, vars);
 
 export const labelText = (
   req: PayloadRequest,

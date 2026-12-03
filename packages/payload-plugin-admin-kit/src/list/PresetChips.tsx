@@ -1,10 +1,9 @@
 import type { BeforeListTableServerProps, PayloadRequest } from "payload";
 import { formatAdminURL } from "payload/shared";
 
-import { NAMESPACE } from "../constants.js";
 import { countAsViewer, findAsViewer, PRESETS, queueHref, resolveQueue } from "../data.js";
 import { viewerReq } from "../payload-compat.js";
-import type { ListKey } from "./translations.js";
+import { kitText } from "../translations.js";
 import "./list.css";
 
 type Chip = { key: string; label: string; count: number; href: string; active: boolean };
@@ -56,7 +55,7 @@ export const loadChips = async (
       : active;
   const all: Chip = {
     key: ALL,
-    label: req.i18n.t(`${NAMESPACE}:${"listAll" satisfies ListKey}` as never),
+    label: kitText(req.i18n.t, "listAll"),
     count: await countAsViewer(req, { collection }),
     href: `${formatAdminURL({ adminRoute, path: `/collections/${collection}` })}?preset=`,
     active: !isSet(applied),
@@ -94,10 +93,7 @@ export const PresetChips = async ({
     return null;
   }
   return (
-    <nav
-      aria-label={i18n.t(`${NAMESPACE}:${"listViews" satisfies ListKey}` as never)}
-      className="admin-kit-chips"
-    >
+    <nav aria-label={kitText(i18n.t, "listViews")} className="admin-kit-chips">
       {chips.map((chip) => (
         <a
           aria-current={chip.active ? "true" : undefined}

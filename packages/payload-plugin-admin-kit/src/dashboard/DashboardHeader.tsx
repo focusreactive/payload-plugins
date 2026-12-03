@@ -83,7 +83,7 @@ export const DashboardHeader = ({
       eyebrow={text(header?.eyebrow)}
       locale={i18n.language}
       range={range}
-      title={text(header?.title) ?? i18n.t("general:dashboard" as never)}
+      title={text(header?.title) ?? i18n.t("general:dashboard")}
     />
   );
 };

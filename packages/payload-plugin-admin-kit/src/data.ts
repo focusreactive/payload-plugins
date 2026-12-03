@@ -14,11 +14,11 @@ import {
   DEFAULT_RANGE,
   DEFAULT_RANGES,
   MAX_ROWS,
-  NAMESPACE,
   OTHER_GROUP,
   RANGE_PARAM,
 } from "./constants.js";
 import { kitOptions } from "./options.js";
+import { kitText } from "./translations.js";
 import type {
   AggregateArgs,
   AggregateBucket,
@@ -398,7 +398,7 @@ const finishGroups = async (
       previous: current.previous + tally.previous,
     });
   }
-  const other = req.i18n.t(`${NAMESPACE}:aggregateOther` as never);
+  const other = kitText(req.i18n.t, "aggregateOther");
   const groups = [...merged]
     .map(([key, tally]) => ({
       key,

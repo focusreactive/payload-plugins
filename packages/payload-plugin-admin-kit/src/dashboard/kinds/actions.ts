@@ -27,7 +27,7 @@ export const actionItems = ({
     config: req.payload.config,
     permissions,
     roles,
-    i18n: req.i18n as never,
+    i18n: req.i18n,
     entries: entries ?? visible,
   }).filter((item) => visible.includes(item.slug) && canRead(permissions, item.slug));
 };

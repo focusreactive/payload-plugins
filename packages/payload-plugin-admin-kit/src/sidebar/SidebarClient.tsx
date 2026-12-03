@@ -16,6 +16,7 @@ import {
 
 import { BrowseByFolderButton, Link } from "../payload-compat.client.js";
 import type { ResolvedEntry, ResolvedGroup, ResolvedSidebar } from "../types.js";
+import { useKitText } from "../ui/KitText.js";
 import { activeEntries, isCurrentPage, needsReload } from "./active.js";
 import { NAMESPACE } from "../constants.js";
 import "./Sidebar.css";
@@ -110,7 +111,7 @@ const NavEntry = ({
   preset: string;
   reserveIcon: boolean;
 }) => {
-  const { t } = useTranslation();
+  const text = useKitText();
   const content = (
     <>
       {entry.icon || reserveIcon ? (
@@ -122,9 +123,7 @@ const NavEntry = ({
       {entry.count === undefined ? null : (
         <span className="admin-kit-nav__count">
           <span aria-hidden="true">{entry.count}</span>
-          <span className="admin-kit-nav__sr-only">
-            {t(`${NAMESPACE}:navCount` as never, { count: entry.count } as never)}
-          </span>
+          <span className="admin-kit-nav__sr-only">{text("navCount", { count: entry.count })}</span>
         </span>
       )}
     </>

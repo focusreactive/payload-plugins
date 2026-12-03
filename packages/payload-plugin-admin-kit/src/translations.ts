@@ -1,3 +1,4 @@
+import type { TFunction } from "@payloadcms/translations";
 import type { Config } from "payload";
 
 import { NAMESPACE } from "./constants.js";
@@ -10,7 +11,13 @@ import { en as ui } from "./ui/translations.js";
 
 export const en = { ...sidebar, ...dashboard, ...ui, ...topbar, ...settings, ...list };
 
-export type KitKey = keyof typeof en;
+type PluralBase<K> = K extends `${infer Base}_${"one" | "other"}` ? Base : never;
+
+export type KitKey = keyof typeof en | PluralBase<keyof typeof en>;
+
+export const kitText = (t: TFunction<never>, key: KitKey, vars?: Record<string, unknown>): string =>
+  // Payload types t() for its own keys only; withTranslations adds the kit's under NAMESPACE.
+  t(`${NAMESPACE}:${key}` as never, vars);
 
 export const withTranslations = (config: Config): Config => {
   const translations = (config.i18n?.translations ?? {}) as Record<string, Record<string, unknown>>;
