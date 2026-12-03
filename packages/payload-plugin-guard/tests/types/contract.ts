@@ -16,7 +16,7 @@ import type { Config } from "../payload-types";
 import { policy } from "../support/fixture";
 
 declare const req: PayloadRequest;
-declare const config: SanitizedConfig;
+declare const appConfig: SanitizedConfig;
 declare const element: JSX.Element;
 
 type Equal<A, B> =
@@ -226,14 +226,14 @@ export const missingGlobalsKey: AccessPolicy<Config> = {
 };
 
 export const elementRoute = route({
-  config,
+  config: appConfig,
   method: "GET",
   kind: "public",
   handler: () => element,
 });
 
 export const elementAction = action({
-  config,
+  config: appConfig,
   name: "render",
   headers: () => [],
   input: (raw) => raw,
@@ -243,7 +243,7 @@ export const elementAction = action({
 
 // @ts-expect-error a system result cannot be returned from a route without project()
 export const brandedRoute = route({
-  config,
+  config: appConfig,
   method: "GET",
   kind: "machine",
   secret: "secret",
@@ -253,7 +253,7 @@ export const brandedRoute = route({
 
 // @ts-expect-error a system result cannot be returned from an action without project()
 export const brandedAction = action({
-  config,
+  config: appConfig,
   name: "leak",
   headers: () => [],
   input: (raw) => raw,
