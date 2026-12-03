@@ -1,6 +1,6 @@
 import payloadConfig from "@payload-config";
 import { route, safeEqual, safeFetch } from "@focus-reactive/payload-plugin-guard";
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { createRemoteJWKSet, customFetch, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createLocalReq, getFieldsToSign, jwtSign, type Payload } from "payload";
@@ -116,7 +116,10 @@ async function claimsFromTokens(
 
   const { payload } = await jwtVerify(
     tokens.id_token,
-    createRemoteJWKSet(new URL(discovery.jwks_uri)),
+    createRemoteJWKSet(new URL(discovery.jwks_uri), {
+      [customFetch]: (url: string, init: RequestInit) =>
+        safeFetch(url, { ...init, allowedHosts: providerHosts(config.issuer, discovery) }),
+    }),
     {
       audience: config.clientId,
       issuer: [config.issuer, `${config.issuer}/`],

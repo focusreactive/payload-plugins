@@ -33,6 +33,6 @@ export async function getDiscovery(issuer: string): Promise<OIDCDiscovery> {
 
 /** The provider's own discovery document, fetched from the configured issuer, names the hosts it serves from. */
 export const providerHosts = (issuer: string, doc: OIDCDiscovery): string[] =>
-  [issuer, doc.token_endpoint, doc.userinfo_endpoint]
+  [issuer, doc.token_endpoint, doc.userinfo_endpoint, doc.jwks_uri]
     .filter((url) => url !== undefined)
     .map((url) => new URL(url).hostname);
