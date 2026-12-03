@@ -93,9 +93,9 @@ export const accessPolicy = defineAccessPolicy({
       publish: isEditor,
       manageJobs: isAdmin,
     },
+    "scheduled-publish": {},
   },
   allowedEndpoints: [
-    ...awaitingMigration("scheduling", [["get", "/scheduled-publish/run"]]),
     ...awaitingMigration("seo", [["post", "/seo/generate"]]),
     {
       method: "get",
