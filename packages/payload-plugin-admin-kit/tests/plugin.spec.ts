@@ -131,9 +131,10 @@ describe("adminKitPlugin", () => {
       `${RSC}#SettingsAction`,
       `${RSC}#CreateAction`,
     ]);
-    expect(config.endpoints?.map((endpoint) => endpoint.path)).toEqual([
-      "/admin-kit/search",
-      "/admin-kit/dashboard-settings",
+    expect(config.endpoints?.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      "get /admin-kit/search",
+      "get /admin-kit/dashboard-settings",
+      "post /admin-kit/dashboard-settings",
     ]);
     expect(components?.providers).toEqual(
       expect.arrayContaining([expect.objectContaining({ path: `${RSC}#TokensStyle` })])
