@@ -1,5 +1,5 @@
 import { type Caller, GuardError } from "@focus-reactive/payload-plugin-guard";
-import { type CollectionSlug, Forbidden, type GlobalSlug, NotFound, type Where } from "payload";
+import type { CollectionSlug, GlobalSlug, Where } from "payload";
 import type { CommentsServer } from "./context";
 import { isId } from "./input";
 import { relationId, type TenantId } from "./tenancy";
@@ -89,17 +89,8 @@ export const targetKey = (target: Target) =>
 
 const notFound = () => new GuardError(404, "Not Found");
 
-const readableGlobal = async (caller: Caller, global: GlobalSlug) => {
-  try {
-    await caller.findGlobal({ slug: global, depth: 0 });
-    return true;
-  } catch (error) {
-    if (error instanceof Forbidden || error instanceof NotFound) {
-      return false;
-    }
-    throw error;
-  }
-};
+const readableGlobal = async (caller: Caller, global: GlobalSlug) =>
+  (await caller.findGlobalOrNull({ slug: global, depth: 0 })) !== null;
 
 export const readTarget = async (
   { tenancy }: CommentsServer,
@@ -112,20 +103,16 @@ export const readTarget = async (
     }
     return null;
   }
-  try {
-    const doc = await caller.findByID({
-      collection: target.collection,
-      id: target.id,
-      depth: 0,
-      draft: true,
-    });
-    return tenancy ? relationId((doc as Record<string, unknown>)[tenancy.documentField]) : null;
-  } catch (error) {
-    if (error instanceof NotFound) {
-      throw notFound();
-    }
-    throw error;
+  const doc = await caller.findByIDOrNull({
+    collection: target.collection,
+    id: target.id,
+    depth: 0,
+    draft: true,
+  });
+  if (!doc) {
+    throw notFound();
   }
+  return tenancy ? relationId((doc as Record<string, unknown>)[tenancy.documentField]) : null;
 };
 
 export const readableTargetKeys = async (caller: Caller, refs: readonly TargetRef[]) => {

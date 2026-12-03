@@ -15,13 +15,7 @@ import {
   type System,
   system,
 } from "@focus-reactive/payload-plugin-guard";
-import {
-  createLocalReq,
-  docAccessOperation,
-  docAccessOperationGlobal,
-  Forbidden,
-  NotFound,
-} from "payload";
+import { createLocalReq, docAccessOperation, docAccessOperationGlobal } from "payload";
 
 import type { VeDocument } from "../shared/protocol.js";
 
@@ -125,15 +119,6 @@ const storedReaderOf = async (payload: Payload, user: User, slug: Kind["slug"]) 
     [slug]
   );
 
-const nullWhenRefused = async (read: Promise<unknown>): Promise<unknown> => {
-  try {
-    return await read;
-  } catch (error) {
-    if (error instanceof NotFound || error instanceof Forbidden) return null;
-    throw error;
-  }
-};
-
 export const idOfCollection = (payload: Payload, collection: string, docId: string) => {
   const idType =
     payload.collections[collection as CollectionSlug]?.customIDType ??
@@ -149,7 +134,7 @@ const globalOf = (payload: Payload, slug: string): Kind => {
   const typed = slug as GlobalSlug;
   return {
     entity,
-    find: (reader, options) => reader.findGlobal({ ...options, slug: typed }),
+    find: (reader, options) => reader.findGlobalOrNull({ ...options, slug: typed }),
     findStored: (reader, options) =>
       reader.findGlobal({ ...options, showHiddenFields: true, slug: typed }),
     slug: typed,
@@ -169,9 +154,9 @@ const collectionOf = (payload: Payload, collection: string, id: number | string)
   const typed = collection as CollectionSlug;
   return {
     entity: () => payload.collections[typed]?.config,
-    find: (reader, options) => reader.findByID({ ...options, collection: typed, id }),
+    find: (reader, options) => reader.findByIDOrNull({ ...options, collection: typed, id }),
     findStored: (reader, options) =>
-      reader.findByID({ ...options, collection: typed, id, showHiddenFields: true }),
+      reader.findByIDOrNull({ ...options, collection: typed, id, showHiddenFields: true }),
     findVersions: (reader, options) =>
       reader.findVersions({ ...options, collection: typed, where: { parent: { equals: id } } }),
     slug: typed,
@@ -269,16 +254,14 @@ export const storedDocumentOf = (payload: Payload, document: VeDocument): Stored
       }
     },
     readAsStored: async (read) => {
-      const stored = await nullWhenRefused(
-        kind.findStored(
-          await storedReaderOf(payload, read.user, kind.slug),
-          readOptionsOf({ ...read, fallbackLocale: false })
-        )
+      const stored = await kind.findStored(
+        await storedReaderOf(payload, read.user, kind.slug),
+        readOptionsOf({ ...read, fallbackLocale: false })
       );
       return project(stored, (doc) => doc);
     },
     readAsTheEditor: async (read) =>
-      nullWhenRefused(kind.find(await callerOf(payload, read.user), readOptionsOf(read))),
+      kind.find(await callerOf(payload, read.user), readOptionsOf(read)),
     saveDraft: async ({ autosave, data, locale, user }) => {
       await kind.update(await callerOf(payload, user), {
         autosave,
