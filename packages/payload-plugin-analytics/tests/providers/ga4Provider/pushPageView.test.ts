@@ -29,4 +29,16 @@ describe("pushPageView page-context stamping", () => {
     expect(params.fr_page_ref).toBeUndefined();
     expect(params.fr_content_locale).toBeUndefined();
   });
+
+  it("sends GA4 the page URL without query parameters that are not campaign tags", () => {
+    window.history.replaceState(null, "", "/reset?token=abc&email=a%40b.c&utm_source=news#step");
+    pushPageView("/reset", "Reset");
+    const gtag = (globalThis as { gtag: ReturnType<typeof vi.fn> }).gtag;
+    const expected = `${window.location.origin}/reset?utm_source=news`;
+    expect(gtag).toHaveBeenCalledWith("set", expect.objectContaining({ page_location: expected }));
+    const params = gtag.mock.calls.find(([kind]) => kind === "event")![2];
+    expect(params.page_location).toBe(expected);
+    expect(JSON.stringify(gtag.mock.calls)).not.toMatch(/token|a%40b|a@b/u);
+    window.history.replaceState(null, "", "/");
+  });
 });
