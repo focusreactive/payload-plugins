@@ -3,7 +3,6 @@ import {
   createLocalReq,
   getPayload,
   type GlobalSlug,
-  type Payload,
   type PayloadRequest,
   type SanitizedConfig,
 } from "payload";
@@ -29,6 +28,7 @@ import {
   reply,
   requireSecret,
   respond,
+  statusText,
 } from "./request";
 
 type GuardSlug = CollectionSlug | GlobalSlug;
@@ -124,17 +124,31 @@ const validate = (label: string, definition: AnyDefinition, needsInput: boolean)
   }
 };
 
-const payloadOf = async (config: ConfigInput): Promise<Payload> => {
+const localRequest = async (
+  config: ConfigInput,
+  headers: Headers,
+  url?: string,
+  method = "POST"
+) => {
   const payload = await getPayload({ config: await config });
   assertBooted(payload.config, "route() and action()");
-  return payload;
-};
-
-const localRequest = (payload: Payload, headers: Headers, url?: string, method = "POST") =>
-  createLocalReq(
+  return await createLocalReq(
     { req: { headers, method, ...(url && { url }) } as Partial<PayloadRequest> },
     payload
   );
+};
+
+const failureOf = async (
+  req: PayloadRequest | undefined,
+  error: unknown,
+  refusal: { kind: AnyDefinition["kind"]; endpoint: string }
+) => {
+  if (req) {
+    return await publicFailure(req, error, refusal);
+  }
+  console.error(`[guard] ${refusal.endpoint} could not start`, error);
+  return { status: 500, error: statusText(500) };
+};
 
 const authorize = async (
   req: PayloadRequest,
@@ -190,9 +204,9 @@ export const route = <const M extends RouteMethod, I = unknown, R = unknown>(
     request: Request,
     context?: { params?: Promise<Record<string, string | string[] | undefined>> }
   ): Promise<Response> => {
-    const payload = await payloadOf(definition.config);
-    const req = await localRequest(payload, request.headers, request.url, request.method);
+    let req: PayloadRequest | undefined;
     try {
+      req = await localRequest(definition.config, request.headers, request.url, request.method);
       if (
         request.method !== definition.method &&
         !(definition.method === "GET" && request.method === "HEAD")
@@ -216,9 +230,9 @@ export const route = <const M extends RouteMethod, I = unknown, R = unknown>(
       if (isNextSignal(error)) {
         throw error;
       }
-      const failed = await publicFailure(req, error, {
+      const failed = await failureOf(req, error, {
         kind: definition.kind,
-        endpoint: `${definition.method} ${req.pathname}`,
+        endpoint: `${definition.method} ${new URL(request.url).pathname}`,
       });
       return reply(failed.status, failed.error);
     }
@@ -250,10 +264,10 @@ export const action = <I = unknown, R = unknown>(typed: ActionDefinition<I, R>) 
   };
   validate(`action ${definition.name}`, definition, true);
   return async (raw?: unknown): Promise<ActionResult<R>> => {
-    const payload = await payloadOf(definition.config);
-    const headers = new Headers([...(await definition.headers())]);
-    const req = await localRequest(payload, headers);
+    let req: PayloadRequest | undefined;
     try {
+      const headers = new Headers([...(await definition.headers())]);
+      req = await localRequest(definition.config, headers);
       const principal = await authorize(req, definition, () => bearerToken(headers));
       if (byteSizeOf(raw) > (definition.maxInputBytes ?? DEFAULT_MAX_BODY_BYTES)) {
         throw new GuardError(413, "Payload Too Large");
@@ -270,7 +284,7 @@ export const action = <I = unknown, R = unknown>(typed: ActionDefinition<I, R>) 
       }
       return {
         ok: false,
-        ...(await publicFailure(req, error, {
+        ...(await failureOf(req, error, {
           kind: definition.kind,
           endpoint: `action ${definition.name}`,
         })),

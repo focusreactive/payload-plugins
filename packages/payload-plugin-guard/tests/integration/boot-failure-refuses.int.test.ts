@@ -7,7 +7,7 @@ import {
   type Payload,
   type PayloadRequest,
 } from "payload";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { action, caller, holdsCapability, route, system, withAccessPolicy } from "../../src";
 import { buildFixtureConfig, policy, temporaryDirectory } from "../support/fixture";
@@ -82,9 +82,12 @@ it("refuses guarded endpoints of the config", async () => {
   expect(response?.status).toBe(500);
 });
 
-it("refuses route() and action() on the config", async () => {
+it("answers route() and action() on the config with a generic 500 that hides the error", async () => {
+  const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
   const handler = route({ config, method: "GET", kind: "public", handler: () => ({ ok: true }) });
-  await expect(handler(new Request("http://localhost/next/route"))).rejects.toThrow(CENSUS_FAILED);
+  const response = await handler(new Request("http://localhost/next/route"));
+  expect(response.status).toBe(500);
+  expect(await response.json()).toEqual({ error: "Internal Server Error" });
   const run = action({
     config,
     headers: () => new Headers(),
@@ -93,5 +96,11 @@ it("refuses route() and action() on the config", async () => {
     input: () => undefined,
     handler: () => ({ ok: true }),
   });
-  await expect(run()).rejects.toThrow(CENSUS_FAILED);
+  expect(await run()).toEqual({ ok: false, status: 500, error: "Internal Server Error" });
+  expect(logged.mock.calls.map(([message]) => message)).toEqual([
+    "[guard] GET /next/route could not start",
+    "[guard] action test could not start",
+  ]);
+  expect(String(logged.mock.calls[0]?.[1])).toMatch(CENSUS_FAILED);
+  logged.mockRestore();
 });

@@ -1,5 +1,5 @@
 import type { SanitizedConfig } from "payload";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { action, GuardError, project, route } from "../../src";
 import {
@@ -304,5 +304,43 @@ describe("action", () => {
         handler: () => undefined,
       })
     ).toThrow("a panel kind needs a gate");
+  });
+});
+
+describe("route and action when Payload cannot start", () => {
+  it("answer a logged, generic 500 without the error text", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const unstartable = Promise.reject(new Error("connect to postgres://admin:hunter2@db failed"));
+    unstartable.catch(() => undefined);
+    const handler = route({
+      config: unstartable,
+      method: "GET",
+      kind: "public",
+      handler: () => "served",
+    });
+    const run = action({
+      config: unstartable,
+      headers,
+      name: "unstarted",
+      kind: "public",
+      input: () => undefined,
+      handler: () => "served",
+    });
+
+    const response = await handler(new Request("http://localhost/next/unstarted"));
+
+    expect(response.status).toBe(500);
+    expect(await response.text()).toBe(JSON.stringify({ error: "Internal Server Error" }));
+    expect(await run()).toEqual({ ok: false, status: 500, error: "Internal Server Error" });
+    expect(
+      logged.mock.calls.map(([message, error]) => [message, (error as Error).message])
+    ).toEqual([
+      [
+        "[guard] GET /next/unstarted could not start",
+        "connect to postgres://admin:hunter2@db failed",
+      ],
+      ["[guard] action unstarted could not start", "connect to postgres://admin:hunter2@db failed"],
+    ]);
+    logged.mockRestore();
   });
 });

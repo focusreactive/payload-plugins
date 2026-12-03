@@ -478,7 +478,8 @@ export const search = action({
 | `machine` | a request that presents `secret`, compared in constant time; an empty secret answers 404 | `input`, `caller` (anonymous), `system` |
 | `public` | anyone | `input`, `caller` |
 
-- `config` is the config `withAccessPolicy` returned, or the promise of it, such as the `@payload-config` import; a config without the policy throws on the first request.
+- `config` is the config `withAccessPolicy` returned, or the promise of it, such as the `@payload-config` import.
+  When Payload cannot start for it, the config did not go through `withAccessPolicy`, or its boot failed, a route answers a generic 500 and an action `{ ok: false, status: 500, error }`, and the error is logged with `console.error`, since there is no Payload logger to use.
 - `gate` is a gate, such as one from the policy file; anything else throws when the route or action is defined.
 - A route also hands the handler `request` and the route's `params`.
   `method` must match the request (a `GET` route also answers `HEAD`), or it answers 405.
@@ -524,7 +525,7 @@ When a boot check of the guard fails for a config, the config stays refused for 
 
 - Every later Payload init of that config fails with the same error.
   This matters because Payload retries a failed init on the next request and skips `onInit` on that retry.
-- Access functions from the policy, guarded endpoints, `route()`, `action()`, `caller`, `system` and `holdsCapability` throw that error for a request of that config.
+- Access functions from the policy, guarded endpoints, `caller`, `system` and `holdsCapability` throw that error for a request of that config; guarded endpoints, `route()` and `action()` answer it with a generic 500.
 
 The boot checks are the policy check, the census, the check that Payload got the config `withAccessPolicy` returned or an unchanged copy of it, and a guarded plugin's check that the config went through `withAccessPolicy`.
 The guard repeats the last two, and refuses a config whose boot failed, when Payload sets up the database adapter, which every init does, also one that skips `onInit`.
