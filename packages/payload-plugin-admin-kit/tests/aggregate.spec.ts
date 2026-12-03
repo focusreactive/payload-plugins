@@ -97,6 +97,8 @@ const range = (days: number): Range =>
 
 const at = (iso: string) => `${iso}T10:00:00.000Z`;
 
+const missing = (args: Call) => String(JSON.stringify(args.where)).includes('"exists":false');
+
 describe("readRange", () => {
   it("ends the window at the end of today in UTC and puts an equal window before it", () => {
     expect(range(7)).toEqual({
@@ -490,7 +492,6 @@ describe("aggregate", () => {
     });
 
     it("counts documents with no value under Other, never as a null group", async () => {
-      const missing = (args: Call) => String(JSON.stringify(args.where)).includes('"exists":false');
       const req = fakeReq({
         collections: { quotes: { docs: many(4) } },
         distinct: ["DE", null],
