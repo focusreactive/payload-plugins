@@ -1,5 +1,0 @@
-{
-  "server-fetch": [
-    "src/versions.ts: fetch(`${NPM_REGISTRY}/${name}/${versionOrTag}`, { signal: AbortSignal.timeout(REGISTRY_TIMEOUT_MS), })"
-  ]
-}
