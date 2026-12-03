@@ -102,7 +102,7 @@ export default withAccessPolicy(
         storage: abAdapter,
         access: accessPolicy.plugins.ab,
       }),
-      presetsPlugin(),
+      presetsPlugin({ access: accessPolicy.plugins["presets-plugin"] }),
       schedulePublicationPlugin({
         collections: ["pages", "users"],
         secret: "secret",

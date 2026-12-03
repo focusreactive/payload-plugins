@@ -55,7 +55,7 @@ export const accessPolicy = defineAccessPolicy({
     articles: { ...staffContent, readVersions: isStaff },
     playground: { ...staffContent, readVersions: isStaff },
     "ab-experiments": { create: nobody, read: isStaff, update: nobody, delete: nobody },
-    presets: staffContent,
+    presets: { create: isEditor, read: isStaff, update: isEditor, delete: isEditor },
     comments: { create: nobody, read: nobody, update: nobody, delete: nobody },
     "comment-reads": { create: nobody, read: nobody, update: nobody, delete: nobody },
     "translator-provenance": { create: nobody, read: nobody, update: nobody, delete: nobody },
@@ -84,6 +84,7 @@ export const accessPolicy = defineAccessPolicy({
   },
   jobs: { run: isAdmin, queue: isAdmin, cancel: isAdmin },
   plugins: {
+    "presets-plugin": {},
     ab: { createVariant: isEditor, splitTraffic: isAdmin },
     "comments-plugin": { view: isEditor, comment: isEditor, resolve: isEditor, moderate: isAdmin },
     analytics: { viewAnalytics: isEditor, viewSessions: isAdmin, viewAbResults: isEditor },
