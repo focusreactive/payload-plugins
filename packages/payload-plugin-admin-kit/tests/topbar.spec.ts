@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -38,6 +38,12 @@ HTMLDialogElement.prototype.close = function close() {
   this.removeAttribute("open");
   this.dispatchEvent(new Event("close"));
 };
+// Radix's popper measures its anchor with ResizeObserver, which jsdom lacks.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
 
 const { SearchDialog } = await import("../src/topbar/SearchDialog.js");
 const { CreateLauncher } = await import("../src/topbar/CreateLauncher.js");
@@ -47,6 +53,8 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+const focusedText = () => document.activeElement?.textContent;
 
 describe("top bar client", () => {
   it("SearchDialog opens on ⌘K, lists local then remote groups, highlights, moves with arrows and opens with Enter", async () => {
@@ -140,39 +148,74 @@ describe("top bar client", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("the Create menu focuses its first item, moves with arrows, closes on Escape and opens the drawer", () => {
-    render(
-      createElement(CreateLauncher, {
-        variant: "menu",
-        collections: [
-          { slug: "page", label: "Page" },
-          { slug: "articles", label: "Story" },
-        ],
-      })
-    );
-    const trigger = screen.getByRole("button", { name: /createButton/u });
-    act(() => {
-      fireEvent.click(trigger);
+  describe("the Create menu", () => {
+    const renderMenu = () => {
+      render(
+        createElement(CreateLauncher, {
+          variant: "menu",
+          collections: [
+            { slug: "page", label: "Page" },
+            { slug: "articles", label: "Story" },
+            { slug: "media", label: "Media" },
+          ],
+        })
+      );
+      const trigger = screen.getByRole("button", { name: /createButton/u });
+      trigger.focus();
+      return trigger;
+    };
+    const press = async (key: string) => {
+      await act(async () => {
+        fireEvent.keyDown(document.activeElement as HTMLElement, { key });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    };
+
+    it("opens on ArrowDown on the trigger, with focus on the first item", async () => {
+      const trigger = renderMenu();
+
+      await press("ArrowDown");
+
+      expect(trigger.getAttribute("aria-expanded")).toBe("true");
+      expect(focusedText()).toBe("adminKit:createItem:Page");
     });
-    const items = screen.getAllByRole("menuitem");
-    expect(document.activeElement).toBe(items[0]);
-    act(() => {
-      fireEvent.keyDown(items[0] as HTMLElement, { key: "ArrowDown" });
+
+    it("moves with the arrows, and Home and End go to the first and last item", async () => {
+      renderMenu();
+      await press("ArrowDown");
+
+      await press("ArrowDown");
+      expect(focusedText()).toBe("adminKit:createItem:Story");
+      await press("End");
+      expect(focusedText()).toBe("adminKit:createItem:Media");
+      await press("Home");
+      expect(focusedText()).toBe("adminKit:createItem:Page");
     });
-    expect(document.activeElement).toBe(items[1]);
-    act(() => {
-      fireEvent.keyDown(items[1] as HTMLElement, { key: "Escape" });
+
+    it("closes on Escape and on Tab, returning focus to the trigger", async () => {
+      const trigger = renderMenu();
+
+      for (const key of ["Escape", "Tab"]) {
+        await press("Enter");
+        expect(trigger.getAttribute("aria-expanded")).toBe("true");
+
+        await press(key);
+        expect(trigger.getAttribute("aria-expanded")).toBe("false");
+        expect(screen.queryAllByRole("menuitem")).toHaveLength(0);
+        await waitFor(() => expect(document.activeElement).toBe(trigger));
+      }
     });
-    expect(trigger.getAttribute("aria-expanded")).toBe("false");
-    expect(document.activeElement).toBe(trigger);
-    act(() => {
-      fireEvent.click(trigger);
+
+    it("opens the item's drawer and closes the menu on Enter", async () => {
+      const trigger = renderMenu();
+      await press("ArrowDown");
+      await press("ArrowDown");
+
+      await press("Enter");
+
+      expect(openDrawer).toHaveBeenCalledTimes(1);
+      expect(trigger.getAttribute("aria-expanded")).toBe("false");
     });
-    act(() => {
-      fireEvent.click(screen.getAllByRole("menuitem")[1] as HTMLElement);
-    });
-    expect(openDrawer).toHaveBeenCalled();
-    expect(trigger.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("after a create save keeps the drawer on the new document and leaves the toast to Payload", () => {

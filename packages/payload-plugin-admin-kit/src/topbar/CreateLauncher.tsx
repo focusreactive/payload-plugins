@@ -1,16 +1,9 @@
 "use client";
 
 import { PlusIcon, useDocumentDrawer, useTranslation } from "@payloadcms/ui";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useRouter } from "next/navigation.js";
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { NAMESPACE } from "../constants.js";
 import type { CreateItem } from "../types.js";
@@ -22,130 +15,128 @@ export type CreateLauncherProps = {
   icons?: Record<string, ReactNode>;
 };
 
-const CreateOption = ({
-  item,
-  className,
-  role,
-  onOpen,
-  icon,
-}: {
-  item: CreateItem;
-  className: string;
-  role?: "menuitem";
-  onOpen?: () => void;
-  icon?: ReactNode;
-}) => {
-  const { t } = useTranslation();
+type OpenDrawer = () => void;
+
+const useCreateDrawer = (slug: string) => {
   const router = useRouter();
-  const [Drawer, , { openDrawer }] = useDocumentDrawer({
-    collectionSlug: item.slug,
-  });
-  const text = (key: string, values?: Record<string, unknown>) =>
-    t(`${NAMESPACE}:${key}` as never, values as never);
+  const [Drawer, , { openDrawer }] = useDocumentDrawer({ collectionSlug: slug });
+
+  const drawer = (
+    <Drawer
+      onSave={({ operation }) => {
+        // Payload's drawer already shows its own toast and loads the new document.
+        if (operation === "create") {
+          router.refresh();
+        }
+      }}
+    />
+  );
+  return { drawer, openDrawer };
+};
+
+const OptionLabel = ({ item, icon }: { item: CreateItem; icon?: ReactNode }) => {
+  const { t } = useTranslation();
 
   return (
     <>
-      <button
-        className={className}
-        onClick={() => {
-          onOpen?.();
-          openDrawer();
-        }}
-        role={role}
-        type="button"
-      >
-        <span aria-hidden="true" className="admin-kit-create__icon">
-          {icon ?? <PlusIcon />}
-        </span>
-        <span>{text("createItem", { label: item.label })}</span>
-      </button>
-      <Drawer
-        onSave={({ operation }) => {
-          // Payload's drawer already shows its own toast and loads the new document.
-          if (operation === "create") {
-            router.refresh();
-          }
-        }}
-      />
+      <span aria-hidden="true" className="admin-kit-create__icon">
+        {icon ?? <PlusIcon />}
+      </span>
+      <span>{t(`${NAMESPACE}:createItem` as never, { label: item.label } as never)}</span>
     </>
   );
+};
+
+const CreateTile = ({ item, icon }: { item: CreateItem; icon?: ReactNode }) => {
+  const { drawer, openDrawer } = useCreateDrawer(item.slug);
+
+  return (
+    <>
+      <button className="admin-kit-create-tiles__tile" onClick={openDrawer} type="button">
+        <OptionLabel icon={icon} item={item} />
+      </button>
+      {drawer}
+    </>
+  );
+};
+
+const MenuDrawer = ({
+  item,
+  register,
+}: {
+  item: CreateItem;
+  register: (slug: string, openDrawer: OpenDrawer | undefined) => void;
+}) => {
+  const { drawer, openDrawer } = useCreateDrawer(item.slug);
+
+  useEffect(() => {
+    register(item.slug, openDrawer);
+    return () => register(item.slug, undefined);
+  }, [item.slug, openDrawer, register]);
+
+  return drawer;
 };
 
 const CreateMenu = ({ collections }: { collections: CreateItem[] }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const menuId = useId();
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const drawers = useRef(new Map<string, OpenDrawer>());
+  const openingDrawer = useRef(false);
 
-  const items = () => [
-    ...(root.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []),
-  ];
-
-  const close = useCallback((refocus: boolean) => {
-    setOpen(false);
-    if (refocus) {
-      trigger.current?.focus();
+  const register = useCallback((slug: string, openDrawer: OpenDrawer | undefined) => {
+    if (openDrawer) {
+      drawers.current.set(slug, openDrawer);
+    } else {
+      drawers.current.delete(slug);
     }
   }, []);
 
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    items()[0]?.focus();
-    const outside = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) {
-        close(false);
-      }
-    };
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, [open, close]);
-
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      close(true);
-      return;
-    }
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (step === undefined) {
-      return;
-    }
-    event.preventDefault();
-    const all = items();
-    const index = all.indexOf(document.activeElement as HTMLButtonElement);
-    all[(index + step + all.length) % all.length]?.focus();
-  };
-
   return (
-    <div className="admin-kit-create" onKeyDown={open ? onKeyDown : undefined} ref={root}>
-      <button
-        aria-controls={menuId}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        className="admin-kit-create__trigger"
-        onClick={() => setOpen((current) => !current)}
-        ref={trigger}
-        type="button"
-      >
-        <span aria-hidden="true" className="admin-kit-create__icon">
-          <PlusIcon />
-        </span>
-        <span className="admin-kit-create__label">{t(`${NAMESPACE}:createButton` as never)}</span>
-      </button>
-      <div className="admin-kit-create__menu" hidden={!open} id={menuId} role="menu">
-        {collections.map((item) => (
-          <CreateOption
-            className="admin-kit-create__option"
-            item={item}
-            key={item.slug}
-            onOpen={() => close(false)}
-            role="menuitem"
-          />
-        ))}
-      </div>
+    <div className="admin-kit-create">
+      <DropdownMenu.Root modal={false} onOpenChange={setOpen} open={open}>
+        <DropdownMenu.Trigger className="admin-kit-create__trigger" type="button">
+          <span aria-hidden="true" className="admin-kit-create__icon">
+            <PlusIcon />
+          </span>
+          <span className="admin-kit-create__label">{t(`${NAMESPACE}:createButton` as never)}</span>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content
+            align="end"
+            className="admin-kit-create__menu"
+            onCloseAutoFocus={(event) => {
+              // Radix refocuses the trigger, which now sits behind the drawer the item opened.
+              if (openingDrawer.current) {
+                openingDrawer.current = false;
+                event.preventDefault();
+              }
+            }}
+            onKeyDown={(event) => {
+              // Radix swallows Tab inside a menu, so without this the menu stays open on Tab.
+              if (event.key === "Tab") {
+                setOpen(false);
+              }
+            }}
+            sideOffset={7}
+          >
+            {collections.map((item) => (
+              <DropdownMenu.Item
+                className="admin-kit-create__option"
+                key={item.slug}
+                onSelect={() => {
+                  openingDrawer.current = true;
+                  drawers.current.get(item.slug)?.();
+                }}
+              >
+                <OptionLabel item={item} />
+              </DropdownMenu.Item>
+            ))}
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+      {collections.map((item) => (
+        <MenuDrawer item={item} key={item.slug} register={register} />
+      ))}
     </div>
   );
 };
@@ -160,12 +151,7 @@ export const CreateLauncher = ({ collections, variant, icons }: CreateLauncherPr
   return (
     <div className="admin-kit-create-tiles">
       {collections.map((item) => (
-        <CreateOption
-          className="admin-kit-create-tiles__tile"
-          icon={icons?.[item.slug]}
-          item={item}
-          key={item.slug}
-        />
+        <CreateTile icon={icons?.[item.slug]} item={item} key={item.slug} />
       ))}
     </div>
   );

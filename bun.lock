@@ -252,6 +252,9 @@
     "packages/payload-plugin-admin-kit": {
       "name": "@focus-reactive/payload-plugin-admin-kit",
       "version": "1.0.0",
+      "dependencies": {
+        "@radix-ui/react-dropdown-menu": "^2.1.16",
+      },
       "devDependencies": {
         "@focus-reactive/payload-plugin-workflows": "workspace:*",
         "@payloadcms/next": "3.90.1",

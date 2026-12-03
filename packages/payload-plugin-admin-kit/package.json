@@ -61,6 +61,9 @@
     "test": "vitest run",
     "copyfiles": "copyfiles -u 1 \"src/**/*.css\" dist"
   },
+  "dependencies": {
+    "@radix-ui/react-dropdown-menu": "^2.1.16"
+  },
   "peerDependencies": {
     "@payloadcms/next": "^3.84.0",
     "@payloadcms/translations": "^3.84.0",
