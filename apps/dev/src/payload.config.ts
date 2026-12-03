@@ -197,6 +197,8 @@ export default withAccessPolicy(
         },
         supportedLocales: ["en", "de", "fr", "es"],
         keyphraseIndex: false,
+        generation: { apiKey: process.env.OPENAI_API_KEY },
+        access: accessPolicy.plugins.seo,
       }),
       workflowsPlugin({
         workflows: [editorialReview],

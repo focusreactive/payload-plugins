@@ -154,7 +154,7 @@ export const plugins: Plugin[] = [
     collections: ["page", "posts"],
     overrides: {
       admin: { defaultColumns: ["from", "type", "isActive", "updatedAt"], group: "Settings" },
-      // @ts-expect-error — `.map()` over the `Field` union returns spread object literals that TS
+      // @ts-expect-error - `.map()` over the `Field` union returns spread object literals that TS
       // will not re-narrow to `Field`, so the callback's return type is not assignable to
       // `FieldsOverride`'s `Field[]`.
       fields: ({ defaultFields }) => {
@@ -284,6 +284,7 @@ export const plugins: Plugin[] = [
       faviconUrl: "/favicon.ico",
     },
     supportedLocales: I18N_CONFIG.locales.map((locale) => locale.code),
+    access: { viewKeyphrases: panelUser, editKeyphrases: panelUser, generate: panelUser },
   }),
 
   nestedDocsPlugin({
