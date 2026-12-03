@@ -20,6 +20,10 @@ says so.
 - Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
   no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
 - Do not invent roles. Ask me which roles may use each capability.
+- Write every policy entry by hand in `src/access.policy.ts`, and grant each capability and each
+  collection right explicitly to the roles I name. Nothing is open by default.
+- When the boot or a request fails, fix the cause or ask me. Never use `anyone`, a looser gate,
+  `overrideAccess` or a removed or disabled check to make an error go away.
 - Do not add `overrideAccess: true` anywhere, and do not open the `seo-keyphrases` collection:
   every operation on it stays `nobody`.
 - Pass the OpenAI key explicitly in `generation.apiKey`; never send it to the browser.
@@ -227,7 +231,9 @@ Your project's access policy names who holds each of the plugin's capabilities a
 // src/access.policy.ts
 import { defineAccessPolicy, gate, nobody } from "@focus-reactive/payload-plugin-guard";
 
-const isEditor = gate(({ req }) => Boolean(req.user?.roles?.includes("editor")));
+const isEditor = gate(
+  ({ req }) => req.user?.collection === "users" && (req.user.roles ?? []).includes("editor")
+);
 
 export const accessPolicy = defineAccessPolicy({
   collections: {
@@ -934,17 +940,42 @@ They read and write the rows of a document after checking the user's rights on t
 
 ## Migrating from 3.x
 
-Version 4 runs the plugin on the guard.
+4.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md); [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
+Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default: an entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
 
-- Install `@focus-reactive/payload-plugin-guard` and upgrade `payload` to 3.90 or later.
-- Wrap your config in `withAccessPolicy(accessPolicy, buildConfig(...))` and add the `seo` entry with `viewKeyphrases`, `editKeyphrases` and `generate` to `plugins` in the policy (see [Quick Start](#quick-start)).
-- Add `"seo-keyphrases": { create: nobody, read: nobody, update: nobody, delete: nobody }` to `collections` in the policy, unless `keyphraseIndex` is `false`.
-- Pass `access: accessPolicy.plugins.seo` to `seoPlugin`. The option is required.
-- Generation no longer reads `OPENAI_API_KEY` from the environment. Pass it as `generation: { apiKey: process.env.OPENAI_API_KEY }`, or generation stays off.
-- Before, any logged-in user of the admin user collection could use the endpoints and generate; now each needs the matching capability.
-- `POST /seo/generate` now takes `collection` and, for a saved document, `id`, and refuses a user who may not update the document. The Generate button sends both.
-- Generation on publish now runs only for a user who holds `generate`, and related documents are read with that user's rights. A save without a user generates nothing.
+### What changes
+
+- Payload and every `@payloadcms/*` package 3.90 or later, with the React and Next versions Payload 3.90 requires, Node 22.22 or later, and `@focus-reactive/payload-plugin-guard` installed next to the plugin.
+- `access` is a required option with three capabilities and no default: before, any logged-in user of the admin user collection could use the endpoints and generate.
+- The `seo-keyphrases` collection is locked: every operation is `nobody` in the policy, and only the plugin's endpoints read and write it.
+- Generation no longer reads `OPENAI_API_KEY` from the environment; pass it as `generation: { apiKey: process.env.OPENAI_API_KEY }`, or generation stays off.
+- `POST /seo/generate` takes `collection` and, for a saved document, `id`, and refuses a user who may not update the document; the Generate button sends both.
+- Generation on publish runs only for a user who holds `generate`, and related documents are read with that user's rights; a save without a user generates nothing.
 - The endpoint paths are unchanged.
+
+### Steps
+
+1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later, run the server on Node 22.22 or later, and install the guard:
+   `pnpm add @focus-reactive/payload-plugin-guard @focus-reactive/payload-plugin-seo`.
+2. Add the plugin's entries to `src/access.policy.ts`, with gates for your own roles; if the project has no policy file yet, write it first as the [guide](../../docs/upgrading-to-guard.md#steps) describes.
+
+   ```ts
+   // src/access.policy.ts, inside defineAccessPolicy({ ... })
+   collections: {
+     "seo-keyphrases": { create: nobody, read: nobody, update: nobody, delete: nobody },
+   },
+   plugins: {
+     seo: { viewKeyphrases: isEditor, editKeyphrases: isEditor, generate: isEditor },
+   },
+   ```
+
+   - `viewKeyphrases`: see the keyphrases of a document, where else they are used, and internal link suggestions; the user also needs read rights on the document.
+   - `editKeyphrases`: change a document's keyphrases; the user also needs read and update rights on the document.
+   - `generate`: generate SEO texts with the button and on publish; the user also needs update rights on the document, or create rights for a new one.
+   - `seo-keyphrases`: leave it out when `keyphraseIndex` is `false`.
+3. Pass `access: accessPolicy.plugins.seo` to `seoPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
+4. Database: no migration; the keyphrase collection keeps its columns.
+5. Re-test: an anonymous `GET /api/seo/keyphrases` answers 401 and a `POST /api/seo/generate` from a user without `generate` 403; `GET /api/seo-keyphrases` as an admin answers 403; then edit keyphrases and generate a description as an editor.
 
 ---
 
