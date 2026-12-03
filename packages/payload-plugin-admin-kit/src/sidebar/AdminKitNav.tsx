@@ -1,14 +1,9 @@
 import { RenderServerComponent } from "@payloadcms/ui/elements/RenderServerComponent";
-import {
-  createLocalReq,
-  type PayloadComponent,
-  type PayloadRequest,
-  type ServerProps,
-} from "payload";
+import type { PayloadComponent, PayloadRequest, ServerProps } from "payload";
 import { formatAdminURL } from "payload/shared";
 
 import { countAsViewer, resolveQueue } from "../data.js";
-import { DefaultNav, getNavPrefs, Logout, NavHamburger } from "../payload-compat.js";
+import { DefaultNav, getNavPrefs, Logout, NavHamburger, viewerReq } from "../payload-compat.js";
 import { SettingsMenuButton } from "../payload-compat.client.js";
 import { kitOptions } from "../options.js";
 import type { AdminKitOptions, Image, SidebarEntry, SidebarSection } from "../types.js";
@@ -115,10 +110,9 @@ export const AdminKitNav = async (props: NavProps) => {
   } = props;
   const options = kitOptions(payload?.config);
   // Payload's not-found page renders the nav without `req`.
-  const viewerReq =
-    req ??
-    (user && payload ? await createLocalReq({ user, locale: locale?.code }, payload) : undefined);
-  if (!(options.sidebar && viewerReq && permissions && visibleEntities)) {
+  const viewerRequest =
+    req ?? (user && payload ? await viewerReq({ payload, user, locale: locale?.code }) : undefined);
+  if (!(options.sidebar && viewerRequest && permissions && visibleEntities)) {
     return <DefaultNav {...props} />;
   }
 
@@ -126,18 +120,18 @@ export const AdminKitNav = async (props: NavProps) => {
     options,
     permissions,
     visibleEntities,
-    roles: viewerRoles(options, viewerReq.user),
+    roles: viewerRoles(options, viewerRequest.user),
   };
   const { importMap } = payload;
   const renderIcon = (icon: PayloadComponent | undefined) =>
     icon ? RenderServerComponent({ Component: icon, importMap }) : null;
   const readAndResolve = async () => {
-    const { counts, presets } = await readSidebar(viewerReq, visibleSidebar(viewer), options);
+    const { counts, presets } = await readSidebar(viewerRequest, visibleSidebar(viewer), options);
     return resolveSidebar({ ...viewer, config: payload.config, i18n, counts, presets, renderIcon });
   };
   // Not awaited: a nav that suspends on these reads makes Next 16's dev debug channel fail the page.
   const sidebar = readAndResolve();
-  const navPreferences = await getNavPrefs(viewerReq);
+  const navPreferences = await getNavPrefs(viewerRequest);
 
   const clientProps = { documentSubViewType, viewType };
   const serverProps = { i18n, locale, params, payload, permissions, searchParams, user };

@@ -1,4 +1,5 @@
-import type { PayloadRequest } from "payload";
+import { headers } from "next/headers";
+import { createLocalReq, type Payload, type PayloadRequest, type TypedUser } from "payload";
 import { PREFERENCE_KEYS } from "payload/shared";
 import { cache } from "react";
 
@@ -7,6 +8,17 @@ export { NavHamburger } from "@payloadcms/next/client";
 export { Logout } from "@payloadcms/ui";
 export { EntityType, groupNavItems } from "@payloadcms/ui/shared";
 export { formatAdminURL, PREFERENCE_KEYS } from "payload/shared";
+
+export const viewerReq = async ({
+  payload,
+  user,
+  locale,
+}: {
+  payload: Payload;
+  user: TypedUser;
+  locale?: string;
+}): Promise<PayloadRequest> =>
+  createLocalReq({ user, locale, req: { headers: new Headers(await headers()) } }, payload);
 
 type NavPreferences = { groups?: Record<string, { open?: boolean }>; open?: boolean };
 

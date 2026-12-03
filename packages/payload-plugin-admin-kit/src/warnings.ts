@@ -9,23 +9,37 @@ import { settingsWarnings } from "./settings/entries.js";
 import { createWarnings, searchWarnings } from "./topbar/config.js";
 import type { AdminKitOptions, QueueOptions } from "./types.js";
 
+type PresetUser = { kind: "queue" | "list chip"; name: string; option: string };
+
 const presetWarning = async (
   payload: Payload,
-  key: string,
-  queue: QueueOptions
+  { kind, name, option }: PresetUser,
+  { collection, preset }: Pick<QueueOptions, "collection" | "preset">
 ): Promise<string | undefined> => {
   const { totalDocs } = await payload.count({
     collection: PRESETS,
     overrideAccess: true,
-    where: presetWhere(queue),
+    where: presetWhere({ collection, preset }),
   });
   if (totalDocs === 0) {
-    return `admin-kit: queue "${key}" names the preset "${queue.preset}" on "${queue.collection}", but no shared preset has that title, so the queue is hidden. Create the preset in the list and share it with everyone, or fix the title in queues.`;
+    return `admin-kit: ${kind} "${name}" names the preset "${preset}" on "${collection}", but no shared preset has that title, so the ${kind === "queue" ? "queue" : "chip"} is hidden. Create the preset in the list and share it with everyone, or fix the title in ${option}.`;
   }
   if (totalDocs > 1) {
-    return `admin-kit: ${totalDocs} shared presets on "${queue.collection}" are titled "${queue.preset}"; queue "${key}" uses the oldest. Rename the others.`;
+    return `admin-kit: ${totalDocs} shared presets on "${collection}" are titled "${preset}"; ${kind} "${name}" uses the oldest. Rename the others.`;
   }
   return undefined;
+};
+
+const lookUp = async (
+  payload: Payload,
+  user: PresetUser,
+  queue: Pick<QueueOptions, "collection" | "preset">
+): Promise<string | undefined> => {
+  try {
+    return await presetWarning(payload, user, queue);
+  } catch (error) {
+    return `admin-kit: could not look up the preset of ${user.kind} "${user.name}": ${error instanceof Error ? error.message : String(error)}`;
+  }
 };
 
 const queueWarnings = async (payload: Payload, options: AdminKitOptions): Promise<string[]> => {
@@ -49,14 +63,27 @@ const queueWarnings = async (payload: Payload, options: AdminKitOptions): Promis
   const found = await Promise.all(
     queues
       .filter(([, queue]) => !withoutPresets.has(queue.collection))
-      .map(([key, queue]) =>
-        presetWarning(payload, key, queue).catch(
-          (error: unknown) =>
-            `admin-kit: could not look up the preset of queue "${key}": ${error instanceof Error ? error.message : String(error)}`
-        )
-      )
+      .map(([key, queue]) => lookUp(payload, { kind: "queue", name: key, option: "queues" }, queue))
   );
   return [...missing, ...found.filter((warning) => warning !== undefined)];
+};
+
+const chipWarnings = async (payload: Payload, options: AdminKitOptions): Promise<string[]> => {
+  if (!payload.collections[PRESETS]) {
+    return [];
+  }
+  const found = await Promise.all(
+    Object.entries(options.lists ?? {}).flatMap(([collection, list]) =>
+      (list.chips?.presets ?? []).map((preset) =>
+        lookUp(
+          payload,
+          { kind: "list chip", name: preset, option: `lists.${collection}.chips.presets` },
+          { collection, preset }
+        )
+      )
+    )
+  );
+  return found.filter((warning) => warning !== undefined);
 };
 
 const viewWarnings = (options: AdminKitOptions): string[] =>
@@ -99,5 +126,6 @@ export const devWarnings = async (
     ...createWarnings(payload.config, options),
     ...settingsWarnings(payload.config, options),
     ...(await queueWarnings(payload, options)),
+    ...(await chipWarnings(payload, options)),
   ];
 };

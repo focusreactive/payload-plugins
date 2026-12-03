@@ -1,7 +1,11 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/payload-compat.js", () => ({
+vi.mock("@payloadcms/next/rsc", () => ({}));
+vi.mock("@payloadcms/next/client", () => ({}));
+vi.mock("@payloadcms/ui", () => ({}));
+vi.mock("../src/payload-compat.js", async (importOriginal) => ({
+  viewerReq: (await importOriginal<typeof import("../src/payload-compat.js")>()).viewerReq,
   DefaultNav: () => null,
   getNavPrefs: async () => ({ groups: { Site: { open: false } } }),
   Logout: () => null,
@@ -11,11 +15,17 @@ vi.mock("../src/sidebar/ShellNav.js", () => ({
   ShellNav: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("payload", () => ({
-  createLocalReq: vi.fn(async ({ user }: { user: unknown }, payload: unknown) => ({
-    user,
-    payload,
-    built: true,
-  })),
+  createLocalReq: vi.fn(
+    async ({ user, req }: { user: unknown; req?: object }, payload: unknown) => ({
+      ...req,
+      user,
+      payload,
+      built: true,
+    })
+  ),
+}));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ cookie: "payload-tenant=tenant-2" }),
 }));
 vi.mock("../src/payload-compat.client.js", () => ({ SettingsMenuButton: () => null }));
 vi.mock("../src/sidebar/SidebarClient.js", () => ({ SidebarClient: () => null }));
@@ -216,6 +226,10 @@ describe("AdminKitNav", () => {
       expect.objectContaining({ user: { id: 1, role: "editor" } }),
       given.payload
     );
+    const built = vi.mocked(countAsViewer).mock.calls.at(-1)?.[0] as unknown as {
+      headers: Headers;
+    };
+    expect(built.headers.get("cookie")).toBe("payload-tenant=tenant-2");
     expect(countAsViewer).toHaveBeenCalledWith(expect.objectContaining({ built: true }), {
       collection: "pages",
       where: undefined,

@@ -1,3 +1,4 @@
+import { en } from "@payloadcms/translations/languages/en";
 import type { CollectionConfig, Config, PayloadRequest, Where } from "payload";
 import { createElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -29,8 +30,16 @@ vi.mock("@payloadcms/ui", () => ({
   }),
 }));
 
+vi.mock("@payloadcms/next/rsc", () => ({}));
+vi.mock("@payloadcms/next/client", () => ({}));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ cookie: "payload-tenant=tenant-2" }),
+}));
+
 const { applyLists } = await import("../src/list/config.js");
-const { loadChips } = await import("../src/list/PresetChips.js");
+const { presetWhere } = await import("../src/data.js");
+const { loadChips, PresetChips } = await import("../src/list/PresetChips.js");
+const { devWarnings } = await import("../src/warnings.js");
 const { StatusCell } = await import("../src/list/StatusCell.js");
 const { StackedCell } = await import("../src/list/StackedCell.js");
 const { StatusSteps } = await import("../src/list/StatusSteps.js");
@@ -43,10 +52,11 @@ const presets: Preset[] = [
   { id: "p-new", title: "New", isShared: true, where: { status: { equals: "new" } } },
   { id: "p-quoted", title: "Quoted", isShared: true, where: { status: { equals: "quoted" } } },
   { id: "p-mine", title: "Mine", isShared: false, where: { status: { equals: "mine" } } },
+  { id: "p-private", title: "Private", isShared: false, where: { status: { equals: "new" } } },
 ];
 
 const matches = (preset: Preset, where: Where) => {
-  const clauses = (where.and ?? []) as Where[];
+  const clauses = (where.and ?? [where]) as Where[];
   return clauses.every((clause) => {
     const [[key, condition]] = Object.entries(clause) as [[string, { equals: unknown }]];
     return preset[key as keyof Preset] === condition.equals || key === "relatedCollection";
@@ -200,6 +210,103 @@ describe("preset chips", () => {
       ["p-new", false],
       ["all", false],
     ]);
+  });
+
+  it("marks All as current when the stored preset no longer reads, as Payload then applies none", async () => {
+    const req = fakeReq();
+    const chips = await loadChips(req, {
+      collection: "quotes",
+      presets: ["New"],
+      active: "p-deleted",
+    });
+    expect(chips.map((chip) => [chip.key, chip.active])).toEqual([
+      ["p-new", false],
+      ["all", true],
+    ]);
+    expect(req.payload.find).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        collection: "payload-query-presets",
+        where: { id: { equals: "p-deleted" } },
+        overrideAccess: false,
+        user: req.user,
+      })
+    );
+  });
+
+  it("reads the stored preset only when it matches no chip", async () => {
+    for (const active of ["p-new", "", undefined]) {
+      const req = fakeReq();
+      await loadChips(req, { collection: "quotes", presets: ["New"], active });
+      expect(req.payload.find).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("counts with the incoming request's headers, so a tenant cookie reaches baseFilter", async () => {
+    const req = fakeReq();
+    const baseFilter = vi.fn(() => null);
+    req.payload.collections.quotes.config.admin = { baseFilter } as never;
+    const payload = Object.assign(req.payload, {
+      config: {
+        ...req.payload.config,
+        i18n: { fallbackLanguage: "en", supportedLanguages: { en } },
+      },
+      logger: { error: vi.fn() },
+    });
+
+    await PresetChips({
+      collectionSlug: "quotes",
+      i18n: req.i18n,
+      payload,
+      presets: ["New"],
+      user: req.user,
+    } as never);
+
+    expect(baseFilter).toHaveBeenCalled();
+    for (const [args] of baseFilter.mock.calls as unknown as [{ req: PayloadRequest }][]) {
+      expect(args.req.headers.get("cookie")).toBe("payload-tenant=tenant-2");
+    }
+  });
+});
+
+describe("chip dev warnings", () => {
+  const warningsFor = (totalDocs: number) => {
+    const count = vi.fn(async () => ({ totalDocs }));
+    const payload = {
+      config: {
+        collections: [{ slug: "quotes", admin: {}, flattenedFields: [] }],
+        globals: [],
+        admin: { user: "users", dashboard: {} },
+      },
+      collections: {
+        quotes: { config: { enableQueryPresets: true } },
+        "payload-query-presets": {},
+      },
+      count,
+    } as never;
+    return {
+      count,
+      warnings: devWarnings(payload, { lists: { quotes: { chips: { presets: ["Waiting"] } } } }),
+    };
+  };
+
+  it("names a chip whose title matches no shared preset", async () => {
+    const { count, warnings } = warningsFor(0);
+    expect(await warnings).toEqual([
+      'admin-kit: list chip "Waiting" names the preset "Waiting" on "quotes", but no shared preset has that title, so the chip is hidden. Create the preset in the list and share it with everyone, or fix the title in lists.quotes.chips.presets.',
+    ]);
+    expect(count).toHaveBeenCalledWith(
+      expect.objectContaining({ where: presetWhere({ collection: "quotes", preset: "Waiting" }) })
+    );
+  });
+
+  it("names a chip title that more than one shared preset carries", async () => {
+    expect(await warningsFor(2).warnings).toEqual([
+      'admin-kit: 2 shared presets on "quotes" are titled "Waiting"; list chip "Waiting" uses the oldest. Rename the others.',
+    ]);
+  });
+
+  it("stays silent for a chip title one shared preset carries", async () => {
+    expect(await warningsFor(1).warnings).toEqual([]);
   });
 });
 
