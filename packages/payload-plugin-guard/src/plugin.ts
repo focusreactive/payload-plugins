@@ -61,7 +61,7 @@ type AnyHook = (args: never) => unknown;
 export type HookArgs<H extends AnyHook> = Parameters<H>[0] & HookTools;
 
 export interface Guard<TCaps extends string> {
-  endpoint<const M extends EndpointMethod, I = undefined, R = unknown>(
+  endpoint<const M extends EndpointMethod, I = unknown, R = unknown>(
     definition: EndpointDefinition<TCaps, M, I, R>
   ): void;
   collection(definition: OwnedCollection): CollectionConfig;

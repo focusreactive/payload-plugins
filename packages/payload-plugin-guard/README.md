@@ -305,6 +305,9 @@ The guard never adds an endpoint to a collection or a global.
 
 - `POST`, `PUT`, `PATCH` and `DELETE` need `Content-Type: application/json` and an `input` parser; the body is capped at `maxBodyBytes` (64 KiB by default).
   The parser throws on invalid input and the request is answered with 400.
+- The handler's `input` is what the parser returns, with no type arguments to write.
+  TypeScript reads an object from top to bottom, so the type reaches the handler only when `input` comes before `handler`; written after it, or left out on a `GET`, the handler gets `unknown`.
+  A parser that only passes the body on, `input: (raw) => raw`, gives `unknown`, and the handler then checks the shape itself.
 - The handler returns data (sent as JSON) or a `Response`.
 - A thrown error is logged in full and answered with a generic body.
   Throw `GuardError(status, publicMessage)` to choose the status and the message.

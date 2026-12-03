@@ -42,7 +42,7 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
 
 - Rule: a plugin registers endpoints only with `guard.endpoint({ kind, ... })`; never an endpoint object literal in `endpoints`, and never on a collection or a global.
 - Why: a collection-level endpoint can replace Payload's own update or delete route, and a hand-made endpoint skips the principal, channel, capability, content-type, body-size and output checks; the boot census refuses endpoints the guard did not make.
-- Use: `kind: "panel"` (capability, `channels` default `["session"]`), `kind: "machine"` (bearer secret, empty secret leaves it unregistered), `kind: "public"` (anyone, no `caller` or `system`); paths are `/<plugin name>/...`; `input` parses and caps the body; `GuardError(status, message)` chooses a public error.
+- Use: `kind: "panel"` (capability, `channels` default `["session"]`), `kind: "machine"` (bearer secret, empty secret leaves it unregistered), `kind: "public"` (anyone, no `caller` or `system`); paths are `/<plugin name>/...`; `input` parses and caps the body, and comes before `handler` so the handler gets its type (after it the handler gets `unknown`); `GuardError(status, message)` chooses a public error.
 - Reviewer: each endpoint has the narrowest kind; `public` endpoints return nothing that needs a login; a `machine` secret comes from config, not code.
 
 ### 5. `caller` by default, `system` only when the caller's rights cannot do the job **[checked: local-api, payload-db]**
