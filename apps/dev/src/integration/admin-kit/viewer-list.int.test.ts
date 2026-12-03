@@ -1,6 +1,6 @@
 import { viewerList } from "@focus-reactive/payload-plugin-admin-kit";
 import type { CollectionConfig, PayloadRequest, TypedUser, Where } from "payload";
-import { combineWhereConstraints } from "payload/shared";
+import { combineWhereConstraints, transformWhereQuery, validateWhereQuery } from "payload/shared";
 import * as qs from "qs-esm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -61,6 +61,18 @@ const secrets: CollectionConfig = {
 let kit: AdminKitBoot;
 let admin: TypedUser;
 let editor: TypedUser;
+const presets: Record<"one" | "two", { id: string | number; where: Where }> = {} as never;
+
+const branch = (...conditions: Where[]): Where => ({ and: conditions });
+const builderWheres = {
+  one: { or: [branch({ category: { equals: "x" } })] },
+  two: {
+    or: [
+      branch({ category: { equals: "x" } }),
+      branch({ category: { equals: "y" } }, { title: { like: "Mine" } }),
+    ],
+  },
+} satisfies Record<string, Where>;
 
 beforeAll(async () => {
   kit = await bootAdminKit({ collections: [notes, tickets, secrets] });
@@ -91,6 +103,29 @@ beforeAll(async () => {
     await kit.payload.create({ collection: "tickets", data: { topic } as never });
   }
   await kit.payload.create({ collection: "secrets", data: { title: "s" } as never });
+
+  for (const key of ["one", "two"] as const) {
+    const created = await kit.payload.create({
+      collection: "payload-query-presets",
+      user: admin,
+      overrideAccess: false,
+      data: {
+        title: `Builder ${key}`,
+        relatedCollection: "notes",
+        where: builderWheres[key],
+        access: {
+          read: { constraint: "everyone" },
+          update: { constraint: "onlyMe" },
+          delete: { constraint: "onlyMe" },
+        },
+      } as never,
+    });
+    const stored = await kit.payload.findByID({
+      collection: "payload-query-presets",
+      id: created.id,
+    });
+    presets[key] = { id: created.id, where: stored.where as Where };
+  }
 });
 
 afterAll(async () => {
@@ -124,6 +159,11 @@ const listViewRows = async (req: PayloadRequest, href: string) => {
     req,
   });
   return ids(docs as Record<string, unknown>[]);
+};
+
+const builderAccepts = (href: string) => {
+  const { where } = qs.parse(href.split("?")[1] ?? "", { depth: 10 }) as { where?: Where };
+  return where === undefined || validateWhereQuery(transformWhereQuery(where));
 };
 
 describe("viewer list on real SQLite", () => {
@@ -251,6 +291,35 @@ describe("viewer list on real SQLite", () => {
     );
   });
 
+  it("links a saved view in the filter builder's shape with the window in every branch", async () => {
+    const req = await kit.asUser(admin);
+    const gte = "2026-11-04T00:00:00.000Z";
+    const lt = "2026-12-04T00:00:00.000Z";
+    expect(presets.one.where).toEqual(builderWheres.one);
+    expect(presets.two.where).toEqual(builderWheres.two);
+    const href = (savedView: { id: string | number; where: Where }, where?: Where) =>
+      decodeURIComponent(
+        viewerList(req, {
+          collection: "notes",
+          savedView,
+          ...(where ? { where } : {}),
+          window: WINDOW,
+        }).href
+      );
+    const one = String(presets.one.id);
+    const two = String(presets.two.id);
+    expect(href(presets.one)).toBe(
+      `/admin/collections/notes?preset=${one}&where[and][0][category][equals]=x&where[and][1][createdAt][greater_than_equal]=${gte}&where[and][2][createdAt][less_than]=${lt}`
+    );
+    expect(href(presets.two, { title: { not_equals: "Theirs x" } })).toBe(
+      `/admin/collections/notes?preset=${two}` +
+        `&where[or][0][and][0][category][equals]=x&where[or][0][and][1][title][not_equals]=Theirs x` +
+        `&where[or][0][and][2][createdAt][greater_than_equal]=${gte}&where[or][0][and][3][createdAt][less_than]=${lt}` +
+        `&where[or][1][and][0][category][equals]=y&where[or][1][and][1][title][like]=Mine&where[or][1][and][2][title][not_equals]=Theirs x` +
+        `&where[or][1][and][3][createdAt][greater_than_equal]=${gte}&where[or][1][and][4][createdAt][less_than]=${lt}`
+    );
+  });
+
   it("opens to exactly the rows it reads, for every href shape", async () => {
     for (const user of [editor, admin]) {
       const req = await kit.asUser(user);
@@ -268,15 +337,29 @@ describe("viewer list on real SQLite", () => {
           window: WINDOW,
         }),
         viewerList(req, { collection: "tickets", where: { topic: { equals: "a" } } }),
+        viewerList(req, { collection: "notes", savedView: presets.one, window: WINDOW }),
+        viewerList(req, { collection: "notes", savedView: presets.two, window: WINDOW }),
+        viewerList(req, {
+          collection: "notes",
+          savedView: presets.two,
+          where: { title: { not_equals: "Theirs x" } },
+          window: WINDOW,
+        }),
+        viewerList(req, {
+          collection: "notes",
+          where: { or: [{ category: { equals: "y" } }, { and: [{ title: { like: "Theirs" } }] }] },
+          window: WINDOW,
+        }),
       ];
       for (const list of lists) {
         const { docs } = await list.rows({ limit: 100 });
         expect(await listViewRows(req, list.href)).toEqual(ids(docs));
+        expect(builderAccepts(list.href), list.href).toBe(true);
       }
     }
   });
 
-  it("falls back to the preset alone when the where passes the URL parser's limits", async () => {
+  it("falls back to the preset alone when a branch passes the URL parser's limits", async () => {
     const req = await kit.asUser(admin);
     const wide: Where = {
       or: Array.from({ length: 21 }, (_, index) => ({ category: { equals: `c${index}` } })),
@@ -291,12 +374,25 @@ describe("viewer list on real SQLite", () => {
       decodeURIComponent(viewerList(req, { collection: "notes", where, window: WINDOW }).href);
     expect(windowed(conditions(18))).toContain("where[and][19]");
     expect(windowed(conditions(19))).toBe("/admin/collections/notes?preset=");
+    const branches = (length: number) =>
+      decodeURIComponent(
+        viewerList(req, {
+          collection: "notes",
+          savedView: {
+            id: 7,
+            where: { or: [branch({ title: { equals: "a" } }), conditions(length)] },
+          },
+          window: WINDOW,
+        }).href
+      );
+    expect(branches(18)).toContain("where[or][1][and][19]");
+    expect(branches(19)).toBe("/admin/collections/notes?preset=7");
     let deep: Where = { category: { equals: "x" } };
     for (let level = 0; level < 6; level += 1) {
       deep = { and: [{ or: [deep] }] };
     }
-    expect(viewerList(req, { collection: "notes", where: deep }).href).toBe(
-      "/admin/collections/notes?preset="
+    expect(decodeURIComponent(viewerList(req, { collection: "notes", where: deep }).href)).toBe(
+      "/admin/collections/notes?preset=&where[and][0][category][equals]=x"
     );
   });
 

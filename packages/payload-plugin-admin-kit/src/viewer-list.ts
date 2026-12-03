@@ -100,6 +100,33 @@ const fitsQuery = (value: unknown, depth = 0): boolean => {
   return Object.values(value).every((item) => fitsQuery(item, depth + 1));
 };
 
+const product = (parts: Where[][][]): Where[][] =>
+  parts.reduce<Where[][]>(
+    (branches, alternatives) =>
+      branches.flatMap((branch) => alternatives.map((alternative) => [...branch, ...alternative])),
+    [[]]
+  );
+
+const branchesOf = (where: Where): Where[][] =>
+  product(
+    Object.entries(where).map(([key, value]) => {
+      if (key === "or" && Array.isArray(value)) {
+        return value.length > 0 ? value.flatMap(branchesOf) : [[]];
+      }
+      if (key === "and" && Array.isArray(value)) {
+        return product(value.map(branchesOf));
+      }
+      return [[{ [key]: value } as Where]];
+    })
+  );
+
+// Payload's filter panel reads only `or` of `and` lists of field conditions; any other nesting empties it.
+const builderShape = (where: Where): Where => {
+  const branches = branchesOf(where);
+  const [only] = branches;
+  return only && branches.length === 1 ? { and: only } : { or: branches.map((and) => ({ and })) };
+};
+
 const listHref = (req: PayloadRequest, args: ViewerListArgs): string => {
   const list = formatAdminURL({
     adminRoute: req.payload.config.routes.admin,
@@ -107,9 +134,10 @@ const listHref = (req: PayloadRequest, args: ViewerListArgs): string => {
   });
   const preset = `preset=${args.savedView ? encodeURIComponent(String(args.savedView.id)) : ""}`;
   const narrowed = args.where !== undefined || args.window !== undefined;
-  const where = narrowed
+  const counted = narrowed
     ? allOf(args.savedView?.where, args.where, args.window && between(args.window))
     : undefined;
+  const where = counted && builderShape(counted);
   if (!(where && fitsQuery(where))) {
     return `${list}?${preset}`;
   }
