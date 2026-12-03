@@ -55,6 +55,7 @@ const readLayout = async (payload: Payload, user: TypedUser): Promise<LayoutValu
     depth: 0,
     limit: 1,
     pagination: false,
+    sort: "id",
     where: layoutWhere(user),
   });
   const value = docs[0]?.value;
@@ -153,38 +154,58 @@ export const dashboardState = async (viewer: Viewer): Promise<SettingsState | un
   };
 };
 
-const writeLayout = async (req: PayloadRequest, user: TypedUser, value: LayoutValue) => {
-  const { payload } = req;
-  const { docs } = await payload.find({
+const layoutRows = async (req: PayloadRequest, user: TypedUser) => {
+  const { docs } = await req.payload.find({
     collection: PREFERENCES,
     depth: 0,
-    limit: 1,
     pagination: false,
+    sort: "id",
     where: layoutWhere(user),
     overrideAccess: false,
     req,
   });
-  const existing = docs[0];
-  if (existing) {
+  return docs;
+};
+
+const writeLayout = async (req: PayloadRequest, user: TypedUser, value: LayoutValue) => {
+  const { payload } = req;
+  let rows = await layoutRows(req, user);
+  const created =
+    rows.length === 0
+      ? await payload.create({
+          collection: PREFERENCES,
+          data: {
+            key: PREFERENCE_KEYS.DASHBOARD_LAYOUT,
+            user: { relationTo: user.collection, value: user.id },
+            value,
+          } as never,
+          overrideAccess: false,
+          req,
+        })
+      : undefined;
+  if (created) {
+    rows = await layoutRows(req, user);
+  }
+
+  // Two first writes can both create; every writer keeps the lowest id, so they agree on one row.
+  const [survivor, ...extra] = rows;
+  if (survivor && survivor.id !== created?.id) {
     await payload.update({
       collection: PREFERENCES,
-      id: existing.id,
+      id: survivor.id,
       data: { value },
       overrideAccess: false,
       req,
     });
-    return;
   }
-  await payload.create({
-    collection: PREFERENCES,
-    data: {
-      key: PREFERENCE_KEYS.DASHBOARD_LAYOUT,
-      user: { relationTo: user.collection, value: user.id },
-      value,
-    } as never,
-    overrideAccess: false,
-    req,
-  });
+  if (extra.length > 0) {
+    await payload.delete({
+      collection: PREFERENCES,
+      where: { and: [layoutWhere(user), { id: { in: extra.map((row) => row.id) } }] },
+      overrideAccess: false,
+      req,
+    });
+  }
 };
 
 const readBody = async (req: PayloadRequest): Promise<unknown> => {

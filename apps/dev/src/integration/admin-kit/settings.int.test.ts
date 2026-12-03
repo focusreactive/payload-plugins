@@ -315,6 +315,63 @@ describe("POST dashboard settings", () => {
     expect(await stored(editor)).toHaveLength(1);
   });
 
+  it("settles two overlapping first writes on one row", async () => {
+    const find = payload.find.bind(payload);
+    let empty = 0;
+    const bothEmpty = Promise.withResolvers<void>();
+    const spy = vi.spyOn(payload, "find").mockImplementation((async (
+      args: Parameters<Payload["find"]>[0]
+    ) => {
+      const result = await find(args);
+      const writeLookup =
+        args.collection === "payload-preferences" && args.overrideAccess === false;
+      if (writeLookup && result.docs.length === 0 && empty < 2) {
+        empty += 1;
+        if (empty === 2) {
+          bothEmpty.resolve();
+        }
+        await bothEmpty.promise;
+      }
+      return result;
+    }) as never);
+    try {
+      const answers = await Promise.all([
+        send(editor, { intent: "hide", widget: "quotes" }),
+        send(editor, { intent: "hide", widget: "pages" }),
+      ]);
+      expect(empty).toBe(2);
+      expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+    } finally {
+      spy.mockRestore();
+    }
+
+    const rows = await stored(editor);
+    expect(rows).toHaveLength(1);
+    const layout = (rows[0]?.value as { layouts?: { id: string }[] } | undefined)?.layouts ?? [];
+    expect([["admin-kit-pages-1"], ["admin-kit-quotes-0"]]).toContainEqual(
+      layout.map((item) => item.id)
+    );
+    expect(ids((await get(editor)).body)).toEqual(layout.map((item) => item.id));
+    expect(
+      ((await itemsFromPreferences(payload, editor)) as { id: string }[]).map((item) => item.id)
+    ).toEqual(layout.map((item) => item.id));
+  });
+
+  it("repairs duplicate rows on the next write, keeping the oldest", async () => {
+    const data = (layouts: unknown) =>
+      ({ key: KEY, user: { relationTo: "users", value: editor.id }, value: { layouts } }) as never;
+    const create = () =>
+      payload.create({ collection: "payload-preferences", data: data(null), user: editor });
+    const oldest = await create();
+    await create();
+
+    await send(editor, { intent: "hide", widget: "quotes" });
+
+    const rows = await stored(editor);
+    expect(rows.map((row) => row.id)).toEqual([oldest.id]);
+    expect(ids((await get(editor)).body)).toEqual(["admin-kit-pages-1"]);
+  });
+
   it("writes only the caller's own preference", async () => {
     await send(admin, { intent: "show", widget: "secret" });
     await send(editor, { intent: "hide", widget: "pages" });
