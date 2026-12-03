@@ -6,14 +6,15 @@ import type { Migration, Payload, SanitizedConfig } from "payload";
 import { Client, type Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-const { draftEnable, requestHeaders } = vi.hoisted(() => ({
+const { draftDisable, draftEnable, requestHeaders } = vi.hoisted(() => ({
+  draftDisable: vi.fn(),
   draftEnable: vi.fn(),
   requestHeaders: { current: new Headers() },
 }));
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({ delete: vi.fn(), get: () => undefined }),
-  draftMode: async () => ({ disable: vi.fn(), enable: draftEnable, isEnabled: false }),
+  draftMode: async () => ({ disable: draftDisable, enable: draftEnable, isEnabled: false }),
   headers: async () => requestHeaders.current,
 }));
 
@@ -22,6 +23,8 @@ vi.mock("next/cache", () => ({
   revalidateTag: vi.fn(),
   unstable_cache: (fn: unknown) => fn,
 }));
+
+vi.mock("@/components/shared/RichText/Body", () => ({ RichTextBody: () => null }));
 
 vi.mock("@/lib/search/generateEmbedding", () => ({
   generateEmbedding: async () => Array.from({ length: 1536 }, (_, index) => (index === 0 ? 1 : 0)),
@@ -217,14 +220,85 @@ describe("access policy of the CMS template", () => {
     expect(ids).toContain(String(published.id));
     expect(ids).not.toContain(String(unpublished.id));
   });
+});
 
+const bearer = (role: keyof typeof tokens) => ({ Authorization: `JWT ${tokens[role]}` });
+
+const routeRequest = (path: string, headers: Record<string, string> = {}) =>
+  new Request(`${SERVER}${path}`, { headers });
+
+const redirectOf = (outcome: Promise<unknown>) =>
+  outcome
+    .then(() => null)
+    .catch((error: { digest?: string }) => error.digest?.split(";")[2] ?? null);
+
+describe("route handlers and server actions of the CMS template", () => {
   it("refuses the preview route to an anonymous caller before draft mode starts", async () => {
-    requestHeaders.current = new Headers();
     const { GET } = await import("@/app/(frontend)/next/preview/route");
 
-    const response = await GET(new Request(`${SERVER}/next/preview?path=/en`));
+    const response = await GET(routeRequest("/next/preview?path=/en"));
 
     expect(response.status).toBe(401);
     expect(draftEnable).not.toHaveBeenCalled();
+  });
+
+  it("starts draft mode for staff and redirects only within the site", async () => {
+    const { GET } = await import("@/app/(frontend)/next/preview/route");
+
+    expect(
+      await redirectOf(GET(routeRequest("/next/preview?path=/en/about", bearer("editor"))))
+    ).toBe("/en/about");
+    expect(draftEnable).toHaveBeenCalledTimes(1);
+
+    const offSite = await GET(routeRequest("/next/preview?path=//evil.example", bearer("editor")));
+    expect(offSite.status).toBe(400);
+    expect(draftEnable).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves draft mode for anyone and never redirects off the site", async () => {
+    const { GET } = await import("@/app/(frontend)/next/exit-preview/route");
+
+    expect(await redirectOf(GET(routeRequest("/next/exit-preview?path=/en/about")))).toBe(
+      "/en/about"
+    );
+    expect(await redirectOf(GET(routeRequest("/next/exit-preview?path=/%5Cevil.example")))).toBe(
+      "/"
+    );
+    expect(draftDisable).toHaveBeenCalledTimes(2);
+  });
+
+  it("answers single sign-on as not configured while the provider is unset", async () => {
+    delete process.env.OIDC_ISSUER;
+    const { GET } = await import("@/app/(payload)/api/auth/oidc/route");
+
+    expect((await GET(routeRequest("/api/auth/oidc"))).status).toBe(404);
+  });
+
+  it("sends a refused or failed sign-in back to the login page", async () => {
+    const { GET } = await import("@/app/(payload)/api/auth/oidc/callback/route");
+
+    const response = await GET(routeRequest("/api/auth/oidc/callback?error=access_denied"));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(`${SERVER}/admin/login?error=sso`);
+  });
+
+  it("renders unsaved rich text only for staff, with checked render options", async () => {
+    const { renderUnsavedRichText } =
+      await import("@/components/shared/RichText/renderUnsavedRichText");
+    const call = { options: { locale: "en" }, request: {} };
+
+    requestHeaders.current = new Headers();
+    expect(await renderUnsavedRichText(call)).toMatchObject({ ok: false, status: 401 });
+
+    requestHeaders.current = new Headers(bearer("editor"));
+    expect(await renderUnsavedRichText(call)).toEqual({ data: null, ok: true });
+    expect(await renderUnsavedRichText({ ...call, options: { locale: "xx" } })).toMatchObject({
+      ok: false,
+      status: 400,
+    });
+    expect(
+      await renderUnsavedRichText({ ...call, request: "x".repeat(2 * 1024 * 1024) })
+    ).toMatchObject({ ok: false, status: 413 });
   });
 });

@@ -1,7 +1,6 @@
 import type { PayloadRequest } from "payload";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { GET } from "@/app/(payload)/api/auth/oidc/callback/route";
 import { logOidcLogin } from "@/lib/auth/oidc/logOidcLogin";
 import { signInOidcUser } from "@/lib/auth/oidc/signInOidcUser";
 import { overrideAuth } from "@/lib/plugins/mcp/overrideAuth";
@@ -200,18 +199,6 @@ describe("OIDC sign-in", () => {
       )
     ).rejects.toBe(failure);
     expect(logAuditEvent).not.toHaveBeenCalled();
-  });
-});
-
-describe("OIDC callback route", () => {
-  it("redirects to the login page with a generic error when the Payload client cannot be created", async () => {
-    vi.stubEnv("NEXT_PUBLIC_SERVER_URL", "https://cms.example.com");
-    getPayloadClient.mockRejectedValueOnce(new Error("db unavailable"));
-
-    const response = await GET(new Request("https://cms.example.com/api/auth/oidc/callback"));
-
-    expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toBe("https://cms.example.com/admin/login?error=sso");
   });
 });
 

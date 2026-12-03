@@ -1,59 +1,45 @@
+import config from "@payload-config";
+import { GuardError, route } from "@focus-reactive/payload-plugin-guard";
 import { NextResponse } from "next/server";
 
 import { getOIDCConfig } from "@/lib/auth/oidc/config";
 import { getDiscovery } from "@/lib/auth/oidc/discovery";
 import { generatePKCE } from "@/lib/auth/oidc/pkce";
 
-export async function GET() {
-  const config = getOIDCConfig();
-  if (!config) {
-    return NextResponse.json({ error: "Single sign-on is not configured" }, { status: 404 });
-  }
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  maxAge: 600,
+  path: "/",
+  sameSite: "lax",
+  secure: process.env.NODE_ENV === "production",
+} as const;
 
-  try {
-    const discovery = await getDiscovery(config.issuer);
+export const GET = route({
+  config,
+  method: "GET",
+  kind: "public",
+  handler: async () => {
+    const oidc = getOIDCConfig();
+    if (!oidc) throw new GuardError(404, "Single sign-on is not configured");
+
+    const discovery = await getDiscovery(oidc.issuer);
     const state = crypto.randomUUID();
-
-    const params: Record<string, string> = {
-      client_id: config.clientId,
-      redirect_uri: config.redirectUri,
+    const params = new URLSearchParams({
+      client_id: oidc.clientId,
+      redirect_uri: oidc.redirectUri,
       response_type: "code",
-      scope: config.scopes,
+      scope: oidc.scopes,
       state,
-    };
-
-    let codeVerifier: string | undefined;
-    if (config.usePkce) {
-      const pkce = await generatePKCE();
-      params.code_challenge = pkce.codeChallenge;
-      params.code_challenge_method = "S256";
-      ({ codeVerifier } = pkce);
-    }
-
-    const authUrl = `${discovery.authorization_endpoint}?${new URLSearchParams(params).toString()}`;
-    const response = NextResponse.redirect(authUrl);
-
-    const isSecure = process.env.NODE_ENV === "production";
-    response.cookies.set("oidc_state", state, {
-      httpOnly: true,
-      maxAge: 600,
-      path: "/",
-      sameSite: "lax",
-      secure: isSecure,
     });
-    if (codeVerifier) {
-      response.cookies.set("oidc_code_verifier", codeVerifier, {
-        httpOnly: true,
-        maxAge: 600,
-        path: "/",
-        sameSite: "lax",
-        secure: isSecure,
-      });
+    const pkce = oidc.usePkce ? await generatePKCE() : undefined;
+    if (pkce) {
+      params.set("code_challenge", pkce.codeChallenge);
+      params.set("code_challenge_method", "S256");
     }
 
+    const response = NextResponse.redirect(`${discovery.authorization_endpoint}?${params}`);
+    response.cookies.set("oidc_state", state, COOKIE_OPTIONS);
+    if (pkce) response.cookies.set("oidc_code_verifier", pkce.codeVerifier, COOKIE_OPTIONS);
     return response;
-  } catch (error) {
-    console.error("OIDC start error:", error);
-    return NextResponse.json({ error: "Single sign-on is unavailable" }, { status: 502 });
-  }
-}
+  },
+});
