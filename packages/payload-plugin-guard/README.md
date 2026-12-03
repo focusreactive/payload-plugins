@@ -144,6 +144,7 @@ Rules worth knowing:
 - A collection or global with versions needs `readVersions`.
 - A config without globals may leave out the `globals` key; with globals, a missing key reports every global as missing.
 - `"payload-default"` keeps Payload's own access and is accepted only for `payload-preferences`, `payload-locked-documents`, `payload-jobs`, `payload-kv`, the folders collection and `payload-query-presets`.
+  Payload's defaults admit any signed-in user, so the guard also requires a panel user: a user of another auth collection is refused.
   Query presets accept nothing else, because their access carries the per-preset sharing rules.
   `payload-migrations` needs a real entry: Payload gives it no access of its own, which lets any logged-in user read it.
   The global `payload-jobs-stats`, which Payload adds when a task or workflow has a `schedule`, needs `{ read: nobody, update: nobody }`: the job scheduler reads and writes it through the database adapter, so no user needs it.

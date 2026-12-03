@@ -1,4 +1,4 @@
-import { buildConfig, type SanitizedConfig } from "payload";
+import { buildConfig, type PayloadRequest, type SanitizedConfig } from "payload";
 
 import { assertNotFailed, checkBeforeInit, failBoot } from "./boot";
 import { censusOf, endpointsOf, lockEndpoints } from "./census";
@@ -11,6 +11,7 @@ import {
 } from "./fields";
 import { type Filter, forVersions, type Gate, isForVersions, kindOf, nobody } from "./predicates";
 import { descriptorsOf, type PluginDescriptor } from "./descriptor";
+import { principalOf } from "./principal";
 import type { RefusalListener } from "./log";
 import { type AppliedPolicy, registry } from "./registry";
 
@@ -340,6 +341,18 @@ class PolicyCheck {
   }
 }
 
+// Payload's defaults for its internal collections admit any signed-in user, which includes users of another auth collection.
+const panelOnly = (access: Access): Access =>
+  Object.fromEntries(
+    Object.entries(access).map(([operation, original]) => [
+      operation,
+      typeof original === "function"
+        ? async (args: { req: PayloadRequest }) =>
+            (await principalOf(args.req)).kind === "panel" ? original(args) : false
+        : original,
+    ])
+  );
+
 const applyCollections = (check: PolicyCheck, config: SanitizedConfig, policy: PolicyShape) => {
   const folders = config.folders ? config.folders.slug : "payload-folders";
   const defaultable = new Set<string>([
@@ -366,6 +379,7 @@ const applyCollections = (check: PolicyCheck, config: SanitizedConfig, policy: P
             : `${where}: "payload-default" is accepted only for Payload-internal collections`
         );
       }
+      collection.access = panelOnly(collection.access as Access);
       continue;
     }
     if (collection.slug === QUERY_PRESETS) {
