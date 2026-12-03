@@ -3,7 +3,6 @@ import {
   breakdown,
   contentHealth,
   custom,
-  findAsViewer,
   heatmap,
   metric,
   metrics,
@@ -16,6 +15,7 @@ import {
   scheduled,
   stale,
   timeSeries,
+  viewerList,
 } from "@focus-reactive/payload-plugin-admin-kit";
 
 import { roleOf } from "./collections/Users";
@@ -133,18 +133,17 @@ const widgets = {
     label: "Latest image",
     eyebrow: "Library",
     load: async ({ req }) => {
-      const { docs } = await findAsViewer(req, {
-        collection: "media",
-        sort: "-createdAt",
-        limit: 1,
-        depth: 0,
-      });
-      // Not the generated Media: importing payload-types retypes the integration tests' own slugs.
-      const doc: { id: number; alt?: string; title?: string; url?: string } | undefined = docs[0];
+      const images = viewerList(req, { collection: "media" });
+      const {
+        docs: [doc],
+      } = await images.rows({ sort: "-createdAt", limit: 1, depth: 0 });
+      if (!doc) {
+        return undefined;
+      }
       return {
-        title: doc?.title ?? doc?.alt ?? "No images yet",
-        href: doc ? `/admin/collections/media/${doc.id}` : "/admin/collections/media",
-        ...(doc?.url ? { image: { src: doc.url, alt: doc.alt ?? "" } } : {}),
+        title: String(doc.title ?? doc.alt ?? doc.id),
+        href: images.documentHref(doc.id as number),
+        ...(doc.url ? { image: { src: String(doc.url), alt: String(doc.alt ?? "") } } : {}),
       };
     },
   }),

@@ -1,4 +1,4 @@
-import { countAsViewer } from "@focus-reactive/payload-plugin-admin-kit";
+import { viewerList } from "@focus-reactive/payload-plugin-admin-kit";
 import { SegmentedBar } from "@focus-reactive/payload-plugin-admin-kit/ui";
 import { Gutter } from "@payloadcms/ui";
 import type { AdminViewServerProps } from "payload";
@@ -11,13 +11,13 @@ export const TeamOverviewView = async ({ initPageResult }: AdminViewServerProps)
     ROLES.map(async (role) => ({
       key: role,
       label: role,
-      value: await countAsViewer(req, {
+      value: await viewerList(req, {
         collection: "users",
         where:
           role === "admin"
             ? { or: [{ role: { equals: "admin" } }, { role: { exists: false } }] }
             : { role: { equals: role } },
-      }),
+      }).count(),
     }))
   );
   return (
