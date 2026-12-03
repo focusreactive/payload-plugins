@@ -31,7 +31,15 @@ export function fakeIndexPayload({
       serverURL,
     },
     logger: { warn: vi.fn() },
-    collections: { posts: { config: { admin: { useAsTitle: "title" } } } },
+    collections: {
+      posts: {
+        config: {
+          admin: { useAsTitle: "title" },
+          access: { update: vi.fn<() => Promise<unknown>>(async () => true) },
+        },
+      },
+    },
+    count: vi.fn(async () => ({ totalDocs: 1 })),
     findByID: vi.fn(
       async ({ id }: { id: string }): Promise<{ id: string | number } | null> => ({ id })
     ),

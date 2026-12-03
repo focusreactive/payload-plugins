@@ -1,3 +1,4 @@
+import { caller } from "@focus-reactive/payload-plugin-guard";
 import type { PayloadRequest, Where } from "payload";
 import type { UsageDoc } from "../keyphrases/usage";
 import type { DocTarget } from "../keyphrases/docTarget";
@@ -46,12 +47,10 @@ async function findInCollection(
   const config = req.payload.collections[collection]?.config;
   const titleField = config?.admin?.useAsTitle ?? "id";
 
-  const docs = await findDocsByIds(req.payload, {
+  const docs = await findDocsByIds(caller(req), {
     collection,
     ids,
-    overrideAccess: false,
     locale,
-    req,
     select: titleOnly ? { [titleField]: true } : undefined,
     where: publishedOnly && config?.versions?.drafts ? PUBLISHED_ONLY : undefined,
   });

@@ -58,6 +58,7 @@ beforeEach(() => {
         { slug: "page", extractContentPath: "@/y#default" },
       ],
       keyphraseIndex: true,
+      access: {} as never,
     },
     DEFAULT_SEO_THRESHOLDS
   );
@@ -107,6 +108,7 @@ describe("resolveLinkTargets", () => {
           },
         ],
         keyphraseIndex: true,
+        access: {} as never,
       },
       DEFAULT_SEO_THRESHOLDS
     );

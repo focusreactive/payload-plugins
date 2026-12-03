@@ -10,6 +10,7 @@ import { Tooltip, TooltipText, TooltipTitle } from "../../ui/Tooltip";
 import { cn, OUTLINE_BUTTON_CLASS } from "../../utils/style";
 import { AutoPublishIcon, ErrorIcon, GenerateIcon, SpinnerIcon } from "./icons";
 import { Meter } from "./Meter";
+import { useCanGenerate } from "./useCanGenerate";
 import { useGenerate } from "./useGenerate";
 import { useSeoTranslation } from "../../translations/useSeoTranslation";
 
@@ -44,6 +45,7 @@ export function SeoField(props: SeoFieldProps) {
     (fieldState as { customComponents?: InjectedComponents }).customComponents ?? {};
   const text = value ?? "";
   const { enabled, fieldRanges } = getSeoClientConfig();
+  const canGenerate = useCanGenerate(enabled);
   const measurement =
     kind === "title"
       ? measureTitle(text, range, fieldRanges.title)
@@ -75,7 +77,7 @@ export function SeoField(props: SeoFieldProps) {
           </Tooltip>
         )}
 
-        {generateOnPublish && enabled && (
+        {generateOnPublish && canGenerate && (
           <Tooltip
             align="end"
             content={
@@ -93,7 +95,7 @@ export function SeoField(props: SeoFieldProps) {
           </Tooltip>
         )}
 
-        {showButton && enabled && (
+        {showButton && canGenerate && (
           <button
             className={OUTLINE_BUTTON_CLASS}
             disabled={loading || readOnly}

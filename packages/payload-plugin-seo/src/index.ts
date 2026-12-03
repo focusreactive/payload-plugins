@@ -4,6 +4,7 @@ export type { SeoTextFieldOptions } from "./fields/seoTextField";
 export type {
   ContentExtractor,
   SeoPluginConfig,
+  SeoPluginOptions,
   SeoCollectionConfig,
   SeoFieldPaths,
   SeoSiteConfig,
