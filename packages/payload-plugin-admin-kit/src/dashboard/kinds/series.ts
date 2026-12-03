@@ -51,7 +51,11 @@ export const loadSeries = (
           current: point.value,
           ...(compare ? { previous: point.previous ?? 0 } : {}),
         })),
-        href: (await linkHref(ctx, list, spec.link, windowOf(ctx, spec.date))) ?? list.href,
+        href:
+          (await linkHref(ctx, list, spec.link, {
+            where: spec.where,
+            window: windowOf(ctx, spec.date),
+          })) ?? list.href,
       });
     },
     (model) => model.total === 0 && !model.previousTotal

@@ -1,4 +1,4 @@
-import type { PayloadRequest, SanitizedPermissions } from "payload";
+import type { PayloadRequest, SanitizedPermissions, Where } from "payload";
 
 import { AggregateLimitError, isForbidden } from "../data.js";
 import { allowedFor, viewerRoles } from "../roles.js";
@@ -80,7 +80,7 @@ export const linkHref = async (
   ctx: KindContext,
   list: ViewerList,
   link: WidgetLink | undefined,
-  window?: ListWindow
+  narrow: { where?: Where; window?: ListWindow } = {}
 ): Promise<string | undefined> => {
   if (!link) {
     return undefined;
@@ -95,7 +95,7 @@ export const linkHref = async (
   if (!view) {
     return list.href;
   }
-  return window ? view.list.narrow({ window }).href : view.list.href;
+  return narrow.where || narrow.window ? view.list.narrow(narrow).href : view.list.href;
 };
 
 export const specCollections = (spec: WidgetSpec, options: AdminKitOptions): string[] => {

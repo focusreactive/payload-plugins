@@ -18,7 +18,7 @@ export const loadHealth = (
           return {
             label: labelText(ctx.req, check.label, check.collection),
             count: await list.count(),
-            href: (await linkHref(ctx, list, check.link)) ?? list.href,
+            href: (await linkHref(ctx, list, check.link, { where: check.where })) ?? list.href,
           };
         })
       ),

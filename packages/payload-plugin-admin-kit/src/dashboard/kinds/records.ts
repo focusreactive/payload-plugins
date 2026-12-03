@@ -39,7 +39,11 @@ export const loadRecords = (
       }
       return ready({
         total: totalDocs,
-        href: (await linkHref(ctx, list, spec.link, windowOf(ctx, spec.date))) ?? list.href,
+        href:
+          (await linkHref(ctx, list, spec.link, {
+            where: spec.where,
+            window: windowOf(ctx, spec.date),
+          })) ?? list.href,
         rows: docs.map((doc) =>
           rowItem(ctx.req, collection, doc, { row: spec.row, date: spec.date })
         ),

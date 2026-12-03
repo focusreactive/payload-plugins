@@ -80,7 +80,10 @@ export const loadRanked = (
               spec.image
             )
           : new Map<string, Image>();
-      const href = await linkHref(ctx, list, spec.link, windowOf(ctx, spec.date));
+      const href = await linkHref(ctx, list, spec.link, {
+        where: spec.where,
+        window: windowOf(ctx, spec.date),
+      });
       return ready({
         total: result.total,
         ...(href ? { href } : {}),

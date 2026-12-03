@@ -131,6 +131,36 @@ describe("metric", () => {
     });
   });
 
+  it("keeps the widget's where on a preset link, so the list holds the rows it counts", async () => {
+    const shared = { id: 9, title: "New", relatedCollection: "quoteRequests", isShared: true };
+    const where = { status: { equals: "new" } };
+    const ctx = context(
+      rows,
+      {},
+      { rows: { quoteRequests: rows, "payload-query-presets": [shared] } }
+    );
+    const dated = await loadMetric(ctx, { ...quotes, where, link: { preset: "New" } });
+    expect(dated.state === "ready" && memoryHref(dated.model.href)).toEqual({
+      path: "memory:quoteRequests",
+      collection: "quoteRequests",
+      savedView: { id: 9 },
+      where,
+      window,
+    });
+    const undated = await loadMetric(ctx, {
+      ...quotes,
+      date: undefined,
+      where,
+      link: { preset: "New" },
+    });
+    expect(undated.state === "ready" && memoryHref(undated.model.href)).toEqual({
+      path: "memory:quoteRequests",
+      collection: "quoteRequests",
+      savedView: { id: 9 },
+      where,
+    });
+  });
+
   it("falls back to the list link when no shared preset has the title", async () => {
     const result = await loadMetric(context(), { ...quotes, link: { preset: "Gone" } });
     expect(result.state === "ready" && memoryHref(result.model.href)).toEqual({
