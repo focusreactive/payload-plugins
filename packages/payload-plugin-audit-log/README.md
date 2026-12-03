@@ -22,6 +22,10 @@ I want to add an audit log to my Payload CMS v3 project using
 - Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
   no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
 - Do not invent roles. Ask me which roles may read the log and which may export it.
+- Write every policy entry by hand in `src/access.policy.ts`, and grant each capability and each
+  collection right explicitly to the roles I name. Nothing is open by default.
+- When the boot or a request fails, fix the cause or ask me. Never use `anyone`, a looser gate,
+  `overrideAccess` or a removed or disabled check to make an error go away.
 - Do not add `overrideAccess: true` anywhere, and do not add `access` to the plugin's collection.
 
 ## How it works
@@ -299,21 +303,47 @@ There is no default read rule: the policy entry is required, and the guard refus
 
 ### Migrating from 1.x
 
-2.0 moves the plugin onto `@focus-reactive/payload-plugin-guard`.
+2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md); [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
+Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default: an entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
 
-1. Upgrade Payload and `@payloadcms/ui` to 3.90 or later and install `@focus-reactive/payload-plugin-guard`.
-2. Create `src/access.policy.ts` if the project has none, or extend it, with the entries from [Setup](#setup), and wrap the config with `withAccessPolicy`.
-   `audit-events` takes your read rule as `read`, and `nobody` for every write.
-3. Replace `access: { read }` with `access: accessPolicy.plugins["audit-log"]`, which holds the `export` gate.
-   There is no default any more: 1.x let every user of the admin user collection read and export the whole log.
-   Move the old `read` function into the policy as the `read` rule of `audit-events`, and grant `export` to the roles that should download it.
-4. The export moved from `/api/audit-events/export` to `/api/audit-log/export`, and the search term is capped at 200 characters.
-   The admin buttons already use the new path.
-5. Failed logins no longer store the typed identifier as the actor's label; `metadata.identifierHash` replaces it.
-   At most 30 are recorded a minute per process.
-6. Autosaves are recorded, with `metadata.autosave: true`.
-7. `via` is `admin` only for a REST request signed in with the admin panel's session cookie; 1.x read it from the `Referer` header.
-8. With `retention`, add the `payload-jobs` and `payload-jobs-stats` entries from [Setup](#setup).
+#### What changes
+
+- Payload and every `@payloadcms/*` package 3.90 or later, with the React and Next versions Payload 3.90 requires, Node 22.22 or later, and `@focus-reactive/payload-plugin-guard` installed next to the plugin.
+- `access: { read }` is replaced by the policy: the old `read` rule becomes the `read` entry of `audit-events`, and downloading the log is the `export` capability.
+  There is no default any more: 1.x let every user of the admin user collection read and export the whole log.
+- REST and GraphQL writes to `audit-events` are refused for everyone; only the plugin writes events.
+- The export moved from `/api/audit-events/export` to `/api/audit-log/export`, and the search term is capped at 200 characters.
+  The admin buttons already use the new path.
+- Failed logins no longer store the typed identifier as the actor's label; `metadata.identifierHash` replaces it, and at most 30 are recorded a minute per process.
+- Autosaves are recorded, with `metadata.autosave: true`.
+- `via` is `admin` only for a REST request signed in with the admin panel's session cookie; 1.x read it from the `Referer` header.
+
+#### Steps
+
+1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later, run the server on Node 22.22 or later, and install the guard:
+   `pnpm add @focus-reactive/payload-plugin-guard @focus-reactive/payload-plugin-audit-log`.
+2. Add the plugin's entries to `src/access.policy.ts`, with gates for your own roles; if the project has no policy file yet, write it first as the [guide](../../docs/upgrading-to-guard.md#steps) describes.
+
+   ```ts
+   // src/access.policy.ts, inside defineAccessPolicy({ ... })
+   collections: {
+     "audit-events": { create: nobody, read: isAdmin, update: nobody, delete: nobody },
+     "payload-jobs": "payload-default", // only with retention
+   },
+   globals: {
+     "payload-jobs-stats": { read: nobody, update: nobody }, // only with retention
+   },
+   plugins: {
+     "audit-log": { export: isAdmin },
+   },
+   ```
+
+   - `export`: download the log as CSV or NDJSON from `GET /api/audit-log/export`.
+   - `audit-events`: `read` decides who may read the log in the admin and over the API; every write stays `nobody`.
+   - `payload-jobs` and `payload-jobs-stats`: Payload adds them when `retention` schedules the purge job.
+3. Pass `access: accessPolicy.plugins["audit-log"]` to `auditLogPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
+4. Database: no migration; the log collection keeps its columns.
+5. Re-test: an anonymous `GET /api/audit-log/export?format=csv` answers 401 and one from a user without `export` 403; `POST /api/audit-events` as an admin answers 403; a user without the `read` rule gets 403 from `GET /api/audit-events`; then change a document and sign in with a wrong password, and check that both appear in the log.
 
 ## License
 
