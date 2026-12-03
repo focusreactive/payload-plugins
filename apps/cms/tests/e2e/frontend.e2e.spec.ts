@@ -11,13 +11,14 @@ test.describe("the site", () => {
 });
 
 test.describe("the admin", () => {
-  test("shows its login form", async ({ page }) => {
-    const response = await page.goto("/admin/login");
+  test("asks for an email and a password, to sign in or to create the first user", async ({
+    page,
+  }) => {
+    const response = await page.goto("/admin");
 
     expect(response?.status()).toBe(200);
-    await expect(page).toHaveTitle(/Login/);
+    await expect(page).toHaveTitle(/Login|Create first user/);
     await expect(page.getByLabel("Email")).toBeVisible();
-    await expect(page.getByLabel("Password")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Login" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: /^(New )?Password/ })).toBeVisible();
   });
 });
