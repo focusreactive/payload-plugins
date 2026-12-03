@@ -49,13 +49,16 @@ const layoutWhere = (user: TypedUser): Where => ({
   ],
 });
 
+// Payload's dashboard reads the newest row (Drizzle's -createdAt; on a tie, the first inserted).
+const LAYOUT_ORDER = ["-createdAt", "id"];
+
 const readLayout = async (payload: Payload, user: TypedUser): Promise<LayoutValue | undefined> => {
   const { docs } = await payload.find({
     collection: PREFERENCES,
     depth: 0,
     limit: 1,
     pagination: false,
-    sort: "id",
+    sort: LAYOUT_ORDER,
     where: layoutWhere(user),
   });
   const value = docs[0]?.value;
@@ -159,7 +162,7 @@ const layoutRows = async (req: PayloadRequest, user: TypedUser) => {
     collection: PREFERENCES,
     depth: 0,
     pagination: false,
-    sort: "id",
+    sort: LAYOUT_ORDER,
     where: layoutWhere(user),
     overrideAccess: false,
     req,
@@ -187,7 +190,7 @@ const writeLayout = async (req: PayloadRequest, user: TypedUser, value: LayoutVa
     rows = await layoutRows(req, user);
   }
 
-  // Two first writes can both create; every writer keeps the lowest id, so they agree on one row.
+  // Two first writes can both create; every writer keeps the first row in LAYOUT_ORDER, so they agree on one.
   const [survivor, ...extra] = rows;
   if (survivor && survivor.id !== created?.id) {
     await payload.update({

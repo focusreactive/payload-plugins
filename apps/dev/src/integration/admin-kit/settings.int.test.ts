@@ -360,19 +360,46 @@ describe("POST dashboard settings", () => {
     ).toEqual(layout.map((item) => item.id));
   });
 
-  it("repairs duplicate rows on the next write, keeping the oldest", async () => {
-    const data = (layouts: unknown) =>
-      ({ key: KEY, user: { relationTo: "users", value: editor.id }, value: { layouts } }) as never;
-    const create = () =>
-      payload.create({ collection: "payload-preferences", data: data(null), user: editor });
-    const oldest = await create();
-    await create();
+  describe("with duplicate rows already stored", () => {
+    const duplicate = (layouts: { id: string; width: string }[], createdAt: string) =>
+      payload.create({
+        collection: "payload-preferences",
+        data: {
+          key: KEY,
+          user: { relationTo: "users", value: editor.id },
+          value: { layouts },
+          createdAt,
+        } as never,
+        user: editor,
+      });
+    const dashboardIds = async () =>
+      ((await itemsFromPreferences(payload, editor)) as { id: string }[]).map((item) => item.id);
 
-    await send(editor, { intent: "hide", widget: "quotes" });
+    // The newest row is neither the lowest nor the highest id, so only Payload's order finds it.
+    let shown: { id: number | string };
+    beforeEach(async () => {
+      await duplicate([{ id: "admin-kit-quotes-0", width: "small" }], "2026-12-01T10:00:00.000Z");
+      shown = await duplicate(
+        [{ id: "admin-kit-pages-1", width: "medium" }],
+        "2026-12-03T10:00:00.000Z"
+      );
+      await duplicate([{ id: "admin-kit-staff-2", width: "small" }], "2026-12-02T10:00:00.000Z");
+    });
 
-    const rows = await stored(editor);
-    expect(rows.map((row) => row.id)).toEqual([oldest.id]);
-    expect(ids((await get(editor)).body)).toEqual(["admin-kit-pages-1"]);
+    it("shows the row Payload's dashboard shows", async () => {
+      expect(await stored(editor)).toHaveLength(3);
+      expect(await dashboardIds()).toEqual(["admin-kit-pages-1"]);
+      expect(ids((await get(editor)).body)).toEqual(await dashboardIds());
+    });
+
+    it("repairs them on the next write, keeping the row the dashboard shows", async () => {
+      await send(editor, { intent: "show", widget: "trend" });
+
+      expect((await stored(editor)).map((row) => row.id)).toEqual([shown.id]);
+      const after = ["admin-kit-pages-1", expect.stringMatching(/^admin-kit-trend-\d+$/u)];
+      expect(await dashboardIds()).toEqual(after);
+      expect(ids((await get(editor)).body)).toEqual(after);
+    });
   });
 
   it("writes only the caller's own preference", async () => {
