@@ -1,6 +1,6 @@
 import type { MockInstance } from "vitest";
 
-import type { Overlay } from "../../src/client/createOverlay";
+import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -195,7 +195,7 @@ describe("a link in the Live Preview with the mode off", () => {
     return anchor;
   };
 
-  const start = (overrides: { instantPreview?: boolean } = {}) => {
+  const start = (overrides: Partial<OverlayCtx> = {}) => {
     overlay = createOverlay(main, () => overlayCtx({ instantPreview: true, mode, ...overrides }));
   };
 
@@ -242,6 +242,56 @@ describe("a link in the Live Preview with the mode off", () => {
     start({ instantPreview: false });
 
     expect(click(link("/portfolio/")).defaultPrevented).toBe(false);
+  });
+
+  describe("to a page of the same origin", () => {
+    const navigate = vi.fn();
+
+    beforeEach(() => navigate.mockClear());
+
+    it("goes to the preview the site names for it, in the same frame", () => {
+      const previewUrlOf = vi.fn((url: URL) => `/preview/?slug=${url.pathname.slice(1, -1)}`);
+      start({ navigate, previewUrlOf });
+
+      const event = click(link("/portfolio/headless-cms/"));
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(previewUrlOf).toHaveBeenCalledWith(
+        new URL("/portfolio/headless-cms/", window.location.href)
+      );
+      expect(navigate).toHaveBeenCalledWith(
+        new URL("/preview/?slug=portfolio/headless-cms", window.location.href).href
+      );
+    });
+
+    it("is kept from navigating when the site names no preview, or none for the link", () => {
+      start({ navigate, previewUrlOf: () => null });
+      expect(click(link("/portfolio/")).defaultPrevented).toBe(true);
+      overlay.dispose();
+
+      start({ navigate });
+      expect(click(link("/portfolio/")).defaultPrevented).toBe(true);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it("is not asked for a link to another origin, a modifier click, or a hash link", () => {
+      const previewUrlOf = vi.fn(() => "/preview/");
+      start({ navigate, previewUrlOf });
+
+      expect(click(link("https://elsewhere.example/page/")).defaultPrevented).toBe(true);
+      expect(click(link("/portfolio/"), { ctrlKey: true }).defaultPrevented).toBe(false);
+      expect(click(link("#top")).defaultPrevented).toBe(false);
+      expect(previewUrlOf).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it("does not go to a preview in the modes that edit", () => {
+      mode = "hover";
+      start({ navigate, previewUrlOf: () => "/preview/" });
+
+      expect(click(link("/portfolio/")).defaultPrevented).toBe(true);
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 
   it("holds links back as before in the modes that edit, and stops its own guard when one is chosen", () => {

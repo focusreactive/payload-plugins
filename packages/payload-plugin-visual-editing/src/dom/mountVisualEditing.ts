@@ -3,6 +3,7 @@ import type { RichTextEditorLoader } from "../client/inlineEditing/richTextEdito
 import type { OwnerOptions } from "../client/documents/owners.js";
 import type { OtherDocuments } from "../client/inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "../client/inlineEditing/shownImage.js";
+import type { PreviewUrlOf } from "../client/overlay/linkGuard.js";
 import type { OverlayScope } from "../client/overlayScope.js";
 import type { SessionOptions } from "../client/session.js";
 import type { RenderRichTextHtml, RenderRichTextValue } from "./liveRichTextElements.js";
@@ -31,6 +32,7 @@ export type MountVisualEditingOptions = SessionOptions &
     richTextEditor?: RichTextEditorLoader;
     buildImageUrl?: BuildImageUrl;
     otherDocuments?: OtherDocuments;
+    previewUrlOf?: PreviewUrlOf;
   };
 
 export interface VisualEditing {
@@ -71,6 +73,7 @@ export function mountVisualEditing({
   richTextEditor,
   buildImageUrl,
   otherDocuments,
+  previewUrlOf,
   documentBadge,
   documentLabel,
   document: pageDocument,
@@ -133,6 +136,7 @@ export function mountVisualEditing({
     documentLabel,
     onEdited,
     otherDocuments,
+    previewUrlOf,
     richTextEditor,
   };
   const overlay = startSessionOverlay(

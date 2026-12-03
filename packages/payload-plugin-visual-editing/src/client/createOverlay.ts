@@ -7,6 +7,7 @@ import type { OtherDocuments } from "./inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "./inlineEditing/shownImage.js";
 
 import { createEditTargets } from "./overlay/editTargets.js";
+import type { PreviewUrlOf } from "./overlay/linkGuard.js";
 import { keepLinksInThePreview } from "./overlay/linkGuard.js";
 import { createFieldTracker } from "./overlay/fieldTracker.js";
 import { cleanHeadOutside } from "./overlay/markerCleaner.js";
@@ -27,12 +28,16 @@ export type OverlayCtx = OwnerOptions & {
   richTextEditor?: RichTextEditorLoader;
   buildImageUrl?: BuildImageUrl;
   otherDocuments?: OtherDocuments;
+  previewUrlOf?: PreviewUrlOf;
+  navigate?: (url: string) => void;
 };
 
 export interface Overlay {
   applyMode(): void;
   dispose(): void;
 }
+
+const defaultNavigate = (url: string) => window.location.assign(url);
 
 export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Overlay {
   const cleanedHead = cleanHeadOutside(main);
@@ -87,7 +92,12 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
     removeEditTargets?.();
     removeLinkGuard?.();
     removeLinkGuard =
-      mode === "off" && getCtx().instantPreview ? keepLinksInThePreview(main) : null;
+      mode === "off" && getCtx().instantPreview
+        ? keepLinksInThePreview(main, {
+            navigate: (url) => (getCtx().navigate ?? defaultNavigate)(url),
+            previewUrlOf: () => getCtx().previewUrlOf,
+          })
+        : null;
     removeEditTargets =
       mode === "off"
         ? null
