@@ -26,6 +26,9 @@ const isEditor = gate(({ req }) =>
 const isStaff = panelUser;
 const isUser = gate(({ req }) => req.user?.collection === "users");
 const published = filter(() => ({ _status: { equals: "published" } }));
+const ownMember = filter(({ req }) =>
+  req.user?.collection === "members" ? { id: { equals: req.user.id } } : false
+);
 const ownMcpKeys = filter(({ req }) =>
   req.user?.collection === "users" ? { user: { equals: req.user.id } } : false
 );
@@ -53,6 +56,14 @@ export const accessPolicy = defineAccessPolicy({
     pages: { ...staffContent, read: or(isStaff, published), readVersions: isStaff },
     articles: { ...staffContent, readVersions: isStaff },
     playground: { ...staffContent, readVersions: isStaff },
+    members: {
+      create: nobody,
+      read: ownMember,
+      update: ownMember,
+      delete: nobody,
+      unlock: nobody,
+      admin: nobody,
+    },
     "ab-experiments": { create: nobody, read: isStaff, update: nobody, delete: nobody },
     presets: { create: isEditor, read: isStaff, update: isEditor, delete: isEditor },
     comments: { create: nobody, read: nobody, update: nobody, delete: nobody },
