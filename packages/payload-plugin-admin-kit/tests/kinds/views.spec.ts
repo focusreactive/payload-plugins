@@ -2,7 +2,7 @@ import { createElement as h, type ReactNode } from "react";
 import { prerenderToNodeStream } from "react-dom/static";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ActionsModel, RowsModel, WidgetState } from "../../src/types.js";
+import type { ActionsModel, RowsModel, SeriesModel, WidgetState } from "../../src/types.js";
 
 vi.mock("next/navigation.js", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
@@ -28,7 +28,7 @@ vi.mock("@payloadcms/ui", () => ({
   Button: ({ children }: { children: ReactNode }) => h("button", { type: "button" }, children),
 }));
 
-const { ActionsView, MetricsView, PhotoView, RowsView } =
+const { ActionsView, MetricsView, PhotoView, RowsView, SeriesView } =
   await import("../../src/dashboard/views.js");
 
 const settled = async (node: ReactNode) => {
@@ -91,6 +91,21 @@ describe("RowsView", () => {
     );
     expect(described).toContain("Oldest first");
     expect(described).not.toContain("queueWaiting");
+  });
+});
+
+describe("SeriesView", () => {
+  it("links the card to its windowed list", async () => {
+    const href = "/admin/collections/pages?preset=&where[and][0][createdAt][greater_than_equal]=x";
+    const data: Promise<WidgetState<SeriesModel>> = Promise.resolve({
+      state: "ready",
+      model: { bucket: "day", points: [], total: 0, href },
+    });
+    const html = await settled(
+      h(SeriesView, { title: "Pages over time", data, compare: false, until: "2026-12-02" })
+    );
+    expect(html).toContain(`href="${href.replaceAll("&", "&amp;")}"`);
+    expect(html).toContain("adminKit:widgetViewAll");
   });
 });
 
