@@ -84,6 +84,10 @@ export interface Caller {
   findByID<S extends CollectionSlug, T extends Sel<S> = Sel<S>>(
     options: { collection: S } & Strip<FindByIDOptions<S, T>>
   ): Promise<Doc<S, T>>;
+  /** Like `findByID`, but `null` for a document that is missing or that the caller may not read. */
+  findByIDOrNull<S extends CollectionSlug, T extends Sel<S> = Sel<S>>(
+    options: { collection: S } & Strip<FindByIDOptions<S, T>>
+  ): Promise<Doc<S, T> | null>;
   create<S extends CollectionSlug, T extends Sel<S> = Sel<S>>(
     options: { collection: S } & Strip<CreateOptions<S, T>>
   ): Promise<Doc<S, T> | null>;
@@ -102,6 +106,10 @@ export interface Caller {
   findGlobal<S extends GlobalSlug, T extends GSel<S> = GSel<S>>(
     options: { slug: S } & Strip<FindGlobalOptions<S, T>>
   ): Promise<GlobalDoc<S, T>>;
+  /** Like `findGlobal`, but `null` when the caller may not read the global. */
+  findGlobalOrNull<S extends GlobalSlug, T extends GSel<S> = GSel<S>>(
+    options: { slug: S } & Strip<FindGlobalOptions<S, T>>
+  ): Promise<GlobalDoc<S, T> | null>;
   updateGlobal<S extends GlobalSlug, T extends GSel<S> = GSel<S>>(
     options: { slug: S } & Strip<UpdateGlobalOptions<S, T>>
   ): Promise<GlobalDoc<S, T> | null>;
@@ -141,6 +149,10 @@ export interface System<A extends string> {
   findByID<S extends A & CollectionSlug, T extends Sel<S> = Sel<S>>(
     options: { collection: S } & SystemStrip<FindByIDOptions<S, T>>
   ): Promise<SystemResult<Doc<S, T>>>;
+  /** Like `findByID`, but `null` for a missing document. */
+  findByIDOrNull<S extends A & CollectionSlug, T extends Sel<S> = Sel<S>>(
+    options: { collection: S } & SystemStrip<FindByIDOptions<S, T>>
+  ): Promise<SystemResult<Doc<S, T>> | null>;
   create<S extends A & CollectionSlug, T extends Sel<S> = Sel<S>>(
     options: { collection: S } & SystemStrip<CreateOptions<S, T>>
   ): Promise<SystemResult<Doc<S, T>>>;
@@ -372,6 +384,7 @@ export const caller = (req: PayloadRequest): Caller => {
   const methods = {
     find: pageOrEmpty("find"),
     findByID,
+    findByIDOrNull: (options: AnyOptions) => orNull(() => findByID(options)),
     create: async (options: AnyOptions) => {
       const created = (await api.create(as("create", options))) as { id: unknown };
       return await readBack(options, created.id);
@@ -399,6 +412,8 @@ export const caller = (req: PayloadRequest): Caller => {
         () => ({ totalDocs: 0 })
       ),
     findGlobal: (options: AnyOptions) => api.findGlobal(as("findGlobal", options)),
+    findGlobalOrNull: (options: AnyOptions) =>
+      orNull(() => api.findGlobal(as("findGlobal", options))),
     updateGlobal: async (options: AnyOptions) => {
       await api.updateGlobal(as("updateGlobal", options));
       return await orNull(() =>
@@ -477,8 +492,10 @@ const buildSystem = <A extends string>(
     );
   };
   const owner = binding?.owner;
+  const findByID = run("findByID", false);
   return {
     ...Object.fromEntries(READ_METHODS.map((method) => [method, run(method, false)])),
+    findByIDOrNull: (options: AnyOptions) => orNull(() => findByID(options)),
     ...Object.fromEntries(WRITE_METHODS.map((method) => [method, run(method, true)])),
     updatePublishedWithoutDraft: async (
       options: Parameters<typeof updatePublishedWithoutDraft>[1]

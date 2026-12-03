@@ -360,6 +360,8 @@ const canSeeSessions = await holdsCapability(req, { plugin: "analytics", capabil
 `caller` runs the Local API as the requesting user, with `overrideAccess: false`; it does not accept `overrideAccess`, `user` or `showHiddenFields`.
 
 - A refused read and a missing document look the same: `findByID`, `update` and `delete` throw the same `NotFound`, `find` returns an empty page and `count` returns zero.
+- `findByIDOrNull` and `findGlobalOrNull` answer `null` instead of throwing when the document is missing or the caller may not read it, so a plugin never catches `Forbidden` or `NotFound` by hand.
+  `findGlobal` itself throws Payload's `Forbidden` when the policy refuses the read.
 - `create`, `update`, `duplicate` and `updateGlobal` return the document as the caller may read it, or `null`.
 - `duplicate` needs the caller's own read right on the source and create right on the collection; a source the caller cannot read throws the same `NotFound` as a missing one.
 - `update` and `delete` take an `id`; `delete` returns `{ id }`.
@@ -371,7 +373,7 @@ const canSeeSessions = await holdsCapability(req, { plugin: "analytics", capabil
 `system(reason)` runs with access off, at depth 0 by default, and only on the slugs the plugin `owns` and `manages`, plus reads of the slugs it lists in `reads`.
 Endpoint handlers and `guard.hook` get it bound to the plugin; `guard.system(req, reason)` gives the same `system` anywhere else in the plugin, such as a job handler, a hook added without `guard.hook` or a helper that only has `req`.
 Its results are branded: an endpoint refuses to return them, or anything inside them, until they go through `project(result, (value) => ...)`, which returns plain data.
-It has the same methods as `caller` except `duplicate` and `can`, plus writes the Local API cannot express:
+It has the same methods as `caller` except `duplicate`, `can` and `findGlobalOrNull` (`findByIDOrNull` answers `null` for a missing document), plus writes the Local API cannot express:
 
 - `updatePublishedWithoutDraft({ collection, id, data })` sets fields on the published document of a collection with drafts and leaves its latest draft as it is, for example a value that must go live without publishing the editor's unfinished changes.
   It takes only top-level, unlocalized, single-value scalar fields (text, textarea, email, number, checkbox, date, select, radio) and checks each value's type.
