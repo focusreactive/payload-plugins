@@ -137,6 +137,8 @@ Payload publishes the document as the editor
 ```
 
 The plugin hooks into Payload's own `schedulePublish` task; it does not implement its own publish logic.
+It leaves `jobs.runHooks` as your config sets it.
+Keep it off on Payload 3.90: with it on, Payload fails every job of the app after its handler has run, because the job's log entry does not pass validation.
 
 ---
 
@@ -286,6 +288,8 @@ Every access rule is now written by hand in your project's `src/access.policy.ts
 - A scheduled publish runs with the rights of the user who scheduled it, checked when it is created and again when it runs.
   Jobs created by code without a `user` are refused; schedule from the admin, or queue the job with a user who may update the document.
 - Cancelling a pending schedule needs the update right on its document.
+- The plugin no longer turns on `jobs.runHooks`, which made every job of the app fail after it ran.
+  Hooks your project added to the jobs collection now run when a job is queued or run only if you set `jobs.runHooks` yourself.
 - `secret` may be empty: the run endpoint is then not registered, instead of answering every request with 401.
 
 ### Steps
