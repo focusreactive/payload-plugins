@@ -8,7 +8,7 @@ import {
 } from "payload";
 import { combineWhereConstraints } from "payload/shared";
 import * as qs from "qs-esm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { KindContext } from "../../../../../packages/payload-plugin-admin-kit/src/dashboard/context";
 import {
@@ -388,5 +388,32 @@ describe("recent activity through the audit log", () => {
     const items = await recentItems(await contextFor(editor), { ...latest, limit: 1 });
     expect(items).toHaveLength(1);
     expect(items[0]?.href).not.toContain(`/pages/${String(hidden.id)}`);
+  });
+
+  it("stops after five reads when the viewer can read none of the events", async () => {
+    const auditSlug = (kit.payload.config.custom?.auditLog as { slug?: string } | undefined)?.slug;
+    const find = kit.payload.find.bind(kit.payload);
+    const auditReads: unknown[] = [];
+    const spy = vi.spyOn(kit.payload, "find").mockImplementation((async (args: {
+      collection: string;
+      page?: number;
+    }) => {
+      if (args.collection !== auditSlug) {
+        return find(args as never);
+      }
+      auditReads.push(args.page);
+      const docs = Array.from({ length: 50 }, (_, index) => ({
+        id: `${String(args.page)}-${String(index)}`,
+        occurredAt: ago(1),
+        target: { kind: "collection", slug: "pages", docId: "999999" },
+      }));
+      return { docs, totalDocs: docs.length };
+    }) as never);
+    try {
+      expect(await recentItems(await contextFor(editor), latest)).toEqual([]);
+      expect(auditReads).toEqual([1, 2, 3, 4, 5]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

@@ -413,7 +413,8 @@ describe("SettingsLauncher", () => {
 
   it("settles a switch toggled twice on the last answer", async () => {
     const first = deferred<{ status: number }>();
-    const server = serve(state(), [first.promise]);
+    const second = deferred<{ status: number }>();
+    const server = serve(state(), [first.promise, second.promise]);
     await open();
 
     await click("Trend");
@@ -424,8 +425,14 @@ describe("SettingsLauncher", () => {
       first.resolve({ status: 200 });
       await first.promise;
     });
+    await waitFor(() => expect(ui.refresh).toHaveBeenCalledTimes(1));
+    expect(server.posted).toHaveLength(2);
     expect(checked("Trend")).toBe("false");
-    await waitFor(() => expect(server.posted).toHaveLength(2));
+
+    await act(async () => {
+      second.resolve({ status: 200 });
+      await second.promise;
+    });
     await waitFor(() => expect(ui.refresh).toHaveBeenCalledTimes(2));
     expect(checked("Trend")).toBe("false");
   });
