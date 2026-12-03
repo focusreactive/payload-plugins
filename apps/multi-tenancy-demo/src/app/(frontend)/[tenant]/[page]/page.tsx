@@ -1,9 +1,10 @@
-import { draftMode } from "next/headers";
+import { draftMode, headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPayload } from "payload";
 
 import config from "@/payload.config";
+import { findTenant } from "@/lib/tenants";
 import { getTheme } from "@/lib/themes";
 import { LivePreviewListener } from "../../_components/LivePreviewListener";
 import { SiteChrome } from "../../_components/SiteChrome";
@@ -17,16 +18,12 @@ interface Props {
 
 export default async function ContentPage({ params }: Props) {
   const { tenant: tenantSlug, page: pageSlug } = await params;
-  const { isEnabled: draft } = await draftMode();
+  const { isEnabled } = await draftMode();
   const payload = await getPayload({ config });
+  const { user } = isEnabled ? await payload.auth({ headers: await headers() }) : { user: null };
+  const draft = Boolean(user);
 
-  const { docs: tenants } = await payload.find({
-    collection: "tenants",
-    limit: 100,
-    where: { slug: { equals: tenantSlug } },
-  });
-
-  const tenant = tenants[0];
+  const tenant = await findTenant(payload, tenantSlug);
   if (!tenant) {
     notFound();
   }
@@ -36,13 +33,14 @@ export default async function ContentPage({ params }: Props) {
   // The isolation guarantee in one query: match BOTH the page slug AND this
   // tenant. A slug that only exists under another tenant finds nothing here, so
   // we 404 - that's why /openai/safety and /anthropic/research don't resolve.
-  // `draft` (tied to Next.js draft mode) switches to draft content under Live
+  // `draft` (Next.js draft mode with a signed-in user) switches to draft content under Live
   // Preview, which is when the visual-editing plugin embeds its edit markers.
   const { docs: pages } = await payload.find({
     collection: "pages",
     context: { visualEditing: draft },
     draft,
     overrideAccess: false,
+    user,
     depth: 1,
     limit: 1,
     where: {
@@ -61,6 +59,7 @@ export default async function ContentPage({ params }: Props) {
     context: { visualEditing: draft },
     draft,
     overrideAccess: false,
+    user,
     limit: 100,
     sort: "slug",
     where: { tenant: { equals: tenant.id } },
