@@ -402,7 +402,29 @@ const focusAndReveal = async (
   revealField(focusable ?? fieldEl);
 };
 
+let revealsRunning = 0;
+let lastRevealEndedAt = 0;
+const REVEAL_SETTLE_MS = 800;
+
+/** True while the admin opens a field the page asked for, and a moment after: the focus is not the editor's own. */
+export const isRevealing = (): boolean =>
+  revealsRunning > 0 || Date.now() - lastRevealEndedAt < REVEAL_SETTLE_MS;
+
 const expandAndReveal = async (
+  chain: readonly ContainerInstruction[],
+  fieldId: string | null,
+  takesFocus: boolean
+): Promise<void> => {
+  revealsRunning += 1;
+  try {
+    await revealTheField(chain, fieldId, takesFocus);
+  } finally {
+    revealsRunning -= 1;
+    lastRevealEndedAt = Date.now();
+  }
+};
+
+const revealTheField = async (
   chain: readonly ContainerInstruction[],
   fieldId: string | null,
   takesFocus: boolean

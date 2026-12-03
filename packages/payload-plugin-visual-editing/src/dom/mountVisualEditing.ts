@@ -9,6 +9,7 @@ import type { SessionOptions } from "../client/session.js";
 import type { RenderRichTextHtml, RenderRichTextValue } from "./liveRichTextElements.js";
 
 import { applyAccent } from "../client/accent.js";
+import { hearFocusedBlock } from "../client/focusBlock.js";
 import { hearNothing } from "../client/frameSettings.js";
 import { listenToRenderSources } from "../client/instantPreview/unsavedRender/renderSources.js";
 import { savedShapesWithin } from "../client/overlayScope.js";
@@ -104,6 +105,9 @@ export function mountVisualEditing({
   const stopHearingTheFrame = session().isDraft
     ? pageStore.hearItsFrame(window, adminOrigin)
     : hearNothing;
+  const stopFollowingTheForm = session().isDraft
+    ? hearFocusedBlock(window, adminOrigin, () => session().mode)
+    : hearNothing;
   const scope: OverlayScope = { locale, savedShapes: savedShapesWithin(null) };
 
   const instantPreview = runWhile(
@@ -162,6 +166,7 @@ export function mountVisualEditing({
       removeAccent();
       stopFollowing();
       stopHearingTheFrame();
+      stopFollowingTheForm();
       saves.stop();
       instantPreview.stop();
       overlay.dispose();

@@ -19,6 +19,10 @@ const OPEN_FORM_ANNOUNCER = {
   path: "@focus-reactive/payload-plugin-visual-editing/admin#OpenFormAnnouncer",
 };
 
+const FORM_FOCUS_SYNC = {
+  path: "@focus-reactive/payload-plugin-visual-editing/admin#FormFocusSync",
+};
+
 const SCHEMA_CACHE_KEY = "@focus-reactive/payload-plugin-visual-editing/schemaCache";
 
 const livePreview = { url: "http://localhost:3000" };
@@ -60,11 +64,13 @@ describe("document controls", () => {
     expect(collectionControls(config, "page")).toEqual([
       PREVIEW_PAGE_BRIDGE,
       OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
       BROADCASTER,
     ]);
     expect(globalControls(config, "nav")).toEqual([
       PREVIEW_PAGE_BRIDGE,
       OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
       BROADCASTER,
     ]);
   });
@@ -75,11 +81,13 @@ describe("document controls", () => {
     expect(collectionControls(config, "post")).toEqual([
       PREVIEW_PAGE_BRIDGE,
       OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
       BROADCASTER,
     ]);
     expect(globalControls(config, "footer")).toEqual([
       PREVIEW_PAGE_BRIDGE,
       OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
       BROADCASTER,
     ]);
   });
@@ -122,14 +130,22 @@ describe("document controls", () => {
       "/existing#Collection",
       PREVIEW_PAGE_BRIDGE,
       OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
       BROADCASTER,
     ]);
     expect(globalControls(config, "nav")).toEqual([
       "/existing#Global",
       PREVIEW_PAGE_BRIDGE,
       OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
       BROADCASTER,
     ]);
+  });
+
+  it("adds no scroll sync to the form where the option is off", () => {
+    const config = visualEditingPlugin({ syncScroll: false })(baseConfig) as Config;
+
+    expect(collectionControls(config, "page")).toEqual([PREVIEW_PAGE_BRIDGE, OPEN_FORM_ANNOUNCER]);
   });
 
   it("leaves skipped collections untouched", () => {
@@ -139,9 +155,21 @@ describe("document controls", () => {
   it("announces the preview page and the open form, for a link with a field to focus, when the option is off", () => {
     const config = build();
 
-    expect(collectionControls(config, "page")).toEqual([PREVIEW_PAGE_BRIDGE, OPEN_FORM_ANNOUNCER]);
-    expect(collectionControls(config, "post")).toEqual([PREVIEW_PAGE_BRIDGE, OPEN_FORM_ANNOUNCER]);
-    expect(globalControls(config, "footer")).toEqual([PREVIEW_PAGE_BRIDGE, OPEN_FORM_ANNOUNCER]);
+    expect(collectionControls(config, "page")).toEqual([
+      PREVIEW_PAGE_BRIDGE,
+      OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
+    ]);
+    expect(collectionControls(config, "post")).toEqual([
+      PREVIEW_PAGE_BRIDGE,
+      OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
+    ]);
+    expect(globalControls(config, "footer")).toEqual([
+      PREVIEW_PAGE_BRIDGE,
+      OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
+    ]);
   });
 
   it("announces the open form where live preview is not configured and the option is off", () => {
@@ -207,6 +235,7 @@ describe("inline editing", () => {
     expect(collectionControls(config, "page")).toEqual([
       PREVIEW_PAGE_BRIDGE,
       OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
       BROADCASTER,
       RECEIVER,
       MEDIA_PICK_RECEIVER,

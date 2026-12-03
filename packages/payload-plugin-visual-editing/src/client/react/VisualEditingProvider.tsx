@@ -38,6 +38,7 @@ import {
   sessionOf,
   toggledMode,
 } from "../session.js";
+import { hearFocusedBlock } from "../focusBlock.js";
 import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
 
 type VisualEditingContextType = Session &
@@ -192,9 +193,21 @@ export function VisualEditingProvider({
   const latestAdminOrigin = useRef(value.adminOrigin);
   const { isInstantPreviewOn } = value;
 
+  const latestMode = useRef(value.mode);
+
   useIsomorphicLayoutEffect(() => {
     latestAdminOrigin.current = value.adminOrigin;
+    latestMode.current = value.mode;
   });
+
+  useEffect(() => {
+    if (!available) return;
+    return hearFocusedBlock(
+      window,
+      () => latestAdminOrigin.current,
+      () => latestMode.current
+    );
+  }, [available]);
 
   useIsomorphicLayoutEffect(() => pageStore.attach(window), [pageStore]);
 

@@ -77,6 +77,8 @@ export type VisualEditingPluginConfig = {
   renderHtml?: RenderHtml;
   readWholeDocument?: boolean;
   imageDescriptionField?: string;
+  /** Scroll the Live Preview to the block the editor works on in the form. Default `true`. */
+  syncScroll?: boolean;
 };
 
 export type { RenderHtml } from "./server/endpoints.js";
@@ -100,6 +102,7 @@ export const visualEditingPlugin =
       inlineEditing,
       instantPreview,
       rootLivePreview: config.admin?.livePreview,
+      syncScroll: pluginConfig.syncScroll ?? true,
     };
 
     const schemaCache = createSchemaCache({ excludeFieldNames });

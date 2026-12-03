@@ -261,6 +261,20 @@ is `@focus-reactive/payload-plugin-stacked-editing`, which opens array and block
 panels. If no listener cancels the event, the bridge behaves as before. `announceOpenField(detail)`
 and the `OpenFieldEventDetail` type are exported for components that want to raise the same event.
 
+### Following the form
+
+The link also goes the other way. When the editor clicks the header of a row of a `blocks` or array field in the admin form, or focuses a field inside a row, the Live Preview (the iframe or the window it opens) scrolls smoothly to that block and pulses its frame once. The block is found by the id of its row, not its index: the page's elements whose `data-ve-key` starts with `blocks.<rowId>` make up the block, and the scroll goes to the union of their boxes. A field in a nested array targets the deepest row; where the page marks nothing of that row, the row that holds it is used.
+
+The page is left where it is when the block is in view already, and it makes room for a `data-ve-cover` header. With `prefers-reduced-motion` the scroll is instant and there is no pulse. The page scrolls in every mode, as navigation; the pulse shows in **Hover** and **Always**, not in **Off**. A focus that a click on the page caused (the page asked the admin to open the field), a press on the page in the last second and a page being edited inline never scroll the page back.
+
+Turn it off with `syncScroll: false` on the plugin; it is on by default:
+
+```ts
+visualEditingPlugin({ instantPreview: true, syncScroll: false })
+```
+
+The admin sends `{ type: 've:focus-block', collectionSlug, kind, docId?, locale?, key }` to the preview window, after a pause of 150 ms. It works on the page with `VisualEditing.Provider` and with `mountVisualEditing`. Limits: the page scrolls through `window`, not through a scrolling container of its own; a block the page marks with no `data-ve-key` (a field outside a row) is not followed.
+
 ## What gets a marker
 
 - Fields of type `text`, `textarea` and `email`, at any depth: in groups, tabs, rows, collapsibles, array rows and blocks (declared inline or through `blockReferences`).
