@@ -3,6 +3,7 @@ import { COMMENT_READS_COLLECTION_SLUG, DEFAULT_COLLECTION_SLUG } from "../const
 import { getDefaultErrorMessage } from "../utils/error/getDefaultErrorMessage";
 import type { Response, Comment, ServiceContext } from "../types";
 import { getCurrentTenantId } from "./getCurrentTenantId";
+import { attachCommentUsers } from "../utils/user/publicUser";
 
 export interface FindAllCommentsArgs {
   enabledCollections?: string[];
@@ -71,7 +72,7 @@ export async function findAllComments(
       where: Object.keys(where).length ? where : undefined,
       sort: "createdAt",
       limit: 200,
-      depth: 1,
+      depth: 0,
       overrideAccess: true,
     });
 
@@ -100,10 +101,13 @@ export async function findAllComments(
       }
     }
 
-    const enriched = comments.map((c) => ({
+    // Users go out as { id, <usernameFieldPath> } only — never full user records.
+    const withUsers = await attachCommentUsers(payload, comments as unknown as Comment[]);
+
+    const enriched = withUsers.map((c) => ({
       ...c,
-      isReadByCurrentUser: readSet ? readSet.has(c.id as number) : false,
-    })) as unknown as Comment[];
+      isReadByCurrentUser: readSet ? readSet.has(c.id) : false,
+    }));
 
     return {
       success: true,

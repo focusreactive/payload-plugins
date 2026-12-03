@@ -16,7 +16,8 @@ export type AccessGuardRequest = {
 /**
  * Gate for the translation API endpoints. Required: `translatorPlugin({ access })` throws at config
  * time without one, because neither "closed" nor "open" is a default the plugin should pick on your
- * behalf. To leave them open on purpose, pass `new AnyAccessGuard()` — a decision, written down.
+ * behalf. A request with no session gets `401 Unauthorized` before the guard runs; to let every
+ * signed-in user through on purpose, pass `new AnyAccessGuard()` — a decision, written down.
  *
  * @since 0.14.0 required; it was optional before, and omitting it left the endpoints open.
  *

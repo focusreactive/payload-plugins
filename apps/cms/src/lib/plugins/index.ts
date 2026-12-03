@@ -377,7 +377,7 @@ export const plugins: Plugin[] = [
     ].map((col) =>
       JSON.parse(JSON.stringify(col, (_, v) => (typeof v === "function" ? undefined : v)))
     ),
-    access: { check: ({ req }) => Boolean(req.user) },
+    access: { check: ({ req }) => req.user?.collection === req.payload.config.admin.user },
     runner: createSyncRunner(),
     translationProvider: createOpenAIProvider({
       apiKey: process.env.OPENAI_API_KEY!,

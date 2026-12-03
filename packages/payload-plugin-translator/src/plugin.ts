@@ -34,11 +34,11 @@ export type TranslatorPluginConfig = TranslatorSettingsOptions & {
    */
   runner: TaskRunnerProvider;
   /**
-   * Who may call the translation endpoints. Required — there is no default.
+   * Which signed-in users may call the translation endpoints. Required — there is no default.
    *
-   * The endpoints write to your documents and spend money at your translation provider, and Payload
-   * does not authenticate custom endpoints for you, so leaving them open is a decision rather than a
-   * detail. Pass a guard, or pass `new AnyAccessGuard()` to state that open is what you want.
+   * The endpoints write to your documents and spend money at your translation provider, so who may
+   * call them is a decision rather than a detail. A request with no session gets `401 Unauthorized`
+   * whatever the guard. Pass a guard, or pass `new AnyAccessGuard()` to let every signed-in user through.
    *
    * @since 0.14.0 — previously optional, defaulting to open.
    */
@@ -102,7 +102,7 @@ export class TranslateCollectionPlugin {
       if (!access) {
         throw new Error(
           "payload-plugin-translator: `access` is required. Pass an access guard, or " +
-            "`new AnyAccessGuard()` to leave the translation endpoints open on purpose."
+            "`new AnyAccessGuard()` to let every signed-in user call the translation endpoints."
         );
       }
 

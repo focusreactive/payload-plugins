@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { CollectionSlug } from "payload";
 
 import { JobIdSchema } from "../../shared/index.js";
 
@@ -12,3 +13,10 @@ import { JobIdSchema } from "../../shared/index.js";
 export const RunInputSchema = z.object({
   id: JobIdSchema,
 });
+
+/**
+ * Handler configuration
+ */
+export type RunConfig = {
+  availableCollections: Set<CollectionSlug>;
+};
