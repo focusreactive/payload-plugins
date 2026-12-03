@@ -292,12 +292,20 @@ export function createToolbar(
     panel.style.transform = `translate(${left / zoom}px, ${top / zoom}px)`;
   };
 
+  // The menu opens on the side of the button where it fits, and where neither side holds it, on the roomier side,
+  // as high as that side is and scrolling.
   const placeMenu = () => {
     if (!menu || !dropdown || menu.hidden) return;
+    menu.style.maxHeight = "";
     const button = dropdown.getBoundingClientRect();
-    const size = menu.getBoundingClientRect();
-    const fitsBelow = button.bottom + MENU_GAP_PX + size.height <= win.innerHeight;
-    menu.toggleAttribute(BELOW_ATTR, fitsBelow);
+    const height = menu.getBoundingClientRect().height;
+    const room = MENU_GAP_PX + VIEWPORT_MARGIN_PX;
+    const below = win.innerHeight - button.bottom - room;
+    const above = button.top - room;
+    const isBelow = height <= below || (height > above && below >= above);
+    menu.toggleAttribute(BELOW_ATTR, isBelow);
+    const space = isBelow ? below : above;
+    if (height > space) menu.style.maxHeight = `${Math.max(space, 0) / zoomOf(host)}px`;
   };
 
   const placeInline = (target: DOMRect | null): (Placed & { height: number }) | null => {

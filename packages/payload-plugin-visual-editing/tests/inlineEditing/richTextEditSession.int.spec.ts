@@ -1646,6 +1646,40 @@ describe("one edit of rich text", () => {
         expect(inlineToolbar().style.transform).toBe("translate(45px, 50px)");
       });
 
+      describe("the block type menu", () => {
+        const MENU_HEIGHT = 360;
+
+        const openMenuWith = (button: DOMRect) => {
+          select(0, 0, 5);
+          vi.spyOn(dropdown(), "getBoundingClientRect").mockReturnValue(button);
+          vi.spyOn(menu(), "getBoundingClientRect").mockReturnValue(
+            new DOMRect(0, 0, 160, MENU_HEIGHT)
+          );
+          dropdown().click();
+        };
+
+        it("opens below a toolbar near the top, whole inside the viewport", () => {
+          openMenuWith(new DOMRect(10, 100, 120, 30));
+
+          expect(menu().hasAttribute("data-below")).toBe(true);
+          expect(menu().style.maxHeight).toBe("");
+        });
+
+        it("opens above a toolbar near the bottom", () => {
+          openMenuWith(new DOMRect(10, 520, 120, 30));
+
+          expect(menu().hasAttribute("data-below")).toBe(false);
+          expect(menu().style.maxHeight).toBe("");
+        });
+
+        it("opens on the roomier side, as high as the room, and scrolls, where neither side holds it", () => {
+          openMenuWith(new DOMRect(10, 270, 120, 30));
+
+          expect(menu().hasAttribute("data-below")).toBe(true);
+          expect(menu().style.maxHeight).toBe("287px");
+        });
+      });
+
       it("flips below the selected text where there is no room above it", () => {
         selectAt(new DOMRect(40, 20, 300, 20));
 
