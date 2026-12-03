@@ -2,7 +2,7 @@ import { cacheTag } from "@/lib/utils/cacheTags";
 import { revalidateScopedTag, scopedCache } from "@/lib/utils/scopedCache";
 import { resolveLocale } from "@/lib/utils/resolveLocale";
 import type { Locale } from "@/lib/types";
-import { getPayloadClient } from "@/dal/payload-client";
+import { getSite } from "@/dal/payload-client";
 
 import type { SiteReader } from "./getSiteReader";
 
@@ -24,13 +24,13 @@ async function getGlobal(
   locale: Locale | undefined,
   { draft, user }: SiteReader
 ) {
-  const payload = await getPayloadClient();
-  return await payload.findGlobal({
+  return await (
+    await getSite()
+  ).findGlobal({
     context: { visualEditing: draft },
     depth,
     draft,
     locale,
-    overrideAccess: false,
     slug,
     user,
   });

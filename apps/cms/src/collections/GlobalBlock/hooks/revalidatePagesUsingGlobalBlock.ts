@@ -1,3 +1,4 @@
+import { system } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionAfterChangeHook, PayloadRequest } from "payload";
 
 import { I18N_CONFIG } from "@/lib/config/i18n";
@@ -19,14 +20,11 @@ async function changesPublishedContent({
   if (isPublishedGlobalBlock(doc)) return true;
   if (!isPublishedGlobalBlock(previousDoc)) return false;
 
-  const live = await req.payload.findByID({
-    collection: "globalBlock",
-    depth: 0,
-    id: doc.id,
-    overrideAccess: false,
+  const live = await system(
     req,
-    select: { _status: true },
-  });
+    "read whether the published global section is still live, to revalidate the pages showing it",
+    ["globalBlock"]
+  ).findByID({ collection: "globalBlock", id: doc.id, select: { _status: true } });
 
   return !isPublishedGlobalBlock(live);
 }
@@ -48,13 +46,14 @@ export const revalidatePagesUsingGlobalBlock: CollectionAfterChangeHook<GlobalBl
   }
 
   for (const { code: locale } of I18N_CONFIG.locales) {
-    const { docs: publishedPages } = await payload.find({
-      collection: "page",
-      depth: 0,
-      locale,
-      overrideAccess: false,
-      pagination: false,
+    const { docs: publishedPages } = await system(
       req,
+      "read the published pages that show this global section, to revalidate them",
+      ["page"]
+    ).find({
+      collection: "page",
+      locale,
+      pagination: false,
       select: { breadcrumbs: true, slug: true },
       where: { _status: { equals: "published" }, id: { in: pageIds } },
     });

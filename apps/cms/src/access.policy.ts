@@ -7,6 +7,7 @@ import {
   gate,
   nobody,
   or,
+  siteRender,
 } from "@focus-reactive/payload-plugin-guard";
 import type { PayloadRequest } from "payload";
 
@@ -39,8 +40,6 @@ const ownMcpKeys = filter(({ req }) =>
   req.user?.collection === "users" ? { user: { equals: req.user.id } } : false
 );
 
-// The site renders with the Local API on the server; anonymous REST reads stay closed.
-const siteRender = gate(({ req }) => req.payloadAPI === "local");
 const published = filter(() => ({ _status: { equals: "published" } }));
 const siteReadsPublished = or(isStaff, and(siteRender, published));
 const siteReads = or(isStaff, siteRender);

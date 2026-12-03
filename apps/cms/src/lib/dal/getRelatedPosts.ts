@@ -1,6 +1,6 @@
 import { BLOG_CONFIG } from "@/lib/config/blog";
 import type { Locale } from "@/lib/types";
-import { getPayloadClient } from "@/dal/payload-client";
+import { getSite } from "@/dal/payload-client";
 import type { Post } from "@/payload-types";
 
 import { getSiteReader } from "./getSiteReader";
@@ -42,16 +42,15 @@ export async function getRelatedPosts({
     return manualPosts;
   }
 
-  const payload = await getPayloadClient();
-
-  const { docs: backfillPosts } = await payload.find({
+  const { docs: backfillPosts } = await (
+    await getSite()
+  ).find({
     collection: BLOG_CONFIG.collection,
     context: { visualEditing: draft },
     depth: 1,
     draft,
     limit: remaining,
     locale,
-    overrideAccess: false,
     select: {
       categories: true,
       heroImage: true,

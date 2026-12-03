@@ -1,3 +1,4 @@
+import { system } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionAfterChangeHook } from "payload";
 
 import { getLocaleFromRequest } from "@/lib/utils/getLocaleFromRequest";
@@ -17,12 +18,12 @@ export const revalidateResourcesUsingFooter: CollectionAfterChangeHook<Footer> =
   if (!context.disableRevalidate) {
     const locale = getLocaleFromRequest(req);
 
-    const siteSettings = await payload.findGlobal({
-      depth: 1,
-      overrideAccess: false,
+    const reader = system(
       req,
-      slug: "site-settings",
-    });
+      "find every page and setting that shows this footer, so each cached copy is revalidated",
+      ["site-settings", "page"]
+    );
+    const siteSettings = await reader.findGlobal({ depth: 1, slug: "site-settings" });
 
     if (
       relationId(siteSettings?.blog?.footer) === doc.id ||
@@ -32,10 +33,8 @@ export const revalidateResourcesUsingFooter: CollectionAfterChangeHook<Footer> =
       payload.logger?.info?.(`Revalidated site-settings for locale: ${locale}`);
     }
 
-    const pages = await payload.find({
+    const pages = await reader.find({
       collection: "page",
-      overrideAccess: false,
-      req,
       select: {
         breadcrumbs: true,
         id: true,

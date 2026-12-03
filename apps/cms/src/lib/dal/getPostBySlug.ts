@@ -5,7 +5,7 @@ import { cacheTag } from "@/lib/utils/cacheTags";
 import { scopedCache } from "@/lib/utils/scopedCache";
 import { resolveLocale } from "@/lib/utils/resolveLocale";
 import type { Locale } from "@/lib/types";
-import { getPayloadClient } from "@/dal/payload-client";
+import { getSite } from "@/dal/payload-client";
 import type { Post } from "@/payload-types";
 
 import { getSiteReader, type SiteReader } from "./getSiteReader";
@@ -15,15 +15,14 @@ async function getPostBySlugQuery(
   resolvedLocale: Locale,
   { draft, user }: SiteReader
 ): Promise<Post | null> {
-  const payload = await getPayloadClient();
-
-  const result = await payload.find({
+  const result = await (
+    await getSite()
+  ).find({
     collection: BLOG_CONFIG.collection,
     context: { visualEditing: draft },
     draft,
     limit: 1,
     locale: resolvedLocale,
-    overrideAccess: false,
     pagination: false,
     user,
     where: {

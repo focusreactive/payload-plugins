@@ -45,7 +45,6 @@ export async function search({ query: rawQuery, locale }: Params): Promise<Respo
     const enrichedItems = await Promise.all(
       rawItems.map(async (item) => {
         const displayData = await getDocumentSearchData(
-          payload,
           item.documentId,
           item.collection,
           item.locale

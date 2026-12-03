@@ -264,6 +264,143 @@ describe("access policy of the CMS template", () => {
   });
 });
 
+const SITE_COLLECTIONS = [
+  "page",
+  "posts",
+  "categories",
+  "authors",
+  "testimonials",
+  "header",
+  "footer",
+  "globalBlock",
+  "redirects",
+] as const;
+
+// Built the way `initReq` of @payloadcms/next builds it for admin pages and server functions.
+const adminPanelRequest = async (role?: keyof typeof tokens) => {
+  const { createLocalReq, executeAuthStrategies } = await import("payload");
+  const headers = new Headers({
+    "sec-fetch-site": "same-origin",
+    ...(role && { cookie: `${config.cookiePrefix}-token=${tokens[role]}` }),
+  });
+  const { user } = await executeAuthStrategies({ canSetHeaders: false, headers, payload });
+  return await createLocalReq({ req: { headers, host: "localhost:3333", user } }, payload);
+};
+
+const readOutcome = async (read: Promise<unknown>) => {
+  try {
+    await read;
+    return "allowed";
+  } catch (error) {
+    return (error as { status?: number }).status === 403 ? "refused" : String(error);
+  }
+};
+
+const restOutcome = async (path: string, role?: keyof typeof tokens) =>
+  (await request(path, { as: role })).status === 200 ? "allowed" : "refused";
+
+describe("admin panel reads of the CMS template", () => {
+  let redirectId: number;
+
+  beforeAll(async () => {
+    await publishPage("admin-panel-page");
+    redirectId = (
+      await payload.create({
+        collection: "redirects",
+        data: {
+          from: "/old-path",
+          isActive: true,
+          to: { type: "custom", url: "/new-path" },
+          type: "308",
+        },
+      })
+    ).id;
+  });
+
+  it("refuses the editor in the admin list, document and navigation exactly where REST refuses", async () => {
+    const { getAccessResults } = await import("payload");
+    const req = await adminPanelRequest("editor");
+    expect(req.user).toMatchObject({ email: "editor@example.com" });
+    const permissions = await getAccessResults({ req });
+
+    for (const collection of SITE_COLLECTIONS) {
+      const rest = await restOutcome(`/${collection}`, "editor");
+      const list = await readOutcome(
+        payload.find({
+          collection,
+          depth: 0,
+          draft: true,
+          fallbackLocale: false,
+          includeLockStatus: true,
+          locale: req.locale,
+          overrideAccess: false,
+          req,
+          user: req.user,
+        })
+      );
+      expect({
+        collection,
+        list,
+        nav: Boolean(permissions.collections?.[collection]?.read),
+      }).toEqual({ collection, list: rest, nav: rest === "allowed" });
+    }
+    expect(await restOutcome("/redirects", "editor")).toBe("refused");
+
+    const { transactionID: _transactionID, ...rest } = req;
+    expect(
+      await readOutcome(
+        payload.findByID({
+          collection: "redirects",
+          depth: 0,
+          draft: true,
+          fallbackLocale: false,
+          id: redirectId,
+          overrideAccess: false,
+          req: { ...rest },
+          user: req.user,
+        })
+      )
+    ).toBe("refused");
+    expect(
+      await readOutcome(
+        payload.findGlobal({
+          depth: 0,
+          draft: true,
+          overrideAccess: false,
+          req: { ...rest },
+          slug: "site-settings",
+          user: req.user,
+        })
+      )
+    ).toBe(await restOutcome("/globals/site-settings", "editor"));
+  });
+
+  it("refuses every site collection to an admin panel request without a user, as REST does", async () => {
+    const req = await adminPanelRequest();
+
+    for (const collection of SITE_COLLECTIONS) {
+      expect(await restOutcome(`/${collection}`), collection).toBe("refused");
+      expect(
+        await readOutcome(payload.find({ collection, overrideAccess: false, req, user: null })),
+        collection
+      ).toBe("refused");
+    }
+    expect(
+      await readOutcome(payload.findGlobal({ overrideAccess: false, req, slug: "site-settings" }))
+    ).toBe("refused");
+  });
+
+  it("still lets the site's own render read published content and redirects", async () => {
+    const { getPageBySlug, getRedirects, getSite, getSiteSettings } = await import("@/dal");
+
+    expect((await getPageBySlug(["admin-panel-page"], "en"))?.title).toBe("admin-panel-page");
+    expect((await getRedirects("en")).map(({ from }) => from)).toContain("/old-path");
+    expect(await getSiteSettings({ locale: "en" })).toBeTruthy();
+    const site = await getSite();
+    expect((await site.count({ collection: "redirects" })).totalDocs).toBeGreaterThan(0);
+  });
+});
+
 const bearer = (role: keyof typeof tokens) => ({ Authorization: `JWT ${tokens[role]}` });
 
 const routeRequest = (path: string, headers: Record<string, string> = {}) =>

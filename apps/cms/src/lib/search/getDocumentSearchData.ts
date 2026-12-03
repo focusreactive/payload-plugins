@@ -1,8 +1,6 @@
-import type { Payload } from "payload";
-
+import { getSite } from "@/dal";
 import type { Locale } from "@/lib/types";
 import { buildUrl } from "@/lib/utils/path/buildUrl";
-import type { Page, Post } from "@/payload-types";
 
 import type { SearchCollection } from "./types";
 
@@ -15,24 +13,20 @@ interface DisplayData {
 }
 
 export async function getDocumentSearchData(
-  payload: Payload,
   documentId: string,
   collection: SearchCollection,
   locale: string
 ): Promise<DisplayData | null> {
-  if (collection === "page") {
-    let doc: Page;
+  const site = await getSite();
 
-    try {
-      doc = await payload.findByID({
-        collection: "page",
-        depth: 1,
-        draft: false,
-        id: documentId,
-        locale: locale as Locale,
-        overrideAccess: false,
-      });
-    } catch {
+  if (collection === "page") {
+    const doc = await site.findByIDOrNull({
+      collection: "page",
+      depth: 1,
+      id: documentId,
+      locale: locale as Locale,
+    });
+    if (!doc) {
       return null;
     }
 
@@ -66,18 +60,13 @@ export async function getDocumentSearchData(
   }
 
   if (collection === "post") {
-    let doc: Post;
-
-    try {
-      doc = await payload.findByID({
-        collection: "posts",
-        depth: 1,
-        draft: false,
-        id: documentId,
-        locale: locale as Locale,
-        overrideAccess: false,
-      });
-    } catch {
+    const doc = await site.findByIDOrNull({
+      collection: "posts",
+      depth: 1,
+      id: documentId,
+      locale: locale as Locale,
+    });
+    if (!doc) {
       return null;
     }
 
