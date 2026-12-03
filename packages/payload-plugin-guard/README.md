@@ -432,7 +432,7 @@ Their types are exported as `Caller` and `System`, for helpers that take them as
 ## Routes and server actions in project code
 
 `route()` and `action()` give a Next.js route handler and a `"use server"` action of the project the same checks as `guard.endpoint`.
-The handler never gets `payload`: it gets `caller`, which acts with the rights of the request's user, and for `panel` and `machine` also `system(reason, slugs)`, the standalone system.
+The handler never gets `payload`: it gets `caller`, which acts with the rights of the request's user, and in every kind `system(reason, slugs)`, the standalone system.
 
 ```ts
 // src/app/(frontend)/next/preview/route.ts
