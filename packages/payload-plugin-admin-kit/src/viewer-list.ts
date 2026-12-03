@@ -173,7 +173,6 @@ const build = (
       pagination: false,
       limit: MAX_ROWS + 1,
     });
-    // Above the cap the published values stand in; aggregate counts what they miss as Other.
     return docs.length > MAX_ROWS
       ? publishedDistinct(field, limit)
       : distinctIn(docs, field).slice(0, limit);

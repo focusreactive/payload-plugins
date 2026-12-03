@@ -330,8 +330,7 @@ const aggregateByCounts = async (query: Query): Promise<AggregateResult> => {
     );
     const keyed = (period: keyof Tally) =>
       sumOf([...tallies.values()].map((tally) => tally[period]));
-    // keys can miss draft-only values, so Other takes the rest of the total;
-    // a field with several values per document can sum past it, hence the max.
+    // keys can miss draft-only values; a field with several values per document sums past total.
     const rest = {
       value: Math.max(values[keys.length] ?? 0, total - keyed("value")),
       previous: Math.max(previous?.[keys.length] ?? 0, (previousTotal ?? 0) - keyed("previous")),
