@@ -8,7 +8,6 @@ interface FakeCollection {
   fields?: string[];
 }
 
-/** A lookup whose caller reads from in-memory collections, like `caller.find` with the user's rights. */
 export function fakeLookup(
   collections: Record<string, FakeCollection>,
   { user = { id: 1, collection: "users" }, locales }: { user?: object; locales?: string[] } = {}

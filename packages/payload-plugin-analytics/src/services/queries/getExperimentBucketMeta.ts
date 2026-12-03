@@ -19,8 +19,7 @@ function readPath(doc: Record<string, unknown>, path: string): unknown {
   }, doc);
 }
 
-// A record names its parent collection; only a collection of this config that carries the A/B
-// variant field is followed, and the locale only when the config has it.
+// The record names its own parent: it is followed only to a collection of this config with the variant field.
 function parentOf(record: AbExperimentRecord, ab: ResolvedAbConfig, req: PayloadRequest) {
   const collection = req.payload.collections[record.parentCollection as CollectionSlug];
   const hasVariants = collection?.config.flattenedFields.some(

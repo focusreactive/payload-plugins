@@ -21,8 +21,7 @@ function toRecord(doc: Record<string, unknown>): AbExperimentRecord {
   };
 }
 
-// Read as the caller: the project's policy for the A/B plugin's experiments collection decides
-// which experiments a user sees here.
+// Read as the caller: the project's policy for the experiments collection decides which a user sees.
 async function findRecords(
   experimentsSlug: string,
   { req, caller }: Lookup,

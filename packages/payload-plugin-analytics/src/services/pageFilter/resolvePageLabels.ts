@@ -21,8 +21,7 @@ function parseRef(ref: string) {
   };
 }
 
-// Refs come from analytics data, which site visitors can write: only refs of configured
-// collections are looked up, as the caller, and a page the caller cannot read keeps its bare ref.
+// Site visitors can write the refs: only configured collections are looked up, as the caller.
 export async function resolvePageLabels(
   { req, caller }: Lookup,
   config: ResolvedPagesConfig,
