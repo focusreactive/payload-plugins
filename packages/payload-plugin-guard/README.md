@@ -386,6 +386,7 @@ A `GET /og` registered in the config or during `onInit` is classified like any o
 
 - `safeEqual(a, b)`: constant-time string comparison.
 - `escapeHtml(text)`: escapes `& < > " '`.
-- `sandboxHeaders()`: `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`, for responses that render user content.
+- `sandboxHeaders(allow?)`: `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`, for responses that render user content.
+  `allow` lifts only `scripts`, `forms`, `popups` or `modals` (`sandboxHeaders(["scripts"])` sends `sandbox allow-scripts`); the document always keeps an opaque origin, so its scripts never act as the CMS origin.
 - `publicUser(user, nameField)`: `{ id, name }`, never the email.
 - `safeFetch(url, { allowedHosts, ...init })`: fetches only allowed hosts over http or https, refuses private, loopback and link-local addresses, and never follows redirects.

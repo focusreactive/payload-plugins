@@ -33,6 +33,12 @@ describe("sandboxHeaders", () => {
       "X-Content-Type-Options": "nosniff",
     });
   });
+
+  it("allows only the named features, never the same origin", () => {
+    expect(sandboxHeaders(["scripts"])["Content-Security-Policy"]).toBe("sandbox allow-scripts");
+    expect(() => sandboxHeaders(["same-origin" as never])).toThrow(/same-origin/u);
+    expect(() => sandboxHeaders(["top-navigation" as never])).toThrow(/top-navigation/u);
+  });
 });
 
 describe("publicUser", () => {

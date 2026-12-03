@@ -1,6 +1,12 @@
 export { census, type CensusReport } from "./census";
 export { GuardError } from "./errors";
-export { escapeHtml, publicUser, safeEqual, sandboxHeaders } from "./helpers";
+export {
+  escapeHtml,
+  publicUser,
+  safeEqual,
+  type SandboxAllowance,
+  sandboxHeaders,
+} from "./helpers";
 export { type Caller, caller, project, type System, system } from "./localApi";
 export type { MachineHandlerArgs, PanelHandlerArgs, PublicHandlerArgs } from "./endpoint";
 export {

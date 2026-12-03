@@ -16,10 +16,20 @@ const HTML_ESCAPES: Record<string, string> = {
 export const escapeHtml = (text: string): string =>
   String(text).replace(/[&<>"']/gu, (char) => HTML_ESCAPES[char] ?? char);
 
-export const sandboxHeaders = (): Record<string, string> => ({
-  "Content-Security-Policy": "sandbox",
-  "X-Content-Type-Options": "nosniff",
-});
+const SANDBOX_ALLOWANCES = ["scripts", "forms", "popups", "modals"] as const;
+
+export type SandboxAllowance = (typeof SANDBOX_ALLOWANCES)[number];
+
+export const sandboxHeaders = (allow: readonly SandboxAllowance[] = []): Record<string, string> => {
+  const refused = allow.filter((token) => !SANDBOX_ALLOWANCES.includes(token));
+  if (refused.length > 0) {
+    throw new TypeError(`[guard] sandboxHeaders cannot allow ${refused.join(", ")}`);
+  }
+  return {
+    "Content-Security-Policy": ["sandbox", ...allow.map((token) => `allow-${token}`)].join(" "),
+    "X-Content-Type-Options": "nosniff",
+  };
+};
 
 export const publicUser = (
   user: { id: number | string } | null | undefined,
