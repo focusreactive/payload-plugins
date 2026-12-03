@@ -69,9 +69,7 @@ const library = (args: Args): Promise<unknown> => {
   return held.get(trusted) as Promise<unknown>;
 };
 
-// Typed inside the app, plain values outside: the admin draws the form from the types, and a
-// script that read flat values and wrote the document back would erase the shape. A panel session
-// is what tells them apart.
+// The panel and the Local API get the typed value: a script that wrote flat values back would erase the shape.
 const read = async (args: Args) => {
   const { req, value } = args;
   const followed = follows(value) ? await library(args) : undefined;
@@ -83,8 +81,7 @@ const read = async (args: Args) => {
   return flatten(own, await resolver(uploadUrls(own), args));
 };
 
-// Payload tells field hooks about `overrideAccess` on collection updates only; elsewhere a Local
-// API call that names no user is the trusted one.
+// Payload passes `overrideAccess` to field hooks on collection updates only; elsewhere a userless Local API call is trusted.
 const trusted = ({ req, overrideAccess }: Args) =>
   overrideAccess ?? (req.payloadAPI === "local" && !req.user);
 
