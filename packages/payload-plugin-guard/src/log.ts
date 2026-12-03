@@ -1,20 +1,50 @@
 import { APIError, type PayloadRequest } from "payload";
 
+import { GuardError } from "./errors";
 import { type Principal, principalOf } from "./principal";
+import { registry } from "./registry";
+
+type RefusalReason = "anonymous" | "foreign" | "channel" | "capability" | "secret" | "access";
 
 export interface Refusal {
   plugin: string;
   status: number;
+  reason: RefusalReason;
   kind?: string;
   endpoint?: string;
   capability?: string;
   hook?: string;
 }
 
+export interface RefusalEvent {
+  readonly status: number;
+  readonly plugin: string;
+  readonly method: string;
+  readonly path: string;
+  readonly principal: Principal["kind"];
+  readonly channel: Principal["channel"];
+  readonly reason: RefusalReason;
+  readonly capability?: string;
+}
+
+export type RefusalListener = (event: RefusalEvent) => void | Promise<void>;
+
+export class Refused extends GuardError {
+  readonly reason: RefusalReason;
+
+  constructor(status: 401 | 403, reason: RefusalReason) {
+    super(status, status === 401 ? "Unauthorized" : "Forbidden");
+    this.reason = reason;
+  }
+}
+
 const REFUSAL_STATUSES: ReadonlySet<number> = new Set([401, 403]);
 
 export const isRefusal = (error: unknown): error is APIError =>
   error instanceof APIError && REFUSAL_STATUSES.has(error.status);
+
+export const reasonOf = (error: unknown): RefusalReason =>
+  error instanceof Refused ? error.reason : "access";
 
 const describe = (principal: Principal | undefined) =>
   principal?.kind === "panel" || principal?.kind === "foreign"
@@ -25,10 +55,35 @@ const describe = (principal: Principal | undefined) =>
       }
     : principal;
 
+const tell = (req: PayloadRequest, refusal: Refusal, principal: Principal | undefined) => {
+  const listener = registry.applied.get(req.payload.config)?.onRefusal;
+  if (!listener) {
+    return;
+  }
+  const event: RefusalEvent = Object.freeze({
+    status: refusal.status,
+    plugin: refusal.plugin,
+    method: req.method ?? "",
+    path: req.pathname,
+    principal: principal?.kind ?? "anonymous",
+    channel: principal?.channel ?? "none",
+    reason: refusal.reason,
+    ...(refusal.capability ? { capability: refusal.capability } : {}),
+  });
+  const failed = (error: unknown) =>
+    req.payload.logger.error({ err: error }, "[guard] the onRefusal listener failed");
+  try {
+    Promise.resolve(listener(event)).catch(failed);
+  } catch (error) {
+    failed(error);
+  }
+};
+
 export const logRefusal = async (req: PayloadRequest, refusal: Refusal) => {
   const principal = await principalOf(req).catch(() => undefined);
   req.payload.logger.warn(
     { guard: { ...refusal, principal: describe(principal) } },
     `[guard] ${refusal.plugin} refused a request with ${refusal.status}`
   );
+  tell(req, refusal, principal);
 };

@@ -1,10 +1,13 @@
 import type { SanitizedConfig } from "payload";
 
+import type { RefusalListener } from "./log";
+
 export type PredicateKind = "gate" | "filter";
 
 export interface AppliedPolicy {
   coreHandlers: Set<unknown>;
   graphQL: unknown;
+  onRefusal?: RefusalListener;
 }
 
 interface Registry {

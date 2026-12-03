@@ -8,7 +8,7 @@ import {
 
 import { GuardError } from "./errors";
 import { safeEqual } from "./helpers";
-import { isRefusal, logRefusal, type Refusal } from "./log";
+import { isRefusal, logRefusal, reasonOf, type Refusal, Refused } from "./log";
 import {
   type Caller,
   caller,
@@ -166,9 +166,13 @@ const readInput = async (req: PayloadRequest, definition: AnyDefinition) => {
   return parseInput(definition, raw);
 };
 
-const failure = async (req: PayloadRequest, error: unknown, refusal: Omit<Refusal, "status">) => {
+const failure = async (
+  req: PayloadRequest,
+  error: unknown,
+  refusal: Omit<Refusal, "status" | "reason">
+) => {
   if (isRefusal(error)) {
-    await logRefusal(req, { ...refusal, status: error.status });
+    await logRefusal(req, { ...refusal, status: error.status, reason: reasonOf(error) });
   }
   const status =
     error instanceof APIError && error.status >= 400 && error.status < 500 ? error.status : 500;
@@ -183,17 +187,20 @@ const bearerToken = (req: PayloadRequest) => {
   return header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
 };
 
-const refuse = (status: 401 | 403): never => {
-  throw new GuardError(status, STATUS_TEXT[status] as string);
+const refuse = (...args: ConstructorParameters<typeof Refused>): never => {
+  throw new Refused(...args);
 };
 
 const panelPrincipal = async (req: PayloadRequest, channels: readonly Channel[]) => {
   const principal = await principalOf(req);
   if (principal.kind === "anonymous") {
-    return refuse(401);
+    return refuse(401, "anonymous");
   }
-  if (principal.kind === "foreign" || !channels.includes(principal.channel)) {
-    return refuse(403);
+  if (principal.kind === "foreign") {
+    return refuse(403, "foreign");
+  }
+  if (!channels.includes(principal.channel)) {
+    return refuse(403, "channel");
   }
   return principal;
 };
@@ -204,14 +211,14 @@ const authorize = async (
   definition: AnyDefinition
 ): Promise<Principal | undefined> => {
   if (definition.kind === "machine") {
-    return safeEqual(bearerToken(req), definition.secret ?? "") ? undefined : refuse(401);
+    return safeEqual(bearerToken(req), definition.secret ?? "") ? undefined : refuse(401, "secret");
   }
   if (definition.kind === "public") {
     return undefined;
   }
   const principal = await panelPrincipal(req, definition.channels ?? DEFAULT_CHANNELS);
   const allowed = await owner.access[definition.capability as string]?.({ req });
-  return allowed === true ? principal : refuse(403);
+  return allowed === true ? principal : refuse(403, "capability");
 };
 
 const validate = (owner: EndpointOwner, definition: AnyDefinition) => {

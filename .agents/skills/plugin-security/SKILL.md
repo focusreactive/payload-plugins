@@ -28,7 +28,7 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
 
 - Rule: access for every collection, global, field, job operation and plugin capability lives in the project's `src/access.policy.ts`; no collection, global or field in a plugin or a project defines `access` inline.
 - Why: one file a reviewer can read decides who may do what; the boot refuses a config with a gap or a hand-written access function, so nothing is open by omission.
-- Use: `defineAccessPolicy({...}) satisfies AccessPolicy<Config>`, applied with `withAccessPolicy(policy, buildConfig(...))`; set up the generated types as the guard README's "Recommended type setup" says.
+- Use: `defineAccessPolicy({...}) satisfies AccessPolicy<Config>`, applied with `withAccessPolicy(policy, buildConfig(...))`; set up the generated types as the guard README's "Recommended type setup" says; a project that alerts on refusals passes `{ onRefusal }` as the third argument, never a wrapper around plugin endpoints.
 - Reviewer: a new collection, global or field with access comes with its policy entry; no `access:` key in plugin collection or field definitions; `"payload-default"` only on Payload-internal collections.
 
 ### 3. A plugin declares capabilities; the project grants them

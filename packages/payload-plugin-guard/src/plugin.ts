@@ -26,7 +26,7 @@ import {
   type PluginDescriptor,
 } from "./descriptor";
 import { GuardError } from "./errors";
-import { isRefusal, logRefusal } from "./log";
+import { isRefusal, logRefusal, reasonOf } from "./log";
 import { type Caller, caller, pluginSystem, type System } from "./localApi";
 import { type Gate, kindOf, nobody } from "./predicates";
 import { registry } from "./registry";
@@ -257,6 +257,7 @@ const createGuard = <TCaps extends string>(
             await logRefusal(args.req, {
               plugin: descriptor.name,
               status: error.status,
+              reason: reasonOf(error),
               hook: hookLabel(args),
             });
           }

@@ -10,6 +10,7 @@ import {
 } from "./fields";
 import { type Filter, forVersions, type Gate, isForVersions, kindOf, nobody } from "./predicates";
 import { descriptorsOf, type PluginDescriptor } from "./descriptor";
+import type { RefusalListener } from "./log";
 import { type AppliedPolicy, registry } from "./registry";
 
 export interface AllowedEndpoint {
@@ -554,13 +555,21 @@ const adoptShallowCopy = (
   registry.applied.set(actual, applied);
 };
 
+interface PolicyOptions {
+  onRefusal?: RefusalListener;
+}
+
 export const withAccessPolicy = async (
   policy: PolicyShape,
-  input: SanitizedConfig | Promise<SanitizedConfig>
+  input: SanitizedConfig | Promise<SanitizedConfig>,
+  { onRefusal }: PolicyOptions = {}
 ): Promise<SanitizedConfig> => {
   const config = await input;
   if (registry.applied.has(config)) {
     throw new Error("[guard] withAccessPolicy() was already applied to this config");
+  }
+  if (onRefusal !== undefined && typeof onRefusal !== "function") {
+    throw new TypeError("[guard] withAccessPolicy(): onRefusal must be a function");
   }
   const core = coreOf(await buildReference(config));
   const check = new PolicyCheck(core.accessFunctions, blocksBySlug(config.blocks));
@@ -584,7 +593,11 @@ export const withAccessPolicy = async (
     GuardError: "info",
     ...config.loggingLevels,
   } as typeof config.loggingLevels;
-  const applied: AppliedPolicy = { coreHandlers: core.handlers, graphQL: await loadGraphQL() };
+  const applied: AppliedPolicy = {
+    coreHandlers: core.handlers,
+    graphQL: await loadGraphQL(),
+    ...(onRefusal && { onRefusal }),
+  };
   registry.applied.set(config, applied);
   const rootEndpoints = watchRootEndpoints(config, applied);
   const onInit = config.onInit;

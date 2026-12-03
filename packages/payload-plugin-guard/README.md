@@ -318,14 +318,31 @@ The guard never adds an endpoint to a collection or a global.
 
 | What happens | Level | Logged |
 | --- | --- | --- |
-| A 401 or 403 from a guarded endpoint: anonymous, foreign user, channel, capability gate, machine secret, or a `GuardError`/`APIError` with that status from the handler | `warn` | `guard: { plugin, kind, endpoint, capability, status, principal: { kind, channel, user: { collection, id } } }` |
-| A 401 or 403 thrown inside `guard.hook` | `warn` | `guard: { plugin, hook, status, principal }`, where `hook` names the collection or global, field and operation |
+| A 401 or 403 from a guarded endpoint: anonymous, foreign user, channel, capability gate, machine secret, or a `GuardError`/`APIError` with that status from the handler | `warn` | `guard: { plugin, kind, endpoint, capability, status, reason, principal: { kind, channel, user: { collection, id } } }` |
+| A 401 or 403 thrown inside `guard.hook` | `warn` | `guard: { plugin, hook, status, reason, principal }`, where `hook` names the collection or global, field and operation |
 | A not-found answer or another 4xx | not logged | |
 | Anything else thrown | `error` | the error |
 
 Request bodies, headers, secrets and user emails are never logged.
 A stream of refusals from one principal or address is what probing looks like.
 `withAccessPolicy` sets Payload's own `loggingLevels.GuardError` to `info` unless the project set it, so Payload does not log a refused hook again as an error.
+
+#### Listening to refusals
+
+To count refusals, alert on them or send them to a store of your own, pass `onRefusal` as the third argument of `withAccessPolicy`:
+
+```ts
+export default withAccessPolicy(accessPolicy, buildConfig({ /* ... */ }), {
+  onRefusal: ({ status, plugin, method, path, principal, channel, reason, capability }) => {
+    metrics.increment("guard.refusal", { plugin, reason });
+  },
+});
+```
+
+It hears every refusal the table above logs at `warn`, after it is logged.
+`reason` is `anonymous`, `foreign`, `channel`, `capability` or `secret` when the guard refused the caller, and `access` for a 401 or 403 thrown inside a handler or a guarded hook.
+`principal` is the principal's kind and `channel` its channel; the event carries no user, request, body or header, and it is frozen.
+The listener cannot change the answer: the guard does not wait for it, and an error it throws or a promise it rejects is logged as an error while the request is still refused as before.
 
 ### Capability lookup for admin UI
 
