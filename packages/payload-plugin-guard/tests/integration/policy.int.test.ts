@@ -84,6 +84,19 @@ afterAll(async () => {
   await booted?.cleanup();
 });
 
+const withScheduledTask = (config: Config): Config => ({
+  ...config,
+  jobs: {
+    tasks: [
+      {
+        slug: "nightly",
+        handler: () => ({ output: {} }),
+        schedule: [{ cron: "0 0 * * *", queue: "nightly" }],
+      },
+    ],
+  },
+});
+
 describe("policy assignment", () => {
   it("applies collection operations", async () => {
     expect(await status("/pages", json({ title: "By viewer" }, viewer))).toBe(403);
@@ -329,20 +342,8 @@ describe("completeness", () => {
   });
 
   it("says which entry to write for Payload-internal slugs that cannot keep Payload's access", async () => {
-    const scheduled = (config: Config): Config => ({
-      ...config,
-      jobs: {
-        tasks: [
-          {
-            slug: "nightly",
-            handler: () => ({ output: {} }),
-            schedule: [{ cron: "0 0 * * *", queue: "nightly" }],
-          },
-        ],
-      },
-    });
     const withJobs = withCollections({ "payload-jobs": "payload-default" });
-    expect(await problemsOf(withJobs, scheduled)).toContain(
+    expect(await problemsOf(withJobs, withScheduledTask)).toContain(
       "globals.payload-jobs-stats: no entry in the policy; write { read: nobody, update: nobody }"
     );
     const defaulted = await problemsOf(
@@ -350,7 +351,7 @@ describe("completeness", () => {
         ...withJobs(current),
         globals: { ...current.globals, "payload-jobs-stats": "payload-default" },
       }),
-      scheduled
+      withScheduledTask
     );
     expect(defaulted).toContain(
       "globals.payload-jobs-stats: a global takes an entry with read and update; write { read: nobody, update: nobody }"

@@ -1,24 +1,25 @@
-import {
-  APIError,
-  type CollectionSlug,
-  type Endpoint,
-  type GlobalSlug,
-  type PayloadRequest,
-} from "payload";
+import type { CollectionSlug, Endpoint, GlobalSlug, PayloadRequest } from "payload";
 
-import { GuardError } from "./errors";
-import { safeEqual } from "./helpers";
-import { isRefusal, logRefusal, reasonOf, type Refusal, Refused } from "./log";
-import {
-  type Caller,
-  caller,
-  carriesSystemBrand,
-  type HasSystemBrand,
-  type System,
-} from "./localApi";
+import { type Caller, caller, type HasSystemBrand, type System } from "./localApi";
+import type { Refusal } from "./log";
 import type { Gate } from "./predicates";
-import { type Channel, type Principal, principalOf } from "./principal";
+import type { Channel, Principal } from "./principal";
 import { registry } from "./registry";
+import {
+  DEFAULT_CHANNELS,
+  DEFAULT_MAX_BODY_BYTES,
+  panelPrincipal,
+  parseJson,
+  parseWith,
+  publicFailure,
+  readBody,
+  refuse,
+  reply,
+  requireSecret,
+  respond,
+  bearerToken,
+  isJson,
+} from "./request";
 
 export type EndpointMethod = "get" | "post" | "put" | "patch" | "delete";
 type BodyMethod = Exclude<EndpointMethod, "get">;
@@ -41,7 +42,7 @@ export interface MachineHandlerArgs<I> extends PublicHandlerArgs<I> {
   system: (reason: string) => System<GuardSlug>;
 }
 
-type Handler<A, R> = (args: A) => R | Promise<R>;
+export type Handler<A, R> = (args: A) => R | Promise<R>;
 
 type InputOption<M extends EndpointMethod, I> = M extends BodyMethod
   ? { input: (raw: unknown) => I }
@@ -64,7 +65,7 @@ type KindOption<TCaps extends string, I, R> =
       handler: Handler<PublicHandlerArgs<I>, R>;
     };
 
-type ReturnCheck<R> =
+export type ReturnCheck<R> =
   HasSystemBrand<Awaited<R>> extends false
     ? unknown
     : { "system() results must go through project() before they are returned": never };
@@ -96,74 +97,18 @@ interface AnyDefinition {
   handler: (args: never) => unknown;
 }
 
-const DEFAULT_CHANNELS: readonly Channel[] = ["session"];
 const CAPABILITIES_PATH = "/capabilities";
 const BODY_METHODS: ReadonlySet<string> = new Set(["post", "put", "patch", "delete"]);
-const DEFAULT_MAX_BODY_BYTES = 65_536;
-const STATUS_TEXT: Record<number, string> = {
-  400: "Bad Request",
-  401: "Unauthorized",
-  403: "Forbidden",
-  404: "Not Found",
-  409: "Conflict",
-  413: "Payload Too Large",
-  415: "Unsupported Media Type",
-  500: "Internal Server Error",
-};
-
-const reply = (status: number, message = STATUS_TEXT[status] ?? "Request failed") =>
-  Response.json({ error: message }, { status });
-
-const isJson = (contentType: string | null) =>
-  contentType?.split(";")[0]?.trim().toLowerCase() === "application/json";
-
-const readBody = async (req: PayloadRequest, maxBytes: number) => {
-  if (Number(req.headers.get("content-length") ?? 0) > maxBytes) {
-    throw new GuardError(413, STATUS_TEXT[413] as string);
-  }
-  const reader = req.body?.getReader();
-  if (!reader) {
-    return "";
-  }
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
-    total += chunk.value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel();
-      throw new GuardError(413, STATUS_TEXT[413] as string);
-    }
-    chunks.push(chunk.value);
-  }
-  return Buffer.concat(chunks).toString("utf-8");
-};
-
-const parseInput = (definition: AnyDefinition, raw: unknown) => {
-  try {
-    return definition.input?.(raw);
-  } catch (error) {
-    if (error instanceof GuardError) {
-      throw error;
-    }
-    throw new GuardError(400, "Invalid input");
-  }
-};
 
 const readInput = async (req: PayloadRequest, definition: AnyDefinition) => {
   if (!definition.input) {
     return undefined;
   }
   if (!BODY_METHODS.has(definition.method)) {
-    return parseInput(definition, req.query);
+    return parseWith(definition.input, req.query);
   }
   const text = await readBody(req, definition.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES);
-  let raw: unknown;
-  try {
-    raw = text === "" ? undefined : JSON.parse(text);
-  } catch {
-    throw new GuardError(400, "Invalid JSON");
-  }
-  return parseInput(definition, raw);
+  return parseWith(definition.input, parseJson(text));
 };
 
 const failure = async (
@@ -171,38 +116,8 @@ const failure = async (
   error: unknown,
   refusal: Omit<Refusal, "status" | "reason">
 ) => {
-  if (isRefusal(error)) {
-    await logRefusal(req, { ...refusal, status: error.status, reason: reasonOf(error) });
-  }
-  const status =
-    error instanceof APIError && error.status >= 400 && error.status < 500 ? error.status : 500;
-  if (status === 500) {
-    req.payload.logger.error({ err: error }, `[guard] ${req.method} ${req.pathname} failed`);
-  }
-  return error instanceof GuardError ? reply(error.status, error.publicMessage) : reply(status);
-};
-
-const bearerToken = (req: PayloadRequest) => {
-  const header = req.headers.get("authorization") ?? "";
-  return header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
-};
-
-const refuse = (...args: ConstructorParameters<typeof Refused>): never => {
-  throw new Refused(...args);
-};
-
-const panelPrincipal = async (req: PayloadRequest, channels: readonly Channel[]) => {
-  const principal = await principalOf(req);
-  if (principal.kind === "anonymous") {
-    return refuse(401, "anonymous");
-  }
-  if (principal.kind === "foreign") {
-    return refuse(403, "foreign");
-  }
-  if (!channels.includes(principal.channel)) {
-    return refuse(403, "channel");
-  }
-  return principal;
+  const { status, error: message } = await publicFailure(req, error, refusal);
+  return reply(status, message);
 };
 
 const authorize = async (
@@ -211,7 +126,8 @@ const authorize = async (
   definition: AnyDefinition
 ): Promise<Principal | undefined> => {
   if (definition.kind === "machine") {
-    return safeEqual(bearerToken(req), definition.secret ?? "") ? undefined : refuse(401, "secret");
+    requireSecret(bearerToken(req.headers), definition.secret ?? "");
+    return undefined;
   }
   if (definition.kind === "public") {
     return undefined;
@@ -279,14 +195,7 @@ export const buildEndpoint = (
           : definition.kind === "machine"
             ? { ...base, system: bound }
             : base;
-      const result = await (definition.handler as (args: unknown) => unknown)(args);
-      if (result instanceof Response) {
-        return result;
-      }
-      if (carriesSystemBrand(result)) {
-        throw new Error("a system() result was returned without project()");
-      }
-      return result === undefined ? new Response(null, { status: 204 }) : Response.json(result);
+      return respond(await (definition.handler as (args: unknown) => unknown)(args));
     } catch (error) {
       return await failure(req, error, refusal);
     }

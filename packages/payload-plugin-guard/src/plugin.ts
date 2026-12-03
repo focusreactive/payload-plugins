@@ -196,24 +196,57 @@ const hookLabel = ({ collection, global, field, operation }: HookCallArgs) =>
     .filter(Boolean)
     .join(" ");
 
+type BoundSystem = (req: PayloadRequest, reason: string) => System<GuardSlug>;
+
+const boundSystemOf = (
+  descriptor: PluginDescriptor,
+  slugs: readonly string[],
+  readsOf: (config: SanitizedConfig) => readonly string[]
+): BoundSystem => {
+  const reads = new WeakMap<SanitizedConfig, readonly string[]>();
+  return (req, reason) => {
+    const { config } = req.payload;
+    if (!reads.has(config)) {
+      reads.set(config, readsOf(config));
+    }
+    return pluginSystem(req, reason, slugs, { owner: descriptor, reads: reads.get(config) ?? [] });
+  };
+};
+
+const guardedHook =
+  (descriptor: PluginDescriptor, boundSystem: BoundSystem) =>
+  <H extends AnyHook>(fn: (args: HookArgs<H>) => ReturnType<H>) =>
+    (async (args: HookCallArgs) => {
+      try {
+        return await fn({
+          ...args,
+          caller: caller(args.req),
+          system: (reason: string) => boundSystem(args.req, reason),
+        } as HookArgs<H>);
+      } catch (error) {
+        if (isRefusal(error)) {
+          await logRefusal(args.req, {
+            plugin: descriptor.name,
+            status: error.status,
+            reason: reasonOf(error),
+            hook: hookLabel(args),
+          });
+        }
+        throw error;
+      }
+    }) as unknown as H;
+
 const createGuard = <TCaps extends string>(
   descriptor: PluginDescriptor,
   owned: Owned,
   managed: readonly string[],
   readsOf: (config: SanitizedConfig) => readonly string[]
 ) => {
-  const slugs = [...owned.collections, ...owned.globals, ...managed];
-  const reads = new WeakMap<SanitizedConfig, readonly string[]>();
-  const boundSystem = (req: PayloadRequest, reason: string) => {
-    const { config } = req.payload;
-    if (!reads.has(config)) {
-      reads.set(config, readsOf(config));
-    }
-    return pluginSystem(req, reason, slugs, {
-      owner: descriptor,
-      reads: reads.get(config) ?? [],
-    });
-  };
+  const boundSystem = boundSystemOf(
+    descriptor,
+    [...owned.collections, ...owned.globals, ...managed],
+    readsOf
+  );
   const owner = { ...descriptor, system: boundSystem };
   const endpoints: Endpoint[] =
     descriptor.capabilities.length > 0 ? [buildCapabilitiesEndpoint(owner)] : [];
@@ -244,26 +277,7 @@ const createGuard = <TCaps extends string>(
     ),
     serverField,
     stamp,
-    hook: <H extends AnyHook>(fn: (args: HookArgs<H>) => ReturnType<H>) =>
-      (async (args: HookCallArgs) => {
-        try {
-          return await fn({
-            ...args,
-            caller: caller(args.req),
-            system: (reason: string) => boundSystem(args.req, reason),
-          } as HookArgs<H>);
-        } catch (error) {
-          if (isRefusal(error)) {
-            await logRefusal(args.req, {
-              plugin: descriptor.name,
-              status: error.status,
-              reason: reasonOf(error),
-              hook: hookLabel(args),
-            });
-          }
-          throw error;
-        }
-      }) as unknown as H,
+    hook: guardedHook(descriptor, boundSystem),
     slug: (input) => {
       if (typeof input === "string" && managed.includes(input)) {
         return input as GuardSlug;
