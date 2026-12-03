@@ -11,54 +11,65 @@ on:
       - "major/*"
 
 permissions:
-  contents: write
-  issues: write
-  pull-requests: write
-  id-token: write
+  contents: read
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  # Git hooks are a developer's convenience, and this job does not install the apps, so the pre-push
-  # hook's repo-wide check-types cannot pass here. It would run on the commit semantic-release pushes
-  # back and take the release down with it. CI runs its own checks in their own steps.
-  LEFTHOOK: "0"
+# Two releases of the same branch never run at once; a newer push waits for the running one.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+    secrets:
+      PRIVATE_REPO_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+
   release:
     name: Release
+    needs: checks
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      # Push the release commit and tags, and create the GitHub releases.
+      contents: write
+      # @semantic-release/github comments on the issues and pull requests a release closes.
+      issues: write
+      pull-requests: write
+      # npm trusted publishing and provenance authenticate with the workflow's OIDC token;
+      # there is no npm token.
+      id-token: write
+    env:
+      # Git hooks are a developer's convenience, and this job does not install the apps, so the
+      # pre-push hook's repo-wide check-types cannot pass here. It would run on the commit
+      # semantic-release pushes back and take the release down with it. The checks job above runs
+      # the real checks.
+      LEFTHOOK: "0"
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: latest
+          bun-version-file: package.json
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      # npm 11.5.1 or later, which Node 24 ships, publishes with trusted publishing.
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
 
-      - name: Authenticate private git dependencies
-        env:
-          PRIVATE_REPO_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
-        run: |
-          git config --global --add \
-            "url.https://x-access-token:${PRIVATE_REPO_TOKEN}@github.com/.insteadOf" \
-            "https://www.github.com/"
-
-      # Everything but the apps. One of them pulls a private repository over git, which made every
-      # release depend on a token the release has no use for. Said as an exclusion rather than as
+      # Everything but the apps: they are never released, and one of them pulls a private
+      # repository, so the release needs no token for it. Said as an exclusion rather than as
       # `--filter './packages/*'`: that form leaves out the root workspace, and the release tools
-      # themselves live there.
+      # themselves live there. No dependency cache: what this job builds is what gets published.
       - name: Install dependencies
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: bun install --frozen-lockfile --filter '!./apps/*'
 
       - name: Build
