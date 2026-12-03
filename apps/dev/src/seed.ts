@@ -181,10 +181,12 @@ const run = async () => {
       (await payload.create({ collection: "users", data: { email, password, title, role } }));
     payload.logger.info(`${role} user ${email} ready`);
   }
-  // Found or created just above.
   const admin = (
     await payload.find({ collection: "users", where: { email: { equals: ADMIN_EMAIL } }, limit: 1 })
-  ).docs[0] as User;
+  ).docs[0];
+  if (!admin) {
+    throw new Error(`Seed: the admin user ${ADMIN_EMAIL} is missing`);
+  }
 
   // --- Header global (upsert) ----------------------------------------------------------------
   await payload.updateGlobal({ slug: "header", data: { name: "Dev Site" } });
