@@ -1,12 +1,12 @@
 "use client";
 
-import { PlusIcon, useDocumentDrawer, useTranslation } from "@payloadcms/ui";
+import { PlusIcon, useDocumentDrawer } from "@payloadcms/ui";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useRouter } from "next/navigation.js";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
-import { NAMESPACE } from "../constants.js";
 import type { CreateItem } from "../types.js";
+import { useKitText } from "../ui/KitText.js";
 import "./TopBar.css";
 
 export type CreateLauncherProps = {
@@ -35,14 +35,14 @@ const useCreateDrawer = (slug: string) => {
 };
 
 const OptionLabel = ({ item, icon }: { item: CreateItem; icon?: ReactNode }) => {
-  const { t } = useTranslation();
+  const text = useKitText();
 
   return (
     <>
       <span aria-hidden="true" className="admin-kit-create__icon">
         {icon ?? <PlusIcon />}
       </span>
-      <span>{t(`${NAMESPACE}:createItem` as never, { label: item.label } as never)}</span>
+      <span>{text("createItem", { label: item.label })}</span>
     </>
   );
 };
@@ -78,7 +78,7 @@ const MenuDrawer = ({
 };
 
 const CreateMenu = ({ collections }: { collections: CreateItem[] }) => {
-  const { t } = useTranslation();
+  const text = useKitText();
   const [open, setOpen] = useState(false);
   const drawers = useRef(new Map<string, OpenDrawer>());
   const openingDrawer = useRef(false);
@@ -98,7 +98,7 @@ const CreateMenu = ({ collections }: { collections: CreateItem[] }) => {
           <span aria-hidden="true" className="admin-kit-create__icon">
             <PlusIcon />
           </span>
-          <span className="admin-kit-create__label">{t(`${NAMESPACE}:createButton` as never)}</span>
+          <span className="admin-kit-create__label">{text("createButton")}</span>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content

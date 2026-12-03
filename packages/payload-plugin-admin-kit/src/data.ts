@@ -10,6 +10,7 @@ import type {
 import { combineWhereConstraints, formatAdminURL } from "payload/shared";
 
 import {
+  DAY,
   DEFAULT_RANGE,
   DEFAULT_RANGES,
   MAX_ROWS,
@@ -152,8 +153,6 @@ export const canReadGlobal = async (req: PayloadRequest, slug: string): Promise<
   return doc !== null && doc !== undefined;
 };
 
-const DAY = 24 * 60 * 60 * 1000;
-
 export class AggregateLimitError extends Error {
   readonly collection: string;
   readonly maxRows: number;
@@ -243,7 +242,7 @@ const keyOf = (value: unknown): string => {
   return String(value);
 };
 
-const selectOf = (paths: (string | undefined)[]): SelectType => {
+export const selectOf = (paths: (string | undefined)[]): SelectType => {
   const select: Record<string, unknown> = {};
   for (const path of paths) {
     if (!path) {

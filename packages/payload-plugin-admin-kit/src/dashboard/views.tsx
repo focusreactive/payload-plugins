@@ -5,7 +5,6 @@ import "./dashboard.css";
 import { Link, useTranslation } from "@payloadcms/ui";
 import { Component, type ReactNode, Suspense, use } from "react";
 
-import { NAMESPACE } from "../constants.js";
 import { CreateLauncher } from "../topbar/CreateLauncher.js";
 import type {
   ActionsModel,
@@ -27,10 +26,11 @@ import { Columns } from "../ui/charts/Columns.js";
 import { Heatmap } from "../ui/charts/Heatmap.js";
 import { ChartLegend, LineChart } from "../ui/charts/LineChart.js";
 import { RankedBars } from "../ui/charts/RankedBars.js";
+import { dayLabel } from "../ui/charts/scale.js";
 import { SegmentedBar } from "../ui/charts/SegmentedBar.js";
 import { Sparkline } from "../ui/charts/Sparkline.js";
 import { type FrameLink, WidgetFrame, type WidgetFrameProps } from "../ui/frame/WidgetFrame.js";
-import type { DashboardKey } from "./translations.js";
+import { useKitText } from "../ui/KitText.js";
 
 type Frame = Omit<WidgetFrameProps, "state" | "children" | "noAccess" | "error" | "title"> & {
   title: string;
@@ -39,12 +39,8 @@ type Frame = Omit<WidgetFrameProps, "state" | "children" | "noAccess" | "error" 
 type Streamed<M> = Frame & { data: Promise<WidgetState<M>> };
 
 const useDashText = () => {
-  const { t, i18n } = useTranslation();
-  return {
-    locale: i18n.language,
-    text: (key: DashboardKey, vars?: Record<string, string | number>) =>
-      t(`${NAMESPACE}:${key}` as never, vars as never) as string,
-  };
+  const { i18n } = useTranslation();
+  return { locale: i18n.language, text: useKitText() };
 };
 
 class Backstop extends Component<
@@ -131,11 +127,6 @@ const age = (iso: string) => {
   return hours >= 1 ? `${Math.floor(hours)}h` : `${Math.floor(hours * 60)}m`;
 };
 
-const shortDate = (iso: string, locale: string) =>
-  new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(
-    new Date(iso)
-  );
-
 const Aside = ({ aside }: { aside: RowAside }) => {
   const { text, locale } = useDashText();
   if (aside.kind === "text") {
@@ -145,7 +136,7 @@ const Aside = ({ aside }: { aside: RowAside }) => {
     <time className="admin-kit-row__end" dateTime={aside.date} suppressHydrationWarning>
       {aside.kind === "age"
         ? text("rowWaiting", { age: age(aside.date) })
-        : shortDate(aside.date, locale)}
+        : dayLabel(new Date(aside.date), locale)}
     </time>
   );
 };
@@ -431,7 +422,6 @@ const Tile = ({
   days: number;
 }) => {
   const { text, locale } = useDashText();
-  const { t } = useTranslation();
   let body: ReactNode;
   if (result.state === "ready") {
     const { value, previous, spark, href } = result.model;
@@ -456,13 +446,11 @@ const Tile = ({
       </>
     );
   } else {
-    const ui = (key: string, vars?: Record<string, string>) =>
-      t(`${NAMESPACE}:${key}` as never, vars as never) as string;
-    let message = tile?.empty ?? ui("frameEmpty");
+    let message = tile?.empty ?? text("frameEmpty");
     if (result.state === "no-access") {
-      message = ui("frameNoAccess", { label: result.label });
+      message = text("frameNoAccess", { label: result.label });
     } else if (result.state === "error") {
-      message = result.message ?? ui("frameError");
+      message = result.message ?? text("frameError");
     }
     body = <p className="admin-kit-metric__state">{message}</p>;
   }

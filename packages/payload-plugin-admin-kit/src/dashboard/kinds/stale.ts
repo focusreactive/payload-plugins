@@ -1,14 +1,14 @@
 import type { PayloadRequest, SanitizedPermissions } from "payload";
 
+import { DAY } from "../../constants.js";
 import { findAsViewer, listWhere } from "../../data.js";
 import type { RowsModel, StaleSpec, WidgetState } from "../../types.js";
 import { type KindContext, ready, settle, specLabel } from "../context.js";
 import { collectionName, documentHref, documentTitle, readableCollections } from "../shared.js";
 
 const ROWS = 5;
-const DAY = 24 * 60 * 60 * 1000;
 
-export type StaleItem = {
+type StaleItem = {
   key: string;
   title: string;
   href: string;

@@ -30,10 +30,7 @@ type Viewer = {
   options: AdminKitOptions;
 };
 
-export const readLayout = async (
-  payload: Payload,
-  user: TypedUser
-): Promise<LayoutValue | undefined> => {
+const readLayout = async (payload: Payload, user: TypedUser): Promise<LayoutValue | undefined> => {
   const { docs } = await payload.find({
     collection: "payload-preferences",
     depth: 0,

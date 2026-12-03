@@ -46,7 +46,7 @@ import {
   SeriesView,
 } from "./views.js";
 
-export type RenderArgs = {
+type RenderArgs = {
   req: PayloadRequest;
   permissions: SanitizedPermissions | undefined;
   options: AdminKitOptions;
@@ -237,7 +237,7 @@ const kindView = (
   }
 };
 
-export const renderWidget = ({ req, permissions, options, key, spec, serverProps }: RenderArgs) => {
+const renderWidget = ({ req, permissions, options, key, spec, serverProps }: RenderArgs) => {
   const title = specLabel(req, spec, key);
   const refused = refusal(spec, {
     options,

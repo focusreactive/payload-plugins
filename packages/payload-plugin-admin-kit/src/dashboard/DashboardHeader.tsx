@@ -4,16 +4,14 @@ import { getTranslation, type I18nClient } from "@payloadcms/translations";
 import type { PayloadRequest, TypedUser } from "payload";
 import type { ReactNode } from "react";
 
-import { DEFAULT_RANGES } from "../constants.js";
+import { DAY, DEFAULT_RANGES } from "../constants.js";
 import { readRange } from "../data.js";
 import { kitOptions } from "../options.js";
 import { viewerRoles } from "../roles.js";
 import type { DashboardHeader as HeaderSpec, DashboardOptions, Range } from "../types.js";
 import { RangeControl } from "./RangeControl.js";
 
-const DAY = 24 * 60 * 60 * 1000;
-
-export const rangeSpan = (range: Range, locale: string) =>
+const rangeSpan = (range: Range, locale: string) =>
   new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "short",
@@ -21,10 +19,7 @@ export const rangeSpan = (range: Range, locale: string) =>
     timeZone: "UTC",
   }).formatRange(range.from, new Date(range.to.getTime() - DAY));
 
-export const headerFor = (
-  header: DashboardOptions["header"],
-  roles: string[]
-): HeaderSpec | undefined => {
+const headerFor = (header: DashboardOptions["header"], roles: string[]): HeaderSpec | undefined => {
   if (!header) {
     return undefined;
   }
@@ -32,7 +27,7 @@ export const headerFor = (
   return (role ? header[role] : undefined) ?? header.default;
 };
 
-export const PageHeader = ({
+const PageHeader = ({
   eyebrow,
   title,
   description,

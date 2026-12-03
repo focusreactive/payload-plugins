@@ -18,6 +18,8 @@ export const SETTINGS_PATH = "/admin-kit/dashboard-settings";
 
 export const RANGE_PARAM = "range";
 
+export const DAY = 24 * 60 * 60 * 1000;
+
 export const DEFAULT_RANGES = [7, 30, 90] as const;
 
 export const DEFAULT_RANGE = 30;
@@ -78,7 +80,7 @@ export const CSS_VARS = {
   docBarHeight: "--ak-doc-bar-height",
 } as const;
 
-// TSX cannot read the palette length from CSS, so stream A fills every slot by cycling the palette.
+// TSX cannot read the palette length from CSS, so tokensCss fills every slot by cycling the palette.
 export const BREAKDOWN_SLOTS = 8;
 
 export const breakdownVar = (index: number): `--ak-breakdown-${number}` =>

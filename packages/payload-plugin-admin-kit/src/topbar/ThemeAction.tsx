@@ -1,8 +1,8 @@
 "use client";
 
-import { useTheme, useTranslation } from "@payloadcms/ui";
+import { useTheme } from "@payloadcms/ui";
 
-import { NAMESPACE } from "../constants.js";
+import { useKitText } from "../ui/KitText.js";
 import "./TopBar.css";
 
 const MoonIcon = () => (
@@ -30,9 +30,9 @@ const SunIcon = () => (
 
 export const ThemeAction = () => {
   const { theme, setTheme } = useTheme();
-  const { t } = useTranslation();
+  const text = useKitText();
   const dark = theme === "dark";
-  const label = t(`${NAMESPACE}:${dark ? "themeToLight" : "themeToDark"}` as never);
+  const label = text(dark ? "themeToLight" : "themeToDark");
 
   return (
     <button

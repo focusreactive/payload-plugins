@@ -1,6 +1,5 @@
+import { DAY } from "../../constants.js";
 import type { Bucket } from "../../types.js";
-
-const DAY = 24 * 60 * 60 * 1000;
 
 export const niceScale = (max: number): { top: number; ticks: number[] } => {
   const step = Math.max(1, Math.ceil(max / 4));

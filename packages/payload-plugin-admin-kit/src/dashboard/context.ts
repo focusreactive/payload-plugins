@@ -89,7 +89,7 @@ export const specCollections = (spec: WidgetSpec, options: AdminKitOptions): str
   }
 };
 
-export type Refusal = { reason: "roles" | "collection"; collection?: string };
+type Refusal = { reason: "roles" | "collection"; collection?: string };
 
 export const refusal = (
   spec: WidgetSpec,

@@ -1,6 +1,4 @@
-import type { SelectType } from "payload";
-
-import { AggregateLimitError, findAsViewer, listWhere } from "../../data.js";
+import { AggregateLimitError, findAsViewer, listWhere, selectOf } from "../../data.js";
 import { MAX_ROWS } from "../../constants.js";
 import type { HeatmapModel, HeatmapSpec, WidgetState } from "../../types.js";
 import { type KindContext, ready, settle, specLabel } from "../context.js";
@@ -9,11 +7,6 @@ import { valueAt } from "../values.js";
 
 const DEFAULT_BINS = 6;
 const WEEK = Array.from({ length: 7 }, (_, index) => new Date(Date.UTC(2026, 10, 30 + index)));
-
-const selectOf = (path: string): SelectType => {
-  const [head = "", ...rest] = path.split(".");
-  return { [head]: rest.length > 0 ? selectOf(rest.join(".")) : true } as SelectType;
-};
 
 const hour = (value: number) => String(value).padStart(2, "0");
 
@@ -39,7 +32,7 @@ export const loadHeatmap = (
           await listWhere(ctx.req, collection, spec.where),
           between(date, ctx.range.from, ctx.range.to)
         ),
-        select: selectOf(date),
+        select: selectOf([date]),
         depth: 0,
         pagination: false,
         limit: MAX_ROWS + 1,

@@ -4,7 +4,7 @@ import "./charts.css";
 
 import { Fragment, type ReactNode, useRef, useState } from "react";
 
-export type InspectPoint = {
+type InspectPoint = {
   x: number;
   width: number;
   title: string;

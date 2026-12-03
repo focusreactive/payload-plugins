@@ -14,7 +14,7 @@ export const optionLabel = (options: Option[] | undefined, value: string, i18n: 
   return getTranslation(option.label as string, i18n);
 };
 
-export const StatusDot = ({ label, tone }: { label: string; tone: StatusTone }) => (
+const StatusDot = ({ label, tone }: { label: string; tone: StatusTone }) => (
   <span className="admin-kit-status" data-tone={tone}>
     <i aria-hidden="true" className="admin-kit-status__dot" />
     {label}

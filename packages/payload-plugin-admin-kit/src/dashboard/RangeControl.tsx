@@ -1,22 +1,20 @@
 "use client";
 
-import { useTranslation } from "@payloadcms/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation.js";
 import { useEffect, useState, useTransition } from "react";
 
-import { NAMESPACE, RANGE_PARAM } from "../constants.js";
+import { RANGE_PARAM } from "../constants.js";
+import { useKitText } from "../ui/KitText.js";
 
 export type RangeControlProps = { ranges: number[]; current: number; span: string };
 
 export const RangeControl = ({ ranges, current, span }: RangeControlProps) => {
-  const { t } = useTranslation();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
   const [chosen, setChosen] = useState(current);
-  const text = (key: string, vars?: Record<string, number>) =>
-    t(`${NAMESPACE}:${key}` as never, vars as never) as string;
+  const text = useKitText();
 
   useEffect(() => setChosen(current), [current]);
 

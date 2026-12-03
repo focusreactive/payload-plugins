@@ -1,6 +1,6 @@
 "use client";
 
-import { toast, useConfig, useTranslation } from "@payloadcms/ui";
+import { toast, useConfig } from "@payloadcms/ui";
 import { usePathname, useRouter } from "next/navigation.js";
 import {
   type MouseEvent,
@@ -12,7 +12,6 @@ import {
   useState,
 } from "react";
 
-import { NAMESPACE } from "../constants.js";
 import {
   type LayoutValue,
   recordedDefaults,
@@ -22,14 +21,9 @@ import {
   toggleWidget,
 } from "../dashboard/layout.js";
 import type { ResolvedSettingsEntry } from "../settings/entries.js";
+import { useKitText } from "../ui/KitText.js";
 
 type Status = "loading" | "error" | "ready";
-
-const useText = () => {
-  const { t } = useTranslation();
-  return (key: string, values?: Record<string, unknown>) =>
-    t(`${NAMESPACE}:${key}` as never, values as never) as string;
-};
 
 const EntryGlyph = () => (
   <svg aria-hidden="true" fill="none" height="16" viewBox="0 0 16 16" width="16">
@@ -55,7 +49,7 @@ const Administration = ({
   entries: ResolvedSettingsEntry[];
   onNavigate: (href: string) => void;
 }) => {
-  const text = useText();
+  const text = useKitText();
   const headingId = useId();
   const follow = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -108,7 +102,7 @@ const WidgetSwitch = ({
   busy: boolean;
   onToggle: () => void;
 }) => {
-  const text = useText();
+  const text = useKitText();
   const id = useId();
   return (
     <li className="admin-kit-settings__row" data-new={fresh || undefined}>
@@ -198,7 +192,7 @@ const useLayoutWrites = ({
   loads,
   preferencesEndpoint,
 }: ReturnType<typeof useDashboardSettings> & { preferencesEndpoint: string }) => {
-  const text = useText();
+  const text = useKitText();
   const router = useRouter();
   const pathname = usePathname();
   const { config } = useConfig();
@@ -284,7 +278,7 @@ const WidgetRows = ({
   onToggle: (widget: SettingsWidget, on: boolean) => void;
   onReset: () => void;
 }) => {
-  const text = useText();
+  const text = useKitText();
   const shown = new Set(state.layout.map((item) => slugOfId(item.id)));
   const labels = new Map(state.widgets.map((widget) => [widget.key, widget.label]));
   const fresh = state.newDefaults.filter((key) => labels.has(key));
@@ -331,7 +325,7 @@ const DashboardSection = ({
   preferencesEndpoint: string;
   onFresh: (count: number) => void;
 }) => {
-  const text = useText();
+  const text = useKitText();
   const headingId = useId();
   const settings = useDashboardSettings(endpoint, open);
   const { state, status, load } = settings;
@@ -406,7 +400,7 @@ export const SettingsDialog = ({
   onFresh,
   onNavigate,
 }: SettingsDialogProps) => {
-  const text = useText();
+  const text = useKitText();
   return (
     <>
       <header className="admin-kit-settings__head">

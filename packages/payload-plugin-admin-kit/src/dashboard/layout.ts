@@ -19,7 +19,7 @@ const KIND_WIDTHS: Partial<Record<WidgetSpec["kind"], WidgetWidth>> = {
 
 export const slugOfId = (id: string): string => id.slice(0, id.lastIndexOf("-"));
 
-export const clampWidth = (
+const clampWidth = (
   width: WidgetWidth,
   minWidth?: WidgetWidth,
   maxWidth?: WidgetWidth

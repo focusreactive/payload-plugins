@@ -7,7 +7,7 @@ import { viewerReq } from "../payload-compat.js";
 import type { ListKey } from "./translations.js";
 import "./list.css";
 
-export type Chip = { key: string; label: string; count: number; href: string; active: boolean };
+type Chip = { key: string; label: string; count: number; href: string; active: boolean };
 
 const ALL = "all";
 

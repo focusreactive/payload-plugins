@@ -10,10 +10,6 @@ export const en = {
 
   chartEmpty: "No data for this period.",
   chartDate: "Date",
-  chartCount: "Count",
   chartCurrent: "Current",
   chartPrevious: "Previous",
-  chartShare: "Share",
 };
-
-export type UiKey = keyof typeof en;
