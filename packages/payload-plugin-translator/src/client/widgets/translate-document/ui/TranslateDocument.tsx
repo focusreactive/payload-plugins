@@ -1,6 +1,6 @@
 "use client";
 
-import { toast, useLocale } from "@payloadcms/ui";
+import { toast, useDocumentInfo, useLocale } from "@payloadcms/ui";
 import { useEffect, useMemo } from "react";
 
 import {
@@ -131,7 +131,8 @@ const TranslateDocumentPanel = ({
 
 const TranslateDocument = (props: TranslateDocumentProps) => {
   const capabilities = TranslationsApi.useTranslatorCapabilities();
-  if (!capabilities.translate) return null;
+  const { hasSavePermission } = useDocumentInfo();
+  if (!(capabilities.translate && hasSavePermission)) return null;
   return <TranslateDocumentPanel {...props} hasDrafts={props.hasDrafts && capabilities.publish} />;
 };
 

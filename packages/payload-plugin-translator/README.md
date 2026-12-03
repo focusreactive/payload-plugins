@@ -597,6 +597,7 @@ plugins: {
 
 The capability says who may act at all.
 The document rights come from the policy entries you already wrote for the collection: a user who cannot update a post cannot translate into it, whatever capabilities they hold.
+The admin shows the document's **Translate** control and the field-level translate button only to a user who holds `translate` and may update the document, and a refused request is shown as a message instead of being dropped.
 
 - Only an admin-panel user (a user of `admin.user` whose `access.admin` allows them) can call the plugin.
   Anonymous callers get `401`; users of another auth collection and users without the capability get `403`.
