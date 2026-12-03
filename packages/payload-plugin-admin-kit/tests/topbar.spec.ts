@@ -148,6 +148,52 @@ describe("top bar client", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  describe("SearchDialog focus return after ⌘K", () => {
+    const openFrom = (field: HTMLElement) => {
+      field.focus();
+      act(() => {
+        fireEvent.keyDown(document, { key: "k", metaKey: true });
+      });
+      screen.getByRole("combobox").focus();
+    };
+    const escape = () => {
+      act(() => {
+        fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
+      });
+    };
+
+    it("returns focus to the element that had it", () => {
+      render(
+        createElement(
+          "div",
+          null,
+          createElement("input", { "aria-label": "Title" }),
+          createElement(SearchDialog, { endpoint: "/api/admin-kit/search", goTo: [], create: [] })
+        )
+      );
+      const field = screen.getByRole("textbox", { name: "Title" });
+      openFrom(field);
+
+      escape();
+
+      expect(document.activeElement).toBe(field);
+    });
+
+    it("falls back to the trigger when that element is gone", () => {
+      const field = document.createElement("input");
+      document.body.append(field);
+      render(
+        createElement(SearchDialog, { endpoint: "/api/admin-kit/search", goTo: [], create: [] })
+      );
+      openFrom(field);
+      field.remove();
+
+      escape();
+
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: /searchButton/u }));
+    });
+  });
+
   describe("the Create menu", () => {
     const renderMenu = () => {
       render(

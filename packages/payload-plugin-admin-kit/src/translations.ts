@@ -10,6 +10,8 @@ import { en as ui } from "./ui/translations.js";
 
 export const en = { ...sidebar, ...dashboard, ...ui, ...topbar, ...settings, ...list };
 
+export type KitKey = keyof typeof en;
+
 export const withTranslations = (config: Config): Config => {
   const translations = (config.i18n?.translations ?? {}) as Record<string, Record<string, unknown>>;
   const languages = new Set([

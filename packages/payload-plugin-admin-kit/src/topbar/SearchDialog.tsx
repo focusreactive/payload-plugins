@@ -1,21 +1,14 @@
 "use client";
 
-import { SearchIcon, useTranslation } from "@payloadcms/ui";
+import { SearchIcon } from "@payloadcms/ui";
 import { useRouter } from "next/navigation.js";
-import {
-  Fragment,
-  type KeyboardEvent,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { Fragment, type KeyboardEvent, type ReactNode, useEffect, useId, useState } from "react";
 
-import { NAMESPACE, SEARCH_QUERY } from "../constants.js";
+import { SEARCH_QUERY } from "../constants.js";
 import type { Image, SearchGroup, SearchResponse } from "../types.js";
+import { useKitText } from "../ui/KitText.js";
 import "./TopBar.css";
+import { useModalDialog } from "./useModalDialog.js";
 
 export type GoToItem = { href: string; label: string };
 
@@ -24,12 +17,6 @@ type Section = { key: string; label: string; options: Option[] };
 type Status = "idle" | "loading" | "error";
 
 const DEBOUNCE_MS = 200;
-
-const useText = () => {
-  const { t } = useTranslation();
-  return (key: string, values?: Record<string, unknown>) =>
-    t(`${NAMESPACE}:${key}` as never, values as never) as string;
-};
 
 const highlight = (text: string, query: string): ReactNode => {
   const needle = query.trim().toLowerCase();
@@ -115,7 +102,7 @@ const useSections = (
   query: string,
   groups: SearchGroup[]
 ) => {
-  const text = useText();
+  const text = useKitText();
   const local = (key: string, items: GoToItem[]) => ({
     key,
     label: text(key === "go-to" ? "searchGoTo" : "searchCreate"),
@@ -192,7 +179,7 @@ const ResultSections = ({
 };
 
 const SearchFoot = () => {
-  const text = useText();
+  const text = useKitText();
   const hints: [string[], string][] = [
     [["↑", "↓"], text("searchMove")],
     [["↵"], text("searchOpen")],
@@ -222,7 +209,7 @@ type PanelProps = {
 };
 
 const SearchPanel = ({ endpoint, goTo, create, onGo }: PanelProps) => {
-  const text = useText();
+  const text = useKitText();
   const listId = useId();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -322,22 +309,13 @@ const useShortcut = (onOpen: () => void): string => {
 };
 
 export const SearchDialog = ({ endpoint, goTo, create }: Omit<PanelProps, "onGo">) => {
-  const text = useText();
+  const text = useKitText();
   const router = useRouter();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const show = useCallback(() => setOpen(true), []);
+  const { open, show, close, trigger, dialogProps } = useModalDialog();
   const shortcut = useShortcut(show);
 
-  useEffect(() => {
-    if (open && dialog.current && !dialog.current.open) {
-      dialog.current.showModal();
-    }
-  }, [open]);
-
   const onGo = (option: Option) => {
-    dialog.current?.close();
+    close();
     router.push(option.href);
   };
 
@@ -354,27 +332,7 @@ export const SearchDialog = ({ endpoint, goTo, create }: Omit<PanelProps, "onGo"
         <span className="admin-kit-search-trigger__label">{text("searchButton")}</span>
         <kbd>{shortcut}</kbd>
       </button>
-      <dialog
-        aria-label={text("searchLabel")}
-        className="admin-kit-search"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) {
-            dialog.current?.close();
-          }
-        }}
-        onClose={() => {
-          setOpen(false);
-          trigger.current?.focus();
-        }}
-        onKeyDown={(event) => {
-          // Inside Payload's admin the native Escape never closes the dialog, so close it here.
-          if (event.key === "Escape") {
-            event.preventDefault();
-            dialog.current?.close();
-          }
-        }}
-        ref={dialog}
-      >
+      <dialog aria-label={text("searchLabel")} className="admin-kit-search" {...dialogProps}>
         {open ? <SearchPanel create={create} endpoint={endpoint} goTo={goTo} onGo={onGo} /> : null}
       </dialog>
     </>

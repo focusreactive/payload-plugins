@@ -1,13 +1,13 @@
 "use client";
 
-import { useTranslation } from "@payloadcms/ui";
 import { useRouter } from "next/navigation.js";
-import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 
-import { NAMESPACE } from "../constants.js";
 import type { ResolvedSettingsEntry } from "../settings/entries.js";
+import { useKitText } from "../ui/KitText.js";
 import { SettingsDialog } from "./SettingsDialog.js";
 import "./TopBar.css";
+import { useModalDialog } from "./useModalDialog.js";
 
 export type SettingsLauncherProps = {
   entries: ResolvedSettingsEntry[];
@@ -29,22 +29,6 @@ const GearIcon = () => (
   </svg>
 );
 
-const useShowModal = (dialog: RefObject<HTMLDialogElement | null>, open: boolean) => {
-  useEffect(() => {
-    const element = dialog.current;
-    if (!(open && element)) {
-      return;
-    }
-    if (!element.open) {
-      element.showModal();
-    }
-    const first = element.querySelector<HTMLElement>(
-      ".admin-kit-settings__body a, .admin-kit-settings__body button"
-    );
-    (first ?? element.querySelector<HTMLElement>("button"))?.focus();
-  }, [dialog, open]);
-};
-
 export const SettingsLauncher = ({
   entries,
   dashboard,
@@ -52,20 +36,16 @@ export const SettingsLauncher = ({
   endpoint,
   preferencesEndpoint,
 }: SettingsLauncherProps) => {
-  const { t } = useTranslation();
   const router = useRouter();
   const headingId = useId();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false);
   const [fresh, setFresh] = useState<number>();
-  const text = (key: string) => t(`${NAMESPACE}:${key}` as never) as string;
+  const text = useKitText();
   const dot = (fresh ?? (hasNew ? 1 : 0)) > 0;
 
-  useShowModal(dialog, open);
-
-  const close = () => dialog.current?.close();
+  const { open, show, close, trigger, dialogProps } = useModalDialog(
+    ".admin-kit-settings__body a, .admin-kit-settings__body button"
+  );
 
   return (
     <>
@@ -75,7 +55,7 @@ export const SettingsLauncher = ({
         className="admin-kit-icon-button admin-kit-settings-trigger"
         onClick={() => {
           setOpened(true);
-          setOpen(true);
+          show();
         }}
         ref={trigger}
         title={text("settingsButton")}
@@ -84,27 +64,7 @@ export const SettingsLauncher = ({
         <GearIcon />
         {dot ? <span aria-hidden="true" className="admin-kit-settings-trigger__dot" /> : null}
       </button>
-      <dialog
-        aria-labelledby={headingId}
-        className="admin-kit-settings"
-        onClick={(event) => {
-          if (event.target === event.currentTarget) {
-            close();
-          }
-        }}
-        onClose={() => {
-          setOpen(false);
-          trigger.current?.focus();
-        }}
-        onKeyDown={(event) => {
-          // Inside Payload's admin the native Escape never closes the dialog, so close it here.
-          if (event.key === "Escape") {
-            event.preventDefault();
-            close();
-          }
-        }}
-        ref={dialog}
-      >
+      <dialog aria-labelledby={headingId} className="admin-kit-settings" {...dialogProps}>
         {opened ? (
           <SettingsDialog
             dashboard={dashboard}
