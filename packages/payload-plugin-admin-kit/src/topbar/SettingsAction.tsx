@@ -7,7 +7,7 @@ import type {
   TypedUser,
   VisibleEntities,
 } from "payload";
-import { formatAdminURL, PREFERENCE_KEYS } from "payload/shared";
+import { formatAdminURL } from "payload/shared";
 
 import { SETTINGS_PATH } from "../constants.js";
 import { refusal } from "../dashboard/context.js";
@@ -66,10 +66,6 @@ export const SettingsAction = async ({
       endpoint={formatAdminURL({ apiRoute: payload.config.routes.api, path: SETTINGS_PATH })}
       entries={entries}
       hasNew={fresh.length > 0}
-      preferencesEndpoint={formatAdminURL({
-        apiRoute: payload.config.routes.api,
-        path: `/payload-preferences/${PREFERENCE_KEYS.DASHBOARD_LAYOUT}`,
-      })}
     />
   );
 };

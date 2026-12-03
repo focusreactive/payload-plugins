@@ -2,10 +2,24 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { metric, timeSeries } from "@focus-reactive/payload-plugin-admin-kit";
-import type { CollectionConfig, Payload, PayloadRequest, TypedUser } from "payload";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  type CollectionConfig,
+  getAccessResults,
+  type Payload,
+  type PayloadRequest,
+  type TypedUser,
+} from "payload";
+import { isValidElement } from "react";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SettingsAction } from "../../../../../packages/payload-plugin-admin-kit/dist/topbar/SettingsAction.js";
 import { type AdminKitBoot, bootAdminKit } from "./boot";
+
+// The kit's rsc entry pulls in Payload's admin UI, whose CSS imports do not load in node.
+vi.mock("@payloadcms/ui", () => ({}));
+vi.mock("@payloadcms/ui/elements/RenderServerComponent", () => ({
+  RenderServerComponent: () => null,
+}));
 
 const PATH = "/admin-kit/dashboard-settings";
 const KEY = "dashboard-layout";
@@ -347,5 +361,42 @@ describe("POST dashboard settings", () => {
     expect((await post(null, async () => ({ intent: "reset" }))).status).toBe(401);
     const customer = { ...editor, collection: "customers" } as TypedUser;
     expect((await send(customer, { intent: "reset" })).status).toBe(401);
+  });
+});
+
+describe("SettingsAction", () => {
+  const launcherProps = async (viewType: string) => {
+    const req = await kit.asUser(editor);
+    const element = await SettingsAction({
+      i18n: req.i18n,
+      payload,
+      permissions: await getAccessResults({ req }),
+      user: editor,
+      visibleEntities: { collections: ["notes"], globals: [] },
+      viewType,
+    });
+    return isValidElement(element) ? (element.props as Record<string, unknown>) : null;
+  };
+
+  it("reads the saved layout only on the dashboard, and marks new role defaults there", async () => {
+    await store(editor, {
+      layouts: [{ id: "admin-kit-quotes-1", width: "small" }],
+      adminKit: { defaults: ["quotes"] },
+    });
+    const find = vi.spyOn(payload, "find");
+    const preferenceReads = () =>
+      find.mock.calls.filter(([args]) => args.collection === "payload-preferences").length;
+
+    expect(await launcherProps("list")).toEqual({
+      dashboard: true,
+      endpoint: "/api/admin-kit/dashboard-settings",
+      entries: [],
+      hasNew: false,
+    });
+    expect(preferenceReads()).toBe(0);
+
+    expect(await launcherProps("dashboard")).toMatchObject({ hasNew: true });
+    expect(preferenceReads()).toBe(1);
+    find.mockRestore();
   });
 });

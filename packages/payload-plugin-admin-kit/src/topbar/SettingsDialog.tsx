@@ -12,14 +12,8 @@ import {
   useState,
 } from "react";
 
-import {
-  type LayoutValue,
-  recordedDefaults,
-  type SettingsState,
-  type SettingsWidget,
-  slugOfId,
-  toggleWidget,
-} from "../dashboard/layout.js";
+import { type SettingsState, type SettingsWidget, slugOfId } from "../dashboard/layout.js";
+import type { LayoutIntent } from "../settings/endpoint.js";
 import type { ResolvedSettingsEntry } from "../settings/entries.js";
 import { useKitText } from "../ui/KitText.js";
 
@@ -93,13 +87,11 @@ const WidgetSwitch = ({
   widget,
   on,
   fresh,
-  busy,
   onToggle,
 }: {
   widget: SettingsWidget;
   on: boolean;
   fresh: boolean;
-  busy: boolean;
   onToggle: () => void;
 }) => {
   const text = useKitText();
@@ -122,7 +114,6 @@ const WidgetSwitch = ({
       <button
         aria-checked={on}
         aria-describedby={widget.description ? `${id}-description` : undefined}
-        aria-disabled={busy || undefined}
         aria-labelledby={`${id}-label`}
         className="admin-kit-switch"
         onClick={onToggle}
@@ -135,44 +126,61 @@ const WidgetSwitch = ({
   );
 };
 
-const postLayout = async (endpoint: string, value: LayoutValue) => {
-  const response = await fetch(endpoint, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ value }),
-  });
-  if (!response.ok) {
-    throw new Error(String(response.status));
-  }
+type Pending = Record<string, { on: boolean; token: number }>;
+
+const trim = (path: string) => path.replace(/\/+$/u, "");
+
+const useRequestChain = (endpoint: string) => {
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+
+  return useCallback(
+    (init?: RequestInit) => {
+      const send = async () => {
+        const response = await fetch(endpoint, { credentials: "include", ...init });
+        if (!response.ok) {
+          throw new Error(String(response.status));
+        }
+        // The kit's own settings endpoint answers with this shape.
+        return (await response.json()) as SettingsState;
+      };
+      const previous = queue.current;
+      const answer = (async () => {
+        await previous;
+        return await send();
+      })();
+      queue.current = (async () => {
+        try {
+          await answer;
+        } catch {
+          return;
+        }
+      })();
+      return answer;
+    },
+    [endpoint]
+  );
 };
 
 const useDashboardSettings = (endpoint: string, open: boolean) => {
+  const text = useKitText();
+  const router = useRouter();
+  const pathname = usePathname();
+  const { config } = useConfig();
   const [state, setState] = useState<SettingsState>();
   const [status, setStatus] = useState<Status>("loading");
-  const loads = useRef(0);
+  const [pending, setPending] = useState<Pending>({});
+  const tokens = useRef(0);
+  const request = useRequestChain(endpoint);
 
   const load = useCallback(async () => {
-    loads.current += 1;
-    const current = loads.current;
     setStatus("loading");
     try {
-      const response = await fetch(endpoint, { credentials: "include" });
-      if (!response.ok) {
-        throw new Error(String(response.status));
-      }
-      // The kit's own settings endpoint answers with this shape.
-      const next = (await response.json()) as SettingsState;
-      if (current === loads.current) {
-        setState(next);
-        setStatus("ready");
-      }
+      setState(await request());
+      setStatus("ready");
     } catch {
-      if (current === loads.current) {
-        setStatus("error");
-      }
+      setStatus("error");
     }
-  }, [endpoint]);
+  }, [request]);
 
   useEffect(() => {
     if (open) {
@@ -180,109 +188,67 @@ const useDashboardSettings = (endpoint: string, open: boolean) => {
     }
   }, [open, load]);
 
-  return { state, setState, status, load, loads };
-};
+  const settle = (key: string, token: number) =>
+    setPending((current) => {
+      if (current[key]?.token !== token) {
+        return current;
+      }
+      const { [key]: _settled, ...rest } = current;
+      return rest;
+    });
 
-const trim = (path: string) => path.replace(/\/+$/u, "");
-
-const useLayoutWrites = ({
-  state,
-  setState,
-  status,
-  load,
-  loads,
-  preferencesEndpoint,
-}: ReturnType<typeof useDashboardSettings> & { preferencesEndpoint: string }) => {
-  const text = useKitText();
-  const router = useRouter();
-  const pathname = usePathname();
-  const { config } = useConfig();
-  const [writing, setWriting] = useState(false);
-  const busy = writing || status === "loading";
-
-  const write = async (value: LayoutValue, rollback: SettingsState) => {
-    const started = loads.current;
+  const send = async (intent: LayoutIntent) => {
     try {
-      await postLayout(preferencesEndpoint, value);
+      setState(
+        await request({
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(intent),
+        })
+      );
+      setStatus("ready");
       if (trim(pathname ?? "") === trim(config.routes.admin)) {
         router.refresh();
       }
-      return true;
     } catch {
-      setState(rollback);
       toast.error(text("settingsSaveFailed"));
-      return false;
-    } finally {
-      // A load that began during the write (the modal reopened) may have read the layout before it.
-      if (loads.current !== started) {
-        void load();
-      }
     }
   };
 
   const toggle = async (widget: SettingsWidget, on: boolean) => {
-    if (!state || busy) {
-      return;
-    }
-    const slugs = new Map(state.widgets.map((item) => [item.key, item.slug]));
-    const layout = toggleWidget(state.layout, widget, {
-      on,
-      roleSlugs: state.roleDefaults.map((key) => slugs.get(key) ?? key),
-      now: Date.now(),
-    });
-    const recorded = recordedDefaults({
-      recorded: state.recorded,
-      roleDefaults: state.roleDefaults,
-      newDefaults: state.newDefaults,
-      toggled: widget.key,
-    });
-    setState({
-      ...state,
-      layout,
-      recorded,
-      saved: true,
-      newDefaults: state.newDefaults.filter((key) => key !== widget.key),
-    });
-    setWriting(true);
-    try {
-      await write({ layouts: layout, adminKit: { defaults: recorded } }, state);
-    } finally {
-      setWriting(false);
-    }
+    tokens.current += 1;
+    const token = tokens.current;
+    setPending((current) => ({ ...current, [widget.key]: { on, token } }));
+    await send({ intent: on ? "show" : "hide", widget: widget.key });
+    settle(widget.key, token);
   };
 
-  const reset = async () => {
-    if (!state || busy) {
-      return;
-    }
-    setWriting(true);
-    try {
-      if (await write({ layouts: null, adminKit: { defaults: state.roleDefaults } }, state)) {
-        await load();
-      }
-    } finally {
-      setWriting(false);
-    }
-  };
+  const reset = () => send({ intent: "reset" });
 
-  return { busy, toggle, reset };
+  return { state, status, pending, load, toggle, reset };
+};
+
+const freshKeys = (state: SettingsState, pending: Pending) => {
+  const labels = new Set(state.widgets.map((widget) => widget.key));
+  return state.newDefaults.filter((key) => labels.has(key) && !(key in pending));
 };
 
 const WidgetRows = ({
   state,
-  busy,
+  pending,
   onToggle,
   onReset,
 }: {
   state: SettingsState;
-  busy: boolean;
+  pending: Pending;
   onToggle: (widget: SettingsWidget, on: boolean) => void;
   onReset: () => void;
 }) => {
   const text = useKitText();
   const shown = new Set(state.layout.map((item) => slugOfId(item.id)));
   const labels = new Map(state.widgets.map((widget) => [widget.key, widget.label]));
-  const fresh = state.newDefaults.filter((key) => labels.has(key));
+  const fresh = freshKeys(state, pending);
+  const isOn = (widget: SettingsWidget) => pending[widget.key]?.on ?? shown.has(widget.slug);
 
   return (
     <>
@@ -294,18 +260,17 @@ const WidgetRows = ({
       <ul className="admin-kit-settings__rows">
         {state.widgets.map((widget) => (
           <WidgetSwitch
-            busy={busy}
             fresh={fresh.includes(widget.key)}
             key={widget.key}
-            on={shown.has(widget.slug)}
-            onToggle={() => onToggle(widget, !shown.has(widget.slug))}
+            on={isOn(widget)}
+            onToggle={() => onToggle(widget, !isOn(widget))}
             widget={widget}
           />
         ))}
       </ul>
       <button
         className="admin-kit-settings__reset"
-        disabled={!state.saved || busy}
+        disabled={!state.saved}
         onClick={onReset}
         type="button"
       >
@@ -318,25 +283,23 @@ const WidgetRows = ({
 const DashboardSection = ({
   open,
   endpoint,
-  preferencesEndpoint,
   onFresh,
 }: {
   open: boolean;
   endpoint: string;
-  preferencesEndpoint: string;
   onFresh: (count: number) => void;
 }) => {
   const text = useKitText();
   const headingId = useId();
-  const settings = useDashboardSettings(endpoint, open);
-  const { state, status, load } = settings;
-  const { busy, toggle, reset } = useLayoutWrites({ ...settings, preferencesEndpoint });
+  const { state, status, pending, load, toggle, reset } = useDashboardSettings(endpoint, open);
+  const busy = status === "loading" || Object.keys(pending).length > 0;
+  const freshCount = state ? freshKeys(state, pending).length : undefined;
 
   useEffect(() => {
-    if (state) {
-      onFresh(state.newDefaults.length);
+    if (freshCount !== undefined) {
+      onFresh(freshCount);
     }
-  }, [state, onFresh]);
+  }, [freshCount, onFresh]);
 
   let body: ReactNode;
   if (status === "error") {
@@ -351,9 +314,9 @@ const DashboardSection = ({
   } else if (state) {
     body = (
       <WidgetRows
-        busy={busy}
         onReset={() => void reset()}
         onToggle={(widget, on) => void toggle(widget, on)}
+        pending={pending}
         state={state}
       />
     );
@@ -383,7 +346,6 @@ export type SettingsDialogProps = {
   entries: ResolvedSettingsEntry[];
   dashboard: boolean;
   endpoint: string;
-  preferencesEndpoint: string;
   headingId: string;
   onClose: () => void;
   onFresh: (count: number) => void;
@@ -395,7 +357,6 @@ export const SettingsDialog = ({
   entries,
   dashboard,
   endpoint,
-  preferencesEndpoint,
   headingId,
   onClose,
   onFresh,
@@ -419,14 +380,7 @@ export const SettingsDialog = ({
       </header>
       <div className="admin-kit-settings__body">
         {entries.length > 0 ? <Administration entries={entries} onNavigate={onNavigate} /> : null}
-        {dashboard ? (
-          <DashboardSection
-            endpoint={endpoint}
-            open={open}
-            onFresh={onFresh}
-            preferencesEndpoint={preferencesEndpoint}
-          />
-        ) : null}
+        {dashboard ? <DashboardSection endpoint={endpoint} onFresh={onFresh} open={open} /> : null}
       </div>
     </>
   );

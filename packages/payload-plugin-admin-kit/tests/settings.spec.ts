@@ -6,15 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminKitOptions, DashboardOptions } from "../src/types.js";
 
-const access = vi.hoisted(() => ({
-  readable: ["quoteRequests", "page"] as string[],
-  permissionsFor: (readable: string[]) =>
-    ({
-      collections: Object.fromEntries(readable.map((slug) => [slug, { read: true }])),
-      globals: { siteSettings: { read: true } },
-    }) as unknown as SanitizedPermissions,
-}));
-const { permissionsFor } = access;
+const permissionsFor = (readable: string[]) =>
+  ({
+    collections: Object.fromEntries(readable.map((slug) => [slug, { read: true }])),
+    globals: { siteSettings: { read: true } },
+  }) as unknown as SanitizedPermissions;
 const ui = vi.hoisted(() => ({
   refresh: vi.fn(),
   push: vi.fn(),
@@ -22,10 +18,6 @@ const ui = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
-vi.mock("payload", async (original) => ({
-  ...(await original<typeof import("payload")>()),
-  getAccessResults: vi.fn(async () => access.permissionsFor(access.readable)),
-}));
 vi.mock("@payloadcms/ui/elements/RenderServerComponent", () => ({
   RenderServerComponent: ({ Component }: { Component: string }) => `icon:${Component}`,
 }));
@@ -116,16 +108,11 @@ const config = (adminKit: AdminKitOptions = options) => ({
 
 const i18n = { language: "en", fallbackLanguage: "en", t: (key: string) => key } as never;
 
-const payloadWith = (saved?: unknown, adminKit?: AdminKitOptions) => ({
-  config: config(adminKit),
-  importMap: {},
-  find: vi.fn(async () => ({ docs: saved === undefined ? [] : [{ value: saved }] })),
-});
+const payloadWith = (adminKit?: AdminKitOptions) => ({ config: config(adminKit), importMap: {} });
 
 const user = { id: 7, collection: "users", role: "editor" };
 
 beforeEach(() => {
-  access.readable = ["quoteRequests", "page"];
   ui.pathname = "/admin";
   vi.clearAllMocks();
 });
@@ -174,12 +161,14 @@ describe("SettingsAction", () => {
         icon: null,
       },
     ]);
-    expect(launched).toMatchObject({
-      dashboard: true,
-      hasNew: false,
-      endpoint: "/api/admin-kit/dashboard-settings",
-      preferencesEndpoint: "/api/payload-preferences/dashboard-layout",
-    });
+    expect(launched).toEqual(
+      expect.objectContaining({
+        dashboard: true,
+        hasNew: false,
+        endpoint: "/api/admin-kit/dashboard-settings",
+      })
+    );
+    expect(launched).not.toHaveProperty("preferencesEndpoint");
   });
 
   it("hides entries outside the viewer's roles, read permission or visible entities", async () => {
@@ -197,7 +186,7 @@ describe("SettingsAction", () => {
   });
 
   it("renders the entry's icon component", async () => {
-    const payload = payloadWith(undefined, {
+    const payload = payloadWith({
       settings: { entries: [{ collection: "users", icon: "./Icons#Users" }] },
     });
     const launched = await launcherProps({ payload });
@@ -209,19 +198,6 @@ describe("SettingsAction", () => {
       props({ permissions: permissionsFor([]), visibleEntities: { collections: [], globals: [] } })
     );
     expect(element).toBeNull();
-  });
-
-  it("reads the saved layout only on the dashboard, and marks new defaults there", async () => {
-    const saved = { layouts: [{ id: "admin-kit-quotes-1", width: "small" }] };
-    const elsewhere = payloadWith(saved);
-    expect(await launcherProps({ payload: elsewhere })).toMatchObject({ hasNew: false });
-    expect(elsewhere.find).not.toHaveBeenCalled();
-
-    const home = payloadWith(saved);
-    expect(await launcherProps({ payload: home, viewType: "dashboard" })).toMatchObject({
-      hasNew: true,
-    });
-    expect(home.find).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -253,9 +229,9 @@ const state = (overrides: Record<string, unknown> = {}) => ({
   ],
   layout: [{ id: "admin-kit-quotes-0", width: "small", minWidth: "x-small", maxWidth: "full" }],
   roleDefaults: ["quotes"],
-  newDefaults: [],
+  newDefaults: [] as string[],
   saved: false,
-  recorded: [],
+  recorded: [] as string[],
   ...overrides,
 });
 
@@ -267,22 +243,54 @@ const deferred = <T>() => {
   return { promise, resolve: (value: T) => handle.settle?.(value) };
 };
 
-describe("SettingsLauncher", () => {
-  type Reply = { status: number; body?: unknown } | Promise<{ status: number; body?: unknown }>;
-  const serve = (settings: unknown, writes: Reply[] = []) => {
-    const posted: unknown[] = [];
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
-      if (init?.method === "POST") {
-        posted.push(JSON.parse(String(init.body)));
-        const reply = await (writes.shift() ?? { status: 200 });
-        return Response.json(reply.body ?? {}, { status: reply.status });
-      }
-      return Response.json(settings);
-    }) as never;
-    return posted;
-  };
+type Intent = { intent: "show" | "hide" | "reset"; widget?: string };
+type Settings = ReturnType<typeof state>;
+type Reply = { status: number } | Promise<{ status: number }>;
 
-  const open = async (props: Record<string, unknown> = {}) => {
+const ENDPOINT = "/api/admin-kit/dashboard-settings";
+
+const applyIntent = (current: Settings, { intent, widget }: Intent): Settings => {
+  if (intent === "reset") {
+    return { ...state(), recorded: current.roleDefaults };
+  }
+  const slug = `admin-kit-${widget}`;
+  const kept = current.layout.filter((item) => !item.id.startsWith(`${slug}-`));
+  return {
+    ...current,
+    layout:
+      intent === "hide"
+        ? kept
+        : [...kept, { id: `${slug}-9`, width: "small", minWidth: "x-small", maxWidth: "full" }],
+    saved: true,
+    newDefaults: current.newDefaults.filter((key) => key !== widget),
+  };
+};
+
+const serve = (initial: Settings, replies: Reply[] = [], loads: Promise<unknown>[] = []) => {
+  const server = { current: initial, posted: [] as Intent[], gets: 0 };
+  globalThis.fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      const intent = JSON.parse(String(init.body)) as Intent;
+      server.posted.push(intent);
+      const reply = await (replies.shift() ?? { status: 200 });
+      if (reply.status !== 200) {
+        return Response.json({ error: "failed" }, { status: reply.status });
+      }
+      server.current = applyIntent(server.current, intent);
+      return Response.json(server.current);
+    }
+    server.gets += 1;
+    await loads.shift();
+    return Response.json(server.current);
+  }) as never;
+  return server;
+};
+
+const checked = (name: string | RegExp) =>
+  screen.getByRole("switch", { name }).getAttribute("aria-checked");
+
+describe("SettingsLauncher", () => {
+  const launch = (props: Record<string, unknown> = {}) => {
     render(
       createElement(SettingsLauncher, {
         entries: [
@@ -296,8 +304,7 @@ describe("SettingsLauncher", () => {
         ],
         dashboard: true,
         hasNew: false,
-        endpoint: "/api/admin-kit/dashboard-settings",
-        preferencesEndpoint: "/api/payload-preferences/dashboard-layout",
+        endpoint: ENDPOINT,
         ...props,
       })
     );
@@ -305,9 +312,24 @@ describe("SettingsLauncher", () => {
     act(() => {
       fireEvent.click(gear);
     });
+    return gear;
+  };
+
+  const open = async (props: Record<string, unknown> = {}) => {
+    const gear = launch(props);
     await screen.findAllByRole("switch");
     return gear;
   };
+
+  const escape = () =>
+    act(() => {
+      fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    });
+
+  const click = (name: string | RegExp) =>
+    act(async () => {
+      fireEvent.click(screen.getByRole("switch", { name }));
+    });
 
   it("opens with focus on the first control and closes on Escape back to the gear", async () => {
     serve(state());
@@ -318,9 +340,7 @@ describe("SettingsLauncher", () => {
     );
     expect(document.activeElement).toBe(screen.getByRole("link", { name: /Users/u }));
 
-    act(() => {
-      fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
-    });
+    escape();
     expect(screen.getByRole("dialog", { hidden: true }).hasAttribute("open")).toBe(false);
     expect(document.activeElement).toBe(gear);
   });
@@ -331,284 +351,194 @@ describe("SettingsLauncher", () => {
 
     const switches = screen.getAllByRole("switch");
     expect(switches.map((item) => item.getAttribute("aria-checked"))).toEqual(["true", "false"]);
-    expect(screen.getByRole("switch", { name: "Quote requests" })).toBeTruthy();
-    expect(screen.getByRole("switch", { name: "Trend" })).toBeTruthy();
     expect(
       screen.getByRole("switch", { name: "Quote requests" }).getAttribute("aria-describedby")
-    ).toBeTruthy();
-    expect(screen.getByText("New this period").id).toBe(
-      screen.getByRole("switch", { name: "Quote requests" }).getAttribute("aria-describedby")
-    );
+    ).toBe(screen.getByText("New this period").id);
+    expect(screen.getByRole("switch", { name: "Trend" })).toBeTruthy();
   });
 
-  it("writes the new layout with the recorded defaults and refreshes the dashboard", async () => {
-    const posted = serve(state());
+  it("flips the switch at once, posts the intent, and shows the server's answer", async () => {
+    const write = deferred<{ status: number }>();
+    const server = serve(state(), [write.promise]);
     await open();
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("switch", { name: "Trend" }));
-    });
-
-    expect(posted).toEqual([
-      {
-        value: {
-          layouts: [
-            { id: "admin-kit-quotes-0", width: "small", minWidth: "x-small", maxWidth: "full" },
-            expect.objectContaining({ id: expect.stringMatching(/^admin-kit-trend-\d+$/u) }),
-          ],
-          adminKit: { defaults: ["quotes", "trend"] },
-        },
-      },
-    ]);
+    await click("Trend");
+    expect(checked("Trend")).toBe("true");
+    expect(server.posted).toEqual([{ intent: "show", widget: "trend" }]);
     expect(globalThis.fetch).toHaveBeenCalledWith(
-      "/api/payload-preferences/dashboard-layout",
+      ENDPOINT,
       expect.objectContaining({ method: "POST", credentials: "include" })
     );
-    await waitFor(() => expect(ui.refresh).toHaveBeenCalledTimes(1));
-    expect(screen.getByRole("switch", { name: "Trend" }).getAttribute("aria-checked")).toBe("true");
+    expect(ui.refresh).not.toHaveBeenCalled();
+
+    server.current = state({ layout: [] });
+    await act(async () => {
+      write.resolve({ status: 200 });
+      await write.promise;
+    });
+
+    await waitFor(() => expect(checked("Quote requests")).toBe("false"));
+    expect(checked("Trend")).toBe("true");
+    expect(ui.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("does not refresh when the modal is opened away from the dashboard", async () => {
-    ui.pathname = "/admin/collections/page";
-    serve(state());
+  it("keeps the switches responsive during a write and sends intents one after another", async () => {
+    const first = deferred<{ status: number }>();
+    const server = serve(state(), [first.promise]);
     await open();
 
+    await click("Trend");
+    await click("Quote requests");
+    expect(checked("Trend")).toBe("true");
+    expect(checked("Quote requests")).toBe("false");
+    expect(
+      screen.getByRole("switch", { name: "Quote requests" }).hasAttribute("aria-disabled")
+    ).toBe(false);
+    expect(server.posted).toEqual([{ intent: "show", widget: "trend" }]);
+
     await act(async () => {
-      fireEvent.click(screen.getByRole("switch", { name: "Trend" }));
+      first.resolve({ status: 200 });
+      await first.promise;
     });
-    expect(ui.refresh).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(server.posted).toEqual([
+        { intent: "show", widget: "trend" },
+        { intent: "hide", widget: "quotes" },
+      ])
+    );
+    await waitFor(() => expect(ui.refresh).toHaveBeenCalledTimes(2));
+    expect(checked("Trend")).toBe("true");
+    expect(checked("Quote requests")).toBe("false");
+  });
+
+  it("settles a switch toggled twice on the last answer", async () => {
+    const first = deferred<{ status: number }>();
+    const server = serve(state(), [first.promise]);
+    await open();
+
+    await click("Trend");
+    await click("Trend");
+    expect(checked("Trend")).toBe("false");
+
+    await act(async () => {
+      first.resolve({ status: 200 });
+      await first.promise;
+    });
+    expect(checked("Trend")).toBe("false");
+    await waitFor(() => expect(server.posted).toHaveLength(2));
+    await waitFor(() => expect(ui.refresh).toHaveBeenCalledTimes(2));
+    expect(checked("Trend")).toBe("false");
   });
 
   it("reverts the switch and raises an error toast when the write fails", async () => {
     serve(state(), [{ status: 500 }]);
     await open();
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("switch", { name: "Quote requests" }));
-    });
+    await click("Quote requests");
 
     await waitFor(() => expect(ui.toastError).toHaveBeenCalledWith("adminKit:settingsSaveFailed"));
-    expect(
-      screen.getByRole("switch", { name: "Quote requests" }).getAttribute("aria-checked")
-    ).toBe("true");
+    expect(checked("Quote requests")).toBe("true");
     expect(ui.refresh).not.toHaveBeenCalled();
   });
 
-  it("refuses a second toggle while the first write is in flight", async () => {
-    const { promise: pending, resolve: finish } = deferred<{ status: number }>();
-    const posted = serve(state(), [pending]);
+  it("does not refresh when the modal is opened away from the dashboard", async () => {
+    ui.pathname = "/admin/collections/page";
+    const server = serve(state());
     await open();
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("switch", { name: "Trend" }));
-    });
-    const section = screen.getByRole("switch", { name: "Trend" }).closest("section");
-    expect(section?.getAttribute("aria-busy")).toBe("true");
-    await act(async () => {
-      fireEvent.click(screen.getByRole("switch", { name: "Quote requests" }));
-    });
-    expect(posted).toHaveLength(1);
-
-    await act(async () => {
-      finish({ status: 200 });
-      await pending;
-    });
-    expect(section?.getAttribute("aria-busy")).toBe("false");
+    await click("Trend");
+    await waitFor(() => expect(server.posted).toHaveLength(1));
+    await waitFor(() => expect(checked("Trend")).toBe("true"));
+    expect(ui.refresh).not.toHaveBeenCalled();
   });
 
-  it("resets to the role default and loads the state again", async () => {
-    const posted = serve(state({ saved: true, recorded: ["quotes"] }));
-    await open();
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "adminKit:settingsReset" }));
-    });
-
-    expect(posted).toEqual([{ value: { layouts: null, adminKit: { defaults: ["quotes"] } } }]);
-    await waitFor(() =>
-      expect(
-        (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.filter(
-          ([url]) => url === "/api/admin-kit/dashboard-settings"
-        )
-      ).toHaveLength(2)
+  it("resets to the role default in one round trip", async () => {
+    const server = serve(
+      state({
+        saved: true,
+        recorded: ["quotes"],
+        layout: [
+          { id: "admin-kit-quotes-0", width: "small", minWidth: "x-small", maxWidth: "full" },
+          { id: "admin-kit-trend-1", width: "large", minWidth: "x-small", maxWidth: "full" },
+        ],
+      })
     );
-    expect(ui.refresh).toHaveBeenCalled();
-  });
-
-  it("keeps the switches and Reset busy until the reload after Reset lands", async () => {
-    const reload = deferred<unknown>();
-    const saved = state({
-      saved: true,
-      recorded: ["quotes"],
-      layout: [
-        { id: "admin-kit-quotes-0", width: "small", minWidth: "x-small", maxWidth: "full" },
-        { id: "admin-kit-trend-1", width: "large", minWidth: "x-small", maxWidth: "full" },
-      ],
-    });
-    const posted: unknown[] = [];
-    let gets = 0;
-    globalThis.fetch = vi.fn(async (_url: string, init?: RequestInit) => {
-      if (init?.method === "POST") {
-        posted.push(JSON.parse(String(init.body)));
-        return Response.json({}, { status: 200 });
-      }
-      gets += 1;
-      return Response.json(gets === 1 ? saved : await reload.promise);
-    }) as never;
     await open();
+    expect(checked("Trend")).toBe("true");
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "adminKit:settingsReset" }));
     });
-    const quotes = screen.getByRole("switch", { name: "Quote requests" });
-    expect(quotes.getAttribute("aria-disabled")).toBe("true");
+
+    expect(server.posted).toEqual([{ intent: "reset" }]);
+    await waitFor(() => expect(checked("Trend")).toBe("false"));
+    expect(server.gets).toBe(1);
+    expect(ui.refresh).toHaveBeenCalledTimes(1);
     expect(
       (screen.getByRole("button", { name: "adminKit:settingsReset" }) as HTMLButtonElement).disabled
     ).toBe(true);
-    await act(async () => {
-      fireEvent.click(quotes);
-    });
-
-    await act(async () => {
-      reload.resolve(state());
-      await reload.promise;
-    });
-    await waitFor(() =>
-      expect(screen.getByRole("switch", { name: "Trend" }).getAttribute("aria-checked")).toBe(
-        "false"
-      )
-    );
-    expect(posted).toEqual([{ value: { layouts: null, adminKit: { defaults: ["quotes"] } } }]);
-    expect(quotes.getAttribute("aria-disabled")).toBeNull();
   });
 
-  it("loads the state again on every reopen, so a layout saved elsewhere is not overwritten", async () => {
-    const quotesOnly = [
-      { id: "admin-kit-quotes-0", width: "small", minWidth: "x-small", maxWidth: "full" },
-    ];
-    let server: unknown = state({ saved: true, layout: quotesOnly, recorded: ["quotes"] });
-    const posted: unknown[] = [];
-    globalThis.fetch = vi.fn(async (_url: string, init?: RequestInit) => {
-      if (init?.method === "POST") {
-        posted.push(JSON.parse(String(init.body)));
-        return Response.json({}, { status: 200 });
-      }
-      return Response.json(server);
-    }) as never;
+  it("loads the state again on every reopen", async () => {
+    const server = serve(state({ saved: true, recorded: ["quotes"] }));
     const gear = await open();
-    act(() => {
-      fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
-    });
+    escape();
 
-    const trend = {
-      id: "admin-kit-trend-9",
-      width: "large",
-      minWidth: "x-small",
-      maxWidth: "full",
-    };
-    server = state({ saved: true, layout: [...quotesOnly, trend], recorded: ["quotes", "trend"] });
-    act(() => {
-      fireEvent.click(gear);
-    });
-    await waitFor(() =>
-      expect(screen.getByRole("switch", { name: "Trend" }).getAttribute("aria-checked")).toBe(
-        "true"
-      )
-    );
-    await act(async () => {
-      fireEvent.click(screen.getByRole("switch", { name: "Quote requests" }));
-    });
-
-    expect(posted).toEqual([
-      { value: { layouts: [trend], adminKit: { defaults: ["quotes", "trend"] } } },
-    ]);
-  });
-
-  it("loads again after a write that a reopen read past", async () => {
-    const { promise: pending, resolve: finish } = deferred<{ status: number }>();
-    const trend = {
-      id: "admin-kit-trend-9",
-      width: "large",
-      minWidth: "x-small",
-      maxWidth: "full",
-    };
-    let server: unknown = state();
-    let gets = 0;
-    globalThis.fetch = vi.fn(async (_url: string, init?: RequestInit) => {
-      if (init?.method === "POST") {
-        await pending;
-        server = state({ saved: true, layout: [trend], recorded: ["quotes", "trend"] });
-        return Response.json({}, { status: 200 });
-      }
-      gets += 1;
-      return Response.json(server);
-    }) as never;
-    const gear = await open();
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole("switch", { name: "Trend" }));
-    });
-    act(() => {
-      fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    server.current = state({
+      saved: true,
+      recorded: ["quotes", "trend"],
+      layout: [{ id: "admin-kit-trend-9", width: "large", minWidth: "x-small", maxWidth: "full" }],
     });
     act(() => {
       fireEvent.click(gear);
     });
-    await waitFor(() => expect(gets).toBe(2));
 
-    await act(async () => {
-      finish({ status: 200 });
-      await pending;
-    });
-    await waitFor(() => expect(gets).toBe(3));
-    await waitFor(() =>
-      expect(screen.getByRole("switch", { name: "Trend" }).getAttribute("aria-checked")).toBe(
-        "true"
-      )
-    );
+    await waitFor(() => expect(checked("Trend")).toBe("true"));
+    expect(checked("Quote requests")).toBe("false");
+    expect(server.gets).toBe(2);
   });
 
-  it("drops a load that a newer load has overtaken", async () => {
+  it("answers a reopen's load after a write still in flight", async () => {
+    const write = deferred<{ status: number }>();
+    const server = serve(state(), [write.promise]);
+    const gear = await open();
+
+    await click("Trend");
+    escape();
+    act(() => {
+      fireEvent.click(gear);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(server.gets).toBe(1);
+
+    await act(async () => {
+      write.resolve({ status: 200 });
+      await write.promise;
+    });
+    await waitFor(() => expect(server.gets).toBe(2));
+    expect(checked("Trend")).toBe("true");
+  });
+
+  it("applies loads in the order they were sent", async () => {
     const first = deferred<unknown>();
-    const fresh = state({ layout: [] });
-    let gets = 0;
-    globalThis.fetch = vi.fn(async () => {
-      gets += 1;
-      return Response.json(gets === 1 ? await first.promise : fresh);
-    }) as never;
-    render(
-      createElement(SettingsLauncher, {
-        entries: [],
-        dashboard: true,
-        hasNew: false,
-        endpoint: "/api/admin-kit/dashboard-settings",
-        preferencesEndpoint: "/api/payload-preferences/dashboard-layout",
-      })
-    );
-    const gear = screen.getByRole("button", { name: /settingsButton/u });
-    act(() => {
-      fireEvent.click(gear);
-    });
+    const server = serve(state(), [], [first.promise]);
+    const gear = launch({ entries: [] });
     act(() => {
       fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     });
     act(() => {
       fireEvent.click(gear);
     });
-    await waitFor(() =>
-      expect(
-        screen.getByRole("switch", { name: "Quote requests" }).getAttribute("aria-checked")
-      ).toBe("false")
-    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(server.gets).toBe(1);
 
+    server.current = state({ layout: [] });
     await act(async () => {
-      first.resolve(state());
+      first.resolve(undefined);
       await first.promise;
     });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(
-      screen.getByRole("switch", { name: "Quote requests" }).getAttribute("aria-checked")
-    ).toBe("false");
+    await waitFor(() => expect(server.gets).toBe(2));
+    await waitFor(() => expect(checked("Quote requests")).toBe("false"));
   });
 
   it("keeps Reset off while the role default is in use", async () => {
@@ -619,25 +549,24 @@ describe("SettingsLauncher", () => {
     ).toBe(true);
   });
 
-  it("names new role defaults, marks the gear, and clears both once toggled", async () => {
-    serve(
-      state({
-        saved: true,
-        layout: [],
-        newDefaults: ["quotes"],
-      })
-    );
+  it("names new role defaults, marks the gear, and clears both as soon as one is toggled", async () => {
+    const write = deferred<{ status: number }>();
+    serve(state({ saved: true, layout: [], newDefaults: ["quotes"] }), [write.promise]);
     await open({ hasNew: true });
 
     expect(screen.getByText("adminKit:settingsNew:Quote requests")).toBeTruthy();
     expect(screen.getByRole("button", { name: "adminKit:settingsButtonNew" })).toBeTruthy();
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("switch", { name: /Quote requests/u }));
-    });
+    await click(/Quote requests/u);
 
     expect(screen.queryByText("adminKit:settingsNew:Quote requests")).toBeNull();
     expect(screen.getByRole("button", { name: "adminKit:settingsButton" })).toBeTruthy();
+
+    await act(async () => {
+      write.resolve({ status: 200 });
+      await write.promise;
+    });
+    expect(screen.queryByText("adminKit:settingsNew:Quote requests")).toBeNull();
   });
 
   it("closes and navigates when an Administration link is followed", async () => {
@@ -654,18 +583,7 @@ describe("SettingsLauncher", () => {
 
   it("shows an error with Retry when the state does not load", async () => {
     globalThis.fetch = vi.fn(async () => Response.json({}, { status: 500 })) as never;
-    render(
-      createElement(SettingsLauncher, {
-        entries: [],
-        dashboard: true,
-        hasNew: false,
-        endpoint: "/api/admin-kit/dashboard-settings",
-        preferencesEndpoint: "/api/payload-preferences/dashboard-layout",
-      })
-    );
-    act(() => {
-      fireEvent.click(screen.getByRole("button", { name: /settingsButton/u }));
-    });
+    launch({ entries: [] });
 
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByRole("button", { name: "adminKit:settingsRetry" })).toBeTruthy();

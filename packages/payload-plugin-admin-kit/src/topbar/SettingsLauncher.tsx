@@ -14,7 +14,6 @@ export type SettingsLauncherProps = {
   dashboard: boolean;
   hasNew: boolean;
   endpoint: string;
-  preferencesEndpoint: string;
 };
 
 const GearIcon = () => (
@@ -34,7 +33,6 @@ export const SettingsLauncher = ({
   dashboard,
   hasNew,
   endpoint,
-  preferencesEndpoint,
 }: SettingsLauncherProps) => {
   const router = useRouter();
   const headingId = useId();
@@ -78,7 +76,6 @@ export const SettingsLauncher = ({
               router.push(href);
             }}
             open={open}
-            preferencesEndpoint={preferencesEndpoint}
           />
         ) : null}
       </dialog>
