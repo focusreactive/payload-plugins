@@ -72,7 +72,7 @@
   "peerDependencies": {
     "@payloadcms/ui": "^3.90.0",
     "payload": "^3.90.0",
-    "react": "^19.0.0",
+    "react": "^19.0.1 || ^19.1.2 || ^19.2.1",
     "zod": "^3.25.0 || ^4.0.0"
   },
   "peerDependenciesMeta": {
