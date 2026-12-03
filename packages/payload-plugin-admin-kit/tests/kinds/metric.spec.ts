@@ -1,7 +1,6 @@
 import type { Where } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
-import { AggregateLimitError } from "../../src/data.js";
 import { metric, metrics } from "../../src/dashboard/factories.js";
 import type { AdminKitOptions } from "../../src/types.js";
 import { daysBefore, fakeReq, forbidden, range, readable } from "../dashboard-fakes.js";
@@ -129,11 +128,11 @@ describe("metric", () => {
     });
   });
 
-  it("shows the limit error with the list link when there are too many rows", async () => {
-    const ctx = context(() => {
-      throw new AggregateLimitError("quoteRequests", 10);
-    });
-    expect(await loadMetric(ctx, quotes)).toEqual({
+  it("shows the limit error with the list link when a sum has too many rows", async () => {
+    const many = Array.from({ length: 10_001 }, (_, id) => ({ id, createdAt: daysBefore(1) }));
+    const ctx = context(() => many);
+    const revenue = metric({ ...quotes, label: "Revenue", sum: "total" });
+    expect(await loadMetric(ctx, revenue)).toEqual({
       state: "error",
       message: "adminKit:widgetTooMany",
       href: "/admin/collections/quoteRequests",
