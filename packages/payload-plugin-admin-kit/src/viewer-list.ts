@@ -54,8 +54,12 @@ export const allOf = (...wheres: (Where | undefined)[]): Where | undefined => {
   return present.length > 1 ? combineWhereConstraints(present) : present[0];
 };
 
+// Payload's filter panel draws one row per field object, so each bound gets its own.
 const between = ({ field, from, to }: ListWindow): Where => ({
-  [field]: { greater_than_equal: from.toISOString(), less_than: to.toISOString() },
+  and: [
+    { [field]: { greater_than_equal: from.toISOString() } },
+    { [field]: { less_than: to.toISOString() } },
+  ],
 });
 
 const baseFilterOf = async (req: PayloadRequest, collection: string) => {

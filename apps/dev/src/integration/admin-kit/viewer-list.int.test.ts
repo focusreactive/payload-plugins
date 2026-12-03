@@ -99,6 +99,10 @@ afterAll(async () => {
 
 const ids = (docs: Record<string, unknown>[]) => docs.map((doc) => String(doc.id)).sort();
 
+const conditions = (length: number): Where => ({
+  and: Array.from({ length }, (_, index) => ({ category: { not_equals: `c${index}` } })),
+});
+
 const listViewRows = async (req: PayloadRequest, href: string) => {
   const [path, search = ""] = href.split("?");
   const collection = path?.split("/").pop() ?? "";
@@ -234,16 +238,16 @@ describe("viewer list on real SQLite", () => {
     expect(href({})).toBe("/admin/collections/notes?preset=");
     expect(href({ savedView: { id: 7, where: draft } })).toBe("/admin/collections/notes?preset=7");
     expect(href({ window: WINDOW })).toBe(
-      `/admin/collections/notes?preset=&where[createdAt][greater_than_equal]=${gte}&where[createdAt][less_than]=${lt}`
+      `/admin/collections/notes?preset=&where[and][0][createdAt][greater_than_equal]=${gte}&where[and][1][createdAt][less_than]=${lt}`
     );
     expect(href({ savedView: { id: 7, where: draft }, window: WINDOW })).toBe(
-      `/admin/collections/notes?preset=7&where[and][0][_status][equals]=draft&where[and][1][createdAt][greater_than_equal]=${gte}&where[and][1][createdAt][less_than]=${lt}`
+      `/admin/collections/notes?preset=7&where[and][0][_status][equals]=draft&where[and][1][createdAt][greater_than_equal]=${gte}&where[and][2][createdAt][less_than]=${lt}`
     );
     expect(href({ savedView: { id: 7 }, window: WINDOW })).toBe(
-      `/admin/collections/notes?preset=7&where[createdAt][greater_than_equal]=${gte}&where[createdAt][less_than]=${lt}`
+      `/admin/collections/notes?preset=7&where[and][0][createdAt][greater_than_equal]=${gte}&where[and][1][createdAt][less_than]=${lt}`
     );
     expect(href({ where: { category: { equals: "x" } }, window: WINDOW })).toBe(
-      `/admin/collections/notes?preset=&where[and][0][category][equals]=x&where[and][1][createdAt][greater_than_equal]=${gte}&where[and][1][createdAt][less_than]=${lt}`
+      `/admin/collections/notes?preset=&where[and][0][category][equals]=x&where[and][1][createdAt][greater_than_equal]=${gte}&where[and][2][createdAt][less_than]=${lt}`
     );
   });
 
@@ -283,6 +287,10 @@ describe("viewer list on real SQLite", () => {
       window: WINDOW,
     });
     expect(list.href).toBe("/admin/collections/notes?preset=7");
+    const windowed = (where: Where) =>
+      decodeURIComponent(viewerList(req, { collection: "notes", where, window: WINDOW }).href);
+    expect(windowed(conditions(18))).toContain("where[and][19]");
+    expect(windowed(conditions(19))).toBe("/admin/collections/notes?preset=");
     let deep: Where = { category: { equals: "x" } };
     for (let level = 0; level < 6; level += 1) {
       deep = { and: [{ or: [deep] }] };
