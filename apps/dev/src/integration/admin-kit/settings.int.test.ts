@@ -15,7 +15,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { SettingsAction } from "../../../../../packages/payload-plugin-admin-kit/dist/topbar/SettingsAction.js";
 import { type AdminKitBoot, bootAdminKit } from "./boot";
 
-// The kit's rsc entry pulls in Payload's admin UI, whose CSS imports do not load in node.
+// By path, not the rsc entry: both reach Payload's admin UI, whose CSS imports do not load in node.
 vi.mock("@payloadcms/ui", () => ({}));
 vi.mock("@payloadcms/ui/elements/RenderServerComponent", () => ({
   RenderServerComponent: () => null,
