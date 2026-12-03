@@ -109,12 +109,14 @@ describe("KitWidget", () => {
     expect(element.type).toBe(WidgetFrame);
     expect(element.props).toMatchObject({ state: "no-access", noAccess: "Team" });
     expect(req.payload.find).not.toHaveBeenCalled();
+    expect(req.payload.count).not.toHaveBeenCalled();
   });
 
   it("shows no access for a collection the viewer cannot read, without reading", () => {
     const { element, req } = render("admin-kit-quotes", readable());
     expect(element.props).toMatchObject({ state: "no-access", noAccess: "Quote requests" });
     expect(req.payload.find).not.toHaveBeenCalled();
+    expect(req.payload.count).not.toHaveBeenCalled();
   });
 
   it("names a widget slug the catalog no longer has", () => {

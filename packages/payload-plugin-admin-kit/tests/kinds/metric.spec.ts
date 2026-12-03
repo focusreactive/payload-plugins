@@ -1,11 +1,13 @@
+import type { Where } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
 import { AggregateLimitError } from "../../src/data.js";
 import { metric, metrics } from "../../src/dashboard/factories.js";
 import type { AdminKitOptions } from "../../src/types.js";
-import { calls, daysBefore, fakeReq, forbidden, range, readable } from "../dashboard-fakes.js";
+import { daysBefore, fakeReq, forbidden, range, readable } from "../dashboard-fakes.js";
 
-type FakeArgs = NonNullable<Parameters<typeof fakeReq>[0]>;
+type Row = Record<string, unknown>;
+type Read = (args: { collection?: string }) => Row[];
 
 vi.mock("@payloadcms/ui", () => ({ Link: () => null }));
 
@@ -26,16 +28,37 @@ const quotes = metric({
   compare: "previous-period",
 });
 
-const context = (
-  find: FakeArgs["find"] = () => ({ docs: rows }),
-  options: AdminKitOptions = {}
-) => ({
-  req: fakeReq({ collections: { quoteRequests: { label: "Quote request" } }, find, options }),
+const matches = (row: Row, where: Where | undefined): boolean =>
+  Object.entries(where ?? {}).every(([field, condition]) => {
+    if (field === "and") {
+      return (condition as Where[]).every((part) => matches(row, part));
+    }
+    return Object.entries(condition as Record<string, string>).every(([operator, value]) => {
+      if (operator === "greater_than_equal") {
+        return String(row[field]) >= value;
+      }
+      if (operator === "less_than") {
+        return String(row[field]) < value;
+      }
+      throw new Error(`fake count: unsupported operator ${operator}`);
+    });
+  });
+
+const context = (read: Read = () => rows, options: AdminKitOptions = {}) => ({
+  req: fakeReq({
+    collections: { quoteRequests: { label: "Quote request" } },
+    find: (args) => ({ docs: read(args) }),
+    count: (args) => read(args).filter((row) => matches(row, args.where as Where)).length,
+    options,
+  }),
   permissions: readable("quoteRequests"),
   range: range(30),
   options,
   key: "quotes",
 });
+
+const counts = (req: ReturnType<typeof context>["req"]) =>
+  req.payload.count.mock.calls.map(([args]) => args);
 
 describe("metric", () => {
   it("counts the window and the one before it, read as the viewer", async () => {
@@ -44,11 +67,13 @@ describe("metric", () => {
       state: "ready",
       model: { value: 3, previous: 2 },
     });
-    expect(calls(ctx.req)[0]).toMatchObject({
+    expect(counts(ctx.req)).toHaveLength(2);
+    expect(counts(ctx.req)[0]).toMatchObject({
       collection: "quoteRequests",
       overrideAccess: false,
       user: ctx.req.user,
     });
+    expect(ctx.req.payload.find).not.toHaveBeenCalled();
   });
 
   it("gives no previous value without compare and a spark per bucket when asked", async () => {
@@ -74,6 +99,7 @@ describe("metric", () => {
     expect(result).toEqual({ state: "ready", model: { value: 12, previous: 9 } });
     expect(load).toHaveBeenCalledWith({ req: ctx.req, range: ctx.range });
     expect(ctx.req.payload.find).not.toHaveBeenCalled();
+    expect(ctx.req.payload.count).not.toHaveBeenCalled();
   });
 
   it("links the list or an href", async () => {
@@ -85,7 +111,7 @@ describe("metric", () => {
 
   it("links a shared preset by its title", async () => {
     const ctx = context(({ collection }) =>
-      collection === "payload-query-presets" ? { docs: [{ id: 9 }] } : { docs: rows }
+      collection === "payload-query-presets" ? [{ id: 9 }] : rows
     );
     const result = await loadMetric(ctx, { ...quotes, link: { preset: "New" } });
     expect(result).toMatchObject({
