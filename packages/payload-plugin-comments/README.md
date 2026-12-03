@@ -43,6 +43,10 @@ I want to add collaborative comments to my Payload CMS v3 project using
 - Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
   no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
 - Do not invent roles. Ask me which roles get each capability of the plugin.
+- Write every policy entry by hand in `src/access.policy.ts`, and grant each capability and each
+  collection right explicitly to the roles I name. Nothing is open by default.
+- When the boot or a request fails, fix the cause or ask me. Never use `anyone`, a looser gate,
+  `overrideAccess` or a removed or disabled check to make an error go away.
 - Do not add `overrideAccess: true` anywhere, and do not add `access` to the `comments` or
   `comment-reads` collections: their policy entries are `nobody` for every operation.
 
@@ -539,24 +543,55 @@ commentsPlugin({ translations: myTranslations });
 
 ## Migrating from 1.x
 
-2.0 moves the plugin onto `@focus-reactive/payload-plugin-guard`.
+2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md); [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
+Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default: an entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
 
-1. Upgrade Payload to 3.90 or later and install `@focus-reactive/payload-plugin-guard`.
-2. Create `src/access.policy.ts` if the project has none, or extend it, with the entries from [Step 1](#step-1-grant-the-plugins-capabilities-in-your-access-policy), and wrap the config with `withAccessPolicy`.
-   Replace any `access` you set on `comments` or `comment-reads` with `nobody` for every operation.
-3. Pass `access: accessPolicy.plugins["comments-plugin"]` to `commentsPlugin`.
-   There is no default.
-4. `collections` is required, and only the listed collections get comments; list the globals that should have comments in `globals`.
-   In 1.x every collection and global had comments.
-5. `overrides.access` is gone, `overrides.fields` is an array of fields to append instead of a function, and `overrides.hooks` run after the plugin's hooks instead of replacing them.
-6. REST and GraphQL on `comments` and `comment-reads` are closed for everyone.
-   Code that read or wrote comments through `/api/comments` uses the plugin's endpoints instead.
-7. Comments can no longer be edited, and deleting another user's comment needs `moderate`.
-8. With multi-tenancy, the tenant comes from the commented document and the user's tenants from the user record, never from the tenant cookie.
-   Users without tenants, and comments on globals, are limited to users with `userHasAccessToAllTenants`.
-   Existing comments keep their stored tenant.
-9. Mentions are limited to 20 per comment and to users of the comment's tenant, and the user lookup uses the collection in `admin.user` instead of `users`.
-10. `@payloadcms/plugin-multi-tenant` is no longer a peer dependency.
+### What changes
+
+- Payload and every `@payloadcms/*` package 3.90 or later, with the React and Next versions Payload 3.90 requires, Node 22.22 or later, and `@focus-reactive/payload-plugin-guard` installed next to the plugin.
+- `access` is a required option with four capabilities and no default.
+- `collections` is required, and only the listed collections get comments; list the globals that should have comments in `globals`.
+  In 1.x every collection and global had comments.
+- REST and GraphQL on `comments` and `comment-reads` are closed for everyone; code that read or wrote comments through `/api/comments` uses the plugin's endpoints under `/api/comments-plugin/` instead, whose paths are unchanged.
+- `overrides.access` is gone, `overrides.fields` is an array of fields to append instead of a function, and `overrides.hooks` run after the plugin's hooks instead of replacing them.
+- `enabled: false` turns off the endpoints and the admin UI but keeps the two collections, so their policy entries stay.
+- Comments can no longer be edited, and deleting another user's comment needs `moderate`.
+- When a commented document is deleted, its comments are removed through the database adapter, so the delete hooks of `overrides.hooks` do not run for them.
+- With multi-tenancy, the tenant comes from the commented document and the user's tenants from the user record, never from the tenant cookie.
+  Users without tenants, and comments on globals, are limited to users with `userHasAccessToAllTenants`; existing comments keep their stored tenant.
+- Mentions are limited to 20 per comment and to users of the comment's tenant, the user lookup uses the collection in `admin.user` instead of `users`, and no email address is stored or returned.
+- `@payloadcms/plugin-multi-tenant` is no longer a peer dependency.
+
+### Steps
+
+1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later, run the server on Node 22.22 or later, and install the guard:
+   `pnpm add @focus-reactive/payload-plugin-guard @focus-reactive/payload-plugin-comments`.
+2. Add the plugin's entries to `src/access.policy.ts`, with gates for your own roles; if the project has no policy file yet, write it first as the [guide](../../docs/upgrading-to-guard.md#steps) describes.
+
+   ```ts
+   // src/access.policy.ts, inside defineAccessPolicy({ ... })
+   collections: {
+     comments: { create: nobody, read: nobody, update: nobody, delete: nobody },
+     "comment-reads": { create: nobody, read: nobody, update: nobody, delete: nobody },
+   },
+   plugins: {
+     "comments-plugin": {
+       view: isReviewer,
+       comment: isReviewer,
+       resolve: isEditor,
+       moderate: isAdmin,
+     },
+   },
+   ```
+
+   - `view`: see comments and unread mention counts, and mark a comment that mentions the user as read.
+   - `comment`: write comments, see the users they may mention, and delete their own comments.
+   - `resolve`: resolve and reopen comments.
+   - `moderate`: delete other users' comments; it needs `view` as well.
+   - Every capability also needs read access to the commented document; `comments` and `comment-reads` are written and read only through the plugin, so every operation stays `nobody`.
+3. Pass `access: accessPolicy.plugins["comments-plugin"]` to `commentsPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
+4. Database: no migration; the two collections keep their columns.
+5. Re-test: an anonymous `POST /api/comments-plugin/list` answers 401, a user of another auth collection 403, and `GET /api/comments` as an admin 403; a user without `moderate` cannot delete another user's comment; then write, mention, resolve and delete a comment as the roles you granted.
 
 ---
 
