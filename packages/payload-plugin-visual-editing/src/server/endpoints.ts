@@ -136,7 +136,7 @@ const unsavedRichTextEndpoint =
         const html = await renderHtml({ field: request.field, locale: request.locale, req, value });
         return json({ html }, 200);
       },
-      input: (raw: unknown) => raw,
+      input: (raw) => raw,
       kind: "public",
       maxBodyBytes: MAX_UNSAVED_REQUEST_BYTES,
       method: "post",
