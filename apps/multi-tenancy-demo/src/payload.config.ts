@@ -1,6 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { nobody } from "@focus-reactive/payload-plugin-guard";
 import { visualEditingPlugin } from "@focus-reactive/payload-plugin-visual-editing";
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import { multiTenantPlugin } from "@payloadcms/plugin-multi-tenant";
@@ -33,7 +34,7 @@ export default buildConfig({
         { label: "Desktop", name: "desktop", width: 1280, height: 1100 },
       ],
       // The page's `tenant` is a relationship id, but the frontend URL needs the
-      // tenant slug — so resolve it (`url` may be async). The URL is routed
+      // tenant slug - so resolve it (`url` may be async). The URL is routed
       // through /next/preview so the iframe loads in Next.js draft mode, which
       // is what the visual-editing overlay and stega enrichment require.
       url: async ({ data, req }) => {
@@ -75,8 +76,9 @@ export default buildConfig({
     }),
     // Embeds field-path markers (Vercel stega) into draft content and renders
     // click-to-edit overlays on the frontend that deep-link back into the admin.
-    // `tenant` is the multi-tenant relationship field — exclude it from stega.
+    // `tenant` is the multi-tenant relationship field - exclude it from stega.
     visualEditingPlugin({
+      access: { editInline: nobody, preview: nobody },
       excludeFieldNames: ["tenant"],
     }),
   ],

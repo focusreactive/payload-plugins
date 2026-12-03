@@ -1,7 +1,5 @@
 {
   "local-api": [
-    "src/app/(frontend)/[tenant]/[page]/page.tsx: payload.find({ collection: \"pages\", draft, depth: 1, limit: 1, where: { and: [{ slug: { equals: pageSlug } }, { tenant: { equals: tenant.id } }], }, })",
-    "src/app/(frontend)/[tenant]/[page]/page.tsx: payload.find({ collection: \"pages\", draft, limit: 100, sort: \"slug\", where: { tenant: { equals: tenant.id } }, })",
     "src/app/(frontend)/[tenant]/[page]/page.tsx: payload.find({ collection: \"tenants\", limit: 100, where: { slug: { equals: tenantSlug } }, })",
     "src/app/(frontend)/[tenant]/page.tsx: payload.find({ collection: \"pages\", limit: 100, sort: \"slug\", where: { tenant: { equals: tenant.id } }, })",
     "src/app/(frontend)/[tenant]/page.tsx: payload.find({ collection: \"pages\", limit: 100, where: { tenant: { not_equals: tenant.id } }, })",

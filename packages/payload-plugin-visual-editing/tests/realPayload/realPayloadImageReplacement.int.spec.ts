@@ -11,6 +11,7 @@ import { VE_FIELD_EDIT_PATH, VE_MEDIA_OPTIONS_PATH } from "../../src/shared/prot
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { page } from "../support/richTextPages";
 import { EDITOR, OUTSIDER, READER, signIn, WRITER } from "../support/unsavedRichTextRequests";
+import { withBody } from "../support/accessPolicy";
 
 type Answered<Body> = { body: Body; status: number };
 
@@ -77,7 +78,7 @@ describe("replacing an image through the endpoints", () => {
       { req: { headers: sent } as Partial<PayloadRequest>, user: user ?? undefined },
       payload
     );
-    req.text = async () => JSON.stringify({ locale: "en", ...body });
+    withBody(req, JSON.stringify({ locale: "en", ...body }));
     const response = (await endpoint!.handler(req)) as Response;
     return { body: (await response.json()) as Body, status: response.status };
   };
@@ -286,7 +287,7 @@ describe("replacing an image through the endpoints", () => {
 
       it("for a request without a user", async () => {
         expect(await refused({ key: "image" }, new Headers())).toEqual({
-          saved: false,
+          saved: undefined,
           status: 401,
         });
       });
@@ -438,7 +439,7 @@ describe("replacing an image through the endpoints", () => {
 
       it("for a request without a user", async () => {
         expect(await options({ ...page(docId), key: "image" }, new Headers())).toEqual({
-          body: { ...NOTHING_LISTED, reason: "signed-out" },
+          body: { error: "Unauthorized" },
           status: 401,
         });
       });

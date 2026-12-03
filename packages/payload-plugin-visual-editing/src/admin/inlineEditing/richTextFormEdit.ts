@@ -33,6 +33,7 @@ export const fetchEditorFormatsFrom =
   (apiUrl: string): FetchEditorFormats =>
   async (field) => {
     try {
+      // security-allow server-fetch: a browser call from the admin to this Payload API, not a server request
       const response = await fetch(`${apiUrl}${VE_RICH_TEXT_VALUE_PATH}`, {
         body: JSON.stringify(field),
         credentials: "include",

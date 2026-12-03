@@ -36,9 +36,10 @@ export function valueSourceOf({
     const grant = grants.current();
     if (!grant) return null;
 
+    // security-allow server-fetch: a browser call from the preview page to the configured Payload API, not a server request
     const response = await fetch(`${payloadApi}${VE_UNSAVED_RICH_TEXT_PATH}`, {
       body: JSON.stringify({ format, grant, request }),
-      headers: { "Content-Type": "text/plain" },
+      headers: { "Content-Type": "application/json" },
       method: "POST",
       signal,
     });

@@ -361,7 +361,7 @@ describe("mountVisualEditing", () => {
       expect(askPayload.mock.calls[0]![0]).toBe(
         "https://cms.example/api/visual-editing/unsaved-rich-text"
       );
-      expect(askPayload.mock.calls[0]![1].headers).toEqual({ "Content-Type": "text/plain" });
+      expect(askPayload.mock.calls[0]![1].headers).toEqual({ "Content-Type": "application/json" });
       expect(sentBody()).toEqual({
         format: "html",
         grant: "signed",

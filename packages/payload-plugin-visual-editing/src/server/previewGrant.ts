@@ -9,11 +9,12 @@ export type PreviewGrant = {
   expiresAt: number;
   userCollection: string;
   userId: number | string;
+  sid?: string;
 };
 
 const SEPARATOR = ".";
 
-const KEY_LABEL = "visual-editing/preview-grant/v1";
+const KEY_LABEL = "visual-editing/preview-grant/v2";
 
 const keyOf = (secret: string): Buffer => createHmac("sha256", secret).update(KEY_LABEL).digest();
 
@@ -25,7 +26,8 @@ const isGrant = (value: unknown): value is PreviewGrant =>
   typeof value.document === "string" &&
   typeof value.expiresAt === "number" &&
   typeof value.userCollection === "string" &&
-  (typeof value.userId === "string" || typeof value.userId === "number");
+  (typeof value.userId === "string" || typeof value.userId === "number") &&
+  (value.sid === undefined || typeof value.sid === "string");
 
 export const signPreviewGrant = (grant: PreviewGrant, secret: string): string => {
   const payload = Buffer.from(JSON.stringify(grant)).toString("base64url");

@@ -1,95 +1,219 @@
 # @focus-reactive/payload-plugin-visual-editing
 
-Click-to-edit for Payload CMS. On draft reads the plugin writes an invisible marker into every text value. The frontend overlay finds those markers in the rendered page, frames the elements and adds an **Edit** badge. A click focuses the field in the Payload admin. With the optional instant preview, text typed in the admin form appears in the Live Preview before it is saved.
+Click-to-edit for Payload CMS.
+On draft reads the plugin writes an invisible marker into every text value.
+The frontend overlay finds those markers in the rendered page, frames the elements and adds an **Edit** badge.
+A click focuses the field in the Payload admin.
+With the optional instant preview, text typed in the admin form appears in the Live Preview before it is saved.
+
+The plugin is built on [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).
+Who may preview drafts and who may edit on the page are two capabilities the project grants in its access policy, see [Access](#access).
+
+**Requirements:** Payload `^3.90.0`, `@focus-reactive/payload-plugin-guard`, and a config wrapped in `withAccessPolicy`.
 
 ## AI Integration Prompt
 
 > Copy and paste this prompt into your AI assistant (Cursor, Claude, etc.) to integrate the plugin into an existing Payload project.
 
 ```
-Add click-to-edit to my Payload CMS v3 project with @focus-reactive/payload-plugin-visual-editing.
+I want to add click-to-edit to my Payload CMS v3 project using
+@focus-reactive/payload-plugin-visual-editing. Follow these steps in order, and stop to ask me where a step says so.
 
-What it does: draft reads get invisible markers in their text values. An overlay on the frontend frames
+## Rules you must follow
+
+- Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
+  no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
+- Do not invent roles. Ask me which roles get each capability.
+- Do not add `overrideAccess: true` anywhere. Every draft read of the site passes `overrideAccess: false`
+  and the user it reads for.
+- Never enable draft mode, and never read a draft, for a request that is not from a signed-in user of
+  the admin collection or does not carry a secret only the CMS knows.
+- A secret goes only into the server's environment, never into a `NEXT_PUBLIC_` variable.
+
+## How it works
+
+Draft reads that ask for it get invisible markers in their text values. An overlay on the frontend frames
 the marked elements with an Edit badge, and a click focuses that field in the admin (in Live Preview or
 in a new admin tab). Markers are removed from every write, and published reads stay clean.
-First find out how my frontend renders: React / Next.js (step 4a) or no React, such as a static site
-generator, server templates, Vue or Svelte (step 4b).
+The plugin declares two capabilities that the project grants in its access policy, none with a default:
+- `preview`: get a preview grant, so the Live Preview page can read unsaved rich text of a document.
+- `editInline`: edit text, rich text and images on the page, which saves drafts.
+Every read and save also needs the user's own read or update access to the document and the field.
+The plugin owns no collections.
+First find out how my frontend renders: React / Next.js (step 6a) or no React, such as a static site
+generator, server templates, Vue or Svelte (step 6b).
 
-1. Install: bun add @focus-reactive/payload-plugin-visual-editing
-   (payload and @payloadcms/ui 3.79+, react 19 in the admin; a React frontend needs react 18.2+,
-   a frontend without React needs nothing)
+## Step 1: install
 
-2. In payload.config.ts:
+pnpm add @focus-reactive/payload-plugin-visual-editing @focus-reactive/payload-plugin-guard
 
-   import { visualEditingPlugin } from '@focus-reactive/payload-plugin-visual-editing'
+Check that `payload` and `@payloadcms/ui` are 3.90 or later; if they are not, upgrade them first.
+A React frontend needs react 18.2+, a frontend without React needs nothing more.
 
-   visualEditingPlugin({ enrichment: 'explicit' })   // optionally: instantPreview: true
+## Step 2: ask me about roles
 
-3. Editable collections and globals need versions: { drafts: true } and admin.livePreview.url pointing
-   at the preview of the page. On Next.js that is a route that enables draft mode and redirects to the
-   page (/next/preview?path=/<slug>), plus /next/exit-preview. Accept only paths that start with one "/".
-   Then run: payload generate:importmap
+Look at the auth collection named in `admin.user` and the roles it has.
+Ask me, one question per capability: "Which roles may preview unsaved drafts?" and "Which roles may
+edit content directly on the page?". Wait for my answers. Write each answer as a gate in step 3.
 
-4a. React / Next.js frontend:
-   - Read with the draft mode flag:
-     const { isEnabled: draft } = await draftMode()
-     payload.find({ collection: 'pages', draft, depth: 1, context: { visualEditing: draft }, where: ... })
-   - Wrap the layout:
-     import { VisualEditing } from '@focus-reactive/payload-plugin-visual-editing/client'
-     <VisualEditing.Provider available={isEnabled} framedOnly adminBasePath="/admin">
-       <VisualEditing.Toggle />
-       <VisualEditing.Overlay>{children}</VisualEditing.Overlay>
-     </VisualEditing.Provider>
-   - Rich text, uploads and relationships: spread withVisualEditingPath(value) from /client on the
-     element that renders them, e.g. <img {...withVisualEditingPath(page.image)} />
+## Step 3: the access policy file
 
-4b. Frontend without React:
-   - Read drafts over REST or GraphQL with draft=true, the x-visual-editing header and the session of a
-     Payload user (a service user that may only read drafts: Authorization: JWT <token>, or
-     users API-Key <key>). Leave the header out of production builds.
-   - In the preview only, after the page has rendered:
-     import { mountVisualEditing } from '@focus-reactive/payload-plugin-visual-editing/dom'
-     mountVisualEditing({ adminOrigin: 'https://cms.example.com', framedOnly: true,
-                          onSave: () => location.reload() })
-   - Rich text, uploads and relationships: print the attributes of withVisualEditingPath(value) from
-     /dom on the element that renders them. Where a template turns text into an id, slug or selector,
-     clean it with stripMarkers(value) first.
+Open `src/access.policy.ts`, or create it if the project has none, following the guard README
+(`defineAccessPolicy`, `gate`, `filter`, `nobody`, checked with `satisfies AccessPolicy<Config>`).
+If you create it, every collection and global of the config needs an entry: move each existing
+`access` of the project into the file, and ask me for every rule you cannot read from the code.
+Add this entry for the plugin:
 
-Check: open a page in the admin, open Live Preview, set the toggle to Always, click a heading and see
-its field focused in the form. Instant preview of rich text structure, editing on the page and the
-options: see the plugin README.
+plugins: {
+  "visual-editing": {
+    preview: <gate from my first answer>,
+    editInline: <gate from my second answer>,
+  },
+},
+
+## Step 4: register the plugin and wrap the config
+
+// payload.config.ts
+import { buildConfig } from 'payload'
+import { withAccessPolicy } from '@focus-reactive/payload-plugin-guard'
+import { visualEditingPlugin } from '@focus-reactive/payload-plugin-visual-editing'
+import { accessPolicy } from './access.policy'
+
+export default withAccessPolicy(
+  accessPolicy,
+  buildConfig({
+    // ...the existing config
+    plugins: [
+      visualEditingPlugin({
+        access: accessPolicy.plugins['visual-editing'],
+        // optionally: instantPreview: true, inlineEditing: true
+      }),
+    ],
+  })
+)
+
+Editable collections and globals need versions: { drafts: true } and admin.livePreview.url pointing
+at the preview route of the page. Run `payload generate:importmap`, then start the app.
+A missing or wrong policy entry stops the boot with a list of what to fix.
+Fix each item; never loosen a rule to make an error go away.
+
+## Step 5: the preview route
+
+On Next.js add /next/preview?path=/<slug> and /next/exit-preview as in the plugin README, setup step 3.
+The preview route must check, before it calls draftMode().enable(), that the request comes from a signed-in
+user of the admin collection (payload.auth({ headers: req.headers })), or, when the site runs on
+another origin than Payload, that it carries a secret compared with timingSafeEqual.
+It accepts only paths that start with one "/".
+
+## Step 6a: React / Next.js frontend
+
+- Read drafts only for the signed-in user, with their access:
+    const { isEnabled } = await draftMode()
+    const { user } = isEnabled ? await payload.auth({ headers: await headers() }) : { user: null }
+    const draft = Boolean(user)
+    payload.find({ collection: 'pages', draft, overrideAccess: false, user,
+                   context: { visualEditing: draft }, depth: 1, where: ... })
+- Wrap the layout:
+    import { VisualEditing } from '@focus-reactive/payload-plugin-visual-editing/client'
+    <VisualEditing.Provider available={isEnabled} framedOnly adminBasePath="/admin">
+      <VisualEditing.Toggle />
+      <VisualEditing.Overlay>{children}</VisualEditing.Overlay>
+    </VisualEditing.Provider>
+- Rich text, uploads and relationships: spread withVisualEditingPath(value) from /client on the
+  element that renders them, e.g. <img {...withVisualEditingPath(page.image)} />
+
+## Step 6b: frontend without React
+
+- Read drafts over REST or GraphQL with draft=true, the x-visual-editing header and the session of a
+  Payload user that may only read drafts (Authorization: JWT <token>, or users API-Key <key>).
+  Leave the header out of production builds.
+- In the preview only, after the page has rendered:
+    import { mountVisualEditing } from '@focus-reactive/payload-plugin-visual-editing/dom'
+    mountVisualEditing({ adminOrigin: 'https://cms.example.com', framedOnly: true,
+                         onSave: () => location.reload() })
+- Rich text, uploads and relationships: print the attributes of withVisualEditingPath(value) from
+  /dom on the element that renders them. Where a template turns text into an id, slug or selector,
+  clean it with stripMarkers(value) first.
+
+## Step 7: verify, and show me the output
+
+With the app running, send each request and show me the status code.
+Every one of them must be refused. If one succeeds, the setup is wrong: stop and tell me.
+
+1. Draft mode without a session, expect 401 and no `__prerender_bypass` cookie:
+   curl -i 'http://localhost:3000/next/preview?path=/'
+2. With instantPreview on, an anonymous preview grant, expect 401:
+   curl -i -X POST http://localhost:3000/api/visual-editing/preview-grant -H 'Content-Type: application/json' -d '{}'
+3. The same with the session cookie of a user whose role may not preview, expect 403.
+4. With inlineEditing on, an edit with the session cookie of a user whose role may not edit on the page, expect 403:
+   curl -i -X POST http://localhost:3000/api/visual-editing/field-edit -H 'Content-Type: application/json' -H 'Cookie: <cookie>' -d '{"collectionSlug":"pages","kind":"collection","docId":"1","key":"title","value":"x"}'
+5. An edit sent as text/plain with an admin's cookie, expect 415:
+   curl -i -X POST http://localhost:3000/api/visual-editing/field-edit -H 'Content-Type: text/plain' -H 'Cookie: <admin cookie>' -d '{}'
+
+Then open a page in the admin, open Live Preview, set the toggle to Always, click a heading and see
+its field focused in the form.
 ```
 
 ## Installation
 
 ```bash
-bun add @focus-reactive/payload-plugin-visual-editing
+bun add @focus-reactive/payload-plugin-visual-editing @focus-reactive/payload-plugin-guard
 ```
 
-Peer dependencies, all optional: `payload ^3.79`, `@payloadcms/ui ^3.79`, `react` and `react-dom` `^18.2.0 || ^19.0.0`. What you need depends on where you use the package:
+Peer dependencies, all optional: `payload ^3.90.0`, `@payloadcms/ui ^3.90.0`, `react` and `react-dom` `^18.2.0 || ^19.0.0`.
+What you need depends on where you use the package:
 
-- The Payload app (the plugin and its admin components) needs `payload`, `@payloadcms/ui` and React 19, which Payload 3 requires anyway.
+- The Payload app (the plugin and its admin components) needs `payload`, `@payloadcms/ui` and React 19, which Payload 3 requires anyway, and `@focus-reactive/payload-plugin-guard` with a config wrapped in `withAccessPolicy`.
 - A React frontend that imports `./client` needs `react` and `react-dom` 18.2 or newer.
 - A site that imports only `./dom` needs none of them.
-- A site that lets its editors write rich text on the page imports `./rich-text` and needs Lexical: `lexical`, `@lexical/rich-text`, `@lexical/list`, `@lexical/history`, `@lexical/selection` and `@lexical/utils`, all `0.50.0`, the version `@payloadcms/richtext-lexical` 3.90 uses. Before 3.90 it uses Lexical 0.41, so a site on Payload 3.79 to 3.89 installs 0.50 next to it. No other entry of the package imports them, see [The Lexical packages](#the-lexical-packages).
+- A site that lets its editors write rich text on the page imports `./rich-text` and needs Lexical: `lexical`, `@lexical/rich-text`, `@lexical/list`, `@lexical/history`, `@lexical/selection` and `@lexical/utils`, all `0.50.0`, the version `@payloadcms/richtext-lexical` 3.90 uses. No other entry of the package imports them, see [The Lexical packages](#the-lexical-packages).
 
 The plugin does not import `next`; the setup below uses Next.js because the Payload admin runs on it. It is built and tested against Payload `3.90.1`.
 
 ## Setup
 
-The plugin has a server half (Payload hooks that mark draft reads and strip markers from writes, plus an admin component) and a client half (the overlay on your frontend). Markers are written only into **draft** reads outside the admin: reads made with the **Local API**, and REST or GraphQL reads that send the `x-visual-editing` header with the session of a signed-in user, see [Pages without React](#pages-without-react). The steps below use the Local API and wire Next.js draft mode end to end. `apps/cms` in this repository uses the plugin with `enrichment: 'explicit'`, instant preview and `LiveRichText`, and is the working reference.
+The plugin has a server half (Payload hooks that mark draft reads and strip markers from writes, plus an admin component) and a client half (the overlay on your frontend). Markers are written only into **draft** reads outside the admin: reads made with the **Local API** that pass `context: { visualEditing: true }`, and REST or GraphQL reads that send the `x-visual-editing` header with the session of a signed-in user, see [Pages without React](#pages-without-react). The steps below use the Local API and wire Next.js draft mode end to end. `apps/cms` in this repository uses the plugin with instant preview and `LiveRichText`, and is the working reference.
 
 ### 1. Register the plugin
+
+Grant the two capabilities in your access policy, see [Access](#access):
+
+```ts
+// src/access.policy.ts
+export const accessPolicy = defineAccessPolicy({
+  collections: {
+    // ...your collections
+  },
+  globals: {
+    // ...your globals
+  },
+  plugins: {
+    "visual-editing": {
+      preview: isEditor,
+      editInline: isEditor,
+    },
+  },
+}) satisfies AccessPolicy<Config>;
+```
+
+`isEditor` stands for a gate of your own that names a role, such as `gate(({ req }) => req.user?.role === "editor")`.
+Never pass a gate that admits every signed-in user.
 
 ```ts
 // payload.config.ts
 import { buildConfig } from 'payload'
+import { withAccessPolicy } from '@focus-reactive/payload-plugin-guard'
 import { visualEditingPlugin } from '@focus-reactive/payload-plugin-visual-editing'
 
-export default buildConfig({
-  // ...
-  plugins: [visualEditingPlugin()],
-})
+import { accessPolicy } from './access.policy'
+
+export default withAccessPolicy(
+  accessPolicy,
+  buildConfig({
+    // ...
+    plugins: [visualEditingPlugin({ access: accessPolicy.plugins['visual-editing'] })],
+  })
+)
 ```
 
 See [Options](#options) for what you can pass.
@@ -106,20 +230,34 @@ export const Pages: CollectionConfig = {
 
 ### 3. Add draft-mode routes
 
+Draft mode shows unpublished content, so the route that turns it on must know who asks.
+This one turns it on only for a signed-in user of the admin collection, whose session cookie reaches it because the site and Payload share an origin:
+
 ```ts
 // app/(frontend)/next/preview/route.ts
+import config from '@payload-config'
 import { draftMode } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { getPayload } from 'payload'
 
 export async function GET(req: Request) {
   const path = new URL(req.url).searchParams.get('path')
   if (!path || !path.startsWith('/') || path.startsWith('//')) {
     return new Response('Invalid path', { status: 400 })
   }
+  const payload = await getPayload({ config })
+  const { user } = await payload.auth({ headers: req.headers })
+  if (user?.collection !== payload.config.admin.user) {
+    return new Response('Sign in to the admin to preview drafts', { status: 401 })
+  }
   ;(await draftMode()).enable()
   redirect(path)
 }
 ```
+
+When the site runs on another origin than Payload, the cookie of the admin does not reach it.
+Put a secret into the Live Preview URL instead, in the server-side `url` function of `admin.livePreview`, and compare it in the route with `timingSafeEqual` of `node:crypto` before you call `enable()`.
+Keep the secret in the server's environment only, never in a `NEXT_PUBLIC_` variable, and read drafts on that site as a user that may read drafts and nothing else.
 
 ```ts
 // app/(frontend)/next/exit-preview/route.ts
@@ -157,26 +295,33 @@ The example assumes two things of your project: that `NEXT_PUBLIC_SERVER_URL` ho
 
 ```tsx
 // app/(frontend)/[slug]/page.tsx
-import { draftMode } from 'next/headers'
-import { getPayload } from 'payload'
 import config from '@payload-config'
+import { draftMode, headers } from 'next/headers'
+import { getPayload } from 'payload'
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const { isEnabled: draft } = await draftMode()
+  const { isEnabled } = await draftMode()
   const payload = await getPayload({ config })
+  const { user } = isEnabled ? await payload.auth({ headers: await headers() }) : { user: null }
+  const draft = Boolean(user)
 
   const { docs } = await payload.find({
     collection: 'pages',
-    draft,
+    context: { visualEditing: draft },
     depth: 1,
+    draft,
+    overrideAccess: false,
+    user,
     where: { slug: { equals: slug } },
   })
   // render docs[0]
 }
 ```
 
-A global is read the same way, `payload.findGlobal({ slug: 'header', draft })`, and is marked at every `depth`. With `enrichment: 'explicit'`, also pass `context: { visualEditing: draft }`, see [Enrichment modes](#enrichment-modes).
+The Local API skips access control unless it is told otherwise, so pass `overrideAccess: false` and the user: a draft is then read only for a user who may read it, and a draft mode cookie without a session gets the published content.
+A global is read the same way, `payload.findGlobal({ slug: 'header', draft, overrideAccess: false, user, context: { visualEditing: draft } })`, and is marked at every `depth`.
+`context: { visualEditing: draft }` asks for the markers, see [Enrichment modes](#enrichment-modes).
 
 A global or another document that the site reads on its own and renders into the page, such as a header or a list of partners, gets markers only when the site reads it in the same preview as a draft read that asks for markers: with `draft` (and `context: { visualEditing: draft }` under `'explicit'`) in the Local API, or with the `x-visual-editing` header over REST or GraphQL. Read in another way, for example published, cached for every visitor or by a layout that does not know the preview is on, it shows no frames and cannot be edited from the page.
 
@@ -485,8 +630,8 @@ export const RichText = ({ content }: { content: SerializedEditorState }) => {
 `readUnsavedRichText` is the only safe way to turn the posted state into something to render on the server. Hand it the argument of the action untouched. It guarantees:
 
 - **Nothing from the request is trusted.** It accepts a document of the config, a key that names a rich text field the plugin marks, a locale of the project and a Lexical editor state of at most `maxStateLength` characters of JSON (`DEFAULT_MAX_UNSAVED_STATE_LENGTH`, one million). The fields of blocks and uploads and the extra fields of links come from the saved document by node id, and related documents are reduced to their ids. The target of a link (`doc`, `linkType`, `newTab`, `url`) and the document a relationship or upload node refers to come from the posted state, and Payload populates them with the access of the user. Called from your Server Action, `readUnsavedRichText` therefore resolves a reference the editor has just added; the endpoint does not, see [How the page is allowed to read the unsaved value](#how-the-page-is-allowed-to-read-the-unsaved-value).
-- **It reads as the signed-in user.** The user comes from the request headers through `payload.auth`. The argument of an action is checked before anyone is signed in; the body of a `Request` is read only for a signed-in user, with a size limit. The document is read as a draft, in the locale of the request, with `overrideAccess: false`, and Payload populates uploads, relationships and links with that user's access. Nothing is written.
-- **The answer is the value of the field with the markers of a draft read, or `null`.** `null` for a malformed argument, no user, a user who may not read the document or field, an auth collection, a value whose structure is not the posted one, a request a newer one for the same field replaced, and an answer that took longer than `timeLimitMs`. It does not throw: a read that throws, for example in a hook of your project that cannot handle the unsaved state, goes to `payload.logger.error` and answers `null`.
+- **It reads as the signed-in user.** The user comes from the request headers through `payload.auth`, and must be a user of the admin collection whom the `preview` capability admits; for anyone else it answers `null`. The argument of an action is checked before anyone is signed in; the body of a `Request` is read only for a signed-in user, with a size limit. The document is read as a draft, in the locale of the request, with `overrideAccess: false`, and Payload populates uploads, relationships and links with that user's access. Nothing is written.
+- **The answer is the value of the field with the markers of a draft read, or `null`.** `null` for a malformed argument, no user, a user of another auth collection or without the `preview` capability, a user who may not read the document or field, an auth collection, a value whose structure is not the posted one, a request a newer one for the same field replaced, and an answer that took longer than `timeLimitMs`. It does not throw: a read that throws, for example in a hook of your project that cannot handle the unsaved state, goes to `payload.logger.error` and answers `null`.
 
 Two cases never reach it: Next.js answers 500 itself for an action body over its limit (1 MB by default, `serverActions.bodySizeLimit`) and for a body it cannot decode.
 
@@ -694,7 +839,11 @@ Editing on the page then runs whenever the toggle is on **Hover** or **Always**;
 
 In Live Preview, in the frame and in the pop-up window alike, **Replace image** opens the picker of the plugin on the page, and for the document of the open form the page asks the API of Payload nothing across origins: it asks the admin that frames it or opened it for the list (`ve:media-options-request`) and sends it a new file (`ve:media-upload`), and the admin calls `media-options` and the upload of the collection on its own origin, with the editor's session, and answers (`ve:media-options-answer`, `ve:media-upload-answer`). The admin answers only its preview window, on the origin of the Live Preview URL, for a field of the open form that the editor may update and a file of the collection that field takes; it refuses any other field, and the pop-up then opens the field in the admin as the endpoint's refusal does. The page waits a minute for an answer, and no longer once the window of the admin is closed, then says the media could not be loaded, or for an upload that the file could not be uploaded. The picked image is written into the form of the admin (`ve:pick-media` with its `mediaId`), which holds it until the editor saves the document.
 
-The endpoint takes `{ collectionSlug, kind, docId, key, locale, value }` for text and for an image, and `{ …, state }` with a serialised Lexical editor state for rich text. Text and rich text also carry `base`, the text or the state the edit began from, and an image the id of the media the page showed when its element carries `data-ve-value-id`. Text and rich text may carry `sentBefore` too, the value of an earlier save of the same edit that is still on the way when the tab is hidden or closed and may land first; the endpoint saves when the draft holds either. The endpoint saves the edits of one document one after the other, so two saves of rows of one list or blocks of one layout that arrive together keep both. It reads the latest draft with the user's access, changes the one field and saves a draft with `overrideAccess: false`. It answers `{ saved: true, autosave }`, with `autosave` whether the drafts of the document autosave, and with `value`, what the field holds after the save, when the edit carried a `base`; or `{ saved: false, reason }` with a status: `401` and `signed-out` without a user, `409` and `no-drafts` for a collection or global without `versions.drafts`, `412` and `changed` when the draft no longer holds the `base` of the edit, `422` and `not-editable` for a field the editor cannot reach (also `403` and `404`), `423` and `locked` for a document another editor holds a lock on, `400` and `unreadable` for a body it cannot read (a `state` sent as a JSON string, or a body sent with another `Content-Type` than `application/json`, for example), and `failed` for everything else, also a read or save that throws. It never publishes. For an upload field the value is the id of a media document; the endpoint takes it only when the user can read that document in the collection of the field.
+The endpoint takes `{ collectionSlug, kind, docId, key, locale, value }` for text and for an image, and `{ …, state }` with a serialised Lexical editor state for rich text. Text and rich text also carry `base`, the text or the state the edit began from, and an image the id of the media the page showed when its element carries `data-ve-value-id`. Text and rich text may carry `sentBefore` too, the value of an earlier save of the same edit that is still on the way when the tab is hidden or closed and may land first; the endpoint saves when the draft holds either. The endpoint saves the edits of one document one after the other, so two saves of rows of one list or blocks of one layout that arrive together keep both. It refuses a user who may not update the document before it compares anything, so its answers tell such a user nothing about the stored value.
+It reads the latest draft with the user's access, changes the one field and saves a draft with `overrideAccess: false`.
+It answers `{ saved: true, autosave }`, with `autosave` whether the drafts of the document autosave, and with `value`, what the field holds after the save as the user may read it, when the edit carried a `base`.
+The guard refuses a request before the endpoint reads it, with `{ error }` and a status: `401` without a signed-in user, `403` for a user of another auth collection or without the `editInline` capability, `415` for a body sent with another `Content-Type` than `application/json`, and `413` for a body over 4 MiB.
+The endpoint refuses with `{ saved: false, reason }` and a status: `403` and `not-editable` for a user who may not update the document, `409` and `no-drafts` for a collection or global without `versions.drafts`, `412` and `changed` when the draft no longer holds the `base` of the edit, `422` and `not-editable` for a field the editor cannot reach (also `403` and `404`), `423` and `locked` for a document another editor holds a lock on, `400` and `unreadable` for a body it cannot read (a `state` sent as a JSON string, for example), and `failed` for everything else, also a read or save that throws. It never publishes. For an upload field the value is the id of a media document; the endpoint takes it only when the user can read that document in the collection of the field.
 
 Rich text needs the stored state of the field before it can be edited, and where it comes from depends on the page as well:
 
@@ -754,7 +903,8 @@ On a project with locales the page must name its locale: pass `locale` to `Visua
 
 When the form cannot take an edit, for example because the row was removed in the admin meanwhile or the `access.update` of the field refuses the editor, the status says **Not saved**.
 
-In a tab of its own the request carries the editor's cookie, and so do the list of media and the upload of **Replace image** there. When the site and Payload are on different origins, list the origin of the site in `cors` and `csrf` of the Payload config, and the cookie must be sent cross-site. The endpoints read only a body sent as `application/json`, which another site cannot post without a CORS preflight.
+In a tab of its own the request carries the editor's cookie, and so do the list of media and the upload of **Replace image** there. When the site and Payload are on different origins, list the origin of the site in `cors` and `csrf` of the Payload config, and the cookie must be sent cross-site. The endpoints read only a body sent as `application/json`, which another site cannot post without a CORS preflight, and answer `415` to any other.
+Each of them needs the `editInline` capability and the user's own access to the document: `rich-text-value` and `media-options` answer only a user who may update it, and `documents` names a document the user may only read as one that opens in the admin.
 
 ### Fields of other documents
 
@@ -843,8 +993,6 @@ A site that passes `richTextEditor` needs the six packages where its bundler can
 bun add lexical@0.50.0 @lexical/rich-text@0.50.0 @lexical/list@0.50.0 @lexical/history@0.50.0 @lexical/selection@0.50.0 @lexical/utils@0.50.0
 ```
 
-`@payloadcms/richtext-lexical` before 3.90 uses Lexical 0.41. A site on Payload 3.79 to 3.89 that imports `./rich-text` installs Lexical 0.50 next to it: a second copy, used only by the chunk of the page that edits rich text, while the admin keeps its own. A site that does not import `./rich-text` is not affected.
-
 Written as `() => import(…)`, the entry becomes a chunk of its own that the page loads on the first pointer move over rich text that can be edited: about 83 kB gzipped (255 kB minified), once.
 
 ## Pages without React
@@ -901,7 +1049,7 @@ mountVisualEditing({
 | `otherDocuments`, `documentBadge`, `documentLabel`, `document` | as for `VisualEditing.Provider` | See [Fields of other documents](#fields-of-other-documents). |
 | `richTextEditor` | none | `() => import('@focus-reactive/payload-plugin-visual-editing/rich-text')`. With it and `inlineEditing`, rich text is edited on the page, see [Editing on the page](#editing-on-the-page). |
 | `buildImageUrl` | the URL of the media in the Payload API | `(media, size?) => string \| undefined`. The address a replaced image is shown at on the page, and the address of each thumbnail in the list of media the **Replace image** button opens, for a site that serves its images through its own path or image optimizer, such as `` (media, size) => `/images/${media.filename}?width=${size?.width ?? 1080}` ``. `media` holds the `url`, `width` and `height` of the picked media, and its `id`, `filename` and `alt` when the admin or the API gave them. For a thumbnail, `url` is the thumbnail of the media (its `thumbnailURL`, or its own `url` when it has none) and `size` is `{ width: 320 }`, the width in pixels a thumbnail is wanted at; for the image on the page, `size` is `undefined`. Without it, or when it returns `undefined`, the page shows the `url` of the media, resolved against the origin of `payloadApi`. A site whose media the browser cannot load from the origin of `payloadApi`, such as an admin behind a login, passes it so the thumbnails load too. |
-| `payloadApi` | `<adminOrigin>/api` when `adminOrigin` is set | URL of the Payload REST API, where the page asks the `unsaved-rich-text` endpoint for unsaved rich text. Set it when `routes.api` of your Payload config is not `/api` or the API is served from another origin than the admin; an empty string keeps the page from asking. The endpoint is read with a grant, without cookies, so it answers a page on any origin, also its CORS preflight, without `cors` in the Payload config. |
+| `payloadApi` | `<adminOrigin>/api` when `adminOrigin` is set | URL of the Payload REST API, where the page asks the `unsaved-rich-text` endpoint for unsaved rich text. Set it when `routes.api` of your Payload config is not `/api` or the API is served from another origin than the admin; an empty string keeps the page from asking. The endpoint is read with a grant, without cookies; a page on another origin than Payload needs its origin in `cors` of the Payload config, see [How the page is allowed to read the unsaved value](#how-the-page-is-allowed-to-read-the-unsaved-value). |
 | `renderRichTextValue`, `renderRichText` | none | Unsaved rich text structure, see below. |
 | `optimistic` | `true` | With `renderRichTextValue`, render a new structure on the page before the server answers, see [Rendered on the page first](#rendered-on-the-page-first). `false` waits for the server. |
 | `adminBasePath`, `buildAdminEditUrl` | as for `VisualEditing.Provider` | |
@@ -981,8 +1129,10 @@ With both `renderRichTextValue` and `renderRichText`, the page renders a structu
 
 The admin and the page often run on different origins, so the page cannot send the admin's session cookie. With `instantPreview` on, the plugin adds two endpoints:
 
-- `POST /api/visual-editing/preview-grant`. The admin asks it, with the editor's session, for a grant of the document open in the form. The grant names the user and the document, expires after ten minutes and is signed with a key derived from the Payload secret. The admin posts it to the preview window, only to the origin of the Live Preview URL: once to every page that loads there or asks for it, and again when it has renewed the grant, which it checks every four minutes while the form is open.
-- `POST /api/visual-editing/unsaved-rich-text`. The page posts the grant and the request as `text/plain`, which needs no CORS preflight. The endpoint reads the posted state as `readUnsavedRichText` does, with the access of the user in the grant and only for the document in the grant, and answers the origin of the request. A request without `state` gets the saved value of the field, read the same way. In both answers a relationship, upload or internal link node is populated only when the saved value of the same field refers to the same document (the same `relationTo` and id), and never when it refers to an auth collection or a collection whose slug starts with `payload-`; every other reference stays an id. A reference the editor adds therefore shows on the page after the save. `renderHtml` gets a request whose `user` is the user of the grant. It waits up to eight seconds for the read, longer than the three seconds `readUnsavedRichText` allows by default, because no router queue waits behind a `fetch`. It writes nothing.
+- `POST /api/visual-editing/preview-grant`. The admin asks it, with the editor's session, for a grant of the document open in the form. It answers only a user of the admin collection whom the `preview` capability admits (`401` without a session, `403` otherwise), and `404` with `{ grant: null }` for a document that does not exist or that the user may not read. The grant names the user, the session it was given in and the document, expires after ten minutes and is signed with a key derived from the Payload secret. The admin posts it to the preview window, only to the origin of the Live Preview URL: once to every page that loads there or asks for it, and again when it has renewed the grant, which it checks every four minutes while the form is open.
+- `POST /api/visual-editing/unsaved-rich-text`. The page posts the grant and the request as `application/json`. On every request the endpoint loads the user the grant names again and answers `401` unless that user still exists, still holds the session the grant was given in (a logout ends it), is still verified where the collection verifies e-mail, and is still admitted by the `preview` capability. It reads the posted state as `readUnsavedRichText` does, with the access of that user and only for the document in the grant. A request without `state` gets the saved value of the field, read the same way. In both answers a relationship, upload or internal link node is populated only when the saved value of the same field refers to the same document (the same `relationTo` and id), and never when it refers to an auth collection or a collection whose slug starts with `payload-`; every other reference stays an id. A reference the editor adds therefore shows on the page after the save. `renderHtml` gets a request whose `user` is the user of the grant. It waits up to eight seconds for the read, longer than the three seconds `readUnsavedRichText` allows by default, because no router queue waits behind a `fetch`. It writes nothing.
+
+A page on another origin than Payload sends that JSON body with a CORS preflight, so list the origin of the site in `cors` of the Payload config; Payload then answers the preflight and the request for that origin, and for no other.
 
 A grant is a bearer token: a script on the preview page can read it, as it can read every value the admin posts there. For ten minutes it lets the holder read the rich text fields of one document, saved or with a posted structure, with the access of the user who opened it, together with the documents the saved rich text of that field already refers to, populated as that user may read them. It reads no other field of the document and no document the posted state names on its own. The blocks of a posted state get their fields from the saved document, so what they populate is what the saved document refers to.
 
@@ -990,8 +1140,10 @@ A grant is a bearer token: a script on the preview page can read it, as it can r
 
 `enrichment` decides which reads get markers.
 
-- **`'auto'`** (default): every Local API read with `draft: true` outside the admin base path. The plugin cannot tell a preview render from other server code that reads drafts, so jobs, hooks and scripts get markers too.
-- **`'explicit'`**: only reads that pass `context: { visualEditing: true }`.
+- **`'explicit'`** (default): only reads that pass `context: { visualEditing: true }`.
+- **`'auto'`**: every Local API read with `draft: true` outside the admin base path.
+  The plugin cannot tell a preview render from other server code that reads drafts, so jobs, hooks, exports, e-mails and scripts get markers and `_meta` too, whoever reads their result.
+  Use it only when every draft read of the project ends on the preview page.
 
 ```ts
 const { isEnabled: draft } = await draftMode()
@@ -1008,18 +1160,19 @@ In both modes `context.visualEditing` wins when it is set: `true` marks the read
 
 `enrichment` is about Local API reads. A REST or GraphQL draft read that sends the `x-visual-editing` header with a signed-in user is marked in both modes.
 
-A `beforeChange` hook removes intact markers from every write. It cannot recognise a marker that a transformation damaged. If server code reads drafts, changes the text (a translation, a truncation) and writes it back, use `'explicit'` or pass `context: { visualEditing: false }` on those reads.
+A `beforeChange` hook removes intact markers from every write. It cannot recognise a marker that a transformation damaged. If server code reads drafts, changes the text (a translation, a truncation) and writes it back, keep `'explicit'` or pass `context: { visualEditing: false }` on those reads.
 
 ## Options
 
 | Option | Type | Default | Purpose |
 |---|---|---|---|
+| `access` | `accessPolicy.plugins["visual-editing"]` | required | The plugin's entry of your access policy: the `preview` and `editInline` gates, see [Access](#access). |
 | `skipCollections` | `string[]` | `[]` | Collections the plugin does not mark. Payload's internal collections are always skipped. |
 | `skipGlobals` | `string[]` | `[]` | Globals the plugin does not mark. |
 | `excludeFieldNames` | `string[]` | `[]` | Field names that are never marked and never sent to the preview, in addition to `_status`, `folder`, `slug` and `apiKey`. |
 | `excludeValues` | `((value: string) => boolean)[]` | `defaultExcludeValues` | Values that are not marked. Replaces the defaults (`isUrl`, `isSlug`, `isHash`, `isIsoDate`, all exported). |
 | `adminBasePath` | `string` | `/admin` | Admin base path. Reads from below it are not marked; the bridge uses it to recognise the open document. A slash at its end is ignored. |
-| `enrichment` | `'auto' \| 'explicit'` | `'auto'` | See [Enrichment modes](#enrichment-modes). |
+| `enrichment` | `'auto' \| 'explicit'` | `'explicit'` | See [Enrichment modes](#enrichment-modes). |
 | `instantPreview` | `boolean` | `false` | See [Instant preview](#instant-preview). |
 | `inlineEditing` | `boolean` | `false` | Adds the receivers of edits, of media picks and of rich text edits to the admin and the `field-edit`, `media-options`, `rich-text-value` and `documents` endpoints, see [Editing on the page](#editing-on-the-page). Needs `instantPreview`. |
 | `renderHtml` | `({ value, field, locale, req }) => string \| Promise<string>` | none | Renders unsaved rich text to HTML for a page without React, see [Pages without React](#unsaved-rich-text-on-a-page-without-react). |
@@ -1060,6 +1213,53 @@ A `beforeChange` hook removes intact markers from every write. It cannot recogni
 A draft read with `locale: 'all'` returns localized values keyed by locale (`title: { en, de }`). Each value is marked with the path of its field and its locale, so a click on the German title opens `title` in German when it opens a new admin tab. The `_meta` of a localized rich text, upload or relationship sits on the value of each locale: `withVisualEditingPath(page.content.en)`. Instant preview does not touch these values.
 
 When the clicked document is already open in the admin, the bridge focuses the field in the locale the admin is showing. It does not switch the admin locale.
+
+## Access
+
+The plugin declares two capabilities, which the project grants in the `plugins["visual-editing"]` entry of its access policy, with no default:
+
+| Capability | What it lets a user of the admin collection do |
+|---|---|
+| `preview` | Get a preview grant for a document they may read, read its unsaved rich text with that grant, and have `readUnsavedRichText` answer them. |
+| `editInline` | Use `field-edit`, `rich-text-value`, `media-options` and `documents`, the endpoints of [editing on the page](#editing-on-the-page). |
+
+A capability is never enough on its own.
+Every read runs with `overrideAccess: false` and the user's own access, and every save also needs the user's update access to the document and the field, as in the admin.
+A user of another auth collection, such as the customers of a shop, is refused by every endpoint, whatever the gates say.
+The plugin owns no collections, so it needs no collection entries of its own.
+
+| Endpoint | Kind | Needs |
+|---|---|---|
+| `POST /api/visual-editing/preview-grant` | panel | `preview`, read access to the document |
+| `POST /api/visual-editing/unsaved-rich-text` | public, opened by a grant | a valid grant whose user still holds its session and `preview` |
+| `POST /api/visual-editing/field-edit` | panel | `editInline`, update access to the document and the field |
+| `POST /api/visual-editing/rich-text-value` | panel | `editInline`, update access to the document |
+| `POST /api/visual-editing/media-options` | panel | `editInline`, update access to the document, read access to the media |
+| `POST /api/visual-editing/documents` | panel | `editInline`; lists only documents the user may read |
+
+The endpoints are added only with `instantPreview`, and the last four only with `inlineEditing` as well.
+Every one of them reads only a body sent as `application/json`.
+
+The plugin reads with the plugin's own rights in two places, never returning what it read:
+
+- The preview grant names a user; the endpoint loads that user by the id the signed grant holds, to check their session and capability again.
+- An edit on the page is written into the stored draft of the top-level field, so the fields of a row the editor cannot read stay as they are; the plugin reads that field as it is stored, and saves the result with the editor's access.
+
+## Upgrading from 1.8.0
+
+2.0 moves the plugin onto `@focus-reactive/payload-plugin-guard`.
+
+1. Upgrade Payload and `@payloadcms/ui` to 3.90 or later and install `@focus-reactive/payload-plugin-guard`.
+2. Create `src/access.policy.ts` if the project has none, or extend it, with the `plugins["visual-editing"]` entry from [Access](#access), and wrap the config with `withAccessPolicy`.
+3. Pass `access: accessPolicy.plugins["visual-editing"]` to the plugin.
+4. Make your preview route check who asks before it turns draft mode on, and read drafts with `overrideAccess: false` and the user, see [setup step 3](#3-add-draft-mode-routes) and [step 5](#5-read-drafts-in-the-frontend-page).
+5. `enrichment` now defaults to `'explicit'`. Pass `context: { visualEditing: draft }` on the draft reads of the preview, or set `enrichment: 'auto'` to keep marking every Local API draft read.
+6. A page on another origin than Payload that reads unsaved rich text needs its origin in `cors` of the Payload config: the page now posts JSON, which a browser sends with a CORS preflight, and the endpoint no longer answers every origin itself.
+7. Preview grants from 1.x are no longer accepted; the admin asks for a new one when the page loads.
+   A grant now ends with the session it was given in, and with the `preview` capability of its user.
+8. `readUnsavedRichText` answers `null` for a user of another auth collection or without the `preview` capability.
+9. The endpoints of editing on the page refuse a user without `editInline` with `403`, and a body sent with another `Content-Type` than `application/json` with `415` instead of `400`.
+   `rich-text-value` and `media-options` now also need the update access to the document.
 
 ## Upgrading from 1.7.1
 

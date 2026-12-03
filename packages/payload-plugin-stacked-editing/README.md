@@ -39,6 +39,8 @@ export default buildConfig({
 
 Then regenerate the import map: `payload generate:importmap`.
 
+Peer dependencies: `payload` and `@payloadcms/ui` `^3.90.0`, `react` `^19`.
+
 ### Options
 
 | Option        | Type       | Default          | Description                                         |
@@ -247,6 +249,19 @@ the inline row, and in a parent panel. The plugin handles that as follows:
   itself.
 - The header is a single Payload button, so the plugin tells "label" from "chevron" from "open icon"
   by where the click lands. The icon is drawn with CSS on `.collapsible__actions-wrap`.
+
+## Security
+
+The plugin only changes how the admin shows array and blocks rows.
+It registers no endpoints, hooks, jobs or collections, makes no Local API calls and takes no access option, so it needs no entry in an access policy.
+Every read and write still goes through Payload's own form and REST API with the editor's session, so the project's access rules apply unchanged.
+A row card's thumbnail is read from `GET /api/<collection>/<id>` with the editor's session, so an editor who may not read that upload sees no thumbnail.
+
+## Upgrading to 2.0
+
+Version 2.0 raises the `payload` and `@payloadcms/ui` peer dependencies to `^3.90.0`.
+Payload versions before 3.88 accept MCP API keys as REST credentials and leave the MCP key collection on default access, so the other plugins of this repository require 3.90 and this one follows.
+Nothing else changes: upgrade Payload to 3.90 or later and keep the plugin options as they are.
 
 ## Development
 

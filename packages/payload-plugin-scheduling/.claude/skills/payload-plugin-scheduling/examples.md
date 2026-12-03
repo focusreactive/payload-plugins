@@ -7,25 +7,31 @@ All options explicitly set.
 ```ts
 // payload.config.ts
 import { buildConfig } from "payload";
+import { withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
 import { schedulePublicationPlugin } from "@focus-reactive/payload-plugin-scheduling";
+import { accessPolicy } from "./access.policy";
 
-export default buildConfig({
-  plugins: [
-    schedulePublicationPlugin({
-      collections: ["pages", "posts"],
-      globals: ["site-settings"],
-      queue: "scheduled-publish", // default — only change if there's a naming conflict
-      secret: process.env.CRON_SECRET!,
-    }),
-  ],
-});
+export default withAccessPolicy(
+  accessPolicy,
+  buildConfig({
+    plugins: [
+      schedulePublicationPlugin({
+        collections: ["pages", "posts"],
+        globals: ["site-settings"],
+        queue: "scheduled-publish", // default - only change if there's a naming conflict
+        secret: process.env.CRON_SECRET,
+        access: accessPolicy.plugins["scheduled-publish"],
+      }),
+    ],
+  })
+);
 ```
 
 ---
 
 ## Vercel Cron
 
-`vercel.json` at project root — triggers the endpoint every minute.
+`vercel.json` at project root - triggers the endpoint every minute.
 
 ```json
 {
@@ -80,10 +86,11 @@ const Posts: CollectionConfig = {
   // ...
 };
 
-// After — autosave is preserved, schedulePublish is added automatically.
+// After - autosave is preserved, schedulePublish is added automatically.
 // No manual change to the collection config needed.
 schedulePublicationPlugin({
   collections: ["posts"],
-  secret: process.env.CRON_SECRET!,
+  secret: process.env.CRON_SECRET,
+  access: accessPolicy.plugins["scheduled-publish"],
 });
 ```

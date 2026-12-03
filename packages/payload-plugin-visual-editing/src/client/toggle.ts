@@ -235,6 +235,7 @@ export function createToggle(doc: Document, onSelect: (mode: VisualEditingMode) 
   host.setAttribute(DATA_VE_TOGGLE_ATTR, "");
   host.setAttribute(DATA_VE_LAYER_ATTR, "toggle");
   const shadow = host.attachShadow({ mode: "open" });
+  // security-allow raw-html: a constant template of the plugin, no document data
   shadow.innerHTML = TEMPLATE;
   const buttons = [...shadow.querySelectorAll<HTMLButtonElement>("button")];
 

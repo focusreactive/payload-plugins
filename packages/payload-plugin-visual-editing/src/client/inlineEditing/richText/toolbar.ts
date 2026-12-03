@@ -231,6 +231,7 @@ export function createToolbar(
   host.setAttribute(DATA_VE_RICH_TEXT_TOOLBAR_ATTR, "");
   host.setAttribute(DATA_VE_LAYER_ATTR, "toolbar");
   const shadow = host.attachShadow({ mode: "open" });
+  // security-allow raw-html: built only from the plugin's constant icons and labels, picked by known format names
   shadow.innerHTML = templateOf(formats);
   doc.body.append(host);
 
@@ -322,6 +323,7 @@ export function createToolbar(
     if (!dropdown || !menu) return;
     const icon = dropdown.querySelector(".dropdown-icon");
     const label = dropdown.querySelector(".dropdown-label");
+    // security-allow raw-html: one of the plugin's constant SVG icons
     if (icon) icon.innerHTML = iconOf(type ?? PARAGRAPH);
     if (label) {
       label.textContent = type === null ? "" : BLOCK_LABELS[type];

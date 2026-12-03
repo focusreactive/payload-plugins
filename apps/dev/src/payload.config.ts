@@ -96,7 +96,8 @@ export default withAccessPolicy(
       presetsPlugin({ access: accessPolicy.plugins["presets-plugin"] }),
       schedulePublicationPlugin({
         collections: ["pages", "users"],
-        secret: "secret",
+        secret: process.env.SCHEDULED_PUBLISH_SECRET,
+        access: accessPolicy.plugins["scheduled-publish"],
       }),
       commentsPlugin({
         collections: [

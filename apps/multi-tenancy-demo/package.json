@@ -21,6 +21,7 @@
     "start": "cross-env NODE_OPTIONS=--no-deprecation next start"
   },
   "dependencies": {
+    "@focus-reactive/payload-plugin-guard": "workspace:*",
     "@focus-reactive/payload-plugin-visual-editing": "workspace:*",
     "@payloadcms/db-sqlite": "3.90.1",
     "@payloadcms/live-preview-react": "3.90.1",

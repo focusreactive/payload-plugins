@@ -28,13 +28,6 @@ const ownMcpKeys = filter(({ req }) =>
   req.user?.collection === "users" ? { user: { equals: req.user.id } } : false
 );
 
-const awaitingMigration = (plugin: string, endpoints: readonly (readonly [string, string])[]) =>
-  endpoints.map(([method, path]) => ({
-    method,
-    path,
-    reason: `${plugin} plugin, awaiting migration to the guard`,
-  }));
-
 const staffContent = {
   create: isStaff,
   read: isStaff,
@@ -110,9 +103,9 @@ export const accessPolicy = defineAccessPolicy({
     },
     workflows: { view: isStaff, start: isStaff, fire: isStaff, abort: isEditor },
     "audit-log": { export: isAdmin },
+    "scheduled-publish": {},
   },
   allowedEndpoints: [
-    ...awaitingMigration("scheduling", [["get", "/scheduled-publish/run"]]),
     {
       method: "get",
       path: "/mcp",
