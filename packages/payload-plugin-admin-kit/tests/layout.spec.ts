@@ -5,6 +5,7 @@ import {
   newDefaults,
   recordedDefaults,
   slugOfId,
+  storedLayout,
   toggleWidget,
 } from "../src/dashboard/layout.js";
 import * as factories from "../src/dashboard/factories.js";
@@ -191,10 +192,40 @@ describe("newDefaults", () => {
     ).toEqual(["workflows"]);
   });
 
+  it("reads past a malformed stored value", () => {
+    expect(newDefaults({ saved: { layouts: [null] }, roleDefaults, slugFor })).toEqual(
+      roleDefaults
+    );
+    expect(
+      newDefaults({
+        saved: { layouts: [item("admin-kit-band", 0)], adminKit: { defaults: {} } },
+        roleDefaults,
+        slugFor,
+      })
+    ).toEqual(["quotes", "workflows"]);
+  });
+
   it("flags every missing role default once for a layout saved before the kit's settings", () => {
     expect(
       newDefaults({ saved: { layouts: [item("admin-kit-band", 0)] }, roleDefaults, slugFor })
     ).toEqual(["quotes", "workflows"]);
+  });
+});
+
+describe("storedLayout", () => {
+  it("keeps only layout items with a string id, and defaults only as a list of strings", () => {
+    expect(
+      storedLayout({ layouts: [null, 3, { width: "small" }, item("admin-kit-band", 0)] })
+    ).toEqual({ layouts: [item("admin-kit-band", 0)], defaults: [] });
+    expect(storedLayout({ layouts: [], adminKit: { defaults: {} } })).toEqual({
+      layouts: [],
+      defaults: [],
+    });
+    expect(storedLayout({ layouts: null, adminKit: { defaults: ["band", 2] } })).toEqual({
+      layouts: undefined,
+      defaults: [],
+    });
+    expect(storedLayout("broken")).toEqual({ layouts: undefined, defaults: [] });
   });
 });
 

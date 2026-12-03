@@ -17,6 +17,7 @@ import {
   newDefaults,
   type SettingsState,
   type SettingsWidget,
+  storedLayout,
 } from "../dashboard/layout.js";
 import { viewerRoles } from "../roles.js";
 import type { AdminKitOptions, DashboardOptions, LayoutItem, LayoutPref } from "../types.js";
@@ -125,7 +126,7 @@ export const dashboardState = async (viewer: Viewer): Promise<SettingsState | un
   }
   const { widgets, roleLayout, roleDefaults } = catalogState(dashboard, viewer);
   const saved = await readLayout(viewer.payload, viewer.user);
-  const layouts = Array.isArray(saved?.layouts) ? saved.layouts : undefined;
+  const { layouts, defaults } = storedLayout(saved);
   const slugs = new Map(widgets.map((widget) => [widget.key, widget.slug]));
 
   return {
@@ -138,7 +139,7 @@ export const dashboardState = async (viewer: Viewer): Promise<SettingsState | un
       slugFor: (key) => slugs.get(key) ?? widgetSlug(key),
     }),
     saved: layouts !== undefined,
-    recorded: saved?.adminKit?.defaults ?? [],
+    recorded: defaults,
   };
 };
 

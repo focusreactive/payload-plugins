@@ -69,20 +69,37 @@ export const toggleWidget = (
   return [...layout.slice(0, after), added, ...layout.slice(after)];
 };
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+export const storedLayout = (
+  value: unknown
+): { layouts: LayoutPref[] | undefined; defaults: string[] } => {
+  const { layouts, adminKit } = isRecord(value) ? value : {};
+  const defaults = isRecord(adminKit) ? adminKit.defaults : undefined;
+  return {
+    layouts: Array.isArray(layouts)
+      ? layouts.filter((item): item is LayoutPref => isRecord(item) && typeof item.id === "string")
+      : undefined,
+    defaults:
+      Array.isArray(defaults) && defaults.every((key) => typeof key === "string") ? defaults : [],
+  };
+};
+
 export const newDefaults = ({
   saved,
   roleDefaults,
   slugFor,
 }: {
-  saved: LayoutValue | undefined;
+  saved: unknown;
   roleDefaults: string[];
   slugFor: (key: string) => string;
 }): string[] => {
-  const layouts = saved?.layouts;
-  if (!Array.isArray(layouts)) {
+  const { layouts, defaults } = storedLayout(saved);
+  if (!layouts) {
     return [];
   }
-  const recorded = new Set(saved?.adminKit?.defaults);
+  const recorded = new Set(defaults);
   const shown = new Set(layouts.map((item) => slugOfId(item.id)));
   return roleDefaults.filter((key) => !(recorded.has(key) || shown.has(slugFor(key))));
 };
