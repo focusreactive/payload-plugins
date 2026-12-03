@@ -21,7 +21,6 @@ const ownedByAuditLog = await createGuardedPlugin<object, never>({
   }),
 })({ access: {} })({} as Config);
 
-/** The guard's registration of this plugin and its bound system, which the guard's row writes check before writing. */
 export const guardedConfig = () => ({ custom: ownedByAuditLog.custom ?? {} });
 
 export function fakeRequest(overrides: Record<string, unknown> = {}) {
