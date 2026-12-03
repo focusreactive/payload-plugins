@@ -46,6 +46,7 @@ beforeEach(() => {
     collections: {},
     findByID: vi.fn().mockResolvedValue(sourceDoc),
     logger,
+    config: { localization: { locales: ["en", "de"] } },
   } as unknown as Payload;
 });
 

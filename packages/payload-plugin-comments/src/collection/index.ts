@@ -5,7 +5,7 @@ import { setTenantBeforeCreate } from "./hooks/setTenantBeforeCreate";
 import { cascadeDeleteCommentReads } from "./hooks/cascadeDeleteCommentReads";
 import { DEFAULT_COLLECTION_SLUG } from "../constants";
 import type { TenantPluginConfig } from "../types";
-import { isAuth } from "./access/isAuth";
+import { isAdminCollectionUser } from "./access/isAdminCollectionUser";
 
 const requireAuthorOnCreate: RelationshipFieldSingleValidation = (value, { operation }) =>
   operation !== "create" || Boolean(value) || "This field is required.";
@@ -22,10 +22,10 @@ export const baseCollection = (tenantConfig?: TenantPluginConfig): CollectionCon
     defaultColumns: ["author", "collectionSlug", "status", "createdAt"],
   },
   access: {
-    create: isAuth,
-    read: isAuth,
-    update: isAuth,
-    delete: isAuth,
+    create: isAdminCollectionUser,
+    read: isAdminCollectionUser,
+    update: isAdminCollectionUser,
+    delete: isAdminCollectionUser,
   },
   hooks: {
     beforeChange: [

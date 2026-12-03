@@ -10,8 +10,14 @@ import { STORAGE_KEY } from "../../src/client/visualEditingMode";
 import { identityAttrsOf } from "../../src/client/withVisualEditingPath";
 import { mountVisualEditing } from "../../src/dom";
 
+import { VE_RICH_TEXT_VALUE_PATH } from "../../src/shared/protocol";
+
 import { markedTextNode } from "../support/markedData";
+
 import { click } from "../support/overlay";
+
+const richTextValueRequests = () =>
+  vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith(VE_RICH_TEXT_VALUE_PATH));
 
 const PAYLOAD_API = "https://cms.example.com/api";
 
@@ -20,7 +26,35 @@ const PAGE = { collectionSlug: "page", docId: "1", kind: "collection" } as const
 const BODY = markedTextNode("Hello", "0.0", "shape");
 
 const STATE = {
-  root: { children: [], direction: null, format: "", indent: 0, type: "root", version: 1 },
+  root: {
+    children: [
+      {
+        children: [
+          {
+            detail: 0,
+            format: 0,
+            mode: "normal",
+            style: "",
+            text: "Hello",
+            type: "text",
+            version: 1,
+          },
+        ],
+        direction: null,
+        format: "",
+        indent: 0,
+        textFormat: 0,
+        textStyle: "",
+        type: "paragraph",
+        version: 1,
+      },
+    ],
+    direction: null,
+    format: "",
+    indent: 0,
+    type: "root",
+    version: 1,
+  },
 };
 
 const FORMATS = { hasLinks: false, hasQuotes: false, headings: [], lists: [], textFormats: 0 };
@@ -113,7 +147,7 @@ describe("the rich text editor a site hands the page", () => {
       await clickRichText();
 
       expect(richTextEditor).not.toHaveBeenCalled();
-      expect(fetch).not.toHaveBeenCalled();
+      expect(richTextValueRequests()).toEqual([]);
       expect(window.open).not.toHaveBeenCalled();
     });
 
@@ -122,7 +156,7 @@ describe("the rich text editor a site hands the page", () => {
 
       await clickRichText();
 
-      expect(fetch).not.toHaveBeenCalled();
+      expect(richTextValueRequests()).toEqual([]);
       expect(window.open).toHaveBeenCalledTimes(1);
     });
   });

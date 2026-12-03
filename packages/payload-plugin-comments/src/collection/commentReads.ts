@@ -1,7 +1,7 @@
 import type { CollectionConfig, CollectionSlug } from "payload";
 import { COMMENT_READS_COLLECTION_SLUG, DEFAULT_COLLECTION_SLUG } from "../constants";
 import type { TenantPluginConfig } from "../types";
-import { isAuth } from "./access/isAuth";
+import { isAdminCollectionUser } from "./access/isAdminCollectionUser";
 import { setUserBeforeCreate } from "./hooks/setUserBeforeCreate";
 import { setTenantOnReadBeforeCreate } from "./hooks/setTenantOnReadBeforeCreate";
 
@@ -17,10 +17,10 @@ export const baseReadsCollection = (tenantConfig?: TenantPluginConfig): Collecti
     defaultColumns: ["comment", "user", "readAt"],
   },
   access: {
-    create: isAuth,
-    read: isAuth,
-    update: isAuth,
-    delete: isAuth,
+    create: isAdminCollectionUser,
+    read: isAdminCollectionUser,
+    update: isAdminCollectionUser,
+    delete: isAdminCollectionUser,
   },
   hooks: {
     beforeChange: [

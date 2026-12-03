@@ -53,7 +53,9 @@ describe("createFieldRoute (contract)", () => {
       access: denyAccess,
     });
 
-    const response = await endpoint.handler({} as PayloadRequest);
+    const response = await endpoint.handler({
+      user: { id: "editor" },
+    } as unknown as PayloadRequest);
 
     expect(response.status).toBe(403);
     expect(denyAccess.check).toHaveBeenLastCalledWith(

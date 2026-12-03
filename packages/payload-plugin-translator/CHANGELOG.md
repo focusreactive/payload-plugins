@@ -1,3 +1,52 @@
+# @focus-reactive/payload-plugin-translator [1.0.0-next.18](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.17...@focus-reactive/payload-plugin-translator@1.0.0-next.18) (2026-12-03)
+
+
+### Bug Fixes
+
+* **translator:** require a signed-in caller and document access ([2947023](https://github.com/focusreactive/payload-plugins/commit/29470231b7db8aaccd5640a5aca0a8aa4661a7c1))
+
+# @focus-reactive/payload-plugin-translator [1.0.0-next.17](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.16...@focus-reactive/payload-plugin-translator@1.0.0-next.17) (2026-12-01)
+
+# @focus-reactive/payload-plugin-translator [1.0.0-next.16](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.15...@focus-reactive/payload-plugin-translator@1.0.0-next.16) (2026-12-01)
+
+
+### Features
+
+* **translator:** the access guard drops an action no route asks ([8e2eebd](https://github.com/focusreactive/payload-plugins/commit/8e2eebd251ecb8f8340a4877e847bb4d9974d147))
+
+
+### BREAKING CHANGES
+
+* **translator:** `cancel-by-collection` is removed from
+`TranslatorAction`. An access guard that names it stops compiling;
+drop that case. Nothing dispatched it, so no request is answered
+differently.
+
+# @focus-reactive/payload-plugin-translator [1.0.0-next.15](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.14...@focus-reactive/payload-plugin-translator@1.0.0-next.15) (2026-11-29)
+
+
+### Bug Fixes
+
+* **translator:** the shared barrel stops naming what is not exported ([918eece](https://github.com/focusreactive/payload-plugins/commit/918eece263678dbd7bc60912db3471c367a666a7))
+
+
+### Features
+
+* **translator:** the client surface stops being a wildcard ([b95ff6c](https://github.com/focusreactive/payload-plugins/commit/b95ff6cd38eda5b5ad2ce46f91f45e5ddb55cadd))
+
+
+### BREAKING CHANGES
+
+* **translator:** any deep import under
+`@focus-reactive/payload-plugin-translator/client/` other than the four
+component paths now fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`. Nothing
+under there was documented; it was reachable only because the pattern
+reached everything. The four that remain are
+`client/app/cache/CacheProvider`,
+`client/widgets/translate-document/ui/TranslateDocument.server`,
+`client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server`
+and `client/widgets/translate-field-control/ui/TranslateFieldControl`.
+
 # @focus-reactive/payload-plugin-translator [1.0.0-next.14](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.13...@focus-reactive/payload-plugin-translator@1.0.0-next.14) (2026-11-29)
 
 
@@ -164,6 +213,13 @@ anyone reading address tokens along that chain must narrow before use.
 date once, because its embedded text was never translated and the receipt never said so. A
 rich text whose only text sits inside such a block gains a fingerprint entry it never had. A
 field with nothing embedded in it is unchanged.
+
+## @focus-reactive/payload-plugin-translator [0.19.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@0.19.0...@focus-reactive/payload-plugin-translator@0.19.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **translator:** require a signed-in caller and document access ([2947023](https://github.com/focusreactive/payload-plugins/commit/29470231b7db8aaccd5640a5aca0a8aa4661a7c1))
 
 # @focus-reactive/payload-plugin-translator [0.19.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@0.18.1...@focus-reactive/payload-plugin-translator@0.19.0) (2026-11-17)
 

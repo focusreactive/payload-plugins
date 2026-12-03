@@ -206,7 +206,7 @@ describe("translateDocument", () => {
   });
 
   describe("translateContent invocation", () => {
-    it("forwards fetched docs, strategy and locales to translateContent", async () => {
+    it("forwards fetched docs and locales to translateContent", async () => {
       const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
       (translateContent as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(nothingSent);
 

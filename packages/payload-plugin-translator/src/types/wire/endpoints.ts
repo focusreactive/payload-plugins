@@ -1,7 +1,7 @@
 /**
  * Every route the admin talks to, relative to the plugin's `basePath`. The one spelling of each
- * path: the client, the stub and the real routes all read it from here, so a path exists in this
- * file and nowhere else.
+ * path: the client, the real routes and the client tests all read it from here, so a path exists
+ * in this file and nowhere else.
  *
  * It is not the whole HTTP surface. Three more routes are registered that the admin does not call
  * — the two run-status reads and the staleness read, which the state reads replaced — and they

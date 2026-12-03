@@ -43,7 +43,7 @@ export default async function Page({ params }: Args) {
   return (
     <>
       <TrackPage collection="posts" id={post.id} locale={locale} enabled={!draft} />
-      <Header data={siteSettings.blog.header as HeaderType} />
+      <Header data={siteSettings.blog.header as HeaderType} editable={draft} />
       <main>
         <ArticleJsonLd
           post={post}
@@ -69,7 +69,7 @@ export default async function Page({ params }: Args) {
           relatedPostsLabel={blogSettings.relatedPostsLabel}
         />
       </main>
-      <Footer data={siteSettings.blog.footer as FooterType} />
+      <Footer data={siteSettings.blog.footer as FooterType} editable={draft} />
     </>
   );
 }

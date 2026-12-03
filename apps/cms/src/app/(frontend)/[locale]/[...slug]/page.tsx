@@ -48,7 +48,7 @@ export default async function Page({ params }: Args) {
   return (
     <>
       <TrackPage pageRef={pageRef} locale={locale} enabled={!draft} />
-      <Header data={page.header as HeaderType} />
+      <Header data={page.header as HeaderType} editable={draft} />
       <main>
         <div>
           <BreadcrumbsJsonLd items={page.breadcrumbs} locale={locale} />
@@ -59,7 +59,7 @@ export default async function Page({ params }: Args) {
           <RenderBlocks blocks={page.blocks} />
         </div>
       </main>
-      <Footer data={page.footer as FooterType} />
+      <Footer data={page.footer as FooterType} editable={draft} />
     </>
   );
 }

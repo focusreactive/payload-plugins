@@ -15,7 +15,7 @@ export type ScenarioName =
 
 export type StubScenario = WorldRules & {
   latencyMs: number;
-  /** Off: cancel, cancel-by-collection and run are not registered, as on a runner that cannot stop or run. */
+  /** Off: cancel and run are not registered, as on a runner that cannot stop or run. */
   servesCancelAndRunNow: boolean;
 };
 

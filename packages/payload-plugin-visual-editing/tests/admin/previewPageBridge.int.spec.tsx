@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PreviewPageBridge } from "../../src/admin/PreviewPageBridge";
-import { VE_DOCUMENT_SAVED_TYPE } from "../../src/shared/protocol";
+import { VE_DOCUMENT_SAVED_TYPE, VE_DOCUMENT_WRITTEN_TYPE } from "../../src/shared/protocol";
 
 const PREVIEW_ORIGIN = "http://localhost:3333";
 
@@ -18,11 +18,23 @@ const admin = vi.hoisted(() => {
     locale: "en" as string | undefined,
     mostRecentUpdate: null as DocumentEvent | null,
     postMessage,
+    reportUpdate: vi.fn(),
   };
 });
 
 vi.mock("@payloadcms/ui", () => ({
-  useDocumentEvents: () => ({ mostRecentUpdate: admin.mostRecentUpdate }),
+  useConfig: () => ({
+    config: {
+      collections: [{ slug: "header" }, { slug: "pages" }],
+      globals: [{ slug: "footer" }],
+      routes: { api: "/api" },
+      serverURL: "https://cms.example.com",
+    },
+  }),
+  useDocumentEvents: () => ({
+    mostRecentUpdate: admin.mostRecentUpdate,
+    reportUpdate: admin.reportUpdate,
+  }),
   useLivePreviewContext: () => ({
     iframeRef: admin.iframeRef,
     isLivePreviewing: true,
@@ -57,6 +69,8 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   document.body.innerHTML = "";
+  admin.reportUpdate.mockReset();
+  vi.unstubAllGlobals();
 });
 
 describe("the save the admin reports to the preview page", () => {
@@ -116,5 +130,90 @@ describe("the save the admin reports to the preview page", () => {
     render();
 
     expect(admin.postMessage).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a document the preview page wrote through the admin", () => {
+  const HEADER = { collectionSlug: "header", docId: "3", kind: "collection", locale: "en" };
+
+  const written = (data: object, source: unknown = admin.iframeRef.current.contentWindow) =>
+    act(async () => {
+      const message = new MessageEvent("message", { data, origin: PREVIEW_ORIGIN });
+      Object.defineProperty(message, "source", { value: source });
+      window.dispatchEvent(message);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+  const fetchOf = (doc: unknown, ok = true) => {
+    const fetchDocument = vi.fn(() =>
+      Promise.resolve({ json: () => Promise.resolve(doc), ok } as Response)
+    );
+    vi.stubGlobal("fetch", fetchDocument);
+    return fetchDocument;
+  };
+
+  it("is read as its draft and reported to Payload as an update, as a save in a drawer is", async () => {
+    const doc = { id: 3, label: "Guides", updatedAt: "2026-11-29T10:00:00.000Z" };
+    const fetchDocument = fetchOf(doc);
+
+    await written({ ...HEADER, type: VE_DOCUMENT_WRITTEN_TYPE });
+
+    expect(fetchDocument).toHaveBeenCalledWith(
+      "https://cms.example.com/api/header/3?depth=0&draft=true&locale=en",
+      { credentials: "include" }
+    );
+    expect(admin.reportUpdate).toHaveBeenCalledWith({
+      doc,
+      entitySlug: "header",
+      id: "3",
+      operation: "update",
+      updatedAt: doc.updatedAt,
+    });
+  });
+
+  it("reads a global by its slug", async () => {
+    const fetchDocument = fetchOf({ updatedAt: "2026-11-29T10:00:00.000Z" });
+
+    await written({ collectionSlug: "footer", kind: "global", type: VE_DOCUMENT_WRITTEN_TYPE });
+
+    expect(fetchDocument).toHaveBeenCalledWith(
+      "https://cms.example.com/api/globals/footer?depth=0&draft=true",
+      { credentials: "include" }
+    );
+    expect(admin.reportUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ entitySlug: "footer", operation: "update" })
+    );
+  });
+
+  it("is not reported when the editor may not read it", async () => {
+    fetchOf({ errors: [] }, false);
+
+    await written({ ...HEADER, type: VE_DOCUMENT_WRITTEN_TYPE });
+
+    expect(admin.reportUpdate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a collection the admin does not have", { ...HEADER, collectionSlug: ".." }],
+    ["an id that is a path segment of its own", { ...HEADER, docId: ".." }],
+    ["a global the admin does not have", { collectionSlug: "..", kind: "global" }],
+    ["a collection named as a global", { collectionSlug: "header", kind: "global" }],
+  ])("is not read for %s", async (_case, document) => {
+    const fetchDocument = fetchOf({ id: 3 });
+
+    await written({ ...document, type: VE_DOCUMENT_WRITTEN_TYPE });
+
+    expect(fetchDocument).not.toHaveBeenCalled();
+    expect(admin.reportUpdate).not.toHaveBeenCalled();
+  });
+
+  it("is taken only from the preview window", async () => {
+    const fetchDocument = fetchOf({ id: 3 });
+
+    await written({ ...HEADER, type: VE_DOCUMENT_WRITTEN_TYPE }, {});
+
+    expect(fetchDocument).not.toHaveBeenCalled();
   });
 });

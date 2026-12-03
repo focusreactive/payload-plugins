@@ -4,8 +4,7 @@ import { bootTestPayload } from "./bootTestPayload";
 import type { TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
-// #118: `skip_existing` refused to refresh a locale the admin calls out of date, because its only
-// criterion was "is the target empty".
+// A `stale` run re-translates the leaves whose source moved since the receipt, and only those.
 
 const tr = (locale: string, text: string) => `${locale}:${text}`;
 

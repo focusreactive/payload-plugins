@@ -24,7 +24,7 @@ const policy = (
 });
 
 describe("normalizeAutoTranslateConfig", () => {
-  it("applies defaults (strategy overwrite, debounce 0)", () => {
+  it("applies defaults (debounce 0)", () => {
     expect(normalizeAutoTranslateConfig({ targets: ["de"] })).toEqual({
       targets: ["de"],
       debounceMs: 0,

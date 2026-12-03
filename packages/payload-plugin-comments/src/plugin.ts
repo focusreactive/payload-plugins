@@ -4,7 +4,7 @@ import { baseReadsCollection } from "./collection/commentReads";
 import type { CommentsPluginConfig } from "./types";
 import { overrideCommentsCollection } from "./utils/config/overrideCommentsCollection";
 import { getComponentPath } from "./utils/path/getComponentPath";
-import { normalizeCollections } from "./utils/config/normalizeCollections";
+import { getDocumentTitleFields } from "./utils/config/getDocumentTitleFields";
 import { mergeTranslations } from "./utils/config/mergeTranslations";
 import { overrideCollections } from "./utils/config/overrideCollections";
 import { overrideGlobals } from "./utils/config/overrideGlobals";
@@ -26,10 +26,7 @@ export const commentsPlugin =
     const allGlobalSlugs = (incomingConfig.globals ?? []).map((g) => g.slug);
     const allCollectionSlugs = (incomingConfig.collections ?? []).map((c) => c.slug);
 
-    const normalizedCollections = normalizeCollections(collectionEntries);
-    const documentTitleFields = normalizedCollections
-      ? Object.fromEntries([...normalizedCollections.entries()].map(([k, v]) => [k, v.titleField]))
-      : {};
+    const documentTitleFields = getDocumentTitleFields(collectionEntries);
 
     const userTranslations = config.translations ?? {};
     const incomingConfigTranslations =

@@ -1,5 +1,6 @@
+import { comparableText } from "../../shared/shownValue.js";
 import { DATA_VE_TARGET_ATTR } from "./constants.js";
-import { targetWithArea } from "./targetArea.js";
+import { targetWithArea } from "./targetGeometry.js";
 
 function walkAncestors<T>(
   start: Element | null,
@@ -16,10 +17,36 @@ function walkAncestors<T>(
   return null;
 }
 
-export function findTargetAncestor(el: Element | null): HTMLElement | null {
-  return walkAncestors(el, (cur) =>
-    cur instanceof HTMLElement && cur.hasAttribute(DATA_VE_TARGET_ATTR) ? cur : targetWithArea(cur)
-  );
+export type IsShown = (target: HTMLElement) => boolean;
+
+export type ShownInAFrame = IsShown & { forget(): void };
+
+export const shownOncePerFrame = (isShown: IsShown): ShownInAFrame => {
+  let shown = new WeakMap<HTMLElement, boolean>();
+  let frameRequest = 0;
+  const forget = () => {
+    shown = new WeakMap();
+    frameRequest = 0;
+  };
+  const isShownInThisFrame = (target: HTMLElement) => {
+    const known = shown.get(target);
+    if (known !== undefined) return known;
+    const isTargetShown = isShown(target);
+    shown.set(target, isTargetShown);
+    if (frameRequest === 0) frameRequest = requestAnimationFrame(forget);
+    return isTargetShown;
+  };
+  return Object.assign(isShownInThisFrame, { forget });
+};
+
+export function findTargetAncestor(el: Element | null, isShown: IsShown): HTMLElement | null {
+  return walkAncestors(el, (cur) => {
+    const target =
+      cur instanceof HTMLElement && cur.hasAttribute(DATA_VE_TARGET_ATTR)
+        ? cur
+        : targetWithArea(cur);
+    return target && isShown(target) ? target : null;
+  });
 }
 
 function findButtonOrAnchor(start: Element | null, boundary: Element): Element | null {
@@ -68,10 +95,14 @@ function expandLabelToFormFieldContainer(lca: Element, boundary: Element): Eleme
   return null;
 }
 
+const showsOnlyTheTextsOf = (control: Element, nodes: readonly Text[]): boolean =>
+  comparableText(control.textContent ?? "") ===
+  comparableText(nodes.map(({ data }) => data).join(""));
+
 export function pickTargetForGroup(nodes: readonly Text[], boundary: Element): Element | null {
   const buttonOrAnchor = findButtonOrAnchor(nodes[0]?.parentElement ?? null, boundary);
   const inside = buttonOrAnchor && nodes.every((n) => buttonOrAnchor.contains(n));
-  if (inside) return buttonOrAnchor;
+  if (inside && showsOnlyTheTextsOf(buttonOrAnchor, nodes)) return buttonOrAnchor;
 
   const lca = lowestCommonAncestor(nodes);
   if (!lca) return null;

@@ -1,6 +1,6 @@
 import { DEFAULT_COLLECTION_SLUG } from "../constants";
 import { getDefaultErrorMessage } from "../utils/error/getDefaultErrorMessage";
-import type { Response, Comment, ServiceContext } from "../types";
+import type { Response, ServiceContext } from "../types";
 
 export interface DeleteCommentArgs {
   id: number | string;
@@ -9,18 +9,20 @@ export interface DeleteCommentArgs {
 export async function deleteComment(
   { payload, user }: ServiceContext,
   { id }: DeleteCommentArgs
-): Promise<Response<Comment>> {
+): Promise<Response<{ id: number | string }>> {
   try {
-    const data = (await payload.delete({
+    const deleted = await payload.delete({
       collection: DEFAULT_COLLECTION_SLUG,
       id,
+      depth: 0,
       overrideAccess: false,
       user,
-    })) as Comment;
+    });
 
+    // Only the id: the deleted document would otherwise carry its user relations.
     return {
       success: true,
-      data,
+      data: { id: deleted.id },
     };
   } catch (e) {
     console.error(`Failed to delete ${id} comment`, e);

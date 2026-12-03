@@ -7,7 +7,7 @@ import { callEndpoint } from "./callEndpoint";
 
 // Booted with `fallback: true`: a host with fallbacks on must still translate from the original alone.
 
-// The fake provider translates by reversing the string.
+// The fake provider prefixes each value with the target locale.
 const machineTranslated = (s: string, locale = "de") => `${locale}:${s}`;
 const EN = "Hello from EN";
 
@@ -59,7 +59,6 @@ const translate = async (id: string, targetLng: Locale) => {
       target_lng: targetLng,
       collection_slug: "docs",
       collection_id: [id],
-
       publish_on_translation: false,
     },
   });

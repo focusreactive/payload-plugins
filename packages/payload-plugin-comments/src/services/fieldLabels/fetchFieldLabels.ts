@@ -3,6 +3,10 @@ import type { Comment, GlobalFieldLabelRegistry, Response, ServiceContext } from
 import { groupFieldPathsByDocument } from "./utils/groupFieldPathsByDocument";
 import { needsDocumentFetch } from "./utils/schemaUtils";
 import { resolveFieldPath } from "./utils/resolveFieldPath";
+import {
+  getCommentableCollectionSlugs,
+  getCommentableGlobalSlugs,
+} from "../../utils/access/getCommentsPluginConfig";
 
 type BasePayloadCollections = Record<
   string,
@@ -21,17 +25,31 @@ export interface FetchFieldLabelsArgs {
   comments: Comment[];
 }
 
+/**
+ * Resolves human-readable labels for commented field paths. Comments can sit on
+ * any field of any collection or global, so every commentable entity is
+ * served. The response only contains schema labels, array/block row ids (taken
+ * from the requested path) and row positions — never a field value. Documents
+ * are read (only when a path goes through an array/blocks row) with the
+ * caller's access.
+ */
 export async function fetchFieldLabels(
-  { payload }: ServiceContext,
-  { comments }: FetchFieldLabelsArgs
+  { payload, user }: ServiceContext,
+  { comments: rawComments }: FetchFieldLabelsArgs
 ): Promise<Response<GlobalFieldLabelRegistry>> {
   const registry: GlobalFieldLabelRegistry = {};
+  const comments = Array.isArray(rawComments) ? rawComments : [];
+
+  const commentableCollections = getCommentableCollectionSlugs(payload);
+  const commentableGlobals = getCommentableGlobalSlugs(payload);
 
   // --- Collections branch ---
   const fieldPathsMap = groupFieldPathsByDocument(comments);
   const collections = payload.collections as BasePayloadCollections;
 
   for (const [slug, fieldPathsMapByDocument] of fieldPathsMap.entries()) {
+    if (!commentableCollections.has(slug)) continue;
+
     const collectionConfig = collections[slug]?.config;
     if (!collectionConfig) continue;
 
@@ -48,8 +66,9 @@ export async function fetchFieldLabels(
           const doc = await payload.findByID({
             collection: slug as CollectionSlug,
             id: documentId,
-            overrideAccess: true,
-            depth: 5,
+            overrideAccess: false,
+            user,
+            depth: 0,
           });
 
           docData = doc as unknown as BaseDocumentData;
@@ -81,6 +100,8 @@ export async function fetchFieldLabels(
   const globals = (payload as any).globals as BaseGlobals;
 
   for (const [slug, fieldPathsSet] of globalFieldPathsMap.entries()) {
+    if (!commentableGlobals.has(slug)) continue;
+
     const globalConfig = globals?.[slug]?.config;
     if (!globalConfig) continue;
 
@@ -92,7 +113,12 @@ export async function fetchFieldLabels(
 
     if (needsDocumentFetch(fieldPaths, schemaFields)) {
       try {
-        const doc = await payload.findGlobal({ slug, overrideAccess: true, depth: 5 });
+        const doc = await payload.findGlobal({
+          slug,
+          overrideAccess: false,
+          user,
+          depth: 0,
+        });
         docData = doc as unknown as BaseDocumentData;
       } catch {}
     }

@@ -35,7 +35,7 @@ export type TranslatorSettingsOptions = {
 
 /**
  * {@link TranslatorSettingsOptions} after defaults and normalisation, as every layer below
- * `plugin.ts` sees them. The levels, the route bundle and the admin panel read these; the layers
+ * `plugin.ts` sees them. The modules, the route bundle and the admin panel read these; the layers
  * between relay the whole value without naming a field.
  */
 export type TranslatorSettings = {

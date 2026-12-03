@@ -1,6 +1,7 @@
 import type { VeEditedField, VeMediaOption } from "../../shared/protocol.js";
 import type { MediaLibrary } from "./mediaLibrary.js";
 
+import { DATA_VE_LAYER_ATTR } from "../overlay/constants.js";
 import { FIELD_REFUSED } from "./mediaLibrary.js";
 
 export interface MediaPicker {
@@ -26,6 +27,7 @@ const LOAD_MORE = "more";
 const UPLOAD_NEW = "upload";
 const CANCEL = "cancel";
 const USE_SELECTED = "use";
+const SHOWN_BY_THE_PICKER_ALONE = "manual";
 
 const actionSelector = (action: string) => `[data-action="${action}"]`;
 
@@ -217,6 +219,7 @@ type Parts = {
 
 type OpenPick = {
   collection: string | null;
+  descriptionField: string | null;
   documents: VeMediaOption[];
   field: VeEditedField;
   focusedBefore: Element | null;
@@ -261,7 +264,7 @@ const withSelectedListed = (
 export function createMediaPicker(
   doc: Document,
   library: MediaLibrary,
-  absoluteUrlOf: (url: string) => string
+  thumbnailSrcOf: (media: VeMediaOption) => string
 ): MediaPicker {
   let pick: OpenPick | null = null;
 
@@ -300,7 +303,7 @@ export function createMediaPicker(
     const thumbnail = doc.createElement("img");
     thumbnail.loading = "lazy";
     thumbnail.alt = media.alt ?? "";
-    thumbnail.src = absoluteUrlOf(media.thumbnailUrl);
+    thumbnail.src = thumbnailSrcOf(media);
     const name = doc.createElement("span");
     name.textContent = media.filename;
     option.append(thumbnail, name);
@@ -354,6 +357,7 @@ export function createMediaPicker(
     );
     open.page = page;
     open.collection = options.collection;
+    open.descriptionField = options.descriptionField;
     open.documents = withSelectedListed([...earlier, ...options.documents], open.selected);
     open.parts.more.hidden = !options.hasNextPage;
     open.parts.upload.disabled = options.collection === null;
@@ -372,11 +376,11 @@ export function createMediaPicker(
 
   const uploadChosenFile = async (open: OpenPick) => {
     const [file] = Array.from(open.parts.file.files ?? []);
-    const { collection } = open;
+    const { collection, descriptionField } = open;
     open.parts.file.value = "";
     if (!file || collection === null) return;
     open.parts.upload.disabled = true;
-    const answer = await library.upload(collection, file);
+    const answer = await library.upload(open.field, collection, descriptionField, file);
     if (pick !== open) return;
     open.parts.upload.disabled = false;
     open.parts.alert.textContent = "error" in answer ? answer.error : "";
@@ -425,10 +429,13 @@ export function createMediaPicker(
   ): OpenPick => {
     const host = doc.createElement("div");
     host.setAttribute(DATA_VE_MEDIA_PICKER_ATTR, "");
+    host.setAttribute(DATA_VE_LAYER_ATTR, "media-picker");
+    host.setAttribute("popover", SHOWN_BY_THE_PICKER_ALONE);
     const shadow = host.attachShadow({ mode: "open" });
     shadow.innerHTML = TEMPLATE;
     const open: OpenPick = {
       collection: null,
+      descriptionField: null,
       documents: [],
       field,
       focusedBefore: doc.activeElement,
@@ -455,6 +462,7 @@ export function createMediaPicker(
     file.addEventListener("change", () => void uploadChosenFile(open));
     doc.addEventListener(KEY_PRESSED, hearKey, IN_CAPTURE_PHASE);
     doc.body.append(host);
+    if (typeof host.showPopover === "function") host.showPopover();
     search.focus();
     return open;
   };

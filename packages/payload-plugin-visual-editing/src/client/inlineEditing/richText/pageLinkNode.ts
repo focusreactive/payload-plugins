@@ -29,10 +29,14 @@ const newLinkId = (): string =>
 
 export const linkFieldsOf = (fields: unknown): LinkFields => (isPlainObject(fields) ? fields : {});
 
-const fieldsOfCustomLink = ({ doc: _doc, ...fields }: LinkFields, url: string): LinkFields => ({
-  newTab: false,
+const fieldsOfCustomLink = (
+  { doc: _doc, ...fields }: LinkFields,
+  url: string,
+  newTab: boolean
+): LinkFields => ({
   ...fields,
   linkType: CUSTOM_LINK_TYPE,
+  newTab,
   url,
 });
 
@@ -65,9 +69,9 @@ export class PageLinkNode extends ElementNode {
     return LINK_NODE_TYPE;
   }
 
-  static $create(url: string): PageLinkNode {
+  static $create(url: string, newTab: boolean): PageLinkNode {
     return $applyNodeReplacement(
-      new PageLinkNode(fieldsOfCustomLink({}, url), newLinkId(), NEW_LINK_VERSION)
+      new PageLinkNode(fieldsOfCustomLink({}, url, newTab), newLinkId(), NEW_LINK_VERSION)
     );
   }
 
@@ -115,9 +119,13 @@ export class PageLinkNode extends ElementNode {
     return typeof url === "string" ? url : "";
   }
 
-  setUrl(url: string): this {
+  opensInNewTab(): boolean {
+    return this.getFields().newTab === true;
+  }
+
+  setUrl(url: string, newTab: boolean): this {
     const writable = this.getWritable();
-    writable.__fields = fieldsOfCustomLink(writable.__fields, url);
+    writable.__fields = fieldsOfCustomLink(writable.__fields, url, newTab);
     return writable;
   }
 

@@ -13,6 +13,7 @@ vi.mock("../../_lib/collection-utils.js", () => ({
 
 vi.mock("../../../shared/payload/collections.js", () => ({
   getAllCollectionIds: vi.fn().mockResolvedValue(["doc-1", "doc-2", "doc-3"]),
+  visibleIds: vi.fn(async (_payload, _slug, ids: string[]) => new Set(ids)),
 }));
 
 const leaves = (...addresses: string[]) => [{ kind: "leaves", addresses }];

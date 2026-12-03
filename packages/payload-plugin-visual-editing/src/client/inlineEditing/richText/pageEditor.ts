@@ -12,8 +12,8 @@ import type {
 import { createEmptyHistoryState, registerHistory } from "@lexical/history";
 import {
   $insertList,
+  $isListItemNode,
   $isListNode,
-  $removeList,
   ListItemNode,
   ListNode,
   registerList,
@@ -24,12 +24,13 @@ import {
   $createHeadingNode,
   $createQuoteNode,
   $isHeadingNode,
+  $isQuoteNode,
   HeadingNode,
   QuoteNode,
   registerRichText,
 } from "@lexical/rich-text";
-import { $setBlocksType } from "@lexical/selection";
-import { $getNearestNodeOfType, mergeRegister } from "@lexical/utils";
+import { $isAtEdgeOfElement, $setBlocksType, createDOMRange } from "@lexical/selection";
+import { $findMatchingParent, $getNearestNodeOfType, mergeRegister } from "@lexical/utils";
 import {
   $addUpdateTag,
   $createNodeSelection,
@@ -75,14 +76,23 @@ import {
 import type { VeEditorState } from "../../../shared/protocol.js";
 import type { EditorNode } from "../../../shared/richText/editorNodes.js";
 import type { VeRichTextFormats } from "../../../shared/richText/formats.js";
-import type { TextPosition } from "../caret.js";
+import type { TextPosition } from "../../caret.js";
+import type { BlockType, ShownFormats, ShownLink, TextFormat } from "./formatting.js";
 
-import { DATA_VE_CARET_ON_ADDED_LINE_ATTR } from "../richTextTwin.js";
+import { DATA_VE_CARET_ON_ADDED_LINE_ATTR, DATA_VE_RENDERED_EMPTY_ATTR } from "../richTextTwin.js";
 
 import { forEachEditableNode } from "../../../shared/richText/editableNodes.js";
 import { rootOf } from "../../../shared/richText/editorNodes.js";
 import { BULLET_LIST, NUMBERED_LIST } from "../../../shared/richText/formats.js";
 import { stateForEditor, stateOfEditor } from "./editableState.js";
+import {
+  isHeadingType,
+  isListType,
+  NO_TEXT_FORMATS,
+  PARAGRAPH,
+  QUOTE,
+  TEXT_FORMATS,
+} from "./formatting.js";
 import {
   $isOpaqueNode,
   DATA_VE_OPAQUE_ATTR,
@@ -94,33 +104,28 @@ import { PageAutoLinkNode } from "./pageAutoLinkNode.js";
 import { PageLinkNode } from "./pageLinkNode.js";
 import { $linkAround, $removeLinks, $setLink, $unwrapLink } from "./pageLinks.js";
 
-export type TextFormat = "bold" | "italic" | "underline";
-
-export type HeadingTag = "h2" | "h3";
-
-export type ListKind = "bullet" | "number";
-
-export type ToolbarAction = HeadingTag | ListKind | TextFormat;
-
-export type ShownFormats = Record<ToolbarAction, boolean> & { link: string | null };
-
-export type EditorSelection = { formats: ShownFormats; isRange: boolean };
+export type EditorSelection = { formats: ShownFormats; hasText: boolean };
 
 export type PageEditorEvents = {
   onChange(state: VeEditorState): void;
   onSelection(selection: EditorSelection): void;
   onCancel(): void;
   onLinkKey(): void;
+  onToolbarKey(): boolean;
   onError(): void;
 };
 
 export interface PageEditor {
   state(): VeEditorState;
-  toggle(action: ToolbarAction): void;
-  setLink(url: string | null): void;
+  toggleFormat(format: TextFormat): void;
+  setBlockType(type: BlockType): void;
+  setLink(link: ShownLink | null): void;
   placeCaret(position: TextPosition | null): void;
   restoreSelection(): void;
-  shownFormats(): ShownFormats;
+  shownSelection(): EditorSelection;
+  selectionRect(): DOMRect | null;
+  linkElement(): HTMLElement | null;
+  blocksToChange(): HTMLElement[];
   destroy(): void;
 }
 
@@ -134,6 +139,7 @@ export type RenderedLook = {
   style?: string;
   lines?: RenderedLines;
   fixedNodes: readonly (HTMLElement | null)[] | null;
+  emptyNodes?: readonly boolean[] | null;
 };
 
 export const ITALIC_CLASS = "ve-rich-text-italic";
@@ -148,41 +154,67 @@ const PLACEHOLDER = `[${DATA_VE_OPAQUE_ATTR}]`;
 const DIRECTION_ATTR = "dir";
 const WITH_A_DIRECTION = `[${DIRECTION_ATTR}]`;
 const LINK_KEY = "k";
+const TOOLBAR_KEY = "F10";
 const PLAIN_TEXT = "text/plain";
-const TEXT_FORMATS: readonly TextFormat[] = ["bold", "italic", "underline"];
-const HEADING_TAGS: readonly HeadingTag[] = ["h2", "h3"];
+const NO_FORMATS: ShownFormats = { block: null, link: null, textFormats: NO_TEXT_FORMATS };
 
-const NO_FORMATS: ShownFormats = {
-  bold: false,
-  bullet: false,
-  h2: false,
-  h3: false,
-  italic: false,
-  link: null,
-  number: false,
-  underline: false,
+const NO_SELECTION: EditorSelection = { formats: NO_FORMATS, hasText: false };
+
+const $blockTypeOf = (block: ElementNode): BlockType | null => {
+  if ($isListItemNode(block)) {
+    const listType = $getNearestNodeOfType(block, ListNode)?.getListType() ?? "";
+    return isListType(listType) ? listType : null;
+  }
+  if ($isHeadingNode(block)) return block.getTag();
+  if ($isQuoteNode(block)) return QUOTE;
+  return $isParagraphNode(block) ? PARAGRAPH : null;
 };
 
-const isTextFormat = (action: ToolbarAction): action is TextFormat =>
-  (TEXT_FORMATS as readonly string[]).includes(action);
+const $isBlock = (node: LexicalNode): node is ElementNode =>
+  $isElementNode(node) && !node.isInline() && !$isRootOrShadowRoot(node) && !$isListNode(node);
 
-const isHeadingTag = (action: ToolbarAction): action is HeadingTag =>
-  (HEADING_TAGS as readonly string[]).includes(action);
-
-const $blockOf = (selection: RangeSelection): ElementNode | null => {
-  const node = selection.anchor.getNode();
-  return $isRootOrShadowRoot(node) ? null : node.getTopLevelElement();
+const $blockAround = (node: LexicalNode): ElementNode | null => {
+  const block = $findMatchingParent(node, $isBlock);
+  return block && $isBlock(block) ? block : null;
 };
 
-const $listKindOf = (selection: RangeSelection): string | null =>
-  $getNearestNodeOfType(selection.anchor.getNode(), ListNode)?.getListType() ?? null;
+const $focusBlockLeftOut = (selection: RangeSelection): ElementNode | null => {
+  const { anchor, focus } = selection;
+  const focusBlock = $blockAround(focus.getNode());
+  if (!focusBlock || focusBlock.is($blockAround(anchor.getNode()))) return null;
+  const focused = focus.getNode();
+  if ($isElementNode(focused) && focused.isEmpty()) return null;
+  const edge = selection.isBackward() ? "next" : "previous";
+  return $isAtEdgeOfElement(focus, focusBlock, edge) ? focusBlock : null;
+};
 
-const $linkOf = (selection: RangeSelection): string | null => {
+const $blocksOf = (selection: RangeSelection): ElementNode[] => {
+  const leftOut = $focusBlockLeftOut(selection);
+  const blocks = new Map<string, ElementNode>();
+  for (const node of selection.getNodes()) {
+    const block = $blockAround(node);
+    if (block && !block.is(leftOut)) blocks.set(block.getKey(), block);
+  }
+  return [...blocks.values()];
+};
+
+const $sharedBlockTypeOf = (selection: RangeSelection): BlockType | null => {
+  const types = new Set($blocksOf(selection).map($blockTypeOf));
+  const [only] = types;
+  return types.size === 1 && only !== undefined ? only : null;
+};
+
+const $linkNodeOf = (selection: RangeSelection): PageLinkNode | null => {
   for (const node of selection.getNodes()) {
     const link = $linkAround(node);
-    if (link) return link.getUrl();
+    if (link) return link;
   }
   return null;
+};
+
+const $linkOf = (selection: RangeSelection): ShownLink | null => {
+  const link = $linkNodeOf(selection);
+  return link && { newTab: link.opensInNewTab(), url: link.getUrl() };
 };
 
 const $firstSelectedText = (selection: RangeSelection): TextNodeOfLexical | null => {
@@ -199,37 +231,47 @@ const $hasFormat = (selection: RangeSelection, format: TextFormat): boolean => {
   return first ? first.hasFormat(format) : selection.hasFormat(format);
 };
 
-const $formatsOf = (selection: RangeSelection): ShownFormats => {
-  const block = $blockOf(selection);
-  const headingTag = $isHeadingNode(block) ? block.getTag() : null;
-  const listKind = $listKindOf(selection);
+const $formatsOf = (selection: RangeSelection): ShownFormats => ({
+  block: $sharedBlockTypeOf(selection),
+  link: $linkOf(selection),
+  textFormats: Object.fromEntries(
+    TEXT_FORMATS.map((format) => [format, $hasFormat(selection, format)])
+  ) as Record<TextFormat, boolean>,
+});
+
+const LINE_BREAKS = /\n/gu;
+
+const $holdsText = (selection: RangeSelection): boolean =>
+  !selection.isCollapsed() &&
+  selection.getTextContent().replace(LINE_BREAKS, "") !== "" &&
+  selection.getNodes().some($isTextNode);
+
+const $shownSelectionOf = (editor: LexicalEditor): EditorSelection => {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return NO_SELECTION;
   return {
-    bold: $hasFormat(selection, "bold"),
-    bullet: listKind === "bullet",
-    h2: headingTag === "h2",
-    h3: headingTag === "h3",
-    italic: $hasFormat(selection, "italic"),
-    link: $linkOf(selection),
-    number: listKind === "number",
-    underline: $hasFormat(selection, "underline"),
+    formats: $formatsOf(selection),
+    hasText: !editor.isComposing() && $holdsText(selection),
   };
 };
 
-const $shownSelection = (): EditorSelection => {
-  const selection = $getSelection();
-  if (!$isRangeSelection(selection)) return { formats: NO_FORMATS, isRange: false };
-  return { formats: $formatsOf(selection), isRange: !selection.isCollapsed() };
+const $setBlockType = (selection: RangeSelection, type: BlockType): void => {
+  if (isListType(type)) $insertList(type);
+  else if (isHeadingType(type)) $setBlocksType(selection, () => $createHeadingNode(type));
+  else if (type === QUOTE) $setBlocksType(selection, () => $createQuoteNode());
+  else $setBlocksType(selection, () => $createParagraphNode());
 };
 
-const $toggleHeading = (selection: RangeSelection, tag: HeadingTag): void => {
-  const block = $blockOf(selection);
-  const isShown = $isHeadingNode(block) && block.getTag() === tag;
-  $setBlocksType(selection, () => (isShown ? $createParagraphNode() : $createHeadingNode(tag)));
-};
-
-const $toggleList = (selection: RangeSelection, kind: ListKind): void => {
-  if ($listKindOf(selection) === kind) $removeList();
-  else $insertList(kind);
+const $rangeRectOf = (editor: LexicalEditor, selection: RangeSelection): DOMRect | null => {
+  const { anchor, focus } = selection;
+  const range = createDOMRange(
+    editor,
+    anchor.getNode(),
+    anchor.offset,
+    focus.getNode(),
+    focus.offset
+  );
+  return range?.getBoundingClientRect() ?? null;
 };
 
 const $isAtEdge = (point: PointType, node: LexicalNode, isBackward: boolean): boolean => {
@@ -422,6 +464,9 @@ const stylesIn = (state: VeEditorState): Set<string> => {
 const isLinkKey = (event: KeyboardEvent): boolean =>
   event.key.toLowerCase() === LINK_KEY && (event.metaKey || event.ctrlKey) && !event.altKey;
 
+const isToolbarKey = (event: KeyboardEvent): boolean =>
+  event.key === TOOLBAR_KEY && event.altKey && !event.metaKey && !event.ctrlKey;
+
 const hasContent = (state: VeEditorState): boolean => {
   const root = rootOf(state);
   return root !== null && Array.isArray(root.children) && root.children.length > 0;
@@ -452,6 +497,16 @@ const $showFixedNodesAs = (elements: readonly (HTMLElement | null)[]): void => {
   for (const [position, node] of topLevel.entries()) {
     const element = elements[position];
     if ($isOpaqueNode(node) && element) showAs(node.__kept, element);
+  }
+};
+
+const $markTheEmptyAsRendered = (editor: LexicalEditor, emptyNodes: readonly boolean[]): void => {
+  const topLevel = $getRoot().getChildren();
+  if (topLevel.length !== emptyNodes.length) return;
+  for (const [position, node] of topLevel.entries()) {
+    if (emptyNodes[position]) {
+      editor.getElementByKey(node.getKey())?.setAttribute(DATA_VE_RENDERED_EMPTY_ATTR, "");
+    }
   }
 };
 
@@ -733,9 +788,10 @@ const $blockWithTheCaretOnItsAddedLine = (): string | null => {
   const { anchor } = selection;
   const block = anchor.getNode();
   if (anchor.type !== "element" || !$isElementNode(block)) return null;
-  const isAfterAnEndingBreak =
-    anchor.offset === block.getChildrenSize() && $isLineBreakNode(block.getLastChild());
-  return isAfterAnEndingBreak ? block.getKey() : null;
+  const isOnAnAddedLine =
+    anchor.offset === block.getChildrenSize() &&
+    (block.isEmpty() || $isLineBreakNode(block.getLastChild()));
+  return isOnAnAddedLine ? block.getKey() : null;
 };
 
 export function createPageEditor(
@@ -788,6 +844,8 @@ export function createPageEditor(
     return null;
   }
   isLoaded = true;
+  const { emptyNodes } = look;
+  if (emptyNodes) editor.getEditorState().read(() => $markTheEmptyAsRendered(editor, emptyNodes));
   const kept = editor.getEditorState().read($keptNodes);
 
   const $rangeToChange = (): RangeSelection | null => {
@@ -857,6 +915,20 @@ export function createPageEditor(
     return isMeant && isPartOfSequence(held, kept);
   };
 
+  const $shownRange = (): RangeSelection | null => {
+    const selection = $getSelection();
+    if ($isRangeSelection(selection)) return selection;
+    if (!lastRange) return null;
+    const { anchor, focus } = lastRange;
+    return $getNodeByKey(anchor.key) && $getNodeByKey(focus.key) ? lastRange : null;
+  };
+
+  const readShownRange = <Read>(read: (selection: RangeSelection) => Read): Read | null =>
+    editor.getEditorState().read(() => {
+      const selection = $shownRange();
+      return selection ? read(selection) : null;
+    });
+
   const $restoreSelection = (): void => {
     if (!lastRange) return;
     const { anchor, focus } = lastRange;
@@ -880,7 +952,7 @@ export function createPageEditor(
         editorState.read($rememberRange);
         showSelectedPlaceholders(editorState.read($selectedOpaqueKeys));
         showTheAddedLineOf(editorState.read($blockWithTheCaretOnItsAddedLine));
-        events.onSelection(editorState.read($shownSelection));
+        events.onSelection(editorState.read(() => $shownSelectionOf(editor)));
       }
     ),
     editor.registerCommand(
@@ -895,6 +967,10 @@ export function createPageEditor(
     editor.registerCommand(
       KEY_DOWN_COMMAND,
       (event) => {
+        if (isToolbarKey(event) && events.onToolbarKey()) {
+          event.preventDefault();
+          return true;
+        }
         if (!isLinkKey(event)) return false;
         event.preventDefault();
         events.onLinkKey();
@@ -913,26 +989,35 @@ export function createPageEditor(
       const shown = position && { ...position, offset: shownOffsetOf(shownTexts, position.offset) };
       editor.update(() => $placeCaret(shown), { discrete: true });
     },
+    blocksToChange: () =>
+      readShownRange((selection) =>
+        $blocksOf(selection).flatMap((block) => editor.getElementByKey(block.getKey()) ?? [])
+      ) ?? [],
+    linkElement: () =>
+      readShownRange((selection) => {
+        const link = $linkNodeOf(selection);
+        return link && editor.getElementByKey(link.getKey());
+      }),
     restoreSelection() {
       editor.update($restoreSelection, { discrete: true });
     },
-    shownFormats: () => editor.getEditorState().read($shownSelection).formats,
-    setLink(url) {
+    selectionRect: () =>
+      readShownRange((selection) =>
+        selection.isCollapsed() ? null : $rangeRectOf(editor, selection)
+      ),
+    setBlockType(type) {
+      updateSelection((selection) => $setBlockType(selection, type));
+    },
+    setLink(link) {
       updateSelection((selection) => {
-        if (selection.isCollapsed()) return;
-        if (url === null) $removeLinks(selection);
-        else $setLink(selection, url);
+        if (link === null) $removeLinks(selection);
+        else $setLink(selection, link.url, link.newTab);
       });
     },
+    shownSelection: () => editor.getEditorState().read(() => $shownSelectionOf(editor)),
     state: stateNow,
-    toggle(action) {
-      if (isTextFormat(action)) {
-        updateSelection(() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, action));
-      } else if (isHeadingTag(action)) {
-        updateSelection((selection) => $toggleHeading(selection, action));
-      } else {
-        updateSelection((selection) => $toggleList(selection, action));
-      }
+    toggleFormat(format) {
+      updateSelection(() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, format));
     },
   };
 }

@@ -27,12 +27,11 @@ import {
 } from "./editableNodes.js";
 import { rootOf } from "./editorNodes.js";
 import {
+  allowedFormatsOf,
   BULLET_LIST,
   CHECK_LIST,
   EVERY_TEXT_FORMAT,
-  formatsIn,
   NUMBERED_LIST,
-  withFormats,
 } from "./formats.js";
 import { isAllowedLinkUrl } from "./linkUrls.js";
 import { BLOCK_NODE_TYPES } from "./nodeTypes.js";
@@ -425,7 +424,7 @@ export const editedStateOf = (
 ): VeEditorState | null => {
   const root = rootOf(posted);
   if (!root || !hasOnlyARoot(posted) || hasForbiddenKey(posted)) return null;
-  const allowed = withFormats(formats, formatsIn(shown));
+  const allowed = allowedFormatsOf(formats, shown);
   if (!isEditableTree(root, knownIn([shown, stored], allowed))) return null;
   const kept = remembered
     ? keptNodesOfTheEdit(remembered, stored)

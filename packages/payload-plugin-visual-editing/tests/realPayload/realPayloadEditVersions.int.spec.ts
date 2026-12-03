@@ -10,7 +10,7 @@ import type {
 } from "../../src/client/inlineEditing/editTransport";
 
 import { createAdminEditChannel } from "../../src/client/inlineEditing/adminEditChannel";
-import { createEditRoutes } from "../../src/client/inlineEditing/editRoutes";
+import { createEditRoutes, endpointsOf } from "../../src/client/inlineEditing/editRoutes";
 import {
   createEditTransport,
   EDIT_SAVE_PAUSE_MS,
@@ -83,12 +83,16 @@ describe("the versions edits on a page of its own add", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: [...TIMERS_OF_THE_PAUSE] });
     statuses = [];
+    const channel = createAdminEditChannel(pageWindow, () => "");
     transport = createEditTransport(
       () => ({ payloadApi: "" }),
       (status) => statuses.push(status),
-      pageWindow,
-      createEditRoutes({ holdsAnyForm: () => false, win: pageWindow }),
-      createAdminEditChannel(pageWindow, () => "")
+      createEditRoutes({
+        endpoints: endpointsOf(channel, () => "", pageWindow),
+        holdsAnyForm: () => false,
+        win: pageWindow,
+      }),
+      channel
     );
   });
 

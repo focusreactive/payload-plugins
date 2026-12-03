@@ -38,11 +38,8 @@ const runsFor = async (documentId: string) => {
 
 type Assignment = { handle: string };
 
-const enqueueAs = async (
-  id: string,
-  user: { id: string; collection: string } | null
-): Promise<Assignment[]> => {
-  const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+const enqueue = (id: string, user: { id: string; collection: string } | null) =>
+  callEndpoint(ctx.payload, "post", "/translate/enqueue", {
     user,
     body: {
       target_lng: ["de"],
@@ -52,8 +49,23 @@ const enqueueAs = async (
       publish_on_translation: false,
     },
   });
+
+const enqueueAs = async (
+  id: string,
+  user: { id: string; collection: string }
+): Promise<Assignment[]> => {
+  const res = await enqueue(id, user);
   expect(res.status).toBe(200);
   return (res.data as { data: { assignments?: Assignment[] } }).data.assignments ?? [];
+};
+
+// What a run queued with nobody to name looks like — a save or seed inside the server process.
+const forgetRequester = async (documentId: string) => {
+  await ctx.payload.update({
+    collection: "translator-runs" as "pages",
+    where: { collectionId: { equals: documentId } } as never,
+    data: { requesterId: null, requesterCollection: null } as never,
+  });
 };
 
 const seed = async (title: string, tagline: string) => {
@@ -120,11 +132,19 @@ describe("a queued translation is decided by whoever asked for it", () => {
     expect(de.tagline, "its sibling must still be translated").toBe("de:Deferred line");
   });
 
+  it("a request with no session is refused and queues nothing", async () => {
+    const id = await seed("Anonymous", "Anonymous line");
+
+    expect((await enqueue(id, null)).status).toBe(401);
+    expect(await runsFor(id)).toHaveLength(0);
+  });
+
   // A row that names nobody keeps the old behaviour, so an upgrade does not strand queued work.
   it("pre-upgrade job — a row with no requester writes without a check", async () => {
     const id = await seed("Legacy", "Legacy line");
 
-    await enqueueAs(id, null);
+    await enqueueAs(id, editor);
+    await forgetRequester(id);
     await ctx.payload.jobs.run({ queue: "translations", limit: 10 });
 
     const de = await germanDoc(id);
@@ -135,8 +155,9 @@ describe("a queued translation is decided by whoever asked for it", () => {
 
   it("will not run on demand a row that recorded nobody — its write would skip every field rule", async () => {
     const id = await seed("Orphan", "Orphan line");
-    const [assignment] = await enqueueAs(id, null);
+    const [assignment] = await enqueueAs(id, editor);
     expect(assignment, "nothing was queued, so the run route was never reached").toBeDefined();
+    await forgetRequester(id);
 
     const res = await callEndpoint(
       ctx.payload,

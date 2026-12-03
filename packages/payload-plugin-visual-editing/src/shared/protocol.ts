@@ -7,6 +7,8 @@ export const DATA_VE_KIND_ATTR = "data-ve-kind";
 export const DATA_VE_LOCALE_ATTR = "data-ve-locale";
 export const DATA_VE_KEY_ATTR = "data-ve-key";
 export const DATA_VE_VALUE_ID_ATTR = "data-ve-value-id";
+export const DATA_VE_OPENS_ATTR = "data-ve-opens";
+export const VE_OPENS_IN_ADMIN = "admin";
 
 export const VE_IDENTITY_ATTRS: readonly string[] = [
   DATA_VE_PATH_ATTR,
@@ -18,6 +20,8 @@ export const VE_IDENTITY_ATTRS: readonly string[] = [
 ];
 
 export const VE_FOCUS_PARAM = "veFocus";
+
+export const VE_FOCUS_KEY_PARAM = "veKey";
 
 export type DocKind = "collection" | "global";
 
@@ -85,6 +89,29 @@ export type VeRenderedMessage<Type extends VeRenderedType> = {
   pageId: string;
   locale?: string;
   rendered: VeRenderedFields[];
+};
+
+export const DATA_VISUAL_EDITING_ATTR = "data-visual-editing";
+
+export const LIVE_PREVIEW_FRAME_ID = "live-preview-iframe";
+
+export const DATA_VISUAL_EDITING_ADMIN_ATTR = "data-visual-editing-admin";
+
+export const OPAQUE_ORIGIN = "null";
+
+export type FrameVisualEditing = "off" | "on";
+
+export const VE_FRAME_HELLO_TYPE = "ve:frame-hello";
+
+export type VeFrameHelloMessage = {
+  type: typeof VE_FRAME_HELLO_TYPE;
+};
+
+export const VE_FRAME_SETTINGS_TYPE = "ve:frame-settings";
+
+export type VeFrameSettingsMessage = {
+  type: typeof VE_FRAME_SETTINGS_TYPE;
+  visualEditing: FrameVisualEditing;
 };
 
 export const VE_ANNOUNCE_REQUEST_TYPE = "ve:announce-request";
@@ -162,6 +189,12 @@ export type VeShownMedia = {
   height?: number;
 };
 
+export type VePickedMedia = VeShownMedia & {
+  id?: number | string;
+  filename?: string;
+  alt?: string;
+};
+
 export type VeMediaOption = VeShownMedia & {
   id: number | string;
   filename: string;
@@ -171,6 +204,7 @@ export type VeMediaOption = VeShownMedia & {
 
 export type VeMediaOptions = {
   collection: string | null;
+  descriptionField: string | null;
   documents: VeMediaOption[];
   hasNextPage: boolean;
 };
@@ -191,9 +225,41 @@ export type VeMediaPickCancelledMessage = VeEditedField & {
 export const VE_MEDIA_PICKED_TYPE = "ve:media-picked";
 
 export type VeMediaPickedMessage = VeEditedField &
-  VeShownMedia & {
+  VePickedMedia & {
     type: typeof VE_MEDIA_PICKED_TYPE;
   };
+
+export type VeMediaApiAnswer = { ok: boolean; answer: unknown };
+
+export const VE_MEDIA_OPTIONS_REQUEST_TYPE = "ve:media-options-request";
+
+export type VeMediaOptionsRequestMessage = VeMediaOptionsRequest & {
+  type: typeof VE_MEDIA_OPTIONS_REQUEST_TYPE;
+  requestId: string;
+};
+
+export const VE_MEDIA_OPTIONS_ANSWER_TYPE = "ve:media-options-answer";
+
+export type VeMediaOptionsAnswerMessage = VeMediaApiAnswer & {
+  type: typeof VE_MEDIA_OPTIONS_ANSWER_TYPE;
+  requestId: string;
+};
+
+export const VE_MEDIA_UPLOAD_TYPE = "ve:media-upload";
+
+export type VeMediaUploadMessage = VeEditedField & {
+  type: typeof VE_MEDIA_UPLOAD_TYPE;
+  requestId: string;
+  collection: string;
+  file: File;
+};
+
+export const VE_MEDIA_UPLOAD_ANSWER_TYPE = "ve:media-upload-answer";
+
+export type VeMediaUploadAnswerMessage = VeMediaApiAnswer & {
+  type: typeof VE_MEDIA_UPLOAD_ANSWER_TYPE;
+  requestId: string;
+};
 
 export const VE_RICH_TEXT_STRUCTURE_TYPE = "ve:rich-text-structure";
 
@@ -269,4 +335,65 @@ export type LiveRichTextRequest = {
   field: LiveRichTextField;
   locale?: string;
   state: unknown;
+};
+
+export const VE_DOCUMENTS_PATH = "/visual-editing/documents";
+
+export const VE_DOCUMENTS_LIMIT = 50;
+
+export type VeEditedWhere = "inline" | "admin";
+
+export type VeOpensInAdminBecause = "no-drafts" | "read-only";
+
+export type VeDocumentInfo = VeDocument & {
+  label: string;
+  title?: string;
+  inline: VeEditedWhere;
+  reason?: VeOpensInAdminBecause;
+};
+
+export type VeDocumentsRequest = {
+  documents: VeDocument[];
+  locale?: string;
+};
+
+export const VE_OPEN_FORMS_TYPE = "ve:open-forms";
+
+export const VE_OPEN_FORMS_REQUEST_TYPE = "ve:open-forms-request";
+
+export type VeOpenFormsRequestMessage = {
+  type: typeof VE_OPEN_FORMS_REQUEST_TYPE;
+};
+
+export type VeOpenFormsMessage = {
+  type: typeof VE_OPEN_FORMS_TYPE;
+  takesEdits: VeLiveDocument | null;
+  open: VeDocument[];
+};
+
+export const VE_ENDPOINT_REQUEST_TYPE = "ve:endpoint-request";
+
+export const VE_MEDIA_UPLOAD_THROUGH_THE_ADMIN = "media-upload";
+
+export type VeEndpointRequestMessage = {
+  type: typeof VE_ENDPOINT_REQUEST_TYPE;
+  requestId: string;
+  path: string;
+  body: unknown;
+  file?: File;
+};
+
+export const VE_ENDPOINT_ANSWER_TYPE = "ve:endpoint-answer";
+
+export type VeEndpointAnswerMessage = {
+  type: typeof VE_ENDPOINT_ANSWER_TYPE;
+  requestId: string;
+  ok: boolean;
+  answer: unknown;
+};
+
+export const VE_DOCUMENT_WRITTEN_TYPE = "ve:document-written";
+
+export type VeDocumentWrittenMessage = VeLiveDocument & {
+  type: typeof VE_DOCUMENT_WRITTEN_TYPE;
 };

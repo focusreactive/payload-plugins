@@ -7,7 +7,7 @@ const wrap = (value: unknown) => ({ custom: { [AUTO_TRANSLATE_CUSTOM_KEY]: value
 
 describe("getAutoTranslateConfig", () => {
   it("returns the config for a well-formed opt-in", () => {
-    const config = { targets: ["de", "fr"], strategy: "overwrite" as const };
+    const config = { targets: ["de", "fr"] };
     expect(getAutoTranslateConfig(wrap(config))).toEqual(config);
   });
 

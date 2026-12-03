@@ -34,7 +34,17 @@ const BLOCK_OPAQUE_STYLES: Partial<CSSStyleDeclaration> = { display: "block", ma
 const RENDERED_OPAQUE_STYLES: Partial<CSSStyleDeclaration> = {
   cursor: "default",
   display: "block",
+  maxWidth: "100%",
   userSelect: "none",
+};
+
+const WITHIN_THE_TEXT = "100%";
+
+const BORDER_BOX = "border-box";
+
+const keepWithinTheText = (copy: HTMLElement): void => {
+  if (copy.style.maxWidth === "") copy.style.maxWidth = WITHIN_THE_TEXT;
+  if (copy.style.boxSizing === "") copy.style.boxSizing = BORDER_BOX;
 };
 
 const INERT_ATTR = "inert";
@@ -97,6 +107,7 @@ export class OpaqueNode extends DecoratorNode<null> {
     if (shown) {
       const copy = shown.cloneNode(true) as HTMLElement;
       copy.setAttribute(INERT_ATTR, "");
+      keepWithinTheText(copy);
       placeholder.append(copy);
       Object.assign(placeholder.style, RENDERED_OPAQUE_STYLES);
       return placeholder;

@@ -205,7 +205,8 @@ commentsPlugin({
 
 - **Styles must be imported manually** — The plugin does not auto-inject CSS. If you forget `styles.css`, the UI will be unstyled.
 - **Import map must be regenerated** — Run `payload generate:importmap` after adding the plugin. Without it, comment badges, the drawer, and the header button will not appear.
-- **`collections` array is optional** — Omitting it is valid; comments still work on all collections. The array only sets `titleField` for the UI.
+- **`collections` array is optional** — Omitting it is valid; comments still work on all collections. The array only sets `titleField` for the UI; collections without a `titleField` show the document id as title.
+- **Only admin-collection users** — Endpoints and the `comments` / `comment-reads` collections refuse users of other auth collections (e.g. MCP API keys) with 403. Users are returned as `{ id, <usernameFieldPath> }` only; emails are never sent to the browser.
 - **`usernameFieldPath` must match your users schema** — Default is `"name"`. If your users collection stores display names differently, set this explicitly.
 - **Email notifications require both env vars** — If only one of `RESEND_API_KEY` / `RESEND_FROM_EMAIL` is set, emails fail silently with a console error.
 - **SQL adapters need a migration** — After adding the plugin, run `payload migrate:create` and `payload migrate` to create the `comments` table.

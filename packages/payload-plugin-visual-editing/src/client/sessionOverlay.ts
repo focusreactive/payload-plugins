@@ -1,5 +1,8 @@
 import type { Overlay } from "./createOverlay.js";
 import type { RichTextEditorLoader } from "./inlineEditing/richTextEditor.js";
+import type { OwnerOptions } from "./documents/owners.js";
+import type { OtherDocuments } from "./inlineEditing/pageFields.js";
+import type { BuildImageUrl } from "./inlineEditing/shownImage.js";
 import type { MarkerCleaner } from "./overlay/markerCleaner.js";
 import type { OverlayScope, ScopedOverlayCtx } from "./overlayScope.js";
 import type { Session } from "./session.js";
@@ -19,9 +22,11 @@ const NO_PAGE_EDITING: PageEditing = {};
 
 type RunningOverlay = { overlay: Overlay; hasInstantPreview: boolean };
 
-export type PageEditing = {
+export type PageEditing = OwnerOptions & {
   onEdited?: () => void;
   richTextEditor?: RichTextEditorLoader;
+  buildImageUrl?: BuildImageUrl;
+  otherDocuments?: OtherDocuments;
 };
 
 const overlayCtxOf = (session: Session, pageEditing: PageEditing): ScopedOverlayCtx => ({

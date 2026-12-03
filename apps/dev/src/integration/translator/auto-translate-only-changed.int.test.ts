@@ -17,7 +17,7 @@ describe("what auto-translate still does to a field nobody edited", () => {
     await auto?.cleanup();
   });
 
-  it("still overwrites a hand-corrected target when a sibling's source changes (overwrite, the default)", async () => {
+  it("still overwrites a hand-corrected target when a sibling's source changes, because an automatic run covers the whole document", async () => {
     const made = await auto.payload.create({
       collection: "docs",
       locale: "en",
