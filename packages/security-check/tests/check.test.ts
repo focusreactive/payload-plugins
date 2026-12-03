@@ -69,6 +69,12 @@ describe("rules", () => {
     expect(summary("use-server", "allowedUseServer.ts")).toEqual(["file accepted"]);
   });
 
+  it("leaves a use server file alone only when every value it exports is the guard's action()", () => {
+    expect(summary("use-server", "guardedUseServer.ts")).toEqual([]);
+    expect(summary("use-server", "mixedUseServer.ts")).toEqual(["file"]);
+    expect(summary("use-server", "rawExportUseServer.ts")).toEqual(["file"]);
+  });
+
   it("catches raw HTML sinks but not a read of innerHTML", () => {
     expect(summary("raw-html", "html.tsx")).toEqual([
       "caught",

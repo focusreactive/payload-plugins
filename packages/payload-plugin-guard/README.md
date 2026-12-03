@@ -133,16 +133,19 @@ It does three things, in this order:
 1. Assigns every entry to the config.
    A `readVersions` filter is rewritten for the versions collection, so it is written with the document's own field paths.
 2. Checks the policy against the config and throws one error that lists every problem:
-   a collection, global or field with no entry; an entry for a slug that does not exist; `"payload-default"` on a collection that is not Payload-internal; a hand-written access function left on a collection, global or field; a guarded plugin whose capabilities are missing from `plugins` or were given different gates; a plugin-locked operation that is not `nobody`.
+   a collection, global or field with no entry; an entry for a slug that does not exist; `"payload-default"` on a collection that is not Payload-internal; a hand-written access function left on a collection, global or field; a guarded plugin whose capabilities are missing from `plugins` or were given different gates; a plugin-locked operation that is not `nobody`; a guarded plugin whose name is a collection slug or starts with `globals`, because Payload routes those paths to the collection or to globals and never reaches the plugin's endpoints.
 3. Runs the endpoint census after the project's own `onInit` (see below).
 
 Rules worth knowing:
 
 - An auth collection needs `admin`; other collections cannot have it.
 - A collection or global with versions needs `readVersions`.
+- A config without globals may leave out the `globals` key; with globals, a missing key reports every global as missing.
 - `"payload-default"` keeps Payload's own access and is accepted only for `payload-preferences`, `payload-locked-documents`, `payload-jobs`, `payload-kv`, the folders collection and `payload-query-presets`.
   Query presets accept nothing else, because their access carries the per-preset sharing rules.
   `payload-migrations` needs a real entry: Payload gives it no access of its own, which lets any logged-in user read it.
+  The global `payload-jobs-stats`, which Payload adds when a task or workflow has a `schedule`, needs `{ read: nobody, update: nobody }`: the job scheduler reads and writes it through the database adapter, so no user needs it.
+  The boot error names the entry to write for both.
 - A plugin field with its own access fails the boot until the policy gives that field an entry.
 - Field paths go through groups, arrays, named tabs and blocks: `layout.hero.secret` is the field `secret` of the block `hero` in the blocks field `layout`, whether the block is inline or referenced by slug from `config.blocks`.
   A block referenced by slug is one set of fields wherever it is used, so every entry that reaches one of its fields must give it the same gates.
@@ -245,6 +248,13 @@ export const abPlugin = createGuardedPlugin<AbOptions, "duplicate" | "manage">({
 
 A plugin name is lowercase letters, digits and dashes, because it is the prefix of every endpoint path.
 
+The definition lists the slugs the plugin's `system` may touch:
+
+- `owns`: the collections and globals the plugin creates with `guard.collection` and `guard.global`.
+- `manages`: the project's collections and globals the plugin reads and writes, the only slugs `guard.slug` accepts.
+- `reads`: slugs the plugin's `system` may only read, such as the admin user collection; every write to them is refused.
+  It gets the options and the sanitized config, so `reads: (_options, config) => [config.admin.user]` names the admin user collection whatever the project called it.
+
 The project passes the gates from its policy; `access` is a required option with no default:
 
 ```ts
@@ -275,7 +285,7 @@ These are exported so a plugin can pass the facade or its pieces into helpers in
 
 | Type | What it is |
 | --- | --- |
-| `Guard<TCaps>` | the `guard` facade given to `setup` |
+| `Guard<TCaps>` | the `guard` facade given to `setup`; `Guard<TCaps>["system"]` types a stored `guard.system` |
 | `GuardedPluginOptions<TOptions, TCaps>` | the plugin's options with the required `access` |
 | `HookArgs<H>` | the arguments of a Payload hook type `H` plus `caller` and `system` |
 | `HookTools` | `{ caller, system }` as hooks get them |
@@ -295,6 +305,9 @@ The guard never adds an endpoint to a collection or a global.
 
 - `POST`, `PUT`, `PATCH` and `DELETE` need `Content-Type: application/json` and an `input` parser; the body is capped at `maxBodyBytes` (64 KiB by default).
   The parser throws on invalid input and the request is answered with 400.
+- The handler's `input` is what the parser returns, with no type arguments to write.
+  TypeScript reads an object from top to bottom, so the type reaches the handler only when `input` comes before `handler`; written after it, or left out on a `GET`, the handler gets `unknown`.
+  A parser that only passes the body on, `input: (raw) => raw`, gives `unknown`, and the handler then checks the shape itself.
 - The handler returns data (sent as JSON) or a `Response`.
 - A thrown error is logged in full and answered with a generic body.
   Throw `GuardError(status, publicMessage)` to choose the status and the message.
@@ -305,14 +318,31 @@ The guard never adds an endpoint to a collection or a global.
 
 | What happens | Level | Logged |
 | --- | --- | --- |
-| A 401 or 403 from a guarded endpoint: anonymous, foreign user, channel, capability gate, machine secret, or a `GuardError`/`APIError` with that status from the handler | `warn` | `guard: { plugin, kind, endpoint, capability, status, principal: { kind, channel, user: { collection, id } } }` |
-| A 401 or 403 thrown inside `guard.hook` | `warn` | `guard: { plugin, hook, status, principal }`, where `hook` names the collection or global, field and operation |
+| A 401 or 403 from a guarded endpoint: anonymous, foreign user, channel, capability gate, machine secret, or a `GuardError`/`APIError` with that status from the handler | `warn` | `guard: { plugin, kind, endpoint, capability, status, reason, principal: { kind, channel, user: { collection, id } } }` |
+| A 401 or 403 thrown inside `guard.hook` | `warn` | `guard: { plugin, hook, status, reason, principal }`, where `hook` names the collection or global, field and operation |
 | A not-found answer or another 4xx | not logged | |
 | Anything else thrown | `error` | the error |
 
 Request bodies, headers, secrets and user emails are never logged.
 A stream of refusals from one principal or address is what probing looks like.
 `withAccessPolicy` sets Payload's own `loggingLevels.GuardError` to `info` unless the project set it, so Payload does not log a refused hook again as an error.
+
+#### Listening to refusals
+
+To count refusals, alert on them or send them to a store of your own, pass `onRefusal` as the third argument of `withAccessPolicy`:
+
+```ts
+export default withAccessPolicy(accessPolicy, buildConfig({ /* ... */ }), {
+  onRefusal: ({ status, plugin, method, path, principal, channel, reason, capability }) => {
+    metrics.increment("guard.refusal", { plugin, reason });
+  },
+});
+```
+
+It hears every refusal the table above logs at `warn`, after it is logged.
+`reason` is `anonymous`, `foreign`, `channel`, `capability` or `secret` when the guard refused the caller, and `access` for a 401 or 403 thrown inside a handler or a guarded hook.
+`principal` is the principal's kind and `channel` its channel; the event carries no user, request, body or header, and it is frozen.
+The listener cannot change the answer: the guard does not wait for it, and an error it throws or a promise it rejects is logged as an error while the request is still refused as before.
 
 ### Capability lookup for admin UI
 
@@ -330,11 +360,28 @@ const can = (await response.json()) as { createVariant: boolean; splitTraffic: b
 - It lists only the asking plugin's capabilities and says nothing about other users.
 - Use it to hide or disable controls; every request is still checked on the server.
 
+### Capability check on the server
+
+`holdsCapability(req, { plugin, capability })` answers whether the request holds a capability of a guarded plugin, with the same checks as a panel endpoint: a panel user, on a listed channel (`channels`, default `["session"]`), whom the plugin's gate from the policy admits.
+Use it where no guarded endpoint runs: a server component of an admin view, a hook, or a check of a stored grant when the user it names comes back.
+
+```ts
+import { holdsCapability } from "@focus-reactive/payload-plugin-guard";
+
+const canSeeSessions = await holdsCapability(req, { plugin: "analytics", capability: "viewSessions" });
+```
+
+- It answers `false` to anonymous callers, foreign users and other channels; it never throws for them.
+- It throws when the plugin or the capability does not exist, or when the config did not go through `withAccessPolicy`, because that is a mistake in the code, not an answer.
+- A capability is never enough on its own: check the user's right on the document as well, as a panel endpoint does.
+
 ### Local API: `caller` and `system`
 
 `caller` runs the Local API as the requesting user, with `overrideAccess: false`; it does not accept `overrideAccess`, `user` or `showHiddenFields`.
 
 - A refused read and a missing document look the same: `findByID`, `update` and `delete` throw the same `NotFound`, `find` returns an empty page and `count` returns zero.
+- `findByIDOrNull` and `findGlobalOrNull` answer `null` instead of throwing when the document is missing or the caller may not read it, so a plugin never catches `Forbidden` or `NotFound` by hand.
+  `findGlobal` itself throws Payload's `Forbidden` when the policy refuses the read.
 - `create`, `update`, `duplicate` and `updateGlobal` return the document as the caller may read it, or `null`.
 - `duplicate` needs the caller's own read right on the source and create right on the collection; a source the caller cannot read throws the same `NotFound` as a missing one.
 - `update` and `delete` take an `id`; `delete` returns `{ id }`.
@@ -343,21 +390,24 @@ const can = (await response.json()) as { createVariant: boolean; splitTraffic: b
 - `restoreVersion` needs the caller's own read right on the version and update right on the document, and returns the document as the caller may read it, or `null`.
 - Reads accept `draft: true` for any collection, including ones the plugin cannot type.
 
-`system(reason)` runs with access off, at depth 0 by default, and only on the slugs the plugin `owns` and `manages`.
+`system(reason)` runs with access off, at depth 0 by default, and only on the slugs the plugin `owns` and `manages`, plus reads of the slugs it lists in `reads`.
+Endpoint handlers and `guard.hook` get it bound to the plugin; `guard.system(req, reason)` gives the same `system` anywhere else in the plugin, such as a job handler, a hook added without `guard.hook` or a helper that only has `req`.
 Its results are branded: an endpoint refuses to return them, or anything inside them, until they go through `project(result, (value) => ...)`, which returns plain data.
-It has the same methods as `caller` except `duplicate` and `can`, plus writes the Local API cannot express:
+It has the same methods as `caller` except `duplicate`, `can` and `findGlobalOrNull` (`findByIDOrNull` answers `null` for a missing document), plus writes the Local API cannot express:
 
 - `updatePublishedWithoutDraft({ collection, id, data })` sets fields on the published document of a collection with drafts and leaves its latest draft as it is, for example a value that must go live without publishing the editor's unfinished changes.
   It takes only top-level, unlocalized, single-value scalar fields (text, textarea, email, number, checkbox, date, select, radio) and checks each value's type.
   It writes the stored document through the database adapter: no hooks, no validation, no new version.
   It returns `false` when the document has no published version.
-- `insertRow({ collection, data })`, `updateRowIf({ collection, id, where, data })` and `deleteRows({ collection, where })` write rows of a collection the plugin owns and locks for that operation (`create`, `update`, `delete`), through the database adapter: no hooks, no validation, no versions, no access.
+- `insertRow({ collection, data })`, `updateRowIf({ collection, id, where, data })` and `deleteRows({ collection, where })` write rows of a collection the calling plugin owns and locks for that operation (`create`, `update`, `delete`), through the database adapter: no hooks, no validation, no versions, no access.
   They are for stores only the plugin writes: an append-only log that a hook refuses to change, or a compare-and-set that must be one statement.
   `updateRowIf` updates the row with `id` only while it also matches `where`, and returns `null` when it no longer does.
-  A collection that is not owned by a guarded plugin, or whose plugin does not lock the operation, is refused.
+  A collection that the calling plugin does not own, or whose operation it does not lock, is refused, even when another plugin owns and locks it.
+  Only the `system` of a guarded plugin writes rows: the standalone `system(req, reason, slugs)` refuses them.
 
 These and `updatePublishedWithoutDraft` are the guard's only database writes, so a plugin never needs `payload.db`.
 Outside a plugin, the same functions are available as `caller(req)` and `system(req, reason, slugs)`.
+The standalone `system` has the same reads and writes on the slugs it is given, except row writes, because it belongs to no plugin that could own and lock a collection.
 Their types are exported as `Caller` and `System`, for helpers that take them as an argument.
 
 ### Owned data and fields
@@ -373,6 +423,72 @@ Their types are exported as `Caller` and `System`, for helpers that take them as
 - `guard.hook(fn)` turns `fn` into a Payload hook that also gets `caller` and `system` bound to the plugin.
   The hook type comes from where the hook is placed (`hooks: { afterChange: [guard.hook(...)] }`) or is named: `guard.hook<CollectionAfterChangeHook>(fn)`.
   A hook written in another file types its arguments with `HookArgs<CollectionAfterChangeHook>`.
+
+## Routes and server actions in project code
+
+`route()` and `action()` give a Next.js route handler and a `"use server"` action of the project the same checks as `guard.endpoint`.
+The handler never gets `payload`: it gets `caller`, which acts with the rights of the request's user, and for `panel` and `machine` also `system(reason, slugs)`, the standalone system.
+
+```ts
+// src/app/(frontend)/next/preview/route.ts
+import config from "@payload-config";
+import { route } from "@focus-reactive/payload-plugin-guard";
+import { redirect } from "next/navigation";
+import { isEditor } from "@/access.policy";
+
+export const GET = route({
+  config,
+  method: "GET",
+  kind: "panel",
+  gate: isEditor,
+  input: (raw) => ({ path: String((raw as { path?: unknown }).path ?? "/") }),
+  handler: ({ input }) => {
+    redirect(input.path.startsWith("/") ? input.path : "/");
+  },
+});
+```
+
+```ts
+// src/lib/search/search.ts
+"use server";
+
+import config from "@payload-config";
+import { action } from "@focus-reactive/payload-plugin-guard";
+import { headers } from "next/headers";
+
+export const search = action({
+  config,
+  headers,
+  name: "search",
+  kind: "public",
+  input: (raw) => ({ query: String((raw as { query?: unknown }).query ?? "").slice(0, 200) }),
+  handler: async ({ input, caller }) => {
+    const pages = await caller.find({ collection: "pages", where: { title: { like: input.query } } });
+    return pages.docs.map((page) => ({ id: page.id, title: page.title }));
+  },
+});
+```
+
+| Kind | Who gets in | Handler gets |
+| --- | --- | --- |
+| `panel` | a principal of the admin user collection on a channel in `channels` (default `["session"]`) whom `gate` admits; 401 for anonymous, 403 otherwise | `input`, `caller`, `system`, `principal` |
+| `machine` | a request that presents `secret`, compared in constant time; an empty secret answers 404 | `input`, `caller` (anonymous), `system` |
+| `public` | anyone | `input`, `caller` |
+
+- `config` is the config `withAccessPolicy` returned, or the promise of it, such as the `@payload-config` import; a config without the policy throws on the first request.
+- `gate` is a gate, such as one from the policy file; anything else throws when the route or action is defined.
+- A route also hands the handler `request` and the route's `params`.
+  `method` must match the request (a `GET` route also answers `HEAD`), or it answers 405.
+  `POST`, `PUT`, `PATCH` and `DELETE` need `Content-Type: application/json` and an `input` parser, and the body is capped at `maxBodyBytes` (64 KiB by default).
+  A `GET` parser gets the search parameters as an object.
+  A `machine` route reads the secret from `Authorization: Bearer <secret>`, or from `token(request)`, for a link that carries it in the query, such as the preview link of Live Preview.
+- An action takes `headers` (pass `headers` from `next/headers`), a `name` for the log, and an `input` parser for its one argument, capped at `maxInputBytes` (64 KiB by default, form data included).
+  A `machine` action reads `Authorization: Bearer <secret>`.
+  It answers `{ ok: true, data }` or `{ ok: false, status, error }`.
+- The answers to a refusal, invalid input and a thrown error are the same generic bodies an endpoint gives, and the refusals are logged and heard by `onRefusal` with `plugin` left out.
+- `redirect()`, `notFound()` and the other errors Next throws to end a request (an error with a `digest`) pass through unchanged.
+- Returning a `system()` result without `project()` answers 500, as in an endpoint.
+- `bun run check-security` accepts a `"use server"` file whose every exported value is an `action()` call, without a `security-allow` comment.
 
 ## Endpoint census
 
@@ -394,4 +510,8 @@ A `GET /og` registered in the config or during `onInit` is classified like any o
 - `sandboxHeaders(allow?)`: `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`, for responses that render user content.
   `allow` lifts only `scripts`, `forms`, `popups` or `modals` (`sandboxHeaders(["scripts"])` sends `sandbox allow-scripts`); the document always keeps an opaque origin, so its scripts never act as the CMS origin.
 - `publicUser(user, nameField)`: `{ id, name }`, never the email.
-- `safeFetch(url, { allowedHosts, ...init })`: fetches only allowed hosts over http or https, refuses private, loopback and link-local addresses, and never follows redirects.
+- `safeFetch(url, { allowedHosts, timeoutMs, privateHosts, ...init })`: fetches only allowed hosts over http or https, refuses private, loopback and link-local addresses, and never follows redirects.
+  - `timeoutMs` (10 seconds by default) aborts the request and the reading of its body; the call then rejects with a `TimeoutError`, and a `signal` you pass still aborts it too.
+  - `privateHosts: { hosts, reason }` lets listed hosts resolve to private or loopback addresses, for a service the project runs on its own network, such as a local render service.
+    Each host must also be in `allowedHosts`, both lists come from the project's config, never from a request, and the reason (at least ten characters) says why, so the allowance is visible in review.
+    Redirects are still not followed, so an allowed private host cannot send the request anywhere else.

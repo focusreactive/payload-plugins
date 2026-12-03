@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-export const SITE = "http://site.test";
+export const SITE = "http://127.0.0.1:3999";
 export const OTHER_SITE = "http://other.test";
 
 type Call = { url: string; method: string; headers: Headers; body?: string; redirect?: string };

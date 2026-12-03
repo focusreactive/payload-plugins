@@ -28,28 +28,31 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
 
 - Rule: access for every collection, global, field, job operation and plugin capability lives in the project's `src/access.policy.ts`; no collection, global or field in a plugin or a project defines `access` inline.
 - Why: one file a reviewer can read decides who may do what; the boot refuses a config with a gap or a hand-written access function, so nothing is open by omission.
-- Use: `defineAccessPolicy({...}) satisfies AccessPolicy<Config>`, applied with `withAccessPolicy(policy, buildConfig(...))`; set up the generated types as the guard README's "Recommended type setup" says.
+- Use: `defineAccessPolicy({...}) satisfies AccessPolicy<Config>`, applied with `withAccessPolicy(policy, buildConfig(...))`; set up the generated types as the guard README's "Recommended type setup" says; a project that alerts on refusals passes `{ onRefusal }` as the third argument, never a wrapper around plugin endpoints.
 - Reviewer: a new collection, global or field with access comes with its policy entry; no `access:` key in plugin collection or field definitions; `"payload-default"` only on Payload-internal collections.
 
 ### 3. A plugin declares capabilities; the project grants them
 
 - Rule: a plugin names each thing a user may do with it as a capability and takes `access: accessPolicy.plugins.<name>` as a required option with no default.
 - Why: who may act is a project decision; a plugin default would grant it silently.
-- Use: `createGuardedPlugin({ name, capabilities: [...], ... })`; the panel endpoint's `capability`, or `options.access.<capability>({ req })` inside a hook.
+- Use: `createGuardedPlugin({ name, capabilities: [...], ... })`; the panel endpoint's `capability`; outside an endpoint (admin views, hooks, re-checking a stored grant) `holdsCapability(req, { plugin, capability })`, never a hand-written principal check plus a gate call.
 - Reviewer: every state-changing action of the plugin is behind a capability; the capability is checked together with the caller's own Payload right on the target document (rule 5), never instead of it.
 
 ### 4. Endpoints come from `guard.endpoint`, at the root, with an explicit kind **[checked: raw-endpoint]**
 
 - Rule: a plugin registers endpoints only with `guard.endpoint({ kind, ... })`; never an endpoint object literal in `endpoints`, and never on a collection or a global.
 - Why: a collection-level endpoint can replace Payload's own update or delete route, and a hand-made endpoint skips the principal, channel, capability, content-type, body-size and output checks; the boot census refuses endpoints the guard did not make.
-- Use: `kind: "panel"` (capability, `channels` default `["session"]`), `kind: "machine"` (bearer secret, empty secret leaves it unregistered), `kind: "public"` (anyone, no `caller` or `system`); paths are `/<plugin name>/...`; `input` parses and caps the body; `GuardError(status, message)` chooses a public error.
+- Use: `kind: "panel"` (capability, `channels` default `["session"]`), `kind: "machine"` (bearer secret, empty secret leaves it unregistered), `kind: "public"` (anyone, no `caller` or `system`); paths are `/<plugin name>/...`; `input` parses and caps the body, and comes before `handler` so the handler gets its type (after it the handler gets `unknown`); `GuardError(status, message)` chooses a public error.
+- Project code: a Next route handler is `route({ config, method, kind, ... })` and a `"use server"` action is `action({ config, headers, name, kind, input, ... })`, with the same kinds (a `panel` kind takes a `gate` from the policy file); their handlers get `caller` and never `payload`.
 - Reviewer: each endpoint has the narrowest kind; `public` endpoints return nothing that needs a login; a `machine` secret comes from config, not code.
 
 ### 5. `caller` by default, `system` only when the caller's rights cannot do the job **[checked: local-api, payload-db]**
 
 - Rule: read and write as the requesting user with `caller`; use `system(reason)` only for the plugin's own bookkeeping that no user may do directly, and never to return data the caller could not read; never call the Local API on `payload` without `overrideAccess: false`, and never use `payload.db`.
 - Why: `caller` applies the policy and hides refused documents as missing; `system` turns access off, so a mistake there is a data leak.
-- Use: `caller.find/findByID/create/update/duplicate/delete/count/findGlobal/updateGlobal/findVersions/findVersionByID/restoreVersion/findGlobalVersions/can`; `system(reason)` with the same reads and writes, limited to the plugin's `owns` and `manages` slugs, results branded until `project(result, fn)`; `system(reason).updatePublishedWithoutDraft(...)` for the one write the Local API cannot express; in hooks, `guard.hook(fn)` gives both.
+- Use: `caller.find/findByID/findByIDOrNull/create/update/duplicate/delete/count/findGlobal/findGlobalOrNull/updateGlobal/findVersions/findVersionByID/restoreVersion/findGlobalVersions/can` (the `OrNull` reads answer `null` for a missing or refused document, so nobody catches `Forbidden` or `NotFound` by hand); `system(reason)` with the same reads and writes, limited to the plugin's `owns` and `manages` slugs plus reads of its `reads` slugs, results branded until `project(result, fn)`; `system(reason).updatePublishedWithoutDraft(...)` for the one write the Local API cannot express; in hooks, `guard.hook(fn)` gives both; in a job, a plain hook or a helper with only `req`, `guard.system(req, reason)`.
+- A slug the plugin only reads (the admin user collection, `payload-jobs`) goes in `reads`, never in `manages` and never into a standalone `system(req, reason, [slug])`.
+- Row writes (`insertRow`, `updateRowIf`, `deleteRows`) work only on the plugin's own `system`, on a collection it owns and locks for that operation.
 - Reviewer: every `system` call has a reason that says what it does and why the caller's rights are not enough; no `project()` returns more than the caller may see; a document the caller asked for by id was read with `caller` first or checked with `caller.can`.
 
 ### 6. Slugs and field names come only from server config
@@ -98,8 +101,8 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
 
 - Rule: server code fetches a URL that is not a constant only with `safeFetch(url, { allowedHosts })`.
 - Why: a URL built from content or config can be pointed at internal addresses (server-side request forgery) or follow a redirect there.
-- Use: `safeFetch` (host allow-list from config, http and https only, private and loopback addresses refused, no redirects).
-- Reviewer: allowed hosts come from config, never from the request; an allowed raw `fetch` says why `safeFetch` cannot be used (for example edge middleware) and what fixes the host.
+- Use: `safeFetch` (host allow-list from config, http and https only, private and loopback addresses refused, no redirects, `timeoutMs` default 10 seconds); a host the project runs on its own network goes in `privateHosts: { hosts, reason }`, never behind a raw `fetch`.
+- Reviewer: allowed hosts and `privateHosts` come from config, never from the request; an allowed raw `fetch` says why `safeFetch` cannot be used (for example edge middleware) and what fixes the host.
 
 ### 13. No secrets in client props, admin config or responses
 
@@ -134,6 +137,7 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
 - Rule: an occurrence of a checked rule stays only with `// security-allow <rule>: <reason>` on the line above (or `{/* ... */}` in JSX), where the reason says why it is safe in at least ten characters.
 - Why: the exception and its reason are in the diff and in the checker's output, so a reviewer sees every one.
 - Use: rules `local-api`, `payload-db`, `use-server`, `raw-html`, `server-fetch`, `raw-endpoint`; `bun run check-security` lists every allowed occurrence with its reason.
+  A route handler or server action of project code goes through the guard's `route()` or `action()` instead of an allowed occurrence: a `"use server"` file whose every exported value is an `action()` call is not reported.
 - Reviewer: each new `security-allow` has a reason that is true and specific (what fixes the host, what sanitizes the HTML, why access off is needed); "legacy", "needed" or "TODO" is not a reason.
 
 ## The checker and its baseline
@@ -149,7 +153,7 @@ Distilled from `packages/payload-plugin-ab`.
 
 1. Read the plugin and list every endpoint, hook, Local API call, owned collection or global, admin component that shows or hides something, outbound request and HTML sink.
 2. Name the capabilities: one per thing a user may do, in the plugin's own words (`createVariant`, `splitTraffic`).
-3. Wrap the factory with `createGuardedPlugin({ name, capabilities, owns, manages, setup })`; the name is lowercase with dashes and becomes the endpoint prefix.
+3. Wrap the factory with `createGuardedPlugin({ name, capabilities, owns, manages, reads, setup })`; the name is lowercase with dashes and becomes the endpoint prefix.
    If the factory took a type argument, keep it by annotating the exported constant with a generic signature over `GuardedPluginOptions` (guard README, "Generic options").
 4. Move every endpoint to `guard.endpoint` at a root path, with a kind, an `input` parser and caps; delete collection-level endpoints.
    Write handlers in their own files typed with `PanelHandlerArgs`, `MachineHandlerArgs` or `PublicHandlerArgs`.

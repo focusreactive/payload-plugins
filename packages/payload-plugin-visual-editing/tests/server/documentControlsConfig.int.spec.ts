@@ -20,8 +20,6 @@ const OPEN_FORM_ANNOUNCER = {
 
 const SCHEMA_CACHE_KEY = "@focus-reactive/payload-plugin-visual-editing/schemaCache";
 
-const PREVIEW_GATE_KEY = "@focus-reactive/payload-plugin-visual-editing/previewGate";
-
 const livePreview = { url: "http://localhost:3000" };
 
 const baseConfig = configOf({
@@ -160,7 +158,6 @@ describe("document controls", () => {
     );
 
     expect(config.custom).toMatchObject({
-      [PREVIEW_GATE_KEY]: expect.any(Function),
       [SCHEMA_CACHE_KEY]: { get: expect.any(Function) },
       existing: "kept",
     });
@@ -171,7 +168,6 @@ describe("document controls", () => {
 
     expect(config.custom).toMatchObject({ existing: "kept" });
     expect(config.custom).not.toHaveProperty(SCHEMA_CACHE_KEY);
-    expect(config.custom).not.toHaveProperty(PREVIEW_GATE_KEY);
   });
 });
 

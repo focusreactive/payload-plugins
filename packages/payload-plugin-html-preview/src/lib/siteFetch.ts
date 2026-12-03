@@ -1,3 +1,5 @@
+import { safeFetch } from "@focus-reactive/payload-plugin-guard";
+
 import { SITE_TIMEOUT_MS } from "./constants.js";
 
 const isRedirect = (status: number) => status >= 300 && status < 400;
@@ -12,11 +14,15 @@ export const siteFetch = async (
   if (!siteOrigins.includes(target.origin)) {
     return null;
   }
-  // security-allow server-fetch: the origin is one the project listed in siteOrigins (checked above, often a local or internal render service that safeFetch refuses), and redirects are not followed
-  const response = await fetch(target, {
+  const response = await safeFetch(target, {
     ...init,
-    redirect: "manual",
-    signal: AbortSignal.timeout(SITE_TIMEOUT_MS),
+    allowedHosts: [target.hostname],
+    privateHosts: {
+      hosts: [target.hostname],
+      reason:
+        "the origin is one the project listed in siteOrigins (checked above), often a local or internal render service",
+    },
+    timeoutMs: SITE_TIMEOUT_MS,
   }).catch(() => null);
   return response && !isRedirect(response.status) ? response : null;
 };

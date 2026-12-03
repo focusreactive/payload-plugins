@@ -258,7 +258,57 @@ const rulesOf = (context: Context, node: ts.Node): Rule[] => {
   return isRawEndpoint(context, node) ? ["raw-endpoint"] : [];
 };
 
-const useServerDirectives = (node: ts.Node) => {
+const GUARD_MODULE = "@focus-reactive/payload-plugin-guard";
+
+const isGuardAction = (checker: ts.TypeChecker, expression: ts.Expression | undefined) => {
+  const call = expression && unwrap(expression);
+  if (!(call && ts.isCallExpression(call))) {
+    return false;
+  }
+  const declaration = checker.getSymbolAtLocation(unwrap(call.expression))?.declarations?.[0];
+  return (
+    declaration !== undefined &&
+    ts.isImportSpecifier(declaration) &&
+    (declaration.propertyName ?? declaration.name).text === "action" &&
+    (declaration.parent.parent.parent.moduleSpecifier as ts.StringLiteral).text === GUARD_MODULE
+  );
+};
+
+const isExported = (statement: ts.Statement) =>
+  ts.canHaveModifiers(statement) &&
+  Boolean(ts.getModifiers(statement)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword));
+
+const exportsOnlyGuardActions = (checker: ts.TypeChecker, sourceFile: ts.SourceFile) => {
+  let actions = 0;
+  for (const statement of sourceFile.statements) {
+    if (ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)) {
+      continue;
+    }
+    if (
+      ts.isExportDeclaration(statement) ? !statement.isTypeOnly : ts.isExportAssignment(statement)
+    ) {
+      return false;
+    }
+    if (!isExported(statement)) {
+      continue;
+    }
+    if (!ts.isVariableStatement(statement)) {
+      return false;
+    }
+    for (const declaration of statement.declarationList.declarations) {
+      if (!isGuardAction(checker, declaration.initializer)) {
+        return false;
+      }
+      actions += 1;
+    }
+  }
+  return actions > 0;
+};
+
+const useServerDirectives = ({ checker }: Context, node: ts.Node) => {
+  if (ts.isSourceFile(node) && exportsOnlyGuardActions(checker, node)) {
+    return [];
+  }
   const statements = ts.isSourceFile(node)
     ? node.statements
     : ts.isFunctionLike(node) && "body" in node && node.body && ts.isBlock(node.body)
@@ -296,7 +346,7 @@ export const scanFile = (
     });
   };
   const visit = (node: ts.Node) => {
-    for (const directive of useServerDirectives(node)) {
+    for (const directive of useServerDirectives(context, node)) {
       report("use-server", directive);
     }
     for (const rule of rulesOf(context, node)) {

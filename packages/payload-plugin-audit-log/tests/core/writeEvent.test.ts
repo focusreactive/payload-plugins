@@ -152,7 +152,7 @@ describe("recordAuditEvent client", () => {
 describe("logAuditEvent", () => {
   const payloadWith = (custom: Record<string, unknown> | undefined) => {
     const create = vi.fn().mockResolvedValue({});
-    const guarded = guardedConfig(["audit-events", "my-log"]).custom;
+    const guarded = guardedConfig().custom;
     return {
       create,
       payload: { db: { create }, config: { custom: { ...custom, ...guarded } } } as never,

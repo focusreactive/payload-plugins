@@ -105,8 +105,9 @@ export const commentsPlugin: (options: Options) => Plugin = createGuardedPlugin<
     ...options.collections.map((entry) => entry.slug),
     ...(options.globals ?? []),
   ],
+  reads: (_options, config) => [config.admin.user],
   setup: ({ config, options, guard }) => {
-    const server = commentsServer(config, options);
+    const server = commentsServer(config, options, guard.system);
     const collections = [
       ...(config.collections ?? []),
       ...ownedCollections(guard, server, options),

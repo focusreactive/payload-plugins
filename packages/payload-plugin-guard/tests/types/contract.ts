@@ -14,6 +14,9 @@ import { policy } from "../support/fixture";
 
 declare const req: PayloadRequest;
 
+type Equal<A, B> =
+  (<X>() => X extends A ? 1 : 2) extends <X>() => X extends B ? 1 : 2 ? true : false;
+
 const isAdmin = gate(({ req: request }) => request.user?.collection === "users");
 const ownPages = filter(({ req: request }) => ({ owner: { equals: request.user?.id } }));
 
@@ -130,6 +133,46 @@ export const typedPlugin = createGuardedPlugin<{ label?: string }, "read">({
       path: "/no-input",
       handler: () => ({}),
     });
+    guard.endpoint({
+      handler: ({ input }) => {
+        const passedThrough: Equal<typeof input, unknown> = true;
+        return { passedThrough };
+      },
+      input: (raw) => raw,
+      kind: "public",
+      method: "post",
+      path: "/pass-through",
+    });
+    guard.endpoint({
+      input: (raw) => ({ count: Number(raw) }),
+      kind: "public",
+      method: "post",
+      path: "/parsed",
+      handler: ({ input }) => {
+        const parsed: Equal<typeof input, { count: number }> = true;
+        return { parsed };
+      },
+    });
+    guard.endpoint({
+      handler: ({ input }) => {
+        const parsedAfterHandler: Equal<typeof input, unknown> = true;
+        return { parsedAfterHandler };
+      },
+      input: (raw) => ({ count: Number(raw) }),
+      kind: "public",
+      method: "post",
+      path: "/parsed-after-handler",
+    });
+    guard.endpoint({
+      kind: "panel",
+      capability: "read",
+      method: "get",
+      path: "/no-query",
+      handler: ({ input }) => {
+        const omitted: Equal<typeof input, unknown> = true;
+        return { omitted };
+      },
+    });
     const hooked: CollectionConfig["hooks"] = {
       afterChange: [
         guard.hook(async ({ doc, caller: as }) => {
@@ -147,3 +190,21 @@ typedPlugin({ access: {} });
 // @ts-expect-error a capability takes a gate, not a filter
 typedPlugin({ access: { read: ownPages } });
 typedPlugin({ access: { read: isAdmin }, label: "ok" });
+
+interface WithoutGlobals {
+  collections: { notes: object };
+  globals: Record<never, never>;
+  auth: Record<never, never>;
+}
+const notesEntry = { create: isAdmin, read: isAdmin, update: isAdmin, delete: isAdmin };
+const jobs = { run: isAdmin, queue: isAdmin, cancel: isAdmin };
+export const noGlobalsKey: AccessPolicy<WithoutGlobals> = {
+  collections: { notes: notesEntry },
+  jobs,
+  plugins: {},
+};
+// @ts-expect-error a config with globals needs the globals key
+export const missingGlobalsKey: AccessPolicy<Config> = {
+  ...noGlobalsKey,
+  collections: policy.collections,
+};

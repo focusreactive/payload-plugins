@@ -11,6 +11,7 @@ import {
 } from "payload";
 
 import { type PublishedFieldValue, updatePublishedWithoutDraft } from "./publishedFields";
+import type { PluginDescriptor } from "./descriptor";
 import { registry } from "./registry";
 import { deleteRows, insertRow, type Row, updateRowIf } from "./rows";
 
@@ -83,6 +84,10 @@ export interface Caller {
   findByID<S extends CollectionSlug, T extends Sel<S> = Sel<S>>(
     options: { collection: S } & Strip<FindByIDOptions<S, T>>
   ): Promise<Doc<S, T>>;
+  /** Like `findByID`, but `null` for a document that is missing or that the caller may not read. */
+  findByIDOrNull<S extends CollectionSlug, T extends Sel<S> = Sel<S>>(
+    options: { collection: S } & Strip<FindByIDOptions<S, T>>
+  ): Promise<Doc<S, T> | null>;
   create<S extends CollectionSlug, T extends Sel<S> = Sel<S>>(
     options: { collection: S } & Strip<CreateOptions<S, T>>
   ): Promise<Doc<S, T> | null>;
@@ -101,6 +106,10 @@ export interface Caller {
   findGlobal<S extends GlobalSlug, T extends GSel<S> = GSel<S>>(
     options: { slug: S } & Strip<FindGlobalOptions<S, T>>
   ): Promise<GlobalDoc<S, T>>;
+  /** Like `findGlobal`, but `null` when the caller may not read the global. */
+  findGlobalOrNull<S extends GlobalSlug, T extends GSel<S> = GSel<S>>(
+    options: { slug: S } & Strip<FindGlobalOptions<S, T>>
+  ): Promise<GlobalDoc<S, T> | null>;
   updateGlobal<S extends GlobalSlug, T extends GSel<S> = GSel<S>>(
     options: { slug: S } & Strip<UpdateGlobalOptions<S, T>>
   ): Promise<GlobalDoc<S, T> | null>;
@@ -140,6 +149,10 @@ export interface System<A extends string> {
   findByID<S extends A & CollectionSlug, T extends Sel<S> = Sel<S>>(
     options: { collection: S } & SystemStrip<FindByIDOptions<S, T>>
   ): Promise<SystemResult<Doc<S, T>>>;
+  /** Like `findByID`, but `null` for a missing document. */
+  findByIDOrNull<S extends A & CollectionSlug, T extends Sel<S> = Sel<S>>(
+    options: { collection: S } & SystemStrip<FindByIDOptions<S, T>>
+  ): Promise<SystemResult<Doc<S, T>> | null>;
   create<S extends A & CollectionSlug, T extends Sel<S> = Sel<S>>(
     options: { collection: S } & SystemStrip<CreateOptions<S, T>>
   ): Promise<SystemResult<Doc<S, T>>>;
@@ -176,7 +189,7 @@ export interface System<A extends string> {
     id: number | string;
     data: Record<string, PublishedFieldValue>;
   }): Promise<boolean>;
-  /** Inserts one row of a collection whose plugin locks `create`, through the adapter: no hooks, validation or access. */
+  /** Inserts one row of a collection the calling plugin owns and locks `create`, through the adapter: no hooks, validation or access. */
   insertRow<S extends A & CollectionSlug>(options: { collection: S; data: Row }): Promise<void>;
   /** Updates the row with `id` only while it also matches `where`, in one statement; `null` when it no longer matches. */
   updateRowIf<S extends A & CollectionSlug>(options: {
@@ -185,7 +198,7 @@ export interface System<A extends string> {
     where?: Where;
     data: Row;
   }): Promise<SystemResult<Row> | null>;
-  /** Deletes the rows matching `where` of a collection whose plugin locks `delete`, through the adapter. */
+  /** Deletes the rows matching `where` of a collection the calling plugin owns and locks `delete`, through the adapter. */
   deleteRows<S extends A & CollectionSlug>(options: { collection: S; where: Where }): Promise<void>;
 }
 
@@ -371,6 +384,7 @@ export const caller = (req: PayloadRequest): Caller => {
   const methods = {
     find: pageOrEmpty("find"),
     findByID,
+    findByIDOrNull: (options: AnyOptions) => orNull(() => findByID(options)),
     create: async (options: AnyOptions) => {
       const created = (await api.create(as("create", options))) as { id: unknown };
       return await readBack(options, created.id);
@@ -398,6 +412,8 @@ export const caller = (req: PayloadRequest): Caller => {
         () => ({ totalDocs: 0 })
       ),
     findGlobal: (options: AnyOptions) => api.findGlobal(as("findGlobal", options)),
+    findGlobalOrNull: (options: AnyOptions) =>
+      orNull(() => api.findGlobal(as("findGlobal", options))),
     updateGlobal: async (options: AnyOptions) => {
       await api.updateGlobal(as("updateGlobal", options));
       return await orNull(() =>
@@ -418,24 +434,53 @@ export const caller = (req: PayloadRequest): Caller => {
   return methods as unknown as Caller;
 };
 
-export const system = <const A extends CollectionSlug | GlobalSlug>(
+const READ_METHODS: readonly (keyof Api)[] = [
+  "find",
+  "findByID",
+  "count",
+  "findGlobal",
+  "findVersions",
+  "findVersionByID",
+  "findGlobalVersions",
+];
+const WRITE_METHODS: readonly (keyof Api)[] = [
+  "create",
+  "update",
+  "delete",
+  "updateGlobal",
+  "restoreVersion",
+];
+
+export interface SystemBinding {
+  owner: PluginDescriptor;
+  reads: readonly string[];
+}
+
+const buildSystem = <A extends string>(
   req: PayloadRequest,
   reason: string,
-  allowedSlugs: readonly A[]
+  allowedSlugs: readonly string[],
+  binding: SystemBinding | undefined
 ): System<A> => {
   if (typeof reason !== "string" || !reason.trim()) {
     throw new TypeError("[guard] system() needs a non-empty reason");
   }
   const api = req.payload as unknown as Api;
   const allowed = new Set<string>(allowedSlugs);
-  const assertAllowed = (options: AnyOptions) => {
+  const readOnly = new Set<string>(binding?.reads);
+  const assertAllowed = (options: AnyOptions, write: boolean) => {
     const slug = options.collection ?? options.slug ?? "";
-    if (!allowed.has(slug)) {
-      throw new Error(`[guard] system(${reason}) is not allowed on "${slug}"`);
+    if (allowed.has(slug) || (!write && readOnly.has(slug))) {
+      return;
     }
+    throw new Error(
+      readOnly.has(slug)
+        ? `[guard] system(${reason}) may only read "${slug}"; the plugin lists it in reads()`
+        : `[guard] system(${reason}) is not allowed on "${slug}"`
+    );
   };
-  const run = (method: keyof Api) => async (options: AnyOptions) => {
-    assertAllowed(options);
+  const run = (method: keyof Api, write: boolean) => async (options: AnyOptions) => {
+    assertAllowed(options, write);
     assertByID(method, options);
     return brand(
       await api[method]({
@@ -446,39 +491,42 @@ export const system = <const A extends CollectionSlug | GlobalSlug>(
       })
     );
   };
-  const methods: (keyof Api)[] = [
-    "find",
-    "findByID",
-    "create",
-    "update",
-    "delete",
-    "count",
-    "findGlobal",
-    "updateGlobal",
-    "findVersions",
-    "findVersionByID",
-    "restoreVersion",
-    "findGlobalVersions",
-  ];
+  const owner = binding?.owner;
+  const findByID = run("findByID", false);
   return {
-    ...Object.fromEntries(methods.map((method) => [method, run(method)])),
+    ...Object.fromEntries(READ_METHODS.map((method) => [method, run(method, false)])),
+    findByIDOrNull: (options: AnyOptions) => orNull(() => findByID(options)),
+    ...Object.fromEntries(WRITE_METHODS.map((method) => [method, run(method, true)])),
     updatePublishedWithoutDraft: async (
       options: Parameters<typeof updatePublishedWithoutDraft>[1]
     ) => {
-      assertAllowed(options);
+      assertAllowed(options, true);
       return await updatePublishedWithoutDraft(req, options);
     },
-    insertRow: async (options: Parameters<typeof insertRow>[1]) => {
-      assertAllowed(options);
-      await insertRow(req, options);
+    insertRow: async (options: Parameters<typeof insertRow>[2]) => {
+      assertAllowed(options, true);
+      await insertRow(req, owner, options);
     },
-    updateRowIf: async (options: Parameters<typeof updateRowIf>[1]) => {
-      assertAllowed(options);
-      return brand(await updateRowIf(req, options));
+    updateRowIf: async (options: Parameters<typeof updateRowIf>[2]) => {
+      assertAllowed(options, true);
+      return brand(await updateRowIf(req, owner, options));
     },
-    deleteRows: async (options: Parameters<typeof deleteRows>[1]) => {
-      assertAllowed(options);
-      await deleteRows(req, options);
+    deleteRows: async (options: Parameters<typeof deleteRows>[2]) => {
+      assertAllowed(options, true);
+      await deleteRows(req, owner, options);
     },
   } as unknown as System<A>;
 };
+
+export const system = <const A extends CollectionSlug | GlobalSlug>(
+  req: PayloadRequest,
+  reason: string,
+  allowedSlugs: readonly A[]
+): System<A> => buildSystem<A>(req, reason, allowedSlugs, undefined);
+
+export const pluginSystem = (
+  req: PayloadRequest,
+  reason: string,
+  allowedSlugs: readonly string[],
+  binding: SystemBinding
+): System<CollectionSlug | GlobalSlug> => buildSystem(req, reason, allowedSlugs, binding);

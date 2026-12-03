@@ -114,6 +114,7 @@ export const baseCollections = (): CollectionConfig[] => [
 
 export interface BootOptions {
   policy?: Parameters<typeof withAccessPolicy>[0];
+  policyOptions?: Parameters<typeof withAccessPolicy>[2];
   extend?: (config: Config) => Config;
   afterPolicy?: (config: SanitizedConfig) => SanitizedConfig;
 }
@@ -147,7 +148,8 @@ export const bootFixture = async (options: BootOptions = {}): Promise<Booted> =>
   const dir = temporaryDirectory();
   const applied = await withAccessPolicy(
     options.policy ?? policy,
-    buildFixtureConfig(dir, options)
+    buildFixtureConfig(dir, options),
+    options.policyOptions
   );
   const config = options.afterPolicy ? options.afterPolicy(applied) : applied;
   const payload = await getPayload({ config }).catch((error: unknown) => {

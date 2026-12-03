@@ -1,6 +1,6 @@
-import { system } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionSlug, PayloadRequest, TaskConfig } from "payload";
 import { DEFAULT_PURGE_CRON, DEFAULT_PURGE_QUEUE, PURGE_TASK_SLUG } from "../constants";
+import { auditSystemOf } from "../core/auditSystem";
 import { recordAuditEvent } from "../core/writeEvent";
 import type { EventSettings } from "../core/writeEvent";
 import type { AuditRetentionOptions } from "../types";
@@ -24,7 +24,7 @@ export function buildPurgeTask(
       const before = cutoffDate(new Date(), retention.days).toISOString();
       const collection = slug as CollectionSlug;
       const olderThanCutoff = { collection, where: { occurredAt: { less_than: before } } };
-      const log = system(req, "deletes audit events older than the retention period", [collection]);
+      const log = auditSystemOf(req, "deletes audit events older than the retention period");
       const { totalDocs: deleted } = await log.count(olderThanCutoff);
       if (deleted > 0) await log.deleteRows(olderThanCutoff);
       await recordAuditEvent(req, settings, {

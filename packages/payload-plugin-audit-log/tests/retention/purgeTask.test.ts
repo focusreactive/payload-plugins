@@ -18,7 +18,7 @@ const makeReq = (stale = 3) => {
     payload: {
       count,
       db: { deleteMany, create },
-      config: guardedConfig(["audit-events", "journal"]),
+      config: guardedConfig(),
     },
   };
   return { req, deleteMany, count, create };

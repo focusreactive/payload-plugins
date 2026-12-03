@@ -20,6 +20,7 @@ export const MAX_FAILED_LOGIN_EVENTS_PER_WINDOW = 30;
 export const MAX_IP_LENGTH = 64;
 export const MAX_USER_AGENT_LENGTH = 512;
 export const CUSTOM_CONFIG_KEY = "auditLog";
+export const SYSTEM_CONFIG_KEY = "auditLogSystem";
 export const GLOBALS_NAMESPACE = "global";
 
 export const ACTOR_TYPES = ["user", "api_key", "agent", "system", "anonymous"] as const;

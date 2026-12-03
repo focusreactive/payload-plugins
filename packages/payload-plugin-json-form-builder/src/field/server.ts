@@ -1,6 +1,6 @@
 import { GuardError, principalOf } from "@focus-reactive/payload-plugin-guard";
 import type { Gate, Guard, HookArgs } from "@focus-reactive/payload-plugin-guard";
-import { Forbidden, getDefaultValue } from "payload";
+import { getDefaultValue } from "payload";
 import type { CollectionSlug, FieldHook, GlobalSlug, PayloadRequest } from "payload";
 import { CONFIG_KEY } from "../config.js";
 import type { JsonFormClientConfig, JsonFormServer } from "../config.js";
@@ -46,19 +46,14 @@ const resolver = async (urls: string[], { req, caller }: Args) => {
 };
 
 const libraryDocument = ({ req, caller, overrideAccess }: Args, slug: GlobalSlug) => {
-  if (!overrideAccess) return caller.findGlobal({ slug, depth: 0 });
+  if (!overrideAccess) return caller.findGlobalOrNull({ slug, depth: 0 });
   // security-allow local-api: only for a document read that itself has access off (a trusted Local API call), so the library it follows is read with the same rights
   return req.payload.findGlobal({ slug, depth: 0, req, overrideAccess: true });
 };
 
 const readLibrary = async (args: Args, at: Library) => {
-  try {
-    const doc = await libraryDocument(args, at.global as GlobalSlug);
-    return (doc as Record<string, unknown> | null)?.[at.field] ?? null;
-  } catch (error) {
-    if (error instanceof Forbidden) return undefined;
-    throw error;
-  }
+  const doc = await libraryDocument(args, at.global as GlobalSlug);
+  return doc === null ? undefined : ((doc as Record<string, unknown>)[at.field] ?? null);
 };
 
 const libraries = new WeakMap<PayloadRequest, Map<boolean, Promise<unknown>>>();

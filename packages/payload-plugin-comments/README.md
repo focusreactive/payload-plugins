@@ -322,7 +322,7 @@ Every check runs on the server; the admin UI only hides what the capability look
 
 | Slug | Kind | Written by | Read by |
 | --- | --- | --- | --- |
-| `comments` | collection | the plugin's endpoints only | the plugin's endpoints only |
+| `comments` | collection | the plugin's endpoints and cascade deletes only | the plugin's endpoints only |
 | `comment-reads` | collection | the plugin's endpoints and cascade deletes only | the plugin's endpoints only |
 
 The server sets `author`, `tenant`, `isResolved`, `resolvedBy`, `resolvedAt` and the `mentions` snapshots.
@@ -458,6 +458,7 @@ commentsPlugin({
 ```
 
 `admin` is merged into the plugin's settings, `fields` are appended, and `hooks` run after the plugin's own.
+When a commented document is deleted, its comments and their read markers are removed in batches through the database adapter, so the `beforeDelete` and `afterDelete` hooks of `overrides.hooks` do not run for them; they run when a comment is deleted through the plugin's endpoint.
 Access cannot be overridden: it comes only from the access policy.
 
 ---

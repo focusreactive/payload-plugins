@@ -336,6 +336,8 @@ describe("cascades", () => {
       seed.headers.editor
     );
     await call(booted, "/mark-read", { commentId: comment.id }, seed.headers.viewer);
+    const kept = await create(onPageA(`@(${seed.staff.viewer.id})`), seed.headers.editor);
+    await call(booted, "/mark-read", { commentId: kept.id }, seed.headers.viewer);
     await booted.payload.delete({
       collection: "pages" as never,
       id: page.id,
@@ -351,6 +353,8 @@ describe("cascades", () => {
       ).totalDocs;
     expect(await left("comments", { id: { equals: comment.id } })).toBe(0);
     expect(await left("comment-reads", { comment: { equals: comment.id } })).toBe(0);
+    expect(await left("comments", { id: { equals: kept.id } })).toBe(1);
+    expect(await left("comment-reads", { comment: { equals: kept.id } })).toBe(1);
   });
 
   it("removes a deleted user's read markers", async () => {
