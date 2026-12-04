@@ -36,11 +36,6 @@ const mayFire = (view: InstanceView): boolean =>
     activity.actions.some((action) => action.reasonCode === "access")
   );
 
-/**
- * Whether the run waits on `me`: they are assigned, or it waits on a role pool and they may take
- * one of its actions (the server computed `allowed` with their roles). Never when the server
- * refused them every action for want of the `fire` capability or the document right.
- */
 export const waitsOn = (view: InstanceView, me: string | undefined): boolean => {
   if (view.status !== "active" || view.stuck || !mayFire(view)) {
     return false;

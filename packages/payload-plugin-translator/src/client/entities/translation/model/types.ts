@@ -74,7 +74,6 @@ export type ReportedStatus = Exclude<
 export type CollectionTranslationPanel = {
   counts: Record<ReportedStatus, number>;
   failedWindowMs: number;
-  /** Queued translations a collection-wide cancel by this user would stop, as the server counts them. */
   cancellablePending: number;
 };
 

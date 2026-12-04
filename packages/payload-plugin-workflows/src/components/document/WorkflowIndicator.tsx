@@ -171,13 +171,7 @@ const IndicatorBody = ({
 const Offered = (props: { collection: string; id: string; refreshKey: unknown }) =>
   useCanView() ? <IndicatorBody {...props} /> : null;
 
-/**
- * The workflow's one-line indicator beside Save / Publish, and the drawer it opens. Hidden until
- * the document has an id, for a user without the `view` capability (until that is known) and
- * while there is nothing to show. Owns the document's workflow state: one fetch, refetched on
- * save (`lastUpdateTime`) and after every action; the drawer gets it as props. A drawer, not a
- * page: the document form and its unsaved changes stay as they are.
- */
+// A drawer, not a page: the document form and its unsaved changes stay as they are.
 export const WorkflowIndicator = () => {
   const { id, collectionSlug, lastUpdateTime } = useDocumentInfo();
   if (id === undefined || id === null || id === "" || !collectionSlug) {

@@ -33,7 +33,6 @@ beforeAll(() => {
 
 beforeEach(() => {
   url.search = "";
-  // Stub fetch so the wrappers' queries don't blow up jsdom.
   vi.stubGlobal(
     "fetch",
     vi

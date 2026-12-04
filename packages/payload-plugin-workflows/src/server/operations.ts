@@ -418,8 +418,7 @@ export const runJobsInline = async (payload: Payload, jobs: JobId[]): Promise<bo
     // guard bypass, must not reach the next one.
     const req = await createLocalReq({ context: { [QUEUED_JOBS]: queued } }, payload);
     try {
-      // Not `jobs.runByID`: with `jobs.runHooks: true` Payload 3.90 claims the job but never runs
-      // it. `run` with a `where` on the id does both.
+      // Not `jobs.runByID`: with `jobs.runHooks: true` Payload 3.90 claims the job and never runs it.
       await payload.jobs.run({ queue: JOBS_QUEUE, where: { id: { equals: id } }, limit: 1, req });
     } catch (error) {
       payload.logger.error({ err: error, msg: `workflows: effect job ${id} failed to run inline` });
@@ -463,14 +462,7 @@ const withActionsRefused = (projected: InstanceView): InstanceView => ({
   })),
 });
 
-/**
- * The engine's view for `user`, plus what only the server knows: the run's id, its document, its
- * most recent events (one indexed read of at most `HISTORY_IN_VIEW` rows, whatever the history's
- * length), whether `user` may abort it (`false` without a user), and every action refused
- * (`reasonCode: "access"`) when `user` lacks the `fire` capability or its document right. `via`
- * is how they came in: it changes nothing except for an agent, which may not take a step reserved
- * for a person (`agents: "deny"`). Callers have checked that `user` may read the run.
- */
+// Callers have checked that `user` may read the run.
 export const presentRun = async (
   req: PayloadRequest,
   doc: InstanceDoc,

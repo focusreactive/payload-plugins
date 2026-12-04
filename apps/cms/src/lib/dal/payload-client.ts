@@ -16,5 +16,4 @@ export const getPayloadClient = cache(
   async (): Promise<Payload> => getPayload({ config: configPromise })
 );
 
-/** The Local API as the public site renders it: the reads `siteRender` admits in `access.policy.ts`. */
 export const getSite = cache(async () => site(await getPayloadClient()));

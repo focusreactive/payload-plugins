@@ -63,8 +63,7 @@ const refuseCancellingOthersSchedules =
     }
   };
 
-// Payload builds its jobs collection and schedulePublish task after every plugin has run, and runs
-// jobs-collection hooks on queue and run only with `jobs.runHooks`, which breaks every job in 3.90.
+// Attached at start: Payload builds the jobs collection after every plugin has run, and `jobs.runHooks` breaks every job in 3.90.
 export const guardScheduleJobs = (payload: Payload, system: SchedulingSystem, queue: string) => {
   runAsTheSchedulerOnly(payload, system);
   routeAndCheckSchedules(payload, system, queue);

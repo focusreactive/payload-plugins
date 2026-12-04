@@ -276,7 +276,6 @@ const SITE_COLLECTIONS = [
   "redirects",
 ] as const;
 
-// Built the way `initReq` of @payloadcms/next builds it for admin pages and server functions.
 const adminPanelRequest = async (role?: keyof typeof tokens) => {
   const { createLocalReq, executeAuthStrategies } = await import("payload");
   const headers = new Headers({

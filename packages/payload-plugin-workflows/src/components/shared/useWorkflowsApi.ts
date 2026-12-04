@@ -105,10 +105,6 @@ export const usePeople = (ids: string[]): People => {
   return { me: user ? String(user.id) : undefined, labels };
 };
 
-/**
- * Whether the signed-in user holds the `view` capability, from the plugin's capabilities lookup;
- * `null` until it answers. A failed lookup counts as no.
- */
 export const useCanView = (): boolean | null => {
   const api = useWorkflowsApi();
   const { user } = useAuth();

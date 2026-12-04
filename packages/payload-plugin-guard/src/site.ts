@@ -29,7 +29,6 @@ export interface Site {
   findByID<S extends CollectionSlug, X extends Sel<S> = never>(
     options: On<S, X> & SiteOptions<FindByIDOptions<S>>
   ): Promise<Doc<S, X>>;
-  /** Like `findByID`, but `null` for a document that is missing or that the site may not read. */
   findByIDOrNull<S extends CollectionSlug, X extends Sel<S> = never>(
     options: On<S, X> & SiteOptions<FindByIDOptions<S>>
   ): Promise<Doc<S, X> | null>;

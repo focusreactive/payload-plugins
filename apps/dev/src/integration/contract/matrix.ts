@@ -98,7 +98,6 @@ export const graphql = async (
 
 export type AdminRead = { refused: true } | { refused: false; ids: Id[] };
 
-// The request `initReq` of @payloadcms/next builds for admin pages and server functions, and the read its list and global views make with it.
 export const adminPanelRead = async (
   sandbox: Sandbox,
   scope: "collection" | "global",
