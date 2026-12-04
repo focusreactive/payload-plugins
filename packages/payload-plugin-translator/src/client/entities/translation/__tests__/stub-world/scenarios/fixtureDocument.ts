@@ -1,9 +1,7 @@
 import type { LeafVerdict } from "../../../../../../types/wire/DocumentTranslationState.js";
 import type { LeafAddress } from "../../../../../../types/wire/primitives.js";
-import { leavesOf } from "../model/index.js";
-import type { StubFixture } from "../model/index.js";
+import { leavesOf, type StubFixture } from "../model/index.js";
 
-/** Every stubbed document has this one shape, whatever its collection. */
 export const FIXTURE_DOCUMENT: StubFixture = {
   tree: [
     { kind: "leaf", label: "Title", address: "title", required: true },
@@ -11,10 +9,12 @@ export const FIXTURE_DOCUMENT: StubFixture = {
     {
       kind: "group",
       label: "Sections",
+      address: "sections",
       children: [
         {
           kind: "group",
           label: "Hero",
+          address: "sections.b1",
           children: [
             { kind: "leaf", label: "Heading", address: "sections.b1.heading", required: false },
             { kind: "leaf", label: "Lead", address: "sections.b1.lead", required: false },
@@ -23,11 +23,30 @@ export const FIXTURE_DOCUMENT: StubFixture = {
         {
           kind: "group",
           label: "Text",
+          address: "sections.b2",
           children: [{ kind: "leaf", label: "Body", address: "sections.b2.body", required: false }],
         },
       ],
     },
-    { kind: "whole-list", label: "Sidebar", addresses: ["sidebar.s1.text", "sidebar.s2.text"] },
+    {
+      kind: "own-rows",
+      label: "Sidebar",
+      address: "sidebar",
+      children: [
+        {
+          kind: "group",
+          label: "Note 1",
+          address: "sidebar.s1",
+          children: [{ kind: "leaf", label: "Line", address: "sidebar.s1.text", required: false }],
+        },
+        {
+          kind: "group",
+          label: "Note 2",
+          address: "sidebar.s2",
+          children: [{ kind: "leaf", label: "Line", address: "sidebar.s2.text", required: false }],
+        },
+      ],
+    },
     { kind: "leaf", label: "Meta description", address: "meta.description", required: false },
   ],
   excluded: ["Slug"],

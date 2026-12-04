@@ -2,6 +2,7 @@ import type {
   ContentState,
   DocumentTranslationState,
   LeafVerdict,
+  LocaleRows,
   LocaleState,
   TreeNode,
 } from "../../../../../../types/wire/DocumentTranslationState.js";
@@ -29,6 +30,7 @@ export type SeededRun = { status: "queued" | "running" | "failed"; locales: read
 export type DocumentSeed = {
   contents: Readonly<Record<LocaleCode, ContentState>>;
   run: SeededRun | null;
+  rows?: Readonly<Record<LocaleCode, LocaleRows>>;
 };
 
 export type StubFixture = { tree: readonly TreeNode[]; excluded: readonly string[] };
@@ -98,6 +100,7 @@ export class StubWorld {
   private readonly rules: WorldRules;
   private readonly now: () => IsoDateTime;
   private readonly contents = new Map<DocumentKey, Map<LocaleCode, ContentState>>();
+  private readonly rows = new Map<DocumentKey, Map<LocaleCode, LocaleRows>>();
   private readonly runs = new Map<RunHandle, Run>();
   private nextHandle = 1;
 
@@ -218,7 +221,7 @@ export class StubWorld {
         locale,
         content,
         run: run ? runStateFor(run, locale) : null,
-        rows: { unlinkedLists: [], missingRows: [] },
+        rows: this.rows.get(key)?.get(locale) ?? { unlinkedLists: [], missingRows: [] },
       };
     });
   }
@@ -229,6 +232,7 @@ export class StubWorld {
 
     const seed = this.rules.seed(document, locales.targets);
     this.contents.set(key, new Map(Object.entries(seed.contents)));
+    this.rows.set(key, new Map(Object.entries(seed.rows ?? {})));
     if (seed.run) this.admit(document, locales.source, seed.run);
     return key;
   }
@@ -275,7 +279,10 @@ export class StubWorld {
 
     this.runs.delete(run.handle);
     const contents = this.contents.get(run.document);
-    for (const locale of run.locales) contents?.set(locale, this.translated(run.source));
+    for (const locale of run.locales) {
+      contents?.set(locale, this.translated(run.source));
+      this.rows.get(run.document)?.delete(locale);
+    }
   }
 
   private translated(source: LocaleCode): ContentState {

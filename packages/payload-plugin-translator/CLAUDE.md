@@ -198,6 +198,10 @@ client zones in the repo's `oxlint.config.ts` and by `src/client/__tests__/layer
 - **`ofetch` is imported only in `client/shared/api/`.**
 - **Tests** under `__tests__/` are outside the zones.
 
+**One file holds one component or one hook.** A piece only one component uses lives beside it in
+the same folder and shares its `styles.module.scss`; a piece two slices need moves to
+`client/shared/ui/`, as a folder of its own.
+
 The admin config comes from `useTranslateKitConfig()` (`client/shared/config/`), which throws
 outside `CacheProvider`: a component test renders under `TranslateKitConfigProvider`.
 

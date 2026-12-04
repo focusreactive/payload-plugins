@@ -4,8 +4,8 @@ import { useState } from "react";
 
 import type { LocaleState, TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
 import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import type { DocumentAddress } from "../../../entities/translation/index.js";
 import {
+  type DocumentAddress,
   LocaleStatus,
   formerOriginalOf,
   localeRowOf,
@@ -14,7 +14,9 @@ import {
 import { LocaleActions } from "../../../features/locale-actions/index.js";
 import { TranslateFields } from "../../../features/translate-fields/index.js";
 
+import { Chevron } from "./Chevron.js";
 import styles from "./styles.module.scss";
+import { UnlinkedNote } from "./UnlinkedNote.js";
 
 type LocaleRowViewProps = {
   document: DocumentAddress;
@@ -57,25 +59,12 @@ export function LocaleRowView({
   return (
     <li className={isOpen ? `${styles.locale} ${styles.open}` : styles.locale}>
       <div className={styles.row}>
-        {mode === null ? (
-          <span className={styles.chevron} />
-        ) : (
-          <button
-            type="button"
-            className={styles.chevron}
-            aria-expanded={isOpen}
-            aria-label={`${isOpen ? "Hide" : "Show"} ${label} fields`}
-            onClick={() => setExpanded(!isOpen)}
-          >
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-              <path
-                d={isOpen ? "M1 3l4 4 4-4" : "M3 1l4 4-4 4"}
-                stroke="currentColor"
-                strokeWidth="1.5"
-              />
-            </svg>
-          </button>
-        )}
+        <Chevron
+          expandable={mode !== null}
+          open={isOpen}
+          label={label}
+          onToggle={() => setExpanded(!isOpen)}
+        />
         <span className={styles.name}>{label}</span>
         <LocaleStatus row={row} labelOf={labelOf} now={now} />
         {formerOriginal && (
@@ -83,6 +72,7 @@ export function LocaleRowView({
             from {labelOf(formerOriginal)} — former original
           </span>
         )}
+        <UnlinkedNote lists={state.rows?.unlinkedLists ?? []} tree={tree} />
         <LocaleActions
           document={document}
           locale={state.locale}
@@ -96,6 +86,8 @@ export function LocaleRowView({
           {...common}
           mode="pick"
           verdicts={state.content.kind === "tracked" ? state.content.verdicts : {}}
+          missingRows={state.rows?.missingRows ?? []}
+          unlinkedLists={state.rows?.unlinkedLists ?? []}
         />
       )}
       {isOpen && mode === "whole" && <TranslateFields {...common} mode="whole" />}

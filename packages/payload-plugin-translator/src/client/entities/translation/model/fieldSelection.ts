@@ -1,14 +1,11 @@
 import type { LeafVerdict, TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
 import type { LeafAddress } from "../../../../types/wire/primitives.js";
-
-/** The leaves picked for a partial run. */
-export type FieldSelection = ReadonlySet<LeafAddress>;
+import type { FieldSelection } from "./FieldSelection.types.js";
 
 type CheckState = "checked" | "unchecked" | "mixed";
 
 export function addressesOf(node: TreeNode): LeafAddress[] {
   if (node.kind === "leaf") return [node.address];
-  if (node.kind === "whole-list") return [...node.addresses];
   return node.children.flatMap(addressesOf);
 }
 
@@ -16,31 +13,25 @@ export function allAddresses(tree: readonly TreeNode[]): LeafAddress[] {
   return tree.flatMap(addressesOf);
 }
 
-const needsTranslation = (verdict: LeafVerdict | undefined): boolean =>
-  verdict !== undefined && verdict !== "current";
-
-/** The items a locale owes: every leaf not current, and a whole list in whole if any leaf of it is. */
-function owedOf(
-  node: TreeNode,
-  verdicts: Readonly<Record<LeafAddress, LeafVerdict>>
-): LeafAddress[] {
-  if (node.kind === "group") return node.children.flatMap((child) => owedOf(child, verdicts));
-  const addresses = addressesOf(node);
-  return addresses.some((address) => needsTranslation(verdicts[address])) ? addresses : [];
-}
+const needsTranslation = (verdict: LeafVerdict | undefined): boolean => {
+  return verdict !== undefined && verdict !== "current";
+};
 
 export function initialSelection(
   tree: readonly TreeNode[],
   verdicts: Readonly<Record<LeafAddress, LeafVerdict>>
 ): FieldSelection {
-  return new Set(tree.flatMap((node) => owedOf(node, verdicts)));
+  return new Set(allAddresses(tree).filter((address) => needsTranslation(verdicts[address])));
+}
+
+export function pickedIn(node: TreeNode, selection: FieldSelection): LeafAddress[] {
+  return addressesOf(node).filter((address) => selection.has(address));
 }
 
 export function checkStateOf(node: TreeNode, selection: FieldSelection): CheckState {
-  const addresses = addressesOf(node);
-  const picked = addresses.filter((address) => selection.has(address)).length;
+  const picked = pickedIn(node, selection).length;
   if (picked === 0) return "unchecked";
-  return picked === addresses.length ? "checked" : "mixed";
+  return picked === addressesOf(node).length ? "checked" : "mixed";
 }
 
 export function toggleNode(node: TreeNode, selection: FieldSelection): FieldSelection {
@@ -61,14 +52,71 @@ export function selectedInTreeOrder(
   return allAddresses(tree).filter((address) => selection.has(address));
 }
 
+function nodeAt(tree: readonly TreeNode[], address: LeafAddress): TreeNode | undefined {
+  for (const node of tree) {
+    if (node.address === address) return node;
+    if (node.kind === "leaf") continue;
+    const found = nodeAt(node.children, address);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+type NodeAddresses = readonly LeafAddress[];
+
+const leavesUnder = (tree: readonly TreeNode[], nodes: NodeAddresses): LeafAddress[] => {
+  return nodes.flatMap((address) => {
+    const node = nodeAt(tree, address);
+    return node ? addressesOf(node) : [];
+  });
+};
+
+/** The given nodes that have a picked leaf under them. */
+export function reachedNodes(
+  selection: FieldSelection,
+  tree: readonly TreeNode[],
+  nodes: NodeAddresses
+): LeafAddress[] {
+  return nodes.filter((address) => {
+    return leavesUnder(tree, [address]).some((leaf) => selection.has(leaf));
+  });
+}
+
+type WholeParts = NodeAddresses;
+
+/** Picking any leaf of a whole part picks all of its leaves, and of each whole part around it. */
+export function withWholeParts(
+  selection: FieldSelection,
+  tree: readonly TreeNode[],
+  wholes: WholeParts
+): FieldSelection {
+  const reached = reachedNodes(selection, tree, wholes);
+  if (reached.length === 0) return selection;
+  return new Set([...selection, ...leavesUnder(tree, reached)]);
+}
+
+/** The leaves a pick cannot leave out: those of a whole part it reaches. */
+export function lockedAddresses(
+  selection: FieldSelection,
+  tree: readonly TreeNode[],
+  wholes: WholeParts
+): ReadonlySet<LeafAddress> {
+  const reached = reachedNodes(selection, tree, wholes);
+  return new Set(leavesUnder(tree, reached).filter((leaf) => selection.has(leaf)));
+}
+
+/** The label of the node at an address, or the address itself when no node sits there. */
+export function labelAt(tree: readonly TreeNode[], address: LeafAddress): string {
+  return nodeAt(tree, address)?.label ?? address;
+}
+
 function matching(node: TreeNode, query: string): TreeNode | null {
   if (node.label.toLowerCase().includes(query)) return node;
-  if (node.kind !== "group") return null;
+  if (node.kind === "leaf") return null;
   const children = node.children.flatMap((child) => matching(child, query) ?? []);
   return children.length > 0 ? { ...node, children } : null;
 }
 
-/** Nodes whose label holds the query, with their ancestors; a matching group keeps all it holds. */
 export function filterTree(tree: readonly TreeNode[], query: string): readonly TreeNode[] {
   const needle = query.trim().toLowerCase();
   if (needle === "") return tree;

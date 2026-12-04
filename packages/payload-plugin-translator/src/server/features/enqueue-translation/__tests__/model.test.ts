@@ -100,14 +100,55 @@ describe("the list options (rebuild, unlinked_lists)", () => {
   });
 
   it("are accepted by the list route too", () => {
+    const list = (body: Record<string, unknown>) => {
+      return EnqueueListInputSchema.safeParse({ ...base, target_lng: "de", ...body });
+    };
+
+    const rebuilt = list({ rebuild: true });
+    const appended = list({ unlinked_lists: "append" });
+
+    expect(rebuilt.success && rebuilt.data.rebuild).toBe(true);
+    expect(appended.success && appended.data.unlinked_lists).toBe("append");
+  });
+});
+
+describe("a rebuild takes the whole document, so nothing beside it can narrow it", () => {
+  it.each([
+    ["filters", [{ kind: "rule", name: "stale" }]],
+    ["unlinked_lists", "skip"],
+    ["unlinked_lists", "append"],
+    ["unlinked_list_answers", {}],
+    ["unlinked_list_answers", { sections: "replace" }],
+  ])("refuses %s %j sent with it", (member, value) => {
+    const r = asked({ rebuild: true, [member]: value });
+
+    expect(r.success).toBe(false);
+    expect(r.error?.issues.map((issue) => issue.message).join(" ")).toContain(member);
+  });
+
+  it.each([
+    ["filters", [{ kind: "rule", name: "stale" }]],
+    ["unlinked_lists", "rebuild"],
+  ])("is refused with %s on the list route too", (member, value) => {
     const r = EnqueueListInputSchema.safeParse({
       ...base,
       target_lng: "de",
       rebuild: true,
-      unlinked_lists: "append",
+      [member]: value,
     });
 
-    expect(r.success && [r.data.rebuild, r.data.unlinked_lists]).toEqual([true, "append"]);
+    expect(r.success).toBe(false);
+  });
+
+  it("leaves the other members free when rebuild is false", () => {
+    const r = asked({
+      rebuild: false,
+      filters: [{ kind: "rule", name: "stale" }],
+      unlinked_lists: "append",
+      unlinked_list_answers: { sections: "replace" },
+    });
+
+    expect(r.success).toBe(true);
   });
 });
 

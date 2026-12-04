@@ -1,14 +1,15 @@
 "use client";
 
 import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import type { DocumentAddress } from "../../../entities/translation/index.js";
 import {
+  type DocumentAddress,
   documentEnqueue,
   useQueueDocumentTranslation,
 } from "../../../entities/translation/index.js";
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
 import { useActionError } from "../../../shared/lib/utils/react/useActionError.js";
 import Button from "../../../shared/ui/Button/index.js";
+import { ErrorLine } from "../../../shared/ui/ErrorLine/index.js";
 
 import styles from "./styles.module.scss";
 
@@ -29,11 +30,7 @@ export function TranslateAllLocales({ document, targets, startBlocked }: Transla
 
   return (
     <div className={styles.all}>
-      {error && (
-        <p role="alert" className={styles.error}>
-          {error.message}
-        </p>
-      )}
+      <ErrorLine error={error} className={styles.error} />
       <Button
         type="button"
         $variant="outlined"

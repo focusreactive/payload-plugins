@@ -3,8 +3,7 @@ import type { TreeNode } from "../../../../../../types/wire/DocumentTranslationS
 
 export function leavesOf(tree: readonly TreeNode[]): LeafAddress[] {
   return tree.flatMap((node) => {
-    if (node.kind === "group") return leavesOf(node.children);
-    if (node.kind === "whole-list") return [...node.addresses];
-    return [node.address];
+    if (node.kind === "leaf") return [node.address];
+    return leavesOf(node.children);
   });
 }

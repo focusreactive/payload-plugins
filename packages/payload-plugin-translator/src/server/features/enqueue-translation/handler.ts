@@ -5,6 +5,7 @@ import { authCollectionsOf, identityOf, scopeOf } from "../../shared/payload/ide
 import type { TaskInput, TaskRunnerFactory } from "../../modules/task-runner/index.js";
 import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
 import { admitWork } from "../../../core/domain/runs/index.js";
+import type { ListAnswers } from "../../../core/domain/row-pairing/index.js";
 import { isCollectionAvailable } from "../_lib/collection-utils.js";
 import { getAllCollectionIds } from "../../shared/payload/collections.js";
 import { authorisedByTheReadFilter, authorisedWork } from "../../shared/access/authorised.js";
@@ -75,8 +76,13 @@ export class EnqueueTranslationHandler {
     const parsed = EnqueueDocumentInputSchema.safeParse(await req.json?.());
     if (parsed.error) return ServerResponse.validationError(parsed.error.issues);
 
-    const { collection_id, ...ask } = parsed.data;
-    return await this.enqueue(req, ask, { kind: "named", ids: collection_id });
+    const { collection_id, unlinked_list_answers, ...ask } = parsed.data;
+    return await this.enqueue(
+      req,
+      ask,
+      { kind: "named", ids: collection_id },
+      unlinked_list_answers
+    );
   }
 
   async handleList(req: PayloadRequest): Promise<Response> {
@@ -87,20 +93,21 @@ export class EnqueueTranslationHandler {
     const which: WhichDocuments = select_all
       ? { kind: "every" }
       : { kind: "named", ids: collection_id };
-    return await this.enqueue(req, ask, which);
+    return await this.enqueue(req, ask, which, {});
   }
 
   private async enqueue(
     req: PayloadRequest,
     ask: EnqueueAsk,
-    which: WhichDocuments
+    which: WhichDocuments,
+    answers: ListAnswers
   ): Promise<Response> {
     const { publish_on_translation: publishOnTranslation } = ask;
     const asked = ask.filters ?? [];
     const lists = {
       rebuild: ask.rebuild,
       unlinkedLists: ask.unlinked_lists,
-      answers: ask.unlinked_list_answers ?? {},
+      answers,
     };
 
     const collectionSlug = isCollectionAvailable(

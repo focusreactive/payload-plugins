@@ -21,13 +21,17 @@ export { formerOriginalOf } from "./model/formerOriginal.js";
 export type { LocaleRow } from "./model/localeRow.js";
 export { documentPanelStatus, hasLiveRun } from "./model/documentPanelStatus.js";
 export { documentEnqueue } from "./model/documentEnqueue.js";
-export type { TranslationScope } from "./model/documentEnqueue.js";
+export type { ListAnswer, ListAnswers, TranslationScope } from "./model/DocumentEnqueue.types.js";
 export {
   allAddresses,
   filterTree,
   initialSelection,
+  labelAt,
+  lockedAddresses,
+  reachedNodes,
   selectedInTreeOrder,
   toggleNode,
+  withWholeParts,
 } from "./model/fieldSelection.js";
 export { LocaleStatus } from "./ui/LocaleStatus/index.js";
 export { FieldTree } from "./ui/FieldTree/index.js";

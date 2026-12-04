@@ -1,33 +1,30 @@
 "use client";
 
-import { useState } from "react";
-
 import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
 import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
-import type { LocaleChoice } from "../../../entities/translation/index.js";
 import {
-  batchOf,
+  type LocaleChoice,
   batchSummary,
-  collectionEnqueue,
-  liveDocumentsOf,
   useQueueListTranslation,
 } from "../../../entities/translation/index.js";
-import { useTranslateKitConfig } from "../../../shared/config/index.js";
 import { CloseIcon } from "../../../shared/lib/assets/icons/CloseIcon.js";
 import type { ListRow } from "../../../shared/lib/payload/hooks/useListView.js";
 import { useActionError } from "../../../shared/lib/utils/react/useActionError.js";
-import Button from "../../../shared/ui/Button/index.js";
-import { Checkbox } from "../../../shared/ui/Checkbox/index.js";
-import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
+import { ErrorLine } from "../../../shared/ui/ErrorLine/index.js";
 
+import { anewWarning } from "./batchOptions.js";
+import { DocumentsSection } from "./DocumentsSection.js";
+import { IntoSection } from "./IntoSection.js";
+import { PanelActions } from "./PanelActions.js";
 import styles from "./styles.module.scss";
+import { UnlinkedSection } from "./UnlinkedSection.js";
+import { useCollectionBatch } from "./useCollectionBatch.js";
 
 type CollectionPanelProps = {
   headingId: string;
   collection: string;
   locales: readonly LocaleChoice[];
   defaultLocale: LocaleCode | undefined;
-  /** The documents to translate; unknown while the view's ids are still being read. */
   documents: readonly DocumentId[] | undefined;
   /** The rows to list by title; empty when the documents are the whole view. */
   rows: readonly ListRow[];
@@ -36,48 +33,15 @@ type CollectionPanelProps = {
   onClose: () => void;
 };
 
-const BEHIND_HINT =
-  "Fields whose source changed since their last translation. A locale with nothing in it yet is translated whole.";
-
-const toggled = <Item,>(set: ReadonlySet<Item>, item: Item): Set<Item> => {
-  const next = new Set(set);
-  if (next.has(item)) next.delete(item);
-  else next.add(item);
-  return next;
-};
-
-export function CollectionPanel({
-  headingId,
-  collection,
-  locales,
-  defaultLocale,
-  documents,
-  rows,
-  list,
-  onDone,
-  onClose,
-}: CollectionPanelProps) {
-  const { abilities } = useTranslateKitConfig();
+export function CollectionPanel(props: CollectionPanelProps) {
+  const { headingId, locales, defaultLocale, documents, rows, onDone, onClose } = props;
   const queue = useQueueListTranslation();
   const { error, run } = useActionError();
+  const choice = useCollectionBatch(props);
+  const { batch, body } = choice;
 
   const source = locales.find(({ code }) => code === defaultLocale);
-  const [unticked, setUnticked] = useState<ReadonlySet<LocaleCode>>(new Set());
-  const [removed, setRemoved] = useState<ReadonlySet<DocumentId>>(new Set());
-  const [onlyBehind, setOnlyBehind] = useState(false);
-
-  const live = liveDocumentsOf(list);
-  const batch = batchOf(documents ?? [], removed, live);
   const kept = batch.queue.length + batch.skipped.length;
-  const skipped = new Set(batch.skipped);
-  const candidates = locales.filter(({ code }) => code !== defaultLocale);
-  const targets = candidates.map(({ code }) => code).filter((code) => !unticked.has(code));
-  const body = collectionEnqueue({
-    collection,
-    targets,
-    documents: batch.queue,
-    onlyBehind: abilities.staleness && onlyBehind,
-  });
 
   const translate = () => {
     if (!body) return;
@@ -100,92 +64,42 @@ export function CollectionPanel({
       </header>
 
       <div className={styles.body}>
-        <section className={styles.section}>
-          <h3 className={styles.eyebrow}>Into</h3>
-          <div className={styles.picks}>
-            {candidates.map(({ code, label }) => (
-              <label key={code} className={styles.pick}>
-                <Checkbox
-                  checked={!unticked.has(code)}
-                  onChange={() => setUnticked((current) => toggled(current, code))}
-                />
-                {label}
-              </label>
-            ))}
-          </div>
-          {abilities.staleness && (
-            <div className={styles.option}>
-              <label className={styles.pick}>
-                <Checkbox
-                  checked={onlyBehind}
-                  onChange={(event) => setOnlyBehind(event.target.checked)}
-                />
-                Only what is behind the source
-              </label>
-              <InfoPopover label={BEHIND_HINT} content={BEHIND_HINT} />
-            </div>
-          )}
-        </section>
-
-        <section className={styles.section}>
-          {rows.length > 0 ? (
-            <>
-              <h3 className={styles.eyebrow}>Selected in the list</h3>
-              <ul className={styles.documents}>
-                {rows
-                  .filter(({ id }) => (documents ?? []).includes(id) && !removed.has(id))
-                  .map(({ id, title }) => (
-                    <li key={id} className={styles.document}>
-                      <span className={styles.title}>{title}</span>
-                      {skipped.has(id) && (
-                        <span className={styles.skipped}>queued or translating — skipped</span>
-                      )}
-                      <button
-                        type="button"
-                        className={styles.remove}
-                        aria-label={`Remove ${title} from the selection`}
-                        onClick={() => setRemoved((current) => toggled(current, id))}
-                      >
-                        <CloseIcon />
-                      </button>
-                    </li>
-                  ))}
-              </ul>
-            </>
-          ) : (
-            <p className={styles.text}>
-              {documents
-                ? `All ${documents.length} documents this view shows — the current search and filters.`
-                : "Counting the documents this view shows…"}
-            </p>
-          )}
-        </section>
+        <IntoSection
+          candidates={choice.candidates}
+          unticked={choice.unticked}
+          onToggleLocale={choice.toggleLocale}
+          options={choice.options}
+          onOptions={choice.changeOptions}
+        />
+        {!choice.options.anew && (
+          <UnlinkedSection
+            name={`${headingId}-unlinked`}
+            answer={choice.options.unlinked}
+            onAnswer={(unlinked) => choice.changeOptions({ unlinked })}
+          />
+        )}
+        <DocumentsSection
+          documents={documents}
+          rows={rows}
+          removed={choice.removed}
+          skipped={new Set(batch.skipped)}
+          onRemove={choice.toggleDocument}
+        />
       </div>
 
       <footer className={styles.foot}>
         <span className={styles.summary}>
-          {batchSummary(batch.queue.length, targets.length)}
+          {batchSummary(batch.queue.length, choice.targets.length)}
           {batch.skipped.length > 0 && " A document already queued or translating is skipped."}{" "}
           Saved as drafts.
         </span>
-        {error && (
-          <p role="alert" className={styles.error}>
-            {error.message}
-          </p>
-        )}
-        <div className={styles.actions}>
-          <Button type="button" $variant="outlined" onClick={onClose}>
-            Close
-          </Button>
-          <Button
-            type="button"
-            $variant="filled"
-            disabled={!body || queue.isPending}
-            onClick={translate}
-          >
-            Translate
-          </Button>
-        </div>
+        <ErrorLine error={error} />
+        <PanelActions
+          warning={anewWarning(choice.options)}
+          disabled={!body || queue.isPending}
+          onTranslate={translate}
+          onClose={onClose}
+        />
       </footer>
     </>
   );

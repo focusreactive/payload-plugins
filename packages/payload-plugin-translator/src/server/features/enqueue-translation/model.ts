@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { CollectionSlug } from "payload";
 
+import { isObject } from "../../../core/kernel/utils/isObject.js";
+
 import type { EnqueueAssignment } from "../../modules/task-runner/types.js";
 import {
   DocumentIndependentFilterSchema,
@@ -13,8 +15,9 @@ import {
 import type { TranslatableTextPresence } from "../../../core/domain/content-projection/holdsTranslatableText.js";
 import type { CollectionCanHoldText } from "../_lib/index.js";
 
-const declaredToBeRefused = (message: string) =>
-  z.never({ invalid_type_error: message }).optional();
+const declaredToBeRefused = (message: string) => {
+  return z.never({ invalid_type_error: message }).optional();
+};
 
 export const wholeDocumentOnly = (locales: readonly string[]): string =>
   `This collection keeps no drafts, so a translation is written live and Payload refuses a write that leaves a required field empty. Nothing is written yet in ${locales.join(", ")}, so ask for the whole document there: send no \`filters\`.`;
@@ -35,7 +38,6 @@ const AskedOfEveryRoute = z.object({
   filters: z.array(TranslationFilterSchema).optional(),
   rebuild: z.boolean().optional().default(false),
   unlinked_lists: UnlinkedListsAnswerSchema.optional().default("skip"),
-  unlinked_list_answers: ListAnswersSchema.optional(),
   strategy: declaredToBeRefused(`\`strategy\` was removed. ${SAY_IT_IN_FILTERS}`),
   selection: declaredToBeRefused(`\`selection\` was merged into \`filters\`. ${SAY_IT_IN_FILTERS}`),
   criteria: declaredToBeRefused(`\`criteria\` was merged into \`filters\`. ${SAY_IT_IN_FILTERS}`),
@@ -43,21 +45,44 @@ const AskedOfEveryRoute = z.object({
 
 export type EnqueueAsk = z.infer<typeof AskedOfEveryRoute>;
 
-export const EnqueueDocumentInputSchema = AskedOfEveryRoute.extend({
-  collection_id: z.array(z.coerce.string().nonempty()).length(1, { message: ONE_DOCUMENT }),
-  select_all: declaredToBeRefused(
-    `\`select_all\` is not accepted here, at any value. ${ONE_DOCUMENT}`
-  ),
-});
+const NARROWS_A_RUN = ["filters", "unlinked_lists", "unlinked_list_answers"] as const;
 
-export const EnqueueListInputSchema = AskedOfEveryRoute.extend({
-  collection_id: z.array(z.coerce.string().nonempty()).nonempty(),
-  select_all: z.boolean().optional(),
-  filters: z.array(DocumentIndependentFilterSchema).optional(),
-  unlinked_list_answers: declaredToBeRefused(
-    "`unlinked_list_answers` names lists of one document; answer for a batch with `unlinked_lists`."
-  ),
-});
+const rebuildStandsAlone = (body: unknown, ctx: z.RefinementCtx): unknown => {
+  if (!isObject(body) || body.rebuild !== true) return body;
+  for (const member of NARROWS_A_RUN) {
+    if (member in body) {
+      ctx.addIssue({
+        code: "custom",
+        path: [member],
+        message: `\`${member}\` cannot be sent with \`rebuild\`: a rebuild translates the whole document.`,
+      });
+    }
+  }
+  return body;
+};
+
+export const EnqueueDocumentInputSchema = z.preprocess(
+  rebuildStandsAlone,
+  AskedOfEveryRoute.extend({
+    collection_id: z.array(z.coerce.string().nonempty()).length(1, { message: ONE_DOCUMENT }),
+    unlinked_list_answers: ListAnswersSchema.default({}),
+    select_all: declaredToBeRefused(
+      `\`select_all\` is not accepted here, at any value. ${ONE_DOCUMENT}`
+    ),
+  })
+);
+
+export const EnqueueListInputSchema = z.preprocess(
+  rebuildStandsAlone,
+  AskedOfEveryRoute.extend({
+    collection_id: z.array(z.coerce.string().nonempty()).nonempty(),
+    select_all: z.boolean().optional(),
+    filters: z.array(DocumentIndependentFilterSchema).optional(),
+    unlinked_list_answers: declaredToBeRefused(
+      "`unlinked_list_answers` names lists of one document; answer for a batch with `unlinked_lists`."
+    ),
+  })
+);
 
 export type EnqueueConfig = {
   availableCollections: Set<CollectionSlug>;

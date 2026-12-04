@@ -271,18 +271,34 @@ describe("EnqueueTranslationHandler", () => {
   });
 
   describe("list options", () => {
-    it("carries rebuild and the answer for lists with no links to every task", async () => {
+    it("carries rebuild to every task", async () => {
       await handler.handleDocument(
         createLocalizedRequest({
           target_lng: ["de", "fr"],
           collection_slug: "posts",
           collection_id: ["doc-1"],
           rebuild: true,
+        })
+      );
+
+      const lists = { rebuild: true, unlinkedLists: "skip", answers: {} };
+      expect(enqueuedTasks()).toEqual([
+        expect.objectContaining({ targetLng: "de", lists }),
+        expect.objectContaining({ targetLng: "fr", lists }),
+      ]);
+    });
+
+    it("carries the answer for lists with no links to every task", async () => {
+      await handler.handleDocument(
+        createLocalizedRequest({
+          target_lng: ["de", "fr"],
+          collection_slug: "posts",
+          collection_id: ["doc-1"],
           unlinked_lists: "append",
         })
       );
 
-      const lists = { rebuild: true, unlinkedLists: "append", answers: {} };
+      const lists = { rebuild: false, unlinkedLists: "append", answers: {} };
       expect(enqueuedTasks()).toEqual([
         expect.objectContaining({ targetLng: "de", lists }),
         expect.objectContaining({ targetLng: "fr", lists }),

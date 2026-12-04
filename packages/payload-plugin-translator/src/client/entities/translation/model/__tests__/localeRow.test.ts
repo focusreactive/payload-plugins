@@ -9,7 +9,9 @@ const base = { locales: ["de", "fr"], queuedAt: AT };
 
 const tracked = (
   verdicts: Record<string, "current" | "drifted" | "unanswered" | "unrecorded">
-): ContentState => ({ kind: "tracked", verdicts, translatedAt: AT, sourceLocale: "en" });
+): ContentState => {
+  return { kind: "tracked", verdicts, translatedAt: AT, sourceLocale: "en" };
+};
 
 const empty: ContentState = { kind: "empty" };
 
@@ -103,5 +105,11 @@ describe("which rows open, and how", () => {
     { kind: "not-started" as const, locales: ["de"], failedLocale: "de" },
   ])("does not open a $kind row, which is about its run and not its content", (row) => {
     expect(treeModeOf(row)).toBeNull();
+  });
+});
+
+describe("a locale's row when a per-locale list has no links", () => {
+  it("keeps saying what the content holds: the list is a note, not the locale's status", () => {
+    expect(localeRowOf({ content: tracked({ title: "drifted" }), run: null }).kind).toBe("behind");
   });
 });
