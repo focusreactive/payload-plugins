@@ -1,5 +1,5 @@
 import { DATA_VE_LAYER_ATTR } from "./overlay/constants.js";
-import { DATA_VE_COVER_ATTR } from "./overlay/targetGeometry.js";
+import { DATA_VE_COVER_ATTR, hasArea } from "./overlay/targetGeometry.js";
 import { DATA_VE_TOGGLE_ATTR } from "./toggle.js";
 
 export type Bars = { top: DOMRect[]; bottom: DOMRect[]; topInset: number; bottomInset: number };
@@ -12,8 +12,6 @@ const POINT_INSET_PX = 2;
 
 const isOfThePlugin = (element: Element): boolean =>
   element.closest(`[${DATA_VE_LAYER_ATTR}], [${DATA_VE_TOGGLE_ATTR}]`) !== null;
-
-const isDrawn = ({ height, width }: DOMRect): boolean => width > 0 && height > 0;
 
 const opacityOf = (style: CSSStyleDeclaration): number =>
   style.opacity === "" ? 1 : Number(style.opacity);
@@ -47,7 +45,7 @@ const clipsItsContent = (style: CSSStyleDeclaration): boolean =>
 
 export const visiblePartOf = (win: Window, element: Element, viewport: boolean): Edges | null => {
   const own = element.getBoundingClientRect();
-  if (!isDrawn(own)) return null;
+  if (!hasArea(own)) return null;
   let part: Edges | null = own;
   let opacity = 1;
   for (let at: Element | null = element; at && part; at = at.parentElement) {
@@ -90,7 +88,7 @@ export const pinnedBarsOf = (win: Window): Bars => {
     if (counted.has(element) || isOfThePlugin(element) || !isSeenInItself(win, element)) return;
     counted.add(element);
     const rect = element.getBoundingClientRect();
-    if (!isDrawn(rect) || rect.width < width * WIDE_SHARE || rect.height >= height * SHORT_SHARE)
+    if (!hasArea(rect) || rect.width < width * WIDE_SHARE || rect.height >= height * SHORT_SHARE)
       return;
     if (rect.top <= EDGE_PX) top.push(rect);
     else if (rect.bottom >= height - EDGE_PX) bottom.push(rect);

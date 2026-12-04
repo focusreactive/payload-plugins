@@ -1,6 +1,8 @@
+import type { Point } from "./overlay/targetGeometry.js";
+
 import { DATA_VE_LAYER_ATTR } from "./overlay/constants.js";
 
-export type Point = { x: number; y: number };
+export type { Point };
 
 export type TextPosition = { offset: number; isAtStart: boolean };
 
