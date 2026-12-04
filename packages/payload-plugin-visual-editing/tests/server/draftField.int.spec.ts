@@ -63,6 +63,11 @@ const handled = async (endpoint: ReturnType<typeof endpointAnswering>, req: Payl
   return { body: await response.json(), response, status: response.status };
 };
 
+const phasesOf = (response: Response) =>
+  (response.headers.get("Server-Timing") ?? "")
+    .split(", ")
+    .map((entry) => entry.match(/^([a-z]+);dur=\d+(\.\d+)?$/u)?.[1]);
+
 describe("an endpoint of a draft field", () => {
   let site: Site;
   let PAGE: VeEditedField;
@@ -100,11 +105,6 @@ describe("an endpoint of a draft field", () => {
   });
 
   describe("tells what an answer is made of", () => {
-    const phasesOf = (response: Response) =>
-      (response.headers.get("Server-Timing") ?? "")
-        .split(", ")
-        .map((entry) => entry.match(/^([a-z]+);dur=\d+(\.\d+)?$/)?.[1]);
-
     it("in a Server-Timing header of the phases and their durations, and nothing else", async () => {
       const { response } = await handled(answeringWhatItWasGiven(), requestOf(site, PAGE));
 

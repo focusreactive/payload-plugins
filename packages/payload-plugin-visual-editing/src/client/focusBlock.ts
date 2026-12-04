@@ -1,5 +1,4 @@
 import type { PlainObject } from "../shared/plainObject.js";
-import type { TargetMark } from "./overlay/constants.js";
 import type { VisualEditingMode } from "./visualEditingMode.js";
 
 import { blockKeysToTry, keyIsInside } from "../shared/blockKey.js";
@@ -18,11 +17,11 @@ import {
   DATA_VE_MARK_ATTR,
   FRAME_ACTIVE_WIDTH,
   FRAME_RADIUS,
+  type TargetMark,
 } from "./overlay/constants.js";
 import { placeFrame } from "./overlay/frameLayer.js";
 import { measureTargets } from "./overlay/targetGeometry.js";
-import type { Bars } from "./pageVisibility.js";
-import { isSeenNow, pinnedBarsOf, visiblePartOf } from "./pageVisibility.js";
+import { type Bars, isSeenNow, pinnedBarsOf, visiblePartOf } from "./pageVisibility.js";
 
 const MARGIN_PX = 16;
 const FRAME_SHOWN_MS = 1200;
@@ -144,20 +143,15 @@ const showFrames = (
 };
 
 const afterScroll = (win: Window, run: () => void): (() => void) => {
-  let isDone = false;
-  const finish = () => {
-    isDone = true;
-    win.removeEventListener("scrollend", once);
-    win.clearTimeout(fallback);
-  };
+  const controller = new AbortController();
   const once = () => {
-    if (isDone) return;
-    finish();
+    controller.abort();
     run();
   };
-  win.addEventListener("scrollend", once);
+  win.addEventListener("scrollend", once, { signal: controller.signal });
   const fallback = win.setTimeout(once, SCROLL_END_FALLBACK_MS);
-  return finish;
+  controller.signal.addEventListener("abort", () => win.clearTimeout(fallback));
+  return () => controller.abort();
 };
 
 export function hearFocusedBlock(

@@ -34,6 +34,8 @@ const SETTINGS = { collectionSlug: "settings", kind: "global" } as const;
 
 const colorOf = (element: HTMLElement) => element.style.background;
 
+const hover = (element: HTMLElement) => element.dispatchEvent(new MouseEvent("mouseenter"));
+
 const draws = (css: string, variable: string) => css.includes(`var(${variable},`);
 
 describe("the colour of a target follows where its click goes", () => {
@@ -61,8 +63,6 @@ describe("the colour of a target follows where its click goes", () => {
       })
     );
   };
-
-  const hover = (element: HTMLElement) => element.dispatchEvent(new MouseEvent("mouseenter"));
 
   beforeEach(() => {
     document.body.innerHTML = "";

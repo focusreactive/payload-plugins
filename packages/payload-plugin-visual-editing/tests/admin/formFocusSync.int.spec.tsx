@@ -9,6 +9,8 @@ import { focusedTargetOf } from "../../src/admin/focusedBlock";
 
 const PREVIEW_ORIGIN = "https://site.example";
 
+const rows = (ids: string[]) => ({ rows: ids.map((id) => ({ id })) });
+
 const FORM = {
   blocks: { rows: [{ id: "aaa" }, { id: "bbb" }] },
   "blocks.0.title": { value: "A" },
@@ -116,7 +118,6 @@ describe("what the editor works on in the form", () => {
   });
 
   describe("on the DOM of a real form, with Payload's scroll containers between the rows", () => {
-    const rows = (ids: string[]) => ({ rows: ids.map((id) => ({ id })) });
     const REAL_FORM = {
       blocks: rows(["b0", "b1", "b2", "b3", "b4", "b5", "b6", "b7"]),
       "blocks.1.projects": rows(["p0", "p1"]),

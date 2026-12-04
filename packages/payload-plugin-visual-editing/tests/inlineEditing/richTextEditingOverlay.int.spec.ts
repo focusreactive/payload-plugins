@@ -71,6 +71,8 @@ import {
 } from "../support/previewWindow";
 import { measureSelectionsAsEmpty } from "../support/selectionRects";
 
+const gesture = () => new MouseEvent("pointerdown", { bubbles: true, cancelable: true });
+
 const PAYLOAD_API = "https://cms.example.com/api";
 
 const PAGE = { collectionSlug: "page", docId: "1", kind: "collection" } as const;
@@ -728,7 +730,6 @@ describe("editing rich text on the page", () => {
       it("does not reach the page above it while the edit lasts, and does before and after", async () => {
         const heard = vi.fn();
         main.addEventListener("pointerdown", heard);
-        const gesture = () => new MouseEvent("pointerdown", { bubbles: true, cancelable: true });
 
         wrapper.dispatchEvent(gesture());
         expect(heard).toHaveBeenCalledTimes(1);
@@ -827,7 +828,7 @@ describe("editing rich text on the page", () => {
         });
 
         it("is removed when the editor opens", async () => {
-          let answer: (response: Response) => void = () => undefined;
+          let answer: ((response: Response) => void) | undefined;
           fetchApi.mockImplementationOnce(
             () => new Promise<Response>((resolve) => (answer = resolve))
           );
@@ -835,7 +836,7 @@ describe("editing rich text on the page", () => {
           await vi.advanceTimersByTimeAsync(OPENING_LOADER_DELAY_MS);
           expect(loader()).not.toBeNull();
 
-          answer({
+          answer?.({
             json: () => Promise.resolve({ formats: FORMATS, value: storedState }),
             ok: true,
           } as Response);

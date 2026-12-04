@@ -3,9 +3,7 @@
 import { useDocumentDrawerContext, useDocumentInfo, useForm, useLocale } from "@payloadcms/ui";
 import { useEffect, useRef } from "react";
 
-import type { VeFocusBlockMessage } from "../shared/protocol.js";
-
-import { VE_FOCUS_BLOCK_TYPE } from "../shared/protocol.js";
+import { type VeFocusBlockMessage, VE_FOCUS_BLOCK_TYPE } from "../shared/protocol.js";
 import { isFocusOfARevealIn, isOpeningContainers } from "./expandAndFocus.js";
 import { focusedTargetOf } from "./focusedBlock.js";
 import { usePreviewWindow } from "./instantPreview/usePreviewWindow.js";

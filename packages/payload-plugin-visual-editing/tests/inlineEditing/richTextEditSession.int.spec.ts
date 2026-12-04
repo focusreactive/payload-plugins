@@ -1649,9 +1649,9 @@ describe("one edit of rich text", () => {
       describe("the block type menu", () => {
         const MENU_HEIGHT = 360;
 
-        const openMenuWith = (button: DOMRect) => {
+        const openMenuWith = (dropdownRect: DOMRect) => {
           select(0, 0, 5);
-          vi.spyOn(dropdown(), "getBoundingClientRect").mockReturnValue(button);
+          vi.spyOn(dropdown(), "getBoundingClientRect").mockReturnValue(dropdownRect);
           vi.spyOn(menu(), "getBoundingClientRect").mockReturnValue(
             new DOMRect(0, 0, 160, MENU_HEIGHT)
           );

@@ -7,6 +7,9 @@ import { ADMIN_ORIGIN, restorePreviewWindow, stubAdminWindow } from "../support/
 
 const POST = { collectionSlug: "page", docId: "7", kind: "collection", type: "ve:focus-block" };
 
+const frames = () =>
+  [...document.querySelectorAll('[data-ve-layer="pulse"]')].flatMap((layer) => [...layer.children]);
+
 describe("the page follows the block the editor works on in the form", () => {
   let mode: VisualEditingMode;
   let stop: () => void;
@@ -73,11 +76,6 @@ describe("the page follows the block the editor works on in the form", () => {
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
-
-  const frames = () =>
-    [...document.querySelectorAll('[data-ve-layer="pulse"]')].flatMap((layer) => [
-      ...layer.children,
-    ]);
 
   it("scrolls to the field by the id of its row, and frames that element alone", async () => {
     block("blocks.aaa.title", new DOMRect(0, 900, 800, 50));

@@ -36,6 +36,8 @@ function setLocation(pathname: string, search = ""): void {
   });
 }
 
+let currentRoot: Root | null = null;
+
 function mountBridge(adminBasePath?: string): Root {
   const container = document.createElement("div");
   document.body.append(container);
@@ -56,8 +58,6 @@ function postMessageAct(data: VeOpenFieldMessage): void {
     window.dispatchEvent(new MessageEvent("message", { data, origin: window.location.origin }));
   });
 }
-
-let currentRoot: Root | null = null;
 
 beforeEach(() => {
   assignSpy.mockReset();

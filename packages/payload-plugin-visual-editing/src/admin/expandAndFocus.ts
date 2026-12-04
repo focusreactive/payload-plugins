@@ -414,6 +414,18 @@ export const isFocusOfARevealIn = (target: Element): boolean => {
   return false;
 };
 
+const revealTheField = async (
+  chain: readonly ContainerInstruction[],
+  fieldId: string | null,
+  takesFocus: boolean
+): Promise<void> => {
+  const walk = startWalk(WALK_BUDGET_MS);
+  const { scope } = await walkContainerChain(chain, walk);
+  if (!fieldId) return;
+  const fieldEl = await waitForRendered(() => findFieldElement(fieldId), fieldId, scope, walk);
+  if (fieldEl) await focusAndReveal(fieldEl, walk, takesFocus);
+};
+
 const expandAndReveal = async (
   chain: readonly ContainerInstruction[],
   fieldId: string | null,
@@ -427,18 +439,6 @@ const expandAndReveal = async (
     revealsRunning -= 1;
     if (fieldId) revealedFields.set(fieldId, Date.now());
   }
-};
-
-const revealTheField = async (
-  chain: readonly ContainerInstruction[],
-  fieldId: string | null,
-  takesFocus: boolean
-): Promise<void> => {
-  const walk = startWalk(WALK_BUDGET_MS);
-  const { scope } = await walkContainerChain(chain, walk);
-  if (!fieldId) return;
-  const fieldEl = await waitForRendered(() => findFieldElement(fieldId), fieldId, scope, walk);
-  if (fieldEl) await focusAndReveal(fieldEl, walk, takesFocus);
 };
 
 export const expandAndFocus = (

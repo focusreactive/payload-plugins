@@ -22,7 +22,7 @@ import type { AnnouncePreviewPage, PreviewPage } from "./previewPages.js";
 import { resolveContainerChain } from "./resolveContainerChain.js";
 import type { ContainerInstruction, ResolverField } from "./resolveContainerChain.js";
 
-const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
 const decoded = (segment: string): string => {
   try {
@@ -34,8 +34,8 @@ const decoded = (segment: string): string => {
 
 const makeLocators = (adminBasePath: string) => {
   const base = escapeRegex(adminBaseOf(adminBasePath));
-  const collectionRe = new RegExp(`^${base}/collections/([^/]+)/([^/?#]+)`);
-  const globalRe = new RegExp(`^${base}/globals/([^/?#]+)`);
+  const collectionRe = new RegExp(`^${base}/collections/([^/]+)/([^/?#]+)`, "u");
+  const globalRe = new RegExp(`^${base}/globals/([^/?#]+)`, "u");
 
   const currentCollectionLocation = (): { slug: string; id: string } | null => {
     const match = window.location.pathname.match(collectionRe);
