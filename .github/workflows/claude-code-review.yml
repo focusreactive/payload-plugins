@@ -91,25 +91,32 @@ jobs:
 
             Your final message is the review. A later step of this workflow posts it as the PR comment, so post nothing yourself and write nothing before or after the review.
 
-            A maintainer must be able to read the review in under a minute:
-            - Start with the verdict line. Do not list what you read or did not run, do not retell the diff or the PR description, do not explain the rules of this repository.
-            - One finding is one bullet of at most three short lines: `file:line` and the problem, then `Trigger:` the request or input that causes it, then `Fix:`.
+            A maintainer must be able to read the review in under a minute, top to bottom, and stop as soon as the rest does not matter to them:
+            - Order by severity: what must be fixed before merge first, then what should be fixed, then nits. Inside a section, the worst finding first.
+            - The first line carries the counts, so the reader knows the outcome before reading anything else.
+            - One finding is a numbered item: a bold title of a few words that names the problem, then `file:line`, then at most two short lines, `Trigger:` the request or input that causes it and `Fix:`. A nit is one line without them.
+            - Do not list what you read or did not run, do not retell the diff or the PR description, do not explain the rules of this repository.
             - Say each thing once. A finding does not come back in another section.
             - Leave out every section that has nothing in it. Never write "none".
             - What you checked and found correct stays out of the review. The only exception is a suspicion a maintainer would likely share: one line under "Checked and rejected".
-            - Something the maintainer must confirm before merging and you could not verify is a Should-fix question, not a remark inside another section.
+            - Something the maintainer must confirm before merging and you could not verify is a question under "Should fix", not a remark inside another section.
 
             Format:
-            **Verdict: <Blocking | Should-fix | Nits only | Clean>** - one sentence: whether the change is security-relevant and what you found.
+            ## Claude review: <N must fix · N should fix · N nits, or "no findings">
+            One sentence: whether the change is security-relevant and the outcome.
 
-            ### Blocking
+            ### Must fix before merge
             Security issues, bugs, data loss.
 
-            ### Should-fix
-            Real problems that are not style, and open questions.
+            1. **<title>** - `file:line`
+               Trigger: <request or input>
+               Fix: <what to change>
 
-            ### Nit
-            Minor remarks, one line each.
+            ### Should fix
+            Real problems that are not style, and open questions. Same shape.
+
+            ### Nits
+            - `file:line` <remark>
 
             <details><summary>Exceptions in this PR (count)</summary>
 
