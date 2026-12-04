@@ -135,7 +135,7 @@ jobs:
             --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Read,Grep,Glob"
 
       - name: Post the review as one comment
-        if: steps.claude.outputs.execution_file != ''
+        if: ${{ !cancelled() && steps.claude.outcome != 'skipped' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -143,4 +143,5 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          REVIEW_OUTCOME: ${{ steps.claude.outcome }}
         run: .github/scripts/claude-review-comment.sh "$EXECUTION_FILE"
