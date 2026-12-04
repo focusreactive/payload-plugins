@@ -157,15 +157,6 @@ To try it: save a page, press **Workflow** next to Save, then **Start workflow**
 As another user, press **Take this review** and then Publish: it is refused ("Publishing is on hold. A reviewer must approve this page first.").
 **Approve** completes the run, and publishing goes through.
 
-## How is it different from Sanity Workflows?
-
-The plugin follows the model of Sanity Workflows, on Payload.
-Three things are not in the model:
-
-- Conditions are TypeScript, not GROQ.
-- There are no subworkflows or partitions.
-- There are no reader models.
-
 ## The model
 
 1. A **workflow** is a list of **stages**. Each stage has **actions** and **transitions**.
