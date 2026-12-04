@@ -2,6 +2,7 @@ import { getAutoTranslateConfig } from "../../../core/domain/auto-translate/inde
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import type { ConfigModifier } from "../../../types/ConfigModifier.js";
 import type { TaskRunnerFactory } from "../task-runner/index.js";
+import type { TranslatorAccess, TranslatorGuard } from "../../shared/access/index.js";
 
 import {
   extractLocaleCodes,
@@ -21,7 +22,7 @@ type ConfigurableCollection = { slug: string; custom?: Record<string, unknown> }
 
 /** Everything the auto-translate module contributes at config time (mirrors `ProvenanceModule`). */
 export type AutoTranslateModule = {
-  configure(managedSlugs: Set<string>): ConfigModifier;
+  configure(managedSlugs: Set<string>, guard: TranslatorGuard): ConfigModifier;
 };
 
 const NOOP: ConfigModifier = (config) => config;
@@ -83,7 +84,8 @@ function dropLocalesTheProjectDoesNotHave(
 export function configureAutoTranslate(
   collections: ConfigurableCollection[],
   schemaMap: CollectionSchemaMap,
-  taskRunnerFactory: TaskRunnerFactory
+  taskRunnerFactory: TaskRunnerFactory,
+  access: TranslatorAccess
 ): AutoTranslateModule {
   const policies = new Map<string, NormalizedAutoTranslatePolicy>();
   for (const collection of collections) {
@@ -94,14 +96,20 @@ export function configureAutoTranslate(
 
   const enabledSlugs = new Set(policies.keys());
   const resolvePolicy = makeCollectionPolicyResolver(policies);
-  const hook = makeAutoTranslateHook({ resolvePolicy, schemaMap, taskRunnerFactory });
 
   return {
     configure:
-      (managedSlugs: Set<string>): ConfigModifier =>
+      (managedSlugs: Set<string>, guard: TranslatorGuard): ConfigModifier =>
       (config) => {
         const slugs = new Set([...enabledSlugs].filter((slug) => managedSlugs.has(slug)));
         dropLocalesTheProjectDoesNotHave(config, slugs, policies);
+        const hook = makeAutoTranslateHook({
+          resolvePolicy,
+          schemaMap,
+          taskRunnerFactory,
+          access,
+          guard,
+        });
         injectAutoTranslateHook(config, slugs, hook);
         propagateAutoTranslateCustom(config, slugs, policies);
         return config;

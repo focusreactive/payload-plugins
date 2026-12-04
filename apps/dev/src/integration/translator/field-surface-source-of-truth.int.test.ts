@@ -4,7 +4,7 @@ import { bootTestPayload } from "./bootTestPayload";
 import type { TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
-// The standing guarantees of `POST /translate/field`: the value translated is the one saved in
+// The standing guarantees of `POST /translator/field`: the value translated is the one saved in
 // `source_lng`, an occupied target is translated again anyway, and the document is left as it was.
 
 type Reply = { status: string; value: unknown };
@@ -54,7 +54,7 @@ describe("per-field translation — where the value comes from and what it leave
     await update({ collection: "docs", id, locale: "fr", data: { title: "Titre source" } });
 
     const send = async (sourceLng: string, targetLng: string) => {
-      const res = await callEndpoint(ctx.payload, "post", "/translate/field", {
+      const res = await callEndpoint(ctx.payload, "post", "/translator/field", {
         body: {
           collection_slug: "docs",
           field_path: "title",

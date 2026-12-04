@@ -104,7 +104,7 @@ const storedNote = async (collection: string, id: string) => {
 };
 
 describe("a bulk update that an afterChange hook runs on the document it saves", () => {
-  it("records the bulk update and still skips the autosave tick", async () => {
+  it("records the autosave tick and the bulk update its hook runs", async () => {
     const page = await createDoc("bulk-autosaved-pages", { title: "A", _status: "published" });
     await startOfTheSavesUnderTest();
     await ctx.payload.update({
@@ -116,6 +116,7 @@ describe("a bulk update that an afterChange hook runs on the document it saves",
     });
     expect(await storedNote("bulk-autosaved-pages", page.id)).toBe(BULK_NOTE);
     expect(await docEventsOfThisTest("bulk-autosaved-pages", page.id)).toEqual([
+      ["doc.update", ["title", "_status"]],
       ["doc.update", ["note"]],
     ]);
   });

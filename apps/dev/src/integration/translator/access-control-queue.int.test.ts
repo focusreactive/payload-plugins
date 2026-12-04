@@ -38,8 +38,8 @@ const jobsFor = async (documentId: string) => {
   );
 };
 
-const enqueue = (id: string, user: { id: string; collection: string } | null) =>
-  callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+const enqueueAs = async (id: string, user: { id: string; collection: string }) => {
+  const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     user,
     body: {
       source_lng: "en",
@@ -50,23 +50,7 @@ const enqueue = (id: string, user: { id: string; collection: string } | null) =>
       publish_on_translation: false,
     },
   });
-
-const enqueueAs = async (id: string, user: { id: string; collection: string }) => {
-  expect((await enqueue(id, user)).status).toBe(200);
-};
-
-// What a row queued before the requester was recorded looks like.
-const forgetRequester = async (documentId: string) => {
-  const [job] = (await jobsFor(documentId)) as Array<{
-    id: string | number;
-    input: Record<string, unknown>;
-  }>;
-  const { requester_id: _id, requester_collection: _collection, ...input } = job!.input;
-  await ctx.payload.update({
-    collection: "payload-jobs" as "pages",
-    id: job!.id,
-    data: { input } as never,
-  });
+  expect(res.status).toBe(200);
 };
 
 const seed = async (title: string, tagline: string) => {
@@ -136,21 +120,30 @@ describe("a queued translation is decided by whoever asked for it", () => {
   it("a request with no session is refused and queues nothing", async () => {
     const id = await seed("Anonymous", "Anonymous line");
 
-    expect((await enqueue(id, null)).status).toBe(401);
+    const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
+      user: null,
+      body: { source_lng: "en", target_lng: ["de"], collection_slug: "docs", collection_id: [id] },
+    });
+
+    expect(res.status).toBe(401);
     expect(await jobsFor(id)).toHaveLength(0);
   });
 
-  // A row that names nobody keeps the old behaviour, so an upgrade does not strand queued work.
-  it("pre-upgrade job — a row with no requester writes without a check", async () => {
+  it("a job row that names no requester writes nothing", async () => {
     const id = await seed("Legacy", "Legacy line");
-
     await enqueueAs(id, editor);
-    await forgetRequester(id);
+    const [job] = (await jobsFor(id)) as Array<{
+      id: string | number;
+      input: Record<string, unknown>;
+    }>;
+    await ctx.payload.update({
+      collection: "payload-jobs" as "pages",
+      id: job!.id,
+      data: { input: { ...job!.input, requester_id: null, requester_collection: null } } as never,
+    });
+
     await ctx.payload.jobs.run({ queue: "translations", limit: 10 });
 
-    const de = await germanDoc(id);
-    expect(de.title, "an unattributed write is not checked, so the rule does not apply").toBe(
-      "de:Legacy"
-    );
+    expect(await germanDoc(id)).toMatchObject({ title: "Eigener Titel", tagline: "Eigene Zeile" });
   });
 });

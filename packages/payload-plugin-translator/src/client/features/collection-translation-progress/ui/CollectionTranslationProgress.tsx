@@ -1,6 +1,6 @@
 "use client";
 
-import { ShimmerEffect } from "@payloadcms/ui";
+import { ShimmerEffect, toast } from "@payloadcms/ui";
 import { TrashIcon } from "@payloadcms/ui/icons/Trash";
 
 import type {
@@ -12,6 +12,7 @@ import {
   DocumentTranslationStatus,
   TranslationsApi,
 } from "../../../entities/translation/index.js";
+import { isRefusal } from "../../../shared/lib/errors/handleApiError.js";
 import ColorIndicator from "../../../shared/ui/ColorIndicator/index.js";
 
 import styles from "./styles.module.scss";
@@ -50,6 +51,18 @@ const spanOf = (ms: number): string => {
   return said.length > 0 ? said.join(" ") : "under a minute";
 };
 
+const cancelledSentence = (cancelled: number) =>
+  cancelled === 0
+    ? "No queued translation was cancelled."
+    : `Cancelled ${cancelled} queued ${cancelled === 1 ? "translation" : "translations"}.`;
+
+const cancelFailureSentence = (error: unknown) => {
+  if (isRefusal(error)) {
+    return "You don't have permission to cancel translations in this collection.";
+  }
+  return error instanceof Error ? error.message : "Failed to cancel translations";
+};
+
 /** What the collection is doing now, one row per non-zero count. */
 export function CollectionTranslationProgress({
   collection,
@@ -57,6 +70,7 @@ export function CollectionTranslationProgress({
   isPending,
 }: CollectionTranslationProgressProps) {
   const cancelPendingTranslations = TranslationsApi.useCancelCollectionTranslations();
+  const { manageJobs } = TranslationsApi.useTranslatorCapabilities();
 
   if (isPending) {
     return (
@@ -71,6 +85,19 @@ export function CollectionTranslationProgress({
   if (!data) {
     return null;
   }
+
+  const cancelQueued = async () => {
+    const othersStay = !manageJobs && data.counts.pending > data.cancellablePending;
+    try {
+      const cancelled = await cancelPendingTranslations.mutateAsync({ collection });
+      const said = cancelledSentence(cancelled);
+      const sentence = othersStay ? `${said} You can cancel only translations you queued.` : said;
+      if (cancelled === 0) toast.info(sentence);
+      else toast.success(sentence);
+    } catch (e) {
+      toast.error(cancelFailureSentence(e));
+    }
+  };
 
   return (
     <ul className={styles["status-list"]}>
@@ -92,11 +119,11 @@ export function CollectionTranslationProgress({
               </span>
               <span className={styles.right}>
                 <span className={styles.count}>{count}</span>
-                {key === DocumentTranslationStatus.PENDING && (
+                {key === DocumentTranslationStatus.PENDING && data.cancellablePending > 0 && (
                   <ActionButton
                     icon={<TrashIcon />}
                     title="Cancel translations"
-                    onClick={() => cancelPendingTranslations.mutateAsync({ collection })}
+                    onClick={cancelQueued}
                     disabled={cancelPendingTranslations.isPending}
                     loading={cancelPendingTranslations.isPending}
                   />

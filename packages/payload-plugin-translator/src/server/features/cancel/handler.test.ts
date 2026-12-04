@@ -1,122 +1,77 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { CollectionSlug, Payload, PayloadRequest } from "payload";
+import { describe, it, expect } from "vitest";
+
 import { CancelHandler } from "./handler.js";
-import type { Task, TaskRunner, TaskRunnerFactory } from "../../modules/task-runner/index.js";
+import type { Task } from "../../modules/task-runner/index.js";
+import type { TranslatorAccess } from "../../shared/index.js";
+import { panelArgs, respond } from "../_lib/__tests__/panelHarness.js";
+import {
+  OTHER_USER,
+  accessWith,
+  allow,
+  callerUpdating,
+  everyDocumentExists,
+  runnerWith,
+  task,
+} from "../_lib/__tests__/jobFixtures.js";
 
-const readableDocument = () =>
-  ({ find: vi.fn().mockResolvedValue({ docs: [{ id: "doc-1" }] }) }) as unknown as Payload;
+const cancel = (
+  tasks: Task[],
+  ids: string[],
+  access: TranslatorAccess,
+  caller = callerUpdating("doc-1", "doc-2")
+) => {
+  const runner = runnerWith(tasks);
+  const response = respond(() =>
+    new CancelHandler({ access, taskRunnerFactory: { create: () => runner } }).handle(
+      panelArgs({ input: { ids }, caller: caller as never, system: everyDocumentExists as never })
+    )
+  );
+  return { runner, response };
+};
 
-const jobsOfReadableDocument = (ids: string[]) =>
-  ids.map((id) => ({ id, input: { collectionSlug: "posts", collectionId: "doc-1" } }) as Task);
-
-describe("CancelHandler", () => {
-  let handler: CancelHandler;
-  let mockTaskRunner: TaskRunner;
-  let mockTaskRunnerFactory: TaskRunnerFactory;
-
-  const createMockRequest = (body: unknown): PayloadRequest =>
-    ({
-      payload: readableDocument(),
-      user: { id: "editor" },
-      json: vi.fn().mockResolvedValue(body),
-    }) as unknown as PayloadRequest;
-
-  beforeEach(() => {
-    mockTaskRunner = {
-      enqueue: vi.fn(),
-      cancel: vi.fn().mockResolvedValue(undefined),
-      run: vi.fn(),
-      findByCollection: vi
-        .fn()
-        .mockResolvedValue(
-          jobsOfReadableDocument(["task-1", "task-2", "task-3", "1", "2", "uuid-abc"])
-        ),
-    };
-
-    mockTaskRunnerFactory = {
-      create: vi.fn().mockReturnValue(mockTaskRunner),
-    };
-
-    handler = new CancelHandler(
-      { availableCollections: new Set(["posts" as CollectionSlug]) },
-      mockTaskRunnerFactory
+describe("who may cancel translation jobs", () => {
+  it("cancels the caller's own jobs, each job once however many locales it has", async () => {
+    const { runner, response } = cancel(
+      [task(), task({ input: { ...task().input, targetLng: "fr" } })],
+      ["job-1"],
+      accessWith()
     );
+
+    expect((await response).status).toBe(204);
+    expect(runner.cancel).toHaveBeenCalledWith(["job-1"]);
   });
 
-  describe("validation", () => {
-    it("returns validation error for missing ids", async () => {
-      const req = createMockRequest({});
+  it("refuses the whole request when one job belongs to another user", async () => {
+    const { runner, response } = cancel(
+      [task(), task({ id: "job-2", requester: OTHER_USER, documentId: "doc-2" })],
+      ["job-1", "job-2"],
+      accessWith()
+    );
 
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
-      const body = await response.json();
-      expect(body.message).toBe("Validation error");
-    });
-
-    it("returns validation error for non-array ids", async () => {
-      const req = createMockRequest({ ids: "not-an-array" });
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
-    });
-
-    it("returns validation error for empty ids array", async () => {
-      const req = createMockRequest({ ids: [] });
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
-    });
+    expect((await response).status).toBe(403);
+    expect(runner.cancel).not.toHaveBeenCalled();
   });
 
-  describe("success responses", () => {
-    it("cancels tasks and returns 204", async () => {
-      const req = createMockRequest({ ids: ["task-1", "task-2"] });
+  it("cancels another user's job for a caller who manages jobs", async () => {
+    const { runner, response } = cancel(
+      [task({ requester: OTHER_USER })],
+      ["job-1"],
+      accessWith({ manageJobs: allow })
+    );
 
-      const response = await handler.handle(req);
+    expect((await response).status).toBe(204);
+    expect(runner.cancel).toHaveBeenCalledWith(["job-1"]);
+  });
 
-      expect(response.status).toBe(204);
-      expect(response.body).toBeNull();
-    });
+  it("refuses a job on a document the caller cannot edit", async () => {
+    const { runner, response } = cancel(
+      [task()],
+      ["job-1"],
+      accessWith({ manageJobs: allow }),
+      callerUpdating()
+    );
 
-    it("calls runner.cancel with provided ids", async () => {
-      const req = createMockRequest({ ids: ["task-1", "task-2", "task-3"] });
-
-      await handler.handle(req);
-
-      expect(mockTaskRunner.cancel).toHaveBeenCalledWith(["task-1", "task-2", "task-3"]);
-    });
-
-    it("coerces numeric ids to strings (autoincrement DB ids)", async () => {
-      // Admin client sends `{ ids: [1, 2] }` when the underlying DB uses
-      // integer autoincrement (SQLite default). Schema must accept and
-      // coerce, not reject with 400.
-      const req = createMockRequest({ ids: [1, 2] });
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(204);
-      expect(mockTaskRunner.cancel).toHaveBeenCalledWith(["1", "2"]);
-    });
-
-    it("accepts a mix of numeric and string ids", async () => {
-      const req = createMockRequest({ ids: [1, "uuid-abc"] });
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(204);
-      expect(mockTaskRunner.cancel).toHaveBeenCalledWith(["1", "uuid-abc"]);
-    });
-
-    it("creates task runner with request payload", async () => {
-      const req = createMockRequest({ ids: ["task-1"] });
-      const mockPayload = req.payload;
-
-      await handler.handle(req);
-
-      expect(mockTaskRunnerFactory.create).toHaveBeenCalledWith(mockPayload);
-    });
+    expect((await response).status).toBe(403);
+    expect(runner.cancel).not.toHaveBeenCalled();
   });
 });

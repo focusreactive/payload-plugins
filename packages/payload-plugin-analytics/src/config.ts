@@ -1,16 +1,16 @@
 import { PLUGIN_NAME } from "./constants";
 import { resolvePagesConfig } from "./config/resolvePagesConfig";
 import type { ResolvedPagesConfig } from "./config/resolvePagesConfig";
-import type { AnalyticsPluginConfig } from "./types/config";
+import type { AnalyticsOptions } from "./types/config";
 import type { BlockDefinition, BlockId, ResolvedLayout } from "./types/layout";
 
 declare global {
-  var __payloadPluginAnalyticsConfig: AnalyticsPluginConfig | undefined;
+  var __payloadPluginAnalyticsConfig: AnalyticsOptions | undefined;
   var __payloadPluginAnalyticsResolvedLayout: ResolvedLayout | undefined;
   var __payloadPluginAnalyticsResolvedRegistry: Record<BlockId, BlockDefinition> | undefined;
 }
 
-export function setPluginConfig(config: AnalyticsPluginConfig) {
+export function setPluginConfig(config: AnalyticsOptions) {
   globalThis.__payloadPluginAnalyticsConfig = config;
 }
 

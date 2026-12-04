@@ -70,6 +70,8 @@ export interface InlineEditing {
   editInPlace(target: HTMLElement, event: MouseEvent, openField: () => void): ClickTaken;
   actionOf(target: HTMLElement): BadgeAction | null;
   ownerOf: OwnerOf;
+  isReadOnly(document: VeDocument): boolean;
+  onDocumentsAnswered(listener: () => void): () => void;
   sync(): void;
   dispose(): void;
 }
@@ -123,6 +125,7 @@ export function createInlineEditing(
 
   let isTheTurnOfTheAdminOver = false;
 
+  const documentsAnsweredListeners = new Set<() => void>();
   const markListeners = new Set<() => void>();
   const tellMarksChanged = () => {
     for (const listener of markListeners) listener();
@@ -131,7 +134,10 @@ export function createInlineEditing(
   const documents = createDocuments({
     callerOf: () => routes.endpointOfDocuments(isTheTurnOfTheAdminOver),
     getLocale: () => getCtx().locale,
-    onAnswered: tellMarksChanged,
+    onAnswered: () => {
+      for (const listener of documentsAnsweredListeners) listener();
+      tellMarksChanged();
+    },
   });
   adminForms.onTold(documents.askWanted);
   adminForms.onTold(tellMarksChanged);
@@ -336,6 +342,7 @@ export function createInlineEditing(
       void disposeOnceSaved(transport.dispose());
       adminForms.dispose();
       documents.dispose();
+      documentsAnsweredListeners.clear();
       clearTimeout(askOnceTheAdminHadItsTurn);
       window.removeEventListener(PAGE_LEFT_EVENT, saveBeforeThePageIsLeft);
       document.removeEventListener(VISIBILITY_EVENT, saveBeforeThePageIsHidden);
@@ -346,6 +353,12 @@ export function createInlineEditing(
       const taken = takeTheClick(target, event, openField);
       if (taken === true) saveStatus?.follow(target);
       return taken;
+    },
+    isReadOnly: (document) =>
+      getCtx().inlineEditing && documents.infoOf(document)?.reason === "read-only",
+    onDocumentsAnswered(listener) {
+      documentsAnsweredListeners.add(listener);
+      return () => documentsAnsweredListeners.delete(listener);
     },
     markOf,
     opensInANewTab: (document) =>

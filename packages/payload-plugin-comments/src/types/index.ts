@@ -4,6 +4,7 @@ export type { CommentRead } from "./commentRead";
 export type {
   CollectionEntry,
   TenantPluginConfig,
+  CommentsCapability,
   CommentsPluginConfig,
   CommentsPluginConfigStorage,
 } from "./config";

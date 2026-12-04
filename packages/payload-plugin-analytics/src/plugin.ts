@@ -1,21 +1,23 @@
-import type { Config, Plugin } from "payload";
+import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
+import type { Plugin } from "payload";
 import { setPluginConfig, setResolvedLayout } from "./config";
-import type { AnalyticsPluginConfig } from "./types/config";
+import type { AnalyticsCapability, AnalyticsOptions, AnalyticsPluginConfig } from "./types/config";
 import { PLUGIN_NAME } from "./constants";
-import { buildEndpoints } from "./endpoints";
+import { ANALYTICS_CAPABILITIES, GUARD_NAME } from "./constants/access";
+import { MEASUREMENT_ID } from "./constants/ga4";
+import { registerEndpoints } from "./endpoints";
 import { overrideAdmin } from "./utils/config/overrideAdmin";
 import { mergeTranslations } from "./utils/config/mergeTranslations";
 import { registerAnalyticsMocks } from "./services/analyticsService/mockRegistry";
 import { resolveLayout } from "./services/layout/resolveLayout";
 
-const MEASUREMENT_ID_RE = /^G-[A-Z0-9]+$/u;
 const PREFIX = `[${PLUGIN_NAME}]`;
 
 /** Why the GA4 config cannot be used, or undefined when it is complete. */
 function ga4ConfigProblem(ga4: AnalyticsPluginConfig["ga4"] | undefined): string | undefined {
   if (!ga4) return "ga4 config is missing";
 
-  if (!MEASUREMENT_ID_RE.test(ga4.measurementId ?? "")) {
+  if (!MEASUREMENT_ID.test(ga4.measurementId ?? "")) {
     return `ga4.measurementId "${ga4.measurementId ?? ""}" is not a valid GA4 ID (expected G-XXXXXXX, likely GA4_MEASUREMENT_ID not set)`;
   }
 
@@ -28,19 +30,23 @@ function ga4ConfigProblem(ga4: AnalyticsPluginConfig["ga4"] | undefined): string
   return undefined;
 }
 
-export const analyticsPlugin =
-  (config: AnalyticsPluginConfig): Plugin =>
-  (incomingConfig: Config): Config => {
-    if (config.disabled) return incomingConfig;
+export const analyticsPlugin: (options: AnalyticsOptions) => Plugin = createGuardedPlugin<
+  AnalyticsPluginConfig,
+  AnalyticsCapability
+>({
+  name: GUARD_NAME,
+  capabilities: ANALYTICS_CAPABILITIES,
+  setup: ({ config: incomingConfig, options, guard }) => {
+    if (options.disabled) return incomingConfig;
 
-    const { resolved, registry } = resolveLayout(config);
+    const { resolved, registry } = resolveLayout(options);
     const adminOptions = {
-      adminRegistry: config.leadActions?.adminRegistry,
+      adminRegistry: options.leadActions?.adminRegistry,
       registry,
       sessionsTabComponent: resolved.sessionsTabComponent,
     };
 
-    const problem = ga4ConfigProblem(config.ga4);
+    const problem = ga4ConfigProblem(options.ga4);
     if (problem) {
       // Credentials usually come from env vars, so the admin components stay registered (they hide
       // themselves while the plugin is not configured). Otherwise `payload generate:importmap` run
@@ -51,31 +57,30 @@ export const analyticsPlugin =
       return overrideAdmin(incomingConfig, adminOptions);
     }
 
-    setPluginConfig(config);
+    setPluginConfig(options);
     setResolvedLayout(resolved, registry);
 
-    if (config.mocks === true) {
+    if (options.mocks === true) {
       void (async () => {
         const { defaultMocks } = await import("./services/analyticsService/mocks");
         registerAnalyticsMocks(defaultMocks);
       })();
     }
 
-    const incomingConfigTranslations = incomingConfig.i18n?.translations ?? {};
-    const mergedTranslations = mergeTranslations(
-      incomingConfigTranslations,
-      config.translations ?? {}
-    );
+    registerEndpoints(guard, options, registry);
 
     return overrideAdmin(
       {
         ...incomingConfig,
         i18n: {
           ...incomingConfig.i18n,
-          translations: mergedTranslations,
+          translations: mergeTranslations(
+            incomingConfig.i18n?.translations ?? {},
+            options.translations ?? {}
+          ),
         },
-        endpoints: [...(incomingConfig.endpoints ?? []), ...buildEndpoints(config, registry)],
       },
       adminOptions
     );
-  };
+  },
+});

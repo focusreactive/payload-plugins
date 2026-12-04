@@ -1,107 +1,60 @@
-import type { CollectionSlug, Payload, PayloadRequest } from "payload";
+import { type Caller, GuardError } from "@focus-reactive/payload-plugin-guard";
+import type { CollectionSlug } from "payload";
 
-import { enforcedAtTheRead } from "../../shared/payload/enforcedAtTheRead.js";
-import type { TaskRunner } from "../../modules/task-runner/index.js";
-
-/**
- * Checks if collection is available for translation
- */
-export function isCollectionAvailable(
-  collectionSlug: string,
-  availableCollections: Set<CollectionSlug>
-): CollectionSlug | null {
-  return availableCollections.has(collectionSlug) ? collectionSlug : null;
-}
-
-/**
- * Gets all document IDs from a collection (for select_all option)
- */
-export async function getAllCollectionIds(
-  payload: Payload,
-  collectionSlug: CollectionSlug,
-  user: Record<string, unknown> | null = null
-): Promise<string[]> {
-  const result = await payload.find({
-    collection: collectionSlug,
-    pagination: false,
-    depth: 0,
-    select: { id: true },
-    ...enforcedAtTheRead(user),
-  });
-  return result.docs.map((doc) => String(doc.id));
-}
-
-/**
- * One query however many ids: Payload folds a read rule into the query rather than answering per
- * document (`collections/operations/find.js`).
- */
+/** One query, not one per id: Payload folds the read rule into the `where`. */
 export async function visibleIds(
-  payload: Payload,
-  collectionSlug: CollectionSlug,
-  ids: readonly string[],
-  user: Record<string, unknown> | null
+  caller: Caller,
+  collection: CollectionSlug,
+  ids: readonly string[]
 ): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
-
-  const result = await payload.find({
-    collection: collectionSlug,
+  const result = await caller.find({
+    collection,
     pagination: false,
     depth: 0,
-    select: { id: true },
+    select: {},
     where: { id: { in: [...ids] } },
-    ...enforcedAtTheRead(user),
   });
   return new Set(result.docs.map((doc) => String(doc.id)));
 }
 
-/** `orphaned`: the document no longer exists. `hidden`: it exists and the caller cannot read it. */
-export type DocumentAccess = "visible" | "orphaned" | "hidden";
-
-/**
- * The second read runs with full rights and only for the ids the caller could not see, so work
- * queued for a deleted document stays cancellable.
- */
-export async function documentAccess(
-  payload: Payload,
-  collectionSlug: CollectionSlug,
-  ids: readonly string[],
-  user: Record<string, unknown> | null
-): Promise<(id: string) => DocumentAccess> {
-  const visible = await visibleIds(payload, collectionSlug, ids, user);
-  const existing = await visibleIds(
-    payload,
-    collectionSlug,
-    ids.filter((id) => !visible.has(id)),
-    null
-  );
-  return (id) => {
-    if (visible.has(id)) return "visible";
-    if (existing.has(id)) return "hidden";
-    return "orphaned";
-  };
+async function updatable(
+  caller: Caller,
+  collection: CollectionSlug,
+  ids: readonly string[]
+): Promise<string[]> {
+  const answers = await Promise.all(ids.map((id) => caller.can("update", { collection, id })));
+  return ids.filter((_, index) => answers[index]);
 }
 
-/**
- * Access to the document behind each requested job. A job id missing from the answer is not a job
- * of any managed collection. Finished jobs are looked at too, so a run that gave up stays
- * cancellable.
- */
-export async function jobDocumentAccess(
-  runner: TaskRunner,
-  availableCollections: Set<CollectionSlug>,
-  jobIds: readonly string[],
-  { payload, user }: Pick<PayloadRequest, "payload" | "user">
-): Promise<Map<string, DocumentAccess>> {
-  const requested = new Set(jobIds);
-  const perCollection = await Promise.all(
-    [...availableCollections].map(async (collectionSlug) => {
-      const tasks = (await runner.findByCollection(collectionSlug)).filter((task) =>
-        requested.has(task.id)
-      );
-      const documentIds = [...new Set(tasks.map((task) => String(task.input.collectionId)))];
-      const accessOf = await documentAccess(payload, collectionSlug, documentIds, user);
-      return tasks.map((task) => [task.id, accessOf(String(task.input.collectionId))] as const);
-    })
+export async function allTranslatableIds(
+  caller: Caller,
+  collection: CollectionSlug,
+  limit: number
+): Promise<string[]> {
+  const result = await caller.find({ collection, depth: 0, limit, select: {} });
+  if (result.totalDocs > limit) {
+    throw new GuardError(400, `Select at most ${limit} documents per translation request`);
+  }
+  return updatable(
+    caller,
+    collection,
+    result.docs.map((doc) => String(doc.id))
   );
-  return new Map(perCollection.flat());
+}
+
+export async function requireTranslatable(
+  caller: Caller,
+  collection: CollectionSlug,
+  ids: readonly string[]
+): Promise<string[]> {
+  const unique = [...new Set(ids)];
+  const visible = await visibleIds(caller, collection, unique);
+  const allowed = await updatable(
+    caller,
+    collection,
+    unique.filter((id) => visible.has(id))
+  );
+  if (allowed.length !== unique.length) throw new GuardError(403, "Forbidden");
+  return allowed;
 }

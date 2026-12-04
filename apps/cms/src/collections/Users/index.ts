@@ -1,50 +1,15 @@
-import type { CollectionConfig } from "payload";
+import type { CollectionConfig, FieldHook } from "payload";
 
-import { EDITOR_ROLE, authenticated, onlySelf, or, superAdmin, user } from "@/lib/access";
+import type { User } from "@/payload-types";
+
+// The create-first-user form is the only anonymous request that can create an account.
+const firstAccountIsAdmin: FieldHook<User, User["role"] | undefined> = ({
+  operation,
+  req,
+  value,
+}) => (operation === "create" && !req.user && req.payloadAPI !== "local" ? "admin" : value);
 
 export const Users: CollectionConfig<"users"> = {
-  access: {
-    admin: authenticated,
-    create: or(superAdmin, user),
-    delete: ({ req: { user }, id }) => {
-      if (!user) {
-        return false;
-      }
-      if (user.collection !== "users") {
-        return true;
-      }
-      if (superAdmin({ req: { user } }) && id !== user.id) {
-        return true;
-      }
-
-      if (user?.role === "admin") {
-        if (id === user.id) {
-          return false;
-        }
-        return true;
-      }
-      return false;
-    },
-    read: ({ req: { user } }) => {
-      if (!user) {
-        return false;
-      }
-      return true;
-    },
-    update: ({ req: { user } }) => {
-      if (!user) {
-        return false;
-      }
-      if (user.collection !== "users") {
-        return true;
-      }
-      if (superAdmin({ req: { user } })) {
-        return true;
-      }
-
-      return onlySelf({ req: { user } } as { req: { user: typeof user } });
-    },
-  },
   admin: {
     defaultColumns: ["name", "email", "role", "updatedAt"],
     group: "Settings",
@@ -66,28 +31,11 @@ export const Users: CollectionConfig<"users"> = {
       type: "text",
     },
     {
-      access: {
-        update: ({ req: { user }, doc }) => {
-          if (!user) {
-            return false;
-          }
-          if (user.collection !== "users") {
-            return false;
-          }
-          if (superAdmin({ req: { user } }) && user.id !== doc?.id) {
-            return true;
-          }
-          if (user?.role === "admin" && user.id !== doc?.id) {
-            return true;
-          }
-
-          return false;
-        },
-      },
       admin: {
         position: "sidebar",
       },
-      defaultValue: "admin",
+      defaultValue: "editor",
+      hooks: { beforeChange: [firstAccountIsAdmin] },
       label: {
         en: "Role",
         es: "Rol",
@@ -113,7 +61,7 @@ export const Users: CollectionConfig<"users"> = {
             en: "Editor",
             es: "Editor",
           },
-          value: EDITOR_ROLE,
+          value: "editor",
         },
         {
           label: {

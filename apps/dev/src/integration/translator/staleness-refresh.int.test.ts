@@ -29,7 +29,7 @@ const editSource = (id: string, data: Record<string, unknown>) =>
   });
 
 const translate = (id: string, strategy: "overwrite" | "skip_existing") =>
-  callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+  callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
       source_lng: "en",
       target_lng: "de",

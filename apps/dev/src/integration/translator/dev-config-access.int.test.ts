@@ -5,7 +5,7 @@ import { bootDevAppPayload, createUser } from "../audit-log/bootAuditPayload";
 import { callEndpoint } from "./callEndpoint";
 
 const MCP_KEYS = "payload-mcp-api-keys";
-const COLLECTION_STATUS = "/translate/collection/:collection_slug";
+const COLLECTION_STATUS = "/translator/collection/:collection_slug";
 const routeParams = { collection_slug: "pages" };
 
 let ctx: { payload: Payload; cleanup: () => Promise<void> };
@@ -16,9 +16,14 @@ afterAll(async () => {
   await ctx?.cleanup();
 });
 
-describe("apps/dev translator access guard", () => {
+describe("apps/dev translator access", () => {
   it("lets a user of the admin user collection through", async () => {
-    const res = await callEndpoint(ctx.payload, "get", COLLECTION_STATUS, { routeParams });
+    const user = await createUser(ctx.payload, "translator-caller@test.dev");
+
+    const res = await callEndpoint(ctx.payload, "get", COLLECTION_STATUS, {
+      routeParams,
+      user: { ...user, collection: "users" },
+    });
 
     expect(res.status).toBe(200);
   });
@@ -32,7 +37,7 @@ describe("apps/dev translator access guard", () => {
 
     const res = await callEndpoint(ctx.payload, "get", COLLECTION_STATUS, {
       routeParams,
-      user: { id: key.id, collection: MCP_KEYS },
+      user: { ...key, collection: MCP_KEYS },
     });
 
     expect(res.status).toBe(403);

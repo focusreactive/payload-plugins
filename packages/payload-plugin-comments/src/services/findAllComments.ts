@@ -1,123 +1,76 @@
+import type { PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 import type { Where } from "payload";
-import { COMMENT_READS_COLLECTION_SLUG, DEFAULT_COLLECTION_SLUG } from "../constants";
-import { getDefaultErrorMessage } from "../utils/error/getDefaultErrorMessage";
-import type { Response, Comment, ServiceContext } from "../types";
-import { getCurrentTenantId } from "./getCurrentTenantId";
-import { attachCommentUsers } from "../utils/user/publicUser";
+import type { Comment } from "../types";
+import { findComments, type Tools, toClientComments } from "./comments";
+import type { CommentsServer } from "./context";
+import { recordOf } from "./input";
+import {
+  configuredTargetsWhere,
+  parseOptionalTarget,
+  readableTargetKeys,
+  readTarget,
+  type Target,
+  targetKey,
+  targetOf,
+  targetWhere,
+} from "./target";
+import { commentTenantWhere, hasNoTenants, scopeOf } from "./tenancy";
 
 export interface FindAllCommentsArgs {
-  enabledCollections?: string[];
-  enabledGlobals?: string[];
-  docId?: string | number;
-  filterCollectionSlug?: string;
-  filterGlobalSlug?: string;
+  collectionSlug?: string | null;
+  documentId?: number | null;
+  globalSlug?: string | null;
 }
 
-export async function findAllComments(
-  { payload, user, headers }: ServiceContext,
-  {
-    enabledCollections,
-    enabledGlobals,
-    docId,
-    filterCollectionSlug,
-    filterGlobalSlug,
-  }: FindAllCommentsArgs
-): Promise<Response<Comment[]>> {
-  try {
-    const tenantId = getCurrentTenantId(payload, headers);
+export interface ListInput {
+  target: Target | null;
+}
 
-    const where: Where = {};
+export const parseListInput =
+  (server: CommentsServer, slug: (input: unknown) => string) =>
+  (raw: unknown): ListInput => ({ target: parseOptionalTarget(server, slug, recordOf(raw)) });
 
-    if (docId && filterCollectionSlug) {
-      where.and = [
-        {
-          documentId: { equals: docId },
-        },
-        {
-          collectionSlug: { equals: filterCollectionSlug },
-        },
-      ];
-    } else if (filterGlobalSlug) {
-      where.globalSlug = { equals: filterGlobalSlug };
-    } else {
-      const hasCollections = (enabledCollections?.length ?? 0) > 0;
-      const hasGlobals = (enabledGlobals?.length ?? 0) > 0;
-
-      if (hasCollections || hasGlobals) {
-        where.or = [
-          ...(hasCollections
-            ? [
-                {
-                  collectionSlug: { in: enabledCollections },
-                },
-              ]
-            : []),
-          ...(hasGlobals
-            ? [
-                {
-                  globalSlug: { in: enabledGlobals },
-                },
-              ]
-            : []),
-        ];
-      }
-    }
-
-    if (tenantId) {
-      where.tenant = { equals: tenantId };
-    }
-
-    const { docs: comments } = await payload.find({
-      collection: DEFAULT_COLLECTION_SLUG,
-      where: Object.keys(where).length ? where : undefined,
-      sort: "createdAt",
-      limit: 200,
-      depth: 0,
-      overrideAccess: true,
-    });
-
-    let readSet: Set<number> | null = null;
-
-    if (comments.length > 0) {
-      const commentIds = comments.map((c) => c.id as number);
-
-      const { docs: reads } = await payload.find({
-        collection: COMMENT_READS_COLLECTION_SLUG,
-        where: {
-          and: [{ user: { equals: user.id } }, { comment: { in: commentIds } }],
-        },
-        limit: commentIds.length,
-        depth: 0,
-        overrideAccess: true,
-        select: { comment: true },
-      });
-
-      readSet = new Set<number>();
-
-      for (const r of reads as Array<{ comment: number | { id: number } }>) {
-        const id = typeof r.comment === "object" ? r.comment.id : r.comment;
-
-        if (typeof id === "number") readSet.add(id);
-      }
-    }
-
-    // Users go out as { id, <usernameFieldPath> } only — never full user records.
-    const withUsers = await attachCommentUsers(payload, comments as unknown as Comment[]);
-
-    const enriched = withUsers.map((c) => ({
-      ...c,
-      isReadByCurrentUser: readSet ? readSet.has(c.id) : false,
-    }));
-
-    return {
-      success: true,
-      data: enriched,
-    };
-  } catch (e) {
-    console.error("findAllComments failed:", e);
-    return {
-      success: false,
-      error: getDefaultErrorMessage(e),
-    };
+export const visibleComments = async (
+  server: CommentsServer,
+  tools: Tools,
+  target: Target | null,
+  extra: Where[] = []
+): Promise<Comment[]> => {
+  const { caller, req } = tools;
+  const scope = req.user ? scopeOf(server, req.user) : null;
+  if (hasNoTenants(scope)) {
+    return [];
   }
-}
+  if (target) {
+    await readTarget(server, caller, target);
+  }
+  const tenantWhere = commentTenantWhere(scope);
+  const comments = await findComments(
+    tools,
+    "list comments on documents the caller can read, in the caller's tenants",
+    {
+      and: [
+        target ? targetWhere(target) : configuredTargetsWhere(server),
+        ...(tenantWhere ? [tenantWhere] : []),
+        ...extra,
+      ],
+    }
+  );
+  if (target) {
+    return comments;
+  }
+  const readable = await readableTargetKeys(caller, comments);
+  return comments.filter((comment) => {
+    const commentTarget = targetOf(comment);
+    return commentTarget !== null && readable.has(targetKey(commentTarget));
+  });
+};
+
+export const findAllComments =
+  (server: CommentsServer) =>
+  async ({ input, caller, system, req }: PanelHandlerArgs<ListInput>) =>
+    await toClientComments(
+      server,
+      { system, req },
+      await visibleComments(server, { caller, system, req }, input.target)
+    );

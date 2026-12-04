@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { Field, Payload, PayloadRequest } from "payload";
+import type { Field } from "payload";
 
 import { computeFieldFingerprints } from "../../../core/domain/content-projection/computeFieldFingerprints.js";
 import type { ProvenanceStore, ProvenanceReceipt } from "../../../core/domain/provenance/index.js";
@@ -8,7 +8,13 @@ import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js"
 
 import { GetDocumentStalenessHandler } from "./getDocumentStaleness.handler.js";
 import { DismissStalenessHandler } from "./dismissStaleness.handler.js";
-import type { StalenessConfig } from "./model.js";
+import type { DismissStalenessInput, StalenessConfig } from "./model.js";
+import { guardManaging, panelArgs, respond } from "../_lib/__tests__/panelHarness.js";
+
+const readSource = vi.hoisted(() => vi.fn());
+const mayWrite = vi.hoisted(() => vi.fn());
+vi.mock("../../shared/payload/sourceDocument.js", () => ({ fetchSourceDocument: readSource }));
+vi.mock("../translate-document/translationPermission.js", () => ({ mayWrite }));
 
 const COLLECTION = "posts";
 const schema: Field[] = [{ name: "title", type: "text", localized: true }];
@@ -40,48 +46,47 @@ function makeStore(overrides: Partial<ProvenanceStore> = {}): ProvenanceStore {
   };
 }
 
-let payload: Payload;
 let logger: { error: ReturnType<typeof vi.fn> };
+const payload = () =>
+  ({ logger, config: { localization: { locales: ["en", "de"], defaultLocale: "en" } } }) as never;
 
 beforeEach(() => {
+  vi.clearAllMocks();
   logger = { error: vi.fn() };
-  payload = {
-    findByID: vi.fn().mockResolvedValue(sourceDoc),
-    logger,
-    config: { localization: { locales: ["en", "de"] } },
-  } as unknown as Payload;
+  readSource.mockResolvedValue(sourceDoc);
+  mayWrite.mockResolvedValue(true);
 });
 
 const schemaMap = new Map([["posts", schema]]) as CollectionSchemaMap;
 
 function makeConfig(store: ProvenanceStore | null): StalenessConfig {
   return {
-    availableCollections: new Set(["posts"]) as StalenessConfig["availableCollections"],
+    guard: guardManaging("posts"),
     provenanceServiceFactory: store
       ? (p) => new ProvenanceService(store, schemaMap, {}, provenanceIo(p))
       : undefined,
   };
 }
 
-const readReq = (over: Record<string, unknown> = {}) =>
-  ({
-    payload,
-    routeParams: { collection_slug: COLLECTION, collection_id: "1" },
-    ...over,
-  }) as unknown as PayloadRequest;
+const read = (store: ProvenanceStore | null, collection_slug = COLLECTION) =>
+  respond(() =>
+    new GetDocumentStalenessHandler(makeConfig(store)).handle(
+      panelArgs({ params: { collection_slug, collection_id: "1" }, req: { payload: payload() } })
+    )
+  );
 
-const dismissReq = (body: Record<string, unknown>) =>
-  ({ payload, json: async () => body }) as unknown as PayloadRequest;
-
-async function bodyOf(res: Response): Promise<any> {
-  return (await res.json()).data;
-}
+const dismissWith = (store: ProvenanceStore, input: DismissStalenessInput) =>
+  respond(() =>
+    new DismissStalenessHandler(makeConfig(store)).handle(
+      panelArgs({ input, req: { payload: payload() } })
+    )
+  );
 
 describe("GetDocumentStalenessHandler", () => {
   it("reports is_stale=false when the source is unchanged (write-path recompute match)", async () => {
     const store = makeStore({ findByDocument: vi.fn().mockResolvedValue([makeRecord()]) });
-    const res = await new GetDocumentStalenessHandler(makeConfig(store)).handle(readReq());
-    const data = await bodyOf(res);
+    const res = await read(store);
+    const data = res.body.data;
     expect(data.locales).toEqual([
       {
         target_lng: "de",
@@ -90,9 +95,8 @@ describe("GetDocumentStalenessHandler", () => {
         translated_at: "2026-07-07T00:00:00.000Z",
       },
     ]);
-    // recompute must mirror the write path exactly: locale=sourceLocale, depth:0
-    expect(payload.findByID).toHaveBeenCalledWith(
-      expect.objectContaining({ collection: COLLECTION, id: "1", locale: "en", depth: 0 })
+    expect(readSource).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: COLLECTION, id: "1", locale: "en" })
     );
   });
 
@@ -104,28 +108,28 @@ describe("GetDocumentStalenessHandler", () => {
           makeRecord({ sourceFingerprint: { kind: "fields", hashes: { title: "fp-old" } } }),
         ]),
     });
-    const res = await new GetDocumentStalenessHandler(makeConfig(store)).handle(readReq());
-    expect((await bodyOf(res)).locales[0].is_stale).toBe(true);
+    const res = await read(store);
+    expect(res.body.data.locales[0].is_stale).toBe(true);
   });
 
   it("omits locales with no provenance record (absent, not stale)", async () => {
     const store = makeStore({ findByDocument: vi.fn().mockResolvedValue([]) });
-    const res = await new GetDocumentStalenessHandler(makeConfig(store)).handle(readReq());
-    expect((await bodyOf(res)).locales).toEqual([]);
+    const res = await read(store);
+    expect(res.body.data.locales).toEqual([]);
   });
 
   it("returns empty when provenance is disabled", async () => {
-    const res = await new GetDocumentStalenessHandler(makeConfig(null)).handle(readReq());
-    expect((await bodyOf(res)).locales).toEqual([]);
+    const res = await read(null);
+    expect(res.body.data.locales).toEqual([]);
   });
 
   it("degrades to empty and logs when the store throws (e.g. missing table)", async () => {
     const store = makeStore({
       findByDocument: vi.fn().mockRejectedValue(new Error("relation does not exist")),
     });
-    const res = await new GetDocumentStalenessHandler(makeConfig(store)).handle(readReq());
+    const res = await read(store);
     expect(res.status).toBe(200);
-    expect((await bodyOf(res)).locales).toEqual([]);
+    expect(res.body.data.locales).toEqual([]);
     expect(logger.error).toHaveBeenCalled();
   });
 
@@ -133,8 +137,8 @@ describe("GetDocumentStalenessHandler", () => {
     const store = makeStore({
       findByDocument: vi.fn().mockResolvedValue([makeRecord(), makeRecord({ targetLocale: "fr" })]),
     });
-    await new GetDocumentStalenessHandler(makeConfig(store)).handle(readReq());
-    expect(payload.findByID).toHaveBeenCalledTimes(1);
+    await read(store);
+    expect(readSource).toHaveBeenCalledTimes(1);
   });
 
   it("skips only the locale whose source fetch fails, keeping the rest", async () => {
@@ -143,14 +147,13 @@ describe("GetDocumentStalenessHandler", () => {
         .fn()
         .mockResolvedValue([makeRecord(), makeRecord({ targetLocale: "it", sourceLocale: "fr" })]),
     });
-    (payload.findByID as ReturnType<typeof vi.fn>).mockImplementation(
-      ({ locale }: { locale: string }) =>
-        locale === "fr"
-          ? Promise.reject(new Error("locale no longer configured"))
-          : Promise.resolve(sourceDoc)
+    readSource.mockImplementation(({ locale }: { locale: string }) =>
+      locale === "fr"
+        ? Promise.reject(new Error("locale no longer configured"))
+        : Promise.resolve(sourceDoc)
     );
-    const res = await new GetDocumentStalenessHandler(makeConfig(store)).handle(readReq());
-    expect((await bodyOf(res)).locales).toEqual([
+    const res = await read(store);
+    expect(res.body.data.locales).toEqual([
       {
         target_lng: "de",
         source_lng: "en",
@@ -162,19 +165,22 @@ describe("GetDocumentStalenessHandler", () => {
   });
 
   it("rejects a collection that is not managed", async () => {
-    const req = readReq({ routeParams: { collection_slug: "other", collection_id: "1" } });
-    const res = await new GetDocumentStalenessHandler(makeConfig(makeStore())).handle(req);
+    const res = await read(makeStore(), "other");
     expect(res.status).toBe(400);
   });
 });
 
 describe("DismissStalenessHandler", () => {
-  const body = { collection_slug: COLLECTION, collection_id: "1", target_lng: "de" };
+  const body: DismissStalenessInput = {
+    collection_slug: COLLECTION,
+    collection_id: "1",
+    target_lng: "de",
+  };
 
   it("persists the current fingerprint as the dismissed fingerprint", async () => {
     const dismiss = vi.fn().mockResolvedValue(undefined);
     const store = makeStore({ find: vi.fn().mockResolvedValue(makeRecord()), dismiss });
-    const res = await new DismissStalenessHandler(makeConfig(store)).handle(dismissReq(body));
+    const res = await dismissWith(store, body);
     expect(res.status).toBe(200);
     expect(dismiss).toHaveBeenCalledWith(
       { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" },
@@ -185,23 +191,35 @@ describe("DismissStalenessHandler", () => {
   it("is a no-op when the locale has no record", async () => {
     const dismiss = vi.fn();
     const store = makeStore({ find: vi.fn().mockResolvedValue(null), dismiss });
-    const res = await new DismissStalenessHandler(makeConfig(store)).handle(dismissReq(body));
+    const res = await dismissWith(store, body);
     expect(res.status).toBe(200);
     expect(dismiss).not.toHaveBeenCalled();
   });
 
-  it("rejects an invalid body", async () => {
-    const store = makeStore();
-    const res = await new DismissStalenessHandler(makeConfig(store)).handle(
-      dismissReq({ collection_slug: COLLECTION })
-    );
+  it("rejects a collection that is not managed", async () => {
+    const res = await dismissWith(makeStore(), { ...body, collection_slug: "other" });
     expect(res.status).toBe(400);
   });
 
-  it("rejects a collection that is not managed", async () => {
-    const res = await new DismissStalenessHandler(makeConfig(makeStore())).handle(
-      dismissReq({ ...body, collection_slug: "other" })
-    );
+  it("refuses a target locale the project does not have, and records nothing", async () => {
+    const dismiss = vi.fn();
+    const store = makeStore({ find: vi.fn().mockResolvedValue(makeRecord()), dismiss });
+
+    const res = await dismissWith(store, { ...body, target_lng: "xx" });
+
     expect(res.status).toBe(400);
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  it("refuses a caller who cannot edit the document in that locale, and records nothing", async () => {
+    mayWrite.mockResolvedValue(false);
+    const dismiss = vi.fn();
+    const store = makeStore({ find: vi.fn().mockResolvedValue(makeRecord()), dismiss });
+
+    const res = await dismissWith(store, body);
+
+    expect(res.status).toBe(403);
+    expect(mayWrite).toHaveBeenCalledWith(expect.objectContaining({ id: "1", locale: "de" }));
+    expect(dismiss).not.toHaveBeenCalled();
   });
 });

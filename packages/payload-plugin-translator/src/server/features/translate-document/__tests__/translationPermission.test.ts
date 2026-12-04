@@ -1,154 +1,189 @@
-import { PermissionCheckFailed } from "../PermissionCheckFailed.js";
-import { RequesterMissing } from "../RequesterMissing.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { Gate } from "@focus-reactive/payload-plugin-guard";
 import type { Payload } from "payload";
 
 import { readFailureReason } from "../../../../core/domain/translation-providers/failureReason.js";
+import type { TranslatorAccess } from "../../../shared/access/index.js";
+import type { Acting } from "../../../shared/payload/acting.js";
 import { asRequester } from "../../../shared/payload/RequestScope.shapes.js";
+import { PermissionCheckFailed } from "../PermissionCheckFailed.js";
+import { RequesterMissing } from "../RequesterMissing.js";
+import { TranslationRefused } from "../TranslationRefused.js";
+
+const { evaluator, requestBuilder, lookup, principal } = vi.hoisted(() => ({
+  evaluator: vi.fn(),
+  requestBuilder: vi.fn(),
+  lookup: vi.fn(),
+  principal: vi.fn(),
+}));
 
 vi.mock("payload", async (importOriginal) => ({
   ...(await importOriginal<typeof import("payload")>()),
-  docAccessOperation: vi.fn(),
-  createLocalReq: vi.fn(),
+  docAccessOperation: evaluator,
+  createLocalReq: requestBuilder,
 }));
 
-const evaluator = async () =>
-  (await import("payload")).docAccessOperation as unknown as ReturnType<typeof vi.fn>;
+vi.mock("@focus-reactive/payload-plugin-guard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@focus-reactive/payload-plugin-guard")>()),
+  system: () => ({ findByID: lookup }),
+  project: (value: unknown, map: (v: unknown) => unknown) => map(value),
+  principalOf: principal,
+}));
 
-const requestBuilder = async () =>
-  (await import("payload")).createLocalReq as unknown as ReturnType<typeof vi.fn>;
-
-const A_REAL_REQUEST = { headers: new Headers(), i18n: {}, t: () => "", context: {} };
-
-const { checkTranslationPermission, rebuildRequester } =
-  await import("../translationPermission.js");
-
-const ANNA = { requester: asRequester("anna", "users") };
+const { mayWrite, rebuildRequester } = await import("../translationPermission.js");
 
 const payload = {
+  config: { admin: { user: "users" } },
   collections: {
     posts: { config: { slug: "posts" } },
     users: { config: { slug: "users", auth: { depth: 3 } } },
   },
-  findByID: vi.fn().mockResolvedValue({ id: "anna", email: "anna@test" }),
 } as unknown as Payload;
 
-const ask = async (data: Record<string, unknown>, scope = ANNA) =>
-  checkTranslationPermission({
-    payload,
-    collection: "posts" as never,
-    id: "d1",
-    data,
-    targetLocale: "de",
-    scope,
-    user: await rebuildRequester(payload, scope),
-  });
+const allow = (async () => true) as unknown as Gate;
+const deny = (async () => false) as unknown as Gate;
+const access = (over: Partial<TranslatorAccess> = {}): TranslatorAccess => ({
+  translate: allow,
+  translateInBulk: deny,
+  publish: allow,
+  manageJobs: deny,
+  ...over,
+});
 
-// Every fixture shape below was measured against Payload 3.84.1's sanitizer, not invented.
-describe("checkTranslationPermission — reading Payload's permission shape", () => {
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    (payload.findByID as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "anna" });
-    (await requestBuilder()).mockImplementation(async (args: { req: object }) => ({
-      ...A_REAL_REQUEST,
-      ...args.req,
-    }));
-  });
+const ANNA = { requester: asRequester("anna", "users"), transactionID: "tx-1" };
+
+const acting = { req: vi.fn(async () => ({ payload })) } as unknown as Acting;
+const ask = () =>
+  mayWrite({ acting, collection: "posts" as never, id: "d1", data: { title: "t" }, locale: "de" });
+
+describe("mayWrite - reading Payload's permission shape", () => {
+  beforeEach(() => vi.clearAllMocks());
 
   it.each([
     ["every operation refused", {}],
     ["every operation refused, versioned", { readVersions: true }],
     ["update refused, though a field still grants it", { fields: { title: true } }],
-  ])(
-    "refuses the write when the collection does not grant update — %s",
-    async (_case, permissions) => {
-      (await evaluator()).mockResolvedValue(permissions);
+  ])("refuses when the collection does not grant update - %s", async (_case, permissions) => {
+    evaluator.mockResolvedValue(permissions);
 
-      expect(await ask({ title: "t" })).toBe(false);
-    }
-  );
+    expect(await ask()).toBe(false);
+  });
 
-  it("allows the write when the collection grants update", async () => {
-    (await evaluator()).mockResolvedValue({ update: true, fields: true });
+  it("allows when the collection grants update", async () => {
+    evaluator.mockResolvedValue({ update: true, fields: true });
 
-    expect(await ask({ title: "t" })).toBe(true);
+    expect(await ask()).toBe(true);
   });
 
   it("reads a resolved where-query grant as a grant", async () => {
-    (await evaluator()).mockResolvedValue({
+    evaluator.mockResolvedValue({
       update: { permission: true, where: { tenant: { equals: "t1" } } },
       fields: true,
     });
 
-    expect(await ask({ title: "t" })).toBe(true);
+    expect(await ask()).toBe(true);
   });
 
-  it("rebuilds the requester at the depth Payload authenticates at", async () => {
-    (await evaluator()).mockResolvedValue({ update: true, fields: true });
+  it("asks about the locale being written", async () => {
+    evaluator.mockResolvedValue({ update: true });
 
-    await ask({ title: "t" });
+    await ask();
 
-    expect(payload.findByID).toHaveBeenCalledWith(
-      expect.objectContaining({ collection: "users", depth: 3 })
-    );
-  });
-
-  it("refuses to guess when the named requester cannot be found", async () => {
-    (payload.findByID as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("not found"));
-
-    const error = await ask({ title: "t" }).catch((e: Error) => e);
-
-    expect(error).toBeInstanceOf(RequesterMissing);
-    expect(
-      (error as RequesterMissing).mustPropagate,
-      "findRequester queries outside the caller's transaction, so nothing of theirs was rolled back"
-    ).toBe(false);
-    expect(readFailureReason((error as Error).message)).toBe("requester-missing");
+    expect(acting.req).toHaveBeenCalledWith("de");
   });
 
   it("surfaces an access rule that throws, because the caller's save is already gone", async () => {
-    (await evaluator()).mockRejectedValue(new TypeError("Cannot read properties of null"));
+    evaluator.mockRejectedValue(new TypeError("Cannot read properties of null"));
 
-    const error = await ask({ title: "t" }).catch((e: Error) => e);
+    const error = await ask().catch((e: Error) => e);
 
     expect(error).toBeInstanceOf(PermissionCheckFailed);
-    expect(
-      (error as PermissionCheckFailed).mustPropagate,
-      "docAccessOperation has already rolled the caller's save back, so staying quiet would answer them with a success over nothing"
-    ).toBe(true);
+    expect((error as PermissionCheckFailed).mustPropagate).toBe(true);
     expect(readFailureReason((error as Error).message)).toBe("permission-check-failed");
   });
+});
 
-  it("carries the caller's transaction to the evaluator", async () => {
-    (await evaluator()).mockResolvedValue({ update: true, fields: true });
-
-    await ask({ title: "t" }, { ...ANNA, transactionID: "tx-1" } as never);
-
-    const [args] = (await evaluator()).mock.calls[0] as [{ req: { transactionID?: string } }];
-    expect(args.req.transactionID).toBe("tx-1");
+describe("rebuildRequester - the stored requester, with today's rights", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    lookup.mockResolvedValue({ id: "anna", email: "anna@test" });
+    principal.mockResolvedValue({ kind: "panel" });
+    requestBuilder.mockImplementation(async (args: { req: object; user?: unknown }) => ({
+      ...args.req,
+      user: args.user,
+      payload,
+    }));
   });
 
-  it("asks about the locale being written, not the project default", async () => {
-    (await evaluator()).mockResolvedValue({ update: true, fields: true });
+  it("refuses a job that names nobody instead of writing with access off", async () => {
+    const error = await rebuildRequester(payload, {}, access(), false).catch((e: Error) => e);
 
-    await ask({ title: "t" });
-
-    const [built] = (await requestBuilder()).mock.calls[0] as [{ locale?: string }];
-    expect(built.locale).toBe("de");
+    expect(error).toBeInstanceOf(RequesterMissing);
+    expect(lookup).not.toHaveBeenCalled();
   });
 
-  it("hands the evaluator a request Payload built, not a stand-in", async () => {
-    (await evaluator()).mockResolvedValue({ update: true, fields: true });
+  it("refuses a requester from another auth collection", async () => {
+    const scope = { requester: asRequester("anna", "customers") };
 
-    await ask({ title: "t" }, { ...ANNA, transactionID: "tx-1" } as never);
+    await expect(rebuildRequester(payload, scope, access(), false)).rejects.toBeInstanceOf(
+      RequesterMissing
+    );
+    expect(lookup).not.toHaveBeenCalled();
+  });
 
-    const [built] = (await requestBuilder()).mock.calls[0] as [
-      { user: { id: string }; req: { transactionID?: string } },
-    ];
-    expect(built.user.id).toBe("anna");
-    expect(built.req.transactionID).toBe("tx-1");
+  it("refuses a requester who no longer exists", async () => {
+    lookup.mockRejectedValue(new Error("not found"));
 
-    const [args] = (await evaluator()).mock.calls[0] as [{ req: { headers?: Headers } }];
-    expect(args.req.headers).toBeInstanceOf(Headers);
+    const error = await rebuildRequester(payload, ANNA, access(), false).catch((e: Error) => e);
+
+    expect(error).toBeInstanceOf(RequesterMissing);
+    expect((error as RequesterMissing).mustPropagate).toBe(false);
+    expect(readFailureReason((error as Error).message)).toBe("requester-missing");
+  });
+
+  it("loads the requester at the depth Payload authenticates at", async () => {
+    await rebuildRequester(payload, ANNA, access(), false);
+
+    expect(lookup).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: "users", id: "anna", depth: 3 })
+    );
+  });
+
+  it("refuses a requester who has since lost the translate capability", async () => {
+    await expect(
+      rebuildRequester(payload, ANNA, access({ translate: deny }), false)
+    ).rejects.toBeInstanceOf(TranslationRefused);
+  });
+
+  it("refuses a publishing job whose requester has since lost the publish capability", async () => {
+    await expect(
+      rebuildRequester(payload, ANNA, access({ publish: deny }), true)
+    ).rejects.toBeInstanceOf(TranslationRefused);
+    await expect(
+      rebuildRequester(payload, ANNA, access({ publish: deny }), false)
+    ).resolves.toBeDefined();
+  });
+
+  it("refuses a requester who is no longer a panel user", async () => {
+    principal.mockResolvedValue({ kind: "user" });
+
+    await expect(rebuildRequester(payload, ANNA, access(), false)).rejects.toBeInstanceOf(
+      TranslationRefused
+    );
+  });
+
+  it("acts on the caller's transaction as the requester", async () => {
+    const rebuilt = await rebuildRequester(payload, ANNA, access(), false);
+    const req = (await rebuilt.req("de")) as unknown as {
+      transactionID?: string;
+      user: { id: string; collection: string };
+    };
+
+    expect(req.transactionID).toBe("tx-1");
+    expect(req.user).toMatchObject({ id: "anna", collection: "users" });
+    expect(requestBuilder).toHaveBeenLastCalledWith(
+      expect.objectContaining({ locale: "de" }),
+      payload
+    );
   });
 });

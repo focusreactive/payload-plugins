@@ -3,12 +3,14 @@ import type { Access, Payload, PayloadRequest } from "payload";
 import { createLocalReq } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { answerOf } from "../../src/shared/endpointAnswer";
 import { VE_FIELD_EDIT_PATH } from "../../src/shared/protocol";
 import { withMarker } from "../../src/shared/stegaText";
 
 import { START_TIMEOUT_MS, richText, startRealPayload } from "../support/realPayload";
 import { page } from "../support/richTextPages";
 import { EDITOR, OUTSIDER, READER, signIn } from "../support/unsavedRichTextRequests";
+import { withBody } from "../support/accessPolicy";
 
 type Answer = { status: number; saved: unknown };
 
@@ -36,9 +38,9 @@ describe("the field edit endpoint", () => {
       { req: { headers: sent } as Partial<PayloadRequest>, user: user ?? undefined },
       payload
     );
-    req.text = async () => JSON.stringify({ locale: "en", ...(body as object) });
+    withBody(req, JSON.stringify({ locale: "en", ...(body as object) }));
     const response = (await endpoint!.handler(req)) as Response;
-    const answered = (await response.json()) as {
+    const answered = (await answerOf(response)) as {
       reason?: unknown;
       saved: unknown;
       value?: unknown;
@@ -451,7 +453,10 @@ describe("the field edit endpoint", () => {
     };
 
     it("for a request without a user", async () => {
-      expect(await refused({ key: "label" }, new Headers())).toEqual({ saved: false, status: 401 });
+      expect(await refused({ key: "label" }, new Headers())).toEqual({
+        saved: undefined,
+        status: 401,
+      });
     });
 
     it("for a user who cannot read the document", async () => {
@@ -558,7 +563,7 @@ describe("the field edit endpoint", () => {
         );
         const draft = await read(docId, true);
 
-        expect(answer).toEqual({ reason: "unreadable", saved: false, status: 400 });
+        expect(answer).toEqual({ reason: "unreadable", status: 415 });
         expect(draft.label).toBe("Kept");
       }
     );

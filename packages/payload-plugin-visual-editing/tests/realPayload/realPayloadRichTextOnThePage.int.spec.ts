@@ -32,6 +32,7 @@ import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { measureSelectionsAsEmpty } from "../support/selectionRects";
 import { waitFor } from "../support/time";
 import { EDITOR } from "../support/unsavedRichTextRequests";
+import { withBody } from "../support/accessPolicy";
 
 const PAYLOAD_API = "https://cms.example/api";
 const SITE_ORIGIN = "https://site.example";
@@ -114,7 +115,7 @@ describe("rich text edited on a page that saves through Payload", () => {
       { req: { headers } as Partial<PayloadRequest>, user: editor ?? undefined },
       payload
     );
-    req.text = async () => init.body as string;
+    withBody(req, init.body as string);
     return (await endpoint!.handler(req)) as Response;
   };
 

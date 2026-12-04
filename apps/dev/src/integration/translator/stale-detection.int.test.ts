@@ -7,12 +7,12 @@ import { buildTestCollections, plainCollection } from "./testCollections";
 
 // R6 — stale detection (#50). Manual translate (enqueue) records provenance; then a source change that
 // is NOT re-translated must surface as stale for that target. Read via the real
-// GET /translate/stale/:collection_slug/:collection_id endpoint (in-process).
+// GET /translator/stale/:collection_slug/:collection_id endpoint (in-process).
 
 type StaleLocale = { target_lng: string; is_stale: boolean };
 
 const enqueue = (ctx: TestPayload, id: string, opts: { publish: boolean; slug?: string }) =>
-  callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+  callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
       source_lng: "en",
       target_lng: "de",
@@ -28,7 +28,7 @@ const staleDe = async (ctx: TestPayload, id: string, slug = "docs") => {
   const { data } = await callEndpoint(
     ctx.payload,
     "get",
-    "/translate/stale/:collection_slug/:collection_id",
+    "/translator/stale/:collection_slug/:collection_id",
     { routeParams: { collection_slug: slug, collection_id: id } }
   );
   const body = data as { locales?: StaleLocale[]; data?: { locales?: StaleLocale[] } };

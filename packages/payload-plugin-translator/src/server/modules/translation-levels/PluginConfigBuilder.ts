@@ -1,6 +1,6 @@
-import type { CollectionConfig, Config, Endpoint } from "payload";
+import type { CollectionConfig, Config } from "payload";
 
-import type { AccessGuard } from "../../../types/AccessGuard.js";
+import type { TranslatorAccess, TranslatorGuard } from "../../shared/access/index.js";
 import type { RawPayloadComponentExport } from "../../../types/PayloadComponentExport.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import type { ConfigModifier } from "../../../types/ConfigModifier.js";
@@ -18,8 +18,6 @@ type CollectionComponent = {
 
 /** The builder's construction deps are exactly the shared {@link TranslationContext}. */
 export type PluginConfigBuilderDeps = TranslationContext;
-
-const endpointKey = (endpoint: Endpoint): string => `${endpoint.method} ${endpoint.path}`;
 
 /**
  * Identity of a collection admin component for dedup: its slot plus its module path (+ export name).
@@ -64,18 +62,18 @@ function attachToSlot(
  * levels stay free of direct config mutation.
  *
  * It implements {@link LevelContext}, so the same instance is what levels receive
- * as their context (they see only `addEndpoints` / `addCollectionComponent`).
+ * as their context (they see only `addRoutes` / `addCollectionComponent`).
  */
 export class PluginConfigBuilder implements LevelContext {
   readonly collections: CollectionConfig[];
   readonly settings: TranslatorSettings;
-  readonly access?: AccessGuard;
+  readonly access: TranslatorAccess;
   readonly taskRunnerFactory: TaskRunnerFactory;
   readonly schemaMap: CollectionSchemaMap;
   readonly translationProvider: TranslationProvider;
   readonly provenanceServiceFactory?: ProvenanceServiceFactory;
 
-  private readonly endpoints: Endpoint[] = [];
+  private readonly routes = new Map<string, (guard: TranslatorGuard) => void>();
   private readonly collectionComponents: CollectionComponent[] = [];
   private readonly adminProviders: RawPayloadComponentExport[] = [];
   private readonly configModifiers: ConfigModifier[] = [];
@@ -90,8 +88,8 @@ export class PluginConfigBuilder implements LevelContext {
     this.provenanceServiceFactory = deps.provenanceServiceFactory;
   }
 
-  addEndpoints(endpoints: Endpoint[]): void {
-    this.endpoints.push(...endpoints);
+  addRoutes(key: string, register: (guard: TranslatorGuard) => void): void {
+    if (!this.routes.has(key)) this.routes.set(key, register);
   }
 
   addCollectionComponent(
@@ -112,13 +110,13 @@ export class PluginConfigBuilder implements LevelContext {
   }
 
   /** The one sink that writes every accumulated contribution into `config`. */
-  applyTo(config: Config): Config {
+  applyTo(config: Config, guard: TranslatorGuard): Config {
     let result = config;
     for (const modify of this.configModifiers) result = modify(result);
 
     this.attachAdminProviders(result);
     this.attachCollectionComponents(result);
-    this.registerEndpoints(result);
+    for (const register of this.routes.values()) register(guard);
     return result;
   }
 
@@ -144,18 +142,5 @@ export class PluginConfigBuilder implements LevelContext {
         attachToSlot(collection, slot, component);
       }
     });
-  }
-
-  private registerEndpoints(config: Config): void {
-    if (this.endpoints.length === 0) return;
-    if (!config.endpoints) config.endpoints = [];
-
-    const seen = new Set(config.endpoints.map(endpointKey));
-    for (const endpoint of this.endpoints) {
-      const key = endpointKey(endpoint);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      config.endpoints.push(endpoint);
-    }
   }
 }

@@ -56,9 +56,9 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@payloadcms/ui": "^3.84.0",
-    "payload": "^3.84.0",
-    "react": "^19.0.0"
+    "@payloadcms/ui": "^3.90.0",
+    "payload": "^3.90.0",
+    "react": "^19.0.1 || ^19.1.2 || ^19.2.1"
   },
   "publishConfig": {
     "access": "public"

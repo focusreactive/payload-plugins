@@ -137,6 +137,7 @@ export function trackCollectionOperations(collection: CollectionConfig, localize
       req.payload,
       req,
       () =>
+        // security-allow payload-db: reads the stored main row of the document this save writes, inside its transaction and without hooks, only to tell a publish or unpublish from a draft save; nothing read is returned to anyone
         req.payload.db.findOne<Doc & { id: string | number }>({
           collection: slug,
           where: { id: { equals: docId } },

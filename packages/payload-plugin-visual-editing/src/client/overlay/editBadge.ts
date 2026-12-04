@@ -160,6 +160,7 @@ export function createEditBadge(
   } as Partial<CSSStyleDeclaration>);
 
   const label = document.createElement("a");
+  // security-allow raw-html: a constant SVG icon and label of the plugin
   label.innerHTML = `${LABEL_ICON_SVG}<span>Edit</span>`;
   const owner = document.createElement("span");
   owner.setAttribute(DATA_VE_OWNER_ATTR, "");

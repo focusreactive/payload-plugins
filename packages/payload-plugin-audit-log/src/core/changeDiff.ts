@@ -1,4 +1,6 @@
+import type { Payload } from "payload";
 import { TRUNCATED_MARKER } from "../constants";
+import { failOpen } from "../utils/failOpen";
 import type { FieldPathPattern, StoredValuesOf } from "../utils/fields";
 import { isRecord } from "../utils/isRecord";
 import { localeOfSave } from "../utils/locales";
@@ -237,3 +239,11 @@ export function createChangeDiff({
     };
   };
 }
+
+const DIFF_FAILURE = "could not list the changed fields; the event is recorded without them";
+
+export const savedDocOrAsGiven = async (payload: Payload, diff: ChangeDiff, doc: Doc) =>
+  (await failOpen(payload, DIFF_FAILURE, () => diff.savedDoc(doc))) ?? doc;
+
+export const changedPathsOrMarker = async (payload: Payload, list: () => string[]) =>
+  (await failOpen(payload, DIFF_FAILURE, list)) ?? [TRUNCATED_MARKER];

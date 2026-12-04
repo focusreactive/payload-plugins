@@ -15,35 +15,201 @@ Pick a source locale and one or more targets; a background job fills in every lo
 
 Payload localizes your content but does not translate it — an editor still copies text between locales by hand. This plugin closes that gap: every localized field gets translated, however deeply it sits inside groups, arrays, blocks and tabs, by a translation service you choose.
 
+The plugin is built on [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).
+Your project's access policy file decides who may translate, translate in bulk, publish translations and manage other people's jobs, and every translation reads and writes with the requesting user's own Payload rights.
+
+**Requirements:** Payload `^3.90.0`, `@focus-reactive/payload-plugin-guard`, and a config wrapped in `withAccessPolicy`.
+
+## AI Integration Prompt
+
+> Copy and paste this prompt into your AI assistant (Cursor, Claude, etc.) to integrate the plugin into an existing Payload project.
+
+```
+I want to add AI translation of localized content to my Payload CMS v3 project using
+@focus-reactive/payload-plugin-translator. Follow these steps in order, and stop to ask me where a step says so.
+
+## Rules you must follow
+
+- Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
+  no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
+- Do not invent roles. Ask me which roles may do each thing listed in step 2.
+- Do not add `overrideAccess: true` anywhere, and do not add `access` to the plugin's provenance collection.
+- Never put an API key in code. The provider key comes from an environment variable.
+
+## How it works
+
+The plugin translates every localized text, textarea and rich-text field of the collections I name,
+through a translation provider (an OpenAI-compatible adapter ships with it). Editors start a
+translation from the document edit view, the collection list or a single field; a collection wrapped
+in `withAutoTranslate` queues its own translations when its source locale is saved by an admin user.
+Translations run as Payload jobs in the `translations` queue, or inline with `createSyncRunner()`.
+Every translation reads the source and writes the target with the requesting user's own Payload
+rights, and a queued job re-checks that user's rights when it runs.
+It declares four capabilities that the project grants in its access policy:
+- `translate`: translate one document or one field, see translation status, run or cancel your own jobs.
+- `translateInBulk`: queue more than one document in one request, including "select all", and cancel
+  your own jobs across a whole collection.
+- `publish`: publish the target locale once it is translated.
+- `manageJobs`: run or cancel jobs other users queued.
+
+## Step 1: install
+
+pnpm add @focus-reactive/payload-plugin-translator @focus-reactive/payload-plugin-guard openai
+
+Check that `payload` is 3.90 or later; if it is not, upgrade it first.
+Check that `localization` is enabled in the Payload config and that the fields to translate are
+marked `localized: true`.
+
+## Step 2: ask me about roles
+
+Look at the auth collection named in `admin.user` and the roles it has.
+Ask me: "Which roles may translate a document?", "Which roles may translate many documents at once?",
+"Which roles may publish translations?" and "Which roles may run or cancel other people's translation jobs?"
+Wait for my answers. Write each answer as a gate in the policy file in step 3.
+
+## Step 3: the access policy file
+
+Open `src/access.policy.ts`, or create it if the project has none, following the guard README
+(`defineAccessPolicy`, `gate`, `filter`, `nobody`, `anyone`, checked with `satisfies AccessPolicy<Config>`).
+If you create it, every collection and global of the config needs an entry: move each existing
+`access` of the project into the file, and ask me for every rule you cannot read from the code.
+Add these entries for this plugin:
+
+collections: {
+  "translator-provenance": { create: nobody, read: nobody, update: nobody, delete: nobody },
+  "payload-jobs": "payload-default",
+},
+jobs: { run: <an admin gate, or a cron-secret gate>, queue: <an admin gate>, cancel: <an admin gate> },
+plugins: {
+  translator: {
+    translate: <the gate from my first answer>,
+    translateInBulk: <the gate from my second answer>,
+    publish: <the gate from my third answer>,
+    manageJobs: <the gate from my fourth answer>,
+  },
+},
+
+Keep the `translator-provenance` entry only if you turn `provenance` on in step 4.
+
+## Step 4: register the plugin and wrap the config
+
+// payload.config.ts
+import OpenAI from 'openai'
+import { buildConfig } from 'payload'
+import { withAccessPolicy } from '@focus-reactive/payload-plugin-guard'
+import {
+  createPayloadJobsRunner,
+  createTranslationProvider,
+  openAIComplete,
+  translatorPlugin,
+} from '@focus-reactive/payload-plugin-translator'
+import { accessPolicy } from './access.policy'
+
+export default withAccessPolicy(
+  accessPolicy,
+  buildConfig({
+    // ...the existing config
+    plugins: [
+      translatorPlugin({
+        collections: [Posts],
+        access: accessPolicy.plugins.translator,
+        translationProvider: createTranslationProvider({
+          complete: openAIComplete({
+            client: new OpenAI({ apiKey: process.env.OPENAI_API_KEY }),
+            model: 'gpt-5.4-mini',
+          }),
+        }),
+        runner: createPayloadJobsRunner(),
+        provenance: true,
+      }),
+    ],
+  })
+)
+
+Pass the same collection objects that `buildConfig` receives, not sanitized ones.
+Run `payload generate:importmap` and `payload generate:types`, create a migration if the database is
+SQL (`payload migrate:create`), then start the app.
+A missing or wrong policy entry stops the boot with a list of what to fix.
+Fix each item; never loosen a rule to make an error go away.
+
+## Step 5: verify, and show me the output
+
+With the app running, send each request and show me the status code.
+Every one of them must be refused. If one succeeds, the policy is wrong: stop and tell me.
+
+1. Anonymous enqueue, expect 401:
+   curl -i -X POST http://localhost:3000/api/translator/enqueue -H 'Content-Type: application/json' -d '{"source_lng":"en","target_lng":"de","collection_slug":"posts","collection_id":["<post id>"]}'
+2. The same request with the session cookie of a user whose role may not translate, expect 403.
+3. The same request by a translator for a post that user may not update, expect 403.
+4. Anonymous write to the provenance collection, expect 403:
+   curl -i -X POST http://localhost:3000/api/translator-provenance -H 'Content-Type: application/json' -d '{}'
+5. Anonymous queue run, expect 401:
+   curl -i http://localhost:3000/api/payload-jobs/run?queue=translations
+
+Then, as a user who may translate, open a post, translate it from `en` to `de`, and check the German locale.
+```
+
+---
+
 ## Install
 
 ```bash
-npm install @focus-reactive/payload-plugin-translator openai
+npm install @focus-reactive/payload-plugin-translator @focus-reactive/payload-plugin-guard openai
 ```
 
 `openai` is optional — it backs the recipe below, and any OpenAI-compatible endpoint works in its place.
 
 | Requirement | Version |
 | --- | --- |
-| `payload` | `^3.76.0` |
-| `@payloadcms/ui` | `^3.76.0` |
-| `@payloadcms/richtext-lexical` | `^3.76.0` |
+| `payload` | `^3.90.0` |
+| `@payloadcms/ui` | `^3.90.0` |
+| `@payloadcms/richtext-lexical` | `^3.90.0` |
 | `react` | `^19` — the plugin accepts `^18` too, but current `@payloadcms/ui` and `@payloadcms/richtext-lexical` builds require 19 |
 | `openai` | `^4.50.0` (optional) |
 
 Your Payload config must have [localization](https://payloadcms.com/docs/configuration/localization) enabled, and the fields you want translated must be marked `localized: true`.
 
 > [!NOTE]
-> Still on `0.x`: contracts change between minor releases, and the next major removes a good deal — never without deprecating it first. [Versioning](#versioning) has the terms and the list of what is already going.
+> Coming from `0.19` or earlier? [Migrating from 0.19](#migrating-from-019) lists what to change.
+> [Versioning](#versioning) has the terms and the list of what is already going.
 
 ## Quickstart
 
 Hand the plugin the same collection objects you pass to `buildConfig`, not the sanitized ones from `payload.collections`. The originals still carry `localized: true` on nested fields.
 
 This is a whole config so that it runs as shown; in your project keep your own database adapter, and set `PAYLOAD_SECRET` in the environment before starting.
+The access policy grants each capability to a role of the `users` collection; the [guard README](../payload-plugin-guard/README.md) covers the policy file in full.
+
+```ts
+// access.policy.ts
+import { defineAccessPolicy, gate, nobody, panelUser } from '@focus-reactive/payload-plugin-guard'
+
+const hasRole = (...roles: string[]) =>
+  gate(({ req }) => roles.includes((req.user as { role?: string } | null)?.role ?? ''))
+const isAdmin = hasRole('admin')
+const isEditor = hasRole('admin', 'editor')
+
+export const accessPolicy = defineAccessPolicy({
+  collections: {
+    users: { create: isAdmin, read: panelUser, update: isAdmin, delete: isAdmin, admin: isEditor },
+    posts: { create: isEditor, read: isEditor, update: isEditor, delete: isAdmin },
+    'payload-jobs': 'payload-default',
+    'payload-kv': 'payload-default',
+    'payload-locked-documents': 'payload-default',
+    'payload-preferences': 'payload-default',
+    'payload-migrations': { create: nobody, read: isAdmin, update: nobody, delete: nobody },
+  },
+  globals: {},
+  jobs: { run: isAdmin, queue: isAdmin, cancel: isAdmin },
+  plugins: {
+    translator: { translate: isEditor, translateInBulk: isEditor, publish: isAdmin, manageJobs: isAdmin },
+  },
+})
+```
 
 ```ts
 // payload.config.ts
+import { withAccessPolicy } from '@focus-reactive/payload-plugin-guard'
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import OpenAI from 'openai'
 import { buildConfig } from 'payload'
@@ -54,6 +220,13 @@ import {
   openAIComplete,
   translatorPlugin,
 } from '@focus-reactive/payload-plugin-translator'
+import { accessPolicy } from './access.policy'
+
+const Users: CollectionConfig = {
+  slug: 'users',
+  auth: true,
+  fields: [{ name: 'role', type: 'select', options: ['admin', 'editor'] }],
+}
 
 const Posts: CollectionConfig = {
   slug: 'posts',
@@ -63,24 +236,29 @@ const Posts: CollectionConfig = {
   ],
 }
 
-export default buildConfig({
-  collections: [Posts],
-  db: sqliteAdapter({ client: { url: 'file:./payload.db' } }),
-  localization: { defaultLocale: 'en', locales: ['en', 'de', 'fr'] },
-  secret: process.env.PAYLOAD_SECRET ?? '',
-  plugins: [
-    translatorPlugin({
-      collections: [Posts],
-      translationProvider: createTranslationProvider({
-        complete: openAIComplete({
-          client: new OpenAI({ apiKey: process.env.OPENAI_API_KEY }),
-          model: 'gpt-5.4-mini',
+export default withAccessPolicy(
+  accessPolicy,
+  buildConfig({
+    admin: { user: 'users' },
+    collections: [Users, Posts],
+    db: sqliteAdapter({ client: { url: 'file:./payload.db' } }),
+    localization: { defaultLocale: 'en', locales: ['en', 'de', 'fr'] },
+    secret: process.env.PAYLOAD_SECRET ?? '',
+    plugins: [
+      translatorPlugin({
+        collections: [Posts],
+        access: accessPolicy.plugins.translator,
+        translationProvider: createTranslationProvider({
+          complete: openAIComplete({
+            client: new OpenAI({ apiKey: process.env.OPENAI_API_KEY }),
+            model: 'gpt-5.4-mini',
+          }),
         }),
+        runner: createPayloadJobsRunner(),
       }),
-      runner: createPayloadJobsRunner(),
-    }),
-  ],
-})
+    ],
+  })
+)
 ```
 
 Regenerate the admin import map so Payload picks up the plugin's components:
@@ -89,7 +267,7 @@ Regenerate the admin import map so Payload picks up the plugin's components:
 npx payload generate:importmap
 ```
 
-Open a `posts` document. A Translate control now sits beside the document controls: choose `en` as the source and `de` as the target, and the German locale is filled in within a minute.
+Sign in as an editor and open a `posts` document. A Translate control now sits beside the document controls: choose `en` as the source and `de` as the target, and the German locale is filled in within a minute.
 
 > [!TIP]
 > Rerun `payload generate:importmap` after adding or removing `documentLevel()` or `collectionLevel()`, or the admin renders without their controls. `fieldLevel()` adds no admin component, so it needs no regeneration.
@@ -126,6 +304,7 @@ Open a `posts` document. A Translate control now sits beside the document contro
 
 ## Contents
 
+- [AI Integration Prompt](#ai-integration-prompt)
 - [Install](#install)
 - [Quickstart](#quickstart)
 - [What you can do](#what-you-can-do)
@@ -139,6 +318,7 @@ Open a `posts` document. A Translate control now sits beside the document contro
 - [HTTP endpoints you can call](#http-endpoints-you-can-call)
 - [Exports reference](#exports-reference)
 - [Experimental: rich text one container at a time](#experimental-rich-text-one-container-at-a-time)
+- [Migrating from 0.19](#migrating-from-019)
 - [Versioning](#versioning)
 - [Deprecated aliases](#deprecated-aliases)
 - [Troubleshooting](#troubleshooting)
@@ -156,8 +336,8 @@ translatorPlugin(config: TranslatorPluginConfig)
 | `translationProvider` | `TranslationProvider` | — | **Required.** What actually translates the text. |
 | `runner` | `TaskRunnerProvider` | — | **Required.** What runs the translation — in the background, or inline. |
 | `levels` | `TranslationLevel[]` | `[documentLevel(), collectionLevel()]` | Which translation surfaces to enable. |
-| `access` | `AccessGuard` | — | **Required.** Which signed-in users may call the translation endpoints. A request with no session gets `401 Unauthorized` whatever the guard; `new AnyAccessGuard()` lets every signed-in user through. |
-| `basePath` | `string` | `'/translate'` | Base path for the plugin's endpoints. |
+| `access` | `Record<'translate' \| 'translateInBulk' \| 'publish' \| 'manageJobs', Gate>` | - | **Required, no default.** One gate from your access policy per capability, usually `accessPolicy.plugins.translator`. See [Access control](#access-control). _Since v0.20.0._ |
+| `maxDocumentsPerRequest` | `number` | `500` | The most documents one enqueue request may queue, picked one by one or with "select all". A larger request is refused with `400`. _Since v0.20.0._ |
 | `targetSelection` | `'single' \| 'multi'` | `'single'` | `'multi'` lets an editor pick several target locales for one run. _Since v0.10.0._ |
 | `provenance` | `boolean \| { slug?: string }` | `false` | Adds a collection recording what each locale was translated from, so the admin can flag stale ones. Default slug `translator-provenance`. |
 | `lifecycle` | `TranslationLifecycleCallbacks` | `{}` | Server-side `onQueued` / `onCompleted` / `onFailed` callbacks. |
@@ -243,12 +423,17 @@ translatorPlugin({
 > [!IMPORTANT]
 > Auto-translate only schedules the work. Nothing is translated unless your runner actually runs it — see [Task runners](#task-runners).
 
+Auto-translate acts as the admin-panel user who saved the source, and with that user's rights. _Since v0.20.0._
+A save by a user without the `translate` capability, by a user of another auth collection, or with no user at all (a script, a seed, a Local API call without `user`) queues nothing.
+The job records who saved, and when it runs it checks that user's current capabilities and document rights again; if the user is gone or has lost them, nothing is written.
+
 > [!WARNING]
-> **Auto-translate publishes what it writes.** A translation it queues off a published save is published in turn, not left as a draft, and there is no setting to hold it back. If translations need review before they go live, trigger them from the admin controls with publish-on-translation off instead.
+> **Auto-translate publishes what it writes when the saver holds `publish`.** A translation it queues off a published save by such a user is published in turn, not left as a draft. A save by a user without `publish` queues translations that stay drafts.
 
 ## Drafts and publishing
 
-Applies to every trigger — the admin controls, `POST {basePath}/enqueue`, and auto-translate.
+Applies to every trigger: the admin controls, `POST /api/translator/enqueue`, and auto-translate.
+Publishing on translation needs the `publish` capability and the requester's right to publish the document.
 
 Everything below describes a collection with `versions.drafts` enabled. **Without drafts there is nothing to stage:** a translation is written straight to the live document, and asking to publish on translation does nothing, silently.
 
@@ -375,7 +560,7 @@ const fake = createTranslationProvider({
 > `staleJobTimeoutMs` must exceed the longest a single document translation can legitimately take. Set it too low and a translation still running is started again — the document is translated twice, and billed twice.
 
 > [!IMPORTANT]
-> Cron autorun does not fire on serverless hosts such as Vercel, so jobs queue and wait. Pass `createPayloadJobsRunner({ autoRun: false })` and drive the queue from your own cron or worker via `POST {basePath}/run/:id`, [signed in as an admin user](#calling-the-endpoints-from-a-cron-or-script).
+> Cron autorun does not fire on serverless hosts such as Vercel, so jobs queue and wait. Pass `createPayloadJobsRunner({ autoRun: false })` and drive the queue from your own cron through Payload's `GET /api/payload-jobs/run?queue=translations`, which your policy's `jobs.run` gate guards (see [Jobs and the queue](#jobs-and-the-queue)). `POST /api/translator/run` runs one job now for a signed-in user.
 
 `createSyncRunner` keeps the status of what it ran in memory — the last 100 tasks, for an hour, adjustable with `maxSize` and `ttlMs`. A restart forgets them. Nothing is lost but the reporting: the translations themselves are already written.
 
@@ -385,19 +570,70 @@ Payload deletes a job the moment it completes, so the "Completed" state never ap
 
 ## Access control
 
+_Since v0.20.0._
+
+The plugin declares four capabilities.
+Your access policy grants each one with a gate, and `access: accessPolicy.plugins.translator` hands them to the plugin.
+There is no default: a missing or partial `access` stops the boot.
+
 ```ts
-import type { AccessGuard } from '@focus-reactive/payload-plugin-translator'
-
-const adminUsersOnly: AccessGuard = {
-  check: ({ req }) => req.user?.collection === req.payload.config.admin.user,
-}
-
-translatorPlugin({ collections, translationProvider, runner, access: adminUsersOnly })
+// access.policy.ts
+plugins: {
+  translator: {
+    translate: isEditor,
+    translateInBulk: isEditor,
+    publish: isAdmin,
+    manageJobs: isAdmin,
+  },
+},
 ```
 
-A request with no session is rejected with `401 Unauthorized` before the guard runs. Return `false` and the request is rejected with `403 Forbidden`. Checking the collection matters when Payload has more than one auth collection: a key from, say, an MCP API-key collection also signs a request in, and this guard refuses it. The guard receives the request headers, the authenticated user and the Payload instance, and may be async — so a role or permission check is a lookup away, shaped by your own generated `TypedUser`.
+| Capability | Lets a user | Also needs |
+| --- | --- | --- |
+| `translate` | translate one document or one field, read translation status and staleness, run or cancel their own jobs | read on the source locale and update on the target locale of each document |
+| `translateInBulk` | queue more than one document in one request, including "select all", and cancel their own jobs across a collection | the same rights, on every document |
+| `publish` | publish the target locale after translating it | the right to publish the document |
+| `manageJobs` | run or cancel jobs other users queued | update on the job's document, or nothing to cancel a job whose document was deleted |
 
-Past the guard, the endpoints act only on documents the caller can read under your collection's `read` access, and on the translation jobs of those documents.
+The capability says who may act at all.
+The document rights come from the policy entries you already wrote for the collection: a user who cannot update a post cannot translate into it, whatever capabilities they hold.
+The admin shows the document's **Translate** control and the field-level translate button only to a user who holds `translate` and may update the document, and a refused request is shown as a message instead of being dropped.
+The bulk dashboard above a list shows only to a user who holds `translate` and `translateInBulk` and may update documents in that collection.
+When the user may not update every selected document, the dashboard says how many it queued, or that it queued nothing.
+A job in a document's translation status offers Retry, Run now and Cancel only to a user the server would let run and cancel it.
+The bulk **Cancel translations** button shows only when the user may cancel at least one queued translation in the collection, because without `manageJobs` it cancels only the user's own; afterwards the admin says how many it cancelled.
+
+- Only an admin-panel user (a user of `admin.user` whose `access.admin` allows them) can call the plugin.
+  Anonymous callers get `401`; users of another auth collection and users without the capability get `403`.
+- A translation reads the source and writes the target as the user who asked for it, with Payload's access control on, including field rules.
+  A queued job stores that user and checks their current capabilities and rights again when it runs.
+  A job whose user is gone, has lost a right, or that names no user, writes nothing.
+- A job that has given up (Payload marked it as errored) is not revived by `POST /api/translator/run`, so its provider budget is not spent again; queue a new translation instead.
+- A job whose document was deleted can still be cancelled by the user who queued it or by a holder of `manageJobs`, and is never run.
+- Every endpoint that names a collection refuses one that is not in `collections` with `400`.
+- Status reads show only documents the caller may read.
+- Dismissing a staleness flag needs update rights on the target locale, which must be one of the project's locales.
+- Inputs are capped: `maxDocumentsPerRequest` documents per enqueue (default `500`), 100 ids per cancel, 256 KB per field value sent to the provider, and the request body size the guard allows.
+  Errors carry a generic message; details go to the server log.
+- `GET /api/translator/capabilities` answers an admin-panel user with `{ "translate": boolean, "translateInBulk": boolean, "publish": boolean, "manageJobs": boolean }`, so custom admin UI can hide controls; the server still checks every request.
+
+### What the plugin owns
+
+| Slug | Kind | Written by | Read by |
+| --- | --- | --- | --- |
+| `translator-provenance` (with `provenance` on) | collection | the plugin only | your policy's `read`; `nobody` is the usual answer, since the admin reads it through the plugin |
+
+The collection needs an entry in your policy, and its create, update and delete are refused over REST, GraphQL and the Local API with `overrideAccess: false`, for every user.
+
+### Jobs and the queue
+
+With `createPayloadJobsRunner()`, translations are Payload jobs in the `translations` queue, so the policy's `jobs` entry and the `payload-jobs` collection apply.
+
+- Keep `'payload-jobs': 'payload-default'` in the policy.
+- `jobs.run` guards Payload's own `GET /api/payload-jobs/run`.
+  Grant it to admins, and on a serverless host to your cron, for example with a gate that compares a bearer token to `CRON_SECRET` using `safeEqual` from the guard.
+  Whoever triggers the run, each translation job still acts as the user who queued it, with that user's current rights.
+- `jobs.queue` and `jobs.cancel` guard Payload's own queue and cancel operations; the plugin queues and cancels through its own endpoints, which check the capabilities above.
 
 ## Lifecycle callbacks
 
@@ -419,7 +655,7 @@ translatorPlugin({
 })
 ```
 
-Each `task` carries `{ collection, id, sourceLng, targetLng, strategy, handle }`. `handle` names the run translating that locale — the value the enqueue answer gave, and the one `DELETE /translate/cancel` takes back. _Since v0.16.0._
+Each `task` carries `{ collection, id, sourceLng, targetLng, strategy, handle }`. `handle` names the run translating that locale: the value the enqueue answer gave, and the one `DELETE /api/translator/cancel` takes back. _Since v0.16.0._
 
 Each callback fires at most once per target locale, never per attempt: `onQueued` when the runner takes the work, then one of `onCompleted`, `onFailed` or `onCancelled`. **`onFailed` means the locale will not be translated** — retries are the runner's own business and are not reported, so there is no need to disable them. _Since v0.16.0; `onFailed` previously fired on every failed attempt._
 
@@ -439,25 +675,31 @@ Set `provenance: true` and the plugin adds a collection that records, for each d
 
 ## HTTP endpoints you can call
 
-Three endpoints are meant for you. They mount under your Payload API route plus `basePath` — `/api/translate/...` by default — and all need a signed-in user who passes the `access` guard.
+Every endpoint lives under `/api/translator/` and answers only an admin-panel user who holds the capability named below. _Since v0.20.0._
+Requests with a body must send `Content-Type: application/json`.
 
-| Method | Path | When you need it |
-| --- | --- | --- |
-| `POST` | `/enqueue` | Start translations from your own code — a migration, an import, any script. |
-| `POST` | `/run/:id` | Run a queued job now. Required wherever cron autorun does not fire, such as Vercel. |
-| `POST` | `/field` | Translate one field and get the result back. Mounted only when `levels` includes `fieldLevel()`. |
+| Method | Path | Capability | When you need it |
+| --- | --- | --- | --- |
+| `POST` | `/api/translator/enqueue` | `translate`; `translateInBulk` for more than one document; `publish` with `publish_on_translation` | Start translations from your own code: a migration, an import, any script running as a user. |
+| `POST` | `/api/translator/run` | `translate`, and the job is yours or you hold `manageJobs` | Run a queued job now. |
+| `POST` | `/api/translator/field` | `translate` | Translate one field and get the result back. Mounted only when `levels` includes `fieldLevel()`. |
+| `GET` | `/api/translator/capabilities` | none | What the signed-in user may do. |
 
-`POST /enqueue` takes `source_lng`, `target_lng` (one locale or a list), `collection_slug` and `collection_id[]`, plus optional `select_all`, `strategy` (`'overwrite' | 'skip_existing'`, default `'overwrite'`) and `publish_on_translation` (default `false`). Field names are snake_case. If the caller cannot read one of the `collection_id` documents, the answer is `403 Forbidden` and nothing is queued.
+`POST /enqueue` takes `source_lng`, `target_lng` (one locale or a list), `collection_slug` and `collection_id[]`, plus optional `select_all`, `strategy` (`'overwrite' | 'skip_existing'`, default `'overwrite'`) and `publish_on_translation` (default `false`). Field names are snake_case.
+If the caller may not translate one of the `collection_id` documents, the answer is `403` and nothing is queued.
+It answers `{ "data": { "success": true, "queued": <translations>, "documents": <documents> } }`.
+With `select_all` it queues only the documents the caller may update, so `documents` can be lower than the number of documents in the collection.
 
-### Calling the endpoints from a cron or script
+A script calls these endpoints as a user of `admin.user`: it signs in with `POST /api/<admin user slug>/login` and sends `Authorization: JWT <token>`.
+An API key is refused, because the endpoints accept only the session channel.
 
-A cron or script signs in as a user of your admin user collection (`config.admin.user`), the same as an editor in the admin. A key or token of any other auth collection is refused by the guard in [Access control](#access-control). Payload offers two ways to get such a credential:
+`POST /run` takes `{ "id": "<job id>" }`.
 
-- **API key.** Turn on `auth: { useAPIKey: true }` on the admin user collection, create a key for a dedicated user, and send `Authorization: <admin-collection-slug> API-Key <key>`.
-- **Login token, with API keys off.** Call `POST /api/<admin-collection-slug>/login` with that user's `email` and `password`, then send `Authorization: JWT <token>`. The token expires after the collection's `tokenExpiration`, so log in on each run.
+`POST /field` takes `collection_slug`, `doc_id`, `field_path`, `source_lng` and `target_lng`.
+The field must be localized and the two locales must differ.
 
 > [!NOTE]
-> The plugin mounts further routes under the same `basePath` to serve its own admin panels — status, cancel and staleness. They are not part of the published contract and may change in any release; drive the plugin through the three above.
+> The plugin mounts further routes under `/api/translator/` to serve its own admin panels: status, cancel and staleness. They are not part of the published contract and may change in any release; drive the plugin through the endpoints above.
 
 ## Exports reference
 
@@ -472,7 +714,7 @@ A cron or script signs in as a user of your admin user collection (`config.admin
 | `createPayloadJobsRunner`, `createSyncRunner` | functions | The two ways to run a translation. |
 | `toTaskFilter` | function | Builds the document filter a runner accepts. |
 | `TranslationProviderError` and subclasses | classes | Typed provider failures. |
-| `TranslatorPluginConfig`, `AccessGuard`, `AccessGuardRequest` | types | Plugin configuration. |
+| `TranslatorPluginConfig` | type | Plugin configuration. |
 | `TranslationProvider`, `TranslationInput`, `TranslationOutput` | types | The provider contract. |
 | `CompletionFn`, `CompletionRequest`, `TranslationProviderConfig` | types | The `complete` contract. |
 | `SystemPromptBuilder`, `SystemPromptContext`, `JsonSchemaObject` | types | Prompt and schema customization. |
@@ -511,19 +753,47 @@ Declare it only for a service you trust to return the markers untouched — a pl
 
 Switching the flag back off changes only future translations; documents already translated under it keep the structure they have.
 
+## Migrating from 0.19
+
+`0.20.0` moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).
+
+> [!IMPORTANT]
+> In versions up to and including `0.13.4`, leaving out `access` left the translation endpoints open to anyone, signed in or not.
+> If you ran one of those versions without `access`, review the translations, the `payload-jobs` rows and your translation provider's usage from that period, and upgrade.
+> From `0.19.1`, a request without a session gets `401` whatever the guard.
+> From `0.20.0`, `access` has no default and every endpoint refuses anonymous callers.
+
+1. Upgrade Payload to 3.90 or later and install `@focus-reactive/payload-plugin-guard`.
+2. Create `src/access.policy.ts` if the project has none, or extend it, with the `translator` entry from [Access control](#access-control), a `translator-provenance` entry when `provenance` is on, `'payload-jobs': 'payload-default'` and a `jobs` entry, and wrap the config with `withAccessPolicy`.
+3. Replace `access: { check }` or `new AnyAccessGuard()` with `access: accessPolicy.plugins.translator`.
+   `AccessGuard`, `AccessGuardRequest` and `AnyAccessGuard` are gone.
+4. `basePath` is gone: the endpoints live at `/api/translator/...` instead of `/api/translate/...`.
+   `POST /run/:id` became `POST /api/translator/run` with `{ "id": "<job id>" }`.
+   `DELETE /cancel-by-collection/:collection_slug` became `DELETE /api/translator/cancel-by-collection` with `{ "collection_slug": "<slug>" }`.
+   Requests with a body must send `Content-Type: application/json`.
+5. Every translation reads and writes with the requesting user's rights, so a user who could translate before may now get `403` for a document they cannot update.
+   Bulk requests need `translateInBulk`, publishing needs `publish`, and acting on someone else's job needs `manageJobs`.
+6. Auto-translate queues nothing for a save without an admin-panel user holding `translate`.
+   Seeds and scripts that relied on it must call `POST /api/translator/enqueue` as a user, or save with `user` set.
+7. Jobs queued by `0.19` or earlier that name no requester write nothing when they run; queue them again.
+8. One enqueue request queues at most `maxDocumentsPerRequest` documents (default `500`), a field value sent to the provider is capped at 256 KB, and a job that has given up is not revived by `POST /run`.
+9. A custom `TaskRunnerProvider` must implement `findByIds(taskIds)` on its task runner, which the run and cancel endpoints use to check each job before acting.
+10. The provenance collection is owned by the plugin: its create, update and delete are refused for every user, and who may read it is up to your policy.
+
 ## Versioning
 
-This package is on `0.x`, and that is not a formality. The surface still moves, contracts still change, and the next major will take a fair amount away. What it will not do is move silently — the terms are:
+`0.20.0` moved the plugin onto the guard; [Migrating from 0.19](#migrating-from-019) lists what changed. The surface still moves, and a later major will take a fair amount away. What it will not do is move silently. The terms are:
 
 - **Nothing is removed without a deprecation first.** The old name keeps working until the next major, and [`docs/DEPRECATIONS.md`](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-translator/docs/DEPRECATIONS.md) records why each one is going.
 - **Releases follow semver**, so a breaking change never arrives as a patch.
 - **Anything added since `0.5.0` says which release it arrived in** — as a _Since_ note beside the feature here, and as an `@since` tag in its JSDoc, so your editor answers the question too. Older API predates the convention and carries no marker.
 
-Already scheduled for the next major: everything in [Deprecated aliases](#deprecated-aliases), and the `experimental.inlineMarks` flag, when container mode becomes the only mode. Use none of those and the upgrade is a version bump.
+Already scheduled for a later major: everything in [Deprecated aliases](#deprecated-aliases), and the `experimental.inlineMarks` flag, when container mode becomes the only mode.
+`0.20.0` removed none of them.
 
 ## Deprecated aliases
 
-Still exported, removed in the next major. The reasoning behind each is in [`docs/DEPRECATIONS.md`](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-translator/docs/DEPRECATIONS.md).
+Still exported, removed in a later major. The reasoning behind each is in [`docs/DEPRECATIONS.md`](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-translator/docs/DEPRECATIONS.md).
 
 | Deprecated | Use instead |
 | --- | --- |
@@ -540,7 +810,13 @@ Still exported, removed in the next major. The reasoning behind each is in [`doc
 
 **Nested localized fields are skipped.** You passed sanitized configs. `collections` must receive the same objects you give `buildConfig` — Payload's sanitizer strips `localized` from fields nested under a localized ancestor.
 
-**Jobs stay queued forever.** Nothing is draining the queue. Check that autorun is enabled, or trigger `POST /api/translate/run/:id` yourself on platforms where cron does not run, [signed in as an admin user](#calling-the-endpoints-from-a-cron-or-script). A `401` means the request carried no credential, a `403` that its user is not one the `access` guard lets through.
+**Jobs stay queued forever.** Nothing is draining the queue. Check that autorun is enabled, or call Payload's `GET /api/payload-jobs/run?queue=translations` from a cron your policy's `jobs.run` admits, on platforms where autorun does not fire.
+
+**A job runs but writes nothing.** A job writes only what the user who queued it may still write. Check that the user still exists, still holds `translate` (and `publish` if the job publishes), and may update the target locale; the server log names the reason.
+
+**Auto-translate queues nothing after a save.** Only a save by an admin-panel user holding `translate` queues translations. A Local API write without `user` queues none.
+
+**The boot stops with "the access policy does not match the config".** Add the entries it lists to your policy: the `translator` plugin entry, `translator-provenance` when `provenance` is on, and `payload-jobs`.
 
 **`ProviderConfigurationError` saying the model does not support the json_schema response format, or that the schema was rejected.** The model or gateway would not accept the schema request, or the document was too large for it. Switch to `structuredOutput: 'json_object'`.
 

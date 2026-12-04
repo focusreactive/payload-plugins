@@ -1,10 +1,9 @@
-import type { Endpoint, Payload, PayloadRequest, SelectType } from "payload";
-
-import { headersWithCors } from "payload";
+import type { Payload, PayloadRequest, SelectType } from "payload";
 
 import type { EditableSchema } from "../../shared/editableSchema/editableSchema.js";
 import type { SaveRefusal } from "../../shared/fieldEdit.js";
 import type { VeEditedField } from "../../shared/protocol.js";
+import type { RegisterEndpoint } from "../guarded.js";
 import type { StoredDocument } from "../storedDocument.js";
 
 import {
@@ -15,10 +14,11 @@ import {
 } from "../../shared/fieldEdit.js";
 import { topLevelNameOf } from "../../shared/fieldKey.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
-import { jsonBodyOf } from "../endpointJson.js";
+import { json } from "../endpointJson.js";
+import { pathInPlugin } from "../guarded.js";
 import { isLocaleOf } from "../localeCodesKeyingValues.js";
 import { schemaCacheOf } from "../schemaCache.js";
-import { SERVER_TIMING_HEADER, timingsOf } from "../serverTiming.js";
+import { timingsOf } from "../serverTiming.js";
 import type { Timings } from "../serverTiming.js";
 import { storedDocumentOf } from "../storedDocument.js";
 import { holdsRowAt } from "./editedField.js";
@@ -30,6 +30,7 @@ export type DraftField = {
   document: StoredDocument;
   schema: EditableSchema;
   shown: unknown;
+  readShown(): Promise<unknown>;
   readStored(): Promise<unknown>;
   heldRowBefore(rowKey: string): Promise<boolean>;
   save(data: Record<string, unknown>): Promise<unknown>;
@@ -48,6 +49,7 @@ type DraftFieldEndpoint<Asked extends VeEditedField, Answer extends object> = {
   ): Promise<Answer | Refusal>;
   refusedAnswer: object;
   inTurnPerDocument?: boolean;
+  maxBodyBytes?: number;
 };
 
 const ANSWERED = 200;
@@ -81,8 +83,6 @@ export const FIELD_NOT_EDITABLE = refusalOfStatus(NOT_EDITABLE_FIELD);
 export const FIELD_CHANGED_SINCE_SHOWN = refusalOfStatus(CHANGED_SINCE_SHOWN);
 
 export const DOCUMENT_NOT_UPDATABLE = refusalOfStatus(FORBIDDEN);
-
-const NOT_SIGNED_IN = refusalOfStatus(SIGNED_OUT);
 
 export const BODY_UNREADABLE: Refusal = { reason: REQUEST_UNREADABLE, status: UNREADABLE };
 
@@ -133,11 +133,12 @@ const draftFieldOf = async (
     autosave,
     document,
     heldRowBefore: (rowKey) =>
-      document.anyLatestVersionHolds(locale, topLevelNameOf(rowKey), (version) =>
+      document.anyLatestVersionHolds(user, locale, topLevelNameOf(rowKey), (version) =>
         holdsRowAt(version, rowKey)
       ),
+    readShown: () => document.readAsTheEditor({ ...read, fallbackLocale: false }),
     readStored: () => document.readAsStored(read),
-    save: (data) => document.saveDraft({ autosave, data, locale, user }),
+    save: (data) => document.saveDraft({ autosave, data, key, locale, user }),
     schema,
     shown,
   };
@@ -165,65 +166,57 @@ const afterEarlierAnswersOf = async <Answered>(
   }
 };
 
-const isSignedIn = (req: PayloadRequest): req is SignedInRequest => Boolean(req.user);
-
-const respond = (body: object, status: number, req: PayloadRequest, timings?: Timings): Response =>
-  Response.json(body, {
-    headers: headersWithCors({
-      headers: new Headers({
-        "Cache-Control": "no-store",
-        ...(timings && { [SERVER_TIMING_HEADER]: timings.header() }),
-      }),
-      req,
-    }),
-    status,
-  });
-
 type SignedInEndpoint<Asked, Answer extends object> = {
   path: string;
   readAsked(body: unknown): Asked | null;
   answer(req: SignedInRequest, asked: Asked, timings: Timings): Promise<Answer | Refusal>;
   refusedAnswer: object;
+  maxBodyBytes?: number;
 };
 
-export const signedInEndpoint = <Asked, Answer extends object>({
-  answer,
-  path,
-  readAsked,
-  refusedAnswer,
-}: SignedInEndpoint<Asked, Answer>): Endpoint => {
-  const refuse = ({ reason, status }: Refusal, req: PayloadRequest, timings?: Timings): Response =>
-    respond({ ...refusedAnswer, reason }, status, req, timings);
-
-  return {
-    handler: async (req) => {
-      if (!isSignedIn(req)) return refuse(NOT_SIGNED_IN, req);
-
-      const timings = timingsOf();
-      const asked = readAsked(await timings.measure("body", () => jsonBodyOf(req)));
-      if (!asked) return refuse(BODY_UNREADABLE, req, timings);
-
-      try {
-        const answered = await answer(req, asked, timings);
-        return isRefusal(answered)
-          ? refuse(answered, req, timings)
-          : respond(answered, ANSWERED, req, timings);
-      } catch (error) {
-        return refuse(refusalOfFailure(error), req, timings);
-      }
-    },
-    method: "post",
+export const signedInEndpoint =
+  <Asked, Answer extends object>({
+    answer,
+    maxBodyBytes,
     path,
+    readAsked,
+    refusedAnswer,
+  }: SignedInEndpoint<Asked, Answer>): RegisterEndpoint =>
+  (guard) => {
+    const refuse = ({ reason, status }: Refusal, timings: Timings): Response =>
+      json({ ...refusedAnswer, reason }, status, timings);
+
+    guard.endpoint({
+      capability: "editInline",
+      handler: async ({ input, req }) => {
+        const timings = timingsOf();
+        const asked = readAsked(input);
+        if (!asked) return refuse(BODY_UNREADABLE, timings);
+        try {
+          const answered = await answer(req as SignedInRequest, asked, timings);
+          return isRefusal(answered)
+            ? refuse(answered, timings)
+            : json(answered, ANSWERED, timings);
+        } catch (error) {
+          return refuse(refusalOfFailure(error), timings);
+        }
+      },
+      input: (raw: unknown) => raw,
+      kind: "panel",
+      maxBodyBytes,
+      method: "post",
+      path: pathInPlugin(path),
+    });
   };
-};
 
 export const draftFieldEndpoint = <Asked extends VeEditedField, Answer extends object>({
   answer,
   inTurnPerDocument = false,
+  maxBodyBytes,
   path,
   readAsked,
   refusedAnswer,
-}: DraftFieldEndpoint<Asked, Answer>): Endpoint => {
+}: DraftFieldEndpoint<Asked, Answer>): RegisterEndpoint => {
   const answerAbout = async (
     req: SignedInRequest,
     asked: Asked,
@@ -242,6 +235,7 @@ export const draftFieldEndpoint = <Asked extends VeEditedField, Answer extends o
         ? afterEarlierAnswersOf(asked, () => answerAbout(req, asked, timings))
         : answerAbout(req, asked, timings);
     },
+    maxBodyBytes,
     path,
     readAsked,
     refusedAnswer,

@@ -1,14 +1,29 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { Payload, PayloadRequest, CollectionSlug } from "payload";
+import type { CollectionSlug } from "payload";
 import { CancelByCollectionHandler } from "./handler.js";
-import type { CancelConfig } from "./model.js";
 import type { TaskRunnerFactory, TaskRunner, Task } from "../../modules/task-runner/index.js";
+import { guardManaging, panelArgs, respond } from "../_lib/__tests__/panelHarness.js";
+import {
+  OTHER_USER,
+  accessWith,
+  allow,
+  everyDocumentExists,
+} from "../_lib/__tests__/jobFixtures.js";
+import { EDITOR } from "../_lib/__tests__/panelHarness.js";
+import { asRequester } from "../../shared/payload/RequestScope.shapes.js";
+
+const OWN = asRequester(EDITOR.id, EDITOR.collection);
+
+const everyDocumentIsVisible = () =>
+  vi.fn(async (args: { where?: { id?: { in?: string[] } } }) => ({
+    docs: (args.where?.id?.in ?? []).map((id) => ({ id })),
+  }));
 
 describe("CancelByCollectionHandler", () => {
   let handler: CancelByCollectionHandler;
   let mockTaskRunner: TaskRunner;
   let mockTaskRunnerFactory: TaskRunnerFactory;
-  let config: CancelConfig;
+  let visibleCaller: { can: ReturnType<typeof vi.fn>; find: ReturnType<typeof vi.fn> };
 
   const createMockTask = (overrides: Partial<Task> = {}): Task => ({
     id: "task-123",
@@ -24,53 +39,45 @@ describe("CancelByCollectionHandler", () => {
     createdAt: "2024-01-01T00:00:00Z",
     updatedAt: "2024-01-01T01:00:00Z",
     cancelled: false,
+    requester: OWN,
     ...overrides,
   });
 
-  const createMockRequest = (params: Record<string, string> = {}): PayloadRequest =>
-    ({
-      payload: {
-        find: vi.fn().mockResolvedValue({ docs: [{ id: "doc-123" }] }),
-      } as unknown as Payload,
-      routeParams: params,
-    }) as unknown as PayloadRequest;
+  const createMockRequest = (params: Record<string, string> = {}) => params;
+
+  const handle = async (params: Record<string, string>, payload: unknown = {}) => {
+    const answer = await respond(() =>
+      handler.handle(
+        panelArgs({
+          params,
+          input: params as never,
+          caller: visibleCaller as never,
+          system: everyDocumentExists as never,
+          req: { payload } as never,
+        })
+      )
+    );
+    return { status: answer.status, json: async () => answer.body };
+  };
 
   beforeEach(() => {
+    visibleCaller = { can: vi.fn(async () => true), find: everyDocumentIsVisible() };
     mockTaskRunner = {
       enqueue: vi.fn(),
       cancel: vi.fn().mockResolvedValue(undefined),
       run: vi.fn(),
+      findByIds: vi.fn().mockResolvedValue([]),
       findByCollection: vi.fn().mockResolvedValue([]),
-    };
+    } as TaskRunner;
 
     mockTaskRunnerFactory = {
       create: vi.fn().mockReturnValue(mockTaskRunner),
     };
 
-    config = {
-      availableCollections: new Set(["posts", "pages"] as CollectionSlug[]),
-    };
-
-    handler = new CancelByCollectionHandler(config, mockTaskRunnerFactory);
-  });
-
-  describe("validation", () => {
-    it("returns validation error for missing collection_slug", async () => {
-      const req = createMockRequest({});
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
-      const body = await response.json();
-      expect(body.message).toBe("Validation error");
-    });
-
-    it("returns validation error for empty collection_slug", async () => {
-      const req = createMockRequest({ collection_slug: "" });
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
+    handler = new CancelByCollectionHandler({
+      access: accessWith(),
+      taskRunnerFactory: mockTaskRunnerFactory,
+      guard: guardManaging("posts", "pages"),
     });
   });
 
@@ -78,11 +85,9 @@ describe("CancelByCollectionHandler", () => {
     it("returns bad request for unavailable collection", async () => {
       const req = createMockRequest({ collection_slug: "users" });
 
-      const response = await handler.handle(req);
+      const response = await handle(req);
 
       expect(response.status).toBe(400);
-      const body = await response.json();
-      expect(body.message).toBe("Collection not available for translation");
     });
   });
 
@@ -91,10 +96,10 @@ describe("CancelByCollectionHandler", () => {
       (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue([]);
 
       const req = createMockRequest({ collection_slug: "posts" });
-      const response = await handler.handle(req);
+      const response = await handle(req);
 
       expect(response.status).toBe(204);
-      expect(response.body).toBeNull();
+      expect(response.status).toBe(204);
     });
 
     it("returns 204 when all tasks are running (not pending)", async () => {
@@ -105,7 +110,7 @@ describe("CancelByCollectionHandler", () => {
       (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue(tasks);
 
       const req = createMockRequest({ collection_slug: "posts" });
-      const response = await handler.handle(req);
+      const response = await handle(req);
 
       expect(response.status).toBe(204);
       expect(mockTaskRunner.cancel).not.toHaveBeenCalled();
@@ -122,9 +127,9 @@ describe("CancelByCollectionHandler", () => {
       (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue(tasks);
 
       const req = createMockRequest({ collection_slug: "posts" });
-      const response = await handler.handle(req);
+      const response = await handle(req);
 
-      expect(response.status).toBe(204);
+      expect(await response.json()).toEqual({ data: { cancelled: 2 } });
       expect(mockTaskRunner.cancel).toHaveBeenCalledWith(["task-1", "task-3"]);
     });
 
@@ -136,7 +141,7 @@ describe("CancelByCollectionHandler", () => {
       (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue(tasks);
 
       const req = createMockRequest({ collection_slug: "posts" });
-      await handler.handle(req);
+      await handle(req);
 
       expect(mockTaskRunner.cancel).toHaveBeenCalledWith(["task-1"]);
     });
@@ -148,7 +153,7 @@ describe("CancelByCollectionHandler", () => {
       ];
       (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue(tasks);
 
-      await handler.handle(createMockRequest({ collection_slug: "posts" }));
+      await handle(createMockRequest({ collection_slug: "posts" }));
 
       expect(mockTaskRunner.cancel).toHaveBeenCalledWith(["task-1"]);
     });
@@ -156,20 +161,59 @@ describe("CancelByCollectionHandler", () => {
     it("calls findByCollection with correct collection slug", async () => {
       const req = createMockRequest({ collection_slug: "pages" });
 
-      await handler.handle(req);
+      await handle(req);
 
       expect(mockTaskRunner.findByCollection).toHaveBeenCalledWith("pages", {
         excludeCompleted: true,
       });
     });
+  });
 
-    it("creates task runner with request payload", async () => {
-      const req = createMockRequest({ collection_slug: "posts" });
-      const mockPayload = req.payload;
+  describe("whose jobs a bulk cancel reaches", () => {
+    it("leaves other users' jobs alone for a caller who does not manage jobs", async () => {
+      (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue([
+        createMockTask({ id: "mine" }),
+        createMockTask({ id: "theirs", requester: OTHER_USER }),
+      ]);
 
-      await handler.handle(req);
+      await handle(createMockRequest({ collection_slug: "posts" }));
 
-      expect(mockTaskRunnerFactory.create).toHaveBeenCalledWith(mockPayload);
+      expect(mockTaskRunner.cancel).toHaveBeenCalledWith(["mine"]);
+    });
+
+    it("leaves jobs on documents the caller cannot edit alone", async () => {
+      visibleCaller.can.mockImplementation(
+        async (_op: string, { id }: { id: string }) => id === "doc-1"
+      );
+      (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue([
+        createMockTask({
+          id: "editable",
+          input: { ...createMockTask().input, collectionId: "doc-1" },
+        }),
+        createMockTask({
+          id: "locked",
+          input: { ...createMockTask().input, collectionId: "doc-2" },
+        }),
+      ]);
+
+      await handle(createMockRequest({ collection_slug: "posts" }));
+
+      expect(mockTaskRunner.cancel).toHaveBeenCalledWith(["editable"]);
+    });
+
+    it("cancels other users' jobs for a caller who manages jobs", async () => {
+      handler = new CancelByCollectionHandler({
+        access: accessWith({ manageJobs: allow }),
+        taskRunnerFactory: mockTaskRunnerFactory,
+        guard: guardManaging("posts"),
+      });
+      (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue([
+        createMockTask({ id: "theirs", requester: OTHER_USER }),
+      ]);
+
+      await handle(createMockRequest({ collection_slug: "posts" }));
+
+      expect(mockTaskRunner.cancel).toHaveBeenCalledWith(["theirs"]);
     });
   });
 });

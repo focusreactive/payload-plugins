@@ -1,4 +1,6 @@
 import type {
+  CollectionSlug,
+  GlobalSlug,
   Payload,
   PayloadRequest,
   SanitizedCollectionConfig,
@@ -6,16 +8,26 @@ import type {
   SelectType,
 } from "payload";
 
-import { docAccessOperation, docAccessOperationGlobal } from "payload";
+import {
+  type Caller,
+  caller,
+  project,
+  type System,
+  system,
+} from "@focus-reactive/payload-plugin-guard";
+import { createLocalReq, docAccessOperation, docAccessOperationGlobal } from "payload";
 
 import type { VeDocument } from "../shared/protocol.js";
 
+import { topLevelNameOf } from "../shared/fieldKey.js";
 import { isPlainObject } from "../shared/plainObject.js";
+import { fieldEditContextOf } from "./hooks/storedValuesHook.js";
 
 type User = PayloadRequest["user"];
 
 export type DraftRead = {
   user: User;
+  fallbackLocale?: false;
   locale: string | undefined;
   depth: number | undefined;
   select?: SelectType;
@@ -27,6 +39,7 @@ export type DraftSave = {
   locale: string | undefined;
   autosave: boolean;
   data: Record<string, unknown>;
+  key: string;
 };
 
 export interface StoredDocument {
@@ -38,25 +51,24 @@ export interface StoredDocument {
   readAsTheEditor(read: DraftRead): Promise<unknown>;
   readAsStored(read: DraftRead): Promise<unknown>;
   anyLatestVersionHolds(
+    user: User,
     locale: string | undefined,
     topLevelName: string,
     holds: (version: unknown) => boolean
   ): Promise<boolean>;
-  saveDraft(save: DraftSave): Promise<unknown>;
+  saveDraft(save: DraftSave): Promise<void>;
 }
 
 type ReadOptions = {
   context: Record<string, unknown>;
   depth: number | undefined;
-  disableErrors: true;
   draft: true;
+  fallbackLocale?: false;
   locale: string | undefined;
   select?: SelectType;
-  user: User;
-  overrideAccess: boolean;
-  showHiddenFields: boolean;
-  fallbackLocale?: false;
 };
+
+type StoredReader = System<CollectionSlug | GlobalSlug>;
 
 type SaveOptions = {
   autosave: boolean;
@@ -66,9 +78,7 @@ type SaveOptions = {
   draft: true;
   fallbackLocale: false;
   locale: string | undefined;
-  overrideAccess: false;
   overrideLock: false;
-  user: User;
 };
 
 type VersionsOptions = {
@@ -76,7 +86,6 @@ type VersionsOptions = {
   fallbackLocale: false;
   limit: number;
   locale: string | undefined;
-  overrideAccess: true;
   pagination: false;
   select: SelectType;
   sort: string;
@@ -86,9 +95,11 @@ type Entity = SanitizedCollectionConfig | SanitizedGlobalConfig;
 
 type Kind = {
   entity(): Entity | undefined;
-  find(options: ReadOptions): Promise<unknown>;
-  update(options: SaveOptions): Promise<unknown>;
-  findVersions(options: VersionsOptions): Promise<{ docs: { version: unknown }[] }>;
+  slug: CollectionSlug | GlobalSlug;
+  find(reader: Caller, options: ReadOptions): Promise<unknown>;
+  findStored(reader: StoredReader, options: ReadOptions): Promise<unknown>;
+  update(writer: Caller, options: SaveOptions): Promise<unknown>;
+  findVersions(reader: Caller, options: VersionsOptions): Promise<{ docs: { version: unknown }[] }>;
   mayUpdate(req: PayloadRequest): Promise<{ update?: unknown }>;
 };
 
@@ -98,16 +109,24 @@ const LATEST_VERSIONS_TO_READ = 20;
 const UNMARKED = { visualEditing: false };
 const NOT_UPDATABLE = {};
 
-const AS_THE_EDITOR_SEES_IT = { overrideAccess: false, showHiddenFields: false };
+const localReqOf = (payload: Payload, user: User) =>
+  createLocalReq({ user: user ?? undefined }, payload);
 
-const AS_IT_IS_STORED = {
-  fallbackLocale: false,
-  overrideAccess: true,
-  showHiddenFields: true,
-} as const;
+export const callerOf = async (payload: Payload, user: User): Promise<Caller> =>
+  caller(await localReqOf(payload, user));
+
+const storedReaderOf = async (payload: Payload, user: User, slug: Kind["slug"]) =>
+  system(
+    await localReqOf(payload, user),
+    "read the stored draft an edit is written into, so the fields the editor cannot read stay as they are",
+    [slug]
+  );
 
 export const idOfCollection = (payload: Payload, collection: string, docId: string) => {
-  const idType = payload.collections[collection]?.customIDType ?? payload.db.defaultIDType;
+  const idType =
+    payload.collections[collection as CollectionSlug]?.customIDType ??
+    // security-allow payload-db: reads only the adapter's default id type to parse an id, no data
+    payload.db.defaultIDType;
   if (idType !== NUMBER_ID_TYPE) return docId === "" ? null : docId;
   const id = Number(docId);
   return Number.isSafeInteger(id) && String(id) === docId ? id : null;
@@ -115,34 +134,44 @@ export const idOfCollection = (payload: Payload, collection: string, docId: stri
 
 const globalOf = (payload: Payload, slug: string): Kind => {
   const entity = () => payload.config.globals.find((global) => global.slug === slug);
+  const typed = slug as GlobalSlug;
   return {
     entity,
-    find: (options) => payload.findGlobal({ ...options, slug }),
-    findVersions: ({ select: _select, ...options }) =>
-      payload.findGlobalVersions({ ...options, slug }),
+    find: (reader, options) => reader.findGlobalOrNull({ ...options, slug: typed }),
+    findStored: (reader, options) =>
+      reader.findGlobal({ ...options, showHiddenFields: true, slug: typed }),
+    slug: typed,
+    findVersions: (reader, { select: _select, ...options }) =>
+      reader.findGlobalVersions({ ...options, slug: typed }),
     mayUpdate(req) {
       const globalConfig = entity();
       return globalConfig
         ? docAccessOperationGlobal({ globalConfig, req })
         : Promise.resolve(NOT_UPDATABLE);
     },
-    update: (options) => payload.updateGlobal({ ...options, slug }),
+    update: (writer, options) => writer.updateGlobal({ ...options, slug: typed }),
   };
 };
 
-const collectionOf = (payload: Payload, collection: string, id: number | string): Kind => ({
-  entity: () => payload.collections[collection]?.config,
-  find: (options) => payload.findByID({ ...options, collection, id }),
-  findVersions: (options) =>
-    payload.findVersions({ ...options, collection, where: { parent: { equals: id } } }),
-  mayUpdate(req) {
-    const configured = payload.collections[collection];
-    return configured
-      ? docAccessOperation({ collection: configured, id, req })
-      : Promise.resolve(NOT_UPDATABLE);
-  },
-  update: (options) => payload.update({ ...options, collection, id }),
-});
+const collectionOf = (payload: Payload, collection: string, id: number | string): Kind => {
+  const typed = collection as CollectionSlug;
+  return {
+    entity: () => payload.collections[typed]?.config,
+    find: (reader, options) => reader.findByIDOrNull({ ...options, collection: typed, id }),
+    findStored: (reader, options) =>
+      reader.findByIDOrNull({ ...options, collection: typed, id, showHiddenFields: true }),
+    findVersions: (reader, options) =>
+      reader.findVersions({ ...options, collection: typed, where: { parent: { equals: id } } }),
+    slug: typed,
+    mayUpdate(req) {
+      const configured = payload.collections[typed];
+      return configured
+        ? docAccessOperation({ collection: configured, id, req })
+        : Promise.resolve(NOT_UPDATABLE);
+    },
+    update: (writer, options) => writer.update({ ...options, collection: typed, id }),
+  };
+};
 
 const kindOf = (payload: Payload, { collectionSlug, docId, kind }: VeDocument): Kind | null => {
   if (kind === "global") {
@@ -177,14 +206,19 @@ const draftsOf = (entity: Entity | undefined): { autosave: boolean } | null => {
   return { autosave: isPlainObject(drafts) && Boolean(drafts.autosave) };
 };
 
-const readOptionsOf = ({ context = UNMARKED, depth, locale, select, user }: DraftRead) => ({
+const readOptionsOf = ({
+  context = UNMARKED,
+  depth,
+  fallbackLocale,
+  locale,
+  select,
+}: DraftRead): ReadOptions => ({
   context,
   depth,
-  disableErrors: true as const,
-  draft: true as const,
+  draft: true,
   locale,
+  ...(fallbackLocale === false && { fallbackLocale }),
   ...(select && { select }),
-  user,
 });
 
 export const storedDocumentOf = (payload: Payload, document: VeDocument): StoredDocument | null => {
@@ -192,13 +226,12 @@ export const storedDocumentOf = (payload: Payload, document: VeDocument): Stored
   if (!kind) return null;
   const { entity } = kind;
   return {
-    async anyLatestVersionHolds(locale, topLevelName, holds) {
-      const { docs } = await kind.findVersions({
+    async anyLatestVersionHolds(user, locale, topLevelName, holds) {
+      const { docs } = await kind.findVersions(await callerOf(payload, user), {
         depth: 0,
         fallbackLocale: false,
         limit: LATEST_VERSIONS_TO_READ,
         locale,
-        overrideAccess: true,
         pagination: false,
         select: { version: { [topLevelName]: true } },
         sort: "-updatedAt",
@@ -223,21 +256,27 @@ export const storedDocumentOf = (payload: Payload, document: VeDocument): Stored
         return false;
       }
     },
-    readAsStored: (read) => kind.find({ ...readOptionsOf(read), ...AS_IT_IS_STORED }),
-    readAsTheEditor: (read) => kind.find({ ...readOptionsOf(read), ...AS_THE_EDITOR_SEES_IT }),
-    saveDraft: ({ autosave, data, locale, user }) =>
-      kind.update({
+    readAsStored: async (read) => {
+      const stored = await kind.findStored(
+        await storedReaderOf(payload, read.user, kind.slug),
+        readOptionsOf({ ...read, fallbackLocale: false })
+      );
+      return project(stored, (doc) => doc);
+    },
+    readAsTheEditor: async (read) =>
+      kind.find(await callerOf(payload, read.user), readOptionsOf(read)),
+    saveDraft: async ({ autosave, data, key, locale, user }) => {
+      await kind.update(await callerOf(payload, user), {
         autosave,
-        context: UNMARKED,
+        context: { ...UNMARKED, ...fieldEditContextOf(document, key, data[topLevelNameOf(key)]) },
         data,
         depth: 0,
         draft: true,
         fallbackLocale: false,
         locale,
-        overrideAccess: false,
         overrideLock: false,
-        user,
-      }),
+      });
+    },
     titleField() {
       const admin = entity()?.admin;
       const useAsTitle = admin && "useAsTitle" in admin ? admin.useAsTitle : undefined;

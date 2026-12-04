@@ -1,58 +1,52 @@
-import type { CollectionSlug, PayloadRequest } from "payload";
+import { GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 
-import { ServerResponse } from "../../shared/index.js";
-import { authCollectionsOf, identityOf } from "../../shared/payload/identityOf.js";
+import { collectionOf, demand } from "../../shared/index.js";
+import type { TranslatorAccess, TranslatorGuard } from "../../shared/index.js";
+import { asRequester } from "../../shared/payload/RequestScope.shapes.js";
 import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
 import { extractLocaleCodes } from "../../modules/auto-translate/index.js";
 import type { LocalizationLike } from "../../modules/auto-translate/index.js";
-import {
-  isCollectionAvailable,
-  getAllCollectionIds,
-  visibleIds,
-} from "../_lib/collection-utils.js";
+import { allTranslatableIds, requireTranslatable } from "../_lib/collection-utils.js";
 
 import { Locales } from "../../../core/domain/locales/index.js";
 
-import { EnqueueInputSchema, toAssignmentOutputs } from "./model.js";
-import type { EnqueueConfig } from "./model.js";
+import { toAssignmentOutputs } from "./model.js";
+import type { EnqueueInput } from "./model.js";
+
+export type EnqueueDeps = {
+  access: TranslatorAccess;
+  taskRunnerFactory: TaskRunnerFactory;
+  maxDocumentsPerRequest: number;
+  guard: TranslatorGuard;
+};
 
 export class EnqueueTranslationHandler {
-  private readonly config: EnqueueConfig;
-  private readonly taskRunnerFactory: TaskRunnerFactory;
+  constructor(private readonly deps: EnqueueDeps) {}
 
-  constructor(config: EnqueueConfig, taskRunnerFactory: TaskRunnerFactory) {
-    this.config = config;
-    this.taskRunnerFactory = taskRunnerFactory;
-  }
+  handle = async ({ input, req, caller, principal }: PanelHandlerArgs<EnqueueInput>) => {
+    const {
+      source_lng,
+      target_lng,
+      collection_slug,
+      collection_id,
+      select_all,
+      strategy,
+      publish_on_translation,
+    } = input;
+    const { access, maxDocumentsPerRequest } = this.deps;
 
-  async handle(req: PayloadRequest): Promise<Response> {
-    const validationResult = EnqueueInputSchema.safeParse(await req.json?.());
-    if (validationResult.error)
-      return ServerResponse.validationError(validationResult.error.issues);
-
-    const { source_lng, target_lng, collection_slug, strategy, publish_on_translation } =
-      validationResult.data;
-
-    const collectionSlug = isCollectionAvailable(collection_slug, this.config.availableCollections);
-    if (!collectionSlug) {
-      return ServerResponse.badRequest(
-        "Content of this collection is not available for translation"
-      );
-    }
+    const collectionSlug = collectionOf(this.deps.guard, collection_slug);
+    if (select_all || collection_id.length > 1) await demand(access.translateInBulk, req);
+    if (publish_on_translation) await demand(access.publish, req);
 
     const knownLocales = extractLocaleCodes(
       req.payload.config?.localization as LocalizationLike | undefined
     );
     if (!knownLocales) {
-      return ServerResponse.badRequest(
-        "Localization is not enabled in this Payload config; there are no target locales to translate into"
-      );
+      throw new GuardError(400, "Localization is not enabled; there is nothing to translate into");
     }
-
     if (!knownLocales.has(source_lng)) {
-      return ServerResponse.badRequest(
-        `source_lng "${source_lng}" is not one of this project's configured locales`
-      );
+      throw new GuardError(400, "The source locale is not one of this project's locales");
     }
 
     const { targets, droppedUnknown } = Locales.resolveTargets({
@@ -67,51 +61,43 @@ export class EnqueueTranslationHandler {
         )} (configured locales: ${[...knownLocales].join(", ")}).`
       );
     }
-
     if (targets.length === 0) {
-      return ServerResponse.badRequest(
-        "No valid target locales to translate into (all requested locales were the source or unknown)"
+      throw new GuardError(400, "No valid target locales to translate into");
+    }
+
+    if (!select_all && collection_id.length > maxDocumentsPerRequest) {
+      throw new GuardError(
+        400,
+        `Select at most ${maxDocumentsPerRequest} documents per translation request`
       );
     }
+    const collectionIds = select_all
+      ? await allTranslatableIds(caller, collectionSlug, maxDocumentsPerRequest)
+      : await requireTranslatable(caller, collectionSlug, collection_id);
 
-    const collectionIds = await this.requestedIds(req, collectionSlug, validationResult.data);
-    if (!collectionIds) {
-      return ServerResponse.forbidden("Some of the requested documents are not available to you");
-    }
-
-    const runner = this.taskRunnerFactory.create(req.payload);
     const tasks = collectionIds.flatMap((id) =>
       targets.map((targetLng) => ({
         collectionSlug,
         collectionId: id,
         sourceLng: source_lng,
         targetLng,
-        strategy: strategy,
+        strategy,
         publishOnTranslation: publish_on_translation,
       }))
     );
 
-    const assigned = await runner.enqueue(
-      tasks,
-      identityOf(req, authCollectionsOf(req.payload), req.payload.logger)
-    );
-
-    return ServerResponse.success({
-      success: true,
-      queued: tasks.length,
-      ...(assigned ? { assignments: toAssignmentOutputs(assigned) } : {}),
+    const runner = this.deps.taskRunnerFactory.create(req.payload);
+    const assigned = await runner.enqueue(tasks, {
+      requester: asRequester(principal.user.id, principal.user.collection),
     });
-  }
 
-  /** `null` when the caller cannot read every document they named. */
-  private async requestedIds(
-    req: PayloadRequest,
-    collectionSlug: CollectionSlug,
-    { collection_id, select_all }: { collection_id: string[]; select_all?: boolean }
-  ): Promise<string[] | null> {
-    if (select_all) return getAllCollectionIds(req.payload, collectionSlug, req.user);
-
-    const visible = await visibleIds(req.payload, collectionSlug, collection_id, req.user);
-    return collection_id.every((id) => visible.has(id)) ? collection_id : null;
-  }
+    return {
+      data: {
+        success: true,
+        queued: tasks.length,
+        documents: collectionIds.length,
+        ...(assigned ? { assignments: toAssignmentOutputs(assigned) } : {}),
+      },
+    };
+  };
 }

@@ -2,24 +2,22 @@ import { describe, it, expect, vi } from "vitest";
 import type { CollectionSlug, Field } from "payload";
 
 import type { CollectionSchemaMap } from "../../types/CollectionSchemaMap.js";
+import type { TranslatorAccess, TranslatorGuard } from "../../server/shared/index.js";
 
 import { resolveSettings } from "../../settings.js";
 import { fieldLevel } from "./fieldLevel.js";
 import type { LevelContext } from "../../server/modules/translation-levels/index.js";
 
-// Unit-level: assert which context primitives the level calls. The endpoint's
-// path / method / basePath / access wiring is covered by createFieldRoute's own
-// contract test (route.test.ts), so we don't re-assert it here.
 const makeCtx = (): LevelContext => ({
   collections: [],
   settings: resolveSettings({}),
-  access: undefined,
+  access: {} as TranslatorAccess,
   taskRunnerFactory: { create: vi.fn() },
   schemaMap: new Map([
     ["posts" as CollectionSlug, [{ name: "title", type: "text" }] as Field[]],
   ]) as CollectionSchemaMap,
   translationProvider: { translate: vi.fn() },
-  addEndpoints: vi.fn(),
+  addRoutes: vi.fn(),
   addCollectionComponent: vi.fn(),
 });
 
@@ -28,10 +26,18 @@ describe("fieldLevel", () => {
     const ctx = makeCtx();
     fieldLevel().extend(ctx);
 
-    expect(ctx.addEndpoints).toHaveBeenCalledTimes(1);
-    const [endpoints] = (ctx.addEndpoints as ReturnType<typeof vi.fn>).mock.calls[0];
-    expect(endpoints).toHaveLength(1);
-    expect(endpoints[0].path).toBe("/translate/field"); // the field route, not the doc bundle
+    expect(ctx.addRoutes).toHaveBeenCalledTimes(1);
+    const [[key, register]] = (ctx.addRoutes as ReturnType<typeof vi.fn>).mock.calls;
+    const endpoint = vi.fn();
+    register({ endpoint } as unknown as TranslatorGuard);
+
+    expect(key).toBe("field-translation-api");
+    expect(endpoint).toHaveBeenCalledTimes(1);
+    expect(endpoint.mock.calls[0][0]).toMatchObject({
+      method: "post",
+      path: "/field",
+      capability: "translate",
+    });
     expect(ctx.addCollectionComponent).not.toHaveBeenCalled();
   });
 });

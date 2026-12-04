@@ -7,6 +7,7 @@ import { VE_DOCUMENTS_LIMIT, VE_DOCUMENTS_PATH } from "../../src/shared/protocol
 
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { EDITOR, OUTSIDER, READER, signIn } from "../support/unsavedRichTextRequests";
+import { withBody } from "../support/accessPolicy";
 
 type Answer = { status: number; documents: unknown };
 
@@ -40,7 +41,7 @@ describe("the documents endpoint", () => {
       { req: { headers: sent } as Partial<PayloadRequest>, user: user ?? undefined },
       payload
     );
-    req.text = async () => body;
+    withBody(req, body);
     const response = (await endpoint!.handler(req)) as Response;
     const { documents } = (await response.json()) as { documents: unknown };
     return { documents, status: response.status };
@@ -209,13 +210,13 @@ describe("the documents endpoint", () => {
   it("answers nothing to a request without a signed in user", async () => {
     const answer = await post(JSON.stringify({ documents: [globalDocument("notice")] }), null);
 
-    expect(answer).toEqual({ documents: [], status: 401 });
+    expect(answer).toEqual({ documents: undefined, status: 401 });
   });
 
   it("reads no body that is not sent as JSON", async () => {
     const body = JSON.stringify({ documents: [globalDocument("notice")] });
 
-    expect(await post(body, editor, "text/plain")).toEqual({ documents: [], status: 400 });
+    expect(await post(body, editor, "text/plain")).toEqual({ documents: undefined, status: 415 });
   });
 
   it("refuses a request for more documents than it answers at once", async () => {

@@ -11,5 +11,14 @@ export const Users: CollectionConfig = {
       name: "name",
       type: "text",
     },
+    {
+      name: "roles",
+      type: "select",
+      hasMany: true,
+      options: [
+        { label: "Admin", value: "admin" },
+        { label: "Editor", value: "editor" },
+      ],
+    },
   ],
 };

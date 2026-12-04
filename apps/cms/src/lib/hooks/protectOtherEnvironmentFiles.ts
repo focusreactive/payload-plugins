@@ -26,6 +26,7 @@ export const protectOtherEnvironmentFilesOnDelete: CollectionBeforeDeleteHook = 
     collection: collection.slug as "media",
     depth: 0,
     id,
+    overrideAccess: false,
     req,
   });
 

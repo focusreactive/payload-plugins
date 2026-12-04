@@ -6,6 +6,12 @@ import type { PayloadJob } from "../store/types.js";
 import type { TaskInput } from "../../types.js";
 import { asRequester } from "../../../../shared/payload/RequestScope.shapes.js";
 
+vi.mock("payload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("payload")>()),
+  createLocalReq: (await import("../../../../shared/payload/__tests__/fakeLocalReq.js"))
+    .fakeLocalReq,
+}));
+
 const testContext = {
   handler: vi.fn().mockResolvedValue(undefined),
   collections: [],
@@ -163,7 +169,7 @@ describe("PayloadJobsTaskRunner", () => {
         expect.objectContaining({ req: { transactionID: "tx-7" } })
       );
       expect(mockPayload.find).toHaveBeenCalledWith(
-        expect.objectContaining({ req: { transactionID: "tx-7" } })
+        expect.objectContaining({ req: expect.objectContaining({ transactionID: "tx-7" }) })
       );
     });
 
@@ -396,49 +402,42 @@ describe("PayloadJobsTaskRunner", () => {
   });
 
   describe("cancel", () => {
-    it("cancels jobs by ids", async () => {
+    const OWN_JOBS = {
+      or: [
+        { workflowSlug: { equals: "translate_document_locales" } },
+        { taskSlug: { equals: "translate_document" } },
+      ],
+    };
+
+    it("cancels and deletes the plugin's own jobs among the ids it is handed", async () => {
+      mockPayload.find.mockResolvedValue({
+        docs: [createJob({ id: "job-1" }), createJob({ id: "job-2" })],
+      });
+
       await runner.cancel(["job-1", "job-2"]);
 
+      expect(mockPayload.find.mock.calls[0][0].where).toEqual({
+        and: [OWN_JOBS, { id: { in: ["job-1", "job-2"] } }],
+      });
       expect(mockPayload.jobs.cancel).toHaveBeenCalledWith({
-        where: {
-          and: [
-            {
-              or: [
-                { workflowSlug: { equals: "translate_document_locales" } },
-                { taskSlug: { equals: "translate_document" } },
-              ],
-            },
-            { id: { in: ["job-1", "job-2"] } },
-          ],
-        },
+        where: { and: [OWN_JOBS, { id: { in: ["job-1", "job-2"] } }] },
         queue: "translations",
       });
-      expect(mockPayload.delete).toHaveBeenCalledWith({
-        collection: "payload-jobs",
-        where: {
-          and: [
-            {
-              or: [
-                { workflowSlug: { equals: "translate_document_locales" } },
-                { taskSlug: { equals: "translate_document" } },
-              ],
-            },
-            { id: { in: ["job-1", "job-2"] } },
-          ],
-        },
-      });
+      expect(mockPayload.delete).toHaveBeenCalledWith(
+        expect.objectContaining({ collection: "payload-jobs", id: "job-1" })
+      );
+      expect(mockPayload.delete).toHaveBeenCalledWith(
+        expect.objectContaining({ collection: "payload-jobs", id: "job-2" })
+      );
     });
 
-    it("deletes only this plugin's jobs, whatever ids it is handed", async () => {
+    it("touches nothing when none of the ids is one of the plugin's jobs", async () => {
+      mockPayload.find.mockResolvedValue({ docs: [] });
+
       await runner.cancel(["someone-elses-job"]);
 
-      const where = mockPayload.delete.mock.calls[0][0].where as { and?: unknown[] };
-      expect(where.and?.[0]).toEqual({
-        or: [
-          { workflowSlug: { equals: "translate_document_locales" } },
-          { taskSlug: { equals: "translate_document" } },
-        ],
-      });
+      expect(mockPayload.jobs.cancel).not.toHaveBeenCalled();
+      expect(mockPayload.delete).not.toHaveBeenCalled();
     });
 
     it("does nothing for empty array", async () => {
@@ -516,8 +515,8 @@ describe("PayloadJobsTaskRunner", () => {
 
       expect(mockPayload.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: { equals: "job-123" } },
-          data: { processing: false, hasError: false, error: null, waitUntil: null },
+          id: "job-123",
+          data: { processing: false, waitUntil: null },
         })
       );
       expect(result).toEqual({ success: true });
@@ -553,12 +552,13 @@ describe("PayloadJobsTaskRunner", () => {
 
       expect(result).toEqual({ success: true });
       // stale lock cleared first so the queue picker can select it
-      expect(mockPayload.update).toHaveBeenCalledWith({
-        collection: "payload-jobs",
-        depth: 0,
-        where: { id: { equals: "job-123" } },
-        data: { processing: false, hasError: false, error: null, waitUntil: null },
-      });
+      expect(mockPayload.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          collection: "payload-jobs",
+          id: "job-123",
+          data: { processing: false, waitUntil: null },
+        })
+      );
       expect(mockPayload.jobs.run).toHaveBeenCalledWith({
         queue: "translations",
         where: { id: { equals: "job-123" } },
@@ -582,12 +582,23 @@ describe("PayloadJobsTaskRunner", () => {
 
       await expect(runner.run("job-123")).rejects.toThrow("boom");
       // lock reset must have been called even though jobs.run threw
-      expect(mockPayload.update).toHaveBeenCalledWith({
-        collection: "payload-jobs",
-        depth: 0,
-        where: { id: { equals: "job-123" } },
-        data: { processing: false, hasError: false, error: null, waitUntil: null },
-      });
+      expect(mockPayload.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          collection: "payload-jobs",
+          id: "job-123",
+          data: { processing: false, waitUntil: null },
+        })
+      );
+    });
+
+    it("does not revive a job that has given up, so its retries are not spent again", async () => {
+      mockPayload.find.mockResolvedValue({ docs: [createJob({ hasError: true })] });
+
+      const result = await runner.run("job-123");
+
+      expect(result).toEqual({ success: false, error: "already_completed" });
+      expect(mockPayload.update).not.toHaveBeenCalled();
+      expect(mockPayload.jobs.run).not.toHaveBeenCalled();
     });
 
     it("runs a pending task via the where-based picker (not runByID)", async () => {
@@ -651,27 +662,22 @@ describe("PayloadJobsTaskRunner", () => {
       vi.useRealTimers();
     });
 
-    it("narrows the stale-lock reset to both stored slugs", async () => {
+    it("releases only the plugin's own stale jobs, found by real payload-jobs columns", async () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
-
-      mockPayload.update.mockResolvedValue({
-        docs: [{ id: "a" }, { id: "b" }],
+      mockPayload.find.mockResolvedValue({
+        docs: [createJob({ id: "a" }), createJob({ id: "b" })],
       });
 
       const count = await runner.reclaimStaleJobs();
 
       expect(count).toBe(2);
-      const arg = mockPayload.update.mock.calls[0][0];
-      expect(arg.collection).toBe("payload-jobs");
-      expect(arg.data).toEqual({ processing: false });
-      expect(arg.depth).toBe(0);
       // Narrows by real payload-jobs columns only (no JSON-path traversal,
       // which would hit the drizzle SQLite issue documented in findByCollection).
       const expectedCutoff = new Date(
         Date.parse("2026-01-01T00:00:00.000Z") - 300_000
       ).toISOString();
-      expect(arg.where).toEqual({
+      expect(mockPayload.find.mock.calls[0][0].where).toEqual({
         and: [
           {
             or: [
@@ -679,16 +685,26 @@ describe("PayloadJobsTaskRunner", () => {
               { taskSlug: { equals: "translate_document" } },
             ],
           },
-          { processing: { equals: true } },
-          { completedAt: { exists: false } },
-          { updatedAt: { less_than: expectedCutoff } },
+          {
+            and: [
+              { processing: { equals: true } },
+              { completedAt: { exists: false } },
+              { updatedAt: { less_than: expectedCutoff } },
+            ],
+          },
         ],
       });
+      for (const id of ["a", "b"]) {
+        expect(mockPayload.update).toHaveBeenCalledWith(
+          expect.objectContaining({ collection: "payload-jobs", id, data: { processing: false } })
+        );
+      }
     });
 
     it("returns 0 when nothing is stale", async () => {
-      mockPayload.update.mockResolvedValue({ docs: [] });
+      mockPayload.find.mockResolvedValue({ docs: [] });
       expect(await runner.reclaimStaleJobs()).toBe(0);
+      expect(mockPayload.update).not.toHaveBeenCalled();
     });
   });
 

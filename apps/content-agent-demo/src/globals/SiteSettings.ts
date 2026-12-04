@@ -2,7 +2,6 @@ import type { GlobalConfig } from "payload";
 
 export const SiteSettings: GlobalConfig = {
   slug: "site-settings",
-  access: { read: () => true },
   versions: { drafts: true },
   fields: [
     { name: "siteName", type: "text", localized: true, required: true },

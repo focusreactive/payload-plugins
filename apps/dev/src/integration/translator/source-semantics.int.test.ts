@@ -64,7 +64,7 @@ const write = (id: string, locale: Locale, title: string, draft = false) =>
   });
 
 const translate = async (id: string, sourceLng: Locale, targetLng: Locale) => {
-  const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+  const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
       source_lng: sourceLng,
       target_lng: targetLng,

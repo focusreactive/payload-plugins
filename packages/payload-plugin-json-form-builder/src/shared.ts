@@ -14,9 +14,9 @@ export {
   root,
   listItem,
   textNode,
-  decode,
   SIMPLE,
 } from "./field/htmlToLexical.js";
+export { decode } from "./field/richHtml.js";
 export type { Holds } from "./field/htmlToLexical.js";
 export {
   array,

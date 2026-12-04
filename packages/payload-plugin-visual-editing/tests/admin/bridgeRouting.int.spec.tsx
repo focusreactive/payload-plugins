@@ -269,6 +269,30 @@ describe("VisualEditingBridgeProvider — payload:open-field", () => {
     expect(clicks).not.toHaveBeenCalled();
   });
 
+  it("stops looking for a field once the bridge is gone, so the next document is left alone", async () => {
+    setLocation("/admin/collections/pages/1");
+    mountBridge();
+    postMessageAct({
+      type: VE_MESSAGE_TYPE,
+      path: "layout.0.title",
+      docId: "1",
+      collectionSlug: "pages",
+      kind: "collection",
+    });
+    act(() => {
+      currentRoot!.unmount();
+    });
+    currentRoot = null;
+    document.body.innerHTML =
+      '<div id="layout-row-0"><button class="collapsible__toggle collapsible__toggle--collapsed"></button></div>';
+    const clicks = vi.fn();
+    document.querySelector("button")!.addEventListener("click", clicks);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 200);
+    });
+    expect(clicks).not.toHaveBeenCalled();
+  });
+
   it("does not announce fields of another document (that one opens in a new tab)", () => {
     setLocation("/admin/collections/pages/1");
     const { seen, stop } = listen(true);

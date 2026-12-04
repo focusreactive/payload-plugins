@@ -1,9 +1,10 @@
-import type { CollectionConfig, Config } from "payload";
+import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
+import type { GuardedPluginOptions } from "@focus-reactive/payload-plugin-guard";
+import type { CollectionConfig } from "payload";
 
 import { CacheProviderExport } from "./client/app/cache/CacheProvider.export.js";
 import { configureAutoTranslate } from "./server/modules/auto-translate/index.js";
-import { configureProvenance } from "./server/modules/provenance/index.js";
-import type { AccessGuard } from "./types/AccessGuard.js";
+import { configureProvenance, resolveProvenanceSlug } from "./server/modules/provenance/index.js";
 import type { CollectionSchemaMap } from "./types/CollectionSchemaMap.js";
 import { projectFieldsToFieldLike } from "./core/kernel/field-traversal/index.js";
 import type { TranslationProvider } from "./core/domain/translation-providers/index.js";
@@ -13,10 +14,12 @@ import type { TranslationLifecycleCallbacks } from "./server/modules/lifecycle/i
 import { documentLevel, collectionLevel } from "./composition/levels/index.js";
 import type { TranslationLevel } from "./server/modules/translation-levels/index.js";
 import { PluginConfigBuilder } from "./server/modules/translation-levels/PluginConfigBuilder.js";
+import { TRANSLATOR_CAPABILITIES } from "./server/shared/access/index.js";
+import type { TranslatorCapability } from "./server/shared/access/index.js";
 import { resolveSettings } from "./settings.js";
 import type { TranslatorSettingsOptions } from "./settings.js";
 
-export type TranslatorPluginConfig = TranslatorSettingsOptions & {
+type TranslatorOptions = TranslatorSettingsOptions & {
   /**
    * Original collection configs (same objects passed to buildConfig).
    * IMPORTANT: Must be the original collection objects, NOT sanitized configs from payload.collections.
@@ -34,33 +37,15 @@ export type TranslatorPluginConfig = TranslatorSettingsOptions & {
    */
   runner: TaskRunnerProvider;
   /**
-   * Which signed-in users may call the translation endpoints. Required — there is no default.
-   *
-   * The endpoints write to your documents and spend money at your translation provider, so who may
-   * call them is a decision rather than a detail. A request with no session gets `401 Unauthorized`
-   * whatever the guard. Pass a guard, or pass `new AnyAccessGuard()` to let every signed-in user through.
-   *
-   * @since 0.14.0 — previously optional, defaulting to open.
-   */
-  access: AccessGuard;
-  /**
-   * Which translation surfaces to enable, as level factories — `documentLevel()`,
-   * `collectionLevel()`, `fieldLevel()`. Omit for the
-   * default `[documentLevel(), collectionLevel()]`, which is exactly today's behaviour.
-   * Each level should appear at most once: endpoints are deduplicated, but admin
-   * components are not, so a duplicated level renders a duplicated control.
+   * Which translation surfaces to enable.
+   * List each level once: a repeated level renders its admin control twice.
    * @default [documentLevel(), collectionLevel()]
    * @since 0.5.0
    */
   levels?: TranslationLevel[];
   /**
-   * Opt-in translation provenance — a durable, per-locale record of what source state each
-   * translation was derived from, stored in a plugin-managed sidecar collection. Set `true` (or `{}`)
-   * to enable with the default slug, or `{ slug }` to customise it. Omit (or `false`) to disable
-   * entirely — no collection, no migration, no behaviour change. **Enabling it on a SQL database adds
-   * a table**: generate and run a migration (`payload migrate:create` + `payload migrate`; dev push in
-   * development; MongoDB infers it with no migration). The lifecycle callbacks are unaffected by this
-   * flag.
+   * Records which source each translated locale came from, in a plugin-owned collection.
+   * On SQL it adds a table that needs a migration, and the collection needs a policy entry.
    * @since 0.7.0
    */
   provenance?:
@@ -82,92 +67,72 @@ export type TranslatorPluginConfig = TranslatorSettingsOptions & {
   lifecycle?: TranslationLifecycleCallbacks;
 };
 
+/**
+ * The plugin's options; `access` is required, usually `accessPolicy.plugins.translator`.
+ * @since 0.20.0 `access` takes capability gates instead of an access guard.
+ */
+export type TranslatorPluginConfig = GuardedPluginOptions<TranslatorOptions, TranslatorCapability>;
+
 /** @deprecated Use `TranslatorPluginConfig` instead */
 export type TranslateCollectionPluginConfig = TranslatorPluginConfig;
 
-/** @deprecated Use `translatorPlugin` function instead */
-export class TranslateCollectionPlugin {
-  private readonly pluginConfig: TranslatorPluginConfig;
+/** Translates localized collections; every translation acts with the requesting user's own rights. */
+export const translatorPlugin = createGuardedPlugin<TranslatorOptions, TranslatorCapability>({
+  name: "translator",
+  capabilities: TRANSLATOR_CAPABILITIES,
+  owns: ({ provenance }) => {
+    const slug = resolveProvenanceSlug(provenance);
+    return { collections: slug ? [slug] : [] };
+  },
+  manages: ({ collections }) => collections.map((collection) => collection.slug),
+  setup: ({ config, options, guard }) => {
+    const { access, translationProvider, runner, collections, levels, provenance, lifecycle } =
+      options;
+    const settings = resolveSettings(options);
 
-  constructor(pluginConfig: TranslatorPluginConfig) {
-    this.pluginConfig = pluginConfig;
-  }
+    const schemaMap: CollectionSchemaMap = new Map(
+      collections.map((col) => [col.slug, projectFieldsToFieldLike(col.fields, config.blocks)])
+    );
+    const collectionSlugs = new Set(schemaMap.keys());
 
-  init(): (config: Config) => Promise<Config> {
-    return async (config) => {
-      const { access, translationProvider, runner, collections, levels, provenance, lifecycle } =
-        this.pluginConfig;
-      const settings = resolveSettings(this.pluginConfig);
+    const provenanceModule = configureProvenance(provenance, schemaMap);
 
-      if (!access) {
-        throw new Error(
-          "payload-plugin-translator: `access` is required. Pass an access guard, or " +
-            "`new AnyAccessGuard()` to let every signed-in user call the translation endpoints."
-        );
-      }
+    const { taskRunnerFactory, configModifier: runnerConfigModifier } = wireTranslateRunner({
+      access,
+      inlineMarks: settings.inlineMarks,
+      translationProvider,
+      schemaMap,
+      provenanceServiceFactory: provenanceModule.serviceFactory,
+      runner,
+      lifecycle: lifecycle ?? {},
+      collections: Array.from(collectionSlugs),
+    });
+    const autoTranslateModule = configureAutoTranslate(
+      collections,
+      schemaMap,
+      taskRunnerFactory,
+      access
+    );
 
-      const schemaMap: CollectionSchemaMap = new Map(
-        collections.map((col) => [col.slug, projectFieldsToFieldLike(col.fields, config.blocks)])
-      );
-      const collectionSlugs = new Set(schemaMap.keys());
+    const builder = new PluginConfigBuilder({
+      collections,
+      settings,
+      access,
+      taskRunnerFactory,
+      schemaMap,
+      translationProvider,
+      provenanceServiceFactory: provenanceModule.serviceFactory,
+    });
+    for (const level of levels ?? [documentLevel(), collectionLevel()]) level.extend(builder);
 
-      const provenanceModule = configureProvenance(provenance, schemaMap);
+    builder.addConfigModifier(runnerConfigModifier);
+    builder.addConfigModifier(provenanceModule.configure(collectionSlugs, guard));
+    builder.addConfigModifier(autoTranslateModule.configure(collectionSlugs, guard));
+    builder.addAdminProvider(new CacheProviderExport());
 
-      const { taskRunnerFactory, configModifier: runnerConfigModifier } = wireTranslateRunner({
-        inlineMarks: settings.inlineMarks,
-        translationProvider,
-        schemaMap,
-        provenanceServiceFactory: provenanceModule.serviceFactory,
-        runner,
-        lifecycle: lifecycle ?? {},
-        collections: Array.from(collectionSlugs),
-      });
-      const autoTranslateModule = configureAutoTranslate(collections, schemaMap, taskRunnerFactory);
-
-      const activeLevels = levels ?? [documentLevel(), collectionLevel()];
-      const builder = new PluginConfigBuilder({
-        collections,
-        settings,
-        access,
-        taskRunnerFactory,
-        schemaMap,
-        translationProvider,
-        provenanceServiceFactory: provenanceModule.serviceFactory,
-      });
-      for (const level of activeLevels) level.extend(builder);
-
-      builder.addConfigModifier(runnerConfigModifier);
-      builder.addConfigModifier(provenanceModule.configure(collectionSlugs));
-      builder.addConfigModifier(autoTranslateModule.configure(collectionSlugs));
-      builder.addAdminProvider(new CacheProviderExport(settings.basePath));
-
-      return builder.applyTo(config);
-    };
-  }
-}
-
-/**
- * Creates a translation plugin for Payload CMS collections.
- *
- * @example
- * ```ts
- * export default buildConfig({
- *   plugins: [
- *     translatorPlugin({
- *       collections: [Posts, Pages],
- *       translationProvider: createOpenAIProvider({ apiKey: process.env.OPENAI_API_KEY }),
- *       runner: createPayloadJobsRunner(),
- *       access: { check: ({ req }) => Boolean(req.user) },
- *     }),
- *   ],
- * })
- * ```
- */
-export function translatorPlugin(
-  config: TranslatorPluginConfig
-): (config: Config) => Promise<Config> {
-  return new TranslateCollectionPlugin(config).init();
-}
+    return builder.applyTo(config, guard);
+  },
+});
 
 /** @deprecated Use `translatorPlugin` instead */
 export const createTranslatePlugin = translatorPlugin;

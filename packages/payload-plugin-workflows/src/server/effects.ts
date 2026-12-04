@@ -74,7 +74,7 @@ const runEffect = async (
   const settings = settingsOf(payload);
   const doc = await loadRun(req, input.instanceId);
   const def = settings.workflows.find((entry) => entry.name === doc.workflow);
-  const subject = await loadSubject(req, subjectOf(doc), null);
+  const subject = await loadSubject(req, subjectOf(doc), "system");
   const unrecorded = (error: unknown, what: string) =>
     payload.logger.error({
       err: error,

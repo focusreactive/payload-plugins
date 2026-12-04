@@ -173,6 +173,10 @@ type Walk = { isOver: () => boolean };
 
 let latestWalk = 0;
 
+export const endWalks = (): void => {
+  latestWalk += 1;
+};
+
 const startWalk = (budgetMs: number): Walk => {
   latestWalk += 1;
   const walk = latestWalk;
@@ -183,8 +187,8 @@ const startWalk = (budgetMs: number): Walk => {
 const waitFor = (predicate: () => boolean, walk: Walk): Promise<boolean> =>
   new Promise((resolve) => {
     const tick = () => {
-      if (predicate()) return resolve(true);
       if (walk.isOver()) return resolve(false);
+      if (predicate()) return resolve(true);
       setTimeout(tick, POLL_INTERVAL_MS);
     };
     tick();
@@ -405,11 +409,16 @@ const FOCUS_SETTLE_MS = 300;
 
 export const isOpeningContainers = (): boolean => revealsRunning > 0;
 
+const isInElementWithId = (target: Element, id: string): boolean => {
+  for (let at: Element | null = target; at; at = at.parentElement) if (at.id === id) return true;
+  return false;
+};
+
 export const isFocusOfARevealIn = (target: Element): boolean => {
   const now = Date.now();
   for (const [fieldId, endedAt] of revealedFields) {
     if (now - endedAt > FOCUS_SETTLE_MS) revealedFields.delete(fieldId);
-    else if (target.closest(`[id="${fieldId}"]`)) return true;
+    else if (isInElementWithId(target, fieldId)) return true;
   }
   return false;
 };

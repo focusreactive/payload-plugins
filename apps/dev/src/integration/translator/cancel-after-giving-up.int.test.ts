@@ -43,7 +43,7 @@ describe("cancelling a run that has already given up", () => {
       locale: "en",
       data: { _status: "published", title: "Spent", note: "A note" },
     });
-    const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         source_lng: "en",
         target_lng: ["de", "fr"],
@@ -63,7 +63,7 @@ describe("cancelling a run that has already given up", () => {
       "the run must be spent before the cancellation this check is about"
     ).toEqual(["de", "fr"]);
 
-    await callEndpoint(ctx.payload, "delete", "/translate/cancel", { body: { ids: [handle] } });
+    await callEndpoint(ctx.payload, "delete", "/translator/cancel", { body: { ids: [handle] } });
 
     expect(
       onCancelled.mock.calls.map(([task]) => task.targetLng),
@@ -77,7 +77,7 @@ describe("cancelling a run that has already given up", () => {
       locale: "en",
       data: { _status: "published", title: "Spent too", note: "A note" },
     });
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         source_lng: "en",
         target_lng: ["de", "fr"],
@@ -92,8 +92,8 @@ describe("cancelling a run that has already given up", () => {
     }
     onCancelled.mockClear();
 
-    await callEndpoint(ctx.payload, "delete", "/translate/cancel-by-collection/:collection_slug", {
-      routeParams: { collection_slug: "docs" },
+    await callEndpoint(ctx.payload, "delete", "/translator/cancel-by-collection", {
+      body: { collection_slug: "docs" },
     });
 
     expect(

@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "..",
+    "declaration": false,
+    "declarationMap": false,
+    "types": ["node"],
+    "emitDeclarationOnly": false
+  },
+  "include": ["../src/**/*", "./**/*", "../vitest.config.ts"]
+}

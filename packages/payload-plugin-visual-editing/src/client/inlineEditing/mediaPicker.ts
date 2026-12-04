@@ -432,6 +432,7 @@ export function createMediaPicker(
     host.setAttribute(DATA_VE_LAYER_ATTR, "media-picker");
     host.setAttribute("popover", SHOWN_BY_THE_PICKER_ALONE);
     const shadow = host.attachShadow({ mode: "open" });
+    // security-allow raw-html: a constant template of the plugin, no document data
     shadow.innerHTML = TEMPLATE;
     const open: OpenPick = {
       collection: null,

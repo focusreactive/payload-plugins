@@ -8,6 +8,7 @@ import { isPlainObject } from "../../shared/plainObject.js";
 import { isRichTextNodeKey } from "../../shared/richText/nodeKey.js";
 import { isVeDocument, veDocumentOf } from "../../shared/veDocument.js";
 import { isLocaleOf } from "../localeCodesKeyingValues.js";
+import { mayPreview } from "../previewers.js";
 import { schemaCacheOf } from "../schemaCache.js";
 import { storedDocumentOf } from "../storedDocument.js";
 import { readJsonBody } from "./jsonBody.js";
@@ -86,8 +87,10 @@ export const readUnsaved = (
   return { document, field, fieldPath, locale: body.locale, state: posted.state };
 };
 
-const userOf = async (payload: Payload, headers: Headers): Promise<User> =>
-  (await payload.auth({ headers })).user;
+const userOf = async (payload: Payload, headers: Headers): Promise<User> => {
+  const { user } = await payload.auth({ headers });
+  return (await mayPreview(payload, user)) ? user : null;
+};
 
 export const signInAndReadBody = async (
   payload: Payload,

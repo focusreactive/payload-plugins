@@ -2,6 +2,7 @@ import type { Payload } from "payload";
 
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import type { ConfigModifier } from "../../../types/ConfigModifier.js";
+import type { TranslatorGuard } from "../../shared/access/index.js";
 
 import { ProvenanceService } from "./Provenance.service.js";
 import { PayloadProvenanceStore } from "./Provenance.store.js";
@@ -9,11 +10,7 @@ import type { ProvenanceStoreFactory } from "./Provenance.store.js";
 import { fetchSourceDocument } from "../../shared/payload/sourceDocument.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
 import type { SourceDocumentReader } from "./Provenance.shapes.js";
-import {
-  DEFAULT_PROVENANCE_SLUG,
-  ensureProvenanceCollectionRegistered,
-  isProvenanceCollection,
-} from "./Provenance.collection.js";
+import { DEFAULT_PROVENANCE_SLUG, registerProvenanceCollection } from "./Provenance.collection.js";
 import { injectProvenanceCleanup } from "./ProvenanceCleanup.hook.js";
 import { assertProvenanceSlugFree } from "./slugGuard.js";
 
@@ -24,7 +21,7 @@ export type ProvenanceOption = boolean | { slug?: string } | undefined;
  * Resolve the opt-in `provenance` config to a sidecar slug, or `null` when disabled.
  * `false`/omitted → off; `true` or `{}` → on with the default slug; `{ slug }` → on with that slug.
  */
-function resolveProvenanceSlug(option: ProvenanceOption): string | null {
+export function resolveProvenanceSlug(option: ProvenanceOption): string | null {
   if (!option) return null;
   if (option === true) return DEFAULT_PROVENANCE_SLUG;
   return option.slug || DEFAULT_PROVENANCE_SLUG;
@@ -38,25 +35,16 @@ function resolveProvenanceSlug(option: ProvenanceOption): string | null {
  */
 export type ProvenanceModule = {
   serviceFactory?: ProvenanceServiceFactory;
-  configure(managedSlugs: Set<string>): ConfigModifier;
+  slug?: string;
+  configure(managedSlugs: Set<string>, guard: TranslatorGuard): ConfigModifier;
 };
 
 const NOOP: ConfigModifier = (config) => config;
 
-const OUTSIDE_THE_CALLERS_TRANSACTION = undefined;
-
 /** The two things {@link ProvenanceService} needs from Payload, bound to one instance. */
 export const provenanceIo = (payload: Payload) => ({
   logger: payload.logger,
-  readSource: ({ collection, id, locale, user }: Parameters<SourceDocumentReader>[0]) =>
-    fetchSourceDocument({
-      payload,
-      collection,
-      id,
-      locale,
-      user,
-      scope: OUTSIDE_THE_CALLERS_TRANSACTION,
-    }),
+  readSource: fetchSourceDocument satisfies SourceDocumentReader,
 });
 
 export type ProvenanceServiceFactory = (
@@ -83,16 +71,13 @@ export function configureProvenance(
     new ProvenanceService(storeFactory(payload, scope), schemaMap, scope, provenanceIo(payload));
 
   const configure =
-    (managedSlugs: Set<string>): ConfigModifier =>
+    (managedSlugs: Set<string>, guard: TranslatorGuard): ConfigModifier =>
     (config) => {
-      assertProvenanceSlugFree(
-        slug,
-        (config.collections ?? []).filter((collection) => !isProvenanceCollection(collection))
-      );
-      ensureProvenanceCollectionRegistered(config, slug);
-      injectProvenanceCleanup(config, managedSlugs, storeFactory, slug);
+      assertProvenanceSlugFree(slug, config.collections ?? []);
+      registerProvenanceCollection(config, guard, slug);
+      injectProvenanceCleanup(config, guard, managedSlugs, storeFactory);
       return config;
     };
 
-  return { serviceFactory, configure };
+  return { slug, serviceFactory, configure };
 }

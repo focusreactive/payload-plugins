@@ -52,11 +52,11 @@ describe("<RouteChangeTracker>", () => {
     expect(provider.pageView).toHaveBeenCalledTimes(1);
   });
 
-  it("includes search in path payload when present on pathname change", () => {
+  it("keeps only campaign parameters of the search in the path payload", () => {
     const provider = makeProvider();
     mockPathname = "/blog";
-    mockSearch = "tag=foo";
+    mockSearch = "tag=foo&utm_source=news";
     render(<RouteChangeTracker provider={provider} />);
-    expect(provider.pageView).toHaveBeenCalledWith("/blog?tag=foo");
+    expect(provider.pageView).toHaveBeenCalledWith("/blog?utm_source=news");
   });
 });

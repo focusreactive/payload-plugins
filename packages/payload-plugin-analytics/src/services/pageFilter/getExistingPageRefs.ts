@@ -1,55 +1,35 @@
-import type { Payload } from "payload";
+import type { CollectionSlug } from "payload";
 import type { ResolvedPagesConfig } from "../../config/resolvePagesConfig";
+import type { Lookup } from "../../types/lookup";
 import { formatPageRef } from "../../utils/page/formatPageRef";
 
-interface Page {
-  id: string | number;
-}
+export const MAX_PAGES_PER_COLLECTION = 10_000;
 
-async function findIds(payload: Payload, slug: string, publishedOnly: boolean): Promise<Page[]> {
-  const base = {
-    collection: slug,
-    depth: 0,
-    pagination: false as const,
-    select: { id: true },
-    overrideAccess: true,
-  };
-
-  if (!publishedOnly) {
-    const res = await payload.find(base as never);
-
-    return res.docs as Page[];
-  }
-
-  try {
-    const res = await payload.find({
-      ...base,
-      where: {
-        _status: { equals: "published" },
-      },
-    } as never);
-
-    return res.docs as Page[];
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (!(/_status/u.test(msg) || /not a valid/iu.test(msg))) throw err;
-
-    const res = await payload.find(base as never);
-
-    return res.docs as Array<{ id: string | number }>;
-  }
-}
-
+// Read as the caller, so a user sees analytics only for pages they may read.
 export async function getExistingPageRefs(
-  payload: Payload,
+  { req, caller }: Lookup,
   config: ResolvedPagesConfig
 ): Promise<Set<string>> {
   const refs = new Set<string>(config.syntheticRefs);
 
   for (const { slug, publishedOnly } of config.collections) {
-    const docs = await findIds(payload, slug, publishedOnly);
+    const collection = req.payload.collections[slug as CollectionSlug];
+    if (!collection) continue;
+    const drafts = Boolean(collection.config.versions?.drafts);
+    const { docs } = await caller.find({
+      collection: slug as CollectionSlug,
+      depth: 0,
+      limit: MAX_PAGES_PER_COLLECTION,
+      select: { id: true },
+      ...(publishedOnly && drafts ? { where: { _status: { equals: "published" } } } : {}),
+    } as never);
 
-    for (const doc of docs) refs.add(formatPageRef(slug, doc.id));
+    if (docs.length === MAX_PAGES_PER_COLLECTION) {
+      req.payload.logger.warn(
+        `[analytics] ${slug} has more than ${MAX_PAGES_PER_COLLECTION} pages; the rest are left out of page analytics`
+      );
+    }
+    for (const doc of docs as Array<{ id: string | number }>) refs.add(formatPageRef(slug, doc.id));
   }
 
   return refs;

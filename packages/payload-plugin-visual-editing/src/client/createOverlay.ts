@@ -105,10 +105,12 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
             ...getCtx(),
             actionOf: inlineEditing.actionOf,
             editInPlace: inlineEditing.editInPlace,
+            isReadOnly: inlineEditing.isReadOnly,
             markOf: inlineEditing.markOf,
             opensInANewTab: inlineEditing.opensInANewTab,
             marksChanged: inlineEditing.marksChanged,
             mode,
+            onDocumentsAnswered: inlineEditing.onDocumentsAnswered,
             ownerOf: inlineEditing.ownerOf,
           }));
   };

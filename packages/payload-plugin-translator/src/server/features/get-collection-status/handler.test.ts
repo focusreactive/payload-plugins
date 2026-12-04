@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { Payload, PayloadRequest, CollectionSlug } from "payload";
+import type { CollectionSlug } from "payload";
 import { GetCollectionStatusHandler } from "./handler.js";
-import type { GetCollectionStatusConfig } from "./model.js";
 import type { TaskRunnerFactory, TaskRunner, Task } from "../../modules/task-runner/index.js";
+import { EDITOR, guardManaging, panelArgs, respond } from "../_lib/__tests__/panelHarness.js";
+import { OTHER_USER, accessWith, everyDocumentExists } from "../_lib/__tests__/jobFixtures.js";
+import { asRequester } from "../../shared/payload/RequestScope.shapes.js";
 
 const everyDocumentIsVisible = () =>
   vi.fn(async (args: { where?: { id?: { in?: string[] } } }) => ({
@@ -13,7 +15,7 @@ describe("GetCollectionStatusHandler", () => {
   let handler: GetCollectionStatusHandler;
   let mockTaskRunner: TaskRunner;
   let mockTaskRunnerFactory: TaskRunnerFactory;
-  let config: GetCollectionStatusConfig;
+  let visibleCaller: { can: ReturnType<typeof vi.fn>; find: ReturnType<typeof vi.fn> };
 
   const createMockTask = ({
     targetLng = "de",
@@ -37,49 +39,42 @@ describe("GetCollectionStatusHandler", () => {
     ...overrides,
   });
 
-  const createMockRequest = (params: Record<string, string> = {}): PayloadRequest =>
-    ({
-      payload: { find: everyDocumentIsVisible() } as unknown as Payload,
-      routeParams: params,
-    }) as unknown as PayloadRequest;
+  const createMockRequest = (params: Record<string, string> = {}) => params;
+
+  const handle = async (params: Record<string, string>, payload: unknown = {}) => {
+    const answer = await respond(() =>
+      handler.handle(
+        panelArgs({
+          params,
+          input: params as never,
+          caller: visibleCaller as never,
+          system: everyDocumentExists as never,
+          req: { payload } as never,
+        })
+      )
+    );
+    return { status: answer.status, json: async () => answer.body };
+  };
 
   beforeEach(() => {
+    visibleCaller = { can: vi.fn(async () => true), find: everyDocumentIsVisible() };
     mockTaskRunner = {
       enqueue: vi.fn(),
       cancel: vi.fn(),
       run: vi.fn(),
+      findByIds: vi.fn().mockResolvedValue([]),
       findByCollection: vi.fn().mockResolvedValue([]),
-    };
+    } as TaskRunner;
 
     mockTaskRunnerFactory = {
       create: vi.fn().mockReturnValue(mockTaskRunner),
     };
 
-    config = {
-      availableCollections: new Set(["posts", "pages"] as CollectionSlug[]),
-      failedWindowMs: 259_200_000,
-    };
-
-    handler = new GetCollectionStatusHandler(config, mockTaskRunnerFactory);
-  });
-
-  describe("validation", () => {
-    it("returns validation error for missing collection_slug", async () => {
-      const req = createMockRequest({});
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
-      const body = await response.json();
-      expect(body.message).toBe("Validation error");
-    });
-
-    it("returns validation error for empty collection_slug", async () => {
-      const req = createMockRequest({ collection_slug: "" });
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
+    handler = new GetCollectionStatusHandler({
+      access: accessWith(),
+      taskRunnerFactory: mockTaskRunnerFactory,
+      failedWindowMs: 3 * 24 * 60 * 60 * 1000,
+      guard: guardManaging("posts", "pages"),
     });
   });
 
@@ -87,11 +82,9 @@ describe("GetCollectionStatusHandler", () => {
     it("returns bad request for unavailable collection", async () => {
       const req = createMockRequest({ collection_slug: "users" });
 
-      const response = await handler.handle(req);
+      const response = await handle(req);
 
       expect(response.status).toBe(400);
-      const body = await response.json();
-      expect(body.message).toBe("Collection not available for translation");
     });
   });
 
@@ -100,24 +93,27 @@ describe("GetCollectionStatusHandler", () => {
       (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue([]);
 
       const req = createMockRequest({ collection_slug: "posts" });
-      const response = await handler.handle(req);
+      const response = await handle(req);
 
       expect(response.status).toBe(200);
       const body = await response.json();
-      expect(body.data).toEqual({ docs: [], failed_window_ms: 259_200_000 });
+      expect(body.data).toEqual({
+        docs: [],
+        failed_window_ms: 259_200_000,
+        cancellable_pending: 0,
+      });
     });
 
     it("asks which documents are visible once, not once per row", async () => {
-      const find = everyDocumentIsVisible();
+      const { find } = visibleCaller;
       const req = createMockRequest({ collection_slug: "posts" });
-      (req as unknown as { payload: unknown }).payload = { find };
       (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue([
         createMockTask({ id: "t1" }),
         createMockTask({ id: "t2" }),
         createMockTask({ id: "t3" }),
       ]);
 
-      await handler.handle(req);
+      await handle(req);
 
       expect(
         find,
@@ -134,7 +130,7 @@ describe("GetCollectionStatusHandler", () => {
       (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue(tasks);
 
       const req = createMockRequest({ collection_slug: "posts" });
-      const response = await handler.handle(req);
+      const response = await handle(req);
 
       expect(response.status).toBe(200);
       const body = await response.json();
@@ -151,7 +147,7 @@ describe("GetCollectionStatusHandler", () => {
     it("calls findByCollection with correct collection slug", async () => {
       const req = createMockRequest({ collection_slug: "pages" });
 
-      await handler.handle(req);
+      await handle(req);
 
       expect(
         mockTaskRunner.findByCollection,
@@ -161,18 +157,38 @@ describe("GetCollectionStatusHandler", () => {
         excludeGivenUpBefore: expect.any(Date),
       });
     });
+  });
 
-    it("creates task runner with request payload", async () => {
-      const mockPayload = {
-        collections: {},
-        find: everyDocumentIsVisible(),
-      } as unknown as Payload;
-      const req = createMockRequest({ collection_slug: "posts" });
-      (req as any).payload = mockPayload;
+  describe("how many queued translations the caller may cancel", () => {
+    const OWN = asRequester(EDITOR.id, EDITOR.collection);
 
-      await handler.handle(req);
+    it("counts none queued by another user when the caller does not manage jobs", async () => {
+      (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue([
+        createMockTask({ status: "pending", requester: OTHER_USER }),
+      ]);
 
-      expect(mockTaskRunnerFactory.create).toHaveBeenCalledWith(mockPayload);
+      const body = await (await handle(createMockRequest({ collection_slug: "posts" }))).json();
+
+      expect(body.data.cancellable_pending).toBe(0);
+    });
+
+    it("counts the caller's own queued translations, but not those of a job already running", async () => {
+      (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue([
+        createMockTask({ id: "mine", status: "pending", requester: OWN }),
+        createMockTask({ id: "mine", status: "pending", requester: OWN, targetLng: "fr" }),
+        createMockTask({ id: "started", status: "running", requester: OWN, collectionId: "doc-9" }),
+        createMockTask({
+          id: "started",
+          status: "pending",
+          requester: OWN,
+          collectionId: "doc-9",
+          targetLng: "fr",
+        }),
+      ]);
+
+      const body = await (await handle(createMockRequest({ collection_slug: "posts" }))).json();
+
+      expect(body.data.cancellable_pending).toBe(2);
     });
   });
 });

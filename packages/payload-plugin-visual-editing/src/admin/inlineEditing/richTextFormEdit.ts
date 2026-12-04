@@ -40,6 +40,7 @@ const postForFormats = async (
   field: VeEditedField
 ): Promise<VeRichTextFormats | null> => {
   try {
+    // security-allow server-fetch: a browser call from the admin to this Payload API, not a server request
     const response = await fetch(`${apiUrl}${VE_RICH_TEXT_VALUE_PATH}`, {
       body: JSON.stringify(field),
       credentials: "include",
@@ -63,7 +64,8 @@ const forgetExpiredFormats = (): void => {
 export const fetchEditorFormatsFrom =
   (apiUrl: string, userId?: number | string | null): FetchEditorFormats =>
   (field) => {
-    const key = `${apiUrl}|${userId ?? ""}|${editedFieldAddressOf(field)}`;
+    if (userId === null || userId === undefined) return postForFormats(apiUrl, field);
+    const key = `${apiUrl}|${userId}|${editedFieldAddressOf(field)}`;
     const asked = askedFormats.get(key);
     if (asked && isFresh(asked)) return asked.formats;
     forgetExpiredFormats();

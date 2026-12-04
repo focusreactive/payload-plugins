@@ -95,6 +95,7 @@ export function createOpeningLoader(doc: Document): OpeningLoader {
     host.setAttribute(DATA_VE_OPENING_ATTR, "");
     host.setAttribute(DATA_VE_LAYER_ATTR, "status");
     const shadow = host.attachShadow({ mode: "open" });
+    // security-allow raw-html: a constant template of the plugin, no document data
     shadow.innerHTML = TEMPLATE;
     const label = shadow.querySelector("span");
     if (label) label.textContent = OPENING_LABEL;

@@ -58,19 +58,21 @@
     "build:swc": "swc ./src -d ./dist --config-file .swcrc --strip-leading-paths",
     "build:types": "tsc --emitDeclarationOnly --outDir dist",
     "copyfiles": "copyfiles -u 1 \"src/**/*.scss\" dist",
-    "check-types": "tsgo --noEmit",
+    "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/tsconfig.json",
     "clean": "rm -rf dist",
     "dev": "bun run build:swc -- --watch",
     "lint": "ultracite check",
     "lint:fix": "ultracite fix",
     "format": "ultracite fix",
-    "format:check": "ultracite check"
+    "format:check": "ultracite check",
+    "test": "vitest run"
   },
   "peerDependencies": {
-    "@payloadcms/richtext-lexical": "^3.84.0",
-    "@payloadcms/ui": "^3.84.0",
-    "payload": "^3.84.0",
-    "react": "^19.0.0"
+    "@payloadcms/richtext-lexical": "^3.90.0",
+    "@payloadcms/ui": "^3.90.0",
+    "payload": "^3.90.0",
+    "react": "^19.0.1 || ^19.1.2 || ^19.2.1",
+    "react-dom": "^19.0.1 || ^19.1.2 || ^19.2.1"
   },
   "peerDependenciesMeta": {
     "@payloadcms/richtext-lexical": {
@@ -78,20 +80,26 @@
     }
   },
   "dependencies": {
+    "@focus-reactive/payload-plugin-guard": "workspace:*",
     "clsx": "2.1.1"
   },
   "publishConfig": {
     "access": "public"
   },
   "devDependencies": {
-    "@payloadcms/richtext-lexical": "3.84.1",
-    "@payloadcms/ui": "3.84.1",
+    "@payloadcms/db-sqlite": "3.90.1",
+    "@payloadcms/richtext-lexical": "3.90.1",
+    "@payloadcms/ui": "3.90.1",
     "@swc/cli": "0.4.0",
     "@swc/core": "1.7.0",
+    "@types/node": "22.19.9",
     "@types/react": "19.2.9",
+    "@types/react-dom": "19.2.3",
     "copyfiles": "2.4.1",
-    "payload": "3.84.1",
+    "payload": "3.90.1",
     "react": "19.2.1",
-    "typescript": "5.9.2"
+    "react-dom": "19.2.1",
+    "typescript": "5.9.2",
+    "vitest": "^2.1.8"
   }
 }

@@ -1,24 +1,80 @@
-import type { Endpoint } from "payload";
-import { COMMENTS_ENDPOINT_PATHS } from "../constants";
-import { countUnreadMentions } from "../services/countUnreadMentions";
-import { createComment } from "../services/createComment";
-import { deleteComment } from "../services/deleteComment";
+import type { Guard } from "@focus-reactive/payload-plugin-guard";
+import { COMMENTS_ENDPOINT_PATHS as PATHS } from "../constants";
+import { countUnreadMentions, parseCountInput } from "../services/countUnreadMentions";
+import { createComment, parseCreateInput } from "../services/createComment";
+import type { CommentsServer } from "../services/context";
+import { deleteComment, parseDeleteInput } from "../services/deleteComment";
 import { fetchMentionableUsers } from "../services/fetchMentionableUsers";
-import { fetchFieldLabels } from "../services/fieldLabels/fetchFieldLabels";
-import { findAllComments } from "../services/findAllComments";
-import { getDocumentTitles } from "../services/getDocumentTitles";
-import { markCommentRead } from "../services/markCommentRead";
-import { resolveComment } from "../services/resolveComment";
-import { defineEndpoint } from "./defineEndpoint";
+import { fetchFieldLabels, parseFieldLabelsInput } from "../services/fieldLabels/fetchFieldLabels";
+import { findAllComments, parseListInput } from "../services/findAllComments";
+import { getDocumentTitles, parseTitlesInput } from "../services/getDocumentTitles";
+import { markCommentRead, parseMarkReadInput } from "../services/markCommentRead";
+import { parseResolveInput, resolveComment } from "../services/resolveComment";
+import type { CommentsCapability } from "../types";
 
-export const commentsEndpoints: Endpoint[] = [
-  defineEndpoint(COMMENTS_ENDPOINT_PATHS.list, findAllComments),
-  defineEndpoint(COMMENTS_ENDPOINT_PATHS.create, createComment),
-  defineEndpoint(COMMENTS_ENDPOINT_PATHS.delete, deleteComment),
-  defineEndpoint(COMMENTS_ENDPOINT_PATHS.resolve, resolveComment),
-  defineEndpoint(COMMENTS_ENDPOINT_PATHS.markRead, markCommentRead),
-  defineEndpoint(COMMENTS_ENDPOINT_PATHS.unreadMentionsCount, countUnreadMentions),
-  defineEndpoint(COMMENTS_ENDPOINT_PATHS.mentionableUsers, fetchMentionableUsers),
-  defineEndpoint(COMMENTS_ENDPOINT_PATHS.documentTitles, getDocumentTitles),
-  defineEndpoint(COMMENTS_ENDPOINT_PATHS.fieldLabels, fetchFieldLabels),
-];
+export const registerEndpoints = (guard: Guard<CommentsCapability>, server: CommentsServer) => {
+  const panel = { kind: "panel", method: "post" } as const;
+  guard.endpoint({
+    ...panel,
+    capability: "view",
+    path: PATHS.list,
+    input: parseListInput(server, guard.slug),
+    handler: findAllComments(server),
+  });
+  guard.endpoint({
+    ...panel,
+    capability: "view",
+    path: PATHS.unreadMentionsCount,
+    input: parseCountInput(server, guard.slug),
+    handler: countUnreadMentions(server),
+  });
+  guard.endpoint({
+    ...panel,
+    capability: "view",
+    path: PATHS.documentTitles,
+    input: parseTitlesInput(server),
+    handler: getDocumentTitles(server),
+  });
+  guard.endpoint({
+    ...panel,
+    capability: "view",
+    path: PATHS.fieldLabels,
+    input: parseFieldLabelsInput(server),
+    handler: fetchFieldLabels,
+  });
+  guard.endpoint({
+    ...panel,
+    capability: "view",
+    path: PATHS.markRead,
+    input: parseMarkReadInput,
+    handler: markCommentRead(server),
+  });
+  guard.endpoint({
+    ...panel,
+    capability: "comment",
+    path: PATHS.mentionableUsers,
+    input: () => undefined,
+    handler: fetchMentionableUsers(server),
+  });
+  guard.endpoint({
+    ...panel,
+    capability: "comment",
+    path: PATHS.create,
+    input: parseCreateInput(server, guard.slug),
+    handler: createComment(server),
+  });
+  guard.endpoint({
+    ...panel,
+    capability: "view",
+    path: PATHS.delete,
+    input: parseDeleteInput,
+    handler: deleteComment(server),
+  });
+  guard.endpoint({
+    ...panel,
+    capability: "resolve",
+    path: PATHS.resolve,
+    input: parseResolveInput,
+    handler: resolveComment(server),
+  });
+};

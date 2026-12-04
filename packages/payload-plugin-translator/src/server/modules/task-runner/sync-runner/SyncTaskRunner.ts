@@ -36,6 +36,7 @@ export class SyncTaskRunner implements TaskRunner {
         createdAt: now,
         updatedAt: now,
         cancelled: false,
+        requester: scope.requester ?? null,
       };
 
       this.tasks.set(key, task);
@@ -94,6 +95,11 @@ export class SyncTaskRunner implements TaskRunner {
 
   async run(_taskId: string): Promise<RunResult> {
     return { success: false, error: "not_found" };
+  }
+
+  async findByIds(taskIds: string[]): Promise<Task[]> {
+    const wanted = new Set(taskIds);
+    return [...this.tasks].map(([, task]) => task).filter((task) => wanted.has(task.id));
   }
 
   async findByCollection(
