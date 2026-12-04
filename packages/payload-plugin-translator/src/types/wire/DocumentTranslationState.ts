@@ -32,10 +32,22 @@ export type TreeNode =
     }
   | { kind: "leaf"; label: string; address: LeafAddress; required: boolean };
 
+export type UnlinkedList = {
+  address: LeafAddress;
+  sourceRows: number;
+  targetRows: number;
+};
+
+export type LocaleRows = {
+  unlinkedLists: readonly UnlinkedList[];
+  missingRows: readonly LeafAddress[];
+};
+
 export type LocaleState = {
   locale: LocaleCode;
   content: ContentState;
   run: RunState | null;
+  rows: LocaleRows;
 };
 
 export type DocumentTranslationState = {
