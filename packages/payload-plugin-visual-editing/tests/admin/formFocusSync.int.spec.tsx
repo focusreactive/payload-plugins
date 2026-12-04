@@ -25,7 +25,10 @@ const admin = vi.hoisted(() => {
   return { frame, iframeRef: { current: frame }, postToPreview: postMessage };
 });
 
+const drawer = vi.hoisted(() => ({ slug: undefined as string | undefined }));
+
 vi.mock("@payloadcms/ui", () => ({
+  useDocumentDrawerContext: () => ({ drawerSlug: drawer.slug }),
   useDocumentInfo: () => ({ collectionSlug: "page", id: 7 }),
   useForm: () => ({ getFields: () => FORM }),
   useLivePreviewContext: () => ({
@@ -205,6 +208,7 @@ describe("FormFocusSync", () => {
     admin.postToPreview.mockClear();
     revealing.containers = false;
     revealing.focusIn = "";
+    drawer.slug = undefined;
     container = document.createElement("div");
     document.body.append(container);
     row = document.createElement("div");
@@ -322,5 +326,46 @@ describe("FormFocusSync", () => {
     await settle();
 
     expect(admin.postToPreview).not.toHaveBeenCalled();
+  });
+
+  it("ignores a focus or click inside a drawer or a dialog of the page", async () => {
+    for (const marker of ['class="drawer"', 'role="dialog"']) {
+      const holder = document.createElement("div");
+      holder.innerHTML = `<div ${marker}><div id="field-title"><input></div></div>`;
+      document.body.append(holder);
+      const inner = holder.querySelector("input") as HTMLInputElement;
+      inner.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      inner.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await settle();
+      holder.remove();
+    }
+
+    expect(admin.postToPreview).not.toHaveBeenCalled();
+  });
+
+  it("says nothing from the form of a drawer, whose document is not the one previewed", async () => {
+    drawer.slug = "drawer-1";
+    render();
+
+    input.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    await settle();
+
+    expect(admin.postToPreview).not.toHaveBeenCalled();
+  });
+
+  it("does not post again for a click in the field it just told, but does for a new focus", async () => {
+    input.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    await settle();
+    input.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await settle();
+    expect(admin.postToPreview).toHaveBeenCalledTimes(1);
+
+    input.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    await settle();
+    expect(admin.postToPreview).toHaveBeenCalledTimes(2);
+
+    row.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await settle();
+    expect(admin.postToPreview).toHaveBeenCalledTimes(3);
   });
 });
