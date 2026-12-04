@@ -8,6 +8,7 @@ export type TemplateSource = { kind: "github"; ref: string } | { kind: "local"; 
 const PRUNE_PATHS = [
   // Plugin source — users consume them as published npm packages instead.
   "packages/payload-plugin-ab",
+  "packages/payload-plugin-admin-kit",
   "packages/payload-plugin-analytics",
   "packages/payload-plugin-audit-log",
   "packages/payload-plugin-comments",

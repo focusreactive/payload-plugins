@@ -1,0 +1,15 @@
+export const en = {
+  settingsButton: "Settings",
+  settingsButtonNew: "Settings, new dashboard widgets",
+  settingsTitle: "Settings",
+  settingsClose: "Close settings",
+  settingsAdministration: "Administration",
+  settingsDashboard: "Dashboard",
+  settingsDashboardIntro: "Choose the widgets on your dashboard. Only you see these changes.",
+  settingsNew: "New for your role: {{widgets}}",
+  settingsNewBadge: "New",
+  settingsReset: "Reset to default",
+  settingsLoadFailed: "Couldn’t load your dashboard settings.",
+  settingsRetry: "Retry",
+  settingsSaveFailed: "Couldn’t save your dashboard. Try again.",
+};

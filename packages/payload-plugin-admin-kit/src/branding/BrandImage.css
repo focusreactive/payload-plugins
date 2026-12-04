@@ -1,0 +1,15 @@
+.admin-kit-brand-image {
+  display: block;
+  max-width: 100%;
+}
+
+.admin-kit-brand-image--logo {
+  height: auto;
+  max-height: calc(var(--base) * 4);
+}
+
+.admin-kit-brand-image--icon {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
