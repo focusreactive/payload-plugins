@@ -10,6 +10,7 @@ import type {
 import { translateContent } from "../../core/translation-pipeline/translateContent.js";
 import type { CallPolicy } from "../../core/translation-pipeline/model/index.js";
 import { translationLanguages } from "../../server/features/_lib/translationLanguages.js";
+import { link, paragraph, richText, text } from "./fixtures/lexical.js";
 import { everySelectableAddress } from "./fixtures/selection.js";
 
 const schema: Field[] = [
@@ -158,6 +159,115 @@ describe("a document larger than one call", () => {
     expect(thrown).toBeInstanceOf(Error);
     expect((thrown as { code?: string }).code).toBe("key-set-mismatch");
     expect((thrown as { cause?: unknown }).cause).toBe(empty);
+  });
+});
+
+describe("a value no boundary can divide", () => {
+  const unbreakable = "x".repeat(300);
+  const oneField: Field[] = [{ name: "one", type: "text", localized: true }];
+
+  it("says the value is too large rather than blaming the provider", async () => {
+    const { provider } = recording({ maxCharacters: 50, maxEntries: 10 });
+
+    const result = await run(
+      provider,
+      { mode: "split", concurrency: 2 },
+      { one: unbreakable },
+      oneField
+    );
+
+    expect(result.sent).toBe(true);
+    if (!result.sent) return;
+    const [leaf] = result.leaves;
+    expect(leaf?.answered).toBe(false);
+    if (leaf?.answered !== false) return;
+    expect(leaf.failures.map((failure) => failure.code)).toEqual(["too-long"]);
+  });
+
+  it("names the measured size and the budget", async () => {
+    const { provider } = recording({ maxCharacters: 50, maxEntries: 10 });
+
+    const result = await run(
+      provider,
+      { mode: "split", concurrency: 2 },
+      { one: unbreakable },
+      oneField
+    );
+
+    if (!result.sent) throw new Error("the run sent nothing");
+    const [leaf] = result.leaves;
+    if (leaf?.answered !== false) throw new Error("the leaf was answered");
+    expect(leaf.failures[0]?.message).toMatch(/300/u);
+    expect(leaf.failures[0]?.message).toMatch(/50/u);
+  });
+
+  it("translates and writes everything around it, and never sends it", async () => {
+    const { provider, seen } = recording({ maxCharacters: 50, maxEntries: 10 });
+
+    const result = await run(
+      provider,
+      { mode: "split", concurrency: 2 },
+      {
+        one: "first value",
+        two: unbreakable,
+        three: "third value",
+      }
+    );
+
+    expect(result.sent).toBe(true);
+    if (!result.sent) return;
+    expect(result.translatedData).toMatchObject({
+      one: "FIRST VALUE",
+      two: unbreakable,
+      three: "THIRD VALUE",
+    });
+    const sentTexts = seen.flatMap((input) =>
+      Object.values(input).map((value) => (value.kind === "text" ? value.text : ""))
+    );
+    expect(sentTexts).not.toContain(unbreakable);
+  });
+
+  it("says the same of a paragraph whose formatting runs it may not divide", async () => {
+    const paragraphs = richText([
+      paragraph([
+        text("x".repeat(40)),
+        link("https://example.test", [text("y".repeat(40))]),
+        text("z".repeat(40)),
+      ]),
+    ]);
+    const fields: Field[] = [{ name: "body", type: "richText", localized: true }];
+    const { provider, seen } = recording({ maxCharacters: 50, maxEntries: 10 });
+
+    const result = await run(
+      provider,
+      { mode: "split", concurrency: 2 },
+      { body: paragraphs },
+      fields
+    );
+
+    expect(seen).toEqual([]);
+    expect(result.sent).toBe(true);
+    if (!result.sent) return;
+    const [leaf] = result.leaves;
+    if (leaf?.answered !== false) throw new Error("the leaf was answered");
+    expect(leaf.failures.map((failure) => failure.code)).toEqual(["too-long"]);
+    expect(leaf.failures[0]?.message).toMatch(/could not be divided to fit/u);
+  });
+
+  it("writes an unchanged document when every value is too large", async () => {
+    const { provider, seen } = recording({ maxCharacters: 50, maxEntries: 10 });
+
+    const result = await run(
+      provider,
+      { mode: "split", concurrency: 2 },
+      { one: unbreakable },
+      oneField
+    );
+
+    expect(seen).toEqual([]);
+    expect(result.sent).toBe(true);
+    if (!result.sent) return;
+    expect(result.translatedData.one).toBe(unbreakable);
   });
 });
 

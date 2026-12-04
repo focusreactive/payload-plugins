@@ -17,7 +17,11 @@ export type PipelineConfig = {
   readonly hostLanguageId: string;
 };
 
-export type LeafFailureCode = ValueFailureCode | "not-answered";
+/**
+ * `too-long` is this package's own: no provider reports it, because such a value is never sent.
+ * It stays off the published `TranslationFailureCode`, which is a provider's vocabulary.
+ */
+export type LeafFailureCode = ValueFailureCode | "not-answered" | "too-long";
 
 export type LeafFailure = { code: LeafFailureCode; message?: string };
 

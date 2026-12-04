@@ -7,6 +7,7 @@ import {
   readCallBudget,
   runCalls,
   UNLIMITED_CALL_BUDGET,
+  weigh,
 } from "../../model/index.js";
 import { isFailureCode, TranslationFailed } from "./TranslationFailed.js";
 import { isObject } from "../../../kernel/utils/isObject.js";
@@ -14,6 +15,7 @@ import { readFailureReason } from "../../../errors/failureReason.js";
 import type { PipelineContext, PipelineStage, SettledAnswer } from "../../types/index.js";
 import type { TranslationTarget } from "../../../../traversal/index.js";
 import type {
+  TranslatableValue,
   TranslatedValue,
   TranslationProvider,
   TranslationRequest,
@@ -72,6 +74,36 @@ const budgetFor = (policy: CallPolicy, provider: TranslationProvider): ParsedCal
 
 const handsFor = (policy: CallPolicy): number => (policy.mode === "split" ? policy.concurrency : 1);
 
+const count = (n: number): string => n.toLocaleString("en-US");
+const entryCount = (n: number): string => `${count(n)} ${n === 1 ? "entry" : "entries"}`;
+
+/**
+ * The verdict for a value no boundary could divide. It is never sent, so no provider ever answers
+ * it, and the ordinary settling would call that "not answered" — which blames the provider for a
+ * value it was never shown.
+ */
+function tooLargeToSend(
+  oversized: readonly number[],
+  values: Readonly<Record<number, TranslatableValue>>,
+  budget: ParsedCallBudget
+): Record<number, SettledAnswer> {
+  const settled: Record<number, SettledAnswer> = {};
+  for (const index of oversized) {
+    // The index comes from the planner's answer, not from this map; the type system checks neither.
+    const value = values[index];
+    if (value === undefined) continue;
+    const { characters, entries } = weigh(value);
+    settled[index] = {
+      kind: "failed",
+      failure: {
+        code: "too-long",
+        message: `this value holds ${count(characters)} characters in ${entryCount(entries)}; one call takes at most ${count(budget.maxCharacters)} characters and ${entryCount(budget.maxEntries)}, and this value could not be divided to fit`,
+      },
+    };
+  }
+  return settled;
+}
+
 export class TranslationStage implements PipelineStage {
   private readonly provider: TranslationProvider;
   private readonly policy: CallPolicy;
@@ -87,10 +119,11 @@ export class TranslationStage implements PipelineStage {
     }
 
     const request = translationRequest(ctx);
+    const budget = budgetFor(this.policy, this.provider);
     const plan = planCalls({
       values: ctx.textMap,
       addresses: ctx.sentAddresses ?? [],
-      budget: budgetFor(this.policy, this.provider),
+      budget,
       sourceLng: ctx.sourceLng,
     });
 
@@ -107,9 +140,9 @@ export class TranslationStage implements PipelineStage {
       throw asUserFacingFailure(ran.emptyReply);
     }
 
-    const settled: Record<number, SettledAnswer> = {};
+    const settled = tooLargeToSend(plan.oversized, ctx.textMap, budget);
     for (const [index, target] of (ctx.collected?.targets ?? []).entries()) {
-      settled[index] = settleTarget(target, answers[index]);
+      settled[index] ??= settleTarget(target, answers[index]);
     }
 
     return { ...ctx, answers: settled };
