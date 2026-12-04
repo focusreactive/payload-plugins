@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-workflows",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": false,
   "description": "Editorial workflows for Payload CMS: stages, actions, transitions, guards and effects defined in code, run by people and agents alike",
   "license": "MIT",
@@ -67,7 +67,7 @@
     "copyfiles": "copyfiles -u 1 \"src/**/*.css\" dist"
   },
   "dependencies": {
-    "@focus-reactive/payload-plugin-guard": "0.1.0"
+    "@focus-reactive/payload-plugin-guard": "0.1.1"
   },
   "peerDependencies": {
     "@payloadcms/ui": "^3.90.0",
