@@ -63,6 +63,7 @@ const reqWithDoc = (
   makeReqWithPayload({ ...baseBody, ...overrides }, vi.fn().mockResolvedValue(doc));
 
 let handler: TranslateFieldHandler;
+let handlerWithABudget: TranslateFieldHandler;
 let provider: TranslationProvider;
 
 beforeEach(() => {
@@ -112,6 +113,10 @@ beforeEach(() => {
     fieldTextLimit: FIELD_TEXT_LIMIT,
   };
   handler = new TranslateFieldHandler(config);
+  handlerWithABudget = new TranslateFieldHandler({
+    ...config,
+    translationProvider: { ...provider, callBudget: { maxCharacters: 100, maxEntries: 10 } },
+  });
 });
 
 const importTranslateContent = async () =>
@@ -340,15 +345,32 @@ describe("TranslateFieldHandler", () => {
     expect(translateContent).not.toHaveBeenCalled();
   });
 
-  it("names both the field's size and the limit, and does not send the editor to the panel", async () => {
-    const res = await handler.handle(
-      reqWithDoc({ id: "p1", title: "x".repeat(FIELD_TEXT_LIMIT + 1) })
+  /** Prose, not one long token: a value the document run could actually divide at a sentence. */
+  const oversizedProse = "This sentence is here to be divided. ".repeat(
+    Math.ceil((FIELD_TEXT_LIMIT + 1) / 37)
+  );
+
+  const refusalFor = async (handling: TranslateFieldHandler): Promise<string> => {
+    const res = await handling.handle(reqWithDoc({ id: "p1", title: oversizedProse }));
+    return (await res.json()).data.notice.message as string;
+  };
+
+  it("names both the field's size and the limit", async () => {
+    const message = await refusalFor(handler);
+    const [measured, limit] = [...message.matchAll(/(\d[\d,]*)/gu)].map((match) =>
+      Number(match[1]?.replaceAll(",", ""))
     );
 
-    const { message } = (await res.json()).data.notice;
-    expect(message).toContain(String(FIELD_TEXT_LIMIT + 1));
-    expect(message).toContain(String(FIELD_TEXT_LIMIT));
-    expect(message).not.toMatch(/document|panel/iu);
+    expect(limit).toBe(FIELD_TEXT_LIMIT);
+    expect(measured).toBeGreaterThan(FIELD_TEXT_LIMIT);
+  });
+
+  it("keeps the editor away from the document run when nothing would divide it there either", async () => {
+    expect(await refusalFor(handler)).not.toMatch(/document/iu);
+  });
+
+  it("sends the editor to the document run when the provider declares a budget it can divide", async () => {
+    expect(await refusalFor(handlerWithABudget)).toMatch(/not held to this limit/iu);
   });
 
   it("translates text that is one character inside the limit", async () => {

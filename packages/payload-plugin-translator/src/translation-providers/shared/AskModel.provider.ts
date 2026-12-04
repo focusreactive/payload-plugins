@@ -1,4 +1,5 @@
 import type {
+  CallBudget,
   TranslationInput,
   TranslationOutput,
   TranslationProvider,
@@ -48,6 +49,13 @@ export type AskModel = (request: ModelRequest) => Promise<string>;
 export type TranslationProviderConfig = {
   askModel: AskModel;
   systemPrompt?: SystemPromptBuilder;
+  /**
+   * What one call to this model will carry. Omitted means no limit, so a document goes in one call
+   * however large it is — which is what every provider built before this property did.
+   *
+   * @since 1.0.0
+   */
+  callBudget?: CallBudget;
 };
 
 /** Pieces can come back while no whole value assembles — a gap the reply's own key check cannot see. */
@@ -89,9 +97,11 @@ async function asConfigurationFailure<T>(what: string, run: () => T | Promise<T>
  * @since 0.11.0
  */
 export function createTranslationProvider(config: TranslationProviderConfig): TranslationProvider {
-  const { askModel, systemPrompt } = config;
+  const { askModel, systemPrompt, callBudget } = config;
 
   return {
+    ...(callBudget ? { callBudget } : {}),
+
     async translate(
       input: TranslationInput,
       request: TranslationRequest

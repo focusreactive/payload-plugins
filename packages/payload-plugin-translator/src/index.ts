@@ -24,7 +24,7 @@ export type { TranslationProvider, TranslationInput, TranslationOutput } from ".
  */
 export type { TranslationRequest } from "./core/index.js";
 
-export { askOpenAI } from "./translation-providers/index.js";
+export { askOpenAI, OPENAI_CALL_BUDGET } from "./translation-providers/index.js";
 export type {
   OpenAIClientShape,
   OpenAIParams,

@@ -151,6 +151,13 @@ map in one provider call, and the document run does the same for its whole selec
 (`translateOrWrap.ts`). A document containing the oversized field is a **larger** request, not
 a smaller one, so that advice would trade a one-field refusal for a whole-document failure.
 
+> **Correction, 2026-12-04.** The constraint above expired. Build step 3 of
+> `2026-12-01-a-document-divided-into-calls.design.md` taught the document run to divide its work
+> across several provider calls when the provider declares a call budget, and build step 6 made the
+> refusal conditional on that: where a budget is declared the message now does point at the document
+> run, because there it is the smaller request. Where none is declared the original reasoning still
+> holds and the message is unchanged. The text above is left as it was written.
+
 ## Acceptance criteria
 
 | # | Criterion | How it is checked | Passes when |

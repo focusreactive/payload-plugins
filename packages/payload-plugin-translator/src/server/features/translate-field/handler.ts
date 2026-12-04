@@ -20,8 +20,18 @@ import { mayInitiate } from "../../shared/access/permission.js";
 
 const count = (characters: number): string => characters.toLocaleString("en-US");
 
-const tooLongMessage = (characters: number, limit: number): string =>
-  `This field holds ${count(characters)} characters of text, more than the ${count(limit)} this endpoint translates in one request. Split the text into blocks, or shorten the field.`;
+/**
+ * What the message may promise is where the limit lives, never that this particular field will
+ * translate there: a run that divides its work still cannot divide one unbroken word, and says so
+ * per value. Where no budget is declared the document run is the larger request, so pointing at it
+ * would trade one field's refusal for the whole document's.
+ */
+const tooLongMessage = (characters: number, limit: number, divides: boolean): string => {
+  const measured = `This field holds ${count(characters)} characters of text, more than the ${count(limit)} this endpoint translates in one request.`;
+  return divides
+    ? `${measured} The document run divides its work across several calls and is not held to this limit, so translate the whole document instead.`
+    : `${measured} Split the text into blocks, or shorten the field.`;
+};
 
 const noop = (
   level: FieldTranslationNotice["level"],
@@ -141,7 +151,16 @@ export class TranslateFieldHandler {
     const characters = translatableTextLength(content);
     if (characters > fieldTextLimit) {
       return ServerResponse.success(
-        noop("warning", "too-long", tooLongMessage(characters, fieldTextLimit))
+        noop(
+          "warning",
+          "too-long",
+          // Truthiness, as `readCallBudget` reads it: a JS host passing `null` declares nothing.
+          tooLongMessage(
+            characters,
+            fieldTextLimit,
+            Boolean(this.config.translationProvider.callBudget)
+          )
+        )
       );
     }
 

@@ -88,7 +88,7 @@ const ADVICE: Record<ActionableFailure, (model: string) => string> = {
   "model-does-not-support": (model) =>
     `The model "${model}" does not support the json_schema response format. Pass structuredOutput: "json_object", or choose a model that supports structured outputs.`,
   "schema-rejected": () =>
-    'OpenAI rejected the generated response schema. This usually means the document has more translatable fields than a strict schema allows. Pass structuredOutput: "json_object", or translate a smaller subtree.',
+    'OpenAI rejected the generated response schema. This usually means the document has more translatable fields than a strict schema allows. Declare a callBudget on the provider so the plugin divides the document across several calls, or pass structuredOutput: "json_object", which declares no schema to overflow.',
 };
 
 function responseFormatFor(

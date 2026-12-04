@@ -148,8 +148,8 @@ describe("per-field translation — the errors that stay errors", () => {
     const reply = (res.data as { data: Reply }).data;
     expect(reply.status).toBe("noop");
     expect(reply.notice?.reason).toBe("too-long");
-    // The editor must not be sent to the document panel: no stage divides a request, so the
-    // whole document is a larger one, not a smaller one.
+    // This app's provider declares no call budget, so the document run would not divide this
+    // field's text either — pointing the editor there would trade one refusal for a larger one.
     expect(reply.notice?.message).not.toMatch(/document|panel/iu);
   });
 
