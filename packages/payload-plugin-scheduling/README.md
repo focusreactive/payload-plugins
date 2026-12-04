@@ -1,156 +1,36 @@
-# @focus-reactive/payload-plugin-scheduling
+# Scheduled publishing for Payload CMS
 
-Scheduled publication plugin for [Payload CMS](https://payloadcms.com/) v3.
-Set a future publish date on any draft document and it goes live automatically, with no manual publishing.
+`@focus-reactive/payload-plugin-scheduling`
 
-The plugin enables Payload's built-in `schedulePublish` drafts feature on selected collections and globals, routes the resulting jobs through an isolated queue, and exposes a Bearer-token-protected endpoint that your cron calls to run the queue.
-A scheduled publish runs with the rights of the user who scheduled it, checked again when it runs.
+Set a future publish date on a draft in Payload CMS v3, and a cron publishes it with the rights of the user who scheduled it.
+The plugin turns on Payload's built-in `schedulePublish` on the collections and globals you list, runs the jobs in their own queue, and checks the scheduler's update right again when each job runs.
 
-The plugin is built on [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).
+Setting up with an AI agent? Give it [this prompt](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-scheduling/AI_SETUP.md).
 
-**Requirements:** Payload `^3.90.0`, `@focus-reactive/payload-plugin-guard`, and a config wrapped in `withAccessPolicy`.
+## Features
 
----
+- Adds the "Schedule Publish" date picker to the admin sidebar of every configured collection and global, through `versions.drafts.schedulePublish: true`.
+- Keeps your other draft options, such as `autosave`, when it merges that setting into `versions.drafts`.
+- Routes scheduled publish jobs to their own queue, `scheduled-publish` by default.
+- Adds `GET /api/scheduled-publish/run` for your cron, protected by a Bearer secret that is compared in constant time.
+  A session cookie is not enough, whatever the user's role.
+- Creates a scheduled publish only for a user of the admin collection who may update the document, and checks that right again when the job runs.
+- Lets only users who may update a document cancel its pending schedules.
+- Reuses Payload's own `schedulePublish` task and adds no fields, so there is no database migration.
 
-## AI Integration Prompt
+## Requirements
 
-> Copy and paste this prompt into your AI assistant (Cursor, Claude, etc.) to integrate the plugin into an existing Payload project.
+- Payload `^3.90.0`, and every `@payloadcms/*` package at 3.90 or later.
+- Node 22.22 or later.
+- [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md), with the config wrapped in `withAccessPolicy`.
 
-```
-I want to add scheduled publication to my Payload CMS v3 project using
-@focus-reactive/payload-plugin-scheduling. Follow these steps in order, and stop to ask me where a step says so.
-
-## Rules you must follow
-
-- Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
-  no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
-- Do not invent roles. Ask me which roles may publish each collection and global.
-- Write every policy entry by hand in `src/access.policy.ts`, and grant each capability and each
-  collection right explicitly to the roles I name. Nothing is open by default.
-- When the boot or a request fails, fix the cause or ask me. Never use `anyone`, a looser gate,
-  `overrideAccess` or a removed or disabled check to make an error go away.
-- Do not add `overrideAccess: true` anywhere.
-- The cron secret goes only into the server's environment, never into a `NEXT_PUBLIC_` variable.
-
-## How it works
-
-The plugin turns on Payload's "Schedule Publish" date picker on the collections and globals I list.
-Scheduling creates a job that remembers the user who scheduled it. The job only runs if that user still
-may use the admin and still may update the document; otherwise it fails and the document stays a draft.
-Only users who may update a document can cancel its pending schedules.
-A cron calls `GET /api/scheduled-publish/run` with `Authorization: Bearer <secret>` to run due jobs.
-The plugin declares no capabilities: who may publish comes from the `update` rule of each collection or
-global in the access policy.
-
-## Step 1: install
-
-pnpm add @focus-reactive/payload-plugin-scheduling @focus-reactive/payload-plugin-guard
-
-Check that `payload` is 3.90 or later; if it is not, upgrade it first.
-
-## Step 2: ask me about roles
-
-Ask me which collections and globals should get scheduled publishing.
-For each of them, look at its `update` rule in the access policy; if it has none, ask me which roles may
-publish it. Ask me which roles may run Payload's job queue by hand (`jobs.run`); the safe answer is
-admins only.
-
-## Step 3: the access policy file
-
-Open `src/access.policy.ts`, or create it if the project has none, following the guard README
-(`defineAccessPolicy`, `gate`, `filter`, `nobody`, checked with `satisfies AccessPolicy<Config>`).
-If you create it, every collection and global of the config needs an entry: move each existing
-`access` of the project into the file, and ask me for every rule you cannot read from the code.
-Make sure it has these entries:
-
-collections: {
-  "payload-jobs": "payload-default",
-},
-jobs: { run: <gate from step 2>, queue: <gate from step 2>, cancel: <gate from step 2> },
-plugins: {
-  "scheduled-publish": {},
-},
-
-## Step 4: register the plugin and wrap the config
-
-// payload.config.ts
-import { buildConfig } from 'payload'
-import { withAccessPolicy } from '@focus-reactive/payload-plugin-guard'
-import { schedulePublicationPlugin } from '@focus-reactive/payload-plugin-scheduling'
-import { accessPolicy } from './access.policy'
-
-export default withAccessPolicy(
-  accessPolicy,
-  buildConfig({
-    // ...the existing config
-    plugins: [
-      schedulePublicationPlugin({
-        collections: ['pages'],
-        globals: [],
-        secret: process.env.CRON_SECRET,
-        access: accessPolicy.plugins['scheduled-publish'],
-      }),
-    ],
-  })
-)
-
-Add `CRON_SECRET` to `.env` with a long random placeholder and tell me to replace it.
-Add a cron that calls `GET /api/scheduled-publish/run` with `Authorization: Bearer <CRON_SECRET>`
-(on Vercel, a `crons` entry in `vercel.json`; Vercel sends `CRON_SECRET` itself).
-Start the app. A missing or wrong policy entry stops the boot with a list of what to fix.
-Fix each item; never loosen a rule to make an error go away.
-
-## Step 5: verify, and show me the output
-
-With the app running, send each request and show me the status code.
-Every one of them must be refused. If one succeeds, the setup is wrong: stop and tell me.
-
-1. No secret, expect 401:
-   curl -i http://localhost:3000/api/scheduled-publish/run
-2. A wrong secret, expect 401:
-   curl -i http://localhost:3000/api/scheduled-publish/run -H 'Authorization: Bearer wrong'
-3. An admin session without the secret, expect 401:
-   curl -i http://localhost:3000/api/scheduled-publish/run -H 'Cookie: <admin cookie>'
-4. Creating a job over REST as an admin, expect 403:
-   curl -i -X POST http://localhost:3000/api/payload-jobs -H 'Content-Type: application/json' -H 'Cookie: <admin cookie>' -d '{}'
-
-Then, as a user who may update a page, schedule a publish one minute ahead, call the endpoint with the
-secret after that minute, and check that the page is published.
-```
-
----
-
-## How it works
-
-```
-Editor sets "Schedule Publish" date in Payload Admin
-              ↓
-Payload creates a schedulePublish job that names the editor
-              ↓
-The plugin checks the editor may update the document, and routes the job to the "scheduled-publish" queue
-              ↓
-Cron calls GET /api/scheduled-publish/run with the secret
-              ↓
-For each due job, the plugin checks again that the editor may use the admin and update the document
-              ↓
-Payload publishes the document as the editor
-```
-
-The plugin hooks into Payload's own `schedulePublish` task; it does not implement its own publish logic.
-It leaves `jobs.runHooks` as your config sets it.
-Keep it off on Payload 3.90: with it on, Payload fails every job of the app after its handler has run, because the job's log entry does not pass validation.
-
----
-
-## Setup
+## Quick start
 
 ### 1. Install
 
 ```bash
 pnpm add @focus-reactive/payload-plugin-scheduling @focus-reactive/payload-plugin-guard
 ```
-
-**Peer dependencies:** `payload ^3.90.0`
 
 ### 2. Add the policy entries
 
@@ -201,12 +81,12 @@ export default withAccessPolicy(
 );
 ```
 
-The plugin injects into every configured collection and global `versions.drafts.schedulePublish: true`, which enables the "Schedule Publish" date picker in the admin sidebar.
+The plugin sets `versions.drafts.schedulePublish: true` on every configured collection and global, which shows the "Schedule Publish" date picker in the admin sidebar.
 
 ### 4. Set up a cron
 
-The endpoint `GET /api/scheduled-publish/run` must be called at least as often as your finest scheduling granularity.
-It runs all due jobs in the queue and returns `{ "ok": true }`.
+Call `GET /api/scheduled-publish/run` at least as often as your finest scheduling granularity.
+The endpoint runs all due jobs in the queue and returns `{ "ok": true }`.
 
 #### Vercel
 
@@ -224,14 +104,45 @@ It runs all due jobs in the queue and returns `{ "ok": true }`.
 Vercel sends `CRON_SECRET` as `Authorization: Bearer $CRON_SECRET` when it triggers a cron.
 Set `CRON_SECRET` in the Vercel project settings and pass it to the plugin's `secret` option.
 
-#### External cron / curl
+#### External cron or curl
 
 ```bash
 curl -X GET https://your-cms.com/api/scheduled-publish/run \
   -H "Authorization: Bearer YOUR_SECRET"
 ```
 
----
+## How is it different from Payload's built-in scheduled publish?
+
+The plugin uses Payload's built-in `schedulePublish` task and does not publish anything itself.
+It adds the setup and the access checks around that task:
+
+- One option turns the date picker on for a list of collections and globals, and merges into the drafts config each one already has.
+- Scheduled publish jobs go to a separate queue, so the cron runs only them.
+- The cron endpoint needs a Bearer secret, and a session cookie does not open it.
+- A job runs with the rights of the user who scheduled it.
+  If that user was deleted, lost admin access or lost the update right, the job fails and the document stays as it was.
+- Cancelling a pending schedule needs the update right on its document.
+
+## How it works
+
+```
+Editor sets "Schedule Publish" date in Payload Admin
+              ↓
+Payload creates a schedulePublish job that names the editor
+              ↓
+The plugin checks the editor may update the document, and routes the job to the "scheduled-publish" queue
+              ↓
+Cron calls GET /api/scheduled-publish/run with the secret
+              ↓
+For each due job, the plugin checks again that the editor may use the admin and update the document
+              ↓
+Payload publishes the document as the editor
+```
+
+The plugin hooks into Payload's own `schedulePublish` task; it does not implement its own publish logic.
+It leaves `jobs.runHooks` as your config sets it.
+Keep it off on Payload 3.90.
+With it on, Payload fails every job of the app after its handler has run, because the job's log entry does not pass validation.
 
 ## Options
 
@@ -243,8 +154,6 @@ curl -X GET https://your-cms.com/api/scheduled-publish/run \
 | `globals`         | `string[]`                        | No       | `[]`                  | Global slugs to enable scheduled publishing on                           |
 | `queue`           | `string`                          | No       | `"scheduled-publish"` | Queue name for scheduled publish jobs                                    |
 | `schedulePublish` | `SchedulePublish`                 | No       | `true`                | Options for the date picker, such as `timeIntervals` to match your cron  |
-
----
 
 ## Access
 
@@ -266,20 +175,17 @@ The endpoint answers:
 | `401`  | missing or wrong secret               |
 | `500`  | the jobs runner threw                 |
 
----
-
-## Versioning & Drafts Behaviour
+## Versioning and drafts behaviour
 
 - If the collection has no `versions` config, the plugin adds `{ drafts: { schedulePublish: true } }`.
 - If `versions` is `true` or has `drafts: true`, the plugin replaces `drafts` with `{ schedulePublish: true }`.
 - If `versions.drafts` is an object, the plugin merges `schedulePublish: true` into it and keeps other draft options such as `autosave`.
 
----
-
 ## Migrating from 1.x
 
 2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md); [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
-Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default: an entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
+Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default.
+An entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
 
 ### What changes
 
@@ -315,10 +221,41 @@ Every access rule is now written by hand in your project's `src/access.policy.ts
 4. Database: no migration; the plugin adds no fields.
 5. Re-test: `GET /api/scheduled-publish/run` without the bearer secret answers 401, also with an admin's session cookie; schedule a publish as an editor and check that it runs; remove that editor's update right and check that the next due job fails and leaves the document as it was.
 
----
-
-## Exports Reference
+## Exports reference
 
 | Import path                                 | Exports                                                        |
 | ------------------------------------------- | -------------------------------------------------------------- |
 | `@focus-reactive/payload-plugin-scheduling` | `schedulePublicationPlugin`, `SchedulePublicationPluginConfig` |
+
+## FAQ
+
+### How do I schedule a post to publish later in Payload CMS?
+
+Add the plugin with the collection slug in `collections`, and call `GET /api/scheduled-publish/run` from a cron.
+Editors then pick a date in the "Schedule Publish" date picker of a draft, and the next cron run after that date publishes it.
+
+### How often should the cron call the run endpoint?
+
+At least as often as your finest scheduling granularity, for example every minute with `* * * * *`.
+Set `schedulePublish.timeIntervals` so the date picker offers the same steps as your cron.
+
+### Can I run scheduled publishing on Vercel?
+
+Yes.
+Add a `crons` entry for `/api/scheduled-publish/run` to `vercel.json`, set `CRON_SECRET` in the Vercel project settings and pass it to `secret`.
+Vercel sends it as `Authorization: Bearer $CRON_SECRET`.
+
+### What happens if the editor who scheduled a publish loses access?
+
+The job fails when it runs, and the document stays as it was.
+The plugin loads the user again before each run and checks that they may still use the admin and update the document.
+
+### Why do all my jobs fail after they run on Payload 3.90?
+
+`jobs.runHooks` is on.
+On Payload 3.90 the job's log entry then fails validation after the handler has run, so keep `jobs.runHooks` off; the plugin no longer turns it on.
+
+### Does the plugin need a database migration?
+
+No.
+It adds no fields and reuses Payload's own `schedulePublish` task and jobs collection.

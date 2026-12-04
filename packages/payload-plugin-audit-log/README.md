@@ -1,7 +1,11 @@
-# @focus-reactive/payload-plugin-audit-log
+# Audit log for Payload CMS
 
-Audit log for [Payload CMS](https://payloadcms.com/) v3: an append-only collection of who changed which document or global and when, plus sign-ins, API keys and AI agents, with CSV / NDJSON export.
+`@focus-reactive/payload-plugin-audit-log`
+
+An append-only audit log for Payload CMS 3: who changed which document or global and when, plus sign-ins, failed sign-ins, API keys and AI agents (MCP), with CSV and NDJSON export.
 A change records the paths of the fields that changed, not their values; [What an event stores](#what-an-event-stores) lists everything else it keeps.
+
+Setting up with an AI agent? Give it [this prompt](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-audit-log/AI_SETUP.md).
 
 ![Audit log list with action and actor pills and export buttons](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-audit-log/docs/list.png)
 
@@ -9,125 +13,23 @@ A change records the paths of the fields that changed, not their values; [What a
 | --- | --- |
 | ![Audit log filtered by actor](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-audit-log/docs/filter.png) | ![Changes, IP and User-Agent of one event](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-audit-log/docs/event.png) |
 
-## AI Integration Prompt
+## Features
 
-> Copy and paste this prompt into your AI assistant (Cursor, Claude, etc.) to integrate the plugin into an existing Payload project.
+- **Document and global changes.** Create, update, autosave, trash, delete, publish, unpublish and version restore each write an event with the changed field paths.
+- **Auth events.** Sign-ins, sign-outs, failed sign-ins and password resets are recorded; a failed sign-in stores a keyed hash of the typed identifier, never the text.
+- **Actors.** Each event names a user, an API key, an MCP agent, the system or an anonymous caller, and the channel (`admin`, `rest`, `graphql`, `mcp`, `local`).
+- **Append-only.** Nobody can create, edit or delete events over REST, GraphQL, the admin panel or the Local API; only the plugin writes them.
+- **Export.** CSV and NDJSON from the admin list or `GET /api/audit-log/export`, limited to the events the caller may read.
+- **Retention.** `retention.days` registers a daily job that deletes older events.
+- **Custom events.** `logAuditEvent` writes your own events, such as an SSO login, and `withAuditActor` names the actor of scripts.
 
-```
-I want to add an audit log to my Payload CMS v3 project using
-@focus-reactive/payload-plugin-audit-log. Follow these steps in order, and stop to ask me where a step says so.
+## Requirements
 
-## Rules you must follow
+- `payload` and `@payloadcms/ui` 3.90+, `react` 19, Node 22.22 or later.
+- [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md), with the config wrapped in `withAccessPolicy`.
+- Databases: Postgres, SQLite, MongoDB.
 
-- Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
-  no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
-- Do not invent roles. Ask me which roles may read the log and which may export it.
-- Write every policy entry by hand in `src/access.policy.ts`, and grant each capability and each
-  collection right explicitly to the roles I name. Nothing is open by default.
-- When the boot or a request fails, fix the cause or ask me. Never use `anyone`, a looser gate,
-  `overrideAccess` or a removed or disabled check to make an error go away.
-- Do not add `overrideAccess: true` anywhere, and do not add `access` to the plugin's collection.
-
-## How it works
-
-The plugin adds an append-only collection "audit-events" (admin group "Settings") that records document
-and global changes (create, update, autosave, delete, publish, unpublish, version restore), sign-ins,
-sign-outs, failed sign-ins and password resets. Each event stores the actor (user, API key, MCP agent,
-system, anonymous), the target, the paths of changed fields, IP and User-Agent. Nobody can create, edit or
-delete events over REST, GraphQL, the admin panel or the Local API; only the plugin writes them.
-Who may read events is the `read` rule of "audit-events" in the project's access policy.
-The plugin declares one capability that the project grants in the same policy:
-- `export`: download the events the caller may read as CSV or NDJSON (GET /api/audit-log/export).
-
-## Step 1: install
-
-pnpm add @focus-reactive/payload-plugin-audit-log @focus-reactive/payload-plugin-guard
-
-Check that `payload` and `@payloadcms/ui` are 3.90 or later; if they are not, upgrade them first.
-React 19 is required. Postgres, SQLite and MongoDB are supported.
-
-## Step 2: ask me about roles
-
-Look at the auth collection named in `admin.user` and the roles it has. Ask me:
-"Which roles may read the audit log?" and "Which roles may export it?"
-Wait for my answers. Write each answer as a gate or filter in the policy file in step 3.
-A role that may export must also be able to read: an export holds only the events its caller may read.
-
-## Step 3: the access policy file
-
-Open `src/access.policy.ts`, or create it if the project has none, following the guard README
-(`defineAccessPolicy`, `gate`, `filter`, `nobody`, checked with `satisfies AccessPolicy<Config>`).
-If you create it, every collection and global of the config needs an entry: move each existing
-`access` of the project into the file, and ask me for every rule you cannot read from the code.
-Add these entries for this plugin:
-
-collections: {
-  'audit-events': { create: nobody, read: <the rule from my first answer>, update: nobody, delete: nobody },
-},
-plugins: {
-  'audit-log': { export: <the gate from my second answer> },
-},
-
-Only if I want old events deleted (retention, step 4): Payload then adds its jobs collection and a
-global for scheduled jobs, so also add
-  collections: { 'payload-jobs': 'payload-default' }
-  globals: { 'payload-jobs-stats': { read: nobody, update: nobody } }
-
-## Step 4: register the plugin and wrap the config
-
-// payload.config.ts
-import { buildConfig } from 'payload'
-import { withAccessPolicy } from '@focus-reactive/payload-plugin-guard'
-import { auditLogPlugin } from '@focus-reactive/payload-plugin-audit-log'
-import { accessPolicy } from './access.policy'
-
-export default withAccessPolicy(
-  accessPolicy,
-  buildConfig({
-    // ...the existing config
-    plugins: [
-      // after any plugin that creates collections or globals
-      auditLogPlugin({
-        access: accessPolicy.plugins['audit-log'],
-        retention: { days: 365 }, // optional, default: keep forever
-      }),
-    ],
-  })
-)
-
-With @payloadcms/plugin-mcp (order: 10), give the audit plugin a higher order so MCP keys and agents
-are audited: Object.assign(auditLogPlugin({ ... }), { order: 11 })
-
-Run `payload generate:importmap`, then start the app.
-A missing or wrong policy entry stops the boot with a list of what to fix.
-Fix each item; never loosen a rule to make an error go away.
-Postgres / SQLite with migrations: run `payload migrate:create add_audit_log && payload migrate`.
-With retention, make sure jobs run (jobs.autoRun, or a cron calling payload.jobs.run()).
-
-Scripts and agents: wrap Local API calls to name the actor, otherwise they are logged as "system":
-  import { withAuditActor } from '@focus-reactive/payload-plugin-audit-log'
-  await withAuditActor({ type: 'system', label: 'nightly import' }, () => payload.update({ ... }))
-
-## Step 5: verify, and show me the output
-
-With the app running, send each request and show me the status code.
-Every one of them must be refused. If one succeeds, the policy is wrong: stop and tell me.
-
-1. Anonymous export, expect 401:
-   curl -i 'http://localhost:3000/api/audit-log/export?format=csv'
-2. The same request with the session cookie of a user whose role may not export, expect 403.
-3. Anonymous read of the log, expect 403:
-   curl -i http://localhost:3000/api/audit-events
-4. A read of the log with the session cookie of a user whose role may not read it, expect 403.
-5. A write to the log with an admin's session cookie, expect 403:
-   curl -i -X POST http://localhost:3000/api/audit-events -H 'Content-Type: application/json' -d '{}'
-
-Then edit and publish a document, sign in with a wrong password, open Settings → Audit log as a user who
-may read it, and press Export CSV as a user who may export. Custom events (for example SSO logins): see
-logAuditEvent in the plugin README.
-```
-
-## Setup
+## Quick start
 
 ```bash
 pnpm add @focus-reactive/payload-plugin-audit-log @focus-reactive/payload-plugin-guard
@@ -165,10 +67,10 @@ export default withAccessPolicy(
 );
 ```
 
-- Requires `payload` and `@payloadcms/ui` 3.90+, `react` 19, and `@focus-reactive/payload-plugin-guard`.
-- Databases: Postgres, SQLite, MongoDB. On Postgres / SQLite run `payload migrate:create` and `payload migrate` after installing and after upgrades that change select options.
+- On Postgres / SQLite run `payload migrate:create` and `payload migrate` after installing and after upgrades that change select options.
 - Run `payload generate:importmap` for the export buttons.
-- Place the plugin after plugins that add collections or globals. `@payloadcms/plugin-mcp` has `order: 10`, so give the audit plugin a higher `order` to audit its API keys.
+- Place the plugin after plugins that add collections or globals.
+  `@payloadcms/plugin-mcp` has `order: 10`, so give the audit plugin a higher `order` to audit its API keys.
 - With `retention`, Payload adds its jobs collection and the `payload-jobs-stats` global, so the policy also needs `"payload-jobs": "payload-default"` and `globals: { "payload-jobs-stats": { read: nobody, update: nobody } }`.
 
 ## Events
@@ -186,10 +88,15 @@ export default withAccessPolicy(
 | `auth.password_reset_requested` / `auth.password_reset` | Forgot-password and reset-password |
 | `audit.export` / `audit.retention_purge` | The log was exported or purged |
 
-- Only Payload operations and hooks are recorded. Raw `payload.db` calls and SQL get no events; seeds and migrations get none of their own. Local API calls without a user are recorded with the `system` actor.
+- Only Payload operations and hooks are recorded.
+  Raw `payload.db` calls and SQL get no events; seeds and migrations get none of their own.
+  Local API calls without a user are recorded with the `system` actor.
 - Role changes and API key changes are plain `doc.update` / `doc.create` / `doc.delete` events of the user or key collection.
-- An autosave is a `doc.update` or `global.update` event with `metadata.autosave: true`. Filter on it to hide autosaves from a review.
-- `changes` lists changed field paths. Array and block rows are matched by id: an edited row gives `items.2.title`, an added row `items.2`, a removed or reordered row `items`. JSON and rich text fields are reported by their own path.
+- An autosave is a `doc.update` or `global.update` event with `metadata.autosave: true`.
+  Filter on it to hide autosaves from a review.
+- `changes` lists changed field paths.
+  Array and block rows are matched by id: an edited row gives `items.2.title`, an added row `items.2`, a removed or reordered row `items`.
+  JSON and rich text fields are reported by their own path.
 - When the changed paths cannot be worked out, the event is still recorded, with `changes: ["…"]`, and the cause is logged.
 - Event fields: `occurredAt`, `action`, `status`, `actor`, `onBehalfOf`, `agent`, `via`, `target` (`kind`, `slug`, `docId`, `label`, `locale`), `changes`, `overrideAccess`, `requestId`, `ip`, `userAgent`, `metadata`.
 - `via` is `admin` for a REST request of a user of the admin user collection signed in with the admin panel's session cookie, `rest` for any other REST request (an API key, a token in the `Authorization` header, another auth collection, no user), and `graphql`, `mcp` or `local` for the other channels.
@@ -234,7 +141,8 @@ await withAuditActor({ type: "system", label: "initial content" }, async () => {
 });
 ```
 
-`logAuditEvent(payload, { action, target, status?, changes?, overrideAccess?, metadata?, actorOverride?, req?, headers? })` writes a custom event, such as an SSO login. It does nothing when the plugin is not installed or disabled.
+`logAuditEvent(payload, { action, target, status?, changes?, overrideAccess?, metadata?, actorOverride?, req?, headers? })` writes a custom event, such as an SSO login.
+It does nothing when the plugin is not installed or disabled.
 
 ## Options
 
@@ -245,7 +153,7 @@ await withAuditActor({ type: "system", label: "initial content" }, async () => {
 | `slug` | `"audit-events"` | Slug of the log collection |
 | `excludeCollections` | `[]` | Collections not to log; the log itself is always excluded |
 | `excludeGlobals` | `[]` | Globals not to log |
-| `retention` | not set | `{ days, queue?, cron? }`: delete events older than `days` (1–36500) |
+| `retention` | not set | `{ days, queue?, cron? }`: delete events older than `days` (1-36500) |
 | `recordIpAndUserAgent` | `true` | Store `ip` and `userAgent` from request headers |
 | `maxChangedPaths` | `200` | Maximum entries in `changes`; a longer list ends with `…` |
 
@@ -274,16 +182,20 @@ There is no default read rule: the policy entry is required, and the guard refus
 
 ## Retention
 
-`retention.days` registers a job that runs daily at 03:00 on queue `default` (override with `cron` / `queue`). It requires a jobs runner: `jobs.autoRun` or an external call to `payload.jobs.handleSchedules()` and `payload.jobs.run()`. Without retention events are kept forever.
+`retention.days` registers a job that runs daily at 03:00 on queue `default` (override with `cron` / `queue`).
+It requires a jobs runner: `jobs.autoRun` or an external call to `payload.jobs.handleSchedules()` and `payload.jobs.run()`.
+Without retention events are kept forever.
 
 ## Performance
 
 - Reads (`find`, `findByID`, `findGlobal`, REST GET) are unaffected.
-- On Postgres a write takes 0.6–2 ms longer; bulk updates about 1.25 ms per document.
+- On Postgres a write takes 0.6-2 ms longer; bulk updates about 1.25 ms per document.
 - Two saves read the stored document once more (about 4.5 ms):
   - a publish by id over a draft in an autosave collection;
   - a save by id that is neither a draft save nor a publish while the latest version is a draft.
-- Each event takes 0.5–0.6 KB including indexes. Autosave adds one event per autosave. The admin list count and search box scan the table, so set `retention.days`.
+- Each event takes 0.5-0.6 KB including indexes.
+  Autosave adds one event per autosave.
+  The admin list count and search box scan the table, so set `retention.days`.
 
 ## Limitations
 
@@ -344,6 +256,37 @@ Every access rule is now written by hand in your project's `src/access.policy.ts
 3. Pass `access: accessPolicy.plugins["audit-log"]` to `auditLogPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
 4. Database: no migration; the log collection keeps its columns.
 5. Re-test: an anonymous `GET /api/audit-log/export?format=csv` answers 401 and one from a user without `export` 403; `POST /api/audit-events` as an admin answers 403; a user without the `read` rule gets 403 from `GET /api/audit-events`; then change a document and sign in with a wrong password, and check that both appear in the log.
+
+## FAQ
+
+### How do I see who changed a document in Payload CMS?
+
+Open Settings, then Audit log, and filter by target, actor or action.
+Each `doc.update` event names the actor, the time, the changed field paths, the IP and the User-Agent.
+
+### Does the audit log store old and new field values?
+
+No.
+It stores the paths of the changed fields, and the few values listed in [What an event stores](#what-an-event-stores).
+
+### Does it record failed login attempts?
+
+Yes, as `auth.login_failed` with the reason.
+The typed identifier is never stored: `metadata.identifierHash` is a keyed hash of it, and at most 30 failed logins a minute are recorded per server process.
+
+### Can an admin edit or delete audit events?
+
+Not through Payload: the guard refuses a policy that grants create, update or delete on `audit-events`, even with `overrideAccess`.
+Anyone with direct database access can still change rows, because there is no hash chain.
+
+### Are changes made by AI agents through MCP logged?
+
+Yes, with the actor `agent` and `via: "mcp"`.
+Give the audit plugin a higher `order` than `@payloadcms/plugin-mcp` (`order: 10`) so it also audits the MCP API keys.
+
+### How long are events kept?
+
+Forever, unless you set `retention: { days }`, which deletes older events with a daily job.
 
 ## License
 

@@ -1,20 +1,35 @@
-# @focus-reactive/payload-plugin-guard
+# Access policy and plugin guard for Payload CMS
 
-One guarded door for the `@focus-reactive/*` plugins for [Payload CMS](https://payloadcms.com/) v3.
-The project writes who may do what in one access policy file, and every plugin built on the guard reads its rights from that file instead of checking `req.user` on its own.
+`@focus-reactive/payload-plugin-guard`
 
-The package is server-only and needs Node 22.22 or later (`engines.node` is `>=22.22.0`); it was verified on Node 22, 24 and 26.
-Run the server on Node, not on the bun runtime: there `safeFetch` throws, because bun's `fetch` cannot be pinned to the checked addresses, so every plugin request that goes through it fails.
-Its one runtime dependency is `undici`, which `safeFetch` uses to pin its connection; `payload` (`^3.90.0`) is its only peer dependency.
+One access policy file for a Payload CMS 3 project: every collection, global, field, job and plugin capability gets its rule there, and the config refuses to boot when one is missing, unknown or still hand-written.
+Plugins built on the guard read their rights from that file and run their endpoints and Local API calls through checked wrappers instead of checking `req.user` on their own.
+It is for projects that use the `@focus-reactive/*` plugins, and for authors of Payload plugins and project code that need the same checks.
 
-## What it gives you
+## Features
 
-- **An access policy file** that assigns access to every collection, global, field and job operation of the final config, and refuses to boot when anything is missing, unknown or still hand-written.
-- **Typed predicates**: gates (yes or no) and filters (yes, no or a `where`), with combinators.
+- **An access policy file** that assigns access to every collection, global, field and job operation of the final config, checked against the generated types with `satisfies`.
+- **Boot checks.** A missing entry, an entry for an unknown slug or a hand-written access function left in the config stops the boot with one error that lists every problem.
+- **Typed predicates**: gates (yes or no) and filters (yes, no or a `where`), with `and`, `or` and `not`.
 - **Guarded plugins**: a plugin declares named capabilities, the project grants each one with a gate, and the plugin's endpoints, collections and Local API calls go through the guard.
+- **Local API wrappers.** `caller` runs as the requesting user with `overrideAccess: false`; `system(reason)` runs with access off, limited to the slugs a plugin owns, manages or reads.
+- **Public site reads.** `site(payload)` and the `siteRender` gate give the site's own Local API reads a rule that no REST, GraphQL or admin request can match.
+- **Routes and server actions.** `route()` and `action()` give Next.js route handlers and `"use server"` actions the same checks as plugin endpoints.
 - **An endpoint census** that fails the config when an endpoint was registered outside the guard and was not reviewed.
 
-## The policy file
+## Requirements
+
+- `payload` `^3.90.0`, its only peer dependency.
+- Node 22.22 or later (`engines.node` is `>=22.22.0`); it was verified on Node 22, 24 and 26.
+- The package is server-only. Its one runtime dependency is `undici`, which `safeFetch` uses to pin its connection.
+- Run the server on Node, not on the bun runtime.
+  There `safeFetch` throws, because bun's `fetch` cannot be pinned to the checked addresses, so every plugin request that goes through it fails.
+
+## Quick start
+
+```bash
+pnpm add @focus-reactive/payload-plugin-guard
+```
 
 Write the policy next to `payload.config.ts` and check it against the generated types with `satisfies`.
 A collection or global that has no entry, an entry for a slug that does not exist, or a missing operation is a type error.
@@ -82,6 +97,39 @@ export const accessPolicy = defineAccessPolicy({
 }) satisfies AccessPolicy<Config>;
 ```
 
+Apply it to the result of `buildConfig`:
+
+Apply it to the result of `buildConfig`:
+
+```ts
+// src/payload.config.ts
+import { buildConfig } from "payload";
+import { withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
+import { abPlugin } from "@focus-reactive/payload-plugin-ab";
+import { accessPolicy } from "./access.policy";
+
+export default withAccessPolicy(
+  accessPolicy,
+  buildConfig({
+    // ...
+    plugins: [abPlugin({ access: accessPolicy.plugins.ab })],
+  })
+);
+```
+
+## How is it different from Payload's own access functions?
+
+Payload takes an access function on each collection, global and field, written where that collection is defined.
+The guard uses the same Payload access, but every rule lives in one file and is checked against the final config:
+
+- A collection, global or field with no entry, or with a hand-written access function left on it, stops the boot.
+- Only a strict `true` allows. Payload reads any truthy result as "allow" on `create`, on field access, on `admin` and on jobs, so those take gates only.
+- Payload's defaults admit any signed-in user. The guard accepts `"payload-default"` only on Payload-internal collections, and also requires a panel user there.
+- `payload-migrations` needs a real entry, because Payload gives it no access of its own, which lets any logged-in user read it.
+- Endpoints registered outside the guard fail the boot until the policy lists them with a reason.
+
+## The policy file
+
 ### Recommended type setup
 
 `payload generate:types` normally ends `payload-types.ts` with `declare module "payload" { interface GeneratedTypes extends Config {} }`.
@@ -108,24 +156,6 @@ A test `tsconfig` that includes only its own folder does not pick up the `.d.ts`
 Run `payload generate:types` after changing the option, and after adding a collection.
 
 ### Applying the policy
-
-Apply it to the result of `buildConfig`:
-
-```ts
-// src/payload.config.ts
-import { buildConfig } from "payload";
-import { withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
-import { abPlugin } from "@focus-reactive/payload-plugin-ab";
-import { accessPolicy } from "./access.policy";
-
-export default withAccessPolicy(
-  accessPolicy,
-  buildConfig({
-    // ...
-    plugins: [abPlugin({ access: accessPolicy.plugins.ab })],
-  })
-);
-```
 
 `withAccessPolicy` works on the sanitized config, so it also covers the collections Payload adds after the plugins have run.
 Give Payload the config it returns.
@@ -595,3 +625,30 @@ A fixed config is a new config object, and the guard checks it anew.
   - `privateHosts: { hosts, reason }` lets listed hosts resolve to private or loopback addresses, for a service the project runs on its own network, such as a local render service.
     Each host must also be in `allowedHosts`, both lists come from the project's config, never from a request, and the reason (at least ten characters) says why, so the allowance is visible in review.
     Redirects are still not followed, so an allowed private host cannot send the request anywhere else.
+
+## FAQ
+
+### Do I need the guard to use a `@focus-reactive` Payload plugin?
+
+Yes, for every plugin built on it.
+A guarded plugin refuses to start when the config did not go through `withAccessPolicy`, and `withAccessPolicy` checks that it got exactly the gates in `policy.plugins`.
+
+### How do I stop Local API calls from skipping access control?
+
+Use `caller(req)`, which runs the Local API as the requesting user with `overrideAccess: false` and does not accept `overrideAccess`, `user` or `showHiddenFields`.
+For the public site's reads, use `site(payload)` with a `siteRender` rule in the policy.
+
+### Why does the boot fail on an endpoint I did not write?
+
+The endpoint census refuses every root endpoint that is not Payload core, not made by the guard and not in `policy.allowedEndpoints`.
+Read what the endpoint checks, then add it to `allowedEndpoints` with that as the reason, as in the Vercel Blob example in [Endpoint census](#endpoint-census).
+
+### Can I run Payload on Bun with the guard?
+
+Run the server on Node 22.22 or later.
+Under the bun runtime `safeFetch` throws, so every plugin request that goes through it fails.
+
+### Where do roles come from?
+
+From your own user collection.
+A gate is a function of the request, so it reads roles wherever the project keeps them, such as `req.user.roles` in the policy example above.
