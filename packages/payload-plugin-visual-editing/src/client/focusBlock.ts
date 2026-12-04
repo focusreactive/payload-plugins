@@ -143,16 +143,21 @@ const showFrames = (
   };
 };
 
-const afterScroll = (win: Window, run: () => void) => {
+const afterScroll = (win: Window, run: () => void): (() => void) => {
   let isDone = false;
-  const once = () => {
-    if (isDone) return;
+  const finish = () => {
     isDone = true;
     win.removeEventListener("scrollend", once);
+    win.clearTimeout(fallback);
+  };
+  const once = () => {
+    if (isDone) return;
+    finish();
     run();
   };
   win.addEventListener("scrollend", once);
-  win.setTimeout(once, SCROLL_END_FALLBACK_MS);
+  const fallback = win.setTimeout(once, SCROLL_END_FALLBACK_MS);
+  return finish;
 };
 
 export function hearFocusedBlock(
@@ -162,10 +167,13 @@ export function hearFocusedBlock(
 ): () => void {
   const doc = win.document;
   let hideFrames: (() => void) | null = null;
+  let cancelAfterScroll: (() => void) | null = null;
 
   const show = (message: PlainObject) => {
     if (message.type !== VE_FOCUS_BLOCK_TYPE) return;
     if (doc.activeElement?.closest(EDITED)) return;
+    cancelAfterScroll?.();
+    cancelAfterScroll = null;
     const stages = stagesOf(doc, message);
     const first = stages.findIndex((stage) => stage.some((el) => visiblePartOf(win, el, false)));
     const chosen =
@@ -194,12 +202,13 @@ export function hearFocusedBlock(
       }
     };
     if (isInView || reduced) frameFirstSeenStage();
-    else afterScroll(win, frameFirstSeenStage);
+    else cancelAfterScroll = afterScroll(win, frameFirstSeenStage);
   };
 
   const stopHearing = hearTheAdmin(win, adminOrigin, show);
   return () => {
     stopHearing();
+    cancelAfterScroll?.();
     hideFrames?.();
   };
 }

@@ -376,4 +376,29 @@ describe("the page follows the block the editor works on in the form", () => {
 
     expect(scrollTo).not.toHaveBeenCalled();
   });
+
+  it("draws no frame on the previous target when a second focus comes before the first scroll ends", async () => {
+    block("blocks.far.title", new DOMRect(0, 1900, 800, 50));
+    const near = block("blocks.near.title", new DOMRect(0, 100, 800, 50));
+    pinnedToWindow.add(near);
+
+    hear("blocks.far.title");
+    hear("blocks.near.title");
+    await vi.advanceTimersByTimeAsync(800);
+
+    expect(frames()).toHaveLength(1);
+    expect(document.querySelectorAll('[data-ve-layer="pulse"]')).toHaveLength(1);
+    expect(near.isConnected).toBe(true);
+  });
+
+  it("draws nothing after teardown, when the scroll end comes late", async () => {
+    block("blocks.far.title", new DOMRect(0, 1900, 800, 50));
+
+    hear("blocks.far.title");
+    stop();
+    await vi.advanceTimersByTimeAsync(800);
+    window.dispatchEvent(new Event("scrollend"));
+
+    expect(frames()).toHaveLength(0);
+  });
 });
