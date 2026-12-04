@@ -184,5 +184,11 @@ export const accessPolicy = defineAccessPolicy({
       path: "/mcp",
       reason: "Payload's MCP plugin; it authenticates MCP API keys itself",
     },
+    {
+      method: "post",
+      path: "/vercel-blob-client-upload-route",
+      reason:
+        "Vercel Blob client uploads; the storage plugin requires a signed-in user with create access to the upload collection",
+    },
   ],
 }) satisfies AccessPolicy<Config>;
