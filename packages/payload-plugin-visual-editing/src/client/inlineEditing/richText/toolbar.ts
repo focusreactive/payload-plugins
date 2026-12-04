@@ -567,7 +567,15 @@ export function createToolbar(
     for (const format of textFormats) press(format, selection.formats.textFormats[format]);
     press(LINK_ACTION, selection.formats.link !== null);
     const linkButton = shadow.querySelector<HTMLButtonElement>(`[${ACTION_ATTR}="${LINK_ACTION}"]`);
-    if (linkButton) linkButton.disabled = !selection.hasText && selection.formats.link === null;
+    if (linkButton) {
+      const isDisabled = !selection.hasText && selection.formats.link === null;
+      if (isDisabled && shadow.activeElement === linkButton) {
+        controls()
+          .find((control) => control !== linkButton)
+          ?.focus();
+      }
+      linkButton.disabled = isDisabled;
+    }
     showBlockType(selection.formats.block);
     if (formats.hasLinks) showLinkPreview(selection.formats.link);
     place();
