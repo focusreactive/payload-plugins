@@ -17,12 +17,19 @@
   "keywords": [
     "payload",
     "payloadcms",
+    "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "translation",
+    "ai-translation",
+    "auto-translate",
+    "machine-translation",
     "i18n",
     "localization",
+    "l10n",
     "openai",
-    "ai-translation"
+    "llm"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

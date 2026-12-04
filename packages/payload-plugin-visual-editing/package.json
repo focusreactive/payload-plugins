@@ -6,13 +6,20 @@
   "author": "FocusReactive <ship@focusreactive.com>",
   "keywords": [
     "payload",
+    "payloadcms",
     "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "visual-editing",
     "click-to-edit",
+    "inline-editing",
     "live-preview",
+    "preview",
     "stega",
-    "nextjs"
+    "nextjs",
+    "next.js",
+    "react"
   ],
   "private": false,
   "publishConfig": {

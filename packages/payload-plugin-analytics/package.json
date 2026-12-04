@@ -6,12 +6,19 @@
   "keywords": [
     "payload",
     "payloadcms",
+    "payload-cms",
     "payload-plugin",
-    "analytics",
+    "headless-cms",
     "cms",
-    "plugin",
-    "react",
+    "analytics",
+    "ga4",
+    "google-analytics",
+    "analytics-dashboard",
+    "admin-dashboard",
+    "tracking",
+    "conversions",
     "nextjs",
+    "react",
     "typescript"
   ],
   "repository": {
@@ -124,5 +131,6 @@
     "tsup": "8.0.0",
     "typescript": "5.7.3",
     "vitest": "^2.1.8"
-  }
+  },
+  "description": "GA4 analytics dashboard inside the Payload CMS admin: KPIs, traffic, top pages, sources, events, journeys and conversions, plus a client-side tracking layer for Next.js"
 }

@@ -32,17 +32,20 @@
   ],
   "keywords": [
     "payload",
+    "payloadcms",
     "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "json",
     "json-field",
     "json-editor",
     "schema-less",
+    "dynamic-fields",
     "form-builder",
     "admin-ui",
     "rich-text",
-    "lexical",
-    "headless-cms"
+    "lexical"
   ],
   "repository": {
     "type": "git",

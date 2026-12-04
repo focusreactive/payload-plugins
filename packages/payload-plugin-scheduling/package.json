@@ -3,10 +3,19 @@
   "version": "2.0.1",
   "description": "Schedule publication plugin for Payload CMS",
   "keywords": [
+    "payload",
+    "payloadcms",
     "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "scheduling",
-    "cms"
+    "scheduled-publishing",
+    "schedule-publish",
+    "publish-later",
+    "drafts",
+    "cron",
+    "jobs"
   ],
   "license": "MIT",
   "author": "FocusReactive <ship@focusreactive.com>",

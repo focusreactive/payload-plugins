@@ -27,10 +27,19 @@
   ],
   "keywords": [
     "payload",
+    "payloadcms",
     "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "presets",
-    "blocks"
+    "blocks",
+    "block-templates",
+    "templates",
+    "reusable-blocks",
+    "page-builder",
+    "content-templates",
+    "admin-ui"
   ],
   "repository": {
     "type": "git",
