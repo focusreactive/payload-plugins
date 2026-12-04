@@ -249,7 +249,7 @@ export const placeCaretAtPoint = (
   );
 };
 
-const MOVE_EVENT = "pointermove";
+const FOLLOWED_EVENTS = ["pointermove", "pointerdown"] as const;
 
 export const letPointerThroughCovers = (element: HTMLElement): (() => void) => {
   const doc = element.ownerDocument;
@@ -274,9 +274,11 @@ export const letPointerThroughCovers = (element: HTMLElement): (() => void) => {
       if (!held.has(cover)) held.set(cover, letThrough(cover, "none"));
     }
   };
-  doc.addEventListener(MOVE_EVENT, follow as EventListener, true);
+  for (const name of FOLLOWED_EVENTS) doc.addEventListener(name, follow as EventListener, true);
   return () => {
-    doc.removeEventListener(MOVE_EVENT, follow as EventListener, true);
+    for (const name of FOLLOWED_EVENTS) {
+      doc.removeEventListener(name, follow as EventListener, true);
+    }
     releaseAll();
   };
 };

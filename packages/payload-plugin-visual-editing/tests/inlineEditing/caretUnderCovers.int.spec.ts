@@ -54,6 +54,18 @@ describe("a caret put by the pointer under a layer the page stretched over the t
     stop();
     expect(cover.style.pointerEvents).toBe("");
   });
+
+  it("lets the pointer through on the press itself, with no move before it, as a touch has", () => {
+    draw();
+    text.getBoundingClientRect = () => new DOMRect(0, 0, 100, 20);
+    const stop = letPointerThroughCovers(text);
+
+    document.dispatchEvent(new MouseEvent("pointerdown", { clientX: 5, clientY: 5 }));
+    expect(cover.style.pointerEvents).toBe("none");
+
+    stop();
+    expect(cover.style.pointerEvents).toBe("");
+  });
 });
 
 describe("the layers of the plugin over an edited text", () => {
