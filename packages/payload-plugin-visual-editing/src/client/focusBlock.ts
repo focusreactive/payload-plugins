@@ -26,7 +26,9 @@ import { type Bars, isSeenNow, pinnedBarsOf, visiblePartOf } from "./pageVisibil
 const MARGIN_PX = 16;
 const FRAME_SHOWN_MS = 1200;
 const FRAME_FADE_MS = 1200;
-const SCROLL_END_FALLBACK_MS = 700;
+const SCROLL_SETTLE_CAP_MS = 3000;
+const SCROLL_STILL_FRAMES = 4;
+const FRAME_INTERVAL_MS = 16;
 const EDITED = "[contenteditable='true'], [contenteditable='']";
 const MARKS: ReadonlySet<string> = new Set(["inline", "admin", "global"]);
 
@@ -99,6 +101,7 @@ const showFrames = (
     width: "0",
     zIndex: "2147483645",
   });
+  const placements: (() => void)[] = [];
   for (const element of elements) {
     if (!(element instanceof HTMLElement)) continue;
     const frame = doc.createElement("div");
@@ -112,18 +115,30 @@ const showFrames = (
       top: "0",
     });
     layer.append(frame);
-    const geometry = measureTargets(null);
-    placeFrame(frame, element, FRAME_ACTIVE_WIDTH, {
-      ...geometry,
-      coversBeneathFrame: (target) => [
-        ...geometry.coversBeneathFrame(target),
-        ...bars.top,
-        ...bars.bottom,
-      ],
+    placements.push(() => {
+      const geometry = measureTargets(null);
+      placeFrame(frame, element, FRAME_ACTIVE_WIDTH, {
+        ...geometry,
+        coversBeneathFrame: (target) => [
+          ...geometry.coversBeneathFrame(target),
+          ...bars.top,
+          ...bars.bottom,
+        ],
+      });
     });
   }
+  const replace = () => {
+    for (const place of placements) place();
+  };
+  replace();
   doc.body.append(layer);
-  const remove = () => layer.remove();
+  const following = new AbortController();
+  win?.addEventListener("scroll", replace, { passive: true, signal: following.signal });
+  win?.addEventListener("resize", replace, { signal: following.signal });
+  const remove = () => {
+    following.abort();
+    layer.remove();
+  };
   if (isStill || typeof layer.animate !== "function") {
     const timer = win?.setTimeout(remove, FRAME_SHOWN_MS);
     return () => {
@@ -142,15 +157,40 @@ const showFrames = (
   };
 };
 
-const afterScroll = (win: Window, run: () => void): (() => void) => {
+const nextFrame = (win: Window, callback: () => void): (() => void) => {
+  if (typeof win.requestAnimationFrame === "function") {
+    const id = win.requestAnimationFrame(callback);
+    return () => win.cancelAnimationFrame(id);
+  }
+  const id = win.setTimeout(callback, FRAME_INTERVAL_MS);
+  return () => win.clearTimeout(id);
+};
+
+const afterScroll = (win: Window, measure: () => string, run: () => void): (() => void) => {
   const controller = new AbortController();
-  const once = () => {
+  const { signal } = controller;
+  const finish = () => {
+    if (signal.aborted) return;
     controller.abort();
     run();
   };
-  win.addEventListener("scrollend", once, { signal: controller.signal });
-  const fallback = win.setTimeout(once, SCROLL_END_FALLBACK_MS);
-  controller.signal.addEventListener("abort", () => win.clearTimeout(fallback));
+  let last = measure();
+  let stillFrames = 0;
+  let cancelFrame: (() => void) | undefined;
+  const poll = () => {
+    const now = measure();
+    stillFrames = now === last ? stillFrames + 1 : 0;
+    last = now;
+    if (stillFrames >= SCROLL_STILL_FRAMES) finish();
+    else cancelFrame = nextFrame(win, poll);
+  };
+  cancelFrame = nextFrame(win, poll);
+  win.addEventListener("scrollend", finish, { signal });
+  const cap = win.setTimeout(finish, SCROLL_SETTLE_CAP_MS);
+  signal.addEventListener("abort", () => {
+    win.clearTimeout(cap);
+    cancelFrame?.();
+  });
   return () => controller.abort();
 };
 
@@ -186,6 +226,10 @@ export function hearFocusedBlock(
     hideFrames?.();
     hideFrames = null;
     if (modeOf() === "off") return;
+    const landingOf = () => {
+      const landed = unionOf((stages[first] ?? []).filter((el) => visiblePartOf(win, el, false)));
+      return `${win.scrollY}:${landed ? `${landed.top},${landed.left},${landed.bottom},${landed.right}` : "none"}`;
+    };
     const frameFirstSeenStage = () => {
       const settled = pinnedBarsOf(win);
       for (const stage of stages.slice(first)) {
@@ -196,7 +240,7 @@ export function hearFocusedBlock(
       }
     };
     if (isInView || reduced) frameFirstSeenStage();
-    else cancelAfterScroll = afterScroll(win, frameFirstSeenStage);
+    else cancelAfterScroll = afterScroll(win, landingOf, frameFirstSeenStage);
   };
 
   const stopHearing = hearTheAdmin(win, adminOrigin, show);

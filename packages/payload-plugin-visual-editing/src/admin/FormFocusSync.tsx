@@ -13,7 +13,15 @@ const SETTLE_MS = 150;
 
 const EVENTS = ["focusin", "click"] as const;
 
-const OUTSIDE_THE_MAIN_FORM = ".drawer, [role='dialog']";
+const ANOTHER_DOCUMENT = ".doc-drawer";
+
+const DRAWER = ".drawer, [role='dialog']";
+
+const isInFormOfItsOwnDrawer = (target: Element): boolean => {
+  const drawer = target.closest(DRAWER);
+  const form = target.closest("form");
+  return drawer !== null && form !== null && drawer.contains(form);
+};
 
 export function FormFocusSync({ syncScroll = true }: { syncScroll?: boolean }) {
   const { getFields } = useForm();
@@ -57,7 +65,11 @@ export function FormFocusSync({ syncScroll = true }: { syncScroll?: boolean }) {
       const isFocus = event.type === "focusin";
       if (!isFocus && isOpeningContainers()) return;
       const { target } = event;
-      if (target instanceof Element && target.closest(OUTSIDE_THE_MAIN_FORM)) return;
+      if (
+        target instanceof Element &&
+        (target.closest(ANOTHER_DOCUMENT) || isInFormOfItsOwnDrawer(target))
+      )
+        return;
       clearTimeout(timer);
       timer = setTimeout(() => tell(target, isFocus), SETTLE_MS);
     };

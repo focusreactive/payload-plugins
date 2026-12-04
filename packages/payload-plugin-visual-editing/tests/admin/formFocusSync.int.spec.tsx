@@ -329,19 +329,46 @@ describe("FormFocusSync", () => {
     expect(admin.postToPreview).not.toHaveBeenCalled();
   });
 
-  it("ignores a focus or click inside a drawer or a dialog of the page", async () => {
-    for (const marker of ['class="drawer"', 'role="dialog"']) {
-      const holder = document.createElement("div");
-      holder.innerHTML = `<div ${marker}><div id="field-title"><input></div></div>`;
-      document.body.append(holder);
-      const inner = holder.querySelector("input") as HTMLInputElement;
-      inner.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-      inner.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      await settle();
-      holder.remove();
-    }
+  it("ignores a focus or click inside the drawer of another document", async () => {
+    const holder = document.createElement("div");
+    holder.innerHTML = `<div class="drawer doc-drawer"><div id="field-title"><input></div></div>`;
+    document.body.append(holder);
+    const inner = holder.querySelector("input") as HTMLInputElement;
+    inner.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    inner.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await settle();
+    holder.remove();
 
     expect(admin.postToPreview).not.toHaveBeenCalled();
+  });
+
+  it("ignores a field of a drawer that holds its own form, even when the open document has a field of that name", async () => {
+    const holder = document.createElement("div");
+    holder.innerHTML = `<div class="drawer lexical-link-drawer" role="dialog"><form><div id="field-url"><input></div></form></div>`;
+    document.body.append(holder);
+    const inner = holder.querySelector("input") as HTMLInputElement;
+    inner.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    inner.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await settle();
+    holder.remove();
+
+    expect(admin.postToPreview).not.toHaveBeenCalled();
+  });
+
+  it("tells a field in a drawer of the same document, with the ids of its rows", async () => {
+    const holder = document.createElement("div");
+    holder.innerHTML = `<div class="drawer stacked-editing__drawer" role="dialog"><div id="field-blocks__1__cards__1__description"><input></div></div>`;
+    document.body.append(holder);
+    const inner = holder.querySelector("input") as HTMLInputElement;
+    inner.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    await settle();
+    holder.remove();
+
+    expect(admin.postToPreview).toHaveBeenCalledTimes(1);
+    expect(admin.postToPreview).toHaveBeenCalledWith(
+      expect.objectContaining({ key: "blocks.bbb.cards.c2.description", scope: "field" }),
+      PREVIEW_ORIGIN
+    );
   });
 
   it("says nothing from the form of a drawer, whose document is not the one previewed", async () => {

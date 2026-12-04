@@ -40,7 +40,17 @@ describe("the page follows the block the editor works on in the form", () => {
   };
 
   beforeEach(() => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "Date",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+      ],
+    });
     document.body.innerHTML = "";
     rects = new Map();
     mode = "always";
@@ -398,5 +408,91 @@ describe("the page follows the block the editor works on in the form", () => {
     window.dispatchEvent(new Event("scrollend"));
 
     expect(frames()).toHaveLength(0);
+  });
+
+  describe("after a long smooth scroll", () => {
+    const SCROLL_MS = 2000;
+    const FRAME_MS = 16;
+
+    const scrollSmoothlyOver = (durationMs: number) => {
+      scrollTo.mockImplementation(({ top }: { top: number }) => {
+        const from = window.scrollY;
+        const originals = new Map(rects);
+        const frameCount = Math.ceil(durationMs / FRAME_MS);
+        let frame = 0;
+        const timer = window.setInterval(() => {
+          frame += 1;
+          const reached = from + ((top - from) * Math.min(frame, frameCount)) / frameCount;
+          for (const [element, rect] of originals) {
+            if (!pinnedToWindow.has(element)) {
+              rects.set(
+                element,
+                new DOMRect(rect.x, rect.y - (reached - from), rect.width, rect.height)
+              );
+            }
+          }
+          Object.assign(window, { scrollY: reached });
+          window.dispatchEvent(new Event("scroll"));
+          if (frame >= frameCount) window.clearInterval(timer);
+        }, FRAME_MS);
+      });
+    };
+
+    const frameTop = () => {
+      const [frame] = frames();
+      return frame instanceof HTMLElement ? frame.style.transform : "";
+    };
+
+    it("frames the field where it lands when the scroll outlasts the old fallback timer", async () => {
+      scrollSmoothlyOver(SCROLL_MS);
+      const title = block("blocks.bbb.title", new DOMRect(0, 3200, 800, 50));
+
+      hear("blocks.bbb.title", "field");
+      await vi.advanceTimersByTimeAsync(900);
+      expect(frames()).toHaveLength(0);
+
+      await vi.advanceTimersByTimeAsync(SCROLL_MS);
+
+      const landed = title.getBoundingClientRect();
+      expect(landed.top).toBe(16);
+      expect(frames()).toHaveLength(1);
+      expect(frameTop()).toBe(`translate(${0 - 2}px, ${landed.top - 2}px)`);
+    });
+
+    it("frames a field that is off-screen until the scroll ends", async () => {
+      scrollSmoothlyOver(SCROLL_MS);
+      block("blocks.far.title", new DOMRect(0, 8000, 800, 50));
+
+      hear("blocks.far.title", "field");
+      await vi.advanceTimersByTimeAsync(SCROLL_MS + 500);
+
+      expect(frames()).toHaveLength(1);
+    });
+
+    it("moves the drawn frame with the field when the page shifts while it is shown", async () => {
+      const title = block("blocks.bbb.title", new DOMRect(0, 100, 800, 50));
+
+      hear("blocks.bbb.title", "field");
+      expect(frameTop()).toBe("translate(-2px, 98px)");
+
+      rects.set(title, new DOMRect(0, 160, 800, 50));
+      window.dispatchEvent(new Event("scroll"));
+
+      expect(frameTop()).toBe("translate(-2px, 158px)");
+    });
+
+    it("cancels the wait for the scroll when a new focus comes", async () => {
+      scrollSmoothlyOver(SCROLL_MS);
+      block("blocks.far.title", new DOMRect(0, 3200, 800, 50));
+      const near = block("blocks.near.title", new DOMRect(0, 100, 800, 50));
+      pinnedToWindow.add(near);
+
+      hear("blocks.far.title");
+      hear("blocks.near.title");
+      await vi.advanceTimersByTimeAsync(SCROLL_MS - 1000);
+
+      expect(frames()).toHaveLength(1);
+      expect(document.querySelectorAll('[data-ve-layer="pulse"]')).toHaveLength(1);
+    });
   });
 });
