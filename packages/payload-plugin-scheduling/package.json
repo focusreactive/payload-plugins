@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-scheduling",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Schedule publication plugin for Payload CMS",
   "keywords": [
     "payload-cms",
@@ -43,7 +43,7 @@
     "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/tsconfig.json"
   },
   "dependencies": {
-    "@focus-reactive/payload-plugin-guard": "0.1.0"
+    "@focus-reactive/payload-plugin-guard": "0.1.1"
   },
   "peerDependencies": {
     "payload": "^3.90.0"
