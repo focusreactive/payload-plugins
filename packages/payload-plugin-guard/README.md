@@ -536,6 +536,21 @@ Payload core is every endpoint Payload registers itself, including those of opti
 Core endpoints are recognised by handler identity against a reference config the guard builds; the handlers Payload creates anew for each config, such as the `POST /reorder` of `orderable`, are recognised by their place and their source text.
 It fails when an unregistered root endpoint is not in `policy.allowedEndpoints`, or when any custom endpoint sits on a collection or a global, where it can shadow Payload's own routes.
 
+A plugin that is not built on the guard registers its endpoints the same way your own code does, so each of them needs an entry.
+Some appear only when an environment variable is set, and then the census fails on the deployment and not on your machine.
+`@payloadcms/storage-vercel-blob` with `clientUploads: true` is one: with `BLOB_READ_WRITE_TOKEN` set it adds `POST /vercel-blob-client-upload-route`.
+Read what the endpoint checks before you allow it, and write that down as the reason:
+
+```ts
+allowedEndpoints: [
+  {
+    method: "post",
+    path: "/vercel-blob-client-upload-route",
+    reason: "Vercel Blob client uploads; the storage plugin requires a signed-in user with create or update access to the upload collection",
+  },
+],
+```
+
 It runs twice:
 
 - In `withAccessPolicy`, so a config with an endpoint the census refuses never reaches Payload: the promise `withAccessPolicy` returns rejects, and every Payload init that awaits it fails.
