@@ -531,12 +531,14 @@
       "devDependencies": {
         "@payloadcms/db-sqlite": "3.90.1",
         "@types/node": "22.19.9",
+        "next": "16.4.6",
         "payload": "3.90.1",
         "tsup": "8.0.0",
         "typescript": "5.0.2",
         "vitest": "^2.1.8",
       },
       "peerDependencies": {
+        "next": "^15.1.0 || ^16.0.0",
         "payload": "^3.90.0",
       },
     },
