@@ -2,8 +2,11 @@
 
 `@focus-reactive/payload-plugin-audit-log`
 
-An append-only audit log for Payload CMS 3: who changed which document or global and when, plus sign-ins, failed sign-ins, API keys and AI agents (MCP), with CSV and NDJSON export.
-A change records the paths of the fields that changed, not their values; [What an event stores](#what-an-event-stores) lists everything else it keeps.
+An append-only audit log for Payload CMS 3.
+It records who changed which document or global and when, sign-ins and failed sign-ins, and changes made with API keys or by AI agents over MCP.
+You can export it as CSV or NDJSON.
+A change records the paths of the fields that changed, not their values.
+[What an event stores](#what-an-event-stores) lists everything else it keeps.
 
 Setting up with an AI agent? Give it [this prompt](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-audit-log/AI_SETUP.md).
 
@@ -16,9 +19,11 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 ## Features
 
 - **Document and global changes.** Create, update, autosave, trash, delete, publish, unpublish and version restore each write an event with the changed field paths.
-- **Auth events.** Sign-ins, sign-outs, failed sign-ins and password resets are recorded; a failed sign-in stores a keyed hash of the typed identifier, never the text.
-- **Actors.** Each event names a user, an API key, an MCP agent, the system or an anonymous caller, and the channel (`admin`, `rest`, `graphql`, `mcp`, `local`).
-- **Append-only.** Nobody can create, edit or delete events over REST, GraphQL, the admin panel or the Local API; only the plugin writes them.
+- **Auth events.** The plugin records sign-ins, sign-outs, failed sign-ins and password resets.
+  A failed sign-in stores a keyed hash of the typed identifier, never the text.
+- **Actors.** Each event names a user, an API key, an MCP agent, the system or an anonymous caller, and the channel: `admin`, `rest`, `graphql`, `mcp` or `local`.
+- **Append-only.** Nobody can create, edit or delete events over REST, GraphQL, the admin panel or the Local API.
+  Only the plugin writes them.
 - **Export.** CSV and NDJSON from the admin list or `GET /api/audit-log/export`, limited to the events the caller may read.
 - **Retention.** `retention.days` registers a daily job that deletes older events.
 - **Custom events.** `logAuditEvent` writes your own events, such as an SSO login, and `withAuditActor` names the actor of scripts.
@@ -99,13 +104,16 @@ export default withAccessPolicy(
   JSON and rich text fields are reported by their own path.
 - When the changed paths cannot be worked out, the event is still recorded, with `changes: ["…"]`, and the cause is logged.
 - Event fields: `occurredAt`, `action`, `status`, `actor`, `onBehalfOf`, `agent`, `via`, `target` (`kind`, `slug`, `docId`, `label`, `locale`), `changes`, `overrideAccess`, `requestId`, `ip`, `userAgent`, `metadata`.
-- `via` is `admin` for a REST request of a user of the admin user collection signed in with the admin panel's session cookie, `rest` for any other REST request (an API key, a token in the `Authorization` header, another auth collection, no user), and `graphql`, `mcp` or `local` for the other channels.
+- `via` is `admin` for a REST request of a user of the admin user collection signed in with the admin panel's session cookie.
+  It is `rest` for any other REST request, such as one with an API key, a token in the `Authorization` header, a user of another auth collection or no user.
+  It is `graphql`, `mcp` or `local` for the other channels.
   It never depends on a header that a caller can set without signing in, such as `Referer`.
 
 ### Failed logins
 
 - The identifier that was typed (email or username) is never stored, because people type passwords into it by mistake.
-  `metadata.identifierHash` is a keyed hash of it (HMAC-SHA256 with the Payload secret, of the trimmed, lowercased identifier), so repeated attempts against one account can be grouped without keeping the text.
+  `metadata.identifierHash` is a keyed hash of it, so you can group repeated attempts against one account without keeping the text.
+  The hash is HMAC-SHA256 with the Payload secret, of the trimmed and lowercased identifier.
   The actor is `anonymous`, without a label.
 - At most 30 failed logins a minute are recorded per server process.
   The first one recorded after a pause carries `metadata.notRecordedBefore` with the number that were left out.
@@ -113,13 +121,13 @@ export default withAccessPolicy(
 
 ## What an event stores
 
-Field values of the changed document are not stored, only their paths.
-These values are stored:
+The plugin stores the paths of changed fields, not their values.
+It stores these values:
 
 - `target.label`: the document's `useAsTitle` field at the time of the event.
 - `actor.label` and `onBehalfOf.label`: the user's email, name or username, or the label passed to `withAuditActor` / `logAuditEvent`.
 - `ip` and `userAgent` from the request headers, unless `recordIpAndUserAgent: false`.
-- `metadata` of `audit.export`: the format, the field names used in the export's filter (not their values) and the row limit.
+- `metadata` of `audit.export`: the format, the field names used in the export's filter without their values, and the row limit.
 - `metadata` of `auth.login_failed`: the reason and the identifier hash described above.
 - `metadata` you pass to `logAuditEvent`, as given.
 
@@ -131,7 +139,8 @@ These values are stored:
 - `system`: a Local API call without a user.
 - `anonymous`: a request without a user.
 
-`withAuditActor` labels every Local API call inside the callback. `req.context.auditActor` (`CTX_ACTOR`) sets the actor for one request.
+`withAuditActor` labels every Local API call inside the callback.
+`req.context.auditActor` (`CTX_ACTOR`) sets the actor for one request.
 
 ```ts
 import { withAuditActor } from "@focus-reactive/payload-plugin-audit-log";
@@ -167,8 +176,11 @@ Invalid `retention.days` or `maxChangedPaths` throws when the config is built.
 | Exporting | the `export` capability, and then the same `read` rule for each event |
 | Creating, updating, deleting events | nobody: the plugin locks these operations, and the guard refuses a policy that grants them |
 
-The plugin owns `audit-events`: it writes events and the retention job deletes old ones through the guard, and nothing else can, even with `overrideAccess`.
-There is no default read rule: the policy entry is required, and the guard refuses to boot without it.
+The plugin owns `audit-events`.
+It writes events, and the retention job deletes old ones through the guard.
+Nothing else can write or delete them, even with `overrideAccess`.
+There is no default read rule.
+The policy entry is required, and the guard refuses to boot without it.
 
 ## Export
 
@@ -176,15 +188,18 @@ There is no default read rule: the policy entry is required, and the guard refus
 - It answers signed-in users of the admin user collection, through a session or an API key, who hold the `export` capability.
   Anonymous callers get 401; users of another auth collection and users without the capability get 403.
 - The file holds only the events the caller may read under the policy's `read` rule.
-- **Export CSV** and **Export NDJSON** buttons in the admin list view keep the current filter and search. They are shown only to users who may export (`GET /api/audit-log/capabilities`).
-- At most 100,000 rows per request. Each export writes an `audit.export` event.
+- **Export CSV** and **Export NDJSON** buttons in the admin list view keep the current filter and search.
+  The admin shows them only to users who may export, as reported by `GET /api/audit-log/capabilities`.
+- An export holds at most 100,000 rows per request.
+  Each export writes an `audit.export` event.
 - A collection of your own with the slug `audit-log` would hide the endpoints, so the guard refuses such a config at boot.
 
 ## Retention
 
-`retention.days` registers a job that runs daily at 03:00 on queue `default` (override with `cron` / `queue`).
-It requires a jobs runner: `jobs.autoRun` or an external call to `payload.jobs.handleSchedules()` and `payload.jobs.run()`.
-Without retention events are kept forever.
+`retention.days` registers a job that runs daily at 03:00 on queue `default`.
+Set `retention.cron` or `retention.queue` to change them.
+The job needs a jobs runner: `jobs.autoRun`, or an external call to `payload.jobs.handleSchedules()` and `payload.jobs.run()`.
+Without retention, events are kept forever.
 
 ## Performance
 
@@ -199,10 +214,12 @@ Without retention events are kept forever.
 
 ## Limitations
 
-- Writes outside Payload operations (raw SQL, `payload.db`, direct database access) are not audited, by design.
-- No hash chain: rows can be changed by anyone with database access.
-- Without a transaction, a failed save keeps what it already wrote: a change may have no event, or an event may remain for a failed save.
-- On MongoDB, events are written after commit; if the process stops in between, the change has no event.
+- Writes outside Payload operations, such as raw SQL, `payload.db` or direct database access, are not audited, by design.
+- There is no hash chain, so anyone with database access can change rows.
+- Without a transaction, a failed save keeps what it already wrote.
+  A change may have no event, or an event may remain for a failed save.
+- On MongoDB, the plugin writes events after commit.
+  If the process stops in between, the change has no event.
 - Agents outside MCP are recorded as agents only if they set the actor.
 - Fields cleared by the database (`ON DELETE SET NULL`) are not recorded.
 - Failed logins through the Local API are not recorded.
@@ -221,26 +238,32 @@ Each `doc.update` event names the actor, the time, the changed field paths, the 
 ### Does the audit log store old and new field values?
 
 No.
-It stores the paths of the changed fields, and the few values listed in [What an event stores](#what-an-event-stores).
+It stores the paths of the changed fields and a few other values.
+See [What an event stores](#what-an-event-stores).
 
 ### Does it record failed login attempts?
 
 Yes, as `auth.login_failed` with the reason.
-The typed identifier is never stored: `metadata.identifierHash` is a keyed hash of it, and at most 30 failed logins a minute are recorded per server process.
+It stores a keyed hash of the typed identifier, never the text.
+See [Failed logins](#failed-logins).
 
 ### Can an admin edit or delete audit events?
 
-Not through Payload: the guard refuses a policy that grants create, update or delete on `audit-events`, even with `overrideAccess`.
+Not through Payload, even with `overrideAccess`.
 Anyone with direct database access can still change rows, because there is no hash chain.
+See [Access and capabilities](#access-and-capabilities) and [Limitations](#limitations).
 
 ### Are changes made by AI agents through MCP logged?
 
 Yes, with the actor `agent` and `via: "mcp"`.
-Give the audit plugin a higher `order` than `@payloadcms/plugin-mcp` (`order: 10`) so it also audits the MCP API keys.
+Give the audit plugin a higher `order` than `@payloadcms/plugin-mcp` so it also audits the MCP API keys.
+See [Quick start](#quick-start).
 
 ### How long are events kept?
 
-Forever, unless you set `retention: { days }`, which deletes older events with a daily job.
+Forever, unless you set `retention.days`.
+A daily job then deletes older events.
+See [Retention](#retention).
 
 ## License
 

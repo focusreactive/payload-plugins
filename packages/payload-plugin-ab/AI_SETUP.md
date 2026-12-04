@@ -1,6 +1,6 @@
-# AI Integration Prompt: @focus-reactive/payload-plugin-ab
+# AI integration prompt for @focus-reactive/payload-plugin-ab
 
-Paste this prompt into your AI coding agent (Claude Code, Cursor, Codex) to add the plugin to an existing Payload project.
+Paste this prompt into your AI coding agent, such as Claude Code, Cursor or Codex, to add the plugin to an existing Payload project.
 
 ```
 I want to add A/B testing to my Payload CMS v3 + Next.js project using

@@ -37,19 +37,21 @@ A header button in the Payload admin opens a drawer listing all comments across 
 
 ### Document comments panel
 
-When viewing a document, a side panel shows all comments scoped to that document with filter tabs (Open / Resolved / Mentioned me).
+On a document, a side panel lists the comments of that document, with Open, Resolved and Mentioned me filter tabs.
 
 ![Document comments panel](https://github.com/user-attachments/assets/3525ff5e-eb80-48dc-936e-0da3b317ffbb)
 
 ### Field comment popup
 
-Clicking the comment badge on a field label opens a popup where you can write and post a new comment for that specific field.
+The comment badge on a field label opens a popup for a new comment on that field.
 
 ![Field comment popup](https://github.com/user-attachments/assets/259c7dc6-5b0e-4bcd-9d49-b7e520682f01)
 
 ### Field label button: two states
 
-The comment button embedded in the field label has two visual states: no comments (inactive, appears on hover) and one or more open comments (active, showing the count badge).
+The comment button in the field label has two states.
+With no comments it is inactive and appears on hover.
+With one or more open comments it is active and shows the count badge.
 
 | Inactive (no comments)                                                                                            | Active (has comments)                                                                                           |
 | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -57,14 +59,18 @@ The comment button embedded in the field label has two visual states: no comment
 
 ## Features
 
-- **Document and field comments** on the documents of the collections and globals you configure; a field label shows a badge with its comment count.
-- **@mentions** with autocomplete, limited to users who share a tenant with the comment, and an email to each mentioned user through [Resend](https://resend.com/).
-- **Resolution**: mark comments resolved or open, and filter by open, resolved or mentioned.
-- **Global comments panel**: a header button opens a drawer with every comment the user may see.
-- **Multi-tenancy** with `@payloadcms/plugin-multi-tenant`: a comment takes the tenant of its document, read on the server.
-- **Locale-aware**: field-level comments belong to a locale; document-level comments show in every locale.
-- **Cleanup**: deleting a document deletes its comments, and deleting a comment or a user deletes the read markers.
-- **Translations** for every UI string.
+- Document-level and field-level comments on the collections and globals you configure.
+  A field label shows a badge with its comment count.
+- @mentions with autocomplete, limited to users who share a tenant with the comment.
+  Each mentioned user gets an email through [Resend](https://resend.com/).
+- Users with `resolve` resolve and reopen comments, and the panel filters comments by open, resolved or mentioning you.
+- A header button opens a drawer with every comment the user may see.
+- Multi-tenancy with `@payloadcms/plugin-multi-tenant`.
+  The server reads a comment's tenant from its document.
+- A comment shows only in the admin locale it was written in.
+  A comment without a locale shows in every locale.
+- Deleting a document deletes its comments, and deleting a comment or a user deletes its read markers.
+- Translations for every UI string.
 
 ## Requirements
 
@@ -148,7 +154,8 @@ export default withAccessPolicy(
 
 `access` is required and has no default.
 The plugin refuses to start without it, and `withAccessPolicy` checks that it got exactly the gates in `accessPolicy.plugins["comments-plugin"]`.
-`collections` is required too: only the listed collections and `globals` get comments.
+`collections` is required too.
+Only the listed collections and `globals` get comments.
 
 ### Step 3: regenerate the import map and migrate
 
@@ -173,7 +180,7 @@ The stylesheet loads with the plugin's admin components; there is nothing to imp
 The capability says who may act at all.
 The document rights come from the policy entries you already wrote for the commented collections and globals.
 Every check runs on the server; the admin UI only hides what the capability lookup says the user cannot do.
-A user without `view` sees no comment controls at all: no bell in the header, no comment icon next to a field, and no comments drawer.
+A user without `view` sees no comment controls: no bell in the header, no comment icon next to a field, and no comments drawer.
 A user with `view` but without `comment` sees the comments of a field but no icon to add one.
 
 - Comments can be created and listed only for a document or global the plugin is configured for, and only when the caller can read it with their own access.
@@ -193,7 +200,7 @@ A user with `view` but without `comment` sees the comments of a field but no ico
 | `comment-reads` | collection | the plugin's endpoints and cascade deletes only | the plugin's endpoints only |
 
 The server sets `author`, `tenant`, `isResolved`, `resolvedBy`, `resolvedAt` and the `mentions` snapshots.
-A client that sends them, in the body, a cookie or a header, has them ignored.
+The server ignores them when a client sends them in the body, a cookie or a header.
 
 ### Endpoints
 
@@ -242,7 +249,8 @@ commentsPlugin({
   Pass the same function you give `@payloadcms/plugin-multi-tenant`.
 - A user sees and writes comments only in their tenants.
   A user without tenants sees none.
-- A global, or a document without a tenant, has no tenant: only users with access to every tenant may comment on it.
+- A global, or a document without a tenant, has no tenant.
+  Only users with access to every tenant may comment on it.
 - A user can mention only users who share the comment's tenant.
 
 ## Mentions and email notifications
@@ -319,8 +327,11 @@ commentsPlugin({
 ```
 
 `admin` is merged into the plugin's settings, `fields` are appended, and `hooks` run after the plugin's own.
-When a commented document is deleted, its comments and their read markers are removed in batches through the database adapter, so the `beforeDelete` and `afterDelete` hooks of `overrides.hooks` do not run for them; they run when a comment is deleted through the plugin's endpoint.
-Access cannot be overridden: it comes only from the access policy.
+When a commented document is deleted, the plugin removes its comments and their read markers in batches through the database adapter.
+The `beforeDelete` and `afterDelete` hooks of `overrides.hooks` do not run for them.
+They run when a comment is deleted through the plugin's endpoint.
+Access cannot be overridden.
+It comes only from the access policy.
 
 ## Translations
 
@@ -348,7 +359,7 @@ commentsPlugin({
 });
 ```
 
-All translatable keys (with their English defaults):
+All translatable keys and their English defaults:
 
 | Key                   | Default (English)              |
 | --------------------- | ------------------------------ |
@@ -396,8 +407,10 @@ commentsPlugin({ translations: myTranslations });
 
 ## Migrating from 1.x
 
-2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md); [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
-Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default: an entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
+Version 2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).
+[Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
+You now write every access rule by hand in your project's `src/access.policy.ts`, and nothing is open by default.
+An entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
 
 ### What changes
 
@@ -405,7 +418,8 @@ Every access rule is now written by hand in your project's `src/access.policy.ts
 - `access` is a required option with four capabilities and no default.
 - `collections` is required, and only the listed collections get comments; list the globals that should have comments in `globals`.
   In 1.x every collection and global had comments.
-- REST and GraphQL on `comments` and `comment-reads` are closed for everyone; code that read or wrote comments through `/api/comments` uses the plugin's endpoints under `/api/comments-plugin/` instead, whose paths are unchanged.
+- REST and GraphQL on `comments` and `comment-reads` are closed for everyone.
+  Code that read or wrote comments through `/api/comments` uses the plugin's endpoints under `/api/comments-plugin/` instead, whose paths are unchanged.
 - `overrides.access` is gone, `overrides.fields` is an array of fields to append instead of a function, and `overrides.hooks` run after the plugin's hooks instead of replacing them.
 - `enabled: false` turns off the endpoints and the admin UI but keeps the two collections, so their policy entries stay.
 - Comments can no longer be edited, and deleting another user's comment needs `moderate`.
@@ -440,11 +454,16 @@ Every access rule is now written by hand in your project's `src/access.policy.ts
    - `view`: see comments and unread mention counts, and mark a comment that mentions the user as read.
    - `comment`: write comments, see the users they may mention, and delete their own comments.
    - `resolve`: resolve and reopen comments.
-   - `moderate`: delete other users' comments; it needs `view` as well.
-   - Every capability also needs read access to the commented document; `comments` and `comment-reads` are written and read only through the plugin, so every operation stays `nobody`.
+   - `moderate`: delete other users' comments.
+     It needs `view` as well.
+   - Every capability also needs read access to the commented document.
+     Only the plugin writes and reads `comments` and `comment-reads`, so every operation stays `nobody`.
 3. Pass `access: accessPolicy.plugins["comments-plugin"]` to `commentsPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
-4. Database: no migration; the two collections keep their columns.
-5. Re-test: an anonymous `POST /api/comments-plugin/list` answers 401, a user of another auth collection 403, and `GET /api/comments` as an admin 403; a user without `moderate` cannot delete another user's comment; then write, mention, resolve and delete a comment as the roles you granted.
+4. The database needs no migration.
+   The two collections keep their columns.
+5. Re-test: an anonymous `POST /api/comments-plugin/list` answers 401, a user of another auth collection 403, and `GET /api/comments` as an admin 403.
+   A user without `moderate` cannot delete another user's comment.
+   Then write, mention, resolve and delete a comment as the roles you granted.
 
 ## Architecture overview
 
@@ -453,7 +472,7 @@ Every access rule is now written by hand in your project's `src/access.policy.ts
 - The admin UI (`CommentsProviderWrapper`, `CommentsHeaderButton`) fetches through the endpoints with TanStack Query and updates its cache optimistically.
 - The endpoints read the commented document as the caller to decide whether the caller may see it, and use the plugin's system access only for the two collections it owns and for display names of the admin user collection.
 
-**Comments collection schema:**
+The `comments` collection has these fields:
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -496,7 +515,8 @@ Each field label in them gets a comment button with a count badge, and the docum
 ### Can a comment be edited after it is posted?
 
 No.
-Its author may delete it with the `comment` capability; deleting anyone else's comment needs `moderate`.
+Its author may delete it, and deleting anyone else's comment needs `moderate`.
+See [Access and capabilities](#access-and-capabilities).
 
 ### Who gets an email when they are mentioned?
 
@@ -511,7 +531,8 @@ Every endpoint reads the commented document with the caller's own access, and a 
 ### Does it work with the multi-tenant plugin?
 
 Yes.
-Set `tenant` as in [Multi-tenancy](#multi-tenancy): a comment takes the tenant of its document, and users see and mention only people in their tenants.
+Set `tenant` as in [Multi-tenancy](#multi-tenancy).
+A comment takes the tenant of its document, and users see and mention only people in their tenants.
 
 ## License
 

@@ -4,8 +4,8 @@
 
 [![npm](https://img.shields.io/npm/v/create-ideal-cms)](https://www.npmjs.com/package/create-ideal-cms)
 
-`create-ideal-cms` is a CLI that scaffolds a Payload CMS monorepo (Next.js, Turborepo, bun workspaces, Postgres) with the `@focus-reactive` plugins already configured.
-The project is a copy of the reference app in [`focusreactive/payload-plugins`](https://github.com/focusreactive/payload-plugins), with its access policy, pinned to the plugin versions released with that template.
+`create-ideal-cms` is a CLI that scaffolds a Payload CMS monorepo on Next.js, Turborepo, bun workspaces and Postgres, with the `@focus-reactive` plugins already configured.
+The project is a copy of the reference app in [`focusreactive/payload-plugins`](https://github.com/focusreactive/payload-plugins), with its access policy and the plugin versions released together with that template.
 
 ## Features
 
@@ -13,8 +13,9 @@ The project is a copy of the reference app in [`focusreactive/payload-plugins`](
 - Replaces every published plugin package with its npm release, pinned to the exact version released from the same revision as the template.
 - Keeps `apps/cms/src/access.policy.ts` and the `withAccessPolicy` wrapping of the Payload config, so the project starts with the reference app's access policy.
 - Generates `PAYLOAD_SECRET` and `CRON_SECRET` from 32 random bytes each, and writes them only to `apps/cms/.env`, readable by its owner only.
+  The CLI never prints them.
 - Applies your brand color as a `--color-primary` overlay in `packages/tailwind-config/base.css`.
-- Templates from the release tag of the CLI version you run, or from any branch, tag or sha with `--ref`, or from a local checkout with `--from-local`.
+- Uses the template from the release tag of the CLI version you run, from any branch, tag or sha with `--ref`, or from a local checkout with `--from-local`.
 
 ## Requirements
 
@@ -31,18 +32,17 @@ npm create ideal-cms my-app
 
 You'll be prompted for:
 
-- Project name (also used as the target directory)
+- Project name, also used as the target directory
 - Primary brand color (hex)
 - Postgres connection string (`DATABASE_URL`)
 - Public server URL (`NEXT_PUBLIC_SERVER_URL`)
-- Optional: OpenAI key, Vercel Blob token, OIDC SSO credentials with the email domains allowed to sign in (SSO stays off without them)
-- Whether to run an initial database migration after install (it needs `DATABASE_URL` to be reachable)
+- Optional: OpenAI key, Vercel Blob token, OIDC SSO credentials with the email domains allowed to sign in. SSO stays off without them.
+- Whether to run an initial database migration after install, which needs `DATABASE_URL` to be reachable
 - Whether to initialize a git repository
-- Package manager (`bun` / `pnpm` / `npm` / skip)
+- Package manager: `bun`, `pnpm`, `npm` or skip
 
-`PAYLOAD_SECRET` and `CRON_SECRET` are generated for every project, each from its own 32 random bytes.
-Draft preview needs no secret: it starts only for a signed-in admin user whom the access policy lets preview.
-The secrets are written only to `apps/cms/.env`, which is created readable by its owner only, and the CLI never prints them.
+Draft preview needs no secret.
+It starts only for a signed-in admin user whom the access policy lets preview.
 
 ## What you get
 
@@ -62,7 +62,7 @@ my-app/
 └── …
 ```
 
-Every package of the source monorepo that is published to npm (it is not `"private": true`) is removed, and `apps/cms` depends on its npm release instead.
+Every package of the source monorepo that is published to npm, which means it is not `"private": true`, is removed, and `apps/cms` depends on its npm release instead.
 The versions are pinned to the exact versions released from the same revision as the template.
 A fresh project always starts on the plugins that match its code, and stays independent afterwards.
 If a version isn't on npm yet, the plugin's `latest` release is used instead.
@@ -71,8 +71,6 @@ Private workspace packages stay in the project as local workspace packages.
 `@focus-reactive/payload-plugin-guard` follows the same rule.
 While it is private it ships as `packages/payload-plugin-guard` and `apps/cms` depends on it as `workspace:*`.
 From the first template revision in which it is published, the CLI drops its source and pins its npm release like any other plugin, with no change to the CLI.
-
-`apps/cms/src/access.policy.ts` and the `withAccessPolicy` wrapping in its Payload config are kept as they are in the template, so the project starts with the same access policy as the reference app.
 
 ## Flags
 
@@ -92,7 +90,7 @@ npx create-ideal-cms [name] [--ref <git-ref>] [--from-local <path>]
 The CLI applies a brand color by appending a `--color-primary` overlay to `packages/tailwind-config/base.css`.
 To go further:
 
-- Tweak the full token palette in `packages/tailwind-config/base.css`.
+- Change the full token palette in `packages/tailwind-config/base.css`.
 - Update collections, globals, and blocks under `apps/cms/src/`, and give each new collection or global an entry in `apps/cms/src/access.policy.ts`.
 - Add or remove plugins in `apps/cms/src/lib/plugins/index.ts`.
 
@@ -112,9 +110,11 @@ node /path/to/payload-plugins/packages/create-ideal-cms/dist/index.js my-app \
   --from-local /path/to/payload-plugins
 ```
 
-`--from-local` copies the local repo (skipping `node_modules`, `.next`, `.turbo`, `dist`, `.git`) instead of fetching the GitHub tarball, so unpublished changes to `apps/cms` or the workspace packages flow straight into the scaffold output.
+`--from-local` copies the local repo instead of fetching the GitHub tarball, and skips `node_modules`, `.next`, `.turbo`, `dist` and `.git`.
+Unpublished changes to `apps/cms` or the workspace packages appear in the scaffold output.
 
-`bun run test` covers the pruning, the GitHub download (against a local HTTP server, with no network access) and the secret generation.
+`bun run test` covers the pruning, the GitHub download and the secret generation.
+The download test runs against a local HTTP server, with no network access.
 It also scaffolds this repository itself and fails when the template and the CLI drift apart:
 
 - a `workspace:` dependency on a package the scaffold drops;
@@ -142,13 +142,14 @@ The CLI copies the reference app, pins the plugin versions released with it, wri
 ### Which database does the project use?
 
 Postgres.
-The CLI asks for a Postgres connection string and writes it as `DATABASE_URL`.
+The CLI asks for a Postgres connection string as `DATABASE_URL`.
+See [Quick start](#quick-start).
 
 ### Can I scaffold from the latest `main` instead of a release?
 
-Yes.
-Pass `--ref main`, or any other branch, tag or sha.
-Without `--ref`, the CLI uses the release tag of its own version.
+Yes, pass `--ref main`.
+Without `--ref`, the CLI uses the release tag of the version you run.
+See [Flags](#flags).
 
 ### Does the project stay linked to the template after it is created?
 

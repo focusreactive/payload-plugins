@@ -4,7 +4,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-translator)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-translator) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-translator/LICENSE)
 
-Payload Translator translates localized [Payload CMS](https://payloadcms.com/) content from one locale into others with an AI provider, from the admin panel.
+The plugin translates localized [Payload CMS](https://payloadcms.com/) content from one locale into others with an AI provider, from the admin panel.
 Pick a source locale and one or more targets, and a background job fills in every localized text, textarea and rich-text field, however deeply it sits inside groups, arrays, blocks and tabs.
 Your project's access policy decides who may translate, and every translation reads and writes with the requesting user's own Payload rights.
 
@@ -36,23 +36,24 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 ## Features
 
 - **Translate one document.** The control on the edit view queues a job for the target locale you pick, with a strategy and the choice to publish the locale once it is filled in.
-  `targetSelection: 'multi'` turns the target field on the document and collection surfaces into a multi-select, and every selected document is translated into every locale you picked.
+  `targetSelection: 'multi'` turns the target field of the document and collection controls into a multi-select, and every selected document is translated into every locale you picked.
   The default is one locale per run.
 - **Translate a whole collection.** A dashboard above the list view runs the selected documents, or all of them, and reports progress per locale.
-- **Translate a single field.** A control on the field itself answers in place without queueing anything.
+- **Translate a single field.** A control on the field itself translates in place without queueing anything.
   It needs both `fieldLevel()` in `levels` and `withFieldTranslation` on the field.
 - **Auto-translate on save.** Wrap a collection in `withAutoTranslate(collection, { targets })`, and editing the source locale queues its own translations.
-  On a collection with drafts enabled it waits until the document is published; without drafts it fires on every save.
-  Rapid edits are coalesced into one run.
+  On a collection with drafts enabled it waits until the document is published, and without drafts it runs on every save.
+  With `debounceMs`, rapid edits are coalesced into one run.
 - **Protect hand-written copy.** The `skip_existing` strategy fills only empty target fields, and `withFieldTranslation(field, { exclude: true })` keeps a field out of translation entirely.
-- **Bring any translation service and steer it.** An OpenAI-compatible adapter ships with the plugin; anything else is one function you write, which receives the text and returns the reply.
+- **Bring any translation service and steer it.** An OpenAI-compatible adapter ships with the plugin.
+  Any other service is one function you write, which receives the text and returns the reply.
   The plugin parses and checks the reply.
   `systemPrompt` replaces the instruction sent with every request, so you set tone, register, a glossary, or brand names that must stay untranslated.
-- **Run in the background or inline.** Payload Jobs by default, so an editor does not wait and a run can be cancelled or retried.
+- **Run in the background or inline.** The plugin uses Payload Jobs by default, so an editor does not wait and a run can be cancelled or retried.
   `createSyncRunner()` translates inline instead, for tests and scripts.
 - **Spot stale translations.** With `provenance` on, the admin flags the locales whose source has changed since they were translated, and an editor can dismiss a flag without re-translating.
 
-**What travels:** localized `text`, `textarea` and `richText` fields, at any depth inside groups, arrays, tabs and blocks.
+The plugin translates localized `text`, `textarea` and `richText` fields, at any depth inside groups, arrays, tabs and blocks.
 Every other field type reaches the target locale unchanged.
 The structure of a rich-text field survives translation, and so do block types.
 Blocks and array items keep their ids too, except inside a `localized` container, where each locale owns its own rows and gets fresh ones.
@@ -203,13 +204,9 @@ Choose `en` as the source and `de` as the target, and the German locale is fille
 
 ## How is it different from Payload's built-in localization?
 
-Payload localizes your content but does not translate it: an editor still copies text between locales by hand.
-This plugin fills the target locales for you.
-
-- Payload stores one value per locale for each `localized: true` field; the plugin translates those values through a provider you choose.
-- It reaches localized fields at any depth inside groups, arrays, blocks and tabs, and keeps rich-text structure and block types.
-- It translates from three places: one document, a whole collection from the list view, or one field.
-- It writes through Payload's drafts: without publish-on-translation the new locale stays a draft until someone publishes it.
+Payload localizes your content but does not translate it.
+An editor still copies text between locales by hand.
+Payload stores one value per locale for each `localized: true` field, and this plugin fills the target locales by translating those values through a provider you choose.
 
 ## Configuration
 
@@ -233,7 +230,7 @@ translatorPlugin(config: TranslatorPluginConfig)
 
 _Since v0.5.0; `fieldLevel()` since v0.6.0._
 
-Levels are the surfaces the plugin adds.
+Levels are the admin controls the plugin adds.
 List the ones you want; each should appear at most once.
 
 | Level | What it adds |
@@ -253,7 +250,8 @@ translatorPlugin({
 })
 ```
 
-`fieldLevel()` on its own shows nothing: the control appears only on the fields you wrap with `withFieldTranslation`.
+`fieldLevel()` on its own shows nothing.
+The control appears only on the fields you wrap with `withFieldTranslation`.
 
 ### Per-field control and exclusion
 
@@ -277,7 +275,7 @@ It reads the **saved** document's value in that locale and writes the result int
 Unsaved edits in the form are invisible to it.
 
 The control is an icon button above the input.
-It opens a small popup showing the direction: a source-locale select, an arrow, then the locale you are editing as the fixed target (`en → fr`).
+It opens a small popup that shows the direction as a source-locale select, an arrow, and then the locale you are editing as the fixed target (`en → fr`).
 You choose the source; the target is always where you stand.
 This is the opposite direction from the document and collection controls, which translate *out of* the locale you are in.
 
@@ -293,7 +291,8 @@ Fields inside blocks are supported.
 > The control answers with a notice telling you to translate the whole document instead, which handles this case.
 
 `{ exclude: true }` means *never send this field to the provider*, not *leave it untouched*.
-An excluded field keeps its target value when it has one, is filled from the source locale when the target is empty (so a required field does not fail validation on save), and is never sent for translation.
+An excluded field keeps its target value when it has one, and is never sent for translation.
+When the target is empty, the plugin fills it from the source locale, so a required field does not fail validation on save.
 Exclusion wins over the `overwrite` strategy.
 
 ### Auto-translate on source change
@@ -326,8 +325,10 @@ translatorPlugin({
 > Nothing is translated unless your runner runs it; see [Task runners](#task-runners).
 
 Auto-translate acts as the admin-panel user who saved the source, and with that user's rights. _Since v0.20.0._
-A save by a user without the `translate` capability, by a user of another auth collection, or with no user at all (a script, a seed, a Local API call without `user`) queues nothing.
-The job records who saved, and when it runs it checks that user's current capabilities and document rights again; if the user is gone or has lost them, nothing is written.
+A save by a user without the `translate` capability, by a user of another auth collection, or with no user at all queues nothing.
+A save with no user is a script, a seed or a Local API call without `user`.
+The job records who saved, and when it runs it checks that user's current capabilities and document rights again.
+If the user is gone or has lost them, the job writes nothing.
 
 > [!WARNING]
 > **Auto-translate publishes what it writes when the saver holds `publish`.** A translation it queues off a published save by such a user is published in turn, not left as a draft.
@@ -339,19 +340,20 @@ Applies to every trigger: the admin controls, `POST /api/translator/enqueue`, an
 Publishing on translation needs the `publish` capability and the requester's right to publish the document.
 
 Everything below describes a collection with `versions.drafts` enabled.
-**Without drafts there is nothing to stage:** a translation is written straight to the live document, and asking to publish on translation silently does nothing.
+**Without drafts there is nothing to stage.** A translation is written straight to the live document, and asking to publish on translation does nothing.
 
 **Without publish-on-translation** the translation is written as a draft version.
-The document's published state is untouched: a live page stays live, an unpublished one stays unpublished, and the new locale does not reach the public site until someone publishes it.
+The document's published state does not change.
+A live page stays live, an unpublished one stays unpublished, and the new locale does not reach the public site until someone publishes it.
 
 **With publish-on-translation** the translation is written as a draft and the target locale is then published, whether or not any field needed translating.
 Only the translated locale is published; other locales keep the state they were in.
-Translating a document that is not currently published does make it live, carrying just that locale's content.
+Translating a document that is not published makes it live, with only that locale's content.
 
-The source is the source locale's **own current content**: the newer draft when one exists, otherwise the published version, never a value Payload substitutes from another locale.
+The source is the source locale's **own current content**, which is the newer draft when one exists, otherwise the published version, never a value Payload substitutes from another locale.
 Translating *from* a locale you have not filled in therefore translates nothing.
 
-Two consequences to know before relying on it:
+Two consequences follow:
 
 - **Publishing publishes the current draft, whatever is in it.** That includes pending edits nobody made for the translation's sake, and non-localized fields, which Payload stores once per document and cannot scope to a locale.
   Before running translate-and-publish over a long list, remember that every unpublished draft among them goes live.
@@ -396,7 +398,7 @@ createTranslationProvider({
 
 ### OpenAI and OpenAI-compatible gateways
 
-`openAIComplete` works with any client exposing a Chat Completions `chat.completions.create`: the OpenAI SDK, Azure OpenAI, OpenRouter, a corporate proxy.
+`openAIComplete` works with any client that has a Chat Completions `chat.completions.create`, such as the OpenAI SDK, Azure OpenAI, OpenRouter or a corporate proxy.
 You construct the client, so you choose the SDK version.
 
 ```ts
@@ -418,14 +420,14 @@ createTranslationProvider({
 - `'json_schema'` (default): the reply must satisfy a schema, so a compliant model cannot drop a field.
   Older models and some gateways reject it with a 400, and the schema has a per-model property ceiling that a very large document can exceed.
 - `'json_object'`: asks only for valid JSON.
-  It has no ceiling, but a field the model drops surfaces as a failed translation afterwards instead of being prevented.
+  It has no ceiling, but a field the model drops shows up as a failed translation afterwards instead of being prevented.
 
-`sampling` is sent only if you set it, because several models reject the parameters outright.
+The plugin sends `sampling` only if you set it, because several models reject these parameters.
 Pass `{ temperature: 0 }` when you want translations to come out the same way twice.
 
 > [!NOTE]
 > `createOpenAIProvider({ apiKey })` still exists and builds the client for you.
-> It is deprecated in favour of the two lines above; see [Deprecated aliases](#deprecated-aliases).
+> It is deprecated in favour of the two lines above, as [Deprecated aliases](#deprecated-aliases) explains.
 
 ### Provider errors
 
@@ -477,20 +479,20 @@ const fake = createTranslationProvider({
 
 > [!WARNING]
 > `staleJobTimeoutMs` must exceed the longest a single document translation can legitimately take.
-> Set it too low and a translation still running is started again: the document is translated twice, and billed twice.
+> Set it too low and a translation still running is started again, so the document is translated and billed twice.
 
 > [!IMPORTANT]
 > Cron autorun does not fire on serverless hosts such as Vercel, so jobs queue and wait.
 > Pass `createPayloadJobsRunner({ autoRun: false })` and drive the queue from your own cron through Payload's `GET /api/payload-jobs/run?queue=translations`, which your policy's `jobs.run` gate guards (see [Jobs and the queue](#jobs-and-the-queue)).
 > `POST /api/translator/run` runs one job now for a signed-in user.
 
-`createSyncRunner` keeps the status of what it ran in memory: the last 100 tasks, for an hour, adjustable with `maxSize` and `ttlMs`.
+`createSyncRunner` keeps the status of the last 100 tasks it ran in memory for an hour, adjustable with `maxSize` and `ttlMs`.
 A restart forgets them.
-Only the reporting is lost; the translations themselves are already written.
+Only the status is lost, because the translations are already written.
 
 ### Seeing finished jobs
 
-Payload deletes a job the moment it completes, so the "Completed" state never appears in the status panels.
+Payload deletes a job when it completes, so the "Completed" state never appears in the status panels.
 Set `jobs: { deleteJobOnComplete: false }` in your **Payload** config to keep them.
 It is Payload's option, not the plugin's, and you prune what accumulates the same way.
 
@@ -500,7 +502,7 @@ _Since v0.20.0._
 
 The plugin declares four capabilities.
 Your access policy grants each one with a gate, and `access: accessPolicy.plugins.translator` hands them to the plugin.
-There is no default: a missing or partial `access` stops the boot.
+There is no default, and a missing or partial `access` stops the boot.
 
 ```ts
 // access.policy.ts
@@ -522,25 +524,28 @@ plugins: {
 | `manageJobs` | run or cancel jobs other users queued | update on the job's document, or nothing to cancel a job whose document was deleted |
 
 The capability says who may act at all.
-The document rights come from the policy entries you already wrote for the collection: a user who cannot update a post cannot translate into it, whatever capabilities they hold.
+The document rights come from the policy entries you already wrote for the collection.
+A user who cannot update a post cannot translate into it, whatever capabilities they hold.
 The admin shows the document's **Translate** control and the field-level translate button only to a user who holds `translate` and may update the document, and shows a refused request as a message instead of dropping it.
 The bulk dashboard above a list shows only to a user who holds `translate` and `translateInBulk` and may update documents in that collection.
 When the user may not update every selected document, the dashboard says how many it queued, or that it queued nothing.
 A job in a document's translation status offers Retry, Run now and Cancel only to a user the server would let run and cancel it.
-The bulk **Cancel translations** button shows only when the user may cancel at least one queued translation in the collection, because without `manageJobs` it cancels only the user's own; afterwards the admin says how many it cancelled.
+The bulk **Cancel translations** button shows only when the user may cancel at least one queued translation in the collection, because without `manageJobs` it cancels only the user's own.
+Afterwards the admin says how many it cancelled.
 
 - Only an admin-panel user (a user of `admin.user` whose `access.admin` allows them) can call the plugin.
   Anonymous callers get `401`; users of another auth collection and users without the capability get `403`.
 - A translation reads the source and writes the target as the user who asked for it, with Payload's access control on, including field rules.
   A queued job stores that user and checks their current capabilities and rights again when it runs.
   A job whose user is gone, has lost a right, or that names no user, writes nothing.
-- `POST /api/translator/run` does not revive a job that has given up (Payload marked it as errored), so its provider budget is not spent again; queue a new translation instead.
+- `POST /api/translator/run` does not revive a job that Payload marked as errored, so its provider budget is not spent again.
+  Queue a new translation instead.
 - A job whose document was deleted can still be cancelled by the user who queued it or by a holder of `manageJobs`, and is never run.
 - Every endpoint that names a collection refuses one that is not in `collections` with `400`.
 - Status reads show only documents the caller may read.
 - Dismissing a staleness flag needs update rights on the target locale, which must be one of the project's locales.
 - Inputs are capped: `maxDocumentsPerRequest` documents per enqueue (default `500`), 100 ids per cancel, 256 KB per field value sent to the provider, and the request body size the guard allows.
-  Errors carry a generic message; details go to the server log.
+  Errors carry a generic message, and details go to the server log.
 - `GET /api/translator/capabilities` answers an admin-panel user with `{ "translate": boolean, "translateInBulk": boolean, "publish": boolean, "manageJobs": boolean }`, so custom admin UI can hide controls; the server still checks every request.
 
 ### What the plugin owns
@@ -566,7 +571,7 @@ With `createPayloadJobsRunner()`, translations are Payload jobs in the `translat
 
 _Since v0.7.0._
 
-Nothing to set up beyond the config: no collection, no migration.
+Callbacks need no collection and no migration.
 A callback that throws is logged and never fails the translation.
 
 ```ts
@@ -584,15 +589,17 @@ translatorPlugin({
 ```
 
 Each `task` carries `{ collection, id, sourceLng, targetLng, strategy, handle }`.
-`handle` names the run translating that locale: the value the enqueue answer gave, and the one `DELETE /api/translator/cancel` takes back. _Since v0.16.0._
+`handle` names the run translating that locale.
+It is the value the enqueue answer gave, and the one `DELETE /api/translator/cancel` takes. _Since v0.16.0._
 
-Each callback fires at most once per target locale, never per attempt: `onQueued` when the runner takes the work, then one of `onCompleted`, `onFailed` or `onCancelled`.
+Each callback fires at most once per target locale, never per attempt.
+`onQueued` fires when the runner takes the work, then one of `onCompleted`, `onFailed` or `onCancelled`.
 **`onFailed` means the locale will not be translated.**
-Retries are the runner's own business and are not reported, so there is no need to disable them. _Since v0.16.0; `onFailed` previously fired on every failed attempt._
+The plugin does not report the runner's retries, so there is no need to disable them. _Since v0.16.0; `onFailed` previously fired on every failed attempt._
 
 Two notes on "at most once".
 A second request for a locale a live run already covers joins that run instead of starting another, so both requests see the same handle and one set of events.
-And a locale already being translated when its run is cancelled is announced `onCancelled` and may still finish as `onCompleted`.
+A locale already being translated when its run is cancelled is announced `onCancelled` and may still finish as `onCompleted`.
 
 ## Provenance and staleness
 
@@ -604,9 +611,10 @@ The record type is exported as `TranslationProvenanceRecord` if you want to read
 
 > [!IMPORTANT]
 > On a SQL database this adds a table.
-> Generate and run a migration (`payload migrate:create`, then `payload migrate`; dev push works in development).
+> Generate and run a migration with `payload migrate:create`, then `payload migrate`.
+> In development, dev push also works.
 > MongoDB infers it with no migration.
-> Leaving `provenance` off means no collection, no migration and no behaviour change.
+> With `provenance` off, the plugin adds no collection and needs no migration.
 
 > [!NOTE]
 > **Upgrading from below 0.11.1.** A locale can read as out of date once after the upgrade with nothing needing re-translation.
@@ -640,7 +648,8 @@ The field must be localized and the two locales must differ.
 
 > [!NOTE]
 > The plugin mounts further routes under `/api/translator/` to serve its own admin panels: status, cancel and staleness.
-> They are not part of the published contract and may change in any release; drive the plugin through the endpoints above.
+> They are not part of the published contract and may change in any release.
+> Call the endpoints above instead.
 
 ## Exports reference
 
@@ -671,19 +680,20 @@ The field must be localized and the two locales must differ.
 > [!WARNING]
 > Shipped in `0.13.0` behind `experimental: { inlineMarks: true }`, off by default, and deprecated on arrival.
 > The next major removes the flag and makes container mode the only mode.
-> Treat it as a schedule, not a permanent switch: do not build on the option itself.
+> Do not build on the option itself, because the next major removes it.
 
 With the flag off, a translated sentence keeps the source language's word order, and bold or a link can end up on the wrong word.
-`a **red** car` into French comes back as un **rouge** voiture: ungrammatical, with the emphasis misplaced.
+`a **red** car` into French comes back as un **rouge** voiture, which is ungrammatical and has the emphasis on the wrong word.
 
-With the flag on, the whole container (a paragraph, a heading, one list item) goes as a single string with its formatting written as numbered marks:
+With the flag on, the plugin sends the whole container, such as a paragraph, a heading or one list item, as a single string with its formatting written as numbered marks:
 
 ```
 <1>a </1><2>red</2><3> car</3>
 ```
 
-Your provider must return those markers intact: translated and reordered as the target language needs, but neither translated themselves nor dropped.
-The same sentence then comes back as une voiture **rouge**: the emphasis stays on the word it belonged to, and links travel with theirs.
+Your provider must return those markers intact.
+It translates and reorders the text around them as the target language needs, but never translates or drops a marker.
+The same sentence then comes back as une voiture **rouge**, with the emphasis on the word it belonged to, and links stay on their words too.
 
 The flag does nothing unless your provider declares that it can handle the markers:
 
@@ -694,10 +704,12 @@ createTranslationProvider({
 })
 ```
 
-Declare it only for a service you trust to return the markers untouched; a plain machine-translation API would translate or drop them.
+Declare it only for a service you trust to return the markers untouched.
+A plain machine-translation API translates or drops them.
 A container whose reply comes back with broken markers is left in its source language rather than written back half-translated.
 
-Switching the flag back off changes only future translations; documents already translated under it keep the structure they have.
+Switching the flag back off changes only future translations.
+Documents already translated with it keep their structure.
 
 ## Migrating from 0.19
 
@@ -713,7 +725,7 @@ Switching the flag back off changes only future translations; documents already 
 2. Create `src/access.policy.ts` if the project has none, or extend it, with the `translator` entry from [Access control](#access-control), a `translator-provenance` entry when `provenance` is on, `'payload-jobs': 'payload-default'` and a `jobs` entry, and wrap the config with `withAccessPolicy`.
 3. Replace `access: { check }` or `new AnyAccessGuard()` with `access: accessPolicy.plugins.translator`.
    `AccessGuard`, `AccessGuardRequest` and `AnyAccessGuard` are gone.
-4. `basePath` is gone: the endpoints live at `/api/translator/...` instead of `/api/translate/...`.
+4. `basePath` is gone, and the endpoints live at `/api/translator/...` instead of `/api/translate/...`.
    `POST /run/:id` became `POST /api/translator/run` with `{ "id": "<job id>" }`.
    `DELETE /cancel-by-collection/:collection_slug` became `DELETE /api/translator/cancel-by-collection` with `{ "collection_slug": "<slug>" }`.
    Requests with a body must send `Content-Type: application/json`.
@@ -724,19 +736,19 @@ Switching the flag back off changes only future translations; documents already 
 7. Jobs queued by `0.19` or earlier that name no requester write nothing when they run; queue them again.
 8. One enqueue request queues at most `maxDocumentsPerRequest` documents (default `500`), a field value sent to the provider is capped at 256 KB, and `POST /run` does not revive a job that has given up.
 9. A custom `TaskRunnerProvider` must implement `findByIds(taskIds)` on its task runner, which the run and cancel endpoints use to check each job before acting.
-10. The provenance collection is owned by the plugin: its create, update and delete are refused for every user, and your policy decides who may read it.
+10. The plugin owns the provenance collection.
+    Its create, update and delete are refused for every user, and your policy decides who may read it.
 
 ## Versioning
 
-`0.20.0` moved the plugin onto the guard; [Migrating from 0.19](#migrating-from-019) lists what changed.
-The surface still moves, and a later major will take a fair amount away.
-It will not move silently.
-The terms are:
+`0.20.0` moved the plugin onto the guard, and [Migrating from 0.19](#migrating-from-019) lists what changed.
+The API still changes, and a later major removes the deprecated parts.
+These rules apply to every change:
 
 - **Nothing is removed without a deprecation first.** The old name keeps working until the next major, and [`docs/DEPRECATIONS.md`](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-translator/docs/DEPRECATIONS.md) records why each one is going.
 - **Releases follow semver**, so a breaking change never arrives as a patch.
 - **Anything added since `0.5.0` says which release it arrived in**, as a _Since_ note beside the feature here and as an `@since` tag in its JSDoc, so your editor answers the question too.
-  Older API predates the convention and carries no marker.
+  Older API has no marker.
 
 Already scheduled for a later major: everything in [Deprecated aliases](#deprecated-aliases), and the `experimental.inlineMarks` flag, when container mode becomes the only mode.
 `0.20.0` removed none of them.
@@ -762,11 +774,12 @@ The reasoning behind each is in [`docs/DEPRECATIONS.md`](https://github.com/focu
 **Nested localized fields are skipped.** You passed sanitized configs.
 `collections` must receive the same objects you give `buildConfig`, because Payload's sanitizer strips `localized` from fields nested under a localized ancestor.
 
-**Jobs stay queued forever.** Nothing is draining the queue.
+**Jobs stay queued forever.** Nothing runs the queue.
 Check that autorun is enabled, or call Payload's `GET /api/payload-jobs/run?queue=translations` from a cron your policy's `jobs.run` admits, on platforms where autorun does not fire.
 
 **A job runs but writes nothing.** A job writes only what the user who queued it may still write.
-Check that the user still exists, still holds `translate` (and `publish` if the job publishes), and may update the target locale; the server log names the reason.
+Check that the user still exists, still holds `translate`, and `publish` if the job publishes, and may update the target locale.
+The server log names the reason.
 
 **Auto-translate queues nothing after a save.** Only a save by an admin-panel user holding `translate` queues translations.
 A Local API write without `user` queues none.
@@ -776,28 +789,29 @@ A Local API write without `user` queues none.
 **`ProviderConfigurationError` saying the model does not support the json_schema response format, or that the schema was rejected.** The model or gateway would not accept the schema request, or the document was too large for it.
 Switch to `structuredOutput: 'json_object'`.
 
-**A per-field control on a field that is not text.** `withFieldTranslation` adds a control only to `text`, `textarea` and `richText`; any other field type must be passed `{ exclude: true }`.
+**A per-field control on a field that is not text.** `withFieldTranslation` adds a control only to `text`, `textarea` and `richText`.
+Pass `{ exclude: true }` for any other field type.
 
 ## FAQ
 
 ### How do I automatically translate localized fields in Payload CMS?
 
-Register `translatorPlugin` with the collections to translate, a translation provider and a runner, as in [Quick start](#quick-start).
-Editors then translate from the document edit view or the list view.
-To translate without anyone pressing a button, wrap the collection in [`withAutoTranslate`](#auto-translate-on-source-change), and saving the source locale queues the translations.
+Register `translatorPlugin` with the collections, a translation provider and a runner, as in [Quick start](#quick-start).
+To translate without a button, wrap the collection in `withAutoTranslate`, and edits to the source locale queue the translations.
+See [Auto-translate on source change](#auto-translate-on-source-change).
 
 ### Can I use DeepL or another translation API instead of OpenAI?
 
 Yes.
 A provider is one method that takes keyed strings plus a source and target language and returns the same keys translated.
-Implement the `TranslationProvider` interface, or write one `complete` function for `createTranslationProvider`; see [Translation providers](#translation-providers).
+Implement the `TranslationProvider` interface, or write one `complete` function for `createTranslationProvider`, as [Translation providers](#translation-providers) shows.
 Leave `capabilities: { inlineMarks: true }` off for a plain machine-translation API.
 
 ### Does it translate blocks, arrays and rich text?
 
 Yes.
-It translates localized `text`, `textarea` and `richText` fields at any depth inside groups, arrays, tabs and blocks, and keeps rich-text structure and block types.
-Each leaf field must carry `localized: true` of its own.
+It translates localized `text`, `textarea` and `richText` fields at any depth, and each leaf field needs `localized: true` of its own.
+See [Features](#features).
 
 ### How do I bulk translate a whole collection?
 
@@ -807,12 +821,14 @@ The user needs the `translate` and `translateInBulk` capabilities, and one reque
 ### Can translations wait as drafts for review before they go live?
 
 Yes, on a collection with `versions.drafts` enabled.
-Without publish-on-translation the translation is written as a draft and the new locale stays off the public site until someone publishes it; see [Drafts and publishing](#drafts-and-publishing).
+Without publish-on-translation the translation is written as a draft and the new locale stays off the public site until someone publishes it.
+[Drafts and publishing](#drafts-and-publishing) has the details.
 
 ### Why do translation jobs stay queued on Vercel?
 
 Cron autorun does not fire on serverless hosts.
-Pass `createPayloadJobsRunner({ autoRun: false })` and call `GET /api/payload-jobs/run?queue=translations` from your own cron; see [Task runners](#task-runners).
+Pass `createPayloadJobsRunner({ autoRun: false })` and call `GET /api/payload-jobs/run?queue=translations` from your own cron.
+See [Task runners](#task-runners).
 
 ## License
 

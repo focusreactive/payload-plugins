@@ -3,7 +3,7 @@
 `@focus-reactive/payload-plugin-json-form-builder`
 
 This Payload 3 plugin turns an ordinary `json` field into real admin fields: text, numbers, Media uploads, rich text, lists and nested groups.
-Editors build the form itself in the admin, so adding, renaming or reordering fields needs no deploy and no database migration.
+Users with the `build` capability build the form itself in the admin, so adding, renaming or reordering fields needs no deploy and no database migration.
 Your site reads the field as a plain object of keys.
 
 Setting up with an AI agent? Give it [this prompt](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-json-form-builder/AI_SETUP.md).
@@ -16,9 +16,11 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 - A builder drawer in the admin adds, renames and reorders fields, with 13 kinds: text, textarea, rich text, number, date, checkbox, select, radio, upload, group, collapsible, tabs and array, nested to any depth.
 - The shape lives in the field value, so the database keeps one `json` column however many fields you add.
 - The site receives plain values by key, without the shape.
-- The `build` capability in your access policy decides who may change a form's shape; the server refuses any other shape change with 403 over REST, GraphQL and the Local API with a user.
+- The `build` capability in your access policy decides who may change a form's shape.
+  The server refuses a shape change from anyone else with 403 over REST, GraphQL and the Local API with a user.
 - Rich text is stored and returned as sanitized HTML.
-- An optional library holds shared sections: a json field points at a section, keeps its own values and takes its form from the library.
+- An optional library holds shared sections.
+  A json field that points at a section keeps its own values and takes its form from the library.
 
 ## Requirements
 
@@ -77,8 +79,7 @@ fields: [jsonField({ name: "settings" })];
 A plain `json` field shows editors raw JSON, while this plugin draws the same value as Payload fields built from a shape that lives inside the value.
 
 - Editors fill in inputs, pick images from Media and write rich text instead of editing JSON by hand.
-- Compared with fields defined in code, a new field needs no deploy and no migration: the database still holds one `json` field.
-- Who may change the shape is a separate right (`build`) from who may fill in values, and the server enforces it.
+- Compared with fields defined in code, a new field needs no deploy and no migration.
 
 ## How it works
 
@@ -86,7 +87,6 @@ Building a section describes it much like a schema in code: every node has a kin
 That description lives in the field, not in your repository.
 The plugin reads it and draws real Payload components.
 
-A new section needs no migration.
 However many fields you add and however deeply you nest them, the database still holds one `json` field, and your site receives a plain object of keys.
 
 ```jsonc
@@ -140,7 +140,7 @@ Without `build`, a user who may update the document can do what the form itself 
 - add, duplicate, hide, reorder and delete list rows, where a new row is a blank or exact copy of an existing one.
 
 On a document the user may not update, or one locked by another user, the form is read-only for everyone.
-Inputs cannot be edited, sections and rows have no menu, and the builder (gear, *Add field* and the builder drawer) is not offered.
+Inputs cannot be edited, sections and rows have no menu, and the gear, *Add field* and the builder drawer are not offered.
 A user with `build` can still switch between the Fields and JSON views there, and the JSON is read-only.
 
 The server refuses anything else in the request with 403, whether it comes from the admin, REST, GraphQL or the Local API with a user.
@@ -172,7 +172,8 @@ It works as a reference.
 In the library you build a section: its form and, where it helps, default values.
 Any json field can then point at it.
 The values there are its own and are edited as usual, while the form comes from the library.
-The form can only be changed in the library: add a field there and it appears on every page that points at the section.
+The form can only be changed in the library.
+A field added there appears on every page that points at the section.
 
 ```ts
 // the library: either in the plugin's own global
@@ -193,7 +194,7 @@ In the form, an attached section carries a `global` chip.
 
 ## Migrating from 1.x
 
-2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).
+Version 2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).
 [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
 You now write every access rule by hand in your project's `src/access.policy.ts`, and nothing is open by default.
 An entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
@@ -202,12 +203,15 @@ An entry you leave out stops the boot, and a capability you do not grant is refu
 
 - Payload and every `@payloadcms/*` package 3.90 or later, with the React and Next versions Payload 3.90 requires, Node 22.22 or later, and `@focus-reactive/payload-plugin-guard` installed next to the plugin.
 - `access` is a required option with no default.
-- The `build` option of `jsonFormPlugin` and of `jsonField` is gone, and so is the `BuildGate` type: the rule is the `build` gate in the policy, and it applies to every json field.
-- `global.access` is gone: the global's access comes from the policy entry for its slug.
-- The server enforces who may build: it refuses a request that changes the shape of a form without `build` with 403, over REST, GraphQL and the Local API as a user.
+- The `build` option of `jsonFormPlugin` and of `jsonField` is gone, and so is the `BuildGate` type.
+  The rule is now the `build` gate in the policy, and it applies to every json field.
+- `global.access` is gone.
+  The global's access comes from the policy entry for its slug.
+- The server refuses a request that changes the shape of a form without `build` with 403, over REST, GraphQL and the Local API as a user.
 - Rich text values are sanitized when they are saved and when they are read.
 - Users of other auth collections get plain values instead of the typed form, uploads are resolved only when the reader may read them, and the library is followed only for readers who may read its global.
-- `jsonField()` needs the plugin: a json field read or written without it throws.
+- `jsonField()` needs the plugin.
+  A json field read or written without it throws.
 
 ### Steps
 
@@ -225,10 +229,14 @@ An entry you leave out stops the boot, and a capability you do not grant is refu
    },
    ```
 
-   - `build`: change the shape of a form (add, rename and remove fields, change kinds and settings, attach and detach shared sections) and write into read-only fields; the user also needs update access to the document.
-   - `json-form` (or the slug in `global.slug`): the library of shared sections; `read` decides who may use them in forms, `update` who edits the library.
+   - `build`: change the shape of a form and write into read-only fields.
+     The shape covers the fields, their kinds and settings, and the attached shared sections.
+     The user also needs update access to the document.
+   - `json-form`, or the slug in `global.slug`: the library of shared sections.
+     `read` decides who may use them in forms, and `update` decides who edits the library.
 3. Pass `access: accessPolicy.plugins["json-form-builder"]` to `jsonFormPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
-4. Database: no migration; the global and the json fields keep their columns.
+4. The database needs no migration.
+   The global and the json fields keep their columns.
 5. Re-test: as a user without `build`, a REST `PATCH` that adds a field to a form answers 403 while one that only fills in values succeeds.
    A stored rich text value with a `<script>` comes back sanitized.
    Then build a form as a user with `build` and fill it in as an editor.
@@ -238,12 +246,14 @@ An entry you leave out stops the boot, and a capability you do not grant is refu
 ### Can I add fields to a Payload collection without a deploy?
 
 Yes, inside a `jsonField()`.
-Users with the `build` capability add, rename and reorder its fields in the admin builder, and the change is saved with the document.
+Users with the `build` capability add, rename and reorder its fields in the admin builder.
+See [How it works](#how-it-works).
 
 ### Do I need a database migration when I add a field to the form?
 
 No.
 The database holds one `json` field however many fields you add or nest.
+See [How it works](#how-it-works).
 
 ### Can different documents have different fields in the same json field?
 
@@ -253,16 +263,18 @@ The shape is stored in each document's value, and a field with `shares: true` ca
 ### Can editors change the form, or only fill it in?
 
 Editors who may update the document fill in values, hide, reorder and delete sections, and edit list rows.
-Changing the shape needs `build`; the server refuses it with 403 for everyone else.
+Changing the shape needs `build`, and the server refuses it with 403 for everyone else.
 
 ### Is the rich text safe to render as HTML on my site?
 
+Yes.
 The plugin stores and returns rich text as sanitized HTML.
-It keeps only formatting, headings, lists, quotes, rules and links with `http`, `https`, `mailto`, `tel` or relative addresses.
+See [Access](#access) for what it keeps.
 
 ### How do I reuse one section across many pages?
 
-Turn on `library: true` (or add `jsonLibraryField()` to a collection or global of your own), build the section there, and give the json field `shares: true`.
+Turn on `library: true`, or add `jsonLibraryField()` to a collection or global of your own.
+Build the section there, and give the json field `shares: true`.
 Each page keeps its own values, and a field added in the library appears on every page that points at the section.
 
 ## License

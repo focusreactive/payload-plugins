@@ -12,19 +12,19 @@ Deep nest sample  /  Layout  /  Deep Nest 01  /  Items  /  Item one label  /  Ca
 
 ## Features
 
-- A click on a row header opens the row in a panel; a click on a row inside that panel stacks another panel on top.
+- A click on a row header opens the row in a panel, and a click on a row inside that panel stacks another panel on top.
 - Breadcrumbs (`Document / Field / Row / Field / Row …`) jump back to any level, and fold the middle levels into a `…` menu when the trail is too wide.
 - In `panel` mode every row starts as a collapsed card, so a long page reads as a list of cards instead of an open accordion.
 - Row preview cards show a thumbnail, a title and a subtitle, updated live from the form and configurable per block or array with `definePreview`.
 - With Live Preview open, the panels stay in the editor column and every keystroke in a panel reaches the preview.
 - With `@focus-reactive/payload-plugin-visual-editing`, a click in the preview opens the chain of panels down to the clicked field and focuses it.
-- No schema changes: the plugin adds no fields, hooks, endpoints or collections.
+- The plugin adds no fields, hooks, endpoints or collections.
 
 ## Requirements
 
 - `payload` and `@payloadcms/ui` `^3.90.0`.
 - `react` `^19.0.1`, `^19.1.2` or `^19.2.1`.
-- No access policy entry: the plugin takes no access option (see [Security](#security)).
+- No access policy entry, because the plugin takes no access option, as [Security](#security) explains.
 
 ## Quick start
 
@@ -58,9 +58,12 @@ Then regenerate the import map: `payload generate:importmap`.
 Payload shows nested array and blocks rows as inline collapsibles, so three levels down an editor scrolls through a long accordion and loses track of where they are.
 Stacked editing keeps Payload's fields, validation, permissions, drawers and styling, and changes only where a row's fields are shown.
 
-- Inline: every level expands inside the page. Stacked editing: each row opens in its own panel on top of the previous one.
-- Inline: no trail back to the parent level. Stacked editing: breadcrumbs jump to any level, and the document crumb closes every panel.
-- Inline: rows are labelled `Item 01` or `Untitled`. Stacked editing: rows show a preview card with a thumbnail, a title and a subtitle.
+- Inline rows expand every level inside the page.
+  Stacked editing opens each row in its own panel on top of the previous one.
+- Inline rows have no trail back to the parent level.
+  Stacked editing has breadcrumbs that jump to any level, and the document crumb closes every panel.
+- Inline rows are labelled `Item 01` or `Untitled`.
+  Stacked editing shows a preview card with a thumbnail, a title and a subtitle.
 - The chevron still expands a row inline, and `defaultMode: "inline"` keeps Payload's behaviour with an "open in panel" icon on each header.
 
 ## Options
@@ -76,7 +79,8 @@ Stacked editing keeps Payload's fields, validation, permissions, drawers and sty
 **`defaultMode: "panel"`** (default): every array or blocks row, in the document and in each panel, starts as a collapsed card, rows added later included.
 A click on the card's header opens it in a panel.
 The chevron on the right still expands it inline, as in plain Payload.
-The plugin collapses rows in form state only: it writes no preferences, changes no data and does not mark the document modified.
+The plugin collapses rows in form state only.
+It writes no preferences, changes no data and does not mark the document modified.
 Rows the editor expands themselves (chevron, "Show All") stay expanded.
 Rows that Payload expands again after a save are collapsed back into cards.
 
@@ -102,7 +106,7 @@ A row opens in a panel only through the "open in panel" icon in its header, show
   The trail always stays on one line.
   When it is too wide for the panel, the middle folds into a `…` button: `Document / … / parent / current`, or `Document / … / current` in a very narrow panel.
   If even that does not fit, the plugin cuts the current crumb with an ellipsis and shows its full text on hover.
-  Hovering the `…` button (or clicking it, or pressing Enter on it) opens a menu of the hidden levels, indented by depth and labelled with their type (Blocks, Array, or the block or item label).
+  Hovering, clicking or pressing Enter on the `…` button opens a menu of the hidden levels, indented by depth and labelled with their type (Blocks, Array, or the block or item label).
   Escape closes the menu without closing the panel.
   The fold follows the measured width of the real labels, not a fixed number of levels.
 - **Escape**, the close button or the strip to the left closes the top panel.
@@ -111,8 +115,8 @@ A row opens in a panel only through the "open in panel" icon in its header, show
 
 ## Row preview cards
 
-Rows show as Sanity-style cards instead of `Item 01` / `Untitled`: a 34px thumbnail, a title and a muted subtitle, all updated live from the form.
-The plugin sets its `CardLabel` as the `admin.components.RowLabel` of every managed array field and the `admin.components.Label` of every managed block (including config-level `blocks` used through `blockReferences`).
+Rows show as cards instead of `Item 01` / `Untitled`: a 34px thumbnail, a title and a muted subtitle, all updated live from the form.
+The plugin sets its `CardLabel` as the `admin.components.RowLabel` of every managed array field and the `admin.components.Label` of every managed block, including config-level `blocks` used through `blockReferences`.
 It never replaces a label you set yourself.
 Turn the cards off with `stackedEditing({ cards: false })`.
 
@@ -162,21 +166,18 @@ The card resolves an upload given as an id once per page through the REST API (`
 It shows `sizes.thumbnail` when the collection has that size, and the file itself otherwise.
 Files that are not images get the icon.
 
-A custom label can show the same card: render `CardLabel` from `@focus-reactive/payload-plugin-stacked-editing/client` inside it.
+To show the same card in a custom label, render `CardLabel` from `@focus-reactive/payload-plugin-stacked-editing/client` inside it.
 It reads Payload's row label context.
 
-**Plugin order.** Put `stackedEditing` before plugins that wrap existing block labels (`@focus-reactive/payload-plugin-presets` does this).
+**Plugin order.** Put `stackedEditing` before plugins that wrap existing block labels, such as `@focus-reactive/payload-plugin-presets`.
 Those plugins then keep the card and add their own actions next to it.
 
 ## How it works
 
-The plugin makes no schema changes.
-It adds no fields, hooks or endpoints.
-
 1. **Server**: the plugin adds one client component, `StackedEditing`, to each selected collection's `admin.components.edit.beforeDocumentControls` (`elements.beforeDocumentControls` for globals).
    That slot renders inside the document's `<Form>`, and the rest of the design depends on that.
 2. **Trigger**: a capture-phase click listener catches clicks on `button.collapsible__toggle` of a `.blocks-field__row` / `.array-field__row`.
-   That button is the header's click surface.
+   That button takes the clicks on the header.
    Actions, the drag handle and the block name input sit above it, so their clicks never reach it.
    The listener resolves the row's data path from Payload's DOM.
    The field path comes from the field wrapper id (`field-layout__0__items`), and the index comes from the row container id (`layout-0-items-row-2`).
@@ -220,10 +221,11 @@ For a top-level field the plugin closes its panels and leaves the event alone, s
 
 ### Fields mounted twice
 
-Payload keeps collapsed rows mounted, so while a panel is open its fields also exist (hidden) in the inline row, and in a parent panel.
+Payload keeps collapsed rows mounted, so while a panel is open its fields also exist, hidden, in the inline row and in a parent panel.
 The plugin handles that as follows:
 
-- **Opening** a panel collapses the inline row (form state only; collapse preferences are not written), so only the panel copy is visible and focusable.
+- **Opening** a panel collapses the inline row in form state, so only the panel copy is visible and focusable.
+  The plugin writes no collapse preferences.
 - **Text inputs, selects and other controlled fields** read form state and stay in sync.
 - **Lexical rich text** reads the value only on mount.
   Without help, the hidden copy would show stale content after the panel closes, and editing it would overwrite the panel's edit.
@@ -231,19 +233,19 @@ The plugin handles that as follows:
   When a panel closes, the plugin points `initialValue` of every rich text under that row that changed at its current `value`.
   That is Lexical's own remount trigger.
   The pass runs again after Lexical's idle write window (about 0.5 s).
-  `value` (what gets saved) is never touched, and the form is not marked modified.
+  The plugin never touches `value`, which is what gets saved, and does not mark the form modified.
 - **Duplicate DOM ids**: a `<label for>` in a panel would focus the hidden twin.
   The plugin redirects those clicks to the panel's own input.
 
 ## Limitations
 
 - Before the admin has hydrated, a click on a row header expands it inline (Payload's default).
-- Duplicate element ids exist while a panel is open (see above).
+- Duplicate element ids exist while a panel is open, as [Fields mounted twice](#fields-mounted-twice) describes.
   Anything that looks fields up by id with `document.getElementById` finds the hidden inline copy first.
-- Other editors that keep internal state and ignore form updates (custom fields, possibly code/JSON editors) are not re-synced the way Lexical is.
+- The plugin does not re-sync other editors that keep internal state and ignore form updates, such as custom fields and possibly code or JSON editors, the way it re-syncs Lexical.
   Close the panel before editing the same field inline.
 - The plugin matches rows by DOM class names and ids from Payload 3.90 (`collapsible__toggle`, `blocks-field__row`, `array-field__row`, `field-…`, `…-row-N`).
-  A Payload release that changes them disables the plugin: clicks fall through to the inline behaviour.
+  A Payload release that changes them disables the plugin, and clicks fall through to the inline behaviour.
   It does not break editing.
 - Blocks inside Lexical rich text (the Lexical `BlocksFeature`) do not open in panels.
 - The card replaces Payload's whole block header label, including the inline `blockName` input.
@@ -252,7 +254,7 @@ The plugin handles that as follows:
 - A card's title follows the form live.
   Its thumbnail follows a changed upload as soon as the new id is in the form.
   Text in the panel titles and breadcrumbs only updates when it comes from a text or number field directly in the row.
-- A newly added row appears as a collapsed card (in `panel` mode).
+- In `panel` mode, a newly added row appears as a collapsed card.
   It does not open in a panel by itself.
 - The header is a single Payload button, so the plugin tells "label" from "chevron" from "open icon" by where the click lands.
   The icon is drawn with CSS on `.collapsible__actions-wrap`.
@@ -272,27 +274,29 @@ This one follows so a project upgrades them together.
 [Upgrading to the guard](../../docs/upgrading-to-guard.md) describes that upgrade.
 
 1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later.
-2. Keep the plugin options as they are: the plugin takes no `access` option and needs no entry in the access policy.
-3. Database: no migration.
-4. Re-test: open a document with nested arrays and blocks, open a row in its panel and go back through the breadcrumbs.
+2. Keep the plugin options as they are.
+   The plugin takes no `access` option and needs no entry in the access policy.
+3. The database needs no migration.
+4. Open a document with nested arrays and blocks, open a row in its panel and go back through the breadcrumbs.
 
 ## FAQ
 
 ### Can I edit Payload blocks in a drawer or modal instead of inline?
 
 Yes.
-With the plugin installed, a click on a blocks or array row header opens the row in a Payload drawer, and rows inside it open in further drawers stacked on top.
-The chevron still expands a row inline.
+A click on a blocks or array row header opens the row in a Payload drawer, and the chevron still expands it inline.
+See [Using it](#using-it).
 
 ### How do I keep deeply nested blocks and arrays manageable in the Payload admin?
 
-Use the default `defaultMode: "panel"`.
-Every row starts as a collapsed preview card, a click opens it in its own panel, and the breadcrumbs take you back to any level.
+Keep the default `defaultMode: "panel"`.
+Every row starts as a collapsed card that opens in its own panel, and breadcrumbs take you back to any level.
+See [Options](#options).
 
 ### Does it work with Payload Live Preview?
 
 Yes.
-With Live Preview open in iframe mode, the panels stay in the editor column, the preview stays clickable, and every keystroke in a panel reaches the preview.
+The panels stay in the editor column, and every keystroke in a panel reaches the preview.
 See [Live Preview](#live-preview).
 
 ### Does it change my schema or my data?
@@ -305,7 +309,8 @@ In `panel` mode it sets `admin.initCollapsed: true` on array and blocks fields t
 ### Does it open blocks inside Lexical rich text?
 
 No.
-Blocks of the Lexical `BlocksFeature` keep Payload's own behaviour.
+Blocks of the Lexical `BlocksFeature` do not open in panels.
+See [Limitations](#limitations).
 
 ## Development
 

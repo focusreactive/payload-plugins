@@ -3,26 +3,31 @@
 `@focus-reactive/payload-plugin-ab`
 
 This plugin runs A/B tests on [Payload CMS](https://payloadcms.com/) v3 pages served by Next.js.
-Editors create page variants in the Payload admin and set each variant's share of traffic, and Next.js middleware routes visitors to the original or a variant before rendering, without a database round-trip.
+Editors create page variants in the Payload admin and set each variant's share of traffic.
+Next.js middleware routes visitors to the original or a variant before rendering, from a prebuilt manifest instead of a query on the pages.
 Variants live in the same collection as the original page.
 
 Setting up with an AI agent? Give it [this prompt](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-ab/AI_SETUP.md).
 
 ## Features
 
-- **Variants are pages.** A variant is a copy of the original in the same collection, linked by `_abVariantOf`; variant documents are hidden from the list view.
+- **Variants are pages.** A variant is a copy of the original in the same collection, linked by `_abVariantOf`.
+  Variant documents are hidden from the list view.
 - **Variants panel in the admin.** The sidebar of an original page lists its variants with percentage inputs, and editors add, delete and stop tests there.
-- **Traffic split through drafts.** Percentage edits are staged on the original page: **Save draft** writes them to the variants' drafts, and **Publish** applies them to live traffic.
-- **Edge routing from a manifest.** On every save or delete, hooks rebuild a JSON manifest keyed by URL path and write it to a storage adapter (a Payload global or Vercel Edge Config); `createResolveAbRewrite` reads it in Next.js middleware and rewrites the request.
+- **Traffic split through drafts.** Percentage edits are staged on the original page.
+  **Save draft** writes them to the variants' drafts, and **Publish** applies them to live traffic.
+- **Edge routing from a manifest.** On every save or delete, hooks rebuild a JSON manifest keyed by URL path and write it to a storage adapter, a Payload global or Vercel Edge Config.
+  `createResolveAbRewrite` reads it in Next.js middleware and rewrites the request.
 - **Sticky assignment.** A per-path cookie keeps a returning visitor in the same bucket for 90 days.
-- **GA4 attribution.** `<ExperimentTracker>` stamps the experiment, variant and visitor id on every GA4 event, which the [`@focus-reactive/payload-plugin-analytics`](https://www.npmjs.com/package/@focus-reactive/payload-plugin-analytics) A/B tab reads.
+- **GA4 attribution.** `<ExperimentTracker>` sets the experiment, variant and visitor id on every later GA4 event, which the [`@focus-reactive/payload-plugin-analytics`](https://www.npmjs.com/package/@focus-reactive/payload-plugin-analytics) A/B tab reads.
 - **Localization and multi-tenant.** One manifest entry per locale, and with `tenantField` every variant stays in its original's tenant.
 - **Per-user access.** Two capabilities from your access policy, `createVariant` and `splitTraffic`, decide who creates variants and who changes the split.
 
 ## Requirements
 
 - `payload ^3.90.0` and `@payloadcms/ui ^3.90.0`.
-- `next ^14 || ^15 || ^16` and `react ^18 || ^19` are optional peers, required only for middleware and analytics respectively.
+- `next` and `react` are optional peers, required only for the middleware and for analytics.
+  `next` must be 15.2.9+, 15.3.9+ or 15.4.11+ on its minor line, or 16.3.3+, and `react` must be 19.
 - Node 22.22 or later.
 - [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md), with the config wrapped in `withAccessPolicy`.
   Your project's access policy file decides who may create variants and who may change the traffic split.
@@ -123,9 +128,9 @@ The plugin refuses to start without it, and `withAccessPolicy` checks that it go
 
 The plugin injects into every configured collection:
 
-- **Variants panel** (sidebar on original pages): lists variants with % inputs, add, delete
-- **"Variant of"** relationship (sidebar on variant pages)
-- `_abVariantOf` and `_abPassPercentage` fields (hidden from editors)
+- the **Variants panel** in the sidebar of original pages, with percentage inputs and buttons to add and delete variants
+- a **"Variant of"** relationship in the sidebar of variant pages
+- the `_abVariantOf` and `_abPassPercentage` fields, hidden from editors
 - `admin.baseListFilter` to hide variant documents from the list view
 - `beforeChange`, `afterChange`, `beforeDelete` and `afterDelete` hooks
 
@@ -164,7 +169,7 @@ export const config = {
 
 ## How it works
 
-Variants live **inside the same collection as the original page**:
+Variants live inside the same collection as the original page:
 
 ```
 pages collection
@@ -196,7 +201,7 @@ Payload Admin  →  afterChange / afterDelete hooks  →  Storage Adapter
 The capability says who may act at all.
 The document rights come from the policy entries you already wrote for the collection.
 
-The A/B test panel in the sidebar of the original page shows only what the user can do:
+The Variants panel in the sidebar of the original page shows only what the user can do:
 
 - **Create variant** and **Add variant** need `createVariant`, update rights on the page and create rights in the collection.
 - The traffic split can be changed only with `splitTraffic` and update rights on the page.
@@ -227,13 +232,13 @@ Endpoint and write rules:
 | `_abManifest` | global, with the payload-global adapter | the plugin only | your policy's `read`, which must be `anyone` |
 
 The manifest global must stay readable by anyone, because the site middleware reads it without a session.
-For each original page with published variants, it holds the path of the page and the variants' buckets (their slugs), rewrite paths and shares of traffic.
+For each original page with published variants, it holds the path of the page and the variants' buckets, which are their slugs, their rewrite paths and shares of traffic.
 These are published pages that visitors can already reach, so the manifest discloses nothing more, as long as a custom `generateVariantData` returns only routing data.
 Whatever `generateVariantData` returns is public.
 
 ## Traffic percentages
 
-Each variant owns its own `_abPassPercentage`, versioned together with the variant document.
+Each variant has its own `_abPassPercentage`, versioned together with the variant document.
 The draft version holds the value you are editing; the published version holds the value the manifest serves.
 The original page has no stored copy of it.
 
@@ -333,7 +338,7 @@ type StorageAdapter<TVariantData extends object> =
     };
 ```
 
-Implement the second shape to use any backend (Redis, Upstash, Vercel KV, etc.).
+Implement the second shape to use any backend, such as Redis, Upstash or Vercel KV.
 Manifest writes from one server process run one at a time.
 Writes from several server processes at the same moment can still overwrite each other's keys; the next save of an affected page writes its entry again.
 
@@ -354,13 +359,15 @@ const storage = payloadGlobalAdapter({
 });
 ```
 
-The plugin creates and owns the global, and your policy needs an entry for it (see [Access and capabilities](#access-and-capabilities)).
-It is never shown in the admin: it is a copy of the running experiments that only the plugin writes, for the middleware to read.
+The plugin creates and owns the global, and your policy needs an entry for it.
+See [Access and capabilities](#access-and-capabilities).
+The global is never shown in the admin.
+It is a copy of the running experiments that only the plugin writes and the middleware reads.
 To inspect it, read `GET /api/globals/_abManifest`, or set `debug: true` to see the experiments collection it is built from.
 
 ### vercelEdgeAdapter
 
-Stores the manifest in Vercel Edge Config for sub-millisecond reads at the edge.
+Stores the manifest in Vercel Edge Config, which the middleware reads at the edge.
 
 ```ts
 import { vercelEdgeAdapter } from "@focus-reactive/payload-plugin-ab/adapters/vercel-edge";
@@ -374,7 +381,7 @@ const storage = vercelEdgeAdapter({
 });
 ```
 
-**Required env vars:** `EDGE_CONFIG`, `EDGE_CONFIG_ID`, `VERCEL_REST_API_ACCESS_TOKEN`.
+**Required environment variables:** `EDGE_CONFIG`, `EDGE_CONFIG_ID`, `VERCEL_REST_API_ACCESS_TOKEN`.
 Create an Edge Config store in the Vercel dashboard and install `@vercel/edge-config`.
 A failed Edge Config update fails the save that caused it.
 
@@ -402,7 +409,8 @@ const result = await resolveAbRewrite(
 );
 ```
 
-The three path arguments let you decouple what the user sees, the manifest key, and the internal rewrite target, which is useful with locale prefixes:
+The three path arguments separate what the user sees, the manifest key and the internal rewrite target.
+This helps with locale prefixes:
 
 ```ts
 const internalPath = `/${locale}${pathname}`;
@@ -411,9 +419,9 @@ await resolveAbRewrite(request, pathname, internalPath, internalPath);
 ```
 
 **Routing:** when `getPassPercentage` is provided, each variant receives its percentage of traffic and the remainder goes to the original.
-When it is omitted, all variants and the original share equal probability.
+When it is omitted, all variants and the original get equal shares.
 
-**What the middleware accepts from the manifest:** it treats the manifest as data from storage and keeps only sound variants.
+**What the middleware accepts from the manifest.** The middleware validates the manifest it reads from storage and keeps only valid variants:
 
 - A rewrite path must be a same-origin path: one leading `/`, no scheme or host, no `//`, no backslash, no `.` or `..` segment, no encoded `/`, `\` or `.`, no query or fragment.
 - A rewrite path under a reserved prefix is ignored.
@@ -424,7 +432,7 @@ When it is omitted, all variants and the original share equal probability.
 - Buckets must be non-empty strings, unique, and not `original`.
   Unknown fields are ignored, and the manifest is looked up by its own keys only.
 
-**Sticky assignment:** bucket assignment is stored in a per-path cookie that outlives the browser session, so returning users always see the same variant.
+**Sticky assignment.** The middleware stores the bucket in a per-path cookie that outlives the browser session, so a returning visitor sees the same variant.
 If the bucket cookie is gone, the middleware restores the assignment from the experiment cookie; a bucket whose variant no longer exists is drawn again.
 
 ### Cookie system
@@ -458,17 +466,17 @@ const { variantCookieName, visitorCookieName } = resolveAbCookieNames(abCookies,
 ## Analytics integration
 
 Mount `<ExperimentTracker experimentId={manifestKey} />` on each variant-served page.
-It stamps three GA4 event-scoped custom dimensions on every subsequent event:
+It sets three GA4 event-scoped custom dimensions on every later event:
 
-- `fr_ab_experiment`: the experiment id (manifest key, e.g. `/en/about`)
-- `fr_ab_variant`: the assigned bucket (`original` or a variant slug)
+- `fr_ab_experiment`: the experiment id, which is the manifest key, for example `/en/about`
+- `fr_ab_variant`: the assigned bucket, `original` or a variant slug
 - `fr_ab_visitor_id`: the `ab_visitor_id` cookie value
 
 Register these three dimensions in your GA4 property.
-The `@focus-reactive/payload-plugin-analytics` A/B tab reads them to compute exposure, conversion-rate, lift, significance, and SRM.
-Conversions are the analytics plugin's existing `lead_action` events on the experiment page; there is no separate AB conversion event.
+The `@focus-reactive/payload-plugin-analytics` A/B tab reads them to compute exposure, conversion rate, lift, significance and SRM.
+Conversions are the analytics plugin's existing `lead_action` events on the experiment page; there is no separate A/B conversion event.
 
-The plugin creates and owns an `ab-experiments` collection (hidden unless `debug: true`).
+The plugin creates and owns an `ab-experiments` collection, hidden unless `debug: true`.
 It records each experiment's `startedAt` when the first variant is published.
 Only the plugin writes it; your policy decides who reads it.
 
@@ -531,8 +539,8 @@ Percentage validation is per original page, so it never mixes tenants.
 
 ## Localization support
 
-No extra config needed.
-When `payload.config.localization` is set, the plugin iterates every locale on each save and writes a separate manifest entry per locale.
+Localization needs no extra config.
+When `payload.config.localization` is set, the plugin goes through every locale on each save and writes a separate manifest entry per locale.
 `locale` is `undefined` when localization is not configured.
 
 ```ts
@@ -545,8 +553,10 @@ generatePath: ({ doc, locale }) => {
 
 ## Migrating from 2.x
 
-3.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md); [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
-Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default: an entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
+3.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).
+[Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
+Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default.
+An entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
 
 ### What changes
 
@@ -554,7 +564,8 @@ Every access rule is now written by hand in your project's `src/access.policy.ts
 - `access` is a required option with no default; the plugin's two capabilities replace the old open endpoint.
 - The variant endpoint moved from `POST /api/_ab/duplicate` with `{ collectionSlug, docId, slugField }` to `POST /api/ab/variants` with `{ collection, id }`.
   The slug field comes from `slugField` in the plugin config, and the Variants panel already uses the new endpoint.
-- Setting or changing `_abVariantOf`, or changing a variant's `_abPassPercentage`, is checked on the server for every caller, over REST, GraphQL and the Local API with `overrideAccess: false`: it needs the capability and update rights on the original page.
+- Setting or changing `_abVariantOf`, or changing a variant's `_abPassPercentage`, is checked on the server for every caller, over REST, GraphQL and the Local API with `overrideAccess: false`.
+  It needs the capability and update rights on the original page.
 - REST and GraphQL writes to `ab-experiments` and `_abManifest` are refused for everyone, and your policy decides who reads `ab-experiments`; it is no longer readable by anyone by default.
 - Custom storage adapters: `write(path, variants)` and `clear(path)` no longer receive `payload`, and `createGlobal` is gone.
   An adapter that keeps the manifest in a Payload global returns `{ globalSlug, read }`, and the plugin creates and writes that global; code that read `abAdapter.createGlobal(false).slug` reads `abAdapter.globalSlug`.
@@ -588,7 +599,7 @@ Every access rule is now written by hand in your project's `src/access.policy.ts
    - `ab-experiments`: the experiment records, written only by the plugin; `read` decides who sees them, also in the analytics A/B tab.
    - `_abManifest` (with the payload-global adapter): the routing manifest, written only by the plugin; `read` must be `anyone`, because the site middleware reads it without a session.
 3. Pass `access: accessPolicy.plugins.ab` to `abTestingPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
-4. Database: no migration; the plugin's collection, global and fields keep their columns.
+4. No database migration is needed, because the plugin's collection, global and fields keep their columns.
 5. Re-test: an anonymous `POST /api/ab/variants` answers 401 and one from a user without `createVariant` 403; a REST write to `/api/globals/_abManifest` as an admin answers 403.
    Then a user with `createVariant` creates a variant from the Variants panel, a user with `splitTraffic` publishes a new split, and the middleware serves the variant at its share.
 
@@ -613,17 +624,20 @@ An editor with `createVariant` then presses **Create variant** in the sidebar of
 ### Does a returning visitor see the same variant?
 
 Yes.
-The middleware stores the bucket in a per-path cookie that lasts 90 days, and restores it from the experiment cookie if the bucket cookie is gone.
+The middleware keeps the bucket in a per-path cookie for 90 days.
+See [Cookie system](#cookie-system).
 
 ### Do variants clutter the collection list view?
 
 No.
-The plugin sets `admin.baseListFilter` to hide variant documents from the list view; editors reach variants from the Variants panel on the original page.
+The plugin hides variant documents from the list view, and editors reach them from the Variants panel of the original page.
+See [Features](#features).
 
 ### How do I measure which variant wins?
 
 Mount `<ExperimentTracker>` on variant-served pages and register its three dimensions in GA4.
-The A/B tab of `@focus-reactive/payload-plugin-analytics` computes exposure, conversion rate, lift, significance and SRM from them; see [Analytics integration](#analytics-integration).
+The A/B tab of `@focus-reactive/payload-plugin-analytics` then reads them.
+See [Analytics integration](#analytics-integration).
 
 ### Do I need Vercel to run it?
 
@@ -634,4 +648,5 @@ No.
 ### Does it work with localized and multi-tenant sites?
 
 Yes.
-With Payload localization the plugin writes a separate manifest entry per locale, and with `tenantField` every variant stays in its original's tenant; see [Localization support](#localization-support) and [Multi-tenant support](#multi-tenant-support).
+The plugin writes one manifest entry per locale, and with `tenantField` every variant stays in its original's tenant.
+See [Localization support](#localization-support) and [Multi-tenant support](#multi-tenant-support).

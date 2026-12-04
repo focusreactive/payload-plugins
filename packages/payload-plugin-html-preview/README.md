@@ -11,8 +11,8 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 ## Features
 
 - **Preview of saved and unsaved edits.** Your site's real templates render the page, so reordered blocks, hidden rows, conditionals and formatted dates show as they will on the site.
-- **Click-to-edit.** A click on a section or card in the preview opens it in the admin: it switches to the right tab (including tabs inside blocks), expands collapsed rows and scrolls to the field.
-- **Other documents in a drawer.** A click on content from another collection (the header on a settings document, a FAQ entry, an author) opens that document in Payload's drawer, over the page, and keeps the unsaved edits.
+- **Click-to-edit.** A click on a section or card in the preview opens it in the admin: it switches to the right tab, including tabs inside blocks, expands collapsed rows and scrolls to the field.
+- **Other documents in a drawer.** A click on content from another collection, such as the header on a settings document, a FAQ entry or an author, opens that document in Payload's drawer over the page and keeps the unsaved edits.
 - **Form to preview.** Focusing a field in the admin scrolls the preview to its block and highlights it.
 - **Only attributes on the site.** The CMS injects the preview scripts; the site prints `data-payload-*` attributes in preview renders only.
 - **Isolated from the admin.** The preview runs in a sandbox with an opaque origin, so a script in the site's HTML, or in content an editor stored, cannot act with the session of the person looking at it.
@@ -34,8 +34,7 @@ In the CMS:
 pnpm add @focus-reactive/payload-plugin-html-preview @focus-reactive/payload-plugin-guard
 ```
 
-The site gets no script or SDK: the CMS injects the preview's scripts into the page it renders.
-The site only needs a render endpoint, see [Give the site a render endpoint](#give-the-site-a-render-endpoint).
+The site needs only a render endpoint, described in [Give the site a render endpoint](#give-the-site-a-render-endpoint).
 
 ### 2. Grant the capability in your access policy
 
@@ -117,8 +116,7 @@ The plugin does not follow a redirect; the preview shows an error instead.
 The CMS fetches relative urls in the page (`css/app.css`, `img/logo.svg`) from the same origin.
 If the page lives in a subdirectory, return `basePath: "nyc/"` or send an `X-Preview-Base: nyc/` header.
 
-Check the secret in the endpoint.
-This is how the site renders pages that are not public in Payload.
+Check the secret in the endpoint, because the endpoint renders pages that are not public in Payload.
 
 The endpoint renders with the templates the site is built from, so what it needs depends on the stack:
 
@@ -189,7 +187,8 @@ Register the shortcodes and globals the templates use on this environment too.
 #### Nunjucks
 
 A site built with Gulp or Webpack renders its pages with a Nunjucks environment the build sets up.
-The endpoint imports the same modules (that environment with its filters, and whatever turns Payload's response into the data each template gets) and renders one page.
+The endpoint imports the same modules and renders one page.
+These modules are that environment with its filters, and whatever turns Payload's response into the data each template gets.
 On a Node server it is a route:
 
 ```js
@@ -203,7 +202,8 @@ app.all("/api/preview", express.json({ limit: "5mb" }), async (req, res) => {
 On a static host it is a function, like the Eleventy one above.
 Two things break it there:
 
-- **Files read from disk** (templates, settings, data files) have to ship with the function (`included_files` on Netlify, `includeFiles` on Vercel).
+- **Files read from disk**, such as templates, settings and data files, have to ship with the function.
+  Use `included_files` on Netlify and `includeFiles` on Vercel.
 - **`require` with a computed path** (`` require(`./settings/${name}`) ``) is invisible to the function bundler.
   Write `require(path.join(dir, name))` and ship the directory as above.
 
@@ -215,7 +215,7 @@ Its build then has to print the attributes, and the public site carries them too
 
 ### Mark what can be clicked
 
-Print the attributes **only in preview renders**: they name CMS fields and documents.
+Print the attributes **only in preview renders**, because they name CMS fields and documents.
 The endpoints above render with `preview: true` and the build never sets it, so the public site carries none of them.
 
 | Attribute | Opens |
@@ -250,17 +250,15 @@ const { hero, preview } = Astro.props;
 Astro leaves out an attribute whose value is `undefined`, so the normal build prints nothing.
 
 The innermost marked element wins, so a card inside a marked section opens the card.
-Form controls and in-page anchors inside marked elements keep working; other links do not navigate in the preview.
+Form controls and in-page anchors inside marked elements keep working.
+Other links do not navigate in the preview.
 
 ## How is it different from Payload Live Preview?
 
 Payload's own Live Preview expects the frontend to subscribe to form data and re-render itself, which a Nunjucks, Liquid or Eleventy page cannot do.
-This plugin works the other way round: the CMS sends the document to your site, the site renders it with its own templates, and the admin shows the result.
-
-- The site needs no React, no client SDK and no subscription code, only an endpoint that answers `GET` and `POST` with HTML.
-- Unsaved edits reach the site as a `POST` with the form data, so the preview follows typing without a save or autosave.
-- A click in the preview opens the field in the admin, and focusing a field scrolls the preview to its block.
-- The CMS serves the page from its own origin with `Content-Security-Policy: sandbox allow-scripts`, so the site's scripts cannot use the editor's session.
+This plugin works the other way round.
+The CMS sends the document to your site, the site renders it with its own templates, and the admin shows the result.
+The site needs no subscription code, only an endpoint that answers `GET` and `POST` with HTML.
 
 ## Access and capabilities
 
@@ -270,7 +268,7 @@ This plugin works the other way round: the CMS sends the document to your site, 
 
 The capability says who may see previews at all.
 The document rights come from the policy entries you already wrote for the collection.
-A document the caller cannot read answers like a missing one (404), and the plugin never asks the site to render it.
+A document the caller cannot read answers like a missing one, with 404, and the plugin never asks the site to render it.
 A user without `preview` gets no live preview URL, so Payload shows no live preview button for them.
 A click on another document in the preview opens it in a drawer only for a user who may update that collection; for anyone else the click does nothing.
 
@@ -294,7 +292,8 @@ The page is your site's HTML, which can carry script: the site's own, or HTML an
 The plugin keeps that script away from the admin's session:
 
 - The CMS serves the page and the unsaved render with `Content-Security-Policy: sandbox allow-scripts`, and the preview frame carries `sandbox="allow-scripts"`.
-  The page's scripts run, but in an opaque origin: they cannot read the admin's cookies or storage, call the CMS's API with the session, or reach the admin page around the frame.
+  The page's scripts run, but in an opaque origin.
+  They cannot read the admin's cookies or storage, call the CMS's API with the session, or reach the admin page around the frame.
   A page URL opened on its own in a tab gets the same sandbox.
 - The CMS serves the page's files with `Content-Security-Policy: sandbox`, so an HTML or SVG file of the site opened through the CMS runs no script at all.
 - The frame's requests carry no session, so its files come through `/api/html-preview/asset/<token>/...`.
@@ -339,7 +338,7 @@ What it returns:
 2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).
 [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
 You now write every access rule by hand in your project's `src/access.policy.ts`, and nothing is open by default.
-An entry you leave out stops the boot, and the plugin refuses a capability you do not grant to everyone.
+An entry you leave out stops the boot, and nobody holds a capability you do not grant.
 
 ### What changes
 
@@ -352,15 +351,18 @@ An entry you leave out stops the boot, and the plugin refuses a capability you d
   - `GET /api/html-preview/<collection>/<id>/_/<path>` is now `GET /api/html-preview/asset/<token>/<path>`.
   - `GET /api/html-preview-frame/<file>` is now `GET /api/html-preview/frame/<file>`.
   Update a rate limiter's exemption to the new asset path.
-- The preview needs read rights on the document; the plugin no longer passes a document the caller cannot read to `site`.
+- The preview needs read rights on the document.
+  The plugin no longer passes a document the caller cannot read to `site`.
 - The plugin no longer follows the site's redirects, and fetches only `siteOrigins`.
-- The preview runs sandboxed in an opaque origin, which changes what the site's own scripts can do there; see [Good to know](#good-to-know).
+- The preview runs sandboxed in an opaque origin, which changes what the site's own scripts can do there.
+  [Good to know](#good-to-know) lists the effects.
 
 ### Steps
 
 1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later, run the server on Node 22.22 or later, and install the guard:
    `pnpm add @focus-reactive/payload-plugin-guard @focus-reactive/payload-plugin-html-preview`.
-2. Add the plugin's entries to `src/access.policy.ts`, with gates for your own roles; if the project has no policy file yet, write it first as the [guide](../../docs/upgrading-to-guard.md#steps) describes.
+2. Add the plugin's entries to `src/access.policy.ts`, with gates for your own roles.
+   If the project has no policy file yet, write it first as the [guide](../../docs/upgrading-to-guard.md#steps) describes.
 
    ```ts
    // src/access.policy.ts, inside defineAccessPolicy({ ... })
@@ -369,9 +371,11 @@ An entry you leave out stops the boot, and the plugin refuses a capability you d
    },
    ```
 
-   - `preview`: see the site's render of a document in the live preview, saved or with unsaved edits; the user also needs read access to the document.
-3. Pass `access: accessPolicy.plugins["html-preview"]` and `siteOrigins` (the origins `site` may point at) to `htmlPreviewPlugin`, read the document in `site` with `req` and `overrideAccess: false`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
-4. Database: no migration; the plugin owns no collection or global.
+   - `preview`: see the site's render of a document in the live preview, saved or with unsaved edits.
+     The user also needs read access to the document.
+3. Pass `access: accessPolicy.plugins["html-preview"]` and `siteOrigins`, the origins `site` may point at, to `htmlPreviewPlugin`.
+   Read the document in `site` with `req` and `overrideAccess: false`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
+4. Database: no migration, because the plugin owns no collection or global.
 5. Re-test: an anonymous `GET /api/html-preview/page/<collection>/<id>` answers 401 and one from a user without `preview` 403.
    Then open the live preview as an editor, type in a field, click a block in the frame, and check that pages with many files still load through your rate limiter.
 
@@ -410,30 +414,31 @@ After upgrading Payload, click a nested card in the preview before shipping.
 ### Does Payload live preview work with Astro?
 
 Yes, with this plugin.
-An Astro page rendered on demand answers the plugin's `GET` and `POST` with HTML, so reordered and added blocks show in the preview, and a click on a marked block opens it in the admin.
+An Astro page rendered on demand is the render endpoint that answers the plugin's `GET` and `POST` with HTML.
 See [Astro](#astro).
 
 ### How do I get live preview on a frontend without React?
 
-Any frontend that renders HTML on request works: a static site generator, a template engine, a PHP app.
-Give it an endpoint that takes the document and returns the page's HTML.
-The site needs no client SDK; the CMS injects the preview scripts.
+Give your site an endpoint that renders the document with its own templates and returns HTML.
+The site needs no React and no client SDK.
+See [Give the site a render endpoint](#give-the-site-a-render-endpoint).
 
 ### Can the preview show unsaved changes without autosave?
 
 Yes.
-With `unsaved: true` (the default) the plugin POSTs the editor's unsaved form data to the site as they type, and the site renders it.
+With `unsaved: true`, the default, the plugin POSTs the editor's unsaved form data to the site as they type, and the site renders it.
 
 ### Can I click a block in the live preview to edit it?
 
 Yes.
-Mark the element with `data-payload-id` (a row), or `data-payload-doc` (another document) in preview renders, and a click opens it in the admin.
+Print `data-payload-id` or `data-payload-doc` on the element in preview renders, and a click opens it in the admin.
 See [Mark what can be clicked](#mark-what-can-be-clicked).
 
 ### Does it work with a fully static site?
 
 Partly.
-A site that cannot render on request gets the preview of saved pages and click-to-edit with `unsaved: false`, but its public build then carries the `data-payload-*` attributes.
+With `unsaved: false` it still gets the preview of saved pages and click-to-edit, but the public site then carries the attributes too.
+See [A site that cannot render on request](#a-site-that-cannot-render-on-request).
 
 ### Does it support globals and localization?
 

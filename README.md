@@ -1,8 +1,10 @@
-# Payload CMS Plugins
+# Payload CMS plugins
 
-Open-source Payload CMS plugins for visual editing and live preview for Next.js and static sites, a simpler page-building UI, an audit log and editorial workflows that cover AI agents working through MCP, A/B testing, analytics, SEO, presets, comments, AI translation and scheduled publishing. Drop one into an existing project, or start from **Ideal CMS** - the full starter at [`apps/cms`](./apps/cms), pre-wired on Payload 3 + Next.js 16 + Postgres.
+Open-source plugins for Payload CMS.
+They cover visual editing and live preview for Next.js and static sites, a simpler page-building UI, an audit log and editorial workflows that include AI agents working through MCP, A/B testing, analytics, SEO, presets, comments, AI translation and scheduled publishing.
+Add one to an existing project, or start from Ideal CMS, the full starter in [`apps/cms`](./apps/cms), set up with Payload 3, Next.js 16 and Postgres.
 
-## About the Ideal CMS Project
+## About the Ideal CMS project
 
 Headless CMS SaaS gets expensive fast - you pay per seat, per language, per request, and hit limits as you grow. Ideal CMS is a self-hosted alternative: Payload as the foundation, extended with the plugins in this repo, plus the boilerplate every project needs - a block-based page builder, locale-scoped semantic search, SSO, deployment config. No license, no vendor lock-in. Use one plugin standalone, or the whole starter - same code either way.
 
