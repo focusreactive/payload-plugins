@@ -84,12 +84,12 @@ export function createOpeningLoader(doc: Document): OpeningLoader {
     Object.assign(host.style, { left: `${left}px`, top: `${top}px` });
   };
 
-  const hide = () => {
-    host?.remove();
-    host = null;
+  const hide = (own: HTMLElement | null = host) => {
+    own?.remove();
+    if (own === host) host = null;
   };
 
-  const show = (element: Element) => {
+  const show = (element: Element): HTMLElement => {
     hide();
     host = doc.createElement("div");
     host.setAttribute(DATA_VE_OPENING_ATTR, "");
@@ -100,6 +100,7 @@ export function createOpeningLoader(doc: Document): OpeningLoader {
     if (label) label.textContent = OPENING_LABEL;
     doc.body.append(host);
     place(element);
+    return host;
   };
 
   return {
@@ -109,15 +110,16 @@ export function createOpeningLoader(doc: Document): OpeningLoader {
       hide();
     },
     start(element) {
+      let own: HTMLElement | null = null;
       const wait = setTimeout(() => {
         waits.delete(wait);
-        show(element);
+        own = show(element);
       }, OPENING_LOADER_DELAY_MS);
       waits.add(wait);
       return () => {
         clearTimeout(wait);
         waits.delete(wait);
-        hide();
+        if (own) hide(own);
       };
     },
   };
