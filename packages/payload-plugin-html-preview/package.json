@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-html-preview",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Live preview and click-to-edit for Payload CMS on any frontend that renders HTML, static sites and template engines included, no framework required",
   "license": "MIT",
   "author": "FocusReactive <ship@focusreactive.com>",
@@ -58,7 +58,7 @@
     "test": "bun run embed && vitest run"
   },
   "dependencies": {
-    "@focus-reactive/payload-plugin-guard": "0.1.0"
+    "@focus-reactive/payload-plugin-guard": "0.1.1"
   },
   "peerDependencies": {
     "@payloadcms/ui": "^3.90.0",
