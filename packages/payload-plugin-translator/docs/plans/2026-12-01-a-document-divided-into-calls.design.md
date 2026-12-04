@@ -488,9 +488,9 @@ once (CC4). The loser of a race between two failing calls loses only its error m
    `classifySchemaRejection`'s "translate a smaller subtree"; revisit `tooLongMessage` in the field
    handler and the D5 rationale in the sibling task doc, both of which assert that nothing divides a
    request · covers: R10, R11, R12 · incremental
-7. **Measure the claim** — run the trace's own document through `apps/dev` with a declared budget,
-   reusing `apps/dev/scripts/measure-field-limit.mjs`; record wall clock at cap 1 and cap 4 and
-   whether concurrent calls hold the 26.4 s basis or trip a rate limit · covers: R1 · incremental
+7. **Measure the claim** — done, 2026-12-04. A 64 215-character document was run through the
+   pipeline with the shipped budget and wall clock recorded at each cap. The numbers and what they
+   settle are under Open questions · covers: R1 · incremental
 
 ### Open questions / unresolved
 
@@ -515,10 +515,13 @@ once (CC4). The loser of a race between two failing calls loses only its error m
   concurrent runs, and both the bulk dashboard and the known double-enqueue hazard (P6 in the 2026-06
   audit) make that product unbounded. All three candidates listed it; none sized it. A number is
   needed before the default cap is raised above 4.
-- **The performance basis is serial.** 22 560 characters in 26.4 s was measured one call at a time.
-  Nothing establishes that four concurrent calls on one API key hold that latency rather than queueing
-  or returning rate-limit errors — and such an error is a transport failure that now fails the run.
-  Step 7 measures it; until then "about 60 s versus about 130 s" is an inference.
+- **The performance basis is serial — settled by measurement, 2026-12-04.** A 64 215-character
+  document over 24 fields plans into 3 calls against the shipped `json_schema` budget. Measured
+  twice end to end through the pipeline on `gpt-5.4-mini`: **69.5 s at a cap of 1** (71.0 s, 67.9 s)
+  and **23.3 s at a cap of 4** (22.5 s, 24.0 s), with all 24 leaves answered every time and no
+  rate-limit error. Three concurrent calls therefore cost what one costs — 23.3 s of wall clock
+  against 23.2 s per call when run one at a time — so concurrency on a single API key does not
+  degrade per-call latency at this cap.
 
 ### Accepted deviations
 
