@@ -1,7 +1,15 @@
 import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
 
 import type { SchedulePublicationPluginConfig } from "./types";
-import { DEFAULT_QUEUE, JOBS_COLLECTION, PLUGIN_NAME } from "./constants";
+import {
+  DEFAULT_CACHE_LIFETIME_SECONDS,
+  DEFAULT_QUEUE,
+  JOBS_COLLECTION,
+  PLUGIN_NAME,
+} from "./constants";
+import { nextDueOf } from "./nextDue";
+import { runDueSchedules } from "./runDueSchedules";
+import { assertCacheLifetime, withRunSettings } from "./runSettings";
 import { applySchedulePublish } from "./utils/applySchedulePublish";
 import { guardScheduleJobs } from "./utils/guardScheduleJobs";
 import { warnUnknownSlugs } from "./utils/warnUnknownSlugs";
@@ -22,7 +30,9 @@ export const schedulePublicationPlugin = createGuardedPlugin<
       queue = DEFAULT_QUEUE,
       secret,
       schedulePublish,
+      cacheLifetimeSeconds = DEFAULT_CACHE_LIFETIME_SECONDS,
     } = options;
+    assertCacheLifetime(cacheLifetimeSeconds);
 
     if (secret) {
       guard.endpoint({
@@ -31,8 +41,7 @@ export const schedulePublicationPlugin = createGuardedPlugin<
         method: "get",
         path: "/run",
         handler: async ({ req }) => {
-          // security-allow local-api: the bearer secret authenticates the cron; each due job re-checks the user who scheduled it
-          await req.payload.jobs.run({ overrideAccess: true, queue });
+          await runDueSchedules(req.payload, queue);
           return { ok: true };
         },
       });
@@ -47,7 +56,12 @@ export const schedulePublicationPlugin = createGuardedPlugin<
 
     const onInit = config.onInit;
     return {
-      ...config,
+      ...withRunSettings(config, {
+        secret: secret ?? "",
+        queue,
+        cacheLifetimeSeconds,
+        nextDue: (payload) => nextDueOf(guard.system, payload, queue),
+      }),
       collections: applySchedulePublish(config.collections, collections, schedulePublish),
       globals: applySchedulePublish(config.globals, globals, schedulePublish),
       onInit: async (payload) => {

@@ -3,12 +3,13 @@
 Scheduled publication plugin for [Payload CMS](https://payloadcms.com/) v3.
 Set a future publish date on any draft document and it goes live automatically, with no manual publishing.
 
-The plugin enables Payload's built-in `schedulePublish` drafts feature on selected collections and globals, routes the resulting jobs through an isolated queue, and exposes a Bearer-token-protected endpoint that your cron calls to run the queue.
+The plugin enables Payload's built-in `schedulePublish` drafts feature on selected collections and globals, routes the resulting jobs through an isolated queue, and gives your cron a Bearer-token-protected route that runs the queue.
+The route remembers when the next schedule is due, so a cron call with nothing due answers without starting Payload or touching the database, and a database that scales to zero stays asleep.
 A scheduled publish runs with the rights of the user who scheduled it, checked again when it runs.
 
 The plugin is built on [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).
 
-**Requirements:** Payload `^3.90.0`, `@focus-reactive/payload-plugin-guard`, and a config wrapped in `withAccessPolicy`.
+**Requirements:** Payload `^3.90.0`, Next.js `^15.1.0` or `^16.0.0` (for `after()`), `@focus-reactive/payload-plugin-guard`, and a config wrapped in `withAccessPolicy`.
 
 ---
 
@@ -39,6 +40,8 @@ Scheduling creates a job that remembers the user who scheduled it. The job only 
 may use the admin and still may update the document; otherwise it fails and the document stays a draft.
 Only users who may update a document can cancel its pending schedules.
 A cron calls `GET /api/scheduled-publish/run` with `Authorization: Bearer <secret>` to run due jobs.
+A route file in the app answers that call; it caches when the next schedule is due, so a call with nothing
+due does not start Payload or open a database connection.
 The plugin declares no capabilities: who may publish comes from the `update` rule of each collection or
 global in the access policy.
 
@@ -95,14 +98,26 @@ export default withAccessPolicy(
 )
 
 Add `CRON_SECRET` to `.env` with a long random placeholder and tell me to replace it.
-Add a cron that calls `GET /api/scheduled-publish/run` with `Authorization: Bearer <CRON_SECRET>`
-(on Vercel, a `crons` entry in `vercel.json`; Vercel sends `CRON_SECRET` itself).
+
+Create the route file next to Payload's own `api/[...slug]/route.ts`, in the `(payload)` route group:
+
+// app/(payload)/api/scheduled-publish/run/route.ts
+import config from '@payload-config'
+import { scheduledPublishRoute } from '@focus-reactive/payload-plugin-scheduling/next'
+
+export const GET = scheduledPublishRoute({ config })
+
+Ask me how often the cron may run and how late a publish may be. Add a cron at that step that calls
+`GET /api/scheduled-publish/run` with `Authorization: Bearer <CRON_SECRET>` (on Vercel, a `crons` entry
+in `vercel.json`; Vercel sends `CRON_SECRET` itself; every minute needs the Pro plan, Hobby runs crons
+once a day). Set `schedulePublish: { timeIntervals: <the cron step in minutes> }` on the plugin so the
+date picker only offers times the cron reaches.
 Start the app. A missing or wrong policy entry stops the boot with a list of what to fix.
 Fix each item; never loosen a rule to make an error go away.
 
 ## Step 5: verify, and show me the output
 
-With the app running, send each request and show me the status code.
+Build and start the app (`next build && next start`), send each request and show me the status code.
 Every one of them must be refused. If one succeeds, the setup is wrong: stop and tell me.
 
 1. No secret, expect 401:
@@ -114,8 +129,11 @@ Every one of them must be refused. If one succeeds, the setup is wrong: stop and
 4. Creating a job over REST as an admin, expect 403:
    curl -i -X POST http://localhost:3000/api/payload-jobs -H 'Content-Type: application/json' -H 'Cookie: <admin cookie>' -d '{}'
 
-Then, as a user who may update a page, schedule a publish one minute ahead, call the endpoint with the
-secret after that minute, and check that the page is published.
+Then, as a user who may update a page, schedule a publish a few minutes ahead, call the route with the
+secret after that time, and check that the page is published. Call it a few more times with nothing due
+and check that the database got no queries for them: on Neon, the compute stays idle and its activity
+shows no new queries; on a local Postgres, `pg_stat_database` counters (`xact_commit`, `tup_returned`)
+for the database do not grow.
 ```
 
 ---
@@ -123,13 +141,20 @@ secret after that minute, and check that the page is published.
 ## How it works
 
 ```
-Editor sets "Schedule Publish" date in Payload Admin
+Editor sets or cancels a "Schedule Publish" date in Payload Admin
               ↓
-Payload creates a schedulePublish job that names the editor
+Payload creates (or deletes) a schedulePublish job that names the editor
               ↓
-The plugin checks the editor may update the document, and routes the job to the "scheduled-publish" queue
+The plugin checks the editor may update the document, routes the job to the "scheduled-publish" queue,
+and clears the cached time of the next due schedule
               ↓
 Cron calls GET /api/scheduled-publish/run with the secret
+              ↓
+The route checks the secret, then reads the cached next due time
+  ├─ cached, nothing due yet → { "ok": true }, Payload is not started, the database is not touched
+  ├─ not cached → Payload starts and reads the next due time, which is cached
+  │    └─ nothing due yet → { "ok": true }, the queue does not run
+  └─ due, or the lookup failed or timed out → Payload runs the due jobs of the queue
               ↓
 For each due job, the plugin checks again that the editor may use the admin and update the document
               ↓
@@ -150,7 +175,7 @@ Keep it off on Payload 3.90: with it on, Payload fails every job of the app afte
 pnpm add @focus-reactive/payload-plugin-scheduling @focus-reactive/payload-plugin-guard
 ```
 
-**Peer dependencies:** `payload ^3.90.0`
+**Peer dependencies:** `payload ^3.90.0`, `next ^15.1.0 || ^16.0.0`
 
 ### 2. Add the policy entries
 
@@ -203,10 +228,40 @@ export default withAccessPolicy(
 
 The plugin injects into every configured collection and global `versions.drafts.schedulePublish: true`, which enables the "Schedule Publish" date picker in the admin sidebar.
 
-### 4. Set up a cron
+### 4. Add the run route
 
-The endpoint `GET /api/scheduled-publish/run` must be called at least as often as your finest scheduling granularity.
-It runs all due jobs in the queue and returns `{ "ok": true }`.
+Create a route file in the `(payload)` route group, next to Payload's `api/[...slug]/route.ts`.
+Next.js prefers it over Payload's catch-all, so it answers `GET /api/scheduled-publish/run`.
+With a custom `routes.api` or a Next.js `basePath`, put the file at the matching path, so it answers the URL your cron calls:
+
+```ts
+// app/(payload)/api/scheduled-publish/run/route.ts
+import config from "@payload-config";
+import { scheduledPublishRoute } from "@focus-reactive/payload-plugin-scheduling/next";
+
+export const GET = scheduledPublishRoute({ config });
+```
+
+The route reads the secret, the queue and the cache lifetime from the plugin's options. On each call it:
+
+1. Answers `404` when the plugin has no secret and `401` for a missing or wrong `Authorization: Bearer <secret>`, before Payload starts.
+2. Reads the cached time of the next due schedule. When it is cached and nothing is due yet, it answers `{ "ok": true }` without starting Payload, so the database is not touched.
+3. When the time is not cached, it starts Payload, reads the next due time from the jobs and caches it; with nothing due yet it answers `{ "ok": true }` without running the queue.
+4. When a schedule is due, or reading the next due time failed or took over three seconds, it runs the due jobs of the queue and answers `{ "ok": true }`.
+
+When a schedule is added or cancelled from the admin, a REST call or a server action, the plugin clears the cached time about five seconds after the response, with `after()`.
+The wait lets a cron call that read the database just before the change finish, so the old time it cached is cleared too; the function stays alive for those five seconds.
+A schedule due within those five seconds can run one cron step later.
+This needs a host that supports `waitUntil` (Vercel and `next start` do) and a function `maxDuration` of at least the request time plus about five seconds; on Vercel without Fluid compute the default is 10 seconds.
+On a host without either, set a small `cacheLifetimeSeconds`, which bounds how late a changed schedule can be picked up.
+A schedule queued where clearing cannot be deferred, such as a script outside a Next.js request or a host without `waitUntil`, cannot clear the cache; the server logs a warning with the reason, and the route picks the schedule up within the cache lifetime (`cacheLifetimeSeconds`, one day by default) plus one cron step, because when the lifetime ends the cached time is served once more while it refreshes in the background.
+Without the route file, the plugin's own endpoint answers the cron as before, and every call starts Payload and opens a database connection.
+
+### 5. Set up a cron
+
+Call `GET /api/scheduled-publish/run` at the step you accept as the delay of a publish: a document goes live at the first cron call after its date.
+With the route file an idle call costs no database time, so any step is cheap.
+Set `schedulePublish: { timeIntervals: <minutes> }` to the same step, so editors can only pick times the cron reaches.
 
 #### Vercel
 
@@ -215,7 +270,7 @@ It runs all due jobs in the queue and returns `{ "ok": true }`.
   "crons": [
     {
       "path": "/api/scheduled-publish/run",
-      "schedule": "* * * * *"
+      "schedule": "0 * * * *"
     }
   ]
 }
@@ -223,6 +278,7 @@ It runs all due jobs in the queue and returns `{ "ok": true }`.
 
 Vercel sends `CRON_SECRET` as `Authorization: Bearer $CRON_SECRET` when it triggers a cron.
 Set `CRON_SECRET` in the Vercel project settings and pass it to the plugin's `secret` option.
+Cron jobs on the Hobby plan run at most once a day; an hourly or per-minute schedule needs the Pro plan.
 
 #### External cron / curl
 
@@ -230,6 +286,19 @@ Set `CRON_SECRET` in the Vercel project settings and pass it to the plugin's `se
 curl -X GET https://your-cms.com/api/scheduled-publish/run \
   -H "Authorization: Bearer YOUR_SECRET"
 ```
+
+#### What a cron costs on a database that scales to zero
+
+A database that suspends when idle, such as Neon, bills for every period it is awake: each wake-up keeps it running for about five minutes.
+Without the route file every cron call starts Payload, which connects to the database before the secret is even checked; a call that is refused with `401` wakes it too.
+An hourly cron then keeps a 1 CU Neon compute awake for about 64 hours a month (about $7 per site), and a cron every minute never lets it sleep (about $76 per site).
+With the route file the database wakes only when a schedule is due, when the cached time expires once per cache lifetime, and when an editor works in the admin anyway.
+
+#### Self-hosted Next.js
+
+On Vercel the cached time lives in the [Data Cache](https://vercel.com/docs/runtime-cache/data-cache), which applies a cleared tag in every region within 300 ms.
+`next start` keeps cached values on disk but the record of what was cleared in memory, so after a restart, or on a second instance, the route can serve an old time for up to the cache lifetime plus one cron step.
+Run several instances with a shared [`cacheHandler`](https://nextjs.org/docs/app/api-reference/config/next-config-js/incrementalCacheHandlerPath), or set `cacheLifetimeSeconds` to the delay you accept after a restart.
 
 ---
 
@@ -243,6 +312,7 @@ curl -X GET https://your-cms.com/api/scheduled-publish/run \
 | `globals`         | `string[]`                        | No       | `[]`                  | Global slugs to enable scheduled publishing on                           |
 | `queue`           | `string`                          | No       | `"scheduled-publish"` | Queue name for scheduled publish jobs                                    |
 | `schedulePublish` | `SchedulePublish`                 | No       | `true`                | Options for the date picker, such as `timeIntervals` to match your cron  |
+| `cacheLifetimeSeconds` | `number`                     | No       | `86400`               | How long the run route trusts its cached next due time; a schedule queued outside a Next.js request is picked up within it plus one cron step; costs one database wake-up per lifetime; a positive whole number |
 
 ---
 
@@ -250,7 +320,8 @@ curl -X GET https://your-cms.com/api/scheduled-publish/run \
 
 - `GET /api/scheduled-publish/run` needs `Authorization: Bearer <secret>`; the secret is compared in constant time.
   A session cookie is not enough, whatever the user's role.
-  Without a secret the endpoint is not registered and the server logs a warning.
+  Without a secret the endpoint is not registered and the server logs a warning; the route file then answers `404`.
+- The route file checks the secret before Payload starts, so a refused call does not reach the database.
 - A scheduled publish is created only for a user of the admin collection who may update the document or global.
   A job without a user, or with a user of another auth collection, is refused.
 - When the job runs, the plugin loads that user again and checks that they may still use the admin and still may update the document.
@@ -260,11 +331,12 @@ curl -X GET https://your-cms.com/api/scheduled-publish/run \
 
 The endpoint answers:
 
-| Status | When                                  |
-| ------ | ------------------------------------- |
-| `200`  | `{ "ok": true }`, due jobs were run   |
-| `401`  | missing or wrong secret               |
-| `500`  | the jobs runner threw                 |
+| Status | When                                                        |
+| ------ | ----------------------------------------------------------- |
+| `200`  | `{ "ok": true }`, due jobs were run or nothing was due      |
+| `401`  | missing or wrong secret                                     |
+| `404`  | the route file is used and the plugin has no secret         |
+| `500`  | the jobs runner threw                                       |
 
 ---
 
@@ -319,6 +391,7 @@ Every access rule is now written by hand in your project's `src/access.policy.ts
 
 ## Exports Reference
 
-| Import path                                 | Exports                                                        |
-| ------------------------------------------- | -------------------------------------------------------------- |
-| `@focus-reactive/payload-plugin-scheduling` | `schedulePublicationPlugin`, `SchedulePublicationPluginConfig` |
+| Import path                                      | Exports                                                        |
+| ------------------------------------------------ | -------------------------------------------------------------- |
+| `@focus-reactive/payload-plugin-scheduling`      | `schedulePublicationPlugin`, `SchedulePublicationPluginConfig` |
+| `@focus-reactive/payload-plugin-scheduling/next` | `scheduledPublishRoute`                                        |

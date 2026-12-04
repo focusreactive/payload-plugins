@@ -16,6 +16,7 @@ import {
   handleEndpoints,
   type Payload,
   type PayloadRequest,
+  type SanitizedConfig,
 } from "payload";
 
 import { schedulePublicationPlugin } from "../../src";
@@ -108,6 +109,8 @@ const config = (url: string, secret: string) =>
   });
 
 export interface Booted {
+  config: SanitizedConfig;
+  key: string;
   payload: Payload;
   request: (path: string, init?: RequestInit) => Promise<Response>;
   cleanup: () => Promise<void>;
@@ -121,8 +124,11 @@ export const boot = async (secret = SECRET): Promise<Booted> => {
   }
   process.stdout.write(`[scheduling integration] database ${url}\n`);
   const built = await withAccessPolicy(policy, config(url, secret));
-  const payload = await getPayload({ config: built, key: `scheduling-${dir}` });
+  const key = `scheduling-${dir}`;
+  const payload = await getPayload({ config: built, key });
   return {
+    config: built,
+    key,
     payload,
     request: (path, init) =>
       handleEndpoints({ config: built, request: new Request(`http://localhost/api${path}`, init) }),

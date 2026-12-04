@@ -49,7 +49,7 @@ const versionsOf = async (id: number | string) =>
     .totalDocs;
 
 beforeAll(async () => {
-  Object.assign(process.env, { SCHEDULED_PUBLISH_SECRET: SECRET, TRANSLATOR_DRY_RUN: "1" });
+  Object.assign(process.env, { CRON_SECRET: SECRET, TRANSLATOR_DRY_RUN: "1" });
   ctx = await bootDevAppPayload();
   editor = await ctx.payload.create({
     collection: "users",
