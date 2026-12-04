@@ -1,5 +1,5 @@
-import type { LeafAddress } from "../../domain/content-projection/idPath.js";
-import type { IdPath } from "../../domain/content-projection/idPath.js";
+import type { ListPolicy } from "../../domain/row-pairing/index.js";
+import type { LeafAddress, IdPath } from "../../domain/content-projection/idPath.js";
 import type { FieldLike } from "../../kernel/field-traversal/index.js";
 import type { RegisteredLanguage } from "../../../traversal/index.js";
 import type { DocumentRef, ValueFailureCode } from "../../domain/translation-providers/index.js";
@@ -15,6 +15,7 @@ export type PipelineConfig = {
   selection: readonly LeafAddress[];
   languages: readonly RegisteredLanguage[];
   readonly hostLanguageId: string;
+  lists?: ListPolicy;
 };
 
 export type LeafFailureCode = ValueFailureCode | "not-answered";

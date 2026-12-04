@@ -1,5 +1,5 @@
 export { findFieldByPath } from "./findFieldByPath.js";
-export { classifyField, matchElementById, resolveBlockFields, tabScopes } from "./kernel.js";
+export { classifyField, resolveBlockFields, tabScopes } from "./kernel.js";
 export { projectFieldsToFieldLike } from "./projectFieldLike.js";
 export type {
   ArrayFieldLike,

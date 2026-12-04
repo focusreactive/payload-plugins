@@ -10,7 +10,7 @@ import type {
 } from "payload";
 import { describe, expect, it } from "vitest";
 
-import { classifyField, matchElementById, resolveBlockFields, tabScopes } from "../kernel.js";
+import { classifyField, resolveBlockFields, tabScopes } from "../kernel.js";
 
 const text = (name: string, extra: Record<string, unknown> = {}): TextField =>
   ({ name, type: "text", ...extra }) as unknown as TextField;
@@ -79,23 +79,17 @@ describe("classifyField", () => {
 });
 
 describe("classifyField — dispatch order (disambiguation)", () => {
-  // These fixtures match more than one predicate; only the CHECK ORDER picks the winner.
-  // If classifyField's branches are reordered, exactly these assertions break.
-
   it("resolves an unnamed group as `transparent`, not `group` (fieldAffectsData gate runs before the group check)", () => {
-    // type === 'group' (→ fieldIsGroupType) AND no name (→ !fieldAffectsData). Order decides.
     const field = { type: "group", fields: [text("x")] } as unknown as Field;
     expect(classifyField(field).kind).toBe("transparent");
   });
 
   it("resolves a tabs field as `tabs`, not `presentational` (tabs is checked before the non-data-affecting branch)", () => {
-    // Non-data-affecting and has no `.fields`, so a wrong order would mislabel it `presentational`.
     const field = { type: "tabs", tabs: [{ label: "T", fields: [text("x")] }] } as unknown as Field;
     expect(classifyField(field).kind).toBe("tabs");
   });
 
   it("resolves a named group as `group`, not `transparent` (the gate lets data-affecting fields through)", () => {
-    // Confirms the fieldAffectsData gate does not over-capture: a named group still reaches the group check.
     const field = { type: "group", name: "meta", fields: [text("x")] } as unknown as Field;
     expect(classifyField(field).kind).toBe("group");
   });
@@ -139,41 +133,5 @@ describe("resolveBlockFields", () => {
   it("returns null for a non-block item", () => {
     expect(resolveBlockFields(field, "not-an-object")).toBeNull();
     expect(resolveBlockFields(field, { noBlockType: true })).toBeNull();
-  });
-});
-
-describe("matchElementById", () => {
-  it("finds the array element with the matching id, regardless of position", () => {
-    const arr = [
-      { id: "2", v: "b" },
-      { id: "1", v: "a" },
-    ];
-    expect(matchElementById(arr, { id: "1" }, false)).toEqual({ id: "1", v: "a" });
-  });
-
-  it("returns {} when no element shares the id", () => {
-    expect(matchElementById([{ id: "1" }], { id: "9" }, false)).toEqual({});
-  });
-
-  it("returns {} when the reference element has no usable id (undefined or null)", () => {
-    expect(matchElementById([{ id: "1" }], {}, false)).toEqual({});
-    expect(matchElementById([{ id: "1" }], { id: null }, false)).toEqual({});
-  });
-
-  it("requires blockType to match too when isBlocks is true", () => {
-    const arr = [{ id: "1", blockType: "quote", v: "x" }];
-    expect(matchElementById(arr, { id: "1", blockType: "text" }, true)).toEqual({}); // same id, wrong type
-    expect(matchElementById(arr, { id: "1", blockType: "quote" }, true)).toEqual({
-      id: "1",
-      blockType: "quote",
-      v: "x",
-    });
-  });
-
-  it("ignores non-object candidates", () => {
-    expect(matchElementById(["raw", 42, { id: "1", v: "a" }], { id: "1" }, false)).toEqual({
-      id: "1",
-      v: "a",
-    });
   });
 });

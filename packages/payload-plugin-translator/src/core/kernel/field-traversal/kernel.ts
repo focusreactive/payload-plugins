@@ -1,4 +1,3 @@
-import { isObject } from "../utils/isObject.js";
 import { hasFields, isBlockItem, isTabsField } from "./guards.js";
 import {
   fieldAffectsData,
@@ -16,45 +15,6 @@ import type {
   TabScope,
 } from "./types.js";
 
-/**
- * Classify a single {@link FieldLike} into a discriminated {@link FieldStructure} — the
- * one place that encodes how Payload field types map onto data boundaries.
- *
- * Traversals switch on the result instead of re-deriving the predicate chain
- * (`fieldAffectsData` / `fieldIsGroupType` / …), so the dispatch — and any future Payload
- * field type — lives in exactly one place.
- *
- * @param field - Any field from a collection/global `fields` array (original, un-sanitized
- * config).
- * @returns The field's {@link FieldStructure}:
- * - `tabs` — a `tabs` field (expand with {@link tabScopes}).
- * - `transparent` — a presentational container that opens **no** data boundary (`row`,
- *   `collapsible`, unnamed `group`); its `fields` live in the parent's data scope.
- * - `presentational` — a `ui` field: no data, no subfields.
- * - `group` / `array` / `blocks` — named data boundaries (carry `name` + child `fields`,
- *   except `blocks` whose child fields are per-element via {@link resolveBlockFields}).
- * - `leaf` — a data-affecting field with no subfields.
- *
- * Dispatch order is significant: some fields satisfy more than one predicate and only the
- * order disambiguates them.
- * - `tabs` is checked first — it carries `.tabs` (not `.fields`) and is non-data-affecting,
- *   so a later check would mislabel it `presentational`.
- * - `fieldAffectsData` is resolved before the `group` check, so an unnamed group resolves to
- *   `transparent`, never a `group` with `name: undefined`.
- *
- * @example
- * ```ts
- * const structure = classifyField(field);
- * switch (structure.kind) {
- *   case "group": descend(structure.fields, data[structure.name]); break;
- *   case "leaf":  translate(structure.field, structure.name); break;
- *   // ...handle the remaining kinds
- * }
- * ```
- *
- * @see {@link walkFields} — the recursive engine built on this classification.
- * @public
- */
 export function classifyField(field: FieldLike): FieldStructure {
   if (isTabsField(field)) {
     return { kind: "tabs", field };
@@ -82,11 +42,7 @@ export function classifyField(field: FieldLike): FieldStructure {
   return { kind: "leaf", name: leaf.name, field: leaf };
 }
 
-/**
- * One {@link TabScope} per tab, in declaration order: a named tab opens a data boundary at its
- * `name`; an unnamed tab's fields live in the parent's data scope; a tab with no field list is
- * dropped.
- */
+/** In declaration order; an unnamed tab without a field list is dropped. */
 export function tabScopes<T extends TabLike>(field: { tabs: T[] }): TabScope<T>[] {
   const scopes: TabScope<T>[] = [];
   for (const tab of field.tabs) {
@@ -101,63 +57,11 @@ export function tabScopes<T extends TabLike>(field: { tabs: T[] }): TabScope<T>[
 }
 
 /**
- * Resolve the child `fields` for a single `blocks` element by matching its `blockType`
- * against the field's block definitions.
- *
- * @param field - A {@link BlocksFieldLike} carrying inline block definitions.
- * @param item - The data for one block element (expected to carry a `blockType` string).
- * @returns The matched block's `fields`, or `null` when `item` is not a block object or its
- * `blockType` matches no defined block.
- *
- * Expects `blockReferences` already resolved into `blocks` (see `projectFieldsToFieldLike`); on a
- * raw Payload field a referenced block's `blockType` matches nothing and yields `null`.
- *
- * @example
- * ```ts
- * const fields = resolveBlockFields(blocksField, item);
- * if (fields) descendInto(item, fields); // null → unknown blockType / not a block → skip
- * ```
- * @public
+ * `null` for a non-block or an unknown `blockType`. Expects `blockReferences` resolved into
+ * `blocks` (`projectFieldsToFieldLike`); on a raw Payload field a referenced block matches nothing.
  */
 export function resolveBlockFields(field: BlocksFieldLike, item: unknown): FieldLike[] | null {
   if (!isBlockItem(item)) return null;
   const block = field.blocks.find((candidate) => candidate.slug === item.blockType);
   return block ? block.fields : null;
-}
-
-/**
- * Find the element of a parallel data array that corresponds to `refItem` by `id` — not by
- * position.
- *
- * Localized `blocks`/`array` fields are stored independently per locale, so the locales can be
- * reordered or differ entirely; pairing two parallel trees by position then cross-contaminates
- * unrelated elements ("blocks don't line up across locales"). Matching by `id` is correct in both
- * regimes: a non-localized field is one shared row with the same `id` across locales (so id-match
- * equals the old positional match), while independent localized content has diverging ids (no
- * match → the caller falls back to `refItem`'s own values, never another element's). For blocks the
- * `blockType` must also match, so an id collision across types can't graft mismatched fields.
- *
- * Shared by the translation pipeline's two multi-tree walkers — reconcile and collect — to pair
- * their `target` array against the source/reference element currently being visited.
- *
- * @param arr - The array to search (e.g. the target-locale elements).
- * @param refItem - The element being matched, carrying the canonical `id` (and `blockType`).
- * @param isBlocks - Whether the field is a `blocks` field (then `blockType` must also match).
- * @returns The matched element, or `{}` when there is no counterpart (or `refItem` carries no `id`).
- * @public
- */
-export function matchElementById(
-  arr: unknown[],
-  refItem: Record<string, unknown>,
-  isBlocks: boolean
-): Record<string, unknown> {
-  const id = refItem.id;
-  if (id === undefined || id === null) return {};
-  const match = arr.find(
-    (candidate) =>
-      isObject(candidate) &&
-      candidate.id === id &&
-      (!isBlocks || candidate.blockType === refItem.blockType)
-  );
-  return isObject(match) ? match : {};
 }

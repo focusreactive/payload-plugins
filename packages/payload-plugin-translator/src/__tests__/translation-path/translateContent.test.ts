@@ -9,7 +9,7 @@ import type {
 } from "../../core/domain/translation-providers/index.js";
 import { fingerprintsOf } from "../../server/modules/provenance/__tests__/fixtures/fingerprinter.js";
 import { translateContent } from "../../core/translation-pipeline/translateContent.js";
-import type { TranslateContentArgs } from "../../core/translation-pipeline/translateContent.js";
+import type { TranslateContentArgs } from "../../core/translation-pipeline/TranslateContent.types.js";
 import { everySelectableAddress } from "./fixtures/selection.js";
 
 const translateAll = (

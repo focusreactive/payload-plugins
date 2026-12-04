@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { mustPropagate } from "../../../../errors/index.js";
-import { readFailureReason } from "../../../../errors/failureReason.js";
-import type { UserFacingFailureReason } from "../../../../errors/failureReason.js";
+import {
+  readFailureReason,
+  type UserFacingFailureReason,
+} from "../../../../errors/failureReason.js";
 import { TranslationStage } from "../Translation.stage.js";
 import type { PipelineContext } from "../../../types/index.js";
+import { DEFAULT_LIST_POLICY } from "../../../../domain/row-pairing/index.js";
 import type {
   TranslationOutput,
   TranslationProvider,
@@ -16,7 +19,7 @@ const throwing = (error: unknown): TranslationProvider => ({
   },
 });
 
-const noWalkNeeded = { languages: [], hostLanguageId: "" };
+const noWalkNeeded = { languages: [], hostLanguageId: "", lists: DEFAULT_LIST_POLICY };
 
 const aContext = (): PipelineContext => ({
   ...noWalkNeeded,
