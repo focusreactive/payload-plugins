@@ -31,6 +31,7 @@ export const runRow = (over: Partial<RunRecord> = {}): RunRecord => ({
   sourceLng: "en",
   targetLng: "de",
   filters: null,
+  lists: null,
   publishOnTranslation: false,
   requesterId: null,
   requesterCollection: null,

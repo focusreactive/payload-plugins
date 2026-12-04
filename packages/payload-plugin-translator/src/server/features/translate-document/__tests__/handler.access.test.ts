@@ -11,6 +11,7 @@ import {
   pipelineResult,
 } from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js";
 import { asRequester } from "../../../shared/payload/RequestScope.shapes.js";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
 
 vi.mock("../../../../core/translation-pipeline/index.js", () => ({
   translateContent: vi.fn(),
@@ -45,6 +46,7 @@ describe("translateDocument — it asks before it writes", () => {
   let provider: TranslationProvider;
 
   const input = (over: Partial<TranslateDocumentInput> = {}): TranslateDocumentInput => ({
+    lists: DEFAULT_LIST_POLICY,
     collection: "posts" as CollectionSlug,
     collectionId: "doc-123",
     sourceLng: "en",

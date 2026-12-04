@@ -1,10 +1,14 @@
 import { describe, it, expect } from "vitest";
 
-import { EnqueueDocumentInputSchema } from "../model.js";
+import { EnqueueDocumentInputSchema, EnqueueListInputSchema } from "../model.js";
 
 const base = {
   collection_slug: "posts",
   collection_id: ["doc-1"],
+};
+
+const asked = (body: Record<string, unknown>) => {
+  return EnqueueDocumentInputSchema.safeParse({ ...base, target_lng: "de", ...body });
 };
 
 describe("EnqueueDocumentInputSchema.target_lng", () => {
@@ -35,9 +39,6 @@ describe("EnqueueDocumentInputSchema.target_lng", () => {
 });
 
 describe("EnqueueDocumentInputSchema — members that narrowed a run and no longer exist", () => {
-  const asked = (body: Record<string, unknown>) =>
-    EnqueueDocumentInputSchema.safeParse({ ...base, target_lng: "de", ...body });
-
   it.each([
     ["strategy", { strategy: "skip_existing" }],
     ["selection", { selection: ["title"] }],
@@ -69,5 +70,68 @@ describe("EnqueueDocumentInputSchema — members that narrowed a run and no long
     });
 
     expect(parsed.success).toBe(false);
+  });
+});
+
+describe("the list options (rebuild, unlinked_lists)", () => {
+  it("default to patching the target and skipping lists with no links", () => {
+    const r = asked({});
+
+    expect(r.success && { rebuild: r.data.rebuild, unlinked: r.data.unlinked_lists }).toEqual({
+      rebuild: false,
+      unlinked: "skip",
+    });
+  });
+
+  it.each(["skip", "append", "rebuild"])("accept unlinked_lists %s", (answer) => {
+    const r = asked({ unlinked_lists: answer });
+
+    expect(r.success && r.data.unlinked_lists).toBe(answer);
+  });
+
+  it("accept rebuild", () => {
+    const r = asked({ rebuild: true });
+
+    expect(r.success && r.data.rebuild).toBe(true);
+  });
+
+  it("refuse an answer that is not one of the three", () => {
+    expect(asked({ unlinked_lists: "guess" }).success).toBe(false);
+  });
+
+  it("are accepted by the list route too", () => {
+    const r = EnqueueListInputSchema.safeParse({
+      ...base,
+      target_lng: "de",
+      rebuild: true,
+      unlinked_lists: "append",
+    });
+
+    expect(r.success && [r.data.rebuild, r.data.unlinked_lists]).toEqual([true, "append"]);
+  });
+});
+
+describe("the per-list answers (unlinked_list_answers)", () => {
+  it("accept an answer per list address, append or replace", () => {
+    const r = asked({ unlinked_list_answers: { sections: "append", "hero.faq": "replace" } });
+
+    expect(r.success && r.data.unlinked_list_answers).toEqual({
+      sections: "append",
+      "hero.faq": "replace",
+    });
+  });
+
+  it("refuse an answer that is neither", () => {
+    expect(asked({ unlinked_list_answers: { sections: "skip" } }).success).toBe(false);
+  });
+
+  it("are refused by the list route, whose documents the editor has not seen", () => {
+    const r = EnqueueListInputSchema.safeParse({
+      ...base,
+      target_lng: "de",
+      unlinked_list_answers: { sections: "append" },
+    });
+
+    expect(r.success).toBe(false);
   });
 });

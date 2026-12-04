@@ -8,6 +8,7 @@ import type {
 import type { TranslateContentArgs } from "../../core/translation-pipeline/TranslateContent.types.js";
 import { translateContent } from "../../core/translation-pipeline/translateContent.js";
 import { translationLanguages } from "../../server/features/_lib/translationLanguages.js";
+import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
 
 const LINK = "translatorKitSource";
 
@@ -51,6 +52,7 @@ const run = async (
 describe("the collector reads each written row's source from the reconciler's answer", () => {
   it("sends the paired row's source text, and nothing for a copy carrying the same link", async () => {
     const { result, sent } = await run({
+      lists: DEFAULT_LIST_POLICY,
       sourceData: { sections: [{ id: "a1", blockType: "hero", heading: "Alpha-2" }] },
       targetData: {
         sections: [
@@ -73,6 +75,7 @@ describe("the collector reads each written row's source from the reconciler's an
 
   it("finds the source of a reordered target row through its link, never by position", async () => {
     const { result } = await run({
+      lists: DEFAULT_LIST_POLICY,
       sourceData: {
         sections: [
           { id: "a1", blockType: "hero", heading: "Alpha" },
@@ -114,6 +117,7 @@ describe("the collector reads each written row's source from the reconciler's an
     seen.length = 0;
 
     const result = await translateContent({
+      lists: DEFAULT_LIST_POLICY,
       schema: twoLeaves,
       sourceData: { sections: [{ id: "a1", blockType: "hero", heading: "H", subheading: "S" }] },
       targetData: {},
@@ -185,6 +189,7 @@ describe("the collector reads each written row's source from the reconciler's an
 
   it("sends nothing and writes nothing for a touched list with no links under the default answer", async () => {
     const { result, sent } = await run({
+      lists: DEFAULT_LIST_POLICY,
       sourceData: { sections: [{ id: "a1", blockType: "hero", heading: "Alpha" }] },
       targetData: { sections: [{ id: "x9", blockType: "hero", heading: "Eigener" }] },
       selection: ["sections.a1:hero.heading"],

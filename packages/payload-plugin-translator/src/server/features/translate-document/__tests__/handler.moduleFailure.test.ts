@@ -8,6 +8,7 @@ import type { ChainMember } from "../../../modules/translation-run/index.js";
 import { translateDocument } from "../translateDocument.js";
 import type { TranslateDocumentDeps } from "../translateDocument.js";
 import type { TranslateDocumentInput } from "../translateDocument.js";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
 
 vi.mock("../../../../core/translation-pipeline/index.js", async () => {
   const { pipelineResult } =
@@ -18,6 +19,7 @@ vi.mock("../../../../core/translation-pipeline/index.js", async () => {
 const INSIDE_THE_EDITORS_SAVE = { transactionID: "tx-42" };
 
 const input = (): TranslateDocumentInput => ({
+  lists: DEFAULT_LIST_POLICY,
   collection: "posts" as CollectionSlug,
   collectionId: "doc-123",
   sourceLng: "en",

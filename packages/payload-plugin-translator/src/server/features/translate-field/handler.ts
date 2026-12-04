@@ -4,6 +4,7 @@ import { getByPath, ServerResponse } from "../../shared/index.js";
 import { translateContent } from "../../../core/translation-pipeline/index.js";
 import { translatableFields } from "../../../core/domain/content-projection/translatableFields.js";
 import { Locales } from "../../../core/domain/locales/index.js";
+import { DEFAULT_LIST_POLICY } from "../../../core/domain/row-pairing/index.js";
 
 import type {
   FieldTranslationNotice,
@@ -150,6 +151,7 @@ export class TranslateFieldHandler {
       targetLng: target_lng,
       document: { collection: collection_slug, id: doc_id },
       translationProvider: this.config.translationProvider,
+      lists: DEFAULT_LIST_POLICY,
       ...walk,
     });
 

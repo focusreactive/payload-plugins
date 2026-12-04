@@ -6,6 +6,10 @@ import {
   DocumentIndependentFilterSchema,
   TranslationFilterSchema,
 } from "../../../core/domain/selection/index.js";
+import {
+  ListAnswersSchema,
+  UnlinkedListsAnswerSchema,
+} from "../../../core/domain/row-pairing/index.js";
 import type { TranslatableTextPresence } from "../../../core/domain/content-projection/holdsTranslatableText.js";
 import type { CollectionCanHoldText } from "../_lib/index.js";
 
@@ -29,6 +33,9 @@ const AskedOfEveryRoute = z.object({
   collection_slug: z.string().nonempty(),
   publish_on_translation: z.boolean().optional().default(false),
   filters: z.array(TranslationFilterSchema).optional(),
+  rebuild: z.boolean().optional().default(false),
+  unlinked_lists: UnlinkedListsAnswerSchema.optional().default("skip"),
+  unlinked_list_answers: ListAnswersSchema.optional(),
   strategy: declaredToBeRefused(`\`strategy\` was removed. ${SAY_IT_IN_FILTERS}`),
   selection: declaredToBeRefused(`\`selection\` was merged into \`filters\`. ${SAY_IT_IN_FILTERS}`),
   criteria: declaredToBeRefused(`\`criteria\` was merged into \`filters\`. ${SAY_IT_IN_FILTERS}`),
@@ -47,6 +54,9 @@ export const EnqueueListInputSchema = AskedOfEveryRoute.extend({
   collection_id: z.array(z.coerce.string().nonempty()).nonempty(),
   select_all: z.boolean().optional(),
   filters: z.array(DocumentIndependentFilterSchema).optional(),
+  unlinked_list_answers: declaredToBeRefused(
+    "`unlinked_list_answers` names lists of one document; answer for a batch with `unlinked_lists`."
+  ),
 });
 
 export type EnqueueConfig = {

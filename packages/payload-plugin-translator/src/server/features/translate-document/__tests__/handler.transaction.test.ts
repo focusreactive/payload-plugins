@@ -8,6 +8,7 @@ import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.
 import type { TranslateDocumentInput } from "../translateDocument.js";
 import type { ProvenanceRecorderFactory } from "../../../modules/provenance/index.js";
 import { provenanceInAChain } from "../../../modules/provenance/__tests__/fixtures/inAChain.js";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
 
 vi.mock("../../../../core/translation-pipeline/index.js", async () => {
   const { pipelineResult } =
@@ -22,6 +23,7 @@ describe("translateDocument — the caller's transaction", () => {
   let payload: Payload;
 
   const input = (over: Partial<TranslateDocumentInput> = {}): TranslateDocumentInput => ({
+    lists: DEFAULT_LIST_POLICY,
     collection: "posts" as CollectionSlug,
     collectionId: "doc-123",
     sourceLng: "en",

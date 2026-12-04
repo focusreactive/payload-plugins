@@ -1,5 +1,4 @@
 import type { IdPath } from "../domain/content-projection/idPath.js";
-import { DEFAULT_LIST_POLICY } from "../domain/row-pairing/index.js";
 import type { TranslationProvider } from "../domain/translation-providers/index.js";
 import type {
   LeafFailure,
@@ -60,7 +59,7 @@ export class TranslationPipeline {
       selection: config.selection,
       languages: config.languages,
       hostLanguageId: config.hostLanguageId,
-      lists: config.lists ?? DEFAULT_LIST_POLICY,
+      lists: config.lists,
     };
 
     for (const stage of this.stages) {

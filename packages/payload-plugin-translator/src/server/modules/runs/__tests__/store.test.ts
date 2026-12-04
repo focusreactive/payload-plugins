@@ -13,6 +13,7 @@ const identity = (over: Partial<RunIdentity> = {}): RunIdentity => ({
   sourceLng: "en",
   targetLng: "de",
   filters: null,
+  lists: null,
   publishOnTranslation: false,
   requesterId: null,
   requesterCollection: null,

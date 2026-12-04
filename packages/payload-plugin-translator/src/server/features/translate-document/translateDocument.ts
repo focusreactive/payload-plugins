@@ -5,6 +5,7 @@ import type { BlockLike } from "../../../core/kernel/field-traversal/index.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import type { ID } from "../../modules/task-runner/index.js";
 import type { TranslationFilter } from "../../../core/domain/selection/index.js";
+import type { ListPolicy } from "../../../core/domain/row-pairing/index.js";
 import type { ChainMember, Criteria } from "../../modules/translation-run/index.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
 import { openRun } from "./run.js";
@@ -25,6 +26,7 @@ export type TranslateDocumentInput = {
   sourceLng: string;
   targetLng: string;
   filters?: readonly TranslationFilter[];
+  lists: ListPolicy;
   publishOnTranslation: boolean;
   previousAttempts: number;
 };
@@ -82,6 +84,7 @@ export async function translateDocument(
     translationProvider: deps.translationProvider,
     source,
     selection: owed.addresses,
+    lists: input.lists,
     walk,
   });
 

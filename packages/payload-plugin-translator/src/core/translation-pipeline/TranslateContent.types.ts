@@ -19,5 +19,5 @@ export type TranslateContentArgs = {
   selection: readonly LeafAddress[];
   languages: readonly RegisteredLanguage[];
   hostLanguageId: string;
-  lists?: ListPolicy;
+  lists: ListPolicy;
 };

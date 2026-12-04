@@ -6,4 +6,5 @@ export { latestPerTargetLocale, runStateOf } from "./runStateOf.js";
 export { lastTouched, reportedRuns } from "./runStatus.js";
 export type { ReportedRun } from "./runStatus.js";
 export { filtersFromStore, storedFilters } from "./storedFilters.js";
+export { listsFromStore, storedLists } from "./storedLists.js";
 export { RunRecordMissing } from "./RunRecordMissing.js";

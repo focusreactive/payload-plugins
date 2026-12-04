@@ -97,6 +97,11 @@ export class EnqueueTranslationHandler {
   ): Promise<Response> {
     const { publish_on_translation: publishOnTranslation } = ask;
     const asked = ask.filters ?? [];
+    const lists = {
+      rebuild: ask.rebuild,
+      unlinkedLists: ask.unlinked_lists,
+      answers: ask.unlinked_list_answers ?? {},
+    };
 
     const collectionSlug = isCollectionAvailable(
       ask.collection_slug,
@@ -146,6 +151,7 @@ export class EnqueueTranslationHandler {
           targetLng,
           filters: asked,
           publishOnTranslation,
+          lists,
         }))
       );
 

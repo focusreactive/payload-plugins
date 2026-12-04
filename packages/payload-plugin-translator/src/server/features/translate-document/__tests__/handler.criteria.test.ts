@@ -8,6 +8,7 @@ import type { Criteria } from "../../../modules/translation-run/index.js";
 import type { TranslationFilter } from "../../../../core/domain/selection/index.js";
 import { translateDocument } from "../translateDocument.js";
 import type { TranslateDocumentInput } from "../translateDocument.js";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
 
 const leaves = (...addresses: string[]): TranslationFilter => ({ kind: "leaves", addresses });
 const rule = (name: string): TranslationFilter => ({ kind: "rule", name });
@@ -32,6 +33,7 @@ describe("what a run translates", () => {
   let payload: Payload;
 
   const input = (overrides: Partial<TranslateDocumentInput> = {}): TranslateDocumentInput => ({
+    lists: DEFAULT_LIST_POLICY,
     collection: "posts" as CollectionSlug,
     collectionId: "doc-1",
     sourceLng: "en",

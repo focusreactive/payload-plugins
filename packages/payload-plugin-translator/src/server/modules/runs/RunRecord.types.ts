@@ -11,6 +11,7 @@ export type RunIdentity = {
   sourceLng: string;
   targetLng: string;
   filters: string | null;
+  lists: string | null;
   publishOnTranslation: boolean;
   requesterId: string | null;
   requesterCollection: string | null;

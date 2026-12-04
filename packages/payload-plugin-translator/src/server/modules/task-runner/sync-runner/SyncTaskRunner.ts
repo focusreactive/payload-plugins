@@ -49,6 +49,7 @@ export class SyncTaskRunner implements TaskRunner {
             collectionId: input.collectionId,
             sourceLng: input.sourceLng,
             filters: input.filters,
+            lists: input.lists,
             publishOnTranslation: input.publishOnTranslation,
           },
         },

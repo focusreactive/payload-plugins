@@ -15,7 +15,7 @@ export type PipelineConfig = {
   selection: readonly LeafAddress[];
   languages: readonly RegisteredLanguage[];
   readonly hostLanguageId: string;
-  lists?: ListPolicy;
+  lists: ListPolicy;
 };
 
 export type LeafFailureCode = ValueFailureCode | "not-answered";

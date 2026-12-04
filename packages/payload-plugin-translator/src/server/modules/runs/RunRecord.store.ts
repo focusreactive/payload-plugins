@@ -108,6 +108,7 @@ function toRecord(doc: RunRecordDoc): RunRecord {
     sourceLng: String(doc.sourceLng),
     targetLng: String(doc.targetLng),
     filters: text(doc.filters),
+    lists: text(doc.lists),
     publishOnTranslation: doc.publishOnTranslation === true,
     requesterId: text(doc.requesterId),
     requesterCollection: text(doc.requesterCollection),

@@ -7,6 +7,7 @@ import type { TranslationProvider } from "../../../../core/domain/translation-pr
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
 import type { TranslateDocumentInput } from "../translateDocument.js";
 import { pipelineResult } from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
 
 vi.mock("../../../../core/translation-pipeline/index.js", async () => {
   const fixture =
@@ -37,6 +38,7 @@ describe("translateDocument — a refusal costs nothing at the provider", () => 
   let payload: Payload;
 
   const input = (): TranslateDocumentInput => ({
+    lists: DEFAULT_LIST_POLICY,
     collection: "posts" as CollectionSlug,
     collectionId: "doc-123",
     sourceLng: "en",

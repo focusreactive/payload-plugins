@@ -94,7 +94,7 @@ export class PayloadJobsTaskRunner implements TaskRunner {
     const asked = new Map(group.map((task) => [task.targetLng, task]));
     const handle = crypto.randomUUID();
 
-    for (const targetLng of locales) {
+    for (const [targetLng, ask] of asked) {
       await this.context.report(
         this.payload,
         { handle, targetLng },
@@ -104,7 +104,8 @@ export class PayloadJobsTaskRunner implements TaskRunner {
             collectionSlug: first.collectionSlug,
             collectionId: request.collectionId,
             sourceLng: request.sourceLng,
-            filters: asked.get(targetLng)?.filters,
+            filters: ask.filters,
+            lists: ask.lists,
             publishOnTranslation: request.publishOnTranslation,
           },
         },

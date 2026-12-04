@@ -7,7 +7,13 @@ import type {
   TranslationLifecycleCallbacks,
   TranslationTask,
 } from "../../modules/lifecycle/index.js";
-import { filtersFromStore, RunRecordMissing, storedFilters } from "../../modules/runs/index.js";
+import {
+  filtersFromStore,
+  listsFromStore,
+  RunRecordMissing,
+  storedFilters,
+  storedLists,
+} from "../../modules/runs/index.js";
 import type { RunRecord, RunRecordStoreFactory } from "../../modules/runs/index.js";
 import type { RunOutcome } from "../../modules/runs/RunRecord.types.js";
 import type {
@@ -42,15 +48,18 @@ function messageOf(error: unknown): string | undefined {
   return undefined;
 }
 
-const whatToTranslate = (row: RunRecord, previousAttempts: number): TranslateDocumentInput => ({
-  collection: row.collectionSlug,
-  collectionId: row.collectionId,
-  sourceLng: row.sourceLng,
-  targetLng: row.targetLng,
-  filters: filtersFromStore(row.filters),
-  publishOnTranslation: row.publishOnTranslation,
-  previousAttempts,
-});
+const whatToTranslate = (row: RunRecord, previousAttempts: number): TranslateDocumentInput => {
+  return {
+    collection: row.collectionSlug,
+    collectionId: row.collectionId,
+    sourceLng: row.sourceLng,
+    targetLng: row.targetLng,
+    filters: filtersFromStore(row.filters),
+    lists: listsFromStore(row.lists),
+    publishOnTranslation: row.publishOnTranslation,
+    previousAttempts,
+  };
+};
 
 const documentOf = (work: { collectionSlug: string; collectionId: string; sourceLng: string }) => ({
   collection: work.collectionSlug,
@@ -126,6 +135,7 @@ export function wireTranslateRunner({
           collectionId: event.work.collectionId,
           sourceLng: event.work.sourceLng,
           filters: storedFilters(event.work.filters),
+          lists: storedLists(event.work.lists),
           publishOnTranslation: event.work.publishOnTranslation,
           requesterId: requesterIdOf(asked),
           requesterCollection: asked.requester?.userCollection ?? null,

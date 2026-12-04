@@ -25,6 +25,7 @@ import {
   pipelineResult,
   unanswered,
 } from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
 
 vi.mock("../../../../core/translation-pipeline/index.js", async () => {
   const fixture =
@@ -56,6 +57,7 @@ describe("translateDocument", () => {
   const createInput = (
     overrides: Partial<TranslateDocumentInput> = {}
   ): TranslateDocumentInput => ({
+    lists: DEFAULT_LIST_POLICY,
     collection: "posts" as CollectionSlug,
     collectionId: "doc-123",
     sourceLng: "en",

@@ -14,12 +14,14 @@ import { translateContent } from "../../core/translation-pipeline/translateConte
 import type { TranslateContentArgs } from "../../core/translation-pipeline/TranslateContent.types.js";
 import type { PipelineResult } from "../../core/translation-pipeline/types/index.js";
 import { everySelectableAddress } from "./fixtures/selection.js";
+import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
 
 const translateAll = (
-  args: Omit<TranslateContentArgs, "selection" | "languages" | "hostLanguageId">
+  args: Omit<TranslateContentArgs, "selection" | "languages" | "hostLanguageId" | "lists">
 ) =>
   translateContent({
     ...args,
+    lists: DEFAULT_LIST_POLICY,
     selection: everySelectableAddress(args.sourceData, args.schema),
     ...translationLanguages(),
   });

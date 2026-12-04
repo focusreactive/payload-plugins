@@ -97,10 +97,8 @@ describe("EnqueueTranslationHandler", () => {
     });
   });
 
-  describe("localization guard (D2)", () => {
-    // Without localization there is no valid target locale: a phantom locale would either orphan rows
-    // or, with no localization at all, overwrite the single unlocalized field — wiping the source.
-    it("returns 400 and enqueues nothing when localization is not enabled", async () => {
+  describe("localization guard", () => {
+    it("returns 400 and enqueues nothing without localization, where the only field to write is the source", async () => {
       const req = requestWithoutLocalization({
         target_lng: "de",
         collection_slug: "posts",
@@ -149,14 +147,12 @@ describe("EnqueueTranslationHandler", () => {
             targetLng: "fr",
             filters: [],
             publishOnTranslation: false,
+            lists: { rebuild: false, unlinkedLists: "skip", answers: {} },
           },
         ],
         { requester: null }
       );
     });
-
-    // Note: select_all test skipped - requires non-empty collection_id in schema validation
-    // This is a schema design decision that should be tested at integration level
 
     it("creates task runner with request payload", async () => {
       const mockPayload = {
@@ -268,7 +264,45 @@ describe("EnqueueTranslationHandler", () => {
           targetLng: "de",
           filters: [],
           publishOnTranslation: false,
+          lists: { rebuild: false, unlinkedLists: "skip", answers: {} },
         },
+      ]);
+    });
+  });
+
+  describe("list options", () => {
+    it("carries rebuild and the answer for lists with no links to every task", async () => {
+      await handler.handleDocument(
+        createLocalizedRequest({
+          target_lng: ["de", "fr"],
+          collection_slug: "posts",
+          collection_id: ["doc-1"],
+          rebuild: true,
+          unlinked_lists: "append",
+        })
+      );
+
+      const lists = { rebuild: true, unlinkedLists: "append", answers: {} };
+      expect(enqueuedTasks()).toEqual([
+        expect.objectContaining({ targetLng: "de", lists }),
+        expect.objectContaining({ targetLng: "fr", lists }),
+      ]);
+    });
+
+    it("carries the per-list answers to every task", async () => {
+      await handler.handleDocument(
+        createLocalizedRequest({
+          target_lng: ["de"],
+          collection_slug: "posts",
+          collection_id: ["doc-1"],
+          unlinked_list_answers: { sections: "replace" },
+        })
+      );
+
+      expect(enqueuedTasks()).toEqual([
+        expect.objectContaining({
+          lists: { rebuild: false, unlinkedLists: "skip", answers: { sections: "replace" } },
+        }),
       ]);
     });
   });
