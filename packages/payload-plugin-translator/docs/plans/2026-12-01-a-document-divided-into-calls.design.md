@@ -247,6 +247,14 @@ once (CC4). The loser of a race between two failing calls loses only its error m
   they stop compiling. `src/__tests__/a-barrel-publishes-only-what-is-taken.test.ts` keeps
   `CallBudget` out of the intermediate barrels until something outside takes it. Honesty of a
   declared budget is guarded by `assertCallBudgetIsHonest`, built in step 5.
+- **Amended 2026-12-04, step 8 — the property moved under a group.** The declaration is now
+  `readonly capabilities?: ProviderCapabilities`, with `callBudget` inside it. Everything above
+  about the two units, the parse boundary and the optionality still holds; only the path a reader
+  writes has changed. The flat member was chosen here because one declaration existed and nesting a
+  single fact reads worse; it was replaced once it was clear that the second declaration would land
+  beside `translate` as another loose flag, and that the sibling port this design cited as its
+  precedent had already answered the same question with a named group. The "Reversible: no" above
+  held: what freezes the shape is a host setting the property, and the 1.0 line had not shipped.
 
 #### D2. Splitter, runner and merger live in `core/translation-pipeline/model/`; the policy is an explicit parameter
 
@@ -491,6 +499,15 @@ once (CC4). The loser of a race between two failing calls loses only its error m
 7. **Measure the claim** — done, 2026-12-04. A 64 215-character document was run through the
    pipeline with the shipped budget and wall clock recorded at each cap. The numbers and what they
    settle are under Open questions · covers: R1 · incremental
+8. **What a provider declares has one home** — the port's self-declarations move under a single
+   optional `capabilities` member, following the runner provider's own `capabilities` precedent, so
+   that a second declaration joins a named group instead of landing loose beside `translate`. Amends
+   this design's own D1, whose flat property it replaces · covers: R2 · incremental
+9. **The adapter brings its own budget** — `askOpenAI` attaches the budget for the envelope it
+   chose to the function it returns, and `createTranslationProvider` reads it when the config
+   declares none, so a host writes no number and the envelope cannot be paired with the wrong
+   ceiling. `maxEntries` becomes optional, since the property ceiling belongs to strict reply
+   schemas alone · covers: R2 · incremental
 
 ### Open questions / unresolved
 

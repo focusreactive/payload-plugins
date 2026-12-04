@@ -43,7 +43,7 @@ const recording = (
 ): Recorder => {
   const seen: TranslationInput[] = [];
   const provider: TranslationProvider = {
-    ...(callBudget ? { callBudget } : {}),
+    ...(callBudget ? { capabilities: { callBudget } } : {}),
     translate: async (input) => {
       seen.push(structuredClone(input) as TranslationInput);
       return await answer(input);
@@ -57,8 +57,8 @@ const run = (
   callPolicy: CallPolicy,
   data: Record<string, unknown> = sourceData,
   fields: Field[] = schema
-) =>
-  translateContent({
+) => {
+  return translateContent({
     schema: fields,
     sourceData: data,
     sourceLng: "en",
@@ -69,6 +69,18 @@ const run = (
     ...translationLanguages(),
     callPolicy,
   });
+};
+
+describe("a budget a provider declares is parsed before anything is sent", () => {
+  it("refuses a ceiling that is not a positive finite number", async () => {
+    const { provider, seen } = recording({ maxCharacters: 0, maxEntries: 5 });
+
+    await expect(run(provider, { mode: "split", concurrency: 4 })).rejects.toThrow(
+      /must be a positive finite number/u
+    );
+    expect(seen).toHaveLength(0);
+  });
+});
 
 describe("a document that fits one call", () => {
   it("makes exactly one call carrying every value in index order", async () => {

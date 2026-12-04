@@ -115,7 +115,10 @@ beforeEach(() => {
   handler = new TranslateFieldHandler(config);
   handlerWithABudget = new TranslateFieldHandler({
     ...config,
-    translationProvider: { ...provider, callBudget: { maxCharacters: 100, maxEntries: 10 } },
+    translationProvider: {
+      ...provider,
+      capabilities: { callBudget: { maxCharacters: 100, maxEntries: 10 } },
+    },
   });
 });
 

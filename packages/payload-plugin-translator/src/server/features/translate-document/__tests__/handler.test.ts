@@ -3,22 +3,27 @@ import {
   TranslatorConfigError,
   mustPropagate,
 } from "../../../../core/errors/index.js";
-import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
-import type { Mock } from "vitest";
-import type { Payload, CollectionSlug } from "payload";
-import { APIError } from "payload";
-import type { RecordedFingerprints } from "../../../../core/domain/provenance/index.js";
-import { translateDocument } from "../translateDocument.js";
-import type { TranslateDocumentDeps } from "../translateDocument.js";
+import { describe, it, expect, vi, beforeEach, onTestFinished, type Mock } from "vitest";
+import { type Payload, type CollectionSlug, APIError } from "payload";
+import type {
+  RecordedFingerprints,
+  ProvenanceStore,
+} from "../../../../core/domain/provenance/index.js";
+import {
+  translateDocument,
+  type TranslateDocumentDeps,
+  type TranslateDocumentInput,
+} from "../translateDocument.js";
 import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
 import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../../types/AutoTranslateContext.js";
-import { ProvenanceRecorder, recorderIo } from "../../../modules/provenance/index.js";
-import type { ProvenanceRecorderFactory } from "../../../modules/provenance/index.js";
-import type { TranslateDocumentInput } from "../translateDocument.js";
+import {
+  ProvenanceRecorder,
+  recorderIo,
+  type ProvenanceRecorderFactory,
+} from "../../../modules/provenance/index.js";
 import { provenanceInAChain } from "../../../modules/provenance/__tests__/fixtures/inAChain.js";
 import { storeDouble } from "../../../../core/domain/provenance/__tests__/fixtures/provenanceStore.js";
-import type { ProvenanceStore } from "../../../../core/domain/provenance/index.js";
 import { fingerprintsOf } from "../../../modules/provenance/__tests__/fixtures/fingerprinter.js";
 import {
   nothingSent,

@@ -1,6 +1,5 @@
 import { isFieldExcludedFromTranslation, isTranslatableField } from "../../shared/index.js";
-import { findFieldByPath } from "../../../core/kernel/field-traversal/index.js";
-import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
+import { type FieldLike, findFieldByPath } from "../../../core/kernel/field-traversal/index.js";
 
 /**
  * Outcome of mapping a declared field path to a translatable subtree.
@@ -19,7 +18,7 @@ import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
  *   whose per-locale order/content is independent, so a positional path can't be matched across
  *   locales → caller no-ops (translate the whole document instead).
  */
-type FieldSubtreeResolution =
+export type FieldSubtreeResolution =
   | {
       status: "resolved";
       schema: FieldLike[];

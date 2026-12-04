@@ -1,17 +1,37 @@
 import { describe, expect, it } from "vitest";
 
 import type { TranslatedValue } from "../../../domain/translation-providers/index.js";
-import type { PlannedValue } from "../CallPlan.js";
+import type { PlannedValue } from "../CallPlan.types.js";
 import { rejoinParts } from "../rejoinParts.js";
 
-const textPiece = (index: number, part: number, ofParts: number, text: string): PlannedValue => ({
-  index,
-  part,
-  ofParts,
-  value: { kind: "text", text },
-});
+const textPiece = (index: number, part: number, partCount: number, text: string): PlannedValue => {
+  return {
+    textMapIndex: index,
+    partIndex: part,
+    partCount,
+    value: { kind: "text", text },
+  };
+};
 
-const answered = (text: string): TranslatedValue => ({ kind: "text", text });
+const answered = (text: string): TranslatedValue => {
+  return { kind: "text", text };
+};
+
+const segmentPiece = (partIndex: number, text: string): PlannedValue => {
+  return {
+    textMapIndex: 4,
+    partIndex,
+    partCount: 2,
+    value: { kind: "segments", segments: [{ id: 9, text }] },
+  };
+};
+
+const segmentAnswer = (text: string): TranslatedValue => {
+  return {
+    kind: "segments",
+    segments: [{ id: 9, text }],
+  };
+};
 
 describe("rejoinParts", () => {
   it("passes a whole value through untouched", () => {
@@ -72,20 +92,9 @@ describe("rejoinParts", () => {
   });
 
   it("rejoins a cut paragraph into one segment under its own id", () => {
-    const piece = (part: number, text: string): PlannedValue => ({
-      index: 4,
-      part,
-      ofParts: 2,
-      value: { kind: "segments", segments: [{ id: 9, text }] },
-    });
-    const segmentAnswer = (text: string): TranslatedValue => ({
-      kind: "segments",
-      segments: [{ id: 9, text }],
-    });
-
     const result = rejoinParts([
-      { piece: piece(0, "first. "), answer: segmentAnswer("erste. ") },
-      { piece: piece(1, "second."), answer: segmentAnswer("zweite.") },
+      { piece: segmentPiece(0, "first. "), answer: segmentAnswer("erste. ") },
+      { piece: segmentPiece(1, "second."), answer: segmentAnswer("zweite.") },
     ]);
 
     expect(result).toEqual({ kind: "segments", segments: [{ id: 9, text: "erste. zweite." }] });

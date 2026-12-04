@@ -7,11 +7,10 @@ import {
   ProviderConfigurationError,
   TransportError,
   UnparseableReplyError,
+  type SystemPromptBuilder,
 } from "../../shared/index.js";
-import type { SystemPromptBuilder } from "../../shared/index.js";
 import { readFailureReason } from "../../../core/errors/failureReason.js";
-import { askOpenAI } from "../askOpenAI.js";
-import type { OpenAIParams, OpenAIStructuredOutput } from "../askOpenAI.js";
+import { askOpenAI, type OpenAIParams, type OpenAIStructuredOutput } from "../askOpenAI.js";
 import type { OpenAIChatParams, OpenAIClientShape } from "../OpenAI.shapes.js";
 import type {
   TranslationProvider,
@@ -175,7 +174,7 @@ describe("askOpenAI", () => {
 
       expect(failure).toBeInstanceOf(ProviderConfigurationError);
       expect(failure.message).toContain('structuredOutput: "json_object"');
-      expect(failure.message).toContain("callBudget");
+      expect(failure.message).toContain("capabilities.callBudget");
       expect(failure.message).toContain("divides the document");
     });
 

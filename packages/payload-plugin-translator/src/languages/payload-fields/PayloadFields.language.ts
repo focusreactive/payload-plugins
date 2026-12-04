@@ -1,24 +1,24 @@
-import type { FieldWalkStart } from "../../core/domain/content-projection/fieldWalkStart.js";
-import { isFieldWalkStart } from "../../core/domain/content-projection/fieldWalkStart.js";
-import type { PathSegment } from "../../core/domain/content-projection/idPath.js";
-import { elementSegment } from "../../core/domain/content-projection/idPath.js";
+import {
+  type FieldWalkStart,
+  isFieldWalkStart,
+} from "../../core/domain/content-projection/fieldWalkStart.js";
+import { type PathSegment, elementSegment } from "../../core/domain/content-projection/idPath.js";
 import {
   isLocalizedFieldLike,
   isTranslatableLeaf,
 } from "../../core/domain/content-projection/translatableLeaf.js";
 import { isFieldExcludedFromTranslation } from "../../core/domain/field-config/index.js";
-import type {
-  ArrayFieldLike,
-  BlockLike,
-  BlocksFieldLike,
-  FieldLike,
-} from "../../core/kernel/field-traversal/index.js";
 import {
+  type ArrayFieldLike,
+  type BlockLike,
+  type BlocksFieldLike,
+  type FieldLike,
   classifyField,
   resolveBlockFields,
   tabScopes,
 } from "../../core/kernel/field-traversal/index.js";
 import { isEmpty } from "../../core/kernel/utils/isEmpty.js";
+import { asObject } from "../../core/kernel/utils/asObject.js";
 import { isObject } from "../../core/kernel/utils/isObject.js";
 import type { ContentCrossing } from "../contentCrossing.js";
 import type { EmbedResolver } from "../embedCrossing.js";
@@ -41,8 +41,6 @@ type PayloadFieldsCursor = {
 };
 
 export const PAYLOAD_FIELDS_ID = "payload-fields";
-
-const asObject = (value: unknown): Record<string, unknown> => (isObject(value) ? value : {});
 
 const key = (name: string): PathSegment => ({ kind: "key", name });
 

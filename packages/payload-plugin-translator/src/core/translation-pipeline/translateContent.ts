@@ -26,11 +26,6 @@ export type TranslateContentArgs = {
   selection: readonly LeafAddress[];
   languages: readonly RegisteredLanguage[];
   hostLanguageId: string;
-  /**
-   * Whether this request may be divided. Required so that a new call site has to decide rather than
-   * inherit: under `split` a provider's declared budget may divide the request into several calls,
-   * under `single` it never does.
-   */
   callPolicy: CallPolicy;
 };
 

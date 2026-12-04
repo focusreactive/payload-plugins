@@ -1,5 +1,4 @@
-import type { LeafAddress } from "../../domain/content-projection/idPath.js";
-import type { IdPath } from "../../domain/content-projection/idPath.js";
+import type { LeafAddress, IdPath } from "../../domain/content-projection/idPath.js";
 import type { FieldLike } from "../../kernel/field-traversal/index.js";
 import type { RegisteredLanguage } from "../../../traversal/index.js";
 import type { DocumentRef, ValueFailureCode } from "../../domain/translation-providers/index.js";
@@ -17,10 +16,6 @@ export type PipelineConfig = {
   readonly hostLanguageId: string;
 };
 
-/**
- * `too-long` is this package's own: no provider reports it, because such a value is never sent.
- * It stays off the published `TranslationFailureCode`, which is a provider's vocabulary.
- */
 export type LeafFailureCode = ValueFailureCode | "not-answered" | "too-long";
 
 export type LeafFailure = { code: LeafFailureCode; message?: string };

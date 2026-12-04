@@ -2,8 +2,10 @@ import type { IdPath } from "../../../../domain/content-projection/idPath.js";
 import { describe, expect, it } from "vitest";
 
 import { mustPropagate } from "../../../../errors/index.js";
-import { readFailureReason } from "../../../../errors/failureReason.js";
-import type { UserFacingFailureReason } from "../../../../errors/failureReason.js";
+import {
+  readFailureReason,
+  type UserFacingFailureReason,
+} from "../../../../errors/failureReason.js";
 import { TranslationStage } from "../Translation.stage.js";
 import type { PipelineContext } from "../../../types/index.js";
 import type {

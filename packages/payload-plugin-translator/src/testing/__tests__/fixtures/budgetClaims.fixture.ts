@@ -25,8 +25,8 @@ const echo = (input: TranslationInput): TranslationOutput => {
   return output;
 };
 
-const charactersIn = (input: TranslationInput): number =>
-  Object.values(input).reduce(
+const charactersIn = (input: TranslationInput): number => {
+  return Object.values(input).reduce(
     (total, value) =>
       total +
       (value.kind === "text"
@@ -34,17 +34,21 @@ const charactersIn = (input: TranslationInput): number =>
         : value.segments.reduce((sum, segment) => sum + (segment.text?.length ?? 0), 0)),
     0
   );
+};
 
-const entriesIn = (input: TranslationInput): number =>
-  Object.values(input).reduce(
+const entriesIn = (input: TranslationInput): number => {
+  return Object.values(input).reduce(
     (total, value) => total + (value.kind === "text" ? 1 : value.segments.length),
     0
   );
+};
 
-const providerOf = (translate: TranslationProvider["translate"]): TranslationProvider => ({
-  callBudget: BUDGET,
-  translate,
-});
+const providerOf = (translate: TranslationProvider["translate"]): TranslationProvider => {
+  return {
+    capabilities: { callBudget: BUDGET },
+    translate,
+  };
+};
 
 assertCallBudgetIsHonest(
   "an honest provider",
@@ -98,7 +102,7 @@ assertCallBudgetIsHonest(
 assertCallBudgetIsHonest(
   "a provider that needs its character ceiling reached exactly",
   {
-    callBudget: { maxCharacters: 10, maxEntries: 4 },
+    capabilities: { callBudget: { maxCharacters: 10, maxEntries: 4 } },
     translate: async (input) => {
       const values = Object.keys(input).length;
       if (values > 1 && charactersIn(input) !== 10) {

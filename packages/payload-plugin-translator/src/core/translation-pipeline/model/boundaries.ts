@@ -1,16 +1,5 @@
+import { asBcp47 } from "../../kernel/utils/asBcp47.js";
 import type { TranslatableValue } from "../../domain/translation-providers/index.js";
-
-/**
- * A host names its locales freely — Payload accepts `en_US`, which `Intl` rejects — so a tag that
- * is not canonical falls back to the runtime default rather than throwing on the cut path.
- */
-const asBcp47 = (locale: string): string | undefined => {
-  try {
-    return Intl.getCanonicalLocales(locale)[0];
-  } catch {
-    return undefined;
-  }
-};
 
 const partsBy = (
   granularity: "sentence" | "word",
@@ -22,13 +11,14 @@ const partsBy = (
   return parts.length > 0 ? parts : [text];
 };
 
-export const sentenceParts = (text: string, locale: string): readonly string[] =>
-  partsBy("sentence", text, locale);
+export const sentenceParts = (text: string, locale: string): readonly string[] => {
+  return partsBy("sentence", text, locale);
+};
 
-export const wordParts = (text: string, locale: string): readonly string[] =>
-  partsBy("word", text, locale);
+export const wordParts = (text: string, locale: string): readonly string[] => {
+  return partsBy("word", text, locale);
+};
 
-/** Greedy fill, in source order. Undefined when one part alone is already over the ceiling. */
 function packed(parts: readonly string[], maxCharacters: number): string[] | undefined {
   const packs: string[] = [];
   let open = "";
@@ -46,10 +36,8 @@ function packed(parts: readonly string[], maxCharacters: number): string[] | und
 }
 
 /**
- * The string a value carries, when the whole value is that one string. A paragraph of several runs
- * needs a run boundary, a rung this ladder does not have; one that also carries a placeholder — a
- * line break, an inline block — cannot be rebuilt from text alone without losing the placeholder,
- * and `checkSegments` would then refuse the rejoined answer for a segment it never got back.
+ * Only a single-segment value: text joined from several runs cannot be rebuilt with its segment
+ * ids and placeholders, and `checkSegments` would refuse the rejoined answer.
  */
 function soleText(value: TranslatableValue): string | undefined {
   if (value.kind === "text") return value.text;
@@ -64,9 +52,7 @@ const rebuild = (value: TranslatableValue, text: string): TranslatableValue => {
 };
 
 /**
- * Cuts a value into parts that each fit `maxCharacters`, or answers `undefined` when no boundary
- * this ladder knows can divide it. Sentences first, then words: a seam between sentences costs the
- * model less context than a seam between words.
+ * Sentences before words: a seam between sentences costs the model less context.
  */
 export function cutValue(
   value: TranslatableValue,

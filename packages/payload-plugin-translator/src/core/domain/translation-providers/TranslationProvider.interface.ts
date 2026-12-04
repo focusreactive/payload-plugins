@@ -1,4 +1,4 @@
-import type { CallBudget } from "./CallBudget.js";
+import type { ProviderCapabilities } from "./ProviderCapabilities.types.js";
 
 /**
  * Numeric index used as key in translation input and output.
@@ -109,10 +109,9 @@ export interface TranslationProvider {
   translate(input: TranslationInput, request: TranslationRequest): Promise<TranslationOutput>;
 
   /**
-   * What one call to this provider will take. Absent means no limit, which is what every provider
-   * written before this property meant and still means.
+   * An absent group is read as no limit of any kind.
    *
    * @since 1.0.0
    */
-  readonly callBudget?: CallBudget;
+  readonly capabilities?: ProviderCapabilities;
 }

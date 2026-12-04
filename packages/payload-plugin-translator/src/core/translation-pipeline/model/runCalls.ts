@@ -3,7 +3,7 @@ import type {
   TranslationInput,
   TranslationOutput,
 } from "../../domain/translation-providers/index.js";
-import type { CallPlan, PlannedCall } from "./CallPlan.js";
+import type { CallPlan, PlannedCall } from "./CallPlan.types.js";
 
 export type RunCallsArgs = {
   readonly plan: CallPlan;
@@ -12,39 +12,34 @@ export type RunCallsArgs = {
 };
 
 export type RunCallsResult = {
-  /** One slot per planned call, in plan order; `undefined` where the reply assembled nothing. */
-  readonly outputs: readonly (TranslationOutput | undefined)[];
-  /** The first reply that assembled nothing, held for the run-level verdict. */
-  readonly emptyReply: unknown;
+  readonly outputPerCall: readonly (TranslationOutput | undefined)[];
+  readonly firstEmptyReply: unknown;
 };
 
-/** Keys are positions within the call: once a value can be cut, two pieces may share an index. */
-export function callInput(call: PlannedCall): TranslationInput {
+export function inputKeyedByPosition(call: PlannedCall): TranslationInput {
   const input: Record<number, TranslationInput[number]> = {};
   for (const [position, piece] of call.values.entries()) input[position] = piece.value;
   return input;
 }
 
 /**
- * A reply that parsed and carried nothing is a content outcome, not a failed call. While a run was
- * one call the two were the same statement; they stop being the same once a run is several.
+ * `key-set-mismatch` is a reply that parsed and carried nothing: a content outcome, not a failed
+ * call.
  */
-const assembledNothing = (thrown: unknown): boolean =>
-  isObject(thrown) && thrown.code === "key-set-mismatch";
+const assembledNothing = (thrown: unknown): boolean => {
+  return isObject(thrown) && thrown.code === "key-set-mismatch";
+};
 
 /**
- * Runs the planned calls, at most `concurrency` at once.
- *
- * The first real failure stops further launches and is rethrown — but only after every call already
- * in flight has settled, so no provider call is left running against a document nobody will write.
+ * Runs the planned calls, at most `concurrency` at once; the first real failure stops further
+ * launches and is rethrown only after every call in flight has settled.
  */
 export async function runCalls(args: RunCallsArgs): Promise<RunCallsResult> {
   const { plan, concurrency, translate } = args;
-  const outputs: (TranslationOutput | undefined)[] = plan.calls.map(() => undefined);
+  const outputPerCall: (TranslationOutput | undefined)[] = plan.calls.map(() => undefined);
 
-  /** Held rather than thrown: the raise waits for every call in flight, and doubles as the stop flag. */
   let raiseFailure: (() => never) | undefined;
-  let emptyReply: unknown;
+  let firstEmptyReply: unknown;
   let next = 0;
 
   const worker = async (): Promise<void> => {
@@ -55,7 +50,7 @@ export async function runCalls(args: RunCallsArgs): Promise<RunCallsResult> {
       if (call === undefined) return;
 
       try {
-        outputs[at] = await translate(callInput(call));
+        outputPerCall[at] = await translate(inputKeyedByPosition(call));
       } catch (thrown) {
         if (!assembledNothing(thrown)) {
           raiseFailure ??= () => {
@@ -63,7 +58,7 @@ export async function runCalls(args: RunCallsArgs): Promise<RunCallsResult> {
           };
           return;
         }
-        emptyReply ??= thrown;
+        firstEmptyReply ??= thrown;
       }
     }
   };
@@ -73,5 +68,5 @@ export async function runCalls(args: RunCallsArgs): Promise<RunCallsResult> {
   await Promise.all(Array.from({ length: hands }, () => worker()));
 
   if (raiseFailure) raiseFailure();
-  return { outputs, emptyReply };
+  return { outputPerCall, firstEmptyReply };
 }

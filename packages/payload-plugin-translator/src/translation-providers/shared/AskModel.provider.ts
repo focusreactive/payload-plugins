@@ -1,14 +1,12 @@
 import type {
-  CallBudget,
+  ProviderCapabilities,
   TranslationInput,
   TranslationOutput,
   TranslationProvider,
   TranslationRequest,
 } from "../../core/domain/translation-providers/index.js";
-import { buildResponseSchema } from "./buildResponseSchema.js";
-import type { JsonSchemaObject } from "./buildResponseSchema.js";
-import { buildSystemPrompt } from "./buildSystemPrompt.js";
-import type { SystemPromptBuilder } from "./buildSystemPrompt.js";
+import { buildResponseSchema, type JsonSchemaObject } from "./buildResponseSchema.js";
+import { buildSystemPrompt, type SystemPromptBuilder } from "./buildSystemPrompt.js";
 import {
   KeySetMismatchError,
   NoContentError,
@@ -16,8 +14,12 @@ import {
   asTranslatorError,
 } from "./errors/index.js";
 import { parseAndValidateReply } from "./parseAndValidateReply.js";
-import { fromSections, inlineMarksInstruction, toSections } from "./wire/index.js";
-import type { SectionsJson } from "./wire/index.js";
+import {
+  fromSections,
+  inlineMarksInstruction,
+  toSections,
+  type SectionsJson,
+} from "./wire/index.js";
 
 /**
  * One question for a language model. Every field is already built: send it as it is, never rebuild
@@ -50,12 +52,11 @@ export type TranslationProviderConfig = {
   askModel: AskModel;
   systemPrompt?: SystemPromptBuilder;
   /**
-   * What one call to this model will carry. Omitted means no limit, so a document goes in one call
-   * however large it is — which is what every provider built before this property did.
+   * What one call to this model will carry; omitted means no limit.
    *
    * @since 1.0.0
    */
-  callBudget?: CallBudget;
+  capabilities?: ProviderCapabilities;
 };
 
 /** Pieces can come back while no whole value assembles — a gap the reply's own key check cannot see. */
@@ -97,10 +98,10 @@ async function asConfigurationFailure<T>(what: string, run: () => T | Promise<T>
  * @since 0.11.0
  */
 export function createTranslationProvider(config: TranslationProviderConfig): TranslationProvider {
-  const { askModel, systemPrompt, callBudget } = config;
+  const { askModel, systemPrompt, capabilities } = config;
 
   return {
-    ...(callBudget ? { callBudget } : {}),
+    ...(capabilities ? { capabilities } : {}),
 
     async translate(
       input: TranslationInput,

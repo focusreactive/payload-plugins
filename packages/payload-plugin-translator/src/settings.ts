@@ -35,8 +35,7 @@ export type TranslatorSettingsOptions = {
    * How many provider calls one document run may have in flight at once, when the provider declares
    * a call budget small enough to need more than one.
    *
-   * Raising it shortens a large document's wall clock and raises the burst a single run puts on your
-   * provider's rate limit. The cap is per run, so concurrent runs multiply it.
+   * The cap is per run, so concurrent runs multiply the burst on your provider's rate limit.
    * @default 4
    * @since 1.0.0
    */

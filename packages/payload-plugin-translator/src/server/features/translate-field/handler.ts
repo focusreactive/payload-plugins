@@ -4,30 +4,26 @@ import { getByPath, ServerResponse } from "../../shared/index.js";
 import { translateContent } from "../../../core/translation-pipeline/index.js";
 import { translatableFields } from "../../../core/domain/content-projection/translatableFields.js";
 import { Locales } from "../../../core/domain/locales/index.js";
+import { formatNumber } from "../../../core/kernel/utils/formatNumber.js";
 
 import type {
   FieldTranslationNotice,
   FieldTranslationReason,
   FieldTranslationResult,
 } from "../../../types/wire/field-translation.js";
-import { FieldTranslationInputSchema } from "./model.js";
-import type { FieldTranslationConfig } from "./model.js";
-import { resolveFieldSubtree } from "./resolveFieldSubtree.js";
+import { FieldTranslationInputSchema, type FieldTranslationConfig } from "./model.js";
+import { type FieldSubtreeResolution, resolveFieldSubtree } from "./resolveFieldSubtree.js";
 import { translatableTextLength } from "./translatableTextLength.js";
 import { refusalOfAnotherSource, reportRunOutcome } from "../_lib/index.js";
 import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
 import { mayInitiate } from "../../shared/access/permission.js";
 
-const count = (characters: number): string => characters.toLocaleString("en-US");
-
 /**
- * What the message may promise is where the limit lives, never that this particular field will
- * translate there: a run that divides its work still cannot divide one unbroken word, and says so
- * per value. Where no budget is declared the document run is the larger request, so pointing at it
- * would trade one field's refusal for the whole document's.
+ * The message names where the limit lives, never promises the document run will translate this
+ * field: a run that divides its work still cannot divide one unbroken value.
  */
 const tooLongMessage = (characters: number, limit: number, divides: boolean): string => {
-  const measured = `This field holds ${count(characters)} characters of text, more than the ${count(limit)} this endpoint translates in one request.`;
+  const measured = `This field holds ${formatNumber(characters)} characters of text, more than the ${formatNumber(limit)} this endpoint translates in one request.`;
   return divides
     ? `${measured} The document run divides its work across several calls and is not held to this limit, so translate the whole document instead.`
     : `${measured} Split the text into blocks, or shorten the field.`;
@@ -41,6 +37,57 @@ const noop = (
   status: "noop",
   notice: { level, reason, message },
 });
+
+const refusalOfResolution = (
+  resolution: Exclude<FieldSubtreeResolution, { status: "resolved" }>,
+  collectionSlug: string,
+  fieldPath: string
+): Response => {
+  if (resolution.status === "not-found") {
+    return ServerResponse.badRequest(
+      `Field path "${fieldPath}" was not found in collection "${collectionSlug}"`
+    );
+  }
+  if (resolution.status === "inside-blocks") {
+    return ServerResponse.success(
+      noop(
+        "info",
+        "block-unresolved",
+        "Couldn't resolve the block for this field in the source document"
+      )
+    );
+  }
+  if (resolution.status === "localized-list-ancestor") {
+    return ServerResponse.success(
+      noop(
+        "warning",
+        "localized-list",
+        "This field is inside a localized block — translate the whole document instead, so blocks stay aligned across locales"
+      )
+    );
+  }
+  if (resolution.status === "not-translatable") {
+    return ServerResponse.success(
+      noop("info", "not-translatable", "Nothing to translate in this field")
+    );
+  }
+  return ServerResponse.success(
+    noop("info", "excluded", "This field is excluded from translation")
+  );
+};
+
+const refusalOfLength = (
+  characters: number,
+  limit: number,
+  divides: boolean
+): Response | undefined => {
+  if (characters > limit) {
+    return ServerResponse.success(
+      noop("warning", "too-long", tooLongMessage(characters, limit, divides))
+    );
+  }
+  return undefined;
+};
 
 /**
  * `POST {basePath}/field`. Translates the **saved** value at `doc_id` in the original — the request
@@ -111,58 +158,20 @@ export class TranslateFieldHandler {
 
     const resolution = resolveFieldSubtree(fields, field_path, sourceValue, sourceDoc);
 
-    if (resolution.status === "not-found") {
-      return ServerResponse.badRequest(
-        `Field path "${field_path}" was not found in collection "${collection_slug}"`
-      );
-    }
-    if (resolution.status === "inside-blocks") {
-      return ServerResponse.success(
-        noop(
-          "info",
-          "block-unresolved",
-          "Couldn't resolve the block for this field in the source document"
-        )
-      );
-    }
-    if (resolution.status === "localized-list-ancestor") {
-      return ServerResponse.success(
-        noop(
-          "warning",
-          "localized-list",
-          "This field is inside a localized block — translate the whole document instead, so blocks stay aligned across locales"
-        )
-      );
-    }
-    if (resolution.status === "not-translatable") {
-      return ServerResponse.success(
-        noop("info", "not-translatable", "Nothing to translate in this field")
-      );
-    }
-    if (resolution.status === "excluded") {
-      return ServerResponse.success(
-        noop("info", "excluded", "This field is excluded from translation")
-      );
+    if (resolution.status !== "resolved") {
+      return refusalOfResolution(resolution, collection_slug, field_path);
     }
 
     const { walk, fieldTextLimit } = this.config;
     const content = translatableFields(resolution.sourceData, resolution.schema, walk);
 
-    const characters = translatableTextLength(content);
-    if (characters > fieldTextLimit) {
-      return ServerResponse.success(
-        noop(
-          "warning",
-          "too-long",
-          // Truthiness, as `readCallBudget` reads it: a JS host passing `null` declares nothing.
-          tooLongMessage(
-            characters,
-            fieldTextLimit,
-            Boolean(this.config.translationProvider.callBudget)
-          )
-        )
-      );
-    }
+    const tooLong = refusalOfLength(
+      translatableTextLength(content),
+      fieldTextLimit,
+      // Truthiness, as `readCallBudget` reads it: a JS host passing `null` declares nothing.
+      Boolean(this.config.translationProvider.capabilities?.callBudget)
+    );
+    if (tooLong) return tooLong;
 
     const translated = await translateContent({
       schema: resolution.schema,

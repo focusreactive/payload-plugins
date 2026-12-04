@@ -9,26 +9,24 @@ import { sourceFingerprinter } from "./core/domain/content-projection/sourceFing
 import { configureRunRecord } from "./server/modules/runs/index.js";
 import type { AccessGuard } from "./types/AccessGuard.js";
 import type { CollectionSchemaMap } from "./types/CollectionSchemaMap.js";
-import type { BlockLike } from "./core/kernel/field-traversal/index.js";
-import { projectFieldsToFieldLike } from "./core/kernel/field-traversal/index.js";
+import { type BlockLike, projectFieldsToFieldLike } from "./core/kernel/field-traversal/index.js";
 import type { TranslationProvider } from "./core/domain/translation-providers/index.js";
 import type { TaskRunnerProvider } from "./server/modules/task-runner/index.js";
 import { wireTranslateRunner } from "./server/features/translate-document/index.js";
 import type { TranslationLifecycleCallbacks } from "./server/modules/lifecycle/index.js";
-import type {
-  TranslationComponent,
-  TranslationModule,
+import {
+  type TranslationComponent,
+  type TranslationModule,
+  deriveAbilities,
 } from "./server/modules/plugin-config/index.js";
 import { PluginConfigBuilder } from "./server/modules/plugin-config/PluginConfigBuilder.js";
-import { deriveAbilities } from "./server/modules/plugin-config/index.js";
 import { TranslatorConfigError } from "./core/errors/index.js";
-import { unsupportedWorldOf } from "./server/shared/payload/worldOfCollection.js";
-import type {
-  HostExperiments,
-  NamedCollection,
+import {
+  unsupportedWorldOf,
+  type HostExperiments,
+  type NamedCollection,
 } from "./server/shared/payload/worldOfCollection.js";
-import { resolveSettings } from "./settings.js";
-import type { TranslatorSettingsOptions } from "./settings.js";
+import { resolveSettings, type TranslatorSettingsOptions } from "./settings.js";
 
 export type TranslatorPluginConfig = TranslatorSettingsOptions & {
   /**
@@ -241,6 +239,27 @@ function embedDefinitions(
  * })
  * ```
  */
+const schemaMapOf = (
+  collections: CollectionConfig[],
+  blocks: Config["blocks"]
+): CollectionSchemaMap => {
+  return new Map(
+    collections.map((col) => [col.slug, projectFieldsToFieldLike(col.fields, blocks)])
+  );
+};
+
+const provenanceSection = (parts: ReturnType<typeof configureProvenance>) => {
+  if (!parts) {
+    return {};
+  }
+  return {
+    provenance: {
+      storeFactory: parts.storeFactory,
+      stalenessFactory: parts.stalenessFactory,
+    },
+  };
+};
+
 export function translatorPlugin(
   pluginConfig: TranslatorPluginConfig
 ): (config: Config) => Promise<Config> {
@@ -253,12 +272,7 @@ export function translatorPlugin(
     refuseAnUnusableConfig(pluginConfig);
     refuseAWorldWeCannotServe(collections, payloadConfig.experimental);
 
-    const schemaMap: CollectionSchemaMap = new Map(
-      collections.map((col) => [
-        col.slug,
-        projectFieldsToFieldLike(col.fields, payloadConfig.blocks),
-      ])
-    );
+    const schemaMap = schemaMapOf(collections, payloadConfig.blocks);
     const collectionSlugs = new Set(schemaMap.keys());
 
     const embeds = embedDefinitions(payloadConfig.blocks, pluginConfig.embeds);
@@ -298,14 +312,7 @@ export function translatorPlugin(
       access,
       taskRunnerFactory,
       runRecordStoreFactory: runRecord.storeFactory,
-      ...(provenanceParts
-        ? {
-            provenance: {
-              storeFactory: provenanceParts.storeFactory,
-              stalenessFactory: provenanceParts.stalenessFactory,
-            },
-          }
-        : {}),
+      ...provenanceSection(provenanceParts),
       schemaMap,
       translationProvider,
       walk,

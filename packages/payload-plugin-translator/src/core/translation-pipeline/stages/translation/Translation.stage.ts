@@ -10,6 +10,7 @@ import {
   weigh,
 } from "../../model/index.js";
 import { isFailureCode, TranslationFailed } from "./TranslationFailed.js";
+import { formatNumber } from "../../../kernel/utils/formatNumber.js";
 import { isObject } from "../../../kernel/utils/isObject.js";
 import { readFailureReason } from "../../../errors/failureReason.js";
 import type { PipelineContext, PipelineStage, SettledAnswer } from "../../types/index.js";
@@ -68,28 +69,28 @@ function settleTarget(
     : { kind: "failed", failure: { code: checked.reason } };
 }
 
-/** A caller that may not split is planned against no budget at all, so no provider can split it. */
 const budgetFor = (policy: CallPolicy, provider: TranslationProvider): ParsedCallBudget =>
-  policy.mode === "split" ? readCallBudget(provider.callBudget) : UNLIMITED_CALL_BUDGET;
+  policy.mode === "split"
+    ? readCallBudget(provider.capabilities?.callBudget)
+    : UNLIMITED_CALL_BUDGET;
 
 const handsFor = (policy: CallPolicy): number => (policy.mode === "split" ? policy.concurrency : 1);
 
-const count = (n: number): string => n.toLocaleString("en-US");
-const entryCount = (n: number): string => `${count(n)} ${n === 1 ? "entry" : "entries"}`;
+const entryCount = (n: number): string => {
+  return `${formatNumber(n)} ${n === 1 ? "entry" : "entries"}`;
+};
 
 /**
- * The verdict for a value no boundary could divide. It is never sent, so no provider ever answers
- * it, and the ordinary settling would call that "not answered" — which blames the provider for a
- * value it was never shown.
+ * Settled before the ordinary loop: a value no boundary could divide is never sent, and would
+ * otherwise be reported as "not answered", blaming the provider for a value it never saw.
  */
-function tooLargeToSend(
-  oversized: readonly number[],
+function settleTooLarge(
+  tooLargeToSend: readonly number[],
   values: Readonly<Record<number, TranslatableValue>>,
   budget: ParsedCallBudget
 ): Record<number, SettledAnswer> {
   const settled: Record<number, SettledAnswer> = {};
-  for (const index of oversized) {
-    // The index comes from the planner's answer, not from this map; the type system checks neither.
+  for (const index of tooLargeToSend) {
     const value = values[index];
     if (value === undefined) continue;
     const { characters, entries } = weigh(value);
@@ -97,7 +98,7 @@ function tooLargeToSend(
       kind: "failed",
       failure: {
         code: "too-long",
-        message: `this value holds ${count(characters)} characters in ${entryCount(entries)}; one call takes at most ${count(budget.maxCharacters)} characters and ${entryCount(budget.maxEntries)}, and this value could not be divided to fit`,
+        message: `this value holds ${formatNumber(characters)} characters in ${entryCount(entries)}; one call takes at most ${formatNumber(budget.maxCharacters)} characters and ${entryCount(budget.maxEntries)}, and this value could not be divided to fit`,
       },
     };
   }
@@ -122,7 +123,7 @@ export class TranslationStage implements PipelineStage {
     const budget = budgetFor(this.policy, this.provider);
     const plan = planCalls({
       values: ctx.textMap,
-      addresses: ctx.sentAddresses ?? [],
+      addressByIndex: ctx.sentAddresses ?? [],
       budget,
       sourceLng: ctx.sourceLng,
     });
@@ -135,12 +136,12 @@ export class TranslationStage implements PipelineStage {
       throw asUserFacingFailure(thrown);
     });
 
-    const answers = mergeAnswers(plan, ran.outputs);
-    if (Object.keys(answers).length === 0 && ran.emptyReply !== undefined) {
-      throw asUserFacingFailure(ran.emptyReply);
+    const answers = mergeAnswers(plan, ran.outputPerCall);
+    if (Object.keys(answers).length === 0 && ran.firstEmptyReply !== undefined) {
+      throw asUserFacingFailure(ran.firstEmptyReply);
     }
 
-    const settled = tooLargeToSend(plan.oversized, ctx.textMap, budget);
+    const settled = settleTooLarge(plan.tooLargeToSend, ctx.textMap, budget);
     for (const [index, target] of (ctx.collected?.targets ?? []).entries()) {
       settled[index] ??= settleTarget(target, answers[index]);
     }

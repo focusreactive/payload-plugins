@@ -8,4 +8,4 @@
 export { assertTaskRunnerContract } from "./TaskRunner.invariants.js";
 export type { MakeTaskRunner } from "./TaskRunner.invariants.js";
 export { assertCallBudgetIsHonest } from "./CallBudget.invariants.js";
-export type { BudgetProbe } from "./CallBudget.invariants.js";
+export type { BudgetProbe } from "./CallBudget.types.js";

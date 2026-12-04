@@ -27,19 +27,21 @@ describe("OPENAI_CALL_BUDGET", () => {
   });
 });
 
-describe("a provider built from the factory", () => {
-  const askModel = async () => "{}";
+const askModel = async () => {
+  return "{}";
+};
 
+describe("a provider built from the factory", () => {
   it("carries the budget it was given", () => {
     const provider = createTranslationProvider({
       askModel,
-      callBudget: OPENAI_CALL_BUDGET.json_schema,
+      capabilities: { callBudget: OPENAI_CALL_BUDGET.json_schema },
     });
 
-    expect(provider.callBudget).toEqual(OPENAI_CALL_BUDGET.json_schema);
+    expect(provider.capabilities?.callBudget).toEqual(OPENAI_CALL_BUDGET.json_schema);
   });
 
   it("carries no budget when none was given, so nothing divides its calls", () => {
-    expect(createTranslationProvider({ askModel }).callBudget).toBeUndefined();
+    expect(createTranslationProvider({ askModel }).capabilities).toBeUndefined();
   });
 });

@@ -3,13 +3,18 @@ import { describe, expect, it } from "vitest";
 import type { TranslatableValue } from "../../../domain/translation-providers/index.js";
 import { cutValue, sentenceParts, wordParts } from "../boundaries.js";
 
-const textOf = (value: TranslatableValue): string =>
-  value.kind === "text" ? value.text : value.segments.map((segment) => segment.text ?? "").join("");
+const textOf = (value: TranslatableValue): string => {
+  return value.kind === "text"
+    ? value.text
+    : value.segments.map((segment) => segment.text ?? "").join("");
+};
 
-const sentences = (count: number): string =>
-  Array.from({ length: count }, (_, i) => `This is sentence number ${i} of the sample text.`).join(
-    " "
-  );
+const sentences = (count: number): string => {
+  return Array.from(
+    { length: count },
+    (_, i) => `This is sentence number ${i} of the sample text.`
+  ).join(" ");
+};
 
 describe("sentenceParts", () => {
   it("keeps every character, so the parts rejoin to the source", () => {

@@ -4,30 +4,35 @@ import type {
   TranslationInput,
   TranslationOutput,
 } from "../../../domain/translation-providers/index.js";
-import type { CallPlan, PlannedCall } from "../CallPlan.js";
-import { callInput, runCalls } from "../runCalls.js";
+import type { CallPlan, PlannedCall } from "../CallPlan.types.js";
+import { inputKeyedByPosition, runCalls } from "../runCalls.js";
 
-const call = (...texts: string[]): PlannedCall => ({
-  values: texts.map((text, index) => ({
-    index,
-    part: 0,
-    ofParts: 1,
-    value: { kind: "text" as const, text },
-  })),
-});
+const call = (...texts: string[]): PlannedCall => {
+  return {
+    values: texts.map((text, index) => ({
+      textMapIndex: index,
+      partIndex: 0,
+      partCount: 1,
+      value: { kind: "text" as const, text },
+    })),
+  };
+};
 
-const planOf = (count: number): CallPlan => ({
-  calls: Array.from({ length: count }, (_, i) => call(`call ${i}`)),
-  oversized: [],
-});
+const planOf = (count: number): CallPlan => {
+  return {
+    calls: Array.from({ length: count }, (_, i) => call(`call ${i}`)),
+    tooLargeToSend: [],
+  };
+};
 
-const echo = (input: TranslationInput): TranslationOutput =>
-  Object.fromEntries(
+const echo = (input: TranslationInput): TranslationOutput => {
+  return Object.fromEntries(
     Object.entries(input).map(([key, value]) => [
       Number(key),
       { kind: "text" as const, text: value.kind === "text" ? value.text.toUpperCase() : "" },
     ])
   );
+};
 
 const deferred = <T>() => {
   let settle!: (value: T) => void;
@@ -39,16 +44,16 @@ const deferred = <T>() => {
   return { promise, settle, fail };
 };
 
-describe("callInput", () => {
+describe("inputKeyedByPosition", () => {
   it("keys a call by position, so two parts of one value do not collide", () => {
     const sameIndexTwice: PlannedCall = {
       values: [
-        { index: 7, part: 0, ofParts: 2, value: { kind: "text", text: "first" } },
-        { index: 7, part: 1, ofParts: 2, value: { kind: "text", text: "second" } },
+        { textMapIndex: 7, partIndex: 0, partCount: 2, value: { kind: "text", text: "first" } },
+        { textMapIndex: 7, partIndex: 1, partCount: 2, value: { kind: "text", text: "second" } },
       ],
     };
 
-    expect(callInput(sameIndexTwice)).toEqual({
+    expect(inputKeyedByPosition(sameIndexTwice)).toEqual({
       0: { kind: "text", text: "first" },
       1: { kind: "text", text: "second" },
     });
@@ -63,10 +68,10 @@ describe("runCalls", () => {
       translate: async (i) => echo(i),
     });
 
-    expect(result.outputs).toHaveLength(3);
-    expect(result.outputs[0]).toEqual({ 0: { kind: "text", text: "CALL 0" } });
-    expect(result.outputs[2]).toEqual({ 0: { kind: "text", text: "CALL 2" } });
-    expect(result.emptyReply).toBeUndefined();
+    expect(result.outputPerCall).toHaveLength(3);
+    expect(result.outputPerCall[0]).toEqual({ 0: { kind: "text", text: "CALL 0" } });
+    expect(result.outputPerCall[2]).toEqual({ 0: { kind: "text", text: "CALL 2" } });
+    expect(result.firstEmptyReply).toBeUndefined();
   });
 
   it("runs no more than the cap at once", async () => {
@@ -142,9 +147,9 @@ describe("runCalls", () => {
 
     const result = await runCalls({ plan: planOf(2), concurrency: 2, translate });
 
-    expect(result.outputs[0]).toBeUndefined();
-    expect(result.outputs[1]).toEqual({ 0: { kind: "text", text: "CALL 1" } });
-    expect(result.emptyReply).toBe(empty);
+    expect(result.outputPerCall[0]).toBeUndefined();
+    expect(result.outputPerCall[1]).toEqual({ 0: { kind: "text", text: "CALL 1" } });
+    expect(result.firstEmptyReply).toBe(empty);
   });
 
   it("keeps the first empty reply when several come back empty", async () => {
@@ -157,8 +162,8 @@ describe("runCalls", () => {
 
     const result = await runCalls({ plan: planOf(2), concurrency: 1, translate });
 
-    expect(result.emptyReply).toBe(first);
-    expect(result.outputs).toEqual([undefined, undefined]);
+    expect(result.firstEmptyReply).toBe(first);
+    expect(result.outputPerCall).toEqual([undefined, undefined]);
   });
 
   it("still uses one hand when the cap arrives as nonsense", async () => {
@@ -168,19 +173,19 @@ describe("runCalls", () => {
       translate: async (i) => echo(i),
     });
 
-    expect(result.outputs[0]).toEqual({ 0: { kind: "text", text: "CALL 0" } });
-    expect(result.outputs[1]).toEqual({ 0: { kind: "text", text: "CALL 1" } });
+    expect(result.outputPerCall[0]).toEqual({ 0: { kind: "text", text: "CALL 0" } });
+    expect(result.outputPerCall[1]).toEqual({ 0: { kind: "text", text: "CALL 1" } });
   });
 
   it("plans nothing, calls nothing", async () => {
     const translate = vi.fn();
     const result = await runCalls({
-      plan: { calls: [], oversized: [] },
+      plan: { calls: [], tooLargeToSend: [] },
       concurrency: 4,
       translate,
     });
 
     expect(translate).not.toHaveBeenCalled();
-    expect(result.outputs).toEqual([]);
+    expect(result.outputPerCall).toEqual([]);
   });
 });
