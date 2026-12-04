@@ -219,6 +219,37 @@ describe("InlineEditReceiver", () => {
         expect(modifiedStates()).toEqual([true, false]);
       });
 
+      it("does not tell the page a draft was saved when the form went unchanged by its own revert", () => {
+        editTo("New title");
+        editTo("Title");
+
+        admin.isModified = false;
+        act(() => root.render(<InlineEditReceiver />));
+
+        expect(
+          admin.postToPreview.mock.calls.filter(
+            ([message]) => (message as { type: string }).type === VE_DOCUMENT_SAVED_TYPE
+          )
+        ).toEqual([]);
+      });
+
+      it("tells the page a draft was saved when a save, not a revert, left the form unchanged after one", () => {
+        editTo("New title");
+        editTo("Title");
+        admin.isModified = false;
+        act(() => root.render(<InlineEditReceiver />));
+
+        editTo("Another title");
+        admin.isModified = false;
+        act(() => root.render(<InlineEditReceiver />));
+
+        expect(
+          admin.postToPreview.mock.calls.filter(
+            ([message]) => (message as { type: string }).type === VE_DOCUMENT_SAVED_TYPE
+          )
+        ).toHaveLength(1);
+      });
+
       it("keeps the form changed when an autosave could have taken the edited value, so the value brought back is autosaved too", () => {
         editTo("New title");
         vi.advanceTimersByTime(AUTOSAVE_INTERVAL_MS + 100);

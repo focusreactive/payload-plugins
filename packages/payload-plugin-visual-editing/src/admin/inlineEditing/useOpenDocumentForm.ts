@@ -105,6 +105,7 @@ export function useOpenDocumentForm(
   const valuesBeforeTheEdits = useRef<FormValues | null>(null);
   const lastWriteAt = useRef(0);
   const mayHaveBeenAutosaved = useRef(false);
+  const isUnmodifiedByARevert = useRef(false);
   const { id, collectionSlug, docPermissions, globalSlug } = useDocumentInfo();
   const { getEntityConfig } = useConfig();
   const entity = collectionSlug
@@ -157,6 +158,7 @@ export function useOpenDocumentForm(
           !mayHaveBeenAutosaved.current &&
           before !== null &&
           isSameValue({ ...values, [path]: value }, before);
+        isUnmodifiedByARevert.current = isAsBefore && isModified;
         setModified(!isAsBefore);
       },
     };
@@ -194,7 +196,9 @@ export function useOpenDocumentForm(
     const wasModifiedBefore = wasModified.current;
     wasModified.current = isModified;
     const saved = latest.current?.document;
-    if (!isAutosaved || !wasModifiedBefore || isModified || !saved) return;
+    const wasReverted = isUnmodifiedByARevert.current;
+    isUnmodifiedByARevert.current = false;
+    if (!isAutosaved || !wasModifiedBefore || isModified || !saved || wasReverted) return;
     form.tell({ ...saved, type: VE_DOCUMENT_SAVED_TYPE });
   }, [form, isAutosaved, isModified]);
 
