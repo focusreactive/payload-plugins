@@ -25,13 +25,19 @@
   ],
   "keywords": [
     "payload",
+    "payloadcms",
     "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "blocks",
-    "page-builder",
+    "nested-blocks",
     "nested-editing",
+    "page-builder",
     "breadcrumbs",
-    "drawer"
+    "drawer",
+    "admin-ui",
+    "ux"
   ],
   "repository": {
     "type": "git",

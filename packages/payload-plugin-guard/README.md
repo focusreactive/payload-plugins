@@ -1,20 +1,38 @@
-# @focus-reactive/payload-plugin-guard
+# Access policy and plugin guard for Payload CMS
 
-One guarded door for the `@focus-reactive/*` plugins for [Payload CMS](https://payloadcms.com/) v3.
-The project writes who may do what in one access policy file, and every plugin built on the guard reads its rights from that file instead of checking `req.user` on its own.
+`@focus-reactive/payload-plugin-guard`
 
-The package is server-only and needs Node 22.22 or later (`engines.node` is `>=22.22.0`); it was verified on Node 22, 24 and 26.
-Run the server on Node, not on the bun runtime: there `safeFetch` throws, because bun's `fetch` cannot be pinned to the checked addresses, so every plugin request that goes through it fails.
-Its one runtime dependency is `undici`, which `safeFetch` uses to pin its connection; `payload` (`^3.90.0`) is its only peer dependency.
+The guard puts the access rules of a Payload CMS 3 project in one policy file, with an entry for every collection, global, job operation and plugin capability, and for the fields that need their own rule.
+The config refuses to boot while an entry is missing, an entry names an unknown slug, or a hand-written access function is left in the config.
+Plugins built on the guard read their rights from that file and run their endpoints and Local API calls through checked wrappers instead of checking `req.user` on their own.
+It is for projects that use the `@focus-reactive/*` plugins, and for authors of Payload plugins and project code that need the same checks.
 
-## What it gives you
+## Features
 
-- **An access policy file** that assigns access to every collection, global, field and job operation of the final config, and refuses to boot when anything is missing, unknown or still hand-written.
-- **Typed predicates**: gates (yes or no) and filters (yes, no or a `where`), with combinators.
-- **Guarded plugins**: a plugin declares named capabilities, the project grants each one with a gate, and the plugin's endpoints, collections and Local API calls go through the guard.
+- **An access policy file** that assigns access to every collection, global and job operation of the final config, and to the fields it lists, checked against the generated types with `satisfies`.
+- **Boot checks.** A missing entry, an entry for an unknown slug or a hand-written access function left in the config stops the boot with one error that lists every problem.
+- **Typed predicates.** A gate answers yes or no, a filter answers yes, no or a `where`, and `and`, `or` and `not` combine them.
+- **Guarded plugins.** A plugin declares named capabilities, the project grants each one with a gate, and the plugin's endpoints, collections and Local API calls go through the guard.
+- **Local API wrappers.** `caller` runs as the requesting user with `overrideAccess: false`; `system(reason)` runs with access off, limited to the slugs a plugin owns, manages or reads.
+- **Public site reads.** `site(payload)` and the `siteRender` gate give the site's own Local API reads a rule that no REST, GraphQL or admin request can match.
+- **Routes and server actions.** `route()` and `action()` give Next.js route handlers and `"use server"` actions the same checks as plugin endpoints.
 - **An endpoint census** that fails the config when an endpoint was registered outside the guard and was not reviewed.
 
-## The policy file
+## Requirements
+
+- `payload` `^3.90.0`, its only peer dependency.
+- Node 22.22 or later (`engines.node` is `>=22.22.0`).
+  The guard was verified on Node 22, 24 and 26.
+- The package is server-only.
+  Its one runtime dependency is `undici`, which `safeFetch` uses to pin its connection.
+- Run the server on Node, not on the bun runtime.
+  There `safeFetch` throws, because bun's `fetch` cannot be pinned to the checked addresses, so every plugin request that goes through it fails.
+
+## Quick start
+
+```bash
+pnpm add @focus-reactive/payload-plugin-guard
+```
 
 Write the policy next to `payload.config.ts` and check it against the generated types with `satisfies`.
 A collection or global that has no entry, an entry for a slug that does not exist, or a missing operation is a type error.
@@ -82,6 +100,39 @@ export const accessPolicy = defineAccessPolicy({
 }) satisfies AccessPolicy<Config>;
 ```
 
+Apply it to the result of `buildConfig`:
+
+```ts
+// src/payload.config.ts
+import { buildConfig } from "payload";
+import { withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
+import { abPlugin } from "@focus-reactive/payload-plugin-ab";
+import { accessPolicy } from "./access.policy";
+
+export default withAccessPolicy(
+  accessPolicy,
+  buildConfig({
+    // ...
+    plugins: [abPlugin({ access: accessPolicy.plugins.ab })],
+  })
+);
+```
+
+## How is it different from Payload's own access functions?
+
+Payload takes an access function on each collection, global and field, written where that collection is defined.
+The guard uses the same Payload access, but every rule lives in one file and is checked against the final config:
+
+- A collection or global with no entry stops the boot, and so does a hand-written access function left on a collection, global or field.
+- Only a strict `true` allows.
+  Payload reads any truthy result as "allow" on `create`, on field access, on `admin` and on jobs, so those take gates only.
+- Payload's defaults admit any signed-in user.
+  The guard accepts `"payload-default"` only on Payload-internal collections, and also requires a panel user there.
+- `payload-migrations` needs a real entry, because Payload gives it no access of its own, which lets any logged-in user read it.
+- Endpoints registered outside the guard fail the boot until the policy lists them with a reason.
+
+## The policy file
+
 ### Recommended type setup
 
 `payload generate:types` normally ends `payload-types.ts` with `declare module "payload" { interface GeneratedTypes extends Config {} }`.
@@ -109,34 +160,17 @@ Run `payload generate:types` after changing the option, and after adding a colle
 
 ### Applying the policy
 
-Apply it to the result of `buildConfig`:
-
-```ts
-// src/payload.config.ts
-import { buildConfig } from "payload";
-import { withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
-import { abPlugin } from "@focus-reactive/payload-plugin-ab";
-import { accessPolicy } from "./access.policy";
-
-export default withAccessPolicy(
-  accessPolicy,
-  buildConfig({
-    // ...
-    plugins: [abPlugin({ access: accessPolicy.plugins.ab })],
-  })
-);
-```
-
 `withAccessPolicy` works on the sanitized config, so it also covers the collections Payload adds after the plugins have run.
 Give Payload the config it returns.
-An unchanged shallow copy (`{ ...config }`) also works; a copy with any key changed after the policy was applied stops the boot and names the changed keys, so make such changes inside `buildConfig` or in a plugin.
+An unchanged shallow copy (`{ ...config }`) also works.
+A copy with any key changed after the policy was applied stops the boot and names the changed keys, so make such changes inside `buildConfig` or in a plugin.
 It does four things, in this order:
 
 1. Assigns every entry to the config.
    A `readVersions` filter is rewritten for the versions collection, so it is written with the document's own field paths.
 2. Checks the policy against the config and throws one error that lists every problem:
-   a collection, global or field with no entry; an entry for a slug that does not exist; `"payload-default"` on a collection that is not Payload-internal; a hand-written access function left on a collection, global or field; a guarded plugin whose capabilities are missing from `plugins` or were given different gates; a plugin-locked operation that is not `nobody`; a guarded plugin whose name is a collection slug or starts with `globals`, because Payload routes those paths to the collection or to globals and never reaches the plugin's endpoints.
-3. Runs the endpoint census on the config (see below).
+   a collection or global with no entry; an entry for a slug that does not exist; `"payload-default"` on a collection that is not Payload-internal; a hand-written access function left on a collection, global or field; a guarded plugin whose capabilities are missing from `plugins` or were given different gates; a plugin-locked operation that is not `nobody`; a guarded plugin whose name is a collection slug or starts with `globals`, because Payload routes those paths to the collection or to globals and never reaches the plugin's endpoints.
+3. Runs the [endpoint census](#endpoint-census) on the config.
 4. Runs the census again after the project's own `onInit`.
 
 Rules worth knowing:
@@ -145,10 +179,10 @@ Rules worth knowing:
 - A collection or global with versions needs `readVersions`.
 - A config without globals may leave out the `globals` key; with globals, a missing key reports every global as missing.
 - `"payload-default"` keeps Payload's own access and is accepted only for `payload-preferences`, `payload-locked-documents`, `payload-jobs`, `payload-kv`, the folders collection and `payload-query-presets`.
-  Payload's defaults admit any signed-in user, so the guard also requires a panel user: a user of another auth collection is refused.
+  Payload's defaults admit any signed-in user, so the guard also requires a panel user and refuses a user of another auth collection.
   Query presets accept nothing else, because their access carries the per-preset sharing rules.
-  `payload-migrations` needs a real entry: Payload gives it no access of its own, which lets any logged-in user read it.
-  The global `payload-jobs-stats`, which Payload adds when a task or workflow has a `schedule`, needs `{ read: nobody, update: nobody }`: the job scheduler reads and writes it through the database adapter, so no user needs it.
+  `payload-migrations` needs a real entry, because Payload gives it no access of its own, which lets any logged-in user read it.
+  The global `payload-jobs-stats`, which Payload adds when a task or workflow has a `schedule`, needs `{ read: nobody, update: nobody }`, because the job scheduler reads and writes it through the database adapter, so no user needs it.
   The boot error names the entry to write for both.
 - A plugin field with its own access fails the boot until the policy gives that field an entry.
 - Field paths go through groups, arrays, named tabs and blocks: `layout.hero.secret` is the field `secret` of the block `hero` in the blocks field `layout`, whether the block is inline or referenced by slug from `config.blocks`.
@@ -178,7 +212,7 @@ A `Gate` is accepted wherever a `Filter` is, never the other way round.
 | `siteRender` | a gate that is true only for a read made through `site(payload)`, see [Reads of the public site](#reads-of-the-public-site) |
 
 `principalOf(req)` returns who is calling: `anonymous`, `foreign` (a user of another auth collection, or one the admin collection's `access.admin` refuses) or `panel`, together with the channel (`session`, `api-key`, `mcp`).
-`panelUser` is a floor, never a grant: low-role users and MCP agents are `panel` too.
+`panelUser` is a floor, never a grant, because low-role users and MCP agents are `panel` too.
 The `admin` gate of the admin user collection cannot itself use `panelUser`.
 
 ## A guarded plugin
@@ -317,7 +351,7 @@ The guard never adds an endpoint to a collection or a global.
 - A thrown error is logged in full and answered with a generic body.
   Throw `GuardError(status, publicMessage)` to choose the status and the message.
   `GuardError` extends Payload's `APIError`, so thrown from a hook during a Payload REST or GraphQL request it is answered with its own status and message too.
-- `GET /<plugin name>/capabilities` is registered for every plugin with capabilities and reserved: see [Capability lookup for admin UI](#capability-lookup-for-admin-ui).
+- `GET /<plugin name>/capabilities` is registered for every plugin with capabilities and is reserved, as [Capability lookup for admin UI](#capability-lookup-for-admin-ui) describes.
 
 #### Logging
 
@@ -347,7 +381,8 @@ export default withAccessPolicy(accessPolicy, buildConfig({ /* ... */ }), {
 It hears every refusal the table above logs at `warn`, after it is logged.
 `reason` is `anonymous`, `foreign`, `channel`, `capability` or `secret` when the guard refused the caller, and `access` for a 401 or 403 thrown inside a handler or a guarded hook.
 `principal` is the principal's kind and `channel` its channel; the event carries no user, request, body or header, and it is frozen.
-The listener cannot change the answer: the guard does not wait for it, and an error it throws or a promise it rejects is logged as an error while the request is still refused as before.
+The listener cannot change the answer.
+The guard does not wait for it, and an error it throws or a promise it rejects is logged as an error while the request is still refused as before.
 
 ### Capability lookup for admin UI
 
@@ -397,7 +432,8 @@ const canSeeSessions = await holdsCapability(req, { plugin: "analytics", capabil
 
 `system(reason)` runs with access off, at depth 0 by default, and only on the slugs the plugin `owns` and `manages`, plus reads of the slugs it lists in `reads`.
 Endpoint handlers and `guard.hook` get it bound to the plugin; `guard.system(req, reason)` gives the same `system` anywhere else in the plugin, such as a job handler, a hook added without `guard.hook` or a helper that only has `req`.
-Its results are branded: an endpoint refuses to return them, or anything inside them, until they go through `project(result, (value) => ...)`, which returns plain data.
+Its results are branded.
+An endpoint refuses to return them, or anything inside them, until they go through `project(result, (value) => ...)`, which returns plain data.
 The handler of `guard.endpoint`, `route()` and `action()` does not compile when its return type carries the brand, and the response is checked again at runtime; a return typed `any`, such as a React element, compiles and is still checked at runtime.
 It has the same methods as `caller` except `duplicate`, `can` and `findGlobalOrNull` (`findByIDOrNull` answers `null` for a missing document), plus writes the Local API cannot express:
 
@@ -409,7 +445,7 @@ It has the same methods as `caller` except `duplicate`, `can` and `findGlobalOrN
   They are for stores only the plugin writes: an append-only log that a hook refuses to change, or a compare-and-set that must be one statement.
   `updateRowIf` updates the row with `id` only while it also matches `where`, and returns `null` when it no longer does.
   A collection that the calling plugin does not own, or whose operation it does not lock, is refused, even when another plugin owns and locks it.
-  Only the `system` of a guarded plugin writes rows: the standalone `system(req, reason, slugs)` refuses them.
+  Only the `system` of a guarded plugin writes rows, and the standalone `system(req, reason, slugs)` refuses them.
 
 These and `updatePublishedWithoutDraft` are the guard's only database writes, so a plugin never needs `payload.db`.
 Outside a plugin, the same functions are available as `caller(req)` and `system(req, reason, slugs)`.
@@ -438,17 +474,19 @@ const { docs } = await site(payload).find({ collection: "pages", where: { slug: 
 - `siteRender` is true for a read made through `site(payload)`, and for the reads Payload makes on its behalf: the relations it populates and the hooks that pass its `req` on.
 - It is false for REST, GraphQL, the MCP endpoint and every request of the admin panel.
   The admin renders its pages and answers its server functions (form state, list and document views, folders) through the Local API, with the signed-in user or with none, so a rule on `req.payloadAPI === "local"` or on a missing user admits the admin panel too.
-- No request can set it: `site()` marks the read with an object only the guard holds, and no body, header or query equals it.
+- No request can set it.
+  `site()` marks the read with an object only the guard holds, and no body, header or query equals it.
 - `site()` reads with `overrideAccess: false` and refuses `overrideAccess`, `req`, `showHiddenFields` and `disableErrors`.
   It has `find`, `findByID`, `findByIDOrNull`, `count` and `findGlobal`, and no writes.
-- It takes `user`, for example the signed-in editor of a draft preview: the read then gets what the policy gives that user or the site.
-- Use `siteRender` only in read rules, and limit it to what every visitor may see, such as published documents: any server code that calls `site()` reads what it admits.
+- It takes `user`, for example the signed-in editor of a draft preview.
+  The read then gets what the policy gives that user or the site.
+- Use `siteRender` only in read rules, and limit it to what every visitor may see, such as published documents, because any server code that calls `site()` reads what it admits.
 - `site()` reads outside the transaction of a request; a hook reads with `caller(req)` or `system(req, reason, slugs)`.
 
 ### Owned data and fields
 
 - `guard.collection()` and `guard.global()` create the plugin's own collections and globals.
-  They take no `access` and no `endpoints`: access comes from the policy only.
+  They take no `access` and no `endpoints`, because access comes from the policy only.
   A `locked` operation must be `nobody` in the policy, so nobody reaches it over REST or GraphQL and the plugin writes through `system`.
   Consumer `overrides` add fields and hooks; they cannot remove plugin fields or set access.
 - `guard.serverField(field)` closes `create` and `update` on a field, so only `system` writes it.
@@ -462,7 +500,8 @@ const { docs } = await site(payload).find({ collection: "pages", where: { slug: 
 ## Routes and server actions in project code
 
 `route()` and `action()` give a Next.js route handler and a `"use server"` action of the project the same checks as `guard.endpoint`.
-The handler never gets `payload`: it gets `caller`, which acts with the rights of the request's user, and in every kind `system(reason, slugs)`, the standalone system.
+The handler never gets `payload`.
+It gets `caller`, which acts with the rights of the request's user, and in every kind `system(reason, slugs)`, the standalone system.
 
 ```ts
 // src/app/(frontend)/next/preview/route.ts
@@ -538,7 +577,8 @@ It fails when an unregistered root endpoint is not in `policy.allowedEndpoints`,
 
 A plugin that is not built on the guard registers its endpoints the same way your own code does, so each of them needs an entry.
 Some appear only when an environment variable is set, and then the census fails on the deployment and not on your machine.
-`@payloadcms/storage-vercel-blob` with `clientUploads: true` is one: with `BLOB_READ_WRITE_TOKEN` set it adds `POST /vercel-blob-client-upload-route`.
+`@payloadcms/storage-vercel-blob` with `clientUploads: true` is one.
+With `BLOB_READ_WRITE_TOKEN` set, it adds `POST /vercel-blob-client-upload-route`.
 Read what the endpoint checks before you allow it, and write that down as the reason:
 
 ```ts
@@ -553,7 +593,8 @@ allowedEndpoints: [
 
 It runs twice:
 
-- In `withAccessPolicy`, so a config with an endpoint the census refuses never reaches Payload: the promise `withAccessPolicy` returns rejects, and every Payload init that awaits it fails.
+- In `withAccessPolicy`, so a config with an endpoint the census refuses never reaches Payload.
+  The promise `withAccessPolicy` returns rejects, and every Payload init that awaits it fails.
 - After the project's `onInit`, for the root endpoints added there.
 
 The endpoint lists cannot change outside these checks:
@@ -589,9 +630,39 @@ A fixed config is a new config object, and the guard checks it anew.
   `allow` lifts only `scripts`, `forms`, `popups` or `modals` (`sandboxHeaders(["scripts"])` sends `sandbox allow-scripts`); the document always keeps an opaque origin, so its scripts never act as the CMS origin.
 - `publicUser(user, nameField)`: `{ id, name }`, never the email.
 - `safeFetch(url, { allowedHosts, timeoutMs, privateHosts, ...init })`: fetches only allowed hosts over http or https, refuses private, loopback and link-local addresses, and never follows redirects.
-  - The connection goes only to the addresses that were checked: the host is resolved once, and the request never resolves it again, so a host that answers a public address for the check and a private one afterwards cannot reach the private one.
+  - The connection goes only to the addresses that were checked.
+    The host is resolved once, and the request never resolves it again, so a host that answers a public address for the check and a private one afterwards cannot reach the private one.
     Under the bun runtime, whose `fetch` cannot be pinned, `safeFetch` throws instead of fetching.
   - `timeoutMs` (10 seconds by default) aborts the request and the reading of its body; the call then rejects with a `TimeoutError`, and a `signal` you pass still aborts it too.
   - `privateHosts: { hosts, reason }` lets listed hosts resolve to private or loopback addresses, for a service the project runs on its own network, such as a local render service.
     Each host must also be in `allowedHosts`, both lists come from the project's config, never from a request, and the reason (at least ten characters) says why, so the allowance is visible in review.
     Redirects are still not followed, so an allowed private host cannot send the request anywhere else.
+
+## FAQ
+
+### Do I need the guard to use a `@focus-reactive` Payload plugin?
+
+Yes, for every plugin built on it.
+A guarded plugin refuses to start when the config did not go through `withAccessPolicy`, and `withAccessPolicy` checks that it got exactly the gates in `policy.plugins`.
+
+### How do I stop Local API calls from skipping access control?
+
+Use `caller(req)`, which runs the Local API as the requesting user with `overrideAccess: false`.
+For reads of the public site, use `site(payload)` with a `siteRender` rule in the policy.
+See [Local API: `caller` and `system`](#local-api-caller-and-system) and [Reads of the public site](#reads-of-the-public-site).
+
+### Why does the boot fail on an endpoint I did not write?
+
+The endpoint census refuses every root endpoint that is not Payload core, not made by the guard and not in `policy.allowedEndpoints`.
+Read what the endpoint checks, then add it to `allowedEndpoints` with that as the reason, as in the Vercel Blob example in [Endpoint census](#endpoint-census).
+
+### Can I run Payload on Bun with the guard?
+
+No, run the server on Node.
+Under the bun runtime `safeFetch` throws, so every plugin request that goes through it fails.
+See [Requirements](#requirements).
+
+### Where do roles come from?
+
+From your own user collection.
+A gate is a function of the request, so it reads roles wherever the project keeps them, such as `req.user.roles` in the policy example above.

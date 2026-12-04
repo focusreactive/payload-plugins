@@ -23,8 +23,11 @@
   ],
   "keywords": [
     "payload",
+    "payloadcms",
     "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "netlify",
     "netlify-deploy",
     "netlify-build",
@@ -35,9 +38,9 @@
     "deploy-preview",
     "build-log",
     "build-hook",
+    "rebuild",
     "static-site",
-    "jamstack",
-    "headless-cms"
+    "jamstack"
   ],
   "repository": {
     "type": "git",

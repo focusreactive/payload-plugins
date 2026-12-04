@@ -35,12 +35,22 @@
   ],
   "keywords": [
     "payload",
+    "payloadcms",
     "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "workflow",
+    "workflows",
     "editorial-workflow",
-    "review",
     "approval",
+    "approval-workflow",
+    "review",
+    "content-review",
+    "publishing-workflow",
+    "state-machine",
+    "mcp",
+    "ai-agents",
     "agents"
   ],
   "repository": {
