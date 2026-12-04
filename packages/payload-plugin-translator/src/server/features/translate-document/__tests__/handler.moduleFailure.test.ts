@@ -6,8 +6,7 @@ import type { TranslationProvider } from "../../../../core/domain/translation-pr
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
 import type { ChainMember } from "../../../modules/translation-run/index.js";
 import { translateDocument } from "../translateDocument.js";
-import type { TranslateDocumentDeps } from "../translateDocument.js";
-import type { TranslateDocumentInput } from "../translateDocument.js";
+import type { TranslateDocumentDeps, TranslateDocumentInput } from "../TranslateDocument.types.js";
 import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
 
 vi.mock("../../../../core/translation-pipeline/index.js", async () => {

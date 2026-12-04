@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import type { CollectionSlug } from "payload";
 
-import type { RunRecordStore } from "../../RunRecord.store.js";
+import type { RunRecordStore } from "../../RunRecordStore.interface.js";
 import type { RunRecord } from "../../RunRecord.types.js";
 
 export type RunRecordStoreDouble = {

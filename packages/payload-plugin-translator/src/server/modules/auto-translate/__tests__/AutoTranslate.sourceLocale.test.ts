@@ -6,7 +6,7 @@ import { AUTO_TRANSLATE_CUSTOM_KEY } from "../../../../core/domain/auto-translat
 import { TranslatorConfigError } from "../../../../core/errors/index.js";
 import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter.js";
 import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
-import type { RunRecordStore } from "../../runs/RunRecord.store.js";
+import type { RunRecordStore } from "../../runs/RunRecordStore.interface.js";
 import type { TaskRunnerFactory } from "../../task-runner/index.js";
 
 import { configureAutoTranslate } from "../AutoTranslate.wiring.js";

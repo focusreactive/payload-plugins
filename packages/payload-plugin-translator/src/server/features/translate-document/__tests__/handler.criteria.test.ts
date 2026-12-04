@@ -7,7 +7,7 @@ import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.
 import type { Criteria } from "../../../modules/translation-run/index.js";
 import type { TranslationFilter } from "../../../../core/domain/selection/index.js";
 import { translateDocument } from "../translateDocument.js";
-import type { TranslateDocumentInput } from "../translateDocument.js";
+import type { TranslateDocumentInput } from "../TranslateDocument.types.js";
 import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
 
 const leaves = (...addresses: string[]): TranslationFilter => ({ kind: "leaves", addresses });

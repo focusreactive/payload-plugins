@@ -1,58 +1,18 @@
-import type { CollectionSlug, Payload } from "payload";
+import type { Payload } from "payload";
 
-import type { TranslationProvider } from "../../../core/domain/translation-providers/index.js";
-import type { BlockLike } from "../../../core/kernel/field-traversal/index.js";
-import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
-import type { ID } from "../../modules/task-runner/index.js";
-import type { TranslationFilter } from "../../../core/domain/selection/index.js";
-import type { ListPolicy } from "../../../core/domain/row-pairing/index.js";
-import type { ChainMember, Criteria } from "../../modules/translation-run/index.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
-import { openRun } from "./run.js";
-import type { Run } from "./run.js";
+import { openRun, type Run } from "./run.js";
 import { runModulesAfter, runModulesBefore } from "./runModules.js";
 import { selectLeaves } from "./selectLeaves.js";
-import { translationLanguages } from "../_lib/index.js";
+import { translationLanguages, reportRunOutcome } from "../_lib/index.js";
 import { translateOrWrap } from "./translateOrWrap.js";
-import { reportRunOutcome } from "../_lib/index.js";
-
-/**
- * What translating one locale needs to know. Assembled by the caller from the run's own record —
- * the runner knows only which run and which locale, so none of this reaches it.
- */
-export type TranslateDocumentInput = {
-  collection: CollectionSlug;
-  collectionId: ID;
-  sourceLng: string;
-  targetLng: string;
-  filters?: readonly TranslationFilter[];
-  lists: ListPolicy;
-  publishOnTranslation: boolean;
-  previousAttempts: number;
-};
-
-export type TranslateDocumentDeps = {
-  readonly translationProvider: TranslationProvider;
-  readonly schemaMap: CollectionSchemaMap;
-  /**
-   * Every block that may be entered inside a rich text, projected at config-build time for the same
-   * reason the schema map is. Optional because nothing reads it yet: the walk that will is build
-   * step 3, and a required member would demand what no answer here depends on.
-   */
-  readonly embeds?: readonly BlockLike[];
-  readonly modules?: readonly ChainMember[];
-  readonly criteria?: Criteria;
-};
+import type { TranslateDocumentInput, TranslateDocumentDeps } from "./TranslateDocument.types.js";
 
 async function publishIfAsked(run: Run, asked: boolean): Promise<void> {
   if (!asked || run.layer.kind !== "drafts") return;
   await run.doc.publish(run.layer.publish);
 }
 
-/**
- * An empty `scope` is not neutral: with no `requester`, no rule is asked and both the read and the
- * write run with Payload's access checks off.
- */
 export async function translateDocument(
   deps: TranslateDocumentDeps,
   payload: Payload,

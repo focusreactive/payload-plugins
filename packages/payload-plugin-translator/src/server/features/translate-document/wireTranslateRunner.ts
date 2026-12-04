@@ -2,10 +2,10 @@ import type { Payload } from "payload";
 
 import { TranslatorBug } from "../../../core/errors/index.js";
 import type { ConfigModifier } from "../../../types/ConfigModifier.js";
-import { LifecycleNotifier } from "../../modules/lifecycle/index.js";
-import type {
-  TranslationLifecycleCallbacks,
-  TranslationTask,
+import {
+  LifecycleNotifier,
+  type TranslationLifecycleCallbacks,
+  type TranslationTask,
 } from "../../modules/lifecycle/index.js";
 import {
   filtersFromStore,
@@ -13,8 +13,9 @@ import {
   RunRecordMissing,
   storedFilters,
   storedLists,
+  type RunRecord,
+  type RunRecordStoreFactory,
 } from "../../modules/runs/index.js";
-import type { RunRecord, RunRecordStoreFactory } from "../../modules/runs/index.js";
 import type { RunOutcome } from "../../modules/runs/RunRecord.types.js";
 import type {
   TaskRunnerContext,
@@ -22,12 +23,11 @@ import type {
   TaskRunnerProvider,
 } from "../../modules/task-runner/index.js";
 import { toClientErrorMessage } from "../../shared/http/index.js";
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
-import { asRequester } from "../../shared/payload/RequestScope.shapes.js";
+import { type RequestScope, asRequester } from "../../shared/payload/RequestScope.shapes.js";
 import { swallowOrThrow } from "../../shared/payload/swallowOrThrow.js";
 
 import { translateDocument } from "./translateDocument.js";
-import type { TranslateDocumentDeps, TranslateDocumentInput } from "./translateDocument.js";
+import type { TranslateDocumentDeps, TranslateDocumentInput } from "./TranslateDocument.types.js";
 
 type WireTranslateRunnerParams = {
   translation: TranslateDocumentDeps;
@@ -36,12 +36,14 @@ type WireTranslateRunnerParams = {
   storeFactory: RunRecordStoreFactory;
 };
 
-const now = (): string => new Date().toISOString();
+const now = (): string => {
+  return new Date().toISOString();
+};
 
-const requesterIdOf = (scope: RequestScope): string | null =>
-  scope.requester == null ? null : String(scope.requester.userId);
+const requesterIdOf = (scope: RequestScope): string | null => {
+  return scope.requester == null ? null : String(scope.requester.userId);
+};
 
-/** Only a message is ours to store; the error itself may carry anything the provider put on it. */
 function messageOf(error: unknown): string | undefined {
   if (error instanceof Error) return error.message;
   if (typeof error === "string") return error;
@@ -61,24 +63,24 @@ const whatToTranslate = (row: RunRecord, previousAttempts: number): TranslateDoc
   };
 };
 
-const documentOf = (work: { collectionSlug: string; collectionId: string; sourceLng: string }) => ({
-  collection: work.collectionSlug,
-  id: work.collectionId,
-  sourceLng: work.sourceLng,
-});
+const documentOf = (work: { collectionSlug: string; collectionId: string; sourceLng: string }) => {
+  return {
+    collection: work.collectionSlug,
+    id: work.collectionId,
+    sourceLng: work.sourceLng,
+  };
+};
 
-const taskFromRow = (row: RunRecord): TranslationTask => ({
-  collection: row.collectionSlug,
-  id: row.collectionId,
-  sourceLng: row.sourceLng,
-  targetLng: row.targetLng,
-  handle: row.handle,
-});
+const taskFromRow = (row: RunRecord): TranslationTask => {
+  return {
+    collection: row.collectionSlug,
+    id: row.collectionId,
+    sourceLng: row.sourceLng,
+    targetLng: row.targetLng,
+    handle: row.handle,
+  };
+};
 
-/**
- * The write policy for every row except the queued one: a lost stamp or settlement costs a
- * timestamp, which is not worth failing a translation the host has already paid for.
- */
 function writeOrLog(
   payload: Payload,
   scope: RequestScope,
@@ -89,13 +91,86 @@ function writeOrLog(
   );
 }
 
-/**
- * Assembles the document-translation pipeline: the runner context, the runner's config modifier and
- * the per-request {@link TaskRunnerFactory}.
- *
- * The record is written before the host's callback in every branch: the callback is best-effort by
- * contract, the record is what the status, cancel and run-now routes answer from.
- */
+const translateFromRecord = (
+  translation: TranslateDocumentDeps,
+  storeFactory: RunRecordStoreFactory
+): TaskRunnerContext["handler"] => {
+  return async (payload, input, scope) => {
+    const asked = scope ?? {};
+    const runs = storeFactory(payload, asked);
+    const key = { handle: input.handle, targetLng: input.targetLng };
+    const row = await runs.find(key);
+    if (row === null) throw new RunRecordMissing(key.handle, key.targetLng);
+
+    await writeOrLog(payload, asked, () =>
+      runs.recordStarted(key, { startedAt: now(), attempts: input.previousAttempts + 1 })
+    );
+
+    await translateDocument(translation, payload, whatToTranslate(row, input.previousAttempts), {
+      ...asked,
+      requester: asRequester(row.requesterId, row.requesterCollection),
+    });
+  };
+};
+
+const recordThenNotify = (
+  lifecycle: TranslationLifecycleCallbacks,
+  storeFactory: RunRecordStoreFactory
+): TaskRunnerContext["report"] => {
+  return async (payload, run, event, scope) => {
+    const asked = scope ?? {};
+    const runs = storeFactory(payload, asked);
+    const notifier = new LifecycleNotifier(lifecycle, payload.logger);
+
+    if (event.state === "queued") {
+      await runs.recordQueued({
+        handle: run.handle,
+        targetLng: run.targetLng,
+        collectionSlug: event.work.collectionSlug,
+        collectionId: event.work.collectionId,
+        sourceLng: event.work.sourceLng,
+        filters: storedFilters(event.work.filters),
+        lists: storedLists(event.work.lists),
+        publishOnTranslation: event.work.publishOnTranslation,
+        requesterId: requesterIdOf(asked),
+        requesterCollection: asked.requester?.userCollection ?? null,
+        queuedAt: now(),
+      });
+      return await notifier.queued({ ...run, ...documentOf(event.work) });
+    }
+
+    const settle = (outcome: RunOutcome, error: string | null) => {
+      return writeOrLog(payload, asked, () =>
+        runs.recordSettled(run, { settledAt: now(), outcome, error })
+      );
+    };
+
+    const row = await runs.find(run);
+    if (row?.settledAt) return;
+
+    const task = row === null ? null : taskFromRow(row);
+
+    switch (event.state) {
+      case "delivered":
+        await settle("delivered", null);
+        return await (task === null ? undefined : notifier.completed(task));
+      case "failed":
+        await settle("failed", toClientErrorMessage(messageOf(event.error)));
+        return await (task === null ? undefined : notifier.failed(task, event.error));
+      case "abandoned":
+        await settle("abandoned", null);
+        return await (task === null ? undefined : notifier.abandoned(task));
+      case "cancelled":
+        await settle("cancelled", null);
+        return await (task === null ? undefined : notifier.cancelled(task));
+      default: {
+        const exhaustive: never = event;
+        throw new TranslatorBug(`unhandled run ending: ${String(exhaustive)}`);
+      }
+    }
+  };
+};
+
 export function wireTranslateRunner({
   translation,
   runner,
@@ -106,73 +181,8 @@ export function wireTranslateRunner({
   configModifier: ConfigModifier;
 } {
   const runnerContext: TaskRunnerContext = {
-    handler: async (payload, input, scope) => {
-      const asked = scope ?? {};
-      const runs = storeFactory(payload, asked);
-      const key = { handle: input.handle, targetLng: input.targetLng };
-      const row = await runs.find(key);
-      if (row === null) throw new RunRecordMissing(key.handle, key.targetLng);
-
-      await writeOrLog(payload, asked, () =>
-        runs.recordStarted(key, { startedAt: now(), attempts: input.previousAttempts + 1 })
-      );
-
-      await translateDocument(translation, payload, whatToTranslate(row, input.previousAttempts), {
-        ...asked,
-        requester: asRequester(row.requesterId, row.requesterCollection),
-      });
-    },
-    report: async (payload, run, event, scope) => {
-      const asked = scope ?? {};
-      const runs = storeFactory(payload, asked);
-      const notifier = new LifecycleNotifier(lifecycle, payload.logger);
-
-      if (event.state === "queued") {
-        await runs.recordQueued({
-          handle: run.handle,
-          targetLng: run.targetLng,
-          collectionSlug: event.work.collectionSlug,
-          collectionId: event.work.collectionId,
-          sourceLng: event.work.sourceLng,
-          filters: storedFilters(event.work.filters),
-          lists: storedLists(event.work.lists),
-          publishOnTranslation: event.work.publishOnTranslation,
-          requesterId: requesterIdOf(asked),
-          requesterCollection: asked.requester?.userCollection ?? null,
-          queuedAt: now(),
-        });
-        return await notifier.queued({ ...run, ...documentOf(event.work) });
-      }
-
-      const settle = (outcome: RunOutcome, error: string | null) =>
-        writeOrLog(payload, asked, () =>
-          runs.recordSettled(run, { settledAt: now(), outcome, error })
-        );
-
-      const row = await runs.find(run);
-      if (row?.settledAt) return;
-
-      const task = row === null ? null : taskFromRow(row);
-
-      switch (event.state) {
-        case "delivered":
-          await settle("delivered", null);
-          return await (task === null ? undefined : notifier.completed(task));
-        case "failed":
-          await settle("failed", toClientErrorMessage(messageOf(event.error)));
-          return await (task === null ? undefined : notifier.failed(task, event.error));
-        case "abandoned":
-          await settle("abandoned", null);
-          return await (task === null ? undefined : notifier.abandoned(task));
-        case "cancelled":
-          await settle("cancelled", null);
-          return await (task === null ? undefined : notifier.cancelled(task));
-        default: {
-          const exhaustive: never = event;
-          throw new TranslatorBug(`unhandled run ending: ${String(exhaustive)}`);
-        }
-      }
-    },
+    handler: translateFromRecord(translation, storeFactory),
+    report: recordThenNotify(lifecycle, storeFactory),
   };
 
   const taskRunnerFactory: TaskRunnerFactory = {
