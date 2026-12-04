@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-ab [2.11.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@2.11.1...@focus-reactive/payload-plugin-ab@2.11.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **ab:** never bucket or rewrite a request that carries Next.js draft/preview cookies ([94c42e5](https://github.com/focusreactive/payload-plugins/commit/94c42e5dc6a82e718756be8aa0f0aef62709202c))
+
 ## @focus-reactive/payload-plugin-ab [2.11.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@2.11.0...@focus-reactive/payload-plugin-ab@2.11.1) (2026-11-27)
 
 
