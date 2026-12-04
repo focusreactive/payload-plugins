@@ -26,12 +26,12 @@ const isEditor = gate(({ req }) =>
 const isStaff = panelUser;
 const isUser = gate(({ req }) => req.user?.collection === "users");
 const published = filter(() => ({ _status: { equals: "published" } }));
-const ownMember = filter(({ req }) =>
-  req.user?.collection === "members" ? { id: { equals: req.user.id } } : false
-);
-const ownMcpKeys = filter(({ req }) =>
-  req.user?.collection === "users" ? { user: { equals: req.user.id } } : false
-);
+const ownedBy = (collection: string, field = "id") =>
+  filter(({ req }) =>
+    req.user?.collection === collection ? { [field]: { equals: req.user.id } } : {}
+  );
+const ownMember = ownedBy("members");
+const ownMcpKeys = ownedBy("users", "user");
 
 const staffContent = {
   create: isStaff,
