@@ -54,18 +54,27 @@ const postForFormats = async (
 
 export const forgetAskedFormats = (): void => askedFormats.clear();
 
+const isFresh = ({ at }: AskedFormats): boolean => Date.now() - at < FORMATS_KEPT_MS;
+
+const forgetExpiredFormats = (): void => {
+  for (const [key, asked] of askedFormats) if (!isFresh(asked)) askedFormats.delete(key);
+};
+
 export const fetchEditorFormatsFrom =
-  (apiUrl: string): FetchEditorFormats =>
+  (apiUrl: string, userId?: number | string | null): FetchEditorFormats =>
   (field) => {
-    const key = `${apiUrl}|${editedFieldAddressOf(field)}`;
+    const key = `${apiUrl}|${userId ?? ""}|${editedFieldAddressOf(field)}`;
     const asked = askedFormats.get(key);
-    if (asked && Date.now() - asked.at < FORMATS_KEPT_MS) return asked.formats;
-    const formats = postForFormats(apiUrl, field).then((answer) => {
-      if (answer === null && askedFormats.get(key)?.formats === formats) askedFormats.delete(key);
+    if (asked && isFresh(asked)) return asked.formats;
+    forgetExpiredFormats();
+    const entry: AskedFormats = { at: Date.now(), formats: Promise.resolve(null) };
+    entry.formats = (async () => {
+      const answer = await postForFormats(apiUrl, field);
+      if (answer === null && askedFormats.get(key) === entry) askedFormats.delete(key);
       return answer;
-    });
-    askedFormats.set(key, { at: Date.now(), formats });
-    return formats;
+    })();
+    askedFormats.set(key, entry);
+    return entry.formats;
   };
 
 export function richTextFormEditOf(

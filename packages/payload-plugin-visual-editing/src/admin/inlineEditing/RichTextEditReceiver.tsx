@@ -1,6 +1,6 @@
 "use client";
 
-import { useConfig } from "@payloadcms/ui";
+import { useAuth, useConfig } from "@payloadcms/ui";
 import { useEffect, useRef } from "react";
 
 import type { VeEditedField } from "../../shared/protocol.js";
@@ -28,7 +28,11 @@ import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 export function RichTextEditReceiver({ excludeFieldNames }: { excludeFieldNames?: string[] }) {
   const runningEdits = useRef(createRunningEdits()).current;
   const { config } = useConfig();
-  const editorFormatsOf = fetchEditorFormatsFrom(`${config.serverURL}${config.routes.api}`);
+  const { user } = useAuth();
+  const editorFormatsOf = fetchEditorFormatsFrom(
+    `${config.serverURL}${config.routes.api}`,
+    user?.id
+  );
 
   const heldInForm = (form: OpenDocumentForm, field: VeEditedField) =>
     form.held((open) => richTextOfForm(field, open));

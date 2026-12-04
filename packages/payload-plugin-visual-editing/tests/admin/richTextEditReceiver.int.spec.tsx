@@ -123,6 +123,7 @@ const admin = vi.hoisted(() => {
     permissions: EVERY_FIELD as object,
     postToPreview: postMessage,
     setModified: vi.fn(),
+    user: { id: 1 } as { id: number } | null,
   };
 });
 
@@ -137,6 +138,7 @@ vi.mock("@payloadcms/ui", () => ({
       ],
     }),
   }),
+  useAuth: () => ({ user: admin.user }),
   useDocumentInfo: () => ({ collectionSlug: "page", docPermissions: admin.permissions, id: 7 }),
   useFormBackgroundProcessing: () => false,
   useFormModified: () => false,
@@ -200,6 +202,7 @@ describe("RichTextEditReceiver", () => {
 
   beforeEach(() => {
     forgetAskedFormats();
+    admin.user = { id: 1 };
     admin.fields = {
       body: { value: heldState() },
       internal: { value: heldState() },
@@ -240,6 +243,16 @@ describe("RichTextEditReceiver", () => {
         },
         PREVIEW_ORIGIN
       );
+    });
+
+    it("asks the endpoint again for another signed-in user, never reusing the answer of the first", async () => {
+      await post();
+
+      admin.user = { id: 2 };
+      await render();
+      await post();
+
+      expect(askEndpoint).toHaveBeenCalledTimes(2);
     });
 
     it("asks the endpoint once for the same request heard twice, and not again for a later click", async () => {
