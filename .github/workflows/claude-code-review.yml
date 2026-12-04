@@ -30,10 +30,10 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - uses: anthropics/claude-code-action@79726e053e92242dd7646f03bbe761ca2a2a6aa6 # v1
+      - id: claude
+        uses: anthropics/claude-code-action@79726e053e92242dd7646f03bbe761ca2a2a6aa6 # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          track_progress: true
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
@@ -86,23 +86,54 @@ jobs:
             - Build rules: relative import extensions follow the package's builder.
 
             ## How to report
-            Report only what you verified in the code. For each finding give the file and line, the rule or class it breaks, the concrete request or input that triggers it, what happens, and the fix.
-            Do not report style, naming or formatting. If you are not sure a finding is real, verify it by reading more code; if it stays unproven, put it under "Checked and rejected" or mark it as a question.
+            Report only what you verified in the code.
+            Do not report style, naming or formatting. If you are not sure a finding is real, verify it by reading more code; if it stays unproven, leave it out or ask it as a question under Should-fix.
 
-            Output format:
-            ## Review of PR #<number>: <title>
-            One short paragraph: what you read and what you did not run.
+            Your final message is the review. A later step of this workflow posts it as the PR comment, so post nothing yourself and write nothing before or after the review.
 
-            **Security verdict** - one of: no security-relevant change / security-relevant, no findings / security findings below
-            **Blocking** - security issues, bugs, data loss (or "none")
-            **Should-fix** - real problems that are not style (or "none")
-            **Nit** - minor remarks
-            **Exceptions in this PR** - every `security-allow`, baseline change, `allowedEndpoints` entry, `anyone` and `system()` use added or changed, with your judgement (or "none")
-            **Checked and rejected** - suspicions you verified and dismissed, with reason
-            **Design** - architectural notes, if any
+            A maintainer must be able to read the review in under a minute:
+            - Start with the verdict line. Do not list what you read or did not run, do not retell the diff or the PR description, do not explain the rules of this repository.
+            - One finding is one bullet of at most three short lines: `file:line` and the problem, then `Trigger:` the request or input that causes it, then `Fix:`.
+            - Say each thing once. A finding does not come back in another section.
+            - Leave out every section that has nothing in it. Never write "none".
+            - What you checked and found correct stays out of the review. The only exception is a suspicion a maintainer would likely share: one line under "Checked and rejected".
+            - Something the maintainer must confirm before merging and you could not verify is a Should-fix question, not a remark inside another section.
 
-            Post the result as a single PR comment using `gh pr comment`.
+            Format:
+            **Verdict: <Blocking | Should-fix | Nits only | Clean>** - one sentence: whether the change is security-relevant and what you found.
+
+            ### Blocking
+            Security issues, bugs, data loss.
+
+            ### Should-fix
+            Real problems that are not style, and open questions.
+
+            ### Nit
+            Minor remarks, one line each.
+
+            <details><summary>Exceptions in this PR (count)</summary>
+
+            One line each: every `security-allow`, baseline change, `allowedEndpoints` entry, `anyone` and `system()` use added or changed, and whether its reason holds.
+
+            </details>
+
+            <details><summary>Checked and rejected (count)</summary>
+
+            One line each.
+
+            </details>
           claude_args: |
             --model claude-opus-5-5
             --effort medium
-            --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Read,Grep,Glob"
+            --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Read,Grep,Glob"
+
+      - name: Post the review as one comment
+        if: steps.claude.outputs.execution_file != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: .github/scripts/claude-review-comment.sh "$EXECUTION_FILE"
