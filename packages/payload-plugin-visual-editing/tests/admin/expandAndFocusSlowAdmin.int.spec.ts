@@ -110,6 +110,40 @@ describe("a field to focus in a slow admin", () => {
     expect(document.activeElement?.id).toBe("field-blocks__3__title");
   });
 
+  it("focuses a field again once the row that holds it is shown, since focus on a hidden field does nothing", async () => {
+    const input = inputOf("field-title");
+    let isShown = false;
+    const focusOfBrowser = input.focus.bind(input);
+    input.checkVisibility = () => isShown;
+    input.focus = (options) => {
+      if (isShown) focusOfBrowser(options);
+    };
+    document.body.append(input);
+    const walk = expandAndFocus([], "field-title");
+
+    await vi.advanceTimersByTimeAsync(300);
+    expect(document.activeElement).not.toBe(input);
+    isShown = true;
+    await vi.advanceTimersByTimeAsync(2 * FOCUS_DELAY_MS);
+    await walk;
+
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("stops trying to focus once the editor pressed a key", async () => {
+    const input = inputOf("field-title");
+    input.checkVisibility = () => false;
+    document.body.append(input);
+    const walk = expandAndFocus([], "field-title");
+
+    await vi.advanceTimersByTimeAsync(100);
+    document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "a" }));
+    await vi.advanceTimersByTimeAsync(5000);
+    await walk;
+
+    expect(document.activeElement).not.toBe(input);
+  });
+
   it("stops waiting for a step that never renders", async () => {
     const walk = applyContainerChain([{ kind: "tab", tabIndex: 0 }]);
 

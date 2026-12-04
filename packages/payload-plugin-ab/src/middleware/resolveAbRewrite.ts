@@ -6,6 +6,8 @@ import { pickUniformBucket } from "./utils/pickUniformBucket";
 import { DEFAULT_VISITOR_ID_COOKIE_NAME } from "../cookie/constants";
 import { defaultGetExpCookieName } from "../cookie/utils/defaultGetExpCookieName";
 
+const NEXT_PREVIEW_COOKIES = ["__prerender_bypass", "__next_preview_data"];
+
 const DEFAULT_BUCKET_COOKIE_PREFIX = "payload_ab_bucket";
 const DEFAULT_VISITOR_MAX_AGE = 60 * 60 * 24 * 365;
 const DEFAULT_EXP_MAX_AGE = 60 * 60 * 24 * 90;
@@ -39,6 +41,8 @@ export function createResolveAbRewrite<TVariantData extends object>(
     /** Path to rewrite to when no variant is selected ('original' bucket). */
     originalRewritePath: string
   ): Promise<NextResponse | null> {
+    if (NEXT_PREVIEW_COOKIES.some((name) => request.cookies.has(name))) return null;
+
     let variants: TVariantData[] | null = null;
 
     try {

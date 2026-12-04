@@ -1,3 +1,4 @@
+import type { TargetMark } from "./constants.js";
 import type { ActionOf, EditBadge } from "./editBadge.js";
 import type { TargetRegistry } from "./targetRegistry.js";
 import type { IsShown } from "./targetSelector.js";
@@ -100,7 +101,8 @@ export function createHoverController(
   actionOf: ActionOf,
   isShown: IsShown,
   pointedTarget: PointedTarget,
-  measure: Measure = liveMeasure
+  measure: Measure = liveMeasure,
+  markOf: (target: HTMLElement) => TargetMark = () => "inline"
 ): HoverController {
   const badgeElements: HTMLElement[] = [badge.labelElement, badge.actionElement];
   const isOfBadge = (element: Element): boolean =>
@@ -138,7 +140,7 @@ export function createHoverController(
     }
     if (next) {
       const config = registry.get(next);
-      if (config) badge.show(next, config, actionOf(next));
+      if (config) badge.show(next, { ...config, mark: markOf(next) }, actionOf(next));
       observedArea = areaOf(next, measure);
       resizes?.observe(observedArea);
     }
@@ -270,7 +272,7 @@ export function createHoverController(
     refresh(target) {
       if (activeTarget !== target) return;
       const config = registry.get(target);
-      if (config) badge.show(target, config, actionOf(target));
+      if (config) badge.show(target, { ...config, mark: markOf(target) }, actionOf(target));
     },
     dispose() {
       cancelPendingSwitch();

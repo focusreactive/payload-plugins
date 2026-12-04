@@ -1,12 +1,19 @@
 import type { ActionOf, OwnerOf } from "./editBadge.js";
 import type { FieldMatch, FieldTracker } from "./fieldTracker.js";
+import type { TargetMark } from "./constants.js";
 import type { Marker } from "./markerExtractor.js";
 import type { Measure, Point, TargetGeometry } from "./targetGeometry.js";
 import type { TargetConfig, TargetRegistryCtx } from "./targetRegistry.js";
 
 import { DATA_VE_PATH_ATTR } from "../../shared/protocol.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
-import { LABEL_CLASS } from "./constants.js";
+import {
+  CURSOR_STYLE,
+  CURSOR_STYLE_ID,
+  DATA_VE_MARK_ATTR,
+  DATA_VE_MODE_ATTR,
+  LABEL_CLASS,
+} from "./constants.js";
 import { createEditBadge } from "./editBadge.js";
 import { createFrameLayer } from "./frameLayer.js";
 import {
@@ -34,6 +41,8 @@ export type EditTargetsCtx = TargetRegistryCtx & {
   editInPlace?: (target: HTMLElement, event: MouseEvent, openField: () => void) => ClickTaken;
   actionOf?: ActionOf;
   ownerOf?: OwnerOf;
+  markOf?: (target: HTMLElement, config: TargetConfig) => TargetMark;
+  marksChanged?: (listener: () => void) => () => void;
 };
 
 const isPlainPrimaryClick = (event: MouseEvent) =>
@@ -92,6 +101,10 @@ export function createEditTargets(
   removeLabelsLeftBySkippedCleanup();
 
   const registry = createTargetRegistry();
+  const markOfTarget = (target: HTMLElement): TargetMark => {
+    const config = registry.get(target);
+    return (config && getCtx().markOf?.(target, config)) ?? "inline";
+  };
   const badge = createEditBadge((document) => getCtx().ownerOf?.(document) ?? null, measure);
   const textsOfTargets = new WeakMap<HTMLElement, readonly Text[]>();
   const measureNow = () => measureTargets(main, measure);
@@ -139,16 +152,31 @@ export function createEditTargets(
     (target) => getCtx().actionOf?.(target) ?? null,
     isShown,
     (target, at) => pointedTarget(target, at, measureNow()),
-    measure
+    measure,
+    markOfTarget
   );
   const frames =
-    getCtx().mode === "always" ? createFrameLayer(main, isShownInThisFrame, measure) : null;
+    getCtx().mode === "always"
+      ? createFrameLayer(main, isShownInThisFrame, measure, markOfTarget)
+      : null;
   const wrapperTargets = new Set<HTMLElement>();
 
   const targetBeneath = (element: Element, point: Point): HTMLElement | null => {
     if (element.closest(INTERACTIVE)) return null;
     const target = targetsAtPoint.innermostAt(point);
     return target && geometryOfTheFrame().isPassedThrough(element, target, point) ? target : null;
+  };
+
+  const targetInFrame = (point: Point, geometry: TargetGeometry): HTMLElement | null => {
+    const inFrame = registry.targets().filter((target) => {
+      if (!isShown(target)) return false;
+      return holds(geometry.visibleAreaOf(geometry.boxOf(target), target), point);
+    });
+    return (
+      inFrame.find(
+        (target) => !inFrame.some((other) => other !== target && target.contains(other))
+      ) ?? null
+    );
   };
 
   const hoveredTarget = (
@@ -160,7 +188,8 @@ export function createEditTargets(
     if (ancestor) return pointedTarget(ancestor, point, geometry);
     const control = element.closest(INTERACTIVE);
     if (!control) return targetBeneath(element, point);
-    return geometryOfTheFrame().drawsAt(control, point) ? null : targetsAtPoint.innermostAt(point);
+    if (geometryOfTheFrame().drawsAt(control, point)) return null;
+    return targetsAtPoint.innermostAt(point) ?? targetInFrame(point, geometry);
   };
 
   const targetUnder = (event: MouseEvent, geometry: TargetGeometry): HTMLElement | null => {
@@ -180,10 +209,15 @@ export function createEditTargets(
     hover.point(hoveredTarget(element, point, measureNow()), point);
   };
 
+  const stampMark = (target: HTMLElement) => {
+    target.setAttribute(DATA_VE_MARK_ATTR, markOfTarget(target));
+  };
+
   const registerTarget = (target: HTMLElement, marker: Marker) => {
     const existing = registry.get(target);
     if (existing && addressesSameField(existing, marker)) return;
     registry.upsert(target, marker, getCtx());
+    stampMark(target);
     if (existing) {
       hover.refresh(target);
     } else {
@@ -193,6 +227,7 @@ export function createEditTargets(
   };
 
   const releaseTarget = (target: HTMLElement) => {
+    target.removeAttribute(DATA_VE_MARK_ATTR);
     hover.detach(target);
     frames?.remove(target);
     registry.remove(target);
@@ -258,12 +293,35 @@ export function createEditTargets(
     event.stopPropagation();
     config.clickHandler(event);
   };
+  const keepLinkFromNavigating = (event: MouseEvent) => {
+    if (!isPlainPrimaryClick(event)) return;
+    const element = elementOf(event);
+    if (!element || isOfTheOverlay(element) || !element.closest("a[href]")) return;
+    event.preventDefault();
+  };
+  const cursorStyle = document.createElement("style");
+  cursorStyle.id = CURSOR_STYLE_ID;
+  cursorStyle.textContent = CURSOR_STYLE;
+  document.head.append(cursorStyle);
+  document.documentElement.setAttribute(DATA_VE_MODE_ATTR, getCtx().mode);
+  const stopFollowingMarks =
+    getCtx().marksChanged?.(() => {
+      for (const target of registry.targets()) stampMark(target);
+      frames?.refresh();
+      for (const target of registry.targets()) hover.refresh(target);
+    }) ?? (() => undefined);
+  main.addEventListener("click", keepLinkFromNavigating, true);
   main.addEventListener("click", openFieldOnTargetClick, true);
   main.addEventListener("pointermove", hoverTargetBeneath, true);
 
   return () => {
+    main.removeEventListener("click", keepLinkFromNavigating, true);
     main.removeEventListener("click", openFieldOnTargetClick, true);
     main.removeEventListener("pointermove", hoverTargetBeneath, true);
+    stopFollowingMarks();
+    cursorStyle.remove();
+    document.documentElement.removeAttribute(DATA_VE_MODE_ATTR);
+    for (const target of registry.targets()) target.removeAttribute(DATA_VE_MARK_ATTR);
     targetsAtPoint.dispose();
     geometryOfTheFrame.dispose();
     stopTracking();

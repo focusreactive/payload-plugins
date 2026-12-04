@@ -79,6 +79,23 @@ describe("page store", () => {
     expect(store.read().isFramed).toBe(true);
   });
 
+  it("starts a window the admin opened in Always, unless a mode is stored there, and a page nobody opened as it was", () => {
+    setFramed(false);
+    Object.defineProperty(window, "opener", { configurable: true, value: { closed: false } });
+    const opened = createPageStore();
+    opened.attach(window);
+    localStorage.setItem(STORAGE_KEY, "hover");
+    const stored = createPageStore();
+    stored.attach(window);
+    Object.defineProperty(window, "opener", { configurable: true, value: null });
+    const direct = createPageStore();
+    direct.attach(window);
+
+    expect(opened.read().chosenMode).toBe("always");
+    expect(stored.read().chosenMode).toBe("hover");
+    expect(direct.read().chosenMode).toBe("hover");
+  });
+
   it.each([
     ["true", "always"],
     ["nonsense", null],
