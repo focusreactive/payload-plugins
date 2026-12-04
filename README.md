@@ -1,6 +1,6 @@
 # Payload CMS Plugins
 
-Open-source Payload CMS plugins for visual editing and live preview, stacked editing of nested blocks, an audit log and editorial workflows that cover AI agents working through MCP, A/B testing, analytics, SEO, presets, comments, AI translation, scheduled publishing and Netlify deploys. Drop one into an existing project, or start from **Ideal CMS** - the full starter at [`apps/cms`](./apps/cms), pre-wired on Payload 3 + Next.js 16 + Postgres.
+Open-source Payload CMS plugins for visual editing and live preview, a simpler page-building UI, an audit log and editorial workflows that cover AI agents working through MCP, A/B testing, analytics, SEO, presets, comments, AI translation, scheduled publishing and Netlify deploys. Drop one into an existing project, or start from **Ideal CMS** - the full starter at [`apps/cms`](./apps/cms), pre-wired on Payload 3 + Next.js 16 + Postgres.
 
 ## About the Ideal CMS Project
 
