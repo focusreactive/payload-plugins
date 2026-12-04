@@ -15,7 +15,7 @@ export type AccentOptions = {
   accentTextColor?: string;
   /** Colour of targets that open in the admin. Default amber. */
   adminAccentColor?: string;
-  /** Colour of targets in a global. Default teal. */
+  /** Colour of targets that open in the admin and belong to a document other than the page's own, a global included. Default teal. */
   globalAccentColor?: string;
 };
 
