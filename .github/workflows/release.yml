@@ -24,8 +24,6 @@ jobs:
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
-    secrets:
-      PRIVATE_REPO_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
 
   release:
     name: Release
