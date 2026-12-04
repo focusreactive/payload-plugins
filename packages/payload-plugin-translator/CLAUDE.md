@@ -99,7 +99,8 @@ A folder called `owed/` or `job-row/` has to be opened before it tells you anyth
 **`shared/`, `utils/`, `lib/`, `helpers/` and `common/` are not roles.** A folder under one of those
 names may hold nothing but further role folders — `client/shared/ui/` is fine, because `ui` carries
 the role. A flat pile of behaviour under such a name is the defect this section exists to prevent:
-the folder stops answering, and each filename is left to carry the whole load alone.
+the folder stops answering, and each filename is left to carry the whole load alone. The one
+exception is `core/kernel/utils/` — see "Helpers" below.
 
 **The dependency runs one way: `model/` → `store/`, `domain/` → `wire/`, never back.** That is what
 makes the split worth having rather than two arbitrary piles, and it is checkable with one grep.
@@ -117,8 +118,35 @@ and needs none of this.
   (`narrowSelection.ts`, `admitWork.ts`), or a few functions about one subject, named for that
   subject (`staleness.ts`, `sections.ts`).
 
-A `camelCase.ts` whose functions are about two subjects is two files. A `PascalCase.ts` exporting
-several unrelated types is a `types.ts` in a role folder.
+A `camelCase.ts` whose functions are about two subjects is two files.
+
+### Types live apart from code
+
+A file that exports a function, class or constant exports no types. The exported types of a subject
+go into `<Subject>.types.ts` next to the code that uses them: `ListPolicy.types.ts` beside
+`listPolicy.ts`, `DataReconciler.types.ts` beside `DataReconciler.ts`.
+
+- A type used only inside its own file stays there.
+- A zod schema and a default value are values: they stay with the code, not in `.types.ts`.
+- A contract someone implements is `.interface.ts`; a slice of a Payload type is `.shapes.ts`. Every
+  other exported type is `.types.ts`, never `.type.ts` or a bare `types.ts`.
+- A module with many such files may gather them in a `types/` folder, still named `*.types.ts`.
+
+`src/__tests__/a-types-file-holds-only-types.test.ts` fails on any value in a `.types.ts` file. Files
+written before this rule still mix the two; split one when a change touches it.
+
+### Helpers
+
+A helper is a small function that serves the logic around it. Where it lives depends on what it
+knows:
+
+- **It knows no subject and two or more files need it** (`isObject`, `asObject`): it lives in
+  `core/kernel/utils/<name>.ts`, one function per file, named as the file, with its test. This is
+  the only folder named `utils/`.
+- **It speaks its file's subject, or one file needs it** (`pairRows.ts`'s `idOf`, `ListPlan.ts`'s
+  `placeInsertions`): it stays beside the logic, unexported.
+
+A second copy of a subject-free helper is the moment to move it, not a third.
 
 ## File naming — role tags
 
@@ -136,6 +164,7 @@ inventing a parallel scheme.
 | Payload hook | `.hook.ts` | `ProvenanceCleanup.hook.ts` |
 | Config-time wiring (`configure(ctx) → ConfigModifier`) | `.wiring.ts` | `Provenance.wiring.ts` |
 | Narrow structural shapes (Payload-type slices — see below) | `.shapes.ts` | `Provenance.shapes.ts` |
+| Exported types of a subject — see "Types live apart from code" | `.types.ts` | `ListPolicy.types.ts` |
 | Translation-pipeline stage | `.stage.ts` | `DataReconciler.stage.ts` |
 | Pluggable provider / factory | `.provider.ts` · `.factory.ts` | `AskModel.provider.ts` |
 | Client RSC / admin boundary | `.export.tsx` · `.server.tsx` · `.client.ts` | `TranslateDocument.server.tsx` |
