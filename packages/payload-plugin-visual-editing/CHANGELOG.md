@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-visual-editing [2.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@2.0.1...@focus-reactive/payload-plugin-visual-editing@2.0.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **visual-editing:** frame the focused field after a long scroll and follow drawers of the open document ([#297](https://github.com/focusreactive/payload-plugins/issues/297)) ([0546530](https://github.com/focusreactive/payload-plugins/commit/054653048788ef4694468974099e5023d9ddea5d))
+
 ## @focus-reactive/payload-plugin-visual-editing [2.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@2.0.0...@focus-reactive/payload-plugin-visual-editing@2.0.1) (2026-12-04)
 
 
