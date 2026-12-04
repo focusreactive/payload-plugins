@@ -638,6 +638,7 @@ describe("replacing an image on the page", () => {
     });
 
     it("replaces an image of a document no form takes with the picker of the page, through the endpoints the admin calls", async () => {
+      ctx.otherDocuments = "inline";
       formOfThePage();
       postFromAdmin({
         open: [PAGE],

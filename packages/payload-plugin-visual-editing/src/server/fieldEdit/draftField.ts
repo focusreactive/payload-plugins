@@ -18,6 +18,8 @@ import { json } from "../endpointJson.js";
 import { pathInPlugin } from "../guarded.js";
 import { isLocaleOf } from "../localeCodesKeyingValues.js";
 import { schemaCacheOf } from "../schemaCache.js";
+import { timingsOf } from "../serverTiming.js";
+import type { Timings } from "../serverTiming.js";
 import { storedDocumentOf } from "../storedDocument.js";
 import { holdsRowAt } from "./editedField.js";
 
@@ -39,7 +41,12 @@ type Refusal = { reason: SaveRefusal; status: number };
 type DraftFieldEndpoint<Asked extends VeEditedField, Answer extends object> = {
   path: string;
   readAsked(body: unknown): Asked | null;
-  answer(field: DraftField, asked: Asked, req: SignedInRequest): Promise<Answer | Refusal>;
+  answer(
+    field: DraftField,
+    asked: Asked,
+    req: SignedInRequest,
+    timings: Timings
+  ): Promise<Answer | Refusal>;
   refusedAnswer: object;
   inTurnPerDocument?: boolean;
   maxBodyBytes?: number;
@@ -162,7 +169,7 @@ const afterEarlierAnswersOf = async <Answered>(
 type SignedInEndpoint<Asked, Answer extends object> = {
   path: string;
   readAsked(body: unknown): Asked | null;
-  answer(req: SignedInRequest, asked: Asked): Promise<Answer | Refusal>;
+  answer(req: SignedInRequest, asked: Asked, timings: Timings): Promise<Answer | Refusal>;
   refusedAnswer: object;
   maxBodyBytes?: number;
 };
@@ -176,19 +183,22 @@ export const signedInEndpoint =
     refusedAnswer,
   }: SignedInEndpoint<Asked, Answer>): RegisterEndpoint =>
   (guard) => {
-    const refuse = ({ reason, status }: Refusal): Response =>
-      json({ ...refusedAnswer, reason }, status);
+    const refuse = ({ reason, status }: Refusal, timings: Timings): Response =>
+      json({ ...refusedAnswer, reason }, status, timings);
 
     guard.endpoint({
       capability: "editInline",
       handler: async ({ input, req }) => {
+        const timings = timingsOf();
         const asked = readAsked(input);
-        if (!asked) return refuse(BODY_UNREADABLE);
+        if (!asked) return refuse(BODY_UNREADABLE, timings);
         try {
-          const answered = await answer(req as SignedInRequest, asked);
-          return isRefusal(answered) ? refuse(answered) : json(answered, ANSWERED);
+          const answered = await answer(req as SignedInRequest, asked, timings);
+          return isRefusal(answered)
+            ? refuse(answered, timings)
+            : json(answered, ANSWERED, timings);
         } catch (error) {
-          return refuse(refusalOfFailure(error));
+          return refuse(refusalOfFailure(error), timings);
         }
       },
       input: (raw: unknown) => raw,
@@ -207,17 +217,23 @@ export const draftFieldEndpoint = <Asked extends VeEditedField, Answer extends o
   readAsked,
   refusedAnswer,
 }: DraftFieldEndpoint<Asked, Answer>): RegisterEndpoint => {
-  const answerAbout = async (req: SignedInRequest, asked: Asked): Promise<Answer | Refusal> => {
-    const field = await draftFieldOf(req, asked);
-    return isRefusal(field) ? field : answer(field, asked, req);
+  const answerAbout = async (
+    req: SignedInRequest,
+    asked: Asked,
+    timings: Timings
+  ): Promise<Answer | Refusal> => {
+    const field = await timings.measure("read", () => draftFieldOf(req, asked));
+    return isRefusal(field)
+      ? field
+      : timings.measure("answer", () => answer(field, asked, req, timings));
   };
 
   return signedInEndpoint({
-    answer: (req, posted: Asked) => {
+    answer: (req, posted: Asked, timings) => {
       const asked = inLocaleOfProject(req.payload, posted);
       return inTurnPerDocument
-        ? afterEarlierAnswersOf(asked, () => answerAbout(req, asked))
-        : answerAbout(req, asked);
+        ? afterEarlierAnswersOf(asked, () => answerAbout(req, asked, timings))
+        : answerAbout(req, asked, timings);
     },
     maxBodyBytes,
     path,

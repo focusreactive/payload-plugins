@@ -45,6 +45,15 @@ afterEach(() => {
 });
 
 describe("resolveAbRewrite", () => {
+  it.each(["__prerender_bypass", "__next_preview_data"])(
+    "does not bucket or rewrite a request in Next.js preview (%s cookie)",
+    async (name) => {
+      const res = await resolve([variantB], `${name}=abc; ${BUCKET_COOKIE}=every-view--b`);
+
+      expect(res).toBeNull();
+    }
+  );
+
   it("keeps the bucket cookie across browser sessions", async () => {
     const res = await resolve([variantB], "");
 

@@ -66,7 +66,7 @@ export function createDocuments({ callerOf, getLocale, onAnswered }: DocumentsDe
       const key = keyOf(document, locale);
       if (known.get(key) === "asked") known.set(key, "unknown");
     }
-    if (infos.length > 0) onAnswered?.();
+    onAnswered?.();
   };
 
   const flush = () => {

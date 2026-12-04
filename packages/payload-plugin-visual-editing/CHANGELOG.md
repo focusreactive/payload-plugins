@@ -1,3 +1,53 @@
+# @focus-reactive/payload-plugin-visual-editing [1.9.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@1.8.0...@focus-reactive/payload-plugin-visual-editing@1.9.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* **visual-editing:** a click anywhere in the frame of a text a link holds edits it, the page keeps only icons and nested controls ([f1b9831](https://github.com/focusreactive/payload-plugins/commit/f1b983102e5c8a6076747567f70b41bb1dc4ee60))
+* **visual-editing:** a click beside a line of text puts the caret at the nearest end ([7e83f2d](https://github.com/focusreactive/payload-plugins/commit/7e83f2dafa3952c3e40de52c1c57bd9fb6376a73))
+* **visual-editing:** a field of a row the form holds no entry of resolves to its own block, and never to the row of another ([04cff57](https://github.com/focusreactive/payload-plugins/commit/04cff578936050632308a9d9de8e68aa2a637192))
+* **visual-editing:** a gesture that starts in a text being edited stays out of the page's drag and slider handlers ([6bd83c0](https://github.com/focusreactive/payload-plugins/commit/6bd83c0e067411081b504a65daaf7abc9e8bc6c7))
+* **visual-editing:** ask the admin of a pop-up for its forms again until it answers ([d32e4b4](https://github.com/focusreactive/payload-plugins/commit/d32e4b46a8f640043a83c17d27de15698dd74977))
+* **visual-editing:** cancel the pending frame when a new focus arrives or the page tears down ([d4b56b2](https://github.com/focusreactive/payload-plugins/commit/d4b56b215b4ae06ccd945d2ab79d944f13f0ef36))
+* **visual-editing:** do not tell the page a draft was saved when the plugin reverts the form to its baseline ([d90a0f3](https://github.com/focusreactive/payload-plugins/commit/d90a0f329bc29f664272fdb4a56f997d67b35439))
+* **visual-editing:** edit the text of a control whose layer covers its row, judged by the pointer's place ([8f2787f](https://github.com/focusreactive/payload-plugins/commit/8f2787f3ae6296dfbbbd9d93d3baf786e65d5570))
+* **visual-editing:** hide the frames of fields a pinned layer such as a full-screen menu paints over ([79875b0](https://github.com/focusreactive/payload-plugins/commit/79875b037489374d806443be110c5667a2d9c4c0))
+* **visual-editing:** keep the read-only twin of an edited rich text over the page element until the page renders the edited value, also when the edit goes to the admin form, so the field never shows the old content ([62e063c](https://github.com/focusreactive/payload-plugins/commit/62e063c7f8cd8588c871a7f6adc2fd7053d990e8))
+* **visual-editing:** keep the toolbar focus on an enabled control when the link button is disabled ([742e126](https://github.com/focusreactive/payload-plugins/commit/742e126de6293208801e335fb0fd1c7574264acd))
+* **visual-editing:** keep trying to focus a field until it holds the focus once its row is shown ([3c21f9b](https://github.com/focusreactive/payload-plugins/commit/3c21f9bd4348b90015e13c2583c6bbce05a6a16a))
+* **visual-editing:** let covers through on pointerdown so the first touch tap lands on the text ([591b176](https://github.com/focusreactive/payload-plugins/commit/591b17638245191f01d05bac8371dddf74f411d9))
+* **visual-editing:** let mailto, tel and download links through and check the preview url ([ababa7a](https://github.com/focusreactive/payload-plugins/commit/ababa7a432bceb84c0e60fc28347e2358772ed1a))
+* **visual-editing:** let the pointer through a control's stretched layer and keep a caret visible while its text is edited ([44f76c0](https://github.com/focusreactive/payload-plugins/commit/44f76c03c9c5d1530b837a822072ad32c87f486d))
+* **visual-editing:** links do not navigate in the Live Preview with the mode off ([1feb6b4](https://github.com/focusreactive/payload-plugins/commit/1feb6b4f50d18925a7193525fec301e2e5ba65b1))
+* **visual-editing:** one rich-text-value request per field, kept for a minute, so the editor opens at once after a hover ([48c6635](https://github.com/focusreactive/payload-plugins/commit/48c6635dc97c2da3a0d781c64ecd674e1fd101e9))
+* **visual-editing:** open another document's tab from the page inside the click, never from the admin ([9229ca3](https://github.com/focusreactive/payload-plugins/commit/9229ca3cba653cfe20d3abe05ff3533d50c193ed))
+* **visual-editing:** open the admin tab for a field with noopener ([fec3f43](https://github.com/focusreactive/payload-plugins/commit/fec3f435acb37ea8f338f1e0cdf43cb9c5d4fe67))
+* **visual-editing:** put the caret through a layer the page stretched over the edited text, and let the pointer through it while editing ([e8206e7](https://github.com/focusreactive/payload-plugins/commit/e8206e71eecfdf3b3b5f587533389b64fb7f5593))
+* **visual-editing:** remove only its own opening loader on stop ([2075179](https://github.com/focusreactive/payload-plugins/commit/20751796f485d0cd95985943b855d13280c9e60e))
+* **visual-editing:** scope the cached editor formats to the signed-in user and prune expired ones ([a118f3c](https://github.com/focusreactive/payload-plugins/commit/a118f3cacf5a956b76b3f82fbeb1bb8087861f46))
+* **visual-editing:** start the Live Preview window the admin opened in Always, as its storage is not the one of the iframe ([815204e](https://github.com/focusreactive/payload-plugins/commit/815204e8e48f0b95df78160e775113ace5f28851))
+* **visual-editing:** sync form focus only from the main document and skip repeat clicks ([24dc08f](https://github.com/focusreactive/payload-plugins/commit/24dc08fd6ba1f16409fba05f1c7deec7ad010d99))
+* **visual-editing:** tell the page an autosaved draft was saved once the form is no longer modified ([c25350e](https://github.com/focusreactive/payload-plugins/commit/c25350e3ebe7a08de642e0a2d01b52657ce98ec4))
+* **visual-editing:** the block type menu opens on the side where it fits, and scrolls where neither side holds it ([3a93c2c](https://github.com/focusreactive/payload-plugins/commit/3a93c2c81c7951cfda90c8a66187d1fbe598a065))
+* **visual-editing:** the nearest-rect probe stays inside the rect, so a click right of a line puts the caret at its end ([c6ee6d1](https://github.com/focusreactive/payload-plugins/commit/c6ee6d1ac493205d347e6acfc5a3c63886f052d4))
+* **visual-editing:** the scroll to a focused field clears the site's pinned bars, and only a field a visitor sees gets a frame ([c7cc17c](https://github.com/focusreactive/payload-plugins/commit/c7cc17c0c216e21a8694c3019fad2f52cf5dcd3d))
+* **visual-editing:** the toolbar is not a cover of the edited text, and sits off the field's text ([686d919](https://github.com/focusreactive/payload-plugins/commit/686d9198eeaa9cd33a48ef1c750f37bca97e4c91))
+* **visual-editing:** type the code format of the backtick shortcut ([bd1f865](https://github.com/focusreactive/payload-plugins/commit/bd1f865b4601295bba65b326ad8382059e7762e1))
+
+
+### Features
+
+* **visual-editing:** colour targets that open in the admin and targets of a global ([04ee8b8](https://github.com/focusreactive/payload-plugins/commit/04ee8b816c170c05bdfa03ecbca56d28210c669a))
+* **visual-editing:** force a normal cursor on targets and expose the mode on the page root ([2a89e73](https://github.com/focusreactive/payload-plugins/commit/2a89e73ab99460894dfdd701761c671c9eb4333e))
+* **visual-editing:** in the Live Preview with the mode off an internal link goes to the preview the site names for it ([bbdfeed](https://github.com/focusreactive/payload-plugins/commit/bbdfeedcabac20ecbf38e648803c572e3ba868a0))
+* **visual-editing:** links do not navigate while visual editing is on ([fbab949](https://github.com/focusreactive/payload-plugins/commit/fbab9492e60e97e9015867c43d4aeee426360ad5))
+* **visual-editing:** open fields of a global in the admin, globals option restores inline ([6961bbc](https://github.com/focusreactive/payload-plugins/commit/6961bbccebeed11df32e70261518c31839ae89e5))
+* **visual-editing:** open fields of other documents in the admin, in a new tab, drawn teal ([bac5142](https://github.com/focusreactive/payload-plugins/commit/bac51421f165f355ce58b7bffe60facf7a7d0b77))
+* **visual-editing:** Server-Timing on the draft-field endpoints and a delayed Opening loader while a rich text open waits, with a 10 s limit ([a1bb7cb](https://github.com/focusreactive/payload-plugins/commit/a1bb7cbf959bdadc43738193745c0865ec807b8a))
+* **visual-editing:** show the rich text toolbar with the caret alone and turn typed backticks into inline code ([4078256](https://github.com/focusreactive/payload-plugins/commit/4078256b511f9a81a87a9f91950a7f94be8e9f4a))
+* **visual-editing:** the Live Preview frames the field the editor focuses in the form, and every genuine focus counts ([6582f23](https://github.com/focusreactive/payload-plugins/commit/6582f23e710885b2b1308e0ed2a3542b1d00fdeb))
+* **visual-editing:** the Live Preview scrolls to the block the editor works on in the admin form ([0e887ab](https://github.com/focusreactive/payload-plugins/commit/0e887ab98b90e9e4460dfa3a1a127d376584e7fd))
+
 # @focus-reactive/payload-plugin-visual-editing [1.8.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@1.7.2...@focus-reactive/payload-plugin-visual-editing@1.8.0) (2026-11-30)
 
 

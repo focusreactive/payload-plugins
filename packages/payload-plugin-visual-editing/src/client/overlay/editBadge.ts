@@ -11,12 +11,14 @@ import {
   LABEL_CLASS,
   LABEL_ICON_SVG,
   LABEL_STYLES,
-  FRAME_ACTIVE_BORDER,
+  accentOfMark,
+  activeBorderOf,
   FRAME_ACTIVE_WIDTH,
   FRAME_RADIUS,
   OWNER_SHOWN_DISPLAY,
   OWNER_STYLES,
 } from "./constants.js";
+import type { TargetMark } from "./constants.js";
 import type { VeDocument } from "../../shared/protocol.js";
 import { placeFrame } from "./frameLayer.js";
 import type { Measure } from "./targetGeometry.js";
@@ -27,6 +29,7 @@ type EditBadgeConfig = {
   href: string;
   clickHandler: (event: MouseEvent) => void;
   document?: VeDocument;
+  mark?: TargetMark;
 };
 
 export type OwnerOf = (document: VeDocument) => string | null;
@@ -149,7 +152,7 @@ export function createEditBadge(
     width: "0",
     height: "0",
     boxSizing: "border-box",
-    border: FRAME_ACTIVE_BORDER,
+    border: activeBorderOf("inline"),
     borderRadius: FRAME_RADIUS,
     borderTopRightRadius: "0",
     pointerEvents: "none",
@@ -240,6 +243,10 @@ export function createEditBadge(
     },
     show(target, config, offered = null) {
       offer(offered);
+      const mark = config.mark ?? "inline";
+      anchor.style.border = activeBorderOf(mark);
+      label.style.background = accentOfMark(mark);
+      action.style.background = accentOfMark(mark);
       nameOwner(config.document ? ownerOf(config.document) : null);
       reposition(target);
       openFieldOfTarget = config.clickHandler;

@@ -20,14 +20,20 @@ const isRowNotSavedYet = async (
 };
 
 export const richTextValueEndpoint = draftFieldEndpoint({
-  answer: async (field, asked, req) => {
+  answer: async (field, asked, req, timings) => {
     const { document, schema, shown } = field;
     if (!(await document.mayUpdate(req))) return DOCUMENT_NOT_UPDATABLE;
-    const shownRichText = shownRichTextOf(shown, schema, asked.key);
+    const shownRichText = await timings.measure("state", () =>
+      shownRichTextOf(shown, schema, asked.key)
+    );
     if (!shownRichText) {
-      return (await isRowNotSavedYet(field, asked.key)) ? NOTHING_TO_EDIT : FIELD_NOT_EDITABLE;
+      return (await timings.measure("stored", () => isRowNotSavedYet(field, asked.key)))
+        ? NOTHING_TO_EDIT
+        : FIELD_NOT_EDITABLE;
     }
-    const ofEditor = formatsOfField(req.payload, document, shownRichText.steps);
+    const ofEditor = await timings.measure("formats", () =>
+      formatsOfField(req.payload, document, shownRichText.steps)
+    );
     return {
       formats: allowedFormatsOf(ofEditor, shownRichText.value),
       value: shownRichText.value,

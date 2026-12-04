@@ -367,6 +367,22 @@ const scrollSmoothlyIntoView = (el: HTMLElement): void => {
   }
 };
 
+const FOCUS_BUDGET_MS = 4000;
+
+const hasFocus = (el: HTMLElement): boolean =>
+  document.activeElement === el || el.contains(document.activeElement);
+
+const focusUntilItHolds = async (el: HTMLElement, walk: Walk): Promise<void> => {
+  const deadline = Date.now() + FOCUS_BUDGET_MS;
+  const userInput = watchUserInput();
+  await waitFor(() => {
+    if (userInput.hasActed() || Date.now() >= deadline || !el.isConnected) return true;
+    if (isReachable(el)) el.focus({ preventScroll: true });
+    return hasFocus(el);
+  }, walk);
+  userInput.stopWatching();
+};
+
 const focusAndReveal = async (
   fieldEl: HTMLElement,
   walk: Walk,
@@ -380,14 +396,34 @@ const focusAndReveal = async (
   const focusable = await focusableOf(fieldEl, walk);
   if (takesFocus) {
     const target = focusable ?? (await reachableControlOf(fieldEl, walk));
-    target?.focus({ preventScroll: true });
+    if (target) await focusUntilItHolds(target, walk);
   }
   if (isOutOfView(fieldEl)) scrollSmoothlyIntoView(fieldEl);
 
   revealField(focusable ?? fieldEl);
 };
 
-const expandAndReveal = async (
+let revealsRunning = 0;
+const revealedFields = new Map<string, number>();
+const FOCUS_SETTLE_MS = 300;
+
+export const isOpeningContainers = (): boolean => revealsRunning > 0;
+
+const isInElementWithId = (target: Element, id: string): boolean => {
+  for (let at: Element | null = target; at; at = at.parentElement) if (at.id === id) return true;
+  return false;
+};
+
+export const isFocusOfARevealIn = (target: Element): boolean => {
+  const now = Date.now();
+  for (const [fieldId, endedAt] of revealedFields) {
+    if (now - endedAt > FOCUS_SETTLE_MS) revealedFields.delete(fieldId);
+    else if (isInElementWithId(target, fieldId)) return true;
+  }
+  return false;
+};
+
+const revealTheField = async (
   chain: readonly ContainerInstruction[],
   fieldId: string | null,
   takesFocus: boolean
@@ -397,6 +433,21 @@ const expandAndReveal = async (
   if (!fieldId) return;
   const fieldEl = await waitForRendered(() => findFieldElement(fieldId), fieldId, scope, walk);
   if (fieldEl) await focusAndReveal(fieldEl, walk, takesFocus);
+};
+
+const expandAndReveal = async (
+  chain: readonly ContainerInstruction[],
+  fieldId: string | null,
+  takesFocus: boolean
+): Promise<void> => {
+  revealsRunning += 1;
+  if (fieldId) revealedFields.set(fieldId, Number.POSITIVE_INFINITY);
+  try {
+    await revealTheField(chain, fieldId, takesFocus);
+  } finally {
+    revealsRunning -= 1;
+    if (fieldId) revealedFields.set(fieldId, Date.now());
+  }
 };
 
 export const expandAndFocus = (

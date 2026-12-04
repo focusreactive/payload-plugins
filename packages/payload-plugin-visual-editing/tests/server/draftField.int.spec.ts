@@ -65,6 +65,11 @@ const handled = async (register: ReturnType<typeof endpointAnswering>, req: Payl
   return { body: await response.json(), response, status: response.status };
 };
 
+const phasesOf = (response: Response) =>
+  (response.headers.get("Server-Timing") ?? "")
+    .split(", ")
+    .map((entry) => entry.match(/^([a-z]+);dur=\d+(\.\d+)?$/u)?.[1]);
+
 describe("an endpoint of a draft field", () => {
   let site: Site;
   let PAGE: VeEditedField;
@@ -99,6 +104,23 @@ describe("an endpoint of a draft field", () => {
 
   afterAll(async () => {
     await site.payload.destroy();
+  });
+
+  describe("tells what an answer is made of", () => {
+    it("in a Server-Timing header of the phases and their durations, and nothing else", async () => {
+      const { response } = await handled(answeringWhatItWasGiven(), requestOf(site, PAGE));
+
+      expect(phasesOf(response)).toEqual(["read", "answer", "total"]);
+    });
+
+    it("also on a refusal", async () => {
+      const { response } = await handled(
+        answeringWhatItWasGiven(),
+        requestOf(site, { ...PAGE, collectionSlug: "authors" })
+      );
+
+      expect(phasesOf(response)).toEqual(["read", "total"]);
+    });
   });
 
   describe("refuses with a status and a reason of the one vocabulary", () => {

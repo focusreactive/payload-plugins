@@ -36,6 +36,8 @@ function setLocation(pathname: string, search = ""): void {
   });
 }
 
+let currentRoot: Root | null = null;
+
 function mountBridge(adminBasePath?: string): Root {
   const container = document.createElement("div");
   document.body.append(container);
@@ -56,8 +58,6 @@ function postMessageAct(data: VeOpenFieldMessage): void {
     window.dispatchEvent(new MessageEvent("message", { data, origin: window.location.origin }));
   });
 }
-
-let currentRoot: Root | null = null;
 
 beforeEach(() => {
   assignSpy.mockReset();
@@ -90,10 +90,11 @@ describe("VisualEditingBridgeProvider — collection routing", () => {
       kind: "collection",
     });
     expect(openSpy).toHaveBeenCalledTimes(1);
-    const [url, target] = openSpy.mock.calls[0]!;
+    const [url, target, features] = openSpy.mock.calls[0]!;
     expect(url).toContain("/admin/collections/forms/1");
     expect(url).toContain("veFocus=content");
     expect(target).toBe("_blank");
+    expect(features).toBe("noopener");
     expect(assignSpy).not.toHaveBeenCalled();
   });
 
@@ -200,7 +201,7 @@ describe("VisualEditingBridgeProvider — collection routing", () => {
     );
   });
 
-  it("falls back to same-tab navigation when window.open is blocked (returns null)", () => {
+  it("never navigates the admin tab away when window.open is blocked, so Live Preview stays", () => {
     setLocation("/admin/collections/pages/1");
     openSpy.mockReturnValueOnce(null);
     mountBridge();
@@ -212,8 +213,7 @@ describe("VisualEditingBridgeProvider — collection routing", () => {
       kind: "collection",
     });
     expect(openSpy).toHaveBeenCalledTimes(1);
-    expect(assignSpy).toHaveBeenCalledTimes(1);
-    expect(assignSpy.mock.calls[0]![0]).toContain("/admin/collections/pages/2");
+    expect(assignSpy).not.toHaveBeenCalled();
   });
 });
 

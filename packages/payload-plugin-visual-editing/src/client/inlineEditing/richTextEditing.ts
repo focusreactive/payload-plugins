@@ -1,3 +1,5 @@
+import { keepGesturesInside } from "./gesturesInside.js";
+import type { OpeningLoader } from "./openingLoader.js";
 import type {
   VeEditedField,
   VeEditorState,
@@ -31,6 +33,7 @@ import { RICH_TEXT_STATE_TIME_LIMIT_MS } from "./adminEditChannel.js";
 import { isPageField } from "./pageFields.js";
 import { editorOf } from "./richTextEditor.js";
 import { readPositionAtPoint, rendersTheState } from "./readText.js";
+import { letPointerThroughCovers } from "../caret.js";
 import { contentOf, hide, readOnlyCopyOf, showAsStarting, twinOf } from "./richTextTwin.js";
 
 export type RichTextEditingCtx = {
@@ -48,6 +51,7 @@ export type RichTextEditingDeps = {
   beginEdit(field: VeEditedField, startedFrom: VeEditorState): FieldEdit<VeEditorState>;
   senderOf(field: VeEditedField): EditSender;
   endOtherEdits(): void;
+  loader?: OpeningLoader;
 };
 
 export interface RichTextEditing {
@@ -62,6 +66,8 @@ export interface RichTextEditing {
 export const RICH_TEXT_CHECK_PAUSE_MS = 200;
 
 export const RICH_TEXT_STATE_FRESH_MS = 2000;
+
+export const RICH_TEXT_RENDER_TIME_LIMIT_MS = 4000;
 
 type Held = { field: VeEditedField; state: VeEditorState; formats: VeRichTextFormats };
 
@@ -81,6 +87,7 @@ type Edit = {
   showsWhatWasSaved: boolean;
   saving: FieldEdit<VeEditorState>;
   stopWatchingWrapper(): void;
+  stopLettingThrough(): void;
   previous: ReadOnlyTwin | null;
   session: EditSession;
   showAgain(): void;
@@ -100,6 +107,12 @@ const WRAPPER = `[${DATA_VE_PATH_ATTR}]`;
 const POINTER_EVENTS = ["pointerover", "pointermove"] as const;
 const WRAPPER_CONTENT = { characterData: true, childList: true, subtree: true };
 
+const stopShowing =
+  (...stops: ((() => void) | undefined)[]): (() => void) =>
+  () => {
+    for (const stop of stops) stop?.();
+  };
+
 const isPlainPrimaryClick = (event: MouseEvent): boolean =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
@@ -114,6 +127,9 @@ const heldOf = (field: VeEditedField, answer: unknown): Held | null => {
   const formats = readFormats(answer.formats);
   return state && formats ? { field, formats, state } : null;
 };
+
+const wrapperShowsTheEdit = ({ latest, saving, wrapper }: Edit): boolean =>
+  saving.goesToTheAdmin() ? rendersTheState(wrapper, latest) : !saving.isUnsaved();
 
 const holdsEveryFixedNode = ({ held }: Edit, state: VeEditorState): boolean =>
   fixedNodesOf(state).length === fixedNodesOf(held.state).length;
@@ -135,6 +151,7 @@ export function createRichTextEditing({
   channel,
   endOtherEdits,
   getCtx,
+  loader,
   pageFields,
   senderOf,
   tracker,
@@ -235,13 +252,21 @@ export function createRichTextEditing({
     previous?.stopWatching();
     previous?.twin.remove();
     const shownAgain = new MutationObserver(() => {
-      if (editing?.wrapper !== wrapper && !ended.saving.isUnsaved()) dropReadOnlyTwin(wrapper);
+      if (editing?.wrapper !== wrapper && wrapperShowsTheEdit(ended)) dropReadOnlyTwin(wrapper);
     });
     shownAgain.observe(wrapper, WRAPPER_CONTENT);
+    const renderWait = ended.saving.goesToTheAdmin()
+      ? setTimeout(() => {
+          if (editing?.wrapper !== wrapper) dropReadOnlyTwin(wrapper);
+        }, RICH_TEXT_RENDER_TIME_LIMIT_MS)
+      : null;
     readOnlyTwins.set(wrapper, {
       held: { ...ended.held, state: ended.latest },
       showWrapper: previous?.showWrapper ?? ended.showAgain,
-      stopWatching: () => shownAgain.disconnect(),
+      stopWatching: () => {
+        shownAgain.disconnect();
+        if (renderWait !== null) clearTimeout(renderWait);
+      },
       twin,
     });
   };
@@ -261,12 +286,9 @@ export function createRichTextEditing({
     forget(ended.held.field);
     const isOnThePage = ended.twin.isConnected && ended.wrapper.isConnected;
     ended.stopWatchingWrapper();
+    ended.stopLettingThrough();
     const keepsTwin =
-      keepsWhatWasTyped &&
-      isOnThePage &&
-      ended.wasChanged &&
-      !ended.showsWhatWasSaved &&
-      !ended.saving.goesToTheAdmin();
+      keepsWhatWasTyped && isOnThePage && ended.wasChanged && !ended.showsWhatWasSaved;
     const copy = keepsTwin ? readOnlyCopyOf(ended.twin) : null;
     ended.session.end();
     if (copy) {
@@ -339,7 +361,7 @@ export function createRichTextEditing({
     }
     const saving = beginEdit(ready.field, ready.state);
     const rendersOfTheSite = new MutationObserver(() => {
-      if (editing?.wrapper === wrapper) editing.showsWhatWasSaved = !saving.isUnsaved();
+      if (editing?.wrapper === wrapper) editing.showsWhatWasSaved = wrapperShowsTheEdit(editing);
     });
     rendersOfTheSite.observe(wrapper, WRAPPER_CONTENT);
     editing = {
@@ -350,6 +372,7 @@ export function createRichTextEditing({
       session,
       showAgain,
       showsWhatWasSaved: false,
+      stopLettingThrough: stopShowing(letPointerThroughCovers(twin), keepGesturesInside(twin)),
       stopWatchingWrapper: () => rendersOfTheSite.disconnect(),
       twin,
       wasChanged: false,
@@ -488,7 +511,7 @@ export function createRichTextEditing({
       caret: caretAt(wrapper, pointOf(event)),
       field,
       openField,
-      showAsWaited: showAsStarting(wrapper),
+      showAsWaited: stopShowing(showAsStarting(wrapper), loader?.start(wrapper)),
       timer: setTimeout(openFieldInstead, RICH_TEXT_STATE_TIME_LIMIT_MS),
       wrapper,
     };
