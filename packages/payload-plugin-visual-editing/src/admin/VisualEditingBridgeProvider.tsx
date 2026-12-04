@@ -60,7 +60,7 @@ const makeLocators = (adminBasePath: string) => {
       locale: message.locale,
       path: message.path,
     });
-    window.open(url, "_blank");
+    window.open(url, "_blank", "noopener");
   };
 
   return { currentCollectionLocation, currentGlobalSlug, navigateAndFocus };

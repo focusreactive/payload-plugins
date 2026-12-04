@@ -90,10 +90,11 @@ describe("VisualEditingBridgeProvider — collection routing", () => {
       kind: "collection",
     });
     expect(openSpy).toHaveBeenCalledTimes(1);
-    const [url, target] = openSpy.mock.calls[0]!;
+    const [url, target, features] = openSpy.mock.calls[0]!;
     expect(url).toContain("/admin/collections/forms/1");
     expect(url).toContain("veFocus=content");
     expect(target).toBe("_blank");
+    expect(features).toBe("noopener");
     expect(assignSpy).not.toHaveBeenCalled();
   });
 
