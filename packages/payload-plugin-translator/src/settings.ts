@@ -11,7 +11,7 @@ export type TranslatorSettingsOptions = {
   /**
    * The most documents one request may queue, picked one by one or with "select all"; more is refused.
    * @default 500
-   * @since 1.0.0
+   * @since 0.20.0
    */
   maxDocumentsPerRequest?: number;
   /**

@@ -69,7 +69,7 @@ type TranslatorOptions = TranslatorSettingsOptions & {
 
 /**
  * The plugin's options; `access` is required, usually `accessPolicy.plugins.translator`.
- * @since 1.0.0 `access` takes capability gates instead of an access guard.
+ * @since 0.20.0 `access` takes capability gates instead of an access guard.
  */
 export type TranslatorPluginConfig = GuardedPluginOptions<TranslatorOptions, TranslatorCapability>;
 

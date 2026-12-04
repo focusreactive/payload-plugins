@@ -1,6 +1,6 @@
 # Moving the translator onto the guard
 
-Status: implemented in 1.0.0.
+Status: implemented in 0.20.0.
 
 ## Goal
 

@@ -392,7 +392,7 @@
     },
     "packages/payload-plugin-guard": {
       "name": "@focus-reactive/payload-plugin-guard",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "undici": "^7.24.4",
       },
@@ -610,7 +610,7 @@
     },
     "packages/payload-plugin-translator": {
       "name": "@focus-reactive/payload-plugin-translator",
-      "version": "0.19.1",
+      "version": "0.20.0",
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "workspace:*",
         "@hookform/resolvers": "^3.9.0",

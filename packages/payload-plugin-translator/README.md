@@ -170,7 +170,7 @@ npm install @focus-reactive/payload-plugin-translator @focus-reactive/payload-pl
 Your Payload config must have [localization](https://payloadcms.com/docs/configuration/localization) enabled, and the fields you want translated must be marked `localized: true`.
 
 > [!NOTE]
-> Coming from `0.x`? [Migrating from 0.x](#migrating-from-0x) lists what to change.
+> Coming from `0.19` or earlier? [Migrating from 0.19](#migrating-from-019) lists what to change.
 > [Versioning](#versioning) has the terms and the list of what is already going.
 
 ## Quickstart
@@ -318,7 +318,7 @@ Sign in as an editor and open a `posts` document. A Translate control now sits b
 - [HTTP endpoints you can call](#http-endpoints-you-can-call)
 - [Exports reference](#exports-reference)
 - [Experimental: rich text one container at a time](#experimental-rich-text-one-container-at-a-time)
-- [Migrating from 0.x](#migrating-from-0x)
+- [Migrating from 0.19](#migrating-from-019)
 - [Versioning](#versioning)
 - [Deprecated aliases](#deprecated-aliases)
 - [Troubleshooting](#troubleshooting)
@@ -336,8 +336,8 @@ translatorPlugin(config: TranslatorPluginConfig)
 | `translationProvider` | `TranslationProvider` | — | **Required.** What actually translates the text. |
 | `runner` | `TaskRunnerProvider` | — | **Required.** What runs the translation — in the background, or inline. |
 | `levels` | `TranslationLevel[]` | `[documentLevel(), collectionLevel()]` | Which translation surfaces to enable. |
-| `access` | `Record<'translate' \| 'translateInBulk' \| 'publish' \| 'manageJobs', Gate>` | - | **Required, no default.** One gate from your access policy per capability, usually `accessPolicy.plugins.translator`. See [Access control](#access-control). _Since v1.0.0._ |
-| `maxDocumentsPerRequest` | `number` | `500` | The most documents one enqueue request may queue, picked one by one or with "select all". A larger request is refused with `400`. _Since v1.0.0._ |
+| `access` | `Record<'translate' \| 'translateInBulk' \| 'publish' \| 'manageJobs', Gate>` | - | **Required, no default.** One gate from your access policy per capability, usually `accessPolicy.plugins.translator`. See [Access control](#access-control). _Since v0.20.0._ |
+| `maxDocumentsPerRequest` | `number` | `500` | The most documents one enqueue request may queue, picked one by one or with "select all". A larger request is refused with `400`. _Since v0.20.0._ |
 | `targetSelection` | `'single' \| 'multi'` | `'single'` | `'multi'` lets an editor pick several target locales for one run. _Since v0.10.0._ |
 | `provenance` | `boolean \| { slug?: string }` | `false` | Adds a collection recording what each locale was translated from, so the admin can flag stale ones. Default slug `translator-provenance`. |
 | `lifecycle` | `TranslationLifecycleCallbacks` | `{}` | Server-side `onQueued` / `onCompleted` / `onFailed` callbacks. |
@@ -423,7 +423,7 @@ translatorPlugin({
 > [!IMPORTANT]
 > Auto-translate only schedules the work. Nothing is translated unless your runner actually runs it — see [Task runners](#task-runners).
 
-Auto-translate acts as the admin-panel user who saved the source, and with that user's rights. _Since v1.0.0._
+Auto-translate acts as the admin-panel user who saved the source, and with that user's rights. _Since v0.20.0._
 A save by a user without the `translate` capability, by a user of another auth collection, or with no user at all (a script, a seed, a Local API call without `user`) queues nothing.
 The job records who saved, and when it runs it checks that user's current capabilities and document rights again; if the user is gone or has lost them, nothing is written.
 
@@ -570,7 +570,7 @@ Payload deletes a job the moment it completes, so the "Completed" state never ap
 
 ## Access control
 
-_Since v1.0.0._
+_Since v0.20.0._
 
 The plugin declares four capabilities.
 Your access policy grants each one with a gate, and `access: accessPolicy.plugins.translator` hands them to the plugin.
@@ -675,7 +675,7 @@ Set `provenance: true` and the plugin adds a collection that records, for each d
 
 ## HTTP endpoints you can call
 
-Every endpoint lives under `/api/translator/` and answers only an admin-panel user who holds the capability named below. _Since v1.0.0._
+Every endpoint lives under `/api/translator/` and answers only an admin-panel user who holds the capability named below. _Since v0.20.0._
 Requests with a body must send `Content-Type: application/json`.
 
 | Method | Path | Capability | When you need it |
@@ -753,15 +753,15 @@ Declare it only for a service you trust to return the markers untouched — a pl
 
 Switching the flag back off changes only future translations; documents already translated under it keep the structure they have.
 
-## Migrating from 0.x
+## Migrating from 0.19
 
-`1.0.0` moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).
+`0.20.0` moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).
 
 > [!IMPORTANT]
 > In versions up to and including `0.13.4`, leaving out `access` left the translation endpoints open to anyone, signed in or not.
 > If you ran one of those versions without `access`, review the translations, the `payload-jobs` rows and your translation provider's usage from that period, and upgrade.
 > From `0.19.1`, a request without a session gets `401` whatever the guard.
-> From `1.0.0`, `access` has no default and every endpoint refuses anonymous callers.
+> From `0.20.0`, `access` has no default and every endpoint refuses anonymous callers.
 
 1. Upgrade Payload to 3.90 or later and install `@focus-reactive/payload-plugin-guard`.
 2. Create `src/access.policy.ts` if the project has none, or extend it, with the `translator` entry from [Access control](#access-control), a `translator-provenance` entry when `provenance` is on, `'payload-jobs': 'payload-default'` and a `jobs` entry, and wrap the config with `withAccessPolicy`.
@@ -775,21 +775,21 @@ Switching the flag back off changes only future translations; documents already 
    Bulk requests need `translateInBulk`, publishing needs `publish`, and acting on someone else's job needs `manageJobs`.
 6. Auto-translate queues nothing for a save without an admin-panel user holding `translate`.
    Seeds and scripts that relied on it must call `POST /api/translator/enqueue` as a user, or save with `user` set.
-7. Jobs queued by `0.x` that name no requester write nothing when they run; queue them again.
+7. Jobs queued by `0.19` or earlier that name no requester write nothing when they run; queue them again.
 8. One enqueue request queues at most `maxDocumentsPerRequest` documents (default `500`), a field value sent to the provider is capped at 256 KB, and a job that has given up is not revived by `POST /run`.
 9. A custom `TaskRunnerProvider` must implement `findByIds(taskIds)` on its task runner, which the run and cancel endpoints use to check each job before acting.
 10. The provenance collection is owned by the plugin: its create, update and delete are refused for every user, and who may read it is up to your policy.
 
 ## Versioning
 
-`1.0.0` moved the plugin onto the guard; [Migrating from 0.x](#migrating-from-0x) lists what changed. The surface still moves, and a later major will take a fair amount away. What it will not do is move silently. The terms are:
+`0.20.0` moved the plugin onto the guard; [Migrating from 0.19](#migrating-from-019) lists what changed. The surface still moves, and a later major will take a fair amount away. What it will not do is move silently. The terms are:
 
 - **Nothing is removed without a deprecation first.** The old name keeps working until the next major, and [`docs/DEPRECATIONS.md`](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-translator/docs/DEPRECATIONS.md) records why each one is going.
 - **Releases follow semver**, so a breaking change never arrives as a patch.
 - **Anything added since `0.5.0` says which release it arrived in** — as a _Since_ note beside the feature here, and as an `@since` tag in its JSDoc, so your editor answers the question too. Older API predates the convention and carries no marker.
 
 Already scheduled for a later major: everything in [Deprecated aliases](#deprecated-aliases), and the `experimental.inlineMarks` flag, when container mode becomes the only mode.
-`1.0.0` removed none of them.
+`0.20.0` removed none of them.
 
 ## Deprecated aliases
 
