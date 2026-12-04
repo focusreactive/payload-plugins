@@ -1,8 +1,10 @@
 import { describe, it, expect } from "vitest";
 
+import { TranslatorConfigError } from "../core/errors/TranslatorConfigError.js";
 import {
   DEFAULT_FAILED_WINDOW_MS,
   DEFAULT_FIELD_TEXT_LIMIT,
+  DEFAULT_PROVIDER_CALL_CONCURRENCY,
   resolveSettings,
 } from "../settings.js";
 
@@ -12,7 +14,24 @@ describe("resolveSettings", () => {
       basePath: "/translate",
       failedWindowMs: DEFAULT_FAILED_WINDOW_MS,
       fieldTextLimit: DEFAULT_FIELD_TEXT_LIMIT,
+      providerCallConcurrency: DEFAULT_PROVIDER_CALL_CONCURRENCY,
     });
+  });
+
+  it.each([0, -1, 2.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    "refuses providerCallConcurrency %s",
+    (bad) => {
+      expect(() => resolveSettings({ providerCallConcurrency: bad })).toThrow(
+        TranslatorConfigError
+      );
+      expect(() => resolveSettings({ providerCallConcurrency: bad })).toThrow(
+        /providerCallConcurrency/u
+      );
+    }
+  );
+
+  it("takes a concurrency the host sets", () => {
+    expect(resolveSettings({ providerCallConcurrency: 8 }).providerCallConcurrency).toBe(8);
   });
 
   it("normalises a base path the caller wrote loosely", () => {

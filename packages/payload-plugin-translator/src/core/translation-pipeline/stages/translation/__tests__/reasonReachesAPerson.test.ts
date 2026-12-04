@@ -1,3 +1,4 @@
+import type { IdPath } from "../../../../domain/content-projection/idPath.js";
 import { describe, expect, it } from "vitest";
 
 import { mustPropagate } from "../../../../errors/index.js";
@@ -28,11 +29,12 @@ const aContext = (): PipelineContext => ({
   document: { collection: "docs", id: "1" },
   selection: [],
   textMap: { 0: { kind: "text", text: "Home" } },
+  sentAddresses: ["title" as IdPath],
 });
 
 const failureOf = async (error: unknown): Promise<Error> => {
   try {
-    await new TranslationStage(throwing(error)).execute(aContext());
+    await new TranslationStage(throwing(error), { mode: "single" }).execute(aContext());
   } catch (thrown) {
     if (thrown instanceof Error) return thrown;
     throw new Error("the stage threw something that is not an Error", { cause: thrown });

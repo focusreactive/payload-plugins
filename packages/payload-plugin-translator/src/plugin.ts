@@ -279,6 +279,7 @@ export function translatorPlugin(
         embeds,
         modules: chain,
         criteria: provenanceParts?.criteria,
+        providerCallConcurrency: settings.providerCallConcurrency,
       },
       runner,
       lifecycle: lifecycle ?? {},

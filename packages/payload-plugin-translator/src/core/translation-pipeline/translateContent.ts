@@ -8,7 +8,7 @@ import { TranslationPipeline } from "./TranslationPipeline.js";
 import type { LeafAddress } from "../domain/content-projection/idPath.js";
 import type { PipelineResult } from "./types/Pipeline.js";
 import type { RegisteredLanguage } from "../../traversal/index.js";
-import type { CallPolicy } from "./model/CallPolicy.js";
+import type { CallPolicy } from "./model/index.js";
 
 export type TranslateContentArgs = {
   schema: FieldLike[];
@@ -28,7 +28,8 @@ export type TranslateContentArgs = {
   hostLanguageId: string;
   /**
    * Whether this request may be divided. Required so that a new call site has to decide rather than
-   * inherit; not yet read, because nothing divides anything until the runner lands.
+   * inherit: under `split` a provider's declared budget may divide the request into several calls,
+   * under `single` it never does.
    */
   callPolicy: CallPolicy;
 };
@@ -52,8 +53,9 @@ export async function translateContent({
   selection,
   languages,
   hostLanguageId,
+  callPolicy,
 }: TranslateContentArgs): Promise<TranslatedContent> {
-  const pipeline = new TranslationPipeline({ translationProvider });
+  const pipeline = new TranslationPipeline({ translationProvider, callPolicy });
 
   return await pipeline.execute({
     schema,

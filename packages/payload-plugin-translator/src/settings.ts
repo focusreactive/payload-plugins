@@ -31,6 +31,16 @@ export type TranslatorSettingsOptions = {
    * @since 1.0.0
    */
   fieldTextLimit?: number;
+  /**
+   * How many provider calls one document run may have in flight at once, when the provider declares
+   * a call budget small enough to need more than one.
+   *
+   * Raising it shortens a large document's wall clock and raises the burst a single run puts on your
+   * provider's rate limit. The cap is per run, so concurrent runs multiply it.
+   * @default 4
+   * @since 1.0.0
+   */
+  providerCallConcurrency?: number;
 };
 
 /**
@@ -42,11 +52,13 @@ export type TranslatorSettings = {
   basePath: string;
   failedWindowMs: number;
   fieldTextLimit: number;
+  providerCallConcurrency: number;
 };
 
 const DEFAULT_BASE_PATH = "/translate";
 export const DEFAULT_FAILED_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 export const DEFAULT_FIELD_TEXT_LIMIT = 24_000;
+export const DEFAULT_PROVIDER_CALL_CONCURRENCY = 4;
 
 const failedWindowOf = (failedWindowMs: number | undefined): number => {
   const resolved = failedWindowMs ?? DEFAULT_FAILED_WINDOW_MS;
@@ -68,8 +80,19 @@ const fieldTextLimitOf = (fieldTextLimit: number | undefined): number => {
   return resolved;
 };
 
+const providerCallConcurrencyOf = (providerCallConcurrency: number | undefined): number => {
+  const resolved = providerCallConcurrency ?? DEFAULT_PROVIDER_CALL_CONCURRENCY;
+  if (!Number.isInteger(resolved) || resolved <= 0) {
+    throw new TranslatorConfigError(
+      `[payload-plugin-translator] providerCallConcurrency must be a positive whole number (got ${resolved})`
+    );
+  }
+  return resolved;
+};
+
 export const resolveSettings = (options: TranslatorSettingsOptions): TranslatorSettings => ({
   basePath: normalizePath(options.basePath ?? DEFAULT_BASE_PATH),
   failedWindowMs: failedWindowOf(options.failedWindowMs),
   fieldTextLimit: fieldTextLimitOf(options.fieldTextLimit),
+  providerCallConcurrency: providerCallConcurrencyOf(options.providerCallConcurrency),
 });

@@ -229,14 +229,14 @@ describe("translateDocument", () => {
       );
     });
 
-    it("states its call policy, so a new route cannot inherit one by accident", async () => {
+    it("states that it may divide its work, unlike the field route", async () => {
       const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
       (translateContent as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(nothingSent);
 
       await translateDocument(deps, mockPayload, createInput(), {});
 
       expect(translateContent).toHaveBeenCalledWith(
-        expect.objectContaining({ callPolicy: { mode: "single" } })
+        expect.objectContaining({ callPolicy: { mode: "split", concurrency: 1 } })
       );
     });
 
@@ -282,6 +282,17 @@ describe("translateDocument", () => {
       const result = await translateDocument(deps, mockPayload, input, {});
 
       expect(result).toBeUndefined();
+      expect(mockPayload.update).not.toHaveBeenCalled();
+    });
+
+    it("writes nothing when a provider call fails part-way through a divided run", async () => {
+      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      (translateContent as unknown as ReturnType<typeof vi.fn>).mockRejectedValue(
+        Object.assign(new Error("one of the calls gave up"), { code: "transport" })
+      );
+
+      await expect(translateDocument(deps, mockPayload, createInput(), {})).rejects.toThrow();
+
       expect(mockPayload.update).not.toHaveBeenCalled();
     });
 

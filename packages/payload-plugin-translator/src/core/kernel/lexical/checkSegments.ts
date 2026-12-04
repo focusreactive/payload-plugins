@@ -66,7 +66,8 @@ const keptRequestShape = (matched: readonly MatchedSegment[]): boolean =>
 
 const discardTextForPlaceholder = (id: number): AnsweredSegment => ({ id, text: "" });
 
-const restoreEdges = (answeredText: string, sentText: string): string => {
+/** Source edge whitespace the model trimmed off its reply, put back exactly as the source had it. */
+export const restoreEdges = (answeredText: string, sentText: string): string => {
   const leading = sentText.match(/^\s+/u)?.[0] ?? "";
   const trailing = sentText.match(/\s+$/u)?.[0] ?? "";
   const needsLeading = leading && answeredText === answeredText.trimStart();

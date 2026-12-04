@@ -40,6 +40,11 @@ export type TranslateDocumentDeps = {
   readonly embeds?: readonly BlockLike[];
   readonly modules?: readonly ChainMember[];
   readonly criteria?: Criteria;
+  /**
+   * How many provider calls this run may have in flight. Optional so the many test sites that
+   * build these deps stay as they are; a run that does not say falls back to one call at a time.
+   */
+  readonly providerCallConcurrency?: number;
 };
 
 async function publishIfAsked(run: Run, asked: boolean): Promise<void> {
@@ -83,6 +88,7 @@ export async function translateDocument(
     source,
     selection: owed.addresses,
     walk,
+    concurrency: deps.providerCallConcurrency ?? 1,
   });
 
   if (translated.sent) {

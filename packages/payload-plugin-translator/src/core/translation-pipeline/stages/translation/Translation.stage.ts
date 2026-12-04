@@ -1,4 +1,13 @@
 import { checkSegments } from "../../../kernel/lexical/checkSegments.js";
+import {
+  type CallPolicy,
+  mergeAnswers,
+  type ParsedCallBudget,
+  planCalls,
+  readCallBudget,
+  runCalls,
+  UNLIMITED_CALL_BUDGET,
+} from "../../model/index.js";
 import { isFailureCode, TranslationFailed } from "./TranslationFailed.js";
 import { isObject } from "../../../kernel/utils/isObject.js";
 import { readFailureReason } from "../../../errors/failureReason.js";
@@ -57,10 +66,19 @@ function settleTarget(
     : { kind: "failed", failure: { code: checked.reason } };
 }
 
+/** A caller that may not split is planned against no budget at all, so no provider can split it. */
+const budgetFor = (policy: CallPolicy, provider: TranslationProvider): ParsedCallBudget =>
+  policy.mode === "split" ? readCallBudget(provider.callBudget) : UNLIMITED_CALL_BUDGET;
+
+const handsFor = (policy: CallPolicy): number => (policy.mode === "split" ? policy.concurrency : 1);
+
 export class TranslationStage implements PipelineStage {
   private readonly provider: TranslationProvider;
-  constructor(provider: TranslationProvider) {
+  private readonly policy: CallPolicy;
+
+  constructor(provider: TranslationProvider, policy: CallPolicy) {
     this.provider = provider;
+    this.policy = policy;
   }
 
   async execute(ctx: PipelineContext): Promise<PipelineContext> {
@@ -68,11 +86,26 @@ export class TranslationStage implements PipelineStage {
       return ctx;
     }
 
-    const answers = await this.provider
-      .translate({ ...ctx.textMap }, translationRequest(ctx))
-      .catch((thrown: unknown): never => {
-        throw asUserFacingFailure(thrown);
-      });
+    const request = translationRequest(ctx);
+    const plan = planCalls({
+      values: ctx.textMap,
+      addresses: ctx.sentAddresses ?? [],
+      budget: budgetFor(this.policy, this.provider),
+      sourceLng: ctx.sourceLng,
+    });
+
+    const ran = await runCalls({
+      plan,
+      concurrency: handsFor(this.policy),
+      translate: (input) => this.provider.translate(input, request),
+    }).catch((thrown: unknown): never => {
+      throw asUserFacingFailure(thrown);
+    });
+
+    const answers = mergeAnswers(plan, ran.outputs);
+    if (Object.keys(answers).length === 0 && ran.emptyReply !== undefined) {
+      throw asUserFacingFailure(ran.emptyReply);
+    }
 
     const settled: Record<number, SettledAnswer> = {};
     for (const [index, target] of (ctx.collected?.targets ?? []).entries()) {
