@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-translator [0.20.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@0.20.0...@focus-reactive/payload-plugin-translator@0.20.1) (2026-12-04)
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.1.1
+
 ## @focus-reactive/payload-plugin-translator [0.19.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@0.19.0...@focus-reactive/payload-plugin-translator@0.19.1) (2026-12-02)
 
 

@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-translator",
-  "version": "0.20.0",
+  "version": "0.20.1",
   "description": "Translation plugin for Payload CMS 3.x. Automatically translate your localized content using any translation provider.",
   "type": "module",
   "license": "MIT",
@@ -66,7 +66,7 @@
     "react": "^18.0.0 || ^19.0.0"
   },
   "dependencies": {
-    "@focus-reactive/payload-plugin-guard": "workspace:*",
+    "@focus-reactive/payload-plugin-guard": "0.1.1",
     "@hookform/resolvers": "^3.9.0",
     "@radix-ui/react-popover": "^1.1.0",
     "@radix-ui/react-tooltip": "^1.2.8",
