@@ -546,7 +546,7 @@ allowedEndpoints: [
   {
     method: "post",
     path: "/vercel-blob-client-upload-route",
-    reason: "Vercel Blob client uploads; the storage plugin requires a signed-in user with create access to the upload collection",
+    reason: "Vercel Blob client uploads; the storage plugin requires a signed-in user with create or update access to the upload collection",
   },
 ],
 ```
