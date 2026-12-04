@@ -1,4 +1,4 @@
-import type { Endpoint, Payload, PayloadRequest, SelectType } from "payload";
+import type { Endpoint, Payload, PayloadRequest } from "payload";
 
 import { headersWithCors } from "payload";
 
@@ -105,10 +105,6 @@ const namesLocaleOf = (payload: Payload, locale: string | undefined): boolean =>
 const inLocaleOfProject = <Asked extends VeEditedField>(payload: Payload, asked: Asked): Asked =>
   payload.config.localization ? asked : { ...asked, locale: undefined };
 
-const selectOf = (key: string): SelectType => ({
-  [topLevelNameOf(key)]: true,
-});
-
 const draftFieldOf = async (
   req: SignedInRequest,
   asked: VeEditedField
@@ -125,8 +121,8 @@ const draftFieldOf = async (
   const schema = schemaCacheOf(payload)?.get(asked.collectionSlug, payload);
   if (!schema) return FIELD_NOT_EDITABLE;
 
-  const { key, locale } = asked;
-  const read = { depth: 0, locale, select: selectOf(key), user };
+  const { locale } = asked;
+  const read = { depth: 0, locale, user };
   const shown = await document.readAsTheEditor(read);
   const { autosave } = drafts;
   return {
