@@ -1,3 +1,15 @@
+# @focus-reactive/payload-plugin-netlify-deploy [2.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-netlify-deploy@1.1.1...@focus-reactive/payload-plugin-netlify-deploy@2.0.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* check access in every plugin through one shared guard ([#295](https://github.com/focusreactive/payload-plugins/issues/295)) ([87c1a07](https://github.com/focusreactive/payload-plugins/commit/87c1a076019266027f3ccb1d49bede24a6c7b55d))
+
+
+### BREAKING CHANGES
+
+* every plugin requires an access policy built with @focus-reactive/payload-plugin-guard and Payload 3.90 or newer. The upgrade guide in each package README lists the changes.
+
 ## @focus-reactive/payload-plugin-netlify-deploy [1.1.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-netlify-deploy@1.1.0...@focus-reactive/payload-plugin-netlify-deploy@1.1.1) (2026-10-28)
 
 
