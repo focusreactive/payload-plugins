@@ -11,6 +11,7 @@ import { CloseIcon } from "../../../shared/lib/assets/icons/CloseIcon.js";
 import type { ListRow } from "../../../shared/lib/payload/hooks/useListView.js";
 import { useActionError } from "../../../shared/lib/utils/react/useActionError.js";
 import { ErrorLine } from "../../../shared/ui/ErrorLine/index.js";
+import { plural } from "../../../shared/lib/text/plural.js";
 
 import { anewWarning } from "./batchOptions.js";
 import { DocumentsSection } from "./DocumentsSection.js";
@@ -55,7 +56,7 @@ export function CollectionPanel(props: CollectionPanelProps) {
     <>
       <header className={styles.head}>
         <h2 id={headingId} className={styles.heading}>
-          {documents ? `Translate ${kept} ${kept === 1 ? "document" : "documents"}` : "Translate"}
+          {documents ? `Translate ${plural(kept, "document", "documents")}` : "Translate"}
         </h2>
         {source && <span className={styles.from}>From {source.label}</span>}
         <button type="button" className={styles.close} aria-label="Close panel" onClick={onClose}>

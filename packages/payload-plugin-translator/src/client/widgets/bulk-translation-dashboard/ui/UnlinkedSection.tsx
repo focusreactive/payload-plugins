@@ -1,8 +1,8 @@
 "use client";
 
+import type { UnlinkedListsAnswer } from "../../../entities/translation/index.js";
 import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
 
-import type { UnlinkedListsAnswer } from "./CollectionPanel.types.js";
 import styles from "./styles.module.scss";
 
 const UNLINKED_HINT =

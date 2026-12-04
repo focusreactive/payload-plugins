@@ -1,6 +1,5 @@
 "use client";
 
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
 import type { LocaleRow, TranslationScope } from "../../../entities/translation/index.js";
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
 import Button from "../../../shared/ui/Button/index.js";
@@ -8,6 +7,10 @@ import { type MenuItem, MoreMenu } from "../../../shared/ui/MoreMenu/index.js";
 import type { LocaleCommands } from "./LocaleCommands.types.js";
 import { RunControls } from "./RunControls.js";
 import type { RunStage } from "./RunControls.types.js";
+
+const STAGE_OF: Readonly<
+  Record<Extract<LocaleRow["kind"], "queued" | "translating" | "failed" | "not-started">, RunStage>
+> = { queued: "waiting", translating: "running", failed: "ended", "not-started": "ended" };
 
 type RowControlsProps = {
   row: LocaleRow;
@@ -25,7 +28,9 @@ export function RowControls({
   onAskAnew,
 }: RowControlsProps) {
   const { abilities } = useTranslateKitConfig();
-  const askAnew = { label: "Translate anew", onSelect: onAskAnew };
+  const anew: MenuItem[] = abilities.translate
+    ? [{ label: "Translate anew", onSelect: onAskAnew }]
+    : [];
 
   const menu = (items: readonly MenuItem[]) => {
     return items.length > 0 && <MoreMenu disabled={startDisabled} items={items} />;
@@ -47,27 +52,13 @@ export function RowControls({
     );
   };
 
-  const runControls = (locales: readonly LocaleCode[], stage: RunStage) => {
-    return (
-      <RunControls
-        locales={locales}
-        stage={stage}
-        commands={commands}
-        startDisabled={startDisabled}
-      />
-    );
-  };
-
   switch (row.kind) {
     case "behind": {
       const hide = { label: "Hide until the source changes", onSelect: commands.hide };
       return (
         <>
           {abilities.staleness && startButton("Update", { kind: "behind" })}
-          {menu([
-            ...(abilities.translate ? [askAnew] : []),
-            ...(abilities.staleness ? [hide] : []),
-          ])}
+          {menu([...anew, ...(abilities.staleness ? [hide] : [])])}
         </>
       );
     }
@@ -77,25 +68,30 @@ export function RowControls({
       return (
         <>
           {startButton("Translate", { kind: "whole" })}
-          {abilities.translate && menu([askAnew])}
+          {menu(anew)}
         </>
       );
     case "translated":
       return (
         <>
           {startButton("Translate again", { kind: "whole" })}
-          {abilities.translate && menu([askAnew])}
+          {menu(anew)}
         </>
       );
     case "up-to-date":
-      return abilities.translate && menu([askAnew]);
+      return menu(anew);
     case "queued":
-      return runControls(row.locales, "waiting");
     case "translating":
-      return runControls(row.locales, "running");
     case "failed":
     case "not-started":
-      return runControls(row.locales, "ended");
+      return (
+        <RunControls
+          locales={row.locales}
+          stage={STAGE_OF[row.kind]}
+          commands={commands}
+          startDisabled={startDisabled}
+        />
+      );
     default:
       return null;
   }

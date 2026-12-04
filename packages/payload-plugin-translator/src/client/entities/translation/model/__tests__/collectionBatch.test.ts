@@ -68,7 +68,13 @@ describe("the queued-count line", () => {
 });
 
 describe("the collection's enqueue body", () => {
-  const base = { collection: "pages", targets: ["de", "fr"], documents: ["1", "4"] };
+  const base = {
+    collection: "pages",
+    targets: ["de", "fr"],
+    documents: ["1", "4"],
+    rebuild: false,
+    unlinkedListsAnswer: "skip",
+  } as const;
 
   it("translates the documents whole into the chosen locales, without publishing", () => {
     expect(collectionEnqueue({ ...base, onlyBehind: false })).toEqual({

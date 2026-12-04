@@ -4,8 +4,8 @@ import type { TreeNode } from "../../../../../types/wire/DocumentTranslationStat
 import InfoPopover from "../../../../shared/ui/InfoPopover/index.js";
 import type { ListAnswer } from "../../model/DocumentEnqueue.types.js";
 import { pickedIn } from "../../model/fieldSelection.js";
+import { plural } from "../../../../shared/lib/text/plural.js";
 
-import { blocks } from "./counts.js";
 import type { Hints, Picking } from "./FieldTree.types.js";
 import styles from "./styles.module.scss";
 
@@ -31,7 +31,7 @@ export function UnlinkedListAnswers({ node, picking, hint }: UnlinkedListAnswers
   return (
     <div className={styles.unlinked}>
       <span className={styles.muted}>
-        · {blocks(list.targetRows)} without links
+        · {plural(list.targetRows, "block", "blocks")} without links
         <InfoPopover label={hint.unlinked} content={hint.unlinked} />
       </span>
       {picked && (

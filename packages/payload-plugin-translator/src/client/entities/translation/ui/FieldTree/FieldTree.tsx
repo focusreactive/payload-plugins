@@ -6,8 +6,8 @@ import type { ListAnswer } from "../../model/DocumentEnqueue.types.js";
 import { driftOf } from "../../model/drift.js";
 import type { TreeMode } from "../../model/localeRow.js";
 import { DriftLegend } from "../DriftTag/index.js";
+import { plural } from "../../../../shared/lib/text/plural.js";
 
-import { blocks, fieldCount } from "./counts.js";
 import type { Hints, Picking } from "./FieldTree.types.js";
 import styles from "./styles.module.scss";
 import { TreeItem } from "./TreeItem.js";
@@ -24,15 +24,15 @@ function answeredHint(
   { sourceRows, targetRows }: UnlinkedList,
   sourceLabel: string
 ): string {
-  const original = `${sourceRows} ${sourceLabel} ${sourceRows === 1 ? "block" : "blocks"}`;
+  const original = plural(sourceRows, `${sourceLabel} block`, `${sourceLabel} blocks`);
   if (answer === "append") {
     return `${original} ${sourceRows === 1 ? "is" : "are"} added after these ${targetRows}.`;
   }
-  const these = targetRows === 1 ? "This block is" : `These ${blocks(targetRows)} are`;
+  const these =
+    targetRows === 1 ? "This block is" : `These ${plural(targetRows, "block", "blocks")} are`;
   return `${these} replaced by ${original}.`;
 }
 
-/** The saved document's translatable fields, as one locale's run would take them. */
 export function FieldTree(props: FieldTreeProps) {
   const picking = props.mode === "pick" ? props.picking : null;
   const hint: Hints = {
@@ -60,7 +60,9 @@ export function FieldTree(props: FieldTreeProps) {
       </ul>
       {props.excluded.length > 0 && (
         <details className={styles.excluded}>
-          <summary>{fieldCount(props.excluded.length)} excluded from translation</summary>
+          <summary>
+            {plural(props.excluded.length, "field", "fields")} excluded from translation
+          </summary>
           <ul className={styles.list}>
             {props.excluded.map((label) => (
               <li key={label} className={`${styles.item} ${styles.muted}`}>

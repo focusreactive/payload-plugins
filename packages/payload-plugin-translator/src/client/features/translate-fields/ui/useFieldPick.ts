@@ -6,8 +6,8 @@ import {
   type ListAnswer,
   type ListAnswers,
   initialSelection,
+  listAnswersFor,
   lockedAddresses,
-  reachedNodes,
   selectedInTreeOrder,
   toggleNode,
   withWholeParts,
@@ -29,17 +29,11 @@ export function useFieldPick({
   const [selection, setSelection] = useState(() => withWholes(initialSelection(tree, verdicts)));
   const [answers, setAnswers] = useState<Readonly<ListAnswers>>({});
 
-  const reached = reachedNodes(selection, tree, lists);
-  const answersToSend: ListAnswers = Object.fromEntries(
-    reached.flatMap((list): [LeafAddress, ListAnswer][] => {
-      const answer = answers[list];
-      return answer === undefined ? [] : [[list, answer]];
-    })
-  );
+  const { toSend, unanswered } = listAnswersFor(selection, tree, lists, answers);
   return {
-    answersToSend,
+    answersToSend: toSend,
     picked: selectedInTreeOrder(tree, selection),
-    unanswered: reached.some((list) => answers[list] === undefined),
+    unanswered,
     picking: {
       selection,
       verdicts,

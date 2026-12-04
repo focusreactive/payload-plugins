@@ -45,6 +45,7 @@ export function LocaleRowView({
   const label = labelOf(state.locale);
   const isOpen = expanded && mode !== null;
   const formerOriginal = formerOriginalOf(state.content, source);
+  const unlinked = state.rows?.unlinkedLists ?? [];
 
   const common = {
     document,
@@ -72,7 +73,7 @@ export function LocaleRowView({
             from {labelOf(formerOriginal)} — former original
           </span>
         )}
-        <UnlinkedNote lists={state.rows?.unlinkedLists ?? []} tree={tree} />
+        <UnlinkedNote lists={unlinked} tree={tree} />
         <LocaleActions
           document={document}
           locale={state.locale}
@@ -87,7 +88,7 @@ export function LocaleRowView({
           mode="pick"
           verdicts={state.content.kind === "tracked" ? state.content.verdicts : {}}
           missingRows={state.rows?.missingRows ?? []}
-          unlinkedLists={state.rows?.unlinkedLists ?? []}
+          unlinkedLists={unlinked}
         />
       )}
       {isOpen && mode === "whole" && <TranslateFields {...common} mode="whole" />}

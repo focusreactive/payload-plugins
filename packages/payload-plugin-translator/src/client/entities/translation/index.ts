@@ -28,11 +28,12 @@ export {
   initialSelection,
   labelAt,
   lockedAddresses,
-  reachedNodes,
   selectedInTreeOrder,
   toggleNode,
   withWholeParts,
 } from "./model/fieldSelection.js";
+export { anewConsequences } from "./model/anewConsequences.js";
+export { listAnswersFor } from "./model/listAnswers.js";
 export { LocaleStatus } from "./ui/LocaleStatus/index.js";
 export { FieldTree } from "./ui/FieldTree/index.js";
 export { localeChoicesOf } from "./model/localeChoices.js";
@@ -45,4 +46,5 @@ export {
   collectionEnqueue,
   liveDocumentsOf,
 } from "./model/collectionBatch.js";
+export type { UnlinkedListsAnswer } from "./model/CollectionEnqueue.types.js";
 export { viewIdsKey } from "./queries/translationKeys.js";

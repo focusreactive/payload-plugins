@@ -5,8 +5,8 @@ import InfoPopover from "../../../../shared/ui/InfoPopover/index.js";
 import { driftOf } from "../../model/drift.js";
 import { addressesOf, pickedIn } from "../../model/fieldSelection.js";
 import { DriftTag } from "../DriftTag/index.js";
+import { plural } from "../../../../shared/lib/text/plural.js";
 
-import { fieldCount } from "./counts.js";
 import type { Hints, Picking } from "./FieldTree.types.js";
 import { NodeCheckbox } from "./NodeCheckbox.js";
 import styles from "./styles.module.scss";
@@ -51,7 +51,7 @@ export function TreeItem({ node, hint, picking }: TreeItemProps) {
           </span>
         )}
         <span className={styles.count}>
-          {picking ? `${picked} of ${total}` : fieldCount(total)}
+          {picking ? `${picked} of ${total}` : plural(total, "field", "fields")}
         </span>
         {picking && <UnlinkedListAnswers node={node} picking={picking} hint={hint} />}
       </div>

@@ -1,6 +1,8 @@
 import type { EnqueueListRequest } from "../../../../types/wire/ActionBodies.js";
 import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
 import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
+import { plural } from "../../../shared/lib/text/plural.js";
+import type { UnlinkedListsAnswer } from "./CollectionEnqueue.types.js";
 import { hasLiveRun } from "./documentPanelStatus.js";
 import type { CollectionSlug } from "./TranslationRepository.js";
 
@@ -23,10 +25,6 @@ export function batchOf(
   };
 }
 
-const plural = (count: number, one: string, many: string) => {
-  return `${count} ${count === 1 ? one : many}`;
-};
-
 export function batchSummary(documents: number, locales: number): string {
   if (documents === 0 || locales === 0) {
     return "Nothing will be queued — choose a document and a locale.";
@@ -38,21 +36,19 @@ export function batchSummary(documents: number, locales: number): string {
   );
 }
 
-type UnlinkedListsAnswer = NonNullable<EnqueueListRequest["unlinked_lists"]>;
-
 type CollectionEnqueue = {
   collection: CollectionSlug;
   targets: readonly LocaleCode[];
   documents: readonly DocumentId[];
   onlyBehind: boolean;
-  rebuild?: boolean;
-  unlinkedListsAnswer?: UnlinkedListsAnswer;
+  rebuild: boolean;
+  unlinkedListsAnswer: UnlinkedListsAnswer;
 };
 
 function scopeOf({
   onlyBehind,
-  rebuild = false,
-  unlinkedListsAnswer = "skip",
+  rebuild,
+  unlinkedListsAnswer,
 }: CollectionEnqueue): Pick<EnqueueListRequest, "filters" | "rebuild" | "unlinked_lists"> {
   if (rebuild) return { rebuild: true };
   return {

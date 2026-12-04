@@ -71,7 +71,6 @@ const leavesUnder = (tree: readonly TreeNode[], nodes: NodeAddresses): LeafAddre
   });
 };
 
-/** The given nodes that have a picked leaf under them. */
 export function reachedNodes(
   selection: FieldSelection,
   tree: readonly TreeNode[],
@@ -84,7 +83,6 @@ export function reachedNodes(
 
 type WholeParts = NodeAddresses;
 
-/** Picking any leaf of a whole part picks all of its leaves, and of each whole part around it. */
 export function withWholeParts(
   selection: FieldSelection,
   tree: readonly TreeNode[],
@@ -95,7 +93,6 @@ export function withWholeParts(
   return new Set([...selection, ...leavesUnder(tree, reached)]);
 }
 
-/** The leaves a pick cannot leave out: those of a whole part it reaches. */
 export function lockedAddresses(
   selection: FieldSelection,
   tree: readonly TreeNode[],
@@ -105,7 +102,6 @@ export function lockedAddresses(
   return new Set(leavesUnder(tree, reached).filter((leaf) => selection.has(leaf)));
 }
 
-/** The label of the node at an address, or the address itself when no node sits there. */
 export function labelAt(tree: readonly TreeNode[], address: LeafAddress): string {
   return nodeAt(tree, address)?.label ?? address;
 }

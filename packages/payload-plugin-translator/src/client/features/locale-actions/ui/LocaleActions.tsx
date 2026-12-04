@@ -3,7 +3,11 @@
 import { useState } from "react";
 
 import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import type { DocumentAddress, LocaleRow } from "../../../entities/translation/index.js";
+import {
+  type DocumentAddress,
+  type LocaleRow,
+  anewConsequences,
+} from "../../../entities/translation/index.js";
 import { Confirm } from "../../../shared/ui/Confirm/index.js";
 import { ErrorLine } from "../../../shared/ui/ErrorLine/index.js";
 import { RowControls } from "./RowControls.js";
@@ -19,7 +23,6 @@ type LocaleActionsProps = {
   startBlocked: boolean;
 };
 
-/** The one action a locale's row offers for its state, and the run controls while it has a run. */
 export function LocaleActions({
   document,
   locale,
@@ -36,7 +39,7 @@ export function LocaleActions({
       {confirmingAnew ? (
         <Confirm
           className={styles.confirm}
-          warning={`The whole ${localeLabel} version is translated again from the original: every translated text is replaced, and blocks only ${localeLabel} has are removed. Fields that are not translated keep their ${localeLabel} values.`}
+          warning={`The whole ${localeLabel} version is translated again from the original: ${anewConsequences(localeLabel)}`}
           confirm="Translate anew"
           confirmAriaLabel={`Confirm: translate ${localeLabel} anew`}
           backVariant="outlined-light"

@@ -1,6 +1,4 @@
-import type { EnqueueListRequest } from "../../../../types/wire/ActionBodies.js";
-
-export type UnlinkedListsAnswer = NonNullable<EnqueueListRequest["unlinked_lists"]>;
+import type { UnlinkedListsAnswer } from "../../../entities/translation/index.js";
 
 export type BatchOptions = { onlyBehind: boolean; anew: boolean; unlinked: UnlinkedListsAnswer };
 
