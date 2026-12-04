@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-visual-editing [2.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@2.0.0...@focus-reactive/payload-plugin-visual-editing@2.0.1) (2026-12-04)
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.1.1
+
 # @focus-reactive/payload-plugin-visual-editing [2.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@1.9.0...@focus-reactive/payload-plugin-visual-editing@2.0.0) (2026-12-04)
 
 
