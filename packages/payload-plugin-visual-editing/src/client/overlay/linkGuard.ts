@@ -28,6 +28,20 @@ const hrefOf = (link: Element): URL | null => {
   }
 };
 
+const isWebUrl = (url: URL): boolean => url.protocol === "http:" || url.protocol === "https:";
+
+const leavesTheBrowserToIt = (link: Element, url: URL | null): boolean =>
+  link.hasAttribute("download") || (url !== null && !isWebUrl(url));
+
+const previewTargetOf = (preview: string | URL, doc: Document): string | null => {
+  try {
+    const next = new URL(preview, doc.location.href);
+    return isWebUrl(next) && next.origin === doc.location.origin ? next.href : null;
+  } catch {
+    return null;
+  }
+};
+
 const withoutHash = (href: string): string => href.split("#")[0] ?? href;
 
 const isInThePage = (link: Element, url: URL | null): boolean =>
@@ -47,13 +61,14 @@ export const keepLinksInThePreview = (
     const link = element.closest("a[href], area[href]");
     if (!link || !opensInTheSameTab(link)) return;
     const url = hrefOf(link);
-    if (isInThePage(link, url)) return;
+    if (isInThePage(link, url) || leavesTheBrowserToIt(link, url)) return;
     event.preventDefault();
     const doc = link.ownerDocument;
     if (!url || url.origin !== doc.location.origin) return;
     const preview = previewUrlOf?.()?.(url);
     if (preview === null || preview === undefined) return;
-    const next = new URL(preview, doc.location.href).href;
+    const next = previewTargetOf(preview, doc);
+    if (next === null) return;
     if (navigate) navigate(next);
     else doc.defaultView?.location.assign(next);
   };

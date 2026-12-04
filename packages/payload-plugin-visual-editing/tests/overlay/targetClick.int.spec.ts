@@ -238,6 +238,15 @@ describe("a link in the Live Preview with the mode off", () => {
     expect(click(link("#section")).defaultPrevented).toBe(false);
   });
 
+  it("lets a mailto, a tel and a download link go on", () => {
+    start();
+
+    expect(click(link("mailto:hello@example.com")).defaultPrevented).toBe(false);
+    expect(click(link("tel:+15550100")).defaultPrevented).toBe(false);
+    expect(click(link("/files/cv.pdf", { download: "" })).defaultPrevented).toBe(false);
+    expect(click(link("/portfolio/")).defaultPrevented).toBe(true);
+  });
+
   it("leaves a page that is not in the Live Preview alone", () => {
     start({ instantPreview: false });
 
@@ -272,6 +281,21 @@ describe("a link in the Live Preview with the mode off", () => {
       start({ navigate });
       expect(click(link("/portfolio/")).defaultPrevented).toBe(true);
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it("goes only to an http(s) page of its own origin, whatever the site names", () => {
+      for (const named of [
+        "https://elsewhere.example/page/",
+        "blob:https://localhost/abc",
+        "data:text/html,x",
+        "http://[bad",
+      ]) {
+        navigate.mockClear();
+        start({ navigate, previewUrlOf: () => named });
+        expect(click(link("/portfolio/")).defaultPrevented).toBe(true);
+        expect(navigate).not.toHaveBeenCalled();
+        overlay.dispose();
+      }
     });
 
     it("is not asked for a link to another origin, a modifier click, or a hash link", () => {
