@@ -29,7 +29,7 @@ describe("a failure older than the failure window shows nowhere", () => {
     id = String(
       (await ctx.payload.create({ collection: "docs", locale: "en", data: { title: "Old" } })).id
     );
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: { target_lng: "de", collection_slug: "docs", collection_id: [id] },
     });
     await new Promise((resolve) => setTimeout(resolve, WINDOW_MS * 3));
@@ -43,7 +43,7 @@ describe("a failure older than the failure window shows nowhere", () => {
     const res = await callEndpoint(
       ctx.payload,
       "get",
-      "/translate/document-state/:collection_slug/:collection_id",
+      "/translator/document-state/:collection_slug/:collection_id",
       { routeParams: { collection_slug: "docs", collection_id: id } }
     );
     const locales = (res.data as { data: { locales: LocaleState[] } }).data.locales;
@@ -52,7 +52,7 @@ describe("a failure older than the failure window shows nowhere", () => {
   });
 
   it("shows no run in the list", async () => {
-    const res = await callEndpoint(ctx.payload, "get", "/translate/list-state/:collection_slug", {
+    const res = await callEndpoint(ctx.payload, "get", "/translator/list-state/:collection_slug", {
       routeParams: { collection_slug: "docs" },
       query: `ids=${id}`,
     });

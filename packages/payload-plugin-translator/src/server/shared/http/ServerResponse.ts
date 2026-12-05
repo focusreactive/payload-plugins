@@ -36,6 +36,14 @@ export class ServerResponse {
     return Response.json({ message }, { status: 405 });
   }
 
+  static payloadTooLarge(message = "Payload too large"): Response {
+    return ServerResponse.custom(message, 413);
+  }
+
+  static unsupportedMediaType(message = "This route takes application/json"): Response {
+    return ServerResponse.custom(message, 415);
+  }
+
   static conflict(message = "Conflict"): Response {
     return Response.json({ message }, { status: 409 });
   }

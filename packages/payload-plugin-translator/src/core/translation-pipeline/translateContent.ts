@@ -8,6 +8,7 @@ import { TranslationPipeline } from "./TranslationPipeline.js";
 import type { LeafAddress } from "../domain/content-projection/idPath.js";
 import type { PipelineResult } from "./types/Pipeline.js";
 import type { RegisteredLanguage } from "../../traversal/index.js";
+import type { CallPolicy } from "./model/index.js";
 
 export type TranslateContentArgs = {
   schema: FieldLike[];
@@ -25,6 +26,7 @@ export type TranslateContentArgs = {
   selection: readonly LeafAddress[];
   languages: readonly RegisteredLanguage[];
   hostLanguageId: string;
+  callPolicy: CallPolicy;
 };
 
 type TranslatedContent = PipelineResult;
@@ -46,8 +48,9 @@ export async function translateContent({
   selection,
   languages,
   hostLanguageId,
+  callPolicy,
 }: TranslateContentArgs): Promise<TranslatedContent> {
-  const pipeline = new TranslationPipeline({ translationProvider });
+  const pipeline = new TranslationPipeline({ translationProvider, callPolicy });
 
   return await pipeline.execute({
     schema,

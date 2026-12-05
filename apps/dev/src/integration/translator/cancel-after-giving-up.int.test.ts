@@ -47,7 +47,7 @@ describe("cancelling a run that has already given up", () => {
       locale: "en",
       data: { _status: "published", title: "Spent", note: "A note" },
     });
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         target_lng: ["de", "fr"],
         collection_slug: "docs",
@@ -71,10 +71,10 @@ describe("cancelling a run that has already given up", () => {
 
     // A settled run is not live, so neither shape of the route reaches it. Whether a run that IS
     // reached re-announces a settled locale is `owedOnCancel`'s rule, and has its own unit test.
-    await callEndpoint(ctx.payload, "delete", "/translate/cancel", {
+    await callEndpoint(ctx.payload, "delete", "/translator/cancel", {
       body: { collection_slug: "docs", collection_id: [String(made.id)] },
     });
-    await callEndpoint(ctx.payload, "delete", "/translate/cancel", {
+    await callEndpoint(ctx.payload, "delete", "/translator/cancel", {
       body: { collection_slug: "docs", select_all: true },
     });
 

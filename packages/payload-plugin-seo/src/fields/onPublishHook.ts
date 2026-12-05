@@ -1,4 +1,5 @@
-import type { FieldHook } from "payload";
+import { caller, principalOf } from "@focus-reactive/payload-plugin-guard";
+import type { FieldHook, PayloadRequest } from "payload";
 import { getPluginConfig, getResolvedThresholds } from "../config";
 import { PLUGIN_NAME } from "../constants";
 import {
@@ -12,12 +13,18 @@ import {
   video,
 } from "../content/schema/helpers";
 import { serialize } from "../content/schema/serialize";
-import type { ContentHelpers, ExtractToolkit, SeoCollectionConfig } from "../types/config";
+import type {
+  ContentHelpers,
+  ExtractToolkit,
+  SeoCollectionConfig,
+  SeoPluginOptions,
+} from "../types/config";
 import { fieldRangeOf, fieldRangesFor } from "../measure/fieldRanges";
 import type { RangeOverride } from "../measure/measure";
 import { resolveApiKey } from "../server/generate/apiKey";
 import { createServerResolveDocs } from "../server/generate/serverResolveDocs";
 import { generateForField } from "../server/generate/generateForField";
+import { takeGenerationSlot } from "../server/generate/throttle";
 import type { SeoFieldKind } from "../server/generate/prompts";
 
 const helpers: ContentHelpers = {
@@ -46,6 +53,15 @@ function rangeFor(kind: SeoFieldKind, override: RangeOverride | undefined) {
   };
 }
 
+async function mayGenerate(req: PayloadRequest, config: SeoPluginOptions): Promise<boolean> {
+  if (!req.user) return false;
+
+  const principal = await principalOf(req);
+  if (principal.kind !== "panel" || (await config.access.generate({ req })) !== true) return false;
+
+  return takeGenerationSlot(req.user);
+}
+
 export function makeGenerateOnPublishHook(args: {
   kind: SeoFieldKind;
   range: RangeOverride | undefined;
@@ -65,6 +81,7 @@ export function makeGenerateOnPublishHook(args: {
     const seoCfg = config.collections.find((c: SeoCollectionConfig) => c.slug === slug);
     const extractor = seoCfg?.serverExtractContent;
     if (!extractor || !slug) return value;
+    if (!(await mayGenerate(req, config))) return value;
 
     try {
       const localeCode = typeof req.locale === "string" ? req.locale : undefined;
@@ -74,7 +91,7 @@ export function makeGenerateOnPublishHook(args: {
       let contentHtml = bucket[cacheKey];
       if (contentHtml === undefined) {
         const toolkit: ExtractToolkit = {
-          resolveDocs: createServerResolveDocs(req.payload, localeCode),
+          resolveDocs: createServerResolveDocs(caller(req), localeCode),
           helpers,
         };
         const ir = await extractor(

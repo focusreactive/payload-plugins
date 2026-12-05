@@ -7,13 +7,11 @@ import type { ID } from "../../modules/task-runner/index.js";
 import type { TranslationFilter } from "../../../core/domain/selection/index.js";
 import type { ChainMember, Criteria } from "../../modules/translation-run/index.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
-import { openRun } from "./run.js";
-import type { Run } from "./run.js";
+import { openRun, type Run } from "./run.js";
 import { runModulesAfter, runModulesBefore } from "./runModules.js";
 import { selectLeaves } from "./selectLeaves.js";
-import { translationLanguages } from "../_lib/index.js";
+import { translationLanguages, reportRunOutcome } from "../_lib/index.js";
 import { translateOrWrap } from "./translateOrWrap.js";
-import { reportRunOutcome } from "../_lib/index.js";
 
 /**
  * What translating one locale needs to know. Assembled by the caller from the run's own record —
@@ -40,6 +38,7 @@ export type TranslateDocumentDeps = {
   readonly embeds?: readonly BlockLike[];
   readonly modules?: readonly ChainMember[];
   readonly criteria?: Criteria;
+  readonly providerCallConcurrency?: number;
 };
 
 async function publishIfAsked(run: Run, asked: boolean): Promise<void> {
@@ -83,6 +82,7 @@ export async function translateDocument(
     source,
     selection: owed.addresses,
     walk,
+    concurrency: deps.providerCallConcurrency ?? 1,
   });
 
   if (translated.sent) {

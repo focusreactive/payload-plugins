@@ -1,3 +1,5 @@
+"use client";
+
 import { KEYPHRASES_ENDPOINT_PATH, KEYPHRASE_SAVE_DELAY_MS } from "../../constants";
 import type { StoredKeyphrase } from "../../keyphrases/stored";
 import type { KeyphraseEntry } from "./keyphraseState";

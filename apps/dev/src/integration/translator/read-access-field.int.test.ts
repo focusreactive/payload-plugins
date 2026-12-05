@@ -69,7 +69,7 @@ describe("a host `read` rule decides what the plugin may translate", () => {
   });
 
   const translateTitle = (user: Record<string, unknown>) =>
-    callEndpoint(ctx.payload, "post", "/translate/field", {
+    callEndpoint(ctx.payload, "post", "/translator/field", {
       user: user as never,
       body: {
         collection_slug: "docs",

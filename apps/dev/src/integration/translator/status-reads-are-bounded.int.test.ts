@@ -46,7 +46,7 @@ const create = async (title: string): Promise<string> => {
 };
 
 const enqueue = async (ids: string[], locales: string[]): Promise<void> => {
-  await callEndpoint(ctx.payload, "post", "/translate/enqueue-list", {
+  await callEndpoint(ctx.payload, "post", "/translator/enqueue-list", {
     body: {
       target_lng: locales,
       collection_slug: "docs",
@@ -94,7 +94,7 @@ describe("the status endpoints read only what they answer about", () => {
     await seedForeignRun("somewhere-else");
 
     watchRunReads();
-    await callEndpoint(ctx.payload, "get", "/translate/collection/:collection_slug", {
+    await callEndpoint(ctx.payload, "get", "/translator/collection/:collection_slug", {
       routeParams: { collection_slug: "docs" },
     });
 
@@ -113,7 +113,7 @@ describe("the status endpoints read only what they answer about", () => {
     await enqueue([asked, other], ["de"]);
 
     watchRunReads();
-    await callEndpoint(ctx.payload, "get", "/translate/document/:collection_slug/:collection_id", {
+    await callEndpoint(ctx.payload, "get", "/translator/document/:collection_slug/:collection_id", {
       routeParams: { collection_slug: "docs", collection_id: asked },
     });
 
@@ -134,7 +134,7 @@ describe("the status endpoints read only what they answer about", () => {
     const res = await callEndpoint(
       ctx.payload,
       "get",
-      "/translate/document/:collection_slug/:collection_id",
+      "/translator/document/:collection_slug/:collection_id",
       { routeParams: { collection_slug: "docs", collection_id: id } }
     );
 

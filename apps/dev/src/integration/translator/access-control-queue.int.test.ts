@@ -39,7 +39,7 @@ const runsFor = async (documentId: string) => {
 type Assignment = { handle: string };
 
 const enqueue = (id: string, user: { id: string; collection: string } | null) =>
-  callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+  callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     user,
     body: {
       target_lng: ["de"],
@@ -162,7 +162,7 @@ describe("a queued translation is decided by whoever asked for it", () => {
     const res = await callEndpoint(
       ctx.payload,
       "post",
-      "/translate/run/:collection_slug/:collection_id",
+      "/translator/run/:collection_slug/:collection_id",
       { user: editor, routeParams: { collection_slug: "docs", collection_id: String(id) } }
     );
 

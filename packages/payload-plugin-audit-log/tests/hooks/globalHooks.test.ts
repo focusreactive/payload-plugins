@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { captureMainGlobals, takeCapturedMainGlobal } from "../../src/db/mainGlobalCapture";
 import { withGlobalAudit } from "../../src/hooks/globalHooks";
 import { normalizeOptions } from "../../src/options";
-import { fakeRequest, recordedEvents, runHooks } from "../helpers/fakeRequest";
+import { fakeRequest, guardedConfig, recordedEvents, runHooks } from "../helpers/fakeRequest";
 
 type Doc = Record<string, unknown>;
 
@@ -30,14 +30,16 @@ const sanitizedGlobal = (slug: string, ...storedFieldNames: string[]) => ({
 });
 
 describe("global hooks", () => {
-  it("never fails a save whose documents cannot be compared, and logs why", async () => {
+  it("records a save whose documents cannot be compared, without its changed fields, and logs why", async () => {
     const { req, create, error } = makeReq();
     const doc = { count: 2n };
     const afterChange = settings.hooks?.afterChange?.at(-1) as (args: unknown) => unknown;
     await expect(
       afterChange({ doc, previousDoc: { count: 1n }, req, global: { slug: "settings" } })
     ).resolves.toBe(doc);
-    expect(create).not.toHaveBeenCalled();
+    expect(recordedEvents(create).map((event) => [event.action, event.changes])).toEqual([
+      ["global.update", ["…"]],
+    ]);
     expect(error).toHaveBeenCalledTimes(1);
   });
 
@@ -134,10 +136,15 @@ describe("global hooks", () => {
       previousDoc: { title: "A" },
       req,
     });
-    expect(recordedEvents(create).map((event) => event.changes)).toEqual([["title"]]);
+    expect(
+      recordedEvents(create).map((event) => [event.changes, event.metadata?.autosave])
+    ).toEqual([
+      [["title"], undefined],
+      [["title"], true],
+    ]);
   });
 
-  it("skips no-op saves, autosave ticks and globalType-only differences", async () => {
+  it("skips no-op saves and globalType-only differences, and records autosave ticks", async () => {
     const a = makeReq();
     await runHooks(settings.hooks?.afterChange, {
       doc: { siteName: "A", globalType: "settings", updatedAt: "2" },
@@ -158,7 +165,9 @@ describe("global hooks", () => {
       previousDoc: { title: "A", _status: "draft" },
       req: b.req,
     });
-    expect(b.create).not.toHaveBeenCalled();
+    expect(recordedEvents(b.create)).toMatchObject([
+      { action: "global.update", changes: ["title"], metadata: { autosave: true } },
+    ]);
   });
 
   it("logs a draft save sent with autosave to a global whose drafts have no autosave", async () => {
@@ -283,7 +292,10 @@ describe("global hooks", () => {
     const change = { doc: { title: "B" }, previousDoc: { title: "A" }, req };
     await runHooks(autosaveGlobal.hooks?.afterChange, change);
     await runHooks(autosaveGlobal.hooks?.afterChange, change);
-    expect(recordedEvents(create).map((e) => e.action)).toEqual(["global.update"]);
+    expect(recordedEvents(create).map((e) => [e.action, e.metadata?.autosave])).toEqual([
+      ["global.update", true],
+      ["global.update", undefined],
+    ]);
   });
 
   it("logs a manual draft save as global.update", async () => {
@@ -584,11 +596,10 @@ describe("globals with drafts reuse the main global Payload reads during the upd
       previousDoc: { title: "B", _status: "draft" },
       doc: { title: "B", _status: "published" },
     });
-    expect(recordedEvents(request.create)).toHaveLength(1);
-    expect(recordedEvents(request.create)[0]).toMatchObject({
-      action: "global.publish",
-      changes: ["_status"],
-    });
+    expect(recordedEvents(request.create)).toMatchObject([
+      { action: "global.update", changes: ["title"], metadata: { autosave: true } },
+      { action: "global.publish", changes: ["_status"] },
+    ]);
   });
 });
 
@@ -997,7 +1008,7 @@ describe("an autosave publish of a localized global compares what it writes in e
       payload: {
         db: {},
         logger: { error: vi.fn() },
-        config: { localization: { localeCodes: ["en", "de"] } },
+        config: { ...guardedConfig(), localization: { localeCodes: ["en", "de"] } },
       },
     });
     const { req } = request;

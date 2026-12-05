@@ -33,3 +33,7 @@ next-env.d.ts
 *.db
 *.db-shm
 *.db-wal
+
+# written by next dev
+/AGENTS.md
+/CLAUDE.md

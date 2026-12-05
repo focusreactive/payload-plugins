@@ -1,7 +1,6 @@
 import type { CollectionConfig } from "payload";
 
 import { contentBlocks } from "@/blocks/contentBlocks";
-import { anyone, author, or, superAdmin, user } from "@/lib/access";
 import {
   createLivePreviewEditComponents,
   createLivePreviewVersions,
@@ -13,12 +12,6 @@ import { preventDeleteIfReferenced } from "./hooks/preventDeleteIfReferenced";
 import { revalidatePagesUsingGlobalBlock } from "./hooks/revalidatePagesUsingGlobalBlock";
 
 export const GlobalBlock: CollectionConfig<"globalBlock"> = {
-  access: {
-    create: or(superAdmin, user, author),
-    delete: or(superAdmin, user, author),
-    read: anyone,
-    update: or(superAdmin, user, author),
-  },
   admin: {
     components: {
       edit: createLivePreviewEditComponents(),

@@ -5,13 +5,16 @@ import type { TranslationProvider } from "../../../../core/domain/translation-pr
 
 import { TranslateFieldHandler } from "../handler.js";
 import type { FieldTranslationConfig, FieldTranslationInput } from "../model.js";
-import { MAX_FIELD_VALUE_BYTES } from "../model.js";
 import { translationLanguages } from "../../_lib/index.js";
+
 import {
   nothingSent,
   pipelineResult,
   unanswered,
 } from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js";
+
+/** Small enough that a test can exceed it with a readable literal. */
+const FIELD_TEXT_LIMIT = 100;
 
 // Isolate the handler's orchestration (read → resolve → translate → response mapping)
 // from the pipeline itself.
@@ -60,6 +63,7 @@ const reqWithDoc = (
   makeReqWithPayload({ ...baseBody, ...overrides }, vi.fn().mockResolvedValue(doc));
 
 let handler: TranslateFieldHandler;
+let handlerWithABudget: TranslateFieldHandler;
 let provider: TranslationProvider;
 
 beforeEach(() => {
@@ -70,7 +74,9 @@ beforeEach(() => {
       "posts" as CollectionSlug,
       [
         f({ name: "title", type: "text", localized: true }),
+        f({ name: "body", type: "richText", localized: true }),
         f({ name: "count", type: "number" }),
+        f({ name: "sku", type: "text" }),
         f({
           name: "secret",
           type: "text",
@@ -105,8 +111,16 @@ beforeEach(() => {
     schemaMap,
     translationProvider: provider,
     walk: translationLanguages(),
+    fieldTextLimit: FIELD_TEXT_LIMIT,
   };
   handler = new TranslateFieldHandler(config);
+  handlerWithABudget = new TranslateFieldHandler({
+    ...config,
+    translationProvider: {
+      ...provider,
+      capabilities: { callBudget: { maxCharacters: 100, maxEntries: 10 } },
+    },
+  });
 });
 
 const importTranslateContent = async () =>
@@ -123,6 +137,16 @@ describe("what the translation is told about the request", () => {
       translateContent.mock.calls[0]?.[0],
       "a prompt scoped to a collection must apply however the editor started the translation"
     ).toMatchObject({ document: { collection: "posts", id: "p1" } });
+  });
+
+  it("forbids dividing the request, because this route answers inside one HTTP call", async () => {
+    const translateContent = await importTranslateContent();
+
+    await handler.handle(reqWithDoc({ id: "p1", title: "Title" }));
+
+    expect(translateContent.mock.calls[0]?.[0]).toMatchObject({
+      callPolicy: { mode: "single" },
+    });
   });
 });
 
@@ -267,6 +291,25 @@ describe("TranslateFieldHandler", () => {
     expect(translateContent).not.toHaveBeenCalled();
   });
 
+  it("warns rather than translating a field that keeps one value for every locale", async () => {
+    const translateContent = await importTranslateContent();
+
+    const res = await handler.handle(
+      reqWithDoc({ id: "p1", sku: "ABC-123" }, { field_path: "sku" })
+    );
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()).data;
+    expect(body.status).toBe("noop");
+    expect(body.notice.level).toBe("warning");
+    expect(body.notice.reason).toBe("not-localized");
+    expect(
+      body.notice.message,
+      "the field holds text, so saying there is nothing to translate would send the reader looking for the wrong fault"
+    ).toMatch(/not marked localized/u);
+    expect(translateContent).not.toHaveBeenCalled();
+  });
+
   it("returns a 200 noop+info for a non-translatable field (translateContent never called)", async () => {
     const translateContent = await importTranslateContent();
 
@@ -310,14 +353,90 @@ describe("TranslateFieldHandler", () => {
     expect(translateContent).not.toHaveBeenCalled();
   });
 
-  it("413s when the source value is over the size cap (translateContent never called)", async () => {
+  it("refuses text over the limit as a named noop, without reaching the provider", async () => {
     const translateContent = await importTranslateContent();
 
     const res = await handler.handle(
-      reqWithDoc({ id: "p1", title: "x".repeat(MAX_FIELD_VALUE_BYTES + 1) })
+      reqWithDoc({ id: "p1", title: "x".repeat(FIELD_TEXT_LIMIT + 1) })
     );
-    expect(res.status).toBe(413);
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()).data;
+    expect(body.status).toBe("noop");
+    expect(body.notice.reason).toBe("too-long");
+    expect(body.notice.level).toBe("warning");
     expect(translateContent).not.toHaveBeenCalled();
+  });
+
+  /** Prose, not one long token: a value the document run could actually divide at a sentence. */
+  const oversizedProse = "This sentence is here to be divided. ".repeat(
+    Math.ceil((FIELD_TEXT_LIMIT + 1) / 37)
+  );
+
+  const refusalFor = async (handling: TranslateFieldHandler): Promise<string> => {
+    const res = await handling.handle(reqWithDoc({ id: "p1", title: oversizedProse }));
+    return (await res.json()).data.notice.message as string;
+  };
+
+  it("names both the field's size and the limit", async () => {
+    const message = await refusalFor(handler);
+    const [measured, limit] = [...message.matchAll(/(\d[\d,]*)/gu)].map((match) =>
+      Number(match[1]?.replaceAll(",", ""))
+    );
+
+    expect(limit).toBe(FIELD_TEXT_LIMIT);
+    expect(measured).toBeGreaterThan(FIELD_TEXT_LIMIT);
+  });
+
+  it("keeps the editor away from the document run when nothing would divide it there either", async () => {
+    expect(await refusalFor(handler)).not.toMatch(/document/iu);
+  });
+
+  it("sends the editor to the document run when the provider declares a budget it can divide", async () => {
+    expect(await refusalFor(handlerWithABudget)).toMatch(/not held to this limit/iu);
+  });
+
+  it("translates text that is one character inside the limit", async () => {
+    const translateContent = await importTranslateContent();
+    translateContent.mockResolvedValue(pipelineResult({ title: "Hallo" }));
+
+    const res = await handler.handle(reqWithDoc({ id: "p1", title: "x".repeat(FIELD_TEXT_LIMIT) }));
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.status).toBe("translated");
+    expect(translateContent).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts the text, not the markup: a value whose JSON dwarfs its text still translates", async () => {
+    const translateContent = await importTranslateContent();
+    translateContent.mockResolvedValue(pipelineResult({ body: "übersetzt" }));
+    // 40 characters of text spread over richly formatted runs — far past the limit once
+    // serialized, far inside it as text.
+    const runs = Array.from({ length: 20 }, () => ({
+      detail: 0,
+      format: 1,
+      mode: "normal",
+      style: "",
+      text: "ab",
+      type: "text",
+      version: 1,
+    }));
+    const body = {
+      root: {
+        type: "root",
+        version: 1,
+        children: [{ type: "paragraph", version: 1, children: runs }],
+      },
+    };
+    expect(JSON.stringify(body).length).toBeGreaterThan(FIELD_TEXT_LIMIT);
+
+    const res = await handler.handle(reqWithDoc({ id: "p1", body }, { field_path: "body" }));
+
+    expect((await res.json()).data.status).toBe("translated");
+    expect(translateContent).toHaveBeenCalledTimes(1);
+    // Without this the test would pass on a walk that found no text at all: zero characters
+    // are inside every limit.
+    expect(translateContent.mock.calls[0][0].selection.length).toBeGreaterThan(0);
   });
 
   it("400s an unknown collection (before any DB read)", async () => {

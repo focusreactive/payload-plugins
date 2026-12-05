@@ -11,7 +11,7 @@ import { VE_FOCUS_KEY_PARAM, VE_FOCUS_PARAM, VE_MESSAGE_TYPE } from "../shared/p
 import { documentAddressOf } from "../shared/veDocument.js";
 import type { DocKind } from "../shared/protocol.js";
 import type { VeOpenFieldMessage } from "../shared/protocol.js";
-import { expandAndFocus, expandAndShow } from "./expandAndFocus.js";
+import { endWalks, expandAndFocus, expandAndShow } from "./expandAndFocus.js";
 import { answerFrameHellos } from "./frameSettings.js";
 import { openDocumentOf } from "./openField/openDocument.js";
 import { createOpenForms, currentFormPathOf, OpenFormsContext } from "./openField/openForms.js";
@@ -22,7 +22,7 @@ import type { AnnouncePreviewPage, PreviewPage } from "./previewPages.js";
 import { resolveContainerChain } from "./resolveContainerChain.js";
 import type { ContainerInstruction, ResolverField } from "./resolveContainerChain.js";
 
-const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
 const decoded = (segment: string): string => {
   try {
@@ -34,8 +34,8 @@ const decoded = (segment: string): string => {
 
 const makeLocators = (adminBasePath: string) => {
   const base = escapeRegex(adminBaseOf(adminBasePath));
-  const collectionRe = new RegExp(`^${base}/collections/([^/]+)/([^/?#]+)`);
-  const globalRe = new RegExp(`^${base}/globals/([^/?#]+)`);
+  const collectionRe = new RegExp(`^${base}/collections/([^/]+)/([^/?#]+)`, "u");
+  const globalRe = new RegExp(`^${base}/globals/([^/?#]+)`, "u");
 
   const currentCollectionLocation = (): { slug: string; id: string } | null => {
     const match = window.location.pathname.match(collectionRe);
@@ -60,8 +60,7 @@ const makeLocators = (adminBasePath: string) => {
       locale: message.locale,
       path: message.path,
     });
-    const opened = window.open(url, "_blank");
-    if (!opened) window.location.assign(url);
+    window.open(url, "_blank", "noopener");
   };
 
   return { currentCollectionLocation, currentGlobalSlug, navigateAndFocus };
@@ -262,6 +261,8 @@ export function VisualEditingBridgeProvider({
   }, [getEntityConfig, adminBasePath, openForms, previewPages, linkedFocus]);
 
   useEffect(() => answerFrameHellos(window), []);
+
+  useEffect(() => endWalks, []);
 
   return (
     <PreviewPagesContext.Provider value={announcePreviewPage}>

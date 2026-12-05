@@ -21,7 +21,7 @@ const receipt = async (documentId: string) => {
 const ruleFilters = (rules?: string[]) => rules?.map((name) => ({ kind: "rule", name }));
 
 const translate = (id: string, rules?: string[]) =>
-  callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+  callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
       target_lng: "de",
       collection_slug: "docs",
@@ -138,7 +138,7 @@ describe("the stored receipt", () => {
       const res = await callEndpoint(
         ctx.payload,
         "get",
-        "/translate/stale/:collection_slug/:collection_id",
+        "/translator/stale/:collection_slug/:collection_id",
         { routeParams: { collection_slug: "docs", collection_id: id } }
       );
       const body = res.data as { data?: { locales: { is_stale: boolean }[] } } & {
@@ -149,7 +149,7 @@ describe("the stored receipt", () => {
 
     expect(await stale(), "the source moved, so the indicator is on").toBe(true);
 
-    await callEndpoint(ctx.payload, "post", "/translate/stale/dismiss", {
+    await callEndpoint(ctx.payload, "post", "/translator/stale/dismiss", {
       body: { collection_slug: "docs", collection_id: id, target_lng: "de" },
     });
 
@@ -183,7 +183,7 @@ describe("the stored receipt", () => {
     const res = await callEndpoint(
       ctx.payload,
       "get",
-      "/translate/stale/:collection_slug/:collection_id",
+      "/translator/stale/:collection_slug/:collection_id",
       { routeParams: { collection_slug: "docs", collection_id: id } }
     );
     const body = res.data as { data?: { locales: { is_stale: boolean }[] } };
@@ -207,7 +207,7 @@ describe("the stored receipt", () => {
     const res = await callEndpoint(
       ctx.payload,
       "get",
-      "/translate/stale/:collection_slug/:collection_id",
+      "/translator/stale/:collection_slug/:collection_id",
       { routeParams: { collection_slug: "docs", collection_id: id } }
     );
     const body = res.data as { data?: { locales: { is_stale: boolean }[] } };

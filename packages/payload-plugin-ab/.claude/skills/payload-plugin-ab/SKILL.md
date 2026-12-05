@@ -16,7 +16,11 @@ description: >
 
 **Source**: [github.com/focusreactive/payload-plugins](https://github.com/focusreactive/payload-plugins)
 **npm**: `@focus-reactive/payload-plugin-ab`
-**Payload versions**: 3.x
+**Payload versions**: 3.90 or later
+
+Since 3.0 the plugin is built on `@focus-reactive/payload-plugin-guard`.
+It needs a required `access` option with the gates `createVariant` and `splitTraffic` from the project's `src/access.policy.ts`, policy entries for `ab-experiments` and `_abManifest`, and a config wrapped in `withAccessPolicy`.
+The package README ("Access and capabilities", "Migrating from 2.x", "AI Integration Prompt") is the source of truth; never write an access rule that admits every logged-in user, and ask which roles get each capability.
 
 ---
 
@@ -25,12 +29,10 @@ description: >
 ### 1. Installation
 
 ```bash
-pnpm add @focus-reactive/payload-plugin-ab
-# or
-npm install @focus-reactive/payload-plugin-ab
+pnpm add @focus-reactive/payload-plugin-ab @focus-reactive/payload-plugin-guard
 ```
 
-**Peer dependencies:** `payload ^3.0.0`, `next ^14 || ^15`, `react ^18 || ^19`.
+**Peer dependencies:** `payload ^3.90.0`, `@payloadcms/ui ^3.90.0`, `next ^14 || ^15 || ^16`, `react ^18 || ^19`.
 
 For Vercel Edge Config storage: `pnpm add @vercel/edge-config`
 
@@ -41,17 +43,20 @@ For Vercel Edge Config storage: `pnpm add @vercel/edge-config`
 ```ts
 // payload.config.ts
 import { buildConfig } from "payload";
+import { withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
 import { abTestingPlugin } from "@focus-reactive/payload-plugin-ab";
 import { payloadGlobalAdapter } from "@focus-reactive/payload-plugin-ab/adapters/payload-global";
+import { accessPolicy } from "./access.policy"; // with plugins.ab, "ab-experiments" and _abManifest entries
 
 const abAdapter = payloadGlobalAdapter({
   serverURL: process.env.NEXT_PUBLIC_SERVER_URL ?? "",
 });
 
-export default buildConfig({
+export default withAccessPolicy(accessPolicy, buildConfig({
   plugins: [
     abTestingPlugin({
       storage: abAdapter,
+      access: accessPolicy.plugins.ab,
       collections: {
         pages: {
           generatePath: ({ doc, locale }) => {
@@ -64,7 +69,7 @@ export default buildConfig({
     }),
   ],
   // ... rest of your config
-});
+}));
 ```
 
 ### 3. Add Next.js middleware
@@ -114,7 +119,7 @@ Without this, the Variants sidebar panel will not appear in the admin UI.
 | Option        | Type                                 | Default | Description                                        |
 | ------------- | ------------------------------------ | ------- | -------------------------------------------------- |
 | `enabled`     | `boolean`                            | `true`  | Enable/disable the plugin entirely                 |
-| `debug`       | `boolean`                            | `false` | Show the `_abManifest` global in the admin sidebar |
+| `debug`       | `boolean`                            | `false` | Show the `ab-experiments` collection in the admin sidebar |
 | `collections` | `Record<string, CollectionABConfig>` | —       | **Required.** Key = collection slug                |
 | `storage`     | `StorageAdapter`                     | —       | **Required.** Where to store the variant manifest  |
 
@@ -123,7 +128,7 @@ Without this, the Variants sidebar panel will not appear in the admin UI.
 ```ts
 interface CollectionABConfig<TVariantData = DefaultVariantData> {
   slugField?: string; // field used to generate variant slugs (default: "slug")
-  tenantField?: string; // dot-notation path; locks field on variants, scopes % validation
+  tenantField?: string; // dot-notation path; the server keeps a variant in its original's tenant
   generatePath(args: {
     // REQUIRED: maps doc to manifest key (URL path)
     doc: Record<string, unknown>;
@@ -195,9 +200,9 @@ Required env vars for Vercel Edge: `EDGE_CONFIG`, `EDGE_CONFIG_ID`, `VERCEL_REST
 3. **`_abPassPercentage` hidden number field** — Stores traffic % (1–99) for a variant. Managed via the Variants panel; not exposed as a direct form field.
 4. **`_abVariantPercentages` hidden JSON field** — Buffers pending % changes on the original; synced to variant docs on save.
 5. **Modified slug field** — Hidden and read-only on variants (auto-generated as `{originalSlug}--{nanoid()}`).
-6. **`POST /_ab/duplicate` endpoint** — Creates a variant by duplicating the parent, setting a new slug and `_abPassPercentage: 1`.
+6. **`POST /api/ab/variants` endpoint**: creates a variant by copying the parent with the caller's own rights (needs the `createVariant` capability and update rights on the parent), setting a new slug and `_abPassPercentage: 1`.
 7. **Hooks** — `beforeChange` validates % sums; `afterChange` syncs percentages and recomputes the manifest; `afterDelete` clears stale manifest entries.
-8. **`_abManifest` global** — Hidden from admin by default (`debug: false`). Stores the variant routing table read by middleware.
+8. **`_abManifest` global** — Never shown in the admin; read it at `GET /api/globals/_abManifest`. Stores the variant routing table read by middleware.
 
 ---
 
@@ -219,11 +224,12 @@ generatePath: ({ doc, locale }) => {
 ```ts
 abTestingPlugin({
   storage,
+  access: accessPolicy.plugins.ab,
   collections: {
     pages: {
-      tenantField: "tenant", // percentage validation is scoped per tenant
+      tenantField: "tenant", // a variant always has its original's tenant
       generatePath: ({ doc, locale }) => {
-        const tenantId = (doc.tenant as { id: string })?.id;
+        const tenantId = String(doc.tenant); // documents arrive at depth 0, so this is the id
         const slug = doc.slug as string;
         return locale ? `/${tenantId}/${locale}/${slug}` : `/${tenantId}/${slug}`;
       },
@@ -237,6 +243,7 @@ abTestingPlugin({
 ```ts
 abTestingPlugin({
   storage,
+  access: accessPolicy.plugins.ab,
   collections: {
     pages: {
       generatePath: ({ doc }) => `/${doc.slug}`,
@@ -300,7 +307,7 @@ export default async function Page({ params }) {
 - **Vercel Edge Config needs 4 env vars** — `EDGE_CONFIG`, `EDGE_CONFIG_ID`, `VERCEL_REST_API_ACCESS_TOKEN`, and optionally `VERCEL_TEAM_ID`. Missing any one causes adapter initialization failures.
 - **Total traffic percentage must not exceed 100** — The `beforeChange` hook validates that the sum of all variant `_abPassPercentage` values stays below 100. The original always gets the remainder.
 - **Variants are hidden from list views** — Variant documents (those with `_abVariantOf` set) are filtered out of collection list views. They are only accessible from the Variants panel on the original.
-- **Do not set `debug: true` in production** — This exposes the `_abManifest` global in the admin sidebar, which is intended only for development debugging.
+- **Do not set `debug: true` in production** — This exposes the `ab-experiments` collection in the admin sidebar, which is intended only for development debugging.
 - **SQL adapters need a migration** — After adding the plugin, run `payload migrate:create` and `payload migrate` to add the new hidden fields to the database.
 
 ---
@@ -314,7 +321,7 @@ A: No. The plugin patches collections automatically based on the slugs provided 
 A: Yes. No migration is needed for MongoDB. SQL adapters (Postgres, SQLite) require running a migration.
 
 **Q: How are variants created?**
-A: Via the Variants panel in the sidebar of any original document. Clicking "Add Variant" calls the `POST /_ab/duplicate` endpoint, which duplicates the document with a new slug (`original--xxxx`) and sets initial traffic to 1%.
+A: Via the Variants panel in the sidebar of any original document. Clicking "Add Variant" calls the `POST /api/ab/variants` endpoint, which copies the document with the caller's rights, a new slug (`original--xxxxxx`) and initial traffic of 1%.
 
 **Q: How does sticky variant routing work?**
 A: On first visit, the middleware assigns a bucket (variant or original) based on weighted random selection and writes a 90-day cookie (`payload_ab_bucket_{path}`, lifetime set by `bucketCookieMaxAge`, defaulting to `expCookieMaxAge`). On subsequent visits, the middleware reads that cookie and routes to the same variant every time. If that cookie is missing, it restores the bucket from `exp_{path}`; a bucket whose variant no longer exists is drawn again.

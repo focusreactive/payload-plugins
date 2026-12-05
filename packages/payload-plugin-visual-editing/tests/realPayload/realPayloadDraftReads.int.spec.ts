@@ -1,13 +1,14 @@
 import type { Config, FieldHook, Payload, PayloadRequest } from "payload";
 
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
-import { buildConfig, createLocalReq, getPayload } from "payload";
+import { createLocalReq, getPayload } from "payload";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { visualEditingPlugin } from "../../src/index";
 import { VE_READ_HEADER } from "../../src/shared/protocol";
 import { everyMarkedTextIn, everyMetaIn } from "../support/markedData";
-import { START_TIMEOUT_MS } from "../support/realPayload";
+import { buildGuardedConfig, capabilitiesOfTheUsers } from "../support/accessPolicy";
+import { sqliteFileUrl, START_TIMEOUT_MS } from "../support/realPayload";
 
 type NestedRead = (req: PayloadRequest) => Promise<unknown>;
 
@@ -90,39 +91,48 @@ describe("whether a read through Payload is marked", () => {
     payload.findGlobal({ slug: "settings", ...options });
 
   beforeAll(async () => {
-    const config = await buildConfig({
-      collections: [
-        {
-          slug: "pages",
-          access: { read: () => !deniesPages },
-          fields: [{ hooks: { afterRead: [runNestedRead("pages")] }, name: "title", type: "text" }],
-          versions: { drafts: true },
-        },
-        {
-          slug: "posts",
-          fields: [
-            { hooks: { afterRead: [runNestedRead("posts")] }, name: "title", type: "text" },
-            { name: "page", relationTo: "pages", type: "relationship" },
-          ],
-          versions: { drafts: true },
-        },
-      ],
-      db: sqliteAdapter({ client: { url: ":memory:" } }),
-      globals: [
-        {
-          slug: "settings",
-          access: { read: () => !deniesSettings },
-          fields: [
-            { hooks: { afterRead: [runNestedRead("settings")] }, name: "siteName", type: "text" },
-          ],
-          versions: { drafts: true },
-        },
-      ],
-      plugins: [visualEditingPlugin(), withArgsCopiedBeforeEveryPostsOperation],
-      secret: "draft-reads-test",
-      telemetry: false,
-      typescript: { autoGenerate: false },
-    });
+    const capabilities = capabilitiesOfTheUsers();
+    const config = await buildGuardedConfig(
+      {
+        collections: [
+          {
+            slug: "pages",
+            access: { read: () => !deniesPages },
+            fields: [
+              { hooks: { afterRead: [runNestedRead("pages")] }, name: "title", type: "text" },
+            ],
+            versions: { drafts: true },
+          },
+          {
+            slug: "posts",
+            fields: [
+              { hooks: { afterRead: [runNestedRead("posts")] }, name: "title", type: "text" },
+              { name: "page", relationTo: "pages", type: "relationship" },
+            ],
+            versions: { drafts: true },
+          },
+        ],
+        db: sqliteAdapter({ client: { url: sqliteFileUrl("draft-reads") } }),
+        globals: [
+          {
+            slug: "settings",
+            access: { read: () => !deniesSettings },
+            fields: [
+              { hooks: { afterRead: [runNestedRead("settings")] }, name: "siteName", type: "text" },
+            ],
+            versions: { drafts: true },
+          },
+        ],
+        plugins: [
+          visualEditingPlugin({ access: capabilities, enrichment: "auto" }),
+          withArgsCopiedBeforeEveryPostsOperation,
+        ],
+        secret: "draft-reads-test",
+        telemetry: false,
+        typescript: { autoGenerate: false },
+      },
+      capabilities
+    );
     payload = await getPayload({ config, key: "draft-reads" });
     const page = await payload.create({
       collection: "pages",

@@ -27,7 +27,7 @@ const enqueue = (
   rules?: string[],
   addresses?: string[]
 ) =>
-  callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+  callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
       target_lng: target,
       collection_slug: "docs",

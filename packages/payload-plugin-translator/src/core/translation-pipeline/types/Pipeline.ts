@@ -1,5 +1,4 @@
-import type { LeafAddress } from "../../domain/content-projection/idPath.js";
-import type { IdPath } from "../../domain/content-projection/idPath.js";
+import type { LeafAddress, IdPath } from "../../domain/content-projection/idPath.js";
 import type { FieldLike } from "../../kernel/field-traversal/index.js";
 import type { RegisteredLanguage } from "../../../traversal/index.js";
 import type { DocumentRef, ValueFailureCode } from "../../domain/translation-providers/index.js";
@@ -17,7 +16,7 @@ export type PipelineConfig = {
   readonly hostLanguageId: string;
 };
 
-export type LeafFailureCode = ValueFailureCode | "not-answered";
+export type LeafFailureCode = ValueFailureCode | "not-answered" | "too-long";
 
 export type LeafFailure = { code: LeafFailureCode; message?: string };
 

@@ -46,8 +46,7 @@ const labelOf = (
   return { label: deploy.state, tone: "muted" };
 };
 
-/** Who started a build here, as recorded when it was started; null for a build from elsewhere. */
-export type BuildRecord = { by: string } | null;
+export type BuildRecord = { by: string | null } | null;
 
 export const summarize = (
   deploy: NetlifyDeploy,

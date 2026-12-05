@@ -15,7 +15,7 @@ import { portfolioWinRate } from "../abStatistics/portfolioWinRate";
 import type { PortfolioExperiment, WinnerCandidate } from "../abStatistics/types";
 import { getAbExperimentRecords } from "./getAbExperimentRecords";
 import { getExperimentBucketMeta } from "./getExperimentBucketMeta";
-import type { PayloadRequest } from "payload";
+import type { Lookup } from "../../types/lookup";
 
 interface Row {
   dimensionValues?: Array<{ value?: string | null }>;
@@ -41,13 +41,13 @@ function median(xs: number[]): number {
 
 export async function getAbOverview(
   query: { dateRange: AbExperimentQuery["dateRange"] },
-  req: PayloadRequest
+  lookup: Lookup
 ): Promise<AbOverviewResult> {
   const pluginConfig = getPluginConfig();
   const ab = resolveAbConfig(pluginConfig.ab);
   if (!ab) throw new Error("A/B integration not configured");
 
-  const records = await getAbExperimentRecords(ab.experimentsCollectionSlug, req);
+  const records = await getAbExperimentRecords(ab.experimentsCollectionSlug, lookup);
   const keys = records.map((r) => r.manifestKey);
   const empty: AbOverviewResult = {
     kpis: {
@@ -157,13 +157,7 @@ export async function getAbOverview(
   for (const rec of records) {
     const byB = exp.get(rec.manifestKey) ?? new Map();
     const convB = conv.get(rec.manifestKey) ?? new Map();
-    const meta = await getExperimentBucketMeta(
-      rec.parentCollection,
-      rec.parentDocId,
-      rec.locale ?? undefined,
-      ab,
-      req
-    );
+    const meta = await getExperimentBucketMeta(rec, ab, lookup);
 
     const bucketNames = new Set<string>([...byB.keys(), ...convB.keys(), ...Object.keys(meta)]);
     const orderedBuckets = [...bucketNames].sort((a, b) =>

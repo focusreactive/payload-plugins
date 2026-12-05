@@ -7,12 +7,13 @@ import type { VeEditedField } from "../../src/shared/protocol";
 import { draftFieldEndpoint } from "../../src/server/fieldEdit/draftField";
 import { readEditedField } from "../../src/shared/fieldEdit";
 
+import { endpointOf } from "../support/accessPolicy";
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { EDITOR, signIn } from "../support/unsavedRichTextRequests";
 
 const endpoint = draftFieldEndpoint({
   answer: async (_field, asked) => ({ asked }),
-  path: "/draft-field",
+  path: "/visual-editing/draft-field",
   readAsked: readEditedField,
   refusedAnswer: { saved: false },
 });
@@ -41,11 +42,11 @@ describe("an endpoint of a draft field in a project without locales", () => {
     const req = {
       headers: new Headers({ "Content-Type": "application/json" }),
       payload,
-      text: async () => JSON.stringify({ ...page, locale: "en" }),
+      body: Response.json({ ...page, locale: "en" }).body,
       user: editor,
     } as PayloadRequest;
 
-    const response = await endpoint.handler(req);
+    const response = await (await endpointOf(endpoint)).handler(req);
 
     expect(await response.json()).toEqual({ asked: page });
   });

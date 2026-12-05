@@ -3,7 +3,14 @@ import type { Measure, Point } from "../../src/client/overlay/targetGeometry";
 export type Style = Partial<
   Pick<
     CSSStyleDeclaration,
-    "contain" | "display" | "opacity" | "overflowX" | "overflowY" | "position" | "zIndex"
+    | "backgroundColor"
+    | "contain"
+    | "display"
+    | "opacity"
+    | "overflowX"
+    | "overflowY"
+    | "position"
+    | "zIndex"
   >
 >;
 

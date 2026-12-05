@@ -84,6 +84,7 @@ export interface Config {
     presets: Preset;
     comments: Comment;
     'comment-reads': CommentRead;
+    'translator-runs': TranslatorRun;
     'ab-experiments': AbExperiment;
     'payload-mcp-api-keys': PayloadMcpApiKey;
     'audit-events': AuditEvent;
@@ -116,6 +117,7 @@ export interface Config {
     presets: PresetsSelect<false> | PresetsSelect<true>;
     comments: CommentsSelect<false> | CommentsSelect<true>;
     'comment-reads': CommentReadsSelect<false> | CommentReadsSelect<true>;
+    'translator-runs': TranslatorRunsSelect<false> | TranslatorRunsSelect<true>;
     'ab-experiments': AbExperimentsSelect<false> | AbExperimentsSelect<true>;
     'payload-mcp-api-keys': PayloadMcpApiKeysSelect<false> | PayloadMcpApiKeysSelect<true>;
     'audit-events': AuditEventsSelect<false> | AuditEventsSelect<true>;
@@ -1941,6 +1943,30 @@ export interface CommentRead {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "translator-runs".
+ */
+export interface TranslatorRun {
+  id: number;
+  handle: string;
+  collectionSlug: string;
+  collectionId: string;
+  sourceLng: string;
+  targetLng: string;
+  filters?: string | null;
+  publishOnTranslation: boolean;
+  requesterId?: string | null;
+  requesterCollection?: string | null;
+  queuedAt: string;
+  startedAt?: string | null;
+  settledAt?: string | null;
+  outcome?: string | null;
+  error?: string | null;
+  attempts?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "ab-experiments".
  */
 export interface AbExperiment {
@@ -2135,7 +2161,7 @@ export interface PayloadMcpApiKey {
      */
     getField?: boolean | null;
     /**
-     * Upload one or more images to the media library from local file paths (dev only) or remote URLs. Call this tool BEFORE any create/update operation that requires a media relationship field. Pass the returned `id` values as the value of those fields in subsequent create/update calls. Always derive `alt` from the visible or described image content — never copy the filename. Uploads are processed concurrently (up to 3 at a time). Partial failures are tolerated — check the `failed` array in the response.
+     * Upload one or more images to the media library from http(s) URLs on the hosts the server allows (MCP_UPLOAD_ALLOWED_HOSTS). Call this tool BEFORE any create/update operation that requires a media relationship field. Pass the returned `id` values as the value of those fields in subsequent create/update calls. Always derive `alt` from the visible or described image content — never copy the filename. Uploads are processed concurrently (up to 3 at a time). Partial failures are tolerated — check the `failed` array in the response.
      */
     uploadImage?: boolean | null;
   };
@@ -2386,6 +2412,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'comment-reads';
         value: number | CommentRead;
+      } | null)
+    | ({
+        relationTo: 'translator-runs';
+        value: number | TranslatorRun;
       } | null)
     | ({
         relationTo: 'ab-experiments';
@@ -3893,6 +3923,29 @@ export interface CommentReadsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "translator-runs_select".
+ */
+export interface TranslatorRunsSelect<T extends boolean = true> {
+  handle?: T;
+  collectionSlug?: T;
+  collectionId?: T;
+  sourceLng?: T;
+  targetLng?: T;
+  filters?: T;
+  publishOnTranslation?: T;
+  requesterId?: T;
+  requesterCollection?: T;
+  queuedAt?: T;
+  startedAt?: T;
+  settledAt?: T;
+  outcome?: T;
+  error?: T;
+  attempts?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "ab-experiments_select".
  */
 export interface AbExperimentsSelect<T extends boolean = true> {
@@ -4198,7 +4251,7 @@ export interface SiteSetting {
 export interface _AbManifest {
   id: number;
   /**
-   * A/B testing manifest. Managed automatically — do not edit manually.
+   * A/B testing manifest, written by the plugin. Anyone can read it.
    */
   manifest?:
     | {
@@ -4505,9 +4558,4 @@ export interface CtaBannerInline {
  */
 export interface Auth {
   [k: string]: unknown;
-}
-
-
-declare module 'payload' {
-  export interface GeneratedTypes extends Config {}
 }

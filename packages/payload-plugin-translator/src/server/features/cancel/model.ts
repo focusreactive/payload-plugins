@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { CollectionSlug } from "payload";
 
 import { DocumentIdSchema } from "../../shared/index.js";
+import type { TranslatorAccess } from "../../shared/access/index.js";
 
 const NAME_THE_DOCUMENTS =
   "Name the documents to cancel in `collection_id`, or raise `select_all` for the whole collection.";
@@ -27,4 +28,6 @@ export const CancelInputSchema = z
 
 export type CancelConfig = {
   availableCollections: Set<CollectionSlug>;
+  access: TranslatorAccess;
+  maxDocumentsPerRequest: number;
 };

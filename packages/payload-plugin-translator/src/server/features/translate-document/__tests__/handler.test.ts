@@ -3,22 +3,27 @@ import {
   TranslatorConfigError,
   mustPropagate,
 } from "../../../../core/errors/index.js";
-import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
-import type { Mock } from "vitest";
-import type { Payload, CollectionSlug } from "payload";
-import { APIError } from "payload";
-import type { RecordedFingerprints } from "../../../../core/domain/provenance/index.js";
-import { translateDocument } from "../translateDocument.js";
-import type { TranslateDocumentDeps } from "../translateDocument.js";
+import { describe, it, expect, vi, beforeEach, onTestFinished, type Mock } from "vitest";
+import { type Payload, type CollectionSlug, APIError } from "payload";
+import type {
+  RecordedFingerprints,
+  ProvenanceStore,
+} from "../../../../core/domain/provenance/index.js";
+import {
+  translateDocument,
+  type TranslateDocumentDeps,
+  type TranslateDocumentInput,
+} from "../translateDocument.js";
 import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
 import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../../types/AutoTranslateContext.js";
-import { ProvenanceRecorder, recorderIo } from "../../../modules/provenance/index.js";
-import type { ProvenanceRecorderFactory } from "../../../modules/provenance/index.js";
-import type { TranslateDocumentInput } from "../translateDocument.js";
+import {
+  ProvenanceRecorder,
+  recorderIo,
+  type ProvenanceRecorderFactory,
+} from "../../../modules/provenance/index.js";
 import { provenanceInAChain } from "../../../modules/provenance/__tests__/fixtures/inAChain.js";
 import { storeDouble } from "../../../../core/domain/provenance/__tests__/fixtures/provenanceStore.js";
-import type { ProvenanceStore } from "../../../../core/domain/provenance/index.js";
 import { fingerprintsOf } from "../../../modules/provenance/__tests__/fixtures/fingerprinter.js";
 import {
   nothingSent,
@@ -229,6 +234,17 @@ describe("translateDocument", () => {
       );
     });
 
+    it("states that it may divide its work, unlike the field route", async () => {
+      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      (translateContent as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(nothingSent);
+
+      await translateDocument(deps, mockPayload, createInput(), {});
+
+      expect(translateContent).toHaveBeenCalledWith(
+        expect.objectContaining({ callPolicy: { mode: "split", concurrency: 1 } })
+      );
+    });
+
     it("turns a bare error from the host's provider into one of ours", async () => {
       const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
       const fromHost = new Error("the host's own provider blew up");
@@ -271,6 +287,17 @@ describe("translateDocument", () => {
       const result = await translateDocument(deps, mockPayload, input, {});
 
       expect(result).toBeUndefined();
+      expect(mockPayload.update).not.toHaveBeenCalled();
+    });
+
+    it("writes nothing when a provider call fails part-way through a divided run", async () => {
+      const { translateContent } = await import("../../../../core/translation-pipeline/index.js");
+      (translateContent as unknown as ReturnType<typeof vi.fn>).mockRejectedValue(
+        Object.assign(new Error("one of the calls gave up"), { code: "transport" })
+      );
+
+      await expect(translateDocument(deps, mockPayload, createInput(), {})).rejects.toThrow();
+
       expect(mockPayload.update).not.toHaveBeenCalled();
     });
 

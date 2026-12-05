@@ -66,7 +66,7 @@ describe("a block holding more than one translatable field", () => {
     const res = await callEndpoint(
       ctx.payload,
       "get",
-      "/translate/document-state/:collection_slug/:collection_id",
+      "/translator/document-state/:collection_slug/:collection_id",
       { routeParams: { collection_slug: "docs", collection_id: id } }
     );
 
@@ -77,7 +77,7 @@ describe("a block holding more than one translatable field", () => {
   });
 
   it("answers the list state instead of failing", async () => {
-    const res = await callEndpoint(ctx.payload, "get", "/translate/list-state/:collection_slug", {
+    const res = await callEndpoint(ctx.payload, "get", "/translator/list-state/:collection_slug", {
       routeParams: { collection_slug: "docs" },
       query: `ids=${id}`,
     });
@@ -94,7 +94,7 @@ describe("a block holding more than one translatable field", () => {
    * used to fail while deciding whether German held anything.
    */
   it("reaches its own refusal for a run that names single leaves", async () => {
-    const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         target_lng: ["de"],
         collection_slug: "docs",
@@ -117,7 +117,7 @@ describe("a block holding more than one translatable field", () => {
       data: { title: "Ein deutscher Titel" },
     });
 
-    const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         target_lng: ["de"],
         collection_slug: "docs",
@@ -137,7 +137,7 @@ describe("a block holding more than one translatable field", () => {
       await callEndpoint(
         ctx.payload,
         "get",
-        "/translate/document-state/:collection_slug/:collection_id",
+        "/translator/document-state/:collection_slug/:collection_id",
         { routeParams: { collection_slug: "docs", collection_id: documentId } }
       );
 

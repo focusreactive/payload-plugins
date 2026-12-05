@@ -2,9 +2,8 @@ import type { Config } from "payload";
 
 import { describe, expect, it } from "vitest";
 
-import { visualEditingPlugin } from "../../src/index";
-
 import { configOf } from "../support/payloadConfig";
+import { withVisualEditing } from "../support/pluginHooks";
 
 const BROADCASTER = {
   clientProps: { excludeFieldNames: ["tenant"] },
@@ -17,6 +16,10 @@ const PREVIEW_PAGE_BRIDGE = {
 
 const OPEN_FORM_ANNOUNCER = {
   path: "@focus-reactive/payload-plugin-visual-editing/admin#OpenFormAnnouncer",
+};
+
+const FORM_FOCUS_SYNC = {
+  path: "@focus-reactive/payload-plugin-visual-editing/admin#FormFocusSync",
 };
 
 const SCHEMA_CACHE_KEY = "@focus-reactive/payload-plugin-visual-editing/schemaCache";
@@ -39,11 +42,11 @@ const baseConfig = configOf({
 });
 
 const build = (instantPreview?: boolean) =>
-  visualEditingPlugin({
+  withVisualEditing(baseConfig, {
     excludeFieldNames: ["tenant"],
     instantPreview,
     skipCollections: ["users"],
-  })(baseConfig) as Config;
+  });
 
 const collectionControls = (config: Config, slug: string) =>
   config.collections?.find((collection) => collection.slug === slug)?.admin?.components?.edit
@@ -54,44 +57,48 @@ const globalControls = (config: Config, slug: string) =>
     ?.beforeDocumentControls;
 
 describe("document controls", () => {
-  it("adds the broadcaster where the collection or global configures live preview", () => {
-    const config = build(true);
+  it("adds the broadcaster where the collection or global configures live preview", async () => {
+    const config = await build(true);
 
     expect(collectionControls(config, "page")).toEqual([
       PREVIEW_PAGE_BRIDGE,
       OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
       BROADCASTER,
     ]);
     expect(globalControls(config, "nav")).toEqual([
       PREVIEW_PAGE_BRIDGE,
       OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
       BROADCASTER,
     ]);
   });
 
-  it("adds the broadcaster where the root config enables live preview", () => {
-    const config = build(true);
+  it("adds the broadcaster where the root config enables live preview", async () => {
+    const config = await build(true);
 
     expect(collectionControls(config, "post")).toEqual([
       PREVIEW_PAGE_BRIDGE,
       OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
       BROADCASTER,
     ]);
     expect(globalControls(config, "footer")).toEqual([
       PREVIEW_PAGE_BRIDGE,
       OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
       BROADCASTER,
     ]);
   });
 
-  it("announces the open form, for click-to-edit by key, where live preview is not configured", () => {
-    const config = build(true);
+  it("announces the open form, for click-to-edit by key, where live preview is not configured", async () => {
+    const config = await build(true);
 
     expect(collectionControls(config, "category")).toEqual([OPEN_FORM_ANNOUNCER]);
     expect(globalControls(config, "settings")).toEqual([OPEN_FORM_ANNOUNCER]);
   });
 
-  it("keeps existing document controls ahead of the broadcaster", () => {
+  it("keeps existing document controls ahead of the broadcaster", async () => {
     const withExistingControls = configOf({
       collections: [
         {
@@ -114,61 +121,81 @@ describe("document controls", () => {
         },
       ],
     });
-    const config = visualEditingPlugin({ excludeFieldNames: ["tenant"], instantPreview: true })(
-      withExistingControls
-    ) as Config;
+    const config = await withVisualEditing(withExistingControls, {
+      excludeFieldNames: ["tenant"],
+      instantPreview: true,
+    });
 
     expect(collectionControls(config, "page")).toEqual([
       "/existing#Collection",
       PREVIEW_PAGE_BRIDGE,
       OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
       BROADCASTER,
     ]);
     expect(globalControls(config, "nav")).toEqual([
       "/existing#Global",
       PREVIEW_PAGE_BRIDGE,
       OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
       BROADCASTER,
     ]);
   });
 
-  it("leaves skipped collections untouched", () => {
-    expect(collectionControls(build(true), "users")).toBeUndefined();
-  });
-
-  it("announces the preview page and the open form, for a link with a field to focus, when the option is off", () => {
-    const config = build();
+  it("adds no scroll sync to the form where the option is off", async () => {
+    const config = await withVisualEditing(baseConfig, { syncScroll: false });
 
     expect(collectionControls(config, "page")).toEqual([PREVIEW_PAGE_BRIDGE, OPEN_FORM_ANNOUNCER]);
-    expect(collectionControls(config, "post")).toEqual([PREVIEW_PAGE_BRIDGE, OPEN_FORM_ANNOUNCER]);
-    expect(globalControls(config, "footer")).toEqual([PREVIEW_PAGE_BRIDGE, OPEN_FORM_ANNOUNCER]);
   });
 
-  it("announces the open form where live preview is not configured and the option is off", () => {
-    const config = build();
+  it("leaves skipped collections untouched", async () => {
+    expect(collectionControls(await build(true), "users")).toBeUndefined();
+  });
+
+  it("announces the preview page and the open form, for a link with a field to focus, when the option is off", async () => {
+    const config = await build();
+
+    expect(collectionControls(config, "page")).toEqual([
+      PREVIEW_PAGE_BRIDGE,
+      OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
+    ]);
+    expect(collectionControls(config, "post")).toEqual([
+      PREVIEW_PAGE_BRIDGE,
+      OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
+    ]);
+    expect(globalControls(config, "footer")).toEqual([
+      PREVIEW_PAGE_BRIDGE,
+      OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
+    ]);
+  });
+
+  it("announces the open form where live preview is not configured and the option is off", async () => {
+    const config = await build();
 
     expect(collectionControls(config, "category")).toEqual([OPEN_FORM_ANNOUNCER]);
     expect(globalControls(config, "settings")).toEqual([OPEN_FORM_ANNOUNCER]);
   });
 
-  it("keeps the schema cache for readUnsavedRichText in config.custom next to existing keys when the option is on", () => {
-    const config = visualEditingPlugin({ instantPreview: true })({
-      ...baseConfig,
-      custom: { existing: "kept" },
-    }) as Config;
+  it("keeps the schema cache for readUnsavedRichText in config.custom next to existing keys when the option is on", async () => {
+    const config = await withVisualEditing(
+      { ...baseConfig, custom: { existing: "kept" } },
+      { instantPreview: true }
+    );
 
-    expect(config.custom).toEqual({
+    expect(config.custom).toMatchObject({
       [SCHEMA_CACHE_KEY]: { get: expect.any(Function) },
       existing: "kept",
     });
   });
 
-  it("leaves config.custom as it was when the option is off", () => {
-    const custom = { existing: "kept" };
-    const config = visualEditingPlugin()({ ...baseConfig, custom }) as Config;
+  it("adds nothing of its own to config.custom when the option is off", async () => {
+    const config = await withVisualEditing({ ...baseConfig, custom: { existing: "kept" } });
 
-    expect(config.custom).toBe(custom);
-    expect(build().custom).toBeUndefined();
+    expect(config.custom).toMatchObject({ existing: "kept" });
+    expect(config.custom).not.toHaveProperty(SCHEMA_CACHE_KEY);
   });
 });
 
@@ -190,7 +217,7 @@ describe("inline editing", () => {
   const MEDIA_OPTIONS_PATH = "/visual-editing/media-options";
 
   const buildWith = (options: { inlineEditing?: boolean; instantPreview?: boolean }) =>
-    visualEditingPlugin({ excludeFieldNames: ["tenant"], ...options })(baseConfig) as Config;
+    withVisualEditing(baseConfig, { excludeFieldNames: ["tenant"], ...options });
 
   const hasFieldEditEndpoint = (config: Config) =>
     (config.endpoints ?? []).some(({ path }) => path === FIELD_EDIT_PATH);
@@ -201,12 +228,13 @@ describe("inline editing", () => {
   const hasRichTextValueEndpoint = (config: Config) =>
     (config.endpoints ?? []).some(({ path }) => path === RICH_TEXT_VALUE_PATH);
 
-  it("adds the receiver of edits and the endpoint where live preview is configured", () => {
-    const config = buildWith({ inlineEditing: true, instantPreview: true });
+  it("adds the receiver of edits and the endpoint where live preview is configured", async () => {
+    const config = await buildWith({ inlineEditing: true, instantPreview: true });
 
     expect(collectionControls(config, "page")).toEqual([
       PREVIEW_PAGE_BRIDGE,
       OPEN_FORM_ANNOUNCER,
+      FORM_FOCUS_SYNC,
       BROADCASTER,
       RECEIVER,
       MEDIA_PICK_RECEIVER,
@@ -216,20 +244,20 @@ describe("inline editing", () => {
     expect(hasFieldEditEndpoint(config)).toBe(true);
   });
 
-  it("adds the endpoint that lists the media an upload field can take", () => {
-    expect(hasMediaOptionsEndpoint(buildWith({ inlineEditing: true, instantPreview: true }))).toBe(
-      true
-    );
+  it("adds the endpoint that lists the media an upload field can take", async () => {
+    expect(
+      hasMediaOptionsEndpoint(await buildWith({ inlineEditing: true, instantPreview: true }))
+    ).toBe(true);
   });
 
-  it("adds the endpoint that answers the state of a rich text field", () => {
-    expect(hasRichTextValueEndpoint(buildWith({ inlineEditing: true, instantPreview: true }))).toBe(
-      true
-    );
+  it("adds the endpoint that answers the state of a rich text field", async () => {
+    expect(
+      hasRichTextValueEndpoint(await buildWith({ inlineEditing: true, instantPreview: true }))
+    ).toBe(true);
   });
 
-  it("stays off unless the project turns it on", () => {
-    const config = buildWith({ instantPreview: true });
+  it("stays off unless the project turns it on", async () => {
+    const config = await buildWith({ instantPreview: true });
 
     expect(collectionControls(config, "page")).not.toContainEqual(RICH_TEXT_EDIT_RECEIVER);
     expect(hasRichTextValueEndpoint(config)).toBe(false);
@@ -239,8 +267,8 @@ describe("inline editing", () => {
     expect(hasMediaOptionsEndpoint(config)).toBe(false);
   });
 
-  it("stays off without instant preview", () => {
-    const config = buildWith({ inlineEditing: true });
+  it("stays off without instant preview", async () => {
+    const config = await buildWith({ inlineEditing: true });
 
     expect(collectionControls(config, "page")).not.toContainEqual(RECEIVER);
     expect(hasFieldEditEndpoint(config)).toBe(false);

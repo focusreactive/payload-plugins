@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionSlug, Field, Payload, PayloadRequest } from "payload";
 
-import { resolveSettings } from "../../../settings.js";
+import { DEFAULT_FIELD_TEXT_LIMIT, resolveSettings } from "../../../settings.js";
 import type { TranslationProvider } from "../../../core/domain/translation-providers/index.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import { storeDouble } from "../../modules/runs/__tests__/fixtures/runRecordStore.js";
@@ -42,7 +42,12 @@ function setup() {
   const runRecordStoreFactory = vi.fn(() => storeDouble());
   const stalenessFactory = vi.fn();
   const translationProvider: TranslationProvider = { translate: vi.fn() };
-  const access = { check: () => true };
+  const access = {
+    translate: () => true,
+    translateInBulk: () => true,
+    publish: () => true,
+    manageJobs: () => true,
+  };
   const availableCollections = new Set<CollectionSlug>(["pages" as CollectionSlug]);
   const schemaMap = new Map([["pages", pagesFields]]) as CollectionSchemaMap;
 
@@ -60,11 +65,17 @@ function setup() {
     }),
     createGetDocumentStalenessRoute({ availableCollections, stalenessFactory }, access),
     createDismissStalenessRoute({ availableCollections, stalenessFactory }, access),
-    createFieldRoute({ access, schemaMap, translationProvider, walk: translationLanguages() }),
+    createFieldRoute({
+      access,
+      schemaMap,
+      translationProvider,
+      walk: translationLanguages(),
+      fieldTextLimit: DEFAULT_FIELD_TEXT_LIMIT,
+    }),
   ];
 
   const call = (method: string, path: string, req: Partial<PayloadRequest>) => {
-    const endpoint = endpoints.find((e) => e.method === method && e.path === `/translate${path}`);
+    const endpoint = endpoints.find((e) => e.method === method && e.path === `/translator${path}`);
     if (!endpoint) throw new Error(`no endpoint ${method} ${path}`);
     return endpoint.handler({
       payload: payload as unknown as Payload,
@@ -86,7 +97,10 @@ function setup() {
 type Setup = ReturnType<typeof setup>;
 type Attempt = (call: Setup["call"], slug: string, field: string) => ReturnType<Setup["call"]>;
 
-const body = (value: Record<string, unknown>) => ({ json: async () => value });
+const body = (value: Record<string, unknown>) => ({
+  headers: new Headers({ "content-type": "application/json" }),
+  json: async () => value,
+});
 
 const attempts: Record<string, Attempt> = {
   enqueue: (call, slug) =>

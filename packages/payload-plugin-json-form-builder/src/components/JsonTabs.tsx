@@ -11,11 +11,13 @@ export const JsonTabs = ({
   node,
   id,
   onChange,
+  readOnly,
 }: {
   faults?: boolean;
   node: Container;
   id: string;
   onChange: (node: TypedNode) => void;
+  readOnly?: boolean;
 }) => {
   const [active, setActive] = useState(0);
   const tabs = node.fields.filter((tab): tab is Container => "fields" in tab);
@@ -48,6 +50,7 @@ export const JsonTabs = ({
                 fields: node.fields.map((tab) => (tab === current ? { ...current, fields } : tab)),
               })
             }
+            readOnly={readOnly}
           />
         </div>
       )}

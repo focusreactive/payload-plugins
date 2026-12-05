@@ -1,8 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionConfig, Config, PayloadRequest } from "payload";
 
-import { translatorPlugin } from "../../../../plugin.js";
-import type { TranslatorPluginConfig } from "../../../../plugin.js";
+import { translatorPlugin, type TranslatorPluginConfig } from "../../../../plugin.js";
 import { createSyncRunner } from "../../task-runner/sync-runner/index.js";
 import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
 import { documentTranslation } from "../../../../composition/modules/index.js";
@@ -26,7 +25,12 @@ const boot = async (
     collections: [posts],
     translationProvider: provider,
     runner: createSyncRunner(),
-    access: { check: () => true },
+    access: {
+      translate: () => true,
+      translateInBulk: () => true,
+      publish: () => true,
+      manageJobs: () => true,
+    },
     modules: [documentTranslation()],
     components: [],
     runs,
@@ -83,7 +87,12 @@ describe("registering the run record", () => {
       collections: [posts],
       translationProvider: provider,
       runner: createSyncRunner(),
-      access: { check: () => true },
+      access: {
+        translate: () => true,
+        translateInBulk: () => true,
+        publish: () => true,
+        manageJobs: () => true,
+      },
       modules: [documentTranslation()],
       components: [],
     })({
@@ -94,7 +103,12 @@ describe("registering the run record", () => {
       collections: [posts],
       translationProvider: provider,
       runner: createSyncRunner(),
-      access: { check: () => true },
+      access: {
+        translate: () => true,
+        translateInBulk: () => true,
+        publish: () => true,
+        manageJobs: () => true,
+      },
       modules: [documentTranslation()],
       components: [],
     })(once);

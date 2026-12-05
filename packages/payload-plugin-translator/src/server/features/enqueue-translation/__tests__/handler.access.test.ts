@@ -3,6 +3,7 @@ import type { Payload, PayloadRequest, CollectionSlug } from "payload";
 
 import type { TaskRunnerFactory, TaskRunner } from "../../../modules/task-runner/index.js";
 import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
 
 vi.mock("../../_lib/collection-utils.js", () => ({
   isCollectionAvailable: vi.fn((slug: string, available: Set<string>) =>
@@ -11,7 +12,7 @@ vi.mock("../../_lib/collection-utils.js", () => ({
 }));
 
 vi.mock("../../../shared/payload/collections.js", () => ({
-  getAllCollectionIds: vi.fn().mockResolvedValue(["mine"]),
+  getAllCollectionIds: vi.fn().mockResolvedValue({ ids: ["mine"], total: 1 }),
 }));
 
 vi.mock("../../../shared/access/refusedTargets.js", () => ({
@@ -71,8 +72,15 @@ describe("enqueue asks about every document it was named", () => {
     handler = new EnqueueTranslationHandler(
       {
         availableCollections: new Set(["posts"] as CollectionSlug[]),
+        maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
         canHoldText: () => true,
         holdsText: () => true,
+        access: {
+          translate: () => true,
+          translateInBulk: () => true,
+          publish: () => true,
+          manageJobs: () => true,
+        },
       },
       factory,
       () => storeDouble()
@@ -165,8 +173,15 @@ describe("a document the caller may not read, where the write is live", () => {
     const handler = new EnqueueTranslationHandler(
       {
         availableCollections: new Set(["posts"] as CollectionSlug[]),
+        maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
         canHoldText: () => true,
         holdsText: () => true,
+        access: {
+          translate: () => true,
+          translateInBulk: () => true,
+          publish: () => true,
+          manageJobs: () => true,
+        },
       },
       {
         create: vi.fn().mockReturnValue(runner),

@@ -1,31 +1,23 @@
 import { downloadTemplate } from "giget";
+import { readFileSync } from "node:fs";
 import { copyFile, mkdir, readdir, readlink, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { readPluginVersions } from "./versions.js";
+import { readTemplatePackages } from "./versions.js";
 
 export type TemplateSource = { kind: "github"; ref: string } | { kind: "local"; path: string };
 
+const { version } = JSON.parse(
+  readFileSync(new URL("../package.json", import.meta.url), "utf-8")
+) as { version: string };
+
+export const DEFAULT_REF = `create-ideal-cms@${version}`;
+
 const PRUNE_PATHS = [
-  // Plugin source — users consume them as published npm packages instead.
-  "packages/payload-plugin-ab",
-  "packages/payload-plugin-analytics",
-  "packages/payload-plugin-audit-log",
-  "packages/payload-plugin-comments",
-  "packages/payload-plugin-json-form-builder",
-  "packages/payload-plugin-presets",
-  "packages/payload-plugin-scheduling",
-  "packages/payload-plugin-seo",
-  "packages/payload-plugin-stacked-editing",
-  "packages/payload-plugin-translator",
-  "packages/payload-plugin-visual-editing",
-  "packages/payload-plugin-ai-page-builder",
-  // The CLI itself — its source lives inside the monorepo and must not bleed into scaffolded projects.
-  "packages/create-ideal-cms",
-  // Internal example/demo apps — only useful inside the source monorepo.
+  // Internal example/demo apps, only useful inside the source monorepo.
   "apps/dev",
   "apps/multi-tenancy-demo",
   "apps/content-agent-demo",
-  // Release machinery — not relevant downstream.
+  // Release machinery - not relevant downstream.
   ".releaserc.json",
   ".github",
   // Internal repo bookkeeping.
@@ -63,7 +55,7 @@ export const migrations: { up: () => Promise<void>; down: () => Promise<void>; n
 `;
 
 // Manual recursive copy. Replaces `fs.cp` because that errors with EINVAL when
-// `dest` is a subdirectory of `src` — which is exactly what `bun run test:local`
+// `dest` is a subdirectory of `src` - which is exactly what `bun run test:local`
 // does (scaffolds into `.test-output` inside the source monorepo).
 async function copyLocal(src: string, dest: string): Promise<void> {
   await mkdir(dest, { recursive: true });
@@ -116,13 +108,17 @@ export async function fetchTemplate(
     });
   }
 
-  const pluginVersions = await readPluginVersions(targetDir);
+  const packages = await readTemplatePackages(targetDir);
+  // Published packages (the plugins and this CLI) reach the project from npm, so their source goes.
+  const published = packages.filter((pkg) => !pkg.private);
 
   await Promise.all(
-    PRUNE_PATHS.map((path) => rm(join(targetDir, path), { recursive: true, force: true }))
+    [...PRUNE_PATHS, ...published.map((pkg) => pkg.dir)].map((path) =>
+      rm(join(targetDir, path), { recursive: true, force: true })
+    )
   );
 
   await resetMigrations(targetDir);
 
-  return pluginVersions;
+  return Object.fromEntries(published.map((pkg) => [pkg.name, pkg.version]));
 }

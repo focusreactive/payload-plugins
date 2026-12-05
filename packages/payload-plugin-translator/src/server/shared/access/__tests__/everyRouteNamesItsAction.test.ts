@@ -21,9 +21,14 @@ import type { DocumentStalenessFactory } from "../../../modules/provenance/index
 import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
 import type { TranslatorAction } from "../../../../types/TranslatorAction.js";
-import type { AccessGuard } from "../types.js";
+import type { TranslatorAccess, TranslatorCapability } from "../types.js";
+import { capabilityOf } from "../capabilities.js";
 import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 import { translationLanguages } from "../../../features/_lib/index.js";
+import {
+  DEFAULT_FIELD_TEXT_LIMIT,
+  DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
+} from "../../../../settings.js";
 
 const unreachable = (): never => {
   throw new Error("the guard refuses first, so nothing behind it may run");
@@ -42,14 +47,20 @@ const runRecordStoreFactory = () => storeDouble();
 
 type RouteUnderTest = {
   readonly factory: string;
-  readonly build: (access: AccessGuard) => Endpoint;
+  readonly build: (access: TranslatorAccess) => Endpoint;
 };
 
-const enqueueListRoute = (access: AccessGuard): Endpoint =>
+const enqueueListRoute = (access: TranslatorAccess): Endpoint =>
   createEnqueueListRoute(
     taskRunnerFactory,
     runRecordStoreFactory,
-    { availableCollections, canHoldText: () => false, holdsText: () => false },
+    {
+      availableCollections,
+      canHoldText: () => false,
+      holdsText: () => false,
+      maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
+      access,
+    },
     access
   );
 
@@ -67,7 +78,13 @@ const routeForEveryAction: Record<TranslatorAction, RouteUnderTest> = {
       createEnqueueRoute(
         taskRunnerFactory,
         runRecordStoreFactory,
-        { availableCollections, canHoldText: () => false, holdsText: () => false },
+        {
+          availableCollections,
+          canHoldText: () => false,
+          holdsText: () => false,
+          maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
+          access,
+        },
         access
       ),
   },
@@ -75,12 +92,22 @@ const routeForEveryAction: Record<TranslatorAction, RouteUnderTest> = {
   run: {
     factory: "createRunRoute",
     build: (access) =>
-      createRunRoute({ availableCollections }, taskRunnerFactory, runRecordStoreFactory, access),
+      createRunRoute(
+        { availableCollections, access },
+        taskRunnerFactory,
+        runRecordStoreFactory,
+        access
+      ),
   },
   cancel: {
     factory: "createCancelRoute",
     build: (access) =>
-      createCancelRoute({ availableCollections }, taskRunnerFactory, runRecordStoreFactory, access),
+      createCancelRoute(
+        { availableCollections, access, maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST },
+        taskRunnerFactory,
+        runRecordStoreFactory,
+        access
+      ),
   },
   "document-status": {
     factory: "createGetDocumentStatusRoute",
@@ -109,27 +136,48 @@ const routeForEveryAction: Record<TranslatorAction, RouteUnderTest> = {
   "translate-field": {
     factory: "createFieldRoute",
     build: (access) =>
-      createFieldRoute({ access, schemaMap, translationProvider, walk: translationLanguages() }),
+      createFieldRoute({
+        access,
+        schemaMap,
+        translationProvider,
+        walk: translationLanguages(),
+        fieldTextLimit: DEFAULT_FIELD_TEXT_LIMIT,
+      }),
   },
 };
 
-const refusingGuard = () => ({ check: vi.fn().mockReturnValue(false) });
+const refusingGuard = () => ({
+  translate: vi.fn().mockReturnValue(false),
+  translateInBulk: vi.fn().mockReturnValue(false),
+  publish: vi.fn().mockReturnValue(false),
+  manageJobs: vi.fn().mockReturnValue(false),
+});
+
+const EVERY_CAPABILITY: readonly TranslatorCapability[] = [
+  "translate",
+  "translateInBulk",
+  "publish",
+  "manageJobs",
+];
+
+const asked = (access: ReturnType<typeof refusingGuard>): TranslatorCapability[] =>
+  EVERY_CAPABILITY.filter((capability) => access[capability].mock.calls.length > 0);
 
 const callIt = async (endpoint: Endpoint): Promise<void> => {
   await endpoint.handler(aRequest());
 };
 
-describe("every route names its own action", () => {
+describe("every route asks the one capability its action names", () => {
   for (const [action, route] of Object.entries(routeForEveryAction) as [
     TranslatorAction,
     RouteUnderTest,
   ][]) {
-    it(`${route.factory} asks about "${action}"`, async () => {
+    it(`${route.factory} asks ${capabilityOf(action)} and nothing else`, async () => {
       const access = refusingGuard();
 
       await callIt(route.build(access));
 
-      expect(access.check).toHaveBeenCalledWith(expect.objectContaining({ action }));
+      expect(asked(access)).toEqual([capabilityOf(action)]);
     });
 
     it(`${route.factory} asks once`, async () => {
@@ -137,7 +185,7 @@ describe("every route names its own action", () => {
 
       await callIt(route.build(access));
 
-      expect(access.check).toHaveBeenCalledTimes(1);
+      expect(access[capabilityOf(action)]).toHaveBeenCalledTimes(1);
     });
   }
 });
@@ -160,9 +208,7 @@ describe("a read that answers better does not add an action", () => {
       )
     );
 
-    expect(access.check).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "document-status" })
-    );
+    expect(asked(access)).toEqual([capabilityOf("document-status")]);
   });
 
   it("guards the list-state route with the action its list already asks about", async () => {
@@ -176,19 +222,20 @@ describe("a read that answers better does not add an action", () => {
       )
     );
 
-    expect(access.check).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "collection-status" })
-    );
+    expect(asked(access)).toEqual([capabilityOf("collection-status")]);
   });
 });
 
-const answersOnly = (allowed: TranslatorAction): AccessGuard => ({
-  check: ({ action }) => action === allowed,
+const answersOnly = (allowed: TranslatorCapability): TranslatorAccess => ({
+  translate: () => allowed === "translate",
+  translateInBulk: () => allowed === "translateInBulk",
+  publish: () => allowed === "publish",
+  manageJobs: () => allowed === "manageJobs",
 });
 
-describe("a guard may permit one enqueue route and refuse the other", () => {
-  it("refuses the list route for a guard that names only the single-document action", async () => {
-    const response = await enqueueListRoute(answersOnly("enqueue")).handler(aRequest());
+describe("a host may permit one enqueue route and refuse the other", () => {
+  it("refuses the list route for a host that granted only the everyday capability", async () => {
+    const response = await enqueueListRoute(answersOnly("translate")).handler(aRequest());
 
     expect(
       response.status,

@@ -1,6 +1,5 @@
 import type { CollectionConfig } from "payload";
 
-import { anyone, or, user, superAdmin } from "@/lib/access";
 import { createLocalizedDefault } from "@/lib/utils/createLocalizedDefault";
 import { getDefaultMediaId } from "@/dal/getDefaultMediaId";
 import { buttonsField, link } from "@/lib/fields/link";
@@ -14,12 +13,6 @@ import { createStandalonePreview } from "@/lib/utils/standalonePreview";
 import { revalidateResourcesUsingHeader } from "./hooks/revalidateResourcesUsingHeader";
 
 export const Header: CollectionConfig<"header"> = {
-  access: {
-    create: or(superAdmin, user),
-    delete: or(superAdmin, user),
-    read: anyone,
-    update: or(superAdmin, user),
-  },
   admin: {
     components: {
       edit: createLivePreviewEditComponents(),

@@ -1,9 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionConfig, Config } from "payload";
 
-import { translatorPlugin } from "../../../../plugin.js";
-import type { TranslatorPluginConfig } from "../../../../plugin.js";
-import { AnyAccessGuard } from "../../../shared/access/AnyAccessGuard.js";
+import { translatorPlugin, type TranslatorPluginConfig } from "../../../../plugin.js";
 import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
 import type { ModuleContext, TranslationModule } from "../index.js";
 
@@ -37,7 +35,12 @@ const boot = async (over: Partial<TranslatorPluginConfig>) => {
   await translatorPlugin({
     collections: [posts],
     translationProvider: provider,
-    access: new AnyAccessGuard(),
+    access: {
+      translate: () => true,
+      translateInBulk: () => true,
+      publish: () => true,
+      manageJobs: () => true,
+    },
     runner,
     modules: [seeing(seen)],
     components: [],

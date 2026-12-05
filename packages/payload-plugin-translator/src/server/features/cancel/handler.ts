@@ -1,14 +1,17 @@
 import type { PayloadRequest } from "payload";
 
 import { ServerResponse } from "../../shared/index.js";
-import { authorisedHandles } from "../../shared/access/authorised.js";
-import { assignmentsFromRows } from "../../modules/runs/index.js";
-import type { RunRecord, RunRecordStoreFactory } from "../../modules/runs/index.js";
+import { authorisedHandles } from "../../shared/access/authorisedHandles.js";
+import { holdsCapability } from "../../shared/access/holdsCapability.js";
+import {
+  assignmentsFromRows,
+  type RunRecord,
+  type RunRecordStoreFactory,
+} from "../../modules/runs/index.js";
 import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-import { isCollectionAvailable } from "../_lib/collection-utils.js";
+import { isCollectionAvailable, tooManyDocuments } from "../_lib/index.js";
 
-import { CancelInputSchema } from "./model.js";
-import type { CancelConfig } from "./model.js";
+import { CancelInputSchema, type CancelConfig } from "./model.js";
 
 /**
  * Which documents a set of refused runs stands for. Answered in documents rather than run handles:
@@ -65,6 +68,15 @@ export class CancelHandler {
 
     const { collection_slug, collection_id, select_all } = validationResult.data;
 
+    if (select_all && !(await holdsCapability(this.config.access, req, "translateInBulk"))) {
+      return ServerResponse.forbidden();
+    }
+
+    const allowed = this.config.maxDocumentsPerRequest;
+    if (collection_id.length > allowed) {
+      return ServerResponse.badRequest(tooManyDocuments(collection_id.length, allowed));
+    }
+
     const collectionSlug = isCollectionAvailable(collection_slug, this.config.availableCollections);
     if (!collectionSlug) {
       return ServerResponse.badRequest("Collection not available for translation");
@@ -79,8 +91,8 @@ export class CancelHandler {
       : await runs.findLiveForDocuments(collectionSlug, collection_id);
 
     const { authorised, refused } = await authorisedHandles({
-      payload: req.payload,
-      user: req.user,
+      req,
+      access: this.config.access,
       runs: assignmentsFromRows(live),
     });
 

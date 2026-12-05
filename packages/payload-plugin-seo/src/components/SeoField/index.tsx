@@ -3,13 +3,13 @@
 import { FieldLabel, TextareaInput, TextInput, useField } from "@payloadcms/ui";
 import type { ChangeEvent, ReactNode } from "react";
 import { getSeoClientConfig } from "../../client-config/registry";
-import { measureDescription, measureTitle } from "../../measure/measure";
-import type { RangeOverride } from "../../measure/measure";
+import { measureDescription, measureTitle, type RangeOverride } from "../../measure/measure";
 import type { SeoFieldKind } from "../../server/generate/prompts";
 import { Tooltip, TooltipText, TooltipTitle } from "../../ui/Tooltip";
 import { cn, OUTLINE_BUTTON_CLASS } from "../../utils/style";
 import { AutoPublishIcon, ErrorIcon, GenerateIcon, SpinnerIcon } from "./icons";
 import { Meter } from "./Meter";
+import { useCanGenerate } from "./useCanGenerate";
 import { useGenerate } from "./useGenerate";
 import { useSeoTranslation } from "../../translations/useSeoTranslation";
 
@@ -44,6 +44,7 @@ export function SeoField(props: SeoFieldProps) {
     (fieldState as { customComponents?: InjectedComponents }).customComponents ?? {};
   const text = value ?? "";
   const { enabled, fieldRanges } = getSeoClientConfig();
+  const canGenerate = useCanGenerate(enabled);
   const measurement =
     kind === "title"
       ? measureTitle(text, range, fieldRanges.title)
@@ -75,7 +76,7 @@ export function SeoField(props: SeoFieldProps) {
           </Tooltip>
         )}
 
-        {generateOnPublish && enabled && (
+        {generateOnPublish && canGenerate && (
           <Tooltip
             align="end"
             content={
@@ -93,7 +94,7 @@ export function SeoField(props: SeoFieldProps) {
           </Tooltip>
         )}
 
-        {showButton && enabled && (
+        {showButton && canGenerate && (
           <button
             className={OUTLINE_BUTTON_CLASS}
             disabled={loading || readOnly}

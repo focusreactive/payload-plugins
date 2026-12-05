@@ -36,19 +36,44 @@ describe("translatorPlugin — the endpoint access decision is not optional", ()
     await expect(build({})).rejects.toThrow();
   });
 
-  it("names both ways out in the refusal", async () => {
+  it("names every capability in the refusal", async () => {
     const error = await build({}).catch((e: Error) => e);
 
     expect(error).toBeInstanceOf(Error);
     const message = (error as Error).message;
     expect(message).toContain("access");
     // The refusal stops the process at startup, so it owes the reader the way out, not just the
-    // diagnosis. `AnyAccessGuard` is the only one of the two that cannot be guessed from the field.
-    expect(message).toContain("AnyAccessGuard");
+    // diagnosis. The four names are the way out and none of them can be guessed from the field.
+    for (const capability of ["translate", "translateInBulk", "publish", "manageJobs"]) {
+      expect(message).toContain(capability);
+    }
+  });
+
+  it("refuses a record that answers some capabilities but not others", async () => {
+    const half = { translate: () => true, publish: () => true };
+
+    const error = await build({ access: half as never }).catch((e: Error) => e);
+
+    expect(error).toBeInstanceOf(Error);
+    expect(
+      (error as Error).message,
+      "silent 403s on every route are a worse answer than a refusal at startup"
+    ).toContain("translateInBulk");
+  });
+
+  it("refuses the shape this plugin used before the capabilities", async () => {
+    const old = { check: () => true };
+
+    await expect(build({ access: old as never })).rejects.toThrow();
   });
 
   it("builds when a guard is supplied", async () => {
-    const guard = { check: () => true };
+    const guard = {
+      translate: () => true,
+      translateInBulk: () => true,
+      publish: () => true,
+      manageJobs: () => true,
+    };
 
     await expect(build({ access: guard })).resolves.toBeTruthy();
   });

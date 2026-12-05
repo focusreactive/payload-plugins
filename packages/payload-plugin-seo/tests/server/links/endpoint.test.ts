@@ -1,19 +1,20 @@
+import { NotFound } from "payload";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setPluginConfig } from "../../../src/config";
 import {
   DEFAULT_SEO_THRESHOLDS,
   KEYPHRASES_COLLECTION_SLUG,
   LINK_SOURCE_PAGE_SIZE,
-  LINK_SUGGESTIONS_ENDPOINT_PATH,
+  LINK_SUGGESTIONS_PATH,
   MAX_LINKED_DOCS,
   MAX_LINKED_HREFS,
   MAX_LINKED_HREF_LENGTH,
   MAX_LINK_TEXT_CHARS,
 } from "../../../src/constants";
-import { createLinkSuggestionsEndpoint } from "../../../src/server/links/endpoint";
+import { registerLinkSuggestionsEndpoint } from "../../../src/server/links/endpoint";
+import { fakeGuard } from "../fixtures/fakeGuard";
 import { fakeIndexPayload } from "../fixtures/fakePayload";
-import type { IndexRow } from "../fixtures/indexMatcher";
-import { idsOf } from "../fixtures/indexMatcher";
+import { idsOf, type IndexRow } from "../fixtures/indexMatcher";
 
 const topic = (n: number) => `topic${String(n).padStart(2, "0")}`;
 
@@ -46,8 +47,10 @@ function fakeRequest(
   return { user, json: async () => body, payload };
 }
 
-const endpoint = createLinkSuggestionsEndpoint({ collections: ["posts"], locales: ["en"] });
-const handler = endpoint.handler as (req: unknown) => Promise<Response>;
+const { guard, definitions, request: send } = fakeGuard(["posts"]);
+registerLinkSuggestionsEndpoint(guard, { collections: ["posts"], locales: ["en"] });
+const handler = (req: ReturnType<typeof fakeRequest>) =>
+  send("post", LINK_SUGGESTIONS_PATH, req as never);
 const body = (extra: Record<string, unknown>) => ({
   collection: "posts",
   docId: "1",
@@ -87,6 +90,7 @@ beforeEach(() => {
         },
       ],
       keyphraseIndex: true,
+      access: {} as never,
     },
     DEFAULT_SEO_THRESHOLDS
   );
@@ -94,23 +98,9 @@ beforeEach(() => {
 
 describe("POST /seo/link-suggestions", () => {
   it("is a POST endpoint on the link suggestions path", () => {
-    expect(endpoint).toMatchObject({ path: LINK_SUGGESTIONS_ENDPOINT_PATH, method: "post" });
-  });
-
-  it("returns 401 without a user before reading anything", async () => {
-    const payload = fakePayload();
-    const res = await handler(fakeRequest(body({ text: 1 }), { user: null, payload }));
-    expect(res.status).toBe(401);
-    expect(payload.find).not.toHaveBeenCalled();
-    expect(payload.findByID).not.toHaveBeenCalled();
-  });
-
-  it("returns 403 for a user outside the admin user collection", async () => {
-    const payload = fakePayload();
-    const user = { id: 1, collection: "customers" };
-    const res = await handler(fakeRequest(body({ text: "x" }), { user, payload }));
-    expect(res.status).toBe(403);
-    expect(payload.find).not.toHaveBeenCalled();
+    expect(definitions).toMatchObject([
+      { kind: "panel", capability: "viewKeyphrases", method: "post", path: LINK_SUGGESTIONS_PATH },
+    ]);
   });
 
   it("treats missing linked hrefs as none", async () => {
@@ -121,7 +111,7 @@ describe("POST /seo/link-suggestions", () => {
 
   it("returns 404 for an unreadable document", async () => {
     const payload = fakePayload();
-    payload.findByID.mockResolvedValueOnce(null);
+    payload.findByID.mockRejectedValueOnce(new NotFound());
     expect((await handler(fakeRequest(body({ text: "x" }), { payload }))).status).toBe(404);
   });
 
@@ -196,6 +186,7 @@ describe("POST /seo/link-suggestions", () => {
             },
           ],
           keyphraseIndex: true,
+          access: {} as never,
         },
         DEFAULT_SEO_THRESHOLDS
       );

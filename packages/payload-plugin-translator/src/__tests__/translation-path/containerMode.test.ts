@@ -10,18 +10,21 @@ import type {
   TranslationProvider,
 } from "../../core/domain/translation-providers/index.js";
 import { link, paragraph, richText, text } from "./fixtures/lexical.js";
-import { translateContent } from "../../core/translation-pipeline/translateContent.js";
-import type { TranslateContentArgs } from "../../core/translation-pipeline/translateContent.js";
+import {
+  translateContent,
+  type TranslateContentArgs,
+} from "../../core/translation-pipeline/translateContent.js";
 import type { PipelineResult } from "../../core/translation-pipeline/types/index.js";
 import { everySelectableAddress } from "./fixtures/selection.js";
 
 const translateAll = (
-  args: Omit<TranslateContentArgs, "selection" | "languages" | "hostLanguageId">
+  args: Omit<TranslateContentArgs, "selection" | "languages" | "hostLanguageId" | "callPolicy">
 ) =>
   translateContent({
     ...args,
     selection: everySelectableAddress(args.sourceData, args.schema),
     ...translationLanguages(),
+    callPolicy: { mode: "single" },
   });
 
 const schema: Field[] = [{ name: "body", type: "richText", localized: true }];

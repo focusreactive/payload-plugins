@@ -1,8 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionSlug, Endpoint, Field, PayloadRequest } from "payload";
 
-import { resolveSettings } from "../../../settings.js";
-import { AnyAccessGuard } from "../../shared/access/AnyAccessGuard.js";
+import { DEFAULT_FIELD_TEXT_LIMIT, resolveSettings } from "../../../settings.js";
 import type { TranslationProvider } from "../../../core/domain/translation-providers/index.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import { storeDouble } from "../../modules/runs/__tests__/fixtures/runRecordStore.js";
@@ -26,7 +25,12 @@ const buildEndpoints = () => {
   const runRecordStoreFactory = vi.fn(() => storeDouble());
   const stalenessFactory = vi.fn();
   const translationProvider: TranslationProvider = { translate: vi.fn() };
-  const access = new AnyAccessGuard();
+  const access = {
+    translate: () => true,
+    translateInBulk: () => true,
+    publish: () => true,
+    manageJobs: () => true,
+  };
   const availableCollections = new Set([pages]);
   const schemaMap = new Map([
     [pages, [{ name: "title", type: "text", localized: true }] as Field[]],
@@ -46,7 +50,13 @@ const buildEndpoints = () => {
     }),
     createGetDocumentStalenessRoute({ availableCollections, stalenessFactory }, access),
     createDismissStalenessRoute({ availableCollections, stalenessFactory }, access),
-    createFieldRoute({ access, schemaMap, translationProvider, walk: translationLanguages() }),
+    createFieldRoute({
+      access,
+      schemaMap,
+      translationProvider,
+      walk: translationLanguages(),
+      fieldTextLimit: DEFAULT_FIELD_TEXT_LIMIT,
+    }),
   ];
   return {
     endpoints,
@@ -94,7 +104,7 @@ describe("every translator endpoint refuses a caller with no session", () => {
   });
 
   it.each(routeNames.map((name, index) => [name, index] as const))(
-    "%s answers 401 under AnyAccessGuard without reaching the handler or payload",
+    "%s answers 401 with every capability granted, without reaching the handler or payload",
     async (_, index) => {
       const built = buildEndpoints();
       const { req, json, payloadReads } = anonymousRequest();

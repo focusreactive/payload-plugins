@@ -18,14 +18,14 @@ const runAsTheDocumentShows = async (ctx: TestPayload, id: string) => {
   const res = await callEndpoint(
     ctx.payload,
     "get",
-    "/translate/document-state/:collection_slug/:collection_id",
+    "/translator/document-state/:collection_slug/:collection_id",
     { routeParams: { collection_slug: "docs", collection_id: id } }
   );
   return germanIn((res.data as { data: { locales: LocaleState[] } }).data.locales);
 };
 
 const runAsTheListShows = async (ctx: TestPayload, id: string) => {
-  const res = await callEndpoint(ctx.payload, "get", "/translate/list-state/:collection_slug", {
+  const res = await callEndpoint(ctx.payload, "get", "/translator/list-state/:collection_slug", {
     routeParams: { collection_slug: "docs" },
     query: `ids=${id}`,
   });
@@ -41,7 +41,7 @@ describe("the run a locale shows is the same in the document and in the list", (
   let failed: string;
 
   const translateIntoGerman = (id: string) =>
-    callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: { target_lng: "de", collection_slug: "docs", collection_id: [id] },
     });
 

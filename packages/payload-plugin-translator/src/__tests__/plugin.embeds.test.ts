@@ -4,9 +4,7 @@ import type { Block, Config } from "payload";
 import { documentTranslation } from "../composition/modules/index.js";
 import { translateDocumentControl } from "../composition/components/index.js";
 import type { BlockLike } from "../core/kernel/field-traversal/index.js";
-import type { TranslatorPluginConfig } from "../plugin.js";
-import { translatorPlugin } from "../plugin.js";
-import { AnyAccessGuard } from "../server/shared/access/AnyAccessGuard.js";
+import { type TranslatorPluginConfig, translatorPlugin } from "../plugin.js";
 
 vi.mock("../core/translation-pipeline/index.js", async () => {
   const { nothingSent } =
@@ -48,7 +46,12 @@ const resolve = async (options: {
   await translatorPlugin({
     collections: [collection],
     translationProvider: { translate: vi.fn() },
-    access: new AnyAccessGuard(),
+    access: {
+      translate: () => true,
+      translateInBulk: () => true,
+      publish: () => true,
+      manageJobs: () => true,
+    },
     runner: {
       capabilities: { stop: true, run: true },
       report: vi.fn(),

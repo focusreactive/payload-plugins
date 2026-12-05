@@ -4,7 +4,7 @@ import { bootTestPayload } from "./bootTestPayload";
 import type { TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
-// #46 — multi-target fan-out through the real POST /translate/enqueue. The endpoint accepts
+// #46 — multi-target fan-out through the real POST /translator/enqueue. The endpoint accepts
 // `target_lng` as a string OR string[]; an array fans out one translation task per (document ×
 // target locale). Locale validation, de-dup and source-exclusion run server-side. Provenance (one row per target) is the durable per-target record, so it
 // doubles as the assertion that every queued target is tracked independently.
@@ -34,7 +34,7 @@ const createDoc = async (ctx: TestPayload, title: string): Promise<string> => {
 };
 
 const enqueue = (ctx: TestPayload, ids: string[], targetLng: string | string[]) =>
-  callEndpoint(ctx.payload, "post", "/translate/enqueue-list", {
+  callEndpoint(ctx.payload, "post", "/translator/enqueue-list", {
     body: {
       target_lng: targetLng,
       collection_slug: "docs",

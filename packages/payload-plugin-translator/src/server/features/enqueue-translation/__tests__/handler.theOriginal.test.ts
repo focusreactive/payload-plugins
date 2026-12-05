@@ -4,6 +4,7 @@ import type { Payload, PayloadRequest, CollectionSlug } from "payload";
 import { EnqueueTranslationHandler } from "../handler.js";
 import type { TaskRunner, TaskRunnerFactory } from "../../../modules/task-runner/index.js";
 import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
 
 vi.mock("../../_lib/collection-utils.js", () => ({
   isCollectionAvailable: vi.fn((slug: string, available: Set<string>) =>
@@ -37,8 +38,15 @@ describe("enqueue translates from the original", () => {
     handler = new EnqueueTranslationHandler(
       {
         availableCollections: new Set(["posts"] as CollectionSlug[]),
+        maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
         canHoldText: () => true,
         holdsText: () => true,
+        access: {
+          translate: () => true,
+          translateInBulk: () => true,
+          publish: () => true,
+          manageJobs: () => true,
+        },
       },
       factory,
       () => storeDouble()

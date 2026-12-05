@@ -96,10 +96,25 @@ A folder called `owed/` or `job-row/` has to be opened before it tells you anyth
 | `api/` · `ui/` | client-side: talking to the server · React | — |
 | `config.ts` | the module's options and the config resolved from them | — |
 
-**`shared/`, `utils/`, `lib/`, `helpers/` and `common/` are not roles.** A folder under one of those
-names may hold nothing but further role folders — `client/shared/ui/` is fine, because `ui` carries
-the role. A flat pile of behaviour under such a name is the defect this section exists to prevent:
-the folder stops answering, and each filename is left to carry the whole load alone.
+**`shared/`, `lib/`, `helpers/` and `common/` are not roles.** A folder under one of those names may
+hold nothing but further role folders — `client/shared/ui/` is fine, because `ui` carries the role.
+A flat pile of behaviour under such a name is the defect this section exists to prevent: the folder
+stops answering, and each filename is left to carry the whole load alone.
+
+**`utils/` is the one exception, and the test for it is mechanical.** A helper belongs there when
+**nothing in its body or its signature names the module's vocabulary** — when it would read the same
+in a module that does something else. `formatNumber` renders a number for a person to read;
+`asBcp47` canonicalises a locale tag. Neither knows what this package translates, so both qualify. A
+helper that mentions budgets, leaves, calls or refusals does not: it is a step of the function it
+sits beside, and moving it only makes a reader jump files to follow one function.
+
+One function per file, named exactly as the file, imported by path rather than through a barrel —
+`core/kernel/utils/isObject.ts`, `server/shared/utils/getByPath.ts`,
+`client/shared/utils/componentPath.ts`. A utility two layers use lives in the lower one, because
+`core` never imports from `server`.
+
+Apply the test before writing the helper, not after. The failure it prevents is the quiet one: the
+same small utility written twice in two files, which is exactly how `formatNumber` came to exist.
 
 **The dependency runs one way: `model/` → `store/`, `domain/` → `wire/`, never back.** That is what
 makes the split worth having rather than two arbitrary piles, and it is checkable with one grep.
@@ -119,6 +134,27 @@ and needs none of this.
 
 A `camelCase.ts` whose functions are about two subjects is two files. A `PascalCase.ts` exporting
 several unrelated types is a `types.ts` in a role folder.
+
+## A file stays small enough to read
+
+Two ceilings, both hard: **80 statements and 8 functions per file**, counted from the parsed file
+rather than from its lines. Checked by `src/__tests__/a-file-stays-small-enough-to-read.test.ts`.
+
+Statements rather than lines because the formatter owns the line count: a sixth of this package's
+non-comment lines are closing brackets alone, and a long call wrapped across five lines is not five
+times the code. Re-wrapping cannot move a file under a ceiling, and cannot push one over it.
+
+They live in a test rather than in the linter because the linter reports warnings and this package
+carries hundreds of them; a ceiling nobody is stopped by is not a ceiling. Crossing either one
+fails the suite for whoever wrote the line that crossed it.
+
+A file that was already over a ceiling when they were introduced is listed in that test with the
+size it had then. It may shrink or be split; it may not grow, and nothing may join the list. Once
+it fits both ceilings the test fails until it is taken off the list, which is what keeps the list
+shrinking.
+
+What the ceilings are for: a file that keeps growing is the signal to ask whether one unit has
+quietly taken on several jobs. Splitting it is the answer; raising the ceiling is not.
 
 ## File naming — role tags
 

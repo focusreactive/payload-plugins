@@ -5,10 +5,14 @@ import { authCollectionsOf, identityOf, scopeOf } from "../../shared/payload/ide
 import type { TaskInput, TaskRunnerFactory } from "../../modules/task-runner/index.js";
 import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
 import { admitWork } from "../../../core/domain/runs/index.js";
-import { isCollectionAvailable } from "../_lib/collection-utils.js";
+import { isCollectionAvailable, tooManyDocuments } from "../_lib/index.js";
 import { getAllCollectionIds } from "../../shared/payload/collections.js";
-import { authorisedByTheReadFilter, authorisedWork } from "../../shared/access/authorised.js";
-import type { AuthorisedWork } from "../../shared/access/authorised.js";
+import {
+  authorisedByTheReadFilter,
+  authorisedWork,
+  type AuthorisedWork,
+} from "../../shared/access/authorised.js";
+import { holdsCapability } from "../../shared/access/holdsCapability.js";
 
 import { Locales } from "../../../core/domain/locales/index.js";
 import type { TranslationFilter } from "../../../core/domain/selection/index.js";
@@ -20,8 +24,9 @@ import {
   EnqueueListInputSchema,
   toAssignmentOutputs,
   wholeDocumentOnly,
+  type EnqueueAsk,
+  type EnqueueConfig,
 } from "./model.js";
-import type { EnqueueAsk, EnqueueConfig } from "./model.js";
 
 const documentsIn = (work: readonly AuthorisedWork[]): string[] => [
   ...new Set(work.map((item) => item.collectionId)),
@@ -98,6 +103,10 @@ export class EnqueueTranslationHandler {
     const { publish_on_translation: publishOnTranslation } = ask;
     const asked = ask.filters ?? [];
 
+    if (publishOnTranslation && !(await holdsCapability(this.config.access, req, "publish"))) {
+      return ServerResponse.forbidden();
+    }
+
     const collectionSlug = isCollectionAvailable(
       ask.collection_slug,
       this.config.availableCollections
@@ -153,9 +162,12 @@ export class EnqueueTranslationHandler {
     if (identity.kind === "unnameable") return ServerResponse.forbidden();
 
     const everyDocument = which.kind === "every";
-    const ids = everyDocument
-      ? await getAllCollectionIds(req.payload, collectionSlug, req.user)
-      : which.ids;
+    const allowed = this.config.maxDocumentsPerRequest;
+    const { ids, total } = everyDocument
+      ? await getAllCollectionIds(req.payload, collectionSlug, req.user, allowed + 1)
+      : { ids: which.ids, total: which.ids.length };
+
+    if (total > allowed) return ServerResponse.badRequest(tooManyDocuments(total, allowed));
 
     const runs = this.runRecordStoreFactory(req.payload);
     const { authorised, refused } = everyDocument

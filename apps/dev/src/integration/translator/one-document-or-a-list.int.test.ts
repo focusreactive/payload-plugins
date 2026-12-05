@@ -39,10 +39,10 @@ const common = {
 };
 
 const toTheDocumentRoute = (body: EnqueueBody) =>
-  callEndpoint(ctx.payload, "post", "/translate/enqueue", { body: { ...common, ...body } });
+  callEndpoint(ctx.payload, "post", "/translator/enqueue", { body: { ...common, ...body } });
 
 const toTheListRoute = (body: EnqueueBody) =>
-  callEndpoint(ctx.payload, "post", "/translate/enqueue-list", { body: { ...common, ...body } });
+  callEndpoint(ctx.payload, "post", "/translator/enqueue-list", { body: { ...common, ...body } });
 
 const leaves = (...addresses: string[]) => [{ kind: "leaves", addresses }];
 const stale = [{ kind: "rule", name: "stale" }];

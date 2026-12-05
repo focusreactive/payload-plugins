@@ -1,23 +1,8 @@
-import type { CollectionSlug, Payload } from "payload";
-import {
-  FALLBACK_USERNAME,
-  USERNAME_DEFAULT_FIELD_PATH,
-  USERS_COLLECTION_SLUG,
-} from "../../constants";
+import { FALLBACK_USERNAME } from "../../constants";
 import type { Comment, CommentMention, User } from "../../types";
-import { getCommentsPluginConfig } from "../access/getCommentsPluginConfig";
-import { buildPathSelect } from "../general/buildPathSelect";
 import { getValueByPath } from "../general/getValueByPath";
 
 type RelationValue = number | string | User | null | undefined;
-
-export function getUsernameFieldPath(payload: Payload): string {
-  return getCommentsPluginConfig(payload).usernameFieldPath || USERNAME_DEFAULT_FIELD_PATH;
-}
-
-export function getAdminUserSlug(payload: Payload): CollectionSlug {
-  return (payload.config?.admin?.user ?? USERS_COLLECTION_SLUG) as CollectionSlug;
-}
 
 /**
  * Display name for the browser. Never the email: when the name field is empty
@@ -61,7 +46,7 @@ function relationId(value: RelationValue): number | string | null {
   return value;
 }
 
-function collectUserIds(comments: Comment[]): Array<number | string> {
+export function collectUserIds(comments: Comment[]): Array<number | string> {
   const ids = new Set<number | string>();
 
   for (const comment of comments) {
@@ -107,35 +92,10 @@ function stripUsers(comment: Comment, users: Map<string, User>): Comment {
 
 /**
  * Replaces every user relation on the comments (author, resolvedBy,
- * mentions[].user) with `{ id, <usernameFieldPath> }`, looked up in one query
- * that selects only the name field. Relations to users that no longer exist
- * keep their raw value (null for deleted authors, the id otherwise), so the
- * UI's "Deleted user" and mention-snapshot fallbacks keep working.
+ * mentions[].user) with `{ id, <usernameFieldPath> }` from `users`. Relations to
+ * users that no longer exist keep their raw value (null for deleted authors, the
+ * id otherwise), so the UI's "Deleted user" and mention-snapshot fallbacks keep working.
  */
-export async function attachCommentUsers(
-  payload: Payload,
-  comments: Comment[]
-): Promise<Comment[]> {
-  const ids = collectUserIds(comments);
-  if (ids.length === 0) return comments.map((comment) => stripUsers(comment, new Map()));
-
-  const usernameFieldPath = getUsernameFieldPath(payload);
-
-  const { docs } = await payload.find({
-    collection: getAdminUserSlug(payload),
-    where: { id: { in: ids } },
-    select: buildPathSelect(usernameFieldPath),
-    limit: ids.length,
-    pagination: false,
-    depth: 0,
-    overrideAccess: true,
-  });
-
-  const users = new Map<string, User>();
-
-  for (const doc of docs as unknown as User[]) {
-    users.set(String(doc.id), toPublicUser(doc, usernameFieldPath));
-  }
-
+export function withPublicUsers(comments: Comment[], users: Map<string, User>): Comment[] {
   return comments.map((comment) => stripUsers(comment, users));
 }

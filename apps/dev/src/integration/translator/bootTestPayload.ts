@@ -4,7 +4,6 @@ import { join } from "node:path";
 
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import {
-  AnyAccessGuard,
   createTranslationProvider,
   createSyncRunner,
   documentTranslation,
@@ -12,20 +11,15 @@ import {
   translateDocumentControl,
   translatorPlugin,
   withAutoTranslate,
+  type TaskRunnerProvider,
+  type TranslationLifecycleCallbacks,
+  type TranslationProvider,
+  type TranslationRequest,
 } from "@focus-reactive/payload-plugin-translator";
-import type {
-  TaskRunnerProvider,
-  TranslationLifecycleCallbacks,
-  TranslationProvider,
-  TranslationRequest,
-} from "@focus-reactive/payload-plugin-translator";
-import { buildConfig } from "payload";
-import type { Block, CollectionConfig, Payload } from "payload";
-import { getPayload } from "payload";
+import { buildConfig, getPayload, type Block, type CollectionConfig, type Payload } from "payload";
 
 import { createTestDatabase } from "../../lib/database/resolveAdapter";
-import { fakeAsk } from "../../lib/translator/fakeAsk";
-import type { FakeTranslationOptions } from "../../lib/translator/fakeAsk";
+import { fakeAsk, type FakeTranslationOptions } from "../../lib/translator/fakeAsk";
 import { buildTestCollections } from "./testCollections";
 
 /** Payload's `autoRun.limit` default — these specs reproduce the cron's batching, not a run of one. */
@@ -166,7 +160,7 @@ async function tearDown(
  * - **Sync runner:** a translation runs INLINE inside the triggering `afterChange`, so it is complete
  *   when the awaited `payload.update`/`create` resolves — no job autorun, no polling, no async race
  *   in the specs.
- * - **Two in-process triggers:** the `/translate/enqueue` route via `callEndpoint`, and — when
+ * - **Two in-process triggers:** the `/translator/enqueue` route via `callEndpoint`, and — when
  *   `autoTranslate` is set — a source-locale publish firing the plugin's `afterChange` hook.
  *   Both run the real pipeline through the local API, with no HTTP layer.
  */
@@ -216,7 +210,12 @@ export async function bootTestPayload(opts?: BootOptions): Promise<TestPayload> 
     plugins: [
       translatorPlugin({
         collections: managed,
-        access: new AnyAccessGuard(),
+        access: {
+          translate: () => true,
+          translateInBulk: () => true,
+          publish: () => true,
+          manageJobs: () => true,
+        },
         translationProvider: provider,
         runner: opts?.runner ?? createSyncRunner(),
         modules: opts?.fieldSurface

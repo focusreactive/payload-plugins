@@ -106,6 +106,7 @@ export async function openTargetDocument(args: {
   };
 
   const sendToPayload = (data: ApprovedWrite, where: WriteDestination) =>
+    // security-allow local-api: enforcedAtTheWrite carries the requester, and approveWrite has already asked the host's update rule with exactly this payload
     payload.update({
       req: freshReq(scope),
       ...enforcedAtTheWrite(requester),

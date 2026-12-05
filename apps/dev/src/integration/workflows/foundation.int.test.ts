@@ -110,10 +110,7 @@ const checked = defineWorkflow({
   ],
 });
 
-/**
- * A host collection named `workflows` (whose `/api/workflows/*` Payload routes to it), and a
- * tenant rule on pages that reads a header: a "tenant" user reads pages only with `x-tenant: acme`.
- */
+/** A tenant rule on pages that reads a header: a "tenant" user reads pages only with `x-tenant: acme`. */
 const host: Plugin = (config) => ({
   ...config,
   collections: [
@@ -133,7 +130,6 @@ const host: Plugin = (config) => ({
         },
       };
     }),
-    { slug: "workflows", fields: [{ name: "title", type: "text" }] },
   ],
 });
 
@@ -402,30 +398,25 @@ describe("an effect's `{ set }` lands only in the stage visit that queued it", (
   });
 });
 
-describe("the REST endpoints live on the runs collection", () => {
-  it("start, fire, state and history work beside a host collection named `workflows`", async () => {
+describe("the REST endpoints", () => {
+  it("start, fire, state and history answer under /api/workflows", async () => {
     const page = await createPage();
-    const started = await rest("editor", "/workflow-instances/start", {
+    const started = await rest("editor", "/workflows/start", {
       body: { workflow: "checked", collection: "pages", id: page.id },
     });
     expect(started.status).toBe(200);
-    const fired = await rest("editor", "/workflow-instances/fire", {
+    const fired = await rest("editor", "/workflows/fire", {
       body: { instanceId: started.body.id, action: "submit" },
     });
     expect(fired).toMatchObject({ status: 200, body: { stage: { name: "review" } } });
-    const state = await rest("editor", `/workflow-instances/state?collection=pages&id=${page.id}`);
+    const state = await rest("editor", `/workflows/state?collection=pages&id=${page.id}`);
     expect(state.status).toBe(200);
     expect(state.body.instances.map((run: InstanceView) => run.id)).toEqual([started.body.id]);
-    const history = await rest(
-      "editor",
-      `/workflow-instances/history?instanceId=${started.body.id}`
-    );
+    const history = await rest("editor", `/workflows/history?instanceId=${started.body.id}`);
     expect(history.status).toBe(200);
     expect(history.body.entries.map((entry: { type: string }) => entry.type)).toEqual(
       state.body.instances[0].history.map((entry: { type: string }) => entry.type)
     );
-    // The host's own collection still answers its own routes.
-    expect((await rest("editor", "/workflows")).body).toMatchObject({ totalDocs: 0 });
   });
 });
 
@@ -438,7 +429,7 @@ describe("reads use the caller's request", () => {
       id: page.id,
       user: editor,
     });
-    const url = `/workflow-instances/state?collection=pages&id=${page.id}`;
+    const url = `/workflows/state?collection=pages&id=${page.id}`;
     const withHeader = await rest("tenant", url, { headers: { "x-tenant": "acme" } });
     expect(withHeader.status).toBe(200);
     expect(withHeader.body.instances.map((run: InstanceView) => run.id)).toEqual([view.id]);
@@ -660,14 +651,14 @@ describe("the drawer's state stays small", () => {
       id: page.id,
       user: editor,
     });
-    const findByID = vi.spyOn(payload, "findByID");
+    const find = vi.spyOn(payload, "find");
     const updateOne = vi.spyOn(payload.db, "updateOne");
     await fireWorkflowAction(payload, {
       instanceId: view.id as string,
       action: "submit",
       user: editor,
     });
-    expect(findByID.mock.calls.filter(([args]) => args.collection === SLUG)).toHaveLength(1);
+    expect(find.mock.calls.filter(([args]) => args.collection === SLUG)).toHaveLength(1);
     expect(updateOne).toHaveBeenCalledTimes(1);
     expect(updateOne.mock.calls[0]?.[0]).toMatchObject({ options: { atomic: true } });
   });

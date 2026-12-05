@@ -66,7 +66,7 @@ const keptRequestShape = (matched: readonly MatchedSegment[]): boolean =>
 
 const discardTextForPlaceholder = (id: number): AnsweredSegment => ({ id, text: "" });
 
-const restoreEdges = (answeredText: string, sentText: string): string => {
+export const restoreEdgeWhitespace = (answeredText: string, sentText: string): string => {
   const leading = sentText.match(/^\s+/u)?.[0] ?? "";
   const trailing = sentText.match(/\s+$/u)?.[0] ?? "";
   const needsLeading = leading && answeredText === answeredText.trimStart();
@@ -96,7 +96,7 @@ export function checkSegments(
     ok: true,
     segments: matched.map(({ id, sentText, answeredText }) => {
       if (sentText === null) return discardTextForPlaceholder(id);
-      return { id, text: shapeKept ? restoreEdges(answeredText, sentText) : answeredText };
+      return { id, text: shapeKept ? restoreEdgeWhitespace(answeredText, sentText) : answeredText };
     }),
   };
 }

@@ -93,10 +93,12 @@ export class PayloadProvenanceStore implements ProvenanceStore {
     const existing = await this.findDoc(record);
     if (existing === null) {
       try {
+        // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
         await this.payload.create({ req: this.req(), collection: this.collection, data });
       } catch (error) {
         const raceWinner = await this.findDoc(record);
         if (raceWinner === null) throw error;
+        // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
         await this.payload.update({
           req: this.req(),
           collection: this.collection,
@@ -105,6 +107,7 @@ export class PayloadProvenanceStore implements ProvenanceStore {
         });
       }
     } else {
+      // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
       await this.payload.update({
         req: this.req(),
         collection: this.collection,
@@ -120,6 +123,7 @@ export class PayloadProvenanceStore implements ProvenanceStore {
   }
 
   async findByDocument(collectionSlug: string, documentId: string): Promise<ProvenanceReceipt[]> {
+    // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
     const result = await this.payload.find({
       req: this.req(),
       collection: this.collection,
@@ -135,6 +139,7 @@ export class PayloadProvenanceStore implements ProvenanceStore {
     documentIds: readonly string[]
   ): Promise<ProvenanceReceipt[]> {
     if (documentIds.length === 0) return [];
+    // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
     const result = await this.payload.find({
       req: this.req(),
       collection: this.collection,
@@ -151,6 +156,7 @@ export class PayloadProvenanceStore implements ProvenanceStore {
   ): Promise<void> {
     const existing = await this.findDoc(key);
     if (existing === null) return;
+    // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
     await this.payload.update({
       req: this.req(),
       collection: this.collection,
@@ -164,6 +170,7 @@ export class PayloadProvenanceStore implements ProvenanceStore {
    * delete must never roll back the document delete that triggered it.
    */
   async deleteByDocument(collectionSlug: string, documentId: string): Promise<void> {
+    // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
     await this.payload.delete({
       collection: this.collection,
       where: documentWhere(collectionSlug, documentId),
@@ -171,6 +178,7 @@ export class PayloadProvenanceStore implements ProvenanceStore {
   }
 
   private async findDoc(key: ProvenanceKey): Promise<ProvenanceDoc | null> {
+    // security-allow local-api: the plugin's own provenance collection, which its access rules close to every caller, holding bookkeeping rather than host content
     const result = await this.payload.find({
       req: this.req(),
       collection: this.collection,

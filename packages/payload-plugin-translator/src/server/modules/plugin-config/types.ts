@@ -1,6 +1,6 @@
 import type { CollectionConfig, Endpoint, Field } from "payload";
 
-import type { AccessGuard } from "../../../types/AccessGuard.js";
+import type { TranslatorAccess } from "../../../types/TranslatorAccess.types.js";
 import type { ConfigModifier } from "../../../types/ConfigModifier.js";
 import type { RawPayloadComponentExport } from "../../../types/PayloadComponentExport.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
@@ -22,7 +22,7 @@ export type ProvenanceAccess = {
 export type ConfigTimeContext = {
   readonly collections: CollectionConfig[];
   readonly settings: TranslatorSettings;
-  readonly access: AccessGuard;
+  readonly access: TranslatorAccess;
   readonly taskRunnerFactory: TaskRunnerFactory;
   readonly runRecordStoreFactory: RunRecordStoreFactory;
   readonly provenance?: ProvenanceAccess;

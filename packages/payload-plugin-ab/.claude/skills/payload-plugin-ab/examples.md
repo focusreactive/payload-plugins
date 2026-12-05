@@ -21,6 +21,7 @@ export default buildConfig({
       enabled: true,
       debug: false,
       storage: abAdapter,
+      access: accessPolicy.plugins.ab, // from src/access.policy.ts, see the package README
       collections: {
         pages: {
           slugField: "slug",
@@ -65,6 +66,7 @@ export default buildConfig({
   plugins: [
     abTestingPlugin({
       storage: abAdapter,
+      access: accessPolicy.plugins.ab, // from src/access.policy.ts, see the package README
       collections: {
         pages: {
           generatePath: ({ doc, locale }) => {
@@ -174,11 +176,12 @@ export default buildConfig({
   plugins: [
     abTestingPlugin({
       storage: abAdapter,
+      access: accessPolicy.plugins.ab, // from src/access.policy.ts, see the package README
       collections: {
         pages: {
           tenantField: "tenant",
           generatePath: ({ doc, locale }) => {
-            const tenantId = (doc.tenant as { id: string } | undefined)?.id;
+            const tenantId = doc.tenant == null ? undefined : String(doc.tenant); // depth 0: the id
             const slug = doc.slug as string | undefined;
             if (!tenantId || !slug) return null;
             return locale
@@ -205,8 +208,9 @@ interface MyVariantData {
   pageTitle: string;  // extra field for analytics labeling
 }
 
-abTestingPlugin<MyVariantData>({
+abTestingPlugin({
   storage: abAdapter,
+  access: accessPolicy.plugins.ab,
   collections: {
     pages: {
       generatePath: ({ doc }) => {

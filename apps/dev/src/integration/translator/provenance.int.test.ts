@@ -31,7 +31,7 @@ const provRows = async (ctx: TestPayload, docId: string): Promise<ProvRow[]> => 
 };
 
 const enqueue = (ctx: TestPayload, id: string, target: string) =>
-  callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+  callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
       target_lng: target,
       collection_slug: "docs",

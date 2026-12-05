@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AnyAccessGuard } from "../../../../server/shared/access/AnyAccessGuard.js";
-import type { AccessGuard } from "../../../../types/AccessGuard.js";
+import type { TranslatorAccess } from "../../../../types/TranslatorAccess.types.js";
 import { REQUEST_TIMEOUT_MS, createRequest } from "../../../shared/api/createRequest.js";
 import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError.js";
 import {
@@ -17,7 +16,14 @@ const DOCUMENTS = [
   { collection: "pages", id: "2" },
 ];
 
-const overStub = (access: AccessGuard = new AnyAccessGuard()) => {
+const overStub = (
+  access: TranslatorAccess = {
+    translate: () => true,
+    translateInBulk: () => true,
+    publish: () => true,
+    manageJobs: () => true,
+  }
+) => {
   const { fetch, baseURL } = inProcessFetch({ documents: DOCUMENTS, locales: LOCALES, access });
   return new HttpTranslationRepository(createRequest({ baseURL, fetch }));
 };
@@ -42,7 +48,12 @@ describe("HttpTranslationRepository", () => {
   });
 
   it("rejects a read as forbidden when the guard refuses", async () => {
-    const refusing: AccessGuard = { check: async () => false };
+    const refusing: TranslatorAccess = {
+      translate: async () => false,
+      translateInBulk: async () => false,
+      publish: async () => false,
+      manageJobs: async () => false,
+    };
 
     const refusal = await refusalOf(
       overStub(refusing).getDocumentState({ collection: "pages", id: "1" })
@@ -81,7 +92,7 @@ describe("HttpTranslationRepository", () => {
   it("waits longer for a field translation than for any other request", async () => {
     vi.useFakeTimers();
     const repository = new HttpTranslationRepository(
-      createRequest({ baseURL: "/api/translate", fetch: hanging })
+      createRequest({ baseURL: "/api/translator", fetch: hanging })
     );
     let settled = false;
     const pending = refusalOf(
@@ -114,7 +125,7 @@ const recordingFetch = () => {
 
 describe("the two enqueue routes", () => {
   const overFetch = (fetch: typeof globalThis.fetch) =>
-    new HttpTranslationRepository(createRequest({ baseURL: "http://host/api/translate", fetch }));
+    new HttpTranslationRepository(createRequest({ baseURL: "http://host/api/translator", fetch }));
 
   it("sends one document to the single-document route", async () => {
     const { paths, fetch } = recordingFetch();
@@ -125,7 +136,7 @@ describe("the two enqueue routes", () => {
       collection_id: ["1"],
     });
 
-    expect(paths).toStrictEqual(["/api/translate/enqueue"]);
+    expect(paths).toStrictEqual(["/api/translator/enqueue"]);
   });
 
   it("sends a list of documents to the list route", async () => {
@@ -137,6 +148,6 @@ describe("the two enqueue routes", () => {
       collection_id: ["1", "2"],
     });
 
-    expect(paths).toStrictEqual(["/api/translate/enqueue-list"]);
+    expect(paths).toStrictEqual(["/api/translator/enqueue-list"]);
   });
 });

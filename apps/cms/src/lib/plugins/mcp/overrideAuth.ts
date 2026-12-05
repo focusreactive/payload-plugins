@@ -11,7 +11,7 @@ function isLocalDevMcpRequest(req: PayloadRequest) {
     return false;
   }
 
-  if (process.env.PAYLOAD_MCP_LOCAL_AUTH_BYPASS === "false") {
+  if (process.env.PAYLOAD_MCP_LOCAL_AUTH_BYPASS !== "true") {
     return false;
   }
 

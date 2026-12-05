@@ -1,14 +1,12 @@
 import type { PayloadRequest } from "payload";
 
 import { ServerResponse } from "../../shared/index.js";
-import { authorisedHandles } from "../../shared/access/authorised.js";
-import { assignmentsFromRows } from "../../modules/runs/index.js";
-import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
+import { authorisedHandles } from "../../shared/access/authorisedHandles.js";
+import { assignmentsFromRows, type RunRecordStoreFactory } from "../../modules/runs/index.js";
 import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
 import { isCollectionAvailable } from "../_lib/collection-utils.js";
 
-import { RunInputSchema } from "./model.js";
-import type { RunConfig } from "./model.js";
+import { RunInputSchema, type RunConfig } from "./model.js";
 
 /** Runs a document's queued translation now, for hosts whose queue moves only when asked. */
 export class RunTranslationHandler {
@@ -47,8 +45,8 @@ export class RunTranslationHandler {
     if (!run.startedBy) return ServerResponse.forbidden();
 
     const { authorised } = await authorisedHandles({
-      payload: req.payload,
-      user: req.user,
+      req,
+      access: this.config.access,
       runs: [run],
     });
     const [handle] = authorised;

@@ -1,7 +1,10 @@
 import { isEmpty } from "../../../kernel/utils/isEmpty.js";
+import { asObject } from "../../../kernel/utils/asObject.js";
 import { isObject } from "../../../kernel/utils/isObject.js";
-import type { ChildCursor, FieldLike, FieldWalker } from "../../../kernel/field-traversal/index.js";
 import {
+  type ChildCursor,
+  type FieldLike,
+  type FieldWalker,
   matchElementById,
   resolveBlockFields,
   walkFields,
@@ -23,8 +26,6 @@ type Cursor = {
   target: Record<string, unknown>;
   sharedRow: boolean;
 };
-
-const asObject = (value: unknown): Record<string, unknown> => (isObject(value) ? value : {});
 
 /**
  * Reconcile walker: produces the full document shape from source + target, with target

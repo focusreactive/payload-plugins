@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { CollectionSlug } from "payload";
+import type { TranslatorAccess } from "../../shared/access/index.js";
 
 import { DocumentIdSchema } from "../../shared/index.js";
 
@@ -11,4 +12,5 @@ export const RunInputSchema = z.object({
 
 export type RunConfig = {
   availableCollections: Set<CollectionSlug>;
+  access: TranslatorAccess;
 };

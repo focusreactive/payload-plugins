@@ -28,7 +28,7 @@ const create = async (title: string): Promise<string> => {
 };
 
 const enqueue = (id: string, locales: string[]) =>
-  callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+  callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
       target_lng: locales,
       collection_slug: "docs",
@@ -41,7 +41,7 @@ const documentStatus = async (id: string): Promise<DocumentEntry[]> => {
   const res = await callEndpoint(
     ctx.payload,
     "get",
-    "/translate/document/:collection_slug/:collection_id",
+    "/translator/document/:collection_slug/:collection_id",
     {
       routeParams: { collection_slug: "docs", collection_id: id },
     }
@@ -50,7 +50,7 @@ const documentStatus = async (id: string): Promise<DocumentEntry[]> => {
 };
 
 const collectionStatus = async (): Promise<CollectionEntry[]> => {
-  const res = await callEndpoint(ctx.payload, "get", "/translate/collection/:collection_slug", {
+  const res = await callEndpoint(ctx.payload, "get", "/translator/collection/:collection_slug", {
     routeParams: { collection_slug: "docs" },
   });
   return (res.data as { data: { docs: CollectionEntry[] } }).data.docs;
@@ -106,7 +106,7 @@ describe("the panels read the plugin's own record", () => {
     const id = await create("A document whose run is cancelled by its own address");
     await enqueue(id, ["de"]);
 
-    const cancelled = await callEndpoint(ctx.payload, "delete", "/translate/cancel", {
+    const cancelled = await callEndpoint(ctx.payload, "delete", "/translator/cancel", {
       body: { collection_slug: "docs", collection_id: [String(id)] },
     });
 
@@ -120,7 +120,7 @@ describe("the panels read the plugin's own record", () => {
     await enqueue(first, ["de"]);
     await enqueue(second, ["fr"]);
 
-    const response = await callEndpoint(ctx.payload, "delete", "/translate/cancel", {
+    const response = await callEndpoint(ctx.payload, "delete", "/translator/cancel", {
       body: { collection_slug: "docs", collection_id: [String(first)], select_all: true },
     });
 
@@ -133,7 +133,7 @@ describe("the panels read the plugin's own record", () => {
     const response = await callEndpoint(
       ctx.payload,
       "post",
-      "/translate/run/:collection_slug/:collection_id",
+      "/translator/run/:collection_slug/:collection_id",
       { routeParams: { collection_slug: "docs", collection_id: "999999" } }
     );
 

@@ -4,10 +4,10 @@ import { bootTestPayload } from "./bootTestPayload";
 import type { TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
-// The four situations `POST /translate/field` answers with an HTTP error. Only the status is
+// The four situations `POST /translator/field` answers with an HTTP error. Only the status is
 // asserted: the contract fixes the codes and says nothing about the error bodies.
 
-type Reply = { status: string; value: unknown };
+type Reply = { status: string; value?: unknown; notice?: { reason: string; message: string } };
 
 /**
  * `docs` is declared by the test collections rather than by the app, so Payload's generated slug
@@ -19,10 +19,11 @@ type CreateDoc = (args: {
   data: Record<string, unknown>;
 }) => Promise<{ id: string | number }>;
 
-const MAX_FIELD_VALUE_BYTES = 256 * 1024;
+/** Mirrors the plugin's own `fieldTextLimit` default; the endpoint counts characters of text. */
+const FIELD_TEXT_LIMIT = 24_000;
 
 const post = (ctx: TestPayload, body: Record<string, unknown>) =>
-  callEndpoint(ctx.payload, "post", "/translate/field", { body });
+  callEndpoint(ctx.payload, "post", "/translator/field", { body });
 
 const paragraph = (text: string) => ({
   root: {
@@ -50,9 +51,9 @@ describe("per-field translation — the errors that stay errors", () => {
   let ctx: TestPayload;
   let id: string;
   let oversizedId: string;
-  let oversizedBytes: number;
+  let oversizedChars: number;
   let underCapId: string;
-  let underCapBytes: number;
+  let underCapChars: number;
 
   beforeAll(async () => {
     ctx = await bootTestPayload({ fieldSurface: true });
@@ -70,20 +71,18 @@ describe("per-field translation — the errors that stay errors", () => {
     const oversized = await create({
       collection: "docs",
       locale: "en",
-      data: { title: "Oversized", body: paragraph("x".repeat(MAX_FIELD_VALUE_BYTES + 10_000)) },
+      data: { title: "Oversized", body: paragraph("x".repeat(FIELD_TEXT_LIMIT + 6_000)) },
     });
     oversizedId = String(oversized.id);
-    oversizedBytes = new TextEncoder().encode(
-      JSON.stringify(paragraph("x".repeat(MAX_FIELD_VALUE_BYTES + 10_000)))
-    ).length;
+    oversizedChars = FIELD_TEXT_LIMIT + 6_000;
 
     const underCap = await create({
       collection: "docs",
       locale: "en",
-      data: { title: "Under cap", body: paragraph("y".repeat(100_000)) },
+      data: { title: "Under cap", body: paragraph("y".repeat(FIELD_TEXT_LIMIT - 4_000)) },
     });
     underCapId = String(underCap.id);
-    underCapBytes = new TextEncoder().encode(JSON.stringify(paragraph("y".repeat(100_000)))).length;
+    underCapChars = FIELD_TEXT_LIMIT - 4_000;
   });
 
   afterAll(async () => {
@@ -133,9 +132,10 @@ describe("per-field translation — the errors that stay errors", () => {
     expect(res.status).toBe(400);
   });
 
-  it("rejects a saved value over MAX_FIELD_VALUE_BYTES with 413", async () => {
-    // The fixture has to actually exceed the cap, or a 200 here would read as a missing guard.
-    expect(oversizedBytes).toBeGreaterThan(MAX_FIELD_VALUE_BYTES);
+  it("refuses a saved value over the text limit as a named noop", async () => {
+    // The fixture has to actually exceed the limit, or a translation here would read as a
+    // missing guard rather than a passing one.
+    expect(oversizedChars).toBeGreaterThan(FIELD_TEXT_LIMIT);
 
     const res = await post(ctx, {
       collection_slug: "docs",
@@ -144,11 +144,17 @@ describe("per-field translation — the errors that stay errors", () => {
       source_lng: "en",
       doc_id: oversizedId,
     });
-    expect(res.status).toBe(413);
+    expect(res.status).toBe(200);
+    const reply = (res.data as { data: Reply }).data;
+    expect(reply.status).toBe("noop");
+    expect(reply.notice?.reason).toBe("too-long");
+    // This app's provider declares no call budget, so the document run would not divide this
+    // field's text either — pointing the editor there would trade one refusal for a larger one.
+    expect(reply.notice?.message).not.toMatch(/document|panel/iu);
   });
 
-  it("translates a large saved value that stays under the cap", async () => {
-    expect(underCapBytes).toBeLessThan(MAX_FIELD_VALUE_BYTES);
+  it("translates a large saved value that stays under the text limit", async () => {
+    expect(underCapChars).toBeLessThan(FIELD_TEXT_LIMIT);
 
     const res = await post(ctx, {
       collection_slug: "docs",

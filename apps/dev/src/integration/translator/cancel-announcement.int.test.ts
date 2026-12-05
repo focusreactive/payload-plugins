@@ -48,7 +48,7 @@ describe("cancelling announces what it stopped, to a host that registered nothin
       locale: "en",
       data: { _status: "published", title: "Stopped midway", note: "A note" },
     });
-    const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         target_lng: ["de", "fr", "es"],
         collection_slug: "docs",
@@ -61,7 +61,7 @@ describe("cancelling announces what it stopped, to a host that registered nothin
       [])[0]?.handle;
     await ctx.payload.jobs.run({ queue: "translations" });
 
-    await callEndpoint(ctx.payload, "delete", "/translate/cancel", {
+    await callEndpoint(ctx.payload, "delete", "/translator/cancel", {
       body: { collection_slug: "docs", collection_id: [String(made.id)] },
     });
 
