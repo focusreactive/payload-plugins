@@ -12,6 +12,7 @@ import {
   readableWorkflowEvents,
   readableWorkflowRuns,
 } from "@focus-reactive/payload-plugin-workflows";
+import type { TranslatorAccess } from "@focus-reactive/payload-plugin-translator";
 import type { PayloadRequest } from "payload";
 
 import type { Config } from "./payload-types";
@@ -39,6 +40,13 @@ const staffContent = {
   update: isStaff,
   delete: isStaff,
 } as const;
+
+export const translatorAccess: TranslatorAccess = {
+  translate: isStaff,
+  translateInBulk: isEditor,
+  publish: isEditor,
+  manageJobs: isAdmin,
+};
 
 export const accessPolicy = defineAccessPolicy({
   collections: {

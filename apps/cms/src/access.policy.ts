@@ -9,6 +9,7 @@ import {
   or,
   siteRender,
 } from "@focus-reactive/payload-plugin-guard";
+import type { TranslatorAccess } from "@focus-reactive/payload-plugin-translator";
 import type { PayloadRequest } from "payload";
 
 import type { Config, User } from "./payload-types";
@@ -48,6 +49,13 @@ const pluginOwned = { create: nobody, read: nobody, update: nobody, delete: nobo
 const adminOnly = { create: isAdmin, read: isAdmin, update: isAdmin, delete: isAdmin } as const;
 // Custom HTML runs as script on the site origin, which is also the admin origin.
 const scriptOnlyByAdmins = { create: isAdmin, update: isAdmin } as const;
+
+export const translatorAccess: TranslatorAccess = {
+  translate: isStaff,
+  translateInBulk: isSiteManager,
+  publish: isAdmin,
+  manageJobs: isAdmin,
+};
 
 export const accessPolicy = defineAccessPolicy({
   collections: {

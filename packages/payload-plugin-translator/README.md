@@ -33,7 +33,6 @@ import OpenAI from 'openai'
 import { buildConfig } from 'payload'
 import type { CollectionConfig } from 'payload'
 import {
-  AnyAccessGuard,
   askOpenAI,
   bulkTranslationDashboard,
   createPayloadJobsRunner,
@@ -66,7 +65,13 @@ export default buildConfig({
         }),
       }),
       runner: createPayloadJobsRunner(),
-      access: new AnyAccessGuard(), // open to anyone — see Access control
+      // open to anyone — see Access control
+      access: {
+        translate: () => true,
+        translateInBulk: () => true,
+        publish: () => true,
+        manageJobs: () => true,
+      },
       modules: [documentTranslation()],
       components: [translateDocumentControl(), bulkTranslationDashboard()],
     }),
@@ -106,14 +111,15 @@ Rich text keeps its structure and block types. Each paragraph travels as one str
 | `collections` | `CollectionConfig[]` | — | **Required.** The original collection configs to translate. |
 | `translationProvider` | `TranslationProvider` | — | **Required.** What translates the text. |
 | `runner` | `TaskRunnerProvider` | — | **Required.** What runs a translation — in the background, or inline. |
-| `access` | `AccessGuard` | — | **Required.** Who may call the translation routes. |
+| `access` | `TranslatorAccess` | — | **Required.** Four named rights, all of them answered. See [Access control](#access-control). |
 | `modules` | `TranslationModule[]` | — | **Required.** Server features to enable. `[]` is allowed. |
 | `components` | `TranslationComponent[]` | — | **Required.** Admin controls to attach. `[]` is allowed. |
 | `embeds` | `Block[]` | — | Blocks declared inside a rich-text editor's own config, which the plugin cannot otherwise see. Blocks from `buildConfig({ blocks })` need not be repeated. |
 | `provenance` | `boolean \| { slug?: string }` | `false` | Record what each locale was translated from, to flag stale ones. Adds a `translator-provenance` collection. |
 | `runs` | `{ slug?: string }` | `{ slug: 'translator-runs' }` | The plugin's record of runs. Always added; change the slug only to avoid a collision. |
 | `lifecycle` | `TranslationLifecycleCallbacks` | `{}` | Callbacks around each locale's translation. |
-| `basePath` | `string` | `'/translate'` | Where the plugin's routes mount, under your API route. |
+| `basePath` | `string` | `'/translator'` | Where the plugin's routes mount, under your API route. |
+| `maxDocumentsPerRequest` | `number` | `500` | The most documents one request may queue. Above it the request is refused and nothing is queued. |
 | `failedWindowMs` | `number` | 3 days | How far back the collection panel counts failures. |
 
 `runs` always adds a collection and `provenance` adds another: on a SQL database each is a table, so run a migration after enabling them. MongoDB needs none.
@@ -248,15 +254,30 @@ const fake = createTranslationProvider({
 
 ## Access control
 
-Every route asks the guard, naming the action (`TranslatorAction`); `false` answers `403`. The guard receives the headers, the authenticated user and the Payload instance, and may be async. `new AnyAccessGuard()` leaves the routes open on purpose; there is no default.
+The host grants four named rights. All four are answered, so a right added in a later release is never inherited silently, and there is no default: an installation that wants its routes open says so one right at a time.
+
+| Right | Asked when |
+| --- | --- |
+| `translate` | every route but `/enqueue-list`: translating one document or one field, reading state, running a queued translation, cancelling. |
+| `translateInBulk` | a request queues a list of documents, or cancels a whole collection instead of naming the documents to stop. |
+| `publish` | a request asks for `publish_on_translation`, before anything is queued. |
+| `manageJobs` | the run being acted on was queued by somebody else. |
+
+Each right is a function of `{ req, channel }`, may be async, and `false` answers `403`. `channel` says how the caller signed in: `'session'` for the admin panel, `'api-key'`, `'mcp'`, or `'other'` for any strategy this package does not recognise — including one a host or a later release adds, so a rule written as `channel === 'session'` never widens by itself.
 
 ```ts
-import type { AccessGuard } from '@focus-reactive/payload-plugin-translator'
+import type { TranslatorAccess } from '@focus-reactive/payload-plugin-translator'
 
-const signedInOnly: AccessGuard = {
-  check: ({ req }) => Boolean(req.user),
+// isEditor and isAdmin are your own
+const access: TranslatorAccess = {
+  translate: ({ req, channel }) => channel === 'session' && Boolean(req.user),
+  translateInBulk: ({ req, channel }) => channel === 'session' && isEditor(req.user),
+  publish: ({ req }) => isEditor(req.user),
+  manageJobs: ({ req }) => isAdmin(req.user),
 }
 ```
+
+A right that throws is logged and read as a refusal, except a framework navigation signal — a `redirect()` of your own — which is left to reach the framework.
 
 ## Lifecycle callbacks
 
@@ -279,7 +300,7 @@ With `provenance: true` the plugin records, per document and locale, what the so
 
 ## HTTP routes
 
-Mounted under your API route plus `basePath` (`/api/translate/...` by default), all behind `access`. Routes not listed here serve the admin and may change in any release.
+Mounted under your API route plus `basePath` (`/api/translator/...` by default), all behind `access`. Routes not listed here serve the admin and may change in any release.
 
 | Method | Path | Use |
 | --- | --- | --- |
@@ -292,6 +313,8 @@ Both enqueue routes take `collection_slug`, `collection_id` (a list — exactly 
 
 `filters` narrow what a run translates, and the run takes the leaves every filter accepts. `{ kind: 'leaves', addresses: ['title'] }` names leaves and is accepted on `/enqueue` only; `{ kind: 'rule', name: 'stale' }` names a rule and works on both. A rule nothing answers to fails the run rather than translating everything.
 
+A body must be JSON and must declare no more than 64 KB: another content type is refused with `415`, a larger declared length with `413`, and in both cases the route is never entered. A request that would queue more than `maxDocumentsPerRequest` documents is refused with `400` and nothing is queued — `select_all` is counted the same way as a named list.
+
 ## Exports
 
 | Export | Purpose |
@@ -301,7 +324,7 @@ Both enqueue routes take `collection_slug`, `collection_id` (a list — exactly 
 | `translateDocumentControl`, `bulkTranslationDashboard`, `translationStatusColumn` | Components. |
 | `withFieldTranslation`, `FieldTranslationConfig` | Per-field control and exclusion. |
 | `withAutoTranslate`, `AutoTranslateConfig` | Auto-translate. |
-| `AccessGuard`, `AccessGuardRequest`, `TranslatorAction`, `AnyAccessGuard` | Access control. |
+| `TranslatorAccess`, `TranslatorGate`, `TranslatorChannel` | Access control. |
 | `createTranslationProvider`, `TranslationProviderConfig`, `AskModel`, `ModelRequest` | Build a provider from one function. |
 | `SystemPromptBuilder`, `SystemPromptContext`, `JsonSchemaObject` | Prompt and schema. |
 | `askOpenAI`, `OpenAIClientShape`, `OpenAIParams`, `OpenAIStructuredOutput` | OpenAI adapter. |

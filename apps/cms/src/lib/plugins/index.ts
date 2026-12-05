@@ -50,13 +50,9 @@ import { normalizeRedirectFields } from "@/lib/hooks/normalizeRedirectFields";
 import { revalidateRedirects } from "@/lib/hooks/revalidateRedirects";
 import type { Page } from "@/payload-types";
 
-import { accessPolicy } from "@/access.policy";
+import { accessPolicy, translatorAccess } from "@/access.policy";
 
 import { mcpPluginConfig } from "./mcp";
-
-const panelUser = ({ req }: { req: PayloadRequest }): boolean => {
-  return req.user?.collection === req.payload.config.admin.user;
-};
 
 const withBlockNameCell = (field: Field): Field => {
   if (field.type !== "blocks" || field.name !== "presetBlock") return field;
@@ -399,12 +395,7 @@ export const plugins: Plugin[] = [
     ].map((col) =>
       JSON.parse(JSON.stringify(col, (_, v) => (typeof v === "function" ? undefined : v)))
     ),
-    access: {
-      translate: panelUser,
-      translateInBulk: panelUser,
-      publish: panelUser,
-      manageJobs: panelUser,
-    },
+    access: translatorAccess,
     runner: createSyncRunner(),
     modules: [documentTranslation()],
     components: [translateDocumentControl(), bulkTranslationDashboard()],

@@ -127,9 +127,11 @@ afterAll(async () => {
 });
 
 const ADMIN_ONLY_PLUGIN_ENDPOINTS = [
-  ["POST", "/ab/variants"],
-  ["GET", "/audit-log/export"],
-  ["DELETE", "/translator/cancel-by-collection"],
+  ["POST", "/ab/variants", {}],
+  ["GET", "/audit-log/export", undefined],
+  // Stopping the translations of one named document is ordinary staff work; sweeping a whole
+  // collection is the bulk right, which an editor does not hold.
+  ["DELETE", "/translator/cancel", { collection_slug: "page", select_all: true }],
 ] as const;
 
 const publishPage = async (slug: string) => {
@@ -165,12 +167,8 @@ describe("access policy of the CMS template", () => {
   });
 
   it("refuses the lowest role on the admin-only plugin actions", async () => {
-    for (const [method, path] of ADMIN_ONLY_PLUGIN_ENDPOINTS) {
-      const { status } = await request(path, {
-        as: "editor",
-        body: method === "GET" ? undefined : {},
-        method,
-      });
+    for (const [method, path, body] of ADMIN_ONLY_PLUGIN_ENDPOINTS) {
+      const { status } = await request(path, { as: "editor", body, method });
       expect(status, `${method} ${path}`).toBe(403);
     }
   });

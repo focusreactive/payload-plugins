@@ -235,7 +235,9 @@ describe("census", () => {
   });
 
   it("lists every job, workflow, admin view and custom GraphQL operation under a known owner", () => {
-    const owners = new Set(["core", ...descriptors.map(({ name }) => name)]);
+    // The translator checks callers through its own access layer, so it registers no guard
+    // descriptor and cannot be found among them.
+    const owners = new Set(["core", "translator", ...descriptors.map(({ name }) => name)]);
     const found = {
       tasks: report.jobs.tasks,
       workflows: report.jobs.workflows,
