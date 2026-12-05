@@ -57,6 +57,7 @@ export const JsonFormClient = ({ library, mayBuild, shares: offered, ...props }:
   const broken = schemaErrors(root).length > 0;
   const asCode = code || broken;
   const locked = props.readOnly || !mayBuild;
+  const canBuild = mayBuild && !props.readOnly;
   const shares = Boolean(offered) && Boolean(useJsonFormConfig().library) && !library;
   const set = (name: string, node: TypedNode) =>
     setValue(root.map((entry) => (entry.name === name ? node : entry)));
@@ -105,7 +106,7 @@ export const JsonFormClient = ({ library, mayBuild, shares: offered, ...props }:
                 </button>
               </div>
             )}
-            {mayBuild && !bare && (
+            {canBuild && !bare && (
               <>
                 <span className="json-form__split" />
                 <IconButton label="Field settings" onClick={build}>
@@ -213,6 +214,7 @@ export const JsonFormClient = ({ library, mayBuild, shares: offered, ...props }:
                               ]}
                               node={node}
                               onChange={(next) => set(key, next)}
+                              readOnly={props.readOnly}
                               top
                             />
                           </div>
@@ -227,13 +229,13 @@ export const JsonFormClient = ({ library, mayBuild, shares: offered, ...props }:
                   This json has no field types yet — it is converted by the typed-json script.
                 </p>
               )}
-              {!sections.length && !untyped && !mayBuild && (
+              {!sections.length && !untyped && !canBuild && (
                 <p className="field-description">
                   No fields yet — someone with the builder adds them.
                 </p>
               )}
               <div className="json-form__actions">
-                {mayBuild && !untyped && (
+                {canBuild && !untyped && (
                   <Button
                     buttonStyle="icon-label"
                     className="array-field__add-row json-form__add-row"
@@ -274,7 +276,7 @@ export const JsonFormClient = ({ library, mayBuild, shares: offered, ...props }:
             <FieldDescription description={field.admin.description} path={path} />
           </div>
         ) : null}
-        {mayBuild && (
+        {canBuild && (
           <JsonBuilder
             library={library}
             shares={shares}

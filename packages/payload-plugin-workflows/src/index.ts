@@ -43,6 +43,7 @@ export {
 } from "./constants.js";
 export { definitionVersionOf } from "./define.js";
 export { pruneWorkflows } from "./server/store.js";
+export { readableWorkflowEvents, readableWorkflowRuns } from "./server/access.js";
 export {
   abortWorkflow,
   fireWorkflowAction,

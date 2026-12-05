@@ -15,6 +15,7 @@ import { Avatar } from "../Avatar";
 import { StrikethoroughOverlay } from "./StrikethoroughOverlay";
 import { useIsCommentUnread } from "../../utils/comment/useIsCommentUnread";
 import { useObserveCommentRead } from "../../utils/comment/useObserveCommentRead";
+import { useCapabilities } from "../../api/queries/useCapabilitiesQuery";
 
 interface Props {
   comment: Comment;
@@ -26,6 +27,7 @@ export function CommentItem({ comment, currentUserId }: Props) {
   const { t } = useTranslation();
   const createdAtRelativeDate = useRelativeDate(comment.createdAt);
   const isUnread = useIsCommentUnread(comment, currentUserId);
+  const can = useCapabilities();
 
   const contentRef = useRef<HTMLParagraphElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -43,7 +45,8 @@ export function CommentItem({ comment, currentUserId }: Props) {
     comment.author && typeof comment.author === "object" && "id" in comment.author
       ? comment.author.id
       : null;
-  const canDelete = currentUserId !== null && (authorId === currentUserId || !comment.author);
+  const isOwn = currentUserId !== null && authorId === currentUserId;
+  const canDelete = isOwn ? can.comment : can.moderate;
 
   const renderedText = renderCommentText({
     text: comment.text,
@@ -125,6 +128,7 @@ export function CommentItem({ comment, currentUserId }: Props) {
         commentId={comment.id}
         isResolved={isResolved}
         canDelete={canDelete}
+        canResolve={can.resolve}
         onDelete={handleDelete}
         onResolve={handleToggleResolve}
       />

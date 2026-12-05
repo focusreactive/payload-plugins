@@ -15,6 +15,7 @@ import type { EditableSchema } from "../../shared/editableSchema/editableSchema.
 import type { SaveRefusal } from "../../shared/fieldEdit.js";
 import type {
   VeEditedField,
+  VeDocumentSavedMessage,
   VeEndpointAnswerMessage,
   VeFieldEditRefusedMessage,
   VeLiveDocument,
@@ -29,7 +30,7 @@ import type {
 import type { PreviewWindow } from "../instantPreview/usePreviewWindow.js";
 import type { OpenForm } from "./formEdit.js";
 
-import { VE_FIELD_EDIT_REFUSED_TYPE } from "../../shared/protocol.js";
+import { VE_DOCUMENT_SAVED_TYPE, VE_FIELD_EDIT_REFUSED_TYPE } from "../../shared/protocol.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import { isSameValue } from "../../shared/sameValue.js";
 import { useEditableSchema } from "../instantPreview/useEditableSchema.js";
@@ -37,6 +38,7 @@ import { usePreviewWindow } from "../instantPreview/usePreviewWindow.js";
 import { openDocumentOf } from "../openField/openDocument.js";
 
 export type VeToldToThePage =
+  | VeDocumentSavedMessage
   | VeEndpointAnswerMessage
   | VeFieldEditRefusedMessage
   | VeMediaOptionsAnswerMessage
@@ -103,6 +105,7 @@ export function useOpenDocumentForm(
   const valuesBeforeTheEdits = useRef<FormValues | null>(null);
   const lastWriteAt = useRef(0);
   const mayHaveBeenAutosaved = useRef(false);
+  const isUnmodifiedByARevert = useRef(false);
   const { id, collectionSlug, docPermissions, globalSlug } = useDocumentInfo();
   const { getEntityConfig } = useConfig();
   const entity = collectionSlug
@@ -155,6 +158,7 @@ export function useOpenDocumentForm(
           !mayHaveBeenAutosaved.current &&
           before !== null &&
           isSameValue({ ...values, [path]: value }, before);
+        isUnmodifiedByARevert.current = isAsBefore && isModified;
         setModified(!isAsBefore);
       },
     };
@@ -185,6 +189,18 @@ export function useOpenDocumentForm(
       write: (update) => latest.current?.write(update),
     };
   });
+
+  const wasModified = useRef(isModified);
+  const isAutosaved = autosaveInterval !== NO_AUTOSAVE;
+  useEffect(() => {
+    const wasModifiedBefore = wasModified.current;
+    wasModified.current = isModified;
+    const saved = latest.current?.document;
+    const wasReverted = isUnmodifiedByARevert.current;
+    isUnmodifiedByARevert.current = false;
+    if (!isAutosaved || !wasModifiedBefore || isModified || !saved || wasReverted) return;
+    form.tell({ ...saved, type: VE_DOCUMENT_SAVED_TYPE });
+  }, [form, isAutosaved, isModified]);
 
   const { hear: hearPreviewWindow } = previewWindow;
 

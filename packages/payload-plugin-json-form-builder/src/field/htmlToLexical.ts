@@ -1,42 +1,5 @@
-export const decode = (value: string) =>
-  value
-    .replace(/&#x26;|&amp;/g, "&")
-    .replace(/&#x27;|&rsquo;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&nbsp;/g, " ");
-
-type Node = { tag?: string; attrs?: string; text?: string; children?: Node[] };
-
-const VOID = new Set(["br", "img", "hr"]);
-
-const parseHtml = (html: string): Node[] => {
-  const root: Node = { children: [] };
-  const stack: Node[] = [root];
-  const re = /<\/([a-zA-Z0-9]+)\s*>|<([a-zA-Z0-9]+)([^>]*?)\/?>|([^<]+)/g;
-  let m: RegExpExecArray | null;
-
-  while ((m = re.exec(html))) {
-    const top = stack[stack.length - 1];
-    if (m[1]) {
-      for (let i = stack.length - 1; i > 0; i--) {
-        if (stack[i].tag === m[1].toLowerCase()) {
-          stack.length = i;
-          break;
-        }
-      }
-    } else if (m[2]) {
-      const tag = m[2].toLowerCase();
-      const node: Node = { tag, attrs: m[3] || "", children: [] };
-      top.children!.push(node);
-      if (!VOID.has(tag)) stack.push(node);
-    } else if (m[4]) {
-      top.children!.push({ text: decode(m[4]) });
-    }
-  }
-  return root.children!;
-};
+import { attribute, parseHtml, safeUrl } from "./richHtml.js";
+import type { HtmlNode as Node } from "./richHtml.js";
 
 export const textNode = (text: string, format: number) => ({
   type: "text",
@@ -48,9 +11,7 @@ export const textNode = (text: string, format: number) => ({
   version: 1,
 });
 
-const attribute = (attrs = "", name: string) =>
-  attrs.match(new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`))?.[1];
-const href = (attrs = "") => attribute(attrs, "href") || "";
+const href = (attrs = "") => safeUrl(attribute(attrs, "href") ?? "") ?? "";
 
 const opensNewTab = (attrs?: string) => attribute(attrs, "target") === "_blank";
 

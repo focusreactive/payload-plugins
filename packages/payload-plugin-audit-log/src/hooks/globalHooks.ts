@@ -1,6 +1,11 @@
 import type { Block, GlobalAfterChangeHook, GlobalConfig } from "payload";
 import { auditTarget, inLocale } from "../core/auditTarget";
-import { createChangeDiff, withStoredValuesOfFieldsMissingFrom } from "../core/changeDiff";
+import {
+  changedPathsOrMarker,
+  createChangeDiff,
+  savedDocOrAsGiven,
+  withStoredValuesOfFieldsMissingFrom,
+} from "../core/changeDiff";
 import { classifyGlobalChange } from "../core/classify";
 import { withStoredLocalizedValues } from "../core/storedLocalizedValues";
 import { recordAuditEvent } from "../core/writeEvent";
@@ -75,7 +80,6 @@ export function withGlobalAudit(
     global: sanitizedGlobal,
   }: Parameters<GlobalAfterChangeHook>[0]) => {
     const { flags, mainGlobal } = tracking.finishSave(req);
-    if (flags.autosave) return;
     const savedIn = flags.savedIn ?? req;
     const previousDoc = previousDocAsStored(savedIn, previousDocAsRead, mainGlobal);
     const diff = diffForSave({
@@ -86,16 +90,15 @@ export function withGlobalAudit(
       configuredLocales: configuredLocalesOf(req),
     });
     const wasPublished = drafts && mainGlobal?.doc?._status === "published";
-    const action = classifyGlobalChange(previousDoc, diff.savedDoc(doc), {
-      ...flags,
-      wasPublished,
-    });
+    const savedDoc = await savedDocOrAsGiven(req.payload, diff, doc);
+    const action = classifyGlobalChange(previousDoc, savedDoc, { ...flags, wasPublished });
     const comparesWithMainGlobal =
       action === "global.unpublish" || (autosave && action === "global.publish" && !flags.restore);
-    const changes =
+    const changes = await changedPathsOrMarker(req.payload, () =>
       comparesWithMainGlobal && mainGlobal
         ? diff.changedFields(mainGlobal.doc ?? undefined, doc, mainGlobal.written ?? undefined)
-        : diff.changedFields(previousDoc, doc);
+        : diff.changedFields(previousDoc, doc)
+    );
     if (action === "global.update" && changes.length === 0) return;
     const target = auditTarget("global", slug);
     await recordAuditEvent(req, opts, {
@@ -105,6 +108,7 @@ export function withGlobalAudit(
       overrideAccess: overrideAccess === true,
       localized,
       occurredAt: flags.startedAt,
+      ...(flags.autosave ? { metadata: { autosave: true } } : {}),
     });
   };
 

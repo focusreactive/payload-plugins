@@ -32,7 +32,8 @@ export default async function AnalyticsView({
 
   const resolved = getResolvedLayout();
   const registry = getResolvedBlockRegistry();
-  const abEnabled = Boolean(getPluginConfig().ab);
+  const sessionsEnabled = await canViewAnalytics(req, "viewSessions");
+  const abEnabled = Boolean(getPluginConfig().ab) && (await canViewAnalytics(req, "viewAbResults"));
 
   const blockComponents: Record<string, ComponentType<Record<string, unknown>>> = {};
   const clientRegistry: Record<string, { hasFetch: boolean }> = {};
@@ -84,6 +85,7 @@ export default async function AnalyticsView({
           clientRegistry={clientRegistry}
           blockComponents={blockComponents}
           SessionsTabComponent={SessionsTabComponent}
+          sessionsEnabled={sessionsEnabled}
           abEnabled={abEnabled}
         />
       </Gutter>

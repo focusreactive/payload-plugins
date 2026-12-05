@@ -6,6 +6,8 @@ import type { ClickTaken } from "../overlay/editTargets.js";
 import type { EditStatus } from "./editTransport.js";
 import type { OwnerOptions } from "../documents/owners.js";
 import type { OwnerOf } from "../overlay/editBadge.js";
+import type { TargetMark } from "../overlay/constants.js";
+import type { TargetConfig } from "../overlay/targetRegistry.js";
 import type { OpenForms, OtherDocuments } from "./pageFields.js";
 import type { RichTextEditorLoader } from "./richTextEditor.js";
 import type { SavedDocument, SaveStatus } from "./saveStatus.js";
@@ -23,6 +25,7 @@ import { createEditRoutes, endpointsOf } from "./editRoutes.js";
 import { createEditTransport } from "./editTransport.js";
 import { createImageReplacement } from "./imageReplacement.js";
 import { createPageFields, isPageField } from "./pageFields.js";
+import { createOpeningLoader } from "./openingLoader.js";
 import { createRichTextEditing } from "./richTextEditing.js";
 import { createSaveStatus } from "./saveStatus.js";
 import { adminUrlIn } from "../../shared/buildAdminEditUrl.js";
@@ -61,20 +64,37 @@ const VISIBILITY_EVENT = "visibilitychange";
 const HIDDEN = "hidden";
 
 export interface InlineEditing {
+  markOf(target: HTMLElement, config: TargetConfig): TargetMark;
+  marksChanged(listener: () => void): () => void;
+  opensInANewTab(document: VeDocument): boolean;
   editInPlace(target: HTMLElement, event: MouseEvent, openField: () => void): ClickTaken;
   actionOf(target: HTMLElement): BadgeAction | null;
   ownerOf: OwnerOf;
+  isReadOnly(document: VeDocument): boolean;
+  onDocumentsAnswered(listener: () => void): () => void;
   sync(): void;
   dispose(): void;
 }
 
+const resolvesInTheAdmin = (document: VeDocument): boolean =>
+  document.kind === "global" || (document.docId !== undefined && document.docId !== "");
+
 const CONTROL = "a, button";
 
-const isBesideTheTextOfAControl = ({ textNode }: FieldMatch, event: MouseEvent): boolean => {
+const NESTED_CONTROLS = 'a, button, input, select, textarea, [role="button"], [role="link"]';
+
+const DRAWN = "svg, img, picture, video, canvas, audio, object, iframe";
+
+const isOnWhatThePageDrawsInAControl = ({ textNode }: FieldMatch, event: MouseEvent): boolean => {
   const textElement = textNode.parentElement;
   const control = textElement?.closest(CONTROL);
-  if (!textElement || !control || control === textElement) return false;
-  return !(event.target instanceof Node && textElement.contains(event.target));
+  const hit = event.target instanceof Element ? event.target : null;
+  if (!textElement || !control || control === textElement || !hit) return false;
+  if (textElement.contains(hit) || !control.contains(hit)) return false;
+  const nested = hit.closest(NESTED_CONTROLS);
+  if (nested && nested !== control && control.contains(nested)) return true;
+  const drawn = hit.closest(DRAWN);
+  return drawn !== null && control.contains(drawn);
 };
 
 export function createInlineEditing(
@@ -105,11 +125,22 @@ export function createInlineEditing(
 
   let isTheTurnOfTheAdminOver = false;
 
+  const documentsAnsweredListeners = new Set<() => void>();
+  const markListeners = new Set<() => void>();
+  const tellMarksChanged = () => {
+    for (const listener of markListeners) listener();
+  };
+
   const documents = createDocuments({
     callerOf: () => routes.endpointOfDocuments(isTheTurnOfTheAdminOver),
     getLocale: () => getCtx().locale,
+    onAnswered: () => {
+      for (const listener of documentsAnsweredListeners) listener();
+      tellMarksChanged();
+    },
   });
   adminForms.onTold(documents.askWanted);
+  adminForms.onTold(tellMarksChanged);
   const askOnceTheAdminHadItsTurn = setTimeout(() => {
     isTheTurnOfTheAdminOver = true;
     documents.askWanted();
@@ -143,8 +174,10 @@ export function createInlineEditing(
     getLocale: () => getCtx().locale,
     infoOf: documents.infoOf,
     isNextToAdmin: () => routes.currentAdmin() !== null,
+    isOtherDocument: owners.isOther,
+    isPrimaryKnown: () => owners.isPrimaryKnown() || (openForms?.holdsAnyForm() ?? false),
     openForms,
-    otherDocuments: () => getCtx().otherDocuments ?? "inline",
+    otherDocuments: () => getCtx().otherDocuments ?? "admin",
     routeOf: adminForms.routeOf,
   });
 
@@ -158,11 +191,13 @@ export function createInlineEditing(
 
   const textEditing = createTextEditing({ beginEdit: transport.beginEdit, tracker });
 
+  const openingLoader = createOpeningLoader(document);
   const richTextEditing = createRichTextEditing({
     beginEdit: transport.beginEdit,
     channel,
     endOtherEdits: () => textEditing.commit(),
     getCtx,
+    loader: openingLoader,
     pageFields,
     senderOf: routes.senderOf,
     tracker,
@@ -239,6 +274,33 @@ export function createInlineEditing(
     channel.dispose();
   };
 
+  const markOf = (
+    target: HTMLElement,
+    { document, key, locale, path }: TargetConfig
+  ): TargetMark => {
+    if (!getCtx().inlineEditing || !resolvesInTheAdmin(document)) return "inline";
+    const shown = fields.get(target);
+    const marker = {
+      ...document,
+      path,
+      ...(key !== undefined && { key }),
+      ...(locale !== undefined && { locale }),
+      ...(shown?.showsPartOfTheValue && { showsPartOfTheValue: true as const }),
+    };
+    const undecided = (["text", "rich-text"] as const).every((kind) => {
+      const answer = pageFields.editableFieldOf(marker, kind);
+      return !isPageField(answer) && answer.notEditable === "primary-not-known";
+    });
+    if (undecided) return "inline";
+    const editsHere =
+      !opensInTheAdmin(target) &&
+      (["text", "rich-text"] as const).some((kind) =>
+        isPageField(pageFields.editableFieldOf(marker, kind))
+      );
+    if (editsHere) return "inline";
+    return owners.isOther(document) ? "global" : "admin";
+  };
+
   const takeTheClick = (
     target: HTMLElement,
     event: MouseEvent,
@@ -247,7 +309,8 @@ export function createInlineEditing(
     if (!getCtx().inlineEditing || opensInTheAdmin(target)) return false;
     const match = fields.get(target);
     const field = textFieldEditedHereOf(match);
-    if (match && field && isBesideTheTextOfAControl(match, event)) return CLICK_LEFT_TO_THE_PAGE;
+    if (match && field && isOnWhatThePageDrawsInAControl(match, event))
+      return CLICK_LEFT_TO_THE_PAGE;
     if (textEditing.isEditing(target)) return true;
     if (match && field) return editTextInPlace(match, field, event);
     if (!match) {
@@ -274,10 +337,12 @@ export function createInlineEditing(
     dispose() {
       imageReplacement.dispose();
       richTextEditing.dispose();
+      openingLoader.dispose();
       textEditing.dispose();
       void disposeOnceSaved(transport.dispose());
       adminForms.dispose();
       documents.dispose();
+      documentsAnsweredListeners.clear();
       clearTimeout(askOnceTheAdminHadItsTurn);
       window.removeEventListener(PAGE_LEFT_EVENT, saveBeforeThePageIsLeft);
       document.removeEventListener(VISIBILITY_EVENT, saveBeforeThePageIsHidden);
@@ -289,10 +354,28 @@ export function createInlineEditing(
       if (taken === true) saveStatus?.follow(target);
       return taken;
     },
+    isReadOnly: (document) =>
+      getCtx().inlineEditing && documents.infoOf(document)?.reason === "read-only",
+    onDocumentsAnswered(listener) {
+      documentsAnsweredListeners.add(listener);
+      return () => documentsAnsweredListeners.delete(listener);
+    },
+    markOf,
+    opensInANewTab: (document) =>
+      routes.currentAdmin() !== null &&
+      owners.isOther(document) &&
+      adminForms.routeOf(document) !== "admin",
+    marksChanged(listener) {
+      markListeners.add(listener);
+      return () => {
+        markListeners.delete(listener);
+      };
+    },
     ownerOf: (document) => (getCtx().inlineEditing ? owners.ownerOf(document) : null),
     sync() {
       if (!getCtx().inlineEditing) endEdits();
       askForShownDocuments();
+      tellMarksChanged();
     },
   };
 }

@@ -1,103 +1,47 @@
-import { docAccessOperation } from "payload";
-import type { PayloadRequest } from "payload";
+import { type Caller, GuardError } from "@focus-reactive/payload-plugin-guard";
+import { NotFound, type PayloadRequest } from "payload";
 import { PLUGIN_NAME } from "../../constants";
-import { readDocTarget } from "./docRef";
-import type { DocTarget } from "../../keyphrases/docTarget";
-import type { DocRef, KeyphraseScope } from "./types";
+import { readDocId } from "../../keyphrases/docTarget";
+import { invalidRequest, readObject } from "../http";
+import type { DocRef, KeyphraseScope, SeoGuard } from "./types";
 
-type DocOperation = "read" | "update";
+export interface DocAccess {
+  req: PayloadRequest;
+  caller: Caller;
+  guard: SeoGuard;
+  scope: KeyphraseScope;
+}
 
-function resolveLocale(req: PayloadRequest, source: unknown, scope: KeyphraseScope): string | null {
+function resolveLocale(req: PayloadRequest, locale: unknown, scope: KeyphraseScope): string {
   const { localization } = req.payload.config;
-  if (!localization) return scope.locales[0] ?? null;
+  if (!localization) return scope.locales[0] ?? invalidRequest();
 
-  const { locale } = (source ?? {}) as Record<string, unknown>;
-
-  return typeof locale === "string" && localization.localeCodes.includes(locale) ? locale : null;
+  return typeof locale === "string" && localization.localeCodes.includes(locale)
+    ? locale
+    : invalidRequest();
 }
 
-async function attemptAccessCheck<T>(
-  req: PayloadRequest,
-  check: () => Promise<T>
-): Promise<T | null> {
+export async function readReadableDoc(
+  { req, caller, guard, scope }: DocAccess,
+  source: unknown
+): Promise<DocRef> {
+  const fields = readObject(source);
+  const collection = guard.slug(fields.collection);
+  const docId = readDocId(fields.docId) ?? invalidRequest();
+  const locale = resolveLocale(req, fields.locale, scope);
+
   try {
-    return await check();
+    const doc = await caller.findByID({ collection, id: docId, depth: 0, select: {} });
+
+    return { collection, docId: String(doc.id), locale };
   } catch (err) {
-    req.payload.logger.warn({ err }, `[${PLUGIN_NAME}] keyphrase access check failed`);
-    return null;
+    if (!(err instanceof NotFound)) {
+      req.payload.logger.warn({ err }, `[${PLUGIN_NAME}] keyphrase access check failed`);
+    }
+    throw new GuardError(404, "Not Found");
   }
 }
 
-async function findReadableDocId(req: PayloadRequest, target: DocTarget): Promise<string | null> {
-  const doc = await attemptAccessCheck(req, () =>
-    req.payload.findByID({
-      collection: target.collection,
-      id: target.docId,
-      depth: 0,
-      select: {},
-      req,
-      overrideAccess: false,
-      disableErrors: true,
-    })
-  );
-
-  return doc ? String(doc.id) : null;
-}
-
-function isGranted(grant: unknown): boolean {
-  if (grant === true) return true;
-
-  return (
-    typeof grant === "object" &&
-    grant !== null &&
-    "permission" in grant &&
-    grant.permission === true
-  );
-}
-
-export async function canUpdateDoc(req: PayloadRequest, ref: DocRef): Promise<boolean> {
-  const collection = req.payload.collections[ref.collection];
-  if (!collection) return false;
-
-  const permissions = await attemptAccessCheck(req, () =>
-    docAccessOperation({ collection, id: ref.docId, req })
-  );
-
-  return isGranted(permissions?.update);
-}
-
-export function rejectNonAdmin(req: PayloadRequest): Response | null {
-  if (!req.user) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  if (req.user.collection !== req.payload.config.admin.user) {
-    return Response.json({ error: "Forbidden" }, { status: 403 });
-  }
-
-  return null;
-}
-
-export async function readAuthorizedRef(
-  req: PayloadRequest,
-  source: unknown,
-  scope: KeyphraseScope,
-  operation: DocOperation = "read"
-): Promise<DocRef | Response> {
-  const rejected = rejectNonAdmin(req);
-  if (rejected) return rejected;
-
-  const target = readDocTarget(source, scope.collections);
-  if (!target) return Response.json({ error: "Invalid request" }, { status: 400 });
-
-  const locale = resolveLocale(req, source, scope);
-  if (!locale) return Response.json({ error: "Invalid request" }, { status: 400 });
-
-  const docId = await findReadableDocId(req, target);
-  if (!docId) return Response.json({ error: "Not found" }, { status: 404 });
-
-  const ref = { collection: target.collection, docId, locale };
-
-  if (operation === "update" && !(await canUpdateDoc(req, ref))) {
-    return Response.json({ error: "Forbidden" }, { status: 403 });
-  }
-
-  return ref;
+export function canUpdateDoc(caller: Caller, ref: DocRef): Promise<boolean> {
+  return caller.can("update", { collection: ref.collection, id: ref.docId });
 }

@@ -1,6 +1,8 @@
+import { nobody, system } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionBeforeChangeHook, CollectionConfig, PayloadRequest } from "payload";
 import { describe, expect, it } from "vitest";
 
+import { EVENTS_SLUG, RUNS_SLUG } from "../src/constants.js";
 import { withWorkflowHooks } from "../src/hooks.js";
 import type { WorkflowsSettings } from "../src/plugin.js";
 import { editorialReview } from "./fixtures.js";
@@ -26,7 +28,10 @@ const settings: WorkflowsSettings = {
   workflows: [editorialReview],
   effects: {},
   roles: () => [],
-  access: {},
+  rules: {},
+  documentAccess: { start: "update", fire: "update", abort: "update" },
+  access: { view: nobody, start: nobody, fire: nobody, abort: nobody },
+  system: (request, reason) => system(request, reason, [RUNS_SLUG, EVENTS_SLUG, "pages"] as never),
 };
 
 const req = {

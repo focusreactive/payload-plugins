@@ -13,10 +13,11 @@ jobs:
   delete-branch:
     name: Delete preview/${{ github.head_ref }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     # Fork PRs get no Neon preview branch and cannot read repository secrets.
     if: github.event.pull_request.head.repo.full_name == github.repository
     steps:
-      - uses: neondatabase/delete-branch-action@v3
+      - uses: neondatabase/delete-branch-action@4468d825d5a88ef4012f1705a82f02ec3072f776 # v3.2.1
         with:
           project_id: ${{ secrets.NEON_PROJECT_ID }}
           branch: preview/${{ github.head_ref }}

@@ -104,7 +104,7 @@ import { PageAutoLinkNode } from "./pageAutoLinkNode.js";
 import { PageLinkNode } from "./pageLinkNode.js";
 import { $linkAround, $removeLinks, $setLink, $unwrapLink } from "./pageLinks.js";
 
-export type EditorSelection = { formats: ShownFormats; hasText: boolean };
+export type EditorSelection = { formats: ShownFormats; hasText: boolean; hasRange: boolean };
 
 export type PageEditorEvents = {
   onChange(state: VeEditorState): void;
@@ -158,7 +158,7 @@ const TOOLBAR_KEY = "F10";
 const PLAIN_TEXT = "text/plain";
 const NO_FORMATS: ShownFormats = { block: null, link: null, textFormats: NO_TEXT_FORMATS };
 
-const NO_SELECTION: EditorSelection = { formats: NO_FORMATS, hasText: false };
+const NO_SELECTION: EditorSelection = { formats: NO_FORMATS, hasRange: false, hasText: false };
 
 const $blockTypeOf = (block: ElementNode): BlockType | null => {
   if ($isListItemNode(block)) {
@@ -251,6 +251,7 @@ const $shownSelectionOf = (editor: LexicalEditor): EditorSelection => {
   if (!$isRangeSelection(selection)) return NO_SELECTION;
   return {
     formats: $formatsOf(selection),
+    hasRange: true,
     hasText: !editor.isComposing() && $holdsText(selection),
   };
 };
@@ -681,6 +682,32 @@ const $applyBlockShortcut = (text: TextNodeOfLexical, formats: VeRichTextFormats
   if ($isRangeSelection(selection)) shortcut.$apply(selection, typed);
 };
 
+const CODE_TEXT_FORMAT = TEXT_TYPE_TO_FORMAT.code ?? 0;
+
+const TYPED_INLINE_CODE = /`([^`]+)`$/u;
+
+const $applyInlineCodeShortcut = (text: TextNodeOfLexical, formats: VeRichTextFormats): void => {
+  if ((formats.textFormats & CODE_TEXT_FORMAT) === 0 || text.hasFormat(CODE_FORMAT)) return;
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return;
+  if (selection.anchor.key !== text.getKey()) return;
+  const end = selection.anchor.offset;
+  const typed = TYPED_INLINE_CODE.exec(text.getTextContent().slice(0, end));
+  if (!typed) return;
+  const [, code] = typed;
+  const start = typed.index;
+  const parts = text.splitText(
+    ...[start, end].filter((at) => at > 0 && at < text.getTextContentSize())
+  );
+  const marked = parts[start === 0 ? 0 : 1];
+  if (!marked) return;
+  marked.setTextContent(code as string);
+  marked.toggleFormat(CODE_FORMAT);
+  marked.selectEnd();
+  const caret = $getSelection();
+  if ($isRangeSelection(caret)) caret.format &= ~CODE_TEXT_FORMAT;
+};
+
 const registerAllowedFormats = (
   editor: LexicalEditor,
   formats: VeRichTextFormats,
@@ -697,6 +724,7 @@ const registerAllowedFormats = (
 
   return mergeRegister(
     editor.registerNodeTransform(TextNode, (text) => $applyBlockShortcut(text, formats)),
+    editor.registerNodeTransform(TextNode, (text) => $applyInlineCodeShortcut(text, formats)),
     editor.registerNodeTransform(TextNode, (text) => {
       const allowed = text.getFormat() & formats.textFormats;
       if (allowed !== text.getFormat()) text.setFormat(allowed);
@@ -1003,7 +1031,9 @@ export function createPageEditor(
     },
     selectionRect: () =>
       readShownRange((selection) =>
-        selection.isCollapsed() ? null : $rangeRectOf(editor, selection)
+        selection.isCollapsed()
+          ? (editor.getRootElement()?.getBoundingClientRect() ?? null)
+          : $rangeRectOf(editor, selection)
       ),
     setBlockType(type) {
       updateSelection((selection) => $setBlockType(selection, type));

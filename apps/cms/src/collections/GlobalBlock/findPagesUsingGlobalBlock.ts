@@ -1,3 +1,4 @@
+import { system } from "@focus-reactive/payload-plugin-guard";
 import type { PayloadRequest } from "payload";
 
 import { I18N_CONFIG } from "@/lib/config/i18n";
@@ -17,17 +18,20 @@ export async function findPagesUsingGlobalBlock({
   req: PayloadRequest;
 }): Promise<PageUsingGlobalBlock[]> {
   const pages = new Map<number, PageUsingGlobalBlock>();
+  const reader = system(
+    req,
+    "find every page that uses this global section, whoever may read it, before it changes or goes",
+    ["page"]
+  );
 
   for (const { code: locale } of I18N_CONFIG.locales) {
     for (const draft of includeDrafts ? [false, true] : [false]) {
-      const { docs } = await req.payload.find({
+      const { docs } = await reader.find({
         collection: "page",
         depth: 0,
         draft,
         locale,
-        overrideAccess: true,
         pagination: false,
-        req,
         select: { title: true },
         where: { "blocks.reference": { equals: id } },
       });

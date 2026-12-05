@@ -1,4 +1,3 @@
-import type { Pool } from "pg";
 import { cache } from "react";
 
 import { BLOG_CONFIG } from "@/lib/config/blog";
@@ -8,9 +7,11 @@ import { resolveLocale } from "@/lib/utils/resolveLocale";
 import type { Locale } from "@/lib/types";
 import { orderDocsByIds } from "@/lib/utils/orderDocsByIds";
 import { generateEmbedding } from "@/lib/search/generateEmbedding";
+import { capSearchQuery, isSearchRateLimited } from "@/lib/search/searchLimits";
+import { vectorPool } from "@/lib/search/vectorPool";
 
 import type { getPosts } from "./getPosts";
-import { getPayloadClient } from "./payload-client";
+import { getPayloadClient, getSite } from "./payload-client";
 import { runPostSemanticSearch } from "./runPostSemanticSearch";
 
 type PostsResult = Awaited<ReturnType<typeof getPosts>>;
@@ -47,27 +48,26 @@ async function searchPostsQuery(
 ): Promise<PostsResult> {
   const payload = await getPayloadClient();
   const embedding = await generateEmbedding(query);
-  const pool = payload.db.pool as unknown as Pool;
-
   const { ids, total } = await runPostSemanticSearch({
     category,
     embedding,
     limit,
     locale,
     offset: (page - 1) * limit,
-    pool,
+    pool: vectorPool(payload),
   });
 
   if (ids.length === 0) {
     return emptyResult(page, limit);
   }
 
-  const { docs } = await payload.find({
+  const { docs } = await (
+    await getSite()
+  ).find({
     collection: BLOG_CONFIG.collection,
     depth: 2,
     limit: ids.length,
     locale,
-    overrideAccess: true,
     pagination: false,
     select: {
       authors: true,
@@ -119,13 +119,17 @@ const searchPostsCached = cache(
 );
 
 export const searchPosts = async ({
-  query,
+  query: rawQuery,
   page = 1,
   limit = BLOG_CONFIG.postsPerPage,
   locale,
   category,
 }: SearchPostsOptions): Promise<PostsResult> => {
   const resolvedLocale = await resolveLocale(locale);
+  const query = capSearchQuery(rawQuery);
+  if (!query || (await isSearchRateLimited())) {
+    return emptyResult(page, limit);
+  }
 
   try {
     return await searchPostsCached(query, page, limit, resolvedLocale, category);

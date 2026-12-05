@@ -1,8 +1,9 @@
+import { anyone } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionConfig, Config, Payload } from "payload";
 import { describe, expect, it, vi } from "vitest";
 
 import { warnWithoutRunner, workflowsPlugin, type WorkflowsSettings } from "../src/plugin.js";
-import { readWorkflowEvents, readWorkflows } from "../src/server/access.js";
+import { readableWorkflowRuns } from "../src/server/access.js";
 import { listWorkflowDefinitions } from "../src/server/queries.js";
 import { editorialReview, minimal } from "./fixtures.js";
 
@@ -24,24 +25,35 @@ const config = (): Config =>
 
 const notify = async () => undefined;
 
-const run = (options: Partial<Parameters<typeof workflowsPlugin>[0]> = {}) =>
-  workflowsPlugin({
+const ACCESS = { view: anyone, start: anyone, fire: anyone, abort: anyone };
+
+const run = async (options: Partial<Parameters<typeof workflowsPlugin>[0]> = {}) =>
+  (await workflowsPlugin({
+    access: ACCESS,
     workflows: [editorialReview],
     effects: { "notify-author": notify },
     ...options,
-  })(config()) as Config;
+  })(config())) as Config;
 
 const bySlug = (result: Config, slug: string) =>
   result.collections?.find((collection) => collection.slug === slug) as CollectionConfig;
 
 describe("workflowsPlugin", () => {
-  it("adds the instances collection, locked against API writes", async () => {
-    const instances = bySlug(run(), "workflow-instances");
-    const access = instances.access!;
-    expect((access.create as () => boolean)()).toBe(false);
-    expect((access.update as () => boolean)()).toBe(false);
-    expect((access.delete as () => boolean)()).toBe(false);
-    const read = access.read as (a: unknown) => Promise<unknown>;
+  it("adds the instances collection, owned by the plugin with every write locked", async () => {
+    const result = await run();
+    const instances = bySlug(result, "workflow-instances");
+    // Access comes from the access policy, never from the plugin.
+    expect(instances.access).toBeUndefined();
+    const { plugins } = result.custom!["@focus-reactive/payload-plugin-guard"] as {
+      plugins: { name: string; locked: { collections: Record<string, string[]> } }[];
+    };
+    const [guarded] = plugins;
+    expect(guarded?.name).toBe("workflows");
+    expect(guarded?.locked.collections).toEqual({
+      "workflow-instances": ["create", "update", "delete"],
+      "workflow-events": ["create", "update", "delete"],
+    });
+    const read = readableWorkflowRuns as unknown as (a: unknown) => Promise<unknown>;
     // No subject collection to narrow by here (the integration tests cover per-document rules).
     const payload = { config: { admin: { user: "users" } }, collections: {} };
     expect(await read({ req: { payload, user: { id: 1, collection: "users" } } })).toBe(true);
@@ -69,6 +81,7 @@ describe("workflowsPlugin", () => {
       "activeKey",
       "completedAt",
       "publishedAt",
+      "approved",
     ]);
     expect(instances.fields.find((f) => "name" in f && f.name === "activeKey")).toMatchObject({
       unique: true,
@@ -87,14 +100,8 @@ describe("workflowsPlugin", () => {
   });
 
   it("adds the events collection: append-only, read like runs, hidden from the nav", async () => {
-    const events = bySlug(run(), "workflow-events");
-    const access = events.access!;
-    expect((access.create as () => boolean)()).toBe(false);
-    expect((access.update as () => boolean)()).toBe(false);
-    expect((access.delete as () => boolean)()).toBe(false);
-    // Exactly who may read the run: the same rule, its visibility part read through `run`.
-    expect(access.read).toBe(readWorkflowEvents);
-    expect(bySlug(run(), "workflow-instances").access?.read).toBe(readWorkflows);
+    const events = bySlug(await run(), "workflow-events");
+    expect(events.access).toBeUndefined();
     expect(events.fields[0]).toMatchObject({
       name: "run",
       type: "relationship",
@@ -134,8 +141,9 @@ describe("workflowsPlugin", () => {
     expect(indexed).toEqual(["type", "at", "actorId"]);
   });
 
-  it("injects the indicator and the hooks into subject collections only, with no sidebar field", () => {
-    const result = workflowsPlugin({
+  it("injects the indicator and the hooks into subject collections only, with no sidebar field", async () => {
+    const result = (await workflowsPlugin({
+      access: ACCESS,
       workflows: [editorialReview],
       effects: { "notify-author": notify },
     })({
@@ -147,14 +155,16 @@ describe("workflowsPlugin", () => {
         },
         { slug: "posts", fields: [] },
       ],
-    } as Config) as Config;
+    } as Config)) as Config;
     const pages = bySlug(result, "pages");
     expect(pages.fields).toEqual([{ name: "title", type: "text" }]);
     expect(pages.admin?.components?.edit?.beforeDocumentControls).toEqual([
       "x",
       "@focus-reactive/payload-plugin-workflows/client#WorkflowIndicator",
     ]);
-    expect(bySlug(run(), "pages").admin?.components?.edit?.beforeDocumentControls).toHaveLength(1);
+    expect(
+      bySlug(await run(), "pages").admin?.components?.edit?.beforeDocumentControls
+    ).toHaveLength(1);
     expect(pages.hooks?.afterChange).toHaveLength(2);
     expect(pages.hooks?.beforeChange).toHaveLength(1);
     expect(pages.hooks?.beforeDelete).toHaveLength(1);
@@ -162,14 +172,18 @@ describe("workflowsPlugin", () => {
     expect(bySlug(result, "posts")).toEqual({ slug: "posts", fields: [] });
   });
 
-  it("registers endpoints on the runs collection, jobs and its config, and leaves the nav alone", () => {
-    const result = run();
+  it("registers its endpoints under its name, jobs and its config, and leaves the nav alone", async () => {
+    const result = await run();
     expect(result.admin?.components).toEqual({ afterNavLinks: ["x"] });
-    // No root endpoints: `/api/<first segment>` is a host collection's when a slug matches it.
-    expect(result.endpoints).toBeUndefined();
-    expect(
-      (bySlug(result, "workflow-instances").endpoints || []).map((e) => `${e.method} ${e.path}`)
-    ).toEqual(["get /state", "get /history", "post /start", "post /fire", "post /abort"]);
+    expect((result.endpoints ?? []).map((e) => `${e.method} ${e.path}`)).toEqual([
+      "get /workflows/capabilities",
+      "get /workflows/state",
+      "get /workflows/history",
+      "post /workflows/start",
+      "post /workflows/fire",
+      "post /workflows/abort",
+    ]);
+    expect(bySlug(result, "workflow-instances").endpoints).toBeUndefined();
     const tasks = result.jobs?.tasks ?? [];
     expect(tasks.map((t) => t.slug)).toEqual([
       "mine",
@@ -189,8 +203,9 @@ describe("workflowsPlugin", () => {
     expect(settings.roles({} as never)).toEqual([]);
   });
 
-  it("adds its English strings under `workflows` for every locale, under the host's own", () => {
-    const result = workflowsPlugin({
+  it("adds its English strings under `workflows` for every locale, under the host's own", async () => {
+    const result = (await workflowsPlugin({
+      access: ACCESS,
       workflows: [editorialReview],
       effects: { "notify-author": notify },
     })({
@@ -201,7 +216,7 @@ describe("workflowsPlugin", () => {
           de: { workflows: { widgetTitle: "Arbeitsabläufe" } },
         },
       },
-    } as unknown as Config) as Config;
+    } as unknown as Config)) as Config;
     const translations = result.i18n?.translations as Record<
       string,
       Record<string, Record<string, string>>
@@ -213,14 +228,15 @@ describe("workflowsPlugin", () => {
     expect(translations.de?.workflows?.widgetWaiting).toBe("Waiting on you");
   });
 
-  it("serialises a run's effects with Payload's concurrency key when the host enables it", () => {
-    const result = workflowsPlugin({
+  it("serialises a run's effects with Payload's concurrency key when the host enables it", async () => {
+    const result = (await workflowsPlugin({
+      access: ACCESS,
       workflows: [editorialReview],
       effects: { "notify-author": notify },
     })({
       ...config(),
       jobs: { ...config().jobs, enableConcurrencyControl: true },
-    } as Config) as Config;
+    } as Config)) as Config;
     const effect = result.jobs?.tasks?.find((task) => task.slug === "workflowsPluginEffect");
     const key = effect?.concurrency as (args: { input: object; queue: string }) => string;
     expect(key({ input: { instanceId: "42" }, queue: "workflows-plugin" })).toBe(
@@ -228,16 +244,18 @@ describe("workflowsPlugin", () => {
     );
   });
 
-  it("disabled, keeps the runs collection (data and schema) and the jobs, and nothing else", () => {
+  it("disabled, keeps the runs collection (data and schema) and the jobs, and nothing else", async () => {
     const original = config();
-    const result = workflowsPlugin({ enabled: false, workflows: [editorialReview] })(
-      original
-    ) as Config;
+    const result = (await workflowsPlugin({
+      access: ACCESS,
+      enabled: false,
+      workflows: [editorialReview],
+    })(original)) as Config;
     // The host's collections untouched: no hooks, no indicator.
     expect(bySlug(result, "pages")).toBe(original.collections?.[0]);
     const runs = bySlug(result, "workflow-instances");
     expect(runs.fields.map((field) => ("name" in field ? field.name : null))).toEqual(
-      bySlug(run(), "workflow-instances").fields.map((field) =>
+      bySlug(await run(), "workflow-instances").fields.map((field) =>
         "name" in field ? field.name : null
       )
     );
@@ -249,16 +267,19 @@ describe("workflowsPlugin", () => {
       "workflowsPluginEffect",
       "workflowsPluginTick",
     ]);
-    expect(result.endpoints).toBeUndefined();
+    expect((result.endpoints ?? []).map((e) => e.path)).toEqual(["/workflows/capabilities"]);
     expect(result.admin).toEqual(original.admin);
     expect(result.custom?.workflows).toBeDefined();
   });
 
-  it("validates everything at once: definitions, unique names, collections, effect handlers", () => {
+  it("validates everything at once: definitions, unique names, collections, effect handlers", async () => {
     const broken = { ...minimal(), collections: ["nope"], initialStage: "zzz" };
-    expect(() =>
-      workflowsPlugin({ workflows: [editorialReview, editorialReview, broken] })(config())
-    ).toThrowError(
+    await expect(
+      workflowsPlugin({
+        access: ACCESS,
+        workflows: [editorialReview, editorialReview, broken],
+      })(config())
+    ).rejects.toThrowError(
       [
         "workflowsPlugin() failed validation (5 issues):",
         '  - workflows[0].stages[1].activities[0].actions[2].effects[0]: no handler is registered for effect "notify-author"',
@@ -272,14 +293,14 @@ describe("workflowsPlugin", () => {
 });
 
 describe("the workflows list (runs collection in the admin)", () => {
-  const instances = () => bySlug(run(), "workflow-instances");
-  const field = (name: string) =>
-    instances().fields.find((entry) => "name" in entry && entry.name === name) as {
+  const instances = async () => bySlug(await run(), "workflow-instances");
+  const field = async (name: string) =>
+    (await instances()).fields.find((entry) => "name" in entry && entry.name === name) as {
       admin?: { hidden?: boolean; components?: { Cell?: unknown } };
     };
 
-  it("is a visible list, read-only, whose rows open their document", () => {
-    const { admin, defaultSort } = instances();
+  it("is a visible list, read-only, whose rows open their document", async () => {
+    const { admin, defaultSort } = await instances();
     expect(admin?.hidden).toBeUndefined();
     expect(defaultSort).toBe("-updatedAt");
     expect(admin?.defaultColumns).toEqual([
@@ -299,7 +320,7 @@ describe("the workflows list (runs collection in the admin)", () => {
     expect(url).toBe("/admin/collections/pages/12");
   });
 
-  it("hides the run's internals and renders names through the plugin's cells", () => {
+  it("hides the run's internals and renders names through the plugin's cells", async () => {
     for (const name of [
       "fields",
       "activities",
@@ -313,16 +334,16 @@ describe("the workflows list (runs collection in the admin)", () => {
       "revision",
       "activeKey",
     ]) {
-      expect(field(name).admin?.hidden, name).toBe(true);
+      expect((await field(name)).admin?.hidden, name).toBe(true);
     }
-    expect(field("subjectId").admin?.components?.Cell).toBe(
+    expect((await field("subjectId")).admin?.components?.Cell).toBe(
       "@focus-reactive/payload-plugin-workflows/client#SubjectCell"
     );
-    expect(field("assignees").admin?.components?.Cell).toBe(
+    expect((await field("assignees")).admin?.components?.Cell).toBe(
       "@focus-reactive/payload-plugin-workflows/client#WaitingOnCell"
     );
     for (const name of ["workflow", "stage", "status"]) {
-      expect(field(name).admin?.components?.Cell, name).toBe(
+      expect((await field(name)).admin?.components?.Cell, name).toBe(
         "@focus-reactive/payload-plugin-workflows/rsc#RunCell"
       );
     }
@@ -330,8 +351,8 @@ describe("the workflows list (runs collection in the admin)", () => {
 });
 
 describe("dashboard widget", () => {
-  it("knows each workflow's final stages, which its board leaves out", () => {
-    const payload = { config: { custom: run().custom } } as unknown as Payload;
+  it("knows each workflow's final stages, which its board leaves out", async () => {
+    const payload = { config: { custom: (await run()).custom } } as unknown as Payload;
     const [def] = listWorkflowDefinitions(payload).definitions;
     expect(def?.stages.map((stage) => [stage.name, stage.final])).toEqual(
       editorialReview.stages.map((stage) => [stage.name, (stage.transitions ?? []).length === 0])
@@ -341,16 +362,22 @@ describe("dashboard widget", () => {
   });
 
   const ours = { widgetSlug: "workflows-plugin", width: "full" };
-  const withAdmin = (admin: Record<string, unknown>) =>
-    workflowsPlugin({ workflows: [editorialReview], effects: { "notify-author": notify } })({
+  const withAdmin = async (admin: Record<string, unknown>) =>
+    (await workflowsPlugin({
+      access: ACCESS,
+      workflows: [editorialReview],
+      effects: { "notify-author": notify },
+    })({
       ...config(),
       admin: { ...config().admin, ...admin },
-    } as Config) as Config;
+    } as Config)) as Config;
 
-  it("registers the widget after the host's widgets", () => {
-    const dashboard = withAdmin({
-      dashboard: { widgets: [{ slug: "mine", Component: "x" }] },
-    }).admin?.dashboard;
+  it("registers the widget after the host's widgets", async () => {
+    const dashboard = (
+      await withAdmin({
+        dashboard: { widgets: [{ slug: "mine", Component: "x" }] },
+      })
+    ).admin?.dashboard;
     expect(dashboard?.widgets.map((widget) => widget.slug)).toEqual(["mine", "workflows-plugin"]);
     expect(dashboard?.widgets[1]).toMatchObject({
       Component: "@focus-reactive/payload-plugin-workflows/rsc#WorkflowsWidget",
@@ -358,31 +385,31 @@ describe("dashboard widget", () => {
     });
   });
 
-  it("without a host layout, puts it first and keeps Payload's default collections widget", () => {
-    expect(run().admin?.dashboard?.defaultLayout).toEqual([
+  it("without a host layout, puts it first and keeps Payload's default collections widget", async () => {
+    expect((await run()).admin?.dashboard?.defaultLayout).toEqual([
       ours,
       { widgetSlug: "collections", width: "full" },
     ]);
     // The rest of the host's admin config is untouched.
-    expect(run().admin?.components).toEqual({ afterNavLinks: ["x"] });
+    expect((await run()).admin?.components).toEqual({ afterNavLinks: ["x"] });
   });
 
-  it("appends it to a host's array layout, once", () => {
+  it("appends it to a host's array layout, once", async () => {
     const host = [{ widgetSlug: "mine", width: "medium" }];
     expect(
-      withAdmin({ dashboard: { widgets: [], defaultLayout: host } }).admin?.dashboard
+      (await withAdmin({ dashboard: { widgets: [], defaultLayout: host } })).admin?.dashboard
     ).toMatchObject({ defaultLayout: [...host, ours] });
     const placed = [ours, ...host];
     expect(
-      withAdmin({ dashboard: { widgets: [], defaultLayout: placed } }).admin?.dashboard
+      (await withAdmin({ dashboard: { widgets: [], defaultLayout: placed } })).admin?.dashboard
         ?.defaultLayout
     ).toEqual(placed);
   });
 
   it("wraps a host's layout function", async () => {
     const host = vi.fn(async () => [{ widgetSlug: "mine", width: "small" as const }]);
-    const layout = withAdmin({ dashboard: { widgets: [], defaultLayout: host } }).admin?.dashboard
-      ?.defaultLayout;
+    const layout = (await withAdmin({ dashboard: { widgets: [], defaultLayout: host } })).admin
+      ?.dashboard?.defaultLayout;
     expect(typeof layout).toBe("function");
     const req = { user: { id: 1 } };
     const result = await (layout as (args: { req: unknown }) => Promise<unknown>)({ req });
@@ -390,18 +417,19 @@ describe("dashboard widget", () => {
     expect(result).toEqual([{ widgetSlug: "mine", width: "small" }, ours]);
   });
 
-  it("is left out with `dashboard: false`", () => {
-    const result = workflowsPlugin({
+  it("is left out with `dashboard: false`", async () => {
+    const result = (await workflowsPlugin({
+      access: ACCESS,
       workflows: [editorialReview],
       effects: { "notify-author": notify },
       dashboard: false,
-    })(config()) as Config;
+    })(config())) as Config;
     expect(result.admin).toEqual(config().admin);
   });
 });
 
 describe("publish guards need drafts", () => {
-  it("rejects a publish guard on a workflow whose collections include one without drafts", () => {
+  it("rejects a publish guard on a workflow whose collections include one without drafts", async () => {
     const def = { ...editorialReview, collections: ["pages", "posts"] };
     const withDrafts = () =>
       ({
@@ -411,20 +439,25 @@ describe("publish guards need drafts", () => {
           { slug: "posts", fields: [] },
         ],
       }) as unknown as Config;
-    expect(() =>
-      workflowsPlugin({ workflows: [def], effects: { "notify-author": notify } })(withDrafts())
-    ).toThrowError(
+    await expect(
+      workflowsPlugin({
+        access: ACCESS,
+        workflows: [def],
+        effects: { "notify-author": notify },
+      })(withDrafts())
+    ).rejects.toThrowError(
       [
         "workflowsPlugin() failed validation (1 issue):",
         '  - workflows[0].stages[1].guards[0]: workflow "editorial-review" stage "review" guard "hold-publish" holds "publish", but collection "posts" has no drafts (versions.drafts), so it has no publish to hold. Enable drafts on "posts" or guard "update" instead',
       ].join("\n")
     );
-    expect(() =>
+    await expect(
       workflowsPlugin({
+        access: ACCESS,
         workflows: [{ ...editorialReview, collections: ["pages"] }],
         effects: { "notify-author": notify },
       })(withDrafts())
-    ).not.toThrow();
+    ).resolves.toBeDefined();
   });
 });
 
@@ -450,33 +483,39 @@ describe("requiredToPublish and visibility at config time", () => {
     ...(requiredToPublish === undefined ? {} : { requiredToPublish }),
   });
 
-  it("rejects requiredToPublish on a collection without drafts", () => {
-    expect(() =>
-      workflowsPlugin({ workflows: [minimalOn(["pages", "posts"], "b")] })(withDrafts())
-    ).toThrowError(
+  it("rejects requiredToPublish on a collection without drafts", async () => {
+    await expect(
+      workflowsPlugin({
+        access: ACCESS,
+        workflows: [minimalOn(["pages", "posts"], "b")],
+      })(withDrafts())
+    ).rejects.toThrowError(
       [
         "workflowsPlugin() failed validation (1 issue):",
         '  - workflows[0].requiredToPublish: workflow "minimal" is required to publish, but collection "posts" has no drafts (versions.drafts), so it has no publish to require it for. Enable drafts on "posts" or leave `requiredToPublish` out',
       ].join("\n")
     );
-    expect(() =>
-      workflowsPlugin({ workflows: [minimalOn(["pages"], "b")] })(withDrafts())
-    ).not.toThrow();
+    await expect(
+      workflowsPlugin({
+        access: ACCESS,
+        workflows: [minimalOn(["pages"], "b")],
+      })(withDrafts())
+    ).resolves.toBeDefined();
   });
 
-  it("rejects visibility fields without a name or named like the runs' own columns", () => {
-    const issues = () =>
-      workflowsPlugin({
-        workflows: [minimalOn(["pages"])],
-        visibility: visibility([
-          { name: "tenant", type: "text" },
-          { name: "status", type: "text" },
-          { name: "createdAt", type: "date" },
-          { type: "row", fields: [] },
-          { name: "tenant", type: "text" },
-        ]),
-      })(withDrafts());
-    expect(issues).toThrowError(
+  it("rejects visibility fields without a name or named like the runs' own columns", async () => {
+    const issues = workflowsPlugin({
+      access: ACCESS,
+      workflows: [minimalOn(["pages"])],
+      visibility: visibility([
+        { name: "tenant", type: "text" },
+        { name: "status", type: "text" },
+        { name: "createdAt", type: "date" },
+        { type: "row", fields: [] },
+        { name: "tenant", type: "text" },
+      ]),
+    })(withDrafts());
+    await expect(issues).rejects.toThrowError(
       [
         "workflowsPlugin() failed validation (4 issues):",
         '  - visibility.fields[1].name: "status" is a column of the plugin\'s runs collection; choose another name',
@@ -487,13 +526,14 @@ describe("requiredToPublish and visibility at config time", () => {
     );
   });
 
-  it("adds the visibility fields to the runs collection, read-only, enabled or not", () => {
+  it("adds the visibility fields to the runs collection, read-only, enabled or not", async () => {
     for (const enabled of [true, false]) {
-      const result = workflowsPlugin({
+      const result = (await workflowsPlugin({
+        access: ACCESS,
         enabled,
         workflows: [minimalOn(["pages"])],
         visibility: visibility([{ name: "tenant", type: "text", index: true }]),
-      })(withDrafts()) as Config;
+      })(withDrafts())) as Config;
       expect(bySlug(result, "workflow-instances").fields.at(-1)).toEqual({
         name: "tenant",
         type: "text",
@@ -502,10 +542,11 @@ describe("requiredToPublish and visibility at config time", () => {
       });
     }
     // Nothing is added to the events: they follow their run.
-    const result = workflowsPlugin({
+    const result = (await workflowsPlugin({
+      access: ACCESS,
       workflows: [minimalOn(["pages"])],
       visibility: visibility([{ name: "tenant", type: "text" }]),
-    })(withDrafts()) as Config;
+    })(withDrafts())) as Config;
     expect(
       bySlug(result, "workflow-events").fields.some(
         (field) => "name" in field && field.name === "tenant"
@@ -547,15 +588,5 @@ describe("jobs runner warning at init", () => {
     const { payload, warn } = payloadWith(undefined);
     await warnWithoutRunner(payload, [minimal()]);
     expect(warn).not.toHaveBeenCalled();
-  });
-
-  it("is wired into onInit after the host's own", async () => {
-    const order: string[] = [];
-    const host = { ...config(), onInit: async () => void order.push("host") } as Config;
-    const result = workflowsPlugin(options)(host) as Config;
-    const { payload, warn } = payloadWith(undefined);
-    warn.mockImplementation(() => order.push("warn"));
-    await result.onInit?.(payload);
-    expect(order).toEqual(["host", "warn"]);
   });
 });

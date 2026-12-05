@@ -1,9 +1,11 @@
-import { Forbidden, QueryError, ValidationError } from "payload";
+import { caller } from "@focus-reactive/payload-plugin-guard";
+import { Forbidden, QueryError } from "payload";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MAX_WHERE_PATHS } from "../../src/constants";
-import { buildExportEndpoint } from "../../src/export/exportEndpoint";
+import { MAX_EXPORT_SEARCH_LENGTH, MAX_WHERE_PATHS } from "../../src/constants";
+import { registerExportEndpoint } from "../../src/export/exportEndpoint";
 import { CSV_COLUMNS } from "../../src/export/serialize";
 import { normalizeOptions } from "../../src/options";
+import { guardedConfig } from "../helpers/fakeRequest";
 
 const exportLimit = vi.hoisted(() => ({ maxRows: undefined as number | undefined }));
 
@@ -62,33 +64,49 @@ const SEARCHABLE_AUDIT_ADMIN = {
   listSearchableFields: ["action", "actor.label"],
 };
 
+type Definition = {
+  input: (raw: unknown) => unknown;
+  handler: (args: unknown) => Promise<Response>;
+};
+
+const exportDefinition = () => {
+  let definition: Definition | undefined;
+  registerExportEndpoint(
+    {
+      endpoint: (given: unknown) => {
+        definition = given as Definition;
+      },
+    } as never,
+    normalizeOptions()
+  );
+  return definition as Definition;
+};
+
 function setup(opts: {
-  user?: unknown;
   find?: ReturnType<typeof vi.fn>;
-  url?: string;
-  query?: unknown;
+  format?: string;
+  query?: Record<string, unknown>;
 }) {
   const create = vi.fn(async (_args?: unknown) => ({}));
   const error = vi.fn();
   const find = opts.find ?? findNewestFirstInMemory([doc(3), doc(2), doc(1)]);
   const req = {
-    user: "user" in opts ? opts.user : { id: 1, collection: "users" },
-    searchParams: new URL(opts.url ?? "http://x/export").searchParams,
-    query: opts.query ?? {},
+    user: { id: 1, collection: "users" },
+    query: { ...opts.query, ...(opts.format ? { format: opts.format } : {}) },
     payload: {
       find,
       db: { create },
       logger: { error },
-      config: {},
+      config: guardedConfig(),
       collections: { "audit-events": { config: { admin: SEARCHABLE_AUDIT_ADMIN } } },
     },
     context: {},
     payloadAPI: "REST",
   };
-  const handler = buildExportEndpoint(normalizeOptions()).handler as (
-    r: never
-  ) => Promise<Response>;
-  return { req, find, create, error, run: () => handler(req as never) };
+  const { input, handler } = exportDefinition();
+  const run = () =>
+    handler({ input: input(req.query), req, caller: caller(req as never), query: req.query });
+  return { req, find, create, error, run };
 }
 
 describe("export endpoint", () => {
@@ -96,50 +114,35 @@ describe("export endpoint", () => {
     exportLimit.maxRows = undefined;
   });
 
-  it("rejects unauthenticated requests without querying", async () => {
-    const t = setup({ user: null });
-    const res = await t.run();
-    expect(res.status).toBe(401);
-    expect(t.find).not.toHaveBeenCalled();
-    expect(t.create).not.toHaveBeenCalled();
-  });
-
   const failingFind = (error: Error) =>
     vi.fn(async () => {
       throw error;
     });
 
-  it("returns 403 and writes nothing when read access is denied", async () => {
+  it("exports only the header and records the export when the caller may read no event", async () => {
     const t = setup({ find: failingFind(new Forbidden()) });
-    const res = await t.run();
-    expect(res.status).toBe(403);
-    expect(t.create).not.toHaveBeenCalled();
+    const text = await (await t.run()).text();
+    expect(text).toBe(`${CSV_COLUMNS.join(",")}\n`);
+    expect(t.create).toHaveBeenCalledTimes(1);
   });
 
-  it("returns 400 and writes nothing for a where the collection cannot be queried by", async () => {
-    const invalidWheres = [
-      new QueryError([{ path: "nope" }]),
-      new ValidationError({ errors: [{ message: "invalid", path: "occurredAt" }] }),
-    ];
-    for (const invalidWhere of invalidWheres) {
-      const t = setup({ find: failingFind(invalidWhere) });
-      const res = await t.run();
-      expect(res.status).toBe(400);
+  it("records nothing when the first page cannot be read", async () => {
+    for (const failure of [new QueryError([{ path: "nope" }]), new Error("connection lost")]) {
+      const t = setup({ find: failingFind(failure) });
+      await expect(t.run()).rejects.toBe(failure);
       expect(t.create).not.toHaveBeenCalled();
     }
   });
 
-  it("returns 500, logs the error and writes nothing when the query fails unexpectedly", async () => {
-    const t = setup({ find: failingFind(new Error("connection lost")) });
-    const res = await t.run();
-    expect(res.status).toBe(500);
-    expect(t.create).not.toHaveBeenCalled();
-    expect(t.error).toHaveBeenCalledTimes(1);
-    const [logArg] = t.error.mock.calls[0] as [{ err: Error; msg: string }];
-    expect(logArg.err.message).toBe("connection lost");
+  it("refuses a search term longer than the cap", () => {
+    const { input } = exportDefinition();
+    expect(() => input({ search: "a".repeat(MAX_EXPORT_SEARCH_LENGTH + 1) })).toThrow();
+    expect(input({ search: "a".repeat(MAX_EXPORT_SEARCH_LENGTH) })).toMatchObject({
+      search: "a".repeat(MAX_EXPORT_SEARCH_LENGTH),
+    });
   });
 
-  it("enforces access, pages through results and streams csv with escaped formulas", async () => {
+  it("reads as the caller, pages through results and streams csv with escaped formulas", async () => {
     const t = setup({});
     const res = await t.run();
     const text = await res.text();
@@ -171,7 +174,7 @@ describe("export endpoint", () => {
       action: i % 2 === 0 ? "doc.update" : "doc.delete",
     }));
     const find = findNewestFirstInMemory(rows);
-    const t = setup({ find, url: "http://x/export?format=ndjson" });
+    const t = setup({ find, format: "ndjson" });
     t.create.mockImplementation(async (args: unknown) => {
       const data = (args as { data: Row }).data;
       rows.push({ ...data, id: rows.length + 1, occurredAt: "2027-01-01T00:00:00.000Z" });
@@ -198,7 +201,7 @@ describe("export endpoint", () => {
     }));
     const t = setup({
       find: findNewestFirstInMemory(rows),
-      url: "http://x/export?format=ndjson",
+      format: "ndjson",
       query: { where: { action: { equals: "doc.delete" } } },
     });
     const lines = (await (await t.run()).text()).trimEnd().split("\n");
@@ -251,7 +254,7 @@ describe("export endpoint", () => {
       id: i + 1,
       occurredAt: new Date(Date.UTC(2026, 0, 1) + i).toISOString(),
     }));
-    const t = setup({ find: findNewestFirstInMemory(rows), url: "http://x/export?format=ndjson" });
+    const t = setup({ find: findNewestFirstInMemory(rows), format: "ndjson" });
     const ids = (await (await t.run()).text())
       .trimEnd()
       .split("\n")
@@ -264,7 +267,7 @@ describe("export endpoint", () => {
   });
 
   it("supports ndjson", async () => {
-    const t = setup({ url: "http://x/export?format=ndjson" });
+    const t = setup({ format: "ndjson" });
     const lines = (await (await t.run()).text()).trimEnd().split("\n");
     expect(lines).toHaveLength(3);
     expect(JSON.parse(lines[0] ?? "").id).toBe(3);

@@ -1,8 +1,17 @@
+import config from "@payload-config";
+import { route } from "@focus-reactive/payload-plugin-guard";
 import { draftMode } from "next/headers";
 import { redirect } from "next/navigation";
 
-export async function GET(req: Request) {
-  const path = new URL(req.url).searchParams.get("path");
-  (await draftMode()).disable();
-  redirect(path && path.startsWith("/") && !path.startsWith("//") ? path : "/");
-}
+import { localPath } from "@/lib/localPath";
+
+export const GET = route({
+  config,
+  method: "GET",
+  kind: "public",
+  input: (raw) => ({ path: localPath(String((raw as { path?: unknown }).path ?? "")) ?? "/" }),
+  handler: async ({ input }) => {
+    (await draftMode()).disable();
+    redirect(input.path);
+  },
+});

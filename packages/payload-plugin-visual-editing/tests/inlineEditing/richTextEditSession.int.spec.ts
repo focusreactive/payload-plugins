@@ -1134,6 +1134,41 @@ describe("one edit of rich text", () => {
     });
   });
 
+  describe("inline code typed between backticks", () => {
+    const typeInto = (typed: string, formats: VeRichTextFormats = EVERY_FORMAT) => {
+      start(stateOf(paragraph(text(""))), formats);
+      select(0, 0, 0);
+      for (const character of typed) typeOver(character);
+    };
+
+    it("turns the text between two backticks into code and drops the backticks", () => {
+      typeInto("`let a =1`");
+
+      expect(latest().root.children[0]).toMatchObject({
+        children: [{ format: 16, text: "let a =1" }],
+      });
+      expect(twin.textContent).toBe("let a =1");
+    });
+
+    it("types on after the code without the code format", () => {
+      typeInto("see `x` now");
+
+      expect(latest().root.children[0]).toMatchObject({
+        children: [
+          { format: 0, text: "see " },
+          { format: 16, text: "x" },
+          { format: 0, text: " now" },
+        ],
+      });
+    });
+
+    it("leaves the backticks as text for a field that allows no code", () => {
+      typeInto("`x`", { ...EVERY_FORMAT, textFormats: BOLD });
+
+      expect(twin.textContent).toBe("`x`");
+    });
+  });
+
   describe("a block typed the way markdown writes it", () => {
     const typeAtTheStart = (typed: string, formats: VeRichTextFormats = EVERY_FORMAT) => {
       start(stateOf(paragraph(text("Title"))), formats);
@@ -1173,14 +1208,33 @@ describe("one edit of rich text", () => {
       );
     });
 
-    it("floats over selected text and hides once the selection collapses", () => {
-      expect(isToolbarShown()).toBe(false);
+    it("is shown at once over the caret, and stays when a selection comes and goes", () => {
+      expect(isToolbarShown()).toBe(true);
 
       select(0, 0, 5);
       expect(isToolbarShown()).toBe(true);
 
       select(0, 2, 2);
-      expect(isToolbarShown()).toBe(false);
+      expect(isToolbarShown()).toBe(true);
+    });
+
+    it("offers the link button only for selected text or a link", () => {
+      select(0, 2, 2);
+      expect(button("link").disabled).toBe(true);
+
+      select(0, 0, 5);
+      expect(button("link").disabled).toBe(false);
+
+      select(4, 2, 2);
+      expect(button("link").disabled).toBe(false);
+    });
+
+    it("turns a format on for the next typed text when the caret is alone", () => {
+      select(0, 2, 2);
+
+      button("italic").click();
+
+      expect(isPressed("italic")).toBe(true);
     });
 
     it("waits until the pointer that selects the text is released", () => {
@@ -1400,14 +1454,14 @@ describe("one edit of rich text", () => {
 
         pressInTwin("F10", { altKey: true });
 
-        expect(toolbar().activeElement).toBe(button("edit-link"));
+        expect(inlineToolbar().contains(toolbar().activeElement)).toBe(true);
       });
 
-      it("leaves Alt+F10 to the page when nothing of it is shown", () => {
+      it("takes the focus into the toolbar from a caret alone", () => {
         select(0, 2, 2);
 
-        expect(pressInTwin("F10", { altKey: true }).defaultPrevented).toBe(false);
-        expect(toolbar().activeElement).toBeNull();
+        expect(pressInTwin("F10", { altKey: true }).defaultPrevented).toBe(true);
+        expect(inlineToolbar().contains(toolbar().activeElement)).toBe(true);
       });
     });
 
@@ -1454,6 +1508,27 @@ describe("one edit of rich text", () => {
         chooseBlockType("paragraph");
         expect(latest().root.children[0]).toEqual(paragraph(text("Hello "), text("world", BOLD)));
         expect(shownBlockType()).toBe("Normal Text");
+      });
+
+      it("turns only the selected item of a list into a heading", () => {
+        session?.end();
+        const item = (value: number, label: string) =>
+          element("listitem", [text(label)], { value });
+        start(
+          stateOf(
+            element("list", [item(1, "One"), item(2, "Two"), item(3, "Three")], {
+              listType: "bullet",
+              start: 1,
+              tag: "ul",
+            })
+          )
+        );
+        select(1, 0, 3);
+
+        chooseBlockType("h2");
+
+        expect(latest().root.children.map(({ type }) => type)).toEqual(["list", "heading", "list"]);
+        expect(latest().root.children[1]).toMatchObject({ tag: "h2" });
       });
 
       it("changes every block the selection touches", () => {
@@ -1550,6 +1625,61 @@ describe("one edit of rich text", () => {
         }
       );
 
+      it("sits above the field, off its text, when the selection is deep in a tall field", () => {
+        vi.spyOn(twin, "getBoundingClientRect").mockReturnValue(new DOMRect(40, 200, 300, 160));
+
+        selectAt(new DOMRect(150, 330, 90, 20));
+
+        expect(inlineToolbar().style.transform).toBe("translate(45px, 150px)");
+        expect(inlineToolbar().hasAttribute("data-below")).toBe(false);
+      });
+
+      it("sits below the field when there is no room above it, and by the selection when there is room for neither", () => {
+        const field = vi.spyOn(twin, "getBoundingClientRect");
+        field.mockReturnValue(new DOMRect(40, 20, 300, 160));
+        selectAt(new DOMRect(150, 100, 90, 20));
+        expect(inlineToolbar().style.transform).toBe("translate(45px, 190px)");
+        expect(inlineToolbar().hasAttribute("data-below")).toBe(true);
+
+        field.mockReturnValue(new DOMRect(40, 10, 300, 580));
+        select(0, 0, 4);
+        expect(inlineToolbar().style.transform).toBe("translate(45px, 50px)");
+      });
+
+      describe("the block type menu", () => {
+        const MENU_HEIGHT = 360;
+
+        const openMenuWith = (dropdownRect: DOMRect) => {
+          select(0, 0, 5);
+          vi.spyOn(dropdown(), "getBoundingClientRect").mockReturnValue(dropdownRect);
+          vi.spyOn(menu(), "getBoundingClientRect").mockReturnValue(
+            new DOMRect(0, 0, 160, MENU_HEIGHT)
+          );
+          dropdown().click();
+        };
+
+        it("opens below a toolbar near the top, whole inside the viewport", () => {
+          openMenuWith(new DOMRect(10, 100, 120, 30));
+
+          expect(menu().hasAttribute("data-below")).toBe(true);
+          expect(menu().style.maxHeight).toBe("");
+        });
+
+        it("opens above a toolbar near the bottom", () => {
+          openMenuWith(new DOMRect(10, 520, 120, 30));
+
+          expect(menu().hasAttribute("data-below")).toBe(false);
+          expect(menu().style.maxHeight).toBe("");
+        });
+
+        it("opens on the roomier side, as high as the room, and scrolls, where neither side holds it", () => {
+          openMenuWith(new DOMRect(10, 270, 120, 30));
+
+          expect(menu().hasAttribute("data-below")).toBe(true);
+          expect(menu().style.maxHeight).toBe("287px");
+        });
+      });
+
       it("flips below the selected text where there is no room above it", () => {
         selectAt(new DOMRect(40, 20, 300, 20));
 
@@ -1614,6 +1744,8 @@ describe("one edit of rich text", () => {
           new DOMRect(50, 300, 60, 20)
         );
 
+        vi.spyOn(twin, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 280, 300, 100));
+
         select(4, 2, 2);
 
         expect(linkEditor().style.transform).toBe("translate(50px, 330px)");
@@ -1625,7 +1757,7 @@ describe("one edit of rich text", () => {
         select(4, 2, 2);
 
         expect(isLinkEditorShown()).toBe(true);
-        expect(isToolbarShown()).toBe(false);
+        expect(isToolbarShown()).toBe(true);
         expect(shownAddress().textContent).toBe("https://example.com/docs");
         expect(shownAddress().getAttribute("href")).toBe("https://example.com/docs");
         expect(shownAddress().target).toBe("_blank");

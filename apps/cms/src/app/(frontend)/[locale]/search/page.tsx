@@ -19,8 +19,7 @@ interface Args {
 }
 
 export default async function SearchPage({ params, searchParams }: Args) {
-  const [{ locale }, { query: rawQuery }] = await Promise.all([params, searchParams]);
-  const query = rawQuery && decodeURIComponent(rawQuery);
+  const [{ locale }, { query }] = await Promise.all([params, searchParams]);
   const { isEnabled: draft } = await draftMode();
   const siteSettings = await getSiteSettings({ locale });
 

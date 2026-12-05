@@ -3,8 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPayload } from "payload";
 
-import type { Locale } from "@/lib/locales";
-import { LOCALES } from "@/lib/locales";
+import { type Locale, LOCALES } from "@/lib/locales";
 
 import { SiteHeader } from "../../_components/SiteHeader";
 
@@ -18,6 +17,7 @@ export default async function BlogIndex({ params }: { params: Promise<{ locale: 
   const payload = await getPayload({ config });
   const result = await payload.find({
     collection: "posts",
+    overrideAccess: false,
     locale: locale as Locale,
     limit: 50,
     sort: "-publishedAt",

@@ -17,6 +17,7 @@ export interface AnalyticsShellProps {
   clientRegistry: Record<string, { hasFetch: boolean }>;
   blockComponents?: Record<string, ComponentType<Record<string, unknown>>>;
   SessionsTabComponent?: ComponentType<Record<string, unknown>> | null;
+  sessionsEnabled?: boolean;
   abEnabled?: boolean;
 }
 
@@ -28,10 +29,23 @@ export function AnalyticsShell({
   clientRegistry,
   blockComponents,
   SessionsTabComponent,
+  sessionsEnabled,
   abEnabled,
 }: AnalyticsShellProps) {
-  const { tab, dateRange, comparison, sessions, setComparison, setDateRange, setSessions, setTab } =
-    useAnalyticsParams();
+  const {
+    tab: requestedTab,
+    dateRange,
+    comparison,
+    sessions,
+    setComparison,
+    setDateRange,
+    setSessions,
+    setTab,
+  } = useAnalyticsParams();
+  const tab =
+    (requestedTab === "sessions" && !sessionsEnabled) || (requestedTab === "ab" && !abEnabled)
+      ? "overview"
+      : requestedTab;
 
   const overviewTab = layout.tabs.find((t) => t.id === "overview");
   const leadActionsTab = layout.tabs.find((t) => t.id === "lead-actions");
@@ -57,7 +71,12 @@ export function AnalyticsShell({
           </div>
         </header>
 
-        <TabsNav active={tab} onChange={setTab} abEnabled={abEnabled} />
+        <TabsNav
+          active={tab}
+          onChange={setTab}
+          sessionsEnabled={sessionsEnabled}
+          abEnabled={abEnabled}
+        />
 
         {tab === "overview" && overviewTab && (
           <TabRenderer
@@ -93,7 +112,7 @@ export function AnalyticsShell({
             <SessionsTab dateRange={dateRange} filters={sessions} onFiltersChange={setSessions} />
           ))}
 
-        {tab === "ab" && abEnabled && <AbTab dateRange={dateRange} comparison={comparison} />}
+        {tab === "ab" && <AbTab dateRange={dateRange} comparison={comparison} />}
       </div>
     </AnalyticsProviders>
   );

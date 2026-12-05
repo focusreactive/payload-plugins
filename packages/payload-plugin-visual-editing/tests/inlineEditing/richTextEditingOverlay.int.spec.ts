@@ -2,6 +2,10 @@ import type { LexicalEditor } from "lexical";
 import type { MockInstance } from "vitest";
 
 import {
+  DATA_VE_OPENING_ATTR,
+  OPENING_LOADER_DELAY_MS,
+} from "../../src/client/inlineEditing/openingLoader";
+import {
   $createNodeSelection,
   $getRoot,
   $getSelection,
@@ -25,6 +29,7 @@ import { DATA_VE_RICH_TEXT_TOOLBAR_ATTR } from "../../src/client/inlineEditing/r
 import { RICH_TEXT_STATE_TIME_LIMIT_MS } from "../../src/client/inlineEditing/adminEditChannel";
 import {
   RICH_TEXT_CHECK_PAUSE_MS,
+  RICH_TEXT_RENDER_TIME_LIMIT_MS,
   RICH_TEXT_STATE_FRESH_MS,
 } from "../../src/client/inlineEditing/richTextEditing";
 import {
@@ -65,6 +70,8 @@ import {
   stubOpenerWindow,
 } from "../support/previewWindow";
 import { measureSelectionsAsEmpty } from "../support/selectionRects";
+
+const gesture = () => new MouseEvent("pointerdown", { bubbles: true, cancelable: true });
 
 const PAYLOAD_API = "https://cms.example.com/api";
 
@@ -516,6 +523,25 @@ describe("editing rich text on the page", () => {
       expect(open).not.toHaveBeenCalled();
     });
 
+    it("shows the formatting toolbar over a word selected by a press on the editing text", async () => {
+      const twin = await beginEdit();
+      const toolbar = () =>
+        document
+          .querySelector(`[${DATA_VE_RICH_TEXT_TOOLBAR_ATTR}]`)
+          ?.shadowRoot?.querySelector<HTMLElement>('[role="toolbar"]');
+      const walker = document.createTreeWalker(twin, NodeFilter.SHOW_TEXT);
+      const word = walker.nextNode() as Text;
+
+      twin.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      document.getSelection()?.setBaseAndExtent(word, 0, word, Math.min(5, word.data.length));
+      document.dispatchEvent(new Event("selectionchange"));
+      await settle();
+      document.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+      await settle();
+
+      expect(toolbar()?.hidden).toBe(false);
+    });
+
     it("asks once for a click that is repeated while the state is on its way", async () => {
       click(wrapper);
       click(wrapper);
@@ -700,6 +726,28 @@ describe("editing rich text on the page", () => {
       });
     });
 
+    describe("a gesture that starts in the editor", () => {
+      it("does not reach the page above it while the edit lasts, and does before and after", async () => {
+        const heard = vi.fn();
+        main.addEventListener("pointerdown", heard);
+
+        wrapper.dispatchEvent(gesture());
+        expect(heard).toHaveBeenCalledTimes(1);
+
+        const twin = await beginEdit();
+        twin.querySelector("p")?.dispatchEvent(gesture());
+        expect(heard).toHaveBeenCalledTimes(1);
+
+        pressOutside();
+        await settle();
+        expect(twin.isConnected).toBe(false);
+        main.dispatchEvent(gesture());
+        expect(heard).toHaveBeenCalledTimes(2);
+        wrapper.dispatchEvent(gesture());
+        expect(heard).toHaveBeenCalledTimes(3);
+      });
+    });
+
     describe("a click that waits for the state", () => {
       it("shows on the wrapper that the edit is starting, until it starts", async () => {
         click(wrapper);
@@ -720,6 +768,96 @@ describe("editing rich text on the page", () => {
 
         await vi.advanceTimersByTimeAsync(1);
         expect(wrapper.hasAttribute(DATA_VE_EDIT_STARTING_ATTR)).toBe(false);
+      });
+
+      it("keeps the text of the page shown, and asks for the state once, while it waits", async () => {
+        fetchApi.mockImplementation(() => new Promise(() => undefined));
+
+        click(wrapper);
+        click(wrapper);
+        await vi.advanceTimersByTimeAsync(RICH_TEXT_STATE_TIME_LIMIT_MS - 1);
+
+        expect(wrapper.style.display).toBe("");
+        expect(wrapper.nextElementSibling?.hasAttribute(DATA_VE_EDITING_ATTR) ?? false).toBe(false);
+        expect(requestsTo(VE_RICH_TEXT_VALUE_PATH)).toHaveLength(1);
+      });
+
+      it("does not cancel the open the first click began when a second click comes while it waits", async () => {
+        click(wrapper);
+        click(wrapper);
+
+        await settle();
+
+        expect(twinOf(wrapper).hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+        expect(open).not.toHaveBeenCalled();
+      });
+
+      it("opens the field in the admin when the state does not come in time, and the text stays shown", async () => {
+        fetchApi.mockImplementation(() => new Promise(() => undefined));
+        click(wrapper);
+
+        await vi.advanceTimersByTimeAsync(RICH_TEXT_STATE_TIME_LIMIT_MS);
+
+        expect(wrapper.style.display).toBe("");
+        expect(open).toHaveBeenCalledTimes(1);
+      });
+
+      describe("the loader", () => {
+        const loader = () => document.querySelector(`[${DATA_VE_OPENING_ATTR}]`);
+        const loaderText = () => loader()?.shadowRoot?.querySelector('[role="status"]');
+
+        it("is not shown for an answer that comes before it is due", async () => {
+          click(wrapper);
+
+          await settle();
+          await vi.advanceTimersByTimeAsync(OPENING_LOADER_DELAY_MS * 2);
+
+          expect(loader()).toBeNull();
+        });
+
+        it("is shown, labelled and busy, for an answer that is slow, in a shadow root", async () => {
+          fetchApi.mockImplementation(() => new Promise(() => undefined));
+          click(wrapper);
+
+          await vi.advanceTimersByTimeAsync(OPENING_LOADER_DELAY_MS - 1);
+          expect(loader()).toBeNull();
+          await vi.advanceTimersByTimeAsync(1);
+
+          expect(loaderText()?.getAttribute("aria-busy")).toBe("true");
+          expect(loaderText()?.textContent).toBe("Opening…");
+        });
+
+        it("is removed when the editor opens", async () => {
+          let answer: ((response: Response) => void) | undefined;
+          fetchApi.mockImplementationOnce(
+            () => new Promise<Response>((resolve) => (answer = resolve))
+          );
+          click(wrapper);
+          await vi.advanceTimersByTimeAsync(OPENING_LOADER_DELAY_MS);
+          expect(loader()).not.toBeNull();
+
+          answer?.({
+            json: () => Promise.resolve({ formats: FORMATS, value: storedState }),
+            ok: true,
+          } as Response);
+          await settle();
+
+          expect(twinOf(wrapper).hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+          expect(loader()).toBeNull();
+        });
+
+        it("is removed when the wait ends after ten seconds and the field opens in the admin", async () => {
+          fetchApi.mockImplementation(() => new Promise(() => undefined));
+          click(wrapper);
+          await vi.advanceTimersByTimeAsync(RICH_TEXT_STATE_TIME_LIMIT_MS - 1);
+          expect(loader()).not.toBeNull();
+          expect(RICH_TEXT_STATE_TIME_LIMIT_MS).toBe(10_000);
+
+          await vi.advanceTimersByTimeAsync(1);
+
+          expect(loader()).toBeNull();
+          expect(open).toHaveBeenCalledTimes(1);
+        });
       });
 
       it("shows nothing for a click that starts the edit at once", async () => {
@@ -1416,6 +1554,7 @@ describe("editing rich text on the page", () => {
     });
 
     it("asks the endpoint through the admin for the state of a document no form takes, and edits it here", async () => {
+      ctx.otherDocuments = "inline";
       const other = renderRichText();
       other.setAttribute("data-ve-doc-id", "2");
       postFromAdmin({
@@ -1574,19 +1713,87 @@ describe("editing rich text on the page", () => {
       expect(statusLabel()).toBe("In the admin form, not saved yet");
     });
 
-    it("removes the twin and shows the wrapper when the edit is committed", async () => {
-      await hoverUntilReady();
-      answerState();
-      click(wrapper);
-      const twin = twinOf(wrapper);
-      typeInto(twin, "Hello there");
+    describe("when the edit is committed", () => {
+      const commitTyped = async () => {
+        await hoverUntilReady();
+        answerState();
+        click(wrapper);
+        const twin = twinOf(wrapper);
+        typeInto(twin, "Hello there");
+        pressOutside();
+        return twin;
+      };
 
-      pressOutside();
+      it("keeps a read-only twin of what was typed over the wrapper, which still holds the old text", async () => {
+        const twin = await commitTyped();
 
-      expect(twin.isConnected).toBe(false);
-      expect(twinOf(wrapper)?.hasAttribute(DATA_VE_EDITED_ATTR) ?? false).toBe(false);
-      expect(isShown(wrapper)).toBe(true);
-      expect(messagesOfType(postToAdmin, VE_RICH_TEXT_EDIT_TYPE)).toHaveLength(1);
+        const kept = twinOf(wrapper);
+        expect(twin.isConnected).toBe(false);
+        expect(kept.hasAttribute(DATA_VE_EDITED_ATTR)).toBe(true);
+        expect(kept.hasAttribute("contenteditable")).toBe(false);
+        expect(kept.querySelector("p")?.textContent).toBe("Hello there");
+        expect(isShown(wrapper)).toBe(false);
+        expect(messagesOfType(postToAdmin, VE_RICH_TEXT_EDIT_TYPE)).toHaveLength(1);
+      });
+
+      it("shows the wrapper and removes the twin once the page renders the edited text", async () => {
+        await commitTyped();
+        const kept = twinOf(wrapper);
+
+        wrapper.querySelector("p")!.textContent = "Hello there";
+        await settle();
+
+        expect(kept.isConnected).toBe(false);
+        expect(isShown(wrapper)).toBe(true);
+      });
+
+      it("keeps the twin over a render of the old text", async () => {
+        await commitTyped();
+        const kept = twinOf(wrapper);
+
+        wrapper.querySelector("p")!.textContent = "Hello";
+        await settle();
+
+        expect(kept.isConnected).toBe(true);
+        expect(isShown(wrapper)).toBe(false);
+      });
+
+      it("shows the wrapper when the render never arrives", async () => {
+        await commitTyped();
+        const kept = twinOf(wrapper);
+
+        await vi.advanceTimersByTimeAsync(RICH_TEXT_RENDER_TIME_LIMIT_MS - 1);
+        expect(isShown(wrapper)).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(kept.isConnected).toBe(false);
+        expect(isShown(wrapper)).toBe(true);
+      });
+
+      it("shows the wrapper at once when it already renders what was typed", async () => {
+        await hoverUntilReady();
+        answerState();
+        click(wrapper);
+        typeInto(twinOf(wrapper), "Hello there");
+        wrapper.querySelector("p")!.textContent = "Hello there";
+        await settle();
+
+        pressOutside();
+
+        expect(twinOf(wrapper)?.hasAttribute(DATA_VE_EDITED_ATTR) ?? false).toBe(false);
+        expect(isShown(wrapper)).toBe(true);
+      });
+
+      it("shows the wrapper at once after a commit that changed nothing", async () => {
+        await hoverUntilReady();
+        answerState();
+        click(wrapper);
+
+        pressOutside();
+
+        expect(twinOf(wrapper)?.hasAttribute(DATA_VE_EDITED_ATTR) ?? false).toBe(false);
+        expect(isShown(wrapper)).toBe(true);
+      });
     });
 
     describe("with a node the page cannot edit", () => {

@@ -11,17 +11,17 @@
 
 import {
   APIError,
-  type CollectionSlug,
   type CollectionAfterChangeHook,
   type CollectionAfterDeleteHook,
   type CollectionBeforeChangeHook,
   type CollectionBeforeDeleteHook,
+  type CollectionBeforeOperationHook,
   type CollectionConfig,
   type PayloadRequest,
   type SanitizedCollectionConfig,
 } from "payload";
 
-import { RUNS_SLUG, WORKFLOW_BYPASS, WORKFLOW_SKIP } from "./constants.js";
+import { WORKFLOW_BYPASS, WORKFLOW_SKIP } from "./constants.js";
 import {
   SYSTEM,
   findStage,
@@ -42,7 +42,10 @@ import {
   traceBypass,
   userRefOf,
 } from "./server/operations.js";
+import { RUNS, systemOf } from "./server/guarded.js";
 import {
+  changedSinceApproval,
+  changesContent,
   publishChecks,
   refusedPublish,
   requiredWorkflows,
@@ -69,11 +72,9 @@ const activeRuns = (req: PayloadRequest, collection: string, id: string | number
 /** Whether the document has any run, finished ones included (one indexed count). */
 const hasRuns = async (req: PayloadRequest, collection: string, id: string): Promise<boolean> =>
   (
-    await req.payload.count({
-      collection: RUNS_SLUG as CollectionSlug,
+    await systemOf(req, "check whether a document has workflow runs").count({
+      collection: RUNS,
       where: subjectWhere({ collection, id }, false),
-      overrideAccess: true,
-      req,
     })
   ).totalDocs > 0;
 
@@ -108,7 +109,7 @@ const savedForEvaluation = async (
   doc: Doc
 ): Promise<Doc> =>
   inOtherLocale(req)
-    ? ((await loadSubject(req, { collection, id: String(doc.id) }, null)) ?? doc)
+    ? ((await loadSubject(req, { collection, id: String(doc.id) }, "system")) ?? doc)
     : doc;
 
 // ---- Failures ---------------------------------------------------------------------------------
@@ -199,16 +200,60 @@ const holds = (guard: GuardDef, operation: GuardOperation) => guard.operations.i
 const isTrashing = (data: Doc | undefined, originalDoc: Doc | undefined): boolean =>
   Boolean(data?.deletedAt) && !originalDoc?.deletedAt;
 
-/**
- * Whether a write publishes the document. Payload sets `data._status` to `"draft"` on a draft
- * save, and leaves it unset on a plain (non-draft) update, which writes the live document of an
- * already published one; so the status falls back to the document's.
- */
+// `beforeChange` sees `_status` filled in from the latest draft, before Payload sets a status per locale.
+const publishIntentByWrite = new WeakMap<PayloadRequest, Map<string, boolean>>();
+
+const writeKey = (collection: string, id: unknown) =>
+  `${collection}:${id === undefined || id === null ? "*" : String(id)}`;
+
+const localizesStatus = (collection: CollectionConfig): boolean =>
+  hasDrafts(collection) &&
+  typeof collection.versions === "object" &&
+  typeof collection.versions.drafts === "object" &&
+  Boolean(collection.versions.drafts.localizeStatus);
+
+// Payload publishes the request's locale after the hooks when the status is per locale, so any non-draft save there publishes.
+const recordWriteIntent: CollectionBeforeOperationHook = ({ args, collection, operation, req }) => {
+  if (operation !== "update" || !hasDrafts(collection)) {
+    return args;
+  }
+  const { data, draft, id, publishAllLocales, publishSpecificLocale, unpublishAllLocales } =
+    args as {
+      data?: Doc;
+      draft?: boolean;
+      id?: unknown;
+      publishAllLocales?: boolean;
+      publishSpecificLocale?: string;
+      unpublishAllLocales?: boolean;
+    };
+  const savesDraft = Boolean(draft) && data?._status !== "published" && !publishAllLocales;
+  const unpublishes = Boolean(unpublishAllLocales) || data?._status === "draft";
+  const publishes =
+    data?._status === "published" || Boolean(publishSpecificLocale) || localizesStatus(collection);
+  const intent = savesDraft || unpublishes ? false : publishes || undefined;
+  if (intent !== undefined) {
+    const writes = publishIntentByWrite.get(req) ?? new Map<string, boolean>();
+    writes.set(writeKey(collection.slug, id), intent);
+    publishIntentByWrite.set(req, writes);
+  }
+  return args;
+};
+
 const isPublishing = (
+  req: PayloadRequest,
   collection: CollectionConfig,
   data: Doc | undefined,
-  originalDoc: Doc | undefined
-): boolean => hasDrafts(collection) && (data?._status ?? originalDoc?._status) === "published";
+  originalDoc?: Doc
+): boolean => {
+  if (!hasDrafts(collection)) {
+    return false;
+  }
+  const writes = originalDoc ? publishIntentByWrite.get(req) : undefined;
+  const live =
+    writes?.get(writeKey(collection.slug, originalDoc?.id)) ??
+    writes?.get(writeKey(collection.slug, undefined));
+  return live ?? (data?._status ?? originalDoc?._status) === "published";
+};
 
 /** Whether a workflow starts by itself on a document just created. */
 const startsOnCreate = (start: StartOnCreate | undefined, doc: Doc): boolean =>
@@ -274,7 +319,7 @@ const traceBypasses = async (
       continue;
     }
     try {
-      await traceBypass(req, run, { operation, guards: held, user: req.user });
+      await traceBypass(req, run, { operation, guards: held });
     } catch (error) {
       await handled(req, began, `could not record the guard bypass on run ${run.id}`, error);
     }
@@ -289,15 +334,21 @@ const traceBypasses = async (
 const requirePublish = async (
   req: PayloadRequest,
   collection: string,
-  id: string | number | undefined
+  write: { id?: string | number; data?: Doc; base?: Doc }
 ): Promise<void> => {
   if (requiredWorkflows(req, collection).length === 0) {
     return;
   }
-  const checks = await publishChecks(req, collection, id);
+  const checks = await publishChecks(req, collection, write.id);
   const refused = checks.find((check) => check.refusal);
-  if (refused && !bypassed(req)) {
-    throw refusedPublish(refused.refusal);
+  if (!bypassed(req)) {
+    if (refused) {
+      throw refusedPublish(refused.refusal);
+    }
+    const [first] = checks;
+    if (first && write.data && write.base && changesContent(write.data, write.base)) {
+      throw refusedPublish(changedSinceApproval(req, first.workflow));
+    }
   }
   await usePublish(req, checks, bypassed(req));
 };
@@ -315,7 +366,7 @@ const guardChange: CollectionBeforeChangeHook = async ({
     // published can be held. (With the bypass flag nothing is held, and there is no run yet to
     // record it on.)
     const incoming = (data ?? {}) as Doc;
-    if (isPublishing(collection, incoming, undefined)) {
+    if (isPublishing(req, collection, incoming)) {
       if (!bypassed(req)) {
         const doc = inOtherLocale(req) ? inDefaultLocale(collection, {}, incoming) : incoming;
         for (const guard of holdingOnCreate(req, collection.slug, doc)) {
@@ -324,7 +375,7 @@ const guardChange: CollectionBeforeChangeHook = async ({
           }
         }
       }
-      await requirePublish(req, collection.slug, undefined);
+      await requirePublish(req, collection.slug, {});
     }
     return data;
   }
@@ -335,13 +386,16 @@ const guardChange: CollectionBeforeChangeHook = async ({
   const original = originalDoc as Doc;
   // Moving to the trash is a delete, not an update or a publish.
   const trashing = isTrashing(incoming, original);
-  const write = { trashing, publishing: !trashing && isPublishing(collection, incoming, original) };
   const id = originalDoc.id as string | number;
+  const write = {
+    trashing,
+    publishing: !trashing && isPublishing(req, collection, incoming, original),
+  };
   const holding = await holdingOn(req, collection.slug, id, async () => {
     if (!inOtherLocale(req)) {
       return { ...original, ...incoming };
     }
-    const base = await loadSubject(req, { collection: collection.slug, id: String(id) }, null);
+    const base = await loadSubject(req, { collection: collection.slug, id: String(id) }, "system");
     return inDefaultLocale(collection, base ?? original, incoming ?? {});
   });
   if (bypassed(req)) {
@@ -355,7 +409,7 @@ const guardChange: CollectionBeforeChangeHook = async ({
     }
   }
   if (write.publishing) {
-    await requirePublish(req, collection.slug, id);
+    await requirePublish(req, collection.slug, { id, data: incoming, base: original });
   }
   return data;
 };
@@ -363,7 +417,7 @@ const guardChange: CollectionBeforeChangeHook = async ({
 const guardDelete: CollectionBeforeDeleteHook = async ({ collection, id, req }) => {
   // The latest draft, in the default locale, as every other condition sees it.
   const holding = await holdingOn(req, collection.slug, id, () =>
-    loadSubject(req, { collection: collection.slug, id: String(id) }, null).catch(() => null)
+    loadSubject(req, { collection: collection.slug, id: String(id) }, "system").catch(() => null)
   );
   const deleting = (guard: GuardDef) => (holds(guard, "delete") ? "delete" : undefined);
   if (bypassed(req)) {
@@ -560,6 +614,7 @@ export const withWorkflowHooks = (collection: CollectionConfig): CollectionConfi
   ...collection,
   hooks: {
     ...collection.hooks,
+    beforeOperation: [...(collection.hooks?.beforeOperation ?? []), recordWriteIntent],
     beforeChange: [...(collection.hooks?.beforeChange ?? []), guardChange],
     beforeDelete: [...(collection.hooks?.beforeDelete ?? []), guardDelete],
     afterChange: [...(collection.hooks?.afterChange ?? []), followChange],

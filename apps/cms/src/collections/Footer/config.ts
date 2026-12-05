@@ -1,6 +1,5 @@
 import type { CollectionConfig } from "payload";
 
-import { anyone, or, user, superAdmin } from "@/lib/access";
 import { createLocalizedDefault } from "@/lib/utils/createLocalizedDefault";
 import { getDefaultMediaId } from "@/dal/getDefaultMediaId";
 import { link, linkListRowLabel } from "@/lib/fields/link";
@@ -15,12 +14,6 @@ import { createStandalonePreview } from "@/lib/utils/standalonePreview";
 import { revalidateResourcesUsingFooter } from "./hooks/revalidateResourcesUsingFooter";
 
 export const Footer: CollectionConfig<"footer"> = {
-  access: {
-    create: or(superAdmin, user),
-    delete: or(superAdmin, user),
-    read: anyone,
-    update: or(superAdmin, user),
-  },
   admin: {
     components: {
       edit: createLivePreviewEditComponents(),

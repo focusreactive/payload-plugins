@@ -1,6 +1,6 @@
 import type { EndpointAnswer } from "./endpointAnswer.js";
 
-import { jsonOf } from "./endpointAnswer.js";
+import { answerOf } from "./endpointAnswer.js";
 import { readSaveRefusal } from "./fieldEdit.js";
 
 export type EndpointReply = { ok: boolean; answer: unknown };
@@ -34,7 +34,7 @@ export const directEndpointCaller = (
         keepalive: bytesOf(sent) <= KEEPALIVE_BODY_LIMIT,
         method: "POST",
       });
-      return { answer: await jsonOf(response), ok: response.ok };
+      return { answer: await answerOf(response), ok: response.ok };
     } catch {
       return NO_REPLY;
     }

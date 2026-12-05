@@ -15,8 +15,8 @@ export interface SchedulePublicationPluginConfig {
    * @default "scheduled-publish"
    */
   queue?: string;
-  /** Bearer token used to authenticate calls to the /api/scheduled-publish/run endpoint */
-  secret: string;
+  /** Bearer token used to authenticate calls to the /api/scheduled-publish/run endpoint. When empty, the endpoint is not registered. */
+  secret: string | undefined;
   /** Controls the date picker in the schedule drawer. Pass timeIntervals to align selectable times with your cron cadence. */
   schedulePublish?: SchedulePublish;
 }
