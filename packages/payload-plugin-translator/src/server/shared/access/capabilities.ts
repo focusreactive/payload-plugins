@@ -1,25 +1,37 @@
-import { type Gate, type Guard, GuardError } from "@focus-reactive/payload-plugin-guard";
-import type { CollectionSlug, PayloadRequest } from "payload";
+import type { TranslatorAction } from "../../../types/TranslatorAction.js";
+import type { TranslatorCapability } from "../../../types/TranslatorAccess.types.js";
 
-export type TranslatorCapability = "translate" | "translateInBulk" | "publish" | "manageJobs";
+const PRESENT: Record<TranslatorCapability, true> = {
+  translate: true,
+  translateInBulk: true,
+  publish: true,
+  manageJobs: true,
+};
 
-export const TRANSLATOR_CAPABILITIES = [
-  "translate",
-  "translateInBulk",
-  "publish",
-  "manageJobs",
-] as const satisfies readonly TranslatorCapability[];
+export const EVERY_CAPABILITY = Object.keys(PRESENT) as readonly TranslatorCapability[];
 
-export type TranslatorAccess = Record<TranslatorCapability, Gate>;
+/**
+ * `publish` and `manageJobs` are absent on purpose: neither is decided by which route was called.
+ * `publish` depends on whether the request asked for it, and is asked where the body is parsed;
+ * `manageJobs` depends on who queued the run being acted on, and is asked where runs are split by
+ * whether the caller may act on each.
+ *
+ * For the same reason a route here may name less than the whole ask: `cancel` is answered against
+ * `translate`, and asks `translateInBulk` as well when the request sweeps a collection instead of
+ * naming the documents to stop.
+ */
+const ASKED_BY: Record<TranslatorAction, TranslatorCapability> = {
+  enqueue: "translate",
+  "enqueue-list": "translateInBulk",
+  run: "translate",
+  cancel: "translate",
+  "document-status": "translate",
+  "collection-status": "translate",
+  "document-staleness": "translate",
+  "dismiss-staleness": "translate",
+  "translate-field": "translate",
+};
 
-export type TranslatorGuard = Guard<TranslatorCapability>;
-
-export const holds = async (gate: Gate, req: PayloadRequest): Promise<boolean> =>
-  (await gate({ req })) === true;
-
-export async function demand(gate: Gate, req: PayloadRequest): Promise<void> {
-  if (!(await holds(gate, req))) throw new GuardError(403, "Forbidden");
+export function capabilityOf(action: TranslatorAction): TranslatorCapability {
+  return ASKED_BY[action];
 }
-
-export const collectionOf = (guard: TranslatorGuard, input: unknown): CollectionSlug =>
-  guard.slug(input) as CollectionSlug;

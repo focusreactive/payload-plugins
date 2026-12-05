@@ -2,8 +2,8 @@
  * Checks if a value is empty.
  * Empty means: undefined, null, empty string (after trim), empty array, or empty object.
  *
- * Note: Does not handle complex types like richText.
- * Use composition with type-specific checks (e.g., isEmptyRichText) for those.
+ * Note: a rich-text value is an object, so a root with no text still reads as non-empty here.
+ * Deciding that needs a check that knows the format.
  */
 export function isEmpty(value: unknown): boolean {
   if (value === undefined || value === null) return true;

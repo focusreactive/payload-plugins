@@ -48,6 +48,7 @@ import * as migration_20261125_180100_editor_friendly_choices from './20261125_1
 import * as migration_20261125_180200_standard_link_field from './20261125_180200_standard_link_field';
 import * as migration_20261125_180300_post_sections from './20261125_180300_post_sections';
 import * as migration_20261203_093230_guard_policy from './20261203_093230_guard_policy';
+import * as migration_20261205_133720_translator_runs from './20261205_133720_translator_runs';
 
 export const migrations = [
   {
@@ -298,6 +299,11 @@ export const migrations = [
   {
     up: migration_20261203_093230_guard_policy.up,
     down: migration_20261203_093230_guard_policy.down,
-    name: '20261203_093230_guard_policy'
+    name: '20261203_093230_guard_policy',
+  },
+  {
+    up: migration_20261205_133720_translator_runs.up,
+    down: migration_20261205_133720_translator_runs.down,
+    name: '20261205_133720_translator_runs'
   },
 ];

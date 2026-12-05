@@ -4,8 +4,10 @@ export type FieldTranslationReason =
   | "block-unresolved"
   | "localized-list"
   | "not-translatable"
+  | "not-localized"
   | "excluded"
-  | "nothing-translatable";
+  | "nothing-translatable"
+  | "too-long";
 
 export type FieldTranslationNotice = {
   level: "info" | "warning";

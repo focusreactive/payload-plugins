@@ -17,8 +17,8 @@ describe("what the provider is told about a document run", () => {
 
   beforeAll(async () => {
     ctx = await bootTestPayload({
-      onRequest: (options) => {
-        seen.push(options?.document);
+      onRequest: (request) => {
+        seen.push(request.document);
       },
     });
   });
@@ -36,11 +36,10 @@ describe("what the provider is told about a document run", () => {
 
     await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
-        source_lng: "en",
         target_lng: "de",
         collection_slug: "docs",
         collection_id: [id],
-        strategy: "overwrite",
+
         publish_on_translation: true,
       },
     });

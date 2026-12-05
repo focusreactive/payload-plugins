@@ -5,11 +5,9 @@ import { bootTestPayload } from "./bootTestPayload";
 import type { TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
-// Boots with `fallback: true`, unlike every other spec here. `fallback` is localization-level and
-// one boot serves a whole file, so the "a fallback is not a source" case cannot live in an
-// existing spec.
+// Booted with `fallback: true`: a host with fallbacks on must still translate from the original alone.
 
-// The fake provider translates by reversing the string.
+// The fake provider prefixes each value with the target locale.
 const machineTranslated = (s: string, locale = "de") => `${locale}:${s}`;
 const EN = "Hello from EN";
 
@@ -46,14 +44,6 @@ const read = (id: string, locale: Locale) =>
     fallbackLocale: false,
   }) as Promise<Record<string, unknown>>;
 
-const readWithFallback = (id: string, locale: Locale) =>
-  ctx.payload.findByID({
-    collection: "docs",
-    id,
-    locale: locale as "en",
-    draft: true,
-  }) as Promise<Record<string, unknown>>;
-
 const write = (id: string, locale: Locale, title: string, draft = false) =>
   ctx.payload.update({
     collection: "docs",
@@ -63,14 +53,12 @@ const write = (id: string, locale: Locale, title: string, draft = false) =>
     data: { title },
   });
 
-const translate = async (id: string, sourceLng: Locale, targetLng: Locale) => {
+const translate = async (id: string, targetLng: Locale) => {
   const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
-      source_lng: sourceLng,
       target_lng: targetLng,
       collection_slug: "docs",
       collection_id: [id],
-      strategy: "overwrite",
       publish_on_translation: false,
     },
   });
@@ -87,27 +75,30 @@ const createPublished = async (title: string) => {
 };
 
 describe("which locale a translation is taken from", () => {
-  it("a fallback is not a source — the empty locale gives nothing, the real one gives a translation", async () => {
-    const id = await createPublished(EN);
-    // Pins the boot's `fallback: true`: flip it and this fails loudly, instead of every case below
-    // passing for the wrong reason.
-    expect((await readWithFallback(id, "fr")).title).toBe(EN);
-    expect((await read(id, "fr")).title).toBeUndefined();
+  it("an empty original gives nothing, whatever another locale holds", async () => {
+    const doc = await ctx.payload.create({
+      collection: "docs",
+      locale: "fr" as "en",
+      data: { title: "Bonjour", _status: "published" },
+    });
+    const id = String(doc.id);
+    expect((await read(id, "en")).title).toBeUndefined();
 
-    await translate(id, "fr", "de");
+    await translate(id, "de");
+
     expect((await read(id, "de")).title).toBeUndefined();
-
-    await translate(id, "en", "de");
-    expect((await read(id, "de")).title).toBe(machineTranslated(EN));
   });
 
-  it("translates the source locale's own text when it has some", async () => {
+  it("refuses a request that names a source, and writes nothing", async () => {
     const id = await createPublished(EN);
     await write(id, "fr", "Bonjour");
 
-    await translate(id, "fr", "de");
+    const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
+      body: { source_lng: "fr", target_lng: "de", collection_slug: "docs", collection_id: [id] },
+    });
 
-    expect((await read(id, "de")).title).toBe(machineTranslated("Bonjour"));
+    expect(res.status).toBe(400);
+    expect((await read(id, "de")).title).toBeUndefined();
   });
 });
 
@@ -116,7 +107,7 @@ describe("which version of the source is taken", () => {
     const id = await createPublished(EN);
     await write(id, "en", "EN draft edit", true);
 
-    await translate(id, "en", "de");
+    await translate(id, "de");
 
     expect((await read(id, "de")).title).toBe(machineTranslated("EN draft edit"));
   });
@@ -124,7 +115,7 @@ describe("which version of the source is taken", () => {
   it("uses the published text when the source has no newer draft", async () => {
     const id = await createPublished(EN);
 
-    await translate(id, "en", "de");
+    await translate(id, "de");
 
     expect((await read(id, "de")).title).toBe(machineTranslated(EN));
   });
@@ -137,7 +128,7 @@ describe("which version of the source is taken", () => {
     });
     const id = String(doc.id);
 
-    await translate(id, "en", "de");
+    await translate(id, "de");
 
     expect((await read(id, "de")).title).toBe(machineTranslated("Never published"));
   });

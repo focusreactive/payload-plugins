@@ -1,170 +1,149 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, CollectionSlug } from "payload";
 
-import { TranslateDocumentHandler } from "../handler.js";
+import { translateDocument } from "../translateDocument.js";
+import type { TranslateDocumentDeps } from "../translateDocument.js";
+import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import type { TranslateDocumentInput } from "../model.js";
-import type { TranslatorAccess } from "../../../shared/access/index.js";
-import type { ProvenanceServiceFactory } from "../../../modules/provenance/index.js";
+import type { TranslateDocumentInput } from "../translateDocument.js";
+import {
+  nothingSent,
+  pipelineResult,
+} from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js";
 import { asRequester } from "../../../shared/payload/RequestScope.shapes.js";
-import { RequesterMissing } from "../RequesterMissing.js";
-import { TranslationRefused } from "../TranslationRefused.js";
 
-const { translateContent, readSource, callerUpdate, ACTING, rebuildRequester, mayWrite } =
-  vi.hoisted(() => {
-    const callerUpdate = vi.fn();
-    const ACTING = {
-      user: { id: "anna" },
-      req: vi.fn(),
-      caller: vi.fn(async () => ({ update: callerUpdate })),
-    };
-    return {
-      translateContent: vi.fn(),
-      readSource: vi.fn(),
-      callerUpdate,
-      ACTING,
-      rebuildRequester: vi.fn(),
-      mayWrite: vi.fn(),
-    };
-  });
+vi.mock("../../../../core/translation-pipeline/index.js", () => ({
+  translateContent: vi.fn(),
+}));
 
-vi.mock("../../../../core/translation-pipeline/index.js", () => ({ translateContent }));
-vi.mock("../../../shared/payload/sourceDocument.js", () => ({ fetchSourceDocument: readSource }));
-vi.mock("../translationPermission.js", () => ({ rebuildRequester, mayWrite }));
+const pipeline = async () =>
+  (await import("../../../../core/translation-pipeline/index.js")).translateContent as ReturnType<
+    typeof vi.fn
+  >;
 
-const ACCESS = { translate: vi.fn(), publish: vi.fn() } as unknown as TranslatorAccess;
-const ANNA = { requester: asRequester("anna", "users"), transactionID: "tx-42" };
+vi.mock("../../../shared/access/permission.js", () => ({
+  rebuildRequester: vi.fn().mockResolvedValue(null),
+  checkTranslationPermission: vi.fn(),
+  mayWrite: vi.fn().mockResolvedValue(true),
+}));
 
-describe("TranslateDocumentHandler - it acts only as the user who asked", () => {
+const permission = async () =>
+  (await import("../../../shared/access/permission.js")).checkTranslationPermission as ReturnType<
+    typeof vi.fn
+  >;
+
+const rebuilt = async () =>
+  (await import("../../../shared/access/permission.js")).rebuildRequester as ReturnType<
+    typeof vi.fn
+  >;
+
+const ANNA = { id: "anna", collection: "users" };
+
+describe("translateDocument — it asks before it writes", () => {
+  let deps: TranslateDocumentDeps;
   let payload: Payload;
-  let handler: TranslateDocumentHandler;
+  let provider: TranslationProvider;
 
   const input = (over: Partial<TranslateDocumentInput> = {}): TranslateDocumentInput => ({
     collection: "posts" as CollectionSlug,
     collectionId: "doc-123",
     sourceLng: "en",
     targetLng: "de",
-    strategy: "overwrite",
     publishOnTranslation: false,
+    previousAttempts: 0,
     ...over,
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
-    translateContent.mockResolvedValue({
-      translatedData: { title: "Titel" },
-      translatedPaths: ["title"],
-    });
-    readSource.mockResolvedValue({ id: "doc-123", title: "Test" });
-    callerUpdate.mockResolvedValue({});
-    rebuildRequester.mockResolvedValue(ACTING);
-    mayWrite.mockResolvedValue(true);
+    (await pipeline()).mockResolvedValue(pipelineResult({ title: "Titel", body: "Text" }));
+    provider = { translate: vi.fn().mockResolvedValue({}) };
+    const schemaMap = new Map([
+      ["posts" as CollectionSlug, [{ name: "title", type: "text", localized: true }]],
+    ]) as CollectionSchemaMap;
+
     payload = {
+      findByID: vi.fn().mockResolvedValue({ id: "doc-123", title: "Test" }),
+      update: vi.fn().mockResolvedValue({}),
       logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
       collections: { posts: { config: { versions: { drafts: true } } } },
     } as unknown as Payload;
-    handler = new TranslateDocumentHandler(
-      ACCESS,
-      { translate: vi.fn() },
-      new Map([
-        ["posts" as CollectionSlug, [{ name: "title", type: "text", localized: true }]],
-      ]) as CollectionSchemaMap
+
+    deps = { translationProvider: provider, schemaMap };
+    (await permission()).mockResolvedValue(true);
+  });
+
+  // Asking first is the whole design. Writing and catching would let Payload's `killTransaction` roll
+  // back whatever transaction the request carries — on the inline path, the editor's own save.
+  it("does not write when the permission check refuses", async () => {
+    (await permission()).mockResolvedValue(false);
+
+    await translateDocument(deps, payload, input(), {}).catch(() => undefined);
+
+    expect(payload.update).not.toHaveBeenCalled();
+  });
+
+  it("fails with a reason a reader can act on, not a bare failure", async () => {
+    (await permission()).mockResolvedValue(false);
+
+    const error = await translateDocument(deps, payload, input(), {}).catch((e: Error) => e);
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toMatch(/permission|not allowed|access/iu);
+  });
+
+  it("writes when the permission check allows", async () => {
+    await translateDocument(deps, payload, input(), {});
+
+    expect(payload.update).toHaveBeenCalled();
+  });
+
+  it("asks about the document it is about to write, with the caller's identity", async () => {
+    await translateDocument(deps, payload, input(), { requester: asRequester("anna", "users") });
+
+    expect(await permission()).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: "posts",
+        id: "doc-123",
+        scope: expect.objectContaining({ requester: asRequester("anna", "users") }),
+      })
     );
   });
 
-  it("re-checks the stored requester's rights, publish included when it publishes", async () => {
-    await handler.handle(payload, input({ publishOnTranslation: true }), ANNA);
+  it("re-asks before the write with the same requester, not with nobody", async () => {
+    const { mayWrite } = await import("../../../shared/access/permission.js");
+    (await rebuilt()).mockResolvedValue(ANNA);
 
-    expect(rebuildRequester).toHaveBeenCalledWith(payload, ANNA, ACCESS, true);
+    await translateDocument(deps, payload, input(), { requester: asRequester("anna", "users") });
+
+    expect(
+      mayWrite,
+      "handing this check `null` skips it silently — the write would go unchecked"
+    ).toHaveBeenCalledWith(expect.objectContaining({ user: ANNA }));
   });
 
-  it("reads nothing, pays nothing and writes nothing when the requester cannot be re-established", async () => {
-    rebuildRequester.mockRejectedValue(new RequesterMissing(null, null));
-
-    await expect(handler.handle(payload, input(), {})).rejects.toBeInstanceOf(RequesterMissing);
-
-    expect(readSource).not.toHaveBeenCalled();
-    expect(translateContent).not.toHaveBeenCalled();
-    expect(callerUpdate).not.toHaveBeenCalled();
-  });
-
-  it("never calls the translation pipeline when the write would be refused", async () => {
-    mayWrite.mockResolvedValue(false);
-
-    await expect(handler.handle(payload, input(), ANNA)).rejects.toBeInstanceOf(TranslationRefused);
-
-    expect(translateContent).not.toHaveBeenCalled();
-    expect(callerUpdate).not.toHaveBeenCalled();
-  });
-
-  it("asks before it translates, and again with exactly what it writes", async () => {
-    const order: string[] = [];
-    mayWrite.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
-      order.push(`ask:${String(data.title)}`);
-      return true;
-    });
-    translateContent.mockImplementation(async () => {
-      order.push("translate");
-      return { translatedData: { title: "Titel" }, translatedPaths: ["title"] };
-    });
-
-    await handler.handle(payload, input(), ANNA);
-
-    expect(order).toEqual(["ask:Test", "translate", "ask:Titel"]);
-    expect(mayWrite).toHaveBeenCalledWith(
-      expect.objectContaining({ acting: ACTING, collection: "posts", id: "doc-123", locale: "de" })
-    );
-  });
-
-  it("writes through the requester's own caller", async () => {
-    await handler.handle(payload, input(), ANNA);
-
-    expect(ACTING.caller).toHaveBeenCalledWith("de");
-    expect(callerUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ collection: "posts", id: "doc-123", locale: "de" })
-    );
-  });
-
+  // The publish is the one write that still happens when the pipeline produced nothing to save, so
+  // it is worth pinning that it does — and that a collection-level refusal stops it, which is the
+  // only thing that can.
   it("still publishes a locale the pipeline left alone", async () => {
-    translateContent.mockResolvedValue(null);
+    (await pipeline()).mockResolvedValue(nothingSent);
 
-    await handler.handle(payload, input({ publishOnTranslation: true }), ANNA);
+    await translateDocument(deps, payload, input({ publishOnTranslation: true }), {});
 
-    expect(callerUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { _status: "published" }, publishSpecificLocale: "de" })
-    );
+    const [args] = (payload.update as ReturnType<typeof vi.fn>).mock.calls[0] as [
+      { data: Record<string, unknown> },
+    ];
+    expect(args.data).toHaveProperty("_status");
   });
 
-  it("does not publish when the requester may not set the status", async () => {
-    translateContent.mockResolvedValue(null);
-    mayWrite.mockImplementation(
-      async ({ data }: { data: Record<string, unknown> }) => !("_status" in data)
+  it("does not publish when the collection refuses the update", async () => {
+    (await pipeline()).mockResolvedValue(nothingSent);
+    (await permission()).mockResolvedValue(false);
+
+    await translateDocument(deps, payload, input({ publishOnTranslation: true }), {}).catch(
+      () => undefined
     );
 
-    await expect(
-      handler.handle(payload, input({ publishOnTranslation: true }), ANNA)
-    ).rejects.toBeInstanceOf(TranslationRefused);
-
-    expect(callerUpdate).not.toHaveBeenCalled();
-  });
-
-  it("builds the provenance service on the caller's transaction, so the receipt rolls back with the translation", async () => {
-    const serviceFactory = vi.fn().mockReturnValue({
-      captureFingerprint: vi.fn().mockReturnValue({ title: "fp" }),
-      lastTranslatedFrom: vi.fn().mockResolvedValue(null),
-      record: vi.fn(),
-    });
-    const withProvenance = new TranslateDocumentHandler(
-      ACCESS,
-      { translate: vi.fn() },
-      new Map([
-        ["posts" as CollectionSlug, [{ name: "title", type: "text", localized: true }]],
-      ]) as CollectionSchemaMap,
-      serviceFactory as unknown as ProvenanceServiceFactory
-    );
-
-    await withProvenance.handle(payload, input(), ANNA);
-
-    expect(serviceFactory).toHaveBeenCalledWith(payload, ANNA);
+    expect(payload.update).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
 import { isFieldExcludedFromTranslation, isTranslatableField } from "../../shared/index.js";
-import { findFieldByPath } from "../../../core/kernel/field-traversal/index.js";
-import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
+import { isLocalizedFieldLike } from "../../../core/domain/content-projection/translatableLeaf.js";
+import { type FieldLike, findFieldByPath } from "../../../core/kernel/field-traversal/index.js";
 
 /**
  * Outcome of mapping a declared field path to a translatable subtree.
@@ -8,11 +8,16 @@ import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
  * - `resolved` — the path lands on a translatable leaf; `schema` + `sourceData`
  *   are ready for `translateContent`, and `fieldName` is the key to unwrap the result.
  * - `not-found` — the path resolves to no field at all (a typo) → caller returns 400.
- * - `not-translatable` - resolves to a field that isn't a localized text-like leaf → caller no-ops.
+ * - `not-translatable` — resolves to a field that isn't a text-like leaf → caller no-ops.
  * - `excluded` — resolves to a translatable leaf that opted out via `withFieldTranslation({ exclude })`
  *   → caller no-ops. Kept distinct from `not-translatable` so the notice can say *why* (a deliberate
  *   opt-out, not a wrong type), and because this route must honor the same exclude the whole-document
  *   path honors via `isTranslatableLeaf` — otherwise naming the path directly bypasses the opt-out.
+ * - `not-localized` — resolves to a translatable, non-excluded leaf that is not marked `localized`
+ *   itself → caller no-ops with a warning. Checked after `excluded`, so a deliberate opt-out never
+ *   reads as a schema mistake. A leaf that only inherits locale storage from a wrapper is left alone
+ *   by every path in the package, and translating one that is genuinely shared would write the
+ *   target language over the source text in every locale at once.
  * - `inside-blocks` — the path descends through a polymorphic `blocks` field that couldn't be
  *   resolved: no `doc` was supplied to read the element's `blockType` from → caller no-ops.
  * - `localized-list-ancestor` — the path descends through a `localized` `blocks`/`array` field,
@@ -29,6 +34,7 @@ export type FieldSubtreeResolution =
   | { status: "not-found" }
   | { status: "not-translatable" }
   | { status: "excluded" }
+  | { status: "not-localized" }
   | { status: "inside-blocks" }
   | { status: "localized-list-ancestor" };
 
@@ -57,10 +63,9 @@ export function resolveFieldSubtree(
   const result = findFieldByPath(rootFields, segments, doc);
   switch (result.status) {
     case "leaf":
-      if (!isTranslatableField(result.field) || result.field.localized !== true) {
-        return { status: "not-translatable" };
-      }
+      if (!isTranslatableField(result.field)) return { status: "not-translatable" };
       if (isFieldExcludedFromTranslation(result.field)) return { status: "excluded" };
+      if (!isLocalizedFieldLike(result.field)) return { status: "not-localized" };
       return {
         status: "resolved",
         schema: [result.field],

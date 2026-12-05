@@ -1,30 +1,34 @@
+import { headers as getHeaders } from "next/headers";
 import type { BeforeDocumentControlsServerProps, CollectionConfig } from "payload";
 
-import type { TargetSelectionMode } from "../../../../types/TargetSelection.js";
-import { hasDraftsEnabled } from "payload/shared";
-import { resolveAutoTranslateSummary } from "../../../entities/translation/model/autoTranslateSummary.js";
+import type { TranslatorAccess } from "../../../../types/TranslatorAccess.types.js";
+import { askFromThePanel } from "../../../../server/shared/access/askFromThePanel.js";
+import { localeChoicesOf } from "../../../entities/translation/model/localeChoices.js";
 
 import TranslateDocument from "./TranslateDocument.js";
 
 type TranslateDocumentServerProps = BeforeDocumentControlsServerProps & {
   collection: CollectionConfig;
-  targetSelection: TargetSelectionMode;
+  access: TranslatorAccess;
 };
 
-function TranslateDocumentServer(props: TranslateDocumentServerProps) {
+async function TranslateDocumentServer(props: TranslateDocumentServerProps) {
+  const headers = await getHeaders();
+  const mayEnqueue = await askFromThePanel(props.access, "enqueue", {
+    payload: props.payload,
+    user: props.user,
+    headers,
+  });
+
+  if (!mayEnqueue) return null;
   if (!props.id) return null;
 
-  const hasDrafts = hasDraftsEnabled(props.collection);
-  const autoTranslate = resolveAutoTranslateSummary(
-    props.collection,
-    props.payload.config.localization ? props.payload.config.localization.defaultLocale : undefined
-  );
-
+  const { localization } = props.payload.config;
   return (
     <TranslateDocument
-      hasDrafts={hasDrafts}
-      autoTranslate={autoTranslate}
-      targetSelection={props.targetSelection}
+      collection={props.collection.slug}
+      id={String(props.id)}
+      locales={localization ? localeChoicesOf(localization.locales) : []}
     />
   );
 }

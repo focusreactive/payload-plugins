@@ -1,8 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionConfig, Config } from "payload";
 
-import { gate } from "@focus-reactive/payload-plugin-guard";
-
 import { translatorPlugin } from "../plugin.js";
 import { createSyncRunner } from "../server/modules/task-runner/sync-runner/index.js";
 import type { TranslationProvider } from "../core/domain/translation-providers/index.js";
@@ -25,30 +23,58 @@ const build = (extra: Record<string, unknown>) =>
     collections: [posts],
     translationProvider: provider,
     runner: createSyncRunner(),
+    modules: [],
+    components: [],
     ...extra,
   } as never)(baseConfig());
 
-const anyone = gate(() => true);
-const ACCESS = { translate: anyone, translateInBulk: anyone, publish: anyone, manageJobs: anyone };
-
-describe("translatorPlugin - the access decision is not optional", () => {
-  it("refuses to build a config when no access is given", async () => {
-    await expect(build({})).rejects.toThrow(/"access" option is required/u);
+// The endpoints write to the host's documents and spend money at the provider. Leaving them open is a
+// decision a host may legitimately make, but it must be one they made — not one they inherited by not
+// reading a table in the README.
+describe("translatorPlugin — the endpoint access decision is not optional", () => {
+  it("refuses to build a config when no decision was made", async () => {
+    await expect(build({})).rejects.toThrow();
   });
 
-  it("refuses a capability left without a gate", async () => {
-    const { manageJobs: _omitted, ...partial } = ACCESS;
+  it("names every capability in the refusal", async () => {
+    const error = await build({}).catch((e: Error) => e);
 
-    await expect(build({ access: partial })).rejects.toThrow(/access\.manageJobs must be a gate/u);
+    expect(error).toBeInstanceOf(Error);
+    const message = (error as Error).message;
+    expect(message).toContain("access");
+    // The refusal stops the process at startup, so it owes the reader the way out, not just the
+    // diagnosis. The four names are the way out and none of them can be guessed from the field.
+    for (const capability of ["translate", "translateInBulk", "publish", "manageJobs"]) {
+      expect(message).toContain(capability);
+    }
   });
 
-  it("refuses a plain function where a gate is expected", async () => {
-    await expect(build({ access: { ...ACCESS, translate: () => true } })).rejects.toThrow(
-      /access\.translate must be a gate/u
-    );
+  it("refuses a record that answers some capabilities but not others", async () => {
+    const half = { translate: () => true, publish: () => true };
+
+    const error = await build({ access: half as never }).catch((e: Error) => e);
+
+    expect(error).toBeInstanceOf(Error);
+    expect(
+      (error as Error).message,
+      "silent 403s on every route are a worse answer than a refusal at startup"
+    ).toContain("translateInBulk");
   });
 
-  it("builds when every capability has a gate", async () => {
-    await expect(build({ access: ACCESS })).resolves.toBeTruthy();
+  it("refuses the shape this plugin used before the capabilities", async () => {
+    const old = { check: () => true };
+
+    await expect(build({ access: old as never })).rejects.toThrow();
+  });
+
+  it("builds when a guard is supplied", async () => {
+    const guard = {
+      translate: () => true,
+      translateInBulk: () => true,
+      publish: () => true,
+      manageJobs: () => true,
+    };
+
+    await expect(build({ access: guard })).resolves.toBeTruthy();
   });
 });

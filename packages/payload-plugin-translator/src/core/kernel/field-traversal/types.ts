@@ -156,9 +156,9 @@ export type FieldStructure =
  * @see {@link tabScopes}
  * @public
  */
-export type TabScope =
-  | { named: true; tab: TabLike & { name: string } }
-  | { named: false; fields: FieldLike[] };
+export type TabScope<T extends TabLike = TabLike> =
+  | { named: true; tab: T & { name: string } }
+  | { named: false; fields: T["fields"] };
 
 /**
  * Control signal a walker callback can return instead of descending.
@@ -167,7 +167,7 @@ export type TabScope =
  *
  * @public
  */
-export type WalkSignal = "skip" | "stop";
+type WalkSignal = "skip" | "stop";
 
 /**
  * One child to recurse under an array/blocks boundary. The caller derives these from its own
@@ -197,7 +197,7 @@ export interface ChildCursor<Cursor extends object> {
  * @see {@link FieldWalker.combine}
  * @public
  */
-export type ContainerInfo =
+type ContainerInfo =
   | { kind: "root"; field: null }
   | { kind: "object"; field: GroupFieldLike | (TabLike & { name: string }); key: string }
   | { kind: "list"; field: ArrayFieldLike | BlocksFieldLike; key: string }

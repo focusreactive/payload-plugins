@@ -1,12 +1,15 @@
+import type { TranslatorAccess } from "../../../../types/TranslatorAccess.types.js";
 import type { RawPayloadComponentExport } from "../../../../types/PayloadComponentExport.js";
-import type { TargetSelectionMode } from "../../../../types/TargetSelection.js";
 import { clientComponentPath } from "../../../shared/utils/componentPath.js";
 
 export class BulkDocumentTranslationDashboard implements RawPayloadComponentExport {
-  serverProps?: object | Record<string, any> | undefined;
+  serverProps?: object | undefined;
 
-  constructor(readonly targetSelection: TargetSelectionMode = "single") {
-    this.serverProps = { targetSelection };
+  readonly access: TranslatorAccess;
+
+  constructor(access: TranslatorAccess) {
+    this.access = access;
+    this.serverProps = { access };
   }
   path = clientComponentPath(
     "widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server"

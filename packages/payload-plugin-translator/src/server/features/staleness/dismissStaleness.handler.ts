@@ -1,42 +1,56 @@
-import { GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
+import type { PayloadRequest } from "payload";
 
-import { collectionOf } from "../../shared/index.js";
-import { extractLocaleCodes } from "../../modules/auto-translate/index.js";
-import type { LocalizationLike } from "../../modules/auto-translate/index.js";
-import { actingAs } from "../../shared/payload/acting.js";
-import { mayWrite } from "../translate-document/translationPermission.js";
+import { ServerResponse } from "../../shared/index.js";
+import { mayInitiate } from "../../shared/access/permission.js";
+import { isCollectionAvailable } from "../_lib/collection-utils.js";
+import { Locales } from "../../../core/domain/locales/index.js";
 
-import type { DismissStalenessInput, StalenessConfig } from "./model.js";
+import { DismissStalenessInputSchema } from "./model.js";
+import type { StalenessConfig } from "./model.js";
 
-/** Dismissing changes what editors are told about a locale, so it takes the right to edit it. */
 export class DismissStalenessHandler {
-  constructor(private readonly config: StalenessConfig) {}
+  private readonly config: StalenessConfig;
 
-  handle = async ({ input, req, principal }: PanelHandlerArgs<DismissStalenessInput>) => {
-    const { collection_slug, collection_id, target_lng } = input;
-    const collection = collectionOf(this.config.guard, collection_slug);
-    const knownLocales = extractLocaleCodes(
-      req.payload.config?.localization as LocalizationLike | undefined
-    );
-    if (!knownLocales?.has(target_lng)) {
-      throw new GuardError(400, "The target locale is not one of this project's locales");
+  constructor(config: StalenessConfig) {
+    this.config = config;
+  }
+
+  async handle(req: PayloadRequest): Promise<Response> {
+    const validationResult = DismissStalenessInputSchema.safeParse(await req.json?.());
+    if (validationResult.error) {
+      return ServerResponse.validationError(validationResult.error.issues);
     }
-    const acting = actingAs(req.payload, principal.user);
 
-    const allowed = await mayWrite({
-      acting,
-      collection,
+    const { collection_slug, collection_id, target_lng } = validationResult.data;
+    const collectionSlug = isCollectionAvailable(collection_slug, this.config.availableCollections);
+    if (!collectionSlug) {
+      return ServerResponse.badRequest("Collection not available for translation");
+    }
+
+    const knownLocales = Locales.knownCodes(req.payload.config.localization);
+    if (!knownLocales?.has(target_lng)) {
+      return ServerResponse.badRequest(
+        `target_lng "${target_lng}" is not one of this project's configured locales`
+      );
+    }
+
+    const mayDismiss = await mayInitiate({
+      payload: req.payload,
+      collection: collectionSlug,
       id: collection_id,
-      data: {},
-      locale: target_lng,
+      user: req.user,
     });
-    if (!allowed) throw new GuardError(403, "Forbidden");
+    if (!mayDismiss) return ServerResponse.forbidden();
 
-    const service = this.config.provenanceServiceFactory?.(req.payload);
-    await service?.dismiss(
-      { collectionSlug: collection, documentId: collection_id, targetLocale: target_lng },
-      acting
+    const staleness = this.config.stalenessFactory(req.payload);
+    await staleness.dismiss(
+      {
+        collectionSlug: collectionSlug,
+        documentId: collection_id,
+        targetLocale: target_lng,
+      },
+      req.user
     );
-    return { data: { success: true } };
-  };
+    return ServerResponse.success({ success: true });
+  }
 }

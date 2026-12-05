@@ -1,45 +1,46 @@
-import type { PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
+import type { PayloadRequest } from "payload";
 
-import { collectionOf, jobRights, parseInput } from "../../shared/index.js";
-import type { TranslatorAccess, TranslatorGuard } from "../../shared/index.js";
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
+import { ServerResponse } from "../../shared/index.js";
+import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
+import { isCollectionAvailable } from "../_lib/collection-utils.js";
+import { visibleIds } from "../../shared/payload/collections.js";
 
-import {
-  GetDocumentStatusInputSchema,
-  latestTaskPerTargetLocale,
-  taskToJobStatusOutput,
-} from "./model.js";
+import { latestPerTargetLocale, reportedRuns } from "../../modules/runs/index.js";
 
-export type GetDocumentStatusDeps = {
-  access: TranslatorAccess;
-  taskRunnerFactory: TaskRunnerFactory;
-  guard: TranslatorGuard;
-};
+import { GetDocumentStatusInputSchema, runToStatusItem } from "./model.js";
+import type { GetDocumentStatusConfig } from "./model.js";
 
+/** What each locale of a document is doing. */
 export class GetDocumentStatusHandler {
-  constructor(private readonly deps: GetDocumentStatusDeps) {}
+  private readonly config: GetDocumentStatusConfig;
+  private readonly runRecordStoreFactory: RunRecordStoreFactory;
 
-  handle = async ({ params, req, caller, system, principal }: PanelHandlerArgs<undefined>) => {
-    const { collection_slug, collection_id } = parseInput(GetDocumentStatusInputSchema, params);
-    const collection = collectionOf(this.deps.guard, collection_slug);
-    if (!(await caller.can("read", { collection, id: collection_id }))) return { data: [] };
+  constructor(config: GetDocumentStatusConfig, runRecordStoreFactory: RunRecordStoreFactory) {
+    this.config = config;
+    this.runRecordStoreFactory = runRecordStoreFactory;
+  }
 
-    const runner = this.deps.taskRunnerFactory.create(req.payload);
-    const tasks = latestTaskPerTargetLocale(
-      await runner.findByCollection(collection, { documentIds: [collection_id] })
-    );
-    const manageable = await jobRights({
-      req,
-      caller,
-      system,
-      user: principal.user,
-      access: this.deps.access,
-      tasks,
-      // The run rule is the stricter one, so a row never offers a run or a cancel the server refuses.
-      action: "run",
+  async handle(req: PayloadRequest): Promise<Response> {
+    const validationResult = GetDocumentStatusInputSchema.safeParse(req.routeParams);
+    if (validationResult.error) {
+      return ServerResponse.validationError(validationResult.error.issues);
+    }
+
+    const { collection_slug, collection_id } = validationResult.data;
+
+    const collectionSlug = isCollectionAvailable(collection_slug, this.config.availableCollections);
+    if (!collectionSlug) {
+      return ServerResponse.badRequest("Collection not available for translation");
+    }
+
+    const visible = await visibleIds(req.payload, collectionSlug, [collection_id], req.user);
+    if (!visible.has(collection_id)) return ServerResponse.success([]);
+
+    const rows = await this.runRecordStoreFactory(req.payload).findByDocument({
+      collectionSlug,
+      collectionId: collection_id,
     });
-    return {
-      data: tasks.map((task) => ({ ...taskToJobStatusOutput(task), can_manage: manageable(task) })),
-    };
-  };
+
+    return ServerResponse.success(latestPerTargetLocale(reportedRuns(rows)).map(runToStatusItem));
+  }
 }

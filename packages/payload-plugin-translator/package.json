@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-translator",
-  "version": "0.20.1",
+  "version": "1.0.0-next.19",
   "description": "Translation plugin for Payload CMS 3.x. Automatically translate your localized content using any translation provider.",
   "type": "module",
   "license": "MIT",
@@ -31,9 +31,29 @@
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
     },
-    "./client/*": {
-      "import": "./dist/client/*.js",
-      "types": "./dist/client/*.d.ts"
+    "./client/app/cache/CacheProvider": {
+      "import": "./dist/client/app/cache/CacheProvider.js",
+      "types": "./dist/client/app/cache/CacheProvider.d.ts"
+    },
+    "./client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server": {
+      "import": "./dist/client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server.js",
+      "types": "./dist/client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server.d.ts"
+    },
+    "./client/widgets/translate-document/ui/TranslateDocument.server": {
+      "import": "./dist/client/widgets/translate-document/ui/TranslateDocument.server.js",
+      "types": "./dist/client/widgets/translate-document/ui/TranslateDocument.server.d.ts"
+    },
+    "./client/widgets/translate-field-control/ui/TranslateFieldControl": {
+      "import": "./dist/client/widgets/translate-field-control/ui/TranslateFieldControl.js",
+      "types": "./dist/client/widgets/translate-field-control/ui/TranslateFieldControl.d.ts"
+    },
+    "./client/widgets/translation-status-column/ui/TranslationStatusCell": {
+      "import": "./dist/client/widgets/translation-status-column/ui/TranslationStatusCell.js",
+      "types": "./dist/client/widgets/translation-status-column/ui/TranslationStatusCell.d.ts"
+    },
+    "./testing": {
+      "import": "./dist/testing/index.js",
+      "types": "./dist/testing/index.d.ts"
     }
   },
   "files": [
@@ -57,30 +77,23 @@
     "format:check": "ultracite check",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check-types": "tsgo --noEmit -p tsconfig.check.json && tsgo --noEmit -p tests/tsconfig.json"
+    "check-types": "tsgo --noEmit -p tsconfig.check.json"
   },
   "peerDependencies": {
-    "@payloadcms/richtext-lexical": "^3.90.0",
-    "@payloadcms/ui": "^3.90.0",
-    "payload": "^3.90.0",
-    "react": "^18.0.0 || ^19.0.0"
+    "@payloadcms/richtext-lexical": "^3.76.0",
+    "@payloadcms/ui": "^3.76.0",
+    "payload": "^3.76.0",
+    "react": "^18.0.0 || ^19.0.0",
+    "vitest": "^3.0.0"
   },
   "dependencies": {
-    "@focus-reactive/payload-plugin-guard": "0.1.1",
-    "@hookform/resolvers": "^3.9.0",
     "@radix-ui/react-popover": "^1.1.0",
-    "@radix-ui/react-tooltip": "^1.2.8",
     "@tanstack/react-query": "^5.0.0",
     "classnames": "^2.5.0",
     "ofetch": "^1.4.0",
-    "react-hook-form": "^7.54.0",
     "zod": "^3.23.0"
   },
-  "optionalDependencies": {
-    "openai": "^4.50.0"
-  },
   "devDependencies": {
-    "@payloadcms/db-sqlite": "3.90.1",
     "@payloadcms/richtext-lexical": "3.90.1",
     "@payloadcms/ui": "3.90.1",
     "@swc/cli": "0.4.0",
@@ -91,9 +104,15 @@
     "@vitest/coverage-v8": "3.2.4",
     "copyfiles": "2.4.1",
     "jsdom": "26.1.0",
+    "openai": "^4.50.0",
     "payload": "3.90.1",
     "react": "19.0.0",
     "typescript": "5.5.2",
     "vitest": "3.2.4"
+  },
+  "peerDependenciesMeta": {
+    "vitest": {
+      "optional": true
+    }
   }
 }

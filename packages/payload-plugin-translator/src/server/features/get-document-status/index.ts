@@ -1,2 +1,1 @@
-export { registerGetDocumentStatusRoute } from "./route.js";
-export { taskToJobStatusOutput } from "./model.js";
+export { createGetDocumentStatusRoute } from "./route.js";

@@ -1,57 +1,135 @@
-import { GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
+import type { CollectionSlug, PayloadRequest } from "payload";
 
-import { collectionOf, demand } from "../../shared/index.js";
-import type { TranslatorAccess, TranslatorGuard } from "../../shared/index.js";
-import { asRequester } from "../../shared/payload/RequestScope.shapes.js";
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-import { extractLocaleCodes } from "../../modules/auto-translate/index.js";
-import type { LocalizationLike } from "../../modules/auto-translate/index.js";
-import { allTranslatableIds, requireTranslatable } from "../_lib/collection-utils.js";
+import { ServerResponse } from "../../shared/index.js";
+import { authCollectionsOf, identityOf, scopeOf } from "../../shared/payload/identityOf.js";
+import type { TaskInput, TaskRunnerFactory } from "../../modules/task-runner/index.js";
+import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
+import { admitWork } from "../../../core/domain/runs/index.js";
+import { isCollectionAvailable, tooManyDocuments } from "../_lib/index.js";
+import { getAllCollectionIds } from "../../shared/payload/collections.js";
+import {
+  authorisedByTheReadFilter,
+  authorisedWork,
+  type AuthorisedWork,
+} from "../../shared/access/authorised.js";
+import { holdsCapability } from "../../shared/access/holdsCapability.js";
 
 import { Locales } from "../../../core/domain/locales/index.js";
+import type { TranslationFilter } from "../../../core/domain/selection/index.js";
+import { localesHoldingContent } from "../../shared/payload/localesHoldingContent.js";
+import { worldOfRegistered } from "../../shared/payload/worldOfCollection.js";
 
-import { toAssignmentOutputs } from "./model.js";
-import type { EnqueueInput } from "./model.js";
+import {
+  EnqueueDocumentInputSchema,
+  EnqueueListInputSchema,
+  toAssignmentOutputs,
+  wholeDocumentOnly,
+  type EnqueueAsk,
+  type EnqueueConfig,
+} from "./model.js";
 
-export type EnqueueDeps = {
-  access: TranslatorAccess;
-  taskRunnerFactory: TaskRunnerFactory;
-  maxDocumentsPerRequest: number;
-  guard: TranslatorGuard;
-};
+const documentsIn = (work: readonly AuthorisedWork[]): string[] => [
+  ...new Set(work.map((item) => item.collectionId)),
+];
+
+type WhichDocuments = { kind: "named"; ids: readonly string[] } | { kind: "every" };
 
 export class EnqueueTranslationHandler {
-  constructor(private readonly deps: EnqueueDeps) {}
+  private readonly config: EnqueueConfig;
+  private readonly taskRunnerFactory: TaskRunnerFactory;
+  private readonly runRecordStoreFactory: RunRecordStoreFactory;
 
-  handle = async ({ input, req, caller, principal }: PanelHandlerArgs<EnqueueInput>) => {
-    const {
-      source_lng,
-      target_lng,
-      collection_slug,
-      collection_id,
-      select_all,
-      strategy,
-      publish_on_translation,
-    } = input;
-    const { access, maxDocumentsPerRequest } = this.deps;
+  constructor(
+    config: EnqueueConfig,
+    taskRunnerFactory: TaskRunnerFactory,
+    runRecordStoreFactory: RunRecordStoreFactory
+  ) {
+    this.config = config;
+    this.taskRunnerFactory = taskRunnerFactory;
+    this.runRecordStoreFactory = runRecordStoreFactory;
+  }
 
-    const collectionSlug = collectionOf(this.deps.guard, collection_slug);
-    if (select_all || collection_id.length > 1) await demand(access.translateInBulk, req);
-    if (publish_on_translation) await demand(access.publish, req);
+  private async localesHoldingNothing(asking: {
+    req: PayloadRequest;
+    collectionSlug: CollectionSlug;
+    ids: readonly string[];
+    targets: readonly string[];
+    asked: readonly TranslationFilter[];
+  }): Promise<string[]> {
+    const { req, collectionSlug, ids, targets, asked } = asking;
+    const namesAddresses = asked.some((filter) => filter.kind === "leaves");
+    if (!namesAddresses) return [];
 
-    const knownLocales = extractLocaleCodes(
-      req.payload.config?.localization as LocalizationLike | undefined
+    if (!this.config.canHoldText(collectionSlug)) return [];
+
+    const world = worldOfRegistered(req.payload, collectionSlug);
+    const writeLandsInAnUnvalidatedDraft = world.kind === "layered";
+    if (writeLandsInAnUnvalidatedDraft) return [];
+
+    const holding = await localesHoldingContent({
+      payload: req.payload,
+      collection: collectionSlug,
+      grantedIds: ids,
+      locales: targets,
+      holdsText: this.config.holdsText,
+    });
+    return targets.filter((locale) => ids.some((id) => holding.get(locale)?.has(id) !== true));
+  }
+
+  async handleDocument(req: PayloadRequest): Promise<Response> {
+    const parsed = EnqueueDocumentInputSchema.safeParse(await req.json?.());
+    if (parsed.error) return ServerResponse.validationError(parsed.error.issues);
+
+    const { collection_id, ...ask } = parsed.data;
+    return await this.enqueue(req, ask, { kind: "named", ids: collection_id });
+  }
+
+  async handleList(req: PayloadRequest): Promise<Response> {
+    const parsed = EnqueueListInputSchema.safeParse(await req.json?.());
+    if (parsed.error) return ServerResponse.validationError(parsed.error.issues);
+
+    const { collection_id, select_all, ...ask } = parsed.data;
+    const which: WhichDocuments = select_all
+      ? { kind: "every" }
+      : { kind: "named", ids: collection_id };
+    return await this.enqueue(req, ask, which);
+  }
+
+  private async enqueue(
+    req: PayloadRequest,
+    ask: EnqueueAsk,
+    which: WhichDocuments
+  ): Promise<Response> {
+    const { publish_on_translation: publishOnTranslation } = ask;
+    const asked = ask.filters ?? [];
+
+    if (publishOnTranslation && !(await holdsCapability(this.config.access, req, "publish"))) {
+      return ServerResponse.forbidden();
+    }
+
+    const collectionSlug = isCollectionAvailable(
+      ask.collection_slug,
+      this.config.availableCollections
     );
-    if (!knownLocales) {
-      throw new GuardError(400, "Localization is not enabled; there is nothing to translate into");
+    if (!collectionSlug) {
+      return ServerResponse.badRequest(
+        "Content of this collection is not available for translation"
+      );
     }
-    if (!knownLocales.has(source_lng)) {
-      throw new GuardError(400, "The source locale is not one of this project's locales");
+
+    const localization = req.payload.config?.localization;
+    const knownLocales = Locales.knownCodes(localization);
+    if (!localization || !knownLocales) {
+      return ServerResponse.badRequest(
+        "Localization is not enabled in this Payload config; there are no target locales to translate into"
+      );
     }
+
+    const sourceLng = localization.defaultLocale;
 
     const { targets, droppedUnknown } = Locales.resolveTargets({
-      target_lng,
-      source_lng,
+      target_lng: ask.target_lng,
+      source_lng: sourceLng,
       knownLocales,
     });
     if (droppedUnknown.length > 0) {
@@ -61,43 +139,64 @@ export class EnqueueTranslationHandler {
         )} (configured locales: ${[...knownLocales].join(", ")}).`
       );
     }
-    if (targets.length === 0) {
-      throw new GuardError(400, "No valid target locales to translate into");
-    }
 
-    if (!select_all && collection_id.length > maxDocumentsPerRequest) {
-      throw new GuardError(
-        400,
-        `Select at most ${maxDocumentsPerRequest} documents per translation request`
+    if (targets.length === 0) {
+      return ServerResponse.badRequest(
+        "No valid target locales to translate into (all requested locales were the source or unknown)"
       );
     }
-    const collectionIds = select_all
-      ? await allTranslatableIds(caller, collectionSlug, maxDocumentsPerRequest)
-      : await requireTranslatable(caller, collectionSlug, collection_id);
 
-    const tasks = collectionIds.flatMap((id) =>
-      targets.map((targetLng) => ({
-        collectionSlug,
-        collectionId: id,
-        sourceLng: source_lng,
-        targetLng,
-        strategy,
-        publishOnTranslation: publish_on_translation,
-      }))
-    );
+    const workFor = (ids: readonly string[]): TaskInput[] =>
+      ids.flatMap((id) =>
+        targets.map((targetLng) => ({
+          collectionSlug,
+          collectionId: id,
+          sourceLng,
+          targetLng,
+          filters: asked,
+          publishOnTranslation,
+        }))
+      );
 
-    const runner = this.deps.taskRunnerFactory.create(req.payload);
-    const assigned = await runner.enqueue(tasks, {
-      requester: asRequester(principal.user.id, principal.user.collection),
+    const identity = identityOf(req, authCollectionsOf(req.payload), req.payload.logger);
+    if (identity.kind === "unnameable") return ServerResponse.forbidden();
+
+    const everyDocument = which.kind === "every";
+    const allowed = this.config.maxDocumentsPerRequest;
+    const { ids, total } = everyDocument
+      ? await getAllCollectionIds(req.payload, collectionSlug, req.user, allowed + 1)
+      : { ids: which.ids, total: which.ids.length };
+
+    if (total > allowed) return ServerResponse.badRequest(tooManyDocuments(total, allowed));
+
+    const runs = this.runRecordStoreFactory(req.payload);
+    const { authorised, refused } = everyDocument
+      ? { authorised: authorisedByTheReadFilter(workFor(ids)), refused: [] }
+      : await authorisedWork({ payload: req.payload, user: req.user, tasks: workFor(ids) });
+
+    const unwritten = await this.localesHoldingNothing({
+      req,
+      collectionSlug,
+      ids: documentsIn(authorised),
+      targets,
+      asked,
     });
+    if (unwritten.length > 0) return ServerResponse.badRequest(wholeDocumentOnly(unwritten));
 
-    return {
-      data: {
-        success: true,
-        queued: tasks.length,
-        documents: collectionIds.length,
-        ...(assigned ? { assignments: toAssignmentOutputs(assigned) } : {}),
-      },
-    };
-  };
+    const inFlight = everyDocument
+      ? await runs.findLiveInCollection(collectionSlug)
+      : await runs.findLiveForDocuments(collectionSlug, documentsIn(authorised));
+    const { admitted, busyDocumentIds: busy } = admitWork({ work: authorised, inFlight });
+
+    const runner = this.taskRunnerFactory.create(req.payload);
+    const assigned = await runner.enqueue(admitted, scopeOf(identity));
+
+    return ServerResponse.success({
+      success: true,
+      queued: admitted.length,
+      ...(refused.length > 0 ? { refused } : {}),
+      ...(busy.length > 0 ? { busy } : {}),
+      ...(assigned ? { assignments: toAssignmentOutputs(assigned) } : {}),
+    });
+  }
 }

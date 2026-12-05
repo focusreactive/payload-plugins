@@ -1,37 +1,47 @@
-import type { PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
+import type { PayloadRequest } from "payload";
 
-import { collectionOf, parseInput } from "../../shared/index.js";
-import { actingAs } from "../../shared/payload/acting.js";
+import { ServerResponse } from "../../shared/index.js";
+import { isCollectionAvailable } from "../_lib/collection-utils.js";
 
-import { GetDocumentStalenessInputSchema } from "./model.js";
+import { asStalenessBody, GetDocumentStalenessInputSchema } from "./model.js";
 import type { StalenessConfig } from "./model.js";
 
-/** Best-effort: a recompute failure, such as an unmigrated sidecar table, must not fail the panel. */
+/**
+ * Reads per-locale staleness for a single document. Best-effort: a recompute failure (e.g. the
+ * consumer enabled provenance but has not run the SQL migration, so the sidecar table is missing)
+ * degrades to an empty result and a log line — it must never 500 the document panel.
+ */
 export class GetDocumentStalenessHandler {
-  constructor(private readonly config: StalenessConfig) {}
+  private readonly config: StalenessConfig;
 
-  handle = async ({ params, req, principal }: PanelHandlerArgs<undefined>) => {
-    const { collection_slug, collection_id } = parseInput(GetDocumentStalenessInputSchema, params);
-    const collection = collectionOf(this.config.guard, collection_slug);
+  constructor(config: StalenessConfig) {
+    this.config = config;
+  }
+
+  async handle(req: PayloadRequest): Promise<Response> {
+    const validationResult = GetDocumentStalenessInputSchema.safeParse(req.routeParams);
+    if (validationResult.error) {
+      return ServerResponse.validationError(validationResult.error.issues);
+    }
+
+    const { collection_slug, collection_id } = validationResult.data;
+    const collectionSlug = isCollectionAvailable(collection_slug, this.config.availableCollections);
+    if (!collectionSlug) {
+      return ServerResponse.badRequest("Collection not available for translation");
+    }
 
     try {
-      const service = this.config.provenanceServiceFactory?.(req.payload);
-      const locales = service
-        ? await service.getStaleness(
-            collection,
-            collection_id,
-            actingAs(req.payload, principal.user)
-          )
-        : [];
-      return { data: { locales } };
+      const staleness = this.config.stalenessFactory(req.payload);
+      const locales = await staleness.getStaleness(collectionSlug, collection_id, req.user);
+      return ServerResponse.success({ locales: locales.map(asStalenessBody) });
     } catch (error) {
       req.payload.logger.error({
         err: error,
-        collection,
+        collection: collectionSlug,
         documentId: collection_id,
         msg: "translator: failed to compute translation staleness",
       });
-      return { data: { locales: [] } };
+      return ServerResponse.success({ locales: [] });
     }
-  };
+  }
 }

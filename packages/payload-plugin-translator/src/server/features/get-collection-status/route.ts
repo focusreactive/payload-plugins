@@ -1,17 +1,31 @@
-import type { TranslatorGuard } from "../../shared/index.js";
+import type { Endpoint } from "payload";
 
-import type { GetCollectionStatusDeps } from "./handler.js";
+import { withErrorHandler, withAccessCheck, type TranslatorAccess } from "../../shared/index.js";
+import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
+
+import type { GetCollectionStatusConfig } from "./model.js";
 import { GetCollectionStatusHandler } from "./handler.js";
+import { DEFAULT_BASE_PATH } from "../../../settings.js";
 
-export function registerGetCollectionStatusRoute(
-  guard: TranslatorGuard,
-  deps: Omit<GetCollectionStatusDeps, "guard">
-): void {
-  guard.endpoint({
-    kind: "panel",
-    capability: "translate",
+/**
+ * Creates the get collection status endpoint
+ */
+export function createGetCollectionStatusRoute(
+  config: GetCollectionStatusConfig,
+  runRecordStoreFactory: RunRecordStoreFactory,
+  access: TranslatorAccess,
+  basePath = DEFAULT_BASE_PATH
+): Endpoint {
+  const handler = new GetCollectionStatusHandler(config, runRecordStoreFactory);
+
+  // security-allow raw-endpoint: withAccessCheck asks the host's "collection-status" gate before the handler; everyRegisteredRouteIsGuarded.test.ts boots the plugin and pins that every registered route refuses when a gate says no
+  return {
+    path: `${basePath}/collection/:collection_slug`,
     method: "get",
-    path: "/collection/:collection_slug",
-    handler: new GetCollectionStatusHandler({ ...deps, guard }).handle,
-  });
+    handler: withAccessCheck(
+      withErrorHandler(handler.handle.bind(handler)),
+      access,
+      "collection-status"
+    ),
+  };
 }

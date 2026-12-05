@@ -1,30 +1,33 @@
+import { headers as getHeaders } from "next/headers";
 import type { BeforeListTableServerProps } from "payload";
 
-import type { TargetSelectionMode } from "../../../../types/TargetSelection.js";
-import { hasDraftsEnabled } from "payload/shared";
-import { resolveAutoTranslateSummary } from "../../../entities/translation/model/autoTranslateSummary.js";
+import type { TranslatorAccess } from "../../../../types/TranslatorAccess.types.js";
+import { askFromThePanel } from "../../../../server/shared/access/askFromThePanel.js";
+import { localeChoicesOf } from "../../../entities/translation/model/localeChoices.js";
 
 import BulkTranslationDashboard from "./BulkTranslationDashboard.js";
 
 type BulkTranslationDashboardServerProps = BeforeListTableServerProps & {
-  targetSelection: TargetSelectionMode;
+  access: TranslatorAccess;
 };
 
-const BulkTranslationDashboardServer = (props: BulkTranslationDashboardServerProps) => {
+const BulkTranslationDashboardServer = async (props: BulkTranslationDashboardServerProps) => {
+  const headers = await getHeaders();
+  const mayEnqueue = await askFromThePanel(props.access, "enqueue-list", {
+    payload: props.payload,
+    user: props.user,
+    headers,
+  });
+
+  if (!mayEnqueue) return null;
   if (!props.collectionSlug) return null;
 
-  const collection = props.payload.collections[props.collectionSlug]?.config;
-  const hasDrafts = collection ? hasDraftsEnabled(collection) : false;
-  const autoTranslate = resolveAutoTranslateSummary(
-    collection,
-    props.payload.config.localization ? props.payload.config.localization.defaultLocale : undefined
-  );
-
+  const { localization } = props.payload.config;
   return (
     <BulkTranslationDashboard
-      hasDrafts={hasDrafts}
-      autoTranslate={autoTranslate}
-      targetSelection={props.targetSelection}
+      collection={props.collectionSlug}
+      locales={localization ? localeChoicesOf(localization.locales) : []}
+      defaultLocale={localization ? localization.defaultLocale : undefined}
     />
   );
 };

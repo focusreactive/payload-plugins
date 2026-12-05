@@ -1,37 +1,72 @@
-import { GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
+import type { PayloadRequest } from "payload";
 
-import { jobRights } from "../../shared/index.js";
-import type { TranslatorAccess } from "../../shared/index.js";
+import { ServerResponse } from "../../shared/index.js";
+import { authorisedHandles } from "../../shared/access/authorisedHandles.js";
+import { assignmentsFromRows, type RunRecordStoreFactory } from "../../modules/runs/index.js";
 import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
+import { isCollectionAvailable } from "../_lib/collection-utils.js";
 
-import type { RunInput } from "./model.js";
+import { RunInputSchema, type RunConfig } from "./model.js";
 
-export type RunDeps = { access: TranslatorAccess; taskRunnerFactory: TaskRunnerFactory };
-
-const notFound = () => new GuardError(404, "Queued task not found");
-
+/** Runs a document's queued translation now, for hosts whose queue moves only when asked. */
 export class RunTranslationHandler {
-  constructor(private readonly deps: RunDeps) {}
+  private readonly config: RunConfig;
+  private readonly taskRunnerFactory: TaskRunnerFactory;
+  private readonly runRecordStoreFactory: RunRecordStoreFactory;
 
-  handle = async ({ input, req, caller, system, principal }: PanelHandlerArgs<RunInput>) => {
-    const runner = this.deps.taskRunnerFactory.create(req.payload);
-    const tasks = await runner.findByIds([input.id]);
-    const allowed = await jobRights({
-      req,
-      caller,
-      system,
-      user: principal.user,
-      access: this.deps.access,
-      tasks,
-      action: "run",
-    });
-    if (tasks.length === 0 || !tasks.every(allowed)) throw notFound();
+  constructor(
+    config: RunConfig,
+    taskRunnerFactory: TaskRunnerFactory,
+    runRecordStoreFactory: RunRecordStoreFactory
+  ) {
+    this.config = config;
+    this.taskRunnerFactory = taskRunnerFactory;
+    this.runRecordStoreFactory = runRecordStoreFactory;
+  }
 
-    const result = await runner.run(input.id);
-    if (result.success) return undefined;
-    if (result.error === "already_running") {
-      throw new GuardError(409, "Translation task is already in progress");
+  async handle(req: PayloadRequest): Promise<Response> {
+    const validationResult = RunInputSchema.safeParse(req.routeParams);
+    if (validationResult.error)
+      return ServerResponse.validationError(validationResult.error.issues);
+
+    const { collection_slug, collection_id } = validationResult.data;
+
+    const collectionSlug = isCollectionAvailable(collection_slug, this.config.availableCollections);
+    if (!collectionSlug) {
+      return ServerResponse.badRequest("Collection not available for translation");
     }
-    throw notFound();
-  };
+
+    const rows = await this.runRecordStoreFactory(req.payload).findByDocument({
+      collectionSlug,
+      collectionId: collection_id,
+    });
+    const [run] = assignmentsFromRows(rows);
+    if (!run) return ServerResponse.notFound("No run found for this document");
+    if (!run.startedBy) return ServerResponse.forbidden();
+
+    const { authorised } = await authorisedHandles({
+      req,
+      access: this.config.access,
+      runs: [run],
+    });
+    const [handle] = authorised;
+    if (!handle) return ServerResponse.forbidden();
+
+    const runner = this.taskRunnerFactory.create(req.payload);
+    if (!runner.run) {
+      return ServerResponse.notImplemented("This runner cannot start a run on demand.");
+    }
+
+    const result = await runner.run(handle);
+    if (!result.success) {
+      if (result.error === "not_found" || result.error === "already_completed") {
+        return ServerResponse.notFound("No run found for this document");
+      }
+      if (result.error === "already_running") {
+        return ServerResponse.tooManyRequests("Translation task is already in progress");
+      }
+    }
+
+    return ServerResponse.noContent();
+  }
 }
