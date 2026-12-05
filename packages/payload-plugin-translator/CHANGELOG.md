@@ -1,3 +1,57 @@
+# @focus-reactive/payload-plugin-translator [1.0.0-next.19](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.18...@focus-reactive/payload-plugin-translator@1.0.0-next.19) (2026-12-05)
+
+
+* feat(translator)!: a host grants four named capabilities, not one guard ([56f4ed4](https://github.com/focusreactive/payload-plugins/commit/56f4ed41f8d3a4bdde3a500910d590c95776ab33))
+* feat(translator)!: bound what a request may ask, and move the prefix ([128f6ae](https://github.com/focusreactive/payload-plugins/commit/128f6ae03dbbfabace590464e7472da7694dc913))
+* feat(translator)!: two rights the host wrote and nothing read ([db232ca](https://github.com/focusreactive/payload-plugins/commit/db232ca207810f1abe701273b4e4f14be1bbf4fd))
+
+
+### Bug Fixes
+
+* check access in every plugin through one shared guard ([#295](https://github.com/focusreactive/payload-plugins/issues/295)) ([87c1a07](https://github.com/focusreactive/payload-plugins/commit/87c1a076019266027f3ccb1d49bede24a6c7b55d))
+* **translator:** a field not marked localized is left alone everywhere ([425276d](https://github.com/focusreactive/payload-plugins/commit/425276ddb397eeba76731dad028362b835949b45))
+* **translator:** a right is answered for a panel session, and a sweep is counted ([55a1e4a](https://github.com/focusreactive/payload-plugins/commit/55a1e4a39ed1790e51a2984d7df37443f6878a3b))
+* **translator:** cancelling a whole collection asks for the bulk right ([7887b3b](https://github.com/focusreactive/payload-plugins/commit/7887b3baf16ebf58e702561d0be4bd76d3084dc0))
+* **translator:** the merged field-route tests name the text limit ([eb2f6aa](https://github.com/focusreactive/payload-plugins/commit/eb2f6aa112dca2610776803d92006faff54e0c08))
+
+
+### Features
+
+* **translator:** a document larger than one call is translated in several ([ab49f06](https://github.com/focusreactive/payload-plugins/commit/ab49f0637b3ec2a5fa7d7202e87dc2faf7d60ce5))
+* **translator:** a field too long says so instead of failing ([ec59620](https://github.com/focusreactive/payload-plugins/commit/ec59620686f4536938f1a6cf221d216138e4359a))
+* **translator:** a host can prove its declared call budget is not a lie ([3e6a036](https://github.com/focusreactive/payload-plugins/commit/3e6a036acef352d7a3582efeb08057b0a74b52af))
+* **translator:** a provider can declare what one call will carry ([57245bd](https://github.com/focusreactive/payload-plugins/commit/57245bdba168c576898bc5ca8655906f81f05c05))
+* **translator:** a value no call can carry says so, and the rest is written ([dea89c4](https://github.com/focusreactive/payload-plugins/commit/dea89c42b312981abd19757714e552f66f4ab2f4))
+* **translator:** every caller states whether its work may be divided ([ecf2547](https://github.com/focusreactive/payload-plugins/commit/ecf2547aa77c2de27bf2e78f457c0fd4856366fc))
+* **translator:** the OpenAI adapter ships a call budget, and stale prose stops saying a request is indivisible ([0e028f4](https://github.com/focusreactive/payload-plugins/commit/0e028f45c6f304a47198980d4bd0b2fa3c77d6fc))
+
+
+### BREAKING CHANGES
+
+* the routes answer under `/api/translator/...` instead
+of `/api/translate/...`, so a host that proxies or allow-lists these
+paths, or that set no `basePath`, must follow. A request naming more
+than 500 documents is refused; a host that queued more in one call must
+raise `maxDocumentsPerRequest`.
+* `access` must now be reachable by three more units, which
+the plugin wires itself. A host that builds the route factories directly
+passes the same record it already passes.
+
+KNOWN LIMIT: `publish` is asked when work is queued and not re-asked when
+it runs, so a right revoked while work waits in the queue does not stop
+it. What still holds is that the recorded requester must be able to write
+that locale, or nothing is written. Auto-translate decides publication on
+its own and asks nothing: the editor's save is what authorises that work.
+* `AccessGuard`, `AccessGuardRequest`, `AnyAccessGuard` and
+`TranslatorAction` are no longer exported. `access` takes
+`{ translate, translateInBulk, publish, manageJobs }`, each a function of
+`{ req, channel }`, in place of `{ check({ req, action }) }`. A project
+keeping its plugins' rights in one access policy can pass that plugin's
+entry unchanged.
+* every plugin requires an access policy built with @focus-reactive/payload-plugin-guard and Payload 3.90 or newer. The upgrade guide in each package README lists the changes.
+* **translator:** POST {basePath}/field no longer answers 413 for an oversized
+field. It answers 200 with status "noop" and reason "too-long".
+
 # @focus-reactive/payload-plugin-translator [1.0.0-next.18](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.17...@focus-reactive/payload-plugin-translator@1.0.0-next.18) (2026-12-03)
 
 
