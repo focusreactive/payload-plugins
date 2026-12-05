@@ -1,14 +1,13 @@
 import type { Endpoint } from "payload";
 
-import { withAccessCheck, withErrorHandler } from "../../shared/index.js";
-import type { AccessGuard } from "../../shared/index.js";
+import { withAccessCheck, withErrorHandler, type TranslatorAccess } from "../../shared/index.js";
 import { ENDPOINTS } from "../../../types/wire/endpoints.js";
 
 import type { FieldTranslationConfig } from "./model.js";
 import { TranslateFieldHandler } from "./handler.js";
 
 type CreateFieldRouteArgs = FieldTranslationConfig & {
-  access: AccessGuard;
+  access: TranslatorAccess;
   basePath?: string;
 };
 

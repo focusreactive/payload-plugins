@@ -5,17 +5,14 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionConfig, Config, Endpoint } from "payload";
 
-import { translatorPlugin } from "../../../../plugin.js";
-import type { TranslatorPluginConfig } from "../../../../plugin.js";
+import { translatorPlugin, type TranslatorPluginConfig } from "../../../../plugin.js";
 import { withAutoTranslate } from "../../../../auto-translate-config.js";
 import { CacheProviderExport } from "../../../../client/app/cache/CacheProvider.export.js";
 import { createSyncRunner } from "../../task-runner/sync-runner/index.js";
 import type { TaskRunnerProvider } from "../../task-runner/index.js";
 import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
-import { AnyAccessGuard } from "../../../shared/access/AnyAccessGuard.js";
 import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index.js";
-import { ENDPOINTS } from "../../../../types/wire/endpoints.js";
-import type { EndpointName } from "../../../../types/wire/endpoints.js";
+import { ENDPOINTS, type EndpointName } from "../../../../types/wire/endpoints.js";
 import type { TranslateKitConfig } from "../../../../types/wire/TranslateKitConfig.js";
 import type { TranslationModule } from "../index.js";
 import { DuplicateEndpointError } from "../errors/DuplicateEndpointError.js";
@@ -43,7 +40,12 @@ const boot = async (options: Partial<TranslatorPluginConfig> = {}, host: Partial
     collections,
     translationProvider: provider,
     runner: canDoEverything,
-    access: new AnyAccessGuard(),
+    access: {
+      translate: () => true,
+      translateInBulk: () => true,
+      publish: () => true,
+      manageJobs: () => true,
+    },
     provenance: true,
     modules: [documentTranslation(), fieldTranslation()],
     components: [],

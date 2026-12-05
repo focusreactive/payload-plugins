@@ -5,9 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CollectionConfig, Config, Field } from "payload";
 
-import { translatorPlugin } from "../../../plugin.js";
-import type { TranslatorPluginConfig } from "../../../plugin.js";
-import { AnyAccessGuard } from "../../../server/shared/access/AnyAccessGuard.js";
+import { translatorPlugin, type TranslatorPluginConfig } from "../../../plugin.js";
 import { CollectionFieldClashError } from "../../../server/modules/plugin-config/errors/CollectionFieldClashError.js";
 import { TranslationStatusCellExport } from "../../../client/widgets/translation-status-column/index.js";
 import { documentTranslation } from "../../modules/index.js";
@@ -27,7 +25,12 @@ const boot = async (
   await translatorPlugin({
     collections: managed,
     translationProvider: { translate: vi.fn() },
-    access: new AnyAccessGuard(),
+    access: {
+      translate: () => true,
+      translateInBulk: () => true,
+      publish: () => true,
+      manageJobs: () => true,
+    },
     runner: {
       capabilities: { stop: true, run: true },
       report: vi.fn(),

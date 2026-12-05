@@ -42,7 +42,12 @@ function setup() {
   const runRecordStoreFactory = vi.fn(() => storeDouble());
   const stalenessFactory = vi.fn();
   const translationProvider: TranslationProvider = { translate: vi.fn() };
-  const access = { check: () => true };
+  const access = {
+    translate: () => true,
+    translateInBulk: () => true,
+    publish: () => true,
+    manageJobs: () => true,
+  };
   const availableCollections = new Set<CollectionSlug>(["pages" as CollectionSlug]);
   const schemaMap = new Map([["pages", pagesFields]]) as CollectionSchemaMap;
 

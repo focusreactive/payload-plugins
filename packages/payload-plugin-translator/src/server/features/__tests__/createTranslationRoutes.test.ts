@@ -1,12 +1,15 @@
 import { describe, it, expect, vi } from "vitest";
 
 import { resolveSettings } from "../../../settings.js";
-import { createTranslationRoutes } from "../createTranslationRoutes.js";
-import type { TranslationRoutesDeps } from "../createTranslationRoutes.js";
-import { AnyAccessGuard } from "../../shared/access/AnyAccessGuard.js";
+import { createTranslationRoutes, type TranslationRoutesDeps } from "../createTranslationRoutes.js";
 import { storeDouble } from "../../modules/runs/__tests__/fixtures/runRecordStore.js";
 
-const OPEN_ON_PURPOSE = new AnyAccessGuard();
+const OPEN_ON_PURPOSE = {
+  translate: () => true,
+  translateInBulk: () => true,
+  publish: () => true,
+  manageJobs: () => true,
+};
 // Bundle-contract test: pins that the shared route bundle stays complete and
 // ordered, and threads basePath into every endpoint, so "all endpoints, right
 // paths/methods" must not drift. Each route's own wiring is pinned by its sibling route.test.ts.

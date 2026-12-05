@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AnyAccessGuard } from "../../../../server/shared/access/AnyAccessGuard.js";
-import type { AccessGuard } from "../../../../types/AccessGuard.js";
+import type { TranslatorAccess } from "../../../../types/TranslatorAccess.types.js";
 import { REQUEST_TIMEOUT_MS, createRequest } from "../../../shared/api/createRequest.js";
 import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError.js";
 import {
@@ -17,7 +16,14 @@ const DOCUMENTS = [
   { collection: "pages", id: "2" },
 ];
 
-const overStub = (access: AccessGuard = new AnyAccessGuard()) => {
+const overStub = (
+  access: TranslatorAccess = {
+    translate: () => true,
+    translateInBulk: () => true,
+    publish: () => true,
+    manageJobs: () => true,
+  }
+) => {
   const { fetch, baseURL } = inProcessFetch({ documents: DOCUMENTS, locales: LOCALES, access });
   return new HttpTranslationRepository(createRequest({ baseURL, fetch }));
 };
@@ -42,7 +48,12 @@ describe("HttpTranslationRepository", () => {
   });
 
   it("rejects a read as forbidden when the guard refuses", async () => {
-    const refusing: AccessGuard = { check: async () => false };
+    const refusing: TranslatorAccess = {
+      translate: async () => false,
+      translateInBulk: async () => false,
+      publish: async () => false,
+      manageJobs: async () => false,
+    };
 
     const refusal = await refusalOf(
       overStub(refusing).getDocumentState({ collection: "pages", id: "1" })

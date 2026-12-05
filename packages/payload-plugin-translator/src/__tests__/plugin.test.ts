@@ -4,10 +4,8 @@ import type { TaskRunnerContext } from "../server/modules/task-runner/index.js";
 import type { TaskEvent } from "../server/modules/task-runner/types.js";
 import type { TranslationLifecycleCallbacks } from "../server/modules/lifecycle/types.js";
 
-import { translatorPlugin } from "../plugin.js";
+import { translatorPlugin, type TranslatorPluginConfig } from "../plugin.js";
 import { TranslatorConfigError } from "../core/errors/index.js";
-import { AnyAccessGuard } from "../server/shared/access/AnyAccessGuard.js";
-import type { TranslatorPluginConfig } from "../plugin.js";
 import { withAutoTranslate } from "../auto-translate-config.js";
 import { documentTranslation, fieldTranslation } from "../composition/modules/index.js";
 import { PROVENANCE_MODULE } from "../server/modules/provenance/index.js";
@@ -47,7 +45,12 @@ async function build(overrides: Partial<TranslatorPluginConfig> = {}) {
     collections: [collection],
     translationProvider: { translate: vi.fn() },
     // The plugin refuses to start without an access decision; these fixtures make the open one.
-    access: new AnyAccessGuard(),
+    access: {
+      translate: () => true,
+      translateInBulk: () => true,
+      publish: () => true,
+      manageJobs: () => true,
+    },
     runner,
     modules: [documentTranslation()],
     components: [translateDocumentControl(), bulkTranslationDashboard()],
@@ -135,7 +138,12 @@ describe("translatorPlugin — the listed surfaces", () => {
       collections: [collection],
       translationProvider: { translate: vi.fn() },
       // The plugin refuses to start without an access decision; these fixtures make the open one.
-      access: new AnyAccessGuard(),
+      access: {
+        translate: () => true,
+        translateInBulk: () => true,
+        publish: () => true,
+        manageJobs: () => true,
+      },
       runner: makeRunner(),
       modules: [documentTranslation()],
       components: [translateDocumentControl(), bulkTranslationDashboard()],
@@ -264,7 +272,12 @@ describe("translatorPlugin — provenance (opt-in)", () => {
       collections: [collection],
       translationProvider: { translate: vi.fn() },
       // The plugin refuses to start without an access decision; these fixtures make the open one.
-      access: new AnyAccessGuard(),
+      access: {
+        translate: () => true,
+        translateInBulk: () => true,
+        publish: () => true,
+        manageJobs: () => true,
+      },
       runner: {
         create: vi.fn(),
         configure: vi.fn().mockReturnValue((c: Config) => c),
@@ -294,7 +307,12 @@ describe("translatorPlugin — provenance (opt-in)", () => {
         collections: [collection],
         translationProvider: { translate: vi.fn() },
         // The plugin refuses to start without an access decision; these fixtures make the open one.
-        access: new AnyAccessGuard(),
+        access: {
+          translate: () => true,
+          translateInBulk: () => true,
+          publish: () => true,
+          manageJobs: () => true,
+        },
         runner: {
           create: vi.fn(),
           configure: vi.fn().mockReturnValue((c: Config) => c),
@@ -339,7 +357,12 @@ describe("translatorPlugin — provenance (opt-in)", () => {
       collections: [collection],
       translationProvider: { translate: vi.fn() },
       // The plugin refuses to start without an access decision; these fixtures make the open one.
-      access: new AnyAccessGuard(),
+      access: {
+        translate: () => true,
+        translateInBulk: () => true,
+        publish: () => true,
+        manageJobs: () => true,
+      },
       runner: {
         create: vi.fn(),
         configure: vi.fn().mockReturnValue((c: Config) => c),
@@ -374,7 +397,12 @@ describe("translatorPlugin — auto-translate (opt-in wiring)", () => {
       collections,
       translationProvider: { translate: vi.fn() },
       // The plugin refuses to start without an access decision; these fixtures make the open one.
-      access: new AnyAccessGuard(),
+      access: {
+        translate: () => true,
+        translateInBulk: () => true,
+        publish: () => true,
+        manageJobs: () => true,
+      },
       runner: makeRunner(),
       modules: [documentTranslation()],
       components: [translateDocumentControl(), bulkTranslationDashboard()],
@@ -408,7 +436,12 @@ describe("translatorPlugin — auto-translate (opt-in wiring)", () => {
       collections: [posts],
       translationProvider: { translate: vi.fn() },
       // The plugin refuses to start without an access decision; these fixtures make the open one.
-      access: new AnyAccessGuard(),
+      access: {
+        translate: () => true,
+        translateInBulk: () => true,
+        publish: () => true,
+        manageJobs: () => true,
+      },
       runner: makeRunner(),
       modules: [documentTranslation()],
       components: [translateDocumentControl(), bulkTranslationDashboard()],

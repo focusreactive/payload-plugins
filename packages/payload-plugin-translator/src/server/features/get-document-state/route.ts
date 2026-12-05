@@ -1,7 +1,6 @@
 import type { Endpoint } from "payload";
 
-import { withAccessCheck, withErrorHandler } from "../../shared/index.js";
-import type { AccessGuard } from "../../shared/index.js";
+import { withAccessCheck, withErrorHandler, type TranslatorAccess } from "../../shared/index.js";
 import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
 import { ENDPOINTS } from "../../../types/wire/endpoints.js";
 
@@ -15,7 +14,7 @@ import type { GetDocumentStateConfig } from "./model.js";
 export function createGetDocumentStateRoute(
   config: GetDocumentStateConfig,
   runRecordStoreFactory: RunRecordStoreFactory,
-  access: AccessGuard,
+  access: TranslatorAccess,
   basePath = "/translate"
 ): Endpoint {
   const handler = new GetDocumentStateHandler(config, runRecordStoreFactory);

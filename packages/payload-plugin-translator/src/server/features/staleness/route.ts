@@ -1,7 +1,6 @@
 import type { Endpoint } from "payload";
 
-import { withErrorHandler, withAccessCheck } from "../../shared/index.js";
-import type { AccessGuard } from "../../shared/index.js";
+import { withErrorHandler, withAccessCheck, type TranslatorAccess } from "../../shared/index.js";
 import { ENDPOINTS } from "../../../types/wire/endpoints.js";
 
 import type { StalenessConfig } from "./model.js";
@@ -10,7 +9,7 @@ import { DismissStalenessHandler } from "./dismissStaleness.handler.js";
 
 export function createGetDocumentStalenessRoute(
   config: StalenessConfig,
-  access: AccessGuard,
+  access: TranslatorAccess,
   basePath = "/translate"
 ): Endpoint {
   const handler = new GetDocumentStalenessHandler(config);
@@ -28,7 +27,7 @@ export function createGetDocumentStalenessRoute(
 
 export function createDismissStalenessRoute(
   config: StalenessConfig,
-  access: AccessGuard,
+  access: TranslatorAccess,
   basePath = "/translate"
 ): Endpoint {
   const handler = new DismissStalenessHandler(config);

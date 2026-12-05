@@ -1,11 +1,7 @@
 /**
- * What a request asks the translator to do, as passed to `AccessGuard.check`. Members are added in
- * minor releases; an action a guard does not answer `true` to is refused.
- *
- * `enqueue-list` is new: a guard answering by an explicit list of names refuses the list route
- * until it names this one — see docs/DEPRECATIONS.md#enqueue-splits-into-two-routes.
- *
- * @since 1.0.0
+ * What each route does, in the plugin's own words. A host never sees these: the capability a route
+ * asks for is looked up from the action, so the finer vocabulary stays where the routes are
+ * registered and the coarser one is what a host answers.
  */
 export type TranslatorAction =
   | "enqueue"

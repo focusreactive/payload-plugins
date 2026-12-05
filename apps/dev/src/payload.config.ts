@@ -20,7 +20,7 @@ import { workflowsPlugin } from "@focus-reactive/payload-plugin-workflows";
 import { workflowMcpTools } from "@focus-reactive/payload-plugin-workflows/agent";
 import { mcpPlugin } from "@payloadcms/plugin-mcp";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
-import { buildConfig } from "payload";
+import { buildConfig, type PayloadRequest } from "payload";
 import sharp from "sharp";
 
 import { accessPolicy } from "./access.policy";
@@ -42,6 +42,10 @@ import {
 } from "./lib/translator/devToggles";
 
 const baseDir = path.dirname(fileURLToPath(import.meta.url));
+
+const panelUser = ({ req }: { req: PayloadRequest }): boolean => {
+  return req.user?.collection === req.payload.config.admin.user;
+};
 
 export default withAccessPolicy(
   accessPolicy,
@@ -116,7 +120,12 @@ export default withAccessPolicy(
           withAutoTranslate(Articles, { targets: ["de", "fr", "es"], debounceMs: 2000 }),
           withAutoTranslate(Playground, { targets: ["de", "fr", "es"], debounceMs: 2000 }),
         ],
-        access: { check: ({ req }) => req.user?.collection === req.payload.config.admin.user },
+        access: {
+          translate: panelUser,
+          translateInBulk: panelUser,
+          publish: panelUser,
+          manageJobs: panelUser,
+        },
         runner: resolveTranslatorRunner(),
         translationProvider: resolveTranslationProvider(),
         ...resolveTranslatorModules(),

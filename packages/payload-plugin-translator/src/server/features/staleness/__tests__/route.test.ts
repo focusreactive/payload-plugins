@@ -1,17 +1,26 @@
 import { describe, it, expect, vi } from "vitest";
 import type { PayloadRequest } from "payload";
 
-import type { AccessGuard } from "../../../shared/index.js";
+import type { TranslatorAccess } from "../../../shared/index.js";
 
 import { createGetDocumentStalenessRoute, createDismissStalenessRoute } from "../route.js";
 import type { StalenessConfig } from "../model.js";
-import { AnyAccessGuard } from "../../../shared/access/AnyAccessGuard.js";
 
-const OPEN_ON_PURPOSE = new AnyAccessGuard();
+const OPEN_ON_PURPOSE = {
+  translate: () => true,
+  translateInBulk: () => true,
+  publish: () => true,
+  manageJobs: () => true,
+};
 // Route-contract test: pin path + method + access-guard wiring so the Phase 1
 // relocation of route registration stays behaviour-preserving. Handler logic
 // and the shared wrappers have their own unit tests.
-const denyAccess: AccessGuard = { check: vi.fn().mockReturnValue(false) };
+const denyAccess: TranslatorAccess = {
+  translate: vi.fn().mockReturnValue(false),
+  translateInBulk: vi.fn().mockReturnValue(false),
+  publish: vi.fn().mockReturnValue(false),
+  manageJobs: vi.fn().mockReturnValue(false),
+};
 
 const makeConfig = (): StalenessConfig & {
   stalenessFactory: ReturnType<typeof vi.fn>;
@@ -41,9 +50,7 @@ describe("createGetDocumentStalenessRoute (contract)", () => {
     } as unknown as PayloadRequest);
 
     expect(response.status).toBe(403);
-    expect(denyAccess.check).toHaveBeenLastCalledWith(
-      expect.objectContaining({ action: "document-staleness" })
-    );
+    expect(denyAccess.translate).toHaveBeenCalled();
     expect(config.stalenessFactory).not.toHaveBeenCalled();
   });
 });
@@ -69,9 +76,7 @@ describe("createDismissStalenessRoute (contract)", () => {
     } as unknown as PayloadRequest);
 
     expect(response.status).toBe(403);
-    expect(denyAccess.check).toHaveBeenLastCalledWith(
-      expect.objectContaining({ action: "dismiss-staleness" })
-    );
+    expect(denyAccess.translate).toHaveBeenCalled();
     expect(config.stalenessFactory).not.toHaveBeenCalled();
   });
 });

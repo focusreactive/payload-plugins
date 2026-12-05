@@ -5,12 +5,11 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionConfig, Config, Endpoint, PayloadRequest } from "payload";
 
-import { translatorPlugin } from "../../../../plugin.js";
-import type { TranslatorPluginConfig } from "../../../../plugin.js";
+import { translatorPlugin, type TranslatorPluginConfig } from "../../../../plugin.js";
 import { createSyncRunner } from "../../../modules/task-runner/sync-runner/index.js";
 import type { TaskRunnerProvider } from "../../../modules/task-runner/index.js";
 import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
-import type { AccessGuard } from "../types.js";
+import type { TranslatorAccess } from "../types.js";
 import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index.js";
 
 const provider: TranslationProvider = { translate: vi.fn().mockResolvedValue({}) };
@@ -20,7 +19,12 @@ const posts: CollectionConfig = {
   fields: [{ name: "title", type: "text", localized: true }],
 };
 
-const refusing = { check: vi.fn().mockReturnValue(false) };
+const refusing = {
+  translate: vi.fn().mockReturnValue(false),
+  translateInBulk: vi.fn().mockReturnValue(false),
+  publish: vi.fn().mockReturnValue(false),
+  manageJobs: vi.fn().mockReturnValue(false),
+};
 
 const canDoEverything: TaskRunnerProvider = {
   capabilities: { stop: true, run: true },
@@ -33,7 +37,7 @@ const canDoEverything: TaskRunnerProvider = {
 };
 
 const registeredRoutes = async (
-  access: AccessGuard = refusing,
+  access: TranslatorAccess = refusing,
   runner: TaskRunnerProvider = canDoEverything
 ): Promise<Endpoint[]> => {
   const options: TranslatorPluginConfig = {
@@ -129,10 +133,14 @@ describe("a navigation a guard asks for is not swallowed", () => {
   const navigating = Object.assign(new Error("NEXT_REDIRECT"), {
     digest: "NEXT_REDIRECT;push;/login;307;",
   });
-  const navigatingGuard: AccessGuard = {
-    check: () => {
-      throw navigating;
-    },
+  const refuseByNavigating = () => {
+    throw navigating;
+  };
+  const navigatingGuard: TranslatorAccess = {
+    translate: refuseByNavigating,
+    translateInBulk: refuseByNavigating,
+    publish: refuseByNavigating,
+    manageJobs: refuseByNavigating,
   };
 
   it("reaches the framework from every registered route", async () => {

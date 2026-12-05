@@ -7,7 +7,7 @@ import { configureProvenance } from "./server/modules/provenance/index.js";
 import { translationLanguages } from "./server/features/_lib/index.js";
 import { sourceFingerprinter } from "./core/domain/content-projection/sourceFingerprinter.js";
 import { configureRunRecord } from "./server/modules/runs/index.js";
-import type { AccessGuard } from "./types/AccessGuard.js";
+import type { TranslatorAccess } from "./types/TranslatorAccess.types.js";
 import type { CollectionSchemaMap } from "./types/CollectionSchemaMap.js";
 import { type BlockLike, projectFieldsToFieldLike } from "./core/kernel/field-traversal/index.js";
 import type { TranslationProvider } from "./core/domain/translation-providers/index.js";
@@ -21,6 +21,7 @@ import {
 } from "./server/modules/plugin-config/index.js";
 import { PluginConfigBuilder } from "./server/modules/plugin-config/PluginConfigBuilder.js";
 import { TranslatorConfigError } from "./core/errors/index.js";
+import { EVERY_CAPABILITY } from "./server/shared/access/capabilities.js";
 import {
   unsupportedWorldOf,
   type HostExperiments,
@@ -46,15 +47,16 @@ export type TranslatorPluginConfig = TranslatorSettingsOptions & {
    */
   runner: TaskRunnerProvider;
   /**
-   * Which signed-in users may call the translation endpoints. Required — there is no default.
+   * Who may do each of the four things the plugin does. Required — there is no default.
    *
-   * The endpoints write to your documents and spend money at your translation provider, so who may
-   * call them is a decision rather than a detail. A request with no session gets `401 Unauthorized`
-   * whatever the guard. Pass a guard, or pass `new AnyAccessGuard()` to let every signed-in user through.
+   * The routes write to your documents and spend money at your translation provider, so who may
+   * reach them is a decision rather than a detail. A request with no session gets `401 Unauthorized`
+   * before any gate is asked. A gate answers yes or no and is told the request and the channel the
+   * caller arrived on; `() => true` is how you grant one to every signed-in user, in writing.
    *
-   * @since 0.14.0 — previously optional, defaulting to open.
+   * @since 1.0.0 — four named capabilities, replacing one guard answering about nine actions.
    */
-  access: AccessGuard;
+  access: TranslatorAccess;
   /**
    * Which server modules to enable, as factories — `documentTranslation()`, `fieldTranslation()`.
    * Required, and `[]` is a real answer: auto-translate needs no route at all.
@@ -136,10 +138,14 @@ export type TranslatorPluginConfig = TranslatorSettingsOptions & {
 
 /** Each field is required by the type, so only a plain-JavaScript caller reaches these. */
 function refuseAnUnusableConfig(pluginConfig: TranslatorPluginConfig): void {
-  if (!pluginConfig.access) {
+  const unanswered = EVERY_CAPABILITY.filter(
+    (capability) => typeof pluginConfig.access?.[capability] !== "function"
+  );
+  if (unanswered.length > 0) {
     throw new TranslatorConfigError(
-      "payload-plugin-translator: `access` is required. Pass an access guard, or " +
-        "`new AnyAccessGuard()` to let every signed-in user call the translation endpoints."
+      "payload-plugin-translator: `access` answers every capability with a gate, and these are " +
+        `unanswered: ${unanswered.join(", ")}. Refusing here rather than at each request, which ` +
+        "would answer 403 everywhere and say nothing about why."
     );
   }
 
@@ -233,7 +239,7 @@ function embedDefinitions(
  *         }),
  *       }),
  *       runner: createPayloadJobsRunner(),
- *       access: { check: ({ req }) => Boolean(req.user) },
+ *       access: { translate: ({ req }) => Boolean(req.user), translateInBulk: ({ req }) => Boolean(req.user), publish: ({ req }) => Boolean(req.user), manageJobs: ({ req }) => Boolean(req.user) },
  *     }),
  *   ],
  * })

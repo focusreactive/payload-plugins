@@ -1,10 +1,12 @@
 import type { Endpoint } from "payload";
 
-import { withAccessCheck, withErrorHandler } from "../../../../../../server/shared/index.js";
-import type { AccessGuard } from "../../../../../../server/shared/index.js";
+import {
+  withAccessCheck,
+  withErrorHandler,
+  type TranslatorAccess,
+} from "../../../../../../server/shared/index.js";
 import type { RouteHandler } from "../../../../../../server/shared/http/withErrorHandler.js";
-import { ENDPOINTS } from "../../../../../../types/wire/endpoints.js";
-import type { EndpointName } from "../../../../../../types/wire/endpoints.js";
+import { ENDPOINTS, type EndpointName } from "../../../../../../types/wire/endpoints.js";
 import type { TranslatorAction } from "../../../../../../types/TranslatorAction.js";
 
 import { cancel, dismissStaleness, enqueue, enqueueList, runNow } from "./actions.js";
@@ -14,7 +16,7 @@ import { delayed } from "./delayed.js";
 import type { StubDeps } from "./StubDeps.js";
 
 export type StubRoutesArgs = StubDeps & {
-  access: AccessGuard;
+  access: TranslatorAccess;
   basePath: string;
   latencyMs: number;
   servesCancelAndRunNow: boolean;

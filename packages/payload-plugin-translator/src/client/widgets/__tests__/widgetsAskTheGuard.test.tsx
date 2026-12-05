@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 
-import type { AccessGuard } from "../../../types/AccessGuard.js";
+import type { TranslatorAccess } from "../../../types/TranslatorAccess.types.js";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 
@@ -20,18 +20,28 @@ const BulkTranslationDashboardServer = (
 type DocumentProps = Parameters<typeof TranslateDocumentServer>[0];
 type DashboardProps = Parameters<typeof BulkTranslationDashboardServer>[0];
 
-const answering = (answer: unknown): AccessGuard =>
-  ({ check: vi.fn().mockResolvedValue(answer) }) as unknown as AccessGuard;
+const answering = (answer: unknown): TranslatorAccess =>
+  ({
+    translate: vi.fn().mockResolvedValue(answer),
+    translateInBulk: vi.fn().mockResolvedValue(answer),
+    publish: vi.fn().mockResolvedValue(answer),
+    manageJobs: vi.fn().mockResolvedValue(answer),
+  }) as unknown as TranslatorAccess;
 
-const exploding = (): AccessGuard =>
-  ({ check: vi.fn().mockRejectedValue(new Error("guard exploded")) }) as unknown as AccessGuard;
+const exploding = (): TranslatorAccess =>
+  ({
+    translate: vi.fn().mockRejectedValue(new Error("guard exploded")),
+    translateInBulk: vi.fn().mockRejectedValue(new Error("guard exploded")),
+    publish: vi.fn().mockRejectedValue(new Error("guard exploded")),
+    manageJobs: vi.fn().mockRejectedValue(new Error("guard exploded")),
+  }) as unknown as TranslatorAccess;
 
 const payload = {
   config: { localization: false },
   collections: { posts: { config: { slug: "posts", fields: [] } } },
 };
 
-const documentProps = (access: AccessGuard): DocumentProps =>
+const documentProps = (access: TranslatorAccess): DocumentProps =>
   ({
     access,
     id: "d1",
@@ -40,7 +50,7 @@ const documentProps = (access: AccessGuard): DocumentProps =>
     collection: { slug: "posts", fields: [] },
   }) as unknown as DocumentProps;
 
-const dashboardProps = (access: AccessGuard): DashboardProps =>
+const dashboardProps = (access: TranslatorAccess): DashboardProps =>
   ({
     access,
     collectionSlug: "posts",
@@ -49,8 +59,16 @@ const dashboardProps = (access: AccessGuard): DashboardProps =>
   }) as unknown as DashboardProps;
 
 const widgets = [
-  ["the per-document panel", (a: AccessGuard) => TranslateDocumentServer(documentProps(a))],
-  ["the bulk dashboard", (a: AccessGuard) => BulkTranslationDashboardServer(dashboardProps(a))],
+  [
+    "the per-document panel",
+    (a: TranslatorAccess) => TranslateDocumentServer(documentProps(a)),
+    "translate",
+  ],
+  [
+    "the bulk dashboard",
+    (a: TranslatorAccess) => BulkTranslationDashboardServer(dashboardProps(a)),
+    "translateInBulk",
+  ],
 ] as const;
 
 describe("the admin widgets ask the guard the way every other entry point does", () => {
@@ -62,12 +80,17 @@ describe("the admin widgets ask the guard the way every other entry point does",
     vi.restoreAllMocks();
   });
 
-  it.each(widgets)("%s names the action it offers", async (_name, render) => {
+  it.each(widgets)("%s asks the capability its own button spends", async (_name, render, asked) => {
     const guard = answering(true);
 
     await render(guard);
 
-    expect(guard.check).toHaveBeenCalledWith(expect.objectContaining({ action: "enqueue" }));
+    expect(
+      guard[asked],
+      "a control that offers an action the route then refuses is a button that only disappoints"
+    ).toHaveBeenCalled();
+    const unasked = asked === "translate" ? "translateInBulk" : "translate";
+    expect(guard[unasked]).not.toHaveBeenCalled();
   });
 
   it.each(widgets)("%s renders something when allowed", async (_name, render) => {

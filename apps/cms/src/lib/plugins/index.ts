@@ -14,12 +14,13 @@ import {
   createSyncRunner,
   createTranslationProvider,
   askOpenAI,
+  type AskModel,
 } from "@focus-reactive/payload-plugin-translator";
-import type { AskModel } from "@focus-reactive/payload-plugin-translator";
 import { visualEditingPlugin } from "@focus-reactive/payload-plugin-visual-editing";
 import { nestedDocsPlugin } from "@payloadcms/plugin-nested-docs";
 import { redirectsPlugin } from "@payloadcms/plugin-redirects";
 import { vercelBlobStorage } from "@payloadcms/storage-vercel-blob";
+
 import type { Field, PayloadRequest, Plugin } from "payload";
 
 import { Authors } from "@/collections/Authors";
@@ -52,6 +53,10 @@ import type { Page } from "@/payload-types";
 import { accessPolicy } from "@/access.policy";
 
 import { mcpPluginConfig } from "./mcp";
+
+const panelUser = ({ req }: { req: PayloadRequest }): boolean => {
+  return req.user?.collection === req.payload.config.admin.user;
+};
 
 const withBlockNameCell = (field: Field): Field => {
   if (field.type !== "blocks" || field.name !== "presetBlock") return field;
@@ -394,7 +399,12 @@ export const plugins: Plugin[] = [
     ].map((col) =>
       JSON.parse(JSON.stringify(col, (_, v) => (typeof v === "function" ? undefined : v)))
     ),
-    access: { check: ({ req }) => req.user?.collection === req.payload.config.admin.user },
+    access: {
+      translate: panelUser,
+      translateInBulk: panelUser,
+      publish: panelUser,
+      manageJobs: panelUser,
+    },
     runner: createSyncRunner(),
     modules: [documentTranslation()],
     components: [translateDocumentControl(), bulkTranslationDashboard()],

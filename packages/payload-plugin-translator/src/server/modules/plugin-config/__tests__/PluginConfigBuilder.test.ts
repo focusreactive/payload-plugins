@@ -6,14 +6,18 @@ import type { RawPayloadComponentExport } from "../../../../types/PayloadCompone
 import { resolveSettings } from "../../../../settings.js";
 import { PluginConfigBuilder } from "../PluginConfigBuilder.js";
 import { DuplicateEndpointError } from "../errors/DuplicateEndpointError.js";
-import { AnyAccessGuard } from "../../../shared/access/AnyAccessGuard.js";
 import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
 import { translationLanguages } from "../../../features/_lib/index.js";
 
 const deps = (collections: Array<{ slug: string }> = []) => ({
   collections: collections as unknown as CollectionConfig[],
   settings: resolveSettings({}),
-  access: new AnyAccessGuard(),
+  access: {
+    translate: () => true,
+    translateInBulk: () => true,
+    publish: () => true,
+    manageJobs: () => true,
+  },
   taskRunnerFactory: { create: vi.fn(), capabilities: { stop: true, run: true }, report: vi.fn() },
   runRecordStoreFactory: () => storeDouble(),
   schemaMap: new Map(),

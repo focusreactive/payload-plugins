@@ -1,26 +1,26 @@
-import type { TranslatorAction } from "../../../types/TranslatorAction.js";
-import type { AccessGuard, AccessGuardRequest } from "./types.js";
+import type { PayloadRequest } from "payload";
 
-/**
- * A framework's non-local return, not a failure: Next marks `redirect()` and `notFound()` with a
- * `digest`, and the admin widgets run inside its renderer, so catching one would strand the
- * navigation the host asked for.
- */
+import type { TranslatorAction } from "../../../types/TranslatorAction.js";
+import type { TranslatorAccess } from "../../../types/TranslatorAccess.types.js";
+
+import { capabilityOf } from "./capabilities.js";
+import { channelOf } from "./channelOf.js";
+
 function isNavigationSignal(error: unknown): boolean {
   return typeof error === "object" && error !== null && "digest" in error;
 }
 
-/** The only place a host guard's answer is read — call `check` through here, never directly. */
 export async function askTheGuard(
-  access: AccessGuard,
-  req: AccessGuardRequest,
+  access: TranslatorAccess,
+  req: PayloadRequest,
   action: TranslatorAction
 ): Promise<boolean> {
   try {
-    return (await access.check({ req, action })) === true;
+    const gate = access[capabilityOf(action)];
+    return (await gate({ req, channel: channelOf(req.user?._strategy) })) === true;
   } catch (error) {
     if (isNavigationSignal(error)) throw error;
-    console.error("[TranslateKit] Access guard threw; refusing the request:", error);
+    console.error("[TranslateKit] Access gate threw; refusing the request:", error);
     return false;
   }
 }
