@@ -21,7 +21,7 @@ describe("getAllCollectionIds", () => {
   it("reads as the caller, so the host's read rule decides what comes back", async () => {
     const { payload, find } = payloadAnswering("d1");
 
-    await getAllCollectionIds(payload, POSTS, ANNA);
+    await getAllCollectionIds(payload, POSTS, ANNA, 10);
 
     expect(find).toHaveBeenCalledWith(
       expect.objectContaining({ overrideAccess: false, user: ANNA })
@@ -31,7 +31,7 @@ describe("getAllCollectionIds", () => {
   it("reads unchecked only when there is nobody to read as", async () => {
     const { payload, find } = payloadAnswering("d1");
 
-    await getAllCollectionIds(payload, POSTS, null);
+    await getAllCollectionIds(payload, POSTS, null, 10);
 
     expect(find.mock.calls[0]?.[0]).not.toHaveProperty("overrideAccess");
   });

@@ -12,7 +12,7 @@ vi.mock("../../_lib/collection-utils.js", () => ({
 }));
 
 vi.mock("../../../shared/payload/collections.js", () => ({
-  getAllCollectionIds: vi.fn().mockResolvedValue(["mine"]),
+  getAllCollectionIds: vi.fn().mockResolvedValue({ ids: ["mine"], total: 1 }),
 }));
 
 vi.mock("../../../shared/access/refusedTargets.js", () => ({

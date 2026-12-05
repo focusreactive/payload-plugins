@@ -29,4 +29,5 @@ export const CancelInputSchema = z
 export type CancelConfig = {
   availableCollections: Set<CollectionSlug>;
   access: TranslatorAccess;
+  maxDocumentsPerRequest: number;
 };

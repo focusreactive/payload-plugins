@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 
 import { census } from "@focus-reactive/payload-plugin-guard";
+import { accessPolicy } from "@/access.policy";
 import type { Migration, Payload, SanitizedConfig } from "payload";
 import { Client, type Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -129,9 +130,13 @@ afterAll(async () => {
 const ADMIN_ONLY_PLUGIN_ENDPOINTS = [
   ["POST", "/ab/variants", {}],
   ["GET", "/audit-log/export", undefined],
-  // Stopping the translations of one named document is ordinary staff work; sweeping a whole
-  // collection is the bulk right, which an editor does not hold.
-  ["DELETE", "/translator/cancel", { collection_slug: "page", select_all: true }],
+  // Translating one document is ordinary staff work; queueing a list of them is the bulk right,
+  // which an editor does not hold. The cancel route is absent here: the sync runner cannot stop work.
+  [
+    "POST",
+    "/translator/enqueue-list",
+    { collection_slug: "page", collection_id: ["1"], target_lng: "es" },
+  ],
 ] as const;
 
 const publishPage = async (slug: string) => {
@@ -145,10 +150,16 @@ const publishPage = async (slug: string) => {
 
 describe("access policy of the CMS template", () => {
   it("boots with every endpoint either core, made by the guard, or listed with a reason", () => {
-    const unregistered = census(payload)
+    const listed = new Set(
+      (accessPolicy.allowedEndpoints ?? []).map(
+        ({ method, path }) => `${method.toUpperCase()} ${path}`
+      )
+    );
+    const unlisted = census(payload)
       .endpoints.filter((endpoint) => endpoint.origin === "unregistered")
-      .map(({ method, path }) => `${method} ${path}`);
-    expect(unregistered.toSorted()).toEqual(["GET /mcp", "POST /mcp"]);
+      .map(({ method, path }) => `${method} ${path}`)
+      .filter((route) => !listed.has(route));
+    expect(unlisted.toSorted()).toEqual([]);
   });
 
   it("refuses an anonymous caller on every plugin endpoint", async () => {

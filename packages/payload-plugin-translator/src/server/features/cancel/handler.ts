@@ -9,7 +9,7 @@ import {
   type RunRecordStoreFactory,
 } from "../../modules/runs/index.js";
 import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-import { isCollectionAvailable } from "../_lib/collection-utils.js";
+import { isCollectionAvailable, tooManyDocuments } from "../_lib/index.js";
 
 import { CancelInputSchema, type CancelConfig } from "./model.js";
 
@@ -70,6 +70,11 @@ export class CancelHandler {
 
     if (select_all && !(await holdsCapability(this.config.access, req, "translateInBulk"))) {
       return ServerResponse.forbidden();
+    }
+
+    const allowed = this.config.maxDocumentsPerRequest;
+    if (collection_id.length > allowed) {
+      return ServerResponse.badRequest(tooManyDocuments(collection_id.length, allowed));
     }
 
     const collectionSlug = isCollectionAvailable(collection_slug, this.config.availableCollections);

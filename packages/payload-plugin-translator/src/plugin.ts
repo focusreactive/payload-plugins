@@ -239,7 +239,8 @@ function embedDefinitions(
  *         }),
  *       }),
  *       runner: createPayloadJobsRunner(),
- *       access: { translate: ({ req }) => Boolean(req.user), translateInBulk: ({ req }) => Boolean(req.user), publish: ({ req }) => Boolean(req.user), manageJobs: ({ req }) => Boolean(req.user) },
+ *       // Each right is yours to decide; see Access control in the README.
+ *       access: { translate: fromThePanel(isStaff), translateInBulk: fromThePanel(isEditor), publish: fromThePanel(isEditor), manageJobs: fromThePanel(isAdmin) },
  *     }),
  *   ],
  * })

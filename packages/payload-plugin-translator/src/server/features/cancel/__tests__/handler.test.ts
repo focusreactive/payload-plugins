@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { CollectionSlug, Payload, PayloadRequest } from "payload";
 
 import type { TaskRunner, TaskRunnerFactory } from "../../../modules/task-runner/index.js";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
 import {
   runRow,
   storeDouble,
@@ -16,6 +17,7 @@ const { CancelHandler } = await import("../handler.js");
 
 const AVAILABLE = {
   availableCollections: new Set<CollectionSlug>(["posts" as CollectionSlug]),
+  maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
   access: {
     translate: () => true,
     translateInBulk: () => true,

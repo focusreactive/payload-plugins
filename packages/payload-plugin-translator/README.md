@@ -65,7 +65,8 @@ export default buildConfig({
         }),
       }),
       runner: createPayloadJobsRunner(),
-      // open to anyone — see Access control
+      // Unsafe, for this first run only: every signed-in user, from any auth
+      // collection, by any strategy. Decide each right before you ship — see Access control.
       access: {
         translate: () => true,
         translateInBulk: () => true,
@@ -266,16 +267,24 @@ The host grants four named rights. All four are answered, so a right added in a 
 Each right is a function of `{ req, channel }`, may be async, and `false` answers `403`. `channel` says how the caller signed in: `'session'` for the admin panel, `'api-key'`, `'mcp'`, or `'other'` for any strategy this package does not recognise — including one a host or a later release adds, so a rule written as `channel === 'session'` never widens by itself.
 
 ```ts
-import type { TranslatorAccess } from '@focus-reactive/payload-plugin-translator'
+import type { PayloadRequest } from 'payload'
+import type { TranslatorAccess, TranslatorGate } from '@focus-reactive/payload-plugin-translator'
 
-// isEditor and isAdmin are your own
+// isStaff, isEditor and isAdmin are your own role checks
+const fromThePanel = (holds: (req: PayloadRequest) => boolean): TranslatorGate => {
+  return ({ req, channel }) =>
+    channel === 'session' && req.user?.collection === 'users' && holds(req)
+}
+
 const access: TranslatorAccess = {
-  translate: ({ req, channel }) => channel === 'session' && Boolean(req.user),
-  translateInBulk: ({ req, channel }) => channel === 'session' && isEditor(req.user),
-  publish: ({ req }) => isEditor(req.user),
-  manageJobs: ({ req }) => isAdmin(req.user),
+  translate: fromThePanel(isStaff),
+  translateInBulk: fromThePanel(isEditor),
+  publish: fromThePanel(isEditor),
+  manageJobs: fromThePanel(isAdmin),
 }
 ```
+
+The wrapper is what keeps the grant to the panel. A right that only reads `req.user` is also true for an API key, for an MCP agent, and for a user of another auth collection — a customer or a member — because every one of them is a signed-in caller.
 
 A right that throws is logged and read as a refusal, except a framework navigation signal — a `redirect()` of your own — which is left to reach the framework.
 
@@ -313,7 +322,7 @@ Both enqueue routes take `collection_slug`, `collection_id` (a list — exactly 
 
 `filters` narrow what a run translates, and the run takes the leaves every filter accepts. `{ kind: 'leaves', addresses: ['title'] }` names leaves and is accepted on `/enqueue` only; `{ kind: 'rule', name: 'stale' }` names a rule and works on both. A rule nothing answers to fails the run rather than translating everything.
 
-A body must be JSON and must declare no more than 64 KB: another content type is refused with `415`, a larger declared length with `413`, and in both cases the route is never entered. A request that would queue more than `maxDocumentsPerRequest` documents is refused with `400` and nothing is queued — `select_all` is counted the same way as a named list.
+A body must be JSON and must declare no more than 64 KB: another content type is refused with `415`, a larger declared length with `413`, and in both cases the route is never entered. A request that would queue more than `maxDocumentsPerRequest` documents is refused with `400` and nothing is queued — `select_all` is counted the same way as a named list, and the cancel route counts the documents it is asked to stop against the same limit.
 
 ## Exports
 

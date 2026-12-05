@@ -3,12 +3,14 @@ import type { CollectionSlug, PayloadRequest } from "payload";
 
 import type { TranslatorAccess } from "../../../shared/index.js";
 import type { TaskRunnerFactory } from "../../../modules/task-runner/index.js";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
 
 import { createCancelRoute } from "../route.js";
 import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 
 const AVAILABLE = {
   availableCollections: new Set<CollectionSlug>(),
+  maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
   access: {
     translate: () => true,
     translateInBulk: () => true,

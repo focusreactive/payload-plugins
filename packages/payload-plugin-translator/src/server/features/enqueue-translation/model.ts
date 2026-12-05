@@ -50,9 +50,6 @@ export const EnqueueListInputSchema = AskedOfEveryRoute.extend({
   filters: z.array(DocumentIndependentFilterSchema).optional(),
 });
 
-export const tooManyDocuments = (asked: number, allowed: number): string =>
-  `This request names ${asked} documents; one request may queue ${allowed}. Nothing was queued. Ask for fewer, or raise \`maxDocumentsPerRequest\`.`;
-
 export type EnqueueConfig = {
   availableCollections: Set<CollectionSlug>;
   maxDocumentsPerRequest: number;

@@ -4,6 +4,7 @@ import {
   defineAccessPolicy,
   filter,
   gate,
+  type Gate,
   nobody,
   or,
   panelUser,
@@ -12,7 +13,7 @@ import {
   readableWorkflowEvents,
   readableWorkflowRuns,
 } from "@focus-reactive/payload-plugin-workflows";
-import type { TranslatorAccess } from "@focus-reactive/payload-plugin-translator";
+import type { TranslatorAccess, TranslatorGate } from "@focus-reactive/payload-plugin-translator";
 import type { PayloadRequest } from "payload";
 
 import type { Config } from "./payload-types";
@@ -41,11 +42,18 @@ const staffContent = {
   delete: isStaff,
 } as const;
 
+// A guarded endpoint takes a panel session alone unless it says otherwise, and these gates read the
+// user rather than the strategy. The translator checks callers through its own layer, so without
+// this an API key or an MCP agent holding the role would reach what the panel was meant to gate.
+const fromThePanel = (holds: Gate): TranslatorGate => {
+  return ({ req, channel }) => (channel === "session" ? holds({ req }) : false);
+};
+
 export const translatorAccess: TranslatorAccess = {
-  translate: isStaff,
-  translateInBulk: isEditor,
-  publish: isEditor,
-  manageJobs: isAdmin,
+  translate: fromThePanel(isStaff),
+  translateInBulk: fromThePanel(isEditor),
+  publish: fromThePanel(isEditor),
+  manageJobs: fromThePanel(isAdmin),
 };
 
 export const accessPolicy = defineAccessPolicy({

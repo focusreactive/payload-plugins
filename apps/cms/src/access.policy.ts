@@ -5,11 +5,12 @@ import {
   defineAccessPolicy,
   filter,
   gate,
+  type Gate,
   nobody,
   or,
   siteRender,
 } from "@focus-reactive/payload-plugin-guard";
-import type { TranslatorAccess } from "@focus-reactive/payload-plugin-translator";
+import type { TranslatorAccess, TranslatorGate } from "@focus-reactive/payload-plugin-translator";
 import type { PayloadRequest } from "payload";
 
 import type { Config, User } from "./payload-types";
@@ -50,11 +51,18 @@ const adminOnly = { create: isAdmin, read: isAdmin, update: isAdmin, delete: isA
 // Custom HTML runs as script on the site origin, which is also the admin origin.
 const scriptOnlyByAdmins = { create: isAdmin, update: isAdmin } as const;
 
+// A guarded endpoint takes a panel session alone unless it says otherwise, and these gates read the
+// user rather than the strategy. The translator checks callers through its own layer, so without
+// this an API key or an MCP agent holding the role would reach what the panel was meant to gate.
+const fromThePanel = (holds: Gate): TranslatorGate => {
+  return ({ req, channel }) => (channel === "session" ? holds({ req }) : false);
+};
+
 export const translatorAccess: TranslatorAccess = {
-  translate: isStaff,
-  translateInBulk: isSiteManager,
-  publish: isAdmin,
-  manageJobs: isAdmin,
+  translate: fromThePanel(isStaff),
+  translateInBulk: fromThePanel(isSiteManager),
+  publish: fromThePanel(isAdmin),
+  manageJobs: fromThePanel(isAdmin),
 };
 
 export const accessPolicy = defineAccessPolicy({

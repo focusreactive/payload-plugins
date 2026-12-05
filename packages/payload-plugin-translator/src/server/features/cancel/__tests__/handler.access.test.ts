@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { CollectionSlug, Payload, PayloadRequest } from "payload";
 
 import type { TaskRunner } from "../../../modules/task-runner/index.js";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
 import type { RunRecord } from "../../../modules/runs/index.js";
 import {
   runRow,
@@ -19,6 +20,7 @@ const { refusedTargets } = await import("../../../shared/access/refusedTargets.j
 const ANNA = { id: "anna", collection: "users" };
 const AVAILABLE = {
   availableCollections: new Set<CollectionSlug>(["posts" as CollectionSlug]),
+  maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
   access: {
     translate: () => true,
     translateInBulk: () => true,

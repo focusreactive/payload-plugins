@@ -1,6 +1,8 @@
 import type { Payload, PayloadRequest } from "payload";
 
-type Caller = { id: string | number; collection: string };
+// `_strategy` is what Payload puts on the user it authenticated, and an access rule may read it to
+// tell a panel session from an API key. A caller without one is nobody Payload signed in.
+type Caller = { id: string | number; collection: string; _strategy?: string };
 
 const adminCallers = new WeakMap<Payload, Promise<Caller>>();
 
@@ -10,7 +12,7 @@ async function createAdminCaller(payload: Payload): Promise<Caller> {
     collection: collection as "users",
     data: { email: "translator-caller@test.dev", password: "pw123456" } as never,
   });
-  return { id: user.id, collection };
+  return { id: user.id, collection, _strategy: "local-jwt" };
 }
 
 /** A real user of `config.admin.user`, created on first use and shared by every call on that Payload. */

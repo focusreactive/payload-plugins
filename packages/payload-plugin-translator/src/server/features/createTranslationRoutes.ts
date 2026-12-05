@@ -61,7 +61,15 @@ export function createTranslationRoutes({
       ? [createRunRoute(runConfig, taskRunnerFactory, runRecordStoreFactory, access, basePath)]
       : []),
     ...(stop
-      ? [createCancelRoute(runConfig, taskRunnerFactory, runRecordStoreFactory, access, basePath)]
+      ? [
+          createCancelRoute(
+            { ...runConfig, maxDocumentsPerRequest },
+            taskRunnerFactory,
+            runRecordStoreFactory,
+            access,
+            basePath
+          ),
+        ]
       : []),
     createGetDocumentStatusRoute(collectionConfig, runRecordStoreFactory, access, basePath),
     createGetDocumentStateRoute(

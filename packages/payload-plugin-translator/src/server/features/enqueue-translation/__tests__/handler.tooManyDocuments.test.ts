@@ -101,9 +101,10 @@ describe("one request may not queue more documents than the host allows", () => 
   });
 
   it("refuses a whole collection larger than the ceiling", async () => {
-    (getAllCollectionIds as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
-      documents(CEILING + 1)
-    );
+    (getAllCollectionIds as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ids: documents(CEILING + 1),
+      total: CEILING + 40,
+    });
 
     const response = await handlerAllowing(CEILING).handleList(request(asking(["ignored"], true)));
 
@@ -112,6 +113,31 @@ describe("one request may not queue more documents than the host allows", () => 
       "select-all is the unbounded case; a ceiling that does not reach it bounds nothing"
     ).toBe(400);
     expect(runner.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("names the number the collection holds, not the number it read", async () => {
+    (getAllCollectionIds as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ids: documents(CEILING + 1),
+      total: CEILING + 40,
+    });
+
+    const response = await handlerAllowing(CEILING).handleList(request(asking(["ignored"], true)));
+
+    expect(await response.text()).toContain(String(CEILING + 40));
+  });
+
+  it("reads one document past the ceiling and no further", async () => {
+    (getAllCollectionIds as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ids: documents(CEILING + 1),
+      total: CEILING + 40,
+    });
+
+    await handlerAllowing(CEILING).handleList(request(asking(["ignored"], true)));
+
+    expect(
+      getAllCollectionIds,
+      "a refusal must not cost a read of the whole collection"
+    ).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.anything(), CEILING + 1);
   });
 
   it("takes the ceiling from the host rather than a constant of its own", async () => {
