@@ -23,6 +23,7 @@ export function createEnqueueRoute(
 ): Endpoint {
   const handler = new EnqueueTranslationHandler(config, taskRunnerFactory, runRecordStoreFactory);
 
+  // security-allow raw-endpoint: withAccessCheck asks the host's "enqueue" gate before the handler; everyRegisteredRouteIsGuarded.test.ts boots the plugin and pins that every registered route refuses when a gate says no
   return {
     path: `${basePath}${ENDPOINTS.enqueue.path}`,
     method: ENDPOINTS.enqueue.method,
@@ -43,6 +44,7 @@ export function createEnqueueListRoute(
 ): Endpoint {
   const handler = new EnqueueTranslationHandler(config, taskRunnerFactory, runRecordStoreFactory);
 
+  // security-allow raw-endpoint: withAccessCheck asks the host's "enqueue-list" gate before the handler; everyRegisteredRouteIsGuarded.test.ts boots the plugin and pins that every registered route refuses when a gate says no
   return {
     path: `${basePath}${ENDPOINTS.enqueueList.path}`,
     method: ENDPOINTS.enqueueList.method,

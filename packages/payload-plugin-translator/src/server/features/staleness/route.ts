@@ -20,6 +20,7 @@ export function createGetDocumentStalenessRoute(
 ): Endpoint {
   const handler = new GetDocumentStalenessHandler(config);
 
+  // security-allow raw-endpoint: withAccessCheck asks the host's "document-staleness" gate before the handler; everyRegisteredRouteIsGuarded.test.ts boots the plugin and pins that every registered route refuses when a gate says no
   return {
     path: `${basePath}/stale/:collection_slug/:collection_id`,
     method: "get",
@@ -38,6 +39,7 @@ export function createDismissStalenessRoute(
 ): Endpoint {
   const handler = new DismissStalenessHandler(config);
 
+  // security-allow raw-endpoint: withAccessCheck asks the host's "dismiss-staleness" gate before the handler; everyRegisteredRouteIsGuarded.test.ts boots the plugin and pins that every registered route refuses when a gate says no
   return {
     path: `${basePath}${ENDPOINTS.dismissStaleness.path}`,
     method: ENDPOINTS.dismissStaleness.method,

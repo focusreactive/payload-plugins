@@ -86,6 +86,7 @@ const previousPublished = async (
 ): Promise<Record<string, unknown> | null> => {
   const { payload, collection, id, locale, scope } = ask;
 
+  // security-allow local-api: the version row is shown to nobody — two fingerprints are compared inside the plugin, and the caller's right to the document was settled by the save that is running
   const history = await payload.findVersions({
     req: freshReq(scope),
     collection,

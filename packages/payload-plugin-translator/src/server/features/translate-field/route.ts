@@ -29,6 +29,7 @@ export function createFieldRoute({
   // Passed through whole: naming the fields here is how one gets dropped without the build noticing.
   const handler = new TranslateFieldHandler(config);
 
+  // security-allow raw-endpoint: withAccessCheck asks the host's "translate-field" gate before the handler; everyRegisteredRouteIsGuarded.test.ts boots the plugin and pins that every registered route refuses when a gate says no
   return {
     path: `${basePath}${ENDPOINTS.translateField.path}`,
     method: ENDPOINTS.translateField.method,

@@ -41,6 +41,7 @@ export async function localesHoldingContent(
 
   const answers = await Promise.all(
     locales.map(async (locale) => {
+      // security-allow local-api: asked only of ids a read has already granted, and what leaves is one yes or no per locale, never a field value — the reason the rights are overridden is on the constant above
       const found = await payload.find({
         req: freshReq(scope ?? {}),
         collection,

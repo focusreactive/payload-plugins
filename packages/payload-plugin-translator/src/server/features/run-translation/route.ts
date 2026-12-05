@@ -21,6 +21,7 @@ export function createRunRoute(
 ): Endpoint {
   const handler = new RunTranslationHandler(config, taskRunnerFactory, runRecordStoreFactory);
 
+  // security-allow raw-endpoint: withAccessCheck asks the host's "run" gate before the handler; everyRegisteredRouteIsGuarded.test.ts boots the plugin and pins that every registered route refuses when a gate says no
   return {
     path: `${basePath}${ENDPOINTS.runNow.path}`,
     method: ENDPOINTS.runNow.method,

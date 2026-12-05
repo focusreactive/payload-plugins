@@ -8,6 +8,7 @@ export async function getAllCollectionIds(
   collectionSlug: CollectionSlug,
   user: Record<string, unknown> | null
 ): Promise<string[]> {
+  // security-allow local-api: enforcedAtTheRead puts the caller on the read, so the host's own read rule decides what comes back
   const result = await payload.find({
     collection: collectionSlug,
     pagination: false,
@@ -30,6 +31,7 @@ export async function visibleIds(
 ): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
 
+  // security-allow local-api: enforcedAtTheRead puts the caller on the read, so the host's own read rule decides what comes back
   const result = await payload.find({
     collection: collectionSlug,
     pagination: false,

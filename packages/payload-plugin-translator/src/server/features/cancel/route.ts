@@ -26,6 +26,7 @@ export function createCancelRoute(
 ): Endpoint {
   const handler = new CancelHandler(config, taskRunnerFactory, runRecordStoreFactory);
 
+  // security-allow raw-endpoint: withAccessCheck asks the host's "cancel" gate before the handler; everyRegisteredRouteIsGuarded.test.ts boots the plugin and pins that every registered route refuses when a gate says no
   return {
     path: `${basePath}${ENDPOINTS.cancel.path}`,
     method: ENDPOINTS.cancel.method,

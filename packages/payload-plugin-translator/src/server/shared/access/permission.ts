@@ -82,6 +82,7 @@ async function findRequester(
   requester: Requester
 ): Promise<RebuiltRequester | null> {
   const collection = requester.userCollection as CollectionSlug;
+  // security-allow local-api: reads the requester's own user row, named by the save that queued the run, only to rebuild the user the host's rule is then evaluated against
   const user = await payload.findByID({
     collection,
     id: requester.userId,
