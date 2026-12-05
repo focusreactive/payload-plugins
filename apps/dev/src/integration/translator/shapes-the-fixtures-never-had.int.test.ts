@@ -80,7 +80,7 @@ describe("shapes no fixture in the suite had", () => {
     });
     id = String(made.id);
 
-    const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         target_lng: ["de"],
         collection_slug: "docs",
@@ -111,7 +111,7 @@ describe("shapes no fixture in the suite had", () => {
     const res = await callEndpoint(
       ctx.payload,
       "get",
-      "/translate/document-state/:collection_slug/:collection_id",
+      "/translator/document-state/:collection_slug/:collection_id",
       { routeParams: { collection_slug: "docs", collection_id: id } }
     );
 

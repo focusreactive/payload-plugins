@@ -43,7 +43,7 @@ describe("createRunRoute (contract)", () => {
       noRuns,
       OPEN_ON_PURPOSE
     );
-    expect(endpoint.path).toBe("/translate/run/:collection_slug/:collection_id");
+    expect(endpoint.path).toBe("/translator/run/:collection_slug/:collection_id");
     expect(endpoint.method).toBe("post");
   });
 

@@ -39,7 +39,7 @@ describe("a host hears onQueued before any ending, with the runner that translat
       locale: "en",
       data: { _status: "published", title: "Heard in order", note: "A note" },
     });
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         target_lng: ["de", "fr"],
         collection_slug: "docs",

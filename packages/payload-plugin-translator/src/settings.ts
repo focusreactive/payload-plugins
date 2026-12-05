@@ -11,7 +11,7 @@ export type TranslatorSettingsOptions = {
    * Base path for all translation API endpoints.
    * Useful to avoid conflicts with existing routes.
    * @example '/my-translate' results in '/my-translate/enqueue', '/my-translate/cancel', etc.
-   * @default '/translate'
+   * @default '/translator'
    */
   basePath?: string;
   /**
@@ -32,6 +32,13 @@ export type TranslatorSettingsOptions = {
    */
   fieldTextLimit?: number;
   /**
+   * How many documents one request may queue, counted after "select all" has been resolved to ids.
+   * Over the limit the route refuses the whole request and queues nothing, naming both numbers.
+   * @default 500
+   * @since 1.0.0
+   */
+  maxDocumentsPerRequest?: number;
+  /**
    * How many provider calls one document run may have in flight at once, when the provider declares
    * a call budget small enough to need more than one.
    *
@@ -51,12 +58,14 @@ export type TranslatorSettings = {
   basePath: string;
   failedWindowMs: number;
   fieldTextLimit: number;
+  maxDocumentsPerRequest: number;
   providerCallConcurrency: number;
 };
 
-const DEFAULT_BASE_PATH = "/translate";
+export const DEFAULT_BASE_PATH = "/translator";
 export const DEFAULT_FAILED_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 export const DEFAULT_FIELD_TEXT_LIMIT = 24_000;
+export const DEFAULT_MAX_DOCUMENTS_PER_REQUEST = 500;
 export const DEFAULT_PROVIDER_CALL_CONCURRENCY = 4;
 
 const failedWindowOf = (failedWindowMs: number | undefined): number => {
@@ -79,6 +88,16 @@ const fieldTextLimitOf = (fieldTextLimit: number | undefined): number => {
   return resolved;
 };
 
+const maxDocumentsPerRequestOf = (maxDocumentsPerRequest: number | undefined): number => {
+  const resolved = maxDocumentsPerRequest ?? DEFAULT_MAX_DOCUMENTS_PER_REQUEST;
+  if (!Number.isInteger(resolved) || resolved <= 0) {
+    throw new TranslatorConfigError(
+      `[payload-plugin-translator] maxDocumentsPerRequest must be a positive whole number (got ${resolved})`
+    );
+  }
+  return resolved;
+};
+
 const providerCallConcurrencyOf = (providerCallConcurrency: number | undefined): number => {
   const resolved = providerCallConcurrency ?? DEFAULT_PROVIDER_CALL_CONCURRENCY;
   if (!Number.isInteger(resolved) || resolved <= 0) {
@@ -93,5 +112,6 @@ export const resolveSettings = (options: TranslatorSettingsOptions): TranslatorS
   basePath: normalizePath(options.basePath ?? DEFAULT_BASE_PATH),
   failedWindowMs: failedWindowOf(options.failedWindowMs),
   fieldTextLimit: fieldTextLimitOf(options.fieldTextLimit),
+  maxDocumentsPerRequest: maxDocumentsPerRequestOf(options.maxDocumentsPerRequest),
   providerCallConcurrency: providerCallConcurrencyOf(options.providerCallConcurrency),
 });

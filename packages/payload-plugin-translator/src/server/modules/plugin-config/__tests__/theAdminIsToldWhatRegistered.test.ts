@@ -79,7 +79,7 @@ describe("the endpoint table names the routes the real modules register", () => 
       (endpoint: Endpoint) => `${endpoint.method} ${endpoint.path}`
     );
 
-    expect(registered).toContain(`${ENDPOINTS[name].method} /translate${ENDPOINTS[name].path}`);
+    expect(registered).toContain(`${ENDPOINTS[name].method} /translator${ENDPOINTS[name].path}`);
   });
 });
 
@@ -154,23 +154,25 @@ describe("two of the plugin's own contributions cannot claim one route", () => {
 
   it("refuses a module that claims a route another module registered", async () => {
     await expect(
-      boot({ modules: [documentTranslation(), claiming("impostor", "post", "/translate/enqueue")] })
+      boot({
+        modules: [documentTranslation(), claiming("impostor", "post", "/translator/enqueue")],
+      })
     ).rejects.toThrow(DuplicateEndpointError);
   });
 
   it("refuses a module that claims the route provenance registered", async () => {
     await expect(
-      boot({ modules: [claiming("impostor", "post", "/translate/stale/dismiss")] })
+      boot({ modules: [claiming("impostor", "post", "/translator/stale/dismiss")] })
     ).rejects.toThrow(DuplicateEndpointError);
   });
 
   it("leaves a route the host already has to the host", async () => {
-    const own: Endpoint = { method: "post", path: "/translate/enqueue", handler: vi.fn() };
+    const own: Endpoint = { method: "post", path: "/translator/enqueue", handler: vi.fn() };
 
     const config = await boot({}, { endpoints: [own] });
 
     const enqueues = (config.endpoints ?? []).filter(
-      (endpoint) => endpoint.method === "post" && endpoint.path === "/translate/enqueue"
+      (endpoint) => endpoint.method === "post" && endpoint.path === "/translator/enqueue"
     );
     expect(enqueues).toEqual([own]);
   });

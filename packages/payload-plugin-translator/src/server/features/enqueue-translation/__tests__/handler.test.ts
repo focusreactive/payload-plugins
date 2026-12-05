@@ -4,6 +4,7 @@ import { EnqueueTranslationHandler } from "../handler.js";
 import type { EnqueueConfig } from "../model.js";
 import type { TaskRunnerFactory, TaskRunner } from "../../../modules/task-runner/index.js";
 import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
 
 vi.mock("../../_lib/collection-utils.js", () => ({
   isCollectionAvailable: vi.fn((slug: string, available: Set<string>) =>
@@ -64,6 +65,7 @@ describe("EnqueueTranslationHandler", () => {
 
     config = {
       availableCollections: new Set(["posts", "pages"] as CollectionSlug[]),
+      maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
       canHoldText: () => true,
       holdsText: () => true,
       access: {
@@ -392,6 +394,7 @@ describe("EnqueueTranslationHandler", () => {
       new EnqueueTranslationHandler(
         {
           availableCollections: config.availableCollections,
+          maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
           canHoldText: () => true,
           holdsText: () => true,
           access: {
@@ -431,6 +434,7 @@ describe("EnqueueTranslationHandler", () => {
       const response = await new EnqueueTranslationHandler(
         {
           availableCollections: config.availableCollections,
+          maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
           canHoldText: () => false,
           holdsText: () => false,
           access: {

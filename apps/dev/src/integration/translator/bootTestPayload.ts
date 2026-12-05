@@ -160,7 +160,7 @@ async function tearDown(
  * - **Sync runner:** a translation runs INLINE inside the triggering `afterChange`, so it is complete
  *   when the awaited `payload.update`/`create` resolves — no job autorun, no polling, no async race
  *   in the specs.
- * - **Two in-process triggers:** the `/translate/enqueue` route via `callEndpoint`, and — when
+ * - **Two in-process triggers:** the `/translator/enqueue` route via `callEndpoint`, and — when
  *   `autoTranslate` is set — a source-locale publish firing the plugin's `afterChange` hook.
  *   Both run the real pipeline through the local API, with no HTTP layer.
  */

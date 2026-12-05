@@ -6,6 +6,7 @@ import { ENDPOINTS } from "../../../types/wire/endpoints.js";
 
 import { GetDocumentStateHandler } from "./handler.js";
 import type { GetDocumentStateConfig } from "./model.js";
+import { DEFAULT_BASE_PATH } from "../../../settings.js";
 
 /**
  * Reuses the host's existing `document-status` action, so this read needs no new entry in a host's
@@ -15,7 +16,7 @@ export function createGetDocumentStateRoute(
   config: GetDocumentStateConfig,
   runRecordStoreFactory: RunRecordStoreFactory,
   access: TranslatorAccess,
-  basePath = "/translate"
+  basePath = DEFAULT_BASE_PATH
 ): Endpoint {
   const handler = new GetDocumentStateHandler(config, runRecordStoreFactory);
 

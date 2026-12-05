@@ -75,7 +75,7 @@ function setup() {
   ];
 
   const call = (method: string, path: string, req: Partial<PayloadRequest>) => {
-    const endpoint = endpoints.find((e) => e.method === method && e.path === `/translate${path}`);
+    const endpoint = endpoints.find((e) => e.method === method && e.path === `/translator${path}`);
     if (!endpoint) throw new Error(`no endpoint ${method} ${path}`);
     return endpoint.handler({
       payload: payload as unknown as Payload,
@@ -97,7 +97,10 @@ function setup() {
 type Setup = ReturnType<typeof setup>;
 type Attempt = (call: Setup["call"], slug: string, field: string) => ReturnType<Setup["call"]>;
 
-const body = (value: Record<string, unknown>) => ({ json: async () => value });
+const body = (value: Record<string, unknown>) => ({
+  headers: new Headers({ "content-type": "application/json" }),
+  json: async () => value,
+});
 
 const attempts: Record<string, Attempt> = {
   enqueue: (call, slug) =>

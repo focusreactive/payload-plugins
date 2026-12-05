@@ -4,7 +4,7 @@ import { bootTestPayload } from "./bootTestPayload";
 import type { TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
-// The four situations `POST /translate/field` answers with an HTTP error. Only the status is
+// The four situations `POST /translator/field` answers with an HTTP error. Only the status is
 // asserted: the contract fixes the codes and says nothing about the error bodies.
 
 type Reply = { status: string; value?: unknown; notice?: { reason: string; message: string } };
@@ -23,7 +23,7 @@ type CreateDoc = (args: {
 const FIELD_TEXT_LIMIT = 24_000;
 
 const post = (ctx: TestPayload, body: Record<string, unknown>) =>
-  callEndpoint(ctx.payload, "post", "/translate/field", { body });
+  callEndpoint(ctx.payload, "post", "/translator/field", { body });
 
 const paragraph = (text: string) => ({
   root: {

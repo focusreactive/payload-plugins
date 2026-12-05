@@ -5,6 +5,7 @@ import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
 
 import type { GetDocumentStatusConfig } from "./model.js";
 import { GetDocumentStatusHandler } from "./handler.js";
+import { DEFAULT_BASE_PATH } from "../../../settings.js";
 
 /**
  * Creates the get document status endpoint
@@ -13,7 +14,7 @@ export function createGetDocumentStatusRoute(
   config: GetDocumentStatusConfig,
   runRecordStoreFactory: RunRecordStoreFactory,
   access: TranslatorAccess,
-  basePath = "/translate"
+  basePath = DEFAULT_BASE_PATH
 ): Endpoint {
   const handler = new GetDocumentStatusHandler(config, runRecordStoreFactory);
 

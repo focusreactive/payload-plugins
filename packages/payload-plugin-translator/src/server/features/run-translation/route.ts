@@ -7,6 +7,7 @@ import { ENDPOINTS } from "../../../types/wire/endpoints.js";
 
 import { RunTranslationHandler } from "./handler.js";
 import type { RunConfig } from "./model.js";
+import { DEFAULT_BASE_PATH } from "../../../settings.js";
 
 /**
  * Creates the run translation endpoint
@@ -16,7 +17,7 @@ export function createRunRoute(
   taskRunnerFactory: TaskRunnerFactory,
   runRecordStoreFactory: RunRecordStoreFactory,
   access: TranslatorAccess,
-  basePath = "/translate"
+  basePath = DEFAULT_BASE_PATH
 ): Endpoint {
   const handler = new RunTranslationHandler(config, taskRunnerFactory, runRecordStoreFactory);
 

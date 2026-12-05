@@ -90,7 +90,7 @@ function show({
   render(
     <TranslateKitConfigProvider
       config={{
-        basePath: "/translate",
+        basePath: "/translator",
         abilities,
         collections: { pages: { autoTranslate: null } },
       }}

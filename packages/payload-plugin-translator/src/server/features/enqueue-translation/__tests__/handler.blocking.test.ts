@@ -9,6 +9,7 @@ import {
   storeDouble,
   type RunRecordStoreDouble,
 } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
 
 vi.mock("../../../shared/access/refusedTargets.js", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
@@ -61,6 +62,7 @@ describe("one run per document, decided before the runner is asked", () => {
     runs = storeDouble();
     config = {
       availableCollections: new Set(["posts"] as CollectionSlug[]),
+      maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
       canHoldText: () => true,
       holdsText: () => true,
       access: {

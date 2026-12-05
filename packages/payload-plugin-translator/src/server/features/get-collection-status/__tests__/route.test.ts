@@ -29,7 +29,7 @@ const noRuns = () => storeDouble();
 describe("createGetCollectionStatusRoute (contract)", () => {
   it("registers GET at {basePath}/collection/:collection_slug with the default basePath", () => {
     const endpoint = createGetCollectionStatusRoute(config, noRuns, OPEN_ON_PURPOSE);
-    expect(endpoint.path).toBe("/translate/collection/:collection_slug");
+    expect(endpoint.path).toBe("/translator/collection/:collection_slug");
     expect(endpoint.method).toBe("get");
   });
 

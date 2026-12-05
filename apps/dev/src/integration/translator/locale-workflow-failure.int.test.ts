@@ -42,7 +42,7 @@ describe("when one locale's provider fails", () => {
       collection: "users",
     };
 
-    const res = await callEndpoint(failing.payload, "post", "/translate/enqueue", {
+    const res = await callEndpoint(failing.payload, "post", "/translator/enqueue", {
       user: editor as never,
       body: {
         target_lng: ["de", "fr", "es"],
@@ -91,7 +91,7 @@ describe("when one locale's provider fails", () => {
     const status = await callEndpoint(
       failing.payload,
       "get",
-      "/translate/document/:collection_slug/:collection_id",
+      "/translator/document/:collection_slug/:collection_id",
       { routeParams: { collection_slug: "docs", collection_id: id } }
     );
     const rows =
@@ -112,7 +112,7 @@ describe("when one locale's provider fails", () => {
     const retry = await callEndpoint(
       failing.payload,
       "post",
-      "/translate/run/:collection_slug/:collection_id",
+      "/translator/run/:collection_slug/:collection_id",
       {
         user: editor as never,
         routeParams: { collection_slug: "docs", collection_id: id },

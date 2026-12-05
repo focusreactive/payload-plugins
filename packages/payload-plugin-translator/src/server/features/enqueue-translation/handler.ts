@@ -24,6 +24,7 @@ import {
   EnqueueListInputSchema,
   toAssignmentOutputs,
   wholeDocumentOnly,
+  tooManyDocuments,
   type EnqueueAsk,
   type EnqueueConfig,
 } from "./model.js";
@@ -165,6 +166,10 @@ export class EnqueueTranslationHandler {
     const ids = everyDocument
       ? await getAllCollectionIds(req.payload, collectionSlug, req.user)
       : which.ids;
+
+    const allowed = this.config.maxDocumentsPerRequest;
+    if (ids.length > allowed)
+      return ServerResponse.badRequest(tooManyDocuments(ids.length, allowed));
 
     const runs = this.runRecordStoreFactory(req.payload);
     const { authorised, refused } = everyDocument

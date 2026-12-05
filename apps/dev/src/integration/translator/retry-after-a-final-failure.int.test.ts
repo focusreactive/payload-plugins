@@ -65,7 +65,7 @@ describe("a run told to go again after it had already failed for good", () => {
     });
     const id = String(made.id);
 
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       user: editor as never,
       body: {
         target_lng: ["de"],
@@ -88,7 +88,7 @@ describe("a run told to go again after it had already failed for good", () => {
     const retry = await callEndpoint(
       ctx.payload,
       "post",
-      "/translate/run/:collection_slug/:collection_id",
+      "/translator/run/:collection_slug/:collection_id",
       { user: editor as never, routeParams: { collection_slug: "docs", collection_id: id } }
     );
     expect(retry.status).toBe(204);

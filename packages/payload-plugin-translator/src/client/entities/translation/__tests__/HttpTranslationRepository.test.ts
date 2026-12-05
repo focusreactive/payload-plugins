@@ -92,7 +92,7 @@ describe("HttpTranslationRepository", () => {
   it("waits longer for a field translation than for any other request", async () => {
     vi.useFakeTimers();
     const repository = new HttpTranslationRepository(
-      createRequest({ baseURL: "/api/translate", fetch: hanging })
+      createRequest({ baseURL: "/api/translator", fetch: hanging })
     );
     let settled = false;
     const pending = refusalOf(
@@ -125,7 +125,7 @@ const recordingFetch = () => {
 
 describe("the two enqueue routes", () => {
   const overFetch = (fetch: typeof globalThis.fetch) =>
-    new HttpTranslationRepository(createRequest({ baseURL: "http://host/api/translate", fetch }));
+    new HttpTranslationRepository(createRequest({ baseURL: "http://host/api/translator", fetch }));
 
   it("sends one document to the single-document route", async () => {
     const { paths, fetch } = recordingFetch();
@@ -136,7 +136,7 @@ describe("the two enqueue routes", () => {
       collection_id: ["1"],
     });
 
-    expect(paths).toStrictEqual(["/api/translate/enqueue"]);
+    expect(paths).toStrictEqual(["/api/translator/enqueue"]);
   });
 
   it("sends a list of documents to the list route", async () => {
@@ -148,6 +148,6 @@ describe("the two enqueue routes", () => {
       collection_id: ["1", "2"],
     });
 
-    expect(paths).toStrictEqual(["/api/translate/enqueue-list"]);
+    expect(paths).toStrictEqual(["/api/translator/enqueue-list"]);
   });
 });

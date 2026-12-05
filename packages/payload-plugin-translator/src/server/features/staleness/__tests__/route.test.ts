@@ -32,7 +32,7 @@ const makeConfig = (): StalenessConfig & {
 describe("createGetDocumentStalenessRoute (contract)", () => {
   it("registers GET at {basePath}/stale/:collection_slug/:collection_id with the default basePath", () => {
     const endpoint = createGetDocumentStalenessRoute(makeConfig(), OPEN_ON_PURPOSE);
-    expect(endpoint.path).toBe("/translate/stale/:collection_slug/:collection_id");
+    expect(endpoint.path).toBe("/translator/stale/:collection_slug/:collection_id");
     expect(endpoint.method).toBe("get");
   });
 
@@ -58,7 +58,7 @@ describe("createGetDocumentStalenessRoute (contract)", () => {
 describe("createDismissStalenessRoute (contract)", () => {
   it("registers POST at {basePath}/stale/dismiss with the default basePath", () => {
     const endpoint = createDismissStalenessRoute(makeConfig(), OPEN_ON_PURPOSE);
-    expect(endpoint.path).toBe("/translate/stale/dismiss");
+    expect(endpoint.path).toBe("/translator/stale/dismiss");
     expect(endpoint.method).toBe("post");
   });
 

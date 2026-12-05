@@ -3,6 +3,7 @@ import type { CollectionSlug, Payload, PayloadRequest } from "payload";
 
 import type { TaskRunner, TaskRunnerFactory } from "../../../modules/task-runner/index.js";
 import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
 
 vi.mock("../../_lib/collection-utils.js", () => ({
   isCollectionAvailable: vi.fn((slug: string, available: Set<string>) =>
@@ -64,6 +65,7 @@ describe("POST /enqueue and an actor the project cannot name", () => {
     handler = new EnqueueTranslationHandler(
       {
         availableCollections: new Set(["posts"] as CollectionSlug[]),
+        maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
         canHoldText: () => true,
         holdsText: () => true,
         access: {

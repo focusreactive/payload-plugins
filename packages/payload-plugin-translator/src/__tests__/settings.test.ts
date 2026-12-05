@@ -4,6 +4,7 @@ import { TranslatorConfigError } from "../core/errors/TranslatorConfigError.js";
 import {
   DEFAULT_FAILED_WINDOW_MS,
   DEFAULT_FIELD_TEXT_LIMIT,
+  DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
   DEFAULT_PROVIDER_CALL_CONCURRENCY,
   resolveSettings,
 } from "../settings.js";
@@ -11,9 +12,10 @@ import {
 describe("resolveSettings", () => {
   it("fills every setting from nothing", () => {
     expect(resolveSettings({})).toEqual({
-      basePath: "/translate",
+      basePath: "/translator",
       failedWindowMs: DEFAULT_FAILED_WINDOW_MS,
       fieldTextLimit: DEFAULT_FIELD_TEXT_LIMIT,
+      maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
       providerCallConcurrency: DEFAULT_PROVIDER_CALL_CONCURRENCY,
     });
   });
@@ -60,6 +62,17 @@ describe("resolveSettings", () => {
     "refuses %p as a field text limit instead of refusing every field",
     (fieldTextLimit) => {
       expect(() => resolveSettings({ fieldTextLimit })).toThrow(/fieldTextLimit/u);
+    }
+  );
+
+  it("carries a document ceiling the host chose", () => {
+    expect(resolveSettings({ maxDocumentsPerRequest: 25 }).maxDocumentsPerRequest).toBe(25);
+  });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, -1, 0, 2.5])(
+    "refuses %p as a document ceiling instead of refusing every request",
+    (maxDocumentsPerRequest) => {
+      expect(() => resolveSettings({ maxDocumentsPerRequest })).toThrow(/maxDocumentsPerRequest/u);
     }
   );
 });

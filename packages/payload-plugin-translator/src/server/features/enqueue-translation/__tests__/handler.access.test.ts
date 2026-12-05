@@ -3,6 +3,7 @@ import type { Payload, PayloadRequest, CollectionSlug } from "payload";
 
 import type { TaskRunnerFactory, TaskRunner } from "../../../modules/task-runner/index.js";
 import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
 
 vi.mock("../../_lib/collection-utils.js", () => ({
   isCollectionAvailable: vi.fn((slug: string, available: Set<string>) =>
@@ -71,6 +72,7 @@ describe("enqueue asks about every document it was named", () => {
     handler = new EnqueueTranslationHandler(
       {
         availableCollections: new Set(["posts"] as CollectionSlug[]),
+        maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
         canHoldText: () => true,
         holdsText: () => true,
         access: {
@@ -171,6 +173,7 @@ describe("a document the caller may not read, where the write is live", () => {
     const handler = new EnqueueTranslationHandler(
       {
         availableCollections: new Set(["posts"] as CollectionSlug[]),
+        maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
         canHoldText: () => true,
         holdsText: () => true,
         access: {

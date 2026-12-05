@@ -49,7 +49,7 @@ describe("reading the state as someone who may not read every translatable field
       callEndpoint(
         ctx.payload,
         "get",
-        "/translate/document-state/:collection_slug/:collection_id",
+        "/translator/document-state/:collection_slug/:collection_id",
         {
           routeParams: { collection_slug: "docs", collection_id: id },
           user: reader,
@@ -67,7 +67,7 @@ describe("reading the state as someone who may not read every translatable field
 
   it("answers for the list the same way", async () => {
     const asked = await outcomeOf(
-      callEndpoint(ctx.payload, "get", "/translate/list-state/:collection_slug", {
+      callEndpoint(ctx.payload, "get", "/translator/list-state/:collection_slug", {
         routeParams: { collection_slug: "docs" },
         query: `ids=${id}`,
         user: reader,
@@ -84,7 +84,7 @@ describe("reading the state as someone who may not read every translatable field
 
   it("refuses a partial run for the locale's sake, which is the real reason", async () => {
     const asked = await outcomeOf(
-      callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+      callEndpoint(ctx.payload, "post", "/translator/enqueue", {
         user: reader,
         body: {
           target_lng: "de",

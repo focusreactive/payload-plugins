@@ -43,7 +43,7 @@ describe("createCancelRoute (contract)", () => {
       noRuns,
       OPEN_ON_PURPOSE
     );
-    expect(endpoint.path).toBe("/translate/cancel");
+    expect(endpoint.path).toBe("/translator/cancel");
     expect(endpoint.method).toBe("delete");
   });
 

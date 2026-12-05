@@ -7,6 +7,7 @@ import type { TaskRunnerFactory } from "../../../modules/task-runner/index.js";
 import { createEnqueueRoute } from "../route.js";
 import type { EnqueueConfig } from "../model.js";
 import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
 
 const OPEN_ON_PURPOSE = {
   translate: () => true,
@@ -16,6 +17,7 @@ const OPEN_ON_PURPOSE = {
 };
 const config: EnqueueConfig = {
   availableCollections: new Set(),
+  maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
   canHoldText: () => true,
   holdsText: () => true,
   access: {
@@ -42,7 +44,7 @@ describe("createEnqueueRoute (contract)", () => {
       config,
       OPEN_ON_PURPOSE
     );
-    expect(endpoint.path).toBe("/translate/enqueue");
+    expect(endpoint.path).toBe("/translator/enqueue");
     expect(endpoint.method).toBe("post");
   });
 

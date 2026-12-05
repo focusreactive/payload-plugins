@@ -26,7 +26,7 @@ const docs: CollectionConfig = {
 };
 
 const list = async (ctx: TestPayload, ids: string[], user?: { id: string; collection: string }) => {
-  const res = await callEndpoint(ctx.payload, "get", "/translate/list-state/:collection_slug", {
+  const res = await callEndpoint(ctx.payload, "get", "/translator/list-state/:collection_slug", {
     routeParams: { collection_slug: "docs" },
     query: `ids=${ids.join(",")}`,
     ...(user ? { user } : {}),
@@ -59,7 +59,7 @@ describe("a run that broke part way through, as the list shows it", () => {
     });
     id = String(made.id);
 
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         target_lng: ["de", "fr"],
         collection_slug: "docs",

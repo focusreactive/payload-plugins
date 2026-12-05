@@ -112,7 +112,7 @@ describe("container mode reaches rich text at every nesting depth", () => {
     });
     const id = String((created as { id: string | number }).id);
 
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         target_lng: "de",
         collection_slug: "nested",

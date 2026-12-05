@@ -17,7 +17,7 @@ const hanging: Fetch = (_input, init) =>
   });
 
 const failureOf = async (fetch: Fetch, path = "/x"): Promise<unknown> =>
-  createRequest({ baseURL: "/api/translate", fetch })(path)
+  createRequest({ baseURL: "/api/translator", fetch })(path)
     .then(() => null)
     .catch((error: unknown) => error);
 
@@ -31,11 +31,11 @@ describe("createRequest", () => {
   it("sends to the relative base with the session cookie, as Payload's admin does", async () => {
     const fetch = vi.fn<Fetch>(async () => Response.json({ data: 1 }));
 
-    await createRequest({ baseURL: "/api/translate", fetch })("/enqueue", { method: "post" });
+    await createRequest({ baseURL: "/api/translator", fetch })("/enqueue", { method: "post" });
 
     expect(fetch).toHaveBeenCalledTimes(1);
     const [url, init] = fetch.mock.calls[0] ?? [];
-    expect(url).toBe("/api/translate/enqueue");
+    expect(url).toBe("/api/translator/enqueue");
     expect(init).toMatchObject({ credentials: "include", method: "POST" });
   });
 
@@ -107,7 +107,7 @@ describe("createRequest", () => {
 
   it("resolves a 204 with nothing", async () => {
     const answer = await createRequest({
-      baseURL: "/api/translate",
+      baseURL: "/api/translator",
       fetch: answering(() => new Response(null, { status: 204 })),
     })("/cancel", { method: "delete" });
 

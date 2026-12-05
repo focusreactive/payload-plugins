@@ -116,67 +116,67 @@ export const accessPolicy = defineAccessPolicy({
   allowedEndpoints: [
     {
       method: "post",
-      path: "/translate/enqueue",
+      path: "/translator/enqueue",
       reason:
         "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
     },
     {
       method: "post",
-      path: "/translate/enqueue-list",
+      path: "/translator/enqueue-list",
       reason:
         "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
     },
     {
       method: "post",
-      path: "/translate/field",
+      path: "/translator/field",
       reason:
         "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
     },
     {
       method: "post",
-      path: "/translate/run/:collection_slug/:collection_id",
+      path: "/translator/run/:collection_slug/:collection_id",
       reason:
         "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
     },
     {
       method: "post",
-      path: "/translate/stale/dismiss",
+      path: "/translator/stale/dismiss",
       reason:
         "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
     },
     {
       method: "delete",
-      path: "/translate/cancel",
+      path: "/translator/cancel",
       reason:
         "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
     },
     {
       method: "get",
-      path: "/translate/collection/:collection_slug",
+      path: "/translator/collection/:collection_slug",
       reason:
         "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
     },
     {
       method: "get",
-      path: "/translate/document/:collection_slug/:collection_id",
+      path: "/translator/document/:collection_slug/:collection_id",
       reason:
         "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
     },
     {
       method: "get",
-      path: "/translate/document-state/:collection_slug/:collection_id",
+      path: "/translator/document-state/:collection_slug/:collection_id",
       reason:
         "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
     },
     {
       method: "get",
-      path: "/translate/list-state/:collection_slug",
+      path: "/translator/list-state/:collection_slug",
       reason:
         "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
     },
     {
       method: "get",
-      path: "/translate/stale/:collection_slug/:collection_id",
+      path: "/translator/stale/:collection_slug/:collection_id",
       reason:
         "The translator keeps its own access layer and is not built on the guard; every one of its routes checks the caller before it acts",
     },

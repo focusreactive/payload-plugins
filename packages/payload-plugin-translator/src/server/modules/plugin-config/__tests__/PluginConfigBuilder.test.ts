@@ -33,9 +33,9 @@ const component = (path: string) => ({ path }) as unknown as RawPayloadComponent
 describe("PluginConfigBuilder", () => {
   it("refuses a second contribution of the same method + path", () => {
     const builder = new PluginConfigBuilder(deps());
-    builder.addEndpoints([ep("post", "/translate/enqueue"), ep("post", "/translate/run/:id")]);
+    builder.addEndpoints([ep("post", "/translator/enqueue"), ep("post", "/translator/run/:id")]);
 
-    expect(() => builder.addEndpoints([ep("post", "/translate/enqueue")])).toThrow(
+    expect(() => builder.addEndpoints([ep("post", "/translator/enqueue")])).toThrow(
       DuplicateEndpointError
     );
   });
@@ -44,13 +44,13 @@ describe("PluginConfigBuilder", () => {
     const builder = new PluginConfigBuilder(deps());
 
     expect(() =>
-      builder.addEndpoints([ep("post", "/translate/field"), ep("post", "/translate/field")])
+      builder.addEndpoints([ep("post", "/translator/field"), ep("post", "/translator/field")])
     ).toThrow(DuplicateEndpointError);
   });
 
   it("keeps endpoints that differ in method or path", () => {
     const builder = new PluginConfigBuilder(deps());
-    builder.addEndpoints([ep("post", "/translate/cancel"), ep("delete", "/translate/cancel")]);
+    builder.addEndpoints([ep("post", "/translator/cancel"), ep("delete", "/translator/cancel")]);
 
     const config = {} as Config;
     builder.applyTo(config);
@@ -127,7 +127,7 @@ describe("PluginConfigBuilder", () => {
 
   it("makes an admin provider from the config every modifier has written, and the plugin's own endpoints", () => {
     const builder = new PluginConfigBuilder(deps());
-    const enqueue = ep("post", "/translate/enqueue");
+    const enqueue = ep("post", "/translator/enqueue");
     builder.addEndpoints([enqueue]);
     builder.addConfigModifier((config) => ({ ...config, custom: { written: true } }));
     const make = vi.fn().mockReturnValue(component("cache"));
@@ -160,9 +160,9 @@ describe("PluginConfigBuilder", () => {
 
   it("does not re-add an endpoint already present in config.endpoints (keeps the existing one)", () => {
     const builder = new PluginConfigBuilder(deps());
-    builder.addEndpoints([ep("post", "/translate/enqueue")]);
+    builder.addEndpoints([ep("post", "/translator/enqueue")]);
 
-    const original = ep("post", "/translate/enqueue");
+    const original = ep("post", "/translator/enqueue");
     const config = { endpoints: [original] } as unknown as Config;
     builder.applyTo(config);
 

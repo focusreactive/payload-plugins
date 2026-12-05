@@ -10,7 +10,7 @@ import { CacheProvider } from "../CacheProvider.js";
 vi.mock("@payloadcms/ui", () => ({ useConfig: () => ({ config: { routes: { api: "/api" } } }) }));
 
 const config: TranslateKitConfig = {
-  basePath: "/translate",
+  basePath: "/translator",
   abilities: { translate: true, cancel: true, runNow: true, staleness: true, translateField: true },
   collections: {},
 };

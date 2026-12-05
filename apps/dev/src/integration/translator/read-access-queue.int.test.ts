@@ -80,7 +80,7 @@ describe("a queued translation reads as whoever asked for it", () => {
   };
 
   const enqueueAs = (id: string, user: Record<string, unknown>) =>
-    callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       user: user as never,
       body: {
         target_lng: ["de"],

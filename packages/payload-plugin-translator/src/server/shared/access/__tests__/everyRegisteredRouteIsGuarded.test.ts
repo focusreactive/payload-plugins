@@ -70,17 +70,17 @@ describe("every route the plugin registers is behind the guard", () => {
     const paths = (await registeredRoutes()).map((e) => e.path).sort();
 
     expect(paths).toEqual([
-      "/translate/cancel",
-      "/translate/collection/:collection_slug",
-      "/translate/document-state/:collection_slug/:collection_id",
-      "/translate/document/:collection_slug/:collection_id",
-      "/translate/enqueue",
-      "/translate/enqueue-list",
-      "/translate/field",
-      "/translate/list-state/:collection_slug",
-      "/translate/run/:collection_slug/:collection_id",
-      "/translate/stale/:collection_slug/:collection_id",
-      "/translate/stale/dismiss",
+      "/translator/cancel",
+      "/translator/collection/:collection_slug",
+      "/translator/document-state/:collection_slug/:collection_id",
+      "/translator/document/:collection_slug/:collection_id",
+      "/translator/enqueue",
+      "/translator/enqueue-list",
+      "/translator/field",
+      "/translator/list-state/:collection_slug",
+      "/translator/run/:collection_slug/:collection_id",
+      "/translator/stale/:collection_slug/:collection_id",
+      "/translator/stale/dismiss",
     ]);
   });
 
@@ -91,23 +91,23 @@ describe("every route the plugin registers is behind the guard", () => {
       paths,
       "a route with nothing behind it would answer 404 from the control that called it"
     ).toEqual([
-      "/translate/collection/:collection_slug",
-      "/translate/document-state/:collection_slug/:collection_id",
-      "/translate/document/:collection_slug/:collection_id",
-      "/translate/enqueue",
-      "/translate/enqueue-list",
-      "/translate/field",
-      "/translate/list-state/:collection_slug",
-      "/translate/stale/:collection_slug/:collection_id",
-      "/translate/stale/dismiss",
+      "/translator/collection/:collection_slug",
+      "/translator/document-state/:collection_slug/:collection_id",
+      "/translator/document/:collection_slug/:collection_id",
+      "/translator/enqueue",
+      "/translator/enqueue-list",
+      "/translator/field",
+      "/translator/list-state/:collection_slug",
+      "/translator/stale/:collection_slug/:collection_id",
+      "/translator/stale/dismiss",
     ]);
   });
 
   it("keeps the status routes, which rest on the plugin's own record rather than the runner", async () => {
     const paths = (await registeredRoutes(refusing, createSyncRunner())).map((e) => e.path);
 
-    expect(paths).toContain("/translate/document/:collection_slug/:collection_id");
-    expect(paths).toContain("/translate/collection/:collection_slug");
+    expect(paths).toContain("/translator/document/:collection_slug/:collection_id");
+    expect(paths).toContain("/translator/collection/:collection_slug");
   });
 
   it("refuses every one of them when the guard says no", async () => {

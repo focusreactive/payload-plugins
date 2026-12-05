@@ -51,7 +51,7 @@ describe("per-field translation — where the value comes from and what it leave
     await update({ collection: "docs", id, locale: "fr", data: { title: "Titre source" } });
 
     const send = async (targetLng: string, asked: { source_lng?: string } = {}) => {
-      const res = await callEndpoint(ctx.payload, "post", "/translate/field", {
+      const res = await callEndpoint(ctx.payload, "post", "/translator/field", {
         body: {
           collection_slug: "docs",
           field_path: "title",

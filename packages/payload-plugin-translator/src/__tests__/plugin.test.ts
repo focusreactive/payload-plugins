@@ -23,8 +23,8 @@ vi.mock("../core/translation-pipeline/index.js", async () => {
   return { translateContent: vi.fn().mockResolvedValue(nothingSent) };
 });
 
-const STALENESS_PATH = "/translate/stale/:collection_slug/:collection_id";
-const DISMISS_PATH = "/translate/stale/dismiss";
+const STALENESS_PATH = "/translator/stale/:collection_slug/:collection_id";
+const DISMISS_PATH = "/translator/stale/dismiss";
 
 const makeCollection = () => ({
   slug: "posts",
@@ -70,7 +70,7 @@ describe("translatorPlugin — the listed surfaces", () => {
     const { result } = await build();
     const paths = result.endpoints?.map((endpoint) => endpoint.path);
 
-    expect(paths).toContain("/translate/enqueue");
+    expect(paths).toContain("/translator/enqueue");
     expect(paths).not.toContain(STALENESS_PATH);
     expect(paths).not.toContain(DISMISS_PATH);
     expect(result.endpoints).toHaveLength(8);
@@ -195,7 +195,7 @@ describe("translatorPlugin — listing the surfaces one at a time", () => {
   it("the field module only → one /field endpoint, no doc routes, no collection components", async () => {
     const { result, posts } = await build({ modules: [fieldTranslation()], components: [] });
     expect(result.endpoints).toHaveLength(1);
-    expect(result.endpoints?.[0].path).toBe("/translate/field");
+    expect(result.endpoints?.[0].path).toBe("/translator/field");
     expect(result.endpoints?.[0].method).toBe("post");
     expect(posts.admin).toBeUndefined();
   });

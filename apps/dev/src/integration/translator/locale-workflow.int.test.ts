@@ -31,7 +31,7 @@ const createDoc = async (title: string) => {
 const handleFor = new Map<string, string>();
 
 const enqueue = async (id: string, targets: string[]) => {
-  const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+  const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
       target_lng: targets,
       collection_slug: "docs",
@@ -119,7 +119,7 @@ describe("translating one document into several locales", () => {
     const res = await callEndpoint(
       ctx.payload,
       "get",
-      "/translate/document/:collection_slug/:collection_id",
+      "/translator/document/:collection_slug/:collection_id",
       {
         routeParams: { collection_slug: "docs", collection_id: id },
       }

@@ -26,6 +26,7 @@ import { capabilityOf } from "../capabilities.js";
 import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 import { translationLanguages } from "../../../features/_lib/index.js";
 import { DEFAULT_FIELD_TEXT_LIMIT } from "../../../../settings.js";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
 
 const unreachable = (): never => {
   throw new Error("the guard refuses first, so nothing behind it may run");
@@ -51,7 +52,13 @@ const enqueueListRoute = (access: TranslatorAccess): Endpoint =>
   createEnqueueListRoute(
     taskRunnerFactory,
     runRecordStoreFactory,
-    { availableCollections, canHoldText: () => false, holdsText: () => false, access },
+    {
+      availableCollections,
+      canHoldText: () => false,
+      holdsText: () => false,
+      maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
+      access,
+    },
     access
   );
 
@@ -69,7 +76,13 @@ const routeForEveryAction: Record<TranslatorAction, RouteUnderTest> = {
       createEnqueueRoute(
         taskRunnerFactory,
         runRecordStoreFactory,
-        { availableCollections, canHoldText: () => false, holdsText: () => false, access },
+        {
+          availableCollections,
+          canHoldText: () => false,
+          holdsText: () => false,
+          maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
+          access,
+        },
         access
       ),
   },

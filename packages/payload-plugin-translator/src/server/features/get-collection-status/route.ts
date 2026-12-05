@@ -5,6 +5,7 @@ import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
 
 import type { GetCollectionStatusConfig } from "./model.js";
 import { GetCollectionStatusHandler } from "./handler.js";
+import { DEFAULT_BASE_PATH } from "../../../settings.js";
 
 /**
  * Creates the get collection status endpoint
@@ -13,7 +14,7 @@ export function createGetCollectionStatusRoute(
   config: GetCollectionStatusConfig,
   runRecordStoreFactory: RunRecordStoreFactory,
   access: TranslatorAccess,
-  basePath = "/translate"
+  basePath = DEFAULT_BASE_PATH
 ): Endpoint {
   const handler = new GetCollectionStatusHandler(config, runRecordStoreFactory);
 

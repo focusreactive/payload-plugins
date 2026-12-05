@@ -1,4 +1,4 @@
-export { ServerResponse, withErrorHandler, withAccessCheck } from "./http/index.js";
+export { ServerResponse, withErrorHandler, withAccessCheck, withJsonBody } from "./http/index.js";
 
 export type { TranslatorAccess } from "./access/index.js";
 

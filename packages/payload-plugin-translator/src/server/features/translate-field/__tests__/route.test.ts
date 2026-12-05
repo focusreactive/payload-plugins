@@ -37,7 +37,7 @@ describe("createFieldRoute (contract)", () => {
       fieldTextLimit: DEFAULT_FIELD_TEXT_LIMIT,
       access: OPEN_ON_PURPOSE,
     });
-    expect(endpoint.path).toBe("/translate/field");
+    expect(endpoint.path).toBe("/translator/field");
     expect(endpoint.method).toBe("post");
   });
 

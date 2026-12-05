@@ -6,6 +6,7 @@ import { ENDPOINTS } from "../../../types/wire/endpoints.js";
 
 import { GetListStateHandler } from "./handler.js";
 import type { GetListStateConfig } from "./model.js";
+import { DEFAULT_BASE_PATH } from "../../../settings.js";
 
 /**
  * Reuses the host's existing `collection-status` action, so this read needs no new entry in a
@@ -15,7 +16,7 @@ export function createGetListStateRoute(
   config: GetListStateConfig,
   runRecordStoreFactory: RunRecordStoreFactory,
   access: TranslatorAccess,
-  basePath = "/translate"
+  basePath = DEFAULT_BASE_PATH
 ): Endpoint {
   const handler = new GetListStateHandler(config, runRecordStoreFactory);
 

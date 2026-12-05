@@ -65,7 +65,7 @@ describe("cancelling while the host validates its own job rows", () => {
     });
     id = String(made.id);
 
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         target_lng: ["de", "fr"],
         collection_slug: "docs",
@@ -85,7 +85,7 @@ describe("cancelling while the host validates its own job rows", () => {
       "the document starts out held by two open records, behind one queued job"
     ).toStrictEqual({ open: 2, queued: 1 });
 
-    const response = await callEndpoint(ctx.payload, "delete", "/translate/cancel", {
+    const response = await callEndpoint(ctx.payload, "delete", "/translator/cancel", {
       body: { collection_slug: "docs", collection_id: [id] },
     });
 

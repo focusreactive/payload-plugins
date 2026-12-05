@@ -29,8 +29,8 @@ function adminCaller(payload: Payload): Promise<Caller> {
  * The plugin registers its routes on `payload.config.endpoints`; the handlers read only `req.payload`,
  * `req.routeParams`, `req.user` and (for POSTs) `await req.json()`, and the test config passes an
  * explicit open guard — so a minimal `PayloadRequest` stub drives the real
- * handler code path. This is the faithful way to trigger a manual translation (`POST /translate/enqueue`)
- * or read staleness (`GET /translate/stale/:collection_slug/:collection_id`) from a local-API test.
+ * handler code path. This is the faithful way to trigger a manual translation (`POST /translator/enqueue`)
+ * or read staleness (`GET /translator/stale/:collection_slug/:collection_id`) from a local-API test.
  *
  * @param opts.user - the signed-in caller. Omitted, a user of the admin user collection calls;
  *   `null` sends the request with no session.
@@ -63,6 +63,7 @@ export async function callEndpoint(
     routeParams: opts?.routeParams ?? {},
     searchParams: new URLSearchParams(opts?.query ?? ""),
     i18n: { language: opts?.language ?? "en" },
+    headers: new Headers(opts?.body === undefined ? {} : { "content-type": "application/json" }),
     json: async () => opts?.body,
     user: opts?.user === undefined ? await adminCaller(payload) : opts.user,
   } as unknown as PayloadRequest;
