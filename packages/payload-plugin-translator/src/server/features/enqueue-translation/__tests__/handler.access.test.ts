@@ -73,6 +73,12 @@ describe("enqueue asks about every document it was named", () => {
         availableCollections: new Set(["posts"] as CollectionSlug[]),
         canHoldText: () => true,
         holdsText: () => true,
+        access: {
+          translate: () => true,
+          translateInBulk: () => true,
+          publish: () => true,
+          manageJobs: () => true,
+        },
       },
       factory,
       () => storeDouble()
@@ -167,6 +173,12 @@ describe("a document the caller may not read, where the write is live", () => {
         availableCollections: new Set(["posts"] as CollectionSlug[]),
         canHoldText: () => true,
         holdsText: () => true,
+        access: {
+          translate: () => true,
+          translateInBulk: () => true,
+          publish: () => true,
+          manageJobs: () => true,
+        },
       },
       {
         create: vi.fn().mockReturnValue(runner),

@@ -7,7 +7,15 @@ import type { TaskRunnerFactory } from "../../../modules/task-runner/index.js";
 import { createCancelRoute } from "../route.js";
 import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 
-const AVAILABLE = { availableCollections: new Set<CollectionSlug>() };
+const AVAILABLE = {
+  availableCollections: new Set<CollectionSlug>(),
+  access: {
+    translate: () => true,
+    translateInBulk: () => true,
+    publish: () => true,
+    manageJobs: () => true,
+  },
+};
 
 const OPEN_ON_PURPOSE = {
   translate: () => true,

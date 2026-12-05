@@ -7,8 +7,12 @@ import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
 import { admitWork } from "../../../core/domain/runs/index.js";
 import { isCollectionAvailable } from "../_lib/collection-utils.js";
 import { getAllCollectionIds } from "../../shared/payload/collections.js";
-import { authorisedByTheReadFilter, authorisedWork } from "../../shared/access/authorised.js";
-import type { AuthorisedWork } from "../../shared/access/authorised.js";
+import {
+  authorisedByTheReadFilter,
+  authorisedWork,
+  type AuthorisedWork,
+} from "../../shared/access/authorised.js";
+import { holdsCapability } from "../../shared/access/holdsCapability.js";
 
 import { Locales } from "../../../core/domain/locales/index.js";
 import type { TranslationFilter } from "../../../core/domain/selection/index.js";
@@ -20,8 +24,9 @@ import {
   EnqueueListInputSchema,
   toAssignmentOutputs,
   wholeDocumentOnly,
+  type EnqueueAsk,
+  type EnqueueConfig,
 } from "./model.js";
-import type { EnqueueAsk, EnqueueConfig } from "./model.js";
 
 const documentsIn = (work: readonly AuthorisedWork[]): string[] => [
   ...new Set(work.map((item) => item.collectionId)),
@@ -97,6 +102,10 @@ export class EnqueueTranslationHandler {
   ): Promise<Response> {
     const { publish_on_translation: publishOnTranslation } = ask;
     const asked = ask.filters ?? [];
+
+    if (publishOnTranslation && !(await holdsCapability(this.config.access, req, "publish"))) {
+      return ServerResponse.forbidden();
+    }
 
     const collectionSlug = isCollectionAvailable(
       ask.collection_slug,

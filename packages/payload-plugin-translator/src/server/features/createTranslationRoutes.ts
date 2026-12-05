@@ -39,7 +39,8 @@ export function createTranslationRoutes({
 }: TranslationRoutesDeps): Endpoint[] {
   const { basePath, failedWindowMs } = settings;
   const { stop, run } = taskRunnerFactory.capabilities;
-  const enqueueConfig = { ...collectionConfig, holdsText, canHoldText };
+  const enqueueConfig = { ...collectionConfig, holdsText, canHoldText, access };
+  const runConfig = { ...collectionConfig, access };
 
   return [
     createEnqueueRoute(taskRunnerFactory, runRecordStoreFactory, enqueueConfig, access, basePath),
@@ -51,26 +52,10 @@ export function createTranslationRoutes({
       basePath
     ),
     ...(run
-      ? [
-          createRunRoute(
-            collectionConfig,
-            taskRunnerFactory,
-            runRecordStoreFactory,
-            access,
-            basePath
-          ),
-        ]
+      ? [createRunRoute(runConfig, taskRunnerFactory, runRecordStoreFactory, access, basePath)]
       : []),
     ...(stop
-      ? [
-          createCancelRoute(
-            collectionConfig,
-            taskRunnerFactory,
-            runRecordStoreFactory,
-            access,
-            basePath
-          ),
-        ]
+      ? [createCancelRoute(runConfig, taskRunnerFactory, runRecordStoreFactory, access, basePath)]
       : []),
     createGetDocumentStatusRoute(collectionConfig, runRecordStoreFactory, access, basePath),
     createGetDocumentStateRoute(

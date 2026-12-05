@@ -58,6 +58,12 @@ describe("POST /enqueue refuses an unnameable actor before asking about anything
         availableCollections: new Set(["posts"] as CollectionSlug[]),
         canHoldText: () => true,
         holdsText: () => true,
+        access: {
+          translate: () => true,
+          translateInBulk: () => true,
+          publish: () => true,
+          manageJobs: () => true,
+        },
       },
       {
         create: vi.fn().mockReturnValue({ enqueue: vi.fn().mockResolvedValue([]) }),

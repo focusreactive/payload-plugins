@@ -51,7 +51,7 @@ const enqueueListRoute = (access: TranslatorAccess): Endpoint =>
   createEnqueueListRoute(
     taskRunnerFactory,
     runRecordStoreFactory,
-    { availableCollections, canHoldText: () => false, holdsText: () => false },
+    { availableCollections, canHoldText: () => false, holdsText: () => false, access },
     access
   );
 
@@ -69,7 +69,7 @@ const routeForEveryAction: Record<TranslatorAction, RouteUnderTest> = {
       createEnqueueRoute(
         taskRunnerFactory,
         runRecordStoreFactory,
-        { availableCollections, canHoldText: () => false, holdsText: () => false },
+        { availableCollections, canHoldText: () => false, holdsText: () => false, access },
         access
       ),
   },
@@ -77,12 +77,22 @@ const routeForEveryAction: Record<TranslatorAction, RouteUnderTest> = {
   run: {
     factory: "createRunRoute",
     build: (access) =>
-      createRunRoute({ availableCollections }, taskRunnerFactory, runRecordStoreFactory, access),
+      createRunRoute(
+        { availableCollections, access },
+        taskRunnerFactory,
+        runRecordStoreFactory,
+        access
+      ),
   },
   cancel: {
     factory: "createCancelRoute",
     build: (access) =>
-      createCancelRoute({ availableCollections }, taskRunnerFactory, runRecordStoreFactory, access),
+      createCancelRoute(
+        { availableCollections, access },
+        taskRunnerFactory,
+        runRecordStoreFactory,
+        access
+      ),
   },
   "document-status": {
     factory: "createGetDocumentStatusRoute",

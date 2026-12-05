@@ -66,6 +66,12 @@ describe("EnqueueTranslationHandler", () => {
       availableCollections: new Set(["posts", "pages"] as CollectionSlug[]),
       canHoldText: () => true,
       holdsText: () => true,
+      access: {
+        translate: () => true,
+        translateInBulk: () => true,
+        publish: () => true,
+        manageJobs: () => true,
+      },
     };
 
     handler = new EnqueueTranslationHandler(config, mockTaskRunnerFactory, () => storeDouble());
@@ -388,6 +394,12 @@ describe("EnqueueTranslationHandler", () => {
           availableCollections: config.availableCollections,
           canHoldText: () => true,
           holdsText: () => true,
+          access: {
+            translate: () => true,
+            translateInBulk: () => true,
+            publish: () => true,
+            manageJobs: () => true,
+          },
         },
         mockTaskRunnerFactory,
         () => storeDouble()
@@ -421,6 +433,12 @@ describe("EnqueueTranslationHandler", () => {
           availableCollections: config.availableCollections,
           canHoldText: () => false,
           holdsText: () => false,
+          access: {
+            translate: () => true,
+            translateInBulk: () => true,
+            publish: () => true,
+            manageJobs: () => true,
+          },
         },
         mockTaskRunnerFactory,
         () => storeDouble()

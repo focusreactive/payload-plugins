@@ -2,8 +2,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { CollectionSlug, Payload, PayloadRequest } from "payload";
 
 import type { TaskRunner, TaskRunnerFactory } from "../../../modules/task-runner/index.js";
-import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import type { RunRecordStoreDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import {
+  runRow,
+  storeDouble,
+  type RunRecordStoreDouble,
+} from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 
 vi.mock("../../../shared/access/refusedTargets.js", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
@@ -11,7 +14,15 @@ vi.mock("../../../shared/access/refusedTargets.js", () => ({
 
 const { CancelHandler } = await import("../handler.js");
 
-const AVAILABLE = { availableCollections: new Set<CollectionSlug>(["posts" as CollectionSlug]) };
+const AVAILABLE = {
+  availableCollections: new Set<CollectionSlug>(["posts" as CollectionSlug]),
+  access: {
+    translate: () => true,
+    translateInBulk: () => true,
+    publish: () => true,
+    manageJobs: () => true,
+  },
+};
 
 const liveRun = (collectionId: string, handle: string) =>
   runRow({

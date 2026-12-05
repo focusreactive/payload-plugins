@@ -18,6 +18,12 @@ const config: EnqueueConfig = {
   availableCollections: new Set(),
   canHoldText: () => true,
   holdsText: () => true,
+  access: {
+    translate: () => true,
+    translateInBulk: () => true,
+    publish: () => true,
+    manageJobs: () => true,
+  },
 };
 const denyAccess: TranslatorAccess = {
   translate: vi.fn().mockReturnValue(false),

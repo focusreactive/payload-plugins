@@ -66,6 +66,12 @@ describe("POST /enqueue and an actor the project cannot name", () => {
         availableCollections: new Set(["posts"] as CollectionSlug[]),
         canHoldText: () => true,
         holdsText: () => true,
+        access: {
+          translate: () => true,
+          translateInBulk: () => true,
+          publish: () => true,
+          manageJobs: () => true,
+        },
       },
       factory,
       () => storeDouble()

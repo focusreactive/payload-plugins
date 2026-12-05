@@ -12,8 +12,9 @@ export const EVERY_CAPABILITY = Object.keys(PRESENT) as readonly TranslatorCapab
 
 /**
  * `publish` and `manageJobs` are absent on purpose: neither is decided by which route was called.
- * One depends on what the request asked for, the other on who queued the work, so both are asked
- * inside the handler that knows.
+ * `publish` depends on whether the request asked for it, and is asked where the body is parsed;
+ * `manageJobs` depends on who queued the run being acted on, and is asked where runs are split by
+ * whether the caller may act on each.
  */
 const ASKED_BY: Record<TranslatorAction, TranslatorCapability> = {
   enqueue: "translate",

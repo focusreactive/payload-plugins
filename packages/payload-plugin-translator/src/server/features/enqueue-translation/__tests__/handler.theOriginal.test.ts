@@ -39,6 +39,12 @@ describe("enqueue translates from the original", () => {
         availableCollections: new Set(["posts"] as CollectionSlug[]),
         canHoldText: () => true,
         holdsText: () => true,
+        access: {
+          translate: () => true,
+          translateInBulk: () => true,
+          publish: () => true,
+          manageJobs: () => true,
+        },
       },
       factory,
       () => storeDouble()

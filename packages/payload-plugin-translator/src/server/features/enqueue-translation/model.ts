@@ -8,6 +8,7 @@ import {
 } from "../../../core/domain/selection/index.js";
 import type { TranslatableTextPresence } from "../../../core/domain/content-projection/holdsTranslatableText.js";
 import type { CollectionCanHoldText } from "../_lib/index.js";
+import type { TranslatorAccess } from "../../shared/access/index.js";
 
 const declaredToBeRefused = (message: string) =>
   z.never({ invalid_type_error: message }).optional();
@@ -53,6 +54,7 @@ export type EnqueueConfig = {
   availableCollections: Set<CollectionSlug>;
   holdsText: TranslatableTextPresence;
   canHoldText: CollectionCanHoldText;
+  access: TranslatorAccess;
 };
 
 export type EnqueueAssignmentOutput = {
