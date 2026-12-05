@@ -66,6 +66,15 @@ const refusalOfResolution = (
       )
     );
   }
+  if (resolution.status === "not-localized") {
+    return ServerResponse.success(
+      noop(
+        "warning",
+        "not-localized",
+        "This field is not marked localized itself, so the translator leaves it alone — set `localized: true` on the field to translate it"
+      )
+    );
+  }
   if (resolution.status === "not-translatable") {
     return ServerResponse.success(
       noop("info", "not-translatable", "Nothing to translate in this field")

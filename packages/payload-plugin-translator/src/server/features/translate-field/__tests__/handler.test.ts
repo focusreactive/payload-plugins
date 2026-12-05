@@ -76,6 +76,7 @@ beforeEach(() => {
         f({ name: "title", type: "text", localized: true }),
         f({ name: "body", type: "richText", localized: true }),
         f({ name: "count", type: "number" }),
+        f({ name: "sku", type: "text" }),
         f({
           name: "secret",
           type: "text",
@@ -287,6 +288,25 @@ describe("TranslateFieldHandler", () => {
     expect(body.status).toBe("noop");
     expect(body.notice.level).toBe("warning");
     expect(body.notice.reason).toBe("localized-list");
+    expect(translateContent).not.toHaveBeenCalled();
+  });
+
+  it("warns rather than translating a field that keeps one value for every locale", async () => {
+    const translateContent = await importTranslateContent();
+
+    const res = await handler.handle(
+      reqWithDoc({ id: "p1", sku: "ABC-123" }, { field_path: "sku" })
+    );
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()).data;
+    expect(body.status).toBe("noop");
+    expect(body.notice.level).toBe("warning");
+    expect(body.notice.reason).toBe("not-localized");
+    expect(
+      body.notice.message,
+      "the field holds text, so saying there is nothing to translate would send the reader looking for the wrong fault"
+    ).toMatch(/not marked localized/u);
     expect(translateContent).not.toHaveBeenCalled();
   });
 

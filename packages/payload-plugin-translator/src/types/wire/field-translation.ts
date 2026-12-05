@@ -4,6 +4,7 @@ export type FieldTranslationReason =
   | "block-unresolved"
   | "localized-list"
   | "not-translatable"
+  | "not-localized"
   | "excluded"
   | "nothing-translatable"
   | "too-long";
