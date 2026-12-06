@@ -4,8 +4,11 @@ import type { CollectionSlug, Field, PayloadRequest } from "payload";
 import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
 
 import { TranslateFieldHandler } from "../handler.js";
-import type { FieldTranslationConfig, FieldTranslationInput } from "../model.js";
-import { MAX_FIELD_VALUE_BYTES } from "../model.js";
+import {
+  type FieldTranslationConfig,
+  type FieldTranslationInput,
+  MAX_FIELD_VALUE_BYTES,
+} from "../model.js";
 import { translationLanguages } from "../../_lib/index.js";
 import {
   nothingSent,
@@ -13,38 +16,38 @@ import {
   unanswered,
 } from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js";
 
-// Isolate the handler's orchestration (read → resolve → translate → response mapping)
-// from the pipeline itself.
 vi.mock("../../../../core/translation-pipeline/index.js", async () => {
   const fixture =
     await import("../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js");
   return { translateContent: vi.fn().mockResolvedValue(fixture.nothingSent) };
 });
 
-const f = (config: Record<string, unknown>): Field => config as unknown as Field;
+const f = (config: Record<string, unknown>): Field => {
+  return config as unknown as Field;
+};
 
-// No `payload` — for requests that 400 before the DB read (validation / unknown collection).
-const makeReq = (body: Partial<FieldTranslationInput> & Record<string, unknown>): PayloadRequest =>
-  ({ json: () => Promise.resolve(body) }) as unknown as PayloadRequest;
+const reqWithoutPayload = (
+  body: Partial<FieldTranslationInput> & Record<string, unknown>
+): PayloadRequest => {
+  return { json: () => Promise.resolve(body) } as unknown as PayloadRequest;
+};
 
-// from-locale always reads the saved doc, so most requests need a `payload.findByID` mock.
 const makeReqWithPayload = (
   body: Partial<FieldTranslationInput> & Record<string, unknown>,
   findByID: ReturnType<typeof vi.fn>,
   logger: { warn: ReturnType<typeof vi.fn> } = { warn: vi.fn() }
-): PayloadRequest =>
-  ({
+): PayloadRequest => {
+  return {
     json: () => Promise.resolve(body),
-    // The endpoint now checks both locales against the project's own, so the fixture declares them.
     payload: {
       findByID,
       logger,
       collections: {},
       config: { localization: { defaultLocale: "en", locales: ["en", "de"] } },
     },
-  }) as unknown as PayloadRequest;
+  } as unknown as PayloadRequest;
+};
 
-// Valid from-locale request: translate `posts.title` from `en` into `de`, reading doc `p1`.
 const baseBody = {
   collection_slug: "posts",
   field_path: "title",
@@ -56,8 +59,9 @@ const baseBody = {
 const reqWithDoc = (
   doc: unknown,
   overrides: Partial<FieldTranslationInput> & Record<string, unknown> = {}
-): PayloadRequest =>
-  makeReqWithPayload({ ...baseBody, ...overrides }, vi.fn().mockResolvedValue(doc));
+): PayloadRequest => {
+  return makeReqWithPayload({ ...baseBody, ...overrides }, vi.fn().mockResolvedValue(doc));
+};
 
 let handler: TranslateFieldHandler;
 let provider: TranslationProvider;
@@ -90,6 +94,7 @@ beforeEach(() => {
           localized: true,
           blocks: [
             { slug: "hero", fields: [f({ name: "headline", type: "text", localized: true })] },
+            { slug: "cta", fields: [f({ name: "headline", type: "text", localized: true })] },
           ],
         }),
         f({
@@ -97,6 +102,18 @@ beforeEach(() => {
           type: "array",
           localized: true,
           fields: [f({ name: "label", type: "text", localized: true })],
+        }),
+        f({
+          name: "locNested",
+          type: "array",
+          localized: true,
+          fields: [
+            f({
+              name: "subs",
+              type: "array",
+              fields: [f({ name: "label", type: "text", localized: true })],
+            }),
+          ],
         }),
       ] as Field[],
     ],
@@ -109,9 +126,10 @@ beforeEach(() => {
   handler = new TranslateFieldHandler(config);
 });
 
-const importTranslateContent = async () =>
-  (await import("../../../../core/translation-pipeline/index.js"))
+const importTranslateContent = async () => {
+  return (await import("../../../../core/translation-pipeline/index.js"))
     .translateContent as unknown as ReturnType<typeof vi.fn>;
+};
 
 describe("what the translation is told about the request", () => {
   it("names the same document the document surface would", async () => {
@@ -189,7 +207,7 @@ describe("TranslateFieldHandler", () => {
     const translateContent = await importTranslateContent();
     (translateContent as ReturnType<typeof vi.fn>).mockResolvedValue(nothingSent);
 
-    const res = await handler.handle(reqWithDoc({ id: "p1" })); // no `title` in the source locale
+    const res = await handler.handle(reqWithDoc({ id: "p1" }));
     expect(res.status).toBe(200);
     expect((await res.json()).data.status).toBe("noop");
     expect(translateContent).toHaveBeenCalledWith(
@@ -237,7 +255,7 @@ describe("TranslateFieldHandler", () => {
     expect(translateContent).not.toHaveBeenCalled();
   });
 
-  it("no-ops with a warning for a field inside a localized blocks field (translateContent never called)", async () => {
+  it("no-ops with a warning for a block with no link in a localized blocks field (translateContent never called)", async () => {
     const translateContent = await importTranslateContent();
 
     const res = await handler.handle(
@@ -250,11 +268,11 @@ describe("TranslateFieldHandler", () => {
     const body = (await res.json()).data;
     expect(body.status).toBe("noop");
     expect(body.notice.level).toBe("warning");
-    expect(body.notice.reason).toBe("localized-list");
+    expect(body.notice.reason).toBe("unpaired-row");
     expect(translateContent).not.toHaveBeenCalled();
   });
 
-  it("no-ops with a warning for a field inside a localized array (translateContent never called)", async () => {
+  it("no-ops with a warning for a row with no link in a localized array (translateContent never called)", async () => {
     const translateContent = await importTranslateContent();
     const res = await handler.handle(
       reqWithDoc({ id: "p1", locItems: [{ label: "Hello" }] }, { field_path: "locItems.0.label" })
@@ -263,7 +281,135 @@ describe("TranslateFieldHandler", () => {
     const body = (await res.json()).data;
     expect(body.status).toBe("noop");
     expect(body.notice.level).toBe("warning");
-    expect(body.notice.reason).toBe("localized-list");
+    expect(body.notice.reason).toBe("unpaired-row");
+    expect(translateContent).not.toHaveBeenCalled();
+  });
+
+  it("translates a localized block from the source block its link names, not the one at its position", async () => {
+    const translateContent = await importTranslateContent();
+    const byLocale: Record<string, unknown> = {
+      en: {
+        id: "p1",
+        locLayout: [
+          { id: "a", blockType: "hero", headline: "Hello" },
+          { id: "b", blockType: "hero", headline: "World" },
+        ],
+      },
+      de: {
+        id: "p1",
+        locLayout: [{ id: "x", blockType: "hero", headline: "Welt", translatorKitSource: "b" }],
+      },
+    };
+    const findByID = vi.fn(({ locale }: { locale: string }) => Promise.resolve(byLocale[locale]));
+
+    await handler.handle(
+      makeReqWithPayload({ ...baseBody, field_path: "locLayout.0.headline" }, findByID)
+    );
+
+    expect(translateContent.mock.calls[0]?.[0]).toMatchObject({
+      sourceData: { headline: "World" },
+    });
+  });
+
+  it("follows the link at every per-locale list the path crosses, a nested one included", async () => {
+    const translateContent = await importTranslateContent();
+    const byLocale: Record<string, unknown> = {
+      en: {
+        id: "p1",
+        locNested: [
+          { id: "a", subs: [{ id: "s1", label: "One" }] },
+          {
+            id: "b",
+            subs: [
+              { id: "s2", label: "Two" },
+              { id: "s3", label: "Three" },
+            ],
+          },
+        ],
+      },
+      de: {
+        id: "p1",
+        locNested: [
+          {
+            id: "x",
+            translatorKitSource: "b",
+            subs: [{ id: "y", translatorKitSource: "s3", label: "Drei" }],
+          },
+        ],
+      },
+    };
+    const findByID = vi.fn(({ locale }: { locale: string }) => Promise.resolve(byLocale[locale]));
+
+    await handler.handle(
+      makeReqWithPayload({ ...baseBody, field_path: "locNested.0.subs.0.label" }, findByID)
+    );
+
+    expect(translateContent.mock.calls[0]?.[0]).toMatchObject({
+      sourceData: { label: "Three" },
+    });
+  });
+
+  it("says which of the reasons leaves a block with no pair", async () => {
+    const translateContent = await importTranslateContent();
+    const source = {
+      id: "p1",
+      locLayout: [
+        { id: "a", blockType: "hero", headline: "Hello" },
+        { id: "b", blockType: "hero", headline: "World" },
+      ],
+    };
+    const targets = {
+      "no-link": [{ id: "x", blockType: "hero", headline: "Hallo" }],
+      dangling: [{ id: "x", blockType: "hero", headline: "Hallo", translatorKitSource: "gone" }],
+      claimed: [
+        { id: "x", blockType: "hero", headline: "Hallo", translatorKitSource: "a" },
+        { id: "y", blockType: "hero", headline: "Kopie", translatorKitSource: "a" },
+      ],
+      "type-differs": [{ id: "x", blockType: "cta", headline: "Hallo", translatorKitSource: "a" }],
+    };
+    const messages = await Promise.all(
+      Object.values(targets).map(async (locLayout) => {
+        const byLocale: Record<string, unknown> = { en: source, de: { id: "p1", locLayout } };
+        const findByID = vi.fn(({ locale }: { locale: string }) =>
+          Promise.resolve(byLocale[locale])
+        );
+        const res = await handler.handle(
+          makeReqWithPayload(
+            { ...baseBody, field_path: `locLayout.${locLayout.length - 1}.headline` },
+            findByID
+          )
+        );
+        const body = (await res.json()).data;
+        expect(body.notice.reason).toBe("unpaired-row");
+        return body.notice.message as string;
+      })
+    );
+
+    expect(new Set(messages).size).toBe(Object.keys(targets).length);
+    expect(translateContent).not.toHaveBeenCalled();
+  });
+
+  it("no-ops with a warning for a row past the locale's saved rows (translateContent never called)", async () => {
+    const translateContent = await importTranslateContent();
+    const byLocale: Record<string, unknown> = {
+      en: {
+        id: "p1",
+        locItems: [
+          { id: "a", label: "One" },
+          { id: "b", label: "Two" },
+        ],
+      },
+      de: { id: "p1", locItems: [{ id: "x", label: "Eins", translatorKitSource: "a" }] },
+    };
+    const findByID = vi.fn(({ locale }: { locale: string }) => Promise.resolve(byLocale[locale]));
+
+    const res = await handler.handle(
+      makeReqWithPayload({ ...baseBody, field_path: "locItems.1.label" }, findByID)
+    );
+    const body = (await res.json()).data;
+
+    expect(body.status).toBe("noop");
+    expect(body.notice.reason).toBe("unpaired-row");
     expect(translateContent).not.toHaveBeenCalled();
   });
 
@@ -295,7 +441,7 @@ describe("TranslateFieldHandler", () => {
     expect(b.reason).toBe("nothing-translatable");
   });
 
-  it("no-ops a field excluded via withFieldTranslation({ exclude }) — provider never called (D1)", async () => {
+  it("no-ops a field excluded via withFieldTranslation({ exclude }) — provider never called", async () => {
     const translateContent = await importTranslateContent();
 
     const res = await handler.handle(
@@ -321,7 +467,7 @@ describe("TranslateFieldHandler", () => {
   });
 
   it("400s an unknown collection (before any DB read)", async () => {
-    const res = await handler.handle(makeReq({ ...baseBody, collection_slug: "ghosts" }));
+    const res = await handler.handle(reqWithoutPayload({ ...baseBody, collection_slug: "ghosts" }));
     expect(res.status).toBe(400);
   });
 
@@ -362,7 +508,7 @@ describe("TranslateFieldHandler", () => {
       targetLng: "de",
       translationProvider: provider,
     });
-    expect(arg).not.toHaveProperty("strategy"); // not applicable to a single explicit field translate
+    expect(arg).not.toHaveProperty("strategy");
     expect(arg).not.toHaveProperty("targetData");
   });
 });

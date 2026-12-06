@@ -15,17 +15,16 @@ import { useTranslateKitConfig } from "../../../shared/config/index.js";
 import { LanguageTranslateIcon } from "../../../shared/lib/assets/icons/LanguageTranslateIcon.js";
 import Button from "../../../shared/ui/Button/index.js";
 import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
-import type { ControlOutcome } from "../model/fieldControl.js";
 import { fieldControlView, originalFor, outcomeOf } from "../model/fieldControl.js";
+import type { ControlOutcome, FieldControlView } from "../model/FieldControl.types.js";
 
 import styles from "./styles.module.scss";
 
 const SAVE_HINT = "Save the document to translate this field from the original.";
-const LOCALIZED_LIST_HINT =
-  "Every locale has its own blocks here, so this block cannot be traced to an English one. Translate the whole document from the panel.";
 
-const asError = (reason: unknown): Error =>
-  reason instanceof Error ? reason : new Error(String(reason));
+const asError = (reason: unknown): Error => {
+  return reason instanceof Error ? reason : new Error(String(reason));
+};
 
 function DisabledTranslate({ hint }: { hint: string }) {
   return (
@@ -38,13 +37,81 @@ function DisabledTranslate({ hint }: { hint: string }) {
   );
 }
 
+type ControlBodyProps = {
+  view: Exclude<FieldControlView, { kind: "hidden" }>;
+  translateTitle: string | undefined;
+  onTranslate: () => void;
+  onUndo: () => void;
+  onRepeat: () => void;
+};
+
+function ControlBody({ view, translateTitle, onTranslate, onUndo, onRepeat }: ControlBodyProps) {
+  switch (view.kind) {
+    case "unsaved":
+      return <DisabledTranslate hint={SAVE_HINT} />;
+    case "unpaired":
+      return <DisabledTranslate hint={view.hint} />;
+    case "translating":
+      return (
+        <span role="status" className={styles.progress}>
+          <span aria-hidden="true" className={styles.spinner} />
+          Translating
+        </span>
+      );
+    case "translated":
+      return (
+        <>
+          <Button type="button" $variant="outlined-light" $size="sm" onClick={onUndo}>
+            Undo
+          </Button>
+          <Button type="button" $variant="outlined-light" $size="sm" onClick={onRepeat}>
+            Again
+          </Button>
+        </>
+      );
+    case "failed":
+      return (
+        <>
+          <span role="alert" className={styles.error} title={view.error.message}>
+            <span aria-hidden="true">!</span> Couldn&rsquo;t translate
+          </span>
+          <Button type="button" $variant="outlined-light" $size="sm" onClick={onRepeat}>
+            Try again
+          </Button>
+        </>
+      );
+    case "ready":
+      return (
+        <>
+          {view.notice && (
+            <span
+              role="status"
+              className={view.notice.level === "warning" ? styles.warning : styles.notice}
+            >
+              {view.notice.message}
+            </span>
+          )}
+          <button
+            type="button"
+            className={styles.translate}
+            title={translateTitle}
+            onClick={onTranslate}
+          >
+            <LanguageTranslateIcon />
+            Translate
+          </button>
+        </>
+      );
+    default: {
+      const exhaustive: never = view;
+      return exhaustive;
+    }
+  }
+}
+
 /**
- * Per-field Translate control, injected into the field's `admin.components.beforeInput`. It
- * translates the field's saved value in the original into the locale being edited and writes the
- * answer into the form only: Payload's own Save persists it.
- *
- * Write-back is a form `UPDATE` of both `value` and `initialValue`: a Lexical editor re-reads only on
- * `initialValue` change, so it re-mounts with the new content; plain inputs re-render from `value`.
+ * Per-field Translate control for `admin.components.beforeInput`: translates the saved value in the
+ * original into the edited locale and writes it to the form only; Payload's Save persists it.
  */
 const TranslateFieldControl = () => {
   const { abilities } = useTranslateKitConfig();
@@ -110,74 +177,18 @@ const TranslateFieldControl = () => {
     setOutcome({ kind: "idle" });
   };
 
-  const body = () => {
-    switch (view.kind) {
-      case "hidden":
-        return null;
-      case "unsaved":
-        return <DisabledTranslate hint={SAVE_HINT} />;
-      case "localized-list":
-        return <DisabledTranslate hint={LOCALIZED_LIST_HINT} />;
-      case "translating":
-        return (
-          <span role="status" className={styles.progress}>
-            <span aria-hidden="true" className={styles.spinner} />
-            Translating
-          </span>
-        );
-      case "translated":
-        return (
-          <>
-            <Button type="button" $variant="outlined-light" $size="sm" onClick={undo}>
-              Undo
-            </Button>
-            <Button type="button" $variant="outlined-light" $size="sm" onClick={repeat}>
-              Again
-            </Button>
-          </>
-        );
-      case "failed":
-        return (
-          <>
-            <span role="alert" className={styles.error} title={view.error.message}>
-              <span aria-hidden="true">!</span> Couldn&rsquo;t translate
-            </span>
-            <Button type="button" $variant="outlined-light" $size="sm" onClick={repeat}>
-              Try again
-            </Button>
-          </>
-        );
-      case "ready":
-        return (
-          <>
-            {view.notice && (
-              <span
-                role="status"
-                className={view.notice.level === "warning" ? styles.warning : styles.notice}
-              >
-                {view.notice.message}
-              </span>
-            )}
-            <button
-              type="button"
-              className={styles.translate}
-              title={original ? `From ${original.label}` : undefined}
-              onClick={() => void translate(value)}
-            >
-              <LanguageTranslateIcon />
-              Translate
-            </button>
-          </>
-        );
-      default: {
-        const exhaustive: never = view;
-        return exhaustive;
-      }
-    }
-  };
-
-  const content = body();
-  return content && <div className={styles.control}>{content}</div>;
+  if (view.kind === "hidden") return null;
+  return (
+    <div className={styles.control}>
+      <ControlBody
+        view={view}
+        translateTitle={original ? `From ${original.label}` : undefined}
+        onTranslate={() => void translate(value)}
+        onUndo={undo}
+        onRepeat={repeat}
+      />
+    </div>
+  );
 };
 
 export default TranslateFieldControl;

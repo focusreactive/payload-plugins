@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { FieldTranslationNotice } from "../../../../../types/wire/field-translation.js";
-import type { ControlOutcome } from "../fieldControl.js";
 import { fieldControlView, originalFor, outcomeOf } from "../fieldControl.js";
+import type { ControlOutcome } from "../FieldControl.types.js";
 
 const LOCALES = [
   { code: "en", label: "English" },
@@ -13,19 +13,22 @@ const LOCALES = [
 
 const ENGLISH = { code: "en", label: "English" };
 
-const notice = (reason: FieldTranslationNotice["reason"]): FieldTranslationNotice => ({
-  level: "info",
-  reason,
-  message: `because ${reason}`,
-});
+const notice = (reason: FieldTranslationNotice["reason"]): FieldTranslationNotice => {
+  return {
+    level: "info",
+    reason,
+    message: `because ${reason}`,
+  };
+};
 
-const view = (outcome: ControlOutcome, overrides: { allowed?: boolean; saved?: boolean } = {}) =>
-  fieldControlView({
+const view = (outcome: ControlOutcome, overrides: { allowed?: boolean; saved?: boolean } = {}) => {
+  return fieldControlView({
     allowed: overrides.allowed ?? true,
     saved: overrides.saved ?? true,
     original: ENGLISH,
     outcome,
   });
+};
 
 const failure = new Error("provider down");
 
@@ -93,10 +96,9 @@ describe("the field control's state", () => {
     });
   });
 
-  it("is localized-list after the server refuses the field as inside a localized list", () => {
-    expect(view({ kind: "noted", notice: notice("localized-list") })).toEqual({
-      kind: "localized-list",
-    });
+  it("is unpaired, with the server's message, after it refuses a block with no pair", () => {
+    const refused = { level: "warning" as const, reason: "unpaired-row" as const, message: "Copy" };
+    expect(view({ kind: "noted", notice: refused })).toEqual({ kind: "unpaired", hint: "Copy" });
   });
 });
 

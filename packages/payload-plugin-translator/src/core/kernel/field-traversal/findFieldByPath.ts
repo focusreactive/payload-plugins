@@ -1,58 +1,181 @@
 import { TranslatorBug } from "../../errors/index.js";
 import { classifyField, resolveBlockFields, tabScopes } from "./kernel.js";
-import type { FieldLike, LeafField } from "./types.js";
+import type { FieldLike, FieldStructure, LeafField, TabsFieldLike } from "./types.js";
 
 /**
- * Outcome of navigating a field schema by a path of segment names (see {@link findFieldByPath}).
- *
- * - `leaf` — the path lands on a data-affecting leaf field (carries it).
- * - `container` — the path lands on a `group`/`array`/`blocks` field, a single block element, or a
- *   named tab (a container, not a leaf).
- * - `inside-blocks` — the path descends THROUGH a `blocks` field that can't be resolved: no
- *   document data was supplied (so the element's `blockType` is unknown), the data is missing at
- *   that index, or the `blockType` matches no defined block.
- * - `localized-list-ancestor` — the path descends THROUGH a `localized` `blocks`/`array` field.
- *   Such fields are stored independently per locale (different order/content), so an element index
- *   is not a stable cross-locale identity; a caller translating *by path across locales* should
- *   refuse rather than resolve positionally. (See the "cross-locale block identity" design.)
- * - `not-found` — no field matches a segment, or the path continues past a leaf.
- *
- * @public
+ * Where a path lands (see {@link findFieldByPath}).
+ * `inside-blocks`: a `blocks` row on the path cannot be resolved — no data, no row at that index, an
+ * unknown `blockType`, or no index after the field name.
+ * `own-row-missing`: the data has no row at an index into a per-locale list.
  */
 type FieldPathResult =
-  | { status: "leaf"; field: LeafField }
+  | { status: "leaf"; field: LeafField; ownRows: readonly OwnRowStep[] }
   | { status: "container" }
   | { status: "inside-blocks" }
-  | { status: "localized-list-ancestor" }
+  | { status: "own-row-missing" }
   | { status: "not-found" };
 
-const isIndexSegment = (segment: string): boolean => /^\d+$/u.test(segment);
-
-/** Safely read `key` off an object/array; `undefined` for non-objects (arrays index by string key). */
-const childData = (data: unknown, key: string): unknown =>
-  data != null && typeof data === "object" ? (data as Record<string, unknown>)[key] : undefined;
+type SegmentPosition = number;
 
 /**
- * Navigate a field schema by a path of segment NAMES, descending one matching branch at a time
- * with early-exit (targeted navigation, not an exhaustive walk). Presentational containers
- * (`row`/`collapsible`/unnamed `group`) and unnamed tabs are transparent — searched in the same
- * path scope. Built on {@link classifyField} / {@link tabScopes} / {@link resolveBlockFields} so
- * the structural dispatch lives in one place.
- *
- * **Array indices and `blocks`.** Array element configs are shared, so a numeric segment after an
- * array name selects the data item but not the schema (the schema continues into `array.fields`).
- * A `blocks` field is polymorphic — which block (and thus which fields) sits at an index lives in
- * the *data*, not the schema. So to descend through `blocks` the caller must pass the document
- * `data` and keep the element index in the path: this function reads `data[name][index].blockType`
- * and resolves the matching block via {@link resolveBlockFields}. Without `data` (or with a
- * non-indexed path), descending through `blocks` returns `inside-blocks`.
- *
- * @param fields - The schema level to search.
- * @param segments - Remaining path segments to match, head-first. Keep array/block element indices
- *   in the path when navigating with `data`.
- * @param data - The document (sub)tree aligned with `fields`, used only to disambiguate `blocks`.
- *   Omit for schema-only navigation.
- * @returns A {@link FieldPathResult}.
+ * An index into a list whose rows are the locale's own — `localized`, or under a localized ancestor —
+ * so the same index names a different row in each locale.
+ */
+type OwnRowStep = { at: SegmentPosition; isBlocks: boolean };
+
+type Walk = { next: SegmentPosition; perLocale: boolean; ownRows: readonly OwnRowStep[] };
+
+const isIndexSegment = (segment: string): boolean => {
+  return segment !== "" && [...segment].every((char) => char >= "0" && char <= "9");
+};
+
+const childData = (data: unknown, key: string): unknown => {
+  return data != null && typeof data === "object"
+    ? (data as Record<string, unknown>)[key]
+    : undefined;
+};
+
+const deeper = (walk: Walk, by: number, perLocale = walk.perLocale): Walk => {
+  return {
+    ...walk,
+    next: walk.next + by,
+    perLocale,
+  };
+};
+
+type ListKind = { localized: boolean | undefined; isBlocks: boolean };
+
+function intoRow(
+  walk: Walk,
+  list: ListKind,
+  row: { hasData: boolean; item: unknown }
+): Walk | "missing" {
+  const perLocale = walk.perLocale || list.localized === true;
+  if (!perLocale) return deeper(walk, 2);
+  if (row.hasData && row.item === undefined) return "missing";
+  const step: OwnRowStep = { at: walk.next + 1, isBlocks: list.isBlocks };
+  return { next: walk.next + 2, perLocale, ownRows: [...walk.ownRows, step] };
+}
+
+function find(fields: FieldLike[], segments: string[], data: unknown, walk: Walk): FieldPathResult {
+  const [head, ...rest] = segments;
+  if (head === undefined) return { status: "not-found" };
+
+  for (const field of fields) {
+    const found = findInField(classifyField(field), [head, ...rest], data, walk);
+    if (found) return found;
+  }
+
+  return { status: "not-found" };
+}
+
+function findInGroupOrTab(
+  object: { fields: FieldLike[]; localized?: boolean },
+  rest: string[],
+  data: unknown,
+  walk: Walk
+): FieldPathResult {
+  if (rest.length === 0) return { status: "container" };
+  return find(
+    object.fields,
+    rest,
+    data,
+    deeper(walk, 1, walk.perLocale || object.localized === true)
+  );
+}
+
+type ListStructure = Extract<FieldStructure, { kind: "array" | "blocks" }>;
+
+function findInList(
+  structure: ListStructure,
+  rest: string[],
+  rows: { list: unknown; hasData: boolean },
+  walk: Walk
+): FieldPathResult {
+  if (rest.length === 0) return { status: "container" };
+  const isBlocks = structure.kind === "blocks";
+  const [next, ...tail] = rest;
+  if (!isIndexSegment(next)) {
+    return isBlocks
+      ? { status: "inside-blocks" }
+      : find(structure.fields, rest, rows.list, deeper(walk, 1));
+  }
+  const item = childData(rows.list, next);
+  const row = intoRow(
+    walk,
+    { localized: structure.field.localized, isBlocks },
+    { hasData: rows.hasData, item }
+  );
+  if (row === "missing") return { status: "own-row-missing" };
+  const fields = isBlocks ? resolveBlockFields(structure.field, item) : structure.fields;
+  if (!fields) return { status: "inside-blocks" };
+  return tail.length === 0 ? { status: "container" } : find(fields, tail, item, row);
+}
+
+type PassToSibling = null;
+type FieldAnswer = FieldPathResult | PassToSibling;
+
+const unlessNotFound = (found: FieldPathResult): FieldAnswer => {
+  return found.status === "not-found" ? null : found;
+};
+
+function findInTabs(
+  field: TabsFieldLike,
+  segments: [string, ...string[]],
+  data: unknown,
+  walk: Walk
+): FieldAnswer {
+  const [head, ...rest] = segments;
+  for (const scope of tabScopes(field)) {
+    if (!scope.named) {
+      const found = unlessNotFound(find(scope.fields, segments, data, walk));
+      if (found) return found;
+    } else if (scope.tab.name === head) {
+      return findInGroupOrTab(scope.tab, rest, childData(data, head), walk);
+    }
+  }
+  return null;
+}
+
+function findInField(
+  structure: FieldStructure,
+  segments: [string, ...string[]],
+  data: unknown,
+  walk: Walk
+): FieldAnswer {
+  const [head, ...rest] = segments;
+  switch (structure.kind) {
+    case "tabs":
+      return findInTabs(structure.field, segments, data, walk);
+    case "transparent":
+      return unlessNotFound(find(structure.fields, segments, data, walk));
+    case "presentational":
+      return null;
+    case "group":
+      if (structure.name !== head) return null;
+      return findInGroupOrTab(structure.field, rest, childData(data, head), walk);
+    case "array":
+    case "blocks": {
+      if (structure.name !== head) return null;
+      const rows = { list: childData(data, head), hasData: data !== undefined };
+      return findInList(structure, rest, rows, walk);
+    }
+    case "leaf":
+      if (structure.name !== head) return null;
+      if (rest.length > 0) return { status: "not-found" };
+      return { status: "leaf", field: structure.field, ownRows: walk.ownRows };
+    default: {
+      const exhaustive: never = structure;
+      throw new TranslatorBug(`unhandled field structure: ${String(exhaustive)}`);
+    }
+  }
+}
+
+/**
+ * Follows a path of field names, row indices kept, through a schema; a `row`, `collapsible`, unnamed
+ * `group` or unnamed tab takes no segment of its own.
+ * Pass the document as `data` to resolve a `blocks` row by its `blockType` (without it: `inside-blocks`)
+ * and to answer `own-row-missing` where a per-locale list has no row at the index.
  * @public
  */
 export function findFieldByPath(
@@ -60,84 +183,5 @@ export function findFieldByPath(
   segments: string[],
   data?: unknown
 ): FieldPathResult {
-  const [head, ...rest] = segments;
-  if (head === undefined) return { status: "not-found" };
-
-  for (const field of fields) {
-    const structure = classifyField(field);
-
-    switch (structure.kind) {
-      case "tabs": {
-        for (const scope of tabScopes(structure.field)) {
-          if (scope.named) {
-            if (scope.tab.name === head) {
-              return rest.length === 0
-                ? { status: "container" }
-                : findFieldByPath(scope.tab.fields, rest, childData(data, head));
-            }
-          } else {
-            const found = findFieldByPath(scope.fields, segments, data); // unnamed tab → same path + data scope
-            if (found.status !== "not-found") return found;
-          }
-        }
-        break;
-      }
-      case "transparent": {
-        const found = findFieldByPath(structure.fields, segments, data); // row/collapsible/unnamed group → same scope
-        if (found.status !== "not-found") return found;
-        break;
-      }
-      case "presentational":
-        break;
-      case "group": {
-        if (structure.name !== head) break;
-        return rest.length === 0
-          ? { status: "container" }
-          : findFieldByPath(structure.fields, rest, childData(data, head));
-      }
-      case "array": {
-        if (structure.name !== head) break;
-        if (rest.length === 0) return { status: "container" };
-        // A localized array is an independent per-locale structure — its element index is not a
-        // stable identity across locales, so refuse to navigate THROUGH it by path.
-        if (structure.field.localized) return { status: "localized-list-ancestor" };
-        // A numeric segment selects the data element; the schema is shared across elements.
-        const [next, ...tail] = rest;
-        if (isIndexSegment(next)) {
-          return tail.length === 0
-            ? { status: "container" }
-            : findFieldByPath(structure.fields, tail, childData(childData(data, head), next));
-        }
-        return findFieldByPath(structure.fields, rest, childData(data, head));
-      }
-      case "blocks": {
-        if (structure.name !== head) break;
-        if (rest.length === 0) return { status: "container" };
-        // A localized blocks field is an independent per-locale structure — its element index is
-        // not a stable identity across locales, so refuse to navigate THROUGH it by path.
-        if (structure.field.localized) return { status: "localized-list-ancestor" };
-        // Polymorphic: need the element index + its data to pick the block schema by `blockType`.
-        const [next, ...tail] = rest;
-        if (!isIndexSegment(next)) return { status: "inside-blocks" };
-        const item = childData(childData(data, head), next);
-        const blockFields = resolveBlockFields(structure.field, item);
-        if (!blockFields) return { status: "inside-blocks" };
-        return tail.length === 0
-          ? { status: "container" }
-          : findFieldByPath(blockFields, tail, item);
-      }
-      case "leaf": {
-        if (structure.name !== head) break;
-        return rest.length === 0
-          ? { status: "leaf", field: structure.field }
-          : { status: "not-found" };
-      }
-      default: {
-        const exhaustive: never = structure;
-        throw new TranslatorBug(`unhandled field structure: ${String(exhaustive)}`);
-      }
-    }
-  }
-
-  return { status: "not-found" };
+  return find(fields, segments, data, { next: 0, perLocale: false, ownRows: [] });
 }

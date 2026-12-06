@@ -1,26 +1,7 @@
-import type {
-  FieldTranslationNotice,
-  FieldTranslationResult,
-} from "../../../../types/wire/field-translation.js";
+import type { FieldTranslationResult } from "../../../../types/wire/field-translation.js";
 import type { LocaleCode } from "../../../../types/wire/primitives.js";
 import type { LocaleChoice } from "../../../entities/translation/index.js";
-
-/** What the last press led to. `previous` is the value from before the first translation of a series. */
-export type ControlOutcome =
-  | { kind: "idle" }
-  | { kind: "translating"; previous: unknown }
-  | { kind: "translated"; previous: unknown }
-  | { kind: "failed"; previous: unknown; error: Error }
-  | { kind: "noted"; notice: FieldTranslationNotice };
-
-type FieldControlView =
-  | { kind: "hidden" }
-  | { kind: "unsaved" }
-  | { kind: "localized-list" }
-  | { kind: "ready"; notice: FieldTranslationNotice | null }
-  | { kind: "translating" }
-  | { kind: "translated" }
-  | { kind: "failed"; error: Error };
+import type { ControlOutcome, FieldControlView } from "./FieldControl.types.js";
 
 type ViewInput = {
   allowed: boolean;
@@ -62,8 +43,8 @@ export function fieldControlView({
     case "failed":
       return { kind: "failed", error: outcome.error };
     case "noted":
-      return outcome.notice.reason === "localized-list"
-        ? { kind: "localized-list" }
+      return outcome.notice.reason === "unpaired-row"
+        ? { kind: "unpaired", hint: outcome.notice.message }
         : { kind: "ready", notice: outcome.notice };
     default: {
       const exhaustive: never = outcome;

@@ -42,7 +42,6 @@ export function classifyField(field: FieldLike): FieldStructure {
   return { kind: "leaf", name: leaf.name, field: leaf };
 }
 
-/** In declaration order; an unnamed tab without a field list is dropped. */
 export function tabScopes<T extends TabLike>(field: { tabs: T[] }): TabScope<T>[] {
   const scopes: TabScope<T>[] = [];
   for (const tab of field.tabs) {
@@ -56,10 +55,6 @@ export function tabScopes<T extends TabLike>(field: { tabs: T[] }): TabScope<T>[
   return scopes;
 }
 
-/**
- * `null` for a non-block or an unknown `blockType`. Expects `blockReferences` resolved into
- * `blocks` (`projectFieldsToFieldLike`); on a raw Payload field a referenced block matches nothing.
- */
 export function resolveBlockFields(field: BlocksFieldLike, item: unknown): FieldLike[] | null {
   if (!isBlockItem(item)) return null;
   const block = field.blocks.find((candidate) => candidate.slug === item.blockType);

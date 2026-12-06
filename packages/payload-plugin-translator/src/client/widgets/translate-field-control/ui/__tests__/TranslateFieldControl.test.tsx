@@ -20,7 +20,6 @@ const host = vi.hoisted(() => ({
   toast: vi.fn(),
 }));
 
-// `@payloadcms/ui` ships CSS imports Vitest cannot load; the control reads only these hooks.
 vi.mock("@payloadcms/ui", () => ({
   useField: () => ({ value: host.value, path: "title" }),
   useLocale: () => ({ code: host.locale }),
@@ -71,10 +70,13 @@ function show({ abilities = EVERY_ABILITY }: { abilities?: Abilities } = {}) {
   return { repository, container: view.container };
 }
 
-const answering = (repository: InMemoryTranslationRepository, answer: FieldTranslationResult) =>
-  vi.spyOn(repository, "translateField").mockResolvedValue(answer);
+const answering = (repository: InMemoryTranslationRepository, answer: FieldTranslationResult) => {
+  return vi.spyOn(repository, "translateField").mockResolvedValue(answer);
+};
 
-const writes = () => host.dispatch.mock.calls.map(([action]) => action.value);
+const writes = () => {
+  return host.dispatch.mock.calls.map(([action]) => action.value);
+};
 
 afterEach(() => {
   cleanup();
@@ -168,16 +170,16 @@ describe("the field control", () => {
     ).toBeTruthy();
   });
 
-  it("is disabled with the block hint once the server says the field sits in a localized list", async () => {
+  it("is disabled with the server's reason once it says the block has no pair", async () => {
     const { repository } = show();
     answering(repository, {
       status: "noop",
-      notice: { level: "info", reason: "localized-list", message: "Localized list" },
+      notice: { level: "warning", reason: "unpaired-row", message: "This block is a copy." },
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Translate" }));
 
-    await screen.findByRole("button", { name: /Every locale has its own blocks here/u });
+    await screen.findByRole("button", { name: "This block is a copy." });
     expect((screen.getByRole("button", { name: "Translate" }) as HTMLButtonElement).disabled).toBe(
       true
     );
