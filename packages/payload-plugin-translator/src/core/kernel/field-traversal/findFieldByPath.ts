@@ -1,6 +1,8 @@
 import { TranslatorBug } from "../../errors/index.js";
 import { classifyField, resolveBlockFields, tabScopes } from "./kernel.js";
 import type { FieldLike, FieldStructure, LeafField, TabsFieldLike } from "./types.js";
+import { childData, deeper, intoRow, isIndexSegment } from "./pathWalk.js";
+import type { OwnRowStep, Walk } from "./PathWalk.types.js";
 
 /**
  * Where a path lands (see {@link findFieldByPath}).
@@ -14,48 +16,6 @@ type FieldPathResult =
   | { status: "inside-blocks" }
   | { status: "own-row-missing" }
   | { status: "not-found" };
-
-type SegmentPosition = number;
-
-/**
- * An index into a list whose rows are the locale's own — `localized`, or under a localized ancestor —
- * so the same index names a different row in each locale.
- */
-type OwnRowStep = { at: SegmentPosition; isBlocks: boolean };
-
-type Walk = { next: SegmentPosition; perLocale: boolean; ownRows: readonly OwnRowStep[] };
-
-const isIndexSegment = (segment: string): boolean => {
-  return segment !== "" && [...segment].every((char) => char >= "0" && char <= "9");
-};
-
-const childData = (data: unknown, key: string): unknown => {
-  return data != null && typeof data === "object"
-    ? (data as Record<string, unknown>)[key]
-    : undefined;
-};
-
-const deeper = (walk: Walk, by: number, perLocale = walk.perLocale): Walk => {
-  return {
-    ...walk,
-    next: walk.next + by,
-    perLocale,
-  };
-};
-
-type ListKind = { localized: boolean | undefined; isBlocks: boolean };
-
-function intoRow(
-  walk: Walk,
-  list: ListKind,
-  row: { hasData: boolean; item: unknown }
-): Walk | "missing" {
-  const perLocale = walk.perLocale || list.localized === true;
-  if (!perLocale) return deeper(walk, 2);
-  if (row.hasData && row.item === undefined) return "missing";
-  const step: OwnRowStep = { at: walk.next + 1, isBlocks: list.isBlocks };
-  return { next: walk.next + 2, perLocale, ownRows: [...walk.ownRows, step] };
-}
 
 function find(fields: FieldLike[], segments: string[], data: unknown, walk: Walk): FieldPathResult {
   const [head, ...rest] = segments;
