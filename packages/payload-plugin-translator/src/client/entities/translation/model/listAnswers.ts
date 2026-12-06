@@ -1,7 +1,7 @@
 import type { TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
 import type { LeafAddress } from "../../../../types/wire/primitives.js";
 import type { ListAnswer, ListAnswers } from "./DocumentEnqueue.types.js";
-import { reachedNodes } from "./fieldSelection.js";
+import { reachedNodes } from "./wholeParts.js";
 import type { FieldSelection } from "./FieldSelection.types.js";
 
 export function listAnswersFor(

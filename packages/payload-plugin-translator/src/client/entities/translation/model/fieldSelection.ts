@@ -1,17 +1,9 @@
 import type { LeafVerdict, TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
 import type { LeafAddress } from "../../../../types/wire/primitives.js";
 import type { FieldSelection } from "./FieldSelection.types.js";
+import { addressesOf, allAddresses } from "./fieldTree.js";
 
 type CheckState = "checked" | "unchecked" | "mixed";
-
-export function addressesOf(node: TreeNode): LeafAddress[] {
-  if (node.kind === "leaf") return [node.address];
-  return node.children.flatMap(addressesOf);
-}
-
-export function allAddresses(tree: readonly TreeNode[]): LeafAddress[] {
-  return tree.flatMap(addressesOf);
-}
 
 const needsTranslation = (verdict: LeafVerdict | undefined): boolean => {
   return verdict !== undefined && verdict !== "current";
@@ -50,70 +42,4 @@ export function selectedInTreeOrder(
   selection: FieldSelection
 ): LeafAddress[] {
   return allAddresses(tree).filter((address) => selection.has(address));
-}
-
-function nodeAt(tree: readonly TreeNode[], address: LeafAddress): TreeNode | undefined {
-  for (const node of tree) {
-    if (node.address === address) return node;
-    if (node.kind === "leaf") continue;
-    const found = nodeAt(node.children, address);
-    if (found) return found;
-  }
-  return undefined;
-}
-
-type NodeAddresses = readonly LeafAddress[];
-
-const leavesUnder = (tree: readonly TreeNode[], nodes: NodeAddresses): LeafAddress[] => {
-  return nodes.flatMap((address) => {
-    const node = nodeAt(tree, address);
-    return node ? addressesOf(node) : [];
-  });
-};
-
-export function reachedNodes(
-  selection: FieldSelection,
-  tree: readonly TreeNode[],
-  nodes: NodeAddresses
-): LeafAddress[] {
-  return nodes.filter((address) => {
-    return leavesUnder(tree, [address]).some((leaf) => selection.has(leaf));
-  });
-}
-
-type WholeParts = NodeAddresses;
-
-export function withWholeParts(
-  selection: FieldSelection,
-  tree: readonly TreeNode[],
-  wholes: WholeParts
-): FieldSelection {
-  const reached = reachedNodes(selection, tree, wholes);
-  if (reached.length === 0) return selection;
-  return new Set([...selection, ...leavesUnder(tree, reached)]);
-}
-
-export function lockedAddresses(
-  selection: FieldSelection,
-  tree: readonly TreeNode[],
-  wholes: WholeParts
-): ReadonlySet<LeafAddress> {
-  return new Set(leavesUnder(tree, reachedNodes(selection, tree, wholes)));
-}
-
-export function labelAt(tree: readonly TreeNode[], address: LeafAddress): string {
-  return nodeAt(tree, address)?.label ?? address;
-}
-
-function matching(node: TreeNode, query: string): TreeNode | null {
-  if (node.label.toLowerCase().includes(query)) return node;
-  if (node.kind === "leaf") return null;
-  const children = node.children.flatMap((child) => matching(child, query) ?? []);
-  return children.length > 0 ? { ...node, children } : null;
-}
-
-export function filterTree(tree: readonly TreeNode[], query: string): readonly TreeNode[] {
-  const needle = query.trim().toLowerCase();
-  if (needle === "") return tree;
-  return tree.flatMap((node) => matching(node, needle) ?? []);
 }

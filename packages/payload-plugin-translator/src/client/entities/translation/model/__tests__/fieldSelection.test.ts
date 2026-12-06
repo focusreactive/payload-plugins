@@ -2,17 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import type { TreeNode } from "../../../../../types/wire/DocumentTranslationState.js";
 import {
-  addressesOf,
   checkStateOf,
-  filterTree,
   initialSelection,
-  labelAt,
-  lockedAddresses,
-  reachedNodes,
   selectedInTreeOrder,
   toggleNode,
-  withWholeParts,
 } from "../fieldSelection.js";
+import { addressesOf, filterTree, labelAt } from "../fieldTree.js";
+import { lockedAddresses, reachedNodes, withWholeParts } from "../wholeParts.js";
 
 const title: TreeNode = { kind: "leaf", label: "Title", address: "title", required: true };
 const summary: TreeNode = { kind: "leaf", label: "Summary", address: "summary", required: false };

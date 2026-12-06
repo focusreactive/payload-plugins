@@ -3,7 +3,8 @@
 import type { TreeNode } from "../../../../../types/wire/DocumentTranslationState.js";
 import InfoPopover from "../../../../shared/ui/InfoPopover/index.js";
 import { driftOf } from "../../model/drift.js";
-import { addressesOf, pickedIn } from "../../model/fieldSelection.js";
+import { pickedIn } from "../../model/fieldSelection.js";
+import { addressesOf } from "../../model/fieldTree.js";
 import { DriftTag } from "../DriftTag/index.js";
 import { plural } from "../../../../shared/lib/text/plural.js";
 
