@@ -247,7 +247,10 @@ describe("a translated row knows its original", () => {
     const after = await read(id, "de");
     const enAfter = await read(id, "en");
     expect(headings(after)).toEqual([de("Alpha"), de("Bravo"), de("Charlie")]);
-    expect(await rowsState(id, "de"), "and nothing once it is added").toBeUndefined();
+    expect(await rowsState(id, "de"), "and nothing once it is added").toEqual({
+      unlinkedLists: [],
+      missingRows: [],
+    });
     expect(after.sections?.[1]?.[LINK]).toBe(enAfter.sections?.[1]?.id);
   });
 
