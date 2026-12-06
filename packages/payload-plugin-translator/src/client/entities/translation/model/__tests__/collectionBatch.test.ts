@@ -68,7 +68,13 @@ describe("the queued-count line", () => {
 });
 
 describe("the collection's enqueue body", () => {
-  const base = { collection: "pages", targets: ["de", "fr"], documents: ["1", "4"] };
+  const base = {
+    collection: "pages",
+    targets: ["de", "fr"],
+    documents: ["1", "4"],
+    rebuild: false,
+    unlinkedListsAnswer: "skip",
+  } as const;
 
   it("translates the documents whole into the chosen locales, without publishing", () => {
     expect(collectionEnqueue({ ...base, onlyBehind: false })).toEqual({
@@ -76,6 +82,42 @@ describe("the collection's enqueue body", () => {
       collection_slug: "pages",
       collection_id: ["1", "4"],
     });
+  });
+
+  it("asks for a rebuild, with no filter, when translating anew", () => {
+    expect(collectionEnqueue({ ...base, onlyBehind: true, rebuild: true })).toEqual({
+      target_lng: ["de", "fr"],
+      collection_slug: "pages",
+      collection_id: ["1", "4"],
+      rebuild: true,
+    });
+  });
+
+  it("carries the answer for documents whose lists have no links", () => {
+    expect(
+      collectionEnqueue({ ...base, onlyBehind: false, unlinkedListsAnswer: "rebuild" })
+    ).toEqual({
+      target_lng: ["de", "fr"],
+      collection_slug: "pages",
+      collection_id: ["1", "4"],
+      unlinked_lists: "rebuild",
+    });
+  });
+
+  it("sends no answer when it is the server's default, or when translating anew", () => {
+    const body = { target_lng: ["de", "fr"], collection_slug: "pages", collection_id: ["1", "4"] };
+
+    expect(collectionEnqueue({ ...base, onlyBehind: false, unlinkedListsAnswer: "skip" })).toEqual(
+      body
+    );
+    expect(
+      collectionEnqueue({
+        ...base,
+        onlyBehind: false,
+        rebuild: true,
+        unlinkedListsAnswer: "append",
+      })
+    ).toEqual({ ...body, rebuild: true });
   });
 
   it("asks for only what is behind with the stale rule", () => {

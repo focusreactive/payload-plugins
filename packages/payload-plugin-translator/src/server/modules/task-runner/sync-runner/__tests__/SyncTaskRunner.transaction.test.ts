@@ -3,8 +3,10 @@ import type { Payload, CollectionSlug } from "payload";
 
 import { SyncTaskRunner } from "../SyncTaskRunner.js";
 import type { TaskInput } from "../../types.js";
+import { DEFAULT_LIST_POLICY } from "../../../../../core/domain/row-pairing/index.js";
 
 const task: TaskInput = {
+  lists: DEFAULT_LIST_POLICY,
   collectionSlug: "posts" as CollectionSlug,
   collectionId: "doc-1",
   sourceLng: "en",

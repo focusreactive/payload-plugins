@@ -21,14 +21,12 @@ export { formerOriginalOf } from "./model/formerOriginal.js";
 export type { LocaleRow } from "./model/localeRow.js";
 export { documentPanelStatus, hasLiveRun } from "./model/documentPanelStatus.js";
 export { documentEnqueue } from "./model/documentEnqueue.js";
-export type { TranslationScope } from "./model/documentEnqueue.js";
-export {
-  allAddresses,
-  filterTree,
-  initialSelection,
-  selectedInTreeOrder,
-  toggleNode,
-} from "./model/fieldSelection.js";
+export type { ListAnswer, ListAnswers, TranslationScope } from "./model/DocumentEnqueue.types.js";
+export { allAddresses, filterTree, labelAt } from "./model/fieldTree.js";
+export { initialSelection, selectedInTreeOrder, toggleNode } from "./model/fieldSelection.js";
+export { lockedAddresses, withWholeParts } from "./model/wholeParts.js";
+export { anewConsequences } from "./model/anewConsequences.js";
+export { listAnswersFor } from "./model/listAnswers.js";
 export { LocaleStatus } from "./ui/LocaleStatus/index.js";
 export { FieldTree } from "./ui/FieldTree/index.js";
 export { localeChoicesOf } from "./model/localeChoices.js";
@@ -41,4 +39,5 @@ export {
   collectionEnqueue,
   liveDocumentsOf,
 } from "./model/collectionBatch.js";
+export type { UnlinkedListsAnswer } from "./model/CollectionEnqueue.types.js";
 export { viewIdsKey } from "./queries/translationKeys.js";

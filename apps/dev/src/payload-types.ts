@@ -74,6 +74,7 @@ export interface Config {
     pages: Page;
     articles: Article;
     playground: Playground;
+    'blocks-lab': BlocksLab;
     members: Member;
     'ab-experiments': AbExperiment;
     presets: Preset;
@@ -98,6 +99,7 @@ export interface Config {
     pages: PagesSelect<false> | PagesSelect<true>;
     articles: ArticlesSelect<false> | ArticlesSelect<true>;
     playground: PlaygroundSelect<false> | PlaygroundSelect<true>;
+    'blocks-lab': BlocksLabSelect<false> | BlocksLabSelect<true>;
     members: MembersSelect<false> | MembersSelect<true>;
     'ab-experiments': AbExperimentsSelect<false> | AbExperimentsSelect<true>;
     presets: PresetsSelect<false> | PresetsSelect<true>;
@@ -274,10 +276,12 @@ export interface Page {
               | {
                   label: string;
                   url: string;
+                  translatorKitSource?: string | null;
                   id?: string | null;
                 }[]
               | null;
             _hidden?: boolean | null;
+            translatorKitSource?: string | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'hero';
@@ -300,6 +304,7 @@ export interface Page {
             };
             image?: (number | null) | Media;
             _hidden?: boolean | null;
+            translatorKitSource?: string | null;
             id?: string | null;
             blockName?: string | null;
             blockType: 'content';
@@ -471,6 +476,69 @@ export interface Playground {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "blocks-lab".
+ */
+export interface BlocksLab {
+  id: number;
+  title: string;
+  localizedSections?:
+    | (
+        | {
+            title?: string | null;
+            text?: string | null;
+            url?: string | null;
+            points?:
+              | {
+                  text?: string | null;
+                  translatorKitSource?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            translatorKitSource?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'feature';
+          }
+        | {
+            text?: string | null;
+            author?: string | null;
+            translatorKitSource?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'quote';
+          }
+      )[]
+    | null;
+  sharedSections?:
+    | (
+        | {
+            title?: string | null;
+            text?: string | null;
+            url?: string | null;
+            points?:
+              | {
+                  text?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'feature';
+          }
+        | {
+            text?: string | null;
+            author?: string | null;
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'quote';
+          }
+      )[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -754,6 +822,27 @@ export interface Preset {
         blockName?: string | null;
         blockType: 'leaf';
       }
+    | {
+        title?: string | null;
+        text?: string | null;
+        url?: string | null;
+        points?:
+          | {
+              text?: string | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'feature';
+      }
+    | {
+        text?: string | null;
+        author?: string | null;
+        id?: string | null;
+        blockName?: string | null;
+        blockType: 'quote';
+      }
   )[];
   updatedAt: string;
   createdAt: string;
@@ -839,6 +928,7 @@ export interface TranslatorRun {
   sourceLng: string;
   targetLng: string;
   filters?: string | null;
+  lists?: string | null;
   publishOnTranslation: boolean;
   requesterId?: string | null;
   requesterCollection?: string | null;
@@ -1181,8 +1271,7 @@ export interface PayloadJob {
     | null;
   workflowSlug?: 'translate_document_locales' | null;
   taskSlug?:
-    | ('inline' | 'translate_document' | 'workflowsPluginEffect' | 'workflowsPluginTick' | 'schedulePublish')
-    | null;
+    ('inline' | 'translate_document' | 'workflowsPluginEffect' | 'workflowsPluginTick' | 'schedulePublish') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processing?: boolean | null;
@@ -1215,6 +1304,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'playground';
         value: number | Playground;
+      } | null)
+    | ({
+        relationTo: 'blocks-lab';
+        value: number | BlocksLab;
       } | null)
     | ({
         relationTo: 'members';
@@ -1385,9 +1478,11 @@ export interface PagesSelect<T extends boolean = true> {
                 | {
                     label?: T;
                     url?: T;
+                    translatorKitSource?: T;
                     id?: T;
                   };
               _hidden?: T;
+              translatorKitSource?: T;
               id?: T;
               blockName?: T;
             };
@@ -1397,6 +1492,7 @@ export interface PagesSelect<T extends boolean = true> {
               content?: T;
               image?: T;
               _hidden?: T;
+              translatorKitSource?: T;
               id?: T;
               blockName?: T;
             };
@@ -1482,6 +1578,72 @@ export interface PlaygroundSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "blocks-lab_select".
+ */
+export interface BlocksLabSelect<T extends boolean = true> {
+  title?: T;
+  localizedSections?:
+    | T
+    | {
+        feature?:
+          | T
+          | {
+              title?: T;
+              text?: T;
+              url?: T;
+              points?:
+                | T
+                | {
+                    text?: T;
+                    translatorKitSource?: T;
+                    id?: T;
+                  };
+              translatorKitSource?: T;
+              id?: T;
+              blockName?: T;
+            };
+        quote?:
+          | T
+          | {
+              text?: T;
+              author?: T;
+              translatorKitSource?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  sharedSections?:
+    | T
+    | {
+        feature?:
+          | T
+          | {
+              title?: T;
+              text?: T;
+              url?: T;
+              points?:
+                | T
+                | {
+                    text?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        quote?:
+          | T
+          | {
+              text?: T;
+              author?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1637,6 +1799,29 @@ export interface PresetsSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        feature?:
+          | T
+          | {
+              title?: T;
+              text?: T;
+              url?: T;
+              points?:
+                | T
+                | {
+                    text?: T;
+                    id?: T;
+                  };
+              id?: T;
+              blockName?: T;
+            };
+        quote?:
+          | T
+          | {
+              text?: T;
+              author?: T;
+              id?: T;
+              blockName?: T;
+            };
       };
   updatedAt?: T;
   createdAt?: T;
@@ -1703,6 +1888,7 @@ export interface TranslatorRunsSelect<T extends boolean = true> {
   sourceLng?: T;
   targetLng?: T;
   filters?: T;
+  lists?: T;
   publishOnTranslation?: T;
   requesterId?: T;
   requesterCollection?: T;

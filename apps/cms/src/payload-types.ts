@@ -391,6 +391,7 @@ export interface Page {
         doc?: (number | null) | Page;
         url?: string | null;
         label?: string | null;
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -484,10 +485,12 @@ export interface Header {
                   customPage?: ('blog' | 'search') | null;
                   newTab?: boolean | null;
                 };
+                translatorKitSource?: string | null;
                 id?: string | null;
               }[]
             | null;
         };
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -510,6 +513,7 @@ export interface Header {
           customPage?: ('blog' | 'search') | null;
           newTab?: boolean | null;
         };
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -617,6 +621,7 @@ export interface ContentBlock {
           customPage?: ('blog' | 'search') | null;
           newTab?: boolean | null;
         };
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -636,6 +641,7 @@ export interface ContentBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'content';
@@ -675,6 +681,7 @@ export interface FaqBlock {
       };
       [k: string]: unknown;
     };
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   section?: {
@@ -692,6 +699,7 @@ export interface FaqBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'faq';
@@ -705,6 +713,7 @@ export interface TestimonialsListBlock {
   testimonialItems?:
     | {
         testimonial: number | Testimonial;
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -729,6 +738,7 @@ export interface TestimonialsListBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'testimonialsList';
@@ -808,6 +818,7 @@ export interface CardsGridBlock {
       customPage?: ('blog' | 'search') | null;
       newTab?: boolean | null;
     };
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   /**
@@ -832,6 +843,7 @@ export interface CardsGridBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'cardsGrid';
@@ -861,6 +873,7 @@ export interface CarouselBlock {
       };
       [k: string]: unknown;
     } | null;
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   effect?: ('slide' | 'fade') | null;
@@ -879,6 +892,7 @@ export interface CarouselBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'carousel';
@@ -909,6 +923,7 @@ export interface LogosBlock {
       customPage?: ('blog' | 'search') | null;
       newTab?: boolean | null;
     };
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   alignVariant?: ('left' | 'center' | 'right') | null;
@@ -927,6 +942,7 @@ export interface LogosBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'logos';
@@ -947,8 +963,10 @@ export interface ChartBlock {
     dataPoints: {
       label: string;
       value: number;
+      translatorKitSource?: string | null;
       id?: string | null;
     }[];
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   section?: {
@@ -966,6 +984,7 @@ export interface ChartBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'chart';
@@ -994,6 +1013,7 @@ export interface CtaBandBlock {
       customPage?: ('blog' | 'search') | null;
       newTab?: boolean | null;
     };
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   section?: {
@@ -1011,6 +1031,7 @@ export interface CtaBandBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'ctaBand';
@@ -1039,6 +1060,7 @@ export interface NewsletterBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'newsletter';
@@ -1051,6 +1073,7 @@ export interface StatsBlock {
   items: {
     value: string;
     label: string;
+    translatorKitSource?: string | null;
     id?: string | null;
   }[];
   section?: {
@@ -1068,6 +1091,7 @@ export interface StatsBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'stats';
@@ -1093,6 +1117,7 @@ export interface RawHtmlBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'rawHtml';
@@ -1155,8 +1180,10 @@ export interface Footer {
             customPage?: ('blog' | 'search') | null;
             newTab?: boolean | null;
           };
+          translatorKitSource?: string | null;
           id?: string | null;
         }[];
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -1178,6 +1205,7 @@ export interface Footer {
           customPage?: ('blog' | 'search') | null;
           newTab?: boolean | null;
         };
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -1230,6 +1258,7 @@ export interface HeroBlock {
           customPage?: ('blog' | 'search') | null;
           newTab?: boolean | null;
         };
+        translatorKitSource?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -1248,6 +1277,7 @@ export interface HeroBlock {
     };
   };
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'hero';
@@ -1262,6 +1292,7 @@ export interface GlobalSectionSlotBlock {
    */
   reference: number | GlobalBlock;
   _hidden?: boolean | null;
+  translatorKitSource?: string | null;
   id?: string | null;
   blockName?: string | null;
   blockType: 'globalSectionSlot';
@@ -1953,6 +1984,7 @@ export interface TranslatorRun {
   sourceLng: string;
   targetLng: string;
   filters?: string | null;
+  lists?: string | null;
   publishOnTranslation: boolean;
   requesterId?: string | null;
   requesterCollection?: string | null;
@@ -2650,6 +2682,7 @@ export interface PageSelect<T extends boolean = true> {
         doc?: T;
         url?: T;
         label?: T;
+        translatorKitSource?: T;
         id?: T;
       };
   _abVariantOf?: T;
@@ -2686,6 +2719,7 @@ export interface HeroBlockSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   section?:
@@ -2704,6 +2738,7 @@ export interface HeroBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2738,6 +2773,7 @@ export interface ContentBlockSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   layout?: T;
@@ -2757,6 +2793,7 @@ export interface ContentBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2771,6 +2808,7 @@ export interface FaqBlockSelect<T extends boolean = true> {
     | {
         question?: T;
         answer?: T;
+        translatorKitSource?: T;
         id?: T;
       };
   section?:
@@ -2789,6 +2827,7 @@ export interface FaqBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2802,6 +2841,7 @@ export interface TestimonialsListBlockSelect<T extends boolean = true> {
     | T
     | {
         testimonial?: T;
+        translatorKitSource?: T;
         id?: T;
       };
   showRating?: T;
@@ -2823,6 +2863,7 @@ export interface TestimonialsListBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2855,6 +2896,7 @@ export interface CardsGridBlockSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   columns?: T;
@@ -2877,6 +2919,7 @@ export interface CardsGridBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2895,6 +2938,7 @@ export interface CarouselBlockSelect<T extends boolean = true> {
               image?: T;
             };
         text?: T;
+        translatorKitSource?: T;
         id?: T;
       };
   effect?: T;
@@ -2914,6 +2958,7 @@ export interface CarouselBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2941,6 +2986,7 @@ export interface LogosBlockSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   alignVariant?: T;
@@ -2960,6 +3006,7 @@ export interface LogosBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -2980,8 +3027,10 @@ export interface ChartBlockSelect<T extends boolean = true> {
           | {
               label?: T;
               value?: T;
+              translatorKitSource?: T;
               id?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   section?:
@@ -3000,6 +3049,7 @@ export interface ChartBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -3023,6 +3073,7 @@ export interface CtaBandBlockSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   section?:
@@ -3041,6 +3092,7 @@ export interface CtaBandBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -3069,6 +3121,7 @@ export interface NewsletterBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -3082,6 +3135,7 @@ export interface StatsBlockSelect<T extends boolean = true> {
     | {
         value?: T;
         label?: T;
+        translatorKitSource?: T;
         id?: T;
       };
   section?:
@@ -3100,6 +3154,7 @@ export interface StatsBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -3125,6 +3180,7 @@ export interface RawHtmlBlockSelect<T extends boolean = true> {
             };
       };
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -3135,6 +3191,7 @@ export interface RawHtmlBlockSelect<T extends boolean = true> {
 export interface GlobalSectionSlotBlockSelect<T extends boolean = true> {
   reference?: T;
   _hidden?: T;
+  translatorKitSource?: T;
   id?: T;
   blockName?: T;
 }
@@ -3272,9 +3329,11 @@ export interface HeaderSelect<T extends boolean = true> {
                           customPage?: T;
                           newTab?: T;
                         };
+                    translatorKitSource?: T;
                     id?: T;
                   };
             };
+        translatorKitSource?: T;
         id?: T;
       };
   actions?:
@@ -3291,6 +3350,7 @@ export interface HeaderSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   updatedAt?: T;
@@ -3322,8 +3382,10 @@ export interface FooterSelect<T extends boolean = true> {
                     customPage?: T;
                     newTab?: T;
                   };
+              translatorKitSource?: T;
               id?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   legalLinks?:
@@ -3339,6 +3401,7 @@ export interface FooterSelect<T extends boolean = true> {
               customPage?: T;
               newTab?: T;
             };
+        translatorKitSource?: T;
         id?: T;
       };
   socialLinks?:
@@ -3932,6 +3995,7 @@ export interface TranslatorRunsSelect<T extends boolean = true> {
   sourceLng?: T;
   targetLng?: T;
   filters?: T;
+  lists?: T;
   publishOnTranslation?: T;
   requesterId?: T;
   requesterCollection?: T;

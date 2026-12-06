@@ -20,6 +20,7 @@ import {
   deriveAbilities,
 } from "./server/modules/plugin-config/index.js";
 import { PluginConfigBuilder } from "./server/modules/plugin-config/PluginConfigBuilder.js";
+import { configureRowLinks } from "./server/modules/row-links/index.js";
 import { TranslatorConfigError } from "./core/errors/index.js";
 import { EVERY_CAPABILITY } from "./server/shared/access/capabilities.js";
 import {
@@ -332,6 +333,7 @@ export function translatorPlugin(
     builder.addConfigModifier(runRecord.refuseACollidingSlug);
     builder.addConfigModifier(runRecord.addTheCollection);
     builder.addConfigModifier(runRecord.cleanUpOnDelete(collectionSlugs));
+    builder.addConfigModifier(configureRowLinks(collectionSlugs));
     builder.addAdminProvider(
       ({ config, endpoints }) =>
         new CacheProviderExport({

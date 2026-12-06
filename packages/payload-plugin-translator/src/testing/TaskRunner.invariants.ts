@@ -3,27 +3,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { TaskRunner } from "../server/modules/task-runner/TaskRunner.interface.js";
 import type { TaskRunnerContext } from "../server/modules/task-runner/TaskRunnerProvider.interface.js";
 import type { RunnerCapabilities } from "../server/modules/task-runner/RunnerCapabilities.js";
-import type {
-  EnqueueAssignment,
-  TaskEvent,
-  TaskInput,
-  RunRef,
-} from "../server/modules/task-runner/types.js";
+import type { EnqueueAssignment, TaskEvent, RunRef } from "../server/modules/task-runner/types.js";
 import type { AuthorisedHandle, AuthorisedWork } from "../server/shared/access/authorised.js";
-
-const SLUG = "posts";
-
-const asWork = (task: TaskInput): AuthorisedWork => task as AuthorisedWork;
-const asHandle = (handle: string): AuthorisedHandle => handle as AuthorisedHandle;
-
-const input = (collectionId: string, targetLng: string): AuthorisedWork =>
-  asWork({
-    collectionSlug: SLUG,
-    collectionId,
-    sourceLng: "en",
-    targetLng,
-    publishOnTranslation: false,
-  });
+import { asHandle, input } from "./runnerWork.js";
 
 type Addressed = { collectionSlug: string; collectionId: string; targetLng: string };
 

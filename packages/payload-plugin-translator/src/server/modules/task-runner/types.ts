@@ -1,5 +1,6 @@
 import type { CollectionSlug } from "payload";
 
+import type { ListPolicy } from "../../../core/domain/row-pairing/index.js";
 import type { TranslationFilter } from "../../../core/domain/selection/index.js";
 
 /**
@@ -33,6 +34,7 @@ type RunAsk = {
  * Input for creating a new translation task
  */
 export type TaskInput = RunAsk & {
+  lists: ListPolicy;
   collectionSlug: CollectionSlug;
   collectionId: ID;
   sourceLng: string;
@@ -89,6 +91,7 @@ export type RunRef = {
  * @since 1.0.0
  */
 export type QueuedWork = RunAsk & {
+  lists?: ListPolicy;
   collectionSlug: CollectionSlug;
   collectionId: ID;
   sourceLng: string;

@@ -132,8 +132,34 @@ and needs none of this.
   (`narrowSelection.ts`, `admitWork.ts`), or a few functions about one subject, named for that
   subject (`staleness.ts`, `sections.ts`).
 
-A `camelCase.ts` whose functions are about two subjects is two files. A `PascalCase.ts` exporting
-several unrelated types is a `types.ts` in a role folder.
+A `camelCase.ts` whose functions are about two subjects is two files.
+
+### Types live apart from code
+
+A file that exports a function, class or constant exports no types. The exported types of a subject
+go into `<Subject>.types.ts` next to the code that uses them: `ListPolicy.types.ts` beside
+`listPolicy.ts`, `DataReconciler.types.ts` beside `DataReconciler.ts`.
+
+- A type used only inside its own file stays there.
+- A zod schema and a default value are values: they stay with the code, not in `.types.ts`.
+- A contract someone implements is `.interface.ts`; a slice of a Payload type is `.shapes.ts`. Every
+  other exported type is `.types.ts`, never `.type.ts` or a bare `types.ts`.
+- A module with many such files may gather them in a `types/` folder, still named `*.types.ts`.
+
+`src/__tests__/a-types-file-holds-only-types.test.ts` fails on any value in a `.types.ts` file. Files
+written before this rule still mix the two; split one when a change touches it.
+
+### Helpers
+
+A helper is a small function that serves the logic around it. Where it lives depends on what it
+knows:
+
+- **It knows no subject and two or more files need it** (`isObject`, `asObject`): it lives in the
+  `utils/` folder of the lowest layer that uses it, as the section above says, with its test.
+- **It speaks its file's subject, or one file needs it** (`pairRows.ts`'s `idOf`, `ListPlan.ts`'s
+  `placeInsertions`): it stays beside the logic, unexported.
+
+A second copy of a subject-free helper is the moment to move it, not a third.
 
 ## A file stays small enough to read
 
@@ -172,6 +198,7 @@ inventing a parallel scheme.
 | Payload hook | `.hook.ts` | `ProvenanceCleanup.hook.ts` |
 | Config-time wiring (`configure(ctx) → ConfigModifier`) | `.wiring.ts` | `Provenance.wiring.ts` |
 | Narrow structural shapes (Payload-type slices — see below) | `.shapes.ts` | `Provenance.shapes.ts` |
+| Exported types of a subject — see "Types live apart from code" | `.types.ts` | `ListPolicy.types.ts` |
 | Translation-pipeline stage | `.stage.ts` | `DataReconciler.stage.ts` |
 | Pluggable provider / factory | `.provider.ts` · `.factory.ts` | `AskModel.provider.ts` |
 | Client RSC / admin boundary | `.export.tsx` · `.server.tsx` · `.client.ts` | `TranslateDocument.server.tsx` |
@@ -204,6 +231,10 @@ client zones in the repo's `oxlint.config.ts` and by `src/client/__tests__/layer
   `@payloadcms/*`, so their tests need no Payload mock.
 - **`ofetch` is imported only in `client/shared/api/`.**
 - **Tests** under `__tests__/` are outside the zones.
+
+**One file holds one component or one hook.** A piece only one component uses lives beside it in
+the same folder and shares its `styles.module.scss`; a piece two slices need moves to
+`client/shared/ui/`, as a folder of its own.
 
 The admin config comes from `useTranslateKitConfig()` (`client/shared/config/`), which throws
 outside `CacheProvider`: a component test renders under `TranslateKitConfigProvider`.

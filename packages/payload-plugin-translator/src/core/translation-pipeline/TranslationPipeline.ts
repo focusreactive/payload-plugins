@@ -61,6 +61,7 @@ export class TranslationPipeline {
       selection: config.selection,
       languages: config.languages,
       hostLanguageId: config.hostLanguageId,
+      lists: config.lists,
     };
 
     for (const stage of this.stages) {
@@ -71,13 +72,13 @@ export class TranslationPipeline {
       }
     }
 
-    if (!ctx.reconciledData) {
+    if (!ctx.reconciled) {
       return { sent: false };
     }
 
     return {
       sent: true,
-      translatedData: ctx.reconciledData,
+      translatedData: ctx.reconciled.data,
       leaves: leafOutcomes(ctx.sentAddresses ?? [], ctx.answers ?? {}),
     };
   }

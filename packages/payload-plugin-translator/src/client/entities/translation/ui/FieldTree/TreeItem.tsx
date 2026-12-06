@@ -1,0 +1,66 @@
+"use client";
+
+import type { TreeNode } from "../../../../../types/wire/DocumentTranslationState.js";
+import InfoPopover from "../../../../shared/ui/InfoPopover/index.js";
+import { driftOf } from "../../model/drift.js";
+import { pickedIn } from "../../model/fieldSelection.js";
+import { addressesOf } from "../../model/fieldTree.js";
+import { DriftTag } from "../DriftTag/index.js";
+import { plural } from "../../../../shared/lib/text/plural.js";
+
+import type { Hints, Picking } from "./FieldTree.types.js";
+import { NodeCheckbox } from "./NodeCheckbox.js";
+import styles from "./styles.module.scss";
+import { UnlinkedListAnswers } from "./UnlinkedListAnswers.js";
+
+type TreeItemProps = {
+  node: TreeNode;
+  hint: Hints;
+  picking: Picking | null;
+};
+
+export function TreeItem({ node, hint, picking }: TreeItemProps) {
+  if (node.kind === "leaf") {
+    const drift = picking ? driftOf(picking.verdicts[node.address]) : null;
+    return (
+      <li className={styles.item}>
+        {picking && <NodeCheckbox node={node} picking={picking} label={node.label} />}
+        <span className={styles.name}>{node.label}</span>
+        {drift && <DriftTag drift={drift} />}
+        {picking?.addedWhole.has(node.address) && (
+          <span className={styles.muted}>
+            · added whole
+            <InfoPopover label={hint.addedWhole} content={hint.addedWhole} />
+          </span>
+        )}
+        {!picking && node.required && <span className={styles.muted}>required</span>}
+      </li>
+    );
+  }
+
+  const total = addressesOf(node).length;
+  const picked = picking ? pickedIn(node, picking.selection).length : 0;
+  return (
+    <li className={styles.group}>
+      <div className={styles.item}>
+        {picking && <NodeCheckbox node={node} picking={picking} label={node.label} />}
+        <span className={`${styles.name} ${styles.strong}`}>{node.label}</span>
+        {node.kind === "own-rows" && (
+          <span className={styles.muted}>
+            · own {hint.localeLabel} blocks
+            <InfoPopover label={hint.list} content={hint.list} />
+          </span>
+        )}
+        <span className={styles.count}>
+          {picking ? `${picked} of ${total}` : plural(total, "field", "fields")}
+        </span>
+        {picking && <UnlinkedListAnswers node={node} picking={picking} hint={hint} />}
+      </div>
+      <ul className={styles.children}>
+        {node.children.map((child, index) => (
+          <TreeItem key={`${child.label}-${index}`} node={child} hint={hint} picking={picking} />
+        ))}
+      </ul>
+    </li>
+  );
+}

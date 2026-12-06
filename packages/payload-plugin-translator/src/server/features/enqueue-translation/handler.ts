@@ -5,6 +5,7 @@ import { authCollectionsOf, identityOf, scopeOf } from "../../shared/payload/ide
 import type { TaskInput, TaskRunnerFactory } from "../../modules/task-runner/index.js";
 import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
 import { admitWork } from "../../../core/domain/runs/index.js";
+import type { ListAnswers } from "../../../core/domain/row-pairing/index.js";
 import { isCollectionAvailable, tooManyDocuments } from "../_lib/index.js";
 import { getAllCollectionIds } from "../../shared/payload/collections.js";
 import {
@@ -14,7 +15,6 @@ import {
 } from "../../shared/access/authorised.js";
 import { holdsCapability } from "../../shared/access/holdsCapability.js";
 
-import { Locales } from "../../../core/domain/locales/index.js";
 import type { TranslationFilter } from "../../../core/domain/selection/index.js";
 import { localesHoldingContent } from "../../shared/payload/localesHoldingContent.js";
 import { worldOfRegistered } from "../../shared/payload/worldOfCollection.js";
@@ -27,10 +27,11 @@ import {
   type EnqueueAsk,
   type EnqueueConfig,
 } from "./model.js";
+import { runLocales } from "./runLocales.js";
 
-const documentsIn = (work: readonly AuthorisedWork[]): string[] => [
-  ...new Set(work.map((item) => item.collectionId)),
-];
+const documentsIn = (work: readonly AuthorisedWork[]): string[] => {
+  return [...new Set(work.map((item) => item.collectionId))];
+};
 
 type WhichDocuments = { kind: "named"; ids: readonly string[] } | { kind: "every" };
 
@@ -80,8 +81,13 @@ export class EnqueueTranslationHandler {
     const parsed = EnqueueDocumentInputSchema.safeParse(await req.json?.());
     if (parsed.error) return ServerResponse.validationError(parsed.error.issues);
 
-    const { collection_id, ...ask } = parsed.data;
-    return await this.enqueue(req, ask, { kind: "named", ids: collection_id });
+    const { collection_id, unlinked_list_answers, ...ask } = parsed.data;
+    return await this.enqueue(
+      req,
+      ask,
+      { kind: "named", ids: collection_id },
+      unlinked_list_answers
+    );
   }
 
   async handleList(req: PayloadRequest): Promise<Response> {
@@ -92,16 +98,22 @@ export class EnqueueTranslationHandler {
     const which: WhichDocuments = select_all
       ? { kind: "every" }
       : { kind: "named", ids: collection_id };
-    return await this.enqueue(req, ask, which);
+    return await this.enqueue(req, ask, which, {});
   }
 
   private async enqueue(
     req: PayloadRequest,
     ask: EnqueueAsk,
-    which: WhichDocuments
+    which: WhichDocuments,
+    answers: ListAnswers
   ): Promise<Response> {
     const { publish_on_translation: publishOnTranslation } = ask;
     const asked = ask.filters ?? [];
+    const lists = {
+      rebuild: ask.rebuild,
+      unlinkedLists: ask.unlinked_lists,
+      answers,
+    };
 
     if (publishOnTranslation && !(await holdsCapability(this.config.access, req, "publish"))) {
       return ServerResponse.forbidden();
@@ -117,37 +129,12 @@ export class EnqueueTranslationHandler {
       );
     }
 
-    const localization = req.payload.config?.localization;
-    const knownLocales = Locales.knownCodes(localization);
-    if (!localization || !knownLocales) {
-      return ServerResponse.badRequest(
-        "Localization is not enabled in this Payload config; there are no target locales to translate into"
-      );
-    }
+    const locales = runLocales(req, collectionSlug, ask.target_lng);
+    if (!locales.resolved) return locales.refusal;
+    const { sourceLng, targets } = locales;
 
-    const sourceLng = localization.defaultLocale;
-
-    const { targets, droppedUnknown } = Locales.resolveTargets({
-      target_lng: ask.target_lng,
-      source_lng: sourceLng,
-      knownLocales,
-    });
-    if (droppedUnknown.length > 0) {
-      req.payload.logger?.warn(
-        `[payload-plugin-translator] enqueue on "${collectionSlug}": ignoring unknown target locale(s) ${droppedUnknown.join(
-          ", "
-        )} (configured locales: ${[...knownLocales].join(", ")}).`
-      );
-    }
-
-    if (targets.length === 0) {
-      return ServerResponse.badRequest(
-        "No valid target locales to translate into (all requested locales were the source or unknown)"
-      );
-    }
-
-    const workFor = (ids: readonly string[]): TaskInput[] =>
-      ids.flatMap((id) =>
+    const workFor = (ids: readonly string[]): TaskInput[] => {
+      return ids.flatMap((id) =>
         targets.map((targetLng) => ({
           collectionSlug,
           collectionId: id,
@@ -155,8 +142,10 @@ export class EnqueueTranslationHandler {
           targetLng,
           filters: asked,
           publishOnTranslation,
+          lists,
         }))
       );
+    };
 
     const identity = identityOf(req, authCollectionsOf(req.payload), req.payload.logger);
     if (identity.kind === "unnameable") return ServerResponse.forbidden();

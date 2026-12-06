@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import { findFieldByPath } from "../findFieldByPath.js";
 
-const f = (config: Record<string, unknown>): Field => config as unknown as Field;
+const f = (config: Record<string, unknown>): Field => {
+  return config as unknown as Field;
+};
 
 const schema: Field[] = [
   f({ name: "title", type: "text" }),
@@ -137,9 +139,9 @@ describe("findFieldByPath — deeply nested schemas", () => {
   });
 
   it("returns `container` for deep paths ending on a container at any depth", () => {
-    expect(findFieldByPath(deep, ["a", "b"]).status).toBe("container"); // group
-    expect(findFieldByPath(deep, ["a", "b", "c"]).status).toBe("container"); // array
-    expect(findFieldByPath(deep, ["withBlocks", "bl"]).status).toBe("container"); // blocks
+    expect(findFieldByPath(deep, ["a", "b"]).status).toBe("container");
+    expect(findFieldByPath(deep, ["a", "b", "c"]).status).toBe("container");
+    expect(findFieldByPath(deep, ["withBlocks", "bl"]).status).toBe("container");
   });
 
   it("returns `not-found` for a wrong segment deep in the path, or a path past a deep leaf", () => {
@@ -178,7 +180,7 @@ describe("findFieldByPath — data-aware block resolution", () => {
   });
 });
 
-describe("findFieldByPath — localized list ancestor", () => {
+describe("findFieldByPath — rows each locale keeps as its own", () => {
   const withLocalized: Field[] = [
     f({
       name: "locArr",
@@ -193,7 +195,18 @@ describe("findFieldByPath — localized list ancestor", () => {
       localized: true,
       blocks: [{ slug: "hero", fields: [f({ name: "headline", type: "text" })] }],
     }),
-    // non-localized array wrapping a localized array — the guard must fire for the inner one.
+    f({
+      name: "own",
+      type: "array",
+      localized: true,
+      fields: [f({ name: "subs", type: "array", fields: [f({ name: "text", type: "text" })] })],
+    }),
+    f({
+      name: "box",
+      type: "group",
+      localized: true,
+      fields: [f({ name: "cards", type: "array", fields: [f({ name: "label", type: "text" })] })],
+    }),
     f({
       name: "outer",
       type: "array",
@@ -206,24 +219,44 @@ describe("findFieldByPath — localized list ancestor", () => {
         }),
       ],
     }),
+    f({
+      type: "tabs",
+      tabs: [
+        {
+          name: "locTab",
+          localized: true,
+          fields: [
+            f({ name: "rows", type: "array", fields: [f({ name: "label", type: "text" })] }),
+          ],
+        },
+      ],
+    }),
   ];
 
-  it("returns `localized-list-ancestor` when descending THROUGH a localized array (with or without an index)", () => {
-    expect(findFieldByPath(withLocalized, ["locArr", "label"]).status).toBe(
-      "localized-list-ancestor"
-    );
-    expect(findFieldByPath(withLocalized, ["locArr", "0", "label"]).status).toBe(
-      "localized-list-ancestor"
-    );
+  it("records the row a localized array's index selects, so a caller can map it to its pair", () => {
+    expect(findFieldByPath(withLocalized, ["locArr", "0", "label"])).toEqual({
+      status: "leaf",
+      field: expect.objectContaining({ name: "label" }),
+      ownRows: [{ at: 1, isBlocks: false }],
+    });
   });
 
-  it("returns `localized-list-ancestor` when descending THROUGH a localized blocks field", () => {
+  it("records the row of a localized blocks field, resolved by the element's own blockType", () => {
     const doc = { locBlocks: [{ blockType: "hero", headline: "Hi" }] };
-    expect(findFieldByPath(withLocalized, ["locBlocks", "0", "headline"], doc).status).toBe(
-      "localized-list-ancestor"
+    expect(findFieldByPath(withLocalized, ["locBlocks", "0", "headline"], doc)).toEqual({
+      status: "leaf",
+      field: expect.objectContaining({ name: "headline" }),
+      ownRows: [{ at: 1, isBlocks: true }],
+    });
+  });
+
+  it("answers `own-row-missing` when the data has no row at a per-locale index", () => {
+    const doc = { locBlocks: [{ blockType: "hero" }], locArr: [{ label: "x" }] };
+    expect(findFieldByPath(withLocalized, ["locBlocks", "1", "headline"], doc).status).toBe(
+      "own-row-missing"
     );
-    expect(findFieldByPath(withLocalized, ["locBlocks", "headline"]).status).toBe(
-      "localized-list-ancestor"
+    expect(findFieldByPath(withLocalized, ["locArr", "2", "label"], doc).status).toBe(
+      "own-row-missing"
     );
   });
 
@@ -232,13 +265,38 @@ describe("findFieldByPath — localized list ancestor", () => {
     expect(findFieldByPath(withLocalized, ["locBlocks"]).status).toBe("container");
   });
 
-  it("resolves normally through a NON-localized list (the supported regime)", () => {
-    expect(findFieldByPath(withLocalized, ["plainArr", "label"]).status).toBe("leaf");
+  it("records no row in a NON-localized list, whose rows every locale shares", () => {
+    expect(findFieldByPath(withLocalized, ["plainArr", "0", "label"])).toMatchObject({
+      status: "leaf",
+      ownRows: [],
+    });
   });
 
-  it("fires for a localized list nested below a non-localized one", () => {
-    expect(findFieldByPath(withLocalized, ["outer", "0", "inner", "deep"]).status).toBe(
-      "localized-list-ancestor"
-    );
+  it("records a localized list nested below a non-localized one, and every list inside its rows", () => {
+    expect(findFieldByPath(withLocalized, ["outer", "0", "inner", "1", "deep"])).toMatchObject({
+      status: "leaf",
+      ownRows: [{ at: 3, isBlocks: false }],
+    });
+    expect(findFieldByPath(withLocalized, ["own", "0", "subs", "1", "text"])).toMatchObject({
+      status: "leaf",
+      ownRows: [
+        { at: 1, isBlocks: false },
+        { at: 3, isBlocks: false },
+      ],
+    });
+  });
+
+  it("records a list made per-locale by a localized group above it", () => {
+    expect(findFieldByPath(withLocalized, ["box", "cards", "0", "label"])).toMatchObject({
+      status: "leaf",
+      ownRows: [{ at: 2, isBlocks: false }],
+    });
+  });
+
+  it("records a list made per-locale by a localized named tab above it", () => {
+    expect(findFieldByPath(withLocalized, ["locTab", "rows", "0", "label"])).toMatchObject({
+      status: "leaf",
+      ownRows: [{ at: 2, isBlocks: false }],
+    });
   });
 });

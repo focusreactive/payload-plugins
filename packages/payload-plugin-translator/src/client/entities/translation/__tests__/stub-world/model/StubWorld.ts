@@ -2,6 +2,7 @@ import type {
   ContentState,
   DocumentTranslationState,
   LeafVerdict,
+  LocaleRows,
   LocaleState,
   TreeNode,
 } from "../../../../../../types/wire/DocumentTranslationState.js";
@@ -22,15 +23,14 @@ import { leavesOf } from "./leavesOf.js";
 
 export type DocumentRef = { collection: string; id: DocumentId };
 
-/** The host's locales as one document sees them. */
 export type WorldLocales = { source: LocaleCode; targets: readonly LocaleCode[] };
 
 export type SeededRun = { status: "queued" | "running" | "failed"; locales: readonly LocaleCode[] };
 
-/** What a document holds the first time anyone asks about it. */
 export type DocumentSeed = {
   contents: Readonly<Record<LocaleCode, ContentState>>;
   run: SeededRun | null;
+  rows?: Readonly<Record<LocaleCode, LocaleRows>>;
 };
 
 export type StubFixture = { tree: readonly TreeNode[]; excluded: readonly string[] };
@@ -39,7 +39,6 @@ export type WorldRules = {
   fixture: StubFixture;
   seed: (document: DocumentRef, targets: readonly LocaleCode[]) => DocumentSeed;
   runsFail: boolean;
-  /** Off: a finished run leaves `filled`, as an installation without provenance would. */
   keepsRecords: boolean;
 };
 
@@ -53,14 +52,12 @@ export type RunNowOutcome = "started" | "already-running" | "unknown";
 
 type DocumentKey = string;
 
-/** The stub's own name for a run; it never leaves the stub. */
 type RunHandle = string;
 
 type Run = {
   handle: RunHandle;
   collection: string;
   document: DocumentKey;
-  /** The locale the run translates from, which its finished locales are judged against. */
   source: LocaleCode;
   locales: readonly LocaleCode[];
   queuedAt: IsoDateTime;
@@ -69,9 +66,17 @@ type Run = {
 
 const FAILURE_MESSAGE = "The stub's scenario fails every run.";
 
-const keyOf = ({ collection, id }: DocumentRef): DocumentKey => `${collection}:${id}`;
+const keyOf = ({ collection, id }: DocumentRef): DocumentKey => {
+  return `${collection}:${id}`;
+};
 
-const isLive = (run: Run): boolean => run.status === "queued" || run.status === "running";
+const isLive = (run: Run): boolean => {
+  return run.status === "queued" || run.status === "running";
+};
+
+const latestRunCovering = (runs: readonly Run[], locale: LocaleCode): Run | undefined => {
+  return [...runs].reverse().find((run) => run.locales.includes(locale));
+};
 
 function runStateFor(run: Run, locale: LocaleCode): RunState {
   const { locales, queuedAt } = run;
@@ -90,15 +95,12 @@ function listContentOf(content: ContentState): ListLocaleState["content"] {
   return { kind: "filled", translatedAt: null };
 }
 
-/**
- * The stub's whole state: every document's locales and every run, in memory. Each read of a
- * document answers first, then moves its live runs one step, so every state is seen once.
- */
+/** Each read of a document answers first, then moves its live runs one step, so a test sees every state once. */
 export class StubWorld {
   private readonly rules: WorldRules;
   private readonly now: () => IsoDateTime;
   private readonly contents = new Map<DocumentKey, Map<LocaleCode, ContentState>>();
-  /** In admission order: the last run covering a locale is the one it reports. */
+  private readonly rows = new Map<DocumentKey, Map<LocaleCode, LocaleRows>>();
   private readonly runs = new Map<RunHandle, Run>();
   private nextHandle = 1;
 
@@ -152,7 +154,7 @@ export class StubWorld {
     const outcome: EnqueueOutcome = { queued: 0, busy: [], assignments: [] };
     for (const id of ids) {
       const document = { collection, id };
-      const key = this.touched(document, locales);
+      const key = this.seeded(document, locales);
       if (this.runsOf(key).some(isLive)) {
         outcome.busy.push(id);
         continue;
@@ -172,7 +174,6 @@ export class StubWorld {
     return outcome;
   }
 
-  /** Removes each document's live run, on every locale it covers. */
   cancel(documents: readonly DocumentRef[]): void {
     for (const document of documents) {
       for (const run of this.runsOf(keyOf(document))) {
@@ -187,7 +188,6 @@ export class StubWorld {
     }
   }
 
-  /** Starts the document's latest run; a failed one starts again, as Retry. */
   runNow(document: DocumentRef): RunNowOutcome {
     const run = this.runsOf(keyOf(document)).at(-1);
     if (!run) return "unknown";
@@ -200,7 +200,7 @@ export class StubWorld {
    * Modelled as a rebase onto the current source with no flag kept — as the real dismissal is.
    */
   dismiss(document: DocumentRef, locale: LocaleCode, locales: WorldLocales): void {
-    const contents = this.contents.get(this.touched(document, locales));
+    const contents = this.contents.get(this.seeded(document, locales));
     const content = contents?.get(locale);
     if (!contents || content?.kind !== "tracked") return;
     const rebased = Object.fromEntries(
@@ -210,28 +210,29 @@ export class StubWorld {
   }
 
   private localeStates(document: DocumentRef, locales: WorldLocales): LocaleState[] {
-    const key = this.touched(document, locales);
+    const key = this.seeded(document, locales);
     const contents = this.contents.get(key);
     const runs = this.runsOf(key);
 
     return locales.targets.map((locale) => {
       const content = contents?.get(locale) ?? { kind: "empty" };
-      const run = [...runs].reverse().find((candidate) => candidate.locales.includes(locale));
+      const run = latestRunCovering(runs, locale);
       return {
         locale,
         content,
         run: run ? runStateFor(run, locale) : null,
+        rows: this.rows.get(key)?.get(locale) ?? { unlinkedLists: [], missingRows: [] },
       };
     });
   }
 
-  /** Seeds a document the first time anything asks about it. */
-  private touched(document: DocumentRef, locales: WorldLocales): DocumentKey {
+  private seeded(document: DocumentRef, locales: WorldLocales): DocumentKey {
     const key = keyOf(document);
     if (this.contents.has(key)) return key;
 
     const seed = this.rules.seed(document, locales.targets);
     this.contents.set(key, new Map(Object.entries(seed.contents)));
+    this.rows.set(key, new Map(Object.entries(seed.rows ?? {})));
     if (seed.run) this.admit(document, locales.source, seed.run);
     return key;
   }
@@ -278,7 +279,10 @@ export class StubWorld {
 
     this.runs.delete(run.handle);
     const contents = this.contents.get(run.document);
-    for (const locale of run.locales) contents?.set(locale, this.translated(run.source));
+    for (const locale of run.locales) {
+      contents?.set(locale, this.translated(run.source));
+      this.rows.get(run.document)?.delete(locale);
+    }
   }
 
   private translated(source: LocaleCode): ContentState {

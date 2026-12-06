@@ -8,11 +8,14 @@ type EnqueueCommon = {
   target_lng: LocaleCode | LocaleCode[];
   collection_slug: string;
   publish_on_translation?: boolean;
+  rebuild?: boolean;
+  unlinked_lists?: "skip" | "append" | "rebuild";
 };
 
 export type EnqueueDocumentRequest = EnqueueCommon & {
   collection_id: [DocumentId];
   filters?: TranslationFilterBody[];
+  unlinked_list_answers?: Record<LeafAddress, "append" | "replace">;
 };
 
 export type EnqueueListRequest = EnqueueCommon & {

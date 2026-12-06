@@ -9,11 +9,8 @@ import type {
   RecordedFingerprints,
   ProvenanceStore,
 } from "../../../../core/domain/provenance/index.js";
-import {
-  translateDocument,
-  type TranslateDocumentDeps,
-  type TranslateDocumentInput,
-} from "../translateDocument.js";
+import { translateDocument } from "../translateDocument.js";
+import type { TranslateDocumentDeps, TranslateDocumentInput } from "../TranslateDocument.types.js";
 import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
 import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../../types/AutoTranslateContext.js";
@@ -30,6 +27,7 @@ import {
   pipelineResult,
   unanswered,
 } from "../../../../core/translation-pipeline/__tests__/fixtures/pipelineResult.js";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
 
 vi.mock("../../../../core/translation-pipeline/index.js", async () => {
   const fixture =
@@ -61,6 +59,7 @@ describe("translateDocument", () => {
   const createInput = (
     overrides: Partial<TranslateDocumentInput> = {}
   ): TranslateDocumentInput => ({
+    lists: DEFAULT_LIST_POLICY,
     collection: "posts" as CollectionSlug,
     collectionId: "doc-123",
     sourceLng: "en",

@@ -12,6 +12,7 @@ import type {
 } from "../../core/domain/translation-providers/index.js";
 import { paragraph, richText, text } from "./fixtures/lexical.js";
 import { translateContent } from "../../core/translation-pipeline/translateContent.js";
+import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
 
 const schema: Field[] = [
   { name: "title", type: "text", localized: true },
@@ -55,6 +56,7 @@ const translate = async (
   translationProvider: TranslationProvider
 ) =>
   translateContent({
+    lists: DEFAULT_LIST_POLICY,
     document: { collection: "docs", id: "1" },
     schema,
     sourceData: source,

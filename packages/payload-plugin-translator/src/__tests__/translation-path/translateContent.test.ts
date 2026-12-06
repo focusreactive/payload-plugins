@@ -8,17 +8,20 @@ import type {
   TranslationRequest,
 } from "../../core/domain/translation-providers/index.js";
 import { fingerprintsOf } from "../../server/modules/provenance/__tests__/fixtures/fingerprinter.js";
-import {
-  translateContent,
-  type TranslateContentArgs,
-} from "../../core/translation-pipeline/translateContent.js";
+import { translateContent } from "../../core/translation-pipeline/translateContent.js";
+import type { TranslateContentArgs } from "../../core/translation-pipeline/TranslateContent.types.js";
 import { everySelectableAddress } from "./fixtures/selection.js";
+import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
 
 const translateAll = (
-  args: Omit<TranslateContentArgs, "selection" | "languages" | "hostLanguageId" | "callPolicy">
+  args: Omit<
+    TranslateContentArgs,
+    "selection" | "languages" | "hostLanguageId" | "lists" | "callPolicy"
+  >
 ) =>
   translateContent({
     ...args,
+    lists: DEFAULT_LIST_POLICY,
     selection: everySelectableAddress(args.sourceData, args.schema),
     ...translationLanguages(),
     callPolicy: { mode: "single" },
@@ -187,6 +190,7 @@ describe("translateContent", () => {
 
   it("sends nothing when the selection is empty, whatever the target holds", async () => {
     const result = await translateContent({
+      lists: DEFAULT_LIST_POLICY,
       document: { collection: "docs", id: "1" },
       schema: [{ name: "title", type: "text", localized: true }],
       sourceData: { title: "hello" },
@@ -203,6 +207,7 @@ describe("translateContent", () => {
 
   it("translates a named leaf over a target that already holds text", async () => {
     const result = await translateContent({
+      lists: DEFAULT_LIST_POLICY,
       document: { collection: "docs", id: "1" },
       schema: [{ name: "title", type: "text", localized: true }],
       sourceData: { title: "hello" },

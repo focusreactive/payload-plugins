@@ -24,18 +24,26 @@ export type ContentState =
     };
 
 export type TreeNode =
-  | { kind: "group"; label: string; children: readonly TreeNode[] }
-  | {
-      kind: "whole-list";
-      label: string;
-      addresses: readonly LeafAddress[];
-    }
+  | { kind: "group"; label: string; address: LeafAddress; children: readonly TreeNode[] }
+  | { kind: "own-rows"; label: string; address: LeafAddress; children: readonly TreeNode[] }
   | { kind: "leaf"; label: string; address: LeafAddress; required: boolean };
+
+export type UnlinkedList = {
+  address: LeafAddress;
+  sourceRows: number;
+  targetRows: number;
+};
+
+export type LocaleRows = {
+  unlinkedLists: readonly UnlinkedList[];
+  missingRows: readonly LeafAddress[];
+};
 
 export type LocaleState = {
   locale: LocaleCode;
   content: ContentState;
   run: RunState | null;
+  rows: LocaleRows;
 };
 
 export type DocumentTranslationState = {

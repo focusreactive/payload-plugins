@@ -3,6 +3,7 @@ import type { CollectionSlug } from "payload";
 import type { World } from "../../../core/domain/world/index.js";
 import type { AutoTranslateConfig } from "../../../core/domain/auto-translate/index.js";
 import { Locales } from "../../../core/domain/locales/index.js";
+import { DEFAULT_LIST_POLICY } from "../../../core/domain/row-pairing/index.js";
 import type { TaskInput } from "../task-runner/types.js";
 
 export type NormalizedAutoTranslatePolicy = {
@@ -75,6 +76,7 @@ export function buildAutoTranslateTasks(args: {
     sourceLng: sourceLocale,
     targetLng: target,
     publishOnTranslation,
+    lists: DEFAULT_LIST_POLICY,
     waitUntil,
   }));
 }

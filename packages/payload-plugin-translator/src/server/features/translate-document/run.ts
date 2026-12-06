@@ -4,7 +4,7 @@ import { TranslatorConfigError } from "../../../core/errors/index.js";
 import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import type { RunTarget } from "../../modules/translation-run/index.js";
-import type { TranslateDocumentInput } from "./translateDocument.js";
+import type { TranslateDocumentInput } from "./TranslateDocument.types.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
 import { openTargetDocument } from "./targetDocument.js";
 import type { TargetDocument } from "./targetDocument.js";

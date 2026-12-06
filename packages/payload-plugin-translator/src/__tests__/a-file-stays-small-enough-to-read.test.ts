@@ -23,8 +23,6 @@ const FROZEN: Readonly<Record<string, { statements: number; functions: number }>
     functions: 2,
   },
   "languages/payload-lexical/PayloadLexical.language.ts": { statements: 86, functions: 11 },
-  "languages/payload-fields/PayloadFields.language.ts": { statements: 84, functions: 7 },
-  "client/entities/translation/model/fieldSelection.ts": { statements: 49, functions: 10 },
 };
 
 type Measured = { file: string; statements: number; functions: number };

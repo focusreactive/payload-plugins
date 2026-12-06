@@ -29,6 +29,7 @@ function makeRunRecordCollection(slug: string = DEFAULT_RUNS_SLUG): CollectionCo
       { name: "sourceLng", type: "text", required: true },
       { name: "targetLng", type: "text", required: true },
       { name: "filters", type: "text" },
+      { name: "lists", type: "text" },
       { name: "publishOnTranslation", type: "checkbox", required: true },
       { name: "requesterId", type: "text" },
       { name: "requesterCollection", type: "text" },

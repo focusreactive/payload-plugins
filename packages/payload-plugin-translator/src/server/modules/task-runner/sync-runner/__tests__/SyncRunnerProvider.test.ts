@@ -5,6 +5,7 @@ import { createSyncRunner } from "../SyncRunnerProvider.js";
 import type { TaskRunnerContext } from "../../TaskRunnerProvider.interface.js";
 import type { TaskInput } from "../../types.js";
 import type { AuthorisedWork } from "../../../../shared/access/authorised.js";
+import { DEFAULT_LIST_POLICY } from "../../../../../core/domain/row-pairing/index.js";
 
 const fakePayload = {} as Payload;
 
@@ -14,6 +15,7 @@ const makeContext = (handler: TaskRunnerContext["handler"]): TaskRunnerContext =
 });
 
 const sampleInput: TaskInput = {
+  lists: DEFAULT_LIST_POLICY,
   collectionSlug: "pages" as CollectionSlug,
   collectionId: "1",
   sourceLng: "en",

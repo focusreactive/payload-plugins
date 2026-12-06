@@ -27,7 +27,6 @@ const PAYLOAD = vi.hoisted(() => ({
   selection: { selected: [] as (string | number)[], selectAll: "none" },
 }));
 
-// `@payloadcms/ui` ships CSS imports Vitest cannot load; the toolbar reads the list and its selection.
 vi.mock("@payloadcms/ui", () => ({
   useListQuery: () => ({
     collectionSlug: "pages",
@@ -105,7 +104,7 @@ function show({
   return { repository, enqueue: vi.spyOn(repository, "enqueueList") };
 }
 
-async function openPanel(name: RegExp) {
+async function openPanel(name: string) {
   fireEvent.click(await screen.findByRole("button", { name }));
   return within(await screen.findByRole("dialog"));
 }
@@ -119,7 +118,7 @@ afterEach(() => {
 describe("the collection panel", () => {
   it("counts the ticked rows and queues them, skipping one with a live run", async () => {
     const { enqueue } = show({ selected: [1, 2] });
-    const panel = await openPanel(/^Translate · 2$/u);
+    const panel = await openPanel("Translate · 2");
 
     expect(panel.getByRole("heading", { name: "Translate 2 documents" })).toBeTruthy();
     expect(await panel.findByText("queued or translating — skipped")).toBeTruthy();
@@ -143,7 +142,7 @@ describe("the collection panel", () => {
 
   it("translates from the original, named as text, with no other source to choose", async () => {
     show({ selected: [3] });
-    const panel = await openPanel(/^Translate · 1$/u);
+    const panel = await openPanel("Translate · 1");
 
     expect(panel.queryByRole("combobox")).toBeNull();
     expect(panel.getByText("From English")).toBeTruthy();
@@ -152,7 +151,7 @@ describe("the collection panel", () => {
 
   it("drops a document removed from the selection", async () => {
     show({ selected: [1, 3] });
-    const panel = await openPanel(/^Translate · 2$/u);
+    const panel = await openPanel("Translate · 2");
 
     fireEvent.click(
       panel.getByRole("button", { name: "Remove Summer festival from the selection" })
@@ -161,13 +160,13 @@ describe("the collection panel", () => {
     expect(panel.getByRole("heading", { name: "Translate 1 document" })).toBeTruthy();
     expect(panel.queryByText("Summer festival")).toBeNull();
     expect(
-      panel.getByText(/3 translations will be queued — 1 document into 3 locales/u)
+      panel.getByText("3 translations will be queued — 1 document into 3 locales", { exact: false })
     ).toBeTruthy();
   });
 
   it("asks for only what is behind the source when that is ticked", async () => {
     const { enqueue } = show({ selected: [3] });
-    const panel = await openPanel(/^Translate · 1$/u);
+    const panel = await openPanel("Translate · 1");
 
     fireEvent.click(panel.getByRole("checkbox", { name: "Only what is behind the source" }));
     fireEvent.click(panel.getByRole("button", { name: "Translate" }));
@@ -183,7 +182,7 @@ describe("the collection panel", () => {
     show({ selected: [3], abilities: { ...EVERY_ABILITY, cancel: false, staleness: false } });
 
     expect(screen.queryByRole("button", { name: "Cancel queued" })).toBeNull();
-    const panel = await openPanel(/^Translate · 1$/u);
+    const panel = await openPanel("Translate · 1");
     expect(panel.queryByRole("checkbox", { name: "Only what is behind the source" })).toBeNull();
   });
 
@@ -198,7 +197,7 @@ describe("the collection panel", () => {
 
   it("shows a busy answer as the error", async () => {
     const { repository } = show({ selected: [1] });
-    const panel = await openPanel(/^Translate · 1$/u);
+    const panel = await openPanel("Translate · 1");
     await repository.enqueueList({
       target_lng: ["de"],
       collection_slug: "pages",
@@ -207,7 +206,7 @@ describe("the collection panel", () => {
 
     fireEvent.click(panel.getByRole("button", { name: "Translate" }));
 
-    expect((await panel.findByRole("alert")).textContent).toMatch(/Already translating/u);
+    expect((await panel.findByRole("alert")).textContent).toContain("Already translating");
   });
 });
 
@@ -218,7 +217,7 @@ describe("with nothing ticked", () => {
     );
     vi.stubGlobal("fetch", fetch);
     const { enqueue } = show();
-    const panel = await openPanel(/^Translate$/u);
+    const panel = await openPanel("Translate");
 
     fireEvent.click(await panel.findByRole("button", { name: "Continue with all 2" }));
     const url = new URL(String(fetch.mock.calls[0]?.[0]), "http://admin.test");
@@ -233,10 +232,86 @@ describe("with nothing ticked", () => {
 
   it("goes back to the list", async () => {
     show();
-    const panel = await openPanel(/^Translate$/u);
+    const panel = await openPanel("Translate");
 
     fireEvent.click(panel.getByRole("button", { name: "Back to the list" }));
 
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("the collection panel — lists with their own blocks in each locale", () => {
+  const BASE = { target_lng: ["de", "fr", "es"], collection_slug: "pages", collection_id: ["3"] };
+
+  it("sends no answer for lists without links unless the editor picks one", async () => {
+    const { enqueue } = show({ selected: [3] });
+    const panel = await openPanel("Translate · 1");
+
+    expect((panel.getByRole("radio", { name: "Skip them" }) as HTMLInputElement).checked).toBe(
+      true
+    );
+    fireEvent.click(panel.getByRole("button", { name: "Translate" }));
+
+    await waitFor(() => expect(enqueue).toHaveBeenCalledWith(BASE));
+  });
+
+  it("adds the original's blocks beside a document's own when the editor picks that", async () => {
+    const { enqueue } = show({ selected: [3] });
+    const panel = await openPanel("Translate · 1");
+
+    fireEvent.click(panel.getByRole("radio", { name: "Add the original's blocks beside them" }));
+    fireEvent.click(panel.getByRole("button", { name: "Translate" }));
+
+    await waitFor(() =>
+      expect(enqueue).toHaveBeenCalledWith({ ...BASE, unlinked_lists: "append" })
+    );
+  });
+
+  it("translates every document anew, over the behind option, once the editor confirms", async () => {
+    const { enqueue } = show({ selected: [3] });
+    const panel = await openPanel("Translate · 1");
+
+    fireEvent.click(panel.getByRole("checkbox", { name: "Only what is behind the source" }));
+    fireEvent.click(panel.getByRole("checkbox", { name: /Translate anew/u }));
+
+    expect(panel.queryByRole("radio", { name: "Skip them" })).toBeNull();
+    fireEvent.click(panel.getByRole("button", { name: "Translate" }));
+
+    expect(panel.getByText("every translated text is replaced", { exact: false })).toBeTruthy();
+    expect(enqueue).not.toHaveBeenCalled();
+    fireEvent.click(panel.getByRole("button", { name: "Confirm: translate anew" }));
+
+    await waitFor(() => expect(enqueue).toHaveBeenCalledWith({ ...BASE, rebuild: true }));
+  });
+
+  it("sends nothing when the editor keeps the documents as they are", async () => {
+    const { enqueue } = show({ selected: [3] });
+    const panel = await openPanel("Translate · 1");
+
+    fireEvent.click(panel.getByRole("checkbox", { name: /Translate anew/u }));
+    fireEvent.click(panel.getByRole("button", { name: "Translate" }));
+    fireEvent.click(panel.getByRole("button", { name: "Keep" }));
+
+    expect(panel.queryByRole("button", { name: "Confirm: translate anew" })).toBeNull();
+    expect(panel.getByRole("button", { name: "Translate" })).toBeTruthy();
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it("asks before translating anew the documents whose blocks have no links", async () => {
+    const { enqueue } = show({ selected: [3] });
+    const panel = await openPanel("Translate · 1");
+
+    fireEvent.click(panel.getByRole("radio", { name: "Translate them anew" }));
+    fireEvent.click(panel.getByRole("button", { name: "Translate" }));
+
+    expect(
+      panel.getByText("whose blocks have no links is translated again", { exact: false })
+    ).toBeTruthy();
+    expect(enqueue).not.toHaveBeenCalled();
+    fireEvent.click(panel.getByRole("button", { name: "Confirm: translate anew" }));
+
+    await waitFor(() =>
+      expect(enqueue).toHaveBeenCalledWith({ ...BASE, unlinked_lists: "rebuild" })
+    );
   });
 });

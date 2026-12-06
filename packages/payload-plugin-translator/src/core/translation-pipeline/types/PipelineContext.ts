@@ -1,3 +1,4 @@
+import type { ListPolicy } from "../../domain/row-pairing/index.js";
 import type { IdPath, LeafAddress } from "../../domain/content-projection/idPath.js";
 import type { DocumentRef, TranslatableValue } from "../../domain/translation-providers/index.js";
 import type { FieldLike } from "../../kernel/field-traversal/index.js";
@@ -14,17 +15,19 @@ export type PipelineContext = {
   readonly selection: readonly LeafAddress[];
   readonly languages: readonly RegisteredLanguage[];
   readonly hostLanguageId: string;
+  readonly lists: ListPolicy;
 
-  reconciledData?: Record<string, unknown>;
+  reconciled?: { data: Record<string, unknown>; origin: Record<string, unknown> };
+  widened?: Widening;
   collected?: CollectedContent;
-  /**
-   * The address each of those targets folds onto, in the same order — the key a receipt is written
-   * under even when the text was found inside a block embedded in a rich text. Several targets may
-   * share one address.
-   */
   sentAddresses?: readonly IdPath[];
   textMap?: Record<number, TranslatableValue>;
   answers?: Record<number, SettledAnswer>;
+};
+
+export type Widening = {
+  readonly everything: boolean;
+  readonly subtrees: readonly IdPath[];
 };
 
 export interface PipelineStage {

@@ -2,11 +2,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, CollectionSlug } from "payload";
 
 import { translateDocument } from "../translateDocument.js";
-import type { TranslateDocumentDeps } from "../translateDocument.js";
+import type { TranslateDocumentDeps, TranslateDocumentInput } from "../TranslateDocument.types.js";
 import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
-import type { TranslateDocumentInput } from "../translateDocument.js";
 import { asRequester } from "../../../shared/payload/RequestScope.shapes.js";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
 
 vi.mock("../../../../core/translation-pipeline/index.js", async () => {
   const { pipelineResult } =
@@ -41,6 +41,7 @@ describe("translateDocument — where Payload's own enforcement is affordable", 
   let payload: Payload;
 
   const input = (): TranslateDocumentInput => ({
+    lists: DEFAULT_LIST_POLICY,
     collection: "posts" as CollectionSlug,
     collectionId: "doc-123",
     sourceLng: "en",

@@ -147,3 +147,9 @@
   font-size: 0.75rem;
   color: var(--theme-elevation-500);
 }
+
+.unlinked {
+  flex-shrink: 1;
+  font-size: 0.75rem;
+  color: var(--theme-warning-650, var(--theme-warning-500));
+}

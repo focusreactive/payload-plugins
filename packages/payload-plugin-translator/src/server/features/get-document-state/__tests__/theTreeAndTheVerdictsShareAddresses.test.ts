@@ -1,23 +1,18 @@
-/*
- * The picker ticks addresses and the verdict map is keyed by addresses. They are produced by two
- * different walks, so a divergence would show as a leaf nobody can mark or a mark on no leaf.
- */
 import { describe, expect, it } from "vitest";
 
 import { translatableFields } from "../../../../core/domain/content-projection/translatableFields.js";
 import { projectFieldsToFieldLike } from "../../../../core/kernel/field-traversal/index.js";
 import type { TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
 import { translationLanguages } from "../../_lib/index.js";
-import type { ConfiguredField } from "../collectionPresentation.js";
-import { collectionPresentation } from "../collectionPresentation.js";
+import { type ConfiguredField, collectionPresentation } from "../collectionPresentation.js";
 import { documentTree } from "../documentTree.js";
 
-const addressesOf = (nodes: readonly TreeNode[]): string[] =>
-  nodes.flatMap((node) => {
-    if (node.kind === "group") return addressesOf(node.children);
-    if (node.kind === "whole-list") return [...node.addresses];
-    return [node.address];
+const addressesOf = (nodes: readonly TreeNode[]): string[] => {
+  return nodes.flatMap((node) => {
+    if (node.kind === "leaf") return [node.address];
+    return addressesOf(node.children);
   });
+};
 
 const declared: ConfiguredField[] = [
   { name: "title", type: "text", localized: true },

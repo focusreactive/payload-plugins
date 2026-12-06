@@ -8,8 +8,9 @@ import {
   makeCollectionPolicyResolver,
   normalizeAutoTranslateConfig,
   passesPublishGate,
+  type NormalizedAutoTranslatePolicy,
 } from "../AutoTranslate.policy.js";
-import type { NormalizedAutoTranslatePolicy } from "../AutoTranslate.policy.js";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
 
 const READS = { latest: "the latest read", published: "the published read" };
 const FLAT = resolveWorld({ drafts: false, autosave: false }, READS);
@@ -17,11 +18,13 @@ const LAYERED = resolveWorld({ drafts: true, autosave: false }, READS);
 
 const policy = (
   over: Partial<NormalizedAutoTranslatePolicy> = {}
-): NormalizedAutoTranslatePolicy => ({
-  targets: ["de", "fr"],
-  debounceMs: 0,
-  ...over,
-});
+): NormalizedAutoTranslatePolicy => {
+  return {
+    targets: ["de", "fr"],
+    debounceMs: 0,
+    ...over,
+  };
+};
 
 describe("normalizeAutoTranslateConfig", () => {
   it("applies defaults (debounce 0)", () => {
@@ -58,7 +61,7 @@ describe("makeCollectionPolicyResolver", () => {
   });
 });
 
-describe("passesPublishGate (D8)", () => {
+describe("passesPublishGate", () => {
   it("no-drafts collection: any save qualifies", () => {
     expect(passesPublishGate({}, FLAT)).toBe(true);
     expect(passesPublishGate({ _status: "draft" }, FLAT)).toBe(true);
@@ -115,6 +118,20 @@ describe("buildAutoTranslateTasks", () => {
       publishOnTranslation: true,
     });
     expect(tasks[0].waitUntil).toBeUndefined();
+  });
+
+  it("never asks for a rebuild or an answer for lists with no links: nobody is there to choose", () => {
+    const tasks = buildAutoTranslateTasks({
+      policy: policy(),
+      collectionSlug: "posts",
+      documentId: "1",
+      sourceLocale: "en",
+      doc: {},
+      world: FLAT,
+      now: 0,
+    });
+
+    expect(tasks.map((task) => task.lists)).toEqual([DEFAULT_LIST_POLICY, DEFAULT_LIST_POLICY]);
   });
 
   it("sets waitUntil from debounceMs against the injected now", () => {

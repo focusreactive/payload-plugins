@@ -7,7 +7,7 @@ import {
 } from "./RunRecord.collection.js";
 import { injectRunRecordCleanup } from "./RunRecordCleanup.hook.js";
 import { PayloadRunRecordStore } from "./RunRecord.store.js";
-import type { RunRecordStoreFactory } from "./RunRecord.store.js";
+import type { RunRecordStoreFactory } from "./RunRecordStore.interface.js";
 import { assertRunRecordSlugFree } from "./slugGuard.js";
 
 type RunsOption = { slug?: string } | undefined;

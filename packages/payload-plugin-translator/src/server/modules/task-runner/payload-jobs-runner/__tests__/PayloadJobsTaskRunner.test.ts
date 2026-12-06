@@ -5,6 +5,7 @@ import type { PayloadJobsRunnerConfig } from "../config.js";
 import type { PayloadJob } from "../store/types.js";
 import type { TaskInput } from "../../types.js";
 import { asRequester } from "../../../../shared/payload/RequestScope.shapes.js";
+import { DEFAULT_LIST_POLICY } from "../../../../../core/domain/row-pairing/index.js";
 
 const testContext = {
   handler: vi.fn().mockResolvedValue(undefined),
@@ -73,6 +74,7 @@ describe("PayloadJobsTaskRunner", () => {
   });
 
   const createInput = (overrides: Partial<TaskInput> = {}): TaskInput => ({
+    lists: DEFAULT_LIST_POLICY,
     collectionSlug: "posts" as CollectionSlug,
     collectionId: "doc-123",
     sourceLng: "en",
@@ -145,11 +147,28 @@ describe("PayloadJobsTaskRunner", () => {
             collectionId: "doc-123",
             sourceLng: "en",
             filters: undefined,
+            lists: DEFAULT_LIST_POLICY,
             publishOnTranslation: false,
           },
         },
         expect.objectContaining({ requester: { userId: 0, userCollection: "editors" } })
       );
+    });
+
+    it("records each locale's own answer for its per-locale lists", async () => {
+      const anew = { rebuild: true, unlinkedLists: "skip", answers: {} } as const;
+      await runner.enqueue([
+        createInput({ targetLng: "de", lists: anew }),
+        createInput({ targetLng: "fr" }),
+      ]);
+
+      const workOf = (targetLng: string) => {
+        return (context.report as ReturnType<typeof vi.fn>).mock.calls.find(
+          ([, key]) => key.targetLng === targetLng
+        )?.[2].work;
+      };
+      expect(workOf("de")?.lists).toEqual(anew);
+      expect(workOf("fr")?.lists).toEqual(DEFAULT_LIST_POLICY);
     });
 
     it("writes the record before the job exists, so a cron cannot outrun it", async () => {

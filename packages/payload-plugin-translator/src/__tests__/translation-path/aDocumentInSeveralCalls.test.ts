@@ -12,6 +12,7 @@ import type { CallPolicy } from "../../core/translation-pipeline/model/index.js"
 import { translationLanguages } from "../../server/features/_lib/translationLanguages.js";
 import { link, paragraph, richText, text } from "./fixtures/lexical.js";
 import { everySelectableAddress } from "./fixtures/selection.js";
+import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
 
 const schema: Field[] = [
   { name: "one", type: "text", localized: true },
@@ -67,6 +68,7 @@ const run = (
     translationProvider: provider,
     selection: everySelectableAddress(data, fields),
     ...translationLanguages(),
+    lists: DEFAULT_LIST_POLICY,
     callPolicy,
   });
 };

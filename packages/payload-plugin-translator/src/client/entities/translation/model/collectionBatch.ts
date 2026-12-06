@@ -1,12 +1,13 @@
 import type { EnqueueListRequest } from "../../../../types/wire/ActionBodies.js";
 import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
 import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
+import { plural } from "../../../shared/lib/text/plural.js";
+import type { UnlinkedListsAnswer } from "./CollectionEnqueue.types.js";
 import { hasLiveRun } from "./documentPanelStatus.js";
 import type { CollectionSlug } from "./TranslationRepository.js";
 
 type Batch = { queue: readonly DocumentId[]; skipped: readonly DocumentId[] };
 
-/** Unknown until the list state is read: then nothing is marked, and the server answers `busy`. */
 export function liveDocumentsOf(state: ListTranslationState | undefined): ReadonlySet<DocumentId> {
   const live = (state?.docs ?? []).filter(({ locales }) => hasLiveRun(locales));
   return new Set(live.map(({ id }) => id));
@@ -24,8 +25,6 @@ export function batchOf(
   };
 }
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-
 export function batchSummary(documents: number, locales: number): string {
   if (documents === 0 || locales === 0) {
     return "Nothing will be queued — choose a document and a locale.";
@@ -42,21 +41,31 @@ type CollectionEnqueue = {
   targets: readonly LocaleCode[];
   documents: readonly DocumentId[];
   onlyBehind: boolean;
+  rebuild: boolean;
+  unlinkedListsAnswer: UnlinkedListsAnswer;
 };
 
-/** A manual run saves drafts, so it never asks to publish. */
-export function collectionEnqueue({
-  collection,
-  targets,
-  documents,
+function scopeOf({
   onlyBehind,
-}: CollectionEnqueue): EnqueueListRequest | null {
-  const [first, ...rest] = documents;
-  if (first === undefined || targets.length === 0) return null;
+  rebuild,
+  unlinkedListsAnswer,
+}: CollectionEnqueue): Pick<EnqueueListRequest, "filters" | "rebuild" | "unlinked_lists"> {
+  if (rebuild) return { rebuild: true };
   return {
-    target_lng: [...targets],
-    collection_slug: collection,
-    collection_id: [first, ...rest],
     ...(onlyBehind ? { filters: [{ kind: "rule", name: "stale" }] } : {}),
+    ...(unlinkedListsAnswer === "skip" ? {} : { unlinked_lists: unlinkedListsAnswer }),
+  };
+}
+
+export function collectionEnqueue(
+  request: CollectionEnqueue
+): Omit<EnqueueListRequest, "publish_on_translation"> | null {
+  const [first, ...rest] = request.documents;
+  if (first === undefined || request.targets.length === 0) return null;
+  return {
+    target_lng: [...request.targets],
+    collection_slug: request.collection,
+    collection_id: [first, ...rest],
+    ...scopeOf(request),
   };
 }

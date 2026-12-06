@@ -12,6 +12,7 @@ import type { TranslatorSettings } from "../../../settings.js";
 
 import { CollectionFieldClashError } from "./errors/CollectionFieldClashError.js";
 import { DuplicateEndpointError } from "./errors/DuplicateEndpointError.js";
+import { isMarkedByPlugin, PLUGIN_FIELD_MARK } from "./pluginField.js";
 import { routeKey, type RouteKey } from "./routeKey.js";
 import type {
   CollectionAdminSlot,
@@ -69,12 +70,9 @@ function attachToSlot(
 const hasFieldNamed = (collection: CollectionConfig, name: string): boolean =>
   collection.fields.some((field) => "name" in field && field.name === name);
 
-/** Stamped on every field the plugin adds, so a second application to the same collection objects recognises its own. */
-const PLUGIN_FIELD_MARK = "translatorKitField";
-
 const isPluginField = (collection: CollectionConfig, name: string): boolean =>
   collection.fields.some(
-    (field) => "name" in field && field.name === name && field.custom?.[PLUGIN_FIELD_MARK] === true
+    (field) => "name" in field && field.name === name && isMarkedByPlugin(field)
   );
 
 /** The only place that mutates the Payload `config`; modules and components merely describe contributions. */

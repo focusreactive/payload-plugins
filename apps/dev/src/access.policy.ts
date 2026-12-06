@@ -72,6 +72,7 @@ export const accessPolicy = defineAccessPolicy({
     pages: { ...staffContent, read: or(isStaff, published), readVersions: isStaff },
     articles: { ...staffContent, readVersions: isStaff },
     playground: { ...staffContent, readVersions: isStaff },
+    "blocks-lab": staffContent,
     members: {
       create: nobody,
       read: ownMember,

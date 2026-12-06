@@ -6,6 +6,7 @@ import { TransportError } from "../../../../../translation-providers/shared/erro
 import { SyncTaskRunner } from "../SyncTaskRunner.js";
 import type { TaskHandler } from "../../TaskRunnerProvider.interface.js";
 import type { RunRef, TaskEvent, TaskInput } from "../../types.js";
+import { DEFAULT_LIST_POLICY } from "../../../../../core/domain/row-pairing/index.js";
 
 type Reported = { run: RunRef; event: TaskEvent };
 
@@ -37,6 +38,7 @@ describe("SyncTaskRunner", () => {
   });
 
   const createInput = (overrides: Partial<TaskInput> = {}): TaskInput => ({
+    lists: DEFAULT_LIST_POLICY,
     collectionSlug: "posts" as CollectionSlug,
     collectionId: "doc-123",
     sourceLng: "en",

@@ -15,6 +15,7 @@ import { translationLanguages } from "../../server/features/_lib/index.js";
 import type { CollectionSchemaMap } from "../../types/CollectionSchemaMap.js";
 import type { BlockLike } from "../../core/kernel/field-traversal/index.js";
 import { type TranslatorPluginConfig, translatorPlugin } from "../../plugin.js";
+import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
 
 const wired = vi.fn();
 vi.mock("../../server/features/translate-document/index.js", async (original) => {
@@ -127,6 +128,7 @@ describe("a block embedded in a rich text", () => {
     const source = documentWith("Buy now");
 
     const result = await translateContent({
+      lists: DEFAULT_LIST_POLICY,
       schema,
       sourceData: source,
       selection: translatableFields(source, schema, walk).map((field) => field.address),
@@ -148,6 +150,7 @@ describe("a block embedded in a rich text", () => {
     const source = documentWith("Buy now");
 
     const result = await translateContent({
+      lists: DEFAULT_LIST_POLICY,
       schema,
       sourceData: source,
       selection: translatableFields(source, schema, walk).map((field) => field.address),

@@ -1,11 +1,14 @@
 import type { CollectionSlug, PayloadRequest } from "payload";
 
 import type { ProvenanceReceipt } from "../../../core/domain/provenance/index.js";
-import type { DocumentTranslationState } from "../../../types/wire/DocumentTranslationState.js";
+import type {
+  DocumentTranslationState,
+  LocaleRows,
+} from "../../../types/wire/DocumentTranslationState.js";
 import type { LocaleCode } from "../../../types/wire/primitives.js";
-import { runStateOf } from "../../modules/runs/index.js";
-import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
+import { runStateOf, type RunRecordStoreFactory } from "../../modules/runs/index.js";
 import { ServerResponse } from "../../shared/index.js";
+import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
 import { NOT_MANAGED, NO_LOCALIZATION } from "../../shared/http/readRefusals.js";
 import {
   isCollectionAvailable,
@@ -13,16 +16,17 @@ import {
   readSourceFields,
   readState,
   requireReadableDocument,
+  type ReadLocales,
 } from "../_lib/index.js";
-import type { ReadLocales } from "../_lib/index.js";
 
 import { collectionPresentation } from "./collectionPresentation.js";
 import { documentTree } from "./documentTree.js";
 import { excludedLabels } from "./excludedLabels.js";
-import { localeContentOf } from "./localeContent.js";
-import type { SourcesAsTheyStand } from "./localeContent.js";
-import { GetDocumentStateInputSchema } from "./model.js";
-import type { GetDocumentStateConfig } from "./model.js";
+import { localeContentOf, type SourcesAsTheyStand } from "./localeContent.js";
+import { localeRowsOf } from "./localeRows.js";
+import { GetDocumentStateInputSchema, type GetDocumentStateConfig } from "./model.js";
+
+type LocaleRead = (locale: LocaleCode) => Promise<Record<string, unknown> | null>;
 
 type DocumentRead = {
   req: PayloadRequest;
@@ -30,12 +34,27 @@ type DocumentRead = {
   id: string;
   document: Record<string, unknown>;
   locales: ReadLocales;
+  readLocaleOnce: LocaleRead;
+};
+
+const onceEach = (read: LocaleRead): LocaleRead => {
+  const reads = new Map<LocaleCode, Promise<Record<string, unknown> | null>>();
+  return (locale) => {
+    const known = reads.get(locale);
+    if (known) return known;
+    const fresh = read(locale);
+    reads.set(locale, fresh);
+    return fresh;
+  };
 };
 
 const receiptsByLocale = (
   receipts: readonly ProvenanceReceipt[]
-): ReadonlyMap<LocaleCode, ProvenanceReceipt> =>
-  new Map(receipts.map((receipt) => [receipt.targetLocale, receipt]));
+): ReadonlyMap<LocaleCode, ProvenanceReceipt> => {
+  return new Map(receipts.map((receipt) => [receipt.targetLocale, receipt]));
+};
+
+const NOTHING_ASKED: LocaleRows = { unlinkedLists: [], missingRows: [] };
 
 export class GetDocumentStateHandler {
   private readonly config: GetDocumentStateConfig;
@@ -65,8 +84,24 @@ export class GetDocumentStateHandler {
     });
     if (!found.readable) return found.refusal;
 
+    const readLocaleOnce = onceEach((locale) =>
+      fetchDocumentLocale({
+        payload: req.payload,
+        collection,
+        id: collection_id,
+        locale,
+        user: req.user,
+      })
+    );
     return ServerResponse.success(
-      await this.stateOf({ req, collection, id: collection_id, document: found.document, locales })
+      await this.stateOf({
+        req,
+        collection,
+        id: collection_id,
+        document: found.document,
+        locales,
+        readLocaleOnce,
+      })
     );
   }
 
@@ -103,10 +138,28 @@ export class GetDocumentStateHandler {
     const othersNow = await Promise.all(
       [...others].map(
         async (locale) =>
-          [locale, await readSourceFields({ req, collection, id, locale, fingerprintOf })] as const
+          [
+            locale,
+            await readSourceFields({
+              req,
+              collection,
+              id,
+              locale,
+              fingerprintOf,
+              read: read.readLocaleOnce(locale),
+            }),
+          ] as const
       )
     );
     return new Map([[locales.source, fingerprintOf(collection, document) ?? {}], ...othersNow]);
+  }
+
+  private async rowsAsTheyStand(read: DocumentRead, locale: LocaleCode): Promise<LocaleRows> {
+    const { collection, document } = read;
+    const target = await read.readLocaleOnce(locale);
+    if (!target) return NOTHING_ASKED;
+    const schema = this.config.schemaMap.get(collection) ?? [];
+    return localeRowsOf({ schema, source: document, target });
   }
 
   private async stateOf(read: DocumentRead): Promise<DocumentTranslationState> {
@@ -121,10 +174,13 @@ export class GetDocumentStateHandler {
       runRecordStoreFactory: this.runRecordStoreFactory,
       failedWindowMs: this.config.failedWindowMs,
     });
-    const holdsContent = (locale: LocaleCode) => shown.holding.get(locale)?.has(id) === true;
+    const holdsContent = (locale: LocaleCode) => {
+      return shown.holding.get(locale)?.has(id) === true;
+    };
     const receipts = receiptsByLocale(shown.receipts.get(id) ?? []);
-    const receiptIfHeld = (locale: LocaleCode) =>
-      holdsContent(locale) ? receipts.get(locale) : undefined;
+    const receiptIfHeld = (locale: LocaleCode) => {
+      return holdsContent(locale) ? receipts.get(locale) : undefined;
+    };
     const sources = await this.sourcesAsTheyStand(
       read,
       locales.targets.flatMap((locale) => receiptIfHeld(locale)?.sourceLocale ?? [])
@@ -135,16 +191,19 @@ export class GetDocumentStateHandler {
       id,
       sourceLocale: locales.source,
       ...this.shapeOf(read),
-      locales: locales.targets.map((locale) => ({
-        locale,
-        content: localeContentOf({
-          holdsContent: holdsContent(locale),
-          keepsRecords: this.config.provenance !== undefined,
-          receipt: receiptIfHeld(locale),
-          sources,
-        }),
-        run: runStateOf({ runs: shown.runs, locale, configuredLocales: locales.configured }),
-      })),
+      locales: await Promise.all(
+        locales.targets.map(async (locale) => ({
+          locale,
+          rows: await this.rowsAsTheyStand(read, locale),
+          content: localeContentOf({
+            holdsContent: holdsContent(locale),
+            keepsRecords: this.config.provenance !== undefined,
+            receipt: receiptIfHeld(locale),
+            sources,
+          }),
+          run: runStateOf({ runs: shown.runs, locale, configuredLocales: locales.configured }),
+        }))
+      ),
     };
   }
 }

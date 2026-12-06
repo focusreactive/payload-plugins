@@ -251,13 +251,6 @@ describe("the field language agrees with the collector it replaces", () => {
   });
 });
 
-/**
- * The shapes above all hand the walk a copy of the source. Production does not: the working copy
- * comes out of the reconciler, which strips ids from per-locale rows, seats existing translations
- * in the leaves, and passes unknown elements through raw. The language reads ids and text from the
- * source, so those differences must not move the result — and nothing above would notice if they
- * started to.
- */
 const RECONCILED: { name: string; schema: FieldLike[]; source: Doc; target: Doc }[] = [
   {
     name: "leaves already holding a translation",
@@ -267,24 +260,6 @@ const RECONCILED: { name: string; schema: FieldLike[]; source: Doc; target: Doc 
     ],
     source: { title: "Hello", subtitle: "World" },
     target: { title: "Hallo" },
-  },
-  {
-    name: "a localized array, whose per-locale rows lose their ids",
-    schema: [
-      {
-        type: "array",
-        name: "items",
-        localized: true,
-        fields: [{ type: "text", name: "label", localized: true }],
-      },
-    ],
-    source: {
-      items: [
-        { id: "a", label: "First" },
-        { id: "b", label: "Second" },
-      ],
-    },
-    target: { items: [{ id: "x", label: "Erste" }] },
   },
   {
     name: "a non-localized array, whose rows are shared and keep their ids",
@@ -358,15 +333,25 @@ describe("the same agreement, on the shape the pipeline actually produces", () =
     expect(next.document).toEqual(old.document);
   });
 
-  it("the working copy is not the source: the localized rows have lost their ids", () => {
-    const localizedArray = RECONCILED[1];
-    const data = reconciled(localizedArray) as { items: Record<string, unknown>[] };
+  it("the working copy is not the source: a per-locale row keeps the target's id, and its link names the source row", () => {
+    const schema: FieldLike[] = [
+      {
+        type: "array",
+        name: "items",
+        localized: true,
+        fields: [{ type: "text", name: "label", localized: true }],
+      },
+    ];
+    const data = new DataReconciler(schema).reconcile(
+      { items: [{ id: "a", label: "First" }] },
+      { items: [{ id: "x", label: "Erste", translatorKitSource: "a" }] }
+    ) as { items: Record<string, unknown>[] };
 
-    expect(data.items.map((row) => row.id)).toEqual([undefined, undefined]);
+    expect(data.items).toEqual([{ id: "x", label: "Erste", translatorKitSource: "a" }]);
   });
 
   it("the working copy is not the source: a shared row keeps the id the address needs", () => {
-    const sharedArray = RECONCILED[2];
+    const sharedArray = RECONCILED[1];
     const data = reconciled(sharedArray) as { items: Record<string, unknown>[] };
 
     expect(data.items.map((row) => row.id)).toEqual(["a", "b"]);

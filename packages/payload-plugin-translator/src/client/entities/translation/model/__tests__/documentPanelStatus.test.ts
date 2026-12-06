@@ -6,12 +6,15 @@ import { documentPanelStatus, hasLiveRun } from "../documentPanelStatus.js";
 const AT = "2026-11-01T09:00:00.000Z";
 const run = { locales: ["de"], queuedAt: AT };
 
-const locale = (overrides: Partial<LocaleState>): LocaleState => ({
-  locale: "de",
-  content: { kind: "empty" },
-  run: null,
-  ...overrides,
-});
+const locale = (overrides: Partial<LocaleState>): LocaleState => {
+  return {
+    locale: "de",
+    content: { kind: "empty" },
+    run: null,
+    rows: { unlinkedLists: [], missingRows: [] },
+    ...overrides,
+  };
+};
 
 const upToDate = locale({
   locale: "de",

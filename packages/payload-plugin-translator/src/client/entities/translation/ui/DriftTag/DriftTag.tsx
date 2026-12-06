@@ -3,6 +3,7 @@
 import { Fragment } from "react";
 
 import type { Drift, DriftCounts } from "../../model/drift.js";
+import { plural } from "../../../../shared/lib/text/plural.js";
 
 import styles from "./styles.module.scss";
 
@@ -16,14 +17,15 @@ const MEANING: Readonly<Record<Drift, string>> = {
 
 const ORDER: readonly Drift[] = ["changed", "empty", "added"];
 
-const fieldCount = (count: number) => `${count} ${count === 1 ? "field" : "fields"}`;
-
 /*
  * `img` makes the tag one named thing: the short word is what a sighted reader scans, the full
  * meaning is what assistive tech reads, and the title repeats it on hover.
  */
 function Tag({ drift, count }: { drift: Drift; count?: number }) {
-  const meaning = count === undefined ? MEANING[drift] : `${fieldCount(count)} — ${MEANING[drift]}`;
+  const meaning =
+    count === undefined
+      ? MEANING[drift]
+      : `${plural(count, "field", "fields")} — ${MEANING[drift]}`;
   return (
     <span
       role="img"

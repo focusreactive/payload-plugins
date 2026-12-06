@@ -20,6 +20,7 @@ import { projectTranslatableContent } from "../../core/domain/content-projection
 import { TranslationPipeline } from "../../core/translation-pipeline/TranslationPipeline.js";
 import { storeDouble } from "../../core/domain/provenance/__tests__/fixtures/provenanceStore.js";
 import { fingerprintsOf } from "../../server/modules/provenance/__tests__/fixtures/fingerprinter.js";
+import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
 
 const hashed = (fields: Record<string, string>) =>
   Object.fromEntries(Object.entries(fields).map(([address, seed]) => [address, asHash(seed)]));
@@ -79,6 +80,7 @@ const allExcept = (dropped: string): Answers =>
 
 const run = async (args: { schema: Field[]; source: Record<string, unknown>; answer: Answers }) =>
   new TranslationPipeline({ translationProvider: provider(args.answer) }).execute({
+    lists: DEFAULT_LIST_POLICY,
     document: { collection: "posts", id: "1" },
     schema: args.schema,
     sourceData: args.source,

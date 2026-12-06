@@ -8,6 +8,7 @@ import type {
   TranslationOutput,
   TranslationProvider,
 } from "../../core/domain/translation-providers/index.js";
+import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
 
 const createMockProvider = (): TranslationProvider => ({
   translate: vi.fn().mockImplementation(async (input: TranslationInput) => {
@@ -38,6 +39,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -74,6 +76,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -105,6 +108,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -141,6 +145,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -188,6 +193,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -249,6 +255,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -327,6 +334,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -377,6 +385,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -404,6 +413,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -432,6 +442,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -462,6 +473,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -487,6 +499,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -512,6 +525,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -538,6 +552,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -572,6 +587,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -604,6 +620,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -636,6 +653,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -683,6 +701,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -721,6 +740,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -770,6 +790,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -809,6 +830,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -843,6 +865,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -881,6 +904,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -904,6 +928,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,
@@ -926,6 +951,7 @@ describe("TranslationPipeline", () => {
       });
 
       const result = await pipeline.execute({
+        lists: DEFAULT_LIST_POLICY,
         document: { collection: "docs", id: "1" },
         schema,
         sourceData,

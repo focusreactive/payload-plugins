@@ -2,8 +2,7 @@ import type { CollectionSlug, Payload, Where } from "payload";
 
 import type { ID, RunHandle } from "../task-runner/types.js";
 
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
-import { freshReq } from "../../shared/payload/RequestScope.shapes.js";
+import { type RequestScope, freshReq } from "../../shared/payload/RequestScope.shapes.js";
 
 import type {
   RunDocument,
@@ -14,49 +13,7 @@ import type {
   RunSettlement,
   RunStart,
 } from "./RunRecord.types.js";
-
-export type RunRecordStoreFactory = (payload: Payload, scope?: RequestScope) => RunRecordStore;
-
-export interface RunRecordStore {
-  /**
-   * Record that this locale is queued. A key already recorded keeps its row — unless that row is
-   * about a different document, which means the handle was reused and the old row is overwritten.
-   */
-  recordQueued(identity: RunIdentity): Promise<void>;
-  /**
-   * A row that is not there is not created. A row that had already ended is opened again, because
-   * a run can be told to go a second time: a retry keeps the handle of the attempt it repeats, so
-   * without this its outcome would still read as the one the retry was started to replace.
-   */
-  recordStarted(key: RunRecordKey, start: RunStart): Promise<void>;
-  /**
-   * Close the row. A row that is not there is not created, and an ending offered to a row that has
-   * already ended is refused — a cancelled locale whose work then breaks the queue's own write
-   * records the cancellation, not the wreckage.
-   */
-  recordSettled(key: RunRecordKey, settlement: RunSettlement): Promise<void>;
-  find(key: RunRecordKey): Promise<RunRecord | null>;
-  findByDocument(document: RunDocument): Promise<RunRecord[]>;
-  findByHandles(handles: readonly RunHandle[]): Promise<RunRecord[]>;
-  /** Live means queued or running: `settledAt` is empty. */
-  findLiveInCollection(collectionSlug: CollectionSlug): Promise<RunRecord[]>;
-  findLiveForDocuments(collectionSlug: CollectionSlug, ids: readonly ID[]): Promise<RunRecord[]>;
-  findRecentlyFailedInCollection(collectionSlug: CollectionSlug, since: Date): Promise<RunRecord[]>;
-  /**
-   * Undelivered means settled without delivering: failed, plus the siblings the run never got to.
-   */
-  findLiveOrUndeliveredSince(
-    collectionSlug: CollectionSlug,
-    ids: readonly ID[],
-    since: Date
-  ): Promise<RunRecord[]>;
-  findDeliveredSince(
-    collectionSlug: CollectionSlug,
-    ids: readonly ID[],
-    since: Date
-  ): Promise<RunRecord[]>;
-  deleteByDocument(document: RunDocument): Promise<void>;
-}
+import type { RunRecordStore } from "./RunRecordStore.interface.js";
 
 /**
  * Nothing prunes this table, so every read states its own ceiling — and a read that would answer
@@ -82,9 +39,12 @@ function keyWhere(key: RunRecordKey): Where {
   };
 }
 
-const isAbout = (row: RunRecordDoc, identity: RunIdentity): boolean =>
-  String(row.collectionSlug) === identity.collectionSlug &&
-  String(row.collectionId) === identity.collectionId;
+const isAbout = (row: RunRecordDoc, identity: RunIdentity): boolean => {
+  return (
+    String(row.collectionSlug) === identity.collectionSlug &&
+    String(row.collectionId) === identity.collectionId
+  );
+};
 
 function documentWhere(document: RunDocument): Where {
   return {
@@ -95,10 +55,13 @@ function documentWhere(document: RunDocument): Where {
   };
 }
 
-const text = (value: unknown): string | null => (value == null ? null : String(value));
+const text = (value: unknown): string | null => {
+  return value == null ? null : String(value);
+};
 
-const moment = (value: unknown): string | null =>
-  value == null ? null : new Date(value as string | number | Date).toISOString();
+const moment = (value: unknown): string | null => {
+  return value == null ? null : new Date(value as string | number | Date).toISOString();
+};
 
 function toRecord(doc: RunRecordDoc): RunRecord {
   return {
@@ -108,6 +71,7 @@ function toRecord(doc: RunRecordDoc): RunRecord {
     sourceLng: String(doc.sourceLng),
     targetLng: String(doc.targetLng),
     filters: text(doc.filters),
+    lists: text(doc.lists),
     publishOnTranslation: doc.publishOnTranslation === true,
     requesterId: text(doc.requesterId),
     requesterCollection: text(doc.requesterCollection),
