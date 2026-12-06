@@ -98,8 +98,7 @@ export function lockedAddresses(
   tree: readonly TreeNode[],
   wholes: WholeParts
 ): ReadonlySet<LeafAddress> {
-  const reached = reachedNodes(selection, tree, wholes);
-  return new Set(leavesUnder(tree, reached).filter((leaf) => selection.has(leaf)));
+  return new Set(leavesUnder(tree, reachedNodes(selection, tree, wholes)));
 }
 
 export function labelAt(tree: readonly TreeNode[], address: LeafAddress): string {
