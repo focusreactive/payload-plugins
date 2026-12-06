@@ -4,11 +4,9 @@ import type { TaskRunner } from "../TaskRunner.interface.js";
 import type { TaskRunnerContext } from "../TaskRunnerProvider.interface.js";
 import type { EnqueueAssignment, TaskInput, RunResult } from "../types.js";
 import type { PayloadJobsRunnerConfig } from "./config.js";
-import type { PayloadJob, StoredWorkflowInput } from "./store/index.js";
-import { ofHandles, pointerOf } from "./store/index.js";
+import { type PayloadJob, type StoredWorkflowInput, ofHandles, pointerOf } from "./store/index.js";
 import { owedOnCancel } from "./model/index.js";
-import type { RequestScope } from "../../../shared/payload/RequestScope.shapes.js";
-import { freshReq } from "../../../shared/payload/RequestScope.shapes.js";
+import { type RequestScope, freshReq } from "../../../shared/payload/RequestScope.shapes.js";
 
 const ENQUEUE_CONCURRENCY = 10;
 
@@ -159,15 +157,9 @@ export class PayloadJobsTaskRunner implements TaskRunner {
     const ids = jobs.map((job) => job.id);
     if (ids.length === 0) return;
 
-    await this.payload.jobs.cancel({
-      where: { and: [this.ownJobs(), { id: { in: ids } }] },
-      queue: this.config.queueName,
-    });
-
-    await this.payload.delete({
-      collection: this.config.jobsCollection,
-      where: { and: [this.ownJobs(), { id: { in: ids } }] },
-    });
+    const stopped: Where = { and: [this.ownJobs(), { id: { in: ids } }] };
+    await this.payload.jobs.cancel({ where: stopped, queue: this.config.queueName });
+    await this.payload.delete({ collection: this.config.jobsCollection, where: stopped });
   }
 
   async run(handle: string): Promise<RunResult> {
@@ -238,16 +230,13 @@ export class PayloadJobsTaskRunner implements TaskRunner {
     return job;
   }
 
-  private async findRawJobs(where?: Where, scope: RequestScope = {}): Promise<PayloadJob[]> {
-    const and: Where[] = [this.ownJobs()];
-    if (where) and.push(where);
-
+  private async findRawJobs(where: Where): Promise<PayloadJob[]> {
     const response = await this.payload.find({
-      req: freshReq(scope),
+      req: {},
       collection: this.config.jobsCollection,
       depth: 0,
       pagination: false,
-      where: { and },
+      where: { and: [this.ownJobs(), where] },
     });
 
     return response.docs as PayloadJob[];
