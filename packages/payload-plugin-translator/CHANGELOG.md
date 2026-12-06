@@ -1,3 +1,15 @@
+# @focus-reactive/payload-plugin-translator [1.0.0-next.20](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.19...@focus-reactive/payload-plugin-translator@1.0.0-next.20) (2026-12-06)
+
+
+### Features
+
+* **translator:** a field inside a locale's own rows is translated from its paired row ([e6d89cb](https://github.com/focusreactive/payload-plugins/commit/e6d89cb95b86e5ea72a13ac6bf0a1a6acb41ff4e))
+* **translator:** a per-locale row carries a hidden link to its source row ([2caf678](https://github.com/focusreactive/payload-plugins/commit/2caf67807454855420f2bd19902a3977c992faa7))
+* **translator:** a run remembers how to treat per-locale lists ([ff9ee06](https://github.com/focusreactive/payload-plugins/commit/ff9ee06964c02522dfa243495abec577b42b57e9))
+* **translator:** a translation finds its row by link, not by position ([7b24113](https://github.com/focusreactive/payload-plugins/commit/7b24113e770d41e2f76b747f1c61d782ee3fab50))
+* **translator:** the admin shows each locale's own rows and asks about unlinked lists ([6351bda](https://github.com/focusreactive/payload-plugins/commit/6351bdab928f2490a4f2957312025a754f070163))
+* **translator:** the document state says what a run would ask of each locale ([e2e4d30](https://github.com/focusreactive/payload-plugins/commit/e2e4d30b432f1e31b1b4386225e63bb10e25b0f3))
+
 # @focus-reactive/payload-plugin-translator [1.0.0-next.19](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.18...@focus-reactive/payload-plugin-translator@1.0.0-next.19) (2026-12-05)
 
 
