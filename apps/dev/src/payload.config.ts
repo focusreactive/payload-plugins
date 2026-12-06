@@ -23,6 +23,7 @@ import { buildConfig } from "payload";
 import sharp from "sharp";
 
 import { Articles } from "./collections/Articles";
+import { BlocksLab } from "./collections/BlocksLab";
 import { Media } from "./collections/Media";
 import { Pages } from "./collections/Pages";
 import { Playground } from "./collections/Playground";
@@ -56,7 +57,7 @@ export default buildConfig({
     },
     user: Users.slug,
   },
-  collections: [Users, Media, Pages, Articles, Playground],
+  collections: [Users, Media, Pages, Articles, Playground, BlocksLab],
   db: resolveDbAdapter(),
   jobs: {
     deleteJobOnComplete: false,
@@ -105,6 +106,7 @@ export default buildConfig({
     translatorPlugin({
       collections: [
         Pages,
+        BlocksLab,
         withAutoTranslate(Articles, { targets: ["de", "fr", "es"], debounceMs: 2000 }),
         withAutoTranslate(Playground, { targets: ["de", "fr", "es"], debounceMs: 2000 }),
       ],
