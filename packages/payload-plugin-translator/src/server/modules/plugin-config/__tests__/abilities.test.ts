@@ -25,7 +25,7 @@ describe("deriveAbilities", () => {
   });
 
   it("counts a route only under the base path it is given", () => {
-    const abilities = deriveAbilities([{ method: "post", path: "/translate/enqueue" }], "/i18n");
+    const abilities = deriveAbilities([{ method: "post", path: "/translator/enqueue" }], "/i18n");
 
     expect(abilities.translate).toBe(false);
   });

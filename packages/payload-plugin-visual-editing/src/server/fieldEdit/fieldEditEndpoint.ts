@@ -1,5 +1,3 @@
-import type { Endpoint } from "payload";
-
 import type { VeEdit } from "../../shared/protocol.js";
 import type { DraftField, SignedInRequest } from "./draftField.js";
 import type { EditedField } from "./editedField.js";
@@ -18,7 +16,12 @@ import { isSameValue } from "../../shared/sameValue.js";
 import { withoutMarker } from "../../shared/stegaText.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import { idOf } from "../../shared/veDocument.js";
-import { draftFieldEndpoint, FIELD_CHANGED_SINCE_SHOWN, FIELD_NOT_EDITABLE } from "./draftField.js";
+import {
+  DOCUMENT_NOT_UPDATABLE,
+  draftFieldEndpoint,
+  FIELD_CHANGED_SINCE_SHOWN,
+  FIELD_NOT_EDITABLE,
+} from "./draftField.js";
 import {
   showsText,
   shownRichTextOf,
@@ -96,8 +99,11 @@ const editedOf = async (
     : (stored) => uploadWrittenInto(storedFields(stored), edit, mediaId);
 };
 
-export const fieldEditEndpoint: Endpoint = draftFieldEndpoint({
+const MAX_EDIT_BYTES = 4 * 1024 * 1024;
+
+export const fieldEditEndpoint = draftFieldEndpoint({
   answer: async (field, edit, req) => {
+    if (!(await field.document.mayUpdate(req))) return DOCUMENT_NOT_UPDATABLE;
     const editedIn = await editedOf(field, edit, req);
     if (!editedIn) return FIELD_NOT_EDITABLE;
 
@@ -107,14 +113,16 @@ export const fieldEditEndpoint: Endpoint = draftFieldEndpoint({
     if (!holdsTheBaseOf(edit, [field.shown, stored])) return FIELD_CHANGED_SINCE_SHOWN;
 
     const data = { [edited.name]: edited.value };
-    const saved = await field.save(data);
-    const written = isRichTextEdit(edit) ? await field.readStored() : saved;
+    await field.save(data);
+    const written = await field.readStored();
     if (isLeftAsItWas(stored, written, data, edit.key)) return FIELD_NOT_EDITABLE;
 
-    const value = edit.base === undefined ? {} : { value: valueAtKey(saved, edit.key)?.value };
-    return { autosave: field.autosave, saved: true, ...value };
+    if (edit.base === undefined) return { autosave: field.autosave, saved: true };
+    const value = valueAtKey(await field.readShown(), edit.key)?.value;
+    return { autosave: field.autosave, saved: true, value };
   },
   inTurnPerDocument: true,
+  maxBodyBytes: MAX_EDIT_BYTES,
   path: VE_FIELD_EDIT_PATH,
   readAsked: readEdit,
   refusedAnswer: { saved: false },

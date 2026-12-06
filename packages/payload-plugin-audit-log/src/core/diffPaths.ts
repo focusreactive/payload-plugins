@@ -41,14 +41,24 @@ const isOutOfOrder = (indexes: readonly number[]): boolean =>
   indexes.some((index, position) => position > 0 && index < (indexes[position - 1] ?? index));
 
 function isEquivalent(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b) || isSameRelation(a, b)) return true;
-  if (!(isContainer(a) && isContainer(b)) || Array.isArray(a) !== Array.isArray(b)) {
-    return JSON.stringify(a) === JSON.stringify(b);
+  const pending: [unknown, unknown][] = [[a, b]];
+  while (pending.length > 0) {
+    const [x, y] = pending.pop() as [unknown, unknown];
+    if (Object.is(x, y) || isSameRelation(x, y)) continue;
+    const xIsContainer = isContainer(x);
+    const yIsContainer = isContainer(y);
+    if (xIsContainer !== yIsContainer || Array.isArray(x) !== Array.isArray(y)) return false;
+    if (!xIsContainer) {
+      if (JSON.stringify(x) !== JSON.stringify(y)) return false;
+      continue;
+    }
+    const xObject = x as DocObject;
+    const yObject = y as DocObject;
+    for (const key of new Set([...Object.keys(xObject), ...Object.keys(yObject)])) {
+      pending.push([xObject[key], yObject[key]]);
+    }
   }
-  const aObject = a as DocObject;
-  const bObject = b as DocObject;
-  const keys = new Set([...Object.keys(aObject), ...Object.keys(bObject)]);
-  return [...keys].every((key) => isEquivalent(aObject[key], bObject[key]));
+  return true;
 }
 
 export const isLexicalRichText = (value: unknown): boolean =>
@@ -69,9 +79,14 @@ function rowsPairedById(rowsBefore: readonly DocObject[], rowsAfter: readonly Do
 }
 
 function hasLeafValue(value: unknown): boolean {
-  if (value === null || value === undefined) return false;
-  if (typeof value !== "object" || value instanceof Date) return true;
-  return Object.values(value).some(hasLeafValue);
+  const pending: unknown[] = [value];
+  while (pending.length > 0) {
+    const next = pending.pop();
+    if (next === null || next === undefined) continue;
+    if (typeof next !== "object" || next instanceof Date) return true;
+    for (const child of Object.values(next)) pending.push(child);
+  }
+  return false;
 }
 
 export function diffPaths(

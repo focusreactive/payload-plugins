@@ -14,6 +14,7 @@ import {
 } from "../../../core/domain/row-pairing/index.js";
 import type { TranslatableTextPresence } from "../../../core/domain/content-projection/holdsTranslatableText.js";
 import type { CollectionCanHoldText } from "../_lib/index.js";
+import type { TranslatorAccess } from "../../shared/access/index.js";
 
 const declaredToBeRefused = (message: string) => {
   return z.never({ invalid_type_error: message }).optional();
@@ -86,8 +87,10 @@ export const EnqueueListInputSchema = z.preprocess(
 
 export type EnqueueConfig = {
   availableCollections: Set<CollectionSlug>;
+  maxDocumentsPerRequest: number;
   holdsText: TranslatableTextPresence;
   canHoldText: CollectionCanHoldText;
+  access: TranslatorAccess;
 };
 
 export type EnqueueAssignmentOutput = {

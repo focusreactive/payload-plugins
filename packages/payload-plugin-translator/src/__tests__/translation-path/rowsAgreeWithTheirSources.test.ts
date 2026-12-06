@@ -45,6 +45,7 @@ const run = async (
     document: { collection: "pages", id: "1" },
     translationProvider: provider,
     ...translationLanguages(),
+    callPolicy: { mode: "single" },
   });
   return { result, sent: [...seen] };
 };
@@ -127,6 +128,7 @@ describe("the collector reads each written row's source from the reconciler's an
       document: { collection: "pages", id: "1" },
       translationProvider: provider,
       ...translationLanguages(),
+      callPolicy: { mode: "single" },
     });
 
     expect(result.sent && result.translatedData.sections).toEqual([
@@ -178,6 +180,7 @@ describe("the collector reads each written row's source from the reconciler's an
       document: { collection: "pages", id: "1" },
       translationProvider: provider,
       ...translationLanguages(),
+      callPolicy: { mode: "single" },
     });
 
     expect(seen).toEqual(["Alpha"]);

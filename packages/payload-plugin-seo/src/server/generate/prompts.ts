@@ -31,9 +31,9 @@ function defaultSystem(kind: SeoFieldKind, range: PromptArgs["range"], locale?: 
       : "an SEO meta description for the web page described by the content below";
   const lines = [
     `You write ${what}.`,
-    `The text MUST be strictly between ${min} and ${max} characters long — never fewer than ${min} and never more than ${max}, including spaces.`,
+    `The text MUST be strictly between ${min} and ${max} characters long, never fewer than ${min} and never more than ${max}, including spaces.`,
     "Summarize the page's actual subject; do not invent facts not present in the content.",
-    "Return ONLY the text — no quotes, no markdown, no labels, no trailing punctuation unless natural.",
+    "Return ONLY the text: no quotes, no markdown, no labels, no trailing punctuation unless natural.",
   ];
 
   if (locale) lines.push(`Write in the locale "${locale}".`);

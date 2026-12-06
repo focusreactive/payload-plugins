@@ -58,7 +58,7 @@ const read = async (ctx: TestPayload, id: string, language?: string) => {
   const res = await callEndpoint(
     ctx.payload,
     "get",
-    "/translate/document-state/:collection_slug/:collection_id",
+    "/translator/document-state/:collection_slug/:collection_id",
     {
       routeParams: { collection_slug: "docs", collection_id: id },
       ...(language ? { language } : {}),
@@ -132,7 +132,7 @@ describe("the document state of a document only its source locale holds", () => 
       locale: "fr",
       data: { title: "Un titre écrit à la main" },
     });
-    const queued = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    const queued = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         target_lng: "de",
         collection_slug: "docs",

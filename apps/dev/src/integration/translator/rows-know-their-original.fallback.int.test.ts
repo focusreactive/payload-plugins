@@ -39,7 +39,7 @@ describe("a translated row knows its original — with Payload's locale fallback
     });
     const id = String(created.id);
     const translate = async () => {
-      const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+      const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
         body: {
           target_lng: "de",
           collection_slug: "rows",

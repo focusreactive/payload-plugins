@@ -63,7 +63,7 @@ export const transactionLost = async (
   if (began === null) {
     return false;
   }
-  // Both the drizzle adapters and mongoose keep open transactions in `db.sessions`, by id.
+  // security-allow payload-db: reads which transactions the adapter still holds (drizzle and mongoose keep them in `db.sessions`); nothing is written
   const { sessions } = req.payload.db as { sessions?: Record<string, unknown> };
   return isTransactionLost({
     began,

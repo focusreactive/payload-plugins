@@ -12,8 +12,8 @@ import {
   type ArrayFieldLike,
   type BlockLike,
   type BlocksFieldLike,
-  classifyField,
   type FieldLike,
+  classifyField,
   resolveBlockFields,
   tabScopes,
 } from "../../core/kernel/field-traversal/index.js";

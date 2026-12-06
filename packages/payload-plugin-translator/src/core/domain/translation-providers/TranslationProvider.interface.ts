@@ -1,3 +1,5 @@
+import type { ProviderCapabilities } from "./ProviderCapabilities.types.js";
+
 /**
  * Numeric index used as key in translation input and output.
  * Represents the position of text in the original document structure.
@@ -105,4 +107,11 @@ export type TranslationRequest = {
  */
 export interface TranslationProvider {
   translate(input: TranslationInput, request: TranslationRequest): Promise<TranslationOutput>;
+
+  /**
+   * An absent group is read as no limit of any kind.
+   *
+   * @since 1.0.0
+   */
+  readonly capabilities?: ProviderCapabilities;
 }

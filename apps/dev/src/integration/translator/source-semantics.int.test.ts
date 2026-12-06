@@ -54,7 +54,7 @@ const write = (id: string, locale: Locale, title: string, draft = false) =>
   });
 
 const translate = async (id: string, targetLng: Locale) => {
-  const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+  const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
       target_lng: targetLng,
       collection_slug: "docs",
@@ -93,7 +93,7 @@ describe("which locale a translation is taken from", () => {
     const id = await createPublished(EN);
     await write(id, "fr", "Bonjour");
 
-    const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: { source_lng: "fr", target_lng: "de", collection_slug: "docs", collection_id: [id] },
     });
 

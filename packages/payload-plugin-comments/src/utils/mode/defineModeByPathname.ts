@@ -9,18 +9,25 @@ interface ModeData {
   globalSlug: string | null;
 }
 
-export function defineModeByPathname(pathname: string): ModeData {
+interface Commentable {
+  collections?: string[];
+  globals?: string[];
+}
+
+const GLOBAL_MODE: ModeData = {
+  mode: "global",
+  collectionSlug: null,
+  documentId: null,
+  globalSlug: null,
+};
+
+export function defineModeByPathname(pathname: string, commentable: Commentable): ModeData {
   if (EXCLUDED_ADMIN_ROUTES.some((route) => pathname?.startsWith(route))) {
-    return {
-      mode: "global",
-      collectionSlug: null,
-      documentId: null,
-      globalSlug: null,
-    };
+    return GLOBAL_MODE;
   }
 
   const documentModeMatch = pathname?.match(/\/admin\/collections\/([^/]+)\/(\d+)/);
-  if (documentModeMatch) {
+  if (documentModeMatch && commentable.collections?.includes(documentModeMatch[1] as string)) {
     return {
       mode: "document",
       collectionSlug: documentModeMatch[1] as CollectionSlug,
@@ -30,7 +37,7 @@ export function defineModeByPathname(pathname: string): ModeData {
   }
 
   const globalDocumentMatch = pathname?.match(/\/admin\/globals\/([^/]+)$/);
-  if (globalDocumentMatch) {
+  if (globalDocumentMatch && commentable.globals?.includes(globalDocumentMatch[1] as string)) {
     return {
       mode: "global-document",
       globalSlug: globalDocumentMatch[1] ?? null,
@@ -39,10 +46,5 @@ export function defineModeByPathname(pathname: string): ModeData {
     };
   }
 
-  return {
-    mode: "global",
-    collectionSlug: null,
-    documentId: null,
-    globalSlug: null,
-  };
+  return GLOBAL_MODE;
 }

@@ -59,7 +59,7 @@ type CreateDoc = (args: {
 }) => Promise<{ id: string | number }>;
 
 /**
- * Create a paragraph of three fragments, translate its field through `POST /translate/field`, and
+ * Create a paragraph of three fragments, translate its field through `POST /translator/field`, and
  * return the reply's pieces as `[text, format]` pairs.
  *
  * A fresh value per call: `payload.create` writes ids into the object it is handed.
@@ -74,7 +74,7 @@ export const translateField = async (
     data: { title: "Field surface source", body: source() },
   });
 
-  const res = await callEndpoint(ctx.payload, "post", "/translate/field", {
+  const res = await callEndpoint(ctx.payload, "post", "/translator/field", {
     body: {
       collection_slug: "docs",
       field_path: "body",

@@ -1,5 +1,6 @@
 import type { IdPath } from "../domain/content-projection/idPath.js";
 import type { TranslationProvider } from "../domain/translation-providers/index.js";
+import type { CallPolicy } from "./model/index.js";
 import type {
   LeafFailure,
   LeafOutcome,
@@ -33,6 +34,7 @@ function leafOutcomes(
 
 type TranslationPipelineOptions = {
   translationProvider: TranslationProvider;
+  callPolicy?: CallPolicy;
 };
 
 /** Only transforms data; saving the result is the caller's responsibility. */
@@ -43,7 +45,7 @@ export class TranslationPipeline {
     this.stages = [
       new DataReconcilerStage(),
       new WalkCollectorStage(),
-      new TranslationStage(options.translationProvider),
+      new TranslationStage(options.translationProvider, options.callPolicy ?? { mode: "single" }),
       new TranslationMutatorStage(),
     ];
   }

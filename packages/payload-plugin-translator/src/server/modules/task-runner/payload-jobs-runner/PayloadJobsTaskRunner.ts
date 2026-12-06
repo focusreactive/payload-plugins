@@ -159,6 +159,7 @@ export class PayloadJobsTaskRunner implements TaskRunner {
 
     const stopped: Where = { and: [this.ownJobs(), { id: { in: ids } }] };
     await this.payload.jobs.cancel({ where: stopped, queue: this.config.queueName });
+    // security-allow local-api: Payload's jobs collection, narrowed by ownJobs() to the jobs this plugin queued
     await this.payload.delete({ collection: this.config.jobsCollection, where: stopped });
   }
 
@@ -190,6 +191,7 @@ export class PayloadJobsTaskRunner implements TaskRunner {
 
   async reclaimStaleJobs(): Promise<number> {
     const cutoff = new Date(Date.now() - this.config.staleJobTimeoutMs).toISOString();
+    // security-allow local-api: Payload's jobs collection, narrowed by ownJobs() to the jobs this plugin queued
     const result = await this.payload.update({
       collection: this.config.jobsCollection,
       depth: 0,
@@ -207,6 +209,7 @@ export class PayloadJobsTaskRunner implements TaskRunner {
   }
 
   private async clearPickerBlockers(id: string | number): Promise<void> {
+    // security-allow local-api: clears the picker's own flags on a job this runner had already found among its own by handle
     await this.payload.update({
       collection: this.config.jobsCollection,
       depth: 0,
@@ -231,6 +234,7 @@ export class PayloadJobsTaskRunner implements TaskRunner {
   }
 
   private async findRawJobs(where: Where): Promise<PayloadJob[]> {
+    // security-allow local-api: Payload's jobs collection, narrowed by ownJobs() to the jobs this plugin queued
     const response = await this.payload.find({
       req: {},
       collection: this.config.jobsCollection,

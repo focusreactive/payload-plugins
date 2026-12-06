@@ -1,7 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { Payload, PayloadRequest } from "payload";
-
-import type { CollectionSlug } from "payload";
+import { type Payload, type PayloadRequest, type CollectionSlug } from "payload";
 
 import type { TaskRunner } from "../../../modules/task-runner/index.js";
 import type { RunRecord } from "../../../modules/runs/index.js";
@@ -15,7 +13,15 @@ const { RunTranslationHandler } = await import("../handler.js");
 const { refusedTargets } = await import("../../../shared/access/refusedTargets.js");
 
 const ANNA = { id: "anna", collection: "users" };
-const AVAILABLE = { availableCollections: new Set<CollectionSlug>(["posts" as CollectionSlug]) };
+const AVAILABLE = {
+  availableCollections: new Set<CollectionSlug>(["posts" as CollectionSlug]),
+  access: {
+    translate: () => true,
+    translateInBulk: () => true,
+    publish: () => true,
+    manageJobs: () => true,
+  },
+};
 const MINE: RunRecord = runRow({
   handle: "run-1",
   collectionSlug: "posts" as CollectionSlug,
@@ -56,6 +62,44 @@ describe("POST /run asks about the document it was given", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (refusedTargets as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(new Set<string>());
+  });
+
+  const answeringWithOperatorRight = (rows: RunRecord[], manageJobs: boolean) => {
+    runner = {
+      enqueue: vi.fn(),
+      stop: vi.fn(),
+      run: vi.fn().mockResolvedValue({ success: true }),
+    } as unknown as TaskRunner;
+    const runs = storeDouble({ findByDocument: vi.fn().mockResolvedValue(rows) });
+    handler = new RunTranslationHandler(
+      { ...AVAILABLE, access: { ...AVAILABLE.access, manageJobs: () => manageJobs } },
+      {
+        create: vi.fn().mockReturnValue(runner),
+        capabilities: { stop: true, run: true },
+        report: vi.fn(),
+      },
+      () => runs
+    );
+  };
+
+  it("refuses a run someone else queued when the operator's right is refused", async () => {
+    answeringWithOperatorRight([{ ...MINE, requesterId: "bob" }], false);
+
+    const response = await handler.handle(request());
+
+    expect(
+      response.status,
+      "the gate the handler was configured with has to reach the decision"
+    ).toBe(403);
+    expect(runner.run).not.toHaveBeenCalled();
+  });
+
+  it("runs a run someone else queued when the operator's right is granted", async () => {
+    answeringWithOperatorRight([{ ...MINE, requesterId: "bob" }], true);
+
+    await handler.handle(request());
+
+    expect(runner.run).toHaveBeenCalled();
   });
 
   it("refuses when the caller may not change the run's document", async () => {

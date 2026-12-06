@@ -21,6 +21,7 @@ type DocumentLocaleQuery = {
 export function fetchDocumentLocale(query: DocumentLocaleQuery) {
   const { payload, collection, id, locale, user, scope } = query;
 
+  // security-allow local-api: enforcedAtTheRead puts the caller on the read, so the host's own read rule decides what comes back
   return payload.findByID({
     req: freshReq(scope ?? {}),
     collection,

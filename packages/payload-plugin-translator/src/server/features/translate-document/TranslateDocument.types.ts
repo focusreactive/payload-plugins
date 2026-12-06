@@ -24,4 +24,5 @@ export type TranslateDocumentDeps = {
   readonly embeds?: readonly BlockLike[];
   readonly modules?: readonly ChainMember[];
   readonly criteria?: Criteria;
+  readonly providerCallConcurrency?: number;
 };

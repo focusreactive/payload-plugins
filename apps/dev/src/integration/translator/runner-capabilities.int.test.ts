@@ -26,20 +26,20 @@ describe("a runner that only accepts work", () => {
   });
 
   it("registers no route it cannot serve", () => {
-    expect(paths()).not.toContain("/translate/cancel");
-    expect(paths()).not.toContain("/translate/run/:collection_slug/:collection_id");
+    expect(paths()).not.toContain("/translator/cancel");
+    expect(paths()).not.toContain("/translator/run/:collection_slug/:collection_id");
   });
 
   it("still registers the routes that rest on the plugin's own record", () => {
-    expect(paths()).toContain("/translate/enqueue");
-    expect(paths()).toContain("/translate/document/:collection_slug/:collection_id");
-    expect(paths()).toContain("/translate/collection/:collection_slug");
+    expect(paths()).toContain("/translator/enqueue");
+    expect(paths()).toContain("/translator/document/:collection_slug/:collection_id");
+    expect(paths()).toContain("/translator/collection/:collection_slug");
   });
 
   it("translates, and the document panel says the locale is done", async () => {
     const id = await create("Translated inline");
 
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         target_lng: ["de"],
         collection_slug: "docs",
@@ -51,7 +51,7 @@ describe("a runner that only accepts work", () => {
     const status = await callEndpoint(
       ctx.payload,
       "get",
-      "/translate/document/:collection_slug/:collection_id",
+      "/translator/document/:collection_slug/:collection_id",
       { routeParams: { collection_slug: "docs", collection_id: id } }
     );
     const rows = (status.data as { data: Array<{ status: string }> }).data;

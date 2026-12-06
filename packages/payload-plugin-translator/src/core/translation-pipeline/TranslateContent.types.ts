@@ -7,6 +7,7 @@ import type {
 } from "../domain/translation-providers/index.js";
 import type { FieldLike } from "../kernel/field-traversal/index.js";
 import type { RegisteredLanguage } from "../../traversal/index.js";
+import type { CallPolicy } from "./model/index.js";
 
 export type TranslateContentArgs = {
   schema: FieldLike[];
@@ -20,4 +21,5 @@ export type TranslateContentArgs = {
   languages: readonly RegisteredLanguage[];
   hostLanguageId: string;
   lists: ListPolicy;
+  callPolicy: CallPolicy;
 };

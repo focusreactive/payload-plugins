@@ -57,7 +57,7 @@ const writeDe = async (id: string, data: Doc) => {
 };
 
 const translateField = async (id: string, fieldPath: string): Promise<Reply> => {
-  const res = await callEndpoint(ctx.payload, "post", "/translate/field", {
+  const res = await callEndpoint(ctx.payload, "post", "/translator/field", {
     body: { collection_slug: "own", field_path: fieldPath, target_lng: "de", doc_id: id },
   });
   expect(res.status, JSON.stringify(res.data)).toBe(200);

@@ -4,8 +4,12 @@ import type { CollectionSlug, PayloadRequest } from "payload";
 import { EnqueueTranslationHandler } from "../handler.js";
 import type { EnqueueConfig } from "../model.js";
 import type { TaskRunner, TaskRunnerFactory } from "../../../modules/task-runner/index.js";
-import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import type { RunRecordStoreDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import {
+  runRow,
+  storeDouble,
+  type RunRecordStoreDouble,
+} from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
 
 vi.mock("../../../shared/access/refusedTargets.js", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
@@ -58,8 +62,15 @@ describe("one run per document, decided before the runner is asked", () => {
     runs = storeDouble();
     config = {
       availableCollections: new Set(["posts"] as CollectionSlug[]),
+      maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
       canHoldText: () => true,
       holdsText: () => true,
+      access: {
+        translate: () => true,
+        translateInBulk: () => true,
+        publish: () => true,
+        manageJobs: () => true,
+      },
     };
     handler = new EnqueueTranslationHandler(
       config,

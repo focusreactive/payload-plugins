@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { Block, CollectionConfig, Config, Field } from "payload";
 
 import { translatorPlugin, type TranslatorPluginConfig } from "../plugin.js";
-import { AnyAccessGuard } from "../server/shared/access/AnyAccessGuard.js";
 import { createSyncRunner } from "../server/modules/task-runner/sync-runner/index.js";
 import { RowLinkClashError } from "../server/modules/row-links/errors/RowLinkClashError.js";
 
@@ -11,7 +10,12 @@ const boot = async (managed: CollectionConfig[], blocks: Block[] = []) => {
     collections: managed,
     translationProvider: { translate: vi.fn() },
     runner: createSyncRunner(),
-    access: new AnyAccessGuard(),
+    access: {
+      translate: () => true,
+      translateInBulk: () => true,
+      publish: () => true,
+      manageJobs: () => true,
+    },
     modules: [],
     components: [],
   } satisfies TranslatorPluginConfig)({

@@ -34,7 +34,7 @@ describe("what the provider is told about a document run", () => {
     const id = String((created as { id: unknown }).id);
     seen.length = 0;
 
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         target_lng: "de",
         collection_slug: "docs",

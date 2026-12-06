@@ -10,11 +10,7 @@ export function resolveUsername(
 ) {
   if (!user) return fallbackLabel;
 
-  const customValue = getValueByPath(user, usernameFieldPath);
-  if (customValue != null) return customValue;
+  if (usernameFieldPath === "email") return fallbackLabel;
 
-  const { email } = user;
-  if (email) return email;
-
-  return fallbackLabel;
+  return getValueByPath(user, usernameFieldPath) ?? fallbackLabel;
 }

@@ -64,6 +64,7 @@ export type SupportedTimezones =
 export interface Config {
   auth: {
     users: UserAuthOperations;
+    members: MemberAuthOperations;
     'payload-mcp-api-keys': PayloadMcpApiKeyAuthOperations;
   };
   blocks: {};
@@ -74,6 +75,7 @@ export interface Config {
     articles: Article;
     playground: Playground;
     'blocks-lab': BlocksLab;
+    members: Member;
     'ab-experiments': AbExperiment;
     presets: Preset;
     comments: Comment;
@@ -98,6 +100,7 @@ export interface Config {
     articles: ArticlesSelect<false> | ArticlesSelect<true>;
     playground: PlaygroundSelect<false> | PlaygroundSelect<true>;
     'blocks-lab': BlocksLabSelect<false> | BlocksLabSelect<true>;
+    members: MembersSelect<false> | MembersSelect<true>;
     'ab-experiments': AbExperimentsSelect<false> | AbExperimentsSelect<true>;
     presets: PresetsSelect<false> | PresetsSelect<true>;
     comments: CommentsSelect<false> | CommentsSelect<true>;
@@ -132,7 +135,7 @@ export interface Config {
     'workflows-plugin': WorkflowsPluginWidget;
     collections: CollectionsWidget;
   };
-  user: User | PayloadMcpApiKey;
+  user: User | Member | PayloadMcpApiKey;
   jobs: {
     tasks: {
       translate_document: TaskTranslateDocument;
@@ -150,6 +153,24 @@ export interface Config {
   };
 }
 export interface UserAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
+  };
+}
+export interface MemberAuthOperations {
   forgotPassword: {
     email: string;
     password: string;
@@ -192,6 +213,7 @@ export interface PayloadMcpApiKeyAuthOperations {
 export interface User {
   id: number;
   title?: string | null;
+  roles?: ('admin' | 'editor')[] | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -517,6 +539,33 @@ export interface BlocksLab {
     | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "members".
+ */
+export interface Member {
+  id: number;
+  name?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'members';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -957,6 +1006,15 @@ export interface WorkflowInstance {
   activeKey: string;
   completedAt?: string | null;
   publishedAt?: string | null;
+  approved?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1252,6 +1310,10 @@ export interface PayloadLockedDocument {
         value: number | BlocksLab;
       } | null)
     | ({
+        relationTo: 'members';
+        value: number | Member;
+      } | null)
+    | ({
         relationTo: 'ab-experiments';
         value: number | AbExperiment;
       } | null)
@@ -1294,6 +1356,10 @@ export interface PayloadLockedDocument {
         value: number | User;
       }
     | {
+        relationTo: 'members';
+        value: number | Member;
+      }
+    | {
         relationTo: 'payload-mcp-api-keys';
         value: number | PayloadMcpApiKey;
       };
@@ -1310,6 +1376,10 @@ export interface PayloadPreference {
     | {
         relationTo: 'users';
         value: number | User;
+      }
+    | {
+        relationTo: 'members';
+        value: number | Member;
       }
     | {
         relationTo: 'payload-mcp-api-keys';
@@ -1345,6 +1415,7 @@ export interface PayloadMigration {
  */
 export interface UsersSelect<T extends boolean = true> {
   title?: T;
+  roles?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -1573,6 +1644,30 @@ export interface BlocksLabSelect<T extends boolean = true> {
       };
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "members_select".
+ */
+export interface MembersSelect<T extends boolean = true> {
+  name?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  email?: T;
+  resetPasswordToken?: T;
+  resetPasswordExpiration?: T;
+  salt?: T;
+  hash?: T;
+  resetPasswordRequestedAt?: T;
+  loginAttempts?: T;
+  lockUntil?: T;
+  sessions?:
+    | T
+    | {
+        id?: T;
+        createdAt?: T;
+        expiresAt?: T;
+      };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1830,6 +1925,7 @@ export interface WorkflowInstancesSelect<T extends boolean = true> {
   activeKey?: T;
   completedAt?: T;
   publishedAt?: T;
+  approved?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2024,7 +2120,7 @@ export interface Header {
 export interface _AbManifest {
   id: number;
   /**
-   * A/B testing manifest. Managed automatically — do not edit manually.
+   * A/B testing manifest, written by the plugin. Anyone can read it.
    */
   manifest?:
     | {
@@ -2136,6 +2232,10 @@ export interface TaskSchedulePublish {
           value: number | User;
         } | null)
       | ({
+          relationTo: 'members';
+          value: number | Member;
+        } | null)
+      | ({
           relationTo: 'payload-mcp-api-keys';
           value: number | PayloadMcpApiKey;
         } | null);
@@ -2166,9 +2266,4 @@ export interface WorkflowTranslateDocumentLocales {
  */
 export interface Auth {
   [k: string]: unknown;
-}
-
-
-declare module 'payload' {
-  export interface GeneratedTypes extends Config {}
 }

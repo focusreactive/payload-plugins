@@ -6,13 +6,14 @@ import type { TaskInput, TaskRunnerFactory } from "../../modules/task-runner/ind
 import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
 import { admitWork } from "../../../core/domain/runs/index.js";
 import type { ListAnswers } from "../../../core/domain/row-pairing/index.js";
-import { isCollectionAvailable } from "../_lib/collection-utils.js";
+import { isCollectionAvailable, tooManyDocuments } from "../_lib/index.js";
 import { getAllCollectionIds } from "../../shared/payload/collections.js";
 import {
   authorisedByTheReadFilter,
   authorisedWork,
   type AuthorisedWork,
 } from "../../shared/access/authorised.js";
+import { holdsCapability } from "../../shared/access/holdsCapability.js";
 
 import { Locales } from "../../../core/domain/locales/index.js";
 import type { TranslationFilter } from "../../../core/domain/selection/index.js";
@@ -159,6 +160,10 @@ export class EnqueueTranslationHandler {
       answers,
     };
 
+    if (publishOnTranslation && !(await holdsCapability(this.config.access, req, "publish"))) {
+      return ServerResponse.forbidden();
+    }
+
     const collectionSlug = isCollectionAvailable(
       ask.collection_slug,
       this.config.availableCollections
@@ -191,9 +196,12 @@ export class EnqueueTranslationHandler {
     if (identity.kind === "unnameable") return ServerResponse.forbidden();
 
     const everyDocument = which.kind === "every";
-    const ids = everyDocument
-      ? await getAllCollectionIds(req.payload, collectionSlug, req.user)
-      : which.ids;
+    const allowed = this.config.maxDocumentsPerRequest;
+    const { ids, total } = everyDocument
+      ? await getAllCollectionIds(req.payload, collectionSlug, req.user, allowed + 1)
+      : { ids: which.ids, total: which.ids.length };
+
+    if (total > allowed) return ServerResponse.badRequest(tooManyDocuments(total, allowed));
 
     const runs = this.runRecordStoreFactory(req.payload);
     const { authorised, refused } = everyDocument

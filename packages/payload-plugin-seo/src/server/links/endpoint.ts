@@ -1,25 +1,23 @@
-import type { Endpoint, PayloadRequest } from "payload";
+import type { PayloadRequest } from "payload";
 import { getPluginConfig } from "../../config";
 import {
   LINK_RESOLVE_BATCH_SIZE,
-  LINK_SUGGESTIONS_ENDPOINT_PATH,
+  LINK_SUGGESTIONS_PATH,
+  MAX_LINK_REQUEST_BYTES,
   MAX_LINK_SUGGESTIONS,
   MAX_RESOLVED_LINK_CANDIDATES,
 } from "../../constants";
 import { siteOf, toPath } from "../../links/toPath";
 import { docTargetKey } from "../../keyphrases/docTarget";
-import { readJsonBody } from "../http";
-import { readAuthorizedRef, rejectNonAdmin } from "../keyphrases/authorize";
-import type { DocRef, KeyphraseScope } from "../keyphrases/types";
-import type { LinkCandidate } from "./findLinkCandidates";
-import { byRelevance, findLinkCandidates } from "./findLinkCandidates";
-import type { LinkRequest, LinkedHref } from "./request";
-import { readLinkRequest } from "./request";
+import { invalidRequest, readObject } from "../http";
+import { readReadableDoc } from "../keyphrases/authorize";
+import type { DocRef, KeyphraseScope, SeoGuard, SystemFor } from "../keyphrases/types";
+import { byRelevance, findLinkCandidates, type LinkCandidate } from "./findLinkCandidates";
+import { type LinkedHref, type LinkRequest, readLinkRequest } from "./request";
 import type { LinkSuggestion } from "../../links/types";
 import { resolveLinkTargets } from "./resolveLinkTargets";
 import { resolveLinkedDocs } from "./resolveLinkedDocs";
-import { findLinkSourcePages } from "./sourceRows";
-import type { LinkSourceRow } from "./sourceRows";
+import { findLinkSourcePages, type LinkSourceRow } from "./sourceRows";
 import { toLinkSources } from "./toLinkSources";
 
 interface SuggestionSearch {
@@ -76,7 +74,7 @@ function unlinkedCandidates(
 }
 
 async function findUnlinkedCandidates(
-  req: PayloadRequest,
+  system: SystemFor,
   ref: DocRef,
   collections: string[],
   request: LinkRequest
@@ -86,30 +84,31 @@ async function findUnlinkedCandidates(
   );
   const candidates: LinkCandidate[] = [];
 
-  for await (const rows of findLinkSourcePages(req, ref, collections)) {
+  for await (const rows of findLinkSourcePages(system, ref, collections)) {
     candidates.push(...unlinkedCandidates(request.text, linkedKeys, rows));
   }
 
   return candidates.sort(byRelevance);
 }
 
-export function createLinkSuggestionsEndpoint(scope: KeyphraseScope): Endpoint {
-  return {
-    path: LINK_SUGGESTIONS_ENDPOINT_PATH,
+function readLinkInput(raw: unknown, collections: string[]) {
+  const body = readObject(raw);
+
+  return { body, request: readLinkRequest(body, collections) ?? invalidRequest() };
+}
+
+export function registerLinkSuggestionsEndpoint(guard: SeoGuard, scope: KeyphraseScope): void {
+  guard.endpoint({
+    kind: "panel",
+    capability: "viewKeyphrases",
     method: "post",
-    handler: async (req) => {
-      const rejected = rejectNonAdmin(req);
-      if (rejected) return rejected;
-
-      const body = await readJsonBody(req);
-      const request = readLinkRequest(body, scope.collections);
-      if (!request) return Response.json({ error: "Invalid request" }, { status: 400 });
-
-      const ref = await readAuthorizedRef(req, body, scope);
-      if (ref instanceof Response) return ref;
-
+    path: LINK_SUGGESTIONS_PATH,
+    maxBodyBytes: MAX_LINK_REQUEST_BYTES,
+    input: (raw) => readLinkInput(raw, scope.collections),
+    handler: async ({ input: { body, request }, req, caller, system }) => {
+      const ref = await readReadableDoc({ req, caller, guard, scope }, body);
       const [candidates, linked] = await Promise.all([
-        findUnlinkedCandidates(req, ref, scope.collections, request),
+        findUnlinkedCandidates(system, ref, scope.collections, request),
         resolveLinkedDocs(req, request.linkedDocs, ref.locale),
       ]);
       const suggestions = await collectSuggestions({
@@ -120,7 +119,7 @@ export function createLinkSuggestionsEndpoint(scope: KeyphraseScope): Endpoint {
         sites: internalSitesOf(req),
       });
 
-      return Response.json({ suggestions, linked });
+      return { suggestions, linked };
     },
-  };
+  });
 }

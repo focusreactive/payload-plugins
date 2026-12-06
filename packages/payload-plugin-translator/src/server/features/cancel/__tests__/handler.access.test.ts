@@ -2,9 +2,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { CollectionSlug, Payload, PayloadRequest } from "payload";
 
 import type { TaskRunner } from "../../../modules/task-runner/index.js";
+import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
 import type { RunRecord } from "../../../modules/runs/index.js";
-import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
-import type { RunRecordStoreDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
+import {
+  runRow,
+  storeDouble,
+  type RunRecordStoreDouble,
+} from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 
 vi.mock("../../../shared/access/refusedTargets.js", () => ({
   refusedTargets: vi.fn().mockResolvedValue(new Set<string>()),
@@ -14,19 +18,29 @@ const { CancelHandler } = await import("../handler.js");
 const { refusedTargets } = await import("../../../shared/access/refusedTargets.js");
 
 const ANNA = { id: "anna", collection: "users" };
-const AVAILABLE = { availableCollections: new Set<CollectionSlug>(["posts" as CollectionSlug]) };
+const AVAILABLE = {
+  availableCollections: new Set<CollectionSlug>(["posts" as CollectionSlug]),
+  maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
+  access: {
+    translate: () => true,
+    translateInBulk: () => true,
+    publish: () => true,
+    manageJobs: () => true,
+  },
+};
 
 const refuse = (documentIds: string[]) =>
   (refusedTargets as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(new Set(documentIds));
 
-const rowFor = (handle: string, collectionId: string): RunRecord =>
-  runRow({
+const rowFor = (handle: string, collectionId: string, requesterId = "anna"): RunRecord => {
+  return runRow({
     handle,
     collectionSlug: "posts" as CollectionSlug,
     collectionId,
-    requesterId: "anna",
+    requesterId,
     requesterCollection: "users",
   });
+};
 
 describe("DELETE /cancel asks about every document behind the runs it would stop", () => {
   let runner: TaskRunner;
@@ -68,6 +82,38 @@ describe("DELETE /cancel asks about every document behind the runs it would stop
       },
       () => runs
     );
+  });
+
+  const handlerWhoseOperatorRightIs = (manageJobs: boolean) => {
+    return new CancelHandler(
+      { ...AVAILABLE, access: { ...AVAILABLE.access, manageJobs: () => manageJobs } },
+      {
+        create: vi.fn().mockReturnValue(runner),
+        capabilities: { stop: true, run: true },
+        report: vi.fn(),
+      },
+      () => runs
+    );
+  };
+
+  it("refuses a run someone else queued when the operator's right is refused", async () => {
+    runs.findLiveForDocuments = vi.fn().mockResolvedValue([rowFor("bobs", "d1", "bob")]);
+
+    const response = await handlerWhoseOperatorRightIs(false).handle(named(["d1"]));
+
+    expect(
+      runner.stop,
+      "the gate the handler was configured with has to reach the decision, not just sit in its config"
+    ).toHaveBeenCalledWith([]);
+    expect(response.status).toBe(200);
+  });
+
+  it("stops a run someone else queued when the operator's right is granted", async () => {
+    runs.findLiveForDocuments = vi.fn().mockResolvedValue([rowFor("bobs", "d1", "bob")]);
+
+    await handlerWhoseOperatorRightIs(true).handle(named(["d1"]));
+
+    expect(runner.stop).toHaveBeenCalledWith(["bobs"]);
   });
 
   it("stops only the runs whose document the caller may change", async () => {

@@ -19,6 +19,7 @@ export function fieldTranslation(): TranslationModule {
           walk: ctx.walk,
           access: ctx.access,
           basePath: ctx.settings.basePath,
+          fieldTextLimit: ctx.settings.fieldTextLimit,
         }),
       ]);
     },

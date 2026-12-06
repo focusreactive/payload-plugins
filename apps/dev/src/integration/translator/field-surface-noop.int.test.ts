@@ -108,7 +108,7 @@ describe("per-field translation — the reasons a noop is a noop", () => {
 
     const collected: Partial<Record<CaseName, Sent>> = {};
     for (const [name, fieldPath] of Object.entries(CASES) as [CaseName, string][]) {
-      const res = await callEndpoint(ctx.payload, "post", "/translate/field", {
+      const res = await callEndpoint(ctx.payload, "post", "/translator/field", {
         body: {
           collection_slug: "surface",
           field_path: fieldPath,

@@ -139,7 +139,7 @@ const eventsAs = async (user: TypedUser, where: Where) =>
     })
   ).docs as unknown as Record<string, unknown>[];
 
-const access: WorkflowsPluginOptions["access"] = {
+const rules: WorkflowsPluginOptions["rules"] = {
   fire: (args) => {
     fired.push(args);
     return args.user.collection === "users";
@@ -147,7 +147,7 @@ const access: WorkflowsPluginOptions["access"] = {
 };
 
 beforeAll(async () => {
-  booted = await bootWorkflowsPayload({ workflows: [...BASE_WORKFLOWS, follow], access });
+  booted = await bootWorkflowsPayload({ workflows: [...BASE_WORKFLOWS, follow], rules });
   payload = booted.payload;
   author = await createUser("author@test.local", []);
   editor = await createUser("editor@test.local", ["editor"]);

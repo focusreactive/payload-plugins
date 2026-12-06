@@ -1,4 +1,5 @@
 import { isFieldExcludedFromTranslation, isTranslatableField } from "../../shared/index.js";
+import { isLocalizedFieldLike } from "../../../core/domain/content-projection/translatableLeaf.js";
 import { findFieldByPath, type FieldLike } from "../../../core/kernel/field-traversal/index.js";
 import type { FieldSubtreeResolution } from "./ResolveFieldSubtree.types.js";
 
@@ -31,6 +32,7 @@ export function resolveFieldSubtree(
     case "leaf":
       if (!isTranslatableField(result.field)) return { status: "not-translatable" };
       if (isFieldExcludedFromTranslation(result.field)) return { status: "excluded" };
+      if (!isLocalizedFieldLike(result.field)) return { status: "not-localized" };
       return {
         status: "resolved",
         schema: [result.field],

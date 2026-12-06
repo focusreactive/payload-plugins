@@ -63,7 +63,7 @@ function showCells() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <TranslateKitConfigProvider
-      config={{ basePath: "/translate", abilities: ABILITIES, collections: {} }}
+      config={{ basePath: "/translator", abilities: ABILITIES, collections: {} }}
     >
       <TranslationRepositoryProvider repository={repository}>
         <QueryClientProvider client={client}>

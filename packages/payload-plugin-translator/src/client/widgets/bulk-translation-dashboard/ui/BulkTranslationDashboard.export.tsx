@@ -1,14 +1,13 @@
-import type { AccessGuard } from "../../../../types/AccessGuard.js";
-import { AnyAccessGuard } from "../../../../server/shared/index.js";
+import type { TranslatorAccess } from "../../../../types/TranslatorAccess.types.js";
 import type { RawPayloadComponentExport } from "../../../../types/PayloadComponentExport.js";
 import { clientComponentPath } from "../../../shared/utils/componentPath.js";
 
 export class BulkDocumentTranslationDashboard implements RawPayloadComponentExport {
-  serverProps?: object | Record<string, any> | undefined;
+  serverProps?: object | undefined;
 
-  readonly access: AccessGuard;
+  readonly access: TranslatorAccess;
 
-  constructor(access: AccessGuard = new AnyAccessGuard()) {
+  constructor(access: TranslatorAccess) {
     this.access = access;
     this.serverProps = { access };
   }

@@ -1,8 +1,11 @@
-import type { Access, CollectionSlug, PayloadRequest } from "payload";
+import type { CollectionSlug, PayloadRequest } from "payload";
 
+import type { CAPABILITIES } from "./lib/constants.js";
 import type { LogLine } from "./lib/netlify.js";
 
 export type { LogLine } from "./lib/netlify.js";
+
+export type NetlifyDeployCapability = (typeof CAPABILITIES)[number];
 
 /** The document the button sits on; both null for the button in the admin's top bar. */
 export type SiteArgs = {
@@ -33,17 +36,13 @@ export type NetlifyDeployOptions = {
   /**
    * The Netlify site to build: one site for the whole CMS (its id or domain), or a function that
    * finds each document's site, for a CMS that feeds many. Return null where a document has none.
+   * The function is called only for a document the caller may read.
    */
   site: string | ((args: SiteArgs) => Promise<SiteTarget | null> | SiteTarget | null);
   /** Collections whose edit view gets the button, beside Save. */
   collections?: CollectionSlug[];
   /** Also put the button in the admin's top bar. Meant for a single site: there is no document there. */
   header?: boolean;
-  /**
-   * Who may start a build, and who may publish one: Payload access functions, the ones collections
-   * use. Only `true` allows — a query result means nothing here. Default: anyone signed in.
-   */
-  access?: { build?: Access; publish?: Access };
   /**
    * What the next build would carry: documents saved since `since` — when the live build started,
    * so a save made while it ran still counts. Null before anything is published.
@@ -65,7 +64,6 @@ export type DeploySummary = {
   tone: DeployTone;
   title: string | null;
   startedHere: boolean;
-  /** Who started it in Payload, read back from the build's title; null for a build started elsewhere. */
   startedBy: string | null;
   createdAt: string;
   tookSeconds: number | null;
@@ -82,10 +80,11 @@ export type DeployStatus = {
   current: DeploySummary | null;
   recent: DeploySummary[];
   changes: DeployChange[];
-  can: { build: boolean; publish: boolean };
 };
 
 export type DeployLog = {
   lines: LogLine[];
   done: boolean;
 };
+
+export type DeployCapabilities = Record<NetlifyDeployCapability, boolean>;

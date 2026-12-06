@@ -2,20 +2,26 @@ import type { CollectionSlug, Payload } from "payload";
 
 import { enforcedAtTheRead } from "./enforcedAtTheRead.js";
 
-/** The ids of every document in `collection` that `user` may read; with no `user` the read is unchecked. */
+/**
+ * The ids of the documents in `collection` that `user` may read, at most `mostIds` of them, with
+ * how many there are in all — so a caller asking for more than it may have is told the real number
+ * without the rows being read. With no `user` the read is unchecked.
+ */
 export async function getAllCollectionIds(
   payload: Payload,
   collectionSlug: CollectionSlug,
-  user: Record<string, unknown> | null
-): Promise<string[]> {
+  user: Record<string, unknown> | null,
+  mostIds: number
+): Promise<{ ids: string[]; total: number }> {
+  // security-allow local-api: enforcedAtTheRead puts the caller on the read, so the host's own read rule decides what comes back
   const result = await payload.find({
     collection: collectionSlug,
-    pagination: false,
+    limit: mostIds,
     depth: 0,
     select: { id: true },
     ...enforcedAtTheRead(user),
   });
-  return result.docs.map((doc) => String(doc.id));
+  return { ids: result.docs.map((doc) => String(doc.id)), total: result.totalDocs };
 }
 
 /**
@@ -30,6 +36,7 @@ export async function visibleIds(
 ): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
 
+  // security-allow local-api: enforcedAtTheRead puts the caller on the read, so the host's own read rule decides what comes back
   const result = await payload.find({
     collection: collectionSlug,
     pagination: false,

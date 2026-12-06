@@ -7,29 +7,28 @@ import { configureProvenance } from "./server/modules/provenance/index.js";
 import { translationLanguages } from "./server/features/_lib/index.js";
 import { sourceFingerprinter } from "./core/domain/content-projection/sourceFingerprinter.js";
 import { configureRunRecord } from "./server/modules/runs/index.js";
-import type { AccessGuard } from "./types/AccessGuard.js";
+import type { TranslatorAccess } from "./types/TranslatorAccess.types.js";
 import type { CollectionSchemaMap } from "./types/CollectionSchemaMap.js";
-import type { BlockLike } from "./core/kernel/field-traversal/index.js";
-import { projectFieldsToFieldLike } from "./core/kernel/field-traversal/index.js";
+import { type BlockLike, projectFieldsToFieldLike } from "./core/kernel/field-traversal/index.js";
 import type { TranslationProvider } from "./core/domain/translation-providers/index.js";
 import type { TaskRunnerProvider } from "./server/modules/task-runner/index.js";
 import { wireTranslateRunner } from "./server/features/translate-document/index.js";
 import type { TranslationLifecycleCallbacks } from "./server/modules/lifecycle/index.js";
-import type {
-  TranslationComponent,
-  TranslationModule,
+import {
+  type TranslationComponent,
+  type TranslationModule,
+  deriveAbilities,
 } from "./server/modules/plugin-config/index.js";
 import { PluginConfigBuilder } from "./server/modules/plugin-config/PluginConfigBuilder.js";
-import { deriveAbilities } from "./server/modules/plugin-config/index.js";
 import { configureRowLinks } from "./server/modules/row-links/index.js";
 import { TranslatorConfigError } from "./core/errors/index.js";
-import { unsupportedWorldOf } from "./server/shared/payload/worldOfCollection.js";
-import type {
-  HostExperiments,
-  NamedCollection,
+import { EVERY_CAPABILITY } from "./server/shared/access/capabilities.js";
+import {
+  unsupportedWorldOf,
+  type HostExperiments,
+  type NamedCollection,
 } from "./server/shared/payload/worldOfCollection.js";
-import { resolveSettings } from "./settings.js";
-import type { TranslatorSettingsOptions } from "./settings.js";
+import { resolveSettings, type TranslatorSettingsOptions } from "./settings.js";
 
 export type TranslatorPluginConfig = TranslatorSettingsOptions & {
   /**
@@ -49,15 +48,16 @@ export type TranslatorPluginConfig = TranslatorSettingsOptions & {
    */
   runner: TaskRunnerProvider;
   /**
-   * Which signed-in users may call the translation endpoints. Required — there is no default.
+   * Who may do each of the four things the plugin does. Required — there is no default.
    *
-   * The endpoints write to your documents and spend money at your translation provider, so who may
-   * call them is a decision rather than a detail. A request with no session gets `401 Unauthorized`
-   * whatever the guard. Pass a guard, or pass `new AnyAccessGuard()` to let every signed-in user through.
+   * The routes write to your documents and spend money at your translation provider, so who may
+   * reach them is a decision rather than a detail. A request with no session gets `401 Unauthorized`
+   * before any gate is asked. A gate answers yes or no and is told the request and the channel the
+   * caller arrived on; `() => true` is how you grant one to every signed-in user, in writing.
    *
-   * @since 0.14.0 — previously optional, defaulting to open.
+   * @since 1.0.0 — four named capabilities, replacing one guard answering about nine actions.
    */
-  access: AccessGuard;
+  access: TranslatorAccess;
   /**
    * Which server modules to enable, as factories — `documentTranslation()`, `fieldTranslation()`.
    * Required, and `[]` is a real answer: auto-translate needs no route at all.
@@ -139,10 +139,14 @@ export type TranslatorPluginConfig = TranslatorSettingsOptions & {
 
 /** Each field is required by the type, so only a plain-JavaScript caller reaches these. */
 function refuseAnUnusableConfig(pluginConfig: TranslatorPluginConfig): void {
-  if (!pluginConfig.access) {
+  const unanswered = EVERY_CAPABILITY.filter(
+    (capability) => typeof pluginConfig.access?.[capability] !== "function"
+  );
+  if (unanswered.length > 0) {
     throw new TranslatorConfigError(
-      "payload-plugin-translator: `access` is required. Pass an access guard, or " +
-        "`new AnyAccessGuard()` to let every signed-in user call the translation endpoints."
+      "payload-plugin-translator: `access` answers every capability with a gate, and these are " +
+        `unanswered: ${unanswered.join(", ")}. Refusing here rather than at each request, which ` +
+        "would answer 403 everywhere and say nothing about why."
     );
   }
 
@@ -236,12 +240,34 @@ function embedDefinitions(
  *         }),
  *       }),
  *       runner: createPayloadJobsRunner(),
- *       access: { check: ({ req }) => Boolean(req.user) },
+ *       // Each right is yours to decide; see Access control in the README.
+ *       access: { translate: fromThePanel(isStaff), translateInBulk: fromThePanel(isEditor), publish: fromThePanel(isEditor), manageJobs: fromThePanel(isAdmin) },
  *     }),
  *   ],
  * })
  * ```
  */
+const schemaMapOf = (
+  collections: CollectionConfig[],
+  blocks: Config["blocks"]
+): CollectionSchemaMap => {
+  return new Map(
+    collections.map((col) => [col.slug, projectFieldsToFieldLike(col.fields, blocks)])
+  );
+};
+
+const provenanceSection = (parts: ReturnType<typeof configureProvenance>) => {
+  if (!parts) {
+    return {};
+  }
+  return {
+    provenance: {
+      storeFactory: parts.storeFactory,
+      stalenessFactory: parts.stalenessFactory,
+    },
+  };
+};
+
 export function translatorPlugin(
   pluginConfig: TranslatorPluginConfig
 ): (config: Config) => Promise<Config> {
@@ -254,12 +280,7 @@ export function translatorPlugin(
     refuseAnUnusableConfig(pluginConfig);
     refuseAWorldWeCannotServe(collections, payloadConfig.experimental);
 
-    const schemaMap: CollectionSchemaMap = new Map(
-      collections.map((col) => [
-        col.slug,
-        projectFieldsToFieldLike(col.fields, payloadConfig.blocks),
-      ])
-    );
+    const schemaMap = schemaMapOf(collections, payloadConfig.blocks);
     const collectionSlugs = new Set(schemaMap.keys());
 
     const embeds = embedDefinitions(payloadConfig.blocks, pluginConfig.embeds);
@@ -280,6 +301,7 @@ export function translatorPlugin(
         embeds,
         modules: chain,
         criteria: provenanceParts?.criteria,
+        providerCallConcurrency: settings.providerCallConcurrency,
       },
       runner,
       lifecycle: lifecycle ?? {},
@@ -298,14 +320,7 @@ export function translatorPlugin(
       access,
       taskRunnerFactory,
       runRecordStoreFactory: runRecord.storeFactory,
-      ...(provenanceParts
-        ? {
-            provenance: {
-              storeFactory: provenanceParts.storeFactory,
-              stalenessFactory: provenanceParts.stalenessFactory,
-            },
-          }
-        : {}),
+      ...provenanceSection(provenanceParts),
       schemaMap,
       translationProvider,
       walk,

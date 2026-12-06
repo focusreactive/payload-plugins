@@ -17,13 +17,17 @@ import { everySelectableAddress } from "./fixtures/selection.js";
 import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
 
 const translateAll = (
-  args: Omit<TranslateContentArgs, "selection" | "languages" | "hostLanguageId" | "lists">
+  args: Omit<
+    TranslateContentArgs,
+    "selection" | "languages" | "hostLanguageId" | "lists" | "callPolicy"
+  >
 ) =>
   translateContent({
     ...args,
     lists: DEFAULT_LIST_POLICY,
     selection: everySelectableAddress(args.sourceData, args.schema),
     ...translationLanguages(),
+    callPolicy: { mode: "single" },
   });
 
 const schema: Field[] = [{ name: "body", type: "richText", localized: true }];

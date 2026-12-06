@@ -7,11 +7,10 @@ import {
   ProviderConfigurationError,
   TransportError,
   UnparseableReplyError,
+  type SystemPromptBuilder,
 } from "../../shared/index.js";
-import type { SystemPromptBuilder } from "../../shared/index.js";
 import { readFailureReason } from "../../../core/errors/failureReason.js";
-import { askOpenAI } from "../askOpenAI.js";
-import type { OpenAIParams, OpenAIStructuredOutput } from "../askOpenAI.js";
+import { askOpenAI, type OpenAIParams, type OpenAIStructuredOutput } from "../askOpenAI.js";
 import type { OpenAIChatParams, OpenAIClientShape } from "../OpenAI.shapes.js";
 import type {
   TranslationProvider,
@@ -164,7 +163,7 @@ describe("askOpenAI", () => {
       expect(failure.message).toContain("gpt-4-turbo");
     });
 
-    it("advises a smaller subtree when the schema itself is rejected", async () => {
+    it("advises declaring a call budget when the schema itself is rejected", async () => {
       const client = throwingClient(() => {
         throw new Error(
           "400 Invalid schema for response_format 'translation': object has too many properties."
@@ -175,7 +174,8 @@ describe("askOpenAI", () => {
 
       expect(failure).toBeInstanceOf(ProviderConfigurationError);
       expect(failure.message).toContain('structuredOutput: "json_object"');
-      expect(failure.message).toContain("smaller subtree");
+      expect(failure.message).toContain("capabilities.callBudget");
+      expect(failure.message).toContain("divides the document");
     });
 
     const ECHOED_ENVELOPE = [

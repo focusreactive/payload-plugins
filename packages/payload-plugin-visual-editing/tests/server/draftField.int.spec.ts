@@ -13,6 +13,7 @@ import {
 } from "../../src/server/fieldEdit/draftField";
 import { readEditedField } from "../../src/shared/fieldEdit";
 
+import { endpointOf } from "../support/accessPolicy";
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { EDITOR, signIn } from "../support/unsavedRichTextRequests";
 
@@ -31,9 +32,9 @@ const requestOf = (
   { contentType = "application/json", user = editor as User | null } = {}
 ): PayloadRequest =>
   ({
+    body: Response.json(body).body,
     headers: new Headers({ "Content-Type": contentType, Origin: SITE }),
     payload,
-    text: async () => JSON.stringify(body),
     user,
   }) as PayloadRequest;
 
@@ -44,7 +45,7 @@ const endpointAnswering = (
   draftFieldEndpoint({
     answer,
     inTurnPerDocument,
-    path: "/draft-field",
+    path: "/visual-editing/draft-field",
     readAsked: readEditedField,
     refusedAnswer: { saved: false },
   });
@@ -58,10 +59,16 @@ const answeringWhatItWasGiven = () =>
     })
   );
 
-const handled = async (endpoint: ReturnType<typeof endpointAnswering>, req: PayloadRequest) => {
+const handled = async (register: ReturnType<typeof endpointAnswering>, req: PayloadRequest) => {
+  const endpoint = await endpointOf(register);
   const response = await endpoint.handler(req);
   return { body: await response.json(), response, status: response.status };
 };
+
+const phasesOf = (response: Response) =>
+  (response.headers.get("Server-Timing") ?? "")
+    .split(", ")
+    .map((entry) => entry.match(/^([a-z]+);dur=\d+(\.\d+)?$/u)?.[1]);
 
 describe("an endpoint of a draft field", () => {
   let site: Site;
@@ -99,22 +106,44 @@ describe("an endpoint of a draft field", () => {
     await site.payload.destroy();
   });
 
+  describe("tells what an answer is made of", () => {
+    it("in a Server-Timing header of the phases and their durations, and nothing else", async () => {
+      const { response } = await handled(answeringWhatItWasGiven(), requestOf(site, PAGE));
+
+      expect(phasesOf(response)).toEqual(["read", "answer", "total"]);
+    });
+
+    it("also on a refusal", async () => {
+      const { response } = await handled(
+        answeringWhatItWasGiven(),
+        requestOf(site, { ...PAGE, collectionSlug: "authors" })
+      );
+
+      expect(phasesOf(response)).toEqual(["read", "total"]);
+    });
+  });
+
   describe("refuses with a status and a reason of the one vocabulary", () => {
     it("a request without a user, before it reads the body", async () => {
       const req = requestOf(site, PAGE, { user: null });
-      const text = vi.spyOn(req, "text");
       const findByID = vi.spyOn(site.payload, "findByID");
 
       expect(await handled(answeringWhatItWasGiven(), req)).toMatchObject({
-        body: { reason: "signed-out", saved: false },
+        body: { error: "Unauthorized" },
         status: 401,
       });
-      expect(text).not.toHaveBeenCalled();
+      expect(req.body?.locked).toBe(false);
       expect(findByID).not.toHaveBeenCalled();
     });
 
+    it("a body sent as another type than JSON, before it reads the body", async () => {
+      const req = requestOf(site, PAGE, { contentType: "text/plain" });
+
+      expect(await handled(answeringWhatItWasGiven(), req)).toMatchObject({ status: 415 });
+      expect(req.body?.locked).toBe(false);
+    });
+
     it.each([
-      ["a body sent as another type than JSON", "text/plain", {}],
       ["a body that names no field", "application/json", { key: undefined }],
       ["a body that names no document", "application/json", { collectionSlug: undefined }],
     ])("%s", async (_name, contentType, overrides) => {
@@ -201,7 +230,7 @@ describe("an endpoint of a draft field", () => {
     });
   });
 
-  it("answers what the endpoint answers, with no-store and the CORS headers of the project", async () => {
+  it("answers what the endpoint answers, with no-store", async () => {
     const { body, response, status } = await handled(
       answeringWhatItWasGiven(),
       requestOf(site, PAGE)
@@ -214,17 +243,15 @@ describe("an endpoint of a draft field", () => {
       shown: expect.objectContaining({ title: SHOWN_TITLE }),
     });
     expect(response.headers.get("Cache-Control")).toBe("no-store");
-    expect(response.headers.get("Access-Control-Allow-Origin")).toBe(SITE);
   });
 
-  it("refuses with no-store and the CORS headers of the project too", async () => {
+  it("refuses an answer with no-store too", async () => {
     const { response } = await handled(
-      answeringWhatItWasGiven(),
-      requestOf(site, PAGE, { user: null })
+      endpointAnswering(async () => FIELD_NOT_EDITABLE),
+      requestOf(site, PAGE)
     );
 
     expect(response.headers.get("Cache-Control")).toBe("no-store");
-    expect(response.headers.get("Access-Control-Allow-Origin")).toBe(SITE);
   });
 
   it("reads the shown draft of the top-level field as the editor sees it", async () => {
@@ -242,10 +269,10 @@ describe("an endpoint of a draft field", () => {
         locale: "en",
         overrideAccess: false,
         select: { title: true },
-        showHiddenFields: false,
         user: site.editor,
       })
     );
+    expect(findByID).not.toHaveBeenCalledWith(expect.objectContaining({ overrideAccess: true }));
   });
 
   it("tells whether the drafts of the document autosave", async () => {
@@ -275,58 +302,70 @@ describe("an endpoint of a draft field", () => {
     );
   });
 
-  it("reads the field as it is stored and saves a draft with the access of the editor", async () => {
+  it("reads the field as it is stored, hidden fields included, and saves a draft with the access of the editor", async () => {
     const findByID = vi.spyOn(site.payload, "findByID");
     const update = vi.spyOn(site.payload, "update");
-    const endpoint = endpointAnswering(async (field) => ({
-      saved: await field.save({ title: "New" }),
-      stored: await field.readStored(),
-    }));
+    const endpoint = endpointAnswering(async (field) => {
+      await field.save({ title: "New" });
+      return { stored: await field.readStored() };
+    });
 
     const { body } = await handled(endpoint, requestOf(site, PAGE));
 
-    expect(body).toMatchObject({ saved: { title: "New" }, stored: { title: "New" } });
-    expect(findByID).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        fallbackLocale: false,
-        locale: "en",
-        overrideAccess: true,
-        select: { title: true },
-        showHiddenFields: true,
-        user: site.editor,
-      })
-    );
-    expect(update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        autosave: true,
-        collection: "pages",
-        data: { title: "New" },
-        draft: true,
-        fallbackLocale: false,
-        id: Number(site.pageId),
-        locale: "en",
-        overrideAccess: false,
-        overrideLock: false,
-        user: site.editor,
-      })
-    );
+    expect(body).toMatchObject({ stored: { title: "New" } });
+    const { fallbackLocale, locale, select, showHiddenFields } = findByID.mock.lastCall![0];
+    expect({ fallbackLocale, locale, select, showHiddenFields }).toEqual({
+      fallbackLocale: false,
+      locale: "en",
+      select: { title: true },
+      showHiddenFields: true,
+    });
+    const saved = update.mock.lastCall![0] as Record<string, unknown>;
+    expect(saved.user).toBe(site.editor);
+    expect(
+      Object.fromEntries(
+        [
+          "autosave",
+          "collection",
+          "data",
+          "draft",
+          "fallbackLocale",
+          "id",
+          "locale",
+          "overrideAccess",
+          "overrideLock",
+        ].map((key) => [key, saved[key]])
+      )
+    ).toEqual({
+      autosave: true,
+      collection: "pages",
+      data: { title: "New" },
+      draft: true,
+      fallbackLocale: false,
+      id: Number(site.pageId),
+      locale: "en",
+      overrideAccess: false,
+      overrideLock: false,
+    });
   });
 
   describe("that answers in turn per document", () => {
-    const heldAnswers = () => {
+    const heldAnswers = async () => {
       const order: string[] = [];
       const releases: (() => void)[] = [];
-      const endpoint = endpointAnswering(async (_field, asked) => {
-        order.push(`began ${asked.docId}`);
-        await new Promise<void>((resolve) => releases.push(resolve));
-        order.push(`ended ${asked.docId}`);
-        return {};
-      }, true);
+      const endpoint = await endpointOf(
+        endpointAnswering(async (_field, asked) => {
+          order.push(`began ${asked.docId}`);
+          await new Promise<void>((resolve) => releases.push(resolve));
+          order.push(`ended ${asked.docId}`);
+          return {};
+        }, true)
+      );
       return { endpoint, order, releases };
     };
 
     it("begins the answer about a document once the earlier one ended", async () => {
-      const { endpoint, order, releases } = heldAnswers();
+      const { endpoint, order, releases } = await heldAnswers();
 
       const first = endpoint.handler(requestOf(site, PAGE));
       const second = endpoint.handler(requestOf(site, PAGE));
@@ -353,7 +392,7 @@ describe("an endpoint of a draft field", () => {
         draft: true,
         locale: "en",
       });
-      const { endpoint, order, releases } = heldAnswers();
+      const { endpoint, order, releases } = await heldAnswers();
 
       const first = endpoint.handler(requestOf(site, PAGE));
       const meanwhile = endpoint.handler(requestOf(site, { ...PAGE, docId: String(other.id) }));
@@ -366,7 +405,7 @@ describe("an endpoint of a draft field", () => {
 
     it("answers a later request once an earlier one failed", async () => {
       vi.spyOn(site.payload, "findByID").mockRejectedValueOnce(new Error("Broken"));
-      const endpoint = endpointAnswering(async () => ({ answered: true }), true);
+      const endpoint = await endpointOf(endpointAnswering(async () => ({ answered: true }), true));
 
       const failed = endpoint.handler(requestOf(site, PAGE));
       const later = endpoint.handler(requestOf(site, PAGE));

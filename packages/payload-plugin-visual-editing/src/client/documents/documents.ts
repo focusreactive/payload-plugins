@@ -8,6 +8,7 @@ import { documentAddressOf, isVeDocument, veDocumentOf } from "../../shared/veDo
 export type DocumentsDeps = {
   callerOf(): EndpointCaller | null;
   getLocale(): string | undefined;
+  onAnswered?(): void;
 };
 
 export interface Documents {
@@ -44,7 +45,7 @@ const inChunks = <Item>(items: readonly Item[], size: number): Item[][] =>
     items.slice(index * size, (index + 1) * size)
   );
 
-export function createDocuments({ callerOf, getLocale }: DocumentsDeps): Documents {
+export function createDocuments({ callerOf, getLocale, onAnswered }: DocumentsDeps): Documents {
   const known = new Map<string, Known>();
   const wanted = new Map<string, VeDocument>();
   let isFlushQueued = false;
@@ -65,6 +66,7 @@ export function createDocuments({ callerOf, getLocale }: DocumentsDeps): Documen
       const key = keyOf(document, locale);
       if (known.get(key) === "asked") known.set(key, "unknown");
     }
+    onAnswered?.();
   };
 
   const flush = () => {

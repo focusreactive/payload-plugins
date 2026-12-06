@@ -110,6 +110,7 @@ export class PayloadRunRecordStore implements RunRecordStore {
       if (isAbout(existing, identity)) return;
       // A SQL store reissues a deleted row's id, so a handle can come round again naming a different
       // document; the row found here belongs to a run that no longer exists.
+      // security-allow local-api: the plugin's own run-record collection, which its access rules close to every caller, holding bookkeeping rather than host content
       await this.payload.update({
         req: this.req(),
         collection: this.collection,
@@ -120,6 +121,7 @@ export class PayloadRunRecordStore implements RunRecordStore {
     }
 
     try {
+      // security-allow local-api: the plugin's own run-record collection, which its access rules close to every caller, holding bookkeeping rather than host content
       await this.payload.create({
         req: this.req(),
         collection: this.collection,
@@ -231,6 +233,7 @@ export class PayloadRunRecordStore implements RunRecordStore {
    * a failed cleanup must never roll back the document delete that triggered it.
    */
   async deleteByDocument(document: RunDocument): Promise<void> {
+    // security-allow local-api: the plugin's own run-record collection, which its access rules close to every caller, holding bookkeeping rather than host content
     await this.payload.delete({
       collection: this.collection,
       where: documentWhere(document),
@@ -238,6 +241,7 @@ export class PayloadRunRecordStore implements RunRecordStore {
   }
 
   private async rows(where: Where): Promise<RunRecord[]> {
+    // security-allow local-api: the plugin's own run-record collection, which its access rules close to every caller, holding bookkeeping rather than host content
     const result = await this.payload.find({
       req: this.req(),
       collection: this.collection,
@@ -250,6 +254,7 @@ export class PayloadRunRecordStore implements RunRecordStore {
   }
 
   private async patch(key: RunRecordKey, data: Record<string, unknown>): Promise<void> {
+    // security-allow local-api: the plugin's own run-record collection, which its access rules close to every caller, holding bookkeeping rather than host content
     await this.payload.update({
       req: this.req(),
       collection: this.collection,
@@ -263,6 +268,7 @@ export class PayloadRunRecordStore implements RunRecordStore {
   }
 
   private async findDoc(key: RunRecordKey): Promise<RunRecordDoc | null> {
+    // security-allow local-api: the plugin's own run-record collection, which its access rules close to every caller, holding bookkeeping rather than host content
     const result = await this.payload.find({
       req: this.req(),
       collection: this.collection,

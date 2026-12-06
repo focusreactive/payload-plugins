@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import type { PayloadRequest } from "payload";
 import { withAccessCheck } from "../withAccessCheck.js";
 import { ServerResponse } from "../ServerResponse.js";
-import type { AccessGuard } from "../../access/types.js";
+import type { TranslatorAccess } from "../../access/types.js";
 
 describe("withAccessCheck", () => {
   afterEach(() => {
@@ -11,15 +11,17 @@ describe("withAccessCheck", () => {
 
   const createMockRequest = (): PayloadRequest =>
     ({
-      user: { id: "user-1" },
+      // Payload stamps the strategy on every authenticated user; a double without one is not a request.
+      user: { id: "user-1", _strategy: "local-jwt" },
     }) as unknown as PayloadRequest;
 
   const createAnonymousRequest = (): PayloadRequest =>
     ({ user: null }) as unknown as PayloadRequest;
 
-  const createMockAccessGuard = (allowed: boolean): AccessGuard => ({
-    check: vi.fn().mockResolvedValue(allowed),
-  });
+  const createMockAccessGuard = (allowed: boolean): TranslatorAccess => {
+    const gate = vi.fn().mockResolvedValue(allowed);
+    return { translate: gate, translateInBulk: gate, publish: gate, manageJobs: gate };
+  };
 
   it("calls handler when access is allowed", async () => {
     const expectedResponse = ServerResponse.success({ data: "test" });
@@ -30,7 +32,7 @@ describe("withAccessCheck", () => {
     const wrappedHandler = withAccessCheck(handler, accessGuard, "enqueue");
     const result = await wrappedHandler(req);
 
-    expect(accessGuard.check).toHaveBeenCalledWith({ req, action: "enqueue" });
+    expect(accessGuard.translate).toHaveBeenCalledWith({ req, channel: "session" });
     expect(handler).toHaveBeenCalledWith(req);
     expect(result).toBe(expectedResponse);
   });
@@ -43,7 +45,7 @@ describe("withAccessCheck", () => {
     const wrappedHandler = withAccessCheck(handler, accessGuard, "cancel");
     const result = await wrappedHandler(req);
 
-    expect(accessGuard.check).toHaveBeenCalledWith({ req, action: "cancel" });
+    expect(accessGuard.translate).toHaveBeenCalledWith({ req, channel: "session" });
     expect(handler).not.toHaveBeenCalled();
     expect(result.status).toBe(403);
     expect(await result.json()).toEqual({ message: "Forbidden" });
@@ -55,13 +57,13 @@ describe("withAccessCheck", () => {
 
     const result = await withAccessCheck(handler, accessGuard, "enqueue")(createAnonymousRequest());
 
-    expect(accessGuard.check).not.toHaveBeenCalled();
+    expect(accessGuard.translate).not.toHaveBeenCalled();
     expect(handler).not.toHaveBeenCalled();
     expect(result.status).toBe(401);
     expect(await result.json()).toEqual({ message: "Unauthorized" });
   });
 
-  it("passes the request and the route's own action to the guard", async () => {
+  it("passes the request and the caller's channel to the gate", async () => {
     const handler = vi.fn().mockResolvedValue(ServerResponse.success());
     const accessGuard = createMockAccessGuard(true);
     const req = createMockRequest();
@@ -69,12 +71,17 @@ describe("withAccessCheck", () => {
     const wrappedHandler = withAccessCheck(handler, accessGuard, "dismiss-staleness");
     await wrappedHandler(req);
 
-    expect(accessGuard.check).toHaveBeenCalledWith({ req, action: "dismiss-staleness" });
+    expect(accessGuard.translate).toHaveBeenCalledWith({ req, channel: "session" });
   });
 
   it("returns 403 for a truthy answer that is not true, and does not run the handler", async () => {
     const handler = vi.fn().mockResolvedValue(ServerResponse.success());
-    const almostYes = { check: vi.fn().mockResolvedValue("yes") } as unknown as AccessGuard;
+    const almostYes = {
+      translate: vi.fn().mockResolvedValue("yes"),
+      translateInBulk: vi.fn().mockResolvedValue("yes"),
+      publish: vi.fn().mockResolvedValue("yes"),
+      manageJobs: vi.fn().mockResolvedValue("yes"),
+    } as unknown as TranslatorAccess;
 
     const result = await withAccessCheck(handler, almostYes, "enqueue")(createMockRequest());
 
@@ -86,7 +93,7 @@ describe("withAccessCheck", () => {
     const handler = vi.fn().mockResolvedValue(ServerResponse.success());
     const exploding = {
       check: vi.fn().mockRejectedValue(new Error("guard exploded")),
-    } as unknown as AccessGuard;
+    } as unknown as TranslatorAccess;
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     const result = await withAccessCheck(handler, exploding, "enqueue")(createMockRequest());

@@ -1,3 +1,4 @@
-export const PLUGIN_NAME = "payload-plugin-scheduling";
+export const PLUGIN_NAME = "scheduled-publish";
 export const DEFAULT_QUEUE = "scheduled-publish";
-export const RUN_ENDPOINT = "/scheduled-publish/run";
+export const SCHEDULE_PUBLISH_TASK = "schedulePublish";
+export const JOBS_COLLECTION = "payload-jobs";

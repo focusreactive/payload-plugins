@@ -25,15 +25,19 @@ const QUIETLY = { translatorSkipAutoTranslate: true };
 
 const run = async () => {
   const payload = await getPayload({ config });
-  const wipe = (collection: "media" | "pages" | "articles" | "playground") =>
-    payload.delete({ collection, where: { id: { exists: true } }, context: QUIETLY });
+  const wipe = (collection: "media" | "pages" | "articles" | "playground") => {
+    // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it empties a fixture collection of the dev database before refilling it
+    return payload.delete({ collection, where: { id: { exists: true } }, context: QUIETLY });
+  };
 
+  // security-allow local-api: the seed looks up its own admin by email before any user exists to act as
   const existingUser = await payload.find({
     collection: "users",
     where: { email: { equals: ADMIN_EMAIL } },
     limit: 1,
   });
   if (existingUser.docs.length === 0) {
+    // security-allow local-api: creates the first admin, which no signed-in user exists yet to do
     await payload.create({
       collection: "users",
       data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD, title: "Dev Admin" },
@@ -41,6 +45,7 @@ const run = async () => {
     payload.logger.info(`Created admin user ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
   }
 
+  // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
   await payload.updateGlobal({ slug: "header", data: { name: "Northwind Localization" } });
 
   await wipe("pages");
@@ -51,6 +56,7 @@ const run = async () => {
   const img: ImageIds = {};
   for (const image of IMAGES) {
     const data = await renderImage(image);
+    // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
     const created = await payload.create({
       collection: "media",
       data: { alt: image.alt, title: image.title },
@@ -62,6 +68,7 @@ const run = async () => {
 
   const translations = pageTranslations(img);
   for (const { status, ...page } of pagesEn(img)) {
+    // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
     const created = await payload.create({
       collection: "pages",
       locale: "en",
@@ -69,6 +76,7 @@ const run = async () => {
       context: QUIETLY,
     });
     for (const [locale, translation] of Object.entries(translations[page.slug] ?? {})) {
+      // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
       await payload.update({
         collection: "pages",
         id: created.id,
@@ -81,6 +89,7 @@ const run = async () => {
   payload.logger.info(`Seeded ${pagesEn(img).length} pages`);
 
   for (const { title, content, translations: byLocale } of articles) {
+    // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
     const created = await payload.create({
       collection: "articles",
       locale: "en",
@@ -88,6 +97,7 @@ const run = async () => {
       context: QUIETLY,
     });
     for (const [locale, translated] of Object.entries(byLocale ?? {})) {
+      // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
       await payload.update({
         collection: "articles",
         id: created.id,
@@ -99,12 +109,14 @@ const run = async () => {
   }
   payload.logger.info(`Seeded ${articles.length} articles`);
 
+  // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
   await payload.create({
     collection: "playground",
     locale: "en",
     data: { ...deepNestSample, _status: "published" },
     context: QUIETLY,
   });
+  // security-allow local-api: the sandbox seed, run from a shell with no signed-in user; it writes only the dev database's own fixture content
   await payload.create({
     collection: "playground",
     locale: "en",

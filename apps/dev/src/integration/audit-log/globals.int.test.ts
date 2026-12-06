@@ -74,7 +74,7 @@ describe("globals", () => {
     expect(ctx.settingsAfterChangeHookCalls()).toBe(hookCallsBefore + 2);
   });
 
-  it("REST update is via rest; an autosave tick over REST is not recorded", async () => {
+  it("REST update is via rest; an autosave tick over REST is recorded as an autosave", async () => {
     const res = await rest(ctx.payload, "POST", "/globals/settings", {
       body: { siteName: "Rest" },
       headers: signedInEditor,
@@ -85,7 +85,9 @@ describe("globals", () => {
     expect((await globalEvents("settings")).map((event) => [event.action, event.via])).toEqual([
       ["global.update", "rest"],
     ]);
-    expect(await globalEvents("header")).toHaveLength(0);
+    expect(
+      (await globalEvents("header")).map((event) => [event.action, event.changes, event.metadata])
+    ).toEqual([["global.update", ["title"], { autosave: true }]]);
   });
 
   it("autosave global: the first publish lists all fields, the next lists changes since the last publish, and a manual draft save over the published global is an update that includes _status", async () => {
@@ -96,7 +98,7 @@ describe("globals", () => {
     await updateGlobal("header", { _status: "published" });
     await updateGlobal("header", { title: "T2" }, { draft: true });
 
-    const log = await globalEvents("header");
+    const log = (await globalEvents("header")).filter((event) => !event.metadata?.autosave);
     expect(log.map((event) => event.action)).toEqual([
       "global.publish",
       "global.publish",
@@ -150,6 +152,9 @@ describe("globals", () => {
 
     const log = await globalEvents("header", publishedAt);
     expect(log.map((event) => [event.action, event.changes])).toEqual([
+      ["global.update", ["title", "_status"]],
+      ["global.update", ["tagline"]],
+      ["global.update", ["title"]],
       ["global.publish", ["tagline"]],
     ]);
   });
@@ -165,6 +170,7 @@ describe("globals", () => {
     const log = await globalEvents("header", publishedAt);
     expect(log.map((event) => [event.action, event.changes])).toEqual([
       ["global.unpublish", ["title", "_status"]],
+      ["global.update", ["tagline"]],
       ["global.publish", ["tagline", "_status"]],
     ]);
   });

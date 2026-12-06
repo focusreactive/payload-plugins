@@ -81,6 +81,7 @@ export function createTestDatabase(sqliteFile: string, options: { transactions?:
           // it, which would leave an empty schema behind per boot. A schema name cannot be a bound
           // parameter, so it is interpolated — `schema` is built from `randomUUID()` above, never
           // from input.
+          // security-allow payload-db: a test-harness teardown that drops the throwaway schema this boot created; the reason it bypasses Payload's own drop is above
           const { pool } = payload.db as { pool: { query: (q: string) => Promise<unknown> } };
           await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
         },
@@ -96,6 +97,7 @@ export function createTestDatabase(sqliteFile: string, options: { transactions?:
           ...transactionOptions,
         }),
         drop: async (payload: Payload) => {
+          // security-allow payload-db: a test-harness teardown that drops the throwaway database this boot created
           const { connection } = payload.db as {
             connection: { dropDatabase: () => Promise<unknown> };
           };

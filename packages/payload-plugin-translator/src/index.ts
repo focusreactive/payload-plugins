@@ -10,9 +10,11 @@ export type {
 export type { TranslationProvenanceRecord } from "./core/index.js";
 
 // Access control
-export type { AccessGuard, AccessGuardRequest } from "./types/AccessGuard.js";
-export type { TranslatorAction } from "./types/TranslatorAction.js";
-export { AnyAccessGuard } from "./server/shared/access/AnyAccessGuard.js";
+export type {
+  TranslatorAccess,
+  TranslatorChannel,
+  TranslatorGate,
+} from "./types/TranslatorAccess.types.js";
 
 // Translation provider port (from the host-neutral core)
 export type { TranslationProvider, TranslationInput, TranslationOutput } from "./core/index.js";
@@ -24,7 +26,7 @@ export type { TranslationProvider, TranslationInput, TranslationOutput } from ".
  */
 export type { TranslationRequest } from "./core/index.js";
 
-export { askOpenAI } from "./translation-providers/index.js";
+export { askOpenAI, OPENAI_CALL_BUDGET } from "./translation-providers/index.js";
 export type {
   OpenAIClientShape,
   OpenAIParams,

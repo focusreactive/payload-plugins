@@ -9,3 +9,4 @@ export { readSourceFields } from "./readSourceFields.js";
 export { readState } from "./stateReads.js";
 export { requireReadableDocument } from "./requireReadableDocument.js";
 export { translationLanguages } from "./translationLanguages.js";
+export { tooManyDocuments } from "./tooManyDocuments.js";

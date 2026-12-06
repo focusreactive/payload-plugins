@@ -27,7 +27,7 @@ const create = async (title: string): Promise<string> => {
 };
 
 const enqueue = async (ids: string[], locales: string[]): Promise<Answer> => {
-  const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue-list", {
+  const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue-list", {
     body: {
       target_lng: locales,
       collection_slug: "docs",
@@ -106,7 +106,7 @@ describe("one run per document at a time", () => {
     const id = await create("Cancelled, then asked again");
     await enqueue([id], ["de"]);
 
-    await callEndpoint(ctx.payload, "delete", "/translate/cancel", {
+    await callEndpoint(ctx.payload, "delete", "/translator/cancel", {
       body: { collection_slug: "docs", collection_id: [String(id)] },
     });
     const again = await enqueue([id], ["de"]);

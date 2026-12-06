@@ -254,11 +254,12 @@ describe("workflows against a real Payload", () => {
       user: author,
     });
     const id = run.id as string;
-    const findByID = payload.findByID.bind(payload);
+    const find = payload.find.bind(payload);
     let bumps = 0;
     // Someone else writes the run between our read and our write (inside our transaction).
-    payload.findByID = (async (args: Parameters<Payload["findByID"]>[0]) => {
-      const doc = (await findByID(args)) as { id: string; revision: number } | null;
+    payload.find = (async (args: Parameters<Payload["find"]>[0]) => {
+      const found = await find(args);
+      const doc = found.docs[0] as { id: string; revision: number } | undefined;
       if (doc && args.collection === SLUG && bumps > 0) {
         bumps -= 1;
         await payload.db.updateOne({
@@ -268,8 +269,8 @@ describe("workflows against a real Payload", () => {
           req: args.req,
         });
       }
-      return doc;
-    }) as Payload["findByID"];
+      return found;
+    }) as Payload["find"];
     try {
       const before = await instanceDoc(id);
       bumps = 1;
@@ -299,7 +300,7 @@ describe("workflows against a real Payload", () => {
       bumps = 0;
       expect((await instanceDoc(id)).stage).toBe("review");
     } finally {
-      payload.findByID = findByID;
+      payload.find = find;
     }
   });
 

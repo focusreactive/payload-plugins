@@ -28,11 +28,7 @@ const standalonePreviewPath = (
 ): string => {
   const prefix = shouldIncludeLocalePrefix(locale) ? `/${locale}` : "";
 
-  return generatePreviewPath({
-    collection,
-    path: `${prefix}/preview/${segmentOf(collection)}/${id}`,
-    slug: String(id ?? ""),
-  });
+  return generatePreviewPath(`${prefix}/preview/${segmentOf(collection)}/${id}`);
 };
 
 type AdminConfig = NonNullable<CollectionConfig["admin"]>;

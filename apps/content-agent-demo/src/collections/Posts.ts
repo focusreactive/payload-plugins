@@ -2,7 +2,6 @@ import type { CollectionConfig } from "payload";
 
 export const Posts: CollectionConfig = {
   slug: "posts",
-  access: { read: () => true },
   admin: {
     useAsTitle: "title",
     defaultColumns: ["title", "slug", "_status", "publishedAt"],

@@ -1,46 +1,59 @@
-import type { Config, Plugin } from "payload";
+import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
+
 import type { SchedulePublicationPluginConfig } from "./types";
-import { DEFAULT_QUEUE, PLUGIN_NAME } from "./constants";
+import { DEFAULT_QUEUE, JOBS_COLLECTION, PLUGIN_NAME } from "./constants";
 import { applySchedulePublish } from "./utils/applySchedulePublish";
+import { guardScheduleJobs } from "./utils/guardScheduleJobs";
 import { warnUnknownSlugs } from "./utils/warnUnknownSlugs";
-import { overrideJobs } from "./utils/overrideJobs";
-import { overrideEndpoints } from "./utils/overrideEndpoints";
 
 const PREFIX = `[${PLUGIN_NAME}]`;
 
-export function schedulePublicationPlugin(options: SchedulePublicationPluginConfig): Plugin {
-  const {
-    collections = [],
-    globals = [],
-    queue = DEFAULT_QUEUE,
-    secret,
-    schedulePublish,
-  } = options;
+export const schedulePublicationPlugin = createGuardedPlugin<
+  SchedulePublicationPluginConfig,
+  never
+>({
+  name: PLUGIN_NAME,
+  capabilities: [],
+  reads: (_options, config) => [config.admin.user, JOBS_COLLECTION],
+  setup: ({ config, options, guard }) => {
+    const {
+      collections = [],
+      globals = [],
+      queue = DEFAULT_QUEUE,
+      secret,
+      schedulePublish,
+    } = options;
 
-  return (config: Config): Config => {
-    if (!secret || typeof secret !== "string") {
+    if (secret) {
+      guard.endpoint({
+        kind: "machine",
+        secret,
+        method: "get",
+        path: "/run",
+        handler: async ({ req }) => {
+          // security-allow local-api: the bearer secret authenticates the cron; each due job re-checks the user who scheduled it
+          await req.payload.jobs.run({ overrideAccess: true, queue });
+          return { ok: true };
+        },
+      });
+    } else {
       console.warn(
-        `${PREFIX} Disabled: required option "secret" is missing or empty (likely CRON_SECRET not set). Scheduled-publish endpoints not registered.`
+        `${PREFIX} The "secret" option is empty (likely CRON_SECRET is not set), so GET /api/${PLUGIN_NAME}/run is not registered.`
       );
-      return config;
     }
 
     warnUnknownSlugs(collections, config.collections, "collection");
     warnUnknownSlugs(globals, config.globals, "global");
 
-    const updatedCollections = applySchedulePublish(
-      config.collections,
-      collections,
-      schedulePublish
-    );
-    const updatedGlobals = applySchedulePublish(config.globals, globals, schedulePublish);
-
+    const onInit = config.onInit;
     return {
       ...config,
-      collections: updatedCollections ?? config.collections,
-      globals: updatedGlobals ?? config.globals,
-      jobs: overrideJobs(config.jobs, queue),
-      endpoints: overrideEndpoints(config.endpoints, secret, queue),
+      collections: applySchedulePublish(config.collections, collections, schedulePublish),
+      globals: applySchedulePublish(config.globals, globals, schedulePublish),
+      onInit: async (payload) => {
+        guardScheduleJobs(payload, guard.system, queue);
+        await onInit?.(payload);
+      },
     };
-  };
-}
+  },
+});

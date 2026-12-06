@@ -87,7 +87,7 @@ describe("blocks wired by blockReferences", () => {
     });
     const id = String(created.id);
 
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         target_lng: "de",
         collection_slug: "docs",

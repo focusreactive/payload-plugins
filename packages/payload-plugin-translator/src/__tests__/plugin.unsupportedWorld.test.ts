@@ -1,9 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionConfig, Config } from "payload";
 
-import { translatorPlugin } from "../plugin.js";
-import type { TranslatorPluginConfig } from "../plugin.js";
-import { AnyAccessGuard } from "../server/shared/access/AnyAccessGuard.js";
+import { translatorPlugin, type TranslatorPluginConfig } from "../plugin.js";
 import { createSyncRunner } from "../server/modules/task-runner/sync-runner/index.js";
 import { TranslatorConfigError } from "../core/errors/index.js";
 import type { TranslationProvider } from "../core/domain/translation-providers/index.js";
@@ -23,7 +21,12 @@ const build = (managed: CollectionConfig[], registered: CollectionConfig[], flag
     collections: managed,
     translationProvider: provider,
     runner: createSyncRunner(),
-    access: new AnyAccessGuard(),
+    access: {
+      translate: () => true,
+      translateInBulk: () => true,
+      publish: () => true,
+      manageJobs: () => true,
+    },
     modules: [],
     components: [],
   };

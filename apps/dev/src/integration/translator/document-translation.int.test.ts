@@ -4,7 +4,7 @@ import { bootTestPayload } from "./bootTestPayload";
 import type { TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
-// R3 — document translation happy path. Manual translation via the real `POST /translate/enqueue`
+// R3 — document translation happy path. Manual translation via the real `POST /translator/enqueue`
 // endpoint (in-process), sync runner → translation runs inline. The dry-run provider reverses text
 // (proven in _smoke), so every translated leaf must equal reverse(source). Fixture carries EVERY
 // nesting container + a non-localized field, with >=2 blocks and >=2 array items so id reconciliation
@@ -36,7 +36,7 @@ describe("document translation (manual enqueue, en -> de/fr)", () => {
     const created = await ctx.payload.create({ collection: "docs", locale: "en", data: EN });
     id = String(created.id);
     for (const target of ["de", "fr"]) {
-      const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+      const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
         body: {
           target_lng: target,
           collection_slug: "docs",

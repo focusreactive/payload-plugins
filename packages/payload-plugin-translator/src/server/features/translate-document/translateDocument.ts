@@ -46,6 +46,7 @@ export async function translateDocument(
     selection: owed.addresses,
     lists: input.lists,
     walk,
+    concurrency: deps.providerCallConcurrency ?? 1,
   });
 
   if (translated.sent) {

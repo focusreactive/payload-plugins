@@ -11,7 +11,6 @@ import {
   createLivePreviewEditComponents,
   createLivePreviewVersions,
 } from "@/lib/config/livePreview";
-import { anyone, author, editor, or, user, superAdmin } from "@/lib/access";
 import {
   createLocalizedDefault,
   createLocalizedRichText,
@@ -29,12 +28,6 @@ import { indexPostEmbedding, deletePostEmbedding } from "./hooks/indexEmbedding"
 import { revalidateDelete, revalidatePost } from "./hooks/revalidatePost";
 
 export const Posts: CollectionConfig<"posts"> = {
-  access: {
-    create: or(superAdmin, user, author, editor),
-    delete: or(superAdmin, user, author, editor),
-    read: anyone,
-    update: or(superAdmin, user, author, editor),
-  },
   admin: {
     components: {
       edit: createLivePreviewEditComponents(),
@@ -45,32 +38,18 @@ export const Posts: CollectionConfig<"posts"> = {
       url: ({ data, locale: localeProp }) => {
         const locale = localeProp.code ?? localeProp.fallbackLocale;
 
-        return generatePreviewPath({
-          collection: BLOG_CONFIG.collection,
-          path: buildUrl({
-            absolute: false,
-            collection: "posts",
-            locale,
-            slug: data?.slug,
-          }),
-          slug: data?.slug,
-        });
+        return generatePreviewPath(
+          buildUrl({ absolute: false, collection: "posts", locale, slug: data?.slug })
+        );
       },
     },
     pagination: {
       limits: [20, 50, 100],
     },
     preview: (data, { locale }) =>
-      generatePreviewPath({
-        collection: BLOG_CONFIG.collection,
-        path: buildUrl({
-          collection: "posts",
-          slug: data?.slug as string,
-          absolute: false,
-          locale,
-        }),
-        slug: data?.slug as string,
-      }),
+      generatePreviewPath(
+        buildUrl({ absolute: false, collection: "posts", locale, slug: data?.slug as string })
+      ),
     useAsTitle: "title",
   },
   defaultPopulate: {

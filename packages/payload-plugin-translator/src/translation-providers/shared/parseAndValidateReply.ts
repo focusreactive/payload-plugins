@@ -1,7 +1,6 @@
 import { isObject } from "../../core/kernel/utils/isObject.js";
 import { KeySetMismatchError, UnparseableReplyError } from "./errors/index.js";
-import { SECTION_NAMES, emptySections, indexOfKey } from "./wire/index.js";
-import type { Sections } from "./wire/index.js";
+import { SECTION_NAMES, emptySections, indexOfKey, type Sections } from "./wire/index.js";
 
 type Harvest = {
   kept: Sections;
@@ -12,7 +11,7 @@ type Harvest = {
   unrequested: string[];
 };
 
-function asObject(raw: string): Record<string, unknown> {
+function jsonObjectOf(raw: string): Record<string, unknown> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -75,7 +74,7 @@ function refuseIfNothingKept(harvested: Harvest): void {
 
 /** A partial reply is returned; only one answering none of the sent keys throws {@link KeySetMismatchError}. */
 export function parseAndValidateReply(sent: Sections, raw: string): Sections {
-  const parsed = asObject(raw);
+  const parsed = jsonObjectOf(raw);
   const harvested = harvest(sent, parsed);
 
   refuseIfNothingKept(harvested);

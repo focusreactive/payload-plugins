@@ -31,6 +31,7 @@ const parentPaths = new Map<string, Promise<string | undefined>>();
 
 const loadParentPath = async (key: string, url: string): Promise<string | undefined> => {
   try {
+    // security-allow server-fetch: runs in the admin browser, a same-origin REST read with the signed-in user's cookie
     const response = await fetch(url, { credentials: "include" });
     if (!response.ok) return undefined;
     const parent = (await response.json()) as { slug?: string | null; breadcrumbs?: unknown };

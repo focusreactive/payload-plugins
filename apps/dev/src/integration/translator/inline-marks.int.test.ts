@@ -76,7 +76,7 @@ describe("container-granular rich text, saved and read back", () => {
       data: { title: "Marks source", body } as never,
     });
     const id = String((created as { id: string | number }).id);
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         target_lng: "de",
         collection_slug: "docs",

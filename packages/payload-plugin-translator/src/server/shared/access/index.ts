@@ -1,2 +1,1 @@
-export type { AccessGuard } from "./types.js";
-export { AnyAccessGuard } from "./AnyAccessGuard.js";
+export type { TranslatorAccess } from "./types.js";

@@ -1,8 +1,10 @@
 // The reads: the runs on one document, a page of a run's history, the inbox, the widget's boards,
-// the configured workflows. Runs and events are read with the caller's access: the collections'
-// own `read` access (`readWorkflows` in access.ts) keeps out runs and events on documents the
-// caller cannot read, in the database query itself, so pages, counts and totals are the database's.
+// the configured workflows. Each needs the `view` capability. Runs and events are read with the
+// caller's access, the policy's and the plugin's own rule (`readWorkflows` in access.ts), which
+// keeps out runs and events on documents the caller cannot read in the database query itself, so
+// pages, counts and totals are the database's.
 
+import { caller } from "@focus-reactive/payload-plugin-guard";
 import type {
   CollectionSlug,
   Payload,
@@ -14,7 +16,6 @@ import type {
 
 import { decodeAssignees, roleToken, userToken } from "../assignees.js";
 import { approvingStages } from "../define.js";
-import { RUNS_SLUG } from "../constants.js";
 import { findStage } from "../engine/engine.js";
 import { WorkflowError } from "../engine/errors.js";
 import { HISTORY_IN_VIEW } from "../engine/view.js";
@@ -26,30 +27,46 @@ import type {
   WorkflowEvent,
 } from "../types.js";
 import { labelText } from "../vocabulary.js";
-import { hiddenCollectionsOf } from "./access.js";
+import { hiddenCollectionsOf, readWorkflows } from "./access.js";
 import { readEvents } from "./events.js";
+import { RUNS } from "./guarded.js";
 import {
+  actingRequest,
   allowedBy,
   assertSubjectCollection,
   definitionOrStandIn,
+  holds,
   languageOf,
   loadSubject,
+  mayAuthorize,
   presentRun,
-  requestFor,
   requireUser,
   settingsOf,
   titleIn,
   titleOf,
+  viaOf,
 } from "./operations.js";
 import { publishChecks } from "./publishing.js";
 import { subjectWhere, type InstanceDoc } from "./store.js";
 
-/** A refusal of the runs collection's `read` access is `not-allowed`. */
-const refused = (error: unknown): never => {
-  if ((error as { status?: number }).status === 403) {
+const viewing = async (
+  payload: Payload,
+  args: { user: TypedUser | null | undefined; req?: PayloadRequest }
+): Promise<{ user: TypedUser; req: PayloadRequest }> => {
+  const user = requireUser(payload, args.user);
+  const req = await actingRequest(payload, user, args.req);
+  if (!(await holds(req, "view"))) {
     throw new WorkflowError("not-allowed", "You are not allowed to read workflow runs.");
   }
-  throw error;
+  return { user, req };
+};
+
+const narrowedToReadable = async (req: PayloadRequest, where: Where): Promise<Where | null> => {
+  const rule = await readWorkflows({ req });
+  if (rule === false) {
+    return null;
+  }
+  return rule === true ? where : { and: [where, rule] };
 };
 
 /** The columns a summary needs: everything but the run's state. */
@@ -64,48 +81,35 @@ const SUMMARY_SELECT: SelectType = {
   updatedAt: true,
 };
 
-/** One page of runs as `user` may read them, without a count (`pagination: false`). */
 const readRuns = async (
   req: PayloadRequest,
-  user: TypedUser,
   args: { where: Where; sort: string; page?: number; limit: number; select?: SelectType }
 ): Promise<InstanceDoc[]> => {
-  const found = await req.payload
-    .find({
-      collection: RUNS_SLUG as CollectionSlug,
-      where: args.where,
-      depth: 0,
-      limit: args.limit,
-      page: args.page ?? 1,
-      pagination: false,
-      sort: args.sort,
-      overrideAccess: false,
-      user,
-      req,
-      ...(args.select ? { select: args.select } : {}),
-    })
-    .catch(refused);
+  const where = await narrowedToReadable(req, args.where);
+  if (!where) {
+    return [];
+  }
+  const found = await caller(req).find({
+    collection: RUNS,
+    where,
+    depth: 0,
+    limit: args.limit,
+    page: args.page ?? 1,
+    pagination: false,
+    sort: args.sort,
+    ...(args.select ? { select: args.select } : {}),
+  });
   return found.docs as unknown as InstanceDoc[];
 };
 
-/** How many runs `user` may read match `where`. */
-const countRuns = async (req: PayloadRequest, user: TypedUser, where: Where): Promise<number> =>
-  (
-    await req.payload
-      .count({
-        collection: RUNS_SLUG as CollectionSlug,
-        where,
-        overrideAccess: false,
-        user,
-        req,
-      })
-      .catch(refused)
-  ).totalDocs;
+const countRuns = async (req: PayloadRequest, where: Where): Promise<number> => {
+  const narrowed = await narrowedToReadable(req, where);
+  return narrowed ? (await caller(req).count({ collection: RUNS, where: narrowed })).totalDocs : 0;
+};
 
 /** Rows `[offset, offset + count)` of `where`, newest change first: at most two page reads. */
 const runsAt = async (
   req: PayloadRequest,
-  user: TypedUser,
   where: Where,
   offset: number,
   count: number
@@ -113,9 +117,9 @@ const runsAt = async (
   const args = { where, sort: "-updatedAt", limit: count, select: SUMMARY_SELECT };
   const page = Math.floor(offset / count) + 1;
   const skip = offset % count;
-  const rows = (await readRuns(req, user, { ...args, page })).slice(skip);
+  const rows = (await readRuns(req, { ...args, page })).slice(skip);
   if (skip > 0 && rows.length === count - skip) {
-    rows.push(...(await readRuns(req, user, { ...args, page: page + 1 })).slice(0, skip));
+    rows.push(...(await readRuns(req, { ...args, page: page + 1 })).slice(0, skip));
   }
   return rows;
 };
@@ -167,17 +171,16 @@ export const getWorkflowState = async (
     req?: PayloadRequest;
   }
 ): Promise<WorkflowState> => {
-  const user = requireUser(payload, args.user);
-  const req = await requestFor(payload, user, args.req);
+  const { user, req } = await viewing(payload, args);
   assertSubjectCollection(payload, args.collection);
   const subject = { collection: args.collection, id: String(args.id) };
-  const doc = await loadSubject(req, subject, user);
-  const active = await readRuns(req, user, {
+  const doc = await loadSubject(req, subject, "caller");
+  const active = await readRuns(req, {
     where: subjectWhere(subject, true),
     sort: "-createdAt",
     limit: 100,
   });
-  const [finished] = await readRuns(req, user, {
+  const [finished] = await readRuns(req, {
     where: { and: [subjectWhere(subject, false), { status: { not_equals: "active" } }] },
     sort: "-createdAt",
     limit: 1,
@@ -185,9 +188,8 @@ export const getWorkflowState = async (
   const docs = [...active, ...(finished ? [finished] : [])].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt)
   );
-  const instances = await Promise.all(
-    docs.map((entry) => presentRun(req, entry, doc, user, args.via))
-  );
+  const via = await viaOf(req, args.via);
+  const instances = await Promise.all(docs.map((entry) => presentRun(req, entry, doc, user, via)));
   const running = new Set(active.map((entry) => entry.workflow));
   const settings = settingsOf(payload);
   const available: WorkflowState["available"] = [];
@@ -195,7 +197,10 @@ export const getWorkflowState = async (
     if (!def.collections.includes(args.collection) || running.has(def.name)) {
       continue;
     }
-    if (await allowedBy(settings.access.start, { req, user, workflow: def, ...subject, doc })) {
+    const mayStart =
+      (await mayAuthorize(req, "start", subject)) &&
+      (await allowedBy(settings.rules.start, { req, user, workflow: def, ...subject, doc }));
+    if (mayStart) {
       const description = labelText(def.description, languageOf(req));
       available.push({
         name: def.name,
@@ -241,14 +246,13 @@ export const getWorkflowHistory = async (
     req?: PayloadRequest;
   }
 ): Promise<{ entries: WorkflowEvent[]; older: number }> => {
-  const user = requireUser(payload, args.user);
-  const req = await requestFor(payload, user, args.req);
+  const { req } = await viewing(payload, args);
   const limit = Math.min(HISTORY_PAGE_MAX, Math.max(1, Math.floor(args.limit ?? HISTORY_IN_VIEW)));
   const before = args.before === undefined ? undefined : Math.max(1, Math.floor(args.before));
   if (before === 1) {
     return { entries: [], older: 0 };
   }
-  const entries = await readEvents(req, args.instanceId, { limit, before, user }).catch(refused);
+  const entries = await readEvents(req, args.instanceId, { limit, before, as: "caller" });
   const [first] = entries;
   if (!first) {
     // Every run has at least its `started` entry: none readable means no run the caller may read.
@@ -315,7 +319,6 @@ const inKnownStage = (workflows: WorkflowDefinition[]): Where => ({
  */
 const summarize = async (
   req: PayloadRequest,
-  user: TypedUser,
   docs: InstanceDoc[],
   waitsOnYou: (doc: InstanceDoc) => boolean
 ): Promise<InstanceSummary[]> => {
@@ -330,7 +333,7 @@ const summarize = async (
     if (!field || field === "id") {
       continue;
     }
-    const found = await req.payload
+    const found = await caller(req)
       .find({
         collection: collection as CollectionSlug,
         where: { id: { in: [...ids] } },
@@ -339,9 +342,6 @@ const summarize = async (
         draft: true,
         limit: ids.size,
         pagination: false,
-        overrideAccess: false,
-        user,
-        req,
       })
       .catch(() => ({ docs: [] }));
     for (const subject of found.docs as Record<string, unknown>[]) {
@@ -383,8 +383,7 @@ export const listWorkflowInstances = async (
   payload: Payload,
   args: ListArgs
 ): Promise<InstanceList> => {
-  const user = requireUser(payload, args.user);
-  const req = await requestFor(payload, user, args.req);
+  const { user, req } = await viewing(payload, args);
   const settings = settingsOf(payload);
   const filters: Where[] = [];
   if (args.workflow) {
@@ -406,8 +405,8 @@ export const listWorkflowInstances = async (
   let totalDocs: number;
   if (args.scope === "all") {
     const where: Where = { and: filters };
-    totalDocs = await countRuns(req, user, where);
-    docs = offset < totalDocs ? await runsAt(req, user, where, offset, limit) : [];
+    totalDocs = await countRuns(req, where);
+    docs = offset < totalDocs ? await runsAt(req, where, offset, limit) : [];
   } else {
     // Only an active run waits on anyone (`assignees` is empty otherwise).
     const active: Where[] = [...filters, { status: { equals: "active" } }];
@@ -426,17 +425,17 @@ export const listWorkflowInstances = async (
     const open: Where = {
       and: [...active, { assignees: { exists: false } }, inKnownStage(settings.workflows)],
     };
-    const first = await countRuns(req, user, waiting);
-    const second = await countRuns(req, user, open);
+    const first = await countRuns(req, waiting);
+    const second = await countRuns(req, open);
     totalDocs = first + second;
-    docs = offset < first ? await runsAt(req, user, waiting, offset, limit) : [];
+    docs = offset < first ? await runsAt(req, waiting, offset, limit) : [];
     const rest = limit - docs.length;
     if (rest > 0 && offset + docs.length < totalDocs) {
-      docs.push(...(await runsAt(req, user, open, Math.max(0, offset - first), rest)));
+      docs.push(...(await runsAt(req, open, Math.max(0, offset - first), rest)));
     }
   }
   return {
-    docs: await summarize(req, user, docs, waitsOnYou),
+    docs: await summarize(req, docs, waitsOnYou),
     totalDocs,
     page,
     totalPages: Math.ceil(totalDocs / limit),
@@ -504,15 +503,14 @@ export const workflowBoards = async (
     stuckTitle: string;
   }
 ): Promise<{ boards: Board[]; unshown: number; hiddenCollections?: string[] }> => {
-  const user = requireUser(payload, args.user);
-  const req = await requestFor(payload, user, args.req);
+  const { req } = await viewing(payload, args);
   const active: Where = { status: { equals: "active" } };
   const columns: { column: BoardColumn; docs: InstanceDoc[] }[] = [];
   const boards: Board[] = [];
   let unshown = 0;
   for (const def of listWorkflowDefinitions(payload, languageOf(req)).definitions) {
     const ofWorkflow: Where[] = [active, { workflow: { equals: def.name } }];
-    const total = await countRuns(req, user, { and: ofWorkflow });
+    const total = await countRuns(req, { and: ofWorkflow });
     if (total === 0) {
       continue;
     }
@@ -530,11 +528,11 @@ export const workflowBoards = async (
     ];
     for (const stage of stages) {
       const where: Where = { and: [...ofWorkflow, { stage: stage.stage }] };
-      const count = await countRuns(req, user, where);
+      const count = await countRuns(req, where);
       if (count === 0 && stage.key === "__stuck") {
         continue;
       }
-      const docs = count > 0 ? await runsAt(req, user, where, 0, args.cards) : [];
+      const docs = count > 0 ? await runsAt(req, where, 0, args.cards) : [];
       const column: BoardColumn = { key: stage.key, title: stage.title, count, runs: [] };
       board.columns.push(column);
       columns.push({ column, docs });
@@ -544,7 +542,7 @@ export const workflowBoards = async (
   // One title lookup for every card on every board.
   const all = columns.flatMap((entry) => entry.docs);
   const summaries = new Map(
-    (await summarize(req, user, all, () => false)).map((summary) => [summary.id, summary])
+    (await summarize(req, all, () => false)).map((summary) => [summary.id, summary])
   );
   for (const { column, docs } of columns) {
     column.runs = docs.flatMap((doc) => summaries.get(String(doc.id)) ?? []);

@@ -1,6 +1,6 @@
 import type { CollectionConfig, Config, Endpoint, Field } from "payload";
 
-import type { AccessGuard } from "../../../types/AccessGuard.js";
+import type { TranslatorAccess } from "../../../types/TranslatorAccess.types.js";
 import type { RawPayloadComponentExport } from "../../../types/PayloadComponentExport.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import type { LanguageTable } from "../../../traversal/index.js";
@@ -79,7 +79,7 @@ const isPluginField = (collection: CollectionConfig, name: string): boolean =>
 export class PluginConfigBuilder implements ComponentContext, ModuleContext {
   readonly collections: CollectionConfig[];
   readonly settings: TranslatorSettings;
-  readonly access: AccessGuard;
+  readonly access: TranslatorAccess;
   readonly taskRunnerFactory: TaskRunnerFactory;
   readonly runRecordStoreFactory: RunRecordStoreFactory;
   readonly provenance?: ProvenanceAccess;

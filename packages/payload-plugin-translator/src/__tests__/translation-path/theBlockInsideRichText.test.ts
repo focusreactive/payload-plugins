@@ -1,13 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Block, CollectionSlug, Config, Field } from "payload";
 
-import { AnyAccessGuard } from "../../server/shared/access/AnyAccessGuard.js";
 import { documentTranslation } from "../../composition/modules/index.js";
 import { translateDocumentControl } from "../../composition/components/index.js";
 import { DocumentStaleness } from "../../server/modules/provenance/DocumentStaleness.service.js";
 import { ProvenanceRecorder } from "../../server/modules/provenance/ProvenanceRecorder.service.js";
-import type { ProvenanceStore } from "../../core/domain/provenance/index.js";
-import { UNANSWERED } from "../../core/domain/provenance/index.js";
+import { type ProvenanceStore, UNANSWERED } from "../../core/domain/provenance/index.js";
 import { storeDouble } from "../../core/domain/provenance/__tests__/fixtures/provenanceStore.js";
 import { translatableFields } from "../../core/domain/content-projection/translatableFields.js";
 import { sourceFingerprinter } from "../../core/domain/content-projection/sourceFingerprinter.js";
@@ -16,8 +14,7 @@ import { translateContent } from "../../core/translation-pipeline/index.js";
 import { translationLanguages } from "../../server/features/_lib/index.js";
 import type { CollectionSchemaMap } from "../../types/CollectionSchemaMap.js";
 import type { BlockLike } from "../../core/kernel/field-traversal/index.js";
-import type { TranslatorPluginConfig } from "../../plugin.js";
-import { translatorPlugin } from "../../plugin.js";
+import { type TranslatorPluginConfig, translatorPlugin } from "../../plugin.js";
 import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
 
 const wired = vi.fn();
@@ -85,7 +82,12 @@ const asThePluginResolvesIt = async (embeds: Block[]): Promise<readonly BlockLik
   await translatorPlugin({
     collections: [collection],
     translationProvider: { translate: vi.fn() },
-    access: new AnyAccessGuard(),
+    access: {
+      translate: () => true,
+      translateInBulk: () => true,
+      publish: () => true,
+      manageJobs: () => true,
+    },
     runner: {
       capabilities: { stop: true, run: true },
       report: vi.fn(),
@@ -135,6 +137,7 @@ describe("a block embedded in a rich text", () => {
       document: { collection: COLLECTION, id: DOCUMENT },
       translationProvider: shouting,
       ...walk,
+      callPolicy: { mode: "single" },
     });
 
     expect(result.sent).toBe(true);
@@ -156,6 +159,7 @@ describe("a block embedded in a rich text", () => {
       document: { collection: COLLECTION, id: DOCUMENT },
       translationProvider: shouting,
       ...walk,
+      callPolicy: { mode: "single" },
     });
 
     expect(result.sent).toBe(true);

@@ -1,14 +1,14 @@
-import type { Endpoint, PayloadRequest, TypedUser } from "payload";
+import {
+  GuardError,
+  project,
+  type Guard,
+  type Principal,
+} from "@focus-reactive/payload-plugin-guard";
 
-import { ENDPOINTS, RUNS_SLUG } from "./constants.js";
 import { isWorkflowError, type WorkflowErrorCode } from "./engine/errors.js";
-import { abortWorkflow, fireWorkflowAction, startWorkflow, viaOf } from "./server/operations.js";
+import type { WorkflowsCapability } from "./plugin.js";
+import { abortWorkflow, fireWorkflowAction, startWorkflow } from "./server/operations.js";
 import { getWorkflowHistory, getWorkflowState } from "./server/queries.js";
-
-const json = (body: unknown, status = 200) =>
-  Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
-
-const fail = (message: string, status: number) => json({ errors: [{ message }] }, status);
 
 const STATUS: Partial<Record<WorkflowErrorCode, number>> = {
   unauthorized: 401,
@@ -31,155 +31,144 @@ const STATUS: Partial<Record<WorkflowErrorCode, number>> = {
 
 export const statusOf = (code: WorkflowErrorCode): number => STATUS[code] ?? 500;
 
-const readBody = async (req: PayloadRequest): Promise<Record<string, unknown>> => {
-  const body = typeof req.json === "function" ? await req.json().catch(() => null) : null;
-  return body && typeof body === "object" && !Array.isArray(body) ? body : {};
+const NAME_MAX_LENGTH = 256;
+const ENTRIES_MAX = 50;
+
+const invalid = (): never => {
+  throw new GuardError(400, "Invalid input");
 };
 
-const queryOf = (req: PayloadRequest) => new URL(req.url || "", "http://internal").searchParams;
-
-const str = (value: unknown): string | undefined =>
-  typeof value === "string" && value
-    ? value
-    : typeof value === "number"
-      ? String(value)
-      : undefined;
-
-const record = (value: unknown): Record<string, unknown> | undefined =>
+const recordOf = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
-    : undefined;
+    : invalid();
 
-const missing = (names: string[]) => fail(`Missing ${names.join(", ")}.`, 400);
+const name = (value: unknown): string => {
+  const text = typeof value === "number" && Number.isFinite(value) ? String(value) : value;
+  return typeof text === "string" && text.length > 0 && text.length <= NAME_MAX_LENGTH
+    ? text
+    : invalid();
+};
 
-type Handler = (req: PayloadRequest, user: TypedUser) => Promise<unknown>;
+const optional = <T>(value: unknown, parse: (value: unknown) => T): T | undefined =>
+  value === undefined || value === null || value === "" ? undefined : parse(value);
 
-/** Authenticate, parse, call the server operation, map its refusals to status codes. */
-const handle =
-  (run: Handler) =>
-  async (req: PayloadRequest): Promise<Response> => {
-    if (!req.user) {
-      return fail("You must be logged in.", 401);
+const entries = (value: unknown): Record<string, unknown> => {
+  const record = recordOf(value);
+  return Object.keys(record).length <= ENTRIES_MAX ? record : invalid();
+};
+
+const count = (value: unknown): number => {
+  const text = String(value);
+  return /^\d{1,9}$/u.test(text) ? Number(text) : invalid();
+};
+
+// Only a workflow refusal answers with its own message; any other error gets the guard's generic answer, so no host text leaks.
+const respond = async (run: () => Promise<unknown>): Promise<Response> => {
+  try {
+    return Response.json(
+      project(await run(), (value) => value),
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (error) {
+    if (!isWorkflowError(error) || statusOf(error.code) === 500) {
+      throw error;
     }
-    try {
-      const body = await run(req, req.user);
-      return body instanceof Response ? body : json(body);
-    } catch (error) {
-      if (isWorkflowError(error)) {
-        const status = statusOf(error.code);
-        if (status === 500) {
-          req.payload.logger.error({ err: error, msg: "workflows request failed" });
-        }
-        return json({ errors: [{ message: error.message, code: error.code }] }, status);
-      }
-      const status = (error as { status?: number }).status;
-      if (status && status >= 400 && status < 500) {
-        return fail((error as Error).message, status);
-      }
-      req.payload.logger.error({ err: error, msg: "workflows request failed" });
-      return fail("Something went wrong running the workflow.", 500);
-    }
-  };
+    return Response.json(
+      { error: error.message, code: error.code },
+      { status: statusOf(error.code) }
+    );
+  }
+};
 
-/** An endpoint's path on the runs collection: `/api/workflow-instances/state` is `/state`. */
-const onRuns = (path: string): string => path.slice(`/${RUNS_SLUG}`.length);
+const CHANNELS = ["session", "api-key", "mcp"] as const;
 
-/** A non-negative integer query parameter, else `undefined`. */
-const count = (value: string | null): number | undefined =>
-  value !== null && /^\d+$/u.test(value) ? Number(value) : undefined;
+const actingAs = (principal: Principal) => ({
+  user: principal.kind === "anonymous" ? null : principal.user,
+  via: principal.channel === "session" ? ("admin" as const) : ("api" as const),
+});
 
-/** The plugin's REST endpoints, mounted on the runs collection (`ENDPOINTS`). */
-export const workflowEndpoints = (): Endpoint[] => [
-  {
-    path: onRuns(ENDPOINTS.state),
+export const registerEndpoints = (guard: Guard<WorkflowsCapability>): void => {
+  guard.endpoint({
+    kind: "panel",
+    capability: "view",
+    channels: CHANNELS,
     method: "get",
-    handler: handle(async (req, user) => {
-      const query = queryOf(req);
-      const collection = query.get("collection");
-      const id = query.get("id");
-      if (!collection || !id) {
-        return missing(["collection", "id"]);
-      }
-      return getWorkflowState(req.payload, { collection, id, user, req, via: viaOf(user) });
-    }),
-  },
-  {
-    path: onRuns(ENDPOINTS.history),
+    path: "/state",
+    input: (raw) => {
+      const query = recordOf(raw);
+      return { collection: guard.slug(query.collection), id: name(query.id) };
+    },
+    handler: ({ input, principal, req }) =>
+      respond(() => getWorkflowState(req.payload, { ...input, ...actingAs(principal), req })),
+  });
+  guard.endpoint({
+    kind: "panel",
+    capability: "view",
+    channels: CHANNELS,
     method: "get",
-    handler: handle(async (req, user) => {
-      const query = queryOf(req);
-      const instanceId = query.get("instanceId");
-      if (!instanceId) {
-        return missing(["instanceId"]);
-      }
-      return getWorkflowHistory(req.payload, {
-        instanceId,
-        before: count(query.get("before")),
-        limit: count(query.get("limit")),
-        user,
-        req,
-      });
-    }),
-  },
-  {
-    path: onRuns(ENDPOINTS.start),
+    path: "/history",
+    input: (raw) => {
+      const query = recordOf(raw);
+      return {
+        instanceId: name(query.instanceId),
+        before: optional(query.before, count),
+        limit: optional(query.limit, count),
+      };
+    },
+    handler: ({ input, principal, req }) =>
+      respond(() => getWorkflowHistory(req.payload, { ...input, ...actingAs(principal), req })),
+  });
+  guard.endpoint({
+    kind: "panel",
+    capability: "start",
+    channels: CHANNELS,
     method: "post",
-    handler: handle(async (req, user) => {
-      const body = await readBody(req);
-      const workflow = str(body.workflow);
-      const collection = str(body.collection);
-      const id = str(body.id);
-      if (!workflow || !collection || !id) {
-        return missing(["workflow", "collection", "id"]);
-      }
-      return startWorkflow(req.payload, {
-        workflow,
-        collection,
-        id,
-        fields: record(body.fields),
-        user,
-        req,
-        via: viaOf(user),
-      });
-    }),
-  },
-  {
-    path: onRuns(ENDPOINTS.fire),
+    path: "/start",
+    input: (raw) => {
+      const body = recordOf(raw);
+      return {
+        workflow: name(body.workflow),
+        collection: guard.slug(body.collection),
+        id: name(body.id),
+        fields: optional(body.fields, entries),
+      };
+    },
+    handler: ({ input, principal, req }) =>
+      respond(() => startWorkflow(req.payload, { ...input, ...actingAs(principal), req })),
+  });
+  guard.endpoint({
+    kind: "panel",
+    capability: "fire",
+    channels: CHANNELS,
     method: "post",
-    handler: handle(async (req, user) => {
-      const body = await readBody(req);
-      const instanceId = str(body.instanceId);
-      const action = str(body.action);
-      if (!instanceId || !action) {
-        return missing(["instanceId", "action"]);
-      }
-      return fireWorkflowAction(req.payload, {
-        instanceId,
-        activity: str(body.activity),
-        action,
-        params: record(body.params),
-        user,
-        req,
-        via: viaOf(user),
-      });
-    }),
-  },
-  {
-    path: onRuns(ENDPOINTS.abort),
+    path: "/fire",
+    input: (raw) => {
+      const body = recordOf(raw);
+      return {
+        instanceId: name(body.instanceId),
+        activity: optional(body.activity, name),
+        action: name(body.action),
+        params: optional(body.params, entries),
+      };
+    },
+    handler: ({ input, principal, req }) =>
+      respond(() => fireWorkflowAction(req.payload, { ...input, ...actingAs(principal), req })),
+  });
+  guard.endpoint({
+    kind: "panel",
+    capability: "abort",
+    channels: CHANNELS,
     method: "post",
-    handler: handle(async (req, user) => {
-      const body = await readBody(req);
-      const instanceId = str(body.instanceId);
-      if (!instanceId) {
-        return missing(["instanceId"]);
-      }
-      return abortWorkflow(req.payload, {
-        instanceId,
-        reason: str(body.reason),
-        user,
-        req,
-        via: viaOf(user),
-      });
-    }),
-  },
-];
+    path: "/abort",
+    input: (raw) => {
+      const body = recordOf(raw);
+      const reason = optional(body.reason, (value) =>
+        typeof value === "string" ? value : invalid()
+      );
+      return { instanceId: name(body.instanceId), reason };
+    },
+    handler: ({ input, principal, req }) =>
+      respond(() => abortWorkflow(req.payload, { ...input, ...actingAs(principal), req })),
+  });
+};

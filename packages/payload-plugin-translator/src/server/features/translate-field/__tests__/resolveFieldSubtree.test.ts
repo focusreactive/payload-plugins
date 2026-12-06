@@ -195,6 +195,47 @@ describe("resolveFieldSubtree", () => {
     expect(resolveFieldSubtree(schema, "layout", []).status).toBe("not-translatable");
   });
 
+  it("refuses a text leaf that holds one value for every locale", () => {
+    const shared: Field[] = [f({ name: "sku", type: "text" })];
+
+    expect(resolveFieldSubtree(shared, "sku", "ABC-123").status).toBe("not-localized");
+  });
+
+  it("refuses a shared leaf nested in a group, as the document path already does", () => {
+    const nested: Field[] = [
+      f({ name: "hero", type: "group", fields: [f({ name: "sku", type: "text" })] }),
+    ];
+
+    expect(resolveFieldSubtree(nested, "hero.sku", "ABC-123").status).toBe("not-localized");
+  });
+
+  it("refuses a leaf that only inherits locale storage from a localized group", () => {
+    const inherited: Field[] = [
+      f({
+        name: "hero",
+        type: "group",
+        localized: true,
+        fields: [f({ name: "heading", type: "text" })],
+      }),
+    ];
+
+    expect(
+      resolveFieldSubtree(inherited, "hero.heading", "Hi").status,
+      "the package translates a leaf only when the leaf itself says localized"
+    ).toBe("not-localized");
+  });
+
+  it("says excluded rather than not-localized when the author opted the field out", () => {
+    const both: Field[] = [
+      f({ name: "sku", type: "text", custom: { translateKit: { exclude: true } } }),
+    ];
+
+    expect(
+      resolveFieldSubtree(both, "sku", "ABC-123").status,
+      "an opt-out needs no schema change, so it must not read as a mistake"
+    ).toBe("excluded");
+  });
+
   it("resolves a leaf inside a localized list, and answers inside-blocks where the document has no row", () => {
     const localized: Field[] = [
       f({

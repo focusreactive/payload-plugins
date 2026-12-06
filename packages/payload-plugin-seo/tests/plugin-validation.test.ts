@@ -1,75 +1,85 @@
+import { anyone } from "@focus-reactive/payload-plugin-guard";
 import type { Config } from "payload";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getResolvedThresholds } from "../src/config";
-import { DEFAULT_SEO_THRESHOLDS } from "../src/constants";
+import { DEFAULT_SEO_THRESHOLDS, KEYPHRASES_COLLECTION_SLUG } from "../src/constants";
 import { seoPlugin } from "../src/plugin";
 import type { SeoPluginConfig } from "../src/types/config";
 
-const incoming = { collections: [] } as unknown as Config;
+const incoming = { collections: [{ slug: "page", fields: [] }] } as unknown as Config;
+const access = { viewKeyphrases: anyone, editKeyphrases: anyone, generate: anyone };
+const page = { slug: "page", extractContentPath: "@/page#default" };
+
+const install = (config: Partial<SeoPluginConfig>) =>
+  seoPlugin({ ...config, access } as SeoPluginConfig & { access: typeof access })(incoming);
+
+const slugsOf = (config: Config) => config.collections?.map((c) => c.slug);
+const endpointsOf = (config: Config) => config.endpoints?.map((e) => `${e.method} ${e.path}`);
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 describe("seoPlugin config validation", () => {
-  it("warns + returns incoming (no throw) when collections empty", () => {
+  it("warns and registers nothing but the capability lookup when collections are empty", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    let result: Config | Promise<Config> | undefined;
-    expect(() => {
-      result = seoPlugin({ collections: [] } as unknown as SeoPluginConfig)(incoming);
-    }).not.toThrow();
-    expect(result).toBe(incoming);
+    const result = await install({ collections: [] });
+    expect(slugsOf(result)).toEqual(["page"]);
+    expect(endpointsOf(result)).toEqual(["get /seo/capabilities"]);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("at least one collection slug"));
   });
 
-  it("does NOT warn when disabled flag is set (silent opt-out)", () => {
+  it("does NOT warn when disabled flag is set (silent opt-out)", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const result = seoPlugin({ disabled: true, collections: [] } as unknown as SeoPluginConfig)(
-      incoming
-    );
-    expect(result).toBe(incoming);
+    const result = await install({ disabled: true, collections: [page] });
+    expect(slugsOf(result)).toEqual(["page"]);
+    expect(endpointsOf(result)).toEqual(["get /seo/capabilities"]);
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it("drops a collection missing extractContentPath and warns (keeps valid ones)", () => {
+  it("drops a collection missing extractContentPath and warns (keeps valid ones)", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const incomingWithCols = {
-      collections: [{ slug: "page", fields: [] }],
-    } as unknown as Config;
-    const result = seoPlugin({
-      collections: [
-        { slug: "page", extractContentPath: "@/page#default" },
-        { slug: "bad" } as never,
-      ],
-    } as unknown as SeoPluginConfig)(incomingWithCols);
-    expect(result).not.toBe(incomingWithCols);
+    const result = await install({ collections: [page, { slug: "bad" } as never] });
+    expect(slugsOf(result)).toEqual(["page", KEYPHRASES_COLLECTION_SLUG]);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('"bad"'));
   });
 
-  it("no-ops when no collection has a valid extractContentPath", () => {
+  it("no-ops when no collection has a valid extractContentPath", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const result = seoPlugin({
-      collections: [{ slug: "bad" } as never],
-    } as unknown as SeoPluginConfig)(incoming);
-    expect(result).toBe(incoming);
+    const result = await install({ collections: [{ slug: "bad" } as never] });
+    expect(slugsOf(result)).toEqual(["page"]);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("valid extractContentPath"));
   });
 
-  it("throws at init for invalid thresholds", () => {
-    const init = () =>
-      seoPlugin({
-        collections: [{ slug: "page", extractContentPath: "@/page#default" }],
-        thresholds: { keyphraseDensity: { min: 4, max: 3 } },
-      })(incoming);
-
-    expect(init).toThrow(/thresholds\.keyphraseDensity\.min \(4\) must be lower than/u);
+  it("adds the keyphrase index by default and leaves it out when it is off", async () => {
+    expect(slugsOf(await install({ collections: [page] }))).toContain(KEYPHRASES_COLLECTION_SLUG);
+    const off = await install({ collections: [page], keyphraseIndex: false });
+    expect(slugsOf(off)).toEqual(["page"]);
+    expect(endpointsOf(off)).toEqual(["get /seo/capabilities"]);
   });
 
-  it("keeps the thresholds it resolved at init for the publish hooks", () => {
-    seoPlugin({
-      collections: [{ slug: "page", extractContentPath: "@/page#default" }],
-      thresholds: { titleWidth: { max: 650 } },
-    })(incoming);
+  it("registers generation only with an API key in the options", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "sk-from-env");
+    const withoutKey = await install({ collections: [page], keyphraseIndex: false });
+    expect(endpointsOf(withoutKey)).not.toContain("post /seo/generate");
+    vi.unstubAllEnvs();
+
+    const withKey = await install({
+      collections: [page],
+      keyphraseIndex: false,
+      generation: { apiKey: "sk-test" },
+    });
+    expect(endpointsOf(withKey)).toContain("post /seo/generate");
+  });
+
+  it("throws at init for invalid thresholds", async () => {
+    await expect(
+      install({ collections: [page], thresholds: { keyphraseDensity: { min: 4, max: 3 } } })
+    ).rejects.toThrow(/thresholds\.keyphraseDensity\.min \(4\) must be lower than/u);
+  });
+
+  it("keeps the thresholds it resolved at init for the publish hooks", async () => {
+    await install({ collections: [page], thresholds: { titleWidth: { max: 650 } } });
 
     expect(getResolvedThresholds().titleWidth).toEqual({ max: 650 });
     expect(getResolvedThresholds().textLength).toEqual(DEFAULT_SEO_THRESHOLDS.textLength);

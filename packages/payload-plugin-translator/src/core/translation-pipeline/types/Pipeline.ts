@@ -18,7 +18,7 @@ export type PipelineConfig = {
   lists: ListPolicy;
 };
 
-export type LeafFailureCode = ValueFailureCode | "not-answered";
+export type LeafFailureCode = ValueFailureCode | "not-answered" | "too-long";
 
 export type LeafFailure = { code: LeafFailureCode; message?: string };
 

@@ -115,7 +115,7 @@ type RunOptions = {
 };
 
 const translate = async (id: string, options: RunOptions = {}) => {
-  const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+  const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
       target_lng: "de",
       collection_slug: "rows",
@@ -139,7 +139,7 @@ const rowsState = async (id: string, locale: string): Promise<RowsState> => {
   const res = await callEndpoint(
     ctx.payload,
     "get",
-    "/translate/document-state/:collection_slug/:collection_id",
+    "/translator/document-state/:collection_slug/:collection_id",
     { routeParams: { collection_slug: "rows", collection_id: id } }
   );
   expect(res.status, JSON.stringify(res.data)).toBe(200);
@@ -550,7 +550,7 @@ describe("a translated row knows its original", () => {
     });
     const id = String(created.id);
     const run = (filters?: unknown[]) => {
-      return callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+      return callEndpoint(ctx.payload, "post", "/translator/enqueue", {
         body: {
           target_lng: "de",
           collection_slug: "drafted",

@@ -29,7 +29,7 @@ describe.skipIf(!SQLITE)("cancelling a run that is already translating", () => {
       },
       onTranslate: async (targetLng) => {
         if (targetLng === "de" && documentId) {
-          await callEndpoint(ctx.payload, "delete", "/translate/cancel", {
+          await callEndpoint(ctx.payload, "delete", "/translator/cancel", {
             body: { collection_slug: "docs", collection_id: [documentId] },
           });
         }
@@ -46,7 +46,7 @@ describe.skipIf(!SQLITE)("cancelling a run that is already translating", () => {
       locale: "en",
       data: { _status: "published", title: "Stopped mid-flight", note: "A note" },
     });
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         target_lng: ["de", "fr"],
         collection_slug: "docs",
@@ -72,7 +72,7 @@ describe.skipIf(!SQLITE)("cancelling a run that is already translating", () => {
     const cancelled = documentId;
     documentId = undefined;
 
-    const response = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    const response = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         target_lng: ["de"],
         collection_slug: "docs",

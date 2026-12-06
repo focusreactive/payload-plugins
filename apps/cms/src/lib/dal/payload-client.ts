@@ -1,3 +1,4 @@
+import { site } from "@focus-reactive/payload-plugin-guard";
 import configPromise from "@payload-config";
 import { getPayload } from "payload";
 import type { Payload } from "payload";
@@ -14,3 +15,5 @@ import { cache } from "react";
 export const getPayloadClient = cache(
   async (): Promise<Payload> => getPayload({ config: configPromise })
 );
+
+export const getSite = cache(async () => site(await getPayloadClient()));

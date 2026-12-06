@@ -16,8 +16,9 @@ export async function translateOrWrap(args: {
   selection: readonly LeafAddress[];
   lists: ListPolicy;
   walk: LanguageTable;
+  concurrency: number;
 }): Promise<Awaited<ReturnType<typeof translateContent>>> {
-  const { run, translationProvider, source, selection, lists, walk } = args;
+  const { run, translationProvider, source, selection, lists, walk, concurrency } = args;
 
   try {
     return await translateContent({
@@ -31,6 +32,7 @@ export async function translateOrWrap(args: {
       selection,
       lists,
       ...walk,
+      callPolicy: { mode: "split", concurrency },
     });
   } catch (error) {
     if (error instanceof APIError) throw error;

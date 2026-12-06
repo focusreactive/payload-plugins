@@ -11,6 +11,7 @@ async function fetchDefaultMediaId(): Promise<string | number | null> {
     collection: "media",
     depth: 0,
     limit: 1,
+    overrideAccess: false,
     // `keepSingleDefaultImage` keeps one ticked; should older data hold several, the newest wins.
     sort: "-updatedAt",
     where: {

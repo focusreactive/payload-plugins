@@ -14,7 +14,7 @@ let ctx: TestPayload;
 let providerIsDown = true;
 
 const enqueue = async (id: string, locales: string[]): Promise<Assignment[]> => {
-  const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+  const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
       target_lng: locales,
       collection_slug: "docs",

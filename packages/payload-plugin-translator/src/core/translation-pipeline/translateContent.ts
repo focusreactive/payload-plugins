@@ -16,8 +16,9 @@ export async function translateContent({
   languages,
   hostLanguageId,
   lists,
+  callPolicy,
 }: TranslateContentArgs): Promise<TranslatedContent> {
-  const pipeline = new TranslationPipeline({ translationProvider });
+  const pipeline = new TranslationPipeline({ translationProvider, callPolicy });
 
   return await pipeline.execute({
     schema,
