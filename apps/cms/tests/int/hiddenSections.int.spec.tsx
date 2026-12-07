@@ -38,7 +38,12 @@ const labelOfCards = (locale: "en" | "es") => SECTION_LABELS.cardsGrid[locale];
 const rendered = (blocks: Blocks, isEdited: boolean, locale?: string) => {
   const container = document.createElement("div");
   container.innerHTML = renderToStaticMarkup(
-    <RenderBlocks blocks={blocks} editedDocument={isEdited ? EDITED : undefined} locale={locale} />
+    <RenderBlocks
+      blocks={blocks}
+      editedDocument={isEdited ? EDITED : undefined}
+      locale={locale}
+      showsHiddenSections={isEdited}
+    />
   );
   return container;
 };
