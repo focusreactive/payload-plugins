@@ -12,6 +12,7 @@ import type { Foresight } from "./foreseenRows.js";
 import type { RowExecutor } from "./rowExecutor.js";
 
 import { NO_ROW_ANSWER, rowAddressOf, ROWS_CHANGED } from "../../shared/rowOperation.js";
+import { pathOf } from "../../shared/fieldKey.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
 import { NOTICE_SHOWN_MS } from "../inlineEditing/saveStatus.js";
 
@@ -116,6 +117,8 @@ export const ROW_REFUSAL_LABELS: Record<VeRowRefusal, string> = {
 };
 
 export const MOVES_UNDONE_TOGETHER_MS = NOTICE_SHOWN_MS;
+
+export const NEW_ROW_UNDO_KEPT_MS = 60_000;
 
 type MovesOfOneRow = { address: string; inverses: readonly VeRowOperation[]; until: number };
 
@@ -235,7 +238,20 @@ export function createRowOperations({
   };
 
   let movesOfOneRow: MovesOfOneRow | null = null;
-  let undoOfTheLastOperation: StatusNotice["action"] | null = null;
+  const undoOfNewRows = new Map<
+    string,
+    { action: NonNullable<StatusNotice["action"]>; until: number }
+  >();
+
+  const newRowAddressOf = (field: VeRowsField, key: string): string =>
+    `${documentAddressOf(field)}|${key}`;
+
+  const undoOfTheNewRow = (field: VeRowsField, row: RowInTheAdmin) => {
+    const address = newRowAddressOf(fieldInTheLocaleOfThePage(field), row.key);
+    const kept = undoOfNewRows.get(address);
+    if (!kept || Date.now() >= kept.until) return {};
+    return { action: { ...kept.action, until: Date.now() + NOTICE_SHOWN_MS } };
+  };
 
   const inversesOf = (
     field: VeRowsField,
@@ -303,13 +319,11 @@ export function createRowOperations({
     refuse: (refusal) => tellRefusal(refusal),
     takeBack: (refusal) => withdraw(ROW_REFUSAL_LABELS[refusal]),
     tellNotShown(field, row) {
-      const undoOfTheRow = undoOfTheLastOperation;
-      undoOfTheLastOperation = null;
       notify({
         label: NOT_SHOWN_LABEL,
         opens: rowInTheAdminOf(field, row),
         staysUntilDismissed: true,
-        ...(undoOfTheRow && { action: undoOfTheRow }),
+        ...undoOfTheNewRow(field, row),
       });
     },
     openInTheAdmin(field, row) {
@@ -319,7 +333,7 @@ export function createRowOperations({
         label: FILL_IN_LABEL,
         opens: rowInTheAdminOf(document, row),
         staysUntilDismissed: true,
-        ...(undoOfTheLastOperation && { action: undoOfTheLastOperation }),
+        ...undoOfTheNewRow(field, row),
       });
     },
     async run(row, operation, canBeUndone = true, isOfAHiddenRow = false) {
@@ -334,8 +348,23 @@ export function createRowOperations({
       const inverse = canBeUndone ? inverseOf(operation, answer) : NO_INVERSE;
       const inverses = inverse ? inversesOf(field, operation, inverse) : null;
       const savedAsADraftOf = executorOf(field)?.savesADraft ? savedDocumentOf(field) : null;
-      const action = inverses && { label: UNDO_LABEL, run: once(() => undo(field, inverses)) };
-      undoOfTheLastOperation = action;
+      const isOfANewRow = answer.newRowId !== undefined;
+      const action = inverses && {
+        isOfANewRow,
+        label: UNDO_LABEL,
+        run: once(() => undo(field, inverses)),
+        until: Date.now() + NOTICE_SHOWN_MS,
+      };
+      for (const [address, kept] of undoOfNewRows) {
+        if (Date.now() >= kept.until) undoOfNewRows.delete(address);
+      }
+      if (action && answer.newRowId !== undefined) {
+        const key = pathOf([field.key ?? field.path, answer.newRowId]);
+        undoOfNewRows.set(newRowAddressOf(field, key), {
+          action,
+          until: Date.now() + NEW_ROW_UNDO_KEPT_MS,
+        });
+      }
       notify({
         ...(savedAsADraftOf && !answer.cannotBeUndone && { document: savedAsADraftOf }),
         label: answer.cannotBeUndone

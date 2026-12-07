@@ -8,7 +8,7 @@ import type { VeBlockTemplateOption, VeRowOptions } from "../../src/shared/proto
 import { createOverlay } from "../../src/client/createOverlay";
 import { DATA_VE_SAVE_STATUS_ATTR } from "../../src/client/inlineEditing/saveStatus";
 import { DATA_VE_BLOCK_PICKER_ATTR } from "../../src/client/rows/blockPicker";
-import { ROW_SHOWN_OR_TOLD_MS } from "../../src/client/rows/rowEditing";
+import { ROW_SHOWN_OR_TOLD_MS, ROW_SHOWN_WAITS } from "../../src/client/rows/rowEditing";
 import {
   DATA_VE_ROW_ACTION_ATTR,
   DATA_VE_ROW_OWNER_ATTR,
@@ -626,7 +626,7 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
     await settle();
     await settle();
 
-    await vi.advanceTimersByTimeAsync(ROW_SHOWN_OR_TOLD_MS);
+    await vi.advanceTimersByTimeAsync(ROW_SHOWN_OR_TOLD_MS * ROW_SHOWN_WAITS);
 
     expect(statusLabel()).toBe("Added — not shown on this page");
     expect(statusLink()?.textContent).toBe("Open");
@@ -634,6 +634,27 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
       expect.objectContaining({ ...HEADER, key: "sections.empty", path: "sections.1" })
     );
     expect(undo()).toBeDefined();
+  });
+
+  it("gives the notice of a new row the page does not show the Undo of that row, also after another operation", async () => {
+    await start();
+    await pointAtARow(links);
+    operationReply = () => done({ newRowId: "empty", rowsLeft: ["promo", "empty", "links"] });
+    await press(ROW_ACTIONS.addBefore);
+    pickerCards()[0]?.click();
+    await settle();
+    await settle();
+    await pointAtARow(links);
+    operationReply = () => done({ rowsLeft: ["promo", "links", "empty"] });
+    await press(ROW_ACTIONS.up);
+
+    await vi.advanceTimersByTimeAsync(ROW_SHOWN_OR_TOLD_MS);
+    expect(statusLabel()).toBe("Added — not shown on this page");
+    operationReply = () => done({ rowsLeft: ["promo", "links"] });
+    undo()?.click();
+    await settle();
+
+    expect(operations().at(-1)).toMatchObject({ operation: { rowId: "empty", type: "remove" } });
   });
 
   it("says so as well for a new row the site renders as an element that takes no room, as an item without a label", async () => {
@@ -675,6 +696,32 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
     await settle();
 
     await vi.advanceTimersByTimeAsync(ROW_SHOWN_OR_TOLD_MS);
+
+    expect(statusLabel()).not.toBe("Added — not shown on this page");
+  });
+
+  it("waits for a page that renders its rows later than usual before it says a new row is not shown", async () => {
+    await start();
+    await pointAtARow(links);
+    operationReply = () => done({ newRowId: "copy", rowsLeft: ["promo", "links", "copy"] });
+    await press(ROW_ACTIONS.duplicate);
+
+    await vi.advanceTimersByTimeAsync(ROW_SHOWN_OR_TOLD_MS);
+    expect(statusLabel()).not.toBe("Added — not shown on this page");
+    links.after(
+      drawn(
+        element(
+          "section",
+          element(
+            "p",
+            markedText("Docs", { ...HEADER, key: "sections.copy.title", path: "sections.2.title" })
+          )
+        ),
+        400
+      )
+    );
+    await settle();
+    await vi.advanceTimersByTimeAsync(ROW_SHOWN_OR_TOLD_MS * ROW_SHOWN_WAITS);
 
     expect(statusLabel()).not.toBe("Added — not shown on this page");
   });

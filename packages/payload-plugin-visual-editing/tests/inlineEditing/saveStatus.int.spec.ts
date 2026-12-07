@@ -374,6 +374,52 @@ describe("the save status", () => {
     });
   });
 
+  describe("of the Undo of a row the page added", () => {
+    const undo = vi.fn();
+    const button = () => host()?.shadowRoot?.querySelector("button");
+
+    beforeEach(() => {
+      undo.mockClear();
+    });
+
+    it("is taken off once a text is typed after it, so it never removes what was typed", () => {
+      saveStatus.notify({
+        action: { isOfANewRow: true, label: "Undo", run: undo },
+        label: "Added",
+      });
+
+      saveStatus.show("unsaved");
+      saveStatus.show("saved");
+
+      expect(button()?.hidden).toBe(true);
+    });
+
+    it("stays on the saves that follow an operation on a row that was there", () => {
+      saveStatus.notify({ action: { label: "Undo", run: undo }, label: "Moved" });
+
+      saveStatus.show("unsaved");
+      saveStatus.show("saved");
+
+      expect(button()?.textContent).toBe("Undo");
+    });
+
+    it("leaves a notice that stays until dismissed once its time is over, and does nothing after it", () => {
+      saveStatus.notify({
+        action: { isOfANewRow: true, label: "Undo", run: undo, until: Date.now() + 1000 },
+        label: "Added — fill it in",
+        staysUntilDismissed: true,
+      });
+      const pressedLate = button();
+
+      vi.advanceTimersByTime(1000);
+
+      expect(label()).toBe("Added — fill it in");
+      expect(button()?.hidden).toBe(true);
+      pressedLate?.click();
+      expect(undo).not.toHaveBeenCalled();
+    });
+  });
+
   describe("of an operation done while a save is on its way", () => {
     it("offers its Undo next to the save, which it does not take the place of", () => {
       const undo = vi.fn();

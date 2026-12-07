@@ -14,7 +14,14 @@ export type StatusNotice = {
   staysUntilDismissed?: boolean;
   document?: SavedDocument | null;
   opens?: SavedDocument | null;
-  action?: { label: string; run(): void };
+  action?: NoticeAction;
+};
+
+export type NoticeAction = {
+  label: string;
+  run(): void;
+  until?: number;
+  isOfANewRow?: boolean;
 };
 
 export type KeptClear = () => readonly DOMRect[];
@@ -42,7 +49,7 @@ type ShownStatus = {
   shownMs: number | null;
 };
 
-type KeptAction = { action: StatusAction; until: number };
+type KeptAction = { action: StatusAction; until: number; isOfANewRow: boolean };
 
 const TONES: Record<EditStatus, Tone> = {
   failed: "error",
@@ -65,6 +72,8 @@ export const NOTICE_STATUS = "notice";
 export const SHOWN_AFTER_HELD_MS = 1500;
 
 const FAILED_STATUS: EditStatus = "failed";
+
+const TYPED_STATUSES: ReadonlySet<EditStatus> = new Set<EditStatus>(["unsaved", "in-form"]);
 
 const KEPT_OVER_A_NOTICE: ReadonlySet<EditStatus | null> = new Set<EditStatus>([
   "failed",
@@ -311,6 +320,7 @@ export function createSaveStatus(
   let runButton: (() => void) | null = null;
   let shownSave: EditStatus | null = null;
   let kept: KeptAction | null = null;
+  let actionExpiry: ReturnType<typeof setTimeout> | undefined;
   let shownDocument: SavedDocument | null = null;
   let edited: Element | null = null;
   let keptClear = NOTHING_KEPT_CLEAR;
@@ -425,6 +435,7 @@ export function createSaveStatus(
     shownLabel = null;
     shownSave = null;
     kept = null;
+    clearTimeout(actionExpiry);
     placedAt = null;
     keepsItsPlace = false;
   };
@@ -479,15 +490,20 @@ export function createSaveStatus(
     return mounted;
   };
 
-  const takenOnce = ({ label, run }: StatusAction): StatusAction => {
+  const hideTheAction = (action: StatusAction) => {
+    if (runButton !== action.run) return;
+    runButton = null;
+    const control = host?.shadowRoot?.querySelector("button");
+    if (control) control.hidden = true;
+  };
+
+  const takenOnce = ({ label, run }: StatusAction, until: number): StatusAction => {
     const taken = {
       label,
       run() {
-        const control = host?.shadowRoot?.querySelector("button");
-        if (runButton === taken.run) runButton = null;
-        if (control) control.hidden = true;
+        hideTheAction(taken);
         if (kept?.action === taken) kept = null;
-        run();
+        if (Date.now() < until) run();
       },
     };
     return taken;
@@ -537,6 +553,7 @@ export function createSaveStatus(
       keptMsLeft()
     );
     shownSave = status;
+    if (kept?.isOfANewRow && TYPED_STATUSES.has(status)) kept = null;
     display({
       button:
         status === FAILED_STATUS ? retryOrReload(asksToReload(status, refusal)) : keptAction(),
@@ -565,8 +582,13 @@ export function createSaveStatus(
         opens = null,
         staysUntilDismissed = false,
       } = notice;
-      const own = action ? takenOnce(action) : null;
-      kept = own && { action: own, until: Date.now() + NOTICE_SHOWN_MS };
+      const until = action?.until ?? Date.now() + NOTICE_SHOWN_MS;
+      const own = action ? takenOnce(action, staysUntilDismissed ? until : Infinity) : null;
+      kept = own && { action: own, isOfANewRow: action?.isOfANewRow ?? false, until };
+      clearTimeout(actionExpiry);
+      if (own && staysUntilDismissed) {
+        actionExpiry = setTimeout(() => hideTheAction(own), until - Date.now());
+      }
       if (KEPT_OVER_A_NOTICE.has(shownSave)) {
         if (shownSave === "saving") showSave("saving", SAVE_FAILED, null);
         return;
@@ -587,10 +609,7 @@ export function createSaveStatus(
     withdrawTheAction() {
       const action = kept?.action;
       kept = null;
-      if (!action || runButton !== action.run) return;
-      runButton = null;
-      const control = host?.shadowRoot?.querySelector("button");
-      if (control) control.hidden = true;
+      if (action) hideTheAction(action);
     },
     withdraw(label) {
       if (shownLabel === label) remove();

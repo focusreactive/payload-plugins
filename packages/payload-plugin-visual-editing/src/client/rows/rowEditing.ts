@@ -63,6 +63,8 @@ export const ROW_FOLLOWED_MS = 10_000;
 
 export const ROW_SHOWN_OR_TOLD_MS = 5000;
 
+export const ROW_SHOWN_WAITS = 3;
+
 type Followed = {
   address: string;
   until: number;
@@ -834,12 +836,21 @@ export function createRowEditing(
 
   const waitsForNewRows = new Set<ReturnType<typeof setTimeout>>();
 
-  const tellIfNeverShown = (field: RowsDone["field"], rowId: string) => {
+  const tellIfNeverShown = (
+    field: RowsDone["field"],
+    rowId: string,
+    waitsLeft = ROW_SHOWN_WAITS
+  ) => {
     const address = rowAddressOf(field, rowId);
+    const rendersBefore = rendersOfRows;
     const waited = setTimeout(() => {
       waitsForNewRows.delete(waited);
       const shown = targets.rowAt(address)?.root;
       if (shown && hasArea(measure.boxOf(shown))) return;
+      if (rendersOfRows === rendersBefore && waitsLeft > 1) {
+        tellIfNeverShown(field, rowId, waitsLeft - 1);
+        return;
+      }
       const rowIds = optionsOfFields.get(rowsFieldAddressOf(field))?.rowIds ?? [];
       const index = rowIds.indexOf(rowId);
       if (index === NO_ROW) return;
