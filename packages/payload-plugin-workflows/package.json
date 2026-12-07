@@ -53,6 +53,7 @@
     "ai-agents",
     "agents"
   ],
+  "homepage": "https://focusreactive.com/ideal-cms/",
   "repository": {
     "type": "git",
     "url": "https://github.com/focusreactive/payload-plugins",
@@ -61,7 +62,6 @@
   "bugs": {
     "url": "https://github.com/focusreactive/payload-plugins/issues"
   },
-  "homepage": "https://github.com/focusreactive/payload-plugins/tree/main/packages/payload-plugin-workflows",
   "scripts": {
     "build": "bun run build:swc && bun run build:types && bun run copyfiles",
     "build:swc": "swc ./src -d ./dist --config-file .swcrc --strip-leading-paths",

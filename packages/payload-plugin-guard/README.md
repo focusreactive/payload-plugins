@@ -666,3 +666,9 @@ See [Requirements](#requirements).
 
 From your own user collection.
 A gate is a function of the request, so it reads roles wherever the project keeps them, such as `req.user.roles` in the policy example above.
+
+## Ideal CMS and more plugins
+
+This plugin is maintained by [FocusReactive](https://focusreactive.com/) in the [payload-plugins repository](https://github.com/focusreactive/payload-plugins), together with other plugins for Payload CMS.
+[Ideal CMS](https://focusreactive.com/ideal-cms/) is a Payload CMS starter that comes with most of these plugins set up.
+Create a project with `npx create-ideal-cms my-app`.

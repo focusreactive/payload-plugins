@@ -830,6 +830,12 @@ Cron autorun does not fire on serverless hosts.
 Pass `createPayloadJobsRunner({ autoRun: false })` and call `GET /api/payload-jobs/run?queue=translations` from your own cron.
 See [Task runners](#task-runners).
 
+## Ideal CMS and more plugins
+
+This plugin is maintained by [FocusReactive](https://focusreactive.com/) in the [payload-plugins repository](https://github.com/focusreactive/payload-plugins), together with other plugins for Payload CMS.
+[Ideal CMS](https://focusreactive.com/ideal-cms/) is a Payload CMS starter that comes with most of these plugins set up.
+Create a project with `npx create-ideal-cms my-app`.
+
 ## License
 
 MIT © [Focus Reactive](https://focusreactive.com/)

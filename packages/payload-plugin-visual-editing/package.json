@@ -25,6 +25,7 @@
   "publishConfig": {
     "access": "public"
   },
+  "homepage": "https://focusreactive.com/ideal-cms/",
   "repository": {
     "type": "git",
     "url": "https://github.com/focusreactive/payload-plugins",
@@ -33,7 +34,6 @@
   "bugs": {
     "url": "https://github.com/focusreactive/payload-plugins/issues"
   },
-  "homepage": "https://github.com/focusreactive/payload-plugins/tree/main/packages/payload-plugin-visual-editing",
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.js",

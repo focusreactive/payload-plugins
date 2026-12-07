@@ -160,3 +160,8 @@ Plugins are npm dependencies pinned to exact versions, and the rest of the code 
 
 No.
 All three are optional prompts, and SSO stays off until you set its OIDC credentials.
+
+## Ideal CMS and more plugins
+
+Ideal CMS and its plugins are maintained by [FocusReactive](https://focusreactive.com/) in the [payload-plugins repository](https://github.com/focusreactive/payload-plugins).
+Read more about Ideal CMS at [focusreactive.com/ideal-cms](https://focusreactive.com/ideal-cms/).

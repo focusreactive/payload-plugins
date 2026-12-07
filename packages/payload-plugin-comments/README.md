@@ -534,6 +534,12 @@ Yes.
 Set `tenant` as in [Multi-tenancy](#multi-tenancy).
 A comment takes the tenant of its document, and users see and mention only people in their tenants.
 
+## Ideal CMS and more plugins
+
+This plugin is maintained by [FocusReactive](https://focusreactive.com/) in the [payload-plugins repository](https://github.com/focusreactive/payload-plugins), together with other plugins for Payload CMS.
+[Ideal CMS](https://focusreactive.com/ideal-cms/) is a Payload CMS starter that comes with most of these plugins set up.
+Create a project with `npx create-ideal-cms my-app`.
+
 ## License
 
 MIT © [Focus Reactive](https://focusreactive.com/)
