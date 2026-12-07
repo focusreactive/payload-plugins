@@ -1,6 +1,6 @@
 import { toWords } from "payload/shared";
 
-import { walkSchema } from "../../../core/kernel/field-traversal/index.js";
+import { referencedBlocks, walkSchema } from "../../../core/kernel/field-traversal/index.js";
 import { isObject } from "../../../core/kernel/utils/isObject.js";
 
 type LabelledBlock = {
@@ -66,7 +66,6 @@ export function collectionPresentation(input: {
   language?: string;
 }): CollectionPresentation {
   const { language } = input;
-  const shared = new Map((input.sharedBlocks ?? []).map((block) => [block.slug, block]));
   const found = new Map<string, FieldPresentation>();
 
   const record = (
@@ -79,12 +78,7 @@ export function collectionPresentation(input: {
   };
 
   walkSchema(input.fields, {
-    blocksOf: (field) =>
-      (field.blockReferences ?? field.blocks ?? []).flatMap((block) => {
-        if (typeof block !== "string") return [block];
-        const referenced = shared.get(block);
-        return referenced ? [referenced] : [];
-      }),
+    blocksOf: referencedBlocks(input.sharedBlocks ?? []),
     visit: (node) => {
       if (node.kind === "tab") return record(node.path, node.tab.label, node.name);
       if (node.kind === "element") {
