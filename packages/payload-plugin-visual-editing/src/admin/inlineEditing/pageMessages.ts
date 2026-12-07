@@ -4,6 +4,7 @@ import type {
   VeFieldEdit,
   VeLiveDocument,
   VeMediaOptionsRequest,
+  VeNewRow,
   VeRowOperation,
   VeRowsField,
 } from "../../shared/protocol.js";
@@ -32,6 +33,7 @@ import {
   VE_ROW_OPTIONS_PATH,
   VE_ROW_OPERATION_TYPE,
   VE_ROW_OPTIONS_REQUEST_TYPE,
+  VE_ROW_PREPARE_TYPE,
 } from "../../shared/protocol.js";
 import { readRowOperation, readRowsField } from "../../shared/rowOperation.js";
 import { documentAddressOf, idOf } from "../../shared/veDocument.js";
@@ -174,6 +176,26 @@ export function richTextEditOfDocument(
 ): PostedRichTextEdit | null {
   const field = fieldOfDocument(data, VE_RICH_TEXT_EDIT_TYPE, document);
   return field && { field, state: readRichTextEdit(data)?.state ?? null };
+}
+
+export type RowPreparation = { field: VeRowsField; row: VeNewRow };
+
+const textOrNothing = (value: unknown): string | undefined =>
+  typeof value === "string" && value !== "" ? value : undefined;
+
+export function rowPreparationOf(data: unknown, document: VeLiveDocument): RowPreparation | null {
+  if (!isPlainObject(data) || data.type !== VE_ROW_PREPARE_TYPE) return null;
+  const field = readRowsField(data);
+  if (!field || documentAddressOf(field) !== documentAddressOf(document)) return null;
+  const blockType = textOrNothing(data.blockType);
+  const templateId = textOrNothing(data.templateId);
+  return {
+    field,
+    row: {
+      ...(blockType !== undefined && { blockType }),
+      ...(templateId !== undefined && { templateId }),
+    },
+  };
 }
 
 export function rowsRequestOf(data: unknown, document: VeLiveDocument): RowsRequest | null {

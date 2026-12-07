@@ -6,6 +6,7 @@ import type {
   VeBlockOption,
   VeBlockTemplateData,
   VeLiveDocument,
+  VeNewRow,
   VeRowOperation,
   VeRowOperationAnswer,
   VeRowOptions,
@@ -14,6 +15,7 @@ import type {
   VeRowsField,
 } from "../../shared/protocol.js";
 import type { PlainObject } from "../../shared/plainObject.js";
+import type { PreparedRows } from "./preparedRows.js";
 import type { RemovedRow, RemovedRows } from "./removedRows.js";
 import type { RowsFieldConfig } from "./rowsFieldConfig.js";
 
@@ -93,13 +95,18 @@ export type RowStateBuilder = {
   ): Promise<FormState | null>;
 };
 
+export type StateOfARow = { state: FormState | null };
+
 export type RowTemplates = RowStateBuilder & {
   dataOf(
     field: VeRowsField,
     templateId: string,
     signal?: AbortSignal
   ): Promise<VeBlockTemplateData | null>;
+  prepared?: PreparedRows<PreparedRowState>;
 };
+
+export type PreparedRowState = StateOfARow | Refused;
 
 export type TurnOfARowOperation = {
   builder: RowTemplates;
@@ -447,10 +454,10 @@ type BuiltRow = { subFieldState: FormState };
 type DataOfARow = { data: Record<string, unknown> };
 
 const dataOfANewRow = async (
-  { builder }: TurnOfARowOperation,
+  builder: RowTemplates,
   field: VeRowsField,
-  { blockType, templateId }: AddedRow,
-  signal: AbortSignal
+  { blockType, templateId }: VeNewRow,
+  signal?: AbortSignal
 ): Promise<DataOfARow | Refused> => {
   if (templateId === undefined) return { data: NOTHING_HELD_YET };
   if (blockType === undefined) return refusing(ROWS_NOT_EDITABLE);
@@ -459,21 +466,58 @@ const dataOfANewRow = async (
   return template.blockType === blockType ? { data: template.data } : refusing(ROWS_NOT_EDITABLE);
 };
 
-type StateOfARow = { state: FormState | null };
+const builtStateOf = async (
+  builder: RowTemplates,
+  field: VeRowsField,
+  config: RowsFieldConfig,
+  row: VeNewRow,
+  signal?: AbortSignal
+): Promise<StateOfARow | Refused> => {
+  const asked = await dataOfANewRow(builder, field, row, signal);
+  if ("refused" in asked) return asked;
+  if (signal?.aborted) return refusing(ROWS_STILL_LOADING);
+  const schemaPath = schemaPathOfARow(config, row.blockType);
+  return { state: await builder.stateOf(schemaPath, asked.data, signal) };
+};
+
+const preparedKeyOf = (form: RowsForm, config: RowsFieldConfig, row: VeNewRow): string =>
+  JSON.stringify([
+    form.document.locale ?? null,
+    schemaPathOfARow(config, row.blockType),
+    row.templateId ?? null,
+  ]);
+
+const isReady = (built: StateOfARow | Refused | null | undefined): built is StateOfARow =>
+  Boolean(built && "state" in built && built.state);
+
+export const prepareANewRow = (
+  form: RowsForm,
+  field: VeRowsField,
+  row: VeNewRow,
+  builder: RowTemplates
+): void => {
+  const { prepared } = builder;
+  const held = isOfAnotherLocale(field, form) ? null : heldRowsOf(form, field, undefined);
+  if (!prepared || !held || !mayChange(form, held)) return;
+  if (!takesBlock(held.config, held.offeredBlocks, row.blockType)) return;
+  prepared.prepare(preparedKeyOf(form, held.config, row), () =>
+    builtStateOf(builder, field, held.config, row)
+  );
+};
 
 const stateOfANewRowFor = async (
+  form: RowsForm,
   turn: TurnOfARowOperation,
   field: VeRowsField,
   { config }: HeldRows,
   operation: AddedRow
 ): Promise<BuiltRow | Refused> => {
+  const prepared = turn.builder.prepared?.take(preparedKeyOf(form, config, operation));
   try {
     const built = await withinDeadline(async (signal): Promise<StateOfARow | Refused> => {
-      const asked = await dataOfANewRow(turn, field, operation, signal);
-      if ("refused" in asked) return asked;
-      if (signal.aborted) return refusing(ROWS_STILL_LOADING);
-      const schemaPath = schemaPathOfARow(config, operation.blockType);
-      return { state: await turn.builder.stateOf(schemaPath, asked.data, signal) };
+      const ready = await prepared?.catch(() => null);
+      if (isReady(ready)) return ready;
+      return builtStateOf(turn.builder, field, config, operation, signal);
     }, turn.mutatesBefore);
     if (built === TIMED_OUT) return refusing(ROWS_STILL_LOADING);
     if ("refused" in built) return built;
@@ -493,7 +537,7 @@ const add = async (
 ): Promise<VeRowOperationAnswer> => {
   const asked = placeOfANewRow(form, field, operation);
   if ("refused" in asked) return asked.refused;
-  const built = await stateOfANewRowFor(turn, field, asked.held, operation);
+  const built = await stateOfANewRowFor(form, turn, field, asked.held, operation);
   if ("refused" in built) return built.refused;
   if (!(await haveRowsSettled(form, turn.mutatesBefore))) return refusedRows(ROWS_STILL_LOADING);
   const place = placeOfANewRow(form, field, operation);

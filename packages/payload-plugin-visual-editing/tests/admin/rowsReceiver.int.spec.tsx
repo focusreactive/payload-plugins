@@ -13,6 +13,7 @@ import {
   VE_ROW_OPERATION_TYPE,
   VE_ROW_OPTIONS_ANSWER_TYPE,
   VE_ROW_OPTIONS_REQUEST_TYPE,
+  VE_ROW_PREPARE_TYPE,
 } from "../../src/shared/protocol";
 
 const PREVIEW_ORIGIN = "http://localhost:3333";
@@ -396,6 +397,39 @@ describe("the rows of the open form asked by the preview page", () => {
         schemaPath: "pages.layout",
         subFieldState: { title: { initialValue: "Default", valid: true, value: "Default" } },
       });
+    });
+
+    it("prepares the state of a block the editor is about to pick, and adds it with no second call to Payload", async () => {
+      admin.getFormState.mockResolvedValue({
+        state: { title: { initialValue: "Default", valid: true, value: "Default" } },
+      });
+
+      await post({ data: { ...LAYOUT, blockType: "hero", type: VE_ROW_PREPARE_TYPE } });
+      await post({ data: { ...LAYOUT, blockType: "hero", type: VE_ROW_PREPARE_TYPE } });
+      expect(admin.getFormState).toHaveBeenCalledTimes(1);
+      await post({
+        data: operation({ beside: "hero", blockType: "hero", side: "after", type: "add" }),
+      });
+
+      expect(admin.getFormState).toHaveBeenCalledTimes(1);
+      expect(admin.addFieldRow).toHaveBeenCalledWith(
+        expect.objectContaining({
+          blockType: "hero",
+          subFieldState: { title: { initialValue: "Default", valid: true, value: "Default" } },
+        })
+      );
+    });
+
+    it("prepares nothing for a document whose form is not this one, and answers nothing", async () => {
+      await post({
+        data: { ...LAYOUT, blockType: "hero", docId: "8", type: VE_ROW_PREPARE_TYPE },
+      });
+
+      expect(admin.getFormState).not.toHaveBeenCalled();
+      expect(admin.postToPreview).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: VE_ROW_OPERATION_ANSWER_TYPE }),
+        expect.anything()
+      );
     });
 
     describe("from a template", () => {

@@ -6,7 +6,7 @@ import type {
   VeRowSide,
 } from "../../shared/protocol.js";
 import type { VeDocument } from "../../shared/protocol.js";
-import type { PickerItem, PickerSource } from "./blockPicker.js";
+import type { PickedItem, PickerItem, PickerSource } from "./blockPicker.js";
 
 import { DATA_VE_ROW_ACTIVE_ATTR } from "../../shared/protocol.js";
 import type { FieldTracker } from "../overlay/fieldTracker.js";
@@ -566,17 +566,43 @@ export function createRowEditing(
       label: BLOCKS_LABEL,
     };
     const ofPresets: PickerSource = { id: PRESETS_SOURCE, items: presets, label: PRESETS_LABEL };
-    picker.open(presets.length > 0 ? [blocks, ofPresets] : [blocks], ({ item, sourceId }) => {
-      const template = templates.find(({ id }) => sourceId === PRESETS_SOURCE && id === item.id);
-      if (template) addRow(template.blockType, template.id, item.label);
-      else addRow(item.id, undefined, item.label);
-    });
+    const templateOf = ({ item, sourceId }: PickedItem) =>
+      templates.find(({ id }) => sourceId === PRESETS_SOURCE && id === item.id);
+    picker.open(
+      presets.length > 0 ? [blocks, ofPresets] : [blocks],
+      (picked) => {
+        const template = templateOf(picked);
+        if (template) addRow(template.blockType, template.id, picked.item.label);
+        else addRow(picked.item.id, undefined, picked.item.label);
+      },
+      (considered) => {
+        const template = templateOf(considered);
+        operations.prepare(
+          target,
+          template
+            ? { blockType: template.blockType, templateId: template.id }
+            : { blockType: considered.item.id }
+        );
+      }
+    );
+  };
+
+  const prepareAdd = () => {
+    const target = activeRow() ?? activeEmptyRows();
+    const options = target && optionsOf(target);
+    if (!target || !options || !takesNewRow(options)) return;
+    const [onlyBlock, ...otherBlocks] = options.blocks;
+    if (options.kind === "array") operations.prepare(target, {});
+    else if (onlyBlock && otherBlocks.length === 0) {
+      operations.prepare(target, { blockType: onlyBlock.slug });
+    }
   };
 
   toolbar.onPlaced(placeStatus);
 
   toolbar.listen({
     add: (side) => void addBeside(side),
+    prepareAdd,
     duplicate: () => run(({ rowId }) => ({ rowId, type: "duplicate" })),
     setVisibility: (hidden) => run(({ rowId }) => ({ hidden, rowId, type: "setVisibility" })),
     leave() {

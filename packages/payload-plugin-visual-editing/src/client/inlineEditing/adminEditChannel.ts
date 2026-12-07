@@ -50,6 +50,7 @@ import {
   VE_ROW_OPERATION_TYPE,
   VE_ROW_OPTIONS_ANSWER_TYPE,
   VE_ROW_OPTIONS_REQUEST_TYPE,
+  VE_ROW_PREPARE_TYPE,
 } from "../../shared/protocol.js";
 import {
   readBlockTemplateOptions,
@@ -354,6 +355,9 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
         ROW_ANSWER_TIME_LIMIT_MS
       );
       return readRowOptions(answer?.options);
+    },
+    prepare(field, row) {
+      if (!adminWindow.closed) tell(adminWindow, { ...field, ...row, type: VE_ROW_PREPARE_TYPE });
     },
     async templatesOf(field) {
       const { answer, ok } = endpointReplyOf(

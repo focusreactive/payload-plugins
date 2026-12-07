@@ -17,8 +17,10 @@ import {
   editOfDocument,
   endpointRequestOf,
   isAnnouncedByThePage,
+  rowPreparationOf,
   rowsRequestOf,
 } from "./pageMessages.js";
+import { prepareANewRow } from "./rowOperation.js";
 import { answerRowsRequest } from "./rowsRequest.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 import { useRowTemplates } from "./useRowTemplates.js";
@@ -58,6 +60,12 @@ export function InlineEditReceiver({
   const hear: HearPreviewPage = (message, opened, open) => {
     if (isAnnouncedByThePage(message)) {
       tellOpenForms(openForms, open, opened, supports);
+      return;
+    }
+    const preparation = rowOperations ? rowPreparationOf(message, opened) : null;
+    if (preparation) {
+      const rows = open.rows();
+      if (rows) prepareANewRow(rows, preparation.field, preparation.row, rowTemplates);
       return;
     }
     const rowsRequest = rowOperations ? rowsRequestOf(message, opened) : null;

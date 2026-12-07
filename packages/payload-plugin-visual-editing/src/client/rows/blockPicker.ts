@@ -19,7 +19,11 @@ export type PickerSource = {
 export type PickedItem = { sourceId: string; item: PickerItem };
 
 export interface BlockPicker {
-  open(sources: readonly PickerSource[], onPick: (picked: PickedItem) => void): void;
+  open(
+    sources: readonly PickerSource[],
+    onPick: (picked: PickedItem) => void,
+    onConsider?: (considered: PickedItem) => void
+  ): void;
   isOpen(): boolean;
   remove(): void;
 }
@@ -493,16 +497,21 @@ export function createBlockPicker(doc: Document): BlockPicker {
     open.parts.grid.scrollTop = 0;
   };
 
-  const pickCard = (open: OpenPick, event: Event) => {
+  const cardUnder = (open: OpenPick, event: Event): PickedItem | null => {
     const card = event.target instanceof Element ? event.target.closest("button") : null;
     const itemId = card?.getAttribute(ITEM_ID_ATTR);
     const sourceId = card?.getAttribute(SOURCE_ID_ATTR);
     const source = open.sources.find(({ id }) => id === sourceId);
     const item = source?.items.find(({ id }) => id === itemId);
-    if (!item || !source) return;
+    return item && source ? { item, sourceId: source.id } : null;
+  };
+
+  const pickCard = (open: OpenPick, event: Event) => {
+    const picked = cardUnder(open, event);
+    if (!picked) return;
     const { onPick } = open;
     close();
-    onPick({ item, sourceId: source.id });
+    onPick(picked);
   };
 
   const focusableIn = (open: OpenPick): HTMLElement[] =>
@@ -587,7 +596,25 @@ export function createBlockPicker(doc: Document): BlockPicker {
     else keepFocusInside(open, event);
   };
 
-  const mount = (sources: readonly PickerSource[], onPick: OpenPick["onPick"]): OpenPick => {
+  const considerOnce = (
+    open: OpenPick,
+    onConsider: (considered: PickedItem) => void
+  ): ((event: Event) => void) => {
+    const considered = new Set<string>();
+    return (event) => {
+      const card = cardUnder(open, event);
+      const key = card && JSON.stringify([card.sourceId, card.item.id]);
+      if (!card || !key || considered.has(key)) return;
+      considered.add(key);
+      onConsider(card);
+    };
+  };
+
+  const mount = (
+    sources: readonly PickerSource[],
+    onPick: OpenPick["onPick"],
+    onConsider?: (considered: PickedItem) => void
+  ): OpenPick => {
     const host = doc.createElement("div");
     host.setAttribute(DATA_VE_BLOCK_PICKER_ATTR, "");
     host.setAttribute(DATA_VE_LAYER_ATTR, BLOCK_PICKER_LAYER);
@@ -624,6 +651,11 @@ export function createBlockPicker(doc: Document): BlockPicker {
       if (isTheRestOfADoubleClick(event) || (event.detail > 0 && isRightAfterItOpened)) return;
       pickCard(open, event);
     });
+    if (onConsider) {
+      const consider = considerOnce(open, onConsider);
+      grid.addEventListener("pointerover", consider);
+      grid.addEventListener("focusin", consider);
+    }
     doc.addEventListener(KEY_PRESSED, hearKey, IN_CAPTURE_PHASE);
     doc.body.append(host);
     if (typeof host.showPopover === "function") host.showPopover();
@@ -634,9 +666,9 @@ export function createBlockPicker(doc: Document): BlockPicker {
 
   return {
     isOpen: () => pick !== null,
-    open(sources, onPick) {
+    open(sources, onPick, onConsider) {
       close();
-      pick = mount(sources, onPick);
+      pick = mount(sources, onPick, onConsider);
     },
     remove: close,
   };

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RemovedRows } from "../../src/admin/inlineEditing/removedRows";
 import type {
+  PreparedRowState,
   RowsForm,
   RowStateBuilder,
   RowTemplates,
@@ -13,7 +14,12 @@ import type { VeRowOperation } from "../../src/shared/protocol";
 import type { PayloadForm } from "../support/payloadForm";
 
 import { createRemovedRows, REMOVED_ROW_KEPT_MS } from "../../src/admin/inlineEditing/removedRows";
-import { operateOnRows, rowOptionsOf } from "../../src/admin/inlineEditing/rowOperation";
+import { createPreparedRows } from "../../src/admin/inlineEditing/preparedRows";
+import {
+  operateOnRows,
+  prepareANewRow,
+  rowOptionsOf,
+} from "../../src/admin/inlineEditing/rowOperation";
 import { rowsFieldConfigAt } from "../../src/admin/inlineEditing/rowsFieldConfig";
 import {
   ROW_ANSWER_TOLD_WITHIN_MS,
@@ -1201,6 +1207,108 @@ describe("row operations in the open form", () => {
       expect(restored["layout.1.items"]?.rows?.[0]).toMatchObject({ id: "one" });
       expect(restored["layout.1.items"]?.rows?.[0]).not.toHaveProperty("customComponents");
       expect(restored["layout.1.items"]?.rows?.[0]).not.toHaveProperty("lastRenderedPath");
+    });
+  });
+
+  describe("an addition with the state of its row prepared while the editor chose it", () => {
+    const GRID_TEMPLATE = { blockType: "grid", data: { title: "From a template" }, id: "t-grid" };
+
+    const builtGrid = (title = "Default grid"): FormState => ({
+      blockType: text("grid"),
+      id: text("id-from-the-server"),
+      title: text(title),
+    });
+
+    const preparing = (stateOf: RowStateBuilder["stateOf"] = async () => builtGrid()) => ({
+      dataOf: vi.fn(async () => GRID_TEMPLATE),
+      prepared: createPreparedRows<PreparedRowState>(),
+      stateOf: vi.fn(stateOf),
+    });
+
+    const addAGrid = (builder: RowTemplates, templateId?: string) =>
+      operateOnRows(
+        form,
+        LAYOUT,
+        {
+          beside: "hero",
+          blockType: "grid",
+          side: "after",
+          type: "add",
+          ...(templateId !== undefined && { templateId }),
+        },
+        turnOf(builder)
+      );
+
+    it("adds the row from the state it prepared, without building it again", async () => {
+      const builder = preparing();
+
+      prepareANewRow(form, LAYOUT, { blockType: "grid" }, builder);
+      const { newRowId } = await addAGrid(builder);
+
+      expect(builder.stateOf).toHaveBeenCalledTimes(1);
+      expect(builder.stateOf).toHaveBeenCalledWith("pages._index-1-0.layout.grid", {}, undefined);
+      expect(newRowId).not.toBe("id-from-the-server");
+      expect(payloadForm.rowIdsOf("layout")).toEqual(["hero", newRowId, "grid", "quote"]);
+      expect(payloadForm.valueAt("layout.1.title")).toBe("Default grid");
+    });
+
+    it("uses a prepared state once, and builds the state of the next row of that block anew", async () => {
+      const builder = preparing();
+      prepareANewRow(form, LAYOUT, { blockType: "grid" }, builder);
+
+      const first = await addAGrid(builder);
+      payloadForm.actions.remove({ path: "layout", rowIndex: 3 });
+      const second = await addAGrid(builder);
+
+      expect(second.ok).toBe(true);
+      expect(builder.stateOf).toHaveBeenCalledTimes(2);
+      expect(first.newRowId).not.toBe(second.newRowId);
+    });
+
+    it("prepares a template with its data and adds it without asking for either again", async () => {
+      const builder = preparing(async () => builtGrid("From a template"));
+
+      prepareANewRow(form, LAYOUT, { blockType: "grid", templateId: "t-grid" }, builder);
+      await addAGrid(builder, "t-grid");
+
+      expect(builder.dataOf).toHaveBeenCalledTimes(1);
+      expect(builder.stateOf).toHaveBeenCalledTimes(1);
+      expect(payloadForm.valueAt("layout.1.title")).toBe("From a template");
+    });
+
+    it("keeps apart the bare block and a template of that block", async () => {
+      const builder = preparing();
+
+      prepareANewRow(form, LAYOUT, { blockType: "grid", templateId: "t-grid" }, builder);
+      await addAGrid(builder);
+
+      expect(builder.stateOf).toHaveBeenCalledTimes(2);
+      expect(builder.stateOf).toHaveBeenLastCalledWith(
+        "pages._index-1-0.layout.grid",
+        {},
+        expect.any(AbortSignal)
+      );
+    });
+
+    it("builds the state anew when the one it prepared could not be built", async () => {
+      const builder = preparing();
+      builder.stateOf.mockRejectedValueOnce(new Error("no state"));
+
+      prepareANewRow(form, LAYOUT, { blockType: "grid" }, builder);
+      const answer = await addAGrid(builder);
+
+      expect(answer.ok).toBe(true);
+      expect(builder.stateOf).toHaveBeenCalledTimes(2);
+    });
+
+    it("prepares nothing for a block the field does not take, a form that is disabled or another locale", () => {
+      const builder = preparing();
+
+      prepareANewRow(form, LAYOUT, { blockType: "unknown" }, builder);
+      prepareANewRow(formOf({ isDisabled: true }), LAYOUT, { blockType: "grid" }, builder);
+      prepareANewRow(form, { ...LAYOUT, locale: "de" }, { blockType: "grid" }, builder);
+
+      expect(builder.stateOf).not.toHaveBeenCalled();
     });
   });
 

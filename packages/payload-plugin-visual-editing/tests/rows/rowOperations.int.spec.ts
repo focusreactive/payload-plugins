@@ -124,6 +124,18 @@ describe("row operations of the page", () => {
     expect(executor?.templatesOf).toHaveBeenCalledWith(LAYOUT_IN_ENGLISH);
   });
 
+  it("ask the executor of the document to prepare a new row in the locale of the page", () => {
+    const prepare = vi.fn();
+    executor = { ...executor!, prepare };
+
+    operations.prepare(LAYOUT, { blockType: "hero", templateId: "launch" });
+
+    expect(prepare).toHaveBeenCalledWith(LAYOUT_IN_ENGLISH, {
+      blockType: "hero",
+      templateId: "launch",
+    });
+  });
+
   it("say what was done, offer Undo and tell which row to follow", async () => {
     const { ok: isDone } = await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
 

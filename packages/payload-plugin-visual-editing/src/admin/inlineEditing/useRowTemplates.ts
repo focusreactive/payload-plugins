@@ -2,7 +2,9 @@ import { useConfig } from "@payloadcms/ui";
 import { useMemo } from "react";
 
 import type { VeBlockTemplateData } from "../../shared/protocol.js";
-import type { RowTemplates } from "./rowOperation.js";
+import type { PreparedRowState, RowTemplates } from "./rowOperation.js";
+
+import { createPreparedRows } from "./preparedRows.js";
 
 import { jsonOf } from "../../shared/endpointAnswer.js";
 import { isPlainObject } from "../../shared/plainObject.js";
@@ -20,6 +22,7 @@ export function useRowTemplates(): RowTemplates {
   const { config } = useConfig();
   const { stateOf } = useRowStateBuilder();
   const apiUrl = `${config.serverURL}${config.routes.api}`;
+  const prepared = useMemo(() => createPreparedRows<PreparedRowState>(), [stateOf]);
 
   return useMemo(
     (): RowTemplates => ({
@@ -35,7 +38,8 @@ export function useRowTemplates(): RowTemplates {
         return response.ok ? readTemplateData(await jsonOf(response)) : null;
       },
       stateOf,
+      prepared,
     }),
-    [apiUrl, stateOf]
+    [apiUrl, prepared, stateOf]
   );
 }

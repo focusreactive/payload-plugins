@@ -44,6 +44,7 @@ import {
   VE_ROW_OPERATION_TYPE,
   VE_ROW_OPTIONS_ANSWER_TYPE,
   VE_ROW_OPTIONS_REQUEST_TYPE,
+  VE_ROW_PREPARE_TYPE,
 } from "../../src/shared/protocol";
 
 import { markedText } from "../support/markedData";
@@ -1374,6 +1375,29 @@ describe("row operations on the page", () => {
         ...LAYOUT,
         operation: { beside: "grid", blockType: "cards", side: "after", type: "add" },
       });
+    });
+
+    it("asking the admin to prepare a block while the editor points at its card or at the + of an array", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid);
+      await press(ROW_ACTIONS.addAfter);
+
+      pickerCards()[1]?.dispatchEvent(new MouseEvent("pointerover", { bubbles: true }));
+      expect(posted(VE_ROW_PREPARE_TYPE)).toEqual([
+        expect.objectContaining({ ...LAYOUT, blockType: "cards" }),
+      ]);
+      expect(posted(VE_ROW_OPERATION_TYPE)).toEqual([]);
+
+      pickerCards()[1]?.click();
+      await settle();
+      await answerOperation({ newRowId: "new", ok: true });
+      await pointAtRowOfAnOpenForm(firstItem);
+      button(ROW_ACTIONS.addAfter).dispatchEvent(new MouseEvent("pointerenter"));
+
+      expect(posted(VE_ROW_PREPARE_TYPE).at(-1)).toEqual(
+        expect.objectContaining({ path: ITEMS, type: VE_ROW_PREPARE_TYPE })
+      );
+      expect(posted(VE_ROW_PREPARE_TYPE).at(-1)).not.toHaveProperty("blockType");
     });
 
     it("handing the focus back to the + when the picker closes without a pick, and to the toolbar of the new row once the page shows it", async () => {

@@ -28,6 +28,7 @@ export type RowToolbarState = Omit<RowAvailability, "visibility"> & {
 
 export type RowToolbarActions = {
   add(side: VeRowSide): void;
+  prepareAdd?(): void;
   move(by: -1 | 1): void;
   duplicate(): void;
   setVisibility(hidden: boolean): void;
@@ -612,6 +613,10 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     buttonOf(ROW_ACTIONS.remove).focus();
   };
 
+  for (const plus of [plusBefore, plusAfter]) {
+    plus.addEventListener("pointerenter", () => actions?.prepareAdd?.());
+    plus.addEventListener("focus", () => actions?.prepareAdd?.());
+  }
   shadow.addEventListener("click", runAction as EventListener);
   shadow.addEventListener("keydown", followKeys as EventListener);
   window.addEventListener("scroll", placeAnew, { capture: true, passive: true });

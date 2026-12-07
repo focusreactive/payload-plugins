@@ -525,6 +525,15 @@ export type VeRowOptionsRequestMessage = VeRowsField & {
   rowId?: string;
 };
 
+export const VE_ROW_PREPARE_TYPE = "ve:row-prepare";
+
+export type VeNewRow = { blockType?: string; templateId?: string };
+
+export type VeRowPrepareMessage = VeRowsField &
+  VeNewRow & {
+    type: typeof VE_ROW_PREPARE_TYPE;
+  };
+
 export const VE_ROW_OPTIONS_ANSWER_TYPE = "ve:row-options-answer";
 
 export type VeRowOptionsAnswerMessage = {

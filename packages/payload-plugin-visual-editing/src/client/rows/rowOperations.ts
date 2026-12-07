@@ -1,6 +1,7 @@
 import type {
   VeBlockTemplateOption,
   VeDocument,
+  VeNewRow,
   VeRowOperation,
   VeRowOperationAnswer,
   VeRowOptions,
@@ -38,6 +39,7 @@ export interface RowOperations {
   isOfferedFor(document: VeDocument): boolean;
   optionsOf(field: FieldOfRows, rowId?: string): Promise<VeRowOptions | null>;
   templatesOf(field: FieldOfRows): Promise<VeBlockTemplateOption[] | null>;
+  prepare(field: FieldOfRows, row: VeNewRow): void;
   run(
     field: FieldOfRows,
     operation: VeRowOperation,
@@ -307,6 +309,10 @@ export function createRowOperations({
       } catch {
         return null;
       }
+    },
+    prepare(rows, row) {
+      const field = fieldInTheLocaleOfThePage(rows);
+      executorOf(field)?.prepare?.(field, row);
     },
     async templatesOf(row) {
       const field = fieldInTheLocaleOfThePage(row);

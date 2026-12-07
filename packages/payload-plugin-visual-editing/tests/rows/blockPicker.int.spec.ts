@@ -289,6 +289,26 @@ describe("the picker of a block for a new row", () => {
     expect(onPick).toHaveBeenCalledTimes(1);
   });
 
+  it("tells once of each card the editor points at or reaches with the keyboard, before a pick", () => {
+    const onConsider = vi.fn();
+    picker.open([BLOCKS, PRESETS], onPick, onConsider);
+
+    cards()[1]?.dispatchEvent(new MouseEvent("pointerover", { bubbles: true }));
+    cards()[1]
+      ?.querySelector("span")
+      ?.dispatchEvent(new MouseEvent("pointerover", { bubbles: true }));
+    cards()[2]?.focus();
+    tabs()[1]?.click();
+    cards()[0]?.dispatchEvent(new MouseEvent("pointerover", { bubbles: true }));
+
+    expect(onConsider.mock.calls.map(([{ item, sourceId }]) => [sourceId, item.id])).toEqual([
+      ["blocks", "cardsGrid"],
+      ["blocks", "cta"],
+      ["presets", "p-1"],
+    ]);
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
   it("shows the top of the list of another tab", () => {
     picker.open([BLOCKS, PRESETS], onPick);
     const grid = shadow().querySelector<HTMLElement>(".grid") as HTMLElement;
