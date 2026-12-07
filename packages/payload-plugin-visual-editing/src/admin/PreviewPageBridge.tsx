@@ -3,24 +3,21 @@
 import type { DocumentEvent } from "payload";
 
 import { useConfig, useDocumentEvents, useDocumentInfo, useLocale } from "@payloadcms/ui";
-import { useContext, useEffect, useRef } from "react";
+import { useCallback, useContext, useEffect, useRef } from "react";
 
 import type { VeDocument, VeDocumentSavedMessage } from "../shared/protocol.js";
 
-import { isPlainObject } from "../shared/plainObject.js";
 import { VE_DOCUMENT_SAVED_TYPE } from "../shared/protocol.js";
 import { collectionDocumentOf, documentAddressOf } from "../shared/veDocument.js";
 import { usePreviewWindow } from "./instantPreview/usePreviewWindow.js";
 import { PreviewPagesContext } from "./previewPages.js";
-import { savesToldByTheForm } from "./savesToldByTheForm.js";
+import { reportedSaves, savedAtOf } from "./reportedSaves.js";
+import { useAdminApiUrl } from "./useAdminApiUrl.js";
 import { reportWrittenDocument, writtenDocumentOf } from "./writtenDocuments.js";
 
 type SavedEvent = Pick<DocumentEvent, "entitySlug" | "id">;
 
-const addressOfSaved = ({ entitySlug, id }: SavedEvent): string => `${entitySlug}:${id ?? ""}`;
-
-const savedAtOf = (data: unknown): string | undefined =>
-  isPlainObject(data) && typeof data.updatedAt === "string" ? data.updatedAt : undefined;
+type StoredVersion = { address: string; savedAt: string };
 
 const savedDocumentOf = ({ entitySlug, id }: SavedEvent): VeDocument =>
   id === undefined || id === null
@@ -37,15 +34,23 @@ export function PreviewPageBridge() {
   const { getWindow, hear, origin, post } = usePreviewWindow();
   const { mostRecentUpdate, reportUpdate } = useDocumentEvents();
   const { config } = useConfig();
-  const apiUrl = `${config.serverURL}${config.routes.api}`;
+  const apiUrl = useAdminApiUrl();
   const { collections, globals } = config;
   const { code: locale } = useLocale();
   const announcePreviewPage = useContext(PreviewPagesContext);
   const reportedUpdate = useRef(mostRecentUpdate);
   const { id, collectionSlug, data, globalSlug } = useDocumentInfo();
   const savedAt = savedAtOf(data);
-  const reportedSavedAt = useRef(savedAt);
-  const savesReportedEarly = useRef(new Map<string, string>());
+  const storedVersion = useRef<StoredVersion | null>(null);
+
+  const reportOnce = useCallback(
+    (saved: SavedEvent, savedAtOfTheSave: string) => {
+      const document = savedDocumentOf(saved);
+      if (reportedSaves.isReported(document, savedAtOfTheSave)) return;
+      if (post([savedMessageOf(saved, locale)])) reportedSaves.remember(document, savedAtOfTheSave);
+    },
+    [locale, post]
+  );
 
   useEffect(() => {
     if (!origin) return;
@@ -66,28 +71,23 @@ export function PreviewPageBridge() {
   );
 
   useEffect(() => {
-    if (savedAt === reportedSavedAt.current) return;
-    reportedSavedAt.current = savedAt;
-    if (savedAt === undefined) return;
     const saved = collectionSlug
       ? id !== undefined && id !== null && { entitySlug: collectionSlug, id }
       : globalSlug && { entitySlug: globalSlug };
-    if (!saved) return;
-    savesReportedEarly.current.set(addressOfSaved(saved), savedAt);
-    if (savesToldByTheForm.takeOne(documentAddressOf(savedDocumentOf(saved)))) return;
-    post([savedMessageOf(saved, locale)]);
-  }, [collectionSlug, globalSlug, id, locale, post, savedAt]);
+    if (!saved || savedAt === undefined) return;
+    const document = savedDocumentOf(saved);
+    const address = documentAddressOf(document);
+    const before = storedVersion.current;
+    storedVersion.current = { address, savedAt };
+    if (before?.address !== address) reportedSaves.remember(document, savedAt);
+    else if (before.savedAt !== savedAt) reportOnce(saved, savedAt);
+  }, [collectionSlug, globalSlug, id, reportOnce, savedAt]);
 
   useEffect(() => {
     if (mostRecentUpdate === reportedUpdate.current) return;
     reportedUpdate.current = mostRecentUpdate;
-    if (!mostRecentUpdate) return;
-    const address = addressOfSaved(mostRecentUpdate);
-    const isReportedEarly = savesReportedEarly.current.get(address) === mostRecentUpdate.updatedAt;
-    savesReportedEarly.current.delete(address);
-    if (isReportedEarly) return;
-    post([savedMessageOf(mostRecentUpdate, locale)]);
-  }, [locale, mostRecentUpdate, post]);
+    if (mostRecentUpdate) reportOnce(mostRecentUpdate, mostRecentUpdate.updatedAt);
+  }, [mostRecentUpdate, reportOnce]);
 
   return null;
 }

@@ -1,11 +1,13 @@
 import type { DocumentEvent } from "payload";
 
+import type { PlainObject } from "../shared/plainObject.js";
 import type { VeLiveDocument } from "../shared/protocol.js";
 
 import { jsonOf } from "../shared/endpointAnswer.js";
 import { isPlainObject } from "../shared/plainObject.js";
 import { VE_DOCUMENT_WRITTEN_TYPE } from "../shared/protocol.js";
 import { isVeDocument, veDocumentOf } from "../shared/veDocument.js";
+import { savedAtOf } from "./reportedSaves.js";
 
 type Fetch = typeof fetch;
 
@@ -42,26 +44,34 @@ const urlOf = (apiUrl: string, { collectionSlug, docId, kind, locale }: VeLiveDo
   return `${apiUrl}/${path}?${AS_THE_DRAFT}${inLocale}`;
 };
 
+const storedDocumentOf = async (
+  apiUrl: string,
+  written: VeLiveDocument,
+  fetchOf: Fetch
+): Promise<PlainObject | null> => {
+  try {
+    const response = await fetchOf(urlOf(apiUrl, written), { credentials: "include" });
+    const doc = response.ok ? await jsonOf(response) : null;
+    return isPlainObject(doc) ? doc : null;
+  } catch {
+    return null;
+  }
+};
+
 export async function documentEventOf(
   apiUrl: string,
   written: VeLiveDocument,
   fetchOf: Fetch = fetch
-): Promise<DocumentEvent | null> {
-  try {
-    const response = await fetchOf(urlOf(apiUrl, written), { credentials: "include" });
-    const doc = response.ok ? await jsonOf(response) : null;
-    if (!isPlainObject(doc)) return null;
-    const updatedAt = typeof doc.updatedAt === "string" ? doc.updatedAt : new Date().toISOString();
-    return {
-      doc: doc as DocumentEvent["doc"],
-      entitySlug: written.collectionSlug,
-      ...(written.kind === "collection" && { id: written.docId }),
-      operation: "update",
-      updatedAt,
-    };
-  } catch {
-    return null;
-  }
+): Promise<DocumentEvent> {
+  const doc = await storedDocumentOf(apiUrl, written, fetchOf);
+  const updatedAt = savedAtOf(doc) ?? new Date().toISOString();
+  return {
+    ...(doc && { doc: doc as DocumentEvent["doc"] }),
+    entitySlug: written.collectionSlug,
+    ...(written.kind === "collection" && { id: written.docId }),
+    operation: "update",
+    updatedAt,
+  };
 }
 
 export async function reportWrittenDocument(
@@ -70,6 +80,5 @@ export async function reportWrittenDocument(
   report: (event: DocumentEvent) => void,
   fetchOf: Fetch = fetch
 ): Promise<void> {
-  const event = await documentEventOf(apiUrl, written, fetchOf);
-  if (event) report(event);
+  report(await documentEventOf(apiUrl, written, fetchOf));
 }

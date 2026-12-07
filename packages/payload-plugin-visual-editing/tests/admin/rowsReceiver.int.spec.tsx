@@ -463,7 +463,7 @@ describe("the rows of the open form asked by the preview page", () => {
 
         expect(fetch).toHaveBeenCalledTimes(1);
         const [[url, init]] = fetch.mock.calls as unknown as [[string, RequestInit]];
-        expect(url).toBe(`https://cms.example.com/api${VE_BLOCK_TEMPLATE_PATH}`);
+        expect(url).toBe(`/api${VE_BLOCK_TEMPLATE_PATH}`);
         expect(init).toMatchObject({ credentials: "include", method: "POST" });
         expect(JSON.parse(String(init.body))).toEqual({ ...LAYOUT, templateId: "t-1" });
       });

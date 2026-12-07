@@ -9,6 +9,7 @@ import type { PageRow, RowTargets } from "./rowTargets.js";
 
 import { DATA_VE_ROW_HIDDEN_ATTR } from "../../shared/protocol.js";
 import { rowsFieldAddressOf } from "../../shared/rowOperation.js";
+import { documentAddressOf } from "../../shared/veDocument.js";
 import { withoutMarker } from "../../shared/stegaText.js";
 import { DATA_VE_LAYER_ATTR } from "../overlay/constants.js";
 
@@ -25,6 +26,8 @@ export interface ForeseenRows {
     told?: ForeseenOperation
   ): Foresight;
   isForeseeing(field: FieldOfForeseenRows): boolean;
+  takeBackTheSettled(document: VeDocument): void;
+  release(field: FieldOfForeseenRows, rowId: string): void;
   dispose(): void;
 }
 
@@ -35,6 +38,8 @@ export type LayoutOf = (element: HTMLElement) => Box;
 export const DATA_VE_FORESEEN_ATTR = "data-ve-foreseen";
 
 export const DATA_VE_FORESEEN_MOVE_ATTR = "data-ve-foreseen-move";
+
+export const DATA_VE_FORESEEN_GROW_ATTR = "data-ve-foreseen-grow";
 
 export const DATA_VE_GHOST_ATTR = "data-ve-ghost";
 
@@ -73,11 +78,12 @@ type Step = {
   newRowId: string | null;
   removal: Removal | null;
   settledAt: number | null;
+  awaitsItsRow: boolean;
 };
 
 type FieldView = {
   base: StoredRows;
-  unshown: ReadonlySet<string>;
+  unshown: Set<string>;
   steps: Step[];
 };
 
@@ -85,11 +91,20 @@ type Drawing = () => HTMLElement;
 
 type Offset = { x: number; y: number };
 
+type Growth = { from: number; to: number; hasStarted: boolean };
+
 const isNewRow = (rowId: string): boolean => rowId.startsWith(NEW_ROW);
+
+const AWAITS_ITS_ROW: ReadonlySet<VeRowOperation["type"]> = new Set(["add", "duplicate"]);
 
 const settledCountOf = ({ steps }: FieldView): number => {
   const unsettled = steps.findIndex(({ settledAt }) => settledAt === null);
   return unsettled === ROW_IS_GONE ? steps.length : unsettled;
+};
+
+const givenUpCountOf = ({ steps }: FieldView): number => {
+  const held = steps.findIndex(({ awaitsItsRow, settledAt }) => settledAt === null || awaitsItsRow);
+  return held === ROW_IS_GONE ? steps.length : held;
 };
 
 const pageBoxOf: LayoutOf = (element) => {
@@ -263,7 +278,7 @@ const desiredPlaces = (natural: readonly Box[], desired: readonly Box[]): Offset
   });
 };
 
-const STYLE = (isStill: boolean, moves: readonly string[]) => `
+const STYLE = (isStill: boolean, moves: readonly string[], grows: readonly string[]) => `
 [${DATA_VE_FORESEEN_ATTR}="${FORESEEN_GONE}"] { display: none !important; }
 [${DATA_VE_FORESEEN_ATTR}="${FORESEEN_HIDDEN}"] { opacity: 0.45 !important; filter: grayscale(1) !important; }
 [${DATA_VE_FORESEEN_ATTR}="${FORESEEN_SHOWN}"] { opacity: 1 !important; border-style: solid !important; }
@@ -271,6 +286,8 @@ const STYLE = (isStill: boolean, moves: readonly string[]) => `
 @media (prefers-reduced-motion: no-preference) {
   [${DATA_VE_GHOST_ATTR}] { animation: ve-foreseen-pulse 1.2s ease-in-out infinite; }
   ${isStill ? "" : `[${DATA_VE_FORESEEN_MOVE_ATTR}] { transition: transform ${FORESEEN_MOVE_MS}ms ease !important; }`}
+  ${isStill ? "" : `[${DATA_VE_FORESEEN_GROW_ATTR}] { transition: height ${FORESEEN_MOVE_MS}ms ease !important; }`}
+  ${grows.join("\n  ")}
 }
 @keyframes ve-foreseen-pulse { 50% { opacity: 0.35; } }
 ${moves.join("\n")}
@@ -286,10 +303,12 @@ export function createForeseenRows(
   const drawings = new Map<string, Drawing>();
   const ghosts = new Map<string, HTMLElement>();
   const offsets = new Map<HTMLElement, Offset>();
+  const grows = new Map<HTMLElement, Growth>();
   const keptUntil = new Map<string, ReturnType<typeof setTimeout>>();
   let newRows = 0;
   let isStill = true;
   let calming: number | null = null;
+  let growing: ReturnType<typeof setTimeout> | null = null;
 
   const style = document.createElement("style");
   style.setAttribute(DATA_VE_LAYER_ATTR, STYLE_LAYER);
@@ -308,8 +327,23 @@ export function createForeseenRows(
         `[${DATA_VE_FORESEEN_MOVE_ATTR}="${name}"] { transform: translate(${x}px, ${y}px) !important; }`
       );
     }
-    const text = STYLE(isStill, moves);
+    const growRules = [...grows].map(([element, { from, hasStarted, to }]) => {
+      token += 1;
+      const name = String(token);
+      if (element.getAttribute(DATA_VE_FORESEEN_GROW_ATTR) !== name) {
+        element.setAttribute(DATA_VE_FORESEEN_GROW_ATTR, name);
+      }
+      return `[${DATA_VE_FORESEEN_GROW_ATTR}="${name}"] { height: ${hasStarted ? to : from}px !important; overflow: hidden !important; }`;
+    });
+    const text = STYLE(isStill, moves, growRules);
     if (style.textContent !== text) style.textContent = text;
+  };
+
+  const stopGrowing = () => {
+    if (growing !== null) clearTimeout(growing);
+    growing = null;
+    for (const element of grows.keys()) element.removeAttribute(DATA_VE_FORESEEN_GROW_ATTR);
+    grows.clear();
   };
 
   const calmDown = () => {
@@ -318,7 +352,14 @@ export function createForeseenRows(
       calming = requestAnimationFrame(() => {
         calming = null;
         isStill = false;
+        for (const growth of grows.values()) growth.hasStarted = true;
         writeStyle();
+        if (grows.size === 0) return;
+        if (growing !== null) clearTimeout(growing);
+        growing = setTimeout(() => {
+          stopGrowing();
+          writeStyle();
+        }, FORESEEN_MOVE_MS);
       });
     });
   };
@@ -380,6 +421,12 @@ export function createForeseenRows(
         return;
       }
     }
+  };
+
+  const dropGhost = (rowId: string, ghost: HTMLElement) => {
+    ghost.remove();
+    renderer?.release(ghost);
+    ghosts.delete(rowId);
   };
 
   const ghostOf = (rowId: string, drawing: Drawing): HTMLElement => {
@@ -449,6 +496,9 @@ export function createForeseenRows(
   const draw = (isCausedByThePage: boolean) => {
     const moved = new Map<HTMLElement, Offset>();
     const kept = new Set<string>();
+    const rowsOfTheViews = [...views.keys()].flatMap((fieldAddress) =>
+      targets.rowsOf(fieldAddress)
+    );
     for (const [fieldAddress, view] of views) {
       if (view.steps.length === 0) {
         views.delete(fieldAddress);
@@ -457,16 +507,20 @@ export function createForeseenRows(
       drawField(fieldAddress, view, moved);
       for (const rowId of expectedOf(view).order) kept.add(rowId);
     }
+    const handedOver = new Map<HTMLElement, number>();
     for (const [rowId, ghost] of ghosts) {
       const isStillAwaited = kept.has(rowId);
-      const isShownByThePage = [...views.keys()].some((fieldAddress) =>
-        targets.rowsOf(fieldAddress).some((row) => row.rowId === rowId)
-      );
-      if (!isStillAwaited || isShownByThePage) {
-        ghost.remove();
-        renderer?.release(ghost);
-        ghosts.delete(rowId);
+      const shownByThePage = rowsOfTheViews.find((row) => row.rowId === rowId)?.root;
+      if (!isStillAwaited || shownByThePage) {
+        if (shownByThePage && ghost.isConnected) {
+          handedOver.set(shownByThePage, layoutOf(ghost).height);
+        }
+        dropGhost(rowId, ghost);
       }
+    }
+    for (const [root, from] of handedOver) {
+      const to = layoutOf(root).height;
+      if (Math.abs(to - from) > LEAST_SHIFT_PX) grows.set(root, { from, hasStarted: false, to });
     }
     for (const element of offsets.keys()) {
       if (!moved.has(element)) element.removeAttribute(DATA_VE_FORESEEN_MOVE_ATTR);
@@ -494,11 +548,13 @@ export function createForeseenRows(
     keptUntil.delete(fieldAddress);
     const view = views.get(fieldAddress);
     const settledAt = view?.steps[0]?.settledAt;
-    if (!view || settledAt === undefined || settledAt === null) return;
+    if (!view || settledAt === undefined || settledAt === null || givenUpCountOf(view) === 0) {
+      return;
+    }
     const giveUp = setTimeout(
       () => {
         keptUntil.delete(fieldAddress);
-        forgetSteps(view, settledCountOf(view));
+        forgetSteps(view, givenUpCountOf(view));
         draw(true);
         keepNoLongerThan(fieldAddress);
       },
@@ -570,6 +626,7 @@ export function createForeseenRows(
       stopFollowing();
       for (const giveUp of keptUntil.values()) clearTimeout(giveUp);
       if (calming !== null) cancelAnimationFrame(calming);
+      stopGrowing();
       views.clear();
       for (const ghost of ghosts.values()) {
         ghost.remove();
@@ -596,6 +653,7 @@ export function createForeseenRows(
       const step: Step = {
         newRowId,
         operation,
+        awaitsItsRow: false,
         removal: operation.type === "remove" ? removalOf(before.order, operation.rowId) : null,
         settledAt: null,
       };
@@ -627,6 +685,7 @@ export function createForeseenRows(
               drawings.delete(newRowId);
               ghosts.delete(newRowId);
               step.newRowId = answer.newRowId;
+              step.awaitsItsRow = AWAITS_ITS_ROW.has(operation.type);
               if (drawn) drawings.set(answer.newRowId, drawn);
               if (ghost) ghosts.set(answer.newRowId, ghost);
             }
@@ -638,5 +697,29 @@ export function createForeseenRows(
       };
     },
     isForeseeing: (field) => (views.get(rowsFieldAddressOf(field))?.steps.length ?? 0) > 0,
+    takeBackTheSettled(document) {
+      const documentAddress = documentAddressOf(document);
+      for (const [fieldAddress, view] of views) {
+        const [ofTheDocument] = JSON.parse(fieldAddress) as [string, string];
+        if (ofTheDocument !== documentAddress) continue;
+        view.steps = view.steps.filter(({ settledAt }) => settledAt === null);
+        keepNoLongerThan(fieldAddress);
+      }
+      draw(false);
+    },
+    release(field, rowId) {
+      const fieldAddress = rowsFieldAddressOf(field);
+      const view = views.get(fieldAddress);
+      const step = view?.steps.find((awaiting) => awaiting.newRowId === rowId);
+      if (!view || !step) return;
+      step.awaitsItsRow = false;
+      view.unshown.add(rowId);
+      drawings.delete(rowId);
+      const ghost = ghosts.get(rowId);
+      if (ghost) dropGhost(rowId, ghost);
+      reconcile(fieldAddress, view);
+      keepNoLongerThan(fieldAddress);
+      draw(true);
+    },
   };
 }

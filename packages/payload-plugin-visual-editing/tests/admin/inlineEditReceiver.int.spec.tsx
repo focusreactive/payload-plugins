@@ -152,20 +152,17 @@ describe("InlineEditReceiver", () => {
       rerender();
     };
 
-    it("tells the page the draft was saved once the form is no longer modified", () => {
+    it("leaves the report of an autosaved draft to the preview bridge, which sees the stored document", () => {
       act(() => root.unmount());
       admin.autosaves = true;
       root = createRoot(container);
       rerender();
       edited();
-      expect(savedNews()).toEqual([]);
 
       admin.isModified = false;
       rerender();
 
-      expect(savedNews()).toEqual([
-        expect.objectContaining({ collectionSlug: "page", docId: "7", locale: "en" }),
-      ]);
+      expect(savedNews()).toEqual([]);
     });
 
     it("tells nothing for a document that is saved by hand", () => {
@@ -238,23 +235,6 @@ describe("InlineEditReceiver", () => {
             ([message]) => (message as { type: string }).type === VE_DOCUMENT_SAVED_TYPE
           )
         ).toEqual([]);
-      });
-
-      it("tells the page a draft was saved when a save, not a revert, left the form unchanged after one", () => {
-        editTo("New title");
-        editTo("Title");
-        admin.isModified = false;
-        act(() => root.render(<InlineEditReceiver />));
-
-        editTo("Another title");
-        admin.isModified = false;
-        act(() => root.render(<InlineEditReceiver />));
-
-        expect(
-          admin.postToPreview.mock.calls.filter(
-            ([message]) => (message as { type: string }).type === VE_DOCUMENT_SAVED_TYPE
-          )
-        ).toHaveLength(1);
       });
 
       it("keeps the form changed when an autosave could have taken the edited value, so the value brought back is autosaved too", () => {
@@ -473,7 +453,7 @@ describe("InlineEditReceiver", () => {
       await act(() => Promise.resolve());
 
       expect(fetchEndpoint).toHaveBeenCalledWith(
-        `https://cms.example.com/api${VE_FIELD_EDIT_PATH}`,
+        `/api${VE_FIELD_EDIT_PATH}`,
         expect.objectContaining({
           body: JSON.stringify(EDIT_OF_THE_HEADER),
           credentials: "include",

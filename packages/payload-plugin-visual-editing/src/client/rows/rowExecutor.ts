@@ -12,5 +12,6 @@ export interface RowExecutor {
   optionsOf(field: VeRowsField, rowId?: string): Promise<VeRowOptions | null>;
   templatesOf(field: VeRowsField): Promise<VeBlockTemplateOption[] | null>;
   prepare?(field: VeRowsField, row: VeNewRow): void;
+  showAgain?(field: VeRowsField): void;
   savesADraft?: true;
 }

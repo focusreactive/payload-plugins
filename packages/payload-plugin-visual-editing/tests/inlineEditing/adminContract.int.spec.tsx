@@ -29,6 +29,7 @@ import { createWindowPair } from "../support/windowPair";
 const ADMIN_ORIGIN = "https://cms.example.com";
 const PAGE_ORIGIN = "http://localhost:3333";
 const API = `${ADMIN_ORIGIN}/api`;
+const ADMIN_API = "/api";
 
 const BOLD = 1;
 
@@ -143,10 +144,10 @@ const answerOf = (body: unknown) =>
   Promise.resolve({ json: () => Promise.resolve(body), ok: true } as Response);
 
 const answersOfTheAdmin = (url: string) => {
-  if (url === `${API}${VE_RICH_TEXT_VALUE_PATH}`)
+  if (url === `${ADMIN_API}${VE_RICH_TEXT_VALUE_PATH}`)
     return answerOf({ formats: FORMATS, value: null });
-  if (url.startsWith(`${API}/media/9`)) return answerOf(LIGHTHOUSE);
-  if (url === `${API}${VE_MEDIA_OPTIONS_PATH}`) {
+  if (url.startsWith(`${ADMIN_API}/media/9`)) return answerOf(LIGHTHOUSE);
+  if (url === `${ADMIN_API}${VE_MEDIA_OPTIONS_PATH}`) {
     return answerOf({ collection: "media", documents: [LIGHTHOUSE], hasNextPage: false });
   }
   return answerOf({});

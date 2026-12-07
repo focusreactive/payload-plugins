@@ -3,6 +3,7 @@ import type { SaveRefusal } from "../../shared/fieldEdit.js";
 import type { MediaApi } from "../../shared/mediaApi.js";
 import type { PlainObject } from "../../shared/plainObject.js";
 import type {
+  VeDocument,
   VeDocumentWrittenMessage,
   VeEditedField,
   VeEditorState,
@@ -27,6 +28,7 @@ import { readEditedField, readRichTextEdit, readSaveRefusal } from "../../shared
 import { readPickedMediaAnswer } from "../../shared/mediaOption.js";
 import {
   VE_BLOCK_TEMPLATES_PATH,
+  VE_DOCUMENT_NOT_SAVED_TYPE,
   VE_DOCUMENT_SAVED_TYPE,
   VE_ENDPOINT_ANSWER_TYPE,
   VE_ENDPOINT_REQUEST_TYPE,
@@ -56,7 +58,7 @@ import {
   readRowOptions,
 } from "../../shared/rowOperation.js";
 import { readFormats } from "../../shared/richText/formats.js";
-import { editedFieldAddressOf } from "../../shared/veDocument.js";
+import { editedFieldAddressOf, isVeDocument, veDocumentOf } from "../../shared/veDocument.js";
 import { adminOriginOf, hearTheAdmin } from "../adminWindow.js";
 import { savedDocumentOf } from "../saveEvents.js";
 
@@ -104,6 +106,7 @@ export interface AdminEditChannel {
   tell(adminWindow: Window, message: VeToldOfAnEdit): void;
   onRefusedEdit(listener: (field: VeEditedField, refusal: SaveRefusal) => void): () => void;
   onDocumentNews(listener: (news: DocumentNews) => void): () => void;
+  onNotSaved(listener: (document: VeDocument) => void): () => void;
   dispose(): void;
 }
 
@@ -238,6 +241,7 @@ function createRequests<Request extends VeEditedField, Answer>(
 export function createAdminEditChannel(win: Window, adminOrigin: () => string): AdminEditChannel {
   const refusedEditListeners = new Set<(field: VeEditedField, refusal: SaveRefusal) => void>();
   const newsListeners = new Set<(news: DocumentNews) => void>();
+  const notSavedListeners = new Set<(document: VeDocument) => void>();
 
   const tell = (adminWindow: Window, message: unknown) => {
     adminWindow.postMessage(message, adminOriginOf(adminOrigin(), win));
@@ -372,6 +376,9 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
     richTextStates.hear(message);
     hearAnswerOfARequest(message);
     if (message.type === VE_FIELD_EDIT_REFUSED_TYPE) hearRefusedEdit(message);
+    if (message.type === VE_DOCUMENT_NOT_SAVED_TYPE && isVeDocument(message)) {
+      for (const listener of notSavedListeners) listener(veDocumentOf(message));
+    }
     if (!NEWS_OF_A_DOCUMENT.has(message.type)) return;
     const news = {
       document: savedDocumentOf(message),
@@ -387,12 +394,14 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
       for (const requestId of askedOfTheAdmin.keys()) settleRequest(requestId, null);
       refusedEditListeners.clear();
       newsListeners.clear();
+      notSavedListeners.clear();
     },
     endpointMediaApiOf,
     endpointOf,
     mediaApiOf,
     mediaPicks,
     onDocumentNews: (listener) => listen(newsListeners, listener),
+    onNotSaved: (listener) => listen(notSavedListeners, listener),
     onRefusedEdit: (listener) => listen(refusedEditListeners, listener),
     richTextStates,
     rowsOf,

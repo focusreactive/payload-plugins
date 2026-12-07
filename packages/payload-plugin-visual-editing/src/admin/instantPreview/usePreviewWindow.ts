@@ -9,7 +9,7 @@ export type PreviewWindow = {
   getFrame: () => HTMLIFrameElement | null;
   getWindow: () => Window | null;
   origin: string | null;
-  post: (messages: readonly unknown[]) => void;
+  post: (messages: readonly unknown[]) => boolean;
   hear: (onMessage: (data: unknown) => void) => () => void;
 };
 
@@ -43,8 +43,9 @@ export function usePreviewWindow(): PreviewWindow {
   const post = useCallback(
     (messages: readonly unknown[]) => {
       const previewWindow = getWindow();
-      if (!previewWindow || !origin) return;
+      if (!previewWindow || !origin) return false;
       for (const message of messages) previewWindow.postMessage(message, origin);
+      return true;
     },
     [getWindow, origin]
   );

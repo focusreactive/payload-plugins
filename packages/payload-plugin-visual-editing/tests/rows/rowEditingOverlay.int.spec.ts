@@ -33,10 +33,13 @@ import {
   DATA_VE_FORESEEN_ATTR,
   DATA_VE_GHOST_ATTR,
   FORESEEN_GONE,
+  FORESEEN_HIDDEN,
 } from "../../src/client/rows/foreseenRows";
 import { applyVisualEditingRow, applyVisualEditingRows } from "../../src/client/visualEditingRow";
 import {
   VE_BLOCK_TEMPLATES_PATH,
+  VE_DOCUMENT_NOT_SAVED_TYPE,
+  VE_DOCUMENT_SAVED_TYPE,
   VE_ENDPOINT_ANSWER_TYPE,
   VE_ENDPOINT_REQUEST_TYPE,
   VE_MESSAGE_TYPE,
@@ -803,6 +806,74 @@ describe("row operations on the page", () => {
     await vi.advanceTimersByTimeAsync(ROW_CLEAR_GRACE_MS * 2);
 
     expect(isToolbarShown()).toBe(true);
+  });
+
+  describe("run through the form, whose autosave then fails", () => {
+    const WITH_VISIBILITY: VeRowOptions = { ...OPTIONS, hidableRowIds: ["hero", "grid"] };
+
+    const tellTheSave = async (type: string, document: object = PAGE) => {
+      postFromAdmin({ ...document, locale: "en", type });
+      await settle();
+    };
+
+    const statusTone = () => status()?.querySelector('[role="status"]')?.getAttribute("data-tone");
+
+    it("say Not saved instead of Moved, and leave the toolbar free for the next operation", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid);
+      await press(ROW_ACTIONS.up);
+      await answerOperation();
+      expect(statusLabel()).toBe("Moved");
+
+      await tellTheSave(VE_DOCUMENT_NOT_SAVED_TYPE);
+      await answerOptions({ ...OPTIONS, rowIds: ["grid", "hero", "cta"] });
+
+      expect(statusLabel()).toBe("Not saved");
+      expect(statusTone()).toBe("error");
+      expect(toolbar().hasAttribute("aria-busy")).toBe(false);
+      await press(ROW_ACTIONS.down);
+      expect(posted<VeRowOperationMessage>(VE_ROW_OPERATION_TYPE).at(-1)?.operation).toEqual({
+        by: 1,
+        rowId: "grid",
+        type: "move",
+      });
+    });
+
+    it("show the rows again as their document stores them", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(hero, WITH_VISIBILITY);
+      await press(ROW_ACTIONS.visibility);
+      await answerOperation();
+      expect(hero.getAttribute(DATA_VE_FORESEEN_ATTR)).toBe(FORESEEN_HIDDEN);
+
+      await tellTheSave(VE_DOCUMENT_NOT_SAVED_TYPE);
+
+      expect(hero.hasAttribute(DATA_VE_FORESEEN_ATTR)).toBe(false);
+      expect(statusLabel()).toBe("Not saved");
+    });
+
+    it("keep what they showed when the autosave of another document fails", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(hero, WITH_VISIBILITY);
+      await press(ROW_ACTIONS.visibility);
+      await answerOperation();
+
+      await tellTheSave(VE_DOCUMENT_NOT_SAVED_TYPE, HEADER);
+
+      expect(hero.getAttribute(DATA_VE_FORESEEN_ATTR)).toBe(FORESEEN_HIDDEN);
+      expect(statusLabel()).toBe("Hidden");
+    });
+
+    it("keep saying Moved when the autosave succeeds", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid);
+      await press(ROW_ACTIONS.up);
+      await answerOperation();
+
+      await tellTheSave(VE_DOCUMENT_SAVED_TYPE);
+
+      expect(statusLabel()).toBe("Moved");
+    });
   });
 
   describe("are run", () => {

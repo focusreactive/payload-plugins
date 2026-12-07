@@ -68,7 +68,7 @@ export const ROW_FOLLOWED_MS = 10_000;
 
 export const ROW_SHOWN_OR_TOLD_MS = 5000;
 
-export const ROW_SHOWN_WAITS = 3;
+export const ROW_SHOWN_WAITS = 6;
 
 type Followed = {
   address: string;
@@ -204,7 +204,6 @@ export function createRowEditing(
   const fieldsChangedHere = new Set<string>();
   const fieldsToldAsChanged = new Set<string>();
   const fieldsShownInTheOrderStored = new Set<string>();
-  let rendersOfRows = 0;
   let ownOperationEndedAt = 0;
   let hasThePointerComeToTheToolbar = false;
   let addressOfTheToolbar: string | null = null;
@@ -859,7 +858,6 @@ export function createRowEditing(
   };
 
   const keepActiveRow = () => {
-    rendersOfRows += 1;
     if (pointWhereThePointerIs()) return;
     if (showFollowedRow()) return;
     if (emptyRows) {
@@ -886,15 +884,16 @@ export function createRowEditing(
     waitsLeft = ROW_SHOWN_WAITS
   ) => {
     const address = rowAddressOf(field, rowId);
-    const rendersBefore = rendersOfRows;
     const waited = setTimeout(() => {
       waitsForNewRows.delete(waited);
       const shown = targets.rowAt(address)?.root;
       if (shown && hasArea(measure.boxOf(shown))) return;
-      if (rendersOfRows === rendersBefore && waitsLeft > 1) {
+      if (!shown && waitsLeft > 1) {
+        operations.showAgain(field);
         tellIfNeverShown(field, rowId, waitsLeft - 1);
         return;
       }
+      foreseen.release(field, rowId);
       const rowIds = optionsOfFields.get(rowsFieldAddressOf(field))?.rowIds ?? [];
       const index = rowIds.indexOf(rowId);
       if (index === NO_ROW) return;
@@ -949,6 +948,10 @@ export function createRowEditing(
   document.addEventListener("keydown", focusTheToolbar, true);
   const stopHearingChanges = targets.onChange(keepActiveRow);
   const stopHearingDone = operations.onDone(followDoneRow);
+  const stopHearingNotSaved = operations.onNotSaved((document) => {
+    foreseen.takeBackTheSettled(document);
+    void askForOptions();
+  });
   const stopForeseeing = operations.foreseeWith((field, operation) =>
     foreseen.foresee(field, operation, { options: optionsOf(field) })
   );
@@ -966,6 +969,7 @@ export function createRowEditing(
       document.removeEventListener("keydown", focusTheToolbar, true);
       stopHearingChanges();
       stopHearingDone();
+      stopHearingNotSaved();
       stopForeseeing();
       foreseen.dispose();
       picker.remove();

@@ -49,9 +49,12 @@ export interface RowOperations {
   foreseeWith(foresee: Foresee): () => void;
   refuse(refusal: VeRowRefusal): void;
   takeBack(refusal: VeRowRefusal): void;
+  showAgain(field: FieldOfRows): void;
   tellNotShown(field: FieldOfRows, row: RowInTheAdmin): void;
   openInTheAdmin(field: FieldOfRows, row: RowInTheAdmin): void;
   onDone(listener: (done: RowsDone) => void): () => void;
+  tellNotSaved(document: VeDocument): void;
+  onNotSaved(listener: (document: VeDocument) => void): () => void;
 }
 
 type OperationType = VeRowOperation["type"];
@@ -93,6 +96,8 @@ export const REMOVED_FOR_GOOD_LABEL = "Removed, too large to undo";
 export const NOT_SHOWN_LABEL = "Added — not shown on this page";
 
 export const FILL_IN_LABEL = "Added — fill it in";
+
+export const NOT_SAVED_LABEL = "Not saved";
 
 const ADDS_A_ROW: ReadonlySet<string> = new Set(["add", "duplicate"]);
 
@@ -167,6 +172,8 @@ export function createRowOperations({
   openRow = () => false,
 }: RowOperationsDeps): RowOperations {
   const doneListeners = new Set<(done: RowsDone) => void>();
+  const notSavedListeners = new Set<(document: VeDocument) => void>();
+  const documentsChangedInTheForm = new Set<string>();
   let foresee: Foresee = () => UNFORESEEN;
 
   const tellDone = (
@@ -296,6 +303,12 @@ export function createRowOperations({
       };
     },
     isOfferedFor: (document) => executorOf(document) !== null,
+    onNotSaved(listener) {
+      notSavedListeners.add(listener);
+      return () => {
+        notSavedListeners.delete(listener);
+      };
+    },
     onDone(listener) {
       doneListeners.add(listener);
       return () => {
@@ -323,7 +336,17 @@ export function createRowOperations({
       }
     },
     refuse: (refusal) => tellRefusal(refusal),
+    tellNotSaved(document) {
+      if (!documentsChangedInTheForm.has(documentAddressOf(document))) return;
+      movesOfOneRow = null;
+      notify({ hasFailed: true, label: NOT_SAVED_LABEL });
+      for (const listener of notSavedListeners) listener(document);
+    },
     takeBack: (refusal) => withdraw(ROW_REFUSAL_LABELS[refusal]),
+    showAgain(rows) {
+      const field = fieldInTheLocaleOfThePage(rows);
+      executorOf(field)?.showAgain?.(field);
+    },
     tellNotShown(field, row) {
       notify({
         label: NOT_SHOWN_LABEL,
@@ -353,7 +376,9 @@ export function createRowOperations({
       if (operation.type !== "move") movesOfOneRow = null;
       const inverse = canBeUndone ? inverseOf(operation, answer) : NO_INVERSE;
       const inverses = inverse ? inversesOf(field, operation, inverse) : null;
-      const savedAsADraftOf = executorOf(field)?.savesADraft ? savedDocumentOf(field) : null;
+      const savesADraft = executorOf(field)?.savesADraft === true;
+      const savedAsADraftOf = savesADraft ? savedDocumentOf(field) : null;
+      if (!savesADraft) documentsChangedInTheForm.add(documentAddressOf(field));
       const isOfANewRow = answer.newRowId !== undefined;
       const action = inverses && {
         isOfANewRow,

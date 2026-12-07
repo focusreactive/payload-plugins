@@ -161,6 +161,12 @@ export type VeDocumentSavedMessage = Partial<VeLiveDocument> & {
   type: typeof VE_DOCUMENT_SAVED_TYPE;
 };
 
+export const VE_DOCUMENT_NOT_SAVED_TYPE = "ve:document-not-saved";
+
+export type VeDocumentNotSavedMessage = VeLiveDocument & {
+  type: typeof VE_DOCUMENT_NOT_SAVED_TYPE;
+};
+
 export const VE_FIELD_SNAPSHOT_TYPE = "ve:field-snapshot";
 
 export type VeFieldSnapshotEntry = {

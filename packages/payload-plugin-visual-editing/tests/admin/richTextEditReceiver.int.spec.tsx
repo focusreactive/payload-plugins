@@ -277,7 +277,7 @@ describe("RichTextEditReceiver", () => {
       await post();
 
       const [url, init] = askEndpoint.mock.lastCall as [string, RequestInit];
-      expect(url).toBe("https://cms.example.com/api/visual-editing/rich-text-value");
+      expect(url).toBe("/api/visual-editing/rich-text-value");
       expect(init).toMatchObject({
         credentials: "include",
         headers: { "Content-Type": "application/json" },

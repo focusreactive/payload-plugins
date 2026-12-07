@@ -1,6 +1,5 @@
 "use client";
 
-import { useConfig } from "@payloadcms/ui";
 import { useContext, useEffect } from "react";
 
 import type { VeAdminCapability, VeLiveDocument } from "../../shared/protocol.js";
@@ -11,6 +10,7 @@ import { NOT_EDITABLE, SAVE_FAILED } from "../../shared/fieldEdit.js";
 import { VE_OPEN_FORMS_TYPE } from "../../shared/protocol.js";
 import { ROW_CAPABILITIES } from "../leftPreviewPages.js";
 import { OpenFormsContext } from "../openField/openForms.js";
+import { useAdminApiUrl } from "../useAdminApiUrl.js";
 import { answerEndpointRequest } from "./endpointProxy.js";
 import { formEditOf } from "./formEdit.js";
 import {
@@ -23,6 +23,7 @@ import {
 } from "./pageMessages.js";
 import { prepareANewRow } from "./rowOperation.js";
 import { answerRowsRequest } from "./rowsRequest.js";
+import { useFailedAutosaves } from "./useFailedAutosaves.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 import { useRowTemplates } from "./useRowTemplates.js";
 
@@ -52,7 +53,7 @@ export function InlineEditReceiver({
   rowVisibilityField?: string;
 }) {
   const openForms = useContext(OpenFormsContext);
-  const { config } = useConfig();
+  const apiUrl = useAdminApiUrl();
   const supports = rowOperations ? ROW_CAPABILITIES : NO_CAPABILITIES;
   const rowTemplates = useRowTemplates();
 
@@ -74,7 +75,6 @@ export function InlineEditReceiver({
     }
     const endpointRequest = endpointRequestOf(message);
     if (endpointRequest) {
-      const apiUrl = `${config.serverURL}${config.routes.api}`;
       void answerEndpointRequest(endpointRequest, apiUrl, open.tell);
       return;
     }
@@ -97,6 +97,7 @@ export function InlineEditReceiver({
   };
 
   const { document, form } = useOpenDocumentForm(excludeFieldNames, hear, rowVisibilityField);
+  useFailedAutosaves(form);
 
   const documentKey = document && JSON.stringify(document);
 

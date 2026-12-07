@@ -11,11 +11,13 @@ import { createFieldTracker } from "../../src/client/overlay/fieldTracker";
 import {
   createForeseenRows,
   DATA_VE_FORESEEN_ATTR,
+  DATA_VE_FORESEEN_GROW_ATTR,
   DATA_VE_FORESEEN_MOVE_ATTR,
   DATA_VE_GHOST_ATTR,
   FORESEEN_GONE,
   FORESEEN_HIDDEN,
   FORESEEN_KEPT_MS,
+  FORESEEN_MOVE_MS,
   FORESEEN_SHOWN,
 } from "../../src/client/rows/foreseenRows";
 import { createRowTargets } from "../../src/client/rows/rowTargets";
@@ -24,7 +26,7 @@ import { DATA_VE_ROW_ATTR } from "../../src/shared/protocol";
 import { rowsFieldAddressOf } from "../../src/shared/rowOperation";
 
 import { markedText } from "../support/markedData";
-import { flushMutations } from "../support/time";
+import { flushMutations, waitFor } from "../support/time";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -34,7 +36,7 @@ const OWNER = { collection: "pages", id: "7" };
 
 const LAYOUT = { ...PAGE, path: "layout" };
 
-const HEIGHTS: Record<string, number> = { a: 100, b: 50, c: 200, d: 80 };
+const HEIGHTS: Record<string, number> = { a: 100, b: 50, c: 200, d: 80, n: 300 };
 
 const GHOST_HEIGHT = 60;
 
@@ -88,6 +90,19 @@ const shiftOf = (element: Element | null | undefined): string | null => {
     .find((line) => line.startsWith(`[${DATA_VE_FORESEEN_MOVE_ATTR}="${token}"]`));
   return rule?.match(/translate\(([^)]*)\)/u)?.[1] ?? null;
 };
+
+const heightGivenTo = (element: Element | null | undefined): string | null => {
+  const token = element?.getAttribute(DATA_VE_FORESEEN_GROW_ATTR);
+  if (!token) return null;
+  const rule = document
+    .querySelector("style[data-ve-layer]")
+    ?.textContent?.split("\n")
+    .find((line) => line.trim().startsWith(`[${DATA_VE_FORESEEN_GROW_ATTR}="${token}"]`));
+  return rule?.match(/height: ([^ ;]*)/u)?.[1] ?? null;
+};
+
+const nextFrames = () =>
+  new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
 const ghosts = () => [...document.querySelectorAll<HTMLElement>(`[${DATA_VE_GHOST_ATTR}]`)];
 
@@ -360,6 +375,81 @@ describe("rows foreseen before the page shows an operation", () => {
 
       expect(ghosts()).toHaveLength(0);
       expect(renderer.release).toHaveBeenCalledWith(ghost);
+    });
+
+    it("keeps the placeholder past the time it gives other operations, until the page shows the new row", async () => {
+      vi.useFakeTimers();
+      const foresight = foreseen.foresee(
+        LAYOUT,
+        { beside: "b", blockType: "cards", side: "before", type: "add" },
+        { label: "Cards", options: OPTIONS }
+      );
+      foresight.settle({ newRowId: "n", ok: true });
+      main.append(rows.c as HTMLElement);
+      await vi.advanceTimersByTimeAsync(FORESEEN_KEPT_MS * 3);
+
+      expect(rowIdsOf(main)).toEqual(["a", "ghost", "b", "c"]);
+
+      rows.b?.before(rowElement("n"));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ghosts()).toHaveLength(0);
+      expect(foreseen.isForeseeing(LAYOUT)).toBe(false);
+    });
+
+    it("takes the placeholder away once told the page will not show the new row", () => {
+      const foresight = foreseen.foresee(
+        LAYOUT,
+        { beside: "b", blockType: "cards", side: "before", type: "add" },
+        { label: "Cards", options: OPTIONS }
+      );
+      foresight.settle({ newRowId: "n", ok: true });
+
+      foreseen.release(LAYOUT, "n");
+
+      expect(ghosts()).toHaveLength(0);
+      expect(foreseen.isForeseeing(LAYOUT)).toBe(false);
+    });
+
+    it("hands the placeholder over to the new row by growing that row from the height of the placeholder, then lets the row be", async () => {
+      const foresight = foreseen.foresee(
+        LAYOUT,
+        { beside: "b", blockType: "cards", side: "before", type: "add" },
+        { label: "Cards", options: OPTIONS }
+      );
+      foresight.settle({ newRowId: "n", ok: true });
+      const added = rowElement("n");
+      rows.b?.before(added);
+      await flushMutations();
+
+      expect(ghosts()).toHaveLength(0);
+      expect(heightGivenTo(added)).toBe(`${GHOST_HEIGHT}px`);
+
+      await nextFrames();
+
+      expect(heightGivenTo(added)).toBe(`${HEIGHTS.n}px`);
+
+      await waitFor(FORESEEN_MOVE_MS);
+
+      expect(added.hasAttribute(DATA_VE_FORESEEN_GROW_ATTR)).toBe(false);
+    });
+
+    it("grows only within the motion the reader allows", async () => {
+      const foresight = foreseen.foresee(
+        LAYOUT,
+        { beside: "b", blockType: "cards", side: "before", type: "add" },
+        { label: "Cards", options: OPTIONS }
+      );
+      foresight.settle({ newRowId: "n", ok: true });
+      rows.b?.before(rowElement("n"));
+      await flushMutations();
+
+      const styleText = document.querySelector("style[data-ve-layer]")?.textContent ?? "";
+      const allowedMotionAt = styleText.indexOf("@media (prefers-reduced-motion: no-preference)");
+      expect(allowedMotionAt).toBeGreaterThan(-1);
+      expect(styleText.indexOf(`[${DATA_VE_FORESEEN_GROW_ATTR}="`)).toBeGreaterThan(
+        allowedMotionAt
+      );
     });
   });
 

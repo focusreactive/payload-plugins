@@ -263,6 +263,7 @@ export function createInlineEditing(
     savedDocumentOf: (rowsDocument) => savedDocumentOf?.(rowsDocument) ?? null,
     withdraw: (label) => saveStatus?.withdraw(label),
   });
+  channel.onNotSaved((rowsDocument) => rows.tellNotSaved(rowsDocument));
 
   const textFieldEditedHereOf = (match: FieldMatch | undefined): VeEditedField | null => {
     const answer = match && pageFields.editableFieldOf(match, "text");

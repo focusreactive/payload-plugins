@@ -12,6 +12,7 @@ import {
 } from "../../src/client/rows/endpointRowExecutor";
 import { DATA_VE_SAVE_STATUS_ATTR } from "../../src/client/inlineEditing/saveStatus";
 import { DATA_VE_BLOCK_PICKER_ATTR } from "../../src/client/rows/blockPicker";
+import { DATA_VE_GHOST_ATTR } from "../../src/client/rows/foreseenRows";
 import { ROW_SHOWN_OR_TOLD_MS, ROW_SHOWN_WAITS } from "../../src/client/rows/rowEditing";
 import {
   DATA_VE_ROW_ACTION_ATTR,
@@ -141,6 +142,8 @@ const pickerShadow = () =>
 
 const pickerCards = () => [...pickerShadow().querySelectorAll<HTMLButtonElement>(".grid button")];
 
+const placeholders = () => [...document.querySelectorAll(`[${DATA_VE_GHOST_ATTR}]`)];
+
 const pickerTabs = () => [...pickerShadow().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
 
 const settle = async () => {
@@ -203,6 +206,9 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
     const { answer, ok } = replyTo(url.replace(PAYLOAD_API, ""), JSON.parse(String(init.body)));
     return Promise.resolve({ json: () => Promise.resolve(answer), ok } as Response);
   };
+
+  const refreshesAsked = () =>
+    isNextToAnAdmin ? toldToAdmin(VE_DOCUMENT_WRITTEN_TYPE).length : onEdited.mock.calls.length;
 
   const operations = () =>
     asked.filter(({ path }) => path === VE_ROW_OPERATION_PATH).map(({ body }) => body);
@@ -723,7 +729,7 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
     operationReply = () => done({ rowsLeft: ["promo", "links", "empty"] });
     await press(ROW_ACTIONS.up);
 
-    await vi.advanceTimersByTimeAsync(ROW_SHOWN_OR_TOLD_MS);
+    await vi.advanceTimersByTimeAsync(ROW_SHOWN_OR_TOLD_MS * ROW_SHOWN_WAITS);
     expect(statusLabel()).toBe("Added — not shown on this page");
     operationReply = () => done({ rowsLeft: ["promo", "links"] });
     undo()?.click();
@@ -799,6 +805,62 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
     await vi.advanceTimersByTimeAsync(ROW_SHOWN_OR_TOLD_MS * ROW_SHOWN_WAITS);
 
     expect(statusLabel()).not.toBe("Added — not shown on this page");
+  });
+
+  it("keeps the placeholder of a new row while the refreshed page still lacks it, asking for the page again, until the row is shown", async () => {
+    await start();
+    await pointAtARow(links);
+    operationReply = () => done({ newRowId: "empty", rowsLeft: ["promo", "links", "empty"] });
+    await press(ROW_ACTIONS.addAfter);
+    pickerCards()[0]?.click();
+    await settle();
+    const refreshesAfterTheSave = refreshesAsked();
+    links.replaceWith(links);
+    await settle();
+
+    await vi.advanceTimersByTimeAsync(ROW_SHOWN_OR_TOLD_MS * (ROW_SHOWN_WAITS - 1));
+
+    expect(placeholders()).toHaveLength(1);
+    expect(statusLabel()).not.toBe("Added — not shown on this page");
+    expect(refreshesAsked() - refreshesAfterTheSave).toBe(ROW_SHOWN_WAITS - 1);
+
+    links.after(
+      drawn(
+        element(
+          "section",
+          element(
+            "p",
+            markedText("New", { ...HEADER, key: "sections.empty.title", path: "sections.2.title" })
+          )
+        ),
+        400
+      )
+    );
+    await settle();
+
+    expect(placeholders()).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(ROW_SHOWN_OR_TOLD_MS * ROW_SHOWN_WAITS);
+    expect(statusLabel()).not.toBe("Added — not shown on this page");
+  });
+
+  it("says a new row is not shown, and takes its placeholder away, only once the page asked again after every wait still lacks it", async () => {
+    await start();
+    await pointAtARow(links);
+    operationReply = () => done({ newRowId: "empty", rowsLeft: ["promo", "links", "empty"] });
+    await press(ROW_ACTIONS.addAfter);
+    pickerCards()[0]?.click();
+    await settle();
+    links.replaceWith(links);
+    await settle();
+
+    await vi.advanceTimersByTimeAsync(ROW_SHOWN_OR_TOLD_MS * (ROW_SHOWN_WAITS - 1));
+    expect(placeholders()).toHaveLength(1);
+    expect(statusLabel()).not.toBe("Added — not shown on this page");
+
+    await vi.advanceTimersByTimeAsync(ROW_SHOWN_OR_TOLD_MS);
+
+    expect(statusLabel()).toBe("Added — not shown on this page");
+    expect(placeholders()).toHaveLength(0);
   });
 
   it("shows no toolbar when the page leaves other documents to the admin", async () => {

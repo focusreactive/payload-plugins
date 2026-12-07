@@ -22,6 +22,7 @@ import { isFromAdminOrPreviewPage, PreviewPagesContext } from "./previewPages.js
 import type { AnnouncePreviewPage, PreviewPage } from "./previewPages.js";
 import { resolveContainerChain } from "./resolveContainerChain.js";
 import type { ContainerInstruction, ResolverField } from "./resolveContainerChain.js";
+import { useAdminApiUrl } from "./useAdminApiUrl.js";
 
 const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
@@ -145,8 +146,8 @@ export function VisualEditingBridgeProvider({
   children: React.ReactNode;
   rowOperations?: boolean;
 }) {
-  const { config, getEntityConfig } = useConfig();
-  const apiUrl = `${config.serverURL}${config.routes.api}`;
+  const { getEntityConfig } = useConfig();
+  const apiUrl = useAdminApiUrl();
   const latestApiUrl = useRef(apiUrl);
   latestApiUrl.current = apiUrl;
   const [openForms] = useState(createOpenForms);

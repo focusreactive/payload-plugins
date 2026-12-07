@@ -202,7 +202,7 @@ describe("MediaPickReceiver", () => {
 
     await select({ id: 9 });
 
-    expect(fetchMedia).toHaveBeenCalledWith("https://cms.example.com/api/media/9?depth=0", {
+    expect(fetchMedia).toHaveBeenCalledWith("/api/media/9?depth=0", {
       credentials: "include",
     });
     expect(admin.postToPreview).toHaveBeenCalledWith(
@@ -435,7 +435,7 @@ describe("MediaPickReceiver", () => {
 });
 
 describe("MediaPickReceiver, for the list of media of a page in a pop-up", () => {
-  const API = "https://cms.example.com/api";
+  const API = "/api";
   const LISTED = { collection: "media", documents: [LIGHTHOUSE], hasNextPage: false };
   const LISTING = {
     ...FIELD,

@@ -140,6 +140,7 @@ export function endpointRowExecutor(
       return readRowOperationAnswer(answer);
     },
     savesADraft: true,
+    showAgain: afterAWrite,
     optionsOf: (field) =>
       keptAnswerOf(keptOptions, rowsFieldAddressOf(field)) ?? askOptionsAgain(field),
     templatesOf(field) {
