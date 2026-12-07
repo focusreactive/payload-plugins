@@ -7,9 +7,14 @@ import type { VeDocument } from "../shared/protocol.js";
 
 import { adminBaseOf, defaultBuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
 import { announceOpenField } from "../shared/openFieldEvent.js";
-import { VE_FOCUS_KEY_PARAM, VE_FOCUS_PARAM, VE_MESSAGE_TYPE } from "../shared/protocol.js";
+import {
+  VE_ADMIN_UNLOADED_TYPE,
+  VE_FOCUS_KEY_PARAM,
+  VE_FOCUS_PARAM,
+  VE_MESSAGE_TYPE,
+} from "../shared/protocol.js";
 import { documentAddressOf } from "../shared/veDocument.js";
-import type { DocKind } from "../shared/protocol.js";
+import type { DocKind, VeAdminUnloadedMessage } from "../shared/protocol.js";
 import type { VeOpenFieldMessage } from "../shared/protocol.js";
 import { endWalks, expandAndFocus, expandAndShow } from "./expandAndFocus.js";
 import { answerFrameHellos } from "./frameSettings.js";
@@ -180,6 +185,18 @@ export function VisualEditingBridgeProvider({
     window.addEventListener("message", hearLeftPages);
     return () => window.removeEventListener("message", hearLeftPages);
   }, [leftPages]);
+
+  useEffect(() => openForms.subscribe(() => leftPages.tellOpenForms()), [leftPages, openForms]);
+
+  useEffect(() => {
+    const tellPreviewPagesTheAdminUnloads = () => {
+      const unloaded: VeAdminUnloadedMessage = { type: VE_ADMIN_UNLOADED_TYPE };
+      for (const { getWindow, origin } of previewPages) getWindow()?.postMessage(unloaded, origin);
+      leftPages.tell(unloaded);
+    };
+    window.addEventListener("pagehide", tellPreviewPagesTheAdminUnloads);
+    return () => window.removeEventListener("pagehide", tellPreviewPagesTheAdminUnloads);
+  }, [leftPages, previewPages]);
 
   useEffect(() => {
     const { currentCollectionLocation, currentGlobalSlug, navigateAndFocus } =

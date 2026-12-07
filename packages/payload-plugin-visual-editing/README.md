@@ -1397,6 +1397,7 @@ An admin of an earlier version tells nothing, and the page then opens every othe
 The pop-up window of Live Preview does not announce itself as a frame does, so it asks the admin for its forms with `ve:open-forms-request` as it starts.
 It posts that request to `adminOrigin`, so on a site whose admin runs on another origin, pass `adminOrigin`.
 Otherwise the admin never hears it, and after two seconds the pop-up edits other documents as a tab of its own.
+When the admin leaves the document, the pop-up is told at once that its form is closed, and the admin then calls the endpoints for it. When the admin window reloads or navigates away from Payload, it posts `ve:admin-unloaded` to the pop-up, which then edits every document as a tab of its own until an admin tells it of its forms again.
 
 In a tab of its own every document is edited through the endpoint already.
 There a document without drafts opens in the admin as well, and one the editor may only read is not framed.
@@ -1483,7 +1484,7 @@ Next to an admin of an earlier version no toolbar is shown; in a tab of its own,
 
 #### Adding a row
 
-A row whose field takes one more row has a **+** on the middle of the top edge of its frame and one on the bottom edge: **Add before** and **Add after**. For rows the page lays out beside each other, such as cards in a grid, they sit on the left and the right edge instead (the other way round in a right-to-left page); the page tells that from where the other rows of the field are drawn. They move along the edge rather than lie under the toolbar or the **Edit** badge, are hidden for an edge the window does not show or a sticky header covers, and are reached from the toolbar with the arrow keys.
+A row whose field takes one more row has a **+** on the middle of the top edge of its frame and one on the bottom edge: **Add before** and **Add after**. For rows the page lays out beside each other, such as cards in a grid, they sit on the left and the right edge instead (the other way round in a right-to-left page); the page tells that from where the other rows of the field are drawn. They move along the edge rather than lie under the toolbar or the **Edit** badge, go beside a corner of the row on the line of that edge when the toolbar and the badge cover all of a short row's edge, are hidden for an edge the window does not show or a sticky header covers, and are reached from the toolbar with the arrow keys.
 
 - In an `array` field the **+** adds an empty row at once.
 - In a `blocks` field it opens a picker on the page, in the top layer as the list of media is: a dialog in the look of the block drawer of the Payload admin, in light or dark as the system of the editor is, with the blocks the field offers and a search by name, slug and group. Each block is a card with its thumbnail (`admin.images.thumbnail`, else `imageURL`) in 3:2, or the default image of a block the admin shows, and its name. Blocks with an `admin.group` are listed under the name of their group, after the blocks without one, as the admin lists them. A click on a card adds that block; Escape, the **×** or a click beside the dialog adds nothing. The arrow keys move among the cards, down from the search into them, and the focus goes back to the **+** when the picker closes, then to the toolbar of the new row once the page shows it. A field that offers one block adds it at once, without the picker.
@@ -1510,7 +1511,7 @@ import { visualEditingRows } from '@focus-reactive/payload-plugin-visual-editing
 
 #### Showing a new row as the site renders it
 
-Until the preview renders a new row, the page shows a placeholder where it goes: a box with the name of the block. When the row comes, it grows from the height of the placeholder to its own, unless the reader asks for reduced motion. A site can show the row itself there instead, as it will render it, by passing `renderRow` to `VisualEditing.Provider`, such as a server action of its own, or `renderRowHtml` to `mountVisualEditing`:
+Until the preview renders a new row, the page shows a placeholder where it goes: a box with the name of the block. When the row the site renders for it (see below) or the row itself comes, it grows from the height of the placeholder to its own, unless the reader asks for reduced motion. A site can show the row itself there instead, as it will render it, by passing `renderRow` to `VisualEditing.Provider`, such as a server action of its own, or `renderRowHtml` to `mountVisualEditing`:
 
 ```tsx
 'use server'

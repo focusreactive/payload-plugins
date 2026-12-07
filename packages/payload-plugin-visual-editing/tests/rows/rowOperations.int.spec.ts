@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StatusNotice } from "../../src/client/inlineEditing/saveStatus";
 import type { RowExecutor } from "../../src/client/rows/rowExecutor";
 import type { RowOperations, RowsDone } from "../../src/client/rows/rowOperations";
+import { inverseOf } from "../../src/shared/rowOperation";
 import type { VeRowOperation, VeRowOperationAnswer } from "../../src/shared/protocol";
 
 import {
   createRowOperations,
-  inverseOf,
   MOVES_UNDONE_TOGETHER_MS,
   PENDING_TOLD_AFTER_MS,
 } from "../../src/client/rows/rowOperations";

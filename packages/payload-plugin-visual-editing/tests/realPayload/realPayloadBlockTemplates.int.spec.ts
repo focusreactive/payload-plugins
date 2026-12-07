@@ -1,7 +1,7 @@
 import type { Access, Payload, PayloadRequest } from "payload";
 
 import { createLocalReq } from "payload";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BlockTemplate, BlockTemplatesArgs } from "../../src/index";
 
@@ -207,15 +207,19 @@ describe("the block templates endpoints", () => {
     expect((body.templates as { id: string }[]).map(({ id }) => id)).toEqual(["t-hero"]);
   });
 
-  it("answers no templates and an error status when the provider throws", async () => {
+  it("answers no templates and an error status when the provider throws, and logs the error", async () => {
+    const failure = new Error("the presets are gone");
+    const logged = vi.spyOn(payload.logger, "error").mockImplementation(() => undefined);
     provided = () => {
-      throw new Error("the presets are gone");
+      throw failure;
     };
 
     const { body, status } = await list("layout");
 
     expect(status).toBeGreaterThanOrEqual(400);
     expect(body.templates).toEqual([]);
+    expect(logged).toHaveBeenCalledWith(expect.objectContaining({ err: failure }));
+    logged.mockRestore();
   });
 
   it("answers one template with its data, for the admin that adds the row", async () => {

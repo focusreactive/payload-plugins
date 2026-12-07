@@ -498,6 +498,16 @@ describe("where a button on the edge of the frame of a row goes", () => {
     });
   });
 
+  it("goes beside a corner of a short row, on the line of the edge, when the badge and the toolbar cover the whole edge", () => {
+    const row = new DOMRect(500, 24, 118, 50);
+    const badge = new DOMRect(463, 22, 158, 24);
+    const toolbar = new DOMRect(499, 75, 217, 28);
+    const obstacles = [badge, toolbar];
+
+    expect(placed({ obstacles, target: row })).toEqual({ left: 622, top: 13 });
+    expect(placed({ edge: "bottom", obstacles, target: row })).toEqual({ left: 474, top: 63 });
+  });
+
   it("is nowhere when the edge has no free place for it", () => {
     expect(placed({ obstacles: [new DOMRect(0, 71, 1000, 28)] })).toBeNull();
     expect(placed({ target: new DOMRect(40, 100, 10, 300) })).toBeNull();
@@ -929,7 +939,7 @@ describe("the toolbar of a row", () => {
       expect(button(ROW_ACTIONS.addBefore).style.transform).toBe("translate(174px, 89px)");
     });
 
-    it("without the button of an edge that has no free place beside the toolbar and the badge", () => {
+    it("with the button of an edge that has no free place beside the toolbar and the badge beside the corner of the row, as a short row in a header gets", () => {
       const { labelElement } = badgeOver(new DOMRect(60, 78, 60, 24));
       const page = drawnToolbar([[section, new DOMRect(40, 100, 100, 300)]]);
       page.draw(labelElement, new DOMRect(60, 78, 60, 24));
@@ -938,7 +948,8 @@ describe("the toolbar of a row", () => {
 
       toolbar.show(section, EVERY_ACTION);
 
-      expect(button(ROW_ACTIONS.addBefore).style.display).toBe("none");
+      expect(button(ROW_ACTIONS.addBefore).style.display).toBe("inline-flex");
+      expect(button(ROW_ACTIONS.addBefore).style.transform).toBe("translate(14px, 89px)");
     });
 
     it("without the button of an edge that lies under a sticky header, as the toolbar hangs inside the frame there", () => {

@@ -12,7 +12,13 @@ import type { SavedDocument, StatusNotice } from "../inlineEditing/saveStatus.js
 import type { Foresight } from "./foreseenRows.js";
 import type { RowExecutor } from "./rowExecutor.js";
 
-import { NO_ROW_ANSWER, rowAddressOf, ROWS_CHANGED } from "../../shared/rowOperation.js";
+import {
+  inverseOf,
+  NO_INVERSE,
+  NO_ROW_ANSWER,
+  rowAddressOf,
+  ROWS_CHANGED,
+} from "../../shared/rowOperation.js";
 import { pathOf } from "../../shared/fieldKey.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
 import { NOTICE_SHOWN_MS } from "../inlineEditing/saveStatus.js";
@@ -129,8 +135,6 @@ export const NEW_ROW_UNDO_KEPT_MS = 60_000;
 
 type MovesOfOneRow = { address: string; inverses: readonly VeRowOperation[]; until: number };
 
-const NO_INVERSE = null;
-
 const UNFORESEEN: Foresight = { settle: () => undefined };
 
 const once = (run: () => Promise<void>): (() => void) => {
@@ -146,20 +150,6 @@ const affectedRowOf = (operation: VeRowOperation, answer: VeRowOperationAnswer):
   if (operation.type === "remove") return null;
   if (operation.type === "move" || operation.type === "setVisibility") return operation.rowId;
   return answer.newRowId ?? null;
-};
-
-export const inverseOf = (
-  operation: VeRowOperation,
-  { newRowId, restoreToken }: VeRowOperationAnswer
-): VeRowOperation | null => {
-  if (operation.type === "move") {
-    return { by: operation.by === 1 ? -1 : 1, rowId: operation.rowId, type: "move" };
-  }
-  if (operation.type === "setVisibility") return { ...operation, hidden: !operation.hidden };
-  if (operation.type === "remove") {
-    return restoreToken === undefined ? NO_INVERSE : { token: restoreToken, type: "restore" };
-  }
-  return newRowId === undefined ? NO_INVERSE : { rowId: newRowId, type: "remove" };
 };
 
 export function createRowOperations({

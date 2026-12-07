@@ -8,6 +8,7 @@ import type { SchemaField } from "../../src/shared/editableSchema/schemaOfFields
 import type { VeRowOperation } from "../../src/shared/protocol";
 import type { PayloadForm } from "../support/payloadForm";
 
+import { createUnsavedRowOperations } from "../../src/admin/inlineEditing/unsavedRowOperations";
 import { createRemovedRows } from "../../src/admin/inlineEditing/removedRows";
 import { turnOfARowOperation } from "../../src/admin/inlineEditing/rowOperation";
 import { answerRowsRequest } from "../../src/admin/inlineEditing/rowsRequest";
@@ -81,7 +82,8 @@ describe("what the page asks of one form of the admin, taken in turn", () => {
     answerRowsRequest(
       { field: LAYOUT, isOfTheForm: true, operation, requestId } as never,
       form,
-      emptyRowBuilder
+      emptyRowBuilder,
+      createUnsavedRowOperations()
     );
 
   const titles = () =>

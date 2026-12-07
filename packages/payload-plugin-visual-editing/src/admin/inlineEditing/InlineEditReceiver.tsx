@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useEffect } from "react";
+import { useContext, useEffect, useState } from "react";
 
 import type { VeAdminCapability, VeLiveDocument } from "../../shared/protocol.js";
 import type { OpenForms } from "../openField/openForms.js";
@@ -22,7 +22,8 @@ import {
   rowsRequestOf,
 } from "./pageMessages.js";
 import { prepareANewRow } from "./rowOperation.js";
-import { answerRowsRequest } from "./rowsRequest.js";
+import { answerRowsRequest, takeBackUnsavedRows } from "./rowsRequest.js";
+import { createUnsavedRowOperations } from "./unsavedRowOperations.js";
 import { useFailedAutosaves } from "./useFailedAutosaves.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 import { useRowTemplates } from "./useRowTemplates.js";
@@ -56,6 +57,7 @@ export function InlineEditReceiver({
   const apiUrl = useAdminApiUrl();
   const supports = rowOperations ? ROW_CAPABILITIES : NO_CAPABILITIES;
   const rowTemplates = useRowTemplates();
+  const [unsavedRows] = useState(createUnsavedRowOperations);
 
   const hear: HearPreviewPage = (message, opened, open) => {
     if (isAnnouncedByThePage(message)) {
@@ -70,7 +72,7 @@ export function InlineEditReceiver({
     }
     const rowsRequest = rowOperations ? rowsRequestOf(message, opened) : null;
     if (rowsRequest) {
-      void answerRowsRequest(rowsRequest, open, rowTemplates);
+      void answerRowsRequest(rowsRequest, open, rowTemplates, unsavedRows);
       return;
     }
     const endpointRequest = endpointRequestOf(message);
@@ -97,7 +99,9 @@ export function InlineEditReceiver({
   };
 
   const { document, form } = useOpenDocumentForm(excludeFieldNames, hear, rowVisibilityField);
-  useFailedAutosaves(form);
+  useFailedAutosaves(form, unsavedRows, (operations) =>
+    takeBackUnsavedRows(operations, form, rowTemplates)
+  );
 
   const documentKey = document && JSON.stringify(document);
 

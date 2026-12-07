@@ -3,11 +3,14 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { OpenFormsContext } from "../../src/admin/openField/openForms";
 import { PreviewPagesContext } from "../../src/admin/previewPages";
 import type { PreviewPage } from "../../src/admin/previewPages";
 import { VisualEditingBridgeProvider } from "../../src/admin/VisualEditingBridgeProvider";
 import {
   DATA_VISUAL_EDITING_ADMIN_ATTR,
+  VE_ADMIN_UNLOADED_TYPE,
+  VE_OPEN_FORMS_TYPE,
   LIVE_PREVIEW_FRAME_ID,
   VE_FRAME_HELLO_TYPE,
   VE_FRAME_SETTINGS_TYPE,
@@ -40,6 +43,17 @@ let root: Root | null = null;
 function AnnouncedPreviewPage({ page }: { page: PreviewPage }) {
   const announce = useContext(PreviewPagesContext);
   useEffect(() => announce(page), [announce, page]);
+  return null;
+}
+
+const OPEN_PAGE = { collectionSlug: "pages", docId: "7", kind: "collection" } as const;
+
+function AnnouncedOpenForm() {
+  const openForms = useContext(OpenFormsContext);
+  useEffect(
+    () => openForms.announce({ document: OPEN_PAGE, readFormState: () => ({}) }),
+    [openForms]
+  );
   return null;
 }
 
@@ -123,6 +137,64 @@ describe("VisualEditingBridgeProvider — preview pages on another origin", () =
     post(SITE_ORIGIN, frame);
 
     expect(openSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("VisualEditingBridgeProvider — a preview page the admin leaves", () => {
+  const mountDocumentViewWith = (page: PreviewPage) => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    act(() => {
+      root!.render(
+        <VisualEditingBridgeProvider rowOperations>
+          <AnnouncedPreviewPage page={page} />
+          <AnnouncedOpenForm />
+        </VisualEditingBridgeProvider>
+      );
+    });
+  };
+
+  const leaveTheDocumentView = () =>
+    act(() =>
+      root!.render(<VisualEditingBridgeProvider rowOperations>{null}</VisualEditingBridgeProvider>)
+    );
+
+  it("is told at once, once the form of the document view is gone, that no form is open", () => {
+    const shown = previewWindow();
+    mountDocumentViewWith({ getWindow: () => shown, origin: SITE_ORIGIN });
+
+    leaveTheDocumentView();
+
+    expect(shown.postMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ open: [], takesEdits: null, type: VE_OPEN_FORMS_TYPE }),
+      SITE_ORIGIN
+    );
+  });
+
+  it("is told the admin unloads when the admin window navigates away or reloads, so it saves through its own endpoints at once", () => {
+    const shown = previewWindow();
+    mountDocumentViewWith({ getWindow: () => shown, origin: SITE_ORIGIN });
+
+    window.dispatchEvent(new Event("pagehide"));
+
+    expect(shown.postMessage).toHaveBeenLastCalledWith(
+      { type: VE_ADMIN_UNLOADED_TYPE },
+      SITE_ORIGIN
+    );
+  });
+
+  it("left by an earlier document view is told the admin unloads too", () => {
+    const shown = previewWindow();
+    mountDocumentViewWith({ getWindow: () => shown, origin: SITE_ORIGIN });
+    leaveTheDocumentView();
+
+    window.dispatchEvent(new Event("pagehide"));
+
+    expect(shown.postMessage).toHaveBeenLastCalledWith(
+      { type: VE_ADMIN_UNLOADED_TYPE },
+      SITE_ORIGIN
+    );
   });
 });
 

@@ -1,5 +1,6 @@
 import type {
   VeAdminCapability,
+  VeAdminUnloadedMessage,
   VeDocument,
   VeDocumentSavedMessage,
   VeOpenFormsMessage,
@@ -37,6 +38,8 @@ export interface LeftPreviewPages {
   leave(page: PreviewPage): void;
   return(page: PreviewPage): void;
   hear(event: MessageEvent): boolean;
+  tellOpenForms(): void;
+  tell(message: VeAdminUnloadedMessage): void;
 }
 
 const savedMessageOf = (message: unknown): VeDocumentSavedMessage | null => {
@@ -108,6 +111,14 @@ export function createLeftPreviewPages({
     },
     return({ getWindow }) {
       forget(getWindow());
+    },
+    tellOpenForms() {
+      for (const page of left) if (!page.window.closed) tellOpenForms(page);
+    },
+    tell(message) {
+      for (const { origin, window: shown } of left) {
+        if (!shown.closed) shown.postMessage(message, origin);
+      }
     },
   };
 }

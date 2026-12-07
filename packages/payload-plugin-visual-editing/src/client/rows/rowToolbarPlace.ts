@@ -162,10 +162,20 @@ export const placeOnEdge = (placing: EdgePlacing): Place | null => {
     overlaps(boxAt({ left, top }, size), obstacle);
   const first = Math.max(target.left, 0);
   const last = Math.min(target.right, viewport.width) - size.width;
+  const isFree = (at: number): boolean => !obstacles.some(liesOver(at));
   const left = freePlaceOn(
-    { first, isFree: (at) => !obstacles.some(liesOver(at)), last },
+    { first, isFree, last },
     (obstacle) => [obstacle.right + OBSTACLE_GAP_PX, obstacle.left - OBSTACLE_GAP_PX - size.width],
     obstacles.filter(liesOver((first + last) / 2))
   );
-  return left === null ? null : { left, top };
+  if (left !== null) return { left, top };
+  if (last < first) return null;
+  const besideTheCorners = [
+    first - OBSTACLE_GAP_PX - size.width,
+    Math.min(target.right, viewport.width) + OBSTACLE_GAP_PX,
+  ];
+  const corner = besideTheCorners.find(
+    (at) => at >= 0 && at + size.width <= viewport.width && isFree(at)
+  );
+  return corner === undefined ? null : { left: corner, top };
 };

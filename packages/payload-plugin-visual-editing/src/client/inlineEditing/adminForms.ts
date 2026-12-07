@@ -9,6 +9,7 @@ import type {
 import { isPlainObject } from "../../shared/plainObject.js";
 import {
   VE_ADMIN_CAPABILITIES,
+  VE_ADMIN_UNLOADED_TYPE,
   VE_OPEN_FORMS_REQUEST_TYPE,
   VE_OPEN_FORMS_TYPE,
 } from "../../shared/protocol.js";
@@ -84,7 +85,17 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
     askingAgain = opener ? setInterval(askTheOpener, OPENER_ASKED_EVERY_MS) : undefined;
   };
 
+  const forgetTheForms = () => {
+    told = null;
+    isSilent = true;
+    for (const listener of listeners) listener();
+  };
+
   const stopHearing = hearTheAdmin(win, adminOrigin, (message) => {
+    if (message.type === VE_ADMIN_UNLOADED_TYPE) {
+      forgetTheForms();
+      return;
+    }
     const forms = readToldForms(message);
     if (!forms) return;
     const isNews = !told || signatureOf(told) !== signatureOf(forms);
@@ -101,11 +112,7 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
 
   const askTheOpener = () => {
     if (!opener || opener.closed) return;
-    if (told && unanswered >= ASKS_LEFT_UNANSWERED) {
-      told = null;
-      isSilent = true;
-      for (const listener of listeners) listener();
-    }
+    if (told && unanswered >= ASKS_LEFT_UNANSWERED) forgetTheForms();
     unanswered += 1;
     ask();
   };

@@ -205,7 +205,11 @@ export const signedInEndpoint =
             ? refuse(answered, timings)
             : json(answered, ANSWERED, timings);
         } catch (error) {
-          return refuse(refusalOfFailure(error), timings);
+          const refusal = refusalOfFailure(error);
+          if (refusal.status === FAILED) {
+            req.payload.logger.error({ err: error, msg: `[visual-editing] ${path} failed` });
+          }
+          return refuse(refusal, timings);
         }
       },
       input: (raw: unknown) => raw,

@@ -30,6 +30,22 @@ export const ROW_OPERATION_FAILED: VeRowRefusal = "failed";
 
 export const NO_ROW_ANSWER: VeRowOperationAnswer = { ok: false, refusal: ROW_OPERATION_FAILED };
 
+export const NO_INVERSE = null;
+
+export const inverseOf = (
+  operation: VeRowOperation,
+  { newRowId, restoreToken }: VeRowOperationAnswer
+): VeRowOperation | null => {
+  if (operation.type === "move") {
+    return { by: operation.by === 1 ? -1 : 1, rowId: operation.rowId, type: "move" };
+  }
+  if (operation.type === "setVisibility") return { ...operation, hidden: !operation.hidden };
+  if (operation.type === "remove") {
+    return restoreToken === undefined ? NO_INVERSE : { token: restoreToken, type: "restore" };
+  }
+  return newRowId === undefined ? NO_INVERSE : { rowId: newRowId, type: "remove" };
+};
+
 export const refusedRows = (refusal: VeRowRefusal): VeRowOperationAnswer => ({
   ok: false,
   refusal,

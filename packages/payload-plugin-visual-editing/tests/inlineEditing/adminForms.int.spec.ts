@@ -1,13 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminForms } from "../../src/client/inlineEditing/adminForms";
+import type { VeRowOptions, VeRowsField } from "../../src/shared/protocol";
 
 import {
   ASKS_LEFT_UNANSWERED,
   createAdminForms,
   OPENER_ASKED_EVERY_MS,
 } from "../../src/client/inlineEditing/adminForms";
-import { VE_OPEN_FORMS_TYPE } from "../../src/shared/protocol";
+import { createEditRoutes } from "../../src/client/inlineEditing/editRoutes";
+import {
+  VE_ADMIN_UNLOADED_TYPE,
+  VE_OPEN_FORMS_TYPE,
+  VE_ROW_OPERATION_PATH,
+  VE_ROW_OPTIONS_PATH,
+} from "../../src/shared/protocol";
+import { endpointsInMemory } from "../support/endpoints";
 import { createWindowPair } from "../support/windowPair";
 
 const ADMIN_ORIGIN = "http://admin.test";
@@ -16,6 +24,20 @@ const PAGE_ORIGIN = "http://site.test";
 const PAGE = { collectionSlug: "pages", docId: "1", kind: "collection" } as const;
 const HEADER = { collectionSlug: "header", docId: "3", kind: "collection" } as const;
 const FOOTER = { collectionSlug: "footer", kind: "global" } as const;
+
+const ROWS_OPTIONS: VeRowOptions = {
+  addsRows: true,
+  blocks: [],
+  canUpdate: true,
+  hidableRowIds: [],
+  hiddenRowIds: [],
+  isSortable: true,
+  kind: "blocks",
+  maxRows: null,
+  minRows: 0,
+  readOnly: false,
+  rowIds: [],
+};
 
 const settled = () => new Promise((resolve) => setTimeout(resolve));
 
@@ -132,18 +154,27 @@ describe("a preview in a window of its own, whose admin may be reloaded under it
       removeEventListener: (_type: string, listener: Heard) => listeners.delete(listener),
     };
     Object.assign(popup, { parent: popup });
-    const answer = () => {
-      const data = { open: [PAGE], supports: ["rows"], takesEdits: PAGE, type: VE_OPEN_FORMS_TYPE };
+    const fromTheAdmin = (data: unknown) => {
       for (const listener of listeners) {
         listener({ data, origin: ADMIN_ORIGIN, source: opener } as unknown as MessageEvent);
       }
     };
-    return { answer, popup: popup as unknown as Window };
+    const answer = () =>
+      fromTheAdmin({
+        open: [PAGE],
+        supports: ["rows"],
+        takesEdits: PAGE,
+        type: VE_OPEN_FORMS_TYPE,
+      });
+    const unload = () => fromTheAdmin({ type: VE_ADMIN_UNLOADED_TYPE });
+    return { answer, popup: popup as unknown as Window, unload };
   };
 
   let forms: AdminForms;
+  let popup: Window;
   let opener: { closed: boolean; postMessage: ReturnType<typeof vi.fn> };
   let answer: () => void;
+  let unload: () => void;
   let told: ReturnType<typeof vi.fn>;
 
   const SILENCE_MS = OPENER_ASKED_EVERY_MS * (ASKS_LEFT_UNANSWERED + 2);
@@ -152,7 +183,7 @@ describe("a preview in a window of its own, whose admin may be reloaded under it
     vi.useFakeTimers();
     opener = { closed: false, postMessage: vi.fn() };
     const started = popupOf(opener);
-    ({ answer } = started);
+    ({ answer, popup, unload } = started);
     forms = createAdminForms(started.popup, () => ADMIN_ORIGIN);
     told = vi.fn();
     forms.onTold(told);
@@ -196,6 +227,59 @@ describe("a preview in a window of its own, whose admin may be reloaded under it
     expect(forms.isKnown()).toBe(true);
     expect(forms.hasGoneSilent()).toBe(false);
     expect(told).toHaveBeenCalledTimes(3);
+  });
+
+  it("forgets the forms at once when the admin unloads, so the page saves through its own endpoint without waiting for the silence", () => {
+    answer();
+
+    unload();
+
+    expect(forms.isKnown()).toBe(false);
+    expect(forms.hasGoneSilent()).toBe(true);
+    expect(told).toHaveBeenCalledTimes(2);
+  });
+
+  it("knows the forms again when the admin that unloaded answers once more", () => {
+    answer();
+    unload();
+
+    answer();
+
+    expect(forms.isKnown()).toBe(true);
+    expect(forms.hasGoneSilent()).toBe(false);
+  });
+
+  it("does a row operation sent right after the admin unloaded through the endpoint of the page", async () => {
+    answer();
+    const endpoints = endpointsInMemory();
+    endpoints.replyOnce(() =>
+      Promise.resolve({ answer: { options: { ...ROWS_OPTIONS, rowIds: ["a", "b"] } }, ok: true })
+    );
+    endpoints.replyAlways(() =>
+      Promise.resolve({ answer: { ok: true, rowIds: ["b", "a"] }, ok: true })
+    );
+    const routes = createEditRoutes({
+      adminForms: forms,
+      endpoints,
+      holdsAnyForm: () => true,
+      win: popup,
+    });
+    const blocks: VeRowsField = { ...PAGE, locale: "en", path: "blocks" };
+    expect(routes.rowExecutorOf(PAGE, true)?.operate).toBe(
+      endpoints.adminAt(opener as unknown as Window).rows.operate
+    );
+
+    unload();
+    const answered = await routes
+      .rowExecutorOf(PAGE, true)
+      ?.operate(blocks, { by: 1, rowId: "a", type: "move" });
+
+    expect(answered).toMatchObject({ ok: true });
+    expect(endpoints.posted.map(({ path, through }) => [path, through])).toEqual([
+      [VE_ROW_OPTIONS_PATH, "page"],
+      [VE_ROW_OPERATION_PATH, "page"],
+    ]);
+    expect(endpoints.told).toEqual([]);
   });
 
   it("forgets nothing of an admin whose window was closed", () => {

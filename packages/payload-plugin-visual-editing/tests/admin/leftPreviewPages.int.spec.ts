@@ -4,6 +4,7 @@ import type { PreviewPage } from "../../src/admin/previewPages";
 
 import { createLeftPreviewPages, ROW_CAPABILITIES } from "../../src/admin/leftPreviewPages";
 import {
+  VE_ADMIN_UNLOADED_TYPE,
   VE_DOCUMENT_SAVED_TYPE,
   VE_DOCUMENT_WRITTEN_TYPE,
   VE_ENDPOINT_ANSWER_TYPE,
@@ -109,6 +110,37 @@ describe("a preview page the admin left while its window stays open", () => {
     pages.return(pageIn(shown));
 
     expect(pages.hear(fromThePage(shown, { type: VE_OPEN_FORMS_REQUEST_TYPE }))).toBe(false);
+  });
+
+  it("is told again of the open forms whenever they change", () => {
+    const shown = popUp();
+    let open: { collectionSlug: string; docId: string; kind: "collection" }[] = [HEADER];
+    const pages = createLeftPreviewPages({
+      apiUrl: () => "https://cms.test/api",
+      openDocuments: () => open,
+      supports: ROW_CAPABILITIES,
+    });
+    pages.leave(pageIn(shown));
+
+    open = [];
+    pages.tellOpenForms();
+
+    expect(shown.postMessage).toHaveBeenLastCalledWith({ ...openFormsTold, open: [] }, ORIGIN);
+  });
+
+  it("is told what the admin tells every page it left, and a closed one is not", () => {
+    const shown = popUp();
+    const closed = popUp();
+    const pages = leftPagesWith();
+    pages.leave(pageIn(shown));
+    pages.leave(pageIn(closed));
+    closed.closed = true;
+    closed.postMessage.mockClear();
+
+    pages.tell({ type: VE_ADMIN_UNLOADED_TYPE });
+
+    expect(shown.postMessage).toHaveBeenLastCalledWith({ type: VE_ADMIN_UNLOADED_TYPE }, ORIGIN);
+    expect(closed.postMessage).not.toHaveBeenCalled();
   });
 
   it("hears nothing from another origin, nor from a closed window, nor keeps a page with no window", () => {

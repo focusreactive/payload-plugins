@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { RowToRender } from "../../src/client/rows/rowRenderer";
 
+import { FORESEEN_MOVE_MS } from "../../src/client/rows/foreseenRows";
+
 import {
   createRowRenderer,
   inTheLocaleOf,
@@ -9,6 +11,20 @@ import {
 } from "../../src/client/rows/rowRenderer";
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const nextFrames = () =>
+  new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+const PLACEHOLDER_HEIGHT = 240;
+
+const RENDERED_HEIGHT = 600;
+
+const drawnPlaceholder = () => {
+  const element = placeholder();
+  element.getBoundingClientRect = () =>
+    new DOMRect(0, 0, 800, element.textContent === "Cards" ? PLACEHOLDER_HEIGHT : RENDERED_HEIGHT);
+  return element;
+};
 
 const CARDS: RowToRender = {
   blockType: "cards",
@@ -135,6 +151,54 @@ describe("rows the site renders for the editor before they are added", () => {
     expect(into.getAttribute("style")).toBe("height: 60px");
     mount();
     expect(into.textContent).toBe("cards");
+    expect(into.hasAttribute("style")).toBe(false);
+  });
+
+  it("grows the rendered row from the height of the placeholder instead of jumping to its own", async () => {
+    const renderer = createRowRenderer(async () => "<p>cards</p>", showHtml);
+    const into = drawnPlaceholder();
+
+    renderer.fill(into, CARDS);
+    await settled();
+
+    expect(into.style.height).toBe(`${PLACEHOLDER_HEIGHT}px`);
+    expect(into.style.overflow).toBe("hidden");
+
+    await nextFrames();
+
+    expect(into.style.height).toBe(`${RENDERED_HEIGHT}px`);
+    expect(into.style.transition).toContain("height");
+
+    await new Promise((resolve) => setTimeout(resolve, FORESEEN_MOVE_MS));
+
+    expect(into.hasAttribute("style")).toBe(false);
+  });
+
+  it("shows the rendered row at its own height at once for a reader who asks for reduced motion", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      (query: string) =>
+        ({ matches: query === "(prefers-reduced-motion: reduce)" }) as MediaQueryList
+    );
+    const renderer = createRowRenderer(async () => "<p>cards</p>", showHtml);
+    const into = drawnPlaceholder();
+
+    renderer.fill(into, CARDS);
+    await settled();
+
+    vi.unstubAllGlobals();
+
+    expect(into.hasAttribute("style")).toBe(false);
+  });
+
+  it("stops growing a row whose placeholder is released", async () => {
+    const renderer = createRowRenderer(async () => "<p>cards</p>", showHtml);
+    const into = drawnPlaceholder();
+
+    renderer.fill(into, CARDS);
+    await settled();
+    renderer.release(into);
+
     expect(into.hasAttribute("style")).toBe(false);
   });
 
