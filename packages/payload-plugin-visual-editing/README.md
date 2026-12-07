@@ -356,6 +356,14 @@ export const RefreshOnSave = () => {
 
 `RefreshRouteOnSave` refreshes only on a message whose origin equals `serverURL` exactly, so with another value the page never refreshes and nothing reports it. The snippet is for an admin served from the same origin as the page, as in a Next.js app that hosts Payload; the component renders nothing, and its listener starts in the browser, where the origin is known. With the admin on another origin, pass that origin, without a trailing slash.
 
+A refresh that starts sooner, with `onSave` of the provider in place of `RefreshRouteOnSave`:
+
+```tsx
+<VisualEditing.Provider available={isEnabled} onSave={() => router.refresh()}>
+```
+
+Payload reports a save to the preview only after the admin has built its form again from the saved document, which takes from a few hundred milliseconds to a second. The plugin's admin reports a save of the open document as soon as the save is in, so a page that refreshes on `onSave` shows it that much sooner. Use one of the two: a page with both refreshes twice after every save.
+
 ### What updates instantly
 
 - `text`, `textarea` and `email` fields that have a marker on the page, the block name included.
@@ -1084,7 +1092,7 @@ The toggle starts on **Off**, or on **Hover** with `inlineEditing`, as on a Reac
 
 Nothing reloads the page after a save unless you say so. `onSave` is called each time the editor saves the document, autosave included, and never when the page loads; `() => location.reload()` is the usual value. Without `onSave` and without a reload of your own, the page keeps the content it loaded with: typed text stays on screen through instant preview, and everything that waits for the save never appears. A site that already reloads its preview after a save should leave `onSave` out, or it reloads twice.
 
-`onSave` follows `ve:document-saved`, a message the plugin's admin posts after Payload reports a save. The message names the saved document (`collectionSlug`, `kind`, `docId`) and the locale of the admin; `onSave` is called for every one of them, also for a document saved in a drawer. Do not use Payload's own `payload-document-event` for this: Payload also sends it once right after the page reports that it is ready, without a save, and a page that reloads on it reloads once for nothing.
+`onSave` follows `ve:document-saved`, a message the plugin's admin posts as soon as a save of the open document is in, before Payload reports it, and after Payload reports a save of another document, such as one saved in a drawer. The message names the saved document (`collectionSlug`, `kind`, `docId`) and the locale of the admin; `onSave` is called for every one of them, also for a document saved in a drawer. Do not use Payload's own `payload-document-event` for this: Payload also sends it once right after the page reports that it is ready, without a save, and a page that reloads on it reloads once for nothing.
 
 ### 3. Mark rich text, uploads and relationships
 
@@ -1216,6 +1224,7 @@ A `beforeChange` hook removes intact markers from every write. It cannot recogni
 | `instantPreview` | `true` | See [Instant preview](#instant-preview). `false` keeps the page from listening to the admin. |
 | `inlineEditing` | `false` | Turns on editing on the page in the **Hover** and **Always** modes, see [Editing on the page](#editing-on-the-page). |
 | `onEdited` | none | Called after an edit made on the page in a tab of its own was saved, see [Where an edit is saved](#where-an-edit-is-saved). The latest function passed is the one called. |
+| `onSave` | none | Called after the admin saves a document, autosave included, as `onSave` of [`mountVisualEditing`](#pages-without-react) is; a refresh on it starts sooner than one on Payload's `payload-document-event`, see [Requirements](#requirements). The latest function passed is the one called. |
 | `richTextEditor` | none | `() => import('@focus-reactive/payload-plugin-visual-editing/rich-text')`. With it and `inlineEditing`, rich text is edited on the page. The latest function passed is the one called. |
 | `buildImageUrl` | the URL of the media in the Payload API | `(media, size?) => string \| undefined`. The address a replaced image is shown at on the page, and the address of each thumbnail in the list of media the **Replace image** button opens, for a site that serves its images through its own path or image optimizer, such as `` (media, size) => `/images/${media.filename}?width=${size?.width ?? 1080}` ``. `media` holds the `url`, `width` and `height` of the picked media, and its `id`, `filename` and `alt` when the admin or the API gave them. For a thumbnail, `url` is the thumbnail of the media (its `thumbnailURL`, or its own `url` when it has none) and `size` is `{ width: 320 }`, the width in pixels a thumbnail is wanted at; for the image on the page, `size` is `undefined`. Without it, or when it returns `undefined`, the page shows the `url` of the media, resolved against the origin of `payloadApi`. A site whose media the browser cannot load from the origin of `payloadApi`, such as an admin behind a login, passes it so the thumbnails load too. The latest function passed is the one called. |
 | `otherDocuments`, `documentBadge`, `documentLabel`, `document` | `'inline'`, `'others'`, label and title, none | See [Fields of other documents](#fields-of-other-documents). |

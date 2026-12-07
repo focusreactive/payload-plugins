@@ -26,6 +26,7 @@ import type { Session } from "../session.js";
 import type { VisualEditingMode } from "../visualEditingMode.js";
 
 import { applyAccent } from "../accent.js";
+import { listenToSaves } from "../saveEvents.js";
 import {
   listenToRenderSources,
   RENDER_SOURCES_OF_THE_PAGE_ALONE,
@@ -76,6 +77,7 @@ export function VisualEditingProvider({
   accentColor,
   accentTextColor,
   onEdited,
+  onSave,
   richTextEditor,
   buildImageUrl,
   otherDocuments,
@@ -94,6 +96,7 @@ export function VisualEditingProvider({
   adminBasePath?: string;
   payloadApi?: string;
   onEdited?: () => void;
+  onSave?: () => void;
   richTextEditor?: RichTextEditorLoader;
   buildImageUrl?: BuildImageUrl;
   otherDocuments?: OtherDocuments;
@@ -112,6 +115,8 @@ export function VisualEditingProvider({
   );
 
   const latestOnEdited = useRef(onEdited);
+  const latestOnSave = useRef(onSave);
+  const hearsSaves = available && onSave !== undefined;
   const latestRichTextEditor = useRef(richTextEditor);
   const latestBuildImageUrl = useRef(buildImageUrl);
   const latestDocumentLabel = useRef(documentLabel);
@@ -122,6 +127,7 @@ export function VisualEditingProvider({
 
   useIsomorphicLayoutEffect(() => {
     latestOnEdited.current = onEdited;
+    latestOnSave.current = onSave;
     latestRichTextEditor.current = richTextEditor;
     latestBuildImageUrl.current = buildImageUrl;
     latestDocumentLabel.current = documentLabel;
@@ -195,6 +201,14 @@ export function VisualEditingProvider({
     if (!available) return;
     return pageStore.hearItsFrame(window, () => latestAdminOrigin.current);
   }, [pageStore, available]);
+
+  useEffect(() => {
+    if (!hearsSaves) return;
+    return listenToSaves(
+      () => latestAdminOrigin.current,
+      () => latestOnSave.current?.()
+    );
+  }, [hearsSaves]);
 
   useIsomorphicLayoutEffect(() => {
     if (!isInstantPreviewOn || !payloadApi) return;
