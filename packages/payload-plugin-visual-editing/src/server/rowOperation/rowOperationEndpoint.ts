@@ -201,22 +201,28 @@ const restoreInOtherLocales = async (
   rows: RowsOfADocument,
   rowId: string,
   inOtherLocales: RowsOfLocales
-): Promise<void> => {
+): Promise<boolean> => {
   const { document } = rows.field;
+  let isRestoredEverywhere = true;
   for (const locale of otherLocalesOf(rows)) {
     const row = inOtherLocales[locale];
-    const stored = row && (await document.readAsStored(readIn(rows, locale)));
-    const held = row && rows.find(stored);
-    if (!row || !held?.rows.some(({ id }) => String(id) === rowId)) continue;
-    const restored = held.rows.map((kept) => (String(kept.id) === rowId ? row : kept));
-    await document.saveDraft({
-      autosave: rows.field.autosave,
-      data: { [held.topLevelName]: valueToSave(rows, stored, held, restored) },
-      key: rows.asked.key,
-      locale,
-      user: rows.req.user,
-    });
+    try {
+      const stored = row && (await document.readAsStored(readIn(rows, locale)));
+      const held = row && rows.find(stored);
+      if (!row || !held?.rows.some(({ id }) => String(id) === rowId)) continue;
+      const restored = held.rows.map((kept) => (String(kept.id) === rowId ? row : kept));
+      await document.saveDraftAsStored({
+        autosave: rows.field.autosave,
+        data: { [held.topLevelName]: valueToSave(rows, stored, held, restored) },
+        key: rows.asked.key,
+        locale,
+        user: rows.req.user,
+      });
+    } catch {
+      isRestoredEverywhere = false;
+    }
   }
+  return isRestoredEverywhere;
 };
 
 const isWritten = (
@@ -241,6 +247,7 @@ const answerOf = async (
   options: RowEndpointOptions,
   timings: Timings
 ) => {
+  if (field.shown === null) return DOCUMENT_NOT_UPDATABLE;
   const referencedBlocks = referencedBlocksOf(req);
   const find = (stored: unknown) =>
     storedRowsAt(
@@ -285,22 +292,6 @@ const answerOf = async (
   }
   const { newRowId: addedRowId, removed } = written;
   const inOtherLocales = removed && (await rowInOtherLocales(rows, held, String(removed.row.id)));
-
-  const answeredBySave = find(
-    await timings.measure("save", () =>
-      field.save({ [held.topLevelName]: valueToSave(rows, stored, held, written.rows) })
-    )
-  );
-  const isWrittenIn = (saved: StoredRows | null): saved is StoredRows =>
-    saved !== null && "type" in write && isWritten(saved, written, write, asked.base);
-  const saved = isWrittenIn(answeredBySave)
-    ? answeredBySave
-    : find(await timings.measure("saved", () => field.readStored()));
-  if (!isWrittenIn(saved)) return FIELD_NOT_EDITABLE;
-  if (restored?.inOtherLocales) {
-    await restoreInOtherLocales(rows, String(restored.row.id), restored.inOtherLocales);
-  }
-  const savedIds = idsOf(saved.rows);
   const restoreToken =
     removed &&
     sealRemovedRow(
@@ -312,6 +303,25 @@ const answerOf = async (
       place,
       req.payload.secret
     );
+  if (removed && !restoreToken) return FIELD_NOT_EDITABLE;
+
+  const answeredBySave = find(
+    await timings.measure("save", () =>
+      (restored ? field.saveAsStored : field.save)({
+        [held.topLevelName]: valueToSave(rows, stored, held, written.rows),
+      })
+    )
+  );
+  const isWrittenIn = (saved: StoredRows | null): saved is StoredRows =>
+    saved !== null && "type" in write && isWritten(saved, written, write, asked.base);
+  const saved = isWrittenIn(answeredBySave)
+    ? answeredBySave
+    : find(await timings.measure("saved", () => field.readStored()));
+  if (!isWrittenIn(saved)) return FIELD_NOT_EDITABLE;
+  const isRestoredInOneLocaleOnly =
+    restored?.inOtherLocales !== undefined &&
+    !(await restoreInOtherLocales(rows, String(restored.row.id), restored.inOtherLocales));
+  const savedIds = idsOf(saved.rows);
   const answer: RowsAnswer = {
     autosave: field.autosave,
     ok: true,
@@ -319,7 +329,7 @@ const answerOf = async (
     rowIds: savedIds,
     ...(addedRowId !== undefined && savedIds.includes(addedRowId) && { newRowId: addedRowId }),
     ...(restoreToken && { restoreToken }),
-    ...(removed && !restoreToken && { cannotBeUndone: true }),
+    ...(isRestoredInOneLocaleOnly && { inOneLocaleOnly: true }),
   };
   return answer;
 };

@@ -35,6 +35,7 @@ export type DraftField = {
   readStored(): Promise<unknown>;
   heldRowBefore(rowKey: string): Promise<boolean>;
   save(data: Record<string, unknown>): Promise<unknown>;
+  saveAsStored(data: Record<string, unknown>): Promise<unknown>;
 };
 
 type Refusal = { reason: SaveRefusal; status: number };
@@ -139,6 +140,7 @@ const draftFieldOf = async (
     readShown: () => document.readAsTheEditor({ ...read, fallbackLocale: false }),
     readStored: () => document.readAsStored(read),
     save: (data) => document.saveDraft({ autosave, data, key, locale, user }),
+    saveAsStored: (data) => document.saveDraftAsStored({ autosave, data, key, locale, user }),
     schema,
     shown,
   };

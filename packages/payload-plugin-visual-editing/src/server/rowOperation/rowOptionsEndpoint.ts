@@ -26,6 +26,20 @@ const idsOf = (rows: readonly PlainObject[]): string[] => rows.map(({ id }) => S
 const showsTheRowsOf = (shown: StoredRows | null, held: StoredRows): boolean =>
   shown !== null && JSON.stringify(idsOf(shown.rows)) === JSON.stringify(idsOf(held.rows));
 
+const optionsSeenIn = (
+  shown: StoredRows,
+  held: StoredRows,
+  canUpdate: boolean,
+  req: SignedInRequest
+): VeRowOptions => {
+  const seen = new Set(idsOf(shown.rows));
+  return optionsOf(
+    { ...held, rows: held.rows.filter(({ id }) => seen.has(String(id))) },
+    canUpdate,
+    req
+  );
+};
+
 const answerOf = async (
   req: SignedInRequest,
   asked: VeRowsField,
@@ -33,6 +47,7 @@ const answerOf = async (
 ) => {
   const inProject = projectLocaleOf(req.payload, asked.locale);
   if (!inProject) return BODY_UNREADABLE;
+  if (asked.locale === undefined && req.payload.config.localization) return NO_OPTIONS;
   const { locale: _asked, ...ofTheField } = asked;
   const field: VeRowsField = {
     ...ofTheField,
@@ -49,7 +64,8 @@ const answerOf = async (
       rowVisibilityField ?? null
     );
   const read: DraftRead = { depth: 0, locale: field.locale, user: req.user };
-  const shown = find(await document.readAsTheEditor(read));
+  const readByTheEditor = await document.readAsTheEditor(read);
+  const shown = readByTheEditor === null ? null : find(readByTheEditor);
   if (!shown) return NO_OPTIONS;
   const stored = await document.readAsStored(read);
   const found = find(stored);
@@ -60,7 +76,7 @@ const answerOf = async (
     showsTheRowsOf(shown, held) &&
     document.drafts() !== null &&
     (await document.mayUpdate(req));
-  const answer: OptionsAnswer = { options: held && optionsOf(held, canUpdate, req) };
+  const answer: OptionsAnswer = { options: held && optionsSeenIn(shown, held, canUpdate, req) };
   return answer;
 };
 

@@ -133,6 +133,15 @@ const unreadHiding: CollectionConfig = {
   versions: { drafts: true },
 };
 
+const theEditorAlone: Access = ({ req }) => req.user?.email === EDITOR.email;
+
+const vault: CollectionConfig = {
+  slug: "vault",
+  access: { read: theEditorAlone, update: theEditorAlone },
+  fields: [{ name: "items", type: "array", fields: [{ name: "label", type: "text" }] }],
+  versions: { drafts: true },
+};
+
 const memos: CollectionConfig = {
   slug: "memos",
   fields: [{ name: "lines", type: "array", fields: [{ name: "label", type: "text" }] }],
@@ -223,7 +232,7 @@ describe("row operations on a document without an open form", () => {
 
   beforeAll(async () => {
     payload = await startRealPayload({
-      collections: [sites, memos, autosaved, unreadHiding],
+      collections: [sites, memos, autosaved, unreadHiding, vault],
       globals: [menu],
       name: "row-operation",
       plugin: {
@@ -323,6 +332,59 @@ describe("row operations on a document without an open form", () => {
 
       expect(ofTheReader.body.options).toMatchObject({ canUpdate: false, hidableRowIds: [] });
       expect(withoutDrafts.body.options).toMatchObject({ canUpdate: false });
+    });
+
+    it("are none, with no row told, for a document the user may not read, and an operation on it is refused", async () => {
+      const kept = await payload.create({
+        collection: "vault" as never,
+        data: {
+          items: [
+            { id: "v-one", label: "One" },
+            { id: "v-two", label: "Two" },
+          ],
+        } as never,
+      });
+      const ofTheVault = {
+        collectionSlug: "vault",
+        docId: String(kept.id),
+        kind: "collection",
+        locale: "en",
+        path: "items",
+      };
+
+      const ofTheEditor = await post(VE_ROW_OPTIONS_PATH, ofTheVault);
+      const ofTheWriter = await post(VE_ROW_OPTIONS_PATH, ofTheVault, writer);
+      const operated = await post(
+        VE_ROW_OPERATION_PATH,
+        {
+          ...ofTheVault,
+          base: ["v-one", "v-two"],
+          operation: { by: 1, rowId: "v-one", type: "move" },
+        },
+        writer
+      );
+
+      expect(ofTheEditor.body.options).toMatchObject({ rowIds: ["v-one", "v-two"] });
+      expect(ofTheWriter.status).toBe(200);
+      expect(ofTheWriter.body.options).toBeNull();
+      expect(JSON.stringify(ofTheWriter.body)).not.toContain("v-one");
+      expect(operated.body.ok).not.toBe(true);
+      expect(JSON.stringify(operated.body)).not.toContain("v-one");
+    });
+
+    it("are none for a page that names no locale in a project with locales, whose operations would all be refused", async () => {
+      const withoutALocale = fieldOf("layout", { locale: undefined });
+
+      const { body, status } = await post(VE_ROW_OPTIONS_PATH, withoutALocale);
+      const operated = await post(VE_ROW_OPERATION_PATH, {
+        ...withoutALocale,
+        base: ["a", "b", "c"],
+        operation: { by: 1, rowId: "a", type: "move" },
+      });
+
+      expect(status).toBe(200);
+      expect(body.options).toBeNull();
+      expect(operated.status).toBe(400);
     });
 
     it("are none for a field that holds no rows, and refused without a signed-in user", async () => {
@@ -456,6 +518,33 @@ describe("row operations on a document without an open form", () => {
     const { layout } = await draft();
     expect(idsOf(layout)).toEqual(["a", "b", "c"]);
     expect(layout?.[1]).toMatchObject({ blockType: "plain", title: "B" });
+  });
+
+  it("puts a removed row back as it was stored, with the fields the user may not update", async () => {
+    await payload.update({
+      collection: SITES as never,
+      data: {
+        sealedRows: [{ _hidden: true, blockType: "sealed", id: "s-1", title: "Sealed" }],
+      } as never,
+      draft: true,
+      id: siteId,
+    });
+    const sealed = fieldOf("sealedRows");
+    const removed = await operate({ rowId: "s-1", type: "remove" }, sealed, writer);
+    expect(idsOf((await draft()).sealedRows)).toEqual([]);
+
+    const restored = await operate(
+      { token: String(removed.body.restoreToken), type: "restore" },
+      sealed,
+      writer
+    );
+
+    expect(restored.body).toMatchObject({ newRowId: "s-1", ok: true });
+    expect((await draft()).sealedRows?.[0]).toMatchObject({
+      _hidden: true,
+      id: "s-1",
+      title: "Sealed",
+    });
   });
 
   it("puts back nothing for a token it did not sign, or one of another field", async () => {
@@ -664,7 +753,7 @@ describe("row operations on a document without an open form", () => {
     expect(copy?.story.root.children[1]?.fields?.text).toBe("Mind");
   });
 
-  it("answers no token for a removed row too large to carry, and says the removal cannot be undone", async () => {
+  it("removes nothing when the row is too large for a token to put it back, since a removal from the page is always undone", async () => {
     await payload.update({
       collection: SITES as never,
       data: {
@@ -674,11 +763,12 @@ describe("row operations on a document without an open form", () => {
       id: siteId,
     });
 
-    const { body } = await operate({ rowId: "big", type: "remove" });
+    const { body, status } = await operate({ rowId: "big", type: "remove" });
 
-    expect(body).toMatchObject({ cannotBeUndone: true, ok: true });
+    expect(status).toBe(422);
+    expect(body.ok).not.toBe(true);
     expect(body).not.toHaveProperty("restoreToken");
-    expect((await draft()).layout).toEqual([]);
+    expect(idsOf((await draft()).layout)).toEqual(["big"]);
   });
 
   it("saves into the draft an autosave collection keeps, and says that it autosaves", async () => {

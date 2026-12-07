@@ -67,8 +67,18 @@ const unlabeledFirst = ({ value }: { value?: unknown }) =>
     ? [...value].sort((one, other) => Number(Boolean(one.label)) - Number(Boolean(other.label)))
     : value;
 
+const germanSaves = { fail: false };
+
 const notes: CollectionConfig = {
   slug: "notes",
+  hooks: {
+    beforeChange: [
+      ({ data, req }) => {
+        if (germanSaves.fail && req.locale === "de") throw new Error("The German draft is down");
+        return data;
+      },
+    ],
+  },
   fields: [
     { name: "title", type: "text" },
     {
@@ -429,6 +439,26 @@ describe("the rows of a document that hold relationships, changed without a form
         { id: "l-1", label: "Home" },
         { id: "l-2", label: "About" },
       ]);
+    });
+
+    it("says the row is back in this locale alone when another locale could not take it back, keeping it here", async () => {
+      const removed = await run(of("links"), { rowId: "l-1", type: "remove" });
+      germanSaves.fail = true;
+      try {
+        const restored = await run(of("links"), {
+          token: String(removed.body.restoreToken),
+          type: "restore",
+        });
+
+        expect(restored.body).toMatchObject({ inOneLocaleOnly: true, ok: true });
+      } finally {
+        germanSaves.fail = false;
+      }
+      expect((await stored("en")).links).toMatchObject([
+        { id: "l-1", label: "Home" },
+        { id: "l-2", label: "About" },
+      ]);
+      expect((await stored("de")).links?.[0]?.label).not.toBe("Start");
     });
 
     it("opens a token for the user and the field it was made for alone", async () => {
