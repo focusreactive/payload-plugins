@@ -12,7 +12,7 @@ import type { SignedInRequest } from "./draftField.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import { VE_DOCUMENTS_LIMIT, VE_DOCUMENTS_PATH } from "../../shared/protocol.js";
 import { isVeDocument, veDocumentOf } from "../../shared/veDocument.js";
-import { isLocaleOf } from "../localeCodesKeyingValues.js";
+import { projectLocaleOf } from "../localeCodesKeyingValues.js";
 import { storedDocumentOf } from "../storedDocument.js";
 import { BODY_UNREADABLE, signedInEndpoint } from "./draftField.js";
 
@@ -86,9 +86,10 @@ const infoOf = async (
 
 export const documentInfoEndpoint = signedInEndpoint({
   answer: async (req, asked: VeDocumentsRequest) => {
-    if (!isLocaleOf(req.payload, asked.locale)) return BODY_UNREADABLE;
+    const inProject = projectLocaleOf(req.payload, asked.locale);
+    if (!inProject) return BODY_UNREADABLE;
     const infos = await Promise.all(
-      asked.documents.map((document) => infoOf(req, document, asked.locale))
+      asked.documents.map((document) => infoOf(req, document, inProject.locale))
     );
     return { documents: infos.filter((info): info is VeDocumentInfo => info !== null) };
   },
