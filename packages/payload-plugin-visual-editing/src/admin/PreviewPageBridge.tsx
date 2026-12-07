@@ -44,7 +44,7 @@ export function PreviewPageBridge() {
   const { id, collectionSlug, data, globalSlug } = useDocumentInfo();
   const savedAt = savedAtOf(data);
   const reportedSavedAt = useRef(savedAt);
-  const savesReportedEarly = useRef(new Set<string>());
+  const savesReportedEarly = useRef(new Map<string, string>());
 
   useEffect(() => {
     if (!origin) return;
@@ -72,7 +72,7 @@ export function PreviewPageBridge() {
       ? id !== undefined && id !== null && { entitySlug: collectionSlug, id }
       : globalSlug && { entitySlug: globalSlug };
     if (!saved) return;
-    savesReportedEarly.current.add(addressOfSaved(saved));
+    savesReportedEarly.current.set(addressOfSaved(saved), savedAt);
     post([savedMessageOf(saved, locale)]);
   }, [collectionSlug, globalSlug, id, locale, post, savedAt]);
 
@@ -80,7 +80,10 @@ export function PreviewPageBridge() {
     if (mostRecentUpdate === reportedUpdate.current) return;
     reportedUpdate.current = mostRecentUpdate;
     if (!mostRecentUpdate) return;
-    if (savesReportedEarly.current.delete(addressOfSaved(mostRecentUpdate))) return;
+    const address = addressOfSaved(mostRecentUpdate);
+    const isReportedEarly = savesReportedEarly.current.get(address) === mostRecentUpdate.updatedAt;
+    savesReportedEarly.current.delete(address);
+    if (isReportedEarly) return;
     post([savedMessageOf(mostRecentUpdate, locale)]);
   }, [locale, mostRecentUpdate, post]);
 

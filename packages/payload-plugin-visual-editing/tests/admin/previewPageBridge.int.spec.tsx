@@ -59,22 +59,27 @@ let root: Root;
 
 const render = () => act(() => root.render(<PreviewPageBridge />));
 
-const save = (event: Omit<DocumentEvent, "updatedAt">) => {
-  admin.mostRecentUpdate = { ...event, updatedAt: new Date().toISOString() };
+const save = (
+  event: Omit<DocumentEvent, "updatedAt">,
+  updatedAt: string = new Date().toISOString()
+) => {
+  admin.mostRecentUpdate = { ...event, updatedAt };
   render();
 };
 
 let saves = 0;
 
-const saveTheForm = (documentInfo: Partial<typeof admin.documentInfo> = {}) => {
+const saveTheForm = (documentInfo: Partial<typeof admin.documentInfo> = {}): string => {
   saves += 1;
+  const updatedAt = new Date(Date.UTC(2026, 11, 7, 10, 0, saves)).toISOString();
   admin.documentInfo = {
     ...admin.documentInfo,
     ...documentInfo,
-    data: { updatedAt: new Date(Date.UTC(2026, 11, 7, 10, 0, saves)).toISOString() },
+    data: { updatedAt },
     lastUpdateTime: admin.documentInfo.lastUpdateTime + 1,
   };
   render();
+  return updatedAt;
 };
 
 beforeEach(() => {
@@ -177,10 +182,17 @@ describe("a save of the document of the form", () => {
   });
 
   it("is reported once, when Payload reports the same update after it", () => {
+    const savedAt = saveTheForm();
+    save({ entitySlug: "pages", id: 7 }, savedAt);
+
+    expect(admin.postMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not hold back a later update of the document when Payload never reported the save", () => {
     saveTheForm();
     save({ entitySlug: "pages", id: 7 });
 
-    expect(admin.postMessage).toHaveBeenCalledTimes(1);
+    expect(admin.postMessage).toHaveBeenCalledTimes(2);
   });
 
   it("does not hold back the report of another document saved after it", () => {
@@ -194,9 +206,9 @@ describe("a save of the document of the form", () => {
   });
 
   it("holds back only one report of Payload for each save", () => {
-    saveTheForm();
-    save({ entitySlug: "pages", id: 7 });
-    save({ entitySlug: "pages", id: 7 });
+    const savedAt = saveTheForm();
+    save({ entitySlug: "pages", id: 7 }, savedAt);
+    save({ entitySlug: "pages", id: 7 }, savedAt);
 
     expect(admin.postMessage).toHaveBeenCalledTimes(2);
   });
