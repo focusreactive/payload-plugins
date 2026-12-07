@@ -468,7 +468,7 @@ describe("route handlers and server actions of the CMS template", () => {
     expect(`${location.origin}${location.pathname}`).toBe("https://idp.example.com/authorize");
     expect(location.searchParams.get("code_challenge_method")).toBe("S256");
     const cookies = response.headers.getSetCookie().map((cookie) => cookie.split("=")[0]);
-    expect(cookies.toSorted()).toEqual(["oidc_code_verifier", "oidc_state"]);
+    expect(cookies.toSorted()).toEqual(["oidc_code_verifier", "oidc_nonce", "oidc_state"]);
   });
 
   it("sends a refused or failed sign-in back to the login page", async () => {
@@ -510,7 +510,11 @@ describe("route handlers and server actions of the CMS template", () => {
 
       const user = await findOrCreateSsoUser(
         await createLocalReq({}, payload),
-        { displayName: "SSO", email: "sso-new@example.com" },
+        {
+          displayName: "SSO",
+          email: "sso-new@example.com",
+          subject: "https://idp.example.com#new",
+        },
         oidc.defaultRole
       );
       expect(user.role).toBe("editor");

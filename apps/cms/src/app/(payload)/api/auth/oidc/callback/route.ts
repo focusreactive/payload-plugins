@@ -15,6 +15,7 @@ import { getServerSideURL } from "@/lib/utils/getURL";
 import type { User } from "@/payload-types";
 
 const OAUTH_STATE_COOKIE = "oidc_state";
+const OAUTH_NONCE_COOKIE = "oidc_nonce";
 const OAUTH_VERIFIER_COOKIE = "oidc_code_verifier";
 
 const loginPage = (origin: string) => NextResponse.redirect(`${origin}/admin/login?error=sso`);
@@ -107,7 +108,8 @@ async function userInfo(
 async function claimsFromTokens(
   config: OIDCConfig,
   discovery: OIDCDiscovery,
-  tokens: { id_token?: string; access_token?: string }
+  tokens: { id_token?: string; access_token?: string },
+  nonce: string
 ): Promise<OIDCUserClaims> {
   if (!tokens.id_token) {
     if (!tokens.access_token) throw new Error("No id_token and no access_token");
@@ -126,6 +128,7 @@ async function claimsFromTokens(
     }
   );
   const claims = claimsOf(payload);
+  if (!(claims.nonce && safeEqual(claims.nonce, nonce))) throw new Error("Invalid nonce");
   if ((claims.email && claims.emailVerified) || !tokens.access_token) return claims;
 
   const fromUserInfo = await userInfo(config, discovery, tokens.access_token);
@@ -162,22 +165,28 @@ async function signIn(
 
   const cookieStore = await cookies();
   const savedState = cookieStore.get(OAUTH_STATE_COOKIE)?.value;
+  const savedNonce = cookieStore.get(OAUTH_NONCE_COOKIE)?.value;
   const codeVerifier = cookieStore.get(OAUTH_VERIFIER_COOKIE)?.value;
   cookieStore.delete({ name: OAUTH_STATE_COOKIE, path: "/" });
+  cookieStore.delete({ name: OAUTH_NONCE_COOKIE, path: "/" });
   cookieStore.delete({ name: OAUTH_VERIFIER_COOKIE, path: "/" });
   if (!(savedState && safeEqual(state, savedState))) throw new Error("Invalid state");
+  if (!savedNonce) throw new Error("Missing nonce");
   if (oidc.usePkce && !codeVerifier) throw new Error("Missing code_verifier");
 
   const discovery = await getDiscovery(oidc.issuer);
   const tokens = await exchangeCode(oidc, discovery, code, oidc.usePkce ? codeVerifier : undefined);
-  const claims = await claimsFromTokens(oidc, discovery, tokens);
+  const claims = await claimsFromTokens(oidc, discovery, tokens, savedNonce);
   if (!(claims.email && claims.emailVerified && isAllowedEmail(oidc, claims.email))) {
     throw new Error(`Identity not allowed: ${claims.email ?? "no email"}`);
   }
 
+  if (!claims.sub) throw new Error("The provider returned no subject");
+
   const identity = {
     displayName: claims.name ?? claims.email.split("@")[0] ?? claims.email,
     email: claims.email,
+    subject: `${oidc.issuer}#${claims.sub}`,
   };
   const { user, session } = await signInOidcUser(
     payload,
