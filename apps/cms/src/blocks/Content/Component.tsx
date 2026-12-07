@@ -5,7 +5,7 @@ import { Media } from "@/components/media";
 import { CMSLink, RichText, SectionContainer } from "@/components/shared";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
 import type { WithEditedRows } from "@/lib/visualEditing/editedRows";
-import { rowAttrsOf } from "@/lib/visualEditing/editedRows";
+import { fieldOfRow, rowAttrsOf } from "@/lib/visualEditing/editedRows";
 import type { ContentBlock as ContentBlockProps } from "@/payload-types";
 
 export const ContentBlockComponent: React.FC<WithEditedRows<ContentBlockProps>> = ({
@@ -19,7 +19,11 @@ export const ContentBlockComponent: React.FC<WithEditedRows<ContentBlockProps>> 
   editedRows,
 }) => {
   const resolvedImage = typeof image !== "number" ? image : null;
-  const media = resolvedImage ? prepareMediaProps({ image: resolvedImage }) : null;
+  const emptyImageField = fieldOfRow(editedRows, "image", "image");
+  const media =
+    resolvedImage || emptyImageField
+      ? prepareMediaProps({ image: resolvedImage }, emptyImageField)
+      : null;
 
   return (
     <SectionContainer sectionData={{ ...section, id }}>
