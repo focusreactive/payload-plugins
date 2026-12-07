@@ -411,7 +411,7 @@ describe("row operations of the page", () => {
       expect(notices).toEqual([]);
 
       await vi.advanceTimersByTimeAsync(1);
-      expect(notices).toEqual([{ label: "Adding…" }]);
+      expect(notices).toEqual([{ isPending: true, label: "Adding…" }]);
 
       answer({ newRowId: "new", ok: true });
       await ran;

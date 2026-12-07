@@ -87,9 +87,6 @@ const isBesideTheTextOfAControl = ({ textNode }: FieldMatch, event: MouseEvent):
 
 export const EDIT_RESUMED_WITHIN_MS = 1500;
 
-export const ADMIN_LOST_LABEL =
-  "The admin is not answering. Reopen the preview from the admin if this stays";
-
 const isTheSameField = (one: FieldMatch, other: FieldMatch): boolean =>
   documentAddressOf(one) === documentAddressOf(other) &&
   (one.key ?? one.path) === (other.key ?? other.path);
@@ -114,11 +111,6 @@ export function createInlineEditing(
   };
 
   const adminForms = createAdminForms(window, () => getCtx().adminOrigin);
-
-  adminForms.onLost(() =>
-    saveStatus?.notify({ hasFailed: true, label: ADMIN_LOST_LABEL, staysUntilDismissed: true })
-  );
-  adminForms.onFoundAgain(() => saveStatus?.withdraw(ADMIN_LOST_LABEL));
 
   const channel = createAdminEditChannel(window, () => getCtx().adminOrigin);
 

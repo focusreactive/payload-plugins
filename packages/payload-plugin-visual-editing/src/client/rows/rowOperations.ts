@@ -203,7 +203,7 @@ export function createRowOperations({
     operation: VeRowOperation
   ): Promise<VeRowOperationAnswer> => {
     const tellItIsPending = setTimeout(
-      () => notify({ label: pendingLabelOf(operation) }),
+      () => notify({ isPending: true, label: pendingLabelOf(operation) }),
       PENDING_TOLD_AFTER_MS
     );
     await earlier;

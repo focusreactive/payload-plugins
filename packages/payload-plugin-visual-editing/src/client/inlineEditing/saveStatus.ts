@@ -9,6 +9,7 @@ export type SavedDocument = { name: string; href: string; open(event: MouseEvent
 export type StatusNotice = {
   label: string;
   hasFailed?: boolean;
+  isPending?: boolean;
   asksToReload?: boolean;
   staysUntilDismissed?: boolean;
   document?: SavedDocument | null;
@@ -28,13 +29,27 @@ export interface SaveStatus {
   withdraw(label: string): void;
 }
 
+type Tone = "default" | "success" | "error" | "info";
+
+type StatusAction = { label: string; run(): void };
+
 type ShownStatus = {
   status: string;
+  tone: Tone;
   label: string;
   document: SavedDocument | null;
-  button: { label: string; run(): void } | null;
+  button: StatusAction | null;
   shownMs: number | null;
-  isDismissable?: boolean;
+};
+
+type KeptAction = { action: StatusAction; until: number };
+
+const TONES: Record<EditStatus, Tone> = {
+  failed: "error",
+  "in-form": "info",
+  saved: "success",
+  saving: "default",
+  unsaved: "info",
 };
 
 export const DATA_VE_SAVE_STATUS_ATTR = "data-ve-save-status";
@@ -90,6 +105,14 @@ const asksToReload = (status: EditStatus, refusal: SaveRefusal): boolean =>
 
 const DISMISS_ATTR = "data-dismiss";
 
+const GAP_PX = 8;
+
+const CORNER_INSET_PX = 30;
+
+const NARROW_INSET_PX = 16;
+
+const TOAST_WIDTH_PX = 356;
+
 export const DISMISS_LABEL = "Dismiss";
 
 const TEMPLATE = `
@@ -97,80 +120,138 @@ const TEMPLATE = `
   :host {
     all: initial;
     position: fixed;
-    right: 20px;
-    bottom: 20px;
+    right: ${CORNER_INSET_PX}px;
+    bottom: ${CORNER_INSET_PX}px;
     z-index: 2147483647;
     pointer-events: none;
-    --ve-surface: #ffffff;
-    --ve-border: rgba(0, 0, 0, 0.1);
-    --ve-text: #141414;
+    --ve-toast-text: #2f2f2f;
+    --ve-toast-border: #dddddd;
+    --ve-toast-bg: #ffffff;
+    --ve-toast-success-text: rgb(18, 66, 90);
+    --ve-toast-success-border: rgb(125, 204, 248);
+    --ve-toast-success-bg: rgb(218, 237, 248);
+    --ve-toast-error-text: rgb(105, 39, 37);
+    --ve-toast-error-border: rgb(253, 177, 170);
+    --ve-toast-error-bg: rgb(252, 229, 227);
+    --ve-toast-info-text: #2f2f2f;
+    --ve-toast-info-border: #c3c3c3;
+    --ve-toast-info-bg: #ebebeb;
   }
   @media (prefers-color-scheme: dark) {
     :host {
-      --ve-surface: #222222;
-      --ve-border: rgba(255, 255, 255, 0.1);
-      --ve-text: #f5f5f5;
+      --ve-toast-text: #ebebeb;
+      --ve-toast-border: #3c3c3c;
+      --ve-toast-bg: #222222;
+      --ve-toast-success-text: rgb(156, 216, 253);
+      --ve-toast-success-border: rgb(17, 76, 105);
+      --ve-toast-success-bg: rgb(19, 44, 58);
+      --ve-toast-error-text: rgb(254, 193, 188);
+      --ve-toast-error-border: rgb(123, 41, 39);
+      --ve-toast-error-bg: rgb(64, 32, 29);
+      --ve-toast-info-text: #ebebeb;
+      --ve-toast-info-border: #575757;
+      --ve-toast-info-bg: #2f2f2f;
+    }
+  }
+  @media (max-width: 600px) {
+    :host {
+      right: ${NARROW_INSET_PX}px;
+      bottom: ${NARROW_INSET_PX}px;
     }
   }
   :host,
   [role="status"] {
     box-sizing: border-box;
     width: max-content;
-    max-width: calc(100vw - 16px);
+    max-width: min(${TOAST_WIDTH_PX}px, calc(100vw - ${NARROW_INSET_PX * 2}px));
   }
   [role="status"] {
-    display: inline-flex;
+    --ve-text: var(--ve-toast-text);
+    --ve-border: var(--ve-toast-border);
+    --ve-bg: var(--ve-toast-bg);
+    display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 12px;
     white-space: nowrap;
-    padding: 7px 11px;
-    background: var(--ve-surface);
+    padding: 16px;
+    background: var(--ve-bg);
     border: 1px solid var(--ve-border);
-    border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04), 0 8px 24px -6px rgba(0, 0, 0, 0.14);
+    border-radius: 4px;
+    box-shadow: 0 10px 4px -8px rgba(0, 2, 4, 0.02), 0 2px 3px rgba(0, 2, 4, 0.05);
     color: var(--ve-text);
-    font: 500 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font: 600 13px/20px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+    animation: ve-toast-in 0.4s ease;
   }
-  [role="status"][data-status="failed"] {
-    border-color: #f87171;
+  [role="status"][data-tone="success"] {
+    --ve-text: var(--ve-toast-success-text);
+    --ve-border: var(--ve-toast-success-border);
+    --ve-bg: var(--ve-toast-success-bg);
   }
-  [role="status"][data-status="notice"] button {
-    background: var(--ve-text);
-    color: var(--ve-surface);
+  [role="status"][data-tone="error"] {
+    --ve-text: var(--ve-toast-error-text);
+    --ve-border: var(--ve-toast-error-border);
+    --ve-bg: var(--ve-toast-error-bg);
+  }
+  [role="status"][data-tone="info"] {
+    --ve-text: var(--ve-toast-info-text);
+    --ve-border: var(--ve-toast-info-border);
+    --ve-bg: var(--ve-toast-info-bg);
+  }
+  @keyframes ve-toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(100%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [role="status"] {
+      animation: none;
+    }
   }
   button {
     appearance: none;
-    border: 0;
     margin: 0;
-    padding: 4px 8px;
-    border-radius: 6px;
-    background: #f87171;
-    color: #450a0a;
+    padding: 2px 8px;
+    border: 1px solid currentColor;
+    border-radius: 3px;
+    background: transparent;
+    color: inherit;
     font: inherit;
-    font-weight: 600;
     cursor: pointer;
   }
   button,
   a {
     pointer-events: auto;
   }
+  button:hover {
+    background: var(--ve-border);
+  }
   button[${DISMISS_ATTR}] {
-    padding: 2px 6px;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    margin-left: auto;
+    font-size: 16px;
+    line-height: 1;
+    opacity: 0.7;
+  }
+  button[${DISMISS_ATTR}]:hover {
     background: transparent;
-    color: inherit;
-    font-size: 15px;
+    opacity: 1;
   }
   button:focus-visible,
   a:focus-visible {
-    outline: 2px solid var(--ve-text);
-    outline-offset: 1px;
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
   }
   span {
     min-width: 0;
     max-width: 22em;
     overflow: hidden;
     text-overflow: ellipsis;
-    line-height: 1.2;
   }
   button,
   a {
@@ -178,19 +259,15 @@ const TEMPLATE = `
   }
   a {
     color: inherit;
-    font-weight: 600;
     text-decoration: underline;
+    text-underline-offset: 2px;
     cursor: pointer;
   }
 </style>
-<div role="status"><span></span><a target="_blank" rel="noopener noreferrer" hidden></a><button type="button" hidden></button><button type="button" ${DISMISS_ATTR} aria-label="${DISMISS_LABEL}" title="${DISMISS_LABEL}" hidden>×</button></div>
+<div role="status"><span></span><a target="_blank" rel="noopener noreferrer" hidden></a><button type="button" hidden></button><button type="button" ${DISMISS_ATTR} aria-label="${DISMISS_LABEL}" title="${DISMISS_LABEL}">×</button></div>
 `;
 
 const reloadThePage = (doc: Document) => () => doc.defaultView?.location.reload();
-
-const GAP_PX = 8;
-
-const CORNER_INSET_PX = 20;
 
 const PLACED_PROPERTIES = ["top", "left", "right", "bottom"] as const;
 
@@ -218,6 +295,12 @@ const placesBeside = (taken: DOMRect, wanted: Place, box: DOMRect): Place[] => [
   { left: wanted.left, top: taken.top - GAP_PX - box.height },
 ];
 
+const toneOf = ({ hasFailed, isPending, staysUntilDismissed }: StatusNotice): Tone => {
+  if (hasFailed) return "error";
+  if (isPending) return "default";
+  return staysUntilDismissed ? "info" : "success";
+};
+
 export function createSaveStatus(
   doc: Document,
   onRetry: () => void,
@@ -227,7 +310,7 @@ export function createSaveStatus(
   let hiding: ReturnType<typeof setTimeout> | null = null;
   let runButton: (() => void) | null = null;
   let shownSave: EditStatus | null = null;
-  let shownKind: string | null = null;
+  let kept: KeptAction | null = null;
   let shownDocument: SavedDocument | null = null;
   let edited: Element | null = null;
   let keptClear = NOTHING_KEPT_CLEAR;
@@ -341,6 +424,7 @@ export function createSaveStatus(
     host = null;
     shownLabel = null;
     shownSave = null;
+    kept = null;
     placedAt = null;
     keepsItsPlace = false;
   };
@@ -394,27 +478,29 @@ export function createSaveStatus(
     return mounted;
   };
 
-  const takenOnce = ({ label, run }: { label: string; run(): void }) => ({
-    label,
-    run() {
-      const control = host?.shadowRoot?.querySelector("button");
-      runButton = null;
-      if (control) control.hidden = true;
-      run();
-    },
-  });
+  const takenOnce = ({ label, run }: StatusAction): StatusAction => {
+    const taken = {
+      label,
+      run() {
+        const control = host?.shadowRoot?.querySelector("button");
+        if (runButton === taken.run) runButton = null;
+        if (control) control.hidden = true;
+        if (kept?.action === taken) kept = null;
+        run();
+      },
+    };
+    return taken;
+  };
 
-  const retryOrReload = (isReloadAsked: boolean): ShownStatus["button"] =>
+  const keptAction = (): StatusAction | null =>
+    kept && Date.now() < kept.until ? kept.action : null;
+
+  const keptMsLeft = (): number => (keptAction() && kept ? kept.until - Date.now() : 0);
+
+  const retryOrReload = (isReloadAsked: boolean): StatusAction =>
     isReloadAsked ? { label: RELOAD_LABEL, run: onReload } : { label: RETRY_LABEL, run: onRetry };
 
-  const display = ({
-    button,
-    document,
-    isDismissable = false,
-    label,
-    shownMs,
-    status,
-  }: ShownStatus) => {
+  const display = ({ button, document, label, shownMs, status, tone }: ShownStatus) => {
     stopHiding();
     host ??= mount();
     const shadow = host.shadowRoot;
@@ -423,8 +509,9 @@ export function createSaveStatus(
     const link = shadow?.querySelector("a");
     shownDocument = document;
     runButton = button?.run ?? null;
-    shownKind = status;
-    shadow?.querySelector('[role="status"]')?.setAttribute("data-status", status);
+    const toast = shadow?.querySelector('[role="status"]');
+    toast?.setAttribute("data-status", status);
+    toast?.setAttribute("data-tone", tone);
     if (text) text.textContent = label;
     shownLabel = label;
     if (link) {
@@ -437,11 +524,27 @@ export function createSaveStatus(
       control.hidden = button === null;
       control.textContent = button?.label ?? "";
     }
-    const dismiss = shadow?.querySelector<HTMLButtonElement>(`[${DISMISS_ATTR}]`);
-    if (dismiss) dismiss.hidden = !isDismissable;
     placeTheNotice();
     leftToShowMs = null;
     if (shownMs !== null) hideAfter(shownMs);
+  };
+
+  const showSave = (status: EditStatus, refusal: SaveRefusal, saved: SavedDocument | null) => {
+    const document = status === "saved" ? saved : null;
+    const savedShownMs = Math.max(
+      document ? SAVED_DOCUMENT_SHOWN_MS : SAVED_SHOWN_MS,
+      keptMsLeft()
+    );
+    shownSave = status;
+    display({
+      button:
+        status === FAILED_STATUS ? retryOrReload(asksToReload(status, refusal)) : keptAction(),
+      document,
+      label: document ? `${SAVED_DOCUMENT_LABEL} ${document.name}` : labelOf(status, refusal),
+      shownMs: status === "saved" ? savedShownMs : null,
+      status,
+      tone: TONES[status],
+    });
   };
 
   return {
@@ -451,31 +554,39 @@ export function createSaveStatus(
       place();
     },
     placeAgain: place,
-    notify({
-      action,
-      asksToReload: isReloadAsked = false,
-      document = null,
-      hasFailed = false,
-      label,
-      opens = null,
-      staysUntilDismissed = false,
-    }) {
-      if (KEPT_OVER_A_NOTICE.has(shownSave)) return;
+    notify(notice) {
+      const {
+        action,
+        asksToReload: isReloadAsked = false,
+        document = null,
+        hasFailed = false,
+        label,
+        opens = null,
+        staysUntilDismissed = false,
+      } = notice;
+      const own = action ? takenOnce(action) : null;
+      kept = own && { action: own, until: Date.now() + NOTICE_SHOWN_MS };
+      if (KEPT_OVER_A_NOTICE.has(shownSave)) {
+        if (shownSave === "saving") showSave("saving", SAVE_FAILED, null);
+        return;
+      }
       shownSave = null;
       if (!keepsItsPlace) placedAt = null;
       keepsItsPlace = true;
       display({
-        button: isReloadAsked ? retryOrReload(true) : action ? takenOnce(action) : null,
+        button: isReloadAsked ? retryOrReload(true) : own,
         document: document ?? opens,
-        isDismissable: isReloadAsked || staysUntilDismissed,
         label: document ? `${SAVED_DOCUMENT_LABEL} ${document.name}` : label,
         shownMs: isReloadAsked || staysUntilDismissed ? null : NOTICE_SHOWN_MS,
         status: hasFailed ? FAILED_STATUS : NOTICE_STATUS,
+        tone: toneOf(notice),
       });
     },
     remove,
     withdrawTheAction() {
-      if (shownKind !== NOTICE_STATUS) return;
+      const action = kept?.action;
+      kept = null;
+      if (!action || runButton !== action.run) return;
       runButton = null;
       const control = host?.shadowRoot?.querySelector("button");
       if (control) control.hidden = true;
@@ -484,17 +595,8 @@ export function createSaveStatus(
       if (shownLabel === label) remove();
     },
     show(status, refusal = SAVE_FAILED, saved = null) {
-      const document = status === "saved" ? saved : null;
-      const savedShownMs = document ? SAVED_DOCUMENT_SHOWN_MS : SAVED_SHOWN_MS;
-      shownSave = status;
       keepsItsPlace = false;
-      display({
-        button: status === FAILED_STATUS ? retryOrReload(asksToReload(status, refusal)) : null,
-        document,
-        label: document ? `${SAVED_DOCUMENT_LABEL} ${document.name}` : labelOf(status, refusal),
-        shownMs: status === "saved" ? savedShownMs : null,
-        status,
-      });
+      showSave(status, refusal, saved);
     },
   };
 }

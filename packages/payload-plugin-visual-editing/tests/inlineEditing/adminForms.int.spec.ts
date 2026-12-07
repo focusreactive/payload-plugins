@@ -144,7 +144,9 @@ describe("a preview in a window of its own, whose admin may be reloaded under it
   let forms: AdminForms;
   let opener: { closed: boolean; postMessage: ReturnType<typeof vi.fn> };
   let answer: () => void;
-  let lost: ReturnType<typeof vi.fn>;
+  let told: ReturnType<typeof vi.fn>;
+
+  const SILENCE_MS = OPENER_ASKED_EVERY_MS * (ASKS_LEFT_UNANSWERED + 2);
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -152,8 +154,8 @@ describe("a preview in a window of its own, whose admin may be reloaded under it
     const started = popupOf(opener);
     ({ answer } = started);
     forms = createAdminForms(started.popup, () => ADMIN_ORIGIN);
-    lost = vi.fn();
-    forms.onLost(lost);
+    told = vi.fn();
+    forms.onTold(told);
   });
 
   afterEach(() => {
@@ -162,8 +164,6 @@ describe("a preview in a window of its own, whose admin may be reloaded under it
   });
 
   it("keeps asking the admin for its forms, and tells its listeners only of forms that changed", () => {
-    const told = vi.fn();
-    forms.onTold(told);
     answer();
 
     vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS);
@@ -173,51 +173,36 @@ describe("a preview in a window of its own, whose admin may be reloaded under it
 
     expect(opener.postMessage).toHaveBeenCalledTimes(3);
     expect(told).toHaveBeenCalledTimes(1);
-    expect(lost).not.toHaveBeenCalled();
+    expect(forms.isKnown()).toBe(true);
   });
 
-  it("says once that the admin is lost when it stops answering, as after a reload that shows the preview in a frame again", () => {
+  it("forgets the forms of an admin that stopped answering, so the page saves through its own endpoint", () => {
     answer();
 
-    vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS * (ASKS_LEFT_UNANSWERED + 2));
+    vi.advanceTimersByTime(SILENCE_MS);
 
-    expect(lost).toHaveBeenCalledTimes(1);
+    expect(forms.isKnown()).toBe(false);
+    expect(forms.routeOf(PAGE)).toBe("unknown");
+    expect(told).toHaveBeenCalledTimes(2);
   });
 
-  it("says that the admin is found again when it answers after it was lost, and not at any other answer", () => {
-    const found = vi.fn();
-    forms.onFoundAgain(found);
+  it("knows the forms again when the admin answers after it went silent", () => {
     answer();
-    vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS);
-    answer();
-    expect(found).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(SILENCE_MS);
 
-    vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS * (ASKS_LEFT_UNANSWERED + 2));
     answer();
 
-    expect(lost).toHaveBeenCalledTimes(1);
-    expect(found).toHaveBeenCalledTimes(1);
+    expect(forms.isKnown()).toBe(true);
+    expect(told).toHaveBeenCalledTimes(3);
   });
 
-  it("says nothing of an admin that never told of its forms, nor of one whose window was closed", () => {
-    vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS * 5);
-    expect(lost).not.toHaveBeenCalled();
-
+  it("forgets nothing of an admin whose window was closed", () => {
     answer();
     opener.closed = true;
-    vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS * 5);
 
-    expect(lost).not.toHaveBeenCalled();
-  });
+    vi.advanceTimersByTime(SILENCE_MS);
 
-  it("can lose the admin again after it answered once more", () => {
-    answer();
-    vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS * (ASKS_LEFT_UNANSWERED + 2));
-    answer();
-
-    vi.advanceTimersByTime(OPENER_ASKED_EVERY_MS * (ASKS_LEFT_UNANSWERED + 2));
-
-    expect(lost).toHaveBeenCalledTimes(2);
+    expect(forms.isKnown()).toBe(true);
   });
 
   it("asks no more once it is disposed", () => {

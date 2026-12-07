@@ -262,6 +262,131 @@ describe("the save status", () => {
     });
   });
 
+  describe("in the look of a toast of the Payload admin", () => {
+    const tone = () =>
+      host()?.shadowRoot?.querySelector('[role="status"]')?.getAttribute("data-tone");
+    const styles = () => host()?.shadowRoot?.querySelector("style")?.textContent ?? "";
+
+    it.each([
+      ["saving", "default"],
+      ["unsaved", "info"],
+      ["in-form", "info"],
+      ["saved", "success"],
+      ["failed", "error"],
+    ] as const)("tells %s in the %s colours", (status, colours) => {
+      saveStatus.show(status);
+
+      expect(tone()).toBe(colours);
+    });
+
+    it.each([
+      ["a done operation", { label: "Moved" }, "success"],
+      ["one on its way", { isPending: true, label: "Moving…" }, "default"],
+      ["one that asks for something", { label: "Added", staysUntilDismissed: true }, "info"],
+      ["a failure", { hasFailed: true, label: "Not done" }, "error"],
+    ])("tells %s in its colours", (_case, notice, colours) => {
+      saveStatus.notify(notice);
+
+      expect(tone()).toBe(colours);
+    });
+
+    it("takes the colours of the admin in light and in dark, and sits in its corner", () => {
+      saveStatus.show("saved");
+
+      expect(styles()).toContain("--ve-toast-success-bg: rgb(218, 237, 248)");
+      expect(styles()).toMatch(
+        /prefers-color-scheme: dark[\s\S]*--ve-toast-success-bg: rgb\(19, 44, 58\)/u
+      );
+      expect(styles()).toContain("right: 30px");
+      expect(styles()).toContain("bottom: 30px");
+    });
+
+    it("can always be dismissed", () => {
+      saveStatus.show("saving");
+
+      const dismiss = host()?.shadowRoot?.querySelector<HTMLButtonElement>("[data-dismiss]");
+      expect(dismiss?.hidden).toBe(false);
+      dismiss?.click();
+
+      expect(host()).toBeNull();
+    });
+  });
+
+  describe("of saves that follow an operation with Undo", () => {
+    const undo = vi.fn();
+    const button = () => host()?.shadowRoot?.querySelector("button");
+
+    beforeEach(() => {
+      undo.mockClear();
+      saveStatus.notify({ action: { label: "Undo", run: undo }, label: "Moved" });
+    });
+
+    it("tells the saves in one toast and keeps Undo there", () => {
+      saveStatus.show("saving");
+      saveStatus.show("saved");
+
+      expect(document.querySelectorAll(`[${DATA_VE_SAVE_STATUS_ATTR}]`)).toHaveLength(1);
+      expect(label()).toBe("Saved");
+      expect(button()?.textContent).toBe("Undo");
+      button()?.click();
+      expect(undo).toHaveBeenCalledOnce();
+    });
+
+    it("keeps the toast for as long as Undo was given, not only for a saved moment", () => {
+      vi.advanceTimersByTime(SAVED_SHOWN_MS);
+      saveStatus.show("saved");
+
+      vi.advanceTimersByTime(NOTICE_SHOWN_MS - SAVED_SHOWN_MS - 1);
+      expect(button()?.hidden).toBe(false);
+
+      vi.advanceTimersByTime(1);
+      expect(host()).toBeNull();
+    });
+
+    it("gives Undo back after a failure that took its place with Retry", () => {
+      saveStatus.show("failed");
+      expect(button()?.textContent).toBe("Retry");
+
+      saveStatus.show("saved");
+
+      expect(button()?.textContent).toBe("Undo");
+    });
+
+    it("offers no Undo once its time is over", () => {
+      vi.advanceTimersByTime(NOTICE_SHOWN_MS - 1);
+      saveStatus.show("saving");
+      vi.advanceTimersByTime(1);
+
+      saveStatus.show("saved");
+
+      expect(button()?.hidden).toBe(true);
+    });
+
+    it("offers no Undo once it was pressed or taken off", () => {
+      button()?.click();
+      saveStatus.show("saved");
+      expect(button()?.hidden).toBe(true);
+
+      saveStatus.notify({ action: { label: "Undo", run: undo }, label: "Moved" });
+      saveStatus.withdrawTheAction();
+      saveStatus.show("saved");
+      expect(button()?.hidden).toBe(true);
+    });
+  });
+
+  describe("of an operation done while a save is on its way", () => {
+    it("offers its Undo next to the save, which it does not take the place of", () => {
+      const undo = vi.fn();
+      saveStatus.show("saving");
+
+      saveStatus.notify({ action: { label: "Undo", run: undo }, label: "Moved" });
+
+      expect(label()).toBe("Saving…");
+      retryButton()?.click();
+      expect(undo).toHaveBeenCalledOnce();
+    });
+  });
+
   describe("of a save of another document", () => {
     const link = () => host()?.shadowRoot?.querySelector("a");
     const open = vi.fn();
@@ -452,10 +577,10 @@ describe("the save status", () => {
         expect(styles).toMatch(/button,\s*a \{\s*pointer-events: auto;/u);
       });
 
-      it("can be dismissed when it asks for a reload, which no time takes away", () => {
+      it("can be dismissed, as when it asks for a reload, which no time takes away", () => {
         const dismiss = () =>
           host()?.shadowRoot?.querySelector<HTMLButtonElement>("[data-dismiss]") ?? null;
-        expect(dismiss()?.hidden).toBe(true);
+        expect(dismiss()?.hidden).toBe(false);
 
         saveStatus.notify({ asksToReload: true, hasFailed: true, label: "Changed elsewhere" });
 
@@ -674,7 +799,7 @@ describe("the save status", () => {
 
       notifyOfTheRow();
 
-      expect(placedAt()).toEqual(["830px", "20px"]);
+      expect(placedAt()).toEqual(["820px", "30px"]);
     });
 
     it("keeps its own corner when every corner is taken", () => {
