@@ -7,7 +7,7 @@ export type {
 export { leafVerdicts } from "./leafVerdicts.js";
 export { receiptsByDocument } from "./receiptsByDocument.js";
 export type { ReceiptsByDocument } from "./receiptsByDocument.js";
-export { changedLeaves, driftedAddresses, isRecordStale } from "./staleness.js";
+export { changedLeaves, driftedAddresses, isRecordStale, keptFingerprint } from "./staleness.js";
 export type { RecordedClaim, RecordedFingerprints } from "./SourceFingerprint.js";
 export {
   UNANSWERED,

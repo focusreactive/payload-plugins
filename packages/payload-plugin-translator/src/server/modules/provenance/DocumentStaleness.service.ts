@@ -5,7 +5,7 @@ import type { SourceFingerprinter } from "../../../core/domain/content-projectio
 import type { LeafAddress } from "../../../core/domain/content-projection/idPath.js";
 import { isRecordStale } from "../../../core/domain/provenance/index.js";
 import type { ProvenanceKey, ProvenanceStore } from "../../../core/domain/provenance/index.js";
-import { driftedAddresses } from "../../../core/domain/provenance/index.js";
+import { driftedAddresses, keptFingerprint } from "../../../core/domain/provenance/index.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
 import type { BestEffort } from "./bestEffortIn.js";
 import { bestEffortIn } from "./bestEffortIn.js";
@@ -99,28 +99,28 @@ export class DocumentStaleness {
   }
 
   /**
-   * Accept the translation as it stands: the receipt is re-based on the source as it is now.
-   *
-   * A leaf no run ever answered is re-based too — the person speaks for the whole document-locale,
-   * so the recorder's `UNANSWERED` preservation deliberately does not apply. A receipt that predates
-   * per-leaf fingerprints is upgraded to one, so the panel can name moved leaves from then on.
-   *
-   * Not best-effort: a person pressed a button, so a store failure reaches them rather than
-   * becoming a log line they will never see.
+   * Unlike the reads, not best-effort: a store failure reaches the person who pressed keep.
    */
-  async dismiss(key: ProvenanceKey, user: Record<string, unknown> | null = null): Promise<void> {
+  async dismiss(
+    key: ProvenanceKey,
+    user: Record<string, unknown> | null = null
+  ): Promise<"kept" | "source-unavailable"> {
     const record = await this.store.find(key);
-    if (!record) return;
+    if (!record) return "kept";
 
-    const fingerprint = await this.sourceAsItStands({
+    const sourceNow = await this.sourceAsItStands({
       collection: key.collectionSlug,
       documentId: key.documentId,
       sourceLocale: record.sourceLocale,
       user,
     });
-    if (fingerprint === null) return;
+    if (sourceNow === null) return "source-unavailable";
 
-    await this.store.rebaseSourceFingerprint(key, fingerprint);
+    await this.store.rebaseSourceFingerprint(
+      key,
+      keptFingerprint(record.sourceFingerprint, sourceNow)
+    );
+    return "kept";
   }
 
   private async sourceAsItStands(where: {

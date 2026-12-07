@@ -196,15 +196,15 @@ export class StubWorld {
     return "started";
   }
 
-  /**
-   * Modelled as a rebase onto the current source with no flag kept — as the real dismissal is.
-   */
   dismiss(document: DocumentRef, locale: LocaleCode, locales: WorldLocales): void {
     const contents = this.contents.get(this.seeded(document, locales));
     const content = contents?.get(locale);
     if (!contents || content?.kind !== "tracked") return;
     const rebased = Object.fromEntries(
-      Object.keys(content.verdicts).map((leaf): [LeafAddress, LeafVerdict] => [leaf, "current"])
+      Object.entries(content.verdicts).map(([leaf, verdict]): [LeafAddress, LeafVerdict] => [
+        leaf,
+        verdict === "drifted" ? "current" : verdict,
+      ])
     );
     contents.set(locale, { ...content, verdicts: rebased });
   }

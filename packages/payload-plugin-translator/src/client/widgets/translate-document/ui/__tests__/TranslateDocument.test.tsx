@@ -649,7 +649,7 @@ describe("the document panel — lists with their own blocks in each locale", ()
     );
   });
 
-  it("offers hiding a behind locale beside the rebuild, behind its Update", async () => {
+  it("offers keeping a behind locale's translation beside the rebuild, behind its Update", async () => {
     show();
     const dialog = await openPanel();
     await within(dialog).findByText("Français", { selector: "span" });
@@ -658,7 +658,70 @@ describe("the document panel — lists with their own blocks in each locale", ()
     expect(row.getByRole("button", { name: "Update Français" })).toBeTruthy();
     fireEvent.click(row.getByRole("button", { name: "Other ways to translate Français" }));
     expect(await screen.findByRole("button", { name: "Rebuild from English…" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Hide until the source changes" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Keep the current translation" })).toBeTruthy();
+  });
+
+  it.each([
+    ["closed", false],
+    ["open", true],
+  ])("shows why keeping failed under the row, its tree %s", async (_, open) => {
+    const { repository } = show();
+    vi.spyOn(repository, "dismissStaleness").mockRejectedValue(new Error("No such document"));
+    const dialog = await openPanel();
+    await within(dialog).findByText("Français", { selector: "span" });
+    if (open) {
+      fireEvent.click(
+        rowOf(dialog, "Français").getByRole("button", { name: "Show Français fields" })
+      );
+    }
+
+    fireEvent.click(
+      rowOf(dialog, "Français").getByRole("button", { name: "Other ways to translate Français" })
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Keep the current translation" }));
+
+    expect((await rowOf(dialog, "Français").findByRole("alert")).textContent).toBe(
+      "No such document"
+    );
+  });
+
+  it("keeps the translation from under an open tree when translating is not allowed", async () => {
+    const { repository } = show({ abilities: { ...EVERY_ABILITY, translate: false } });
+    const dismiss = vi.spyOn(repository, "dismissStaleness");
+    const dialog = await openPanel();
+    await within(dialog).findByText("Français", { selector: "span" });
+    fireEvent.click(
+      rowOf(dialog, "Français").getByRole("button", { name: "Show Français fields" })
+    );
+
+    fireEvent.click(
+      rowOf(dialog, "Français").getByRole("button", { name: "More actions for Français" })
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Keep the current translation" }));
+
+    await waitFor(() =>
+      expect(dismiss).toHaveBeenCalledWith({
+        collection_slug: "pages",
+        collection_id: "1",
+        target_lng: "fr",
+      })
+    );
+  });
+
+  it("offers no keeping under an open tree when staleness is not tracked", async () => {
+    show({ abilities: { ...EVERY_ABILITY, staleness: false } });
+    const dialog = await openPanel();
+    await within(dialog).findByText("Français", { selector: "span" });
+    fireEvent.click(
+      rowOf(dialog, "Français").getByRole("button", { name: "Show Français fields" })
+    );
+
+    fireEvent.click(
+      rowOf(dialog, "Français").getByRole("button", { name: "Other ways to translate Français" })
+    );
+
+    expect(await screen.findByRole("button", { name: "Rebuild from English…" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Keep the current translation" })).toBeNull();
   });
 
   it("offers nothing on a locale that is up to date", async () => {

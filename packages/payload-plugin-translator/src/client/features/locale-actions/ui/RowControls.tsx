@@ -41,7 +41,7 @@ export function RowControls({
     abilities,
     sourceLabel,
     askRebuild: actions.askRebuild,
-    hide: commands.hide,
+    keep: commands.keep,
   });
 
   const startButton = (label: string, scope: TranslationScope): ReactNode => {

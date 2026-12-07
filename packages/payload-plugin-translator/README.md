@@ -99,7 +99,7 @@ Open a `posts` document, open **Translations** beside the document controls and 
 - **See status in the list** — `translationStatusColumn()` adds a Translations column showing each row's state per locale.
 - **Translate a single field** — a control on the field translates it in place, without a job.
 - **Auto-translate on publish** — `withAutoTranslate` queues translations whenever the default locale's content changes.
-- **Spot stale translations** — with `provenance` on, a locale whose source moved since it was translated is flagged, and can be refreshed or dismissed.
+- **Spot stale translations** — with `provenance` on, a locale whose source moved since it was translated is flagged, and can be updated or kept as it is.
 - **Steer the wording** — `systemPrompt` adds tone, register, a glossary or terms to keep.
 - **Bring any model** — an OpenAI-compatible adapter ships; anything else is one function.
 
@@ -305,7 +305,7 @@ Each `task` is `{ collection, id, sourceLng, targetLng, handle? }`; `handle` nam
 
 ## Provenance and staleness
 
-With `provenance: true` the plugin records, per document and locale, what the source looked like when that locale was translated. The admin flags a locale whose source has moved since; an editor can refresh it or dismiss the flag. The record type is `TranslationProvenanceRecord`. The `stale` rule — "Only what is behind the source" in the admin — translates only the leaves whose source moved, including over text someone corrected by hand. Use `{ exclude: true }` to keep a field out for good.
+With `provenance: true` the plugin records, per document and locale, what the source looked like when that locale was translated. The admin flags a locale whose source has moved since; an editor can update it, or keep the current translation of the fields whose source changed. Fields that came back empty, or were added to the source after the translation, stay flagged until a run translates them. The record type is `TranslationProvenanceRecord`. The `stale` rule — "Only what is behind the source" in the admin — translates only the leaves whose source moved, including over text someone corrected by hand. Use `{ exclude: true }` to keep a field out for good.
 
 ## HTTP routes
 

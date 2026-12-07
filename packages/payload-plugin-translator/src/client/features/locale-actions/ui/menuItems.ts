@@ -14,16 +14,17 @@ type MenuOf = {
   abilities: Abilities;
   sourceLabel: string;
   askRebuild: () => void;
-  hide: () => void;
+  keep: () => void;
 };
 
-export function menuItemsOf({ row, abilities, sourceLabel, askRebuild, hide }: MenuOf): MenuItem[] {
+export function menuItemsOf({ row, abilities, sourceLabel, askRebuild, keep }: MenuOf): MenuItem[] {
   const items: MenuItem[] = [];
   if (abilities.translate && REBUILDS.has(row.kind)) {
     items.push({ label: `Rebuild from ${sourceLabel}…`, onSelect: askRebuild });
   }
-  if (abilities.staleness && row.kind === "behind") {
-    items.push({ label: "Hide until the source changes", onSelect: hide });
+  const keepChangesSomething = row.kind === "behind" && row.drift.changed > 0;
+  if (abilities.staleness && keepChangesSomething) {
+    items.push({ label: "Keep the current translation", onSelect: keep });
   }
   return items;
 }

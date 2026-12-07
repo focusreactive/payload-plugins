@@ -43,7 +43,7 @@ export function PickFields(props: PickingFields) {
           {pick.picked.length} of {total} fields
           {pick.unanswered && " · choose what to do with the lists without links"}
         </span>
-        {abilities.translate && (
+        {abilities.translate ? (
           <FooterAction
             menu={props.menu}
             label={`Translate ${pick.picked.length} fields into ${props.localeLabel}`}
@@ -54,6 +54,8 @@ export function PickFields(props: PickingFields) {
           >
             Translate · {pick.picked.length}
           </FooterAction>
+        ) : (
+          props.menu
         )}
       </StickyFooter>
       <ErrorLine error={error} />

@@ -28,14 +28,25 @@ export function useTreeMenu({
     abilities,
     sourceLabel,
     askRebuild: actions.askRebuild,
-    hide: actions.commands.hide,
+    keep: actions.commands.keep,
   });
   if (items.length === 0) return undefined;
+  const disabled = startBlocked || actions.commands.pending;
+  if (!abilities.translate) {
+    return (
+      <MoreMenu
+        trigger="more"
+        label={`More actions for ${label}`}
+        disabled={disabled}
+        items={items}
+      />
+    );
+  }
   return (
     <MoreMenu
       trigger="arrow"
       label={`Other ways to translate ${label}`}
-      disabled={startBlocked || actions.commands.pending}
+      disabled={disabled}
       items={items}
     />
   );

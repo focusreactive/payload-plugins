@@ -28,7 +28,7 @@ const ALL: Abilities = {
 };
 
 const REBUILD = "Rebuild from English…";
-const HIDE = "Hide until the source changes";
+const KEEP = "Keep the current translation";
 
 const noop = (): void => undefined;
 
@@ -38,14 +38,14 @@ function labelsFor(kind: LocaleRow["kind"], abilities: Abilities): string[] {
     abilities,
     sourceLabel: "English",
     askRebuild: noop,
-    hide: noop,
+    keep: noop,
   }).map((item) => item.label);
 }
 
 describe("the arrow menu of a locale row", () => {
   it.each([
     ["up-to-date", [REBUILD]],
-    ["behind", [REBUILD, HIDE]],
+    ["behind", [REBUILD, KEEP]],
     ["not-translated", []],
     ["written-by-hand", [REBUILD]],
     ["translated", [REBUILD]],
@@ -59,11 +59,26 @@ describe("the arrow menu of a locale row", () => {
 
   it("offers no rebuild to someone who may not translate", () => {
     expect(labelsFor("translated", { ...ALL, translate: false })).toEqual([]);
-    expect(labelsFor("behind", { ...ALL, translate: false })).toEqual([HIDE]);
+    expect(labelsFor("behind", { ...ALL, translate: false })).toEqual([KEEP]);
   });
 
-  it("offers no hiding when staleness is not tracked", () => {
+  it("offers no keeping when staleness is not tracked", () => {
     expect(labelsFor("behind", { ...ALL, staleness: false })).toEqual([REBUILD]);
+  });
+
+  it.each([
+    ["empty", { changed: 0, empty: 2, added: 0 }],
+    ["new", { changed: 0, empty: 0, added: 1 }],
+  ] as const)("offers no keeping when the locale is behind only for %s fields", (_, drift) => {
+    const labels = menuItemsOf({
+      row: { kind: "behind", drift, translatedAt: AT },
+      abilities: ALL,
+      sourceLabel: "English",
+      askRebuild: noop,
+      keep: noop,
+    }).map((item) => item.label);
+
+    expect(labels).toEqual([REBUILD]);
   });
 
   it("calls back the command of the item chosen", () => {
@@ -73,9 +88,9 @@ describe("the arrow menu of a locale row", () => {
       abilities: ALL,
       sourceLabel: "English",
       askRebuild: () => chosen.push("rebuild"),
-      hide: () => chosen.push("hide"),
+      keep: () => chosen.push("keep"),
     });
     for (const item of items) item.onSelect();
-    expect(chosen).toEqual(["rebuild", "hide"]);
+    expect(chosen).toEqual(["rebuild", "keep"]);
   });
 });

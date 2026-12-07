@@ -24,6 +24,6 @@ export function useLocaleCommands(document: DocumentAddress, locale: LocaleCode)
       run(() => queue.mutateAsync(documentEnqueue({ document, targets: [locale], scope }))),
     runNow: () => run(() => runNow.mutateAsync({ document })),
     cancel: () => run(() => cancel.mutateAsync({ document })),
-    hide: () => run(() => dismiss.mutateAsync({ ...document, target_lng: locale })),
+    keep: () => run(() => dismiss.mutateAsync({ ...document, target_lng: locale })),
   };
 }

@@ -2,6 +2,7 @@ import type { PayloadRequest } from "payload";
 
 import { ServerResponse } from "../../shared/index.js";
 import { mayInitiate } from "../../shared/access/permission.js";
+import { NOT_FOUND } from "../../shared/http/readRefusals.js";
 import { isCollectionAvailable } from "../_lib/collection-utils.js";
 import { Locales } from "../../../core/domain/locales/index.js";
 
@@ -43,7 +44,7 @@ export class DismissStalenessHandler {
     if (!mayDismiss) return ServerResponse.forbidden();
 
     const staleness = this.config.stalenessFactory(req.payload);
-    await staleness.dismiss(
+    const outcome = await staleness.dismiss(
       {
         collectionSlug: collectionSlug,
         documentId: collection_id,
@@ -51,6 +52,7 @@ export class DismissStalenessHandler {
       },
       req.user
     );
+    if (outcome === "source-unavailable") return ServerResponse.notFound(NOT_FOUND);
     return ServerResponse.success({ success: true });
   }
 }

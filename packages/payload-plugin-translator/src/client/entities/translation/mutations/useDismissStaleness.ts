@@ -11,7 +11,9 @@ type Variables = {
   target_lng: LocaleCode;
 };
 
-/** Hides the out-of-date notice of one target locale until the source changes again (#50). */
+/**
+ * The admin's "Keep the current translation" for one target locale.
+ */
 export function useDismissStaleness() {
   const repository = useTranslationRepository();
   const refresh = useRefreshTranslation();

@@ -198,7 +198,7 @@ describe("what a document reports", () => {
     expect(state.locales.map((l) => l.locale)).toEqual(["de", "fr"]);
   });
 
-  it("hiding the mark rebases the locale's leaves onto the source as it stands", () => {
+  it("keeping the translation rebases a changed leaf onto the source as it stands", () => {
     const world = seeded({
       de: {
         kind: "tracked",
@@ -214,6 +214,25 @@ describe("what a document reports", () => {
     expect(localeOf(world, "de").content).toMatchObject({
       kind: "tracked",
       verdicts: { summary: "current" },
+    });
+  });
+
+  it("keeping the translation leaves a leaf no run answered behind", () => {
+    const world = seeded({
+      de: {
+        kind: "tracked",
+        verdicts: { summary: "drifted", body: "unanswered" },
+        translatedAt: NOW,
+        sourceLocale: "en",
+      },
+      fr: { kind: "empty" },
+    });
+
+    world.dismiss(POST, "de", LOCALES);
+
+    expect(localeOf(world, "de").content).toMatchObject({
+      kind: "tracked",
+      verdicts: { summary: "current", body: "unanswered" },
     });
   });
 
