@@ -1,3 +1,5 @@
+import { draftMode } from "next/headers";
+
 import { RenderBlocks } from "@/blocks/RenderBlocks";
 import type { Locale } from "@/lib/types";
 import { PostHero } from "@/components/PostHero";
@@ -20,6 +22,7 @@ export const PostContent: React.FC<PostContentProps> = async ({
   relatedPostsLabel,
 }) => {
   const relatedPosts = await getRelatedPosts({ locale, post });
+  const { isEnabled: draft } = await draftMode();
   const isEditorSignedIn = await isEditingTheDraft();
 
   return (
@@ -36,7 +39,8 @@ export const PostContent: React.FC<PostContentProps> = async ({
 
       <RenderBlocks
         blocks={post.blocks ?? []}
-        editedDocument={isEditorSignedIn ? { collection: "posts", id: post.id } : undefined}
+        editedDocument={draft ? { collection: "posts", id: post.id } : undefined}
+        showsHiddenSections={isEditorSignedIn}
         locale={locale}
       />
 

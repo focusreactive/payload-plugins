@@ -61,10 +61,9 @@ export default async function Page({ params }: Args) {
           <RenderBlocks
             blocks={page.blocks}
             editedDocument={
-              isEditorSignedIn && page.id !== undefined
-                ? { collection: "page", id: page.id }
-                : undefined
+              draft && page.id !== undefined ? { collection: "page", id: page.id } : undefined
             }
+            showsHiddenSections={isEditorSignedIn}
             locale={locale}
           />
         </div>

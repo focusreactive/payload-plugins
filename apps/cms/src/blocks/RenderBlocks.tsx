@@ -27,12 +27,14 @@ const HIDDEN_SECTION =
 export const RenderBlocks: React.FC<{
   blocks: Page["blocks"][0][];
   editedDocument?: PageDocument;
+  showsHiddenSections?: boolean;
   locale?: string;
 }> = (props) => {
-  const { blocks, editedDocument, locale } = props;
+  const { blocks, editedDocument, locale, showsHiddenSections = false } = props;
 
   const visibleBlocks = filterHiddenBlocks(blocks);
-  const shownBlocks = editedDocument ? (blocks ?? []) : visibleBlocks;
+  const isHiddenShown = editedDocument !== undefined && showsHiddenSections;
+  const shownBlocks = isHiddenShown ? (blocks ?? []) : visibleBlocks;
   const hasBlocks = shownBlocks.length > 0;
 
   if (!hasBlocks && !editedDocument) {
@@ -42,7 +44,7 @@ export const RenderBlocks: React.FC<{
   const sections = (
     <Fragment>
       {shownBlocks.map((block, index) => {
-        if (editedDocument && block.id && block[HIDDEN_FIELD_NAME] === true) {
+        if (isHiddenShown && editedDocument && block.id && block[HIDDEN_FIELD_NAME] === true) {
           return (
             <div
               key={block.id}
@@ -88,7 +90,7 @@ export const RenderBlocks: React.FC<{
   return (
     <div
       {...visualEditingRows(editedDocument, BLOCKS_FIELD)}
-      className={hasBlocks ? undefined : ROOM_FOR_THE_FIRST_SECTION}
+      className={hasBlocks || !showsHiddenSections ? undefined : ROOM_FOR_THE_FIRST_SECTION}
     >
       {sections}
     </div>
