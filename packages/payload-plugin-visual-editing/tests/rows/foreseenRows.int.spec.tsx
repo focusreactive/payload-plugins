@@ -374,7 +374,7 @@ describe("a copy foreseen beside rows that React renders", () => {
       { id: "b", title: "B" },
       { id: "c", title: "C" },
     ];
-    await act(() => root.render(<Sections sections={initial} />));
+    act(() => root.render(<Sections sections={initial} />));
     const main = container.querySelector("main") as HTMLElement;
     const tracker = createFieldTracker(main);
     const targets = createRowTargets(main, tracker);
@@ -387,7 +387,7 @@ describe("a copy foreseen beside rows that React renders", () => {
     );
     expect(rowIdsOf(main)).toEqual(["a", "ghost", "b", "c"]);
 
-    await act(() =>
+    act(() =>
       root.render(
         <Sections
           sections={[
@@ -401,7 +401,7 @@ describe("a copy foreseen beside rows that React renders", () => {
     expect(rowIdsOf(main).filter((rowId) => rowId !== "ghost")).toEqual(["c", "a", "d"]);
 
     foresight.settle({ newRowId: "a2", ok: true });
-    await act(() =>
+    act(() =>
       root.render(
         <Sections
           sections={[
@@ -421,7 +421,7 @@ describe("a copy foreseen beside rows that React renders", () => {
     foreseen.dispose();
     targets.dispose();
     tracker.dispose();
-    await act(() => root.unmount());
+    act(() => root.unmount());
     errors.mockRestore();
   });
 });
