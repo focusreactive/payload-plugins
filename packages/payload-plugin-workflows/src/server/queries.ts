@@ -47,7 +47,7 @@ import {
   viaOf,
 } from "./operations.js";
 import { publishChecks } from "./publishing.js";
-import { subjectWhere, type InstanceDoc } from "./store.js";
+import { latestVersionOf, subjectWhere, versionToken, type InstanceDoc } from "./store.js";
 
 const viewing = async (
   payload: Payload,
@@ -152,6 +152,11 @@ export interface WorkflowState {
    */
   publish?: { clear: boolean; reason?: string };
   /**
+   * With `publish`: the document's latest version. Send it as `documentVersion` when firing, so an
+   * approval of a document that changed since it was read is refused (`conflict`).
+   */
+  documentVersion?: string;
+  /**
    * Set when runs on this document's collection are hidden from the caller because their read
    * access allows more documents than the plugin resolves (`READABLE_IDS_CAP`).
    */
@@ -216,12 +221,15 @@ export const getWorkflowState = async (
   }
   const checks = await publishChecks(req, args.collection, subject.id);
   const refusal = checks.find((check) => check.refusal)?.refusal;
+  const documentVersion =
+    checks.length > 0 ? versionToken(await latestVersionOf(req, subject)) : undefined;
   return {
     instances,
     available,
     ...(checks.length > 0
       ? { publish: { clear: !refusal, ...(refusal ? { reason: refusal } : {}) } }
       : {}),
+    ...(documentVersion ? { documentVersion } : {}),
     ...hiddenOf(req, args.collection),
   };
 };

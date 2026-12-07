@@ -88,6 +88,13 @@ const markWritten = (value: unknown, inEntry = false): unknown => {
       if (key === "fields" || ((entry || inEntry) && PEOPLE_WRITTEN_KEYS.has(key))) {
         return [key, fenceAll(child)];
       }
+      if (key === "assignee" && typeof child === "string") {
+        return [key, fence(child)];
+      }
+      if (key === "waitingOn" && child && typeof child === "object") {
+        const { users, ...rest } = child as { users?: unknown };
+        return [key, { ...(markWritten(rest) as object), users: fenceAll(users) }];
+      }
       return [key, markWritten(child, entry)];
     })
   );
@@ -160,12 +167,13 @@ export const workflowTools = {
       })
   ),
   workflows_fire_action: define(
-    "Fire an action in a workflow run, exactly as a person clicking its button. Use workflows_get_state first to see which actions are allowed and what params they need. Name the activity only when the current stage has several.",
+    "Fire an action in a workflow run, exactly as a person clicking its button. Use workflows_get_state first to see which actions are allowed and what params they need. Name the activity only when the current stage has several. Pass `documentVersion` from workflows_get_state when it gave one: the action is then refused (code conflict) if the document changed since you read it.",
     z.object({
       instanceId: z.string(),
       activity: z.string().optional(),
       action: z.string(),
       params: z.record(z.string(), z.unknown()).optional(),
+      documentVersion: z.string().optional(),
     }),
     (input, { payload, user, req }) =>
       fireWorkflowAction(payload, { ...input, user, req, via: "agent" })

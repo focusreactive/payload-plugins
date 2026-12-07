@@ -187,6 +187,7 @@ describe("workflow tools over MCP", () => {
       "activity",
       "action",
       "params",
+      "documentVersion",
     ]);
     const state = tools.find((tool) => tool.name === "workflows_get_state")!;
     expect(Object.keys(state.inputSchema.properties)).toEqual(["collectionSlug", "documentId"]);

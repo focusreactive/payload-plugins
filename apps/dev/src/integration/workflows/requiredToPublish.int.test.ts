@@ -301,6 +301,36 @@ describe("requiredToPublish", () => {
     expect(await publish(NOTES, note.id)).toBe("published");
   });
 
+  it("refuses an approval of a document that changed after the version the approver saw", async () => {
+    const note = await createDraft(NOTES, "Reviewed");
+    const run = await approved("signoff", NOTES, note.id, true);
+    const seen = (await getWorkflowState(payload, { collection: NOTES, id: note.id, user: editor }))
+      .documentVersion;
+    expect(seen).toEqual(expect.any(String));
+
+    await saveDraft(NOTES, note.id, "Changed after review");
+    await expect(
+      fireWorkflowAction(payload, {
+        instanceId: run,
+        action: "approve",
+        documentVersion: seen,
+        user: editor,
+      })
+    ).rejects.toMatchObject({ code: "conflict" });
+    expect(await publish(NOTES, note.id)).toEqual(refused(RUNNING));
+
+    const latest = (
+      await getWorkflowState(payload, { collection: NOTES, id: note.id, user: editor })
+    ).documentVersion;
+    await fireWorkflowAction(payload, {
+      instanceId: run,
+      action: "approve",
+      documentVersion: latest,
+      user: editor,
+    });
+    expect(await publish(NOTES, note.id)).toBe("published");
+  });
+
   it("the bypass flag lets a refused publish through and records it on the latest run", async () => {
     const note = await createDraft(NOTES, "Bypassed");
     const run = await approved("signoff", NOTES, note.id, true);

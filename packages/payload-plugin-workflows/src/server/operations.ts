@@ -26,7 +26,7 @@ import {
   settle,
   start,
 } from "../engine/engine.js";
-import { WorkflowError } from "../engine/errors.js";
+import { WorkflowError, isWorkflowError } from "../engine/errors.js";
 import { HISTORY_IN_VIEW, view } from "../engine/view.js";
 import type {
   WorkflowAccess,
@@ -56,6 +56,7 @@ import { isStoredID, RUNS, systemOf } from "./guarded.js";
 import {
   createRun,
   isRunning,
+  latestVersionOf,
   loadRun,
   mutateRun,
   subjectOf,
@@ -64,6 +65,7 @@ import {
   type InstanceDoc,
   type JobId,
   type Subject,
+  versionToken,
 } from "./store.js";
 import { transactionOf } from "./transaction.js";
 import { sameValues, valuesOfRun, visibilityOf } from "./visibility.js";
@@ -610,11 +612,19 @@ export interface FireArgs {
   activity?: string;
   action: string;
   params?: Record<string, unknown>;
+  /**
+   * The document's latest version as the caller saw it (`WorkflowState.documentVersion`). When
+   * given and the document has changed since, nothing is fired (`conflict`).
+   */
+  documentVersion?: string;
   user: TypedUser | null | undefined;
   /** The caller's request; its user must be `user`. */
   req?: PayloadRequest;
   via?: Via;
 }
+
+/** Times a fire reads the run and asks the host's rule again after losing a write to another. */
+const FIRE_ATTEMPTS = 3;
 
 /** A person or agent fires an action, with their own permissions. */
 export const fireWorkflowAction = async (
@@ -624,34 +634,58 @@ export const fireWorkflowAction = async (
   const user = requireUser(payload, args.user);
   const req = await actingRequest(payload, user, args.req);
   const via = await viaOf(req, args.via);
-  const { run: existing, subject } = await readableRun(req, args.instanceId);
-  await authorize(req, "fire", subjectOf(existing));
-  requireState("fire", existing);
-  const def = definitionOf(payload, existing.workflow);
-  // The activity the action is fired on: named, or the stage's only one.
-  const activities = activitiesOf(findStage(def, existing.stage));
-  const activity = args.activity ?? (activities.length === 1 ? activities[0]?.name : undefined);
-  const allowed = await allowedBy(settingsOf(payload).rules.fire, {
-    req,
-    user,
-    workflow: def,
-    ...subjectOf(existing),
-    doc: subject,
-    stage: existing.stage,
-    ...(activity === undefined ? {} : { activity }),
-    action: args.action,
-    run: runOf(existing),
-  });
-  if (!allowed) {
-    throw new WorkflowError("not-allowed", "You are not allowed to move this workflow.");
-  }
   const participant = callerOf(payload, user, via);
   const input = { activity: args.activity, action: args.action, params: args.params };
-  // The run as just read is the compare-and-swap's first attempt: no second read.
-  const committed = await mutateRun(req, def, existing, (state) =>
-    fire(def, state, input, participant, { doc: subject, now: new Date(), cause: STEP })
-  );
-  return answer(req, committed, subject, user, via);
+  for (let attempt = 1; ; attempt += 1) {
+    const { run: existing, subject } = await readableRun(req, args.instanceId);
+    await authorize(req, "fire", subjectOf(existing));
+    requireState("fire", existing);
+    const def = definitionOf(payload, existing.workflow);
+    // The activity the action is fired on: named, or the stage's only one.
+    const activities = activitiesOf(findStage(def, existing.stage));
+    const activity = args.activity ?? (activities.length === 1 ? activities[0]?.name : undefined);
+    const allowed = await allowedBy(settingsOf(payload).rules.fire, {
+      req,
+      user,
+      workflow: def,
+      ...subjectOf(existing),
+      doc: subject,
+      stage: existing.stage,
+      ...(activity === undefined ? {} : { activity }),
+      action: args.action,
+      run: runOf(existing),
+    });
+    if (!allowed) {
+      throw new WorkflowError("not-allowed", "You are not allowed to move this workflow.");
+    }
+    if (
+      args.documentVersion !== undefined &&
+      args.documentVersion !== versionToken(await latestVersionOf(req, subjectOf(existing)))
+    ) {
+      throw new WorkflowError(
+        "conflict",
+        "The document changed after you opened it. Reload it and review the latest version before deciding."
+      );
+    }
+    let committed: Committed;
+    try {
+      // The run as just read is the compare-and-swap's only attempt: a lost one reads everything again.
+      committed = await mutateRun(
+        req,
+        def,
+        existing,
+        (state) =>
+          fire(def, state, input, participant, { doc: subject, now: new Date(), cause: STEP }),
+        1
+      );
+    } catch (error) {
+      if (!(isWorkflowError(error) && error.code === "conflict") || attempt === FIRE_ATTEMPTS) {
+        throw error;
+      }
+      continue;
+    }
+    return answer(req, committed, subject, user, via);
+  }
 };
 
 // ---- Abort --------------------------------------------------------------------------------------

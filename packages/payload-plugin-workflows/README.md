@@ -255,7 +255,7 @@ The widget's *View all* opens it filtered to open workflows (`?where[status][equ
   Saves by such users still settle runs and pass guards as anyone's; the history records them as the system.
 - **One locale.** A document has one run per workflow, judged in one locale.
   Every condition (`when`, `filter`, `skipIf`, guard `unless`, `start.when`, `initialValue`, `visibility.fromDocument`) sees the document in the project's default locale, with Payload's usual fallback, whoever saves it in whichever locale.
-  A save in another locale is read again in the default locale.
+  A save is judged on the document read again in the default locale with full access, never on the copy Payload hands to the saver's hooks, which leaves out the fields that saver may not read.
   That happens only when a run is active, a workflow may start, or visibility values may have changed.
   A guard on a localized field is judged on its default-locale value.
   Editing a translation alone never moves a run.
@@ -278,6 +278,8 @@ The widget's *View all* opens it filtered to open workflows (`?where[status][equ
   Draft saves, autosave, unpublishing, trash and delete are never refused.
   The approval is bound to the content: a run that completes in an approving stage records the document's latest version.
   A publish is refused when the latest version is not that one, or when the publish itself changes the content.
+  To bind the approval to the version the approver read, send the `documentVersion` that `GET /api/workflows/state` and `workflows_get_state` return along with `publish` when you fire the action.
+  The action is then refused with `conflict` if the document was saved since; the drawer sends it itself.
   The message is "The document changed after the Editorial review approved it; publishing it needs a new Editorial review."
   The run records `published` and keeps the time (`publishedAt`).
   Several required workflows on one collection must all be completed, and are all used.
@@ -404,7 +406,7 @@ The same checks apply to the Local API functions, the agent tools and the endpoi
 | `GET /api/workflows/state` | `view` | `?collection=&id=`, answers like `getWorkflowState` |
 | `GET /api/workflows/history` | `view` | `?instanceId=&before=&limit=`, answers like `getWorkflowHistory` |
 | `POST /api/workflows/start` | `start` | `{ workflow, collection, id, fields? }` |
-| `POST /api/workflows/fire` | `fire` | `{ instanceId, action, activity?, params? }` |
+| `POST /api/workflows/fire` | `fire` | `{ instanceId, action, activity?, params?, documentVersion? }` |
 | `POST /api/workflows/abort` | `abort` | `{ instanceId, reason? }` |
 | `GET /api/workflows/capabilities` | | `{ view, start, fire, abort }` for the signed-in user, so custom admin UI can hide controls; the server still checks every call |
 
@@ -515,6 +517,7 @@ Columns:
 - `cause`, on the system's entries: `step` (a person's or agent's step in the same operation), `save`, `delete`, `start`, `tick`, `effect`.
 - `activity`, `action`, `transition`, `toStage`, `effect`, `status`.
 - `detail`: params, a reason, an error, the effect's Payload `job` id, who saved…
+  A failed effect's `error` is its kind and the first 200 characters of its message; the job's log has the whole error.
 
 It is hidden from the admin nav and read-only over REST, GraphQL and the Local API, with the same rule as runs: an event is readable exactly when its run is.
 For example:
@@ -565,7 +568,8 @@ It reads their documents a page at a time.
 An agent can do exactly what the user behind its token can do: the same capabilities, access rules, assignments, roles and filters as in the admin.
 Every step it takes is marked as an agent's in the history (`via: "agent"`).
 A call that comes in through MCP counts as an agent's whatever path it takes, so `agents: "deny"` holds for the endpoints too.
-Text that people wrote, such as field values, step parameters, reasons and document titles, reaches the agent marked as untrusted, and `untrustedText` in the result says so.
+A script that calls the endpoints with an ordinary API key is not told apart from a person: it is recorded as `via: "api"` and `agents: "deny"` does not apply to it.
+Text that people wrote, such as field values, step parameters, reasons, document titles and the user ids a run holds, reaches the agent marked as untrusted, and `untrustedText` in the result says so.
 A failure other than a workflow refusal answers a generic error.
 
 There are five tools: `workflows_list_definitions`, `workflows_list_instances`, `workflows_get_state`, `workflows_start`, `workflows_fire_action`.
