@@ -41,7 +41,7 @@
   },
   "dependencies": {
     "@clack/prompts": "0.9.1",
-    "giget": "1.2.5",
+    "giget": "3.3.1",
     "picocolors": "1.1.1"
   },
   "devDependencies": {
