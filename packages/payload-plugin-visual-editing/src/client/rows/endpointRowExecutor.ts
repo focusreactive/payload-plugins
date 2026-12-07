@@ -1,5 +1,6 @@
 import type { EndpointCaller } from "../../shared/endpointCaller.js";
 import type {
+  VeBlockTemplateOption,
   VeRowOperationAnswer,
   VeRowOptions,
   VeRowRefusal,
@@ -44,6 +45,17 @@ const rowIdsIn = (answer: unknown): string[] | null => {
   return Array.isArray(rowIds) && rowIds.every((id) => typeof id === "string") ? rowIds : null;
 };
 
+export const ROW_OPTIONS_KEPT_MS = 30_000;
+
+export const UNANSWERED_ROW_OPTIONS_KEPT_MS = 5000;
+
+export const BLOCK_TEMPLATES_KEPT_MS = 60_000;
+
+type Kept<Answer> = { answer: Promise<Answer>; until: number };
+
+const optionsIn = (answer: unknown): VeRowOptions | null =>
+  isPlainObject(answer) ? readRowOptions(answer.options) : null;
+
 const isSameList = (one: readonly string[], other: readonly string[]): boolean =>
   one.length === other.length && one.every((id, index) => id === other[index]);
 
@@ -53,12 +65,39 @@ export function endpointRowExecutor(
 ): RowExecutor {
   const knownRows = new Map<string, string[]>();
   const rowsOfUnansweredOperations = new Map<string, string[]>();
+  const keptOptions = new Map<string, Kept<VeRowOptions | null>>();
+  const keptTemplates = new Map<string, Kept<VeBlockTemplateOption[] | null>>();
+
+  const keptAnswerOf = <Answer>(
+    kept: Map<string, Kept<Answer>>,
+    address: string
+  ): Promise<Answer> | null => {
+    const known = kept.get(address);
+    return known && Date.now() < known.until ? known.answer : null;
+  };
+
+  const keepOptions = (address: string, options: VeRowOptions) =>
+    keptOptions.set(address, {
+      answer: Promise.resolve(options),
+      until: Date.now() + ROW_OPTIONS_KEPT_MS,
+    });
 
   const askOptions = async (field: VeRowsField): Promise<VeRowOptions | null> => {
     const { answer, ok } = await caller.post(VE_ROW_OPTIONS_PATH, field);
-    const options = ok && isPlainObject(answer) ? readRowOptions(answer.options) : null;
+    const options = ok ? optionsIn(answer) : null;
     if (options) knownRows.set(rowsFieldAddressOf(field), options.rowIds);
     return options;
+  };
+
+  const askOptionsAgain = (field: VeRowsField): Promise<VeRowOptions | null> => {
+    const address = rowsFieldAddressOf(field);
+    const answer = askOptions(field);
+    const asked = { answer, until: Date.now() + ROW_OPTIONS_KEPT_MS };
+    keptOptions.set(address, asked);
+    void answer.then((options) => {
+      if (options === null) asked.until = Date.now() + UNANSWERED_ROW_OPTIONS_KEPT_MS;
+    });
+    return answer;
   };
 
   const baseOf = async (field: VeRowsField): Promise<string[] | VeRowRefusal> => {
@@ -66,7 +105,7 @@ export function endpointRowExecutor(
     const unanswered = rowsOfUnansweredOperations.get(address);
     const known = unanswered ? undefined : knownRows.get(address);
     if (known) return known;
-    const options = await askOptions(field);
+    const options = await askOptionsAgain(field);
     if (!options) return ROW_OPERATION_FAILED;
     if (!unanswered) return options.rowIds;
     rowsOfUnansweredOperations.delete(address);
@@ -78,6 +117,7 @@ export function endpointRowExecutor(
   return {
     async operate(field, operation) {
       const address = rowsFieldAddressOf(field);
+      keptOptions.delete(address);
       const base = await baseOf(field);
       if (typeof base === "string") return refusedRows(base);
       const { answer, ok } = await caller.post(VE_ROW_OPERATION_PATH, {
@@ -94,14 +134,23 @@ export function endpointRowExecutor(
       const rowIds = rowIdsIn(answer);
       if (rowIds) knownRows.set(address, rowIds);
       else knownRows.delete(address);
+      const options = optionsIn(answer);
+      if (options && rowIds && isSameList(options.rowIds, rowIds)) keepOptions(address, options);
       afterAWrite(field);
       return readRowOperationAnswer(answer);
     },
     savesADraft: true,
-    optionsOf: askOptions,
-    async templatesOf(field) {
-      const { answer, ok } = await caller.post(VE_BLOCK_TEMPLATES_PATH, field);
-      return ok ? readBlockTemplateOptions(answer) : null;
+    optionsOf: (field) =>
+      keptAnswerOf(keptOptions, rowsFieldAddressOf(field)) ?? askOptionsAgain(field),
+    templatesOf(field) {
+      const address = rowsFieldAddressOf(field);
+      const kept = keptAnswerOf(keptTemplates, address);
+      if (kept) return kept;
+      const answer = caller
+        .post(VE_BLOCK_TEMPLATES_PATH, field)
+        .then(({ answer: templates, ok }) => (ok ? readBlockTemplateOptions(templates) : null));
+      keptTemplates.set(address, { answer, until: Date.now() + BLOCK_TEMPLATES_KEPT_MS });
+      return answer;
     },
   };
 }

@@ -25,8 +25,9 @@ const placeholder = () => {
   return element;
 };
 
-const showHtml = (into: HTMLElement, html: string) => {
+const showHtml = (into: HTMLElement, html: string, shown: () => void) => {
   into.insertAdjacentHTML("beforeend", html);
+  shown();
   return () => into.replaceChildren();
 };
 
@@ -41,7 +42,7 @@ describe("rows the site renders for the editor before they are added", () => {
     await settled();
 
     expect(render).toHaveBeenCalledTimes(1);
-    expect(into.innerHTML).toBe("<p>cards</p>");
+    expect(into.textContent).toBe("cards");
     expect(into.hasAttribute("style")).toBe(false);
   });
 
@@ -89,14 +90,15 @@ describe("rows the site renders for the editor before they are added", () => {
     expect(into.getAttribute("style")).toBe("height: 60px");
     renderer.fill(into, CARDS);
     await settled();
-    expect(into.innerHTML).toBe("<p>cards</p>");
+    expect(into.querySelector("p")?.textContent).toBe("cards");
   });
 
   it("leaves a placeholder released before the row is rendered, and unmounts a shown row", async () => {
     const render = vi.fn(async () => "<p>cards</p>");
     const unmount = vi.fn();
-    const renderer = createRowRenderer(render, (into: HTMLElement, html: string) => {
+    const renderer = createRowRenderer(render, (into: HTMLElement, html: string, shown) => {
       into.insertAdjacentHTML("beforeend", html);
+      shown();
       return unmount;
     });
     const released = placeholder();
@@ -110,6 +112,30 @@ describe("rows the site renders for the editor before they are added", () => {
 
     expect(released.textContent).toBe("Cards");
     expect(unmount).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the placeholder as it is until the rendered row is mounted, then swaps them at once", async () => {
+    let mount: () => void = () => undefined;
+    const renderer = createRowRenderer(
+      async () => "<p>cards</p>",
+      (into: HTMLElement, html: string, shown) => {
+        mount = () => {
+          into.insertAdjacentHTML("beforeend", html);
+          shown();
+        };
+        return () => into.replaceChildren();
+      }
+    );
+    const into = placeholder();
+
+    renderer.fill(into, CARDS);
+    await settled();
+
+    expect(into.textContent).toBe("Cards");
+    expect(into.getAttribute("style")).toBe("height: 60px");
+    mount();
+    expect(into.textContent).toBe("cards");
+    expect(into.hasAttribute("style")).toBe(false);
   });
 
   it("renders a row in the locale the page is read in", () => {

@@ -38,9 +38,11 @@ import type { RowsForm } from "./rowOperation.js";
 import { VE_DOCUMENT_SAVED_TYPE, VE_FIELD_EDIT_REFUSED_TYPE } from "../../shared/protocol.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import { isSameValue } from "../../shared/sameValue.js";
+import { documentAddressOf } from "../../shared/veDocument.js";
 import { useEditableSchema } from "../instantPreview/useEditableSchema.js";
 import { usePreviewWindow } from "../instantPreview/usePreviewWindow.js";
 import { openDocumentOf } from "../openField/openDocument.js";
+import { savesToldByTheForm } from "../savesToldByTheForm.js";
 import { createRemovedRows } from "./removedRows.js";
 import { formTurnsOf, writesInTurnOf } from "./settlingRows.js";
 
@@ -294,6 +296,7 @@ export function useOpenDocumentForm(
     const wasReverted = isUnmodifiedByARevert.current;
     isUnmodifiedByARevert.current = false;
     if (!isAutosaved || !wasModifiedBefore || isModified || !saved || wasReverted) return;
+    savesToldByTheForm.remember(documentAddressOf(saved));
     form.tell({ ...saved, type: VE_DOCUMENT_SAVED_TYPE });
   }, [form, isAutosaved, isModified]);
 

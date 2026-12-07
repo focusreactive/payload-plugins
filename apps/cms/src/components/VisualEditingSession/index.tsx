@@ -4,6 +4,8 @@ import type React from "react";
 
 import { VisualEditing } from "@focus-reactive/payload-plugin-visual-editing/client";
 
+import { PreviewLinks } from "@/components/shared/Link/previewLinks";
+
 import { renderNewRow } from "./renderNewRow";
 import { useCoalescedRouterRefresh } from "./useCoalescedRouterRefresh";
 
@@ -32,7 +34,7 @@ export const VisualEditingSession: React.FC<{
       renderRow={renderRow}
       richTextEditor={loadRichTextEditor}
     >
-      {children}
+      <PreviewLinks>{children}</PreviewLinks>
     </VisualEditing.Provider>
   );
 };

@@ -5,6 +5,8 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PreviewPageBridge } from "../../src/admin/PreviewPageBridge";
+import { savesToldByTheForm } from "../../src/admin/savesToldByTheForm";
+import { documentAddressOf } from "../../src/shared/veDocument";
 import { VE_DOCUMENT_SAVED_TYPE, VE_DOCUMENT_WRITTEN_TYPE } from "../../src/shared/protocol";
 
 const PREVIEW_ORIGIN = "http://localhost:3333";
@@ -211,6 +213,17 @@ describe("a save of the document of the form", () => {
     save({ entitySlug: "pages", id: 7 }, savedAt);
 
     expect(admin.postMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it("is not reported again when the form of an autosaved document already told the page, nor is Payload's report of it", () => {
+    savesToldByTheForm.remember(
+      documentAddressOf({ collectionSlug: "pages", docId: "7", kind: "collection" })
+    );
+    const savedAt = saveTheForm();
+    save({ entitySlug: "pages", id: 7 }, savedAt);
+    saveTheForm();
+
+    expect(admin.postMessage.mock.calls).toEqual([[SAVED_PAGE, PREVIEW_ORIGIN]]);
   });
 
   it("names a global without an id", () => {

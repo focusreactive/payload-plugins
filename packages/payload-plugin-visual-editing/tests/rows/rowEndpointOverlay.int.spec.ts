@@ -6,6 +6,10 @@ import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
 import type { VeBlockTemplateOption, VeRowOptions } from "../../src/shared/protocol";
 
 import { createOverlay } from "../../src/client/createOverlay";
+import {
+  BLOCK_TEMPLATES_KEPT_MS,
+  ROW_OPTIONS_KEPT_MS,
+} from "../../src/client/rows/endpointRowExecutor";
 import { DATA_VE_SAVE_STATUS_ATTR } from "../../src/client/inlineEditing/saveStatus";
 import { DATA_VE_BLOCK_PICKER_ATTR } from "../../src/client/rows/blockPicker";
 import { ROW_SHOWN_OR_TOLD_MS, ROW_SHOWN_WAITS } from "../../src/client/rows/rowEditing";
@@ -161,7 +165,7 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
   let asked: Asked[];
   let rowIds: string[];
   let options: VeRowOptions;
-  let templates: VeBlockTemplateOption[];
+  let templates: VeBlockTemplateOption[] | null;
   let operationReply: (body: Record<string, unknown>) => Reply;
   let postToAdmin: ReturnType<typeof vi.fn>;
   let fetchEndpoint: ReturnType<typeof vi.fn>;
@@ -171,7 +175,9 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
   const replyTo = (path: string, body: Record<string, unknown>): Reply => {
     asked.push({ body, path });
     if (path === VE_DOCUMENTS_PATH) return { answer: { documents: DOCUMENTS }, ok: true };
-    if (path === VE_BLOCK_TEMPLATES_PATH) return { answer: { templates }, ok: true };
+    if (path === VE_BLOCK_TEMPLATES_PATH) {
+      return templates ? { answer: { templates }, ok: true } : { answer: null, ok: false };
+    }
     if (path === VE_ROW_OPERATION_PATH) return operationReply(body);
     if (path !== VE_ROW_OPTIONS_PATH) return { answer: null, ok: false };
     const ofTheHeader = body.collectionSlug === HEADER.collectionSlug;
@@ -242,7 +248,10 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
 
   const done = ({ rowsLeft = rowIds, ...answer }: Done = {}): Reply => {
     rowIds = rowsLeft;
-    return { answer: { autosave: false, ok: true, rowIds, ...answer }, ok: true };
+    return {
+      answer: { autosave: false, ok: true, options: { ...options, rowIds }, rowIds, ...answer },
+      ok: true,
+    };
   };
 
   beforeEach(() => {
@@ -574,16 +583,62 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
     expect(operations()).toEqual([]);
   });
 
-  it("offers nothing once the rows it showed in the stored order are swapped in the document", async () => {
+  it("offers nothing once the rows it showed in the stored order are swapped in the document, when it asks again after a while", async () => {
     await start();
     await pointAtARow(links);
     expect(isToolbarShown()).toBe(true);
     rowIds = ["links", "promo"];
+    await vi.advanceTimersByTimeAsync(ROW_OPTIONS_KEPT_MS);
 
     await pointAtARow(promo);
 
     expect(isToolbarShown()).toBe(false);
     expect(statusLabel()).toBe("Changed elsewhere, reload the page");
+  });
+
+  it("asks for no options of the rows after its own operation, since the answer of the operation tells them", async () => {
+    await start();
+    await pointAtARow(links);
+    const optionsAsked = () => asked.filter(({ path }) => path === VE_ROW_OPTIONS_PATH);
+    const askedBefore = optionsAsked().length;
+    operationReply = () => done({ rowsLeft: ["links", "promo"] });
+
+    await press(ROW_ACTIONS.up);
+    await pointAtARow(promo);
+    await pointAtARow(links);
+
+    expect(operations()).toHaveLength(1);
+    expect(optionsAsked()).toHaveLength(askedBefore);
+    expect(isToolbarShown()).toBe(true);
+    expect(button(ROW_ACTIONS.down).disabled).toBe(false);
+  });
+
+  it("asks for the options of the rows again after an operation that was refused", async () => {
+    await start();
+    await pointAtARow(links);
+    const optionsAsked = () => asked.filter(({ path }) => path === VE_ROW_OPTIONS_PATH);
+    const askedBefore = optionsAsked().length;
+    operationReply = () => ({ answer: { ok: false, refusal: "changed" }, ok: true });
+
+    await press(ROW_ACTIONS.up);
+
+    expect(optionsAsked().length).toBeGreaterThan(askedBefore);
+  });
+
+  it("keeps the templates it could not get for a while, not asking for them on every look at the rows", async () => {
+    templates = null;
+    await start();
+    const templatesAsked = () => asked.filter(({ path }) => path === VE_BLOCK_TEMPLATES_PATH);
+    await pointAtARow(links);
+    await pointAtARow(promo);
+    await vi.advanceTimersByTimeAsync(ROW_OPTIONS_KEPT_MS);
+    await pointAtARow(links);
+    expect(templatesAsked()).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(BLOCK_TEMPLATES_KEPT_MS);
+    await pointAtARow(promo);
+
+    expect(templatesAsked()).toHaveLength(2);
   });
 
   it("offers no moves, and everything else, for rows the site shows in an order of its own from the start", async () => {

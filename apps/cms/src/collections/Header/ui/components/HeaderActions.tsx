@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import NextLink from "next/link";
+import { NextLink } from "@/components/shared/NextLink";
 
 import { Button } from "@/components/button";
 import { ButtonSize, ButtonVariant } from "@/components/button/types";

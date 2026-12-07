@@ -20,9 +20,10 @@ import { createPageStore, payloadApiOf, sessionOf } from "../client/session.js";
 import { startSessionOverlay, startSessionToggle } from "../client/sessionOverlay.js";
 import { startLiveRichTextElements } from "./liveRichTextElements.js";
 
-const showRowHtml = (into: HTMLElement, html: string) => {
+const showRowHtml = (into: HTMLElement, html: string, shown: () => void) => {
   // security-allow raw-html: the markup the site's own row renderer produced for a row the editor is adding
   into.innerHTML = html;
+  shown();
   return () => into.replaceChildren();
 };
 

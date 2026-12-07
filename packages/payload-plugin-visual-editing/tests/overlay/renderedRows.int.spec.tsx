@@ -59,9 +59,10 @@ describe("rows a React site renders for a placeholder", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
-    expect(placeholder.innerHTML).toBe('<p data-theme="dark">cards</p>');
+    expect(placeholder.querySelector("p")?.outerHTML).toBe('<p data-theme="dark">cards</p>');
+    expect(placeholder.textContent).toBe("cards");
     act(() => renderer?.release(placeholder));
-    expect(placeholder.innerHTML).toBe("");
+    expect(placeholder.textContent).toBe("");
     placeholder.remove();
   });
 

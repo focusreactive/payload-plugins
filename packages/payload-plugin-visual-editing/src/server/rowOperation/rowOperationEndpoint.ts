@@ -5,6 +5,7 @@ import type {
   VeEditedField,
   VeRowOperation,
   VeRowOperationAnswer,
+  VeRowOptions,
   VeRowsField,
 } from "../../shared/protocol.js";
 import type { RowWrite, RowWriteResult, StoredRow } from "../../shared/rowWrite.js";
@@ -42,6 +43,7 @@ import {
 import { templatesFor } from "../rowTemplates/blockTemplatesEndpoint.js";
 import { withExplicitValues } from "./explicitRowValues.js";
 import { openRemovedRow, RESTORE_TOKEN_TTL_MS, sealRemovedRow } from "./restoreToken.js";
+import { optionsOf } from "./rowOptions.js";
 import { rowsOfTheUser } from "./rowsOfTheUser.js";
 import { storedRowsAt, topLevelValueWith } from "./storedRows.js";
 
@@ -57,7 +59,11 @@ type AskedRowOperation = VeEditedField & {
   operationId?: string;
 };
 
-type RowsAnswer = VeRowOperationAnswer & { rowIds?: string[]; autosave?: boolean };
+type RowsAnswer = VeRowOperationAnswer & {
+  rowIds?: string[];
+  autosave?: boolean;
+  options?: VeRowOptions;
+};
 
 type Written = Extract<RowWriteResult, { rows: unknown }>;
 
@@ -309,6 +315,7 @@ const answerOf = async (
   const answer: RowsAnswer = {
     autosave: field.autosave,
     ok: true,
+    options: optionsOf({ ...held, rows: saved.rows }, true, req),
     rowIds: savedIds,
     ...(addedRowId !== undefined && savedIds.includes(addedRowId) && { newRowId: addedRowId }),
     ...(restoreToken && { restoreToken }),

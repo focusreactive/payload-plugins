@@ -1,6 +1,6 @@
 "use client";
 
-import NextLink from "next/link";
+import { NextLink } from "@/components/shared/NextLink";
 import { useEffect, useId, useState } from "react";
 
 import { cn } from "@/components/utils";

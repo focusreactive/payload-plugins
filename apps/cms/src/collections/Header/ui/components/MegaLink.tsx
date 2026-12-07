@@ -1,5 +1,5 @@
 import * as NavigationMenu from "@radix-ui/react-navigation-menu";
-import NextLink from "next/link";
+import { NextLink } from "@/components/shared/NextLink";
 
 import { cn } from "@/components/utils";
 import type { HeaderLink } from "../types";

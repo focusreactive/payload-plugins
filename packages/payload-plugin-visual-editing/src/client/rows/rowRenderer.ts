@@ -6,7 +6,11 @@ export type RowToRender = VeRowsField & VeNewRow;
 
 export type RenderRow<Rendered> = (row: RowToRender) => Promise<Rendered | null | undefined>;
 
-export type ShowRendered<Rendered> = (into: HTMLElement, rendered: Rendered) => () => void;
+export type ShowRendered<Rendered> = (
+  into: HTMLElement,
+  rendered: Rendered,
+  shown: () => void
+) => () => void;
 
 export interface RowRenderer {
   prefetch(row: RowToRender): void;
@@ -92,10 +96,18 @@ export function createRowRenderer<Rendered>(
 
   const fillWhenRendered = async (into: HTMLElement, row: RowToRender) => {
     const rendered = await renderedOf(row);
-    if (!waiting.delete(into) || rendered === null) return;
-    into.removeAttribute("style");
-    into.replaceChildren();
-    shown.set(into, show(into, rendered));
+    if (!waiting.has(into) || rendered === null) {
+      waiting.delete(into);
+      return;
+    }
+    const holder = document.createElement("div");
+    holder.style.display = "contents";
+    const handOver = () => {
+      if (!waiting.delete(into)) return;
+      into.removeAttribute("style");
+      into.replaceChildren(holder);
+    };
+    shown.set(into, show(holder, rendered, handOver));
   };
 
   return {

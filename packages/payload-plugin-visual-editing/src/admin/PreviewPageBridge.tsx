@@ -9,9 +9,10 @@ import type { VeDocument, VeDocumentSavedMessage } from "../shared/protocol.js";
 
 import { isPlainObject } from "../shared/plainObject.js";
 import { VE_DOCUMENT_SAVED_TYPE } from "../shared/protocol.js";
-import { collectionDocumentOf } from "../shared/veDocument.js";
+import { collectionDocumentOf, documentAddressOf } from "../shared/veDocument.js";
 import { usePreviewWindow } from "./instantPreview/usePreviewWindow.js";
 import { PreviewPagesContext } from "./previewPages.js";
+import { savesToldByTheForm } from "./savesToldByTheForm.js";
 import { reportWrittenDocument, writtenDocumentOf } from "./writtenDocuments.js";
 
 type SavedEvent = Pick<DocumentEvent, "entitySlug" | "id">;
@@ -73,6 +74,7 @@ export function PreviewPageBridge() {
       : globalSlug && { entitySlug: globalSlug };
     if (!saved) return;
     savesReportedEarly.current.set(addressOfSaved(saved), savedAt);
+    if (savesToldByTheForm.takeOne(documentAddressOf(savedDocumentOf(saved)))) return;
     post([savedMessageOf(saved, locale)]);
   }, [collectionSlug, globalSlug, id, locale, post, savedAt]);
 
