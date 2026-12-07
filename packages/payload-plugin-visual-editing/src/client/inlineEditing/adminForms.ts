@@ -20,6 +20,7 @@ export type AdminFormRoute = "form" | "endpoint" | "admin" | "unknown";
 export interface AdminForms {
   routeOf(document: VeDocument): AdminFormRoute;
   isKnown(): boolean;
+  hasGoneSilent(): boolean;
   takesEdits(): VeLiveDocument | null;
   supports(capability: VeAdminCapability): boolean;
   onTold(listener: () => void): () => void;
@@ -75,6 +76,7 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
   const listeners = new Set<() => void>();
   let told: ToldForms | null = null;
   let unanswered = 0;
+  let isSilent = false;
   let askingAgain: ReturnType<typeof setInterval> | undefined;
 
   const keepAsking = () => {
@@ -88,6 +90,7 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
     const isNews = !told || signatureOf(told) !== signatureOf(forms);
     told = forms;
     unanswered = 0;
+    isSilent = false;
     keepAsking();
     if (isNews) for (const listener of listeners) listener();
   });
@@ -100,6 +103,7 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
     if (!opener || opener.closed) return;
     if (told && unanswered >= ASKS_LEFT_UNANSWERED) {
       told = null;
+      isSilent = true;
       for (const listener of listeners) listener();
     }
     unanswered += 1;
@@ -124,6 +128,7 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
       clearInterval(askingAgain);
       listeners.clear();
     },
+    hasGoneSilent: () => isSilent,
     isKnown: () => told !== null,
     routeOf(document) {
       if (!told) return "unknown";

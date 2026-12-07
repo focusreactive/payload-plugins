@@ -182,6 +182,7 @@ describe("a preview in a window of its own, whose admin may be reloaded under it
     vi.advanceTimersByTime(SILENCE_MS);
 
     expect(forms.isKnown()).toBe(false);
+    expect(forms.hasGoneSilent()).toBe(true);
     expect(forms.routeOf(PAGE)).toBe("unknown");
     expect(told).toHaveBeenCalledTimes(2);
   });
@@ -193,6 +194,7 @@ describe("a preview in a window of its own, whose admin may be reloaded under it
     answer();
 
     expect(forms.isKnown()).toBe(true);
+    expect(forms.hasGoneSilent()).toBe(false);
     expect(told).toHaveBeenCalledTimes(3);
   });
 

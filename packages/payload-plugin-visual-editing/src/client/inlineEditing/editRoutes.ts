@@ -149,7 +149,7 @@ export function createEditRoutes({
 
   const currentAdmin = (): Window | null => {
     const adminWindow = findAdminWindow(win);
-    if (!adminWindow) return null;
+    if (!adminWindow || adminForms?.hasGoneSilent()) return null;
     const isTold = isFramedByAdmin(win) || holdsAnyForm() || Boolean(adminForms?.isKnown());
     return isTold ? adminWindow : null;
   };

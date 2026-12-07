@@ -51,6 +51,7 @@ const toldForms = (
   supportsRows = false
 ): AdminForms => ({
   dispose: () => undefined,
+  hasGoneSilent: () => false,
   isKnown: () => true,
   onTold: () => () => undefined,
   routeOf,
@@ -71,6 +72,23 @@ describe("the routes of the edits of a page", () => {
 
     it("is none for a page of its own", () => {
       expect(routesOf(pageOfItsOwn()).currentAdmin()).toBeNull();
+    });
+
+    it("is none for a pop-up whose admin went silent, though the page still holds the values of its form, so the edit is saved through the page's own endpoint", () => {
+      const routes = createEditRoutes({
+        adminForms: {
+          ...toldForms(() => "unknown"),
+          hasGoneSilent: () => true,
+          isKnown: () => false,
+        },
+        endpoints: endpointsInMemory(),
+        holdsAnyForm: () => true,
+        win: pageOpenedBy(adminWindow()) as unknown as Window,
+      });
+
+      expect(routes.currentAdmin()).toBeNull();
+      expect(routes.senderOf(TITLE).form()).toBeNull();
+      expect(routes.rowExecutorOf(TITLE, true)).not.toBeNull();
     });
 
     it("is the window that opened the page only once it told of a form", () => {
