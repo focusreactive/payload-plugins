@@ -11,6 +11,7 @@ import React from "react";
 import type { PageDocument } from "@focus-reactive/payload-plugin-visual-editing/client";
 
 import { rowAttrsAt } from "@/lib/visualEditing/editedRows";
+import { shownHrefOf, shownLabelOf } from "@/lib/visualEditing/emptyLink";
 import { resolveLocale } from "@/lib/utils/resolveLocale";
 import { withoutVisualEditing } from "@/lib/utils/withoutVisualEditing";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
@@ -40,13 +41,10 @@ const actionAppearanceToVariant: Record<string, ButtonVariant> = {
 function resolveHeaderLink(
   link: PayloadLink | null | undefined,
   locale: string,
-  fallbackLabel?: string
+  fallbackLabel?: string,
+  isEdited = false
 ): HeaderLink | undefined {
-  if (!link) {
-    return undefined;
-  }
-
-  const { href } = prepareLinkProps(link, locale);
+  const href = shownHrefOf(link ? prepareLinkProps(link, locale).href : null, isEdited);
 
   if (!href) {
     return undefined;
@@ -54,8 +52,8 @@ function resolveHeaderLink(
 
   return {
     href,
-    label: link.label ?? fallbackLabel ?? "",
-    newTab: link.newTab ?? false,
+    label: shownLabelOf(link?.label ?? fallbackLabel, isEdited),
+    newTab: link?.newTab ?? false,
   };
 }
 
@@ -84,15 +82,16 @@ function mapNavItem(
   editedDocument?: PageDocument
 ): HeaderNavItem | null {
   const rowAttrs = rowAttrsAt(editedDocument, NAV_ITEMS_FIELD, item.id);
+  const isEdited = editedDocument !== undefined;
 
   if (item.type === "link") {
-    const resolved = resolveHeaderLink(item.link, locale, item.label);
+    const resolved = resolveHeaderLink(item.link, locale, item.label, isEdited);
     if (!resolved) {
       return null;
     }
     return {
       kind: "link",
-      label: item.label,
+      label: shownLabelOf(item.label, isEdited),
       href: resolved.href,
       newTab: resolved.newTab,
       rowAttrs,
@@ -103,14 +102,14 @@ function mapNavItem(
   const featuredEnabled = dropdown?.featured?.enabled === true;
 
   const links: HeaderLink[] = (dropdown?.links ?? []).flatMap((entry) => {
-    const resolved = resolveHeaderLink(entry.link, locale, entry.title);
+    const resolved = resolveHeaderLink(entry.link, locale, entry.title, isEdited);
     if (!resolved) {
       return [];
     }
     return [
       {
         href: resolved.href,
-        label: entry.title,
+        label: shownLabelOf(entry.title, isEdited),
         newTab: resolved.newTab,
         description: entry.description ?? undefined,
         rowAttrs: rowAttrsAt(
@@ -140,13 +139,14 @@ function mapAction(
   editedDocument?: PageDocument
 ): HeaderAction | null {
   const { link } = action;
-  const { href } = prepareLinkProps(link, locale);
+  const isEdited = editedDocument !== undefined;
+  const href = shownHrefOf(prepareLinkProps(link, locale).href, isEdited);
   if (!href) {
     return null;
   }
   return {
     href,
-    label: link.label,
+    label: shownLabelOf(link.label, isEdited),
     newTab: link.newTab ?? false,
     variant: actionAppearanceToVariant[link.appearance ?? "default"] ?? ButtonVariant.Primary,
     rowAttrs: rowAttrsAt(editedDocument, ACTIONS_FIELD, action.id),

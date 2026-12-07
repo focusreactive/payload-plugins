@@ -44,6 +44,19 @@ describe("the dropdown of the header while a row inside it is edited", () => {
     await waitFor(() => expect(menu.openItem()).toBe(""));
   });
 
+  it("closes in the preview once the active row it held is removed from the page", async () => {
+    const menu = menuOf(true);
+    menu.press("open");
+    menu.row.setAttribute("data-ve-row-active", "");
+    menu.press("close");
+    await act(() => Promise.resolve());
+    expect(menu.openItem()).toBe("more");
+
+    act(() => menu.row.remove());
+
+    await waitFor(() => expect(menu.openItem()).toBe(""));
+  });
+
   it("closes as ever in the preview when no row inside it is active", () => {
     const menu = menuOf(true);
     menu.press("open");

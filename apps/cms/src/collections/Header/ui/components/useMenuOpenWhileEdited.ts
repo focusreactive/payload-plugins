@@ -25,7 +25,7 @@ export function useMenuOpenWhileEdited(staysOpenWhileEdited: boolean) {
       setOpenItem(CLOSED);
     };
     const edits = new MutationObserver(closeOnceLeft);
-    edits.observe(root, { attributeFilter: [ACTIVE_ROW_ATTR], subtree: true });
+    edits.observe(root, { attributeFilter: [ACTIVE_ROW_ATTR], childList: true, subtree: true });
     return () => edits.disconnect();
   }, [staysOpenWhileEdited]);
 

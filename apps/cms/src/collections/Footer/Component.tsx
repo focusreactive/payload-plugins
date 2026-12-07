@@ -5,6 +5,7 @@ import React from "react";
 import type { PageDocument } from "@focus-reactive/payload-plugin-visual-editing/client";
 
 import { rowAttrsAt } from "@/lib/visualEditing/editedRows";
+import { shownHrefOf, shownLabelOf } from "@/lib/visualEditing/emptyLink";
 import { resolveLocale } from "@/lib/utils/resolveLocale";
 import { withoutVisualEditing } from "@/lib/utils/withoutVisualEditing";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
@@ -28,13 +29,10 @@ const linksFieldOf = (linkGroup: number | string) => `${LINK_GROUPS_FIELD}.${lin
 
 function resolveFooterLink(
   link: PayloadLink | null | undefined,
-  locale: string
+  locale: string,
+  isEdited: boolean
 ): FooterLink | undefined {
-  if (!link) {
-    return undefined;
-  }
-
-  const { href } = prepareLinkProps(link, locale);
+  const href = shownHrefOf(link ? prepareLinkProps(link, locale).href : null, isEdited);
 
   if (!href) {
     return undefined;
@@ -42,8 +40,8 @@ function resolveFooterLink(
 
   return {
     href,
-    label: link.label ?? "",
-    newTab: link.newTab ?? false,
+    label: shownLabelOf(link?.label, isEdited),
+    newTab: link?.newTab ?? false,
   };
 }
 
@@ -65,7 +63,7 @@ export async function Footer({ data: rawData, editable = false }: Props) {
   const linkGroups: FooterLinkGroup[] = (data.linkGroups ?? []).map((group, groupIndex) => ({
     label: group.label,
     links: (group.links ?? []).flatMap((entry) => {
-      const resolved = resolveFooterLink(entry.link, locale);
+      const resolved = resolveFooterLink(entry.link, locale, editable);
       const rowAttrs = rowAttrsAt(
         editedDocument,
         linksFieldOf(groupIndex),
@@ -78,13 +76,16 @@ export async function Footer({ data: rawData, editable = false }: Props) {
   }));
 
   const legalLinks: FooterLink[] = (data.legalLinks ?? []).flatMap((entry) => {
-    const resolved = resolveFooterLink(entry.link, locale);
+    const resolved = resolveFooterLink(entry.link, locale, editable);
     const rowAttrs = rowAttrsAt(editedDocument, LEGAL_LINKS_FIELD, entry.id);
     return resolved ? [{ ...resolved, rowAttrs }] : [];
   });
 
   const socialLinks: FooterSocialLink[] = (data.socialLinks ?? []).flatMap((entry) => {
-    const href = entry.link ? prepareLinkProps(entry.link, locale).href : undefined;
+    const href = shownHrefOf(
+      entry.link ? prepareLinkProps(entry.link, locale).href : undefined,
+      editable
+    );
     if (!href) return [];
     return [
       {

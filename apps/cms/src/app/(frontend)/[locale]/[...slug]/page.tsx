@@ -12,6 +12,7 @@ import { parseSlugToPath } from "@/lib/utils/parseSlugToPath";
 import { BreadcrumbsJsonLd } from "@/components/seo/components";
 import type { Locale } from "@/lib/types";
 import { getPageBySlug } from "@/dal/getPageBySlug";
+import { isEditingTheDraft } from "@/dal";
 import { PayloadRedirects } from "@/components/PayloadRedirects";
 import { redirect } from "@/lib/i18n/navigation";
 import type { Footer as FooterType, Header as HeaderType } from "@/payload-types";
@@ -35,6 +36,7 @@ export default async function Page({ params }: Args) {
 
   const page = await getPageBySlug(decodedSegments, locale);
   const { isEnabled: draft } = await draftMode();
+  const isEditorSignedIn = await isEditingTheDraft();
 
   if (!page) {
     return <PayloadRedirects url={url} locale={locale} />;
@@ -59,7 +61,9 @@ export default async function Page({ params }: Args) {
           <RenderBlocks
             blocks={page.blocks}
             editedDocument={
-              draft && page.id !== undefined ? { collection: "page", id: page.id } : undefined
+              isEditorSignedIn && page.id !== undefined
+                ? { collection: "page", id: page.id }
+                : undefined
             }
             locale={locale}
           />
