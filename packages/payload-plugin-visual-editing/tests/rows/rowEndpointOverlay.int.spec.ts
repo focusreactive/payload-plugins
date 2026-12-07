@@ -424,6 +424,26 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
     }
   });
 
+  it("frees the toolbar and takes the next operation when the address of the admin the site builds throws", async () => {
+    await start();
+    await pointAtARow(links);
+    operationReply = () => done({ newRowId: "fresh", rowsLeft: ["promo", "links", "fresh"] });
+    vi.mocked(ctx.buildAdminEditUrl).mockImplementation(() => {
+      throw new Error("The site could not build the address");
+    });
+
+    await press(ROW_ACTIONS.addAfter);
+    pickerCards()[0]?.click();
+    await settle();
+    await settle();
+
+    expect(toolbar()?.hasAttribute("aria-busy")).toBe(false);
+    operationReply = () => done({ rowsLeft: ["links", "promo", "fresh"] });
+    await pointAtARow(links);
+    await press(ROW_ACTIONS.up);
+    expect(operations()).toHaveLength(2);
+  });
+
   it("offers a link to fill in the new row when the browser blocks the new tab", async () => {
     if (isNextToAnAdmin) return;
     await start();

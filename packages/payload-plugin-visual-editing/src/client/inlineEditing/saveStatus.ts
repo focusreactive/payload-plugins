@@ -75,10 +75,7 @@ const FAILED_STATUS: EditStatus = "failed";
 
 const TYPED_STATUSES: ReadonlySet<EditStatus> = new Set<EditStatus>(["unsaved", "in-form"]);
 
-const KEPT_OVER_A_NOTICE: ReadonlySet<EditStatus | null> = new Set<EditStatus>([
-  "failed",
-  "saving",
-]);
+const KEPT_OVER_A_NOTICE: ReadonlySet<EditStatus | null> = new Set<EditStatus>(["failed"]);
 
 const SAVED_DOCUMENT_LABEL = "Saved as a draft of";
 
@@ -517,8 +514,6 @@ export function createSaveStatus(
   const keptAction = (): StatusAction | null =>
     kept && Date.now() < kept.until ? kept.action : null;
 
-  const keptMsLeft = (): number => (keptAction() && kept ? kept.until - Date.now() : 0);
-
   const retryOrReload = (isReloadAsked: boolean): StatusAction =>
     isReloadAsked ? { label: RELOAD_LABEL, run: onReload } : { label: RETRY_LABEL, run: onRetry };
 
@@ -551,20 +546,25 @@ export function createSaveStatus(
     if (shownMs !== null) hideAfter(shownMs);
   };
 
+  const showsItsOwnUndo = (): boolean => {
+    const action = keptAction();
+    return host !== null && shownSave === null && action !== null && runButton === action.run;
+  };
+
   const showSave = (status: EditStatus, refusal: SaveRefusal, saved: SavedDocument | null) => {
+    if (kept?.isOfANewRow && TYPED_STATUSES.has(status)) {
+      const { action } = kept;
+      kept = null;
+      hideTheAction(action);
+    }
+    if (status === "saved" && showsItsOwnUndo()) return;
     const document = status === "saved" ? saved : null;
-    const savedShownMs = Math.max(
-      document ? SAVED_DOCUMENT_SHOWN_MS : SAVED_SHOWN_MS,
-      keptMsLeft()
-    );
     shownSave = status;
-    if (kept?.isOfANewRow && TYPED_STATUSES.has(status)) kept = null;
     display({
-      button:
-        status === FAILED_STATUS ? retryOrReload(asksToReload(status, refusal)) : keptAction(),
+      button: status === FAILED_STATUS ? retryOrReload(asksToReload(status, refusal)) : null,
       document,
       label: document ? `${SAVED_DOCUMENT_LABEL} ${document.name}` : labelOf(status, refusal),
-      shownMs: status === "saved" ? savedShownMs : null,
+      shownMs: status === "saved" ? (document ? SAVED_DOCUMENT_SHOWN_MS : SAVED_SHOWN_MS) : null,
       status,
       tone: TONES[status],
     });
@@ -594,10 +594,7 @@ export function createSaveStatus(
       if (own && staysUntilDismissed) {
         actionExpiry = setTimeout(() => hideTheAction(own), until - Date.now());
       }
-      if (KEPT_OVER_A_NOTICE.has(shownSave)) {
-        if (shownSave === "saving") showSave("saving", SAVE_FAILED, null);
-        return;
-      }
+      if (KEPT_OVER_A_NOTICE.has(shownSave)) return;
       shownSave = null;
       if (!keepsItsPlace) placedAt = null;
       keepsItsPlace = true;

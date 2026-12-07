@@ -230,12 +230,14 @@ describe("the save status", () => {
       expect(undo).not.toHaveBeenCalled();
     });
 
-    it("never takes the place of a save that is on its way", () => {
+    it("takes the place of a save that is on its way, and keeps it when that save ends", () => {
       saveStatus.show("saving");
 
-      saveStatus.notify({ label: "Moved" });
+      saveStatus.notify({ action: { label: "Undo", run: vi.fn() }, label: "Moved" });
+      saveStatus.show("saved");
 
-      expect(label()).toBe("Saving…");
+      expect(label()).toBe("Moved");
+      expect(retryButton()?.textContent).toBe("Undo");
     });
 
     it("is shown again after a save that ended or once the status left the page", () => {
@@ -321,15 +323,24 @@ describe("the save status", () => {
       saveStatus.notify({ action: { label: "Undo", run: undo }, label: "Moved" });
     });
 
-    it("tells the saves in one toast and keeps Undo there", () => {
-      saveStatus.show("saving");
+    it("keeps Undo on the notice of its own operation, which a Saved that follows does not replace", () => {
       saveStatus.show("saved");
 
       expect(document.querySelectorAll(`[${DATA_VE_SAVE_STATUS_ATTR}]`)).toHaveLength(1);
-      expect(label()).toBe("Saved");
-      expect(button()?.textContent).toBe("Undo");
+      expect(label()).toBe("Moved");
       button()?.click();
       expect(undo).toHaveBeenCalledOnce();
+    });
+
+    it("shows no Undo next to the save of an edit made after the operation", () => {
+      saveStatus.show("saving");
+      expect(label()).toBe("Saving…");
+      expect(button()?.hidden).toBe(true);
+
+      saveStatus.show("saved");
+
+      expect(label()).toBe("Saved");
+      expect(button()?.hidden).toBe(true);
     });
 
     it("keeps the toast for as long as Undo was given, not only for a saved moment", () => {
@@ -343,13 +354,13 @@ describe("the save status", () => {
       expect(host()).toBeNull();
     });
 
-    it("gives Undo back after a failure that took its place with Retry", () => {
+    it("gives its place to a failure with Retry, and the Saved after it carries no Undo", () => {
       saveStatus.show("failed");
       expect(button()?.textContent).toBe("Retry");
 
       saveStatus.show("saved");
 
-      expect(button()?.textContent).toBe("Undo");
+      expect(button()?.hidden).toBe(true);
     });
 
     it("offers no Undo once its time is over", () => {
@@ -394,13 +405,13 @@ describe("the save status", () => {
       expect(button()?.hidden).toBe(true);
     });
 
-    it("stays on the saves that follow an operation on a row that was there", () => {
+    it("is not shown on the saves of a text typed after an operation on a row that was there", () => {
       saveStatus.notify({ action: { label: "Undo", run: undo }, label: "Moved" });
 
       saveStatus.show("unsaved");
       saveStatus.show("saved");
 
-      expect(button()?.textContent).toBe("Undo");
+      expect(button()?.hidden).toBe(true);
     });
 
     it("leaves a notice that stays until dismissed once its time is over, and does nothing after it", () => {
@@ -421,13 +432,14 @@ describe("the save status", () => {
   });
 
   describe("of an operation done while a save is on its way", () => {
-    it("offers its Undo next to the save, which it does not take the place of", () => {
+    it("offers its Undo on its own notice, which the end of that save leaves in place", () => {
       const undo = vi.fn();
       saveStatus.show("saving");
 
       saveStatus.notify({ action: { label: "Undo", run: undo }, label: "Moved" });
+      saveStatus.show("saved");
 
-      expect(label()).toBe("Saving…");
+      expect(label()).toBe("Moved");
       retryButton()?.click();
       expect(undo).toHaveBeenCalledOnce();
     });

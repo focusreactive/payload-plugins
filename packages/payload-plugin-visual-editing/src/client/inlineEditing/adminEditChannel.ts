@@ -22,13 +22,11 @@ import type { RowExecutor } from "../rows/rowExecutor.js";
 import type { VeRichTextFormats } from "../../shared/richText/formats.js";
 import type { SavedDocument } from "../saveEvents.js";
 
-import { NO_REPLY } from "../../shared/endpointCaller.js";
+import { NO_REPLY, timeLimitOfPath } from "../../shared/endpointCaller.js";
 import { readEditedField, readRichTextEdit, readSaveRefusal } from "../../shared/fieldEdit.js";
 import { readPickedMediaAnswer } from "../../shared/mediaOption.js";
 import {
   VE_BLOCK_TEMPLATES_PATH,
-  VE_ROW_OPERATION_PATH,
-  VE_ROW_OPTIONS_PATH,
   VE_DOCUMENT_SAVED_TYPE,
   VE_ENDPOINT_ANSWER_TYPE,
   VE_ENDPOINT_REQUEST_TYPE,
@@ -71,14 +69,6 @@ export const MEDIA_API_TIME_LIMIT_MS = 60_000;
 export const ROW_ANSWER_TIME_LIMIT_MS = 5000;
 
 export const ROW_ADD_ANSWER_TIME_LIMIT_MS = 10_000;
-
-export const ROW_ENDPOINT_TIME_LIMIT_MS = 10_000;
-
-const PATHS_OF_ROWS: ReadonlySet<string> = new Set([
-  VE_BLOCK_TEMPLATES_PATH,
-  VE_ROW_OPERATION_PATH,
-  VE_ROW_OPTIONS_PATH,
-]);
 
 export const CLOSED_ADMIN_CHECK_MS = 500;
 
@@ -321,7 +311,7 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
         await askTheAdmin(
           adminWindow,
           { body, path, type: VE_ENDPOINT_REQUEST_TYPE },
-          PATHS_OF_ROWS.has(path) ? ROW_ENDPOINT_TIME_LIMIT_MS : undefined
+          timeLimitOfPath(path)
         )
       ),
   });

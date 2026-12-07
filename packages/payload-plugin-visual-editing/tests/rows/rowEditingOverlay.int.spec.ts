@@ -12,6 +12,7 @@ import { ROW_ANSWER_TIME_LIMIT_MS } from "../../src/client/inlineEditing/adminEd
 import { DATA_VE_SAVE_STATUS_ATTR } from "../../src/client/inlineEditing/saveStatus";
 import { DATA_VE_EDITING_ATTR } from "../../src/client/inlineEditing/textEditing";
 import {
+  OWN_STATUS_KEPT_MS,
   REPEATED_PRESS_MS,
   ROW_CLEAR_GRACE_MS,
   TOOLBAR_AIM_STALL_MS,
@@ -869,6 +870,29 @@ describe("row operations on the page", () => {
       );
 
       expect(statusLabel()).toBe("Moved");
+    });
+
+    it("on for the rows inside a row the page moved a while ago, never told as changed elsewhere", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(firstItem);
+      await press(ROW_ACTIONS.parent);
+      await press(ROW_ACTIONS.up);
+      await answerOperation();
+      const afterTheMove = async () =>
+        answerOptions(
+          { ...OPTIONS, rowIds: ["grid", "hero", "cta"] },
+          { ...OPTIONS_OF_ITEMS, rowIds: ["of-another-row"] }
+        );
+      await afterTheMove();
+      await vi.advanceTimersByTimeAsync(OWN_STATUS_KEPT_MS);
+
+      pointAt(hero);
+      await settle();
+      pointAt(firstItem);
+      await settle();
+      await afterTheMove();
+
+      expect(statusLabel()).not.toBe("Changed elsewhere, reload the page");
     });
 
     it("taking the word that the rows were changed elsewhere back once the page shows them as their owner holds them", async () => {

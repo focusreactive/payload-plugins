@@ -19,6 +19,8 @@ import type { FieldOfRows, RowOperations, RowsDone } from "./rowOperations.js";
 import type { PageRow, PageRows } from "./rowTargets.js";
 
 import {
+  refusedRows,
+  ROW_OPERATION_FAILED,
   rowAddressOf,
   ROWS_CHANGED,
   ROWS_STILL_LOADING,
@@ -132,6 +134,11 @@ const EDITED_TEXT = `[${DATA_VE_EDITING_ATTR}]`;
 const ACTIVE_ROW = `[${DATA_VE_ROW_ACTIVE_ATTR}]`;
 
 const addressOf = (row: PageRow): string => rowAddressOf(row, row.rowId);
+
+const partsOfAddress = (fieldAddress: string): [string, string] => {
+  const [document, path] = JSON.parse(fieldAddress) as unknown[];
+  return [String(document), String(path)];
+};
 
 const isARow = (target: PageRow | PageRows): target is PageRow => "rowId" in target;
 
@@ -331,11 +338,16 @@ export function createRowEditing(
     fieldsToldAsChanged.add(fieldAddress);
   };
 
-  const isChangedHere = (fieldAddress: string): boolean =>
-    [...fieldsChangedHere].some(
-      (changed) =>
-        fieldAddress === changed || fieldAddress.startsWith(`${changed}${FIELD_PATH_SEPARATOR}`)
-    );
+  const isChangedHere = (fieldAddress: string): boolean => {
+    const [document, path] = partsOfAddress(fieldAddress);
+    return [...fieldsChangedHere].some((changed) => {
+      const [changedDocument, changedPath] = partsOfAddress(changed);
+      return (
+        document === changedDocument &&
+        (path === changedPath || path.startsWith(`${changedPath}${FIELD_PATH_SEPARATOR}`))
+      );
+    });
+  };
 
   const takeBackChangedElsewhere = (fieldAddress: string) => {
     if (!fieldsToldAsChanged.delete(fieldAddress)) return;
@@ -433,17 +445,25 @@ export function createRowEditing(
     earlier: Promise<void>
   ) => {
     await earlier;
-    const answer = await operations.run(field, operation, told.canBeUndone, told.isOfAHiddenRow);
-    told.foresight.settle(answer);
-    if (told.newRowToOpenAt !== null && answer.ok && answer.newRowId !== undefined) {
-      operations.openInTheAdmin(field, {
-        key: pathOf([field.key ?? field.path, answer.newRowId]),
-        path: pathOf([field.path, String(told.newRowToOpenAt)]),
-      });
+    let isSettled = false;
+    try {
+      const answer = await operations.run(field, operation, told.canBeUndone, told.isOfAHiddenRow);
+      isSettled = true;
+      told.foresight.settle(answer);
+      if (told.newRowToOpenAt !== null && answer.ok && answer.newRowId !== undefined) {
+        operations.openInTheAdmin(field, {
+          key: pathOf([field.key ?? field.path, answer.newRowId]),
+          path: pathOf([field.path, String(told.newRowToOpenAt)]),
+        });
+      }
+    } catch {
+      if (!isSettled) told.foresight.settle(refusedRows(ROW_OPERATION_FAILED));
+      operations.refuse(ROW_OPERATION_FAILED);
+    } finally {
+      ownOperationEndedAt = Date.now();
+      if (operation.type !== "move") tellAnswered();
+      waitingOperations -= 1;
     }
-    ownOperationEndedAt = Date.now();
-    if (operation.type !== "move") tellAnswered();
-    waitingOperations -= 1;
     if (waitingOperations === 0) await askForOptions();
   };
 
@@ -497,7 +517,7 @@ export function createRowEditing(
         newRowToOpenAt: opensTheNewRow && newRowAt !== NO_ROW ? newRowAt : null,
       },
       lastOperation
-    );
+    ).catch(() => undefined);
   };
 
   const run = (operationOf: (row: PageRow) => VeRowOperation) => {
