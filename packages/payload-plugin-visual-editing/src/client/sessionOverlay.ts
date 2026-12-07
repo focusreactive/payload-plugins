@@ -28,6 +28,7 @@ export type PageEditing = OwnerOptions & {
   buildImageUrl?: BuildImageUrl;
   otherDocuments?: OtherDocuments;
   rowOperations?: boolean;
+  openAddedRows?: boolean;
 };
 
 const overlayCtxOf = (session: Session, pageEditing: PageEditing): ScopedOverlayCtx => ({

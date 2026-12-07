@@ -38,6 +38,7 @@ import {
   VE_BLOCK_TEMPLATES_PATH,
   VE_ENDPOINT_ANSWER_TYPE,
   VE_ENDPOINT_REQUEST_TYPE,
+  VE_MESSAGE_TYPE,
   VE_OPEN_FORMS_TYPE,
   VE_ROW_OPERATION_ANSWER_TYPE,
   VE_ROW_OPERATION_TYPE,
@@ -1625,6 +1626,19 @@ describe("row operations on the page", () => {
         expect(lastOperation()?.operation).toEqual({ rowId: "added", type: "remove" });
       });
 
+      it("not opening the row of a template in the form, since it comes filled in", async () => {
+        templates = [LAUNCH_HERO];
+        start();
+        await pointAtRowOfAnOpenForm(grid);
+        await press(ROW_ACTIONS.addAfter);
+        pickerTabs()[1]?.click();
+        pickerCards()[0]?.click();
+        await settle();
+        await answerOperation({ newRowId: "added", ok: true });
+
+        expect(posted(VE_MESSAGE_TYPE)).toEqual([]);
+      });
+
       it("adding nothing and saying so when the admin refuses the template", async () => {
         templates = [LAUNCH_HERO];
         start();
@@ -1947,6 +1961,40 @@ describe("row operations on the page", () => {
       await settle();
 
       expect(added.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    });
+
+    describe("opening the new row in the form to be filled in", () => {
+      const openedFields = () =>
+        posted<{ type: string; path: string; key: string }>(VE_MESSAGE_TYPE);
+
+      it("for a plain block, by its place and its id, once the form answered", async () => {
+        start();
+        await pointAtRowOfAnOpenForm(grid, { ...OPTIONS, blocks: [HERO_BLOCK] });
+        await press(ROW_ACTIONS.addBefore);
+        expect(openedFields()).toEqual([]);
+
+        await answerOperation({ newRowId: "added", ok: true });
+
+        expect(openedFields()).toMatchObject([{ ...PAGE, key: "layout.added", path: "layout.1" }]);
+      });
+
+      it("not when the form refuses the row", async () => {
+        start();
+        await pointAtRowOfAnOpenForm(grid, { ...OPTIONS, blocks: [HERO_BLOCK] });
+        await press(ROW_ACTIONS.addBefore);
+        await answerOperation({ ok: false, refusal: "limit" });
+
+        expect(openedFields()).toEqual([]);
+      });
+
+      it("not when the page turns it off", async () => {
+        start({ openAddedRows: false });
+        await pointAtRowOfAnOpenForm(grid, { ...OPTIONS, blocks: [HERO_BLOCK] });
+        await press(ROW_ACTIONS.addBefore);
+        await answerOperation({ newRowId: "added", ok: true });
+
+        expect(openedFields()).toEqual([]);
+      });
     });
 
     it("no longer waiting for a new row the page did not render in time", async () => {

@@ -26,6 +26,7 @@ export type RowOperationsDeps = {
   savedDocumentOf?(document: VeDocument): SavedDocument | null;
   withdraw?(label: string): void;
   rowInTheAdminOf?(document: VeDocument, row: RowInTheAdmin): SavedDocument | null;
+  openRow?(document: VeDocument, row: RowInTheAdmin): boolean;
 };
 
 export type FieldOfRows = VeDocument & { path: string; key?: string };
@@ -46,6 +47,7 @@ export interface RowOperations {
   refuse(refusal: VeRowRefusal): void;
   takeBack(refusal: VeRowRefusal): void;
   tellNotShown(field: FieldOfRows, row: RowInTheAdmin): void;
+  openInTheAdmin(field: FieldOfRows, row: RowInTheAdmin): void;
   onDone(listener: (done: RowsDone) => void): () => void;
 }
 
@@ -86,6 +88,8 @@ export const DUPLICATED_HIDDEN_LABEL = "Duplicated, hidden";
 export const REMOVED_FOR_GOOD_LABEL = "Removed, too large to undo";
 
 export const NOT_SHOWN_LABEL = "Added — not shown on this page";
+
+export const FILL_IN_LABEL = "Added — fill it in";
 
 const ADDS_A_ROW: ReadonlySet<string> = new Set(["add", "duplicate"]);
 
@@ -155,6 +159,7 @@ export function createRowOperations({
   savedDocumentOf = () => null,
   withdraw = () => undefined,
   rowInTheAdminOf = () => null,
+  openRow = () => false,
 }: RowOperationsDeps): RowOperations {
   const doneListeners = new Set<(done: RowsDone) => void>();
   let foresee: Foresee = () => UNFORESEEN;
@@ -305,6 +310,16 @@ export function createRowOperations({
         opens: rowInTheAdminOf(field, row),
         staysUntilDismissed: true,
         ...(undoOfTheRow && { action: undoOfTheRow }),
+      });
+    },
+    openInTheAdmin(field, row) {
+      const document = fieldInTheLocaleOfThePage(field);
+      if (openRow(document, row)) return;
+      notify({
+        label: FILL_IN_LABEL,
+        opens: rowInTheAdminOf(document, row),
+        staysUntilDismissed: true,
+        ...(undoOfTheLastOperation && { action: undoOfTheLastOperation }),
       });
     },
     async run(row, operation, canBeUndone = true, isOfAHiddenRow = false) {

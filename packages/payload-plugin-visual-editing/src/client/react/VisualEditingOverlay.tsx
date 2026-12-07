@@ -46,6 +46,7 @@ export function VisualEditingOverlay({
         otherDocuments: latest.current.session.otherDocuments,
         richTextEditor: latest.current.session.richTextEditor,
         rowOperations: latest.current.session.rowOperations,
+        openAddedRows: latest.current.session.openAddedRows,
       })
     );
     overlay.current = started;

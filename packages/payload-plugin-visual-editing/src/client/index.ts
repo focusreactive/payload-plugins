@@ -25,7 +25,11 @@ export type { OtherDocuments } from "./inlineEditing/pageFields.js";
 export type { VeDocumentInfo as DocumentInfo } from "../shared/protocol.js";
 export { useVisualEditing } from "./react/VisualEditingProvider.js";
 export { withVisualEditingPath } from "./withVisualEditingPath.js";
-export { type VisualEditingFieldOptions, visualEditingField } from "./visualEditingField.js";
+export {
+  type VisualEditingFieldOptions,
+  visualEditingField,
+  visualEditingImage,
+} from "./visualEditingField.js";
 export {
   type VisualEditingRowOptions,
   type VisualEditingRowsOptions,

@@ -50,6 +50,7 @@ export type RowEditingDeps = {
   showStatusAt(element: Element, keptClear: () => readonly DOMRect[]): void;
   placeStatus(): void;
   ownerOf?(document: VeDocument): string | null;
+  opensAddedRows?(): boolean;
 };
 
 export interface RowEditing {
@@ -165,7 +166,13 @@ const presetsOf = (
 export function createRowEditing(
   main: HTMLElement,
   tracker: FieldTracker,
-  { operations, ownerOf = () => null, placeStatus, showStatusAt }: RowEditingDeps,
+  {
+    operations,
+    opensAddedRows = () => false,
+    ownerOf = () => null,
+    placeStatus,
+    showStatusAt,
+  }: RowEditingDeps,
   measure: Measure = liveMeasure
 ): RowEditing {
   const targets = createRowTargets(main, tracker);
@@ -418,7 +425,12 @@ export function createRowEditing(
   const runInTurn = async (
     field: FieldOfRows,
     operation: VeRowOperation,
-    told: { canBeUndone: boolean; isOfAHiddenRow: boolean; foresight: Foresight },
+    told: {
+      canBeUndone: boolean;
+      isOfAHiddenRow: boolean;
+      foresight: Foresight;
+      newRowToOpenAt: number | null;
+    },
     earlier: Promise<void>
   ) => {
     const pressedAt = Date.now();
@@ -426,6 +438,12 @@ export function createRowEditing(
     await earlier;
     const answer = await operations.run(field, operation, told.canBeUndone, told.isOfAHiddenRow);
     told.foresight.settle(answer);
+    if (told.newRowToOpenAt !== null && answer.ok && answer.newRowId !== undefined) {
+      operations.openInTheAdmin(field, {
+        key: pathOf([field.key ?? field.path, answer.newRowId]),
+        path: pathOf([field.path, String(told.newRowToOpenAt)]),
+      });
+    }
     ownOperationEndedAt = Date.now();
     if (operation.type !== "move") void letTheNextInOnceShown(rendersBefore, pressedAt);
     waitingOperations -= 1;
@@ -457,6 +475,10 @@ export function createRowEditing(
       toolbar.setBusy(true);
     }
     const isOfAHiddenRow = "rowId" in operation && isHiddenIn(optionsOf(target), operation.rowId);
+    const opensTheNewRow =
+      operation.type === "add" && operation.templateId === undefined && opensAddedRows();
+    const rowIdsBefore = optionsOf(target)?.rowIds ?? [];
+    const newRowAt = expected.rowIds.findIndex((rowId) => !rowIdsBefore.includes(rowId));
     const foresight = foreseen.foresee(target, operation, {
       options: optionsOf(target),
       ...(label !== undefined && { label }),
@@ -472,7 +494,12 @@ export function createRowEditing(
     lastOperation = runInTurn(
       target,
       operation,
-      { canBeUndone, foresight, isOfAHiddenRow },
+      {
+        canBeUndone,
+        foresight,
+        isOfAHiddenRow,
+        newRowToOpenAt: opensTheNewRow && newRowAt !== NO_ROW ? newRowAt : null,
+      },
       lastOperation
     );
   };

@@ -48,6 +48,7 @@ type VisualEditingContextType = Session &
     buildImageUrl?: BuildImageUrl;
     otherDocuments?: OtherDocuments;
     rowOperations?: boolean;
+    openAddedRows?: boolean;
   };
 
 const noop = (): void => undefined;
@@ -80,6 +81,7 @@ export function VisualEditingProvider({
   buildImageUrl,
   otherDocuments,
   rowOperations,
+  openAddedRows,
   documentBadge,
   documentLabel,
   document: pageDocument,
@@ -98,6 +100,7 @@ export function VisualEditingProvider({
   buildImageUrl?: BuildImageUrl;
   otherDocuments?: OtherDocuments;
   rowOperations?: boolean;
+  openAddedRows?: boolean;
   documentBadge?: DocumentBadge;
   documentLabel?: DocumentLabel;
   document?: PageDocument;
@@ -157,6 +160,7 @@ export function VisualEditingProvider({
         ? () => latestRichTextEditor.current?.() ?? Promise.reject(new Error(NO_EDITOR))
         : undefined,
       rowOperations,
+      openAddedRows,
       setMode: pageStore.setMode,
       toggleEnabled: () => pageStore.setMode(toggledMode(session.mode)),
     };
@@ -178,6 +182,7 @@ export function VisualEditingProvider({
     page,
     pageStore,
     rowOperations,
+    openAddedRows,
   ]);
 
   const payloadApi = payloadApiOf({ adminOrigin, payloadApi: namedPayloadApi });

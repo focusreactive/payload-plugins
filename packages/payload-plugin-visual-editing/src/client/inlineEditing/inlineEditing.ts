@@ -12,7 +12,7 @@ import type { KeptClear, SavedDocument, SaveStatus } from "./saveStatus.js";
 import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl.js";
 import type { VeDocument } from "../../shared/protocol.js";
 import type { BuildImageUrl } from "./shownImage.js";
-import type { RowOperations } from "../rows/rowOperations.js";
+import type { RowInTheAdmin, RowOperations } from "../rows/rowOperations.js";
 
 import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 import { createDocuments } from "../documents/documents.js";
@@ -207,6 +207,13 @@ export function createInlineEditing(
   });
   saveStatus = createSaveStatus(document, transport.retry);
 
+  const rowInTheAdmin = (rowsDocument: VeDocument, { key, path }: RowInTheAdmin) => {
+    const { adminBasePath, adminOrigin, buildAdminEditUrl, locale } = getCtx();
+    const identity = { ...veDocumentOf(rowsDocument), key, path };
+    const href = adminUrlIn(adminOrigin, buildAdminEditUrl({ ...identity, adminBasePath, locale }));
+    return { href, open: buildOverlayClickHandler({ ...identity, adminOrigin, href, locale }) };
+  };
+
   const rows = createRowOperations({
     executorOf(rowsDocument) {
       const { inlineEditing, rowOperations = true } = getCtx();
@@ -216,19 +223,16 @@ export function createInlineEditing(
     },
     getLocale: () => getCtx().locale,
     notify: (notice) => saveStatus?.notify(notice),
-    rowInTheAdminOf(rowsDocument, { key, path }) {
-      const { adminBasePath, adminOrigin, buildAdminEditUrl, locale } = getCtx();
-      const identity = { ...veDocumentOf(rowsDocument), key, path };
-      const href = adminUrlIn(
-        adminOrigin,
-        buildAdminEditUrl({ ...identity, adminBasePath, locale })
-      );
-      return {
-        href,
-        name: owners.nameOf(rowsDocument) ?? "",
-        open: buildOverlayClickHandler({ ...identity, adminOrigin, href, locale }),
-      };
+    openRow(rowsDocument, row) {
+      const { href, open } = rowInTheAdmin(rowsDocument, row);
+      if (!routes.currentAdmin()) return window.open(href, "_blank") !== null;
+      open(new MouseEvent("click"));
+      return true;
     },
+    rowInTheAdminOf: (rowsDocument, row) => ({
+      ...rowInTheAdmin(rowsDocument, row),
+      name: owners.nameOf(rowsDocument) ?? "",
+    }),
     savedDocumentOf: (rowsDocument) => savedDocumentOf?.(rowsDocument) ?? null,
     withdraw: (label) => saveStatus?.withdraw(label),
   });

@@ -29,6 +29,7 @@ export type OverlayCtx = OwnerOptions & {
   buildImageUrl?: BuildImageUrl;
   otherDocuments?: OtherDocuments;
   rowOperations?: boolean;
+  openAddedRows?: boolean;
 };
 
 export interface Overlay {
@@ -96,6 +97,7 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
     }
     rowEditing ??= createRowEditing(main, tracker, {
       operations: inlineEditing.rows,
+      opensAddedRows: () => getCtx().openAddedRows ?? true,
       ownerOf: inlineEditing.ownerOf,
       placeStatus: inlineEditing.placeStatus,
       showStatusAt: inlineEditing.showStatusAt,
