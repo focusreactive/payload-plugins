@@ -1,5 +1,8 @@
-import { convertLexicalToHTML, LinkHTMLConverter } from "@payloadcms/richtext-lexical/html";
-import type { HTMLConvertersFunction } from "@payloadcms/richtext-lexical/html";
+import {
+  convertLexicalToHTML,
+  type HTMLConvertersFunction,
+  LinkHTMLConverter,
+} from "@payloadcms/richtext-lexical/html";
 import { readDocId } from "../keyphrases/docTarget";
 import { isRecord } from "../utils/isRecord";
 

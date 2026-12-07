@@ -3,11 +3,14 @@ import { commonJsDefault } from "./helpers/commonjs-default";
 
 export interface YoastResearcher {
   getResearch: (name: string) => unknown;
-  addResearch: (name: string, research: unknown) => void;
   getConfig?: (name: string) => unknown;
 }
 
-export type ResearcherConstructor = new (paper: unknown) => YoastResearcher;
+export interface ExtensibleResearcher extends YoastResearcher {
+  addResearch: (name: string, research: unknown) => void;
+}
+
+export type ResearcherConstructor = new (paper: unknown) => ExtensibleResearcher;
 
 const fallbackEnglishResearcher: ResearcherConstructor = commonJsDefault(EnglishResearcher);
 
@@ -25,7 +28,7 @@ export function registerResearcher(lang: string, researcherModule: unknown): voi
     researchersByLanguageCode.set(lang, Researcher as ResearcherConstructor);
 }
 
-export function makeResearcher(paper: unknown): YoastResearcher {
+export function makeResearcher(paper: unknown): ExtensibleResearcher {
   const locale = (paper as { getLocale?: () => string } | null)?.getLocale?.();
   const Researcher =
     researchersByLanguageCode.get(languageCodeOf(locale)) ?? fallbackEnglishResearcher;
