@@ -4,6 +4,7 @@ import {
   LINK_RESOLVE_BATCH_SIZE,
   LINK_SUGGESTIONS_PATH,
   MAX_LINK_REQUEST_BYTES,
+  MAX_LINKED_DOCS,
   MAX_LINK_SUGGESTIONS,
   MAX_RESOLVED_LINK_CANDIDATES,
 } from "../../constants";
@@ -15,6 +16,7 @@ import type { DocRef, KeyphraseScope, SeoGuard, SystemFor } from "../keyphrases/
 import { byRelevance, findLinkCandidates, type LinkCandidate } from "./findLinkCandidates";
 import { type LinkedHref, type LinkRequest, readLinkRequest } from "./request";
 import type { LinkSuggestion } from "../../links/types";
+import type { UsageDoc } from "../../keyphrases/usage";
 import { resolveLinkTargets } from "./resolveLinkTargets";
 import { resolveLinkedDocs } from "./resolveLinkedDocs";
 import { findLinkSourcePages, type LinkSourceRow } from "./sourceRows";
@@ -45,9 +47,21 @@ function internalSitesOf(req: PayloadRequest): (string | null)[] {
   return [siteOf(req.payload.config.serverURL ?? ""), siteOf(siteUrl), siteOf(req.origin ?? "")];
 }
 
-async function collectSuggestions(search: SuggestionSearch): Promise<LinkSuggestion[]> {
+interface CollectedSuggestions {
+  suggestions: LinkSuggestion[];
+  linkedByHref: UsageDoc[];
+}
+
+const toUsageDoc = ({ collection, id, title }: LinkSuggestion): UsageDoc => ({
+  collection,
+  id,
+  title,
+});
+
+async function collectSuggestions(search: SuggestionSearch): Promise<CollectedSuggestions> {
   const candidates = search.candidates.slice(0, MAX_RESOLVED_LINK_CANDIDATES);
   const found: LinkSuggestion[] = [];
+  const linkedByHref: UsageDoc[] = [];
   let start = 0;
   let batchSize = LINK_RESOLVE_BATCH_SIZE;
 
@@ -55,12 +69,26 @@ async function collectSuggestions(search: SuggestionSearch): Promise<LinkSuggest
     const batch = candidates.slice(start, start + batchSize);
     const resolved = await resolveLinkTargets(search.req, batch, search.locale);
 
-    found.push(...resolved.filter((suggestion) => !isLinked(suggestion, search)));
+    for (const suggestion of resolved) {
+      if (isLinked(suggestion, search)) linkedByHref.push(toUsageDoc(suggestion));
+      else found.push(suggestion);
+    }
     start += batchSize;
     batchSize *= 2;
   }
 
-  return found.slice(0, MAX_LINK_SUGGESTIONS);
+  return { suggestions: found.slice(0, MAX_LINK_SUGGESTIONS), linkedByHref };
+}
+
+function mergeLinked(...lists: UsageDoc[][]): UsageDoc[] {
+  const byKey = new Map<string, UsageDoc>();
+
+  for (const doc of lists.flat()) {
+    const key = docTargetKey(doc.collection, doc.id);
+    if (!byKey.has(key)) byKey.set(key, doc);
+  }
+
+  return [...byKey.values()].slice(0, MAX_LINKED_DOCS);
 }
 
 function unlinkedCandidates(
@@ -111,7 +139,7 @@ export function registerLinkSuggestionsEndpoint(guard: SeoGuard, scope: Keyphras
         findUnlinkedCandidates(system, ref, scope.collections, request),
         resolveLinkedDocs(req, request.linkedDocs, ref.locale),
       ]);
-      const suggestions = await collectSuggestions({
+      const { suggestions, linkedByHref } = await collectSuggestions({
         req,
         candidates,
         locale: ref.locale,
@@ -119,7 +147,7 @@ export function registerLinkSuggestionsEndpoint(guard: SeoGuard, scope: Keyphras
         sites: internalSitesOf(req),
       });
 
-      return { suggestions, linked };
+      return { suggestions, linked: mergeLinked(linked, linkedByHref) };
     },
   });
 }

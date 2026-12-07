@@ -13,7 +13,8 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 - **SEO drawer in the editor.** A button in the document toolbar of each configured collection opens a drawer with seven tabs: Keyphrase, On-page SEO, Readability, Inclusive, Content vitals, Search result preview and Internal links.
   The last tab needs the keyphrase index.
   A colored dot on the button shows the overall status: good, warn or bad.
-- **Analysis on unsaved values.** The drawer reads the current form values, takes the title, meta description and slug from dot-paths you configure, and reruns the Yoast engine in the browser about one second after the form changes.
+- **Analysis on unsaved values.** The drawer reads the current form values, takes the title, meta description and slug from dot-paths you configure, and reruns the Yoast engine in the browser about one second after the form changes while the drawer is open.
+  With the drawer closed, the score badge refreshes on load, when the drawer opens and after each save.
 - **A content extractor per collection.** You register one content extractor per collection that turns the raw form values into `ContentNode[]`.
   The plugin serializes the nodes to HTML for Yoast and makes no assumptions about your blocks, relationships or links.
 - **Up to five keyphrases per document.** One focus keyphrase feeds the overall score, and up to four related keyphrases are scored alongside it for reference, each with its own synonyms.
@@ -157,7 +158,8 @@ Document editor (configured collection)
    Tabs: Keyphrase · On-page SEO · Readability · Inclusive · Content vitals · SERP preview
 ```
 
-The analysis reruns about one second after the form values change.
+While the drawer is open, the analysis reruns about one second after the form values change.
+While it is closed, the score badge refreshes on load, when the drawer opens and after each save.
 The drawer writes no document data.
 It only reads the editor's current state.
 Keyphrases are stored on the server by the [keyphrase index](#keyphrase-index), or kept in the browser with `keyphraseIndex: false`.
