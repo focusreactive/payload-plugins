@@ -17,6 +17,7 @@ const admin = vi.hoisted(() => {
     iframeRef: { current: { contentWindow: { postMessage } } },
     documentInfo: {
       collectionSlug: "pages" as string | undefined,
+      data: { updatedAt: "2026-12-07T10:00:00.000Z" } as Record<string, unknown>,
       globalSlug: undefined as string | undefined,
       id: 7 as number | string | undefined,
       lastUpdateTime: 1000,
@@ -63,10 +64,14 @@ const save = (event: Omit<DocumentEvent, "updatedAt">) => {
   render();
 };
 
+let saves = 0;
+
 const saveTheForm = (documentInfo: Partial<typeof admin.documentInfo> = {}) => {
+  saves += 1;
   admin.documentInfo = {
     ...admin.documentInfo,
     ...documentInfo,
+    data: { updatedAt: new Date(Date.UTC(2026, 11, 7, 10, 0, saves)).toISOString() },
     lastUpdateTime: admin.documentInfo.lastUpdateTime + 1,
   };
   render();
@@ -76,6 +81,7 @@ beforeEach(() => {
   admin.postMessage.mockReset();
   admin.documentInfo = {
     collectionSlug: "pages",
+    data: { updatedAt: "2026-12-07T10:00:00.000Z" },
     globalSlug: undefined,
     id: 7,
     lastUpdateTime: 1000,
@@ -208,6 +214,13 @@ describe("a save of the document of the form", () => {
 
   it("is not reported for a document that has no id yet", () => {
     saveTheForm({ id: undefined });
+
+    expect(admin.postMessage).not.toHaveBeenCalled();
+  });
+
+  it("is not reported when only the time of the last edit changes, as the lock of the document refreshes it", () => {
+    admin.documentInfo = { ...admin.documentInfo, lastUpdateTime: 5000 };
+    render();
 
     expect(admin.postMessage).not.toHaveBeenCalled();
   });
