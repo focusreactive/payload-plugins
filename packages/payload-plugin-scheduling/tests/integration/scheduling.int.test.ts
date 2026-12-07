@@ -1,6 +1,6 @@
-import type { Payload } from "payload";
+import { getPayload, type Payload } from "payload";
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { boot, type Booted, createUser, login, requestOf, SECRET } from "../support/fixture";
 
@@ -185,6 +185,63 @@ describe("cancelling a schedule", () => {
     expect(await exists(id)).toBe(false);
   });
 
+  it("creates no empty schedule when Payload queues one right after a cancel", async () => {
+    const id = await pendingSchedule();
+    const before = await payload.count({ collection: "payload-jobs" } as never);
+    await cancelAs("admin", id);
+    await expect(
+      payload.jobs.queue({
+        task: "schedulePublish",
+        input: {
+          type: undefined,
+          doc: undefined,
+          global: undefined,
+          locale: undefined,
+          timezone: undefined,
+          user: user("admin"),
+        },
+        waitUntil: undefined,
+      } as never)
+    ).resolves.toBeUndefined();
+    expect((await payload.count({ collection: "payload-jobs" } as never)).totalDocs).toBe(
+      before.totalDocs - 1
+    );
+  });
+
+  it("leaves the cached time alone when a finished schedule is deleted", async () => {
+    const id = await pendingSchedule();
+    await payload.update({
+      collection: "payload-jobs",
+      id,
+      data: { completedAt: new Date().toISOString() },
+      overrideAccess: true,
+    } as never);
+    const warn = vi.spyOn(payload.logger, "warn");
+    try {
+      await payload.delete({ collection: "payload-jobs", id, overrideAccess: true } as never);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("clears the cached time when a pending schedule is deleted", async () => {
+    const id = await pendingSchedule();
+    const warn = vi.spyOn(payload.logger, "warn");
+    try {
+      await cancelAs("admin", id);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("Could not defer clearing"));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("still refuses a schedule whose document is not a reference", async () => {
+    await expect(
+      schedule({ type: "publish", doc: "pages", user: user("admin") })
+    ).rejects.toThrow();
+  });
+
   it("is closed over REST, even for an admin", async () => {
     const admin = await login(booted, "users", "admin@test.local");
     const response = await booted.request("/payload-jobs", {
@@ -193,6 +250,32 @@ describe("cancelling a schedule", () => {
       body: JSON.stringify({ taskSlug: "schedulePublish", input: {} }),
     });
     expect(response.status).toBe(403);
+  });
+});
+
+describe("a config started twice", () => {
+  it("guards the jobs once", async () => {
+    const hooks = payload.collections["payload-jobs"]?.config.hooks;
+    const task = payload.config.jobs.tasks?.find(({ slug }) => slug === "schedulePublish");
+    const counts = [hooks?.beforeDelete?.length, hooks?.afterDelete?.length];
+    const handler = task?.handler;
+    const second = await getPayload({ config: booted.config, key: `${booted.key}-second` });
+    try {
+      expect([hooks?.beforeDelete?.length, hooks?.afterDelete?.length]).toEqual(counts);
+      expect(task?.handler).toBe(handler);
+      await expect(
+        second.jobs.queue({
+          task: "schedulePublish",
+          input: {
+            type: "publish",
+            doc: { relationTo: "pages", value: "1" },
+            user: user("viewer"),
+          },
+        } as never)
+      ).rejects.toThrow();
+    } finally {
+      await second.db.destroy?.();
+    }
   });
 });
 

@@ -154,7 +154,7 @@ const signIn = async (
 export const bootSandbox = async (): Promise<Sandbox> => {
   delete process.env.OPENAI_API_KEY;
   Object.assign(process.env, {
-    SCHEDULED_PUBLISH_SECRET: MACHINE_SECRET,
+    CRON_SECRET: MACHINE_SECRET,
     TRANSLATOR_DRY_RUN: "1",
     GA4_MEASUREMENT_ID: "G-CONTRACT1",
     GA4_PROPERTY_ID: "1",
