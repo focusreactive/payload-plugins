@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PayloadForm } from "../support/payloadForm";
 
 import { InlineEditReceiver } from "../../src/admin/inlineEditing/InlineEditReceiver";
+import { ROWS_SETTLE_CHECK_MS } from "../../src/admin/inlineEditing/settlingRows";
 import {
   VE_DOCUMENT_NOT_SAVED_TYPE,
   VE_ROW_OPERATION_ANSWER_TYPE,
@@ -39,6 +40,9 @@ const STORED: FormState = {
   "layout.2.hidden": { value: false },
   "layout.2.title": { value: "Buy" },
 };
+
+const AUTOSAVE_URL =
+  "https://cms.example.com/api/pages/7?autosave=true&depth=0&draft=true&fallback-locale=null&locale=en";
 
 const LAYOUT = {
   collectionSlug: "pages",
@@ -124,7 +128,7 @@ const settle = () =>
   act(async () => {
     for (let round = 0; round < 10; round += 1) {
       await new Promise((resolve) => {
-        setTimeout(resolve, 0);
+        setTimeout(resolve, ROWS_SETTLE_CHECK_MS);
       });
     }
   });
@@ -133,21 +137,26 @@ describe("an autosave of the open form", () => {
   let root: Root;
   let container: HTMLElement;
   let requests = 0;
+  let answeredStatus = 200;
 
   const render = () => act(() => root.render(<InlineEditReceiver rowVisibilityField="hidden" />));
 
   const autosave = async ({
-    isSaved,
+    status,
     staysModified = true,
   }: {
-    isSaved: boolean;
+    status: number | null;
     staysModified?: boolean;
   }) => {
     admin.isModified = true;
     render();
     admin.isSavingInTheBackground = true;
     render();
-    if (isSaved) admin.lastUpdateTime += 1000;
+    if (status !== null) {
+      answeredStatus = status;
+      const response = await act(() => fetch(AUTOSAVE_URL, { method: "PATCH" }));
+      if (response.ok) admin.lastUpdateTime += 1000;
+    }
     admin.isModified = staysModified;
     admin.isSavingInTheBackground = false;
     render();
@@ -173,6 +182,11 @@ describe("an autosave of the open form", () => {
       .filter((message) => message.type === type);
 
   beforeEach(async () => {
+    answeredStatus = 200;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}", { status: answeredStatus }))
+    );
     admin.form = await payloadFormOf(STORED);
     admin.lastUpdateTime = SAVED_AT;
     container = document.createElement("div");
@@ -186,11 +200,12 @@ describe("an autosave of the open form", () => {
     container.remove();
     admin.isModified = false;
     admin.isSavingInTheBackground = false;
+    vi.unstubAllGlobals();
     vi.clearAllMocks();
   });
 
   it("that ends with the form still changed and nothing saved tells the page the document was not saved", async () => {
-    await autosave({ isSaved: false });
+    await autosave({ status: 500 });
 
     expect(toldOfType(VE_DOCUMENT_NOT_SAVED_TYPE)).toEqual([
       {
@@ -210,7 +225,7 @@ describe("an autosave of the open form", () => {
     expect(theForm().rowIdsOf("layout")).toEqual(["grid", "hero", "cta"]);
     theForm().actions.set({ path: "headline", value: "Edited in the admin" });
 
-    await autosave({ isSaved: false });
+    await autosave({ status: 500 });
 
     expect(theForm().rowIdsOf("layout")).toEqual(["hero", "grid", "cta"]);
     expect(theForm().valueAt("headline")).toBe("Edited in the admin");
@@ -221,27 +236,27 @@ describe("an autosave of the open form", () => {
     await operateFromThePage({ hidden: true, rowId: "grid", type: "setVisibility" });
     expect(theForm().valueAt("layout.1.hidden")).toBe(true);
 
-    await autosave({ isSaved: false });
+    await autosave({ status: 500 });
 
     expect(theForm().valueAt("layout.1.hidden")).toBe(false);
   });
 
   it("that fails leaves the next operation of the page alone in the form, for its own save", async () => {
     await operateFromThePage({ by: -1, rowId: "grid", type: "move" });
-    await autosave({ isSaved: false });
+    await autosave({ status: 500 });
 
     await operateFromThePage({ by: -1, rowId: "cta", type: "move" });
-    await autosave({ isSaved: true, staysModified: false });
+    await autosave({ staysModified: false, status: 200 });
 
     expect(theForm().rowIdsOf("layout")).toEqual(["hero", "cta", "grid"]);
   });
 
   it("that fails after a saved operation takes back only what was not saved yet", async () => {
     await operateFromThePage({ by: -1, rowId: "grid", type: "move" });
-    await autosave({ isSaved: true, staysModified: false });
+    await autosave({ staysModified: false, status: 200 });
     await operateFromThePage({ by: -1, rowId: "cta", type: "move" });
 
-    await autosave({ isSaved: false });
+    await autosave({ status: 500 });
 
     expect(theForm().rowIdsOf("layout")).toEqual(["grid", "hero", "cta"]);
   });
@@ -249,25 +264,46 @@ describe("an autosave of the open form", () => {
   it("that saved tells the page nothing of a failure and takes nothing back", async () => {
     await operateFromThePage({ by: -1, rowId: "grid", type: "move" });
 
-    await autosave({ isSaved: true, staysModified: false });
+    await autosave({ staysModified: false, status: 200 });
 
     expect(toldOfType(VE_DOCUMENT_NOT_SAVED_TYPE)).toEqual([]);
     expect(theForm().rowIdsOf("layout")).toEqual(["grid", "hero", "cta"]);
   });
 
   it("that saved while the form was changed again tells the page nothing of a failure", async () => {
-    await autosave({ isSaved: true });
+    await autosave({ status: 200 });
 
     expect(toldOfType(VE_DOCUMENT_NOT_SAVED_TYPE)).toEqual([]);
   });
 
-  it("that had nothing to save tells the page nothing of a failure", async () => {
-    admin.isSavingInTheBackground = true;
-    render();
-    admin.isSavingInTheBackground = false;
-    render();
+  it("that sends no request tells the page nothing of a failure, though the form is still changed", async () => {
+    await autosave({ status: null });
+
+    expect(toldOfType(VE_DOCUMENT_NOT_SAVED_TYPE)).toEqual([]);
+  });
+
+  it("that fails, then saves the next move, keeps that move through a later round that sends no request", async () => {
+    theForm().actions.set({ path: "headline", value: "Edited in the admin" });
+    await operateFromThePage({ by: -1, rowId: "grid", type: "move" });
+    await autosave({ status: 500 });
+    await operateFromThePage({ by: -1, rowId: "cta", type: "move" });
+    await autosave({ staysModified: false, status: 200 });
+
+    await autosave({ status: null });
+
+    expect(theForm().rowIdsOf("layout")).toEqual(["hero", "cta", "grid"]);
+    expect(toldOfType(VE_DOCUMENT_NOT_SAVED_TYPE)).toHaveLength(1);
+  });
+
+  it("of another document tells the page nothing of a failure", async () => {
+    await operateFromThePage({ by: -1, rowId: "grid", type: "move" });
+    answeredStatus = 500;
+    await act(() =>
+      fetch("https://cms.example.com/api/pages/8?autosave=true", { method: "PATCH" })
+    );
     await settle();
 
     expect(toldOfType(VE_DOCUMENT_NOT_SAVED_TYPE)).toEqual([]);
+    expect(theForm().rowIdsOf("layout")).toEqual(["grid", "hero", "cta"]);
   });
 });

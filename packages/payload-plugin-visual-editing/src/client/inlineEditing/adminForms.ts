@@ -91,11 +91,17 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
     for (const listener of listeners) listener();
   };
 
-  const stopHearing = hearTheAdmin(win, adminOrigin, (message) => {
-    if (message.type === VE_ADMIN_UNLOADED_TYPE) {
+  const hearTheAdminUnload = (event: MessageEvent) => {
+    const isFromTheAdmin =
+      event.origin === adminOriginOf(adminOrigin(), win) &&
+      (event.source === null || event.source === findAdminWindow(win));
+    if (isFromTheAdmin && isPlainObject(event.data) && event.data.type === VE_ADMIN_UNLOADED_TYPE) {
       forgetTheForms();
-      return;
     }
+  };
+  win.addEventListener("message", hearTheAdminUnload);
+
+  const stopHearing = hearTheAdmin(win, adminOrigin, (message) => {
     const forms = readToldForms(message);
     if (!forms) return;
     const isNews = !told || signatureOf(told) !== signatureOf(forms);
@@ -132,6 +138,7 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
     dispose() {
       clearInterval(asking);
       stopHearing();
+      win.removeEventListener("message", hearTheAdminUnload);
       clearInterval(askingAgain);
       listeners.clear();
     },

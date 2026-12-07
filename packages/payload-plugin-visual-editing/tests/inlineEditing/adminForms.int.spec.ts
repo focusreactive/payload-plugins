@@ -154,11 +154,12 @@ describe("a preview in a window of its own, whose admin may be reloaded under it
       removeEventListener: (_type: string, listener: Heard) => listeners.delete(listener),
     };
     Object.assign(popup, { parent: popup });
-    const fromTheAdmin = (data: unknown) => {
+    const posted = (data: unknown, { origin = ADMIN_ORIGIN, source = opener as unknown } = {}) => {
       for (const listener of listeners) {
-        listener({ data, origin: ADMIN_ORIGIN, source: opener } as unknown as MessageEvent);
+        listener({ data, origin, source } as unknown as MessageEvent);
       }
     };
+    const fromTheAdmin = (data: unknown) => posted(data);
     const answer = () =>
       fromTheAdmin({
         open: [PAGE],
@@ -167,7 +168,7 @@ describe("a preview in a window of its own, whose admin may be reloaded under it
         type: VE_OPEN_FORMS_TYPE,
       });
     const unload = () => fromTheAdmin({ type: VE_ADMIN_UNLOADED_TYPE });
-    return { answer, popup: popup as unknown as Window, unload };
+    return { answer, popup: popup as unknown as Window, posted, unload };
   };
 
   let forms: AdminForms;
@@ -175,6 +176,7 @@ describe("a preview in a window of its own, whose admin may be reloaded under it
   let opener: { closed: boolean; postMessage: ReturnType<typeof vi.fn> };
   let answer: () => void;
   let unload: () => void;
+  let posted: ReturnType<typeof popupOf>["posted"];
   let told: ReturnType<typeof vi.fn>;
 
   const SILENCE_MS = OPENER_ASKED_EVERY_MS * (ASKS_LEFT_UNANSWERED + 2);
@@ -183,7 +185,7 @@ describe("a preview in a window of its own, whose admin may be reloaded under it
     vi.useFakeTimers();
     opener = { closed: false, postMessage: vi.fn() };
     const started = popupOf(opener);
-    ({ answer, popup, unload } = started);
+    ({ answer, popup, posted, unload } = started);
     forms = createAdminForms(started.popup, () => ADMIN_ORIGIN);
     told = vi.fn();
     forms.onTold(told);
@@ -237,6 +239,25 @@ describe("a preview in a window of its own, whose admin may be reloaded under it
     expect(forms.isKnown()).toBe(false);
     expect(forms.hasGoneSilent()).toBe(true);
     expect(told).toHaveBeenCalledTimes(2);
+  });
+
+  it("forgets the forms when the admin unloads although the browser no longer names the unloaded admin as the sender", () => {
+    answer();
+
+    posted({ type: VE_ADMIN_UNLOADED_TYPE }, { source: null });
+
+    expect(forms.isKnown()).toBe(false);
+    expect(forms.hasGoneSilent()).toBe(true);
+  });
+
+  it("takes from no sender only the news that the admin unloads, and only from the origin of the admin", () => {
+    answer();
+
+    posted({ type: VE_ADMIN_UNLOADED_TYPE }, { origin: PAGE_ORIGIN, source: null });
+    posted({ open: [], takesEdits: null, type: VE_OPEN_FORMS_TYPE }, { source: null });
+
+    expect(forms.isKnown()).toBe(true);
+    expect(forms.routeOf(PAGE)).toBe("form");
   });
 
   it("knows the forms again when the admin that unloaded answers once more", () => {
