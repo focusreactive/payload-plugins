@@ -27,6 +27,7 @@ function FooterAnchor({ link, className }: { link: FooterLink; className?: strin
       target={link.newTab ? "_blank" : undefined}
       rel={link.newTab ? "noopener noreferrer" : undefined}
       className={cn(linkClassName, className)}
+      {...link.labelAttrs}
     >
       {link.label}
     </NextLink>

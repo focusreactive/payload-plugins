@@ -41,6 +41,7 @@ export function DesktopNav({ navItems, staysOpenWhileEdited = false }: DesktopNa
                     className={cn(itemLinkClassName, item.active && activeItemClassName)}
                     aria-current={item.active ? "page" : undefined}
                     {...newTabProps}
+                    {...item.labelAttrs}
                   >
                     {item.label}
                   </NextLink>

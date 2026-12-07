@@ -86,6 +86,7 @@ export function MobileNav({ navItems, actions }: MobileNavProps) {
                   className={cn(panelLinkClassName, item.active && "font-bold")}
                   {...newTabProps}
                   {...item.rowAttrs}
+                  {...item.labelAttrs}
                 >
                   {item.label}
                 </NextLink>
@@ -144,6 +145,7 @@ export function MobileNav({ navItems, actions }: MobileNavProps) {
                           )}
                           {...linkNewTabProps}
                           {...link.rowAttrs}
+                          {...link.labelAttrs}
                         >
                           {link.label}
                         </NextLink>
@@ -169,7 +171,12 @@ export function MobileNav({ navItems, actions }: MobileNavProps) {
                   variant={action.variant}
                   {...action.rowAttrs}
                 >
-                  <NextLink href={action.href} onClick={close} {...newTabProps}>
+                  <NextLink
+                    href={action.href}
+                    onClick={close}
+                    {...newTabProps}
+                    {...action.labelAttrs}
+                  >
                     {action.label}
                   </NextLink>
                 </Button>

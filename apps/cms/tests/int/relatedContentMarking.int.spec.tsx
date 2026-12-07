@@ -9,7 +9,10 @@ const demo = vi.hoisted(() => ({
   providerProps: null as Record<string, unknown> | null,
 }));
 
-vi.mock("next/headers", () => ({ draftMode: async () => ({ isEnabled: demo.draft }) }));
+vi.mock("next/headers", () => ({
+  draftMode: async () => ({ isEnabled: demo.draft }),
+  headers: async () => new Headers(),
+}));
 
 vi.mock("@/dal", () => ({
   PAGE_RENDER_DEPTH: 3,

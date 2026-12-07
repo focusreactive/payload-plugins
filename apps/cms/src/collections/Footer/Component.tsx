@@ -5,7 +5,7 @@ import React from "react";
 import type { PageDocument } from "@focus-reactive/payload-plugin-visual-editing/client";
 
 import { rowAttrsAt } from "@/lib/visualEditing/editedRows";
-import { shownHrefOf, shownLabelOf } from "@/lib/visualEditing/emptyLink";
+import { emptyLabelAttrsAt, shownHrefOf, shownLabelOf } from "@/lib/visualEditing/emptyLink";
 import { resolveLocale } from "@/lib/utils/resolveLocale";
 import { withoutVisualEditing } from "@/lib/utils/withoutVisualEditing";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
@@ -62,23 +62,35 @@ export async function Footer({ data: rawData, editable = false }: Props) {
 
   const linkGroups: FooterLinkGroup[] = (data.linkGroups ?? []).map((group, groupIndex) => ({
     label: group.label,
-    links: (group.links ?? []).flatMap((entry) => {
+    links: (group.links ?? []).flatMap((entry, linkIndex) => {
       const resolved = resolveFooterLink(entry.link, locale, editable);
+      const labelAttrs = emptyLabelAttrsAt(
+        editedDocument,
+        entry.link?.label,
+        `${linksFieldOf(groupIndex)}.${linkIndex}.link.label`,
+        group.id && entry.id ? `${linksFieldOf(group.id)}.${entry.id}.link.label` : undefined
+      );
       const rowAttrs = rowAttrsAt(
         editedDocument,
         linksFieldOf(groupIndex),
         entry.id,
         group.id ? linksFieldOf(group.id) : undefined
       );
-      return resolved ? [{ ...resolved, rowAttrs }] : [];
+      return resolved ? [{ ...resolved, labelAttrs, rowAttrs }] : [];
     }),
     rowAttrs: rowAttrsAt(editedDocument, LINK_GROUPS_FIELD, group.id),
   }));
 
-  const legalLinks: FooterLink[] = (data.legalLinks ?? []).flatMap((entry) => {
+  const legalLinks: FooterLink[] = (data.legalLinks ?? []).flatMap((entry, index) => {
     const resolved = resolveFooterLink(entry.link, locale, editable);
+    const labelAttrs = emptyLabelAttrsAt(
+      editedDocument,
+      entry.link?.label,
+      `${LEGAL_LINKS_FIELD}.${index}.link.label`,
+      entry.id ? `${LEGAL_LINKS_FIELD}.${entry.id}.link.label` : undefined
+    );
     const rowAttrs = rowAttrsAt(editedDocument, LEGAL_LINKS_FIELD, entry.id);
-    return resolved ? [{ ...resolved, rowAttrs }] : [];
+    return resolved ? [{ ...resolved, labelAttrs, rowAttrs }] : [];
   });
 
   const socialLinks: FooterSocialLink[] = (data.socialLinks ?? []).flatMap((entry) => {

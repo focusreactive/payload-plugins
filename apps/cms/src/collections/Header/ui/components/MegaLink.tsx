@@ -27,6 +27,7 @@ export function MegaLink({ link }: MegaLinkProps) {
             "text-body font-semibold text-foreground",
             link.active && "underline decoration-white-40 underline-offset-4"
           )}
+          {...link.labelAttrs}
         >
           {link.label}
         </span>

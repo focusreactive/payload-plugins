@@ -11,7 +11,7 @@ import React from "react";
 import type { PageDocument } from "@focus-reactive/payload-plugin-visual-editing/client";
 
 import { rowAttrsAt } from "@/lib/visualEditing/editedRows";
-import { shownHrefOf, shownLabelOf } from "@/lib/visualEditing/emptyLink";
+import { emptyLabelAttrsAt, shownHrefOf, shownLabelOf } from "@/lib/visualEditing/emptyLink";
 import { resolveLocale } from "@/lib/utils/resolveLocale";
 import { withoutVisualEditing } from "@/lib/utils/withoutVisualEditing";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
@@ -92,6 +92,12 @@ function mapNavItem(
     return {
       kind: "link",
       label: shownLabelOf(item.label, isEdited),
+      labelAttrs: emptyLabelAttrsAt(
+        editedDocument,
+        item.label,
+        `${NAV_ITEMS_FIELD}.${index}.label`,
+        item.id ? `${NAV_ITEMS_FIELD}.${item.id}.label` : undefined
+      ),
       href: resolved.href,
       newTab: resolved.newTab,
       rowAttrs,
@@ -101,7 +107,7 @@ function mapNavItem(
   const dropdown = item.dropdown;
   const featuredEnabled = dropdown?.featured?.enabled === true;
 
-  const links: HeaderLink[] = (dropdown?.links ?? []).flatMap((entry) => {
+  const links: HeaderLink[] = (dropdown?.links ?? []).flatMap((entry, linkIndex) => {
     const resolved = resolveHeaderLink(entry.link, locale, entry.title, isEdited);
     if (!resolved) {
       return [];
@@ -110,6 +116,12 @@ function mapNavItem(
       {
         href: resolved.href,
         label: shownLabelOf(entry.title, isEdited),
+        labelAttrs: emptyLabelAttrsAt(
+          editedDocument,
+          entry.title,
+          `${linksFieldOf(index)}.${linkIndex}.title`,
+          item.id && entry.id ? `${linksFieldOf(item.id)}.${entry.id}.title` : undefined
+        ),
         newTab: resolved.newTab,
         description: entry.description ?? undefined,
         rowAttrs: rowAttrsAt(
@@ -135,6 +147,7 @@ function mapNavItem(
 
 function mapAction(
   action: PayloadAction,
+  index: number,
   locale: string,
   editedDocument?: PageDocument
 ): HeaderAction | null {
@@ -147,6 +160,12 @@ function mapAction(
   return {
     href,
     label: shownLabelOf(link.label, isEdited),
+    labelAttrs: emptyLabelAttrsAt(
+      editedDocument,
+      link.label,
+      `${ACTIONS_FIELD}.${index}.link.label`,
+      action.id ? `${ACTIONS_FIELD}.${action.id}.link.label` : undefined
+    ),
     newTab: link.newTab ?? false,
     variant: actionAppearanceToVariant[link.appearance ?? "default"] ?? ButtonVariant.Primary,
     rowAttrs: rowAttrsAt(editedDocument, ACTIONS_FIELD, action.id),
@@ -178,7 +197,7 @@ export async function Header({ data: rawData, disableActive, editable = false }:
       .map((item, index) => mapNavItem(item, index, locale, editedDocument))
       .filter((item): item is HeaderNavItem => item !== null),
     actions: (data.actions ?? [])
-      .map((action) => mapAction(action, locale, editedDocument))
+      .map((action, index) => mapAction(action, index, locale, editedDocument))
       .filter((action): action is HeaderAction => action !== null),
     staysOpenWhileEdited: editable,
   };

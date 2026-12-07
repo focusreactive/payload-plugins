@@ -24,7 +24,7 @@ export function HeaderActions({ actions }: HeaderActionsProps) {
             className="pr-5"
             {...action.rowAttrs}
           >
-            <NextLink href={action.href} {...newTabProps}>
+            <NextLink href={action.href} {...newTabProps} {...action.labelAttrs}>
               {action.label}
               {action.variant !== ButtonVariant.Default && (
                 <ChevronRight aria-hidden size={16} strokeWidth={1.5} className="mt-0.5" />
