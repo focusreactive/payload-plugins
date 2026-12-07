@@ -8,6 +8,7 @@ import { project } from "@focus-reactive/payload-plugin-guard";
 
 import { readUnsavedRichTextFor } from "../readUnsavedRichText.js";
 import { json } from "./endpointJson.js";
+import { projectLocaleOf } from "./localeCodesKeyingValues.js";
 import { documentInfoEndpoint } from "./fieldEdit/documentInfoEndpoint.js";
 import { fieldEditEndpoint } from "./fieldEdit/fieldEditEndpoint.js";
 import { mediaOptionsEndpoint } from "./fieldEdit/mediaOptionsEndpoint.js";
@@ -140,7 +141,8 @@ const unsavedRichTextEndpoint =
 
         const request = input.request as { field: LiveRichTextField; locale?: string };
         req.user = granted.user;
-        const html = await renderHtml({ field: request.field, locale: request.locale, req, value });
+        const { locale } = projectLocaleOf(req.payload, request.locale) ?? { locale: undefined };
+        const html = await renderHtml({ field: request.field, locale, req, value });
         return json({ html }, 200);
       },
       input: (raw) => raw,

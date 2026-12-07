@@ -14,7 +14,7 @@ import { readRowsField } from "../../shared/rowOperation.js";
 import { blockSlugsAt } from "../../shared/rowsFieldSchema.js";
 import { veDocumentOf } from "../../shared/veDocument.js";
 import { BODY_UNREADABLE, signedInEndpoint } from "../fieldEdit/draftField.js";
-import { isLocaleOf } from "../localeCodesKeyingValues.js";
+import { projectLocaleOf } from "../localeCodesKeyingValues.js";
 import { storedDocumentOf } from "../storedDocument.js";
 import { blockTemplatesOf, offeredTemplates, withoutData } from "./blockTemplates.js";
 
@@ -59,10 +59,20 @@ const readAskedTemplate = (body: unknown): AskedTemplate | null => {
   return { field, templateId: body.templateId };
 };
 
+const inTheProject = (
+  req: SignedInRequest,
+  { locale, ...field }: VeRowsField
+): VeRowsField | null => {
+  const inProject = projectLocaleOf(req.payload, locale);
+  if (!inProject) return null;
+  return { ...field, ...(inProject.locale !== undefined && { locale: inProject.locale }) };
+};
+
 export const blockTemplatesEndpoint = (ofThePlugin: BlockTemplates | undefined): RegisterEndpoint =>
   signedInEndpoint({
-    answer: async (req, field: VeRowsField) => {
-      if (!isLocaleOf(req.payload, field.locale)) return BODY_UNREADABLE;
+    answer: async (req, asked: VeRowsField) => {
+      const field = inTheProject(req, asked);
+      if (!field) return BODY_UNREADABLE;
       const templates = await templatesFor(req, field, ofThePlugin);
       return { templates: templates.map(withoutData) };
     },
@@ -75,9 +85,10 @@ export const blockTemplateEndpoint = (ofThePlugin: BlockTemplates | undefined): 
   signedInEndpoint({
     answer: async (
       req,
-      { field, templateId }: AskedTemplate
+      { field: asked, templateId }: AskedTemplate
     ): Promise<TemplateAnswer | typeof BODY_UNREADABLE> => {
-      if (!isLocaleOf(req.payload, field.locale)) return BODY_UNREADABLE;
+      const field = inTheProject(req, asked);
+      if (!field) return BODY_UNREADABLE;
       const templates = await templatesFor(req, field, ofThePlugin, templateId);
       const template = templates.find(({ id }) => id === templateId);
       if (!template) return NO_TEMPLATE;

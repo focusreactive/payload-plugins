@@ -14,7 +14,7 @@ import { readRowsField } from "./shared/rowOperation.js";
 import { newRowId } from "./shared/rowId.js";
 import { listOf, slugOfBlock } from "./shared/rowsFieldSchema.js";
 import { PLUGIN_NAME } from "./server/guarded.js";
-import { isLocaleOf } from "./server/localeCodesKeyingValues.js";
+import { projectLocaleOf } from "./server/localeCodesKeyingValues.js";
 import { referencedBlocksOf } from "./server/rowOperation/rowOperationEndpoint.js";
 import { rowsOfTheUser } from "./server/rowOperation/rowsOfTheUser.js";
 import { storedRowsAt } from "./server/rowOperation/storedRows.js";
@@ -117,8 +117,14 @@ export const newRowOf = async ({
   payload,
   row,
 }: NewRowOfArgs): Promise<NewRow | null> => {
-  const asked = readAskedRow(row);
-  if (!asked || !isLocaleOf(payload, asked.locale)) return null;
+  const read = readAskedRow(row);
+  const inProject = read && projectLocaleOf(payload, read.locale);
+  if (!read || !inProject) return null;
+  const { locale: _read, ...ofTheRow } = read;
+  const asked: AskedRow = {
+    ...ofTheRow,
+    ...(inProject.locale !== undefined && { locale: inProject.locale }),
+  };
   const { user } = await payload.auth({ headers });
   if (!user) return null;
   const req = (await createLocalReq({ locale: asked.locale, user }, payload)) as SignedInRequest;

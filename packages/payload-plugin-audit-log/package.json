@@ -1,16 +1,30 @@
 {
   "name": "@focus-reactive/payload-plugin-audit-log",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Audit log for Payload CMS: document, global and auth changes, with API keys and AI agents (MCP) as actors, and CSV / NDJSON export",
   "keywords": [
+    "payload",
+    "payloadcms",
     "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "audit-log",
+    "audit-trail",
     "activity-log",
-    "cms"
+    "change-history",
+    "content-history",
+    "who-changed",
+    "compliance",
+    "security",
+    "mcp",
+    "ai-agents",
+    "api-keys",
+    "csv-export"
   ],
   "license": "MIT",
   "author": "FocusReactive <ship@focusreactive.com>",
+  "homepage": "https://focusreactive.com/ideal-cms/",
   "repository": {
     "type": "git",
     "url": "https://github.com/focusreactive/payload-plugins",
@@ -48,7 +62,7 @@
     "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/tsconfig.json"
   },
   "dependencies": {
-    "@focus-reactive/payload-plugin-guard": "0.1.1"
+    "@focus-reactive/payload-plugin-guard": "0.1.2"
   },
   "peerDependencies": {
     "@payloadcms/ui": "^3.90.0",

@@ -66,6 +66,8 @@ describe("fetchTemplate from GitHub", () => {
   let server: Server;
 
   beforeAll(async () => {
+    // giget 3 downloads with the global fetch; point it at the local server below instead of the stub.
+    vi.unstubAllGlobals();
     const stage = join(work, "stage");
     execFileSync("mkdir", ["-p", stage]);
     execFileSync("cp", ["-R", template, join(stage, "focusreactive-payload-plugins-abc123")]);

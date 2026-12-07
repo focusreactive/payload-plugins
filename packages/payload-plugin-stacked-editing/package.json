@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-stacked-editing",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": false,
   "description": "Stacked, breadcrumb-navigated editing panels for nested Payload CMS blocks and arrays, built on Payload's own drawers and fields",
   "license": "MIT",
@@ -25,14 +25,21 @@
   ],
   "keywords": [
     "payload",
+    "payloadcms",
     "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "blocks",
-    "page-builder",
+    "nested-blocks",
     "nested-editing",
+    "page-builder",
     "breadcrumbs",
-    "drawer"
+    "drawer",
+    "admin-ui",
+    "ux"
   ],
+  "homepage": "https://focusreactive.com/ideal-cms/",
   "repository": {
     "type": "git",
     "url": "https://github.com/focusreactive/payload-plugins",
@@ -41,7 +48,6 @@
   "bugs": {
     "url": "https://github.com/focusreactive/payload-plugins/issues"
   },
-  "homepage": "https://github.com/focusreactive/payload-plugins/tree/main/packages/payload-plugin-stacked-editing",
   "scripts": {
     "build": "bun run build:swc && bun run build:types",
     "build:swc": "swc ./src -d ./dist --config-file .swcrc --strip-leading-paths",

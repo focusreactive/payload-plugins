@@ -1,23 +1,29 @@
 {
   "name": "@focus-reactive/payload-plugin-ab",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "A/B testing plugin for Payload CMS",
   "keywords": [
+    "payload",
+    "payloadcms",
     "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "ab-testing",
-    "split-testing",
     "a-b-testing",
+    "split-testing",
+    "experiments",
     "page-variants",
+    "conversion-optimization",
+    "nextjs",
     "next.js",
     "vercel-edge",
     "edge-config",
     "middleware",
-    "typescript",
-    "cms",
-    "conversion-optimization"
+    "typescript"
   ],
   "license": "MIT",
+  "homepage": "https://focusreactive.com/ideal-cms/",
   "repository": {
     "type": "git",
     "url": "https://github.com/focusreactive/payload-plugins",
@@ -94,7 +100,7 @@
     "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/tsconfig.json"
   },
   "dependencies": {
-    "@focus-reactive/payload-plugin-guard": "0.1.1"
+    "@focus-reactive/payload-plugin-guard": "0.1.2"
   },
   "peerDependencies": {
     "@payloadcms/ui": "^3.90.0",

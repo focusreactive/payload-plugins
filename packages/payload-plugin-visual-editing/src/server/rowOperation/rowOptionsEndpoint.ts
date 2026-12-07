@@ -14,7 +14,7 @@ import { VE_ROW_OPTIONS_PATH } from "../../shared/protocol.js";
 import { readRowsField } from "../../shared/rowOperation.js";
 import { slugOfBlock } from "../../shared/rowsFieldSchema.js";
 import { BODY_UNREADABLE, signedInEndpoint } from "../fieldEdit/draftField.js";
-import { isLocaleOf } from "../localeCodesKeyingValues.js";
+import { projectLocaleOf } from "../localeCodesKeyingValues.js";
 import { urlOnTheServer } from "../rowTemplates/blockTemplates.js";
 import { storedDocumentOf } from "../storedDocument.js";
 import { referencedBlocksOf } from "./rowOperationEndpoint.js";
@@ -93,10 +93,16 @@ const showsTheRowsOf = (shown: StoredRows | null, held: StoredRows): boolean =>
 
 const answerOf = async (
   req: SignedInRequest,
-  field: VeRowsField,
+  asked: VeRowsField,
   { rowVisibilityField }: RowEndpointOptions
 ) => {
-  if (!isLocaleOf(req.payload, field.locale)) return BODY_UNREADABLE;
+  const inProject = projectLocaleOf(req.payload, asked.locale);
+  if (!inProject) return BODY_UNREADABLE;
+  const { locale: _asked, ...ofTheField } = asked;
+  const field: VeRowsField = {
+    ...ofTheField,
+    ...(inProject.locale !== undefined && { locale: inProject.locale }),
+  };
   const document = storedDocumentOf(req.payload, field);
   if (!document) return NO_OPTIONS;
   const find = (stored: unknown) =>

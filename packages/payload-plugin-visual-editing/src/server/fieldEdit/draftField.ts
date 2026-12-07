@@ -17,7 +17,7 @@ import { documentAddressOf } from "../../shared/veDocument.js";
 import { json } from "../endpointJson.js";
 import { pathInPlugin } from "../guarded.js";
 import { isFromTheOriginOfTheServer } from "../requestOrigin.js";
-import { isLocaleOf } from "../localeCodesKeyingValues.js";
+import { projectLocaleOf } from "../localeCodesKeyingValues.js";
 import { schemaCacheOf } from "../schemaCache.js";
 import { timingsOf } from "../serverTiming.js";
 import type { Timings } from "../serverTiming.js";
@@ -103,7 +103,8 @@ const refusalOfFailure = (error: unknown): Refusal => {
 const isRefusal = (answered: object): answered is Refusal => "reason" in answered;
 
 const namesLocaleOf = (payload: Payload, locale: string | undefined): boolean =>
-  isLocaleOf(payload, locale) && (locale !== undefined || !payload.config.localization);
+  projectLocaleOf(payload, locale) !== null &&
+  (locale !== undefined || !payload.config.localization);
 
 const inLocaleOfProject = <Asked extends VeEditedField>(payload: Payload, asked: Asked): Asked =>
   payload.config.localization ? asked : { ...asked, locale: undefined };
