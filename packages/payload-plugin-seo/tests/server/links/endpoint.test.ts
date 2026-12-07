@@ -302,6 +302,21 @@ describe("POST /seo/link-suggestions", () => {
       expect(linked).toEqual([{ collection: "posts", id: "2", title: "Post 2" }]);
     });
 
+    it("lists a document linked by url after ten suggestions are found", async () => {
+      const payload = fakePayload();
+      const text = range(2, 40).map(topic).join(" ");
+      const res = await handler(
+        fakeRequest(body({ text, linkedHrefs: ["/blog/post-35"] }), { payload })
+      );
+      const { suggestions, linked } = (await res.json()) as {
+        suggestions: { id: string }[];
+        linked: unknown;
+      };
+      expect(suggestions.map((s) => s.id)).toEqual(range(2, 11).map(String));
+      expect(linked).toEqual([{ collection: "posts", id: "35", title: "Post 35" }]);
+      expect(postLookups(payload)).toHaveLength(2);
+    });
+
     it("lists a document linked both ways once", async () => {
       const res = await handler(
         fakeRequest(

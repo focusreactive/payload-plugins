@@ -65,7 +65,10 @@ async function collectSuggestions(search: SuggestionSearch): Promise<CollectedSu
   let start = 0;
   let batchSize = LINK_RESOLVE_BATCH_SIZE;
 
-  while (start < candidates.length && found.length < MAX_LINK_SUGGESTIONS) {
+  const needsMore = () =>
+    found.length < MAX_LINK_SUGGESTIONS || linkedByHref.length < search.linkedHrefs.length;
+
+  while (start < candidates.length && needsMore()) {
     const batch = candidates.slice(start, start + batchSize);
     const resolved = await resolveLinkTargets(search.req, batch, search.locale);
 
