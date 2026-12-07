@@ -1,3 +1,10 @@
+# @focus-reactive/payload-plugin-translator [1.0.0-next.21](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.20...@focus-reactive/payload-plugin-translator@1.0.0-next.21) (2026-12-07)
+
+
+### Bug Fixes
+
+* **translator:** a value Payload stores once for every locale is not translated ([daa0464](https://github.com/focusreactive/payload-plugins/commit/daa0464705ba384e9c1fe40623d90bbbf1433478))
+
 # @focus-reactive/payload-plugin-translator [1.0.0-next.20](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.19...@focus-reactive/payload-plugin-translator@1.0.0-next.20) (2026-12-06)
 
 
