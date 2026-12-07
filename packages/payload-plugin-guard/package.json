@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-guard",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "One guarded door for Payload CMS plugins: an access policy file, typed predicates, guarded endpoints and Local API wrappers",
   "keywords": [
     "payload",
