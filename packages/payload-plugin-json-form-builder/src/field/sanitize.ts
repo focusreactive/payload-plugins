@@ -1,4 +1,4 @@
-import { escapeHtml } from "@focus-reactive/payload-plugin-guard";
+import { GuardError, escapeHtml } from "@focus-reactive/payload-plugin-guard";
 import { safeHtml } from "./richHtml.js";
 import type { SafeNode } from "./richHtml.js";
 import { isObject, isTyped } from "./typedJson.js";
@@ -26,18 +26,24 @@ const serialize = (nodes: SafeNode[]): string =>
 
 export const sanitizeHtml = (html: string): string => serialize(safeHtml(html));
 
-const nodes = (list: unknown): unknown => (Array.isArray(list) ? list.map(node) : list);
+const nodes = (list: unknown, limit: number): unknown =>
+  Array.isArray(list) ? list.map((entry) => node(entry, limit)) : list;
 
-const node = (entry: unknown): unknown => {
+const richValue = (value: string, limit: number) => {
+  if (value.length > limit) throw new GuardError(400, "A rich text value is too long");
+  return sanitizeHtml(value);
+};
+
+const node = (entry: unknown, limit: number): unknown => {
   if (!isObject(entry)) return entry;
   const { fields, rows, type, value } = entry as Record<string, unknown>;
   return {
     ...entry,
-    ...(Array.isArray(fields) ? { fields: nodes(fields) } : {}),
-    ...(Array.isArray(rows) ? { rows: rows.map(nodes) } : {}),
-    ...(type === "richText" && typeof value === "string" ? { value: sanitizeHtml(value) } : {}),
+    ...(Array.isArray(fields) ? { fields: nodes(fields, limit) } : {}),
+    ...(Array.isArray(rows) ? { rows: rows.map((row) => nodes(row, limit)) } : {}),
+    ...(type === "richText" && typeof value === "string" ? { value: richValue(value, limit) } : {}),
   };
 };
 
-export const sanitizeRichText = (value: unknown): unknown =>
-  isTyped(value) ? nodes(value) : value;
+export const sanitizeRichText = (value: unknown, limit = Number.POSITIVE_INFINITY): unknown =>
+  isTyped(value) ? nodes(value, limit) : value;

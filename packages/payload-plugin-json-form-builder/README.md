@@ -144,7 +144,7 @@ Inputs cannot be edited, sections and rows have no menu, and the gear, *Add fiel
 A user with `build` can still switch between the Fields and JSON views there, and the JSON is read-only.
 
 The server refuses anything else in the request with 403, whether it comes from the admin, REST, GraphQL or the Local API with a user.
-The Local API without a user, or with `overrideAccess: true` on an update, is trusted and not checked.
+The Local API with `overrideAccess: true`, which is its default, is trusted and not checked; with `overrideAccess: false` it is checked even when no user is passed.
 A new document may only carry the field's `defaultValue`, and restoring a version with another shape needs `build`.
 
 Reads:
@@ -152,6 +152,7 @@ Reads:
 - A user of the admin user collection gets the typed form; anyone else, including users of other auth collections, gets plain values without hidden fields and rows.
 - Rich text values are stored and returned as sanitized HTML.
   The plugin keeps only formatting, headings, lists, quotes, rules and links with `http`, `https`, `mailto`, `tel` or relative addresses, so your site can render them as HTML.
+- A rich text value longer than 100,000 characters is refused with 400 when it is saved.
 - An upload value is resolved to the file's document only when the reader may read that document; otherwise it stays its url.
 - A section that follows the library takes the library's shape only for a reader who may read the library's global; anyone else gets the copy the document holds.
 

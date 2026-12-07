@@ -10,6 +10,8 @@ import { sanitizeRichText } from "./sanitize.js";
 import { isShaped, shaped } from "./shaped.js";
 import { flatten, uploadUrls } from "./typedJson.js";
 
+const RICH_TEXT_LIMIT = 100_000;
+
 type Args = HookArgs<FieldHook>;
 type Library = NonNullable<JsonFormClientConfig["library"]>;
 
@@ -81,9 +83,15 @@ const read = async (args: Args) => {
   return flatten(own, await resolver(uploadUrls(own), args));
 };
 
-// Payload passes `overrideAccess` to field hooks on collection updates only; elsewhere a userless Local API call is trusted.
-const trusted = ({ req, overrideAccess }: Args) =>
-  overrideAccess ?? (req.payloadAPI === "local" && !req.user);
+const overrides = new WeakMap<PayloadRequest, boolean>();
+
+// Field `beforeChange` hooks get no `overrideAccess`, but `beforeValidate` hooks get it on every operation.
+const remember = ({ req, overrideAccess }: Args) => {
+  overrides.set(req, Boolean(overrideAccess));
+  return undefined;
+};
+
+const trusted = ({ req, overrideAccess }: Args) => overrideAccess ?? overrides.get(req) ?? false;
 
 const change = (build: Gate) => async (args: Args) => {
   const { req, value, previousValue, field } = args;
@@ -102,11 +110,12 @@ const change = (build: Gate) => async (args: Args) => {
       throw new GuardError(403, "Only a user who may build forms can change this form");
     }
   }
-  return sanitizeRichText(value);
+  return sanitizeRichText(value, RICH_TEXT_LIMIT);
 };
 
 export const jsonFormServer = (guard: Guard<"build">, build: Gate): JsonFormServer => ({
   mayBuild: (req) => build({ req }),
+  beforeValidate: guard.hook<FieldHook>(remember),
   beforeChange: guard.hook<FieldHook>(change(build)),
   afterRead: guard.hook<FieldHook>(read),
 });
