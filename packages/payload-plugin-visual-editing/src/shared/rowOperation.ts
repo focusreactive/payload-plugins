@@ -134,13 +134,14 @@ const isListOfStrings = (value: unknown): value is string[] =>
 
 const readBlockOption = (block: unknown): VeBlockOption[] => {
   if (!isPlainObject(block) || typeof block.slug !== "string") return [];
-  const { imageAltText, imageURL, label, slug } = block;
+  const { group, imageAltText, imageURL, label, slug } = block;
   return [
     {
       label: typeof label === "string" && label !== "" ? label : slug,
       slug,
       ...(typeof imageURL === "string" && { imageURL }),
       ...(typeof imageAltText === "string" && { imageAltText }),
+      ...(typeof group === "string" && group !== "" && { group }),
     },
   ];
 };

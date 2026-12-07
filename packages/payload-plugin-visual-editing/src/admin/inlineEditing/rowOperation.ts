@@ -257,12 +257,17 @@ const thumbnailOf = ({ admin, imageAltText, imageURL }: PlainObject) => {
   return isPlainObject(thumbnail) ? thumbnail : { alt: imageAltText, url: imageURL };
 };
 
+const groupOf = ({ admin }: PlainObject): unknown =>
+  isPlainObject(admin) ? admin.group : undefined;
+
 const blockOptionOf = (block: PlainObject, languages: readonly string[]): VeBlockOption => {
   const { alt, url } = thumbnailOf(block);
   const labels = isPlainObject(block.labels) ? block.labels : {};
+  const group = textIn(groupOf(block), languages);
   return {
     label: textIn(labels.singular, languages) ?? slugOf(block),
     slug: slugOf(block),
+    ...(group !== undefined && { group }),
     ...(typeof url === "string" && url !== "" && { imageURL: urlInTheAdmin(url) }),
     ...(typeof alt === "string" && alt !== "" && { imageAltText: alt }),
   };

@@ -41,6 +41,16 @@ const IN_CAPTURE_PHASE = true;
 const SHOWN_BY_THE_PICKER_ALONE = "manual";
 const CANCEL = "cancel";
 
+export const CLOSE_LABEL = "Close";
+
+const DEFAULT_BLOCK_IMAGE = `<svg viewBox="0 0 231 151" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <rect width="231" height="151" class="paper"/>
+  <rect x="47" y="48" width="137" height="55" rx="4" class="block"/>
+  <rect x="62" y="62" width="48" height="27" rx="2" class="line"/>
+  <rect x="121" y="62" width="48" height="11" rx="2" class="line"/>
+  <rect x="121" y="78" width="32" height="11" rx="2" class="line"/>
+</svg>`;
+
 const TEMPLATE = `
 <style>
   :host {
@@ -48,26 +58,34 @@ const TEMPLATE = `
     position: fixed;
     inset: 0;
     z-index: 2147483647;
-    --ve-surface: #ffffff;
-    --ve-border: rgba(0, 0, 0, 0.12);
-    --ve-track: rgba(0, 0, 0, 0.05);
-    --ve-text: #141414;
+    --ve-bg: #ffffff;
+    --ve-input-bg: #ffffff;
+    --ve-text: #2f2f2f;
     --ve-muted: #6b6b6b;
+    --ve-border: #dddddd;
+    --ve-border-hover: #a8a8a8;
+    --ve-paper: #d9d9d9;
+    --ve-block: #bcbcbc;
+    --ve-line: #b8b8b8;
     --ve-on: var(--ve-accent, #7c3aed);
   }
   @media (prefers-color-scheme: dark) {
     :host {
-      --ve-surface: #222222;
-      --ve-border: rgba(255, 255, 255, 0.14);
-      --ve-track: rgba(255, 255, 255, 0.06);
-      --ve-text: #f5f5f5;
-      --ve-muted: #a3a3a3;
+      --ve-bg: #141414;
+      --ve-input-bg: #222222;
+      --ve-text: #ebebeb;
+      --ve-muted: #9a9a9a;
+      --ve-border: #3c3c3c;
+      --ve-border-hover: #727272;
+      --ve-paper: #3c3c3c;
+      --ve-block: #575757;
+      --ve-line: #6b6b6b;
     }
   }
   .backdrop {
     position: absolute;
     inset: 0;
-    background: rgba(0, 0, 0, 0.45);
+    background: rgba(0, 0, 0, 0.5);
   }
   [role="dialog"] {
     position: absolute;
@@ -76,39 +94,50 @@ const TEMPLATE = `
     transform: translate(-50%, -50%);
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 20px;
     box-sizing: border-box;
-    width: min(760px, calc(100vw - 32px));
-    height: min(640px, calc(100vh - 32px));
-    padding: 16px;
-    background: var(--ve-surface);
+    width: min(1100px, calc(100vw - 32px));
+    height: min(760px, calc(100vh - 32px));
+    padding: 30px;
+    background: var(--ve-bg);
     border: 1px solid var(--ve-border);
-    border-radius: 10px;
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.08), 0 24px 48px -12px rgba(0, 0, 0, 0.3);
+    border-radius: 4px;
+    box-shadow: 0 2px 3px rgba(0, 2, 4, 0.05), 0 20px 60px -10px rgba(0, 2, 4, 0.3);
     color: var(--ve-text);
-    font: 400 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font: 400 13px/20px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
   }
-  header, footer {
+  @media (max-width: 600px) {
+    [role="dialog"] {
+      padding: 16px;
+      gap: 16px;
+    }
+  }
+  header {
     display: flex;
-    align-items: center;
-    gap: 8px;
+    flex-direction: column;
+    gap: 20px;
+    padding-right: 40px;
   }
   h2 {
-    flex: 1;
     margin: 0;
-    font-size: 15px;
-    font-weight: 600;
+    font-size: 26px;
+    font-weight: 500;
+    line-height: 32px;
   }
   input[type="search"] {
     box-sizing: border-box;
-    width: 240px;
-    max-width: 50%;
-    padding: 7px 10px;
-    background: var(--ve-surface);
+    width: 100%;
+    height: 40px;
+    padding: 8px 15px;
+    background: var(--ve-input-bg);
     border: 1px solid var(--ve-border);
-    border-radius: 6px;
+    border-radius: 3px;
+    box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.1);
     color: inherit;
     font: inherit;
+  }
+  input[type="search"]:hover {
+    border-color: var(--ve-border-hover);
   }
   [role="tablist"] {
     display: flex;
@@ -119,73 +148,99 @@ const TEMPLATE = `
     display: none;
   }
   [role="tab"] {
-    border-color: transparent;
-    border-radius: 6px 6px 0 0;
+    padding: 8px 12px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
     background: transparent;
     color: var(--ve-muted);
+    font-weight: 500;
   }
   [role="tab"][${SELECTED_TAB_ATTR}="true"] {
-    border-bottom-color: var(--ve-on);
+    border-bottom-color: var(--ve-text);
     color: var(--ve-text);
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
     align-content: start;
     flex: 1;
-    gap: 8px;
+    gap: 20px;
     min-height: 120px;
     overflow-y: auto;
-    padding: 2px;
+    padding: 4px;
+    margin: -4px;
+  }
+  @media (max-width: 600px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
   }
   .grid button {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 6px;
-    background: var(--ve-track);
-    border: 2px solid transparent;
-    text-align: left;
+    min-width: 0;
+    padding: 10px;
+    background: var(--ve-input-bg);
+    border: 1px solid var(--ve-border);
+    border-radius: 4px;
+    box-shadow: 0 4px 8px -3px rgba(0, 0, 0, 0.1);
+    text-align: center;
+    transition: border-color 0.1s, box-shadow 0.1s;
   }
   .grid button:hover {
-    border-color: var(--ve-on);
+    border-color: var(--ve-border-hover);
+    box-shadow: 0 4px 12px -3px rgba(0, 0, 0, 0.16);
   }
   .grid img, .grid .plain {
+    display: block;
     box-sizing: border-box;
     width: 100%;
-    aspect-ratio: 4 / 3;
-    border-radius: 4px;
-    background: var(--ve-track);
+    aspect-ratio: 3 / 2;
+    border-radius: 2px;
   }
   .grid img {
     object-fit: cover;
   }
-  .grid .plain {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 8px;
-    border: 1px dashed var(--ve-border);
-    color: var(--ve-muted);
-    font-size: 22px;
-    font-weight: 600;
+  .grid .plain svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .plain .paper {
+    fill: var(--ve-paper);
+  }
+  .plain .block {
+    fill: var(--ve-block);
+  }
+  .plain .line {
+    fill: var(--ve-line);
   }
   .grid h3 {
     grid-column: 1 / -1;
-    margin: 6px 0 0;
-    color: var(--ve-muted);
-    font-size: 12px;
-    font-weight: 600;
+    margin: 10px 0 -5px;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 24px;
+  }
+  .grid h3:first-child {
+    margin-top: 0;
   }
   .grid h3.source {
-    color: var(--ve-text);
+    color: var(--ve-muted);
     font-size: 13px;
+    font-weight: 600;
+    line-height: 20px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
   }
   .grid span {
+    padding: 15px 10px 5px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-weight: 500;
+    font-weight: 600;
   }
   p {
     margin: 0;
@@ -194,39 +249,52 @@ const TEMPLATE = `
   p:empty {
     display: none;
   }
-  .spacer {
-    flex: 1;
-  }
   button {
     appearance: none;
     margin: 0;
-    padding: 7px 12px;
-    background: var(--ve-track);
-    border: 1px solid var(--ve-border);
-    border-radius: 6px;
     color: inherit;
     font: inherit;
-    font-weight: 500;
     cursor: pointer;
+  }
+  [data-action="${CANCEL}"] {
+    position: absolute;
+    top: 30px;
+    right: 30px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 3px;
+    font-size: 24px;
+    line-height: 1;
+  }
+  [data-action="${CANCEL}"]:hover {
+    background: var(--ve-border);
+  }
+  @media (max-width: 600px) {
+    [data-action="${CANCEL}"] {
+      top: 16px;
+      right: 16px;
+    }
   }
   button:focus-visible, input:focus-visible {
     outline: 2px solid var(--ve-on);
-    outline-offset: 1px;
+    outline-offset: 2px;
   }
 </style>
 <div class="backdrop"></div>
 <div role="dialog" aria-modal="true" aria-labelledby="ve-block-picker-title">
   <header>
     <h2 id="ve-block-picker-title">Add a block</h2>
-    <input type="search" placeholder="Search" aria-label="Search">
+    <input type="search" placeholder="Search for a block" aria-label="Search">
   </header>
   <div role="tablist" hidden></div>
   <div class="grid" role="group" aria-label="Blocks"></div>
   <p role="status"></p>
-  <footer>
-    <span class="spacer"></span>
-    <button type="button" data-action="${CANCEL}">Cancel</button>
-  </footer>
+  <button type="button" data-action="${CANCEL}" aria-label="${CLOSE_LABEL}" title="${CLOSE_LABEL}">×</button>
 </div>
 `;
 
@@ -269,7 +337,16 @@ const GROUP_CLASS = "group";
 
 const SOURCE_CLASS = "source";
 
-const initialOf = (label: string): string => label.trim().charAt(0).toUpperCase();
+const UNGROUPED = Symbol("ungrouped");
+
+const groupsOf = (items: readonly PickerItem[]): Map<string | typeof UNGROUPED, PickerItem[]> => {
+  const groups = new Map<string | typeof UNGROUPED, PickerItem[]>([[UNGROUPED, []]]);
+  for (const item of items) {
+    const group = item.group ?? UNGROUPED;
+    groups.set(group, [...(groups.get(group) ?? []), item]);
+  }
+  return groups;
+};
 
 const NOT_A_CARD = -1;
 
@@ -327,17 +404,17 @@ export function createBlockPicker(doc: Document): BlockPicker {
     if (focusedBefore instanceof HTMLElement) focusedBefore.focus();
   };
 
-  const plainCardOf = ({ label }: PickerItem): HTMLElement => {
+  const plainCardOf = (): HTMLElement => {
     const plain = doc.createElement("div");
     plain.className = "plain";
     plain.setAttribute("aria-hidden", "true");
-    plain.textContent = initialOf(label);
+    plain.innerHTML = DEFAULT_BLOCK_IMAGE;
     return plain;
   };
 
   const pictureOf = (item: PickerItem, imageURL: string): HTMLImageElement => {
     const image = doc.createElement("img");
-    image.addEventListener("error", () => image.replaceWith(plainCardOf(item)), { once: true });
+    image.addEventListener("error", () => image.replaceWith(plainCardOf()), { once: true });
     image.src = imageURL;
     image.alt = item.imageAltText ?? "";
     image.loading = "lazy";
@@ -350,7 +427,7 @@ export function createBlockPicker(doc: Document): BlockPicker {
     card.setAttribute(ITEM_ID_ATTR, item.id);
     const name = doc.createElement("span");
     name.textContent = item.label;
-    card.append(item.imageURL ? pictureOf(item, item.imageURL) : plainCardOf(item), name);
+    card.append(item.imageURL ? pictureOf(item, item.imageURL) : plainCardOf(), name);
     return card;
   };
 
@@ -361,20 +438,17 @@ export function createBlockPicker(doc: Document): BlockPicker {
     return heading;
   };
 
-  const cardsOf = ({ id: sourceId, items }: PickerSource, search: string): HTMLElement[] => {
-    const cards: HTMLElement[] = [];
-    let group: string | undefined;
-    for (const item of items.filter((candidate) => matches(candidate, search))) {
-      if (item.group !== undefined && item.group !== group) {
-        cards.push(headingOf(item.group, GROUP_CLASS));
+  const cardsOf = ({ id: sourceId, items }: PickerSource, search: string): HTMLElement[] =>
+    [...groupsOf(items.filter((candidate) => matches(candidate, search)))].flatMap(
+      ([group, grouped]) => {
+        const cards = grouped.map((item) => {
+          const card = cardOf(item);
+          card.setAttribute(SOURCE_ID_ATTR, sourceId);
+          return card;
+        });
+        return group === UNGROUPED ? cards : [headingOf(group, GROUP_CLASS), ...cards];
       }
-      ({ group } = item);
-      const card = cardOf(item);
-      card.setAttribute(SOURCE_ID_ATTR, sourceId);
-      cards.push(card);
-    }
-    return cards;
-  };
+    );
 
   const cardsOfEverySource = (open: OpenPick, search: string): HTMLElement[] =>
     open.sources.flatMap((source) => {

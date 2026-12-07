@@ -33,6 +33,7 @@ const HIDDEN = { name: "_hidden", type: "checkbox" } as const;
 
 const noteBlock: Block = {
   slug: "note",
+  admin: { group: "Text" },
   fields: [
     { defaultValue: "Default text", name: "text", type: "text" },
     HIDDEN,
@@ -256,7 +257,7 @@ describe("row operations on a document without an open form", () => {
       expect(body.options).toEqual({
         addsRows: true,
         blocks: [
-          { label: "Note", slug: "note" },
+          { group: "Text", label: "Note", slug: "note" },
           { label: "Plain", slug: "plain" },
         ],
         canUpdate: true,

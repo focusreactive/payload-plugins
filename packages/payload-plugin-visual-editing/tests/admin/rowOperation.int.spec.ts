@@ -42,6 +42,7 @@ const FIELDS = [
             blockReferences: ["quote"],
             blocks: [
               {
+                admin: { group: { de: "Kopf", en: "Heads" } },
                 fields: [{ name: "title", type: "text" }],
                 imageAltText: "A hero",
                 imageURL: "/thumbnails/hero.png",
@@ -50,6 +51,7 @@ const FIELDS = [
               },
               {
                 admin: {
+                  group: "Layout",
                   images: { thumbnail: { alt: "A grid", url: "https://cdn.example.com/grid.png" } },
                 },
                 fields: [
@@ -311,12 +313,14 @@ describe("row operations in the open form", () => {
         blocks: [
           { label: "Quote", slug: "quote" },
           {
+            group: "Heads",
             imageAltText: "A hero",
             imageURL: `${window.location.origin}/thumbnails/hero.png`,
             label: "Hero",
             slug: "hero",
           },
           {
+            group: "Layout",
             imageAltText: "A grid",
             imageURL: "https://cdn.example.com/grid.png",
             label: "grid",

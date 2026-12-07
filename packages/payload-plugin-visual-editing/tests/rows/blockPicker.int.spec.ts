@@ -122,11 +122,11 @@ describe("the picker of a block for a new row", () => {
     expect(picture?.alt).toBe("A hero");
   });
 
-  it("shows a block without a picture as a card of its own, with its initial", () => {
+  it("shows a block without a picture with the default image of a block, as the admin does", () => {
     picker.open([BLOCKS], onPick);
 
     expect(cards()[1]?.querySelector("img")).toBeNull();
-    expect(cards()[1]?.querySelector(".plain")?.textContent).toBe("C");
+    expect(cards()[1]?.querySelector(".plain svg")?.getAttribute("viewBox")).toBe("0 0 231 151");
   });
 
   it("never reads the name of a block as markup", () => {
@@ -209,7 +209,7 @@ describe("the picker of a block for a new row", () => {
     cards()[0]?.querySelector("img")?.dispatchEvent(new Event("error"));
 
     expect(cards()[0]?.querySelector("img")).toBeNull();
-    expect(cards()[0]?.querySelector(".plain")?.textContent).toBe("H");
+    expect(cards()[0]?.querySelector(".plain svg")).not.toBeNull();
     expect(labels()[0]).toBe("Hero");
   });
 
@@ -430,6 +430,27 @@ describe("the picker of a block for a new row", () => {
       expect(
         [...shadow().querySelectorAll(".grid > *")].map((child) => child.tagName.toLowerCase())
       ).toEqual(["h3", "button", "button", "button", "h3", "button", "button"]);
+    });
+
+    it("puts the items without a group first, without a heading, and keeps each group together", () => {
+      picker.open(
+        [
+          {
+            id: "blocks",
+            items: [
+              { group: "Media", id: "video", label: "Video" },
+              { id: "hero", label: "Hero" },
+              { group: "Text", id: "quote", label: "Quote" },
+              { group: "Media", id: "gallery", label: "Gallery" },
+            ],
+            label: "Blocks",
+          },
+        ],
+        onPick
+      );
+
+      expect(headings("group")).toEqual(["Media", "Text"]);
+      expect(labels()).toEqual(["Hero", "Video", "Gallery", "Quote"]);
     });
 
     it("heads nothing for a source without groups", () => {

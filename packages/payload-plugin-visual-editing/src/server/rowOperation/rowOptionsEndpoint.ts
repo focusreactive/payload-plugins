@@ -39,12 +39,18 @@ const thumbnailOf = ({ admin, imageAltText, imageURL }: PlainObject) => {
   return isPlainObject(thumbnail) ? thumbnail : { alt: imageAltText, url: imageURL };
 };
 
+const groupOf = ({ admin }: PlainObject): unknown =>
+  isPlainObject(admin) ? admin.group : undefined;
+
 const blockOptionOf = (block: PlainObject, req: PayloadRequest): VeBlockOption => {
   const labels = isPlainObject(block.labels) ? block.labels : {};
   const { alt, url } = thumbnailOf(block);
+  const language = req.i18n?.language ?? DEFAULT_LANGUAGE;
+  const group = textIn(groupOf(block), language);
   return {
-    label: textIn(labels.singular, req.i18n?.language ?? DEFAULT_LANGUAGE) ?? slugOfBlock(block),
+    label: textIn(labels.singular, language) ?? slugOfBlock(block),
     slug: slugOfBlock(block),
+    ...(group !== undefined && { group }),
     ...(typeof url === "string" && url !== "" && { imageURL: urlOnTheServer(url, req) }),
     ...(typeof alt === "string" && alt !== "" && { imageAltText: alt }),
   };

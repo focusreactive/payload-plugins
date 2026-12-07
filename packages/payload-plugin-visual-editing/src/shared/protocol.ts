@@ -441,6 +441,7 @@ export type VeBlockOption = {
   label: string;
   imageURL?: string;
   imageAltText?: string;
+  group?: string;
 };
 
 export type VeRowSide = "before" | "after";
