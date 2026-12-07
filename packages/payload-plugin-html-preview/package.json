@@ -23,17 +23,26 @@
   ],
   "keywords": [
     "payload",
+    "payloadcms",
     "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "live-preview",
     "click-to-edit",
     "visual-editing",
+    "inline-editing",
+    "preview",
     "static-site",
-    "nunjucks",
+    "jamstack",
     "eleventy",
+    "11ty",
+    "nunjucks",
+    "astro",
     "template-engine",
     "html"
   ],
+  "homepage": "https://focusreactive.com/ideal-cms/",
   "repository": {
     "type": "git",
     "url": "https://github.com/focusreactive/payload-plugins",
@@ -42,7 +51,6 @@
   "bugs": {
     "url": "https://github.com/focusreactive/payload-plugins/issues"
   },
-  "homepage": "https://github.com/focusreactive/payload-plugins/tree/main/packages/payload-plugin-html-preview",
   "scripts": {
     "build": "bun run embed && bun run build:swc && bun run build:types",
     "embed": "node scripts/embed-frame.mjs",

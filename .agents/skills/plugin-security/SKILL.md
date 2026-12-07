@@ -122,7 +122,7 @@ The guard package (`packages/payload-plugin-guard`, see its README) gives one AP
 
 ### 15. README examples are safe by default
 
-- Rule: README and AI Integration Prompt examples use the safe setup; an example that weakens access is labelled as such.
+- Rule: README and AI integration prompt (`AI_SETUP.md`) examples use the safe setup; an example that weakens access is labelled as such.
 - Why: projects copy examples verbatim.
 - Use: role gates from the policy file, `accessPolicy.plugins.<name>`, never `Boolean(req.user)`, `() => true` or `overrideAccess: true` in examples; the prompt tells the assistant to ask which roles get each capability.
 - Reviewer: every changed code block in a README would pass these rules.
@@ -168,5 +168,5 @@ Distilled from `packages/payload-plugin-ab`.
     - README options: `access` as a required option, each capability with what it lets a user do and which document rights it also needs.
     - README policy entries: the entries for every owned collection and global and for the capabilities, as a copyable block.
     - README migration section for the major version: what breaks, the policy file, `withAccessPolicy`, renamed endpoints and options.
-    - AI Integration Prompt: install the guard, ask the user which roles get each capability, write the policy entries, wrap the config with `withAccessPolicy`, run the refusal requests; never `Boolean(req.user)` or `() => true`.
+    - AI integration prompt in `AI_SETUP.md`: install the guard, ask the user which roles get each capability, write the policy entries, wrap the config with `withAccessPolicy`, run the refusal requests; never `Boolean(req.user)` or `() => true`.
 11. Commit the breaking change with a `BREAKING CHANGE:` footer; `feat!:` alone releases nothing with this repo's release configuration.

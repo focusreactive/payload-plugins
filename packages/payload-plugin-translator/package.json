@@ -5,6 +5,7 @@
   "type": "module",
   "license": "MIT",
   "author": "FocusReactive <ship@focusreactive.com>",
+  "homepage": "https://focusreactive.com/ideal-cms/",
   "repository": {
     "type": "git",
     "url": "https://github.com/focusreactive/payload-plugins",
@@ -13,16 +14,22 @@
   "bugs": {
     "url": "https://github.com/focusreactive/payload-plugins/issues"
   },
-  "homepage": "https://github.com/focusreactive/payload-plugins/tree/main/packages/payload-plugin-translator",
   "keywords": [
     "payload",
     "payloadcms",
+    "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "translation",
+    "ai-translation",
+    "auto-translate",
+    "machine-translation",
     "i18n",
     "localization",
+    "l10n",
     "openai",
-    "ai-translation"
+    "llm"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

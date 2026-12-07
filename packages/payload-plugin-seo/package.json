@@ -6,15 +6,22 @@
   "keywords": [
     "payload",
     "payloadcms",
+    "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "seo",
     "yoast",
-    "cms",
-    "plugin",
-    "react",
+    "seo-analysis",
+    "readability",
+    "keyphrase",
+    "serp-preview",
+    "meta-description",
     "nextjs",
+    "react",
     "typescript"
   ],
+  "homepage": "https://focusreactive.com/ideal-cms/",
   "repository": {
     "type": "git",
     "url": "https://github.com/focusreactive/payload-plugins",
@@ -119,5 +126,6 @@
     "tsup": "8.0.0",
     "typescript": "5.7.3",
     "vitest": "^2.1.8"
-  }
+  },
+  "description": "Live SEO analysis for Payload CMS powered by Yoast: keyphrase optimization, readability, on-page checks and a Google SERP preview in the document editor"
 }

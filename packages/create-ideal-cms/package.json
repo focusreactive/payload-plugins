@@ -3,17 +3,26 @@
   "version": "2.0.1",
   "description": "Scaffold a production-ready Payload CMS monorepo preconfigured with @focus-reactive plugins.",
   "keywords": [
-    "payload-cms",
     "payload",
+    "payloadcms",
+    "payload-cms",
+    "headless-cms",
+    "cms",
     "create",
     "scaffold",
     "starter",
+    "boilerplate",
+    "template",
     "monorepo",
     "turborepo",
+    "nextjs",
     "next.js",
-    "cms"
+    "page-builder",
+    "semantic-search",
+    "self-hosted"
   ],
   "license": "MIT",
+  "homepage": "https://focusreactive.com/ideal-cms/",
   "repository": {
     "type": "git",
     "url": "https://github.com/focusreactive/payload-plugins",
