@@ -1,3 +1,10 @@
+## @focus-reactive/payload-plugin-visual-editing [2.0.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@2.0.2...@focus-reactive/payload-plugin-visual-editing@2.0.3) (2026-12-07)
+
+
+### Bug Fixes
+
+* **visual-editing:** ignore a locale on projects without localization ([#311](https://github.com/focusreactive/payload-plugins/issues/311)) ([138dd15](https://github.com/focusreactive/payload-plugins/commit/138dd15055e9b989ceb30e218f9d12a05b2c6b66))
+
 ## @focus-reactive/payload-plugin-visual-editing [2.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@2.0.1...@focus-reactive/payload-plugin-visual-editing@2.0.2) (2026-12-04)
 
 
