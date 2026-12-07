@@ -63,7 +63,7 @@ import { savedDocumentOf } from "../saveEvents.js";
 
 export const MEDIA_PICK_TIME_LIMIT_MS = 60_000;
 
-export const RICH_TEXT_STATE_TIME_LIMIT_MS = 4000;
+export const RICH_TEXT_STATE_TIME_LIMIT_MS = 10_000;
 
 export const MEDIA_API_TIME_LIMIT_MS = 60_000;
 

@@ -209,15 +209,15 @@ export function CommentEditor({
     setTriggerRange(null);
 
     if (editorRef.current) {
-      editorRef.current.innerHTML = "";
+      editorRef.current.replaceChildren();
       editorRef.current.classList.add("frcomments-is-empty");
     }
   };
 
-  const restoreEditor = (html: string) => {
+  const restoreEditor = (nodes: Node[]) => {
     if (!editorRef.current) return;
 
-    editorRef.current.innerHTML = html;
+    editorRef.current.replaceChildren(...nodes);
     updateEmptyClass();
   };
 
@@ -237,7 +237,7 @@ export function CommentEditor({
     const serialized = getEditorValue();
     if (!serialized) return;
 
-    const draft = editorRef.current?.innerHTML ?? "";
+    const draft = [...(editorRef.current?.childNodes ?? [])].map((node) => node.cloneNode(true));
 
     clearEditor();
 

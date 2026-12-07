@@ -1,13 +1,23 @@
+import config from "@payload-config";
+import { GuardError, route } from "@focus-reactive/payload-plugin-guard";
 import { draftMode } from "next/headers";
 import { redirect } from "next/navigation";
 
-export async function GET(req: Request) {
-  const path = new URL(req.url).searchParams.get("path");
+import { canPreviewDrafts } from "@/access.policy";
+import { localPath } from "@/lib/localPath";
 
-  if (!path || !path.startsWith("/") || path.startsWith("//")) {
-    return new Response("Invalid path", { status: 400 });
-  }
-
-  (await draftMode()).enable();
-  redirect(path);
-}
+export const GET = route({
+  config,
+  method: "GET",
+  kind: "panel",
+  gate: canPreviewDrafts,
+  input: (raw) => {
+    const path = localPath(String((raw as { path?: unknown }).path ?? ""));
+    if (!path) throw new GuardError(400, "Invalid path");
+    return { path };
+  },
+  handler: async ({ input }) => {
+    (await draftMode()).enable();
+    redirect(input.path);
+  },
+});

@@ -1,4 +1,3 @@
-import type { Access } from "payload";
 import {
   DEFAULT_MAX_CHANGED_PATHS,
   DEFAULT_SLUG,
@@ -12,7 +11,6 @@ export type ResolvedOptions = {
   excludedCollections: ReadonlySet<string>;
   excludedGlobals: ReadonlySet<string>;
   retention?: AuditRetentionOptions;
-  readAccess?: Access;
   recordIpAndUserAgent: boolean;
   maxChangedPaths: number;
 };
@@ -46,7 +44,6 @@ export function normalizeOptions(options: AuditLogPluginOptions = {}): ResolvedO
     excludedCollections: new Set([slug, ...(options.excludeCollections ?? [])]),
     excludedGlobals: new Set(options.excludeGlobals),
     retention: options.retention,
-    readAccess: options.access?.read,
     recordIpAndUserAgent: options.recordIpAndUserAgent ?? true,
     maxChangedPaths: options.maxChangedPaths ?? DEFAULT_MAX_CHANGED_PATHS,
   };

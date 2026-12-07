@@ -14,6 +14,8 @@ pre-push:
   jobs:
     - name: check-types
       run: bunx turbo run check-types
+    - name: check-security
+      run: bun run check-security
   # NOTE: full `ultracite check` is intentionally not in pre-push yet.
   # The legacy codebase has ~3437 opinion-level warnings from the curated
   # ruleset; we adopt incrementally — pre-commit auto-fixes anything staged.

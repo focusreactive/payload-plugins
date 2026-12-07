@@ -33,6 +33,7 @@ import {
 import { markedText, markedTextNode } from "../support/markedData";
 import { click, overlayCtx } from "../support/overlay";
 import {
+  ADMIN_ORIGIN,
   postFromAdmin,
   restorePreviewWindow,
   stubAdminWindow,
@@ -154,6 +155,44 @@ describe("editing text on the page", () => {
   describe("on a page of its own", () => {
     beforeEach(() => start());
 
+    describe.each(["hover", "always"] as const)(
+      "in %s mode, a click beside the line of text",
+      (mode) => {
+        const LINE = { bottom: 159, left: 116, right: 482, top: 142 };
+
+        beforeEach(() => {
+          overlay.dispose();
+          start({ mode });
+          Object.assign(document, {
+            caretPositionFromPoint: (x: number) => ({
+              offset: x > LINE.left + 4 && x < LINE.right ? textIn(heading).data.length : 0,
+              offsetNode: textIn(heading),
+            }),
+          });
+          Object.assign(Range.prototype, {
+            getClientRects: () => [new DOMRect(LINE.left, LINE.top, 366, 17)],
+          });
+        });
+
+        afterEach(() => {
+          Reflect.deleteProperty(document, "caretPositionFromPoint");
+          Reflect.deleteProperty(Range.prototype, "getClientRects");
+        });
+
+        it("puts the caret at the end of the text when it lands right of the line", () => {
+          click(heading, { clientX: 495, clientY: 151 });
+
+          expect(document.getSelection()?.anchorOffset).toBe(textIn(heading).data.length);
+        });
+
+        it("puts the caret at the start of the text when it lands left of the line", () => {
+          click(heading, { clientX: 90, clientY: 151 });
+
+          expect(document.getSelection()?.anchorOffset).toBe(0);
+        });
+      }
+    );
+
     it("lets the editor type into the text a click lands on", () => {
       const event = click(heading);
 
@@ -180,26 +219,68 @@ describe("editing text on the page", () => {
       expect(event.defaultPrevented).toBe(true);
     });
 
-    it("leaves a click beside the text of a button to the page, and edits on a click on the text", () => {
+    it("edits on a click beside the text of a button, and leaves a click on an icon of the button to the page", () => {
       const control = document.createElement("button");
       const label = document.createElement("span");
-      const icon = document.createElement("i");
+      const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       label.textContent = stega("Question", "question");
       control.append(label, icon);
       main.append(control);
       overlay.dispose();
       start();
 
-      const beside = click(icon);
+      const onTheIcon = click(icon);
 
-      expect(beside.defaultPrevented).toBe(false);
+      expect(onTheIcon.defaultPrevented).toBe(false);
       expect(label.hasAttribute("contenteditable")).toBe(false);
       expect(open).not.toHaveBeenCalled();
 
-      const onTheText = click(label);
+      const besideTheText = click(control);
 
-      expect(onTheText.defaultPrevented).toBe(true);
+      expect(besideTheText.defaultPrevented).toBe(true);
       expect(label.getAttribute("contenteditable")).toBe("true");
+    });
+
+    it("leaves a click on another control inside a link to the page, and edits on a click on the empty part of the link", () => {
+      const card = document.createElement("a");
+      card.href = "#card";
+      const label = document.createElement("div");
+      const inner = document.createElement("button");
+      const empty = document.createElement("div");
+      label.textContent = stega("Lunacy Audio", "title");
+      card.append(label, inner, empty);
+      main.append(card);
+      overlay.dispose();
+      start();
+
+      click(inner);
+
+      expect(label.hasAttribute("contenteditable")).toBe(false);
+
+      const event = click(empty);
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(label.getAttribute("contenteditable")).toBe("true");
+    });
+
+    it("keeps the pointer for the text of a link whose layer covers its row, and shows a caret in transparent text", () => {
+      const control = document.createElement("a");
+      control.href = "#panel";
+      const label = document.createElement("span");
+      label.style.color = "transparent";
+      label.textContent = stega("Headless CMS", "title");
+      control.append(label);
+      main.append(control);
+      overlay.dispose();
+      start();
+
+      click(label);
+
+      const style = document.querySelector("#ve-inline-editing-style")?.textContent ?? "";
+      expect(style).toContain(":has([data-ve-editing])::before");
+      expect(style).toContain("-webkit-user-drag:none");
+      expect(label.getAttribute("data-ve-editing")).toBe("caret");
+      expect(style).toContain('[data-ve-editing="caret"]{caret-color:');
     });
 
     describe("inside a menu of the site that moves the focus with the keyboard", () => {
@@ -1330,6 +1411,62 @@ describe("editing text on the page", () => {
       );
     });
 
+    describe("a gesture that starts in the text being edited", () => {
+      const GESTURES = ["pointerdown", "mousedown", "touchstart", "dragstart"];
+      let heard: string[];
+
+      const gesturesFrom = (element: Element) =>
+        GESTURES.map(
+          (name) =>
+            element.dispatchEvent(new Event(name, { bubbles: true, cancelable: true })) && name
+        );
+
+      beforeEach(() => {
+        heard = [];
+        for (const name of GESTURES) main.addEventListener(name, () => heard.push(name));
+      });
+
+      it("reaches the page above it before the edit and after it, and not while it lasts", async () => {
+        gesturesFrom(heading);
+        expect(heard).toEqual(GESTURES);
+
+        click(heading);
+        heard = [];
+        const results = gesturesFrom(heading);
+        expect(heard).toEqual([]);
+        expect(results).toEqual(GESTURES);
+
+        heading.dispatchEvent(new FocusEvent("blur"));
+        await flushMutations();
+        gesturesFrom(heading);
+        expect(heard).toEqual(GESTURES);
+      });
+
+      it("is not cancelled, and the editor of the page still hears it", () => {
+        click(heading);
+        const onTheText = vi.fn();
+        heading.addEventListener("pointerdown", onTheText);
+
+        heading.dispatchEvent(new Event("pointerdown", { bubbles: true, cancelable: true }));
+
+        expect(onTheText).toHaveBeenCalledTimes(1);
+        document.getSelection()?.collapse(textIn(heading), 2);
+        expect(document.getSelection()?.anchorOffset).toBe(2);
+      });
+
+      it("leaves a press outside the text to the page, and the press ends the edit", async () => {
+        click(heading);
+        heard = [];
+
+        main.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+        heading.dispatchEvent(new FocusEvent("blur"));
+        await flushMutations();
+
+        expect(heard).toEqual(["pointerdown"]);
+        expect(heading.hasAttribute("contenteditable")).toBe(false);
+      });
+    });
+
     it("ends the edit when the text loses the focus", async () => {
       click(heading);
       type(heading, "Hello world");
@@ -2005,7 +2142,7 @@ describe("editing text on the page", () => {
       stubAdminWindow({ postMessage: postToAdmin });
       headerLabel = render(stega("Docs", "label", HEADER), "a");
       categoryName = render(stega("News", "name", CATEGORY), "span");
-      start();
+      start({ otherDocuments: "inline" });
       await flushMutations();
       postFromAdmin({
         open: [PAGE],
@@ -2113,9 +2250,8 @@ describe("editing text on the page", () => {
       click(style);
 
       expect(style.hasAttribute("contenteditable")).toBe(false);
-      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([
-        expect.objectContaining({ ...HEADER, key: "nav.r2.style", path: "nav.1.style" }),
-      ]);
+      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([]);
+      expect(open).toHaveBeenCalledWith(`${ADMIN_ORIGIN}/admin/edit`, "_blank");
     });
 
     it("saves a text of another document without the white space its template puts around it", async () => {
@@ -2138,9 +2274,8 @@ describe("editing text on the page", () => {
       click(categoryName);
 
       expect(categoryName.hasAttribute("contenteditable")).toBe(false);
-      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([
-        expect.objectContaining({ ...CATEGORY, path: "name" }),
-      ]);
+      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([]);
+      expect(open).toHaveBeenCalledWith(`${ADMIN_ORIGIN}/admin/edit`, "_blank");
     });
 
     it("opens a document a drawer of the admin holds in the admin", async () => {
@@ -2159,13 +2294,14 @@ describe("editing text on the page", () => {
       ]);
     });
 
-    it("opens every other document in the admin when the site asks for it", () => {
-      ctx.otherDocuments = "admin";
+    it("opens every other document in the admin by default", () => {
+      ctx.otherDocuments = undefined;
 
       click(headerLabel);
 
       expect(headerLabel.hasAttribute("contenteditable")).toBe(false);
-      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toHaveLength(1);
+      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toHaveLength(0);
+      expect(open).toHaveBeenCalledTimes(1);
     });
   });
 

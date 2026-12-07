@@ -13,6 +13,7 @@ export default async function HomePage() {
   const payloadConfig = await config;
   const payload = await getPayload({ config: payloadConfig });
   const { user } = await payload.auth({ headers });
+  const editor = user?.collection === "users" ? user : null;
 
   const fileURL = `vscode://file/${import.meta.filename}`;
 
@@ -29,8 +30,7 @@ export default async function HomePage() {
             width={65}
           />
         </picture>
-        {!user && <h1>Welcome to your new project.</h1>}
-        {user && <h1>Welcome back, {user.email}</h1>}
+        {editor ? <h1>Welcome back, {editor.email}</h1> : <h1>Welcome to your new project.</h1>}
         <div className="links">
           <a
             className="admin"

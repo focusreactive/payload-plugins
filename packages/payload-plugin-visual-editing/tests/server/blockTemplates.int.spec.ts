@@ -11,6 +11,7 @@ import {
   readBlockTemplate,
 } from "../../src/server/rowTemplates/blockTemplates";
 import { isFromTheOriginOfTheServer } from "../../src/server/requestOrigin";
+import { capabilitiesOfTheUsers } from "../support/accessPolicy";
 import { blockSlugsAt } from "../../src/shared/rowsFieldSchema";
 
 const ofTheOption: BlockTemplates = () => [];
@@ -29,40 +30,44 @@ const withSomethingElse: Plugin = (config) => ({
 
 const BASE_CONFIG = { collections: [], globals: [] } as unknown as Config;
 
-const payloadAfter = (plugins: Plugin[]): Payload => {
+const payloadAfter = async (plugins: Plugin[]): Promise<Payload> => {
   let config = BASE_CONFIG;
-  for (const plugin of plugins) config = plugin(config) as Config;
+  for (const plugin of plugins) config = (await plugin(config)) as Config;
   return { config } as unknown as Payload;
 };
 
-const visualEditing = visualEditingPlugin({ inlineEditing: true, instantPreview: true });
+const visualEditing = visualEditingPlugin({
+  access: capabilitiesOfTheUsers(),
+  inlineEditing: true,
+  instantPreview: true,
+});
 
 describe("where the templates of a project come from", () => {
-  it("is the custom key of the config, whether its plugin runs before or after visual editing", () => {
-    expect(blockTemplatesOf(payloadAfter([offeringTemplates, visualEditing]), undefined)).toBe(
-      ofAnotherPlugin
-    );
-    expect(blockTemplatesOf(payloadAfter([visualEditing, offeringTemplates]), undefined)).toBe(
-      ofAnotherPlugin
-    );
+  it("is the custom key of the config, whether its plugin runs before or after visual editing", async () => {
+    expect(
+      blockTemplatesOf(await payloadAfter([offeringTemplates, visualEditing]), undefined)
+    ).toBe(ofAnotherPlugin);
+    expect(
+      blockTemplatesOf(await payloadAfter([visualEditing, offeringTemplates]), undefined)
+    ).toBe(ofAnotherPlugin);
   });
 
-  it("is the option of the plugin when both are given", () => {
-    const payload = payloadAfter([offeringTemplates, visualEditing]);
+  it("is the option of the plugin when both are given", async () => {
+    const payload = await payloadAfter([offeringTemplates, visualEditing]);
 
     expect(blockTemplatesOf(payload, ofTheOption)).toBe(ofTheOption);
   });
 
-  it("is nothing for a project without a provider, or with something else under the key", () => {
-    expect(blockTemplatesOf(payloadAfter([visualEditing]), undefined)).toBeNull();
+  it("is nothing for a project without a provider, or with something else under the key", async () => {
+    expect(blockTemplatesOf(await payloadAfter([visualEditing]), undefined)).toBeNull();
     expect(
-      blockTemplatesOf(payloadAfter([visualEditing, withSomethingElse]), undefined)
+      blockTemplatesOf(await payloadAfter([visualEditing, withSomethingElse]), undefined)
     ).toBeNull();
     expect(blockTemplatesOf({ config: {} } as unknown as Payload, undefined)).toBeNull();
   });
 
-  it("keeps what visual editing itself holds under custom beside it", () => {
-    const { config } = payloadAfter([offeringTemplates, visualEditing]);
+  it("keeps what visual editing itself holds under custom beside it", async () => {
+    const { config } = await payloadAfter([offeringTemplates, visualEditing]);
 
     expect(Object.keys(config.custom ?? {}).length).toBeGreaterThan(1);
   });

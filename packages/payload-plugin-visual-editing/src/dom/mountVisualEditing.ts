@@ -3,11 +3,13 @@ import type { RichTextEditorLoader } from "../client/inlineEditing/richTextEdito
 import type { OwnerOptions } from "../client/documents/owners.js";
 import type { OtherDocuments } from "../client/inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "../client/inlineEditing/shownImage.js";
+import type { PreviewUrlOf } from "../client/overlay/linkGuard.js";
 import type { OverlayScope } from "../client/overlayScope.js";
 import type { SessionOptions } from "../client/session.js";
 import type { RenderRichTextHtml, RenderRichTextValue } from "./liveRichTextElements.js";
 
 import { applyAccent } from "../client/accent.js";
+import { hearFocusedBlock } from "../client/focusBlock.js";
 import { hearNothing } from "../client/frameSettings.js";
 import { listenToRenderSources } from "../client/instantPreview/unsavedRender/renderSources.js";
 import { savedShapesWithin } from "../client/overlayScope.js";
@@ -33,6 +35,7 @@ export type MountVisualEditingOptions = SessionOptions &
     otherDocuments?: OtherDocuments;
     rowOperations?: boolean;
     openAddedRows?: boolean;
+    previewUrlOf?: PreviewUrlOf;
   };
 
 export interface VisualEditing {
@@ -75,14 +78,22 @@ export function mountVisualEditing({
   otherDocuments,
   rowOperations,
   openAddedRows,
+  previewUrlOf,
   documentBadge,
   documentLabel,
   document: pageDocument,
   accentColor,
   accentTextColor,
+  adminAccentColor,
+  globalAccentColor,
   ...sessionOptions
 }: MountVisualEditingOptions = {}): VisualEditing {
-  const removeAccent = applyAccent(document, { accentColor, accentTextColor });
+  const removeAccent = applyAccent(document, {
+    accentColor,
+    accentTextColor,
+    adminAccentColor,
+    globalAccentColor,
+  });
   const payloadApi = payloadApiOf({
     adminOrigin: sessionOptions.adminOrigin,
     payloadApi: namedPayloadApi,
@@ -97,6 +108,9 @@ export function mountVisualEditing({
   pageStore.attach(window);
   const stopHearingTheFrame = session().isDraft
     ? pageStore.hearItsFrame(window, adminOrigin)
+    : hearNothing;
+  const stopFollowingTheForm = session().isDraft
+    ? hearFocusedBlock(window, adminOrigin, () => session().mode)
     : hearNothing;
   const scope: OverlayScope = { locale, savedShapes: savedShapesWithin(null) };
 
@@ -130,6 +144,7 @@ export function mountVisualEditing({
     documentLabel,
     onEdited,
     otherDocuments,
+    previewUrlOf,
     richTextEditor,
     rowOperations,
     openAddedRows,
@@ -157,6 +172,7 @@ export function mountVisualEditing({
       removeAccent();
       stopFollowing();
       stopHearingTheFrame();
+      stopFollowingTheForm();
       saves.stop();
       instantPreview.stop();
       overlay.dispose();

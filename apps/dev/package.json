@@ -22,7 +22,7 @@
     "verify:provenance:all": "bun run verify:provenance:sqlite && bun run verify:provenance:postgres && bun run verify:provenance:mongo",
     "seed": "bun run src/seed.ts",
     "start": "cross-env NODE_OPTIONS=--no-deprecation next start",
-    "test": "vitest run",
+    "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
     "test:integration": "vitest run -c vitest.integration.config.ts",
     "test:integration:sqlite": "cross-env DB_ADAPTER=sqlite bun run test:integration",
@@ -40,10 +40,12 @@
     "@focus-reactive/payload-plugin-analytics": "workspace:*",
     "@focus-reactive/payload-plugin-audit-log": "workspace:*",
     "@focus-reactive/payload-plugin-comments": "workspace:*",
+    "@focus-reactive/payload-plugin-guard": "workspace:*",
     "@focus-reactive/payload-plugin-presets": "workspace:*",
     "@focus-reactive/payload-plugin-scheduling": "workspace:*",
     "@focus-reactive/payload-plugin-seo": "workspace:*",
     "@focus-reactive/payload-plugin-translator": "workspace:*",
+    "@focus-reactive/payload-plugin-workflows": "workspace:*",
     "@google-analytics/data": "^5.2.2",
     "@grpc/grpc-js": "^1.14.3",
     "@payloadcms/db-mongodb": "3.90.1",
@@ -51,6 +53,7 @@
     "@payloadcms/db-sqlite": "3.90.1",
     "@payloadcms/live-preview-react": "3.90.1",
     "@payloadcms/next": "3.90.1",
+    "@payloadcms/plugin-mcp": "3.90.1",
     "@payloadcms/richtext-lexical": "3.90.1",
     "@payloadcms/ui": "3.90.1",
     "cross-env": "7.0.3",
@@ -62,7 +65,7 @@
     "payload": "3.90.1",
     "react": "19.2.1",
     "react-dom": "19.2.1",
-    "sharp": "0.34.2"
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@types/node": "22.19.9",

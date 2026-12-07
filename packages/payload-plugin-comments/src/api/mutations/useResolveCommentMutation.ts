@@ -10,7 +10,7 @@ import type { Comment, QueryContext } from "../../types";
 
 interface ResolveCommentVariables {
   ctx: QueryContext;
-  commentId: string | number;
+  commentId: number;
   resolved: boolean;
   currentUser: Comment["author"];
 }

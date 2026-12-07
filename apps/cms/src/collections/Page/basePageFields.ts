@@ -25,7 +25,7 @@ export function createBasePageFields({ startsWithSections = false } = {}): Field
               fields: [
                 {
                   admin: { width: "50%" },
-                  defaultValue: async () => getSoleRelationId("header"),
+                  defaultValue: async ({ req }) => getSoleRelationId(req, "header"),
                   label: { en: "Header", es: "Cabecera" },
                   name: "header",
                   relationTo: "header",
@@ -33,7 +33,7 @@ export function createBasePageFields({ startsWithSections = false } = {}): Field
                 },
                 {
                   admin: { width: "50%" },
-                  defaultValue: async () => getSoleRelationId("footer"),
+                  defaultValue: async ({ req }) => getSoleRelationId(req, "footer"),
                   label: { en: "Footer", es: "Pie de página" },
                   name: "footer",
                   relationTo: "footer",

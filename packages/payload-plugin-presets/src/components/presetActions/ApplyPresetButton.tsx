@@ -18,7 +18,7 @@ import "./index.scss";
 export function ApplyPresetButton() {
   const { slug: collectionSlug, presetTypes, excludeKeys } = usePresetsConfig();
 
-  const { user } = useAuth();
+  const { user, permissions } = useAuth();
   const path = useFieldPath();
   const parentPath = getParentPath(path);
   const { getData, getDataByPath, dispatchFields, replaceFieldRow } = useForm();
@@ -106,7 +106,11 @@ export function ApplyPresetButton() {
       <Button buttonStyle="secondary" size="large" onClick={handleOpenDrawer}>
         {t("presetsPlugin:applyPreset:applyButton" as never)}
       </Button>
-      <ListDrawer onSelect={handleSelect} allowCreate={true} enableRowSelections={false} />
+      <ListDrawer
+        onSelect={handleSelect}
+        allowCreate={Boolean(permissions?.collections?.[collectionSlug]?.create)}
+        enableRowSelections={false}
+      />
     </>
   );
 }

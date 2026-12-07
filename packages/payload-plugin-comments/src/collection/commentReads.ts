@@ -1,11 +1,9 @@
-import type { CollectionConfig, CollectionSlug } from "payload";
+import type { CollectionConfig } from "payload";
 import { COMMENT_READS_COLLECTION_SLUG, DEFAULT_COLLECTION_SLUG } from "../constants";
-import type { TenantPluginConfig } from "../types";
-import { isAuth } from "./access/isAuth";
-import { setUserBeforeCreate } from "./hooks/setUserBeforeCreate";
-import { setTenantOnReadBeforeCreate } from "./hooks/setTenantOnReadBeforeCreate";
 
-export const baseReadsCollection = (tenantConfig?: TenantPluginConfig): CollectionConfig => ({
+export const baseReadsCollection = (
+  usersSlug: string
+): Omit<CollectionConfig, "access" | "endpoints"> => ({
   slug: COMMENT_READS_COLLECTION_SLUG,
   labels: {
     singular: { en: "Comment read", es: "Lectura de comentario" },
@@ -15,18 +13,6 @@ export const baseReadsCollection = (tenantConfig?: TenantPluginConfig): Collecti
     hidden: true,
     useAsTitle: "id",
     defaultColumns: ["comment", "user", "readAt"],
-  },
-  access: {
-    create: isAuth,
-    read: isAuth,
-    update: isAuth,
-    delete: isAuth,
-  },
-  hooks: {
-    beforeChange: [
-      setUserBeforeCreate,
-      ...(tenantConfig?.enabled ? [setTenantOnReadBeforeCreate] : []),
-    ],
   },
   timestamps: true,
   fields: [
@@ -40,7 +26,7 @@ export const baseReadsCollection = (tenantConfig?: TenantPluginConfig): Collecti
     {
       name: "user",
       type: "relationship",
-      relationTo: "users",
+      relationTo: usersSlug,
       required: true,
       index: true,
     },
@@ -50,17 +36,5 @@ export const baseReadsCollection = (tenantConfig?: TenantPluginConfig): Collecti
       required: true,
       defaultValue: () => new Date().toISOString(),
     },
-    ...(tenantConfig?.enabled
-      ? [
-          {
-            name: "tenant",
-            type: "relationship" as const,
-            relationTo: tenantConfig.collectionSlug ?? "tenants",
-            index: true,
-            label: "Tenant",
-            admin: { position: "sidebar" as const },
-          },
-        ]
-      : []),
   ],
 });

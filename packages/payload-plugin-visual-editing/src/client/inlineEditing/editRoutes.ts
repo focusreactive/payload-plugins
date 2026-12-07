@@ -43,6 +43,18 @@ export interface Endpoints {
   adminAt(adminWindow: Window): AdminOfThePage;
 }
 
+const relayedThroughTheFrame = <Api extends object>(
+  win: Window,
+  direct: Api,
+  through: (adminWindow: Window) => Api
+): Api =>
+  new Proxy(direct, {
+    get(target, property) {
+      const frame = isFramedByAdmin(win) ? findAdminWindow(win) : null;
+      return Reflect.get(frame ? through(frame) : target, property);
+    },
+  });
+
 export const endpointsOf = (
   channel: AdminEditChannel,
   payloadApi: () => string,
@@ -61,8 +73,12 @@ export const endpointsOf = (
     rows: channel.rowsOf(adminWindow),
     tell: (message) => channel.tell(adminWindow, message),
   }),
-  mediaApiOfThePage: payloadMediaApi(payloadApi, win),
-  ofThePage: directEndpointCaller(payloadApi, win),
+  mediaApiOfThePage: relayedThroughTheFrame(
+    win,
+    payloadMediaApi(payloadApi, win),
+    channel.endpointMediaApiOf
+  ),
+  ofThePage: relayedThroughTheFrame(win, directEndpointCaller(payloadApi, win), channel.endpointOf),
 });
 
 export const isRoutedToTheForm = (route: AdminFormRoute): boolean =>

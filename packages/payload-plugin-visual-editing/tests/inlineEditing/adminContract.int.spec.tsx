@@ -78,6 +78,7 @@ const admin = vi.hoisted(() => ({
 vi.mock("@payloadcms/ui", async () => {
   const { useState } = await import("react");
   return {
+    useAuth: () => ({ user: { id: 1 } }),
     useConfig: () => ({
       config: { blocksMap: {}, routes: { api: "/api" }, serverURL: "https://cms.example.com" },
       getEntityConfig: () => ({

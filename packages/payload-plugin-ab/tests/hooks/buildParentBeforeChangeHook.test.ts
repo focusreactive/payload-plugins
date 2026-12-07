@@ -1,15 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildParentBeforeChangeHook } from "../../src/hooks/buildParentBeforeChangeHook";
 import { AB_CASCADE_CONTEXT_KEY, AB_PENDING_CONTEXT_KEY } from "../../src/constants";
-import type { AbTestingPluginConfig, CollectionABConfig } from "../../src/types/config";
 
-const abConfig: CollectionABConfig = { generatePath: () => null };
-const pluginConfig = {
-  collections: { pages: abConfig },
-  storage: {} as never,
-} as AbTestingPluginConfig;
-
-const hook = buildParentBeforeChangeHook("pages", abConfig, pluginConfig);
+const hook = buildParentBeforeChangeHook("pages");
 
 function makeReq(results: Record<string, unknown>[][] = []) {
   let call = 0;
@@ -19,7 +12,7 @@ function makeReq(results: Record<string, unknown>[][] = []) {
     return Promise.resolve({ docs });
   });
   const context: Record<string, unknown> = {};
-  return { req: { payload: { find }, context } as never, find, context };
+  return { req: { context } as never, system: () => ({ find }), find, context };
 }
 
 const run = (args: Record<string, unknown>) =>
@@ -33,29 +26,40 @@ const variant = (id: string, pct: number, status = "published") => ({
 
 describe("buildParentBeforeChangeHook", () => {
   it("does nothing while a parent-driven cascade is running", async () => {
-    const { req, find } = makeReq();
-    req.context[AB_CASCADE_CONTEXT_KEY] = true;
+    const { req, system, find, context } = makeReq();
+    context[AB_CASCADE_CONTEXT_KEY] = true;
     await run({
       data: { _abPendingPercentages: { v1: 30 } },
       originalDoc: { id: "p1" },
       req,
+      system,
       operation: "update",
     });
     expect(find).not.toHaveBeenCalled();
   });
 
   it("does not query when a draft is saved with no pending changes", async () => {
-    const { req, find } = makeReq();
-    await run({ data: { _status: "draft" }, originalDoc: { id: "p1" }, req, operation: "update" });
+    const { req, system, find } = makeReq();
+    await run({
+      data: { _status: "draft" },
+      originalDoc: { id: "p1" },
+      req,
+      system,
+      operation: "update",
+    });
     expect(find).not.toHaveBeenCalled();
   });
 
   it("queries on publish even with no pending changes, to flush earlier draft percentages", async () => {
-    const { req, find, context } = makeReq([[variant("v1", 30, "draft")], [variant("v1", 10)]]);
+    const { req, system, find, context } = makeReq([
+      [variant("v1", 30, "draft")],
+      [variant("v1", 10)],
+    ]);
     await run({
       data: { _status: "published" },
       originalDoc: { id: "p1" },
       req,
+      system,
       operation: "update",
     });
     expect(find).toHaveBeenCalledTimes(2);
@@ -63,18 +67,19 @@ describe("buildParentBeforeChangeHook", () => {
   });
 
   it("drops pending ids whose variant no longer exists", async () => {
-    const { req, context } = makeReq([[variant("v1", 10)], [variant("v1", 10)]]);
+    const { req, system, context } = makeReq([[variant("v1", 10)], [variant("v1", 10)]]);
     await run({
       data: { _status: "published", _abPendingPercentages: { v1: 30, ghost: 40 } },
       originalDoc: { id: "p1" },
       req,
+      system,
       operation: "update",
     });
     expect(context[AB_PENDING_CONTEXT_KEY]).toHaveLength(1);
   });
 
   it("accepts a total of exactly 99", async () => {
-    const { req, context } = makeReq([
+    const { req, system, context } = makeReq([
       [variant("v1", 10), variant("v2", 9)],
       [variant("v1", 10), variant("v2", 9)],
     ]);
@@ -82,13 +87,14 @@ describe("buildParentBeforeChangeHook", () => {
       data: { _status: "published", _abPendingPercentages: { v1: 90 } },
       originalDoc: { id: "p1" },
       req,
+      system,
       operation: "update",
     });
     expect(context[AB_PENDING_CONTEXT_KEY]).toHaveLength(1);
   });
 
   it("rejects a total above 99 before writing anything", async () => {
-    const { req, context } = makeReq([
+    const { req, system, context } = makeReq([
       [variant("v1", 10), variant("v2", 10)],
       [variant("v1", 10), variant("v2", 10)],
     ]);
@@ -97,6 +103,7 @@ describe("buildParentBeforeChangeHook", () => {
         data: { _status: "published", _abPendingPercentages: { v1: 90 } },
         originalDoc: { id: "p1" },
         req,
+        system,
         operation: "update",
       })
     ).rejects.toMatchObject({
@@ -107,23 +114,25 @@ describe("buildParentBeforeChangeHook", () => {
   });
 
   it("validates a directly saved variant against its siblings' draft percentages", async () => {
-    const { req, find } = makeReq([[variant("s1", 50)]]);
+    const { req, system, find } = makeReq([[variant("s1", 50)]]);
     await run({
       data: { _abVariantOf: "p1", _abPassPercentage: 49 },
       originalDoc: { id: "v1", _abVariantOf: "p1" },
       req,
+      system,
       operation: "update",
     });
-    expect(find.mock.calls[0][0]).toMatchObject({ draft: true });
+    expect(find.mock.calls[0]?.[0]).toMatchObject({ draft: true });
   });
 
   it("rejects a directly saved variant that pushes the total above 99", async () => {
-    const { req } = makeReq([[variant("s1", 50)]]);
+    const { req, system } = makeReq([[variant("s1", 50)]]);
     await expect(
       run({
         data: { _abVariantOf: "p1", _abPassPercentage: 50 },
         originalDoc: { id: "v1", _abVariantOf: "p1" },
         req,
+        system,
         operation: "update",
       })
     ).rejects.toMatchObject({

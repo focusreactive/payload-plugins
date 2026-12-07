@@ -1,24 +1,17 @@
-import type { Endpoint } from "payload";
+import type { TranslatorGuard } from "../../shared/index.js";
+import { parseInput } from "../../shared/index.js";
 
-import { withErrorHandler, withAccessCheck } from "../../shared/index.js";
-import type { AccessGuard } from "../../shared/index.js";
-import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
-
+import type { CancelDeps } from "./handler.js";
 import { CancelHandler } from "./handler.js";
+import { CancelInputSchema } from "./model.js";
 
-/**
- * Creates the batch cancel endpoint
- */
-export function createCancelRoute(
-  taskRunnerFactory: TaskRunnerFactory,
-  access?: AccessGuard,
-  basePath = "/translate"
-): Endpoint {
-  const handler = new CancelHandler(taskRunnerFactory);
-
-  return {
-    path: `${basePath}/cancel`,
+export function registerCancelRoute(guard: TranslatorGuard, deps: CancelDeps): void {
+  guard.endpoint({
+    kind: "panel",
+    capability: "translate",
     method: "delete",
-    handler: withAccessCheck(withErrorHandler(handler.handle.bind(handler)), access),
-  };
+    path: "/cancel",
+    input: (raw) => parseInput(CancelInputSchema, raw),
+    handler: new CancelHandler(deps).handle,
+  });
 }

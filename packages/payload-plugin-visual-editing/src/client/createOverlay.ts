@@ -8,6 +8,8 @@ import type { BuildImageUrl } from "./inlineEditing/shownImage.js";
 import type { RowEditing } from "./rows/rowEditing.js";
 
 import { createEditTargets } from "./overlay/editTargets.js";
+import type { PreviewUrlOf } from "./overlay/linkGuard.js";
+import { keepLinksInThePreview } from "./overlay/linkGuard.js";
 import { createFieldTracker } from "./overlay/fieldTracker.js";
 import { cleanHeadOutside } from "./overlay/markerCleaner.js";
 import { createInlineEditing } from "./inlineEditing/inlineEditing.js";
@@ -30,12 +32,16 @@ export type OverlayCtx = OwnerOptions & {
   otherDocuments?: OtherDocuments;
   rowOperations?: boolean;
   openAddedRows?: boolean;
+  previewUrlOf?: PreviewUrlOf;
+  navigate?: (url: string) => void;
 };
 
 export interface Overlay {
   applyMode(): void;
   dispose(): void;
 }
+
+const defaultNavigate = (url: string) => window.location.assign(url);
 
 export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Overlay {
   const cleanedHead = cleanHeadOutside(main);
@@ -80,8 +86,9 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
     instantPreview
   );
 
-  let appliedMode: VisualEditingMode = "off";
+  let appliedMode: VisualEditingMode | null = null;
   let removeEditTargets: (() => void) | null = null;
+  let removeLinkGuard: (() => void) | null = null;
   let rowEditing: RowEditing | null = null;
 
   const editsRows = (): boolean => {
@@ -111,6 +118,14 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
     if (mode === appliedMode) return;
     appliedMode = mode;
     removeEditTargets?.();
+    removeLinkGuard?.();
+    removeLinkGuard =
+      mode === "off" && getCtx().instantPreview
+        ? keepLinksInThePreview(main, {
+            navigate: (url) => (getCtx().navigate ?? defaultNavigate)(url),
+            previewUrlOf: () => getCtx().previewUrlOf,
+          })
+        : null;
     removeEditTargets =
       mode === "off"
         ? null
@@ -118,7 +133,12 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
             ...getCtx(),
             actionOf: inlineEditing.actionOf,
             editInPlace: inlineEditing.editInPlace,
+            isReadOnly: inlineEditing.isReadOnly,
+            markOf: inlineEditing.markOf,
+            opensInANewTab: inlineEditing.opensInANewTab,
+            marksChanged: inlineEditing.marksChanged,
             mode,
+            onDocumentsAnswered: inlineEditing.onDocumentsAnswered,
             ownerOf: inlineEditing.ownerOf,
           }));
   };
@@ -129,6 +149,7 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
     dispose() {
       rowEditing?.dispose();
       removeEditTargets?.();
+      removeLinkGuard?.();
       inlineEditing.dispose();
       instantPreview?.stop();
       tracker.dispose();

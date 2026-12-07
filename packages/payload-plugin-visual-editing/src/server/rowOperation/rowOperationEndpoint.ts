@@ -1,4 +1,4 @@
-import type { Endpoint } from "payload";
+import type { RegisterEndpoint } from "../guarded.js";
 
 import type { PlainObject } from "../../shared/plainObject.js";
 import type {
@@ -205,6 +205,7 @@ const restoreInOtherLocales = async (
     await document.saveDraft({
       autosave: rows.field.autosave,
       data: { [held.topLevelName]: valueToSave(rows, stored, held, restored) },
+      key: rows.asked.key,
       locale,
       user: rows.req.user,
     });
@@ -333,7 +334,7 @@ const answeredOnce = async <Answer extends object>(
   return answered;
 };
 
-export const rowOperationEndpoint = (options: RowEndpointOptions): Endpoint =>
+export const rowOperationEndpoint = (options: RowEndpointOptions): RegisterEndpoint =>
   draftFieldEndpoint({
     answer: (field, asked: AskedRowOperation, req) =>
       answeredOnce(asked, req, () => answerOf(field, asked, req, options)),

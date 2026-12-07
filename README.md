@@ -34,6 +34,7 @@ To add an individual plugin to an existing Payload project, see the install comm
 | [`@focus-reactive/payload-plugin-visual-editing`](./packages/payload-plugin-visual-editing) | [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-visual-editing)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-visual-editing) | Visual editing plugin — click-to-edit overlays on your Next.js frontend that deep-link into the admin field |
 | [`@focus-reactive/payload-plugin-stacked-editing`](./packages/payload-plugin-stacked-editing) | [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-stacked-editing)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-stacked-editing) | Stacked editing plugin - nested blocks and arrays open in layered panels with breadcrumbs, built on Payload drawers |
 | [`@focus-reactive/payload-plugin-audit-log`](./packages/payload-plugin-audit-log) | [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-audit-log)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-audit-log) | Audit log plugin — read-only log of who changed what and when, sign-ins, API keys and AI agents, CSV / NDJSON export |
+| [`@focus-reactive/payload-plugin-workflows`](./packages/payload-plugin-workflows) | [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-workflows)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-workflows) | Workflows plugin — editorial stages, actions, guards and effects defined in code, run by editors and agents alike |
 
 
 ## A/B Testing Plugin for Payload CMS
@@ -202,7 +203,7 @@ bun add @focus-reactive/payload-plugin-stacked-editing
 
 ## Audit Log Plugin for Payload CMS
 
-![Audit log list](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-audit-log/docs/list.png)
+[audit log demo](https://github.com/user-attachments/assets/3d2c6c68-45af-4c81-8faa-65a616f8aff1)
 
 Who changed what and when. Every create, update, delete, publish and version restore of documents and globals, plus sign-ins, failed sign-ins and password resets, lands in a read-only collection with the actor (user, API key, MCP agent, script), the paths of the changed fields — never their values — IP and User-Agent. Events are written in the same transaction as the change, the site's reads are not affected, and the admin list exports the current filter to CSV or NDJSON.
 
@@ -215,6 +216,24 @@ bun add @focus-reactive/payload-plugin-audit-log
 
 - Package: [`@focus-reactive/payload-plugin-audit-log`](./packages/payload-plugin-audit-log)
 - [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-audit-log)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-audit-log)
+
+## Workflows Plugin for Payload CMS
+
+![Workflow drawer](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-workflows/docs/drawer.png)
+
+The editorial process as code, next to the content: stages, actions, transitions and guards in TypeScript. An indicator next to Save and Publish opens a drawer with whose turn it is, the actions they may take and the history, and a dashboard widget shows what waits on each editor. Guards hold publishing until review is done, for the admin and every API, and AI agents move workflows through MCP or AI SDK tools with the same permissions as the user behind them.
+
+![The author starts Editorial review and submits the page; the reviewer takes the review, Publish is refused while it is on hold, the reviewer approves and Publish goes through](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-workflows/docs/flow.gif)
+
+```bash
+npm install @focus-reactive/payload-plugin-workflows
+yarn add @focus-reactive/payload-plugin-workflows
+pnpm add @focus-reactive/payload-plugin-workflows
+bun add @focus-reactive/payload-plugin-workflows
+```
+
+- Package: [`@focus-reactive/payload-plugin-workflows`](./packages/payload-plugin-workflows)
+- [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-workflows)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-workflows)
 
 ## Run Demo Locally
 

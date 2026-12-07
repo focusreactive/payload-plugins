@@ -1,54 +1,57 @@
-import type { Endpoint, PayloadRequest } from "payload";
-import {
-  KEYPHRASES_COLLECTION_SLUG,
-  KEYPHRASES_ENDPOINT_PATH,
-  KEYPHRASE_USAGE_ENDPOINT_PATH,
-} from "../../constants";
+import { GuardError } from "@focus-reactive/payload-plugin-guard";
+import { KEYPHRASES_COLLECTION_SLUG, KEYPHRASES_PATH, KEYPHRASE_USAGE_PATH } from "../../constants";
 import { canonicalIntent } from "../../keyphrases/text";
-import type { StoredKeyphrase } from "../../keyphrases/stored";
-import { sanitizeStoredKeyphrases } from "../../keyphrases/stored";
+import { sanitizeStoredKeyphrases, type StoredKeyphrase } from "../../keyphrases/stored";
+import type { SeoPluginOptions } from "../../types/config";
 import { findReadableDocs } from "../docTargets";
-import { readJsonBody } from "../http";
-import { canUpdateDoc, readAuthorizedRef } from "./authorize";
+import { invalidRequest, readObject } from "../http";
+import { canUpdateDoc, readReadableDoc } from "./authorize";
 import { findRow, findRowsSharingIntent } from "./rows";
-import type { DocRef, KeyphraseRow, KeyphraseScope } from "./types";
+import type { DocRef, KeyphraseRow, KeyphraseScope, SeoGuard, SystemFor } from "./types";
 
-function intentsOf(keyphrases: StoredKeyphrase[]): string[] {
-  return [...new Set(keyphrases.map((k) => canonicalIntent(k.text)).filter(Boolean))];
-}
+const STORE_REASON = "store the keyphrases of a document the caller can update";
 
 interface KeyphraseWrite {
   keyphrases: StoredKeyphrase[];
   ifAbsent: boolean;
 }
 
+function intentsOf(keyphrases: StoredKeyphrase[]): string[] {
+  return [...new Set(keyphrases.map((k) => canonicalIntent(k.text)).filter(Boolean))];
+}
+
+function readKeyphraseWrite(raw: unknown): { source: Record<string, unknown> } & KeyphraseWrite {
+  const source = readObject(raw);
+  if (!Array.isArray(source.keyphrases)) return invalidRequest();
+
+  return {
+    source,
+    keyphrases: sanitizeStoredKeyphrases(source.keyphrases),
+    ifAbsent: source.ifAbsent === true,
+  };
+}
+
 async function writeToExistingRow(
-  req: PayloadRequest,
+  system: SystemFor,
   row: KeyphraseRow,
   { keyphrases, ifAbsent }: KeyphraseWrite
-): Promise<Response> {
+): Promise<Response | { keyphrases: StoredKeyphrase[] }> {
   if (ifAbsent) {
     return Response.json({ keyphrases: sanitizeStoredKeyphrases(row.keyphrases) }, { status: 409 });
   }
 
-  await req.payload.update({
+  await system(STORE_REASON).update({
     collection: KEYPHRASES_COLLECTION_SLUG,
     id: row.id,
     data: { keyphrases, intents: intentsOf(keyphrases) },
-    overrideAccess: true,
-    req,
   });
 
-  return Response.json({ keyphrases });
+  return { keyphrases };
 }
 
-async function createRow(
-  req: PayloadRequest,
-  ref: DocRef,
-  write: KeyphraseWrite
-): Promise<Response> {
+async function createRow(system: SystemFor, ref: DocRef, write: KeyphraseWrite) {
   try {
-    await req.payload.create({
+    await system(STORE_REASON).create({
       collection: KEYPHRASES_COLLECTION_SLUG,
       data: {
         docCollection: ref.collection,
@@ -57,79 +60,77 @@ async function createRow(
         keyphrases: write.keyphrases,
         intents: intentsOf(write.keyphrases),
       },
-      overrideAccess: true,
-      req,
     });
   } catch (err) {
-    const createdMeanwhile = await findRow(req, ref);
+    const createdMeanwhile = await findRow(system, ref);
     if (!createdMeanwhile) throw err;
 
-    return writeToExistingRow(req, createdMeanwhile, write);
+    return writeToExistingRow(system, createdMeanwhile, write);
   }
 
-  return Response.json({ keyphrases: write.keyphrases });
+  return { keyphrases: write.keyphrases };
 }
 
-export function createKeyphraseEndpoints(scope: KeyphraseScope): Endpoint[] {
-  const getKeyphrases: Endpoint = {
-    path: KEYPHRASES_ENDPOINT_PATH,
+export function registerKeyphraseEndpoints(
+  guard: SeoGuard,
+  scope: KeyphraseScope,
+  access: SeoPluginOptions["access"]
+): void {
+  guard.endpoint({
+    kind: "panel",
+    capability: "viewKeyphrases",
     method: "get",
-    handler: async (req) => {
-      const ref = await readAuthorizedRef(req, req.query, scope);
-      if (ref instanceof Response) return ref;
+    path: KEYPHRASES_PATH,
+    handler: async ({ req, query, caller, system }) => {
+      const ref = await readReadableDoc({ req, caller, guard, scope }, query);
+      const [row, canUpdate, mayEdit] = await Promise.all([
+        findRow(system, ref),
+        canUpdateDoc(caller, ref),
+        access.editKeyphrases({ req }),
+      ]);
 
-      const [row, canUpdate] = await Promise.all([findRow(req, ref), canUpdateDoc(req, ref)]);
-
-      return Response.json({
+      return {
         keyphrases: sanitizeStoredKeyphrases(row?.keyphrases),
         indexed: Boolean(row),
-        canUpdate,
-      });
-    },
-  };
-
-  const putKeyphrases: Endpoint = {
-    path: KEYPHRASES_ENDPOINT_PATH,
-    method: "put",
-    handler: async (req) => {
-      const body = await readJsonBody(req);
-      const ref = await readAuthorizedRef(req, body, scope, "update");
-      if (ref instanceof Response) return ref;
-      if (!Array.isArray(body.keyphrases)) {
-        return Response.json({ error: "Invalid request" }, { status: 400 });
-      }
-
-      const write = {
-        keyphrases: sanitizeStoredKeyphrases(body.keyphrases),
-        ifAbsent: body.ifAbsent === true,
+        canUpdate: canUpdate && mayEdit,
       };
-      const row = await findRow(req, ref);
-
-      if (row) return writeToExistingRow(req, row, write);
-      if (write.keyphrases.length === 0) return Response.json({ keyphrases: [] });
-
-      return createRow(req, ref, write);
     },
-  };
+  });
 
-  const getUsage: Endpoint = {
-    path: KEYPHRASE_USAGE_ENDPOINT_PATH,
+  guard.endpoint({
+    kind: "panel",
+    capability: "editKeyphrases",
+    method: "put",
+    path: KEYPHRASES_PATH,
+    input: readKeyphraseWrite,
+    handler: async ({ input: { source, ...write }, req, caller, system }) => {
+      const ref = await readReadableDoc({ req, caller, guard, scope }, source);
+      if (!(await canUpdateDoc(caller, ref))) throw new GuardError(403, "Forbidden");
+
+      const row = await findRow(system, ref);
+
+      if (row) return writeToExistingRow(system, row, write);
+      if (write.keyphrases.length === 0) return { keyphrases: [] };
+
+      return createRow(system, ref, write);
+    },
+  });
+
+  guard.endpoint({
+    kind: "panel",
+    capability: "viewKeyphrases",
     method: "get",
-    handler: async (req) => {
-      const ref = await readAuthorizedRef(req, req.query, scope);
-      if (ref instanceof Response) return ref;
+    path: KEYPHRASE_USAGE_PATH,
+    handler: async ({ req, query, caller, system }) => {
+      const ref = await readReadableDoc({ req, caller, guard, scope }, query);
+      const intent = typeof query.phrase === "string" ? canonicalIntent(query.phrase) : "";
+      if (!intent) return { docs: [] };
 
-      const { phrase } = req.query;
-      const intent = typeof phrase === "string" ? canonicalIntent(phrase) : "";
-      if (!intent) return Response.json({ docs: [] });
-
-      const rows = await findRowsSharingIntent(req, ref, intent, scope.collections);
+      const rows = await findRowsSharingIntent(system, ref, intent, scope.collections);
       const targets = rows.map((row) => ({ collection: row.docCollection, docId: row.docId }));
       const found = await findReadableDocs(req, targets, { locale: ref.locale, titleOnly: true });
 
-      return Response.json({ docs: found.map(({ summary }) => summary) });
+      return { docs: found.map(({ summary }) => summary) };
     },
-  };
-
-  return [getKeyphrases, putKeyphrases, getUsage];
+  });
 }

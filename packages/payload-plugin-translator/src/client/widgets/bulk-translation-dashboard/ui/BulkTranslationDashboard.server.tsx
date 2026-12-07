@@ -1,7 +1,5 @@
-import { headers as getHeaders } from "next/headers";
 import type { BeforeListTableServerProps } from "payload";
 
-import type { AccessGuard } from "../../../../types/AccessGuard.js";
 import type { TargetSelectionMode } from "../../../../types/TargetSelection.js";
 import { hasDraftsEnabled } from "payload/shared";
 import { resolveAutoTranslateSummary } from "../../../entities/translation/model/autoTranslateSummary.js";
@@ -9,17 +7,10 @@ import { resolveAutoTranslateSummary } from "../../../entities/translation/model
 import BulkTranslationDashboard from "./BulkTranslationDashboard.js";
 
 type BulkTranslationDashboardServerProps = BeforeListTableServerProps & {
-  access: AccessGuard;
   targetSelection: TargetSelectionMode;
 };
 
-const BulkTranslationDashboardServer = async (props: BulkTranslationDashboardServerProps) => {
-  const headers = await getHeaders();
-  const hasAccess = await props.access.check({
-    req: { user: props.user, headers, payload: props.payload },
-  });
-
-  if (!hasAccess) return null;
+const BulkTranslationDashboardServer = (props: BulkTranslationDashboardServerProps) => {
   if (!props.collectionSlug) return null;
 
   const collection = props.payload.collections[props.collectionSlug]?.config;

@@ -4,6 +4,7 @@ import type { OwnerOptions } from "./documents/owners.js";
 import type { OtherDocuments } from "./inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "./inlineEditing/shownImage.js";
 import type { MarkerCleaner } from "./overlay/markerCleaner.js";
+import type { PreviewUrlOf } from "./overlay/linkGuard.js";
 import type { OverlayScope, ScopedOverlayCtx } from "./overlayScope.js";
 import type { Session } from "./session.js";
 import type { Toggle } from "./toggle.js";
@@ -29,6 +30,7 @@ export type PageEditing = OwnerOptions & {
   otherDocuments?: OtherDocuments;
   rowOperations?: boolean;
   openAddedRows?: boolean;
+  previewUrlOf?: PreviewUrlOf;
 };
 
 const overlayCtxOf = (session: Session, pageEditing: PageEditing): ScopedOverlayCtx => ({

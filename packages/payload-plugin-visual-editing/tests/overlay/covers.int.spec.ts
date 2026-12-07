@@ -84,4 +84,61 @@ describe("covers of the page", () => {
 
     expect(frame.style.clipPath).toBe("");
   });
+
+  describe("under a layer pinned over the page that the page did not mark", () => {
+    let menu: HTMLElement;
+    let item: HTMLElement;
+    let onTheMenu: MeasuredPage;
+
+    const placeUnderTheMenu = (target: HTMLElement) =>
+      placeFrame(frame, target, 2, measureTargets(null, onTheMenu));
+
+    beforeEach(() => {
+      header.removeAttribute(DATA_VE_COVER_ATTR);
+      menu = document.createElement("nav");
+      item = document.createElement("a");
+      menu.append(item);
+      document.body.append(menu);
+      onTheMenu = measuredPage({
+        boxes: [
+          [section, rect(40, 50, 600, 200)],
+          [menu, rect(0, 0, 1024, 768)],
+          [item, rect(40, 100, 300, 40)],
+        ],
+        paintedAt: ({ x, y }) => (x >= 0 && y >= 0 ? [item, menu, section] : []),
+        styles: [
+          [menu, { backgroundColor: "rgba(0, 0, 0, 0.5)", position: "fixed" }],
+          [item, { position: "static" }],
+        ],
+      });
+    });
+
+    it("hides the frame of a target the layer paints over, as a full-screen menu does", () => {
+      placeUnderTheMenu(section);
+
+      expect(frame.style.clipPath).toContain("evenodd");
+      expect(frame.style.clipPath).toContain("-38px -48px, 986px -48px");
+    });
+
+    it("keeps the frame of a field the layer holds", () => {
+      placeUnderTheMenu(item);
+
+      expect(frame.style.clipPath).toBe("");
+    });
+
+    it("keeps the frame whole under a pinned layer that draws nothing and has no colour", () => {
+      onTheMenu = measuredPage({
+        boxes: [
+          [section, rect(40, 50, 600, 200)],
+          [menu, rect(0, 0, 1024, 768)],
+        ],
+        paintedAt: () => [menu, section],
+        styles: [[menu, { position: "fixed" }]],
+      });
+
+      placeUnderTheMenu(section);
+
+      expect(frame.style.clipPath).toBe("");
+    });
+  });
 });

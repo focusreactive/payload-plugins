@@ -12,6 +12,7 @@ import type {
   SourceFingerprint,
 } from "../../../core/domain/provenance/index.js";
 import { DECLINED, recordsEachLeaf } from "../../../core/domain/provenance/index.js";
+import type { Acting } from "../../shared/payload/acting.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
 import { swallowOrThrow } from "../../shared/payload/swallowOrThrow.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
@@ -159,7 +160,7 @@ export class ProvenanceService {
   async getStaleness(
     collection: CollectionSlug,
     documentId: string,
-    user: Record<string, unknown> | null = null
+    acting: Acting
   ): Promise<StalenessLocale[]> {
     const schema = this.schemaMap.get(collection);
     if (!schema) return [];
@@ -167,7 +168,7 @@ export class ProvenanceService {
     const records = await this.store.findByDocument(collection, documentId);
     if (records.length === 0) return [];
 
-    const currentFingerprint = this.makeCurrentFingerprint(collection, documentId, schema, user);
+    const currentFingerprint = this.makeCurrentFingerprint(collection, documentId, schema, acting);
     const locales: StalenessLocale[] = [];
     for (const record of records) {
       const recomputedOrSwallowed = await swallowOrThrow(
@@ -200,7 +201,7 @@ export class ProvenanceService {
    * dismissed one, so the indicator hides until the source changes again. No-op when the collection has
    * no schema, the locale has no record, or the source is not readable by this caller.
    */
-  async dismiss(key: ProvenanceKey, user: Record<string, unknown> | null = null): Promise<void> {
+  async dismiss(key: ProvenanceKey, acting: Acting): Promise<void> {
     const schema = this.schemaMap.get(key.collectionSlug as CollectionSlug);
     if (!schema) return;
 
@@ -211,7 +212,7 @@ export class ProvenanceService {
       key.collectionSlug as CollectionSlug,
       key.documentId,
       schema,
-      user
+      acting
     );
     const fingerprint = await currentFingerprint(record.sourceLocale);
     if (fingerprint === null) return;
@@ -223,7 +224,7 @@ export class ProvenanceService {
     collection: CollectionSlug,
     documentId: string,
     schema: FieldLike[],
-    user: Record<string, unknown> | null
+    acting: Acting
   ) {
     const cache = new Map<string, CurrentFingerprint>();
     return async (sourceLocale: string): Promise<CurrentFingerprint | null> => {
@@ -233,7 +234,7 @@ export class ProvenanceService {
         collection,
         id: documentId,
         locale: sourceLocale,
-        user,
+        acting,
       });
       if (!sourceData) return null;
 

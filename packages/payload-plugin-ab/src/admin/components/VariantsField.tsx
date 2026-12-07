@@ -6,6 +6,8 @@ import {
   ConfirmationModal,
   Pill,
   toast,
+  useAuth,
+  useConfig,
   useDocumentInfo,
   useField,
   useModal,
@@ -17,6 +19,7 @@ import {
   AB_VARIANT_OF_FIELD,
 } from "../../constants";
 import { SplitBar } from "./SplitBar";
+import { useAbCapabilities } from "./useAbCapabilities";
 import { VariantRow } from "./VariantRow";
 import "./VariantsField.css";
 
@@ -40,9 +43,24 @@ export function VariantsField({
   titleField = "title",
   collectionSlug: collectionSlugProp,
 }: VariantsFieldProps) {
-  const { id, collectionSlug: docCollectionSlug } = useDocumentInfo();
+  const { id, collectionSlug: docCollectionSlug, hasSavePermission } = useDocumentInfo();
   const slug = collectionSlugProp ?? docCollectionSlug;
   const { openModal } = useModal();
+  const { permissions } = useAuth();
+  const {
+    config: {
+      serverURL,
+      routes: { api },
+    },
+  } = useConfig();
+  const apiUrl = `${serverURL}${api}`;
+  const capabilities = useAbCapabilities();
+  const collectionRights = slug ? permissions?.collections?.[slug] : undefined;
+  const canCreateVariant = Boolean(
+    capabilities?.createVariant && hasSavePermission && collectionRights?.create
+  );
+  const canSplitTraffic = Boolean(capabilities?.splitTraffic && hasSavePermission);
+  const canDeleteVariants = Boolean(collectionRights?.delete);
 
   const [variants, setVariants] = useState<VariantData[]>([]);
   const [loading, setLoading] = useState(true);
@@ -58,7 +76,7 @@ export function VariantsField({
     setLoading(true);
     try {
       const query = `where[${AB_VARIANT_OF_FIELD}][equals]=${id}&limit=100&depth=0&draft=true`;
-      const res = await fetch(`/api/${slug}?${query}`);
+      const res = await fetch(`${apiUrl}/${slug}?${query}`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch variants");
       const data: { docs?: Record<string, unknown>[] } = await res.json();
       setVariants(
@@ -74,7 +92,7 @@ export function VariantsField({
     } finally {
       setLoading(false);
     }
-  }, [id, slug, slugField, titleField]);
+  }, [apiUrl, id, slug, slugField, titleField]);
 
   useEffect(() => {
     fetchVariants();
@@ -104,14 +122,19 @@ export function VariantsField({
     if (!id || !slug) return;
     setBusy(true);
     try {
-      const res = await fetch("/api/_ab/duplicate", {
+      const res = await fetch(`${apiUrl}/ab/variants`, {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ collectionSlug: slug, docId: id, slugField }),
+        body: JSON.stringify({ collection: slug, id }),
       });
       const body = await res.json();
       if (!res.ok) {
-        toast.error(body.error ?? "Couldn't create a variant");
+        toast.error(
+          res.status === 403
+            ? "You don't have permission to create a variant of this page."
+            : (body.error ?? "Couldn't create a variant")
+        );
         return;
       }
       dropPending(variants.map((v) => v.id));
@@ -130,7 +153,10 @@ export function VariantsField({
     try {
       const results = await Promise.all(
         ids.map(async (variantId) => {
-          const res = await fetch(`/api/${slug}/${variantId}`, { method: "DELETE" });
+          const res = await fetch(`${apiUrl}/${slug}/${variantId}`, {
+            method: "DELETE",
+            credentials: "include",
+          });
           return res.ok ? variantId : null;
         })
       );
@@ -160,9 +186,12 @@ export function VariantsField({
   const originalPercentage = Math.max(0, 100 - variantTotal);
   const running = variants.length > 0;
   const hasUnsavedSplit = Boolean(pendingPercentages && Object.keys(pendingPercentages).length);
+  const isLoading = loading || capabilities === null;
+
+  if (!(isLoading || running || canCreateVariant)) return null;
 
   return (
-    <div className="field-type ab-test" aria-busy={busy || loading} data-busy={busy || undefined}>
+    <div className="field-type ab-test" aria-busy={busy || isLoading} data-busy={busy || undefined}>
       <header className="ab-test__header">
         <div className="field-label ab-test__title">A/B test</div>
         {running && (
@@ -172,7 +201,7 @@ export function VariantsField({
         )}
       </header>
 
-      {loading ? (
+      {isLoading ? (
         <div className="ab-test__skeleton" aria-label="Loading variants" />
       ) : running ? (
         <>
@@ -202,8 +231,10 @@ export function VariantsField({
                 series={index + 1}
                 collectionSlug={slug!}
                 max={maxFor(variant.id)}
-                onPercentageChange={(value) => setPercentage(variant.id, value)}
-                onDelete={() => deleteVariants([variant.id])}
+                onPercentageChange={
+                  canSplitTraffic ? (value) => setPercentage(variant.id, value) : undefined
+                }
+                onDelete={canDeleteVariants ? () => deleteVariants([variant.id]) : undefined}
                 onSaved={fetchVariants}
               />
             ))}
@@ -213,34 +244,42 @@ export function VariantsField({
               New split applies to visitors after you save the page.
             </p>
           )}
-          <div className="ab-test__actions">
-            <Button
-              buttonStyle="secondary"
-              size="small"
-              icon="plus"
-              iconPosition="left"
-              onClick={createVariant}
-              disabled={busy || variantTotal >= AB_MAX_VARIANT_TOTAL}
-              margin={false}
-            >
-              Add variant
-            </Button>
-            <button
-              type="button"
-              className="ab-test__stop"
-              onClick={() => openModal(STOP_TEST_MODAL)}
-              disabled={busy}
-            >
-              Stop test
-            </button>
-          </div>
-          <ConfirmationModal
-            modalSlug={STOP_TEST_MODAL}
-            heading="Stop this A/B test?"
-            body={`This deletes ${variants.length} ${variants.length === 1 ? "variant" : "variants"}. Every visitor will see the original page.`}
-            confirmLabel="Stop test"
-            onConfirm={() => deleteVariants(variants.map((v) => v.id))}
-          />
+          {(canCreateVariant || canDeleteVariants) && (
+            <div className="ab-test__actions">
+              {canCreateVariant && (
+                <Button
+                  buttonStyle="secondary"
+                  size="small"
+                  icon="plus"
+                  iconPosition="left"
+                  onClick={createVariant}
+                  disabled={busy || variantTotal >= AB_MAX_VARIANT_TOTAL}
+                  margin={false}
+                >
+                  Add variant
+                </Button>
+              )}
+              {canDeleteVariants && (
+                <button
+                  type="button"
+                  className="ab-test__stop"
+                  onClick={() => openModal(STOP_TEST_MODAL)}
+                  disabled={busy}
+                >
+                  Stop test
+                </button>
+              )}
+            </div>
+          )}
+          {canDeleteVariants && (
+            <ConfirmationModal
+              modalSlug={STOP_TEST_MODAL}
+              heading="Stop this A/B test?"
+              body={`This deletes ${variants.length} ${variants.length === 1 ? "variant" : "variants"}. Every visitor will see the original page.`}
+              confirmLabel="Stop test"
+              onConfirm={() => deleteVariants(variants.map((v) => v.id))}
+            />
+          )}
         </>
       ) : (
         <Button

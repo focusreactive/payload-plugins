@@ -63,6 +63,10 @@ const readToldForms = (message: PlainObject): ToldForms | null => {
 const signatureOf = ({ open, supports, takesEdits }: ToldForms): string =>
   JSON.stringify([[...open], [...supports], takesEdits]);
 
+export const ASK_AGAIN_MS = 300;
+
+const ASKS_BEFORE_GIVING_UP = 6;
+
 export const OPENER_ASKED_EVERY_MS = 3000;
 
 export const ASKS_LEFT_UNANSWERED = 5;
@@ -71,6 +75,12 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
   const listeners = new Set<() => void>();
   let told: ToldForms | null = null;
   let unanswered = 0;
+  let askingAgain: ReturnType<typeof setInterval> | undefined;
+
+  const keepAsking = () => {
+    clearInterval(askingAgain);
+    askingAgain = opener ? setInterval(askTheOpener, OPENER_ASKED_EVERY_MS) : undefined;
+  };
 
   const stopHearing = hearTheAdmin(win, adminOrigin, (message) => {
     const forms = readToldForms(message);
@@ -78,11 +88,13 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
     const isNews = !told || signatureOf(told) !== signatureOf(forms);
     told = forms;
     unanswered = 0;
+    keepAsking();
     if (isNews) for (const listener of listeners) listener();
   });
 
   const opener = isFramedByAdmin(win) ? null : findAdminWindow(win);
   const request: VeOpenFormsRequestMessage = { type: VE_OPEN_FORMS_REQUEST_TYPE };
+  const ask = () => opener?.postMessage(request, adminOriginOf(adminOrigin(), win));
 
   const askTheOpener = () => {
     if (!opener || opener.closed) return;
@@ -91,14 +103,23 @@ export function createAdminForms(win: Window, adminOrigin: () => string): AdminF
       for (const listener of listeners) listener();
     }
     unanswered += 1;
-    opener.postMessage(request, adminOriginOf(adminOrigin(), win));
+    ask();
   };
 
   askTheOpener();
-  const askingAgain = opener ? setInterval(askTheOpener, OPENER_ASKED_EVERY_MS) : undefined;
+  let asked = 1;
+  const asking = opener
+    ? setInterval(() => {
+        asked += 1;
+        if (told !== null || opener.closed || asked > ASKS_BEFORE_GIVING_UP) clearInterval(asking);
+        else ask();
+      }, ASK_AGAIN_MS)
+    : undefined;
+  keepAsking();
 
   return {
     dispose() {
+      clearInterval(asking);
       stopHearing();
       clearInterval(askingAgain);
       listeners.clear();

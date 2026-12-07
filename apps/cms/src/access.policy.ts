@@ -1,0 +1,194 @@
+import {
+  type AccessPolicy,
+  and,
+  anyone,
+  defineAccessPolicy,
+  filter,
+  gate,
+  nobody,
+  or,
+  siteRender,
+} from "@focus-reactive/payload-plugin-guard";
+import type { PayloadRequest } from "payload";
+
+import type { Config, User } from "./payload-types";
+
+type Role = User["role"];
+
+const roleOf = (req: PayloadRequest): Role | undefined =>
+  req.user?.collection === "users" ? req.user.role : undefined;
+
+const hasRole = (...roles: Role[]) =>
+  gate(({ req }) => {
+    const role = roleOf(req);
+    return role !== undefined && roles.includes(role);
+  });
+
+const isAdmin = hasRole("admin");
+const isSiteManager = hasRole("admin", "user");
+const isPageAuthor = hasRole("admin", "user", "author");
+// Every role of the template. A role added to the users collection gets nothing until it is listed here.
+const isStaff = hasRole("admin", "user", "author", "editor");
+
+const ownAccount = filter(({ req }) =>
+  req.user?.collection === "users" ? { id: { equals: req.user.id } } : false
+);
+const otherAccounts = filter(({ req }) =>
+  req.user?.collection === "users" ? { id: { not_equals: req.user.id } } : false
+);
+const ownMcpKeys = filter(({ req }) =>
+  req.user?.collection === "users" ? { user: { equals: req.user.id } } : false
+);
+
+const published = filter(() => ({ _status: { equals: "published" } }));
+const siteReadsPublished = or(isStaff, and(siteRender, published));
+const siteReads = or(isStaff, siteRender);
+
+const pluginOwned = { create: nobody, read: nobody, update: nobody, delete: nobody } as const;
+const adminOnly = { create: isAdmin, read: isAdmin, update: isAdmin, delete: isAdmin } as const;
+// Custom HTML runs as script on the site origin, which is also the admin origin.
+const scriptOnlyByAdmins = { create: isAdmin, update: isAdmin } as const;
+
+export const accessPolicy = defineAccessPolicy({
+  collections: {
+    users: {
+      create: isAdmin,
+      read: or(isAdmin, ownAccount),
+      update: or(isAdmin, ownAccount),
+      delete: and(isAdmin, otherAccounts),
+      unlock: isAdmin,
+      admin: isStaff,
+      fields: { role: { create: isAdmin, update: isAdmin } },
+    },
+    // File URLs are public and served straight from storage, so the records are too.
+    media: { create: isStaff, read: anyone, update: isStaff, delete: isPageAuthor },
+    page: {
+      create: isPageAuthor,
+      read: siteReadsPublished,
+      update: isPageAuthor,
+      delete: isPageAuthor,
+      readVersions: isStaff,
+      fields: { "blocks.rawHtml.html": scriptOnlyByAdmins },
+    },
+    posts: {
+      create: isStaff,
+      read: siteReadsPublished,
+      update: isStaff,
+      delete: isStaff,
+      readVersions: isStaff,
+      fields: { "blocks.rawHtml.html": scriptOnlyByAdmins },
+    },
+    categories: { create: isStaff, read: siteReads, update: isStaff, delete: isStaff },
+    authors: { create: isStaff, read: siteReads, update: isStaff, delete: isStaff },
+    testimonials: {
+      create: isSiteManager,
+      read: siteReads,
+      update: isSiteManager,
+      delete: isSiteManager,
+    },
+    header: {
+      create: isSiteManager,
+      read: siteReadsPublished,
+      update: isSiteManager,
+      delete: isSiteManager,
+      readVersions: isStaff,
+    },
+    footer: {
+      create: isSiteManager,
+      read: siteReadsPublished,
+      update: isSiteManager,
+      delete: isSiteManager,
+      readVersions: isStaff,
+    },
+    globalBlock: {
+      create: isPageAuthor,
+      read: siteReadsPublished,
+      update: isPageAuthor,
+      delete: isPageAuthor,
+      readVersions: isStaff,
+      fields: { "block.rawHtml.html": scriptOnlyByAdmins },
+    },
+    "document-embeddings": adminOnly,
+    redirects: {
+      create: isSiteManager,
+      read: or(isSiteManager, siteRender),
+      update: isSiteManager,
+      delete: isSiteManager,
+    },
+    "seo-keyphrases": pluginOwned,
+    presets: {
+      create: isPageAuthor,
+      read: isStaff,
+      update: isPageAuthor,
+      delete: isPageAuthor,
+      fields: { "presetBlock.rawHtml.html": scriptOnlyByAdmins },
+    },
+    comments: pluginOwned,
+    "comment-reads": pluginOwned,
+    "ab-experiments": { create: nobody, read: isPageAuthor, update: nobody, delete: nobody },
+    "payload-mcp-api-keys": {
+      create: isPageAuthor,
+      read: ownMcpKeys,
+      update: ownMcpKeys,
+      delete: ownMcpKeys,
+      unlock: ownMcpKeys,
+      admin: nobody,
+      fields: { user: { create: nobody, update: nobody } },
+    },
+    "audit-events": { create: nobody, read: isAdmin, update: nobody, delete: nobody },
+    "payload-folders": {
+      create: isPageAuthor,
+      read: isStaff,
+      update: isPageAuthor,
+      delete: isPageAuthor,
+    },
+    "payload-kv": "payload-default",
+    "payload-jobs": "payload-default",
+    "payload-locked-documents": "payload-default",
+    "payload-preferences": "payload-default",
+    "payload-migrations": { create: nobody, read: isAdmin, update: nobody, delete: nobody },
+  },
+  globals: {
+    "site-settings": { read: siteReadsPublished, update: isSiteManager, readVersions: isStaff },
+    _abManifest: { read: anyone, update: nobody },
+  },
+  jobs: { run: isAdmin, queue: isAdmin, cancel: isAdmin },
+  plugins: {
+    "presets-plugin": {},
+    "scheduled-publish": {},
+    ab: { createVariant: isAdmin, splitTraffic: isAdmin },
+    analytics: {
+      viewAnalytics: isPageAuthor,
+      viewSessions: isPageAuthor,
+      viewAbResults: isPageAuthor,
+    },
+    "audit-log": { export: isAdmin },
+    "comments-plugin": { view: isStaff, comment: isStaff, resolve: isStaff, moderate: isAdmin },
+    seo: { viewKeyphrases: isStaff, editKeyphrases: isStaff, generate: isStaff },
+    translator: {
+      translate: isStaff,
+      translateInBulk: isSiteManager,
+      publish: isAdmin,
+      manageJobs: isAdmin,
+    },
+    "visual-editing": { preview: isStaff, editInline: isStaff },
+  },
+  allowedEndpoints: [
+    {
+      method: "get",
+      path: "/mcp",
+      reason: "Payload's MCP plugin; it authenticates MCP API keys itself",
+    },
+    {
+      method: "post",
+      path: "/mcp",
+      reason: "Payload's MCP plugin; it authenticates MCP API keys itself",
+    },
+    {
+      method: "post",
+      path: "/vercel-blob-client-upload-route",
+      reason:
+        "Vercel Blob client uploads; the storage plugin requires a signed-in user with create or update access to the upload collection",
+    },
+  ],
+}) satisfies AccessPolicy<Config>;

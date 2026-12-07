@@ -125,6 +125,7 @@ export function startEditSession({
     doc,
     formats,
     {
+      field: () => twin.getBoundingClientRect(),
       link: () => editor.linkElement()?.getBoundingClientRect() ?? null,
       selection: () => editor.selectionRect(),
     },

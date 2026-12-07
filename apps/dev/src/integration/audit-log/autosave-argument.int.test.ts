@@ -148,7 +148,7 @@ describe("the autosave argument only skips saves where Payload keeps the stored 
     ]);
   });
 
-  it("genuine autosave draft ticks of documents and globals are still not logged", async () => {
+  it("genuine autosave draft ticks of documents and globals are logged as autosaves", async () => {
     const page = await createPublished("pages", "published");
     const ticksStartedAt = await timestampAfterEverythingSoFar();
     await send("PATCH", `/pages/${page.id}?draft=true&autosave=true`, { title: "tick" });
@@ -158,7 +158,14 @@ describe("the autosave argument only skips saves where Payload keeps the stored 
     });
     await send("POST", "/globals/header?draft=true&autosave=true", { title: "tick" });
 
-    expect(await targetEvents(ctx.payload, "pages", page.id, ticksStartedAt)).toEqual([]);
-    expect(await globalEventsOfThisTest("header")).toEqual([]);
+    const autosaves = (log: AuditEventRow[]) =>
+      log.map((event) => [event.action, event.changes, event.metadata]);
+    expect(autosaves(await targetEvents(ctx.payload, "pages", page.id, ticksStartedAt))).toEqual([
+      ["doc.update", ["title", "_status"], { autosave: true }],
+      ["doc.update", ["title"], { autosave: true }],
+    ]);
+    expect(autosaves(await globalEventsOfThisTest("header"))).toEqual([
+      ["global.update", ["title"], { autosave: true }],
+    ]);
   });
 });

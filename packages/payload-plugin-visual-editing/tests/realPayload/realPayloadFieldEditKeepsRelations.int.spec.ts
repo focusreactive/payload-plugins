@@ -8,6 +8,7 @@ import { withoutMarker } from "../../src/shared/stegaText";
 
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { EDITOR, signIn } from "../support/unsavedRichTextRequests";
+import { withBody } from "../support/accessPolicy";
 
 type Related = { relationTo: string; value: number | string } | null | undefined;
 
@@ -73,7 +74,7 @@ describe("a text of a row saved without a form", () => {
         locale: "en",
         value,
       };
-      req.text = async () => JSON.stringify(body);
+      withBody(req, JSON.stringify(body));
       return ((await endpoint!.handler(req)) as Response).status;
     };
 

@@ -1,3 +1,5 @@
+"use client";
+
 export class AnalyticsHttpError extends Error {
   status: number;
 

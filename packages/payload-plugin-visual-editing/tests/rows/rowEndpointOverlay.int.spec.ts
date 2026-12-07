@@ -544,7 +544,7 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
     expect(statusLabel()).toBe("These rows cannot be changed here");
   });
 
-  it("shows no toolbar for the rows of a document without drafts, and leaves a click on its text to the admin", async () => {
+  it("shows no toolbar for the rows of a document without drafts, and opens its text in the admin", async () => {
     await start();
 
     await pointAtARow(categoryName);
@@ -558,14 +558,9 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
 
     expect(categoryName.hasAttribute("contenteditable")).toBe(false);
     expect(operations()).toEqual([]);
-    if (isNextToAnAdmin) {
-      expect(toldToAdmin(VE_MESSAGE_TYPE)).toEqual([
-        expect.objectContaining({ ...CATEGORY, path: "tags.0.name" }),
-      ]);
-    } else {
-      expect(clicked.defaultPrevented).toBe(true);
-      expect(open).toHaveBeenCalledTimes(1);
-    }
+    expect(toldToAdmin(VE_MESSAGE_TYPE)).toEqual([]);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(clicked.defaultPrevented).toBe(!isNextToAnAdmin);
   });
 
   it("offers nothing and says the rows were changed elsewhere when the document no longer holds a row the page shows, though the endpoint was asked only now", async () => {

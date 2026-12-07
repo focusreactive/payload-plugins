@@ -36,7 +36,7 @@ const firstEvent = async (): Promise<AuditEventRow> => {
 };
 
 const exportAs = async (format: "csv" | "ndjson", email = ADMIN_EMAIL) =>
-  rest(ctx.payload, "GET", `/${AUDIT_SLUG}/export?format=${format}`, {
+  rest(ctx.payload, "GET", `/audit-log/export?format=${format}`, {
     headers: await loginHeaders(ctx.payload, email),
   });
 
@@ -168,8 +168,8 @@ describe("journal access", () => {
     const [first] = await ndjsonRows(ndjson);
     expect(first).toHaveProperty("action");
 
-    expect((await rest(ctx.payload, "GET", `/${AUDIT_SLUG}/export`)).status).toBe(401);
-    const member = await rest(ctx.payload, "GET", `/${AUDIT_SLUG}/export`, {
+    expect((await rest(ctx.payload, "GET", `/audit-log/export`)).status).toBe(401);
+    const member = await rest(ctx.payload, "GET", `/audit-log/export`, {
       headers: await loginHeaders(ctx.payload, MEMBER_EMAIL, "members"),
     });
     expect(member.status).toBe(403);
@@ -270,7 +270,7 @@ describe("list view", () => {
     const exported = await rest(
       ctx.payload,
       "GET",
-      `/${AUDIT_SLUG}/export?format=ndjson&search=findable%20head&where[action][equals]=doc.create`,
+      `/audit-log/export?format=ndjson&search=findable%20head&where[action][equals]=doc.create`,
       { headers: await loginHeaders(ctx.payload, ADMIN_EMAIL) }
     );
     expect(exported.status).toBe(200);

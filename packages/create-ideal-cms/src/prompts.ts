@@ -9,11 +9,10 @@ import {
   select,
   text,
 } from "@clack/prompts";
-import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import pc from "picocolors";
-import type { TemplateSource } from "./scaffold.js";
+import { DEFAULT_REF, type TemplateSource } from "./scaffold.js";
 
 export type PackageManager = "bun" | "pnpm" | "npm" | "skip";
 
@@ -22,13 +21,13 @@ export type Answers = {
   targetDir: string;
   primaryColor: string;
   databaseUrl: string;
-  payloadSecret: string;
   publicServerUrl: string;
   openaiApiKey: string;
   blobToken: string;
   oidcIssuer: string;
   oidcClientId: string;
   oidcClientSecret: string;
+  oidcAllowedEmailDomains: string;
   initGit: boolean;
   packageManager: PackageManager;
   source: TemplateSource;
@@ -48,6 +47,12 @@ function unwrap<T>(value: T | symbol): T {
     bail();
   }
   return value as T;
+}
+
+export function templateSource(argv: { ref?: string; fromLocal?: string }): TemplateSource {
+  return argv.fromLocal
+    ? { kind: "local", path: resolve(process.cwd(), argv.fromLocal) }
+    : { kind: "github", ref: argv.ref ?? DEFAULT_REF };
 }
 
 export async function collectAnswers(argv: {
@@ -145,6 +150,7 @@ export async function collectAnswers(argv: {
   let oidcIssuer = "";
   let oidcClientId = "";
   let oidcClientSecret = "";
+  let oidcAllowedEmailDomains = "";
   if (wantsOidc) {
     oidcIssuer = unwrap(
       await text({
@@ -161,6 +167,13 @@ export async function collectAnswers(argv: {
       await password({
         message: "OIDC_CLIENT_SECRET",
         mask: "*",
+      })
+    );
+    oidcAllowedEmailDomains = unwrap(
+      await text({
+        message: "OIDC_ALLOWED_EMAIL_DOMAINS (comma-separated; only these may sign in)",
+        placeholder: "yourcompany.com",
+        validate: (value) => (value ? undefined : "Required, or SSO stays off."),
       })
     );
   }
@@ -188,30 +201,26 @@ export async function collectAnswers(argv: {
         { value: "bun", label: "bun", hint: "recommended" },
         { value: "pnpm", label: "pnpm" },
         { value: "npm", label: "npm" },
-        { value: "skip", label: "skip — install manually later" },
+        { value: "skip", label: "skip - install manually later" },
       ],
     })
   );
-
-  const source: TemplateSource = argv.fromLocal
-    ? { kind: "local", path: resolve(process.cwd(), argv.fromLocal) }
-    : { kind: "github", ref: argv.ref ?? "main" };
 
   return {
     projectName,
     targetDir: resolve(process.cwd(), projectName),
     primaryColor: primaryColor.toLowerCase(),
     databaseUrl,
-    payloadSecret: randomBytes(32).toString("hex"),
     publicServerUrl,
     openaiApiKey,
     blobToken,
     oidcIssuer,
     oidcClientId,
     oidcClientSecret,
+    oidcAllowedEmailDomains,
     initGit,
     packageManager,
-    source,
+    source: templateSource(argv),
     runInitialMigration,
   };
 }

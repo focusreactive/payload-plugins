@@ -46,6 +46,19 @@ describe("buildTranslationStatusRows", () => {
     expect(rows[0].sourceLocale).toBe("en");
   });
 
+  it("carries whether the user may run or cancel the job, as the server answered", () => {
+    const rows = buildTranslationStatusRows({
+      runs: [
+        { ...job(DocumentTranslationStatus.PENDING, "de"), can_manage: false },
+        { ...job(DocumentTranslationStatus.PENDING, "fr"), can_manage: true },
+      ],
+    });
+    expect(rows.map((r) => [r.targetLocale, r.canManage])).toEqual([
+      ["de", false],
+      ["fr", true],
+    ]);
+  });
+
   it("overlays a transient job (running) over the durable state and sets jobId", () => {
     const rows = buildTranslationStatusRows({
       staleness: staleness([{ target: "de", stale: true }]),

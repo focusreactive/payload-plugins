@@ -10,6 +10,7 @@ import { VE_BLOCK_TEMPLATE_PATH, VE_BLOCK_TEMPLATES_PATH } from "../../src/share
 
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { EDITOR, READER, signIn } from "../support/unsavedRichTextRequests";
+import { withBody } from "../support/accessPolicy";
 
 type Answer = { status: number; body: Record<string, unknown> };
 
@@ -56,7 +57,7 @@ const postTo = async (
     { req: { headers: sent } as Partial<PayloadRequest>, user: user ?? undefined },
     payload
   );
-  req.text = async () => JSON.stringify(body);
+  withBody(req, JSON.stringify(body));
   const response = (await endpoint!.handler(req)) as Response;
   return {
     body: (await response.json()) as Record<string, unknown>,
@@ -180,10 +181,10 @@ describe("the block templates endpoints", () => {
     const { body, status } = await list("layout", null);
 
     expect(status).toBe(401);
-    expect(body.templates).toEqual([]);
+    expect(body.templates).toBeUndefined();
   });
 
-  it("refuses a locale the project does not have and a body that is not JSON", async () => {
+  it("refuses a locale the project does not have, and a body that is not JSON as an unsupported type", async () => {
     const unknownLocale = await list("layout", editor, "fr");
     const asText = await postTo(
       payload,
@@ -194,7 +195,7 @@ describe("the block templates endpoints", () => {
     );
 
     expect(unknownLocale.status).toBe(400);
-    expect(asText.status).toBe(400);
+    expect(asText.status).toBe(415);
     expect(asked).toEqual([]);
   });
 
@@ -294,7 +295,7 @@ describe("the block templates endpoints", () => {
       expect(answered.body.template).toMatchObject({ id: "t-hero" });
     });
 
-    it("is refused to a site the project lists in its cors, which the list of templates is answered to", async () => {
+    it("is refused to a site the project lists in its cors, while the list of templates is answered", async () => {
       const ofOne = await one("layout", "t-hero", editor, FROM_THE_SITE);
       const ofTheList = await postTo(
         payload,
@@ -310,7 +311,6 @@ describe("the block templates endpoints", () => {
       expect(ofOne.body).toMatchObject({ template: null });
       expect(JSON.stringify(ofOne.body)).not.toContain("secretNote");
       expect(ofTheList.status).toBe(200);
-      expect(ofTheList.headers.get("Access-Control-Allow-Origin")).toBe(FROM_THE_SITE.Origin);
       expect(ofTheList.body.templates).not.toEqual([]);
     });
 

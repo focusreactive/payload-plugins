@@ -24,6 +24,7 @@ describe("auto-translate — unknown target locale dropped", () => {
       collection: "docs",
       locale: "en",
       data: { _status: "published", title: "Unknown-locale src" },
+      user: ctx.editor,
     });
     const id = String(created.id);
     const de = await ctx.payload.findByID({ collection: "docs", id, locale: "de" });

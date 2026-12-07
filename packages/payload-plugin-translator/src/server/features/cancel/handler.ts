@@ -1,26 +1,31 @@
-import type { PayloadRequest } from "payload";
+import { GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 
-import { ServerResponse } from "../../shared/index.js";
+import { jobRights } from "../../shared/index.js";
+import type { TranslatorAccess } from "../../shared/index.js";
 import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
 
-import { CancelInputSchema } from "./model.js";
+import type { CancelInput } from "./model.js";
 
-/**
- * Cancels and deletes translation tasks by IDs
- */
+export type CancelDeps = { access: TranslatorAccess; taskRunnerFactory: TaskRunnerFactory };
+
 export class CancelHandler {
-  constructor(private readonly taskRunnerFactory: TaskRunnerFactory) {}
+  constructor(private readonly deps: CancelDeps) {}
 
-  async handle(req: PayloadRequest): Promise<Response> {
-    const validationResult = CancelInputSchema.safeParse(await req.json?.());
-    if (validationResult.error) {
-      return ServerResponse.validationError(validationResult.error.issues);
-    }
+  handle = async ({ input, req, caller, system, principal }: PanelHandlerArgs<CancelInput>) => {
+    const runner = this.deps.taskRunnerFactory.create(req.payload);
+    const tasks = await runner.findByIds(input.ids);
+    const allowed = await jobRights({
+      req,
+      caller,
+      system,
+      user: principal.user,
+      access: this.deps.access,
+      tasks,
+      action: "cancel",
+    });
+    if (!tasks.every(allowed)) throw new GuardError(403, "Forbidden");
 
-    const { ids } = validationResult.data;
-    const runner = this.taskRunnerFactory.create(req.payload);
-    await runner.cancel(ids);
-
-    return ServerResponse.noContent();
-  }
+    await runner.cancel([...new Set(tasks.map((task) => task.id))]);
+    return undefined;
+  };
 }

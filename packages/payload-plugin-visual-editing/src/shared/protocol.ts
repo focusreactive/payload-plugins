@@ -148,6 +148,13 @@ export type VeAnnounceRequestMessage = {
   type: typeof VE_ANNOUNCE_REQUEST_TYPE;
 };
 
+export const VE_FOCUS_BLOCK_TYPE = "ve:focus-block";
+
+export type VeFocusBlockMessage = VeEditedField & {
+  type: typeof VE_FOCUS_BLOCK_TYPE;
+  scope?: "field" | "row";
+};
+
 export const VE_DOCUMENT_SAVED_TYPE = "ve:document-saved";
 
 export type VeDocumentSavedMessage = Partial<VeLiveDocument> & {

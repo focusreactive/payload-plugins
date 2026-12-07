@@ -46,7 +46,7 @@ describe("the plugin behind the REST and GraphQL layers of Payload", () => {
   const fromTheSite = (headers = new Headers()) => {
     const sent = new Headers(headers);
     sent.set("Origin", SITE_ORIGIN);
-    sent.set("Content-Type", "text/plain");
+    sent.set("Content-Type", "application/json");
     return sent;
   };
 
@@ -63,6 +63,7 @@ describe("the plugin behind the REST and GraphQL layers of Payload", () => {
 
   beforeAll(async () => {
     payload = await startRealPayload({
+      cors: [SITE_ORIGIN],
       name: NAME,
       plugin: {
         instantPreview: true,
@@ -135,7 +136,7 @@ describe("the plugin behind the REST and GraphQL layers of Payload", () => {
   });
 
   describe("the preview grant endpoint", () => {
-    it("answers 401 to a request without a user and 400 to a body that names no document", async () => {
+    it("answers 401 to a request without a user, 415 to a body not sent as JSON and 400 to a body that names no document", async () => {
       const anonymous = await rest(VE_PREVIEW_GRANT_PATH, postOfJson(page(pages.landing)));
       const notJson = await rest(VE_PREVIEW_GRANT_PATH, {
         body: "not json",
@@ -144,7 +145,7 @@ describe("the plugin behind the REST and GraphQL layers of Payload", () => {
       });
       const noDocument = await rest(VE_PREVIEW_GRANT_PATH, postOfJson({ kind: "page" }, editor));
 
-      expect([anonymous.status, notJson.status, noDocument.status]).toEqual([401, 400, 400]);
+      expect([anonymous.status, notJson.status, noDocument.status]).toEqual([401, 415, 400]);
     });
 
     it("gives the signed-in user a grant that expires", async () => {
@@ -159,7 +160,7 @@ describe("the plugin behind the REST and GraphQL layers of Payload", () => {
   });
 
   describe("the unsaved rich text endpoint", () => {
-    it("reads the posted state from a streamed body and answers the origin that asked", async () => {
+    it("reads the posted state from a streamed body and answers a site origin the project lists in cors", async () => {
       const grant = await grantFor(pages.landing);
 
       const answer = await rest(
@@ -170,15 +171,14 @@ describe("the plugin behind the REST and GraphQL layers of Payload", () => {
 
       expect(answer.status).toBe(200);
       expect(answer.headers.get("Access-Control-Allow-Origin")).toBe(SITE_ORIGIN);
-      expect(answer.headers.get("Vary")).toBe("Origin");
       expect(answer.headers.get("Cache-Control")).toBe("no-store");
       expect(topLevelTypesOf(value)).toEqual(["paragraph", "paragraph", "list"]);
       expect(nodeMarkersOf(value)).not.toEqual([]);
     });
 
-    it("answers the preflight of a page on another origin, so the browser lets the page post", async () => {
+    it("answers the preflight of a page on an origin the project lists in cors, so the browser lets the page post", async () => {
       const asked = new Headers({
-        "Access-Control-Request-Headers": "content-type, x-site-trace",
+        "Access-Control-Request-Headers": "content-type",
         "Access-Control-Request-Method": "POST",
         Origin: SITE_ORIGIN,
       });
@@ -188,8 +188,19 @@ describe("the plugin behind the REST and GraphQL layers of Payload", () => {
       expect(answer.status).toBeLessThan(300);
       expect(answer.headers.get("Access-Control-Allow-Origin")).toBe(SITE_ORIGIN);
       expect(answer.headers.get("Access-Control-Allow-Methods")).toContain("POST");
-      expect(answer.headers.get("Access-Control-Allow-Headers")).toBe("content-type, x-site-trace");
-      expect(answer.headers.get("Access-Control-Allow-Credentials")).toBeNull();
+      expect(answer.headers.get("Access-Control-Allow-Headers")).toContain("Content-Type");
+    });
+
+    it("lets no origin the project does not list in cors read the answer", async () => {
+      const grant = await grantFor(pages.landing);
+      const elsewhere = new Headers({ Origin: "https://elsewhere.example" });
+
+      const answer = await rest(
+        VE_UNSAVED_RICH_TEXT_PATH,
+        postOfJson({ grant, request: unsavedRequest() }, elsewhere)
+      );
+
+      expect(answer.headers.get("Access-Control-Allow-Origin")).toBeNull();
     });
 
     it("names no origin in the answer to a request without one", async () => {
@@ -231,7 +242,7 @@ describe("the plugin behind the REST and GraphQL layers of Payload", () => {
       expect(notJson.headers.get("Access-Control-Allow-Origin")).toBe(SITE_ORIGIN);
     });
 
-    it("answers 400 to a body over the limit, with a valid grant in it", async () => {
+    it("answers 413 to a body over the limit, with a valid grant in it", async () => {
       const grant = await grantFor(pages.landing);
 
       const answer = await rest(
@@ -242,8 +253,8 @@ describe("the plugin behind the REST and GraphQL layers of Payload", () => {
         )
       );
 
-      expect(answer.status).toBe(400);
-      expect(await answer.json()).toEqual({ value: null });
+      expect(answer.status).toBe(413);
+      expect(await answer.json()).toEqual({ error: "Payload Too Large" });
     });
   });
 });

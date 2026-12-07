@@ -1,3 +1,33 @@
+## @focus-reactive/payload-plugin-comments [2.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-comments@2.0.0...@focus-reactive/payload-plugin-comments@2.0.1) (2026-12-04)
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.1.1
+
+# @focus-reactive/payload-plugin-comments [2.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-comments@1.12.1...@focus-reactive/payload-plugin-comments@2.0.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* check access in every plugin through one shared guard ([#295](https://github.com/focusreactive/payload-plugins/issues/295)) ([87c1a07](https://github.com/focusreactive/payload-plugins/commit/87c1a076019266027f3ccb1d49bede24a6c7b55d))
+
+
+### BREAKING CHANGES
+
+* every plugin requires an access policy built with @focus-reactive/payload-plugin-guard and Payload 3.90 or newer. The upgrade guide in each package README lists the changes.
+
+## @focus-reactive/payload-plugin-comments [1.12.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-comments@1.12.0...@focus-reactive/payload-plugin-comments@1.12.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **comments:** allow only admin-collection users on the comments collections ([c14c062](https://github.com/focusreactive/payload-plugins/commit/c14c0620225bed6e9c252619e8f6a6f0aba1c1b6))
+* **comments:** read document titles only for collections with a title field ([a50b3af](https://github.com/focusreactive/payload-plugins/commit/a50b3affc8eff3ef4d353481901b7a2e8f18d6c5))
+* **comments:** restrict title and field-label lookups to configured collections ([f3c965d](https://github.com/focusreactive/payload-plugins/commit/f3c965dff22c79753d1b17e000a6809cd62acded))
+* **comments:** return only the id from the delete endpoint ([ebcdced](https://github.com/focusreactive/payload-plugins/commit/ebcdcedf13ed6cdf26fc4b6706857421fd201c08))
+* **comments:** send comment users as id and display name only ([5df9c2c](https://github.com/focusreactive/payload-plugins/commit/5df9c2c05f6492057c86a3536eacdb2dc3c41108))
+
 # @focus-reactive/payload-plugin-comments [1.12.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-comments@1.11.3...@focus-reactive/payload-plugin-comments@1.12.0) (2026-11-17)
 
 

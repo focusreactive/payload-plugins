@@ -248,7 +248,7 @@ export const JsonArray = ({
               </li>
             </>
           )}
-          {!top && menu && (
+          {!top && menu && !readOnly && (
             <li>
               <JsonRowMenu items={menu} />
             </li>
@@ -288,7 +288,7 @@ export const JsonArray = ({
 
   return top ? (
     <JsonFolded
-      actions={menu && <JsonRowMenu items={menu} />}
+      actions={menu && !readOnly && <JsonRowMenu items={menu} />}
       className={cn(hidden && "json-form__hidden")}
       dragHandleProps={drag}
       header={

@@ -8,12 +8,11 @@ import { getLastModifiedDate } from "@/lib/utils/getLastModifiedDate";
 import { getServerSideURL } from "@/lib/utils/getURL";
 import type { Locale } from "@/lib/types";
 import { buildUrl } from "@/lib/utils/path/buildUrl";
-import { getAllDocuments, getBlogPageSettings, getPayloadClient } from "@/dal";
+import { getAllDocuments, getBlogPageSettings } from "@/dal";
 
 type Sitemap = MetadataRoute.Sitemap;
 
 async function generateSitemap(): Promise<Sitemap> {
-  const payload = await getPayloadClient();
   const baseUrl = getServerSideURL();
   const changeFrequency: Sitemap[number]["changeFrequency"] = "weekly";
   const locales = I18N_CONFIG.locales.map((locale) => locale.code) as Locale[];
@@ -23,10 +22,9 @@ async function generateSitemap(): Promise<Sitemap> {
     await Promise.all(
       locales.map(async (locale) => {
         const [allPages, allPosts, blogSettings] = await Promise.all([
-          getAllDocuments(payload, "page", {
+          getAllDocuments("page", {
             depth: 1,
             locale,
-            overrideAccess: false,
             select: {
               breadcrumbs: true,
               meta: true,
@@ -38,9 +36,8 @@ async function generateSitemap(): Promise<Sitemap> {
               _status: { equals: "published" },
             },
           }),
-          getAllDocuments(payload, BLOG_CONFIG.collection, {
+          getAllDocuments(BLOG_CONFIG.collection, {
             locale,
-            overrideAccess: false,
             select: {
               meta: true,
               publishedAt: true,

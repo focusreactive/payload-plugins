@@ -1,6 +1,7 @@
 import { FR_LEAD_TYPE_PARAM, LEAD_ACTION_EVENT_NAME } from "../../constants/events";
 import type { LeadActionInstaller } from "./types";
 import { shouldSkip } from "./shouldSkip";
+import { getPagePath } from "../../utils/page/getPagePath";
 
 const WHATSAPP_HOSTS = new Set(["wa.me", "api.whatsapp.com"]);
 const TELEGRAM_HOSTS = new Set(["t.me", "telegram.me"]);
@@ -35,7 +36,7 @@ function makeInstaller(kind: "whatsapp" | "telegram"): LeadActionInstaller {
       provider.trackEvent(LEAD_ACTION_EVENT_NAME, {
         [FR_LEAD_TYPE_PARAM]: leadType,
         link_url: anchor.href,
-        page_path: window.location.pathname + window.location.search,
+        page_path: getPagePath(window.location.pathname, window.location.search),
         page_title: document.title,
       });
     };

@@ -19,7 +19,8 @@ export type NotEditableHere =
   | "read-in-every-locale"
   | "form-not-open"
   | "opens-in-admin"
-  | "shows-part-of-the-value";
+  | "shows-part-of-the-value"
+  | "primary-not-known";
 
 export type OtherDocuments = "inline" | "admin";
 
@@ -36,6 +37,8 @@ export type PageFieldsDeps = {
   routeOf?(document: VeDocument): AdminFormRoute;
   infoOf?(document: VeDocument): VeDocumentInfo | undefined;
   otherDocuments?(): OtherDocuments;
+  isOtherDocument?(document: VeDocument): boolean;
+  isPrimaryKnown?(): boolean;
 };
 
 export interface PageFields {
@@ -49,14 +52,18 @@ const OPENS_IN_ADMIN = { notEditable: "opens-in-admin" } as const;
 
 const FORM_NOT_OPEN = { notEditable: "form-not-open" } as const;
 
+const PRIMARY_NOT_KNOWN = { notEditable: "primary-not-known" } as const;
+
 const SHOWS_PART_OF_THE_VALUE = { notEditable: "shows-part-of-the-value" } as const;
 
 export function createPageFields({
   getLocale,
   infoOf = () => undefined,
   isNextToAdmin,
+  isOtherDocument = () => false,
+  isPrimaryKnown = () => true,
   openForms,
-  otherDocuments = () => "inline",
+  otherDocuments = () => "admin",
   routeOf = () => "unknown",
 }: PageFieldsDeps): PageFields {
   const fieldOf = (marker: VeIdentity): PageFieldAnswer => {
@@ -81,7 +88,7 @@ export function createPageFields({
   const nextToTheAdmin = (answer: PageField, kind: PageFieldKind): PageFieldAnswer => {
     const route = routeOf(answer.field);
     if (isRoutedToTheForm(route)) return holdsTheFormOf(answer, kind) ? answer : FORM_NOT_OPEN;
-    if (route === "admin" || otherDocuments() === "admin" || opensInTheAdmin(answer.field)) {
+    if (route === "admin" || opensInTheAdmin(answer.field)) {
       return OPENS_IN_ADMIN;
     }
     return answer;
@@ -92,6 +99,10 @@ export function createPageFields({
       if (marker.showsPartOfTheValue) return SHOWS_PART_OF_THE_VALUE;
       const answer = fieldOf(marker);
       if (!isPageField(answer)) return answer;
+      if (otherDocuments() === "admin" && isOtherDocument(answer.field)) return OPENS_IN_ADMIN;
+      if (isNextToAdmin() && otherDocuments() === "admin" && !isPrimaryKnown()) {
+        return PRIMARY_NOT_KNOWN;
+      }
       if (isNextToAdmin()) return nextToTheAdmin(answer, kind);
       return opensInTheAdmin(answer.field) ? OPENS_IN_ADMIN : answer;
     },

@@ -39,6 +39,8 @@ export default buildConfig({
 
 Then regenerate the import map: `payload generate:importmap`.
 
+Peer dependencies: `payload` and `@payloadcms/ui` `^3.90.0`, `react` `^19`.
+
 ### Options
 
 | Option        | Type       | Default          | Description                                         |
@@ -249,6 +251,23 @@ the inline row, and in a parent panel. The plugin handles that as follows:
   itself.
 - The header is a single Payload button, so the plugin tells "label" from "chevron" from "open icon"
   by where the click lands. The icon is drawn with CSS on `.collapsible__actions-wrap`.
+
+## Security
+
+The plugin only changes how the admin shows array and blocks rows.
+It registers no endpoints, hooks, jobs or collections, makes no Local API calls and takes no access option, so it needs no entry in an access policy.
+Every read and write still goes through Payload's own form and REST API with the editor's session, so the project's access rules apply unchanged.
+A row card's thumbnail is read from `GET /api/<collection>/<id>` with the editor's session, so an editor who may not read that upload sees no thumbnail.
+
+## Upgrading to 2.0
+
+Version 2.0 raises the `payload` and `@payloadcms/ui` peer dependencies to `^3.90.0`, and `react` to the versions Payload 3.90 requires (`^19.0.1`).
+The other plugins of this repository moved onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md), which relies on the access behaviour of Payload 3.90, and this one follows so a project upgrades them together; [Upgrading to the guard](../../docs/upgrading-to-guard.md) describes that upgrade.
+
+1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later.
+2. Keep the plugin options as they are: the plugin takes no `access` option and needs no entry in the access policy.
+3. Database: no migration.
+4. Re-test: open a document with nested arrays and blocks, open a row in its panel and go back through the breadcrumbs.
 
 ## Development
 

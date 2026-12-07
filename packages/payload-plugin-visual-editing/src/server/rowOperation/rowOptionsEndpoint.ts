@@ -1,4 +1,6 @@
-import type { Endpoint, PayloadRequest } from "payload";
+import type { PayloadRequest } from "payload";
+
+import type { RegisterEndpoint } from "../guarded.js";
 
 import type { PlainObject } from "../../shared/plainObject.js";
 import type { VeBlockOption, VeRowOptions, VeRowsField } from "../../shared/protocol.js";
@@ -121,7 +123,7 @@ const answerOf = async (
   return answer;
 };
 
-export const rowOptionsEndpoint = (options: RowEndpointOptions): Endpoint =>
+export const rowOptionsEndpoint = (options: RowEndpointOptions): RegisterEndpoint =>
   signedInEndpoint({
     answer: (req, field: VeRowsField) => answerOf(req, field, options),
     path: VE_ROW_OPTIONS_PATH,

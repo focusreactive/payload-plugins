@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import type { PreviewUrlOf } from "../overlay/linkGuard.js";
 import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl.js";
 import type { AccentOptions } from "../accent.js";
 import type { RichTextEditorLoader } from "../inlineEditing/richTextEditor.js";
@@ -38,6 +39,7 @@ import {
   sessionOf,
   toggledMode,
 } from "../session.js";
+import { hearFocusedBlock } from "../focusBlock.js";
 import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
 
 type VisualEditingContextType = Session &
@@ -50,6 +52,7 @@ type VisualEditingContextType = Session &
     otherDocuments?: OtherDocuments;
     rowOperations?: boolean;
     openAddedRows?: boolean;
+    previewUrlOf?: PreviewUrlOf;
   };
 
 const noop = (): void => undefined;
@@ -77,6 +80,8 @@ export function VisualEditingProvider({
   payloadApi: namedPayloadApi,
   accentColor,
   accentTextColor,
+  adminAccentColor,
+  globalAccentColor,
   onEdited,
   onSave,
   richTextEditor,
@@ -84,6 +89,7 @@ export function VisualEditingProvider({
   otherDocuments,
   rowOperations,
   openAddedRows,
+  previewUrlOf,
   documentBadge,
   documentLabel,
   document: pageDocument,
@@ -104,6 +110,7 @@ export function VisualEditingProvider({
   otherDocuments?: OtherDocuments;
   rowOperations?: boolean;
   openAddedRows?: boolean;
+  previewUrlOf?: PreviewUrlOf;
   documentBadge?: DocumentBadge;
   documentLabel?: DocumentLabel;
   document?: PageDocument;
@@ -113,8 +120,9 @@ export function VisualEditingProvider({
   const page = useSyncExternalStore(pageStore.subscribe, pageStore.read, readDetachedPage);
 
   useEffect(
-    () => applyAccent(document, { accentColor, accentTextColor }),
-    [accentColor, accentTextColor]
+    () =>
+      applyAccent(document, { accentColor, accentTextColor, adminAccentColor, globalAccentColor }),
+    [accentColor, accentTextColor, adminAccentColor, globalAccentColor]
   );
 
   const latestOnEdited = useRef(onEdited);
@@ -123,6 +131,8 @@ export function VisualEditingProvider({
   const latestRichTextEditor = useRef(richTextEditor);
   const latestBuildImageUrl = useRef(buildImageUrl);
   const latestDocumentLabel = useRef(documentLabel);
+  const latestPreviewUrlOf = useRef(previewUrlOf);
+  const hasPreviewUrlOf = previewUrlOf !== undefined;
   const hasDocumentLabel = documentLabel !== undefined;
   const pageDocumentKey = pageDocument && JSON.stringify(pageDocument);
   const hasBuildImageUrl = buildImageUrl !== undefined;
@@ -134,6 +144,7 @@ export function VisualEditingProvider({
     latestRichTextEditor.current = richTextEditor;
     latestBuildImageUrl.current = buildImageUrl;
     latestDocumentLabel.current = documentLabel;
+    latestPreviewUrlOf.current = previewUrlOf;
   });
 
   const value = useMemo((): VisualEditingContextType => {
@@ -162,6 +173,7 @@ export function VisualEditingProvider({
         : undefined,
       onEdited: () => latestOnEdited.current?.(),
       otherDocuments,
+      previewUrlOf: hasPreviewUrlOf ? (url) => latestPreviewUrlOf.current?.(url) : undefined,
       richTextEditor: hasRichTextEditor
         ? () => latestRichTextEditor.current?.() ?? Promise.reject(new Error(NO_EDITOR))
         : undefined,
@@ -184,6 +196,7 @@ export function VisualEditingProvider({
     hasDocumentLabel,
     namedPayloadApi,
     otherDocuments,
+    hasPreviewUrlOf,
     pageDocumentKey,
     page,
     pageStore,
@@ -196,9 +209,21 @@ export function VisualEditingProvider({
   const latestAdminOrigin = useRef(value.adminOrigin);
   const { isInstantPreviewOn } = value;
 
+  const latestMode = useRef(value.mode);
+
   useIsomorphicLayoutEffect(() => {
     latestAdminOrigin.current = value.adminOrigin;
+    latestMode.current = value.mode;
   });
+
+  useEffect(() => {
+    if (!available) return;
+    return hearFocusedBlock(
+      window,
+      () => latestAdminOrigin.current,
+      () => latestMode.current
+    );
+  }, [available]);
 
   useIsomorphicLayoutEffect(() => pageStore.attach(window), [pageStore]);
 

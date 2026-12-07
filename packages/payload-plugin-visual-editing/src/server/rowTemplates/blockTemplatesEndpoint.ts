@@ -1,4 +1,4 @@
-import type { Endpoint } from "payload";
+import type { RegisterEndpoint } from "../guarded.js";
 
 import type {
   VeBlockTemplateData,
@@ -59,7 +59,7 @@ const readAskedTemplate = (body: unknown): AskedTemplate | null => {
   return { field, templateId: body.templateId };
 };
 
-export const blockTemplatesEndpoint = (ofThePlugin: BlockTemplates | undefined): Endpoint =>
+export const blockTemplatesEndpoint = (ofThePlugin: BlockTemplates | undefined): RegisterEndpoint =>
   signedInEndpoint({
     answer: async (req, field: VeRowsField) => {
       if (!isLocaleOf(req.payload, field.locale)) return BODY_UNREADABLE;
@@ -71,7 +71,7 @@ export const blockTemplatesEndpoint = (ofThePlugin: BlockTemplates | undefined):
     refusedAnswer: NO_TEMPLATES,
   });
 
-export const blockTemplateEndpoint = (ofThePlugin: BlockTemplates | undefined): Endpoint =>
+export const blockTemplateEndpoint = (ofThePlugin: BlockTemplates | undefined): RegisterEndpoint =>
   signedInEndpoint({
     answer: async (
       req,

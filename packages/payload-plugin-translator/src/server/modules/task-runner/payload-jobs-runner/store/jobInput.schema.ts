@@ -27,7 +27,7 @@ export const WorkflowInputSchema = TaskInputSchema.omit({ target_lng: true }).ex
   target_lngs: z.array(z.string()),
   /**
    * Who asked, replayed at run time so the write is checked against their rights rather than
-   * nobody's. `null` keeps the old behaviour of writing with access control off.
+   * nobody's. A run with `null` is refused: there are no rights to act with.
    */
   requester_id: z.union([z.string(), z.number()]).nullable(),
   requester_collection: z.string().nullable(),

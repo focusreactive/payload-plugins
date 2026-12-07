@@ -11,10 +11,6 @@ export type {
 
 export type { TranslationProvenanceRecord } from "./core/index.js";
 
-// Access control
-export type { AccessGuard, AccessGuardRequest } from "./types/AccessGuard.js";
-export { AnyAccessGuard } from "./server/shared/access/AnyAccessGuard.js";
-
 // Translation provider port (from the dependency-free core)
 export type { TranslationProvider, TranslationInput, TranslationOutput } from "./core/index.js";
 
@@ -81,7 +77,7 @@ export { withAutoTranslate } from "./auto-translate-config.js";
 export type { AutoTranslateConfig, AutoTranslateStrategy } from "./auto-translate-config.js";
 
 // Deprecated exports (for backwards compatibility)
-export { createTranslatePlugin, TranslateCollectionPlugin } from "./plugin.js";
+export { createTranslatePlugin } from "./plugin.js";
 export type { TranslateCollectionPluginConfig } from "./plugin.js";
 export { createOpenAIProvider, OpenAITranslationProvider } from "./translation-providers/index.js";
 export type { OpenAIProviderConfig } from "./translation-providers/index.js";

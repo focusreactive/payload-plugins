@@ -20,6 +20,7 @@ import { withoutMarker } from "../../src/shared/stegaText";
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { richText } from "../support/realPayload";
 import { EDITOR, READER, signIn, WRITER } from "../support/unsavedRichTextRequests";
+import { withBody } from "../support/accessPolicy";
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -157,7 +158,7 @@ describe("row operations on a document without an open form", () => {
       { req: { headers: sent } as Partial<PayloadRequest>, user: user ?? undefined },
       payload
     );
-    req.text = async () => JSON.stringify(body);
+    withBody(req, JSON.stringify(body));
     const response = (await endpoint!.handler(req)) as Response;
     return { body: (await response.json()) as Record<string, unknown>, status: response.status };
   };

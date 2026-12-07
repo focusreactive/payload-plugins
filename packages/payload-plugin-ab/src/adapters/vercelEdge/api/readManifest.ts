@@ -6,7 +6,7 @@ export async function readManifest<TVariantData extends object = object>(
   try {
     const { get } = await import("@vercel/edge-config");
 
-    const manifest = await get<Manifest<TVariantData>>(manifestKey);
+    const manifest = (await get(manifestKey)) as Manifest<TVariantData> | undefined;
 
     return manifest ?? {};
   } catch {

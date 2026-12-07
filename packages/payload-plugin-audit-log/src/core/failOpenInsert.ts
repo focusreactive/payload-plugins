@@ -44,8 +44,11 @@ type StateSharedAcrossModuleCopies = {
 
 type AdapterWithSharedState = TransactionalAdapter & StateSharedAcrossModuleCopies;
 
-const adapterOf = (payload: Payload): AdapterWithSharedState =>
-  payload.db as unknown as AdapterWithSharedState;
+const adapterOf = (payload: Payload): AdapterWithSharedState => {
+  // security-allow payload-db: transaction plumbing only: reads the adapter's open sessions, runs savepoints and queues event inserts until commit; every row is written by the guard's insertRow
+  const { db } = payload;
+  return db as unknown as AdapterWithSharedState;
+};
 
 const runsRawSql = (db: TransactionalAdapter): db is SqlAdapter => typeof db.execute === "function";
 
@@ -122,7 +125,7 @@ async function inSavepoint<T>(
   task: () => Promise<T>,
   messages: SavepointMessages
 ): Promise<SavepointOutcome<T>> {
-  const db = payload.db as unknown as SqlAdapter;
+  const db = adapterOf(payload) as SqlAdapter;
   const run = async (raw: string) => {
     await db.execute({ db: tx, raw });
   };
@@ -270,7 +273,10 @@ const writeQueuesAfterCommit = (payload: Payload, queues: CommitQueues): QueueHa
   },
 });
 
-export function deferAuditWritesToCommit(payload: Payload, adapter: unknown = payload.db): void {
+export function deferAuditWritesToCommit(
+  payload: Payload,
+  adapter: unknown = adapterOf(payload)
+): void {
   const db = adapter as AdapterWithSharedState;
   if (!db || db[COMMIT_QUEUES]) return;
   const commit = db.commitTransaction;

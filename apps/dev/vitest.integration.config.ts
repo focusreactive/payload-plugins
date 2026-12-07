@@ -2,7 +2,7 @@ import tsconfigPaths from "vite-tsconfig-paths";
 import { defineConfig } from "vitest/config";
 import type { Plugin } from "vitest/config";
 
-// Integration tests: boot a REAL Payload (node env, sqlite). LOCAL-ONLY — run via `test:integration`,
+// Integration tests: boot a REAL Payload (node env, sqlite). LOCAL-ONLY - run via `test:integration`,
 // never in CI, and excluded from the default unit run (see vitest.config.ts). Serialized single fork so
 // concurrent sqlite boots can't collide.
 export default defineConfig({
@@ -18,7 +18,7 @@ export default defineConfig({
     // per file + fresh process per file avoids that.
     fileParallelism: false,
     pool: "forks",
-    poolOptions: { forks: { singleFork: false, isolate: true } },
+    isolate: true,
   },
   esbuild: { jsx: "automatic" },
 });

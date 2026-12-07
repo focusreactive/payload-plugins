@@ -1,4 +1,5 @@
-export { getPayloadClient } from "./payload-client";
+export { getPayloadClient, getSite } from "./payload-client";
+export { getSiteReader } from "./getSiteReader";
 
 export { getPageBySlug, PAGE_RENDER_DEPTH } from "./getPageBySlug";
 

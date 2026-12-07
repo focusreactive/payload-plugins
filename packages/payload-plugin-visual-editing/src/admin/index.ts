@@ -5,3 +5,4 @@ export { PreviewPageBridge } from "./PreviewPageBridge.js";
 export { InlineEditReceiver } from "./inlineEditing/InlineEditReceiver.js";
 export { MediaPickReceiver } from "./inlineEditing/MediaPickReceiver.js";
 export { RichTextEditReceiver } from "./inlineEditing/RichTextEditReceiver.js";
+export { FormFocusSync } from "./FormFocusSync.js";
