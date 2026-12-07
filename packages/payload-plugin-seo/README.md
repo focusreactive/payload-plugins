@@ -169,7 +169,7 @@ and check that it is still there.
 
 ## Important notes
 
-- The plugin reads UNSAVED form values, so analysis updates live as you type (debounced ~1s).
+- The plugin reads UNSAVED form values, so while the drawer is open the analysis updates live as you type (debounced ~1s). With the drawer closed, the score badge is refreshed on load, when the drawer opens and after each save.
 - relationship/upload fields arrive as ids; use toolkit.resolveDocs(queries) to fetch only the
   docs/fields you need, then read them with store.get(). In the browser resolveDocs reads through
   the REST API with the editor's session; on the server it reads with the rights of the user who
@@ -204,7 +204,7 @@ Document editor (configured collection)
    Tabs: Keyphrase · On-page SEO · Readability · Inclusive · Content vitals · SERP preview
 ```
 
-The analysis runs on a ~1 second debounce as form values change. **No document data is written** - the drawer is a read-only overlay on top of the editor's current state. Keyphrases are stored on the server by the [keyphrase index](#keyphrase-index), or kept in the browser with `keyphraseIndex: false`.
+While the drawer is open, the analysis runs on a ~1 second debounce as form values change; while it is closed, the score badge is refreshed on load, on open and after each save. **No document data is written** - the drawer is a read-only overlay on top of the editor's current state. Keyphrases are stored on the server by the [keyphrase index](#keyphrase-index), or kept in the browser with `keyphraseIndex: false`.
 
 ---
 
