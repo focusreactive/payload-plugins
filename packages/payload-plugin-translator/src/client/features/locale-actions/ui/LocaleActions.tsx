@@ -1,65 +1,57 @@
 "use client";
 
-import { useState } from "react";
-
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import {
-  type DocumentAddress,
-  type LocaleRow,
-  anewConsequences,
-} from "../../../entities/translation/index.js";
+import { type LocaleRow, rebuildConsequences } from "../../../entities/translation/index.js";
 import { Confirm } from "../../../shared/ui/Confirm/index.js";
 import { ErrorLine } from "../../../shared/ui/ErrorLine/index.js";
+import type { LocaleActionsState } from "./LocaleActions.types.js";
 import { RowControls } from "./RowControls.js";
-import { useLocaleCommands } from "./useLocaleCommands.js";
 
 import styles from "./styles.module.scss";
 
 type LocaleActionsProps = {
-  document: DocumentAddress;
-  locale: LocaleCode;
   localeLabel: string;
+  sourceLabel: string;
   row: LocaleRow;
   startBlocked: boolean;
+  actions: LocaleActionsState;
+  open: boolean;
 };
 
 export function LocaleActions({
-  document,
-  locale,
   localeLabel,
+  sourceLabel,
   row,
   startBlocked,
+  actions,
+  open,
 }: LocaleActionsProps) {
-  const commands = useLocaleCommands(document, locale);
-  const [confirmingAnew, setConfirmingAnew] = useState(false);
-  const startDisabled = startBlocked || commands.pending;
+  const { commands } = actions;
 
   return (
     <div className={styles.actions}>
-      {confirmingAnew ? (
+      {actions.askingRebuild && (
         <Confirm
           className={styles.confirm}
-          warning={`The whole ${localeLabel} version is translated again from the original: ${anewConsequences(localeLabel)}`}
-          confirm="Translate anew"
-          confirmAriaLabel={`Confirm: translate ${localeLabel} anew`}
+          warning={`Rebuild ${localeLabel} from ${sourceLabel}? ${rebuildConsequences(localeLabel)} The block order becomes ${sourceLabel}'s.`}
+          confirm={`Rebuild ${localeLabel}`}
+          confirmAriaLabel={`Confirm: rebuild ${localeLabel}`}
           backVariant="outlined-light"
-          disabled={startDisabled}
-          onBack={() => setConfirmingAnew(false)}
+          disabled={startBlocked || commands.pending}
+          onBack={actions.settleRebuild}
           onConfirm={() => {
-            setConfirmingAnew(false);
+            actions.settleRebuild();
             commands.translate({ kind: "anew" });
           }}
         />
-      ) : (
-        <div className={styles.buttons}>
-          <RowControls
-            row={row}
-            localeLabel={localeLabel}
-            startDisabled={startDisabled}
-            commands={commands}
-            onAskAnew={() => setConfirmingAnew(true)}
-          />
-        </div>
+      )}
+      {!actions.askingRebuild && !open && (
+        <RowControls
+          row={row}
+          localeLabel={localeLabel}
+          sourceLabel={sourceLabel}
+          startBlocked={startBlocked}
+          actions={actions}
+        />
       )}
       <ErrorLine error={commands.error} className={styles.error} />
     </div>

@@ -64,7 +64,6 @@ export function DriftSummary({ counts }: { counts: DriftCounts }) {
   );
 }
 
-/** What each tag means, for the one explanation the tree offers. */
 export function DriftLegend() {
   return (
     <dl className={styles.legend}>

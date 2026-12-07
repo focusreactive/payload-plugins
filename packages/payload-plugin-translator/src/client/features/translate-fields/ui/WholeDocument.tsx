@@ -2,9 +2,10 @@
 
 import { FieldTree, allAddresses } from "../../../entities/translation/index.js";
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import Button from "../../../shared/ui/Button/index.js";
 import { ErrorLine } from "../../../shared/ui/ErrorLine/index.js";
 import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
+import { FooterAction } from "./FooterAction.js";
+import { StickyFooter } from "./StickyFooter.js";
 import type { WholeDocumentFields } from "./TranslateFields.types.js";
 import { useTranslate } from "./useTranslate.js";
 
@@ -22,7 +23,7 @@ export function WholeDocument(props: WholeDocumentFields) {
     <div className={styles.fields}>
       <p className={styles.whole}>
         The whole document, {total} fields
-        <InfoPopover label={REQUIRED_REASON} content={REQUIRED_REASON} />
+        <InfoPopover label="Why every field is translated" content={REQUIRED_REASON} />
       </p>
       <FieldTree
         mode="whole"
@@ -32,18 +33,17 @@ export function WholeDocument(props: WholeDocumentFields) {
         sourceLabel={props.sourceLabel}
       />
       {abilities.translate && (
-        <div className={styles.footer}>
+        <StickyFooter>
           <span className={styles.count} />
-          <Button
-            type="button"
-            $variant="filled"
-            aria-label={`Translate all ${total} fields into ${props.localeLabel}`}
+          <FooterAction
+            menu={props.menu}
+            label={`Translate all ${total} fields into ${props.localeLabel}`}
             disabled={props.startBlocked || pending}
             onClick={() => translate({ kind: "whole" })}
           >
             Translate all {total}
-          </Button>
-        </div>
+          </FooterAction>
+        </StickyFooter>
       )}
       <ErrorLine error={error} />
     </div>

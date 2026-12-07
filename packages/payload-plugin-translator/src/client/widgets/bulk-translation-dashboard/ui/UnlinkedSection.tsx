@@ -11,7 +11,7 @@ const UNLINKED_HINT =
 const UNLINKED_ANSWERS: readonly { answer: UnlinkedListsAnswer; label: string }[] = [
   { answer: "skip", label: "Skip them" },
   { answer: "append", label: "Add the original's blocks beside them" },
-  { answer: "rebuild", label: "Translate them anew" },
+  { answer: "rebuild", label: "Rebuild them from the source locale" },
 ];
 
 type UnlinkedSectionProps = {
@@ -25,7 +25,7 @@ export function UnlinkedSection({ name, answer: chosen, onAnswer }: UnlinkedSect
     <section className={styles.section}>
       <h3 className={styles.eyebrow}>
         Documents whose blocks have no links
-        <InfoPopover label={UNLINKED_HINT} content={UNLINKED_HINT} />
+        <InfoPopover label="About blocks without links" content={UNLINKED_HINT} />
       </h3>
       <div className={styles.picks}>
         {UNLINKED_ANSWERS.map(({ answer, label }) => (

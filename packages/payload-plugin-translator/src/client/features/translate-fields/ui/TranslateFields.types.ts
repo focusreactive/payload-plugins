@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import type {
   LeafVerdict,
   TreeNode,
@@ -14,6 +16,8 @@ export type Common = {
   tree: readonly TreeNode[];
   excluded: readonly string[];
   startBlocked: boolean;
+  /** The locale's arrow menu, glued to the translate button under the tree. */
+  menu?: ReactNode;
 };
 
 export type PickingFields = Common & {

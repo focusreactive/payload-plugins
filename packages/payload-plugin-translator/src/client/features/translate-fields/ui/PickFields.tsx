@@ -4,9 +4,10 @@ import { useState } from "react";
 
 import { FieldTree, allAddresses, filterTree } from "../../../entities/translation/index.js";
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import Button from "../../../shared/ui/Button/index.js";
 import { ErrorLine } from "../../../shared/ui/ErrorLine/index.js";
 import type { PickingFields } from "./TranslateFields.types.js";
+import { FooterAction } from "./FooterAction.js";
+import { StickyFooter } from "./StickyFooter.js";
 import { useFieldPick } from "./useFieldPick.js";
 import { useTranslate } from "./useTranslate.js";
 
@@ -37,25 +38,24 @@ export function PickFields(props: PickingFields) {
         sourceLabel={props.sourceLabel}
         picking={pick.picking}
       />
-      <div className={styles.footer}>
+      <StickyFooter>
         <span className={styles.count}>
           {pick.picked.length} of {total} fields
           {pick.unanswered && " · choose what to do with the lists without links"}
         </span>
         {abilities.translate && (
-          <Button
-            type="button"
-            $variant="filled"
-            aria-label={`Translate ${pick.picked.length} fields into ${props.localeLabel}`}
+          <FooterAction
+            menu={props.menu}
+            label={`Translate ${pick.picked.length} fields into ${props.localeLabel}`}
             disabled={props.startBlocked || pending || pick.picked.length === 0 || pick.unanswered}
             onClick={() =>
               translate({ kind: "leaves", addresses: pick.picked, answers: pick.answersToSend })
             }
           >
             Translate · {pick.picked.length}
-          </Button>
+          </FooterAction>
         )}
-      </div>
+      </StickyFooter>
       <ErrorLine error={error} />
     </div>
   );

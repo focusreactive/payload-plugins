@@ -30,9 +30,9 @@ export function UnlinkedListAnswers({ node, picking, hint }: UnlinkedListAnswers
   const answer = picking.lists.answers[list.address];
   return (
     <div className={styles.unlinked}>
-      <span className={styles.muted}>
+      <span className={`${styles.muted} ${styles.note}`}>
         · {plural(list.targetRows, "block", "blocks")} without links
-        <InfoPopover label={hint.unlinked} content={hint.unlinked} />
+        <InfoPopover label="About blocks without links" content={hint.unlinked} />
       </span>
       {picked && (
         <span className={styles.answers} role="radiogroup" aria-label={`${node.label}: what to do`}>

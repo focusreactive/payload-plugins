@@ -1,12 +1,18 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import type { LocaleRow, TranslationScope } from "../../../entities/translation/index.js";
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
 import Button from "../../../shared/ui/Button/index.js";
-import { type MenuItem, MoreMenu } from "../../../shared/ui/MoreMenu/index.js";
-import type { LocaleCommands } from "./LocaleCommands.types.js";
+import { MoreMenu } from "../../../shared/ui/MoreMenu/index.js";
+import { SplitButton } from "../../../shared/ui/SplitButton/index.js";
+import type { LocaleActionsState } from "./LocaleActions.types.js";
+import { menuItemsOf } from "./menuItems.js";
 import { RunControls } from "./RunControls.js";
 import type { RunStage } from "./RunControls.types.js";
+
+import styles from "./styles.module.scss";
 
 const STAGE_OF: Readonly<
   Record<Extract<LocaleRow["kind"], "queued" | "translating" | "failed" | "not-started">, RunStage>
@@ -15,84 +21,90 @@ const STAGE_OF: Readonly<
 type RowControlsProps = {
   row: LocaleRow;
   localeLabel: string;
-  startDisabled: boolean;
-  commands: LocaleCommands;
-  onAskAnew: () => void;
+  sourceLabel: string;
+  startBlocked: boolean;
+  actions: LocaleActionsState;
 };
 
 export function RowControls({
   row,
   localeLabel,
-  startDisabled,
-  commands,
-  onAskAnew,
+  sourceLabel,
+  startBlocked,
+  actions,
 }: RowControlsProps) {
   const { abilities } = useTranslateKitConfig();
-  const anew: MenuItem[] = abilities.translate
-    ? [{ label: "Translate anew", onSelect: onAskAnew }]
-    : [];
+  const { commands } = actions;
+  const startDisabled = startBlocked || commands.pending;
+  const items = menuItemsOf({
+    row,
+    abilities,
+    sourceLabel,
+    askRebuild: actions.askRebuild,
+    hide: commands.hide,
+  });
 
-  const menu = (items: readonly MenuItem[]) => {
-    return items.length > 0 && <MoreMenu disabled={startDisabled} items={items} />;
-  };
-
-  const startButton = (label: string, scope: TranslationScope) => {
-    return (
-      abilities.translate && (
-        <Button
-          type="button"
-          $variant="outlined-light"
-          aria-label={`${label} ${localeLabel}`}
-          disabled={startDisabled}
-          onClick={() => commands.translate(scope)}
-        >
-          {label}
-        </Button>
-      )
+  const startButton = (label: string, scope: TranslationScope): ReactNode => {
+    if (!abilities.translate) return null;
+    const button = (
+      <Button
+        type="button"
+        $variant={items.length > 0 ? "unstyled" : "outlined-light"}
+        aria-label={`${label} ${localeLabel}`}
+        disabled={startDisabled}
+        onClick={() => commands.translate(scope)}
+      >
+        {label}
+      </Button>
     );
+    if (items.length === 0) return button;
+    const menu = (
+      <MoreMenu
+        trigger="arrow"
+        label={`Other ways to translate ${localeLabel}`}
+        disabled={startDisabled}
+        items={items}
+      />
+    );
+    return <SplitButton tone="light" main={button} menu={menu} />;
   };
 
-  switch (row.kind) {
-    case "behind": {
-      const hide = { label: "Hide until the source changes", onSelect: commands.hide };
-      return (
-        <>
-          {abilities.staleness && startButton("Update", { kind: "behind" })}
-          {menu([...anew, ...(abilities.staleness ? [hide] : [])])}
-        </>
-      );
+  const content = (): ReactNode => {
+    switch (row.kind) {
+      case "behind":
+        return abilities.translate && abilities.staleness
+          ? startButton("Update", { kind: "behind" })
+          : items.length > 0 && (
+              <MoreMenu
+                trigger="more"
+                label={`More actions for ${localeLabel}`}
+                disabled={startDisabled}
+                items={items}
+              />
+            );
+      case "not-translated":
+      case "written-by-hand":
+        return startButton("Translate", { kind: "whole" });
+      case "translated":
+        return startButton("Translate again", { kind: "whole" });
+      case "queued":
+      case "translating":
+      case "failed":
+      case "not-started":
+        return (
+          <RunControls
+            locales={row.locales}
+            stage={STAGE_OF[row.kind]}
+            commands={commands}
+            startDisabled={startDisabled}
+          />
+        );
+      default:
+        return null;
     }
-    case "not-translated":
-      return startButton("Translate", { kind: "whole" });
-    case "written-by-hand":
-      return (
-        <>
-          {startButton("Translate", { kind: "whole" })}
-          {menu(anew)}
-        </>
-      );
-    case "translated":
-      return (
-        <>
-          {startButton("Translate again", { kind: "whole" })}
-          {menu(anew)}
-        </>
-      );
-    case "up-to-date":
-      return menu(anew);
-    case "queued":
-    case "translating":
-    case "failed":
-    case "not-started":
-      return (
-        <RunControls
-          locales={row.locales}
-          stage={STAGE_OF[row.kind]}
-          commands={commands}
-          startDisabled={startDisabled}
-        />
-      );
-    default:
-      return null;
-  }
+  };
+
+  const shown = content();
+  if (!shown) return null;
+  return <div className={styles.controls}>{shown}</div>;
 }

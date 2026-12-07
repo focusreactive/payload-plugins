@@ -24,8 +24,8 @@ export function PanelActions({ warning, disabled, onTranslate, onClose }: PanelA
     return (
       <Confirm
         warning={warning}
-        confirm="Translate anew"
-        confirmAriaLabel="Confirm: translate anew"
+        confirm="Rebuild"
+        confirmAriaLabel="Confirm: rebuild"
         disabled={disabled}
         backVariant="outlined"
         onConfirm={translate}

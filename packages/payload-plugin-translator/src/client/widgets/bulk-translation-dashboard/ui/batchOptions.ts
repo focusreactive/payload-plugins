@@ -1,15 +1,16 @@
-import { anewConsequences } from "../../../entities/translation/index.js";
+import { rebuildConsequences } from "../../../entities/translation/index.js";
 
 import type { BatchOptions } from "./CollectionPanel.types.js";
 
-export const ANEW_HINT = `Each document is translated again from the original in each locale: ${anewConsequences("that locale")}`;
+export const REBUILD_HINT = rebuildConsequences("a target locale");
 
-const UNLINKED_ANEW_WARNING = `Each document whose blocks have no links is translated again from the original in that locale: ${anewConsequences("that locale")}`;
+const UNLINKED_REBUILD_WARNING =
+  "Lists whose blocks have no links are rebuilt from the source locale: their blocks are replaced by the source's.";
 
 export const FIRST_OPTIONS: BatchOptions = { onlyBehind: false, anew: false, unlinked: "skip" };
 
-export function anewWarning({ anew, unlinked }: BatchOptions): string | null {
-  if (anew) return ANEW_HINT;
-  if (unlinked === "rebuild") return UNLINKED_ANEW_WARNING;
+export function rebuildWarning({ anew, unlinked }: BatchOptions): string | null {
+  if (anew) return REBUILD_HINT;
+  if (unlinked === "rebuild") return UNLINKED_REBUILD_WARNING;
   return null;
 }

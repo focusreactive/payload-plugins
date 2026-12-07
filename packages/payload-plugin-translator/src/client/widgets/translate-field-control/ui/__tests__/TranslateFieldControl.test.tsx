@@ -44,6 +44,16 @@ vi.mock("@payloadcms/ui", () => ({
 
 const TranslateFieldControl = (await import("../TranslateFieldControl.js")).default;
 
+// The help popover measures its arrow, and jsdom has no ResizeObserver.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+);
+
 const EVERY_ABILITY: Abilities = {
   translate: true,
   cancel: true,
@@ -156,17 +166,16 @@ describe("the field control", () => {
     expect(screen.getByRole("button", { name: "Translate" })).toBeTruthy();
   });
 
-  it("is shown disabled with the save hint on an unsaved document", () => {
+  it("is shown disabled with the save hint on an unsaved document", async () => {
     host.id = undefined;
     show();
 
     expect((screen.getByRole("button", { name: "Translate" }) as HTMLButtonElement).disabled).toBe(
       true
     );
+    fireEvent.click(screen.getByRole("button", { name: "Why Translate is unavailable" }));
     expect(
-      screen.getByRole("button", {
-        name: "Save the document to translate this field from the original.",
-      })
+      await screen.findByText("Save the document to translate this field from the original.")
     ).toBeTruthy();
   });
 
@@ -179,7 +188,8 @@ describe("the field control", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Translate" }));
 
-    await screen.findByRole("button", { name: "This block is a copy." });
+    fireEvent.click(await screen.findByRole("button", { name: "Why Translate is unavailable" }));
+    expect(await screen.findByText("This block is a copy.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Translate" }) as HTMLButtonElement).disabled).toBe(
       true
     );

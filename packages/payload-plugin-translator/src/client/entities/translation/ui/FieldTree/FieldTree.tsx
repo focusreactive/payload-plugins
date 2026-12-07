@@ -1,11 +1,8 @@
 "use client";
 
 import type { TreeNode, UnlinkedList } from "../../../../../types/wire/DocumentTranslationState.js";
-import InfoPopover from "../../../../shared/ui/InfoPopover/index.js";
 import type { ListAnswer } from "../../model/DocumentEnqueue.types.js";
-import { driftOf } from "../../model/drift.js";
 import type { TreeMode } from "../../model/localeRow.js";
-import { DriftLegend } from "../DriftTag/index.js";
 import { plural } from "../../../../shared/lib/text/plural.js";
 
 import type { Hints, Picking } from "./FieldTree.types.js";
@@ -37,22 +34,13 @@ export function FieldTree(props: FieldTreeProps) {
   const picking = props.mode === "pick" ? props.picking : null;
   const hint: Hints = {
     localeLabel: props.localeLabel,
-    list: `${props.localeLabel} has its own blocks here. Translating updates translated blocks, adds missing ones and keeps ${props.localeLabel}-only blocks.`,
+    list: `Translating updates and adds blocks here, and keeps the ones only ${props.localeLabel} has.`,
     addedWhole: `Not in ${props.localeLabel} yet — it will be added with all fields translated.`,
-    unlinked: `These ${props.localeLabel} blocks aren't linked to the ${props.sourceLabel} ones. Add beside: ${props.sourceLabel} blocks are added after them. Replace the list: they are replaced by the ${props.sourceLabel} blocks.`,
+    unlinked: `These ${props.localeLabel} blocks aren't linked to ${props.sourceLabel}, so choose whether ${props.sourceLabel}'s blocks go beside them or replace them.`,
     answered: (answer, list) => answeredHint(answer, list, props.sourceLabel),
   };
-  const tagged =
-    picking !== null &&
-    Object.values(picking.verdicts).some((verdict) => driftOf(verdict) !== null);
   return (
-    <div className={styles.tree}>
-      {tagged && (
-        <p className={styles.legend}>
-          Why fields are tagged
-          <InfoPopover label="What the tags mean" content={<DriftLegend />} />
-        </p>
-      )}
+    <div className={picking ? `${styles.tree} ${styles.picking}` : styles.tree}>
       <ul className={styles.list}>
         {props.tree.map((node, index) => (
           <TreeItem key={`${node.label}-${index}`} node={node} hint={hint} picking={picking} />

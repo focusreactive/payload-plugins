@@ -267,19 +267,21 @@ describe("the collection panel — lists with their own blocks in each locale", 
     );
   });
 
-  it("translates every document anew, over the behind option, once the editor confirms", async () => {
+  it("rebuilds every document from the source locale, over the behind option, once the editor confirms", async () => {
     const { enqueue } = show({ selected: [3] });
     const panel = await openPanel("Translate · 1");
 
     fireEvent.click(panel.getByRole("checkbox", { name: "Only what is behind the source" }));
-    fireEvent.click(panel.getByRole("checkbox", { name: /Translate anew/u }));
+    fireEvent.click(panel.getByRole("checkbox", { name: "Rebuild from the source locale" }));
 
     expect(panel.queryByRole("radio", { name: "Skip them" })).toBeNull();
     fireEvent.click(panel.getByRole("button", { name: "Translate" }));
 
-    expect(panel.getByText("every translated text is replaced", { exact: false })).toBeTruthy();
+    expect(
+      panel.getByText("blocks that exist only in a target locale are removed", { exact: false })
+    ).toBeTruthy();
     expect(enqueue).not.toHaveBeenCalled();
-    fireEvent.click(panel.getByRole("button", { name: "Confirm: translate anew" }));
+    fireEvent.click(panel.getByRole("button", { name: "Confirm: rebuild" }));
 
     await waitFor(() => expect(enqueue).toHaveBeenCalledWith({ ...BASE, rebuild: true }));
   });
@@ -288,27 +290,29 @@ describe("the collection panel — lists with their own blocks in each locale", 
     const { enqueue } = show({ selected: [3] });
     const panel = await openPanel("Translate · 1");
 
-    fireEvent.click(panel.getByRole("checkbox", { name: /Translate anew/u }));
+    fireEvent.click(panel.getByRole("checkbox", { name: "Rebuild from the source locale" }));
     fireEvent.click(panel.getByRole("button", { name: "Translate" }));
     fireEvent.click(panel.getByRole("button", { name: "Keep" }));
 
-    expect(panel.queryByRole("button", { name: "Confirm: translate anew" })).toBeNull();
+    expect(panel.queryByRole("button", { name: "Confirm: rebuild" })).toBeNull();
     expect(panel.getByRole("button", { name: "Translate" })).toBeTruthy();
     expect(enqueue).not.toHaveBeenCalled();
   });
 
-  it("asks before translating anew the documents whose blocks have no links", async () => {
+  it("asks before rebuilding the documents whose blocks have no links", async () => {
     const { enqueue } = show({ selected: [3] });
     const panel = await openPanel("Translate · 1");
 
-    fireEvent.click(panel.getByRole("radio", { name: "Translate them anew" }));
+    fireEvent.click(panel.getByRole("radio", { name: "Rebuild them from the source locale" }));
     fireEvent.click(panel.getByRole("button", { name: "Translate" }));
 
     expect(
-      panel.getByText("whose blocks have no links is translated again", { exact: false })
+      panel.getByText("whose blocks have no links are rebuilt from the source locale", {
+        exact: false,
+      })
     ).toBeTruthy();
     expect(enqueue).not.toHaveBeenCalled();
-    fireEvent.click(panel.getByRole("button", { name: "Confirm: translate anew" }));
+    fireEvent.click(panel.getByRole("button", { name: "Confirm: rebuild" }));
 
     await waitFor(() =>
       expect(enqueue).toHaveBeenCalledWith({ ...BASE, unlinked_lists: "rebuild" })

@@ -28,9 +28,9 @@ export function TreeItem({ node, hint, picking }: TreeItemProps) {
         <span className={styles.name}>{node.label}</span>
         {drift && <DriftTag drift={drift} />}
         {picking?.addedWhole.has(node.address) && (
-          <span className={styles.muted}>
+          <span className={`${styles.muted} ${styles.note}`}>
             · added whole
-            <InfoPopover label={hint.addedWhole} content={hint.addedWhole} />
+            <InfoPopover label="About blocks added whole" content={hint.addedWhole} />
           </span>
         )}
         {!picking && node.required && <span className={styles.muted}>required</span>}
@@ -46,9 +46,9 @@ export function TreeItem({ node, hint, picking }: TreeItemProps) {
         {picking && <NodeCheckbox node={node} picking={picking} label={node.label} />}
         <span className={`${styles.name} ${styles.strong}`}>{node.label}</span>
         {node.kind === "own-rows" && (
-          <span className={styles.muted}>
+          <span className={`${styles.muted} ${styles.note}`}>
             · own {hint.localeLabel} blocks
-            <InfoPopover label={hint.list} content={hint.list} />
+            <InfoPopover label={`About ${hint.localeLabel}-only blocks`} content={hint.list} />
           </span>
         )}
         <span className={styles.count}>

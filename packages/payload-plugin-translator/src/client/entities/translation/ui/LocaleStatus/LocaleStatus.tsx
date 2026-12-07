@@ -28,7 +28,7 @@ const NoNews = ({ since }: { since: IsoDateTime }) => (
   </span>
 );
 
-const WRITTEN_BY_HAND_WARNING = "Text with no record of a run. Translating replaces it.";
+const WRITTEN_BY_HAND_WARNING = "No translation run wrote this text, and translating replaces it.";
 
 /** What a target locale holds, in the panel's words. */
 export function LocaleStatus({ row, labelOf, now }: LocaleStatusProps) {
@@ -51,7 +51,7 @@ export function LocaleStatus({ row, labelOf, now }: LocaleStatusProps) {
       return (
         <span className={styles.status}>
           Written by hand
-          <InfoPopover label={WRITTEN_BY_HAND_WARNING} content={WRITTEN_BY_HAND_WARNING} />
+          <InfoPopover label="About text written by hand" content={WRITTEN_BY_HAND_WARNING} />
         </span>
       );
     case "translated":
@@ -81,15 +81,17 @@ export function LocaleStatus({ row, labelOf, now }: LocaleStatusProps) {
     }
     case "failed":
       return (
-        <span className={`${styles.status} ${styles.error}`}>
+        <span className={`${styles.status} ${styles.error} ${styles.long}`}>
           <ColorIndicator $color="red" />
-          Failed — {row.message}
+          <span className={styles.message}>Failed — {row.message}</span>
         </span>
       );
     case "not-started":
       return (
-        <span className={styles.status}>
-          Not started — {labelOf(row.failedLocale)} failed first
+        <span className={`${styles.status} ${styles.long}`}>
+          <span className={styles.message}>
+            Not started — {labelOf(row.failedLocale)} failed first
+          </span>
         </span>
       );
   }

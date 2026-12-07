@@ -11,12 +11,13 @@ import {
   localeRowOf,
   treeModeOf,
 } from "../../../entities/translation/index.js";
-import { LocaleActions } from "../../../features/locale-actions/index.js";
+import { LocaleActions, useLocaleActions } from "../../../features/locale-actions/index.js";
 import { TranslateFields } from "../../../features/translate-fields/index.js";
 
-import { Chevron } from "./Chevron.js";
+import { LocaleToggle } from "./LocaleToggle.js";
 import styles from "./styles.module.scss";
 import { UnlinkedNote } from "./UnlinkedNote.js";
+import { useTreeMenu } from "./useTreeMenu.js";
 
 type LocaleRowViewProps = {
   document: DocumentAddress;
@@ -46,6 +47,8 @@ export function LocaleRowView({
   const isOpen = expanded && mode !== null;
   const formerOriginal = formerOriginalOf(state.content, source);
   const unlinked = state.rows?.unlinkedLists ?? [];
+  const actions = useLocaleActions(document, state.locale);
+  const menu = useTreeMenu({ row, label, sourceLabel: labelOf(source), startBlocked, actions });
 
   const common = {
     document,
@@ -55,18 +58,18 @@ export function LocaleRowView({
     tree,
     excluded,
     startBlocked,
+    menu,
   };
 
   return (
     <li className={isOpen ? `${styles.locale} ${styles.open}` : styles.locale}>
       <div className={styles.row}>
-        <Chevron
+        <LocaleToggle
           expandable={mode !== null}
           open={isOpen}
           label={label}
           onToggle={() => setExpanded(!isOpen)}
         />
-        <span className={styles.name}>{label}</span>
         <LocaleStatus row={row} labelOf={labelOf} now={now} />
         {formerOriginal && (
           <span className={styles.formerOriginal}>
@@ -75,11 +78,12 @@ export function LocaleRowView({
         )}
         <UnlinkedNote lists={unlinked} tree={tree} />
         <LocaleActions
-          document={document}
-          locale={state.locale}
           localeLabel={label}
+          sourceLabel={labelOf(source)}
           row={row}
           startBlocked={startBlocked}
+          actions={actions}
+          open={isOpen}
         />
       </div>
       {isOpen && mode === "pick" && (

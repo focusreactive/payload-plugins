@@ -5,10 +5,16 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
 import type { LocaleCode } from "../../../../types/wire/primitives.js";
 import type { DocumentAddress } from "../../../entities/translation/index.js";
-import { hasLiveRun } from "../../../entities/translation/index.js";
+import {
+  DriftLegend,
+  hasLiveRun,
+  liveRunLocales,
+  localeRowOf,
+} from "../../../entities/translation/index.js";
 import { TranslateAllLocales } from "../../../features/translate-all-locales/index.js";
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
 import { CloseIcon } from "../../../shared/lib/assets/icons/CloseIcon.js";
+import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
 import type { LocaleChoice } from "../../../entities/translation/index.js";
 import { LocaleRowView } from "./LocaleRowView.js";
 
@@ -34,24 +40,33 @@ function Rows({
   source: LocaleCode;
   labelOf: (locale: LocaleCode) => string;
 }) {
-  const startBlocked = hasLiveRun(state.locales);
+  const live = liveRunLocales(state.locales);
+  const startBlocked = live.length > 0;
   const now = new Date();
   return (
-    <ul className={styles.rows}>
-      {state.locales.map((locale) => (
-        <LocaleRowView
-          key={locale.locale}
-          document={document}
-          state={locale}
-          tree={state.tree}
-          excluded={state.excluded}
-          source={source}
-          labelOf={labelOf}
-          startBlocked={startBlocked}
-          now={now}
-        />
-      ))}
-    </ul>
+    <>
+      {startBlocked && (
+        <p role="status" className={styles.busy}>
+          A translation of {live.map(labelOf).join(", ")} is under way — other locales can start
+          when it finishes.
+        </p>
+      )}
+      <ul className={styles.rows}>
+        {state.locales.map((locale) => (
+          <LocaleRowView
+            key={locale.locale}
+            document={document}
+            state={locale}
+            tree={state.tree}
+            excluded={state.excluded}
+            source={source}
+            labelOf={labelOf}
+            startBlocked={startBlocked}
+            now={now}
+          />
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -117,6 +132,8 @@ export function TranslationsPanel({
   ).filter((code) => code !== source);
   const hasTargets = read.isError || (read.data?.locales.length ?? 0) > 0;
   const auto = collections[document.collection]?.autoTranslate ?? null;
+  const tagged =
+    read.data?.locales.some((locale) => localeRowOf(locale).kind === "behind") ?? false;
 
   return (
     <>
@@ -125,6 +142,12 @@ export function TranslationsPanel({
           Translations
         </h2>
         {source !== "" && <span className={styles.from}>From {labelOf(source)}</span>}
+        {tagged && (
+          <span className={styles.tags}>
+            Tags
+            <InfoPopover label="What the tags mean" side="bottom" content={<DriftLegend />} />
+          </span>
+        )}
         <button type="button" className={styles.close} aria-label="Close panel" onClick={onClose}>
           <CloseIcon />
         </button>

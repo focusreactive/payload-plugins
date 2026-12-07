@@ -13,7 +13,7 @@ import { useActionError } from "../../../shared/lib/utils/react/useActionError.j
 import { ErrorLine } from "../../../shared/ui/ErrorLine/index.js";
 import { plural } from "../../../shared/lib/text/plural.js";
 
-import { anewWarning } from "./batchOptions.js";
+import { rebuildWarning } from "./batchOptions.js";
 import { DocumentsSection } from "./DocumentsSection.js";
 import { IntoSection } from "./IntoSection.js";
 import { PanelActions } from "./PanelActions.js";
@@ -96,7 +96,7 @@ export function CollectionPanel(props: CollectionPanelProps) {
         </span>
         <ErrorLine error={error} />
         <PanelActions
-          warning={anewWarning(choice.options)}
+          warning={rebuildWarning(choice.options)}
           disabled={!body || queue.isPending}
           onTranslate={translate}
           onClose={onClose}

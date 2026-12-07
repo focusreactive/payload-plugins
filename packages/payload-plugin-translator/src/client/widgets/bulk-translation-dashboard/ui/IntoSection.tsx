@@ -6,12 +6,12 @@ import { useTranslateKitConfig } from "../../../shared/config/index.js";
 import { Checkbox } from "../../../shared/ui/Checkbox/index.js";
 import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
 
-import { ANEW_HINT } from "./batchOptions.js";
+import { REBUILD_HINT } from "./batchOptions.js";
 import type { BatchOptions, ChangeOptions } from "./CollectionPanel.types.js";
 import styles from "./styles.module.scss";
 
 const BEHIND_HINT =
-  "Fields whose source changed since their last translation. A locale with nothing in it yet is translated whole.";
+  "Fields whose source changed since their last translation; an empty locale is translated whole.";
 
 type IntoSectionProps = {
   candidates: readonly LocaleChoice[];
@@ -50,7 +50,7 @@ export function IntoSection({
             />
             Only what is behind the source
           </label>
-          <InfoPopover label={BEHIND_HINT} content={BEHIND_HINT} />
+          <InfoPopover label="About what is behind the source" content={BEHIND_HINT} />
         </div>
       )}
       <div className={styles.option}>
@@ -59,9 +59,9 @@ export function IntoSection({
             checked={options.anew}
             onChange={(event) => onOptions({ anew: event.target.checked })}
           />
-          Translate anew
+          Rebuild from the source locale
         </label>
-        <InfoPopover label={ANEW_HINT} content={ANEW_HINT} />
+        <InfoPopover label="About rebuilding" content={REBUILD_HINT} />
       </div>
     </section>
   );

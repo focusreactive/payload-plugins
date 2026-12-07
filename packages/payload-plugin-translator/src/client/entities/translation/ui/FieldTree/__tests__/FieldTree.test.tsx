@@ -127,17 +127,13 @@ describe("a picked tree names why a field is ticked", () => {
   });
 });
 
-describe("the tree's legend", () => {
-  it("explains the tags once when any field carries one", () => {
+describe("the tree's tags", () => {
+  it("leaves explaining the tags to the panel, even when fields carry them", () => {
     showTree({ ...ALL_CURRENT, title: "drifted", summary: "unanswered" });
 
-    expect(screen.getAllByRole("button", { name: "What the tags mean" })).toHaveLength(1);
-  });
-
-  it("explains the tags nowhere when every field is current", () => {
-    showTree(ALL_CURRENT);
-
+    expect(screen.getAllByRole("img").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "What the tags mean" })).toBeNull();
+    expect(screen.queryByText("Why fields are tagged")).toBeNull();
   });
 });
 

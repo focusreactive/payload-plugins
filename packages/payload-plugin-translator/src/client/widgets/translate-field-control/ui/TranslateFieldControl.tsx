@@ -29,7 +29,7 @@ const asError = (reason: unknown): Error => {
 function DisabledTranslate({ hint }: { hint: string }) {
   return (
     <>
-      <InfoPopover label={hint} content={hint} />
+      <InfoPopover label="Why Translate is unavailable" content={hint} />
       <Button type="button" $variant="outlined-light" $size="sm" disabled>
         Translate
       </Button>
