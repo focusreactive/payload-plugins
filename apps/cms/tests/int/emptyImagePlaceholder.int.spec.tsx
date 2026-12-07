@@ -32,6 +32,24 @@ describe("an empty image of a block", () => {
     expect(placeholder.querySelectorAll("img")).toHaveLength(1);
   });
 
+  it("fills the box of a block that lays the image over it, with no ratio of its own, so its icon stays in the middle", () => {
+    const field = fieldOfRow(EDITED_ROWS, "image", "image");
+    const media = prepareMediaProps({ image: null }, field);
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(
+      <Media
+        {...media.data}
+        className="absolute inset-0"
+        imageProps={{ ...media.imageProps, fill: true }}
+        visualEditing={media.visualEditing}
+      />
+    );
+    const placeholder = container.firstElementChild as HTMLElement;
+
+    expect(placeholder.classList.contains("absolute")).toBe(true);
+    expect(placeholder.style.aspectRatio).toBe("");
+  });
+
   it("is nothing on a page that is not edited", () => {
     const media = prepareMediaProps({ image: null }, fieldOfRow(undefined, "image", "image"));
 

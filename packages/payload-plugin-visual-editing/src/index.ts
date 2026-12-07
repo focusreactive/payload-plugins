@@ -197,7 +197,7 @@ export const visualEditingPlugin = createGuardedPlugin<
             ...(config.admin?.components?.providers ?? []),
             {
               path: BRIDGE_COMPONENT_PATH,
-              clientProps: { adminBasePath },
+              clientProps: { adminBasePath, rowOperations: documentControlsOptions.rowOperations },
             },
           ],
         },

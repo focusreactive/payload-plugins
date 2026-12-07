@@ -15,6 +15,7 @@ interface MediaPlaceholderProps {
   aspectRatio?: ImageAspectRatio;
   width?: number;
   height?: number;
+  fill?: boolean;
   visualEditing: VisualEditingAttrs;
 }
 
@@ -31,7 +32,7 @@ export function MediaPlaceholder(props: MediaPlaceholderProps) {
         "relative flex w-full items-center justify-center overflow-hidden bg-surface-muted text-muted-foreground",
         props.className
       )}
-      style={{ aspectRatio: aspectRatioOf(props) }}
+      style={props.fill ? undefined : { aspectRatio: aspectRatioOf(props) }}
     >
       <ImageIcon
         aria-hidden

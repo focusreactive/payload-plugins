@@ -191,14 +191,14 @@ describe("the save status", () => {
       expect(retryButton()?.hidden).toBe(false);
     });
 
-    it("keeps its words on one line at their own width and cuts a long name short, so it never shrinks into a column", () => {
-      const styles = host()?.shadowRoot?.querySelector("style")?.textContent ?? "";
-      saveStatus.notify({ label: "Moved" });
-      const shown = host()?.shadowRoot?.querySelector("style")?.textContent ?? styles;
+    it("keeps its buttons on one line at their own width and wraps a long name whole instead of cutting it short", () => {
+      saveStatus.notify({ label: "Saved as a draft of Page · Home copy" });
+      const shown = host()?.shadowRoot?.querySelector("style")?.textContent ?? "";
 
       expect(shown).toContain("width: max-content");
       expect(shown).toContain("white-space: nowrap");
-      expect(shown).toContain("text-overflow: ellipsis");
+      expect(shown).toMatch(/span \{[^}]*white-space: normal/u);
+      expect(shown).not.toContain("text-overflow: ellipsis");
     });
 
     it("looks like a failure when it tells one", () => {
@@ -830,9 +830,30 @@ describe("the save status", () => {
       expect(left as number).toBeGreaterThanOrEqual(8);
     });
 
-    it("goes below the toolbar when neither side of it is free", () => {
+    it("goes below the toolbar rather than beside it when beside it would lie over the row it tells of", () => {
+      vi.spyOn(row, "getBoundingClientRect").mockImplementation(
+        () => new DOMRect(160, 208, 680, 45)
+      );
+      toolbar = new DOMRect(0, 235, 266, 28);
+
+      notifyOfTheRow();
+
+      expect(placedAt()).toEqual(["160px", "271px"]);
+    });
+
+    it("goes above the toolbar, clear of its row, when neither side of it is free", () => {
       Object.defineProperty(window, "innerWidth", { configurable: true, value: 200 });
       toolbar = new DOMRect(8, 71, 184, 28);
+
+      notifyOfTheRow();
+
+      expect(placedAt()).toEqual(["40px", "31px"]);
+    });
+
+    it("goes below the toolbar over its row when no place clear of the row is free", () => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 200 });
+      toolbar = new DOMRect(8, 71, 184, 28);
+      badge = [new DOMRect(0, 0, 200, 70)];
 
       notifyOfTheRow();
 

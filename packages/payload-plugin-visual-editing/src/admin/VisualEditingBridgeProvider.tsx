@@ -1,7 +1,7 @@
 "use client";
 
 import { useConfig } from "@payloadcms/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { VeDocument } from "../shared/protocol.js";
 
@@ -13,6 +13,7 @@ import type { DocKind } from "../shared/protocol.js";
 import type { VeOpenFieldMessage } from "../shared/protocol.js";
 import { endWalks, expandAndFocus, expandAndShow } from "./expandAndFocus.js";
 import { answerFrameHellos } from "./frameSettings.js";
+import { createLeftPreviewPages, ROW_CAPABILITIES } from "./leftPreviewPages.js";
 import { openDocumentOf } from "./openField/openDocument.js";
 import { createOpenForms, currentFormPathOf, OpenFormsContext } from "./openField/openForms.js";
 import type { OpenForms } from "./openField/openForms.js";
@@ -138,24 +139,46 @@ const focusFieldOnceFormIsOpen = async (
 export function VisualEditingBridgeProvider({
   adminBasePath = "/admin",
   children,
+  rowOperations = false,
 }: {
   adminBasePath?: string;
   children: React.ReactNode;
+  rowOperations?: boolean;
 }) {
-  const { getEntityConfig } = useConfig();
+  const { config, getEntityConfig } = useConfig();
+  const apiUrl = `${config.serverURL}${config.routes.api}`;
+  const latestApiUrl = useRef(apiUrl);
+  latestApiUrl.current = apiUrl;
   const [openForms] = useState(createOpenForms);
   const [previewPages] = useState(() => new Set<PreviewPage>());
+  const [leftPages] = useState(() =>
+    createLeftPreviewPages({
+      apiUrl: () => latestApiUrl.current,
+      openDocuments: () => openForms.documents(),
+      supports: rowOperations ? ROW_CAPABILITIES : [],
+    })
+  );
   const [linkedFocus] = useState(() => ({ started: false }));
 
   const announcePreviewPage = useCallback<AnnouncePreviewPage>(
     (page) => {
       previewPages.add(page);
+      leftPages.return(page);
       return () => {
         previewPages.delete(page);
+        leftPages.leave(page);
       };
     },
-    [previewPages]
+    [leftPages, previewPages]
   );
+
+  useEffect(() => {
+    const hearLeftPages = (event: MessageEvent) => {
+      leftPages.hear(event);
+    };
+    window.addEventListener("message", hearLeftPages);
+    return () => window.removeEventListener("message", hearLeftPages);
+  }, [leftPages]);
 
   useEffect(() => {
     const { currentCollectionLocation, currentGlobalSlug, navigateAndFocus } =

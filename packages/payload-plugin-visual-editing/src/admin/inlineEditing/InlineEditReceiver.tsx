@@ -9,6 +9,7 @@ import type { HearPreviewPage, OpenDocumentForm } from "./useOpenDocumentForm.js
 
 import { NOT_EDITABLE, SAVE_FAILED } from "../../shared/fieldEdit.js";
 import { VE_OPEN_FORMS_TYPE } from "../../shared/protocol.js";
+import { ROW_CAPABILITIES } from "../leftPreviewPages.js";
 import { OpenFormsContext } from "../openField/openForms.js";
 import { answerEndpointRequest } from "./endpointProxy.js";
 import { formEditOf } from "./formEdit.js";
@@ -24,8 +25,6 @@ import { prepareANewRow } from "./rowOperation.js";
 import { answerRowsRequest } from "./rowsRequest.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 import { useRowTemplates } from "./useRowTemplates.js";
-
-const ROWS: readonly VeAdminCapability[] = ["rows", "templates", "row-endpoints"];
 
 const NO_CAPABILITIES: readonly VeAdminCapability[] = [];
 
@@ -54,7 +53,7 @@ export function InlineEditReceiver({
 }) {
   const openForms = useContext(OpenFormsContext);
   const { config } = useConfig();
-  const supports = rowOperations ? ROWS : NO_CAPABILITIES;
+  const supports = rowOperations ? ROW_CAPABILITIES : NO_CAPABILITIES;
   const rowTemplates = useRowTemplates();
 
   const hear: HearPreviewPage = (message, opened, open) => {

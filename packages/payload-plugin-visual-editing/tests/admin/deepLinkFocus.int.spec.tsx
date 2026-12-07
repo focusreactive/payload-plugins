@@ -20,7 +20,10 @@ const admin = vi.hoisted(() => ({
 }));
 
 vi.mock("@payloadcms/ui", () => ({
-  useConfig: () => ({ getEntityConfig: admin.getEntityConfig }),
+  useConfig: () => ({
+    config: { routes: { api: "/api" }, serverURL: "" },
+    getEntityConfig: admin.getEntityConfig,
+  }),
   useDocumentInfo: () => admin.documentInfo,
   useFormBackgroundProcessing: () => false,
   useFormProcessing: () => false,

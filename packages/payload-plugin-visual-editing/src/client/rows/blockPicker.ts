@@ -93,15 +93,15 @@ const TEMPLATE = `
   }
   [role="dialog"] {
     position: absolute;
-    top: 50%;
+    top: max(16px, calc(50vh - 380px));
     left: 50%;
-    transform: translate(-50%, -50%);
+    transform: translateX(-50%);
     display: flex;
     flex-direction: column;
     gap: 20px;
     box-sizing: border-box;
     width: min(1100px, calc(100vw - 32px));
-    height: min(760px, calc(100vh - 32px));
+    max-height: min(760px, calc(100vh - 32px));
     padding: 30px;
     background: var(--ve-bg);
     border: 1px solid var(--ve-border);
@@ -168,9 +168,9 @@ const TEMPLATE = `
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
     align-content: start;
-    flex: 1;
+    flex: 0 1 auto;
     gap: 20px;
-    min-height: 120px;
+    min-height: 0;
     overflow-y: auto;
     padding: 4px;
     margin: -4px;
@@ -250,7 +250,8 @@ const TEMPLATE = `
     margin: 0;
     color: var(--ve-muted);
   }
-  p:empty {
+  p:empty,
+  .grid:empty {
     display: none;
   }
   button {
@@ -296,8 +297,8 @@ const TEMPLATE = `
     <input type="search" placeholder="Search for a block" aria-label="Search">
   </header>
   <div role="tablist" hidden></div>
-  <div class="grid" role="group" aria-label="Blocks"></div>
   <p role="status"></p>
+  <div class="grid" role="group" aria-label="Blocks"></div>
   <button type="button" data-action="${CANCEL}" aria-label="${CLOSE_LABEL}" title="${CLOSE_LABEL}">×</button>
 </div>
 `;

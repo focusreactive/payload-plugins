@@ -180,6 +180,19 @@ describe("the picker of a block for a new row", () => {
     expect(shadow().querySelector('[role="status"]')?.textContent).toBe(NOTHING_FOUND);
   });
 
+  it("says nothing was found right under the search, and grows only as tall as what it lists", () => {
+    picker.open([BLOCKS], onPick);
+    type("carousel");
+
+    const status = shadow().querySelector('[role="status"]');
+    const styles = shadow().querySelector("style")?.textContent ?? "";
+    expect(status?.previousElementSibling?.getAttribute("role")).toBe("tablist");
+    expect(status?.nextElementSibling?.classList.contains("grid")).toBe(true);
+    expect(styles).toContain("max-height: min(760px");
+    expect(styles).not.toMatch(/\n\s+height: min\(760px/u);
+    expect(styles).toMatch(/\.grid:empty \{\s*display: none/u);
+  });
+
   it("picks a block on a click on its card, closes and hands the focus back", () => {
     picker.open([BLOCKS], onPick);
 

@@ -258,9 +258,8 @@ const TEMPLATE = `
   }
   span {
     min-width: 0;
-    max-width: 22em;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   button,
   a {
@@ -336,7 +335,7 @@ export function createSaveStatus(
     for (const property of PLACED_PROPERTIES) placed.style.removeProperty(property);
   };
 
-  const clearOfWhatIsTaken = (wanted: Place, box: DOMRect): Place | null => {
+  const clearOfWhatIsTaken = (wanted: Place, box: DOMRect, edited: DOMRect): Place | null => {
     const taken = keptClear();
     const fitsTheView = ({ left, top }: Place): boolean =>
       left >= GAP_PX &&
@@ -348,8 +347,14 @@ export function createSaveStatus(
     const beside = taken
       .filter((rect) => liesOver(wanted, box, rect))
       .flatMap((rect) => placesBeside(rect, wanted, box))
-      .find((at) => fitsTheView(at) && isFree(at));
-    return beside ?? null;
+      .filter((at) => fitsTheView(at) && isFree(at));
+    const inside = new DOMRect(
+      edited.left + GAP_PX,
+      edited.top + GAP_PX,
+      Math.max(0, edited.width - GAP_PX * 2),
+      Math.max(0, edited.height - GAP_PX * 2)
+    );
+    return beside.find((at) => !liesOver(at, box, inside)) ?? beside[0] ?? null;
   };
 
   const freeCornerFor = (box: DOMRect): Place | null => {
@@ -387,7 +392,7 @@ export function createSaveStatus(
     const fitsBelow = below + box.height <= view.innerHeight - GAP_PX;
     const top = fitsBelow ? below : Math.max(GAP_PX, rect.top - GAP_PX - box.height);
     const left = within(rect.left, GAP_PX, view.innerWidth - box.width - GAP_PX);
-    return clearOfWhatIsTaken({ left, top }, box) ?? freeCornerFor(box);
+    return clearOfWhatIsTaken({ left, top }, box, rect) ?? freeCornerFor(box);
   };
 
   const place = () => {

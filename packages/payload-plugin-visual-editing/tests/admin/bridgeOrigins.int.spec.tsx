@@ -16,7 +16,10 @@ import {
 import type { VeOpenFieldMessage } from "../../src/shared/protocol";
 
 vi.mock("@payloadcms/ui", () => ({
-  useConfig: () => ({ getEntityConfig: () => null }),
+  useConfig: () => ({
+    config: { routes: { api: "/api" }, serverURL: "" },
+    getEntityConfig: () => null,
+  }),
 }));
 
 const SITE_ORIGIN = "https://site.example";

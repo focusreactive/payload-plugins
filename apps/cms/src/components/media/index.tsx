@@ -22,6 +22,7 @@ export function Media(props: MediaProps) {
       <MediaPlaceholder
         aspectRatio={props.imageProps?.aspectRatio}
         className={className}
+        fill={props.imageProps?.fill}
         height={props.height}
         visualEditing={visualEditing}
         width={props.width}
