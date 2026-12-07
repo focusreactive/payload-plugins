@@ -2,11 +2,14 @@
 
 import type { UseQueryResult } from "@tanstack/react-query";
 
-import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
+import type {
+  DocumentTranslationState,
+  LocaleState,
+} from "../../../../types/wire/DocumentTranslationState.js";
 import type { LocaleCode } from "../../../../types/wire/primitives.js";
 import type { DocumentAddress } from "../../../entities/translation/index.js";
 import {
-  DriftLegend,
+  TagLegend,
   hasLiveRun,
   liveRunLocales,
   localeRowOf,
@@ -28,6 +31,10 @@ type TranslationsPanelProps = {
   source: LocaleCode;
   onClose: () => void;
 };
+
+function drawsATag(locale: Pick<LocaleState, "content" | "run" | "rows">): boolean {
+  return localeRowOf(locale).kind === "behind" || (locale.rows?.unlinkedLists.length ?? 0) > 0;
+}
 
 function Rows({
   document,
@@ -132,8 +139,7 @@ export function TranslationsPanel({
   ).filter((code) => code !== source);
   const hasTargets = read.isError || (read.data?.locales.length ?? 0) > 0;
   const auto = collections[document.collection]?.autoTranslate ?? null;
-  const tagged =
-    read.data?.locales.some((locale) => localeRowOf(locale).kind === "behind") ?? false;
+  const tagged = read.data?.locales.some(drawsATag) ?? false;
 
   return (
     <>
@@ -145,7 +151,7 @@ export function TranslationsPanel({
         {tagged && (
           <span className={styles.tags}>
             Tags
-            <InfoPopover label="What the tags mean" side="bottom" content={<DriftLegend />} />
+            <InfoPopover label="What the tags mean" side="bottom" content={<TagLegend />} />
           </span>
         )}
         <button type="button" className={styles.close} aria-label="Close panel" onClick={onClose}>

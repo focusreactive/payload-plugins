@@ -7,6 +7,7 @@ import type { LocaleCode } from "../../../../types/wire/primitives.js";
 import {
   type DocumentAddress,
   LocaleStatus,
+  NotLinkedTag,
   formerOriginalOf,
   localeRowOf,
   treeModeOf,
@@ -16,7 +17,6 @@ import { TranslateFields } from "../../../features/translate-fields/index.js";
 
 import { LocaleToggle } from "./LocaleToggle.js";
 import styles from "./styles.module.scss";
-import { UnlinkedNote } from "./UnlinkedNote.js";
 import { useTreeMenu } from "./useTreeMenu.js";
 
 type LocaleRowViewProps = {
@@ -76,7 +76,18 @@ export function LocaleRowView({
             from {labelOf(formerOriginal)} — former original
           </span>
         )}
-        <UnlinkedNote lists={unlinked} tree={tree} />
+        {unlinked.length === 1 && (
+          <NotLinkedTag
+            meaning={`1 list not linked to ${labelOf(source)} — choose in the fields`}
+          />
+        )}
+        {unlinked.length > 1 && (
+          <NotLinkedTag
+            count={unlinked.length}
+            word="lists not linked"
+            meaning={`${unlinked.length} lists not linked to ${labelOf(source)} — choose in the fields`}
+          />
+        )}
         <LocaleActions
           localeLabel={label}
           sourceLabel={labelOf(source)}

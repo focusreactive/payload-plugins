@@ -6,6 +6,7 @@ import { driftOf } from "../../model/drift.js";
 import { pickedIn } from "../../model/fieldSelection.js";
 import { addressesOf } from "../../model/fieldTree.js";
 import { DriftTag } from "../DriftTag/index.js";
+import { NotLinkedTag } from "../NotLinkedTag/index.js";
 import { plural } from "../../../../shared/lib/text/plural.js";
 
 import type { Hints, Picking } from "./FieldTree.types.js";
@@ -40,12 +41,19 @@ export function TreeItem({ node, hint, picking }: TreeItemProps) {
 
   const total = addressesOf(node).length;
   const picked = picking ? pickedIn(node, picking.selection).length : 0;
+  const unlinked = picking?.lists.unlinked.find(({ address }) => address === node.address);
   return (
     <li className={styles.group}>
       <div className={styles.item}>
         {picking && <NodeCheckbox node={node} picking={picking} label={node.label} />}
         <span className={`${styles.name} ${styles.strong}`}>{node.label}</span>
-        {node.kind === "own-rows" && (
+        {unlinked && (
+          <NotLinkedTag
+            count={unlinked.targetRows}
+            meaning={`${plural(unlinked.targetRows, "block", "blocks")} ${hint.unlinked}`}
+          />
+        )}
+        {node.kind === "own-rows" && !unlinked && (
           <span className={`${styles.muted} ${styles.note}`}>
             · own {hint.localeLabel} blocks
             <InfoPopover label={`About ${hint.localeLabel}-only blocks`} content={hint.list} />
@@ -54,8 +62,10 @@ export function TreeItem({ node, hint, picking }: TreeItemProps) {
         <span className={styles.count}>
           {picking ? `${picked} of ${total}` : plural(total, "field", "fields")}
         </span>
-        {picking && <UnlinkedListAnswers node={node} picking={picking} hint={hint} />}
       </div>
+      {picking && unlinked && (
+        <UnlinkedListAnswers node={node} list={unlinked} picking={picking} hint={hint} />
+      )}
       <ul className={styles.children}>
         {node.children.map((child, index) => (
           <TreeItem key={`${child.label}-${index}`} node={child} hint={hint} picking={picking} />

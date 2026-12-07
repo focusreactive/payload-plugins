@@ -4,50 +4,42 @@ import { Fragment } from "react";
 
 import type { Drift, DriftCounts } from "../../model/drift.js";
 import { plural } from "../../../../shared/lib/text/plural.js";
+import { Tag } from "../Tag/index.js";
 
 import styles from "./styles.module.scss";
 
 const WORD: Readonly<Record<Drift, string>> = { changed: "Changed", empty: "Empty", added: "New" };
 
-const MEANING: Readonly<Record<Drift, string>> = {
+export const DRIFT_MEANING: Readonly<Record<Drift, string>> = {
   changed: "The source changed since the translation",
   empty: "The last translation came back empty",
-  added: "Not in the last translation — added later, or empty then",
+  added: "Added after the translation, or was empty then",
 };
 
-const ORDER: readonly Drift[] = ["changed", "empty", "added"];
+export const DRIFT_ORDER: readonly Drift[] = ["changed", "empty", "added"];
 
-/*
- * `img` makes the tag one named thing: the short word is what a sighted reader scans, the full
- * meaning is what assistive tech reads, and the title repeats it on hover.
- */
-function Tag({ drift, count }: { drift: Drift; count?: number }) {
+function owesWork(drift: Drift): boolean {
+  return drift !== "added";
+}
+
+export function DriftTag({ drift, fieldCount }: { drift: Drift; fieldCount?: number }) {
   const meaning =
-    count === undefined
-      ? MEANING[drift]
-      : `${plural(count, "field", "fields")} — ${MEANING[drift]}`;
+    fieldCount === undefined
+      ? DRIFT_MEANING[drift]
+      : `${plural(fieldCount, "field", "fields")} — ${DRIFT_MEANING[drift]}`;
   return (
-    <span
-      role="img"
-      aria-label={meaning}
-      title={meaning}
-      className={`${styles.tag} ${styles[drift]}`}
-    >
-      {count !== undefined && `${count} `}
-      {drift === "empty" && <span className={styles.bang}>! </span>}
-      {WORD[drift]}
-    </span>
+    <Tag
+      look={owesWork(drift) ? "filled" : "outlined"}
+      word={WORD[drift]}
+      meaning={meaning}
+      glyph={drift === "empty" ? "!" : undefined}
+      count={fieldCount}
+    />
   );
 }
 
-/** Why one field needs translating again. */
-export function DriftTag({ drift }: { drift: Drift }) {
-  return <Tag drift={drift} />;
-}
-
-/** The tags of several fields, with how many carry each; a tag no field carries is left out. */
 export function DriftSummary({ counts }: { counts: DriftCounts }) {
-  const shown = ORDER.filter((drift) => counts[drift] > 0);
+  const shown = DRIFT_ORDER.filter((drift) => counts[drift] > 0);
   return (
     <span className={styles.summary}>
       {shown.map((drift, index) => (
@@ -57,24 +49,9 @@ export function DriftSummary({ counts }: { counts: DriftCounts }) {
               {" · "}
             </span>
           )}
-          <Tag drift={drift} count={counts[drift]} />
+          <DriftTag drift={drift} fieldCount={counts[drift]} />
         </Fragment>
       ))}
     </span>
-  );
-}
-
-export function DriftLegend() {
-  return (
-    <dl className={styles.legend}>
-      {ORDER.map((drift) => (
-        <div key={drift} className={styles.entry}>
-          <dt>
-            <DriftTag drift={drift} />
-          </dt>
-          <dd>{MEANING[drift]}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }

@@ -10,7 +10,7 @@ import { FieldTree } from "../FieldTree.js";
 
 const CHANGED = "The source changed since the translation";
 const EMPTY = "The last translation came back empty";
-const ADDED = "Not in the last translation — added later, or empty then";
+const ADDED = "Added after the translation, or was empty then";
 
 const leaf = (label: string, address: string): TreeNode => {
   return {
@@ -145,6 +145,7 @@ describe("a list whose rows are the locale's own", () => {
     expect(within(itemOf("Lead")).getByRole("img", { name: CHANGED })).toBeTruthy();
     expect(within(itemOf("Heading")).queryByRole("img")).toBeNull();
     expect(screen.getAllByText("own Deutsch blocks", { exact: false })).toHaveLength(1);
+    expect(screen.queryByText("Not linked", { exact: false })).toBeNull();
     expect(screen.queryByText("translated as a whole", { exact: false })).toBeNull();
   });
 });

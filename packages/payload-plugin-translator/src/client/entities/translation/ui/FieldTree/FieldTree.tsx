@@ -36,7 +36,7 @@ export function FieldTree(props: FieldTreeProps) {
     localeLabel: props.localeLabel,
     list: `Translating updates and adds blocks here, and keeps the ones only ${props.localeLabel} has.`,
     addedWhole: `Not in ${props.localeLabel} yet — it will be added with all fields translated.`,
-    unlinked: `These ${props.localeLabel} blocks aren't linked to ${props.sourceLabel}, so choose whether ${props.sourceLabel}'s blocks go beside them or replace them.`,
+    unlinked: `not linked to ${props.sourceLabel}`,
     answered: (answer, list) => answeredHint(answer, list, props.sourceLabel),
   };
   return (

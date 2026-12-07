@@ -422,14 +422,40 @@ describe("the document panel — what the tags mean", () => {
     });
     const entries = within(legend.closest("dl") ?? legend);
     expect(entries.getByText("The last translation came back empty")).toBeTruthy();
+    expect(entries.getByText("Added after the translation, or was empty then")).toBeTruthy();
     expect(
-      entries.getByText("Not in the last translation — added later, or empty then")
+      entries.getByText(
+        "Not linked to the source — skipped until you choose. Tick the list to choose."
+      )
     ).toBeTruthy();
     expect(entries.getAllByRole("img").map((tag) => tag.textContent)).toEqual([
       "Changed",
       "! Empty",
       "New",
+      "? Not linked",
     ]);
+  });
+
+  it("explains the tags when no locale is behind but one has a list without links", async () => {
+    show({
+      rules: {
+        ...SCENARIOS.empty,
+        seed: () => ({
+          contents: { de: tracked({}), fr: tracked({}), nl: { kind: "untracked" } },
+          run: null,
+          rows: {
+            de: {
+              unlinkedLists: [{ address: "sidebar", sourceRows: 2, targetRows: 3 }],
+              missingRows: [],
+            },
+          },
+        }),
+      },
+    });
+    const header = await loaded(await openPanel());
+
+    expect(within(header).getByText("Tags")).toBeTruthy();
+    expect(within(header).getAllByRole("button", { name: LEGEND })).toHaveLength(1);
   });
 
   it("still explains the tags while another locale's run is live", async () => {
@@ -507,11 +533,29 @@ describe("the document panel — lists with their own blocks in each locale", ()
   };
   const BASE = { target_lng: ["de"], collection_slug: "pages", collection_id: ["1"] };
 
-  it("keeps a locale's status and Update when a list has no links, and notes the list", async () => {
+  const SIDEBAR_UNLINKED = { address: "sidebar", sourceRows: 2, targetRows: 3 };
+  const NOT_LINKED_IN_ROW = /^1 list not linked to English — choose in the fields$/u;
+
+  it("keeps a locale's status and Update when a list has no links, and tags the row", async () => {
+    show({ rules: withRows({ fr: { unlinkedLists: [SIDEBAR_UNLINKED], missingRows: [] } }) });
+    const dialog = await openPanel();
+    await within(dialog).findByText("Français", { selector: "span" });
+
+    const row = rowOf(dialog, "Français");
+    expect(row.getByText("1 Changed")).toBeTruthy();
+    expect(row.getByRole("button", { name: "Update Français" })).toBeTruthy();
+    const tag = row.getByRole("img", { name: NOT_LINKED_IN_ROW });
+    expect(tag.textContent).toBe("? Not linked");
+    expect(tag.getAttribute("title")).toMatch(NOT_LINKED_IN_ROW);
+    expect(row.queryByText("blocks without links", { exact: false })).toBeNull();
+    expect(row.queryByText("Needs a decision", { exact: false })).toBeNull();
+  });
+
+  it("counts the lists without links on the row, and tags no row that has none", async () => {
     show({
       rules: withRows({
         fr: {
-          unlinkedLists: [{ address: "sidebar", sourceRows: 2, targetRows: 3 }],
+          unlinkedLists: [SIDEBAR_UNLINKED, { address: "sections", sourceRows: 2, targetRows: 1 }],
           missingRows: [],
         },
       }),
@@ -519,11 +563,41 @@ describe("the document panel — lists with their own blocks in each locale", ()
     const dialog = await openPanel();
     await within(dialog).findByText("Français", { selector: "span" });
 
-    const row = rowOf(dialog, "Français");
-    expect(row.getByText("1 Changed")).toBeTruthy();
-    expect(row.getByRole("button", { name: "Update Français" })).toBeTruthy();
-    expect(row.getByText("Sidebar: blocks without links — skipped", { exact: false })).toBeTruthy();
-    expect(row.queryByText("Needs a decision", { exact: false })).toBeNull();
+    expect(
+      rowOf(dialog, "Français").getByRole("img", { name: /^2 lists not linked to English/u })
+        .textContent
+    ).toBe("? 2 lists not linked");
+    expect(rowOf(dialog, "Deutsch").queryByText("Not linked", { exact: false })).toBeNull();
+  });
+
+  it("leaves a locale's own status alone when a list has no links", async () => {
+    const statusesWith = async (rows: Record<string, LocaleRows>) => {
+      show({ rules: withRows(rows) });
+      const dialog = await openPanel();
+      await within(dialog).findByText("Français", { selector: "span" });
+      const statuses = {
+        deutschUpToDate:
+          rowOf(dialog, "Deutsch").queryByText("Up to date", { exact: false }) !== null,
+        francaisDrift: rowOf(dialog, "Français")
+          .getAllByRole("img")
+          .map((tag) => tag.textContent)
+          .filter((text) => !text?.includes("Not linked")),
+        deutschTag:
+          rowOf(dialog, "Deutsch").queryByRole("img", { name: /choose in the fields/u })
+            ?.textContent ?? null,
+      };
+      cleanup();
+      return statuses;
+    };
+
+    const without = await statusesWith({});
+    const withLists = await statusesWith({
+      de: { unlinkedLists: [SIDEBAR_UNLINKED], missingRows: [] },
+      fr: { unlinkedLists: [SIDEBAR_UNLINKED], missingRows: [] },
+    });
+
+    expect(without.deutschTag).toBeNull();
+    expect(withLists).toEqual({ ...without, deutschTag: "? Not linked" });
   });
 
   it("waits for an answer once a list without links is picked, then sends that list's answer", async () => {
@@ -552,7 +626,13 @@ describe("the document panel — lists with their own blocks in each locale", ()
     }) as HTMLButtonElement;
     expect(translate.disabled).toBe(true);
 
-    expect(within(dialog).getByText("3 blocks without links", { exact: false })).toBeTruthy();
+    const tag = within(dialog).getByRole("img", {
+      name: "3 blocks not linked to English",
+    });
+    expect(tag.textContent).toBe("? 3 Not linked");
+    expect(tag.getAttribute("title")).toBe(tag.getAttribute("aria-label"));
+    expect(within(dialog).queryByText("blocks without links", { exact: false })).toBeNull();
+    expect(within(dialog).queryByText("own Nederlands blocks", { exact: false })).toBeNull();
     fireEvent.click(within(dialog).getByRole("radio", { name: "Replace the list Sidebar" }));
     expect(
       within(dialog).getByText("These 3 blocks are replaced by 2 English blocks.")
