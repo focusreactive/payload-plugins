@@ -1,3 +1,10 @@
+## create-ideal-cms [2.0.1](https://github.com/focusreactive/payload-plugins/compare/create-ideal-cms@2.0.0...create-ideal-cms@2.0.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **create-ideal-cms:** upgrade giget to 3.3.1 to drop vulnerable tar 6 ([#312](https://github.com/focusreactive/payload-plugins/issues/312)) ([3986070](https://github.com/focusreactive/payload-plugins/commit/3986070a721a485d884c9e3b4f6de1c1a2893ac0))
+
 # create-ideal-cms [2.0.0](https://github.com/focusreactive/payload-plugins/compare/create-ideal-cms@1.4.1...create-ideal-cms@2.0.0) (2026-12-04)
 
 

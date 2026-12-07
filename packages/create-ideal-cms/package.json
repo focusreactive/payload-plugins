@@ -1,6 +1,6 @@
 {
   "name": "create-ideal-cms",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Scaffold a production-ready Payload CMS monorepo preconfigured with @focus-reactive plugins.",
   "keywords": [
     "payload",
@@ -50,7 +50,7 @@
   },
   "dependencies": {
     "@clack/prompts": "0.9.1",
-    "giget": "1.2.5",
+    "giget": "3.3.1",
     "picocolors": "1.1.1"
   },
   "devDependencies": {

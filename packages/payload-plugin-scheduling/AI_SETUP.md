@@ -25,6 +25,8 @@ Scheduling creates a job that remembers the user who scheduled it. The job only 
 may use the admin and still may update the document; otherwise it fails and the document stays a draft.
 Only users who may update a document can cancel its pending schedules.
 A cron calls `GET /api/scheduled-publish/run` with `Authorization: Bearer <secret>` to run due jobs.
+A route file in the app answers that call; it caches when the next schedule is due, so a call with nothing
+due does not start Payload or open a database connection.
 The plugin declares no capabilities: who may publish comes from the `update` rule of each collection or
 global in the access policy.
 
@@ -81,14 +83,26 @@ export default withAccessPolicy(
 )
 
 Add `CRON_SECRET` to `.env` with a long random placeholder and tell me to replace it.
-Add a cron that calls `GET /api/scheduled-publish/run` with `Authorization: Bearer <CRON_SECRET>`
-(on Vercel, a `crons` entry in `vercel.json`; Vercel sends `CRON_SECRET` itself).
+
+Create the route file next to Payload's own `api/[...slug]/route.ts`, in the `(payload)` route group:
+
+// app/(payload)/api/scheduled-publish/run/route.ts
+import config from '@payload-config'
+import { scheduledPublishRoute } from '@focus-reactive/payload-plugin-scheduling/next'
+
+export const GET = scheduledPublishRoute({ config })
+
+Ask me how often the cron may run and how late a publish may be. Add a cron at that step that calls
+`GET /api/scheduled-publish/run` with `Authorization: Bearer <CRON_SECRET>` (on Vercel, a `crons` entry
+in `vercel.json`; Vercel sends `CRON_SECRET` itself; every minute needs the Pro plan, Hobby runs crons
+once a day). Set `schedulePublish: { timeIntervals: <the cron step in minutes> }` on the plugin so the
+date picker only offers times the cron reaches.
 Start the app. A missing or wrong policy entry stops the boot with a list of what to fix.
 Fix each item; never loosen a rule to make an error go away.
 
 ## Step 5: verify, and show me the output
 
-With the app running, send each request and show me the status code.
+Build and start the app (`next build && next start`), send each request and show me the status code.
 Every one of them must be refused. If one succeeds, the setup is wrong: stop and tell me.
 
 1. No secret, expect 401:
@@ -100,6 +114,9 @@ Every one of them must be refused. If one succeeds, the setup is wrong: stop and
 4. Creating a job over REST as an admin, expect 403:
    curl -i -X POST http://localhost:3000/api/payload-jobs -H 'Content-Type: application/json' -H 'Cookie: <admin cookie>' -d '{}'
 
-Then, as a user who may update a page, schedule a publish one minute ahead, call the endpoint with the
-secret after that minute, and check that the page is published.
+Then, as a user who may update a page, schedule a publish a few minutes ahead, call the route with the
+secret after that time, and check that the page is published. Call it a few more times with nothing due
+and check that the database got no queries for them: on Neon, the compute stays idle and its activity
+shows no new queries; on a local Postgres, `pg_stat_database` counters (`xact_commit`, `tup_returned`)
+for the database do not grow.
 ```

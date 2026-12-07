@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-scheduling",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Schedule publication plugin for Payload CMS",
   "keywords": [
     "payload",
@@ -39,6 +39,10 @@
     ".": {
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
+    },
+    "./next": {
+      "import": "./dist/next/index.js",
+      "types": "./dist/next/index.d.ts"
     }
   },
   "scripts": {
@@ -56,6 +60,7 @@
     "@focus-reactive/payload-plugin-guard": "0.1.1"
   },
   "peerDependencies": {
+    "next": "^15.1.0 || ^16.0.0",
     "payload": "^3.90.0"
   },
   "devDependencies": {
@@ -64,6 +69,7 @@
     "tsup": "8.0.0",
     "typescript": "5.0.2",
     "vitest": "^2.1.8",
-    "@payloadcms/db-sqlite": "3.90.1"
+    "@payloadcms/db-sqlite": "3.90.1",
+    "next": "16.4.6"
   }
 }

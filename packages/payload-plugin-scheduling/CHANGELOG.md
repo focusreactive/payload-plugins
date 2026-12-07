@@ -1,3 +1,10 @@
+# @focus-reactive/payload-plugin-scheduling [2.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-scheduling@2.0.1...@focus-reactive/payload-plugin-scheduling@2.1.0) (2026-12-07)
+
+
+### Features
+
+* **scheduling:** let idle cron calls leave the database asleep ([71b22b8](https://github.com/focusreactive/payload-plugins/commit/71b22b84749e6b41bb5a1abdddef91b7a25954d8)), closes [#289](https://github.com/focusreactive/payload-plugins/issues/289)
+
 ## @focus-reactive/payload-plugin-scheduling [2.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-scheduling@2.0.0...@focus-reactive/payload-plugin-scheduling@2.0.1) (2026-12-04)
 
 
