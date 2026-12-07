@@ -52,7 +52,7 @@ const savedMessageOf = (message: unknown): VeDocumentSavedMessage | null => {
 
 export function createLeftPreviewPages({
   apiUrl,
-  fetchOf = (input, init) => fetch(input, init),
+  fetchOf,
   openDocuments,
   supports,
 }: LeftPreviewPagesDeps): LeftPreviewPages {
