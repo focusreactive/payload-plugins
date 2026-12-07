@@ -4,6 +4,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { useState } from "react";
 
 import { ChevronDownIcon } from "../../lib/assets/icons/ChevronDownIcon.js";
+import { MoreIcon } from "../../lib/assets/icons/MoreIcon.js";
 import Button from "../Button/index.js";
 import type { MenuItem, MenuTrigger } from "./MoreMenu.types.js";
 
@@ -28,7 +29,7 @@ export function MoreMenu({ disabled, items, label, trigger }: MoreMenuProps) {
           aria-label={label}
           disabled={disabled}
         >
-          {trigger === "arrow" ? <ChevronDownIcon /> : "⋯"}
+          {trigger === "arrow" ? <ChevronDownIcon /> : <MoreIcon />}
         </Button>
       </Popover.Trigger>
       <Popover.Portal>

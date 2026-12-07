@@ -6,7 +6,13 @@ import type {
   LocaleRows,
 } from "../../../types/wire/DocumentTranslationState.js";
 import type { LocaleCode } from "../../../types/wire/primitives.js";
-import { runStateOf, type RunRecordStoreFactory } from "../../modules/runs/index.js";
+import {
+  documentRunStateOf,
+  newestRun,
+  reportedRuns,
+  runStateOf,
+  type RunRecordStoreFactory,
+} from "../../modules/runs/index.js";
 import { ServerResponse } from "../../shared/index.js";
 import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
 import { NOT_MANAGED, NO_LOCALIZATION } from "../../shared/http/readRefusals.js";
@@ -164,16 +170,22 @@ export class GetDocumentStateHandler {
 
   private async stateOf(read: DocumentRead): Promise<DocumentTranslationState> {
     const { req, collection, id, locales } = read;
-    const shown = await readState({
-      payload: req.payload,
-      collection,
-      ids: [id],
-      targets: locales.targets,
-      holdsText: this.config.holdsText,
-      provenance: this.config.provenance,
-      runRecordStoreFactory: this.runRecordStoreFactory,
-      failedWindowMs: this.config.failedWindowMs,
-    });
+    const [shown, everyRun] = await Promise.all([
+      readState({
+        payload: req.payload,
+        collection,
+        ids: [id],
+        targets: locales.targets,
+        holdsText: this.config.holdsText,
+        provenance: this.config.provenance,
+        runRecordStoreFactory: this.runRecordStoreFactory,
+        failedWindowMs: this.config.failedWindowMs,
+      }),
+      this.runRecordStoreFactory(req.payload).findByDocument({
+        collectionSlug: collection,
+        collectionId: id,
+      }),
+    ]);
     const holdsContent = (locale: LocaleCode) => {
       return shown.holding.get(locale)?.has(id) === true;
     };
@@ -204,6 +216,11 @@ export class GetDocumentStateHandler {
           run: runStateOf({ runs: shown.runs, locale, configuredLocales: locales.configured }),
         }))
       ),
+      run: documentRunStateOf({
+        newestRun: reportedRuns(newestRun(everyRun)),
+        runsInWindow: shown.runs,
+        configuredLocales: locales.configured,
+      }),
     };
   }
 }

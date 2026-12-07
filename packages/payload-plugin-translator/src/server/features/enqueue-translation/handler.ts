@@ -1,4 +1,4 @@
-import type { CollectionSlug, PayloadRequest } from "payload";
+import type { PayloadRequest } from "payload";
 
 import { ServerResponse } from "../../shared/index.js";
 import { authCollectionsOf, identityOf, scopeOf } from "../../shared/payload/identityOf.js";
@@ -15,10 +15,6 @@ import {
 } from "../../shared/access/authorised.js";
 import { holdsCapability } from "../../shared/access/holdsCapability.js";
 
-import type { TranslationFilter } from "../../../core/domain/selection/index.js";
-import { localesHoldingContent } from "../../shared/payload/localesHoldingContent.js";
-import { worldOfRegistered } from "../../shared/payload/worldOfCollection.js";
-
 import {
   EnqueueDocumentInputSchema,
   EnqueueListInputSchema,
@@ -28,6 +24,11 @@ import {
   type EnqueueConfig,
 } from "./model.js";
 import { runLocales } from "./runLocales.js";
+import { scopesByLocale } from "./scopesByLocale.js";
+import { localesHoldingNothing } from "./localesHoldingNothing.js";
+import type { ScopesAsked } from "./ScopesByLocale.types.js";
+
+type AskedOfOneDocument = { answers: ListAnswers; perLocale: ScopesAsked["perLocale"] };
 
 const documentsIn = (work: readonly AuthorisedWork[]): string[] => {
   return [...new Set(work.map((item) => item.collectionId))];
@@ -50,43 +51,16 @@ export class EnqueueTranslationHandler {
     this.runRecordStoreFactory = runRecordStoreFactory;
   }
 
-  private async localesHoldingNothing(asking: {
-    req: PayloadRequest;
-    collectionSlug: CollectionSlug;
-    ids: readonly string[];
-    targets: readonly string[];
-    asked: readonly TranslationFilter[];
-  }): Promise<string[]> {
-    const { req, collectionSlug, ids, targets, asked } = asking;
-    const namesAddresses = asked.some((filter) => filter.kind === "leaves");
-    if (!namesAddresses) return [];
-
-    if (!this.config.canHoldText(collectionSlug)) return [];
-
-    const world = worldOfRegistered(req.payload, collectionSlug);
-    const writeLandsInAnUnvalidatedDraft = world.kind === "layered";
-    if (writeLandsInAnUnvalidatedDraft) return [];
-
-    const holding = await localesHoldingContent({
-      payload: req.payload,
-      collection: collectionSlug,
-      grantedIds: ids,
-      locales: targets,
-      holdsText: this.config.holdsText,
-    });
-    return targets.filter((locale) => ids.some((id) => holding.get(locale)?.has(id) !== true));
-  }
-
   async handleDocument(req: PayloadRequest): Promise<Response> {
     const parsed = EnqueueDocumentInputSchema.safeParse(await req.json?.());
     if (parsed.error) return ServerResponse.validationError(parsed.error.issues);
 
-    const { collection_id, unlinked_list_answers, ...ask } = parsed.data;
+    const { collection_id, unlinked_list_answers, locale_scopes, ...ask } = parsed.data;
     return await this.enqueue(
       req,
       ask,
       { kind: "named", ids: collection_id },
-      unlinked_list_answers
+      { answers: unlinked_list_answers, perLocale: locale_scopes }
     );
   }
 
@@ -98,21 +72,19 @@ export class EnqueueTranslationHandler {
     const which: WhichDocuments = select_all
       ? { kind: "every" }
       : { kind: "named", ids: collection_id };
-    return await this.enqueue(req, ask, which, {});
+    return await this.enqueue(req, ask, which, { answers: {}, perLocale: undefined });
   }
 
   private async enqueue(
     req: PayloadRequest,
     ask: EnqueueAsk,
     which: WhichDocuments,
-    answers: ListAnswers
+    { answers, perLocale }: AskedOfOneDocument
   ): Promise<Response> {
     const { publish_on_translation: publishOnTranslation } = ask;
-    const asked = ask.filters ?? [];
-    const lists = {
-      rebuild: ask.rebuild,
-      unlinkedLists: ask.unlinked_lists,
-      answers,
+    const shared = {
+      filters: ask.filters ?? [],
+      lists: { rebuild: ask.rebuild, unlinkedLists: ask.unlinked_lists, answers },
     };
 
     if (publishOnTranslation && !(await holdsCapability(this.config.access, req, "publish"))) {
@@ -132,17 +104,17 @@ export class EnqueueTranslationHandler {
     const locales = runLocales(req, collectionSlug, ask.target_lng);
     if (!locales.resolved) return locales.refusal;
     const { sourceLng, targets } = locales;
+    const scopes = scopesByLocale({ targets, shared, perLocale });
 
     const workFor = (ids: readonly string[]): TaskInput[] => {
       return ids.flatMap((id) =>
-        targets.map((targetLng) => ({
+        [...scopes].map(([targetLng, scope]) => ({
           collectionSlug,
           collectionId: id,
           sourceLng,
           targetLng,
-          filters: asked,
           publishOnTranslation,
-          lists,
+          ...scope,
         }))
       );
     };
@@ -163,12 +135,12 @@ export class EnqueueTranslationHandler {
       ? { authorised: authorisedByTheReadFilter(workFor(ids)), refused: [] }
       : await authorisedWork({ payload: req.payload, user: req.user, tasks: workFor(ids) });
 
-    const unwritten = await this.localesHoldingNothing({
-      req,
+    const unwritten = await localesHoldingNothing({
+      payload: req.payload,
       collectionSlug,
       ids: documentsIn(authorised),
-      targets,
-      asked,
+      scopes,
+      config: this.config,
     });
     if (unwritten.length > 0) return ServerResponse.badRequest(wholeDocumentOnly(unwritten));
 

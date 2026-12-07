@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { documentEnqueue } from "../documentEnqueue.js";
+import { documentEnqueue, documentRunEnqueue } from "../documentEnqueue.js";
 
 const document = { collection: "pages", id: "42" };
 
@@ -86,6 +86,36 @@ describe("a document's enqueue body — per-locale lists", () => {
       collection_slug: "pages",
       collection_id: ["42"],
       filters: [{ kind: "leaves", addresses: ["title"] }],
+    });
+  });
+});
+
+describe("a document's run with a scope per locale", () => {
+  it("sends one entry per locale and no shared scope", () => {
+    expect(
+      documentRunEnqueue({
+        document,
+        scopes: [
+          ["fr", { kind: "behind" }],
+          ["es", { kind: "whole" }],
+          [
+            "nl",
+            { kind: "leaves", addresses: ["sidebar.s1.text"], answers: { sidebar: "append" } },
+          ],
+        ],
+      })
+    ).toEqual({
+      target_lng: ["fr", "es", "nl"],
+      collection_slug: "pages",
+      collection_id: ["42"],
+      locale_scopes: {
+        fr: { filters: [{ kind: "rule", name: "stale" }] },
+        es: {},
+        nl: {
+          filters: [{ kind: "leaves", addresses: ["sidebar.s1.text"] }],
+          unlinked_list_answers: { sidebar: "append" },
+        },
+      },
     });
   });
 });

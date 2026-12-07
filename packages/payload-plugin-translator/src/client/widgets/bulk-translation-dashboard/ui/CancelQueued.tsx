@@ -3,7 +3,7 @@
 import { useSelection } from "@payloadcms/ui";
 import { SelectAllStatus } from "@payloadcms/ui/providers/Selection";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
 import type { DocumentId } from "../../../../types/wire/primitives.js";
@@ -14,7 +14,7 @@ import {
 } from "../../../entities/translation/index.js";
 import { plural } from "../../../shared/lib/text/plural.js";
 import { useActionError } from "../../../shared/lib/utils/react/useActionError.js";
-import Button from "../../../shared/ui/Button/index.js";
+import { ReasonedButton } from "../../../shared/ui/ReasonedButton/index.js";
 import { CancelViewStep } from "./CancelViewStep.js";
 
 import styles from "./styles.module.scss";
@@ -74,7 +74,6 @@ export function CancelQueued({ collection, list }: CancelQueuedProps) {
   const [open, setOpen] = useState(false);
   const cancel = useCancelTranslations();
   const { error, run } = useActionError();
-  const reasonId = useId();
 
   if (live.isError && !live.data) return <LiveReadFailed onRetry={() => void live.refetch()} />;
   const hidden = !live.data || live.data.size === 0;
@@ -92,22 +91,14 @@ export function CancelQueued({ collection, list }: CancelQueuedProps) {
   return (
     <>
       {!hidden && <CancelProblem error={error} refused={cancel.data?.refused.length ?? 0} />}
-      {!hidden && reason !== null && (
-        <span id={reasonId} className={styles.hidden}>
-          {reason}
-        </span>
-      )}
       {!hidden && (
-        <Button
-          type="button"
+        <ReasonedButton
           $variant="outlined-light"
-          aria-disabled={reason !== null}
+          reason={reason}
           aria-busy={cancel.isPending}
-          aria-describedby={reason === null ? undefined : reasonId}
           aria-haspopup={someRowsTicked ? undefined : "dialog"}
           aria-expanded={someRowsTicked ? undefined : open}
           onClick={() => {
-            if (reason !== null) return;
             if (someRowsTicked) stop(tickedLive);
             else setOpen(true);
           }}
@@ -115,7 +106,7 @@ export function CancelQueued({ collection, list }: CancelQueuedProps) {
           {someRowsTicked && tickedLive.length > 0
             ? `Cancel ${tickedLive.length} queued`
             : "Cancel queued"}
-        </Button>
+        </ReasonedButton>
       )}
       <CancelViewStep
         collection={collection}

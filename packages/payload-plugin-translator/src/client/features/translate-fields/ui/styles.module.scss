@@ -6,10 +6,6 @@
   flex-direction: column;
   gap: 0.5rem;
   padding: 0 var(--inset-end) 1rem var(--inset-start);
-
-  &:has(> .footer) {
-    padding-bottom: 0;
-  }
 }
 
 .filter {
@@ -32,25 +28,8 @@
   font-weight: 500;
 }
 
-.footer {
-  position: sticky;
-  bottom: -1px;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-inline: calc(-1 * var(--inset-start)) calc(-1 * var(--inset-end));
-  padding: 0.5rem var(--inset-end) 0.5rem var(--inset-start);
-  border-top: 1px solid var(--theme-elevation-150);
-  background: var(--theme-elevation-50);
-  transition: box-shadow 150ms ease;
-
-  &[data-stuck] {
-    box-shadow: 0 -4px 8px -4px rgb(0 0 0 / 12%);
-  }
-}
-
 .count {
-  flex-grow: 1;
+  margin: 0;
   font-size: 0.75rem;
   color: var(--theme-elevation-500);
 }

@@ -1,0 +1,35 @@
+.bar {
+  padding: 0.625rem 1.5rem;
+  border-bottom: 1px solid var(--theme-elevation-150);
+  background: var(--theme-elevation-50);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.line {
+  flex: 1 1 12rem;
+  margin: 0;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--theme-elevation-800);
+}
+
+.failed {
+  color: var(--theme-error-750, var(--theme-error-600));
+}
+
+.note {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--theme-elevation-650);
+}
+
+.error {
+  margin-top: 0.5rem;
+}

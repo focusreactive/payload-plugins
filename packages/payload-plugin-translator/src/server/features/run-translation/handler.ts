@@ -2,7 +2,11 @@ import type { PayloadRequest } from "payload";
 
 import { ServerResponse } from "../../shared/index.js";
 import { authorisedHandles } from "../../shared/access/authorisedHandles.js";
-import { assignmentsFromRows, type RunRecordStoreFactory } from "../../modules/runs/index.js";
+import {
+  assignmentsFromRows,
+  newestRun,
+  type RunRecordStoreFactory,
+} from "../../modules/runs/index.js";
 import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
 import { isCollectionAvailable } from "../_lib/collection-utils.js";
 
@@ -40,7 +44,7 @@ export class RunTranslationHandler {
       collectionSlug,
       collectionId: collection_id,
     });
-    const [run] = assignmentsFromRows(rows);
+    const [run] = assignmentsFromRows(newestRun(rows));
     if (!run) return ServerResponse.notFound("No run found for this document");
     if (!run.startedBy) return ServerResponse.forbidden();
 

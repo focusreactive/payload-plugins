@@ -46,15 +46,6 @@
   overflow: auto;
 }
 
-.busy {
-  margin: 0;
-  padding: 0.625rem 1.5rem;
-  border-bottom: 1px solid var(--theme-elevation-150);
-  background: var(--theme-elevation-50);
-  color: var(--theme-elevation-650, var(--theme-elevation-600));
-  font-size: 0.75rem;
-}
-
 .rows {
   margin: 0;
   padding: 0;
@@ -67,6 +58,29 @@
 
 .open {
   background: var(--theme-elevation-50);
+}
+
+.locale[data-muted] > .row {
+  opacity: 0.55;
+}
+
+.include {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.status {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.scope {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--theme-elevation-500);
 }
 
 .row {

@@ -1,23 +1,16 @@
-import type { ReactNode } from "react";
-
 import type {
   LeafVerdict,
   TreeNode,
   UnlinkedList,
 } from "../../../../types/wire/DocumentTranslationState.js";
-import type { LeafAddress, LocaleCode } from "../../../../types/wire/primitives.js";
-import type { DocumentAddress } from "../../../entities/translation/index.js";
+import type { LeafAddress } from "../../../../types/wire/primitives.js";
+import type { LocalePick } from "../../../entities/translation/index.js";
 
 export type Common = {
-  document: DocumentAddress;
-  locale: LocaleCode;
   localeLabel: string;
   sourceLabel: string;
   tree: readonly TreeNode[];
   excluded: readonly string[];
-  startBlocked: boolean;
-  /** The locale's arrow menu, glued to the translate button under the tree. */
-  menu?: ReactNode;
 };
 
 export type PickingFields = Common & {
@@ -25,6 +18,8 @@ export type PickingFields = Common & {
   verdicts: Readonly<Record<LeafAddress, LeafVerdict>>;
   missingRows: readonly LeafAddress[];
   unlinkedLists: readonly UnlinkedList[];
+  pick: LocalePick;
+  onPick: ((pick: LocalePick) => void) | null;
 };
 
 export type WholeDocumentFields = Common & { mode: "whole" };

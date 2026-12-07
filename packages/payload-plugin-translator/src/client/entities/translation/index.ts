@@ -18,12 +18,27 @@ export { PanelStatusMarker } from "./ui/PanelStatusMarker/index.js";
 export type { DocumentAddress } from "./model/TranslationRepository.js";
 export { localeRowOf, treeModeOf } from "./model/localeRow.js";
 export { formerOriginalOf } from "./model/formerOriginal.js";
-export type { LocaleRow } from "./model/localeRow.js";
-export { documentPanelStatus, hasLiveRun, liveRunLocales } from "./model/documentPanelStatus.js";
-export { documentEnqueue } from "./model/documentEnqueue.js";
-export type { ListAnswer, ListAnswers, TranslationScope } from "./model/DocumentEnqueue.types.js";
+export type { LocaleRow, TreeMode } from "./model/localeRow.js";
+export { documentPanelStatus } from "./model/documentPanelStatus.js";
+export { documentEnqueue, documentRunEnqueue } from "./model/documentEnqueue.js";
+export { runPlanOf } from "./model/runPlan.js";
+export type { PlannedLocale, RunPlan, RunScope } from "./model/RunPlan.types.js";
+export { draftUnder, emptyDraft, runKeyOf, withPickTicked, withTick } from "./model/runDraft.js";
+export type { LocalePick } from "./model/RunDraft.types.js";
+export { barStateOf } from "./model/barState.js";
+export type { BarState, IdleBarState } from "./model/BarState.types.js";
+export {
+  failedLine,
+  idleReason,
+  liveLine,
+  planSummary,
+  runControlNames,
+  translateText,
+} from "./model/barText.js";
+export { rowScopeText } from "./model/rowScopeText.js";
+export type { ListAnswer } from "./model/DocumentEnqueue.types.js";
 export { allAddresses, filterTree } from "./model/fieldTree.js";
-export { initialSelection, selectedInTreeOrder, toggleNode } from "./model/fieldSelection.js";
+export { selectedInTreeOrder, toggleNode } from "./model/fieldSelection.js";
 export { lockedAddresses, withWholeParts } from "./model/wholeParts.js";
 export { rebuildConsequences } from "./model/rebuildConsequences.js";
 export { listAnswersFor } from "./model/listAnswers.js";

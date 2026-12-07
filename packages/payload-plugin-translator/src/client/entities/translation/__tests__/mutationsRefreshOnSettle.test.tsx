@@ -104,3 +104,25 @@ describe("the single-document action takes one document", () => {
     expect((refusal as ApiRequestError).message).toContain("one document");
   });
 });
+
+describe("a run action is pending until the document read has come back", () => {
+  it("stays pending while the refetch it started is still out", async () => {
+    const { result, read } = setup();
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    let answerTheRead: (() => void) | undefined;
+    const answer = await read();
+    read.mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => {
+        answerTheRead = resolve;
+      });
+      return answer;
+    });
+
+    act(() => result.current.enqueue.mutate(enqueueDe));
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(3));
+
+    expect(result.current.enqueue.isPending).toBe(true);
+    act(() => answerTheRead?.());
+    await waitFor(() => expect(result.current.enqueue.isPending).toBe(false));
+  });
+});

@@ -12,10 +12,18 @@ type EnqueueCommon = {
   unlinked_lists?: "skip" | "append" | "rebuild";
 };
 
+type ListAnswersBody = Record<LeafAddress, "append" | "replace">;
+
+export type LocaleScopeBody = {
+  filters?: TranslationFilterBody[];
+  unlinked_list_answers?: ListAnswersBody;
+};
+
 export type EnqueueDocumentRequest = EnqueueCommon & {
   collection_id: [DocumentId];
   filters?: TranslationFilterBody[];
-  unlinked_list_answers?: Record<LeafAddress, "append" | "replace">;
+  unlinked_list_answers?: ListAnswersBody;
+  locale_scopes?: Record<LocaleCode, LocaleScopeBody>;
 };
 
 export type EnqueueListRequest = EnqueueCommon & {

@@ -78,3 +78,17 @@ describe("a locale behind its source", () => {
     expect(textOf({ changed: 0, empty: 2, added: 0 })).toBe("! 2 Empty");
   });
 });
+
+describe("a locale of a failed run that never started", () => {
+  it("says it was skipped and where the run stopped", () => {
+    const { container } = render(
+      <LocaleStatus
+        row={{ kind: "not-started", failedLocale: "fr", locales: ["fr", "es"] }}
+        labelOf={(locale) => (locale === "fr" ? "Français" : locale)}
+        now={new Date(STARTED)}
+      />
+    );
+
+    expect(container.textContent).toBe("Skipped — the run stopped at Français");
+  });
+});

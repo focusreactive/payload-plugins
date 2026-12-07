@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type {
@@ -13,123 +11,27 @@ import type {
   ContentState,
   LocaleRows,
 } from "../../../../../types/wire/DocumentTranslationState.js";
-import type { Abilities } from "../../../../../types/wire/TranslateKitConfig.js";
 import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture.js";
-import { TranslationRepositoryProvider } from "../../../../entities/translation/index.js";
-import { TranslateKitConfigProvider } from "../../../../shared/config/index.js";
+import {
+  CONTENTS,
+  EVERY_ABILITY,
+  barOf,
+  openPanel,
+  rowOf,
+  seeded,
+  show,
+  tracked,
+} from "./panel.fixture.js";
 
 const saved = vi.hoisted(() => ({ time: 0 }));
 
 vi.mock("@payloadcms/ui", () => ({ useDocumentInfo: () => ({ lastUpdateTime: saved.time }) }));
 
-const TranslateDocument = (await import("../TranslateDocument.js")).default;
+const BASE = { collection_slug: "pages", collection_id: ["1"] };
+const STALE = { filters: [{ kind: "rule", name: "stale" }] };
 
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe(): void {}
-    unobserve(): void {}
-    disconnect(): void {}
-  }
-);
-
-const AT = "2026-11-01T09:00:00.000Z";
-const LOCALES = { source: "en", targets: ["de", "fr", "es", "nl"] };
-const CHOICES = [
-  { code: "en", label: "English" },
-  { code: "de", label: "Deutsch" },
-  { code: "fr", label: "Français" },
-  { code: "es", label: "Español" },
-  { code: "nl", label: "Nederlands" },
-];
-const DOCUMENT = { collection: "pages", id: "1" };
-const EVERY_ABILITY: Abilities = {
-  translate: true,
-  cancel: true,
-  runNow: true,
-  staleness: true,
-  translateField: true,
-};
-
-const LEAVES = [
-  "title",
-  "summary",
-  "sections.b1.heading",
-  "sections.b1.lead",
-  "sections.b2.body",
-  "sidebar.s1.text",
-  "sidebar.s2.text",
-  "meta.description",
-];
-const tracked = (overrides: Record<string, "drifted" | "unanswered">): ContentState => {
-  return {
-    kind: "tracked",
-    verdicts: { ...Object.fromEntries(LEAVES.map((leaf) => [leaf, "current"])), ...overrides },
-    translatedAt: AT,
-    sourceLocale: "en",
-  };
-};
-
-const CONTENTS: Record<string, ContentState> = {
-  de: tracked({}),
-  fr: tracked({
-    summary: "drifted",
-    "sections.b2.body": "unanswered",
-    "meta.description": "unanswered",
-  }),
-  nl: { kind: "untracked" },
-};
-
-const seeded = (run: SeededRun | null = null): WorldRules => {
-  return {
-    ...SCENARIOS.empty,
-    seed: () => ({ contents: CONTENTS, run }),
-  };
-};
-
-function show({
-  rules = seeded(),
-  autoTranslate = { source: "en", targets: ["de"] },
-  abilities = EVERY_ABILITY,
-  id = DOCUMENT.id,
-}: {
-  rules?: WorldRules;
-  abilities?: Abilities;
-  id?: string;
-  autoTranslate?: { source: string; targets: string[] } | null;
-} = {}) {
-  const repository = new InMemoryTranslationRepository([DOCUMENT], LOCALES, rules);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const tree = (): ReactNode => {
-    return (
-      <TranslateKitConfigProvider
-        config={{
-          basePath: "/translator",
-          abilities,
-          collections: { pages: { autoTranslate } },
-        }}
-      >
-        <TranslationRepositoryProvider repository={repository}>
-          <QueryClientProvider client={client}>
-            <TranslateDocument collection={DOCUMENT.collection} id={id} locales={CHOICES} />
-          </QueryClientProvider>
-        </TranslationRepositoryProvider>
-      </TranslateKitConfigProvider>
-    );
-  };
-  const view = render(tree());
-  return { repository, rerender: () => view.rerender(tree()) };
-}
-
-async function openPanel() {
-  fireEvent.click(await screen.findByRole("button", { name: /Open translations/u }));
-  return screen.findByRole("dialog");
-}
-
-const rowOf = (dialog: HTMLElement, label: string) => {
-  const row = within(dialog).getByText(label, { selector: "span" }).closest("li");
-  if (!row) throw new Error(`no row for ${label}`);
-  return within(row);
+const barTranslate = (dialog: HTMLElement) => {
+  return barOf(dialog).getByRole("button", { name: /^Translate /u });
 };
 
 afterEach(() => {
@@ -173,40 +75,43 @@ describe("the document panel", () => {
     expect(rowOf(dialog, "Français").queryByText("former original", { exact: false })).toBeNull();
   });
 
-  it("translates an empty locale whole, from the original", async () => {
+  it("translates the ticked locales in one run, each with its own scope", async () => {
     const { repository } = show();
     const enqueue = vi.spyOn(repository, "enqueueDocument");
     const dialog = await openPanel();
 
-    fireEvent.click(await within(dialog).findByRole("button", { name: "Translate Español" }));
+    fireEvent.click(
+      await within(dialog).findByRole("button", { name: "Translate Français and Español" })
+    );
 
     await waitFor(() =>
       expect(enqueue).toHaveBeenCalledWith({
-        target_lng: ["es"],
-        collection_slug: "pages",
-        collection_id: ["1"],
+        ...BASE,
+        target_lng: ["fr", "es"],
+        locale_scopes: { fr: STALE, es: {} },
       })
     );
   });
 
-  it("translates the fields picked in a tracked locale's tree, the ones behind preselected", async () => {
+  it("sends an edited tree's pick as that locale's leaves, the ones behind preselected", async () => {
     const { repository } = show();
     const enqueue = vi.spyOn(repository, "enqueueDocument");
     const dialog = await openPanel();
 
     fireEvent.click(await within(dialog).findByRole("button", { name: "Show Français fields" }));
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Translate 3 fields into Français" })
-    );
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Summary" }));
+    fireEvent.click(barOf(dialog).getByRole("button", { name: "Translate Français and Español" }));
 
     await waitFor(() =>
       expect(enqueue).toHaveBeenCalledWith({
-        target_lng: ["fr"],
-        collection_slug: "pages",
-        collection_id: ["1"],
-        filters: [
-          { kind: "leaves", addresses: ["summary", "sections.b2.body", "meta.description"] },
-        ],
+        ...BASE,
+        target_lng: ["fr", "es"],
+        locale_scopes: {
+          fr: {
+            filters: [{ kind: "leaves", addresses: ["sections.b2.body", "meta.description"] }],
+          },
+          es: {},
+        },
       })
     );
   });
@@ -229,87 +134,74 @@ describe("the document panel", () => {
     ).toHaveLength(2);
   });
 
-  it("opens the picker for a locale written by hand, with nothing ticked", async () => {
+  it("opens the picker for a locale written by hand, with nothing ticked and no button", async () => {
     show();
     const dialog = await openPanel();
 
     fireEvent.click(await within(dialog).findByRole("button", { name: "Show Nederlands fields" }));
 
-    expect(within(dialog).getAllByRole("checkbox").length).toBeGreaterThan(0);
+    expect(within(dialog).getByRole("checkbox", { name: "Summary" })).toBeTruthy();
     expect(within(dialog).getByText("0 of 8 fields")).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: /Translate 0 fields/u })).toBeTruthy();
+    expect(rowOf(dialog, "Nederlands").queryByRole("button", { name: /^Translate/u })).toBeNull();
   });
 
-  it("translates only the fields ticked in a locale written by hand", async () => {
+  it("joins a locale written by hand to the run once a field is ticked in its tree", async () => {
     const { repository } = show();
     const enqueue = vi.spyOn(repository, "enqueueDocument");
     const dialog = await openPanel();
 
     fireEvent.click(await within(dialog).findByRole("button", { name: "Show Nederlands fields" }));
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Summary" }));
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Translate 1 fields into Nederlands" })
-    );
+    fireEvent.click(barOf(dialog).getByRole("button", { name: /^Translate Français, Español/u }));
 
     await waitFor(() =>
       expect(enqueue).toHaveBeenCalledWith(
         expect.objectContaining({
-          target_lng: ["nl"],
-          filters: [{ kind: "leaves", addresses: ["summary"] }],
+          target_lng: ["fr", "es", "nl"],
+          locale_scopes: expect.objectContaining({
+            nl: { filters: [{ kind: "leaves", addresses: ["summary"] }] },
+          }),
         })
       )
     );
   });
 
-  it("shows an empty locale's tree without checkboxes, to translate whole", async () => {
+  it("shows an empty locale's tree without checkboxes or a button, to translate whole", async () => {
     show();
     const dialog = await openPanel();
 
     fireEvent.click(await within(dialog).findByRole("button", { name: "Show Español fields" }));
 
     expect(within(dialog).getByText("The whole document, 8 fields")).toBeTruthy();
-    expect(within(dialog).queryAllByRole("checkbox")).toEqual([]);
     expect(
-      within(dialog).getByRole("button", { name: "Translate all 8 fields into Español" })
-    ).toBeTruthy();
+      within(dialog)
+        .queryAllByRole("checkbox")
+        .filter((box) => !box.getAttribute("aria-label")?.startsWith("Include"))
+    ).toEqual([]);
+    expect(rowOf(dialog, "Español").queryByRole("button", { name: /^Translate/u })).toBeNull();
   });
 
-  it("blocks every start while a run is live, but not the run's own controls", async () => {
+  it("offers no start while a run is live, but the run's own controls on the bar", async () => {
     show({ rules: seeded({ status: "queued", locales: ["de"] }) });
     const dialog = await openPanel();
 
-    const cancel = await within(dialog).findByRole("button", { name: "Cancel the run for de" });
-    expect(cancel).toHaveProperty("disabled", false);
-    expect(within(dialog).getByRole("button", { name: "Translate Español" })).toHaveProperty(
-      "disabled",
-      true
-    );
-    expect(within(dialog).getByRole("button", { name: "Translate all" })).toHaveProperty(
-      "disabled",
-      true
-    );
+    const cancel = await within(dialog).findByRole("button", {
+      name: "Cancel the translation of Deutsch",
+    });
+    expect(cancel.getAttribute("aria-disabled")).toBe("false");
+    expect(within(dialog).queryByRole("checkbox", { name: /^Include/u })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /^Translate/u })).toBeNull();
   });
 
-  it("says which run every start waits on", async () => {
+  it("says on the bar which run is queued", async () => {
     show({ rules: seeded({ status: "queued", locales: ["de"] }) });
     const dialog = await openPanel();
 
-    expect(
-      (await within(dialog).findByRole("status")).textContent?.startsWith(
-        "A translation of Deutsch is under way"
-      )
-    ).toBe(true);
+    expect((await within(dialog).findByText(/^Queued: /u)).textContent).toBe("Queued: Deutsch");
+    expect(within(dialog).queryByText("is under way", { exact: false })).toBeNull();
   });
 
-  it("names no waiting run while nothing is in flight", async () => {
-    show();
-    const dialog = await openPanel();
-    await within(dialog).findByText("Deutsch", { selector: "span" });
-
-    expect(within(dialog).queryByRole("status")).toBeNull();
-  });
-
-  it("translates an open locale from under its tree only, the arrow moved along", async () => {
+  it("keeps an open tree to its count, with no button of its own and the row's menu once", async () => {
     show();
     const dialog = await openPanel();
     await within(dialog).findByText("Français", { selector: "span" });
@@ -318,40 +210,23 @@ describe("the document panel", () => {
     );
 
     const row = rowOf(dialog, "Français");
-    expect(row.queryByRole("button", { name: "Update Français" })).toBeNull();
-    expect(row.getAllByRole("button", { name: "Other ways to translate Français" })).toHaveLength(
-      1
-    );
-    expect(row.getByRole("button", { name: /^Translate \d+ fields into Français$/u })).toBeTruthy();
+    expect(row.getByText("3 of 8 fields")).toBeTruthy();
+    expect(row.queryByRole("button", { name: /^(Translate|Update)/u })).toBeNull();
+    expect(row.getAllByRole("button", { name: "More actions for Français" })).toHaveLength(1);
   });
 
   it("lets a run in flight be cancelled, and offers nothing that would start another", async () => {
     show({ rules: seeded({ status: "running", locales: ["de"] }) });
     const dialog = await openPanel();
 
-    const cancel = await within(dialog).findByRole("button", { name: "Cancel the run for de" });
-
-    expect(cancel).toHaveProperty("disabled", false);
+    await within(dialog).findByText(/^Translating Deutsch/u);
+    const bar = barOf(dialog);
+    expect(bar.getByRole("button", { name: "Cancel the translation of Deutsch" })).toBeTruthy();
     expect(
-      within(dialog).queryByRole("button", { name: "Run now the run for de" }),
+      bar.queryByRole("button", { name: /Run .* now/u }),
       "a second run against a document that already has one is refused on admission"
     ).toBeNull();
-    expect(within(dialog).queryByRole("button", { name: "Retry the run for de" })).toBeNull();
-  });
-
-  it("shows a busy answer beside the control that met it", async () => {
-    const { repository } = show();
-    const dialog = await openPanel();
-    const translate = await within(dialog).findByRole("button", { name: "Translate Español" });
-
-    await repository.enqueueDocument({
-      target_lng: "es",
-      collection_slug: "pages",
-      collection_id: ["1"],
-    });
-    fireEvent.click(translate);
-
-    expect((await within(dialog).findByRole("alert")).textContent).toContain("Already translating");
+    expect(bar.queryByRole("button", { name: /^Retry/u })).toBeNull();
   });
 
   it("does not render Run now or Cancel where the server cannot perform them", async () => {
@@ -377,7 +252,7 @@ describe("the document panel", () => {
     await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
   });
 
-  it("says the status could not be read, and still offers Translate all", async () => {
+  it("says the status could not be read, with no run controls", async () => {
     show({ id: "missing" });
     const dialog = await openPanel();
 
@@ -385,10 +260,8 @@ describe("the document panel", () => {
       await within(dialog).findByText("Couldn’t load the translation status", { exact: false })
     ).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Try again" })).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "Translate all" })).toHaveProperty(
-      "disabled",
-      false
-    );
+    expect(within(dialog).queryByRole("region", { name: "Translation run" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /^Translate/u })).toBeNull();
   });
 });
 
@@ -531,19 +404,18 @@ describe("the document panel — lists with their own blocks in each locale", ()
       seed: () => ({ contents: CONTENTS, run: null, rows }),
     };
   };
-  const BASE = { target_lng: ["de"], collection_slug: "pages", collection_id: ["1"] };
 
   const SIDEBAR_UNLINKED = { address: "sidebar", sourceRows: 2, targetRows: 3 };
   const NOT_LINKED_IN_ROW = /^1 list not linked to English — choose in the fields$/u;
 
-  it("keeps a locale's status and Update when a list has no links, and tags the row", async () => {
+  it("keeps a locale's status and what it will get when a list has no links, and tags the row", async () => {
     show({ rules: withRows({ fr: { unlinkedLists: [SIDEBAR_UNLINKED], missingRows: [] } }) });
     const dialog = await openPanel();
     await within(dialog).findByText("Français", { selector: "span" });
 
     const row = rowOf(dialog, "Français");
     expect(row.getByText("1 Changed")).toBeTruthy();
-    expect(row.getByRole("button", { name: "Update Français" })).toBeTruthy();
+    expect(row.getByText("Update · 3 fields")).toBeTruthy();
     const tag = row.getByRole("img", { name: NOT_LINKED_IN_ROW });
     expect(tag.textContent).toBe("? Not linked");
     expect(tag.getAttribute("title")).toMatch(NOT_LINKED_IN_ROW);
@@ -621,10 +493,8 @@ describe("the document panel — lists with their own blocks in each locale", ()
     );
     expect(secondLine).toHaveProperty("disabled", true);
 
-    const translate = within(dialog).getByRole("button", {
-      name: "Translate 2 fields into Nederlands",
-    }) as HTMLButtonElement;
-    expect(translate.disabled).toBe(true);
+    const translate = barTranslate(dialog);
+    expect(translate.getAttribute("aria-disabled")).toBe("true");
 
     const tag = within(dialog).getByRole("img", {
       name: "3 blocks not linked to English",
@@ -640,17 +510,20 @@ describe("the document panel — lists with their own blocks in each locale", ()
     fireEvent.click(within(dialog).getByRole("radio", { name: "Add beside Sidebar" }));
     expect(within(dialog).getByText("2 English blocks are added after these 3.")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("radio", { name: "Replace the list Sidebar" }));
-    expect(translate.disabled).toBe(false);
+    expect(translate.getAttribute("aria-disabled")).toBe("false");
     fireEvent.click(translate);
 
     await waitFor(() =>
-      expect(enqueue).toHaveBeenCalledWith({
-        target_lng: ["nl"],
-        collection_slug: "pages",
-        collection_id: ["1"],
-        filters: [{ kind: "leaves", addresses: ["sidebar.s1.text", "sidebar.s2.text"] }],
-        unlinked_list_answers: { sidebar: "replace" },
-      })
+      expect(enqueue).toHaveBeenCalledWith(
+        expect.objectContaining({
+          locale_scopes: expect.objectContaining({
+            nl: {
+              filters: [{ kind: "leaves", addresses: ["sidebar.s1.text", "sidebar.s2.text"] }],
+              unlinked_list_answers: { sidebar: "replace" },
+            },
+          }),
+        })
+      )
     );
   });
 
@@ -669,13 +542,7 @@ describe("the document panel — lists with their own blocks in each locale", ()
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Summary" }));
 
     expect(within(dialog).queryByRole("radio", { name: /Sidebar/u })).toBeNull();
-    expect(
-      (
-        within(dialog).getByRole("button", {
-          name: "Translate 1 fields into Nederlands",
-        }) as HTMLButtonElement
-      ).disabled
-    ).toBe(false);
+    expect(barTranslate(dialog).getAttribute("aria-disabled")).toBe("false");
   });
 
   it("sends one field of a list with its own blocks alone when the blocks are linked", async () => {
@@ -687,30 +554,27 @@ describe("the document panel — lists with their own blocks in each locale", ()
     const [firstLine, secondLine] = within(dialog).getAllByRole("checkbox", { name: "Line" });
     fireEvent.click(firstLine!);
     expect(secondLine).toHaveProperty("checked", false);
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Translate 1 fields into Nederlands" })
-    );
+    fireEvent.click(barTranslate(dialog));
 
     await waitFor(() =>
-      expect(enqueue).toHaveBeenCalledWith({
-        target_lng: ["nl"],
-        collection_slug: "pages",
-        collection_id: ["1"],
-        filters: [{ kind: "leaves", addresses: ["sidebar.s1.text"] }],
-      })
+      expect(enqueue).toHaveBeenCalledWith(
+        expect.objectContaining({
+          locale_scopes: expect.objectContaining({
+            nl: { filters: [{ kind: "leaves", addresses: ["sidebar.s1.text"] }] },
+          }),
+        })
+      )
     );
   });
 
-  it("offers a rebuild beside Translate, and rebuilds only once the editor confirms", async () => {
+  it("offers a rebuild in the row's menu, and rebuilds only once the editor confirms", async () => {
     const { repository } = show();
     const enqueue = vi.spyOn(repository, "enqueueDocument");
     const dialog = await openPanel();
     await within(dialog).findByText("Nederlands", { selector: "span" });
 
     fireEvent.click(
-      rowOf(dialog, "Nederlands").getByRole("button", {
-        name: "Other ways to translate Nederlands",
-      })
+      rowOf(dialog, "Nederlands").getByRole("button", { name: "More actions for Nederlands" })
     );
     fireEvent.click(await screen.findByRole("button", { name: "Rebuild from English…" }));
 
@@ -729,14 +593,13 @@ describe("the document panel — lists with their own blocks in each locale", ()
     );
   });
 
-  it("offers keeping a behind locale's translation beside the rebuild, behind its Update", async () => {
+  it("offers keeping a behind locale's translation beside the rebuild", async () => {
     show();
     const dialog = await openPanel();
     await within(dialog).findByText("Français", { selector: "span" });
     const row = rowOf(dialog, "Français");
 
-    expect(row.getByRole("button", { name: "Update Français" })).toBeTruthy();
-    fireEvent.click(row.getByRole("button", { name: "Other ways to translate Français" }));
+    fireEvent.click(row.getByRole("button", { name: "More actions for Français" }));
     expect(await screen.findByRole("button", { name: "Rebuild from English…" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Keep the current translation" })).toBeTruthy();
   });
@@ -756,7 +619,7 @@ describe("the document panel — lists with their own blocks in each locale", ()
     }
 
     fireEvent.click(
-      rowOf(dialog, "Français").getByRole("button", { name: "Other ways to translate Français" })
+      rowOf(dialog, "Français").getByRole("button", { name: "More actions for Français" })
     );
     fireEvent.click(await screen.findByRole("button", { name: "Keep the current translation" }));
 
@@ -797,22 +660,24 @@ describe("the document panel — lists with their own blocks in each locale", ()
     );
 
     fireEvent.click(
-      rowOf(dialog, "Français").getByRole("button", { name: "Other ways to translate Français" })
+      rowOf(dialog, "Français").getByRole("button", { name: "More actions for Français" })
     );
 
     expect(await screen.findByRole("button", { name: "Rebuild from English…" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Keep the current translation" })).toBeNull();
   });
 
-  it("offers nothing on a locale that is up to date", async () => {
+  it("offers a locale that is up to date unticked, and a rebuild in its menu", async () => {
     show();
     const dialog = await openPanel();
     await within(dialog).findByText("Deutsch", { selector: "span" });
     const row = rowOf(dialog, "Deutsch");
 
-    expect(
-      row.queryByRole("button", { name: /Translate|Update|Other ways|More actions/u })
-    ).toBeNull();
+    expect(row.queryByRole("button", { name: /Translate|Update/u })).toBeNull();
+    expect((row.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(row.getByRole("button", { name: "More actions for Deutsch" }));
+    expect(await screen.findByRole("button", { name: "Rebuild from English…" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Keep the current translation" })).toBeNull();
   });
 
   it("adds a block the locale is missing whole: ticking one field ticks and locks the rest", async () => {
@@ -830,24 +695,27 @@ describe("the document panel — lists with their own blocks in each locale", ()
     expect(lead.disabled).toBe(true);
     expect(within(dialog).getAllByText("added whole", { exact: false }).length).toBeGreaterThan(0);
 
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Translate 5 fields into Français" })
-    );
+    expect(rowOf(dialog, "Français").getByText("5 of 8 fields", { selector: "span" })).toBeTruthy();
+    fireEvent.click(barTranslate(dialog));
     await waitFor(() =>
       expect(enqueue).toHaveBeenCalledWith(
         expect.objectContaining({
-          filters: [
-            {
-              kind: "leaves",
-              addresses: [
-                "summary",
-                "sections.b1.heading",
-                "sections.b1.lead",
-                "sections.b2.body",
-                "meta.description",
+          locale_scopes: expect.objectContaining({
+            fr: {
+              filters: [
+                {
+                  kind: "leaves",
+                  addresses: [
+                    "summary",
+                    "sections.b1.heading",
+                    "sections.b1.lead",
+                    "sections.b2.body",
+                    "meta.description",
+                  ],
+                },
               ],
             },
-          ],
+          }),
         })
       )
     );

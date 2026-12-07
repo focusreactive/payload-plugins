@@ -21,6 +21,7 @@ import type {
   LeafAddress,
   LocaleCode,
 } from "../../../../../../types/wire/primitives.js";
+import type { DocumentRunState } from "../../../../../../types/wire/DocumentRunState.js";
 import type { RunState } from "../../../../../../types/wire/RunState.js";
 
 import { leavesOf } from "./leavesOf.js";
@@ -102,6 +103,14 @@ function runStateFor(run: Run, locale: LocaleCode): RunState {
   return { status: "not-started", locales, queuedAt, failedLocale };
 }
 
+function documentRunFor({ status, locales, queuedAt }: Run): DocumentRunState {
+  const [first] = locales;
+  const covers = { locales, queuedAt, undelivered: locales };
+  if (status === "queued") return { status, ...covers };
+  if (status === "running") return { status, ...covers, current: first };
+  return { status, ...covers, failedLocale: first, message: FAILURE_MESSAGE };
+}
+
 function listContentOf(content: ContentState): ListLocaleState["content"] {
   if (content.kind === "empty") return { kind: "empty" };
   if (content.kind === "tracked") return { kind: "filled", translatedAt: content.translatedAt };
@@ -130,6 +139,7 @@ export class StubWorld {
       tree: this.rules.fixture.tree,
       excluded: this.rules.fixture.excluded,
       locales: this.localeStates(document, locales),
+      run: this.newestRunOf(keyOf(document)),
     };
     this.advance(keyOf(document));
     return state;
@@ -287,6 +297,11 @@ export class StubWorld {
     this.nextHandle += 1;
     this.runs.set(run.handle, run);
     return run;
+  }
+
+  private newestRunOf(document: DocumentKey): DocumentRunState | null {
+    const newest = this.runsOf(document).at(-1);
+    return newest ? documentRunFor(newest) : null;
   }
 
   private runsOf(document: DocumentKey): Run[] {

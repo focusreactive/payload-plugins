@@ -17,5 +17,6 @@ export function useDocumentTranslationState({ collection, id }: MaybeSavedDocume
     queryKey: translationKeys.document(collection, id ?? UNSAVED_DOCUMENT),
     queryFn: id === undefined ? skipToken : () => repository.getDocumentState({ collection, id }),
     refetchInterval: ({ state }) => pollWhileRunning(state.data?.locales ?? []),
+    refetchOnWindowFocus: "always",
   });
 }

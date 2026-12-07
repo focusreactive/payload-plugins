@@ -94,7 +94,7 @@ Open a `posts` document, open **Translations** beside the document controls and 
 
 ## What you can do
 
-- **Translate one document** — the Translations panel lists every target locale with its state (not translated, queued, translating, behind the source, failed) and translates one locale, all of them, or chosen fields.
+- **Translate one document** — the Translations panel lists every target locale with its state (not translated, queued, translating, behind the source, failed). Tick the locales that join the run — behind and untranslated ones are ticked for you — and open a locale's field tree to narrow what it gets. One bar under the panel's header starts the run and, while it is queued, translating or failed, offers Run now, Cancel or Retry for the whole run.
 - **Translate a collection** — a dashboard above the list translates the selected documents, or everything the view shows, into the locales you pick. The bulk toolbar's Cancel stops the queued or running runs of the ticked documents. With nothing ticked, it first names how many runs the current view holds and stops them only after you confirm. A locale already being translated finishes.
 - **See status in the list** — `translationStatusColumn()` adds a Translations column showing each row's state per locale.
 - **Translate a single field** — a control on the field translates it in place, without a job.
@@ -321,6 +321,8 @@ Mounted under your API route plus `basePath` (`/api/translator/...` by default),
 Both enqueue routes take `collection_slug`, `collection_id` (a list — exactly one on `/enqueue`), `target_lng` (a locale or a list), and optionally `publish_on_translation` (default `false`) and `filters`. `/enqueue-list` also takes `select_all`. Field names are snake_case.
 
 `filters` narrow what a run translates, and the run takes the leaves every filter accepts. `{ kind: 'leaves', addresses: ['title'] }` names leaves and is accepted on `/enqueue` only; `{ kind: 'rule', name: 'stale' }` names a rule and works on both. A rule nothing answers to fails the run rather than translating everything.
+
+`/enqueue` also takes `locale_scopes` (Since v1.0.0): an object keyed by target locale, each entry `{ filters?, unlinked_list_answers? }`, so one run gives each locale its own scope. A locale with no entry, or with `{}`, is translated whole. Every key must be one of `target_lng`. `locale_scopes` cannot be sent with the top-level `filters` or `unlinked_list_answers`, nor with `rebuild: true`, and `/enqueue-list` refuses it.
 
 A body must be JSON and must declare no more than 64 KB: another content type is refused with `415`, a larger declared length with `413`, and in both cases the route is never entered. A request that would queue more than `maxDocumentsPerRequest` documents is refused with `400` and nothing is queued — `select_all` is counted the same way as a named list, and the cancel route counts the documents it is asked to stop against the same limit.
 

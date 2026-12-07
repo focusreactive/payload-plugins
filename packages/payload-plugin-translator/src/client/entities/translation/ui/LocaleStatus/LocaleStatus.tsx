@@ -5,6 +5,7 @@ import { clockTime } from "../../../../shared/lib/time/clockTime.js";
 import { timeAgo } from "../../../../shared/lib/time/timeAgo.js";
 import ColorIndicator from "../../../../shared/ui/ColorIndicator/index.js";
 import InfoPopover from "../../../../shared/ui/InfoPopover/index.js";
+import { hasGoneQuiet } from "../../model/goneQuiet.js";
 import type { LocaleRow } from "../../model/localeRow.js";
 import { DriftSummary } from "../DriftTag/index.js";
 
@@ -15,11 +16,6 @@ type LocaleStatusProps = {
   labelOf: (locale: LocaleCode) => string;
   now: Date;
 };
-
-const NO_NEWS_AFTER_MS = 5 * 60 * 1000;
-
-const hasGoneQuiet = (queuedAt: IsoDateTime, now: Date): boolean =>
-  now.getTime() - new Date(queuedAt).getTime() >= NO_NEWS_AFTER_MS;
 
 const NoNews = ({ since }: { since: IsoDateTime }) => (
   <span className={`${styles.status} ${styles.warning}`}>
@@ -57,11 +53,6 @@ export function LocaleStatus({ row, labelOf, now }: LocaleStatusProps) {
     case "translated":
       return <span className={styles.status}>Translated</span>;
     case "translating": {
-      /*
-       * The process that would close this record is the one that may have died, so nothing here
-       * can tell a slow translation from a dead one. Past the window the panel stops claiming
-       * work and leaves the editor the cancel beside it.
-       */
       if (hasGoneQuiet(row.queuedAt, now)) return <NoNews since={row.queuedAt} />;
       return (
         <span className={styles.status}>
@@ -90,7 +81,7 @@ export function LocaleStatus({ row, labelOf, now }: LocaleStatusProps) {
       return (
         <span className={`${styles.status} ${styles.long}`}>
           <span className={styles.message}>
-            Not started — {labelOf(row.failedLocale)} failed first
+            Skipped — the run stopped at {labelOf(row.failedLocale)}
           </span>
         </span>
       );
