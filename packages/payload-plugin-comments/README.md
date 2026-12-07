@@ -224,6 +224,7 @@ All endpoints are `POST` with a JSON body, except the capability lookup.
 - `text`: 1 to 5000 characters, with at most 20 mentions.
 - `fieldPath`: dot-separated names, at most 500 characters.
 - `locale`: one of the config's locale codes.
+- Each user may create at most 30 comments per minute; the next `/create` answers 429.
 - A list returns the newest 200 comments; the mentionable list returns at most 200 users.
 - Title and label lookups take at most 200 entries.
 
@@ -259,7 +260,12 @@ Write a mention as `@(<user id>)` in the text; the editor inserts it from the au
 The server keeps the mentions that name a user of the admin user collection (`admin.user`) in the comment's tenant, drops the rest, and stores each one's display name as a snapshot.
 No email address is stored in a comment or sent to the browser.
 
-Mentioned users get one email each, through Resend, when both variables are set:
+Mentioned users who can read the commented document get one email each, through Resend, when both variables are set.
+A user who cannot read the document is still named in the comment but is not mailed.
+A commenter triggers at most 50 mention emails per hour; mentions beyond that are stored but not mailed.
+The comment and email limits are counted in memory, per server process.
+
+The variables:
 
 | Variable | Description | Example |
 | --- | --- | --- |
