@@ -118,6 +118,21 @@ const autosaved: CollectionConfig = {
   versions: { drafts: { autosave: true } },
 };
 
+const unreadHiding: CollectionConfig = {
+  slug: "unread-hiding",
+  fields: [
+    {
+      name: "lines",
+      type: "array",
+      fields: [
+        { name: "label", type: "text" },
+        { ...HIDDEN, access: { read: () => false } },
+      ],
+    },
+  ],
+  versions: { drafts: true },
+};
+
 const memos: CollectionConfig = {
   slug: "memos",
   fields: [{ name: "lines", type: "array", fields: [{ name: "label", type: "text" }] }],
@@ -208,7 +223,7 @@ describe("row operations on a document without an open form", () => {
 
   beforeAll(async () => {
     payload = await startRealPayload({
-      collections: [sites, memos, autosaved],
+      collections: [sites, memos, autosaved, unreadHiding],
       globals: [menu],
       name: "row-operation",
       plugin: {
@@ -330,19 +345,47 @@ describe("row operations on a document without an open form", () => {
     expect(idsOf(published.layout)).toEqual(["a", "b", "c"]);
   });
 
-  it("tells in Server-Timing how long each step of an operation took", async () => {
+  it("tells in Server-Timing how long each step of an operation took, and reads nothing again once the save shows the rows written", async () => {
     const { timing } = await operate({ by: 1, rowId: "a", type: "move" });
 
-    expect(timing.split(", ").map((entry) => entry.split(";")[0])).toEqual([
-      "read",
-      "stored",
-      "access",
-      "rows",
-      "save",
-      "saved",
-      "answer",
-      "total",
-    ]);
+    const phases = timing.split(", ").map((entry) => entry.split(";")[0]);
+    expect(new Set(phases)).toEqual(
+      new Set(["access", "answer", "read", "rows", "save", "stored", "total"])
+    );
+    expect(phases).toHaveLength(7);
+    expect(phases.slice(-4)).toEqual(["rows", "save", "answer", "total"]);
+  });
+
+  it("reads the draft again to confirm a write whose save answered without the field it wrote", async () => {
+    const memo = await payload.create({
+      collection: "unread-hiding" as never,
+      data: { lines: [{ id: "l-1", label: "One" }] } as never,
+      draft: true,
+    });
+    const lines = {
+      collectionSlug: "unread-hiding",
+      docId: String(memo.id),
+      kind: "collection",
+      locale: "en",
+      path: "lines",
+    };
+
+    const { body, timing } = await operate(
+      { hidden: true, rowId: "l-1", type: "setVisibility" },
+      lines
+    );
+
+    expect(body).toMatchObject({ ok: true, rowIds: ["l-1"] });
+    expect(timing).toContain("saved;dur=");
+    const stored = (await payload.findByID({
+      collection: "unread-hiding" as never,
+      depth: 0,
+      draft: true,
+      id: memo.id,
+      overrideAccess: true,
+      showHiddenFields: true,
+    })) as unknown as { lines: Row[] };
+    expect(stored.lines[0]?._hidden).toBe(true);
   });
 
   it("adds a blank row with an id shaped as Payload's, and Payload fills the defaults of its block on the save", async () => {

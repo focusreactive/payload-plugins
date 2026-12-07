@@ -57,7 +57,7 @@ export interface StoredDocument {
     topLevelName: string,
     holds: (version: unknown) => boolean
   ): Promise<boolean>;
-  saveDraft(save: DraftSave): Promise<void>;
+  saveDraft(save: DraftSave): Promise<unknown>;
 }
 
 type ReadOptions = {
@@ -270,8 +270,8 @@ export const storedDocumentOf = (payload: Payload, document: VeDocument): Stored
     },
     readAsTheEditor: async (read) =>
       kind.find(await callerOf(payload, read.user), readOptionsOf(read)),
-    saveDraft: async ({ autosave, data, key, locale, user }) => {
-      await kind.update(await callerOf(payload, user), {
+    saveDraft: async ({ autosave, data, key, locale, user }) =>
+      kind.update(await callerOf(payload, user), {
         autosave,
         context: { ...UNMARKED, ...fieldEditContextOf(document, key, data[topLevelNameOf(key)]) },
         data,
@@ -280,8 +280,7 @@ export const storedDocumentOf = (payload: Payload, document: VeDocument): Stored
         fallbackLocale: false,
         locale,
         overrideLock: false,
-      });
-    },
+      }),
     titleField() {
       const admin = entity()?.admin;
       const useAsTitle = admin && "useAsTitle" in admin ? admin.useAsTitle : undefined;

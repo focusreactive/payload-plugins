@@ -245,12 +245,13 @@ const answerOf = async (
       options.rowVisibilityField ?? null
     );
   const rows: RowsOfADocument = { asked, field, find, req };
-  const stored = await timings.measure("stored", () => field.readStored());
+  const [stored, mayUpdate] = await Promise.all([
+    timings.measure("stored", () => field.readStored()),
+    timings.measure("access", () => field.document.mayUpdate(req)),
+  ]);
   const found = find(stored);
   if (!found || found.readOnly) return FIELD_NOT_EDITABLE;
-  if (!(await timings.measure("access", () => field.document.mayUpdate(req)))) {
-    return DOCUMENT_NOT_UPDATABLE;
-  }
+  if (!mayUpdate) return DOCUMENT_NOT_UPDATABLE;
   const held = await timings.measure("rows", () => rowsOfTheUser(found, { data: stored, req }));
   if (!held.mayUpdateTheField) return FIELD_NOT_EDITABLE;
   if (!isSameList(asked.base, idsOf(held.rows))) return FIELD_CHANGED_SINCE_SHOWN;
@@ -279,13 +280,17 @@ const answerOf = async (
   const { newRowId: addedRowId, removed } = written;
   const inOtherLocales = removed && (await rowInOtherLocales(rows, held, String(removed.row.id)));
 
-  await timings.measure("save", () =>
-    field.save({ [held.topLevelName]: valueToSave(rows, stored, held, written.rows) })
+  const answeredBySave = find(
+    await timings.measure("save", () =>
+      field.save({ [held.topLevelName]: valueToSave(rows, stored, held, written.rows) })
+    )
   );
-  const saved = find(await timings.measure("saved", () => field.readStored()));
-  if (!saved || !("type" in write) || !isWritten(saved, written, write, asked.base)) {
-    return FIELD_NOT_EDITABLE;
-  }
+  const isWrittenIn = (saved: StoredRows | null): saved is StoredRows =>
+    saved !== null && "type" in write && isWritten(saved, written, write, asked.base);
+  const saved = isWrittenIn(answeredBySave)
+    ? answeredBySave
+    : find(await timings.measure("saved", () => field.readStored()));
+  if (!isWrittenIn(saved)) return FIELD_NOT_EDITABLE;
   if (restored?.inOtherLocales) {
     await restoreInOtherLocales(rows, String(restored.row.id), restored.inOtherLocales);
   }
