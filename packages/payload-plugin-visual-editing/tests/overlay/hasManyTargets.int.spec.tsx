@@ -24,7 +24,10 @@ const pageFields = [
 ];
 
 vi.mock("@payloadcms/ui", () => ({
-  useConfig: () => ({ getEntityConfig: () => ({ fields: pageFields }) }),
+  useConfig: () => ({
+    config: { routes: { api: "/api" }, serverURL: "" },
+    getEntityConfig: () => ({ fields: pageFields }),
+  }),
 }));
 
 const pagesSchema = buildEditableSchema(pageFields as SchemaField[]);
