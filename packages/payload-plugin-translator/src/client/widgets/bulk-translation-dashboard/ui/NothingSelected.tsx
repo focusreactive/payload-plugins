@@ -1,80 +1,92 @@
 "use client";
 
-import type { UseQueryResult } from "@tanstack/react-query";
+import { useSelection } from "@payloadcms/ui";
+import { SelectAllStatus } from "@payloadcms/ui/providers/Selection";
 
-import type { DocumentId } from "../../../../types/wire/primitives.js";
 import { CloseIcon } from "../../../shared/lib/assets/icons/CloseIcon.js";
 import Button from "../../../shared/ui/Button/index.js";
+import type { NothingSelectedWords } from "./NothingSelected.types.js";
 
 import styles from "./styles.module.scss";
 
 type NothingSelectedProps = {
   headingId: string;
-  collection: string;
-  viewIds: Pick<UseQueryResult<readonly DocumentId[]>, "data" | "isError" | "refetch">;
+  words: NothingSelectedWords;
+  count: number | undefined;
+  isError: boolean;
+  onRetry: () => void;
   onContinue: () => void;
   onClose: () => void;
 };
 
-export function ViewCountError({ viewIds }: Pick<NothingSelectedProps, "viewIds">) {
+export function ViewCountError({ onRetry }: Pick<NothingSelectedProps, "onRetry">) {
   return (
     <p role="alert" className={styles.text}>
       Couldn’t count the documents this view shows.{" "}
-      <button type="button" className={styles.link} onClick={() => void viewIds.refetch()}>
+      <button type="button" className={styles.link} onClick={onRetry}>
         Try again
       </button>
     </p>
   );
 }
 
-function ViewCount({ collection, viewIds }: Pick<NothingSelectedProps, "collection" | "viewIds">) {
-  if (viewIds.isError) return <ViewCountError viewIds={viewIds} />;
-  const count = viewIds.data ? String(viewIds.data.length) : "Counting";
+function TakeTheView({
+  words,
+  count,
+  isError,
+  onRetry,
+  onContinue,
+}: Omit<NothingSelectedProps, "headingId" | "onClose">) {
+  if (isError) return <ViewCountError onRetry={onRetry} />;
   return (
-    <p className={styles.text}>
-      {count} {collection} — the current search and filters, not the whole collection. Locales and
-      options are chosen on the next step.
-    </p>
+    <>
+      <p className={styles.text}>
+        {words.countLabel(count)} — the current search and filters, not the whole collection.{" "}
+        {words.note}
+      </p>
+      <Button type="button" $variant="filled" disabled={!count} onClick={onContinue}>
+        {words.confirmLabel(count ?? 0)}
+      </Button>
+    </>
   );
 }
 
-/** With no row ticked: take what the view shows, or go back and tick rows. */
-export function NothingSelected({
-  headingId,
-  collection,
-  viewIds,
-  onContinue,
-  onClose,
-}: NothingSelectedProps) {
-  const count = viewIds.data?.length ?? 0;
+/**
+ * Opens with no row ticked, and also with every row ticked across pages.
+ */
+export function NothingSelected({ headingId, onClose, ...view }: NothingSelectedProps) {
+  const everyRowTicked = useSelection().selectAll === SelectAllStatus.AllAvailable;
   return (
     <>
       <header className={styles.head}>
         <h2 id={headingId} className={styles.heading}>
-          Translate {collection}
+          {view.words.heading}
         </h2>
         <button type="button" className={styles.close} aria-label="Close panel" onClick={onClose}>
           <CloseIcon />
         </button>
       </header>
       <div className={styles.body}>
-        <p className={styles.lead}>Nothing is ticked in the list. Two ways on:</p>
+        <p className={styles.lead}>
+          {everyRowTicked
+            ? "Every row is ticked, across all pages."
+            : "Nothing is ticked in the list. Two ways on:"}
+        </p>
         <section className={styles.way}>
-          <h3 className={styles.wayTitle}>Take everything this view shows</h3>
-          <ViewCount collection={collection} viewIds={viewIds} />
-          <Button type="button" $variant="filled" disabled={count === 0} onClick={onContinue}>
-            {`Continue with all ${count}`}
-          </Button>
+          <h3 className={styles.wayTitle}>{view.words.wayTitle}</h3>
+          <TakeTheView {...view} />
         </section>
-        <section className={styles.way}>
-          <h3 className={styles.wayTitle}>Pick them in the list</h3>
-          <p className={styles.text}>
-            Tick the rows behind this panel; the button above the table counts them as you go.
-          </p>
-          <Button type="button" $variant="outlined" onClick={onClose}>
-            Back to the list
-          </Button>
-        </section>
+        {!everyRowTicked && (
+          <section className={styles.way}>
+            <h3 className={styles.wayTitle}>Pick them in the list</h3>
+            <p className={styles.text}>
+              Tick the rows behind this panel; the button above the table counts them as you go.
+            </p>
+            <Button type="button" $variant="outlined" onClick={onClose}>
+              Back to the list
+            </Button>
+          </section>
+        )}
       </div>
     </>
   );

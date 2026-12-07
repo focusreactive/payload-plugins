@@ -95,7 +95,7 @@ Open a `posts` document, open **Translations** beside the document controls and 
 ## What you can do
 
 - **Translate one document** — the Translations panel lists every target locale with its state (not translated, queued, translating, behind the source, failed) and translates one locale, all of them, or chosen fields.
-- **Translate a collection** — a dashboard above the list translates the selected documents, or everything the view shows, into the locales you pick.
+- **Translate a collection** — a dashboard above the list translates the selected documents, or everything the view shows, into the locales you pick. The bulk toolbar's Cancel stops the queued or running runs of the ticked documents. With nothing ticked, it first names how many runs the current view holds and stops them only after you confirm. A locale already being translated finishes.
 - **See status in the list** — `translationStatusColumn()` adds a Translations column showing each row's state per locale.
 - **Translate a single field** — a control on the field translates it in place, without a job.
 - **Auto-translate on publish** — `withAutoTranslate` queues translations whenever the default locale's content changes.

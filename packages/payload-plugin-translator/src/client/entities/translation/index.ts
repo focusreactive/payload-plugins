@@ -1,7 +1,6 @@
 export { HttpTranslationRepository } from "./api/HttpTranslationRepository.js";
 export { TranslationRepositoryProvider } from "./api/TranslationRepositoryContext.js";
-export { useCancelCollectionTranslations } from "./mutations/useCancelCollectionTranslations.js";
-export { useCancelDocumentTranslation } from "./mutations/useCancelDocumentTranslation.js";
+export { useCancelTranslations } from "./mutations/useCancelTranslations.js";
 export { useDismissStaleness } from "./mutations/useDismissStaleness.js";
 export {
   useQueueDocumentTranslation,
@@ -9,6 +8,7 @@ export {
 } from "./mutations/useQueueDocumentTranslation.js";
 export { useRunDocumentTranslation } from "./mutations/useRunDocumentTranslation.js";
 export { useTranslateField } from "./mutations/useTranslateField.js";
+export { useCollectionLiveDocuments } from "./queries/useCollectionLiveDocuments.js";
 export { useDocumentTranslationState } from "./queries/useDocumentTranslationState.js";
 export { useListTranslationState } from "./queries/useListTranslationState.js";
 

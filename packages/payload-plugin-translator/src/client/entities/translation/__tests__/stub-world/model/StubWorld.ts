@@ -8,6 +8,10 @@ import type {
 } from "../../../../../../types/wire/DocumentTranslationState.js";
 import type { EnqueueAssignmentBody } from "../../../../../../types/wire/ActionBodies.js";
 import type {
+  CollectionStatus,
+  CollectionStatusEntry,
+} from "../../../../../../types/wire/CollectionStatus.js";
+import type {
   ListLocaleState,
   ListTranslationState,
 } from "../../../../../../types/wire/ListTranslationState.js";
@@ -57,6 +61,7 @@ type RunHandle = string;
 type Run = {
   handle: RunHandle;
   collection: string;
+  id: DocumentId;
   document: DocumentKey;
   source: LocaleCode;
   locales: readonly LocaleCode[];
@@ -65,6 +70,14 @@ type Run = {
 };
 
 const FAILURE_MESSAGE = "The stub's scenario fails every run.";
+
+const FAILED_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+const TASK_STATUS: Record<SeededRun["status"], CollectionStatusEntry["status"]> = {
+  queued: "pending",
+  running: "running",
+  failed: "failed",
+};
 
 const keyOf = ({ collection, id }: DocumentRef): DocumentKey => {
   return `${collection}:${id}`;
@@ -143,6 +156,29 @@ export class StubWorld {
       return row;
     });
     return { collection, docs };
+  }
+
+  /**
+   * A document is seeded on its first read, so `ids` are seeded here to show runs nobody has read yet.
+   * Unlike the document and list reads, it moves no run on.
+   */
+  collectionStatus(
+    collection: string,
+    ids: readonly DocumentId[],
+    locales: WorldLocales
+  ): CollectionStatus {
+    for (const id of ids) this.seeded({ collection, id }, locales);
+    const runs = [...this.runs.values()].filter((run) => run.collection === collection);
+    return {
+      failed_window_ms: FAILED_WINDOW_MS,
+      docs: runs.flatMap((run) =>
+        run.locales.map((target_lng) => ({
+          status: TASK_STATUS[run.status],
+          collection_id: run.id,
+          target_lng,
+        }))
+      ),
+    };
   }
 
   enqueue(
@@ -241,6 +277,7 @@ export class StubWorld {
     const run: Run = {
       handle: `stub-run-${this.nextHandle}`,
       collection: document.collection,
+      id: document.id,
       document: keyOf(document),
       source,
       locales: seeded.locales,

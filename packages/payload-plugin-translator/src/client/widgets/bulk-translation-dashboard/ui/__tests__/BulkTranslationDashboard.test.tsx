@@ -71,20 +71,38 @@ const EVERY_ABILITY: Abilities = {
   translateField: true,
 };
 
-const SEEDS: Record<string, DocumentSeed> = {
-  "2": { contents: {}, run: { status: "queued", locales: ["de"] } },
-};
-const rules: WorldRules = {
+const QUEUED: DocumentSeed = { contents: {}, run: { status: "queued", locales: ["de"] } };
+const SEEDS: Readonly<Record<string, DocumentSeed>> = { "2": QUEUED };
+const rulesOf = (seeds: Readonly<Record<string, DocumentSeed>>): WorldRules => ({
   ...SCENARIOS.empty,
-  seed: ({ id }) => SEEDS[id] ?? { contents: {}, run: null },
-};
+  seed: ({ id }) => seeds[id] ?? { contents: {}, run: null },
+});
+
+function freezeFirstListRead(repository: InMemoryTranslationRepository): void {
+  const read = repository.getListState.bind(repository);
+  let first: ReturnType<typeof read> | undefined;
+  vi.spyOn(repository, "getListState").mockImplementation((request) => {
+    first ??= read(request);
+    return first;
+  });
+}
 
 function show({
   selected = [],
   abilities = EVERY_ABILITY,
-}: { selected?: (string | number)[]; abilities?: Abilities } = {}) {
+  documents = DOCUMENTS,
+  seeds = SEEDS,
+  frozenList = false,
+}: {
+  selected?: (string | number)[];
+  abilities?: Abilities;
+  documents?: typeof DOCUMENTS;
+  seeds?: Readonly<Record<string, DocumentSeed>>;
+  frozenList?: boolean;
+} = {}) {
   PAYLOAD.selection.selected = selected;
-  const repository = new InMemoryTranslationRepository(DOCUMENTS, LOCALES, rules);
+  const repository = new InMemoryTranslationRepository(documents, LOCALES, rulesOf(seeds));
+  if (frozenList) freezeFirstListRead(repository);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <TranslateKitConfigProvider
@@ -101,7 +119,7 @@ function show({
       </TranslationRepositoryProvider>
     </TranslateKitConfigProvider>
   );
-  return { repository, enqueue: vi.spyOn(repository, "enqueueList") };
+  return { repository, client, enqueue: vi.spyOn(repository, "enqueueList") };
 }
 
 async function openPanel(name: string) {
@@ -186,15 +204,6 @@ describe("the collection panel", () => {
     expect(panel.queryByRole("checkbox", { name: "Only what is behind the source" })).toBeNull();
   });
 
-  it("cancels the collection's queued runs", async () => {
-    const { repository } = show();
-    const cancel = vi.spyOn(repository, "cancelByCollection");
-
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued" }));
-
-    await waitFor(() => expect(cancel).toHaveBeenCalledWith("pages"));
-  });
-
   it("shows a busy answer as the error", async () => {
     const { repository } = show({ selected: [1] });
     const panel = await openPanel("Translate · 1");
@@ -228,6 +237,17 @@ describe("with nothing ticked", () => {
     await waitFor(() =>
       expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ collection_id: ["1", "3"] }))
     );
+  });
+
+  it("names the collection while it is still counting the view", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof globalThis.fetch>(() => new Promise(() => undefined))
+    );
+    show();
+    const panel = await openPanel("Translate");
+
+    expect(panel.getByText(/^Counting pages — the current search and filters/u)).toBeTruthy();
   });
 
   it("goes back to the list", async () => {
@@ -317,5 +337,168 @@ describe("the collection panel — lists with their own blocks in each locale", 
     await waitFor(() =>
       expect(enqueue).toHaveBeenCalledWith({ ...BASE, unlinked_lists: "rebuild" })
     );
+  });
+});
+
+describe("Cancel queued", () => {
+  const SEVEN = ["1", "2", "3", "4", "5", "6", "7"].map((id) => ({ collection: "pages", id }));
+  const SIX_LIVE = Object.fromEntries(["1", "2", "3", "4", "5", "6"].map((id) => [id, QUEUED]));
+  const VIEW = [1, 2, 3, 4, 7];
+
+  const viewAnswers = (ids: readonly number[]) => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+      Response.json({ docs: ids.map((id) => ({ id })) })
+    );
+    vi.stubGlobal("fetch", fetch);
+    return fetch;
+  };
+
+  it("stops at once the live runs of the ticked rows, and only those", async () => {
+    const { repository } = show({ selected: [1, 2, 3], seeds: { "1": QUEUED, "2": QUEUED } });
+    const cancel = vi.spyOn(repository, "cancel");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel 2 queued" }));
+
+    await waitFor(() =>
+      expect(cancel).toHaveBeenCalledWith({ collection: "pages", ids: ["1", "2"] })
+    );
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("is disabled, with the reason, when no ticked row is live", async () => {
+    const { repository } = show({ selected: [1] });
+    const cancel = vi.spyOn(repository, "cancel");
+
+    const button = await screen.findByRole("button", {
+      name: "Cancel queued",
+      description: "None of the ticked documents has a queued or running run.",
+    });
+    fireEvent.click(button);
+
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
+  it("with nothing ticked, names the view's live runs and stops them only once confirmed", async () => {
+    viewAnswers(VIEW);
+    const { repository } = show({ documents: SEVEN, seeds: SIX_LIVE });
+    const cancel = vi.spyOn(repository, "cancel");
+
+    const button = await screen.findByRole("button", { name: "Cancel queued" });
+    expect(button.getAttribute("aria-haspopup")).toBe("dialog");
+    fireEvent.click(button);
+    const step = within(await screen.findByRole("dialog", { name: "Cancel queued runs in pages" }));
+
+    expect(
+      await step.findByText(/^4 runs, queued or running, in this view of pages/u)
+    ).toBeTruthy();
+    expect(cancel).not.toHaveBeenCalled();
+    fireEvent.click(step.getByRole("button", { name: "Stop 4 runs" }));
+
+    await waitFor(() =>
+      expect(cancel).toHaveBeenCalledWith({ collection: "pages", ids: ["1", "2", "3", "4"] })
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("with every row ticked across pages, takes the whole view through the same step", async () => {
+    viewAnswers(VIEW);
+    PAYLOAD.selection.selectAll = "allAvailable";
+    const { repository } = show({ selected: [1, 2, 3], documents: SEVEN, seeds: SIX_LIVE });
+    const cancel = vi.spyOn(repository, "cancel");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued" }));
+    const step = within(await screen.findByRole("dialog"));
+
+    expect(step.getByText("Every row is ticked, across all pages.")).toBeTruthy();
+    expect(step.queryByRole("heading", { name: "Pick them in the list" })).toBeNull();
+    fireEvent.click(await step.findByRole("button", { name: "Stop 4 runs" }));
+
+    await waitFor(() =>
+      expect(cancel).toHaveBeenCalledWith({ collection: "pages", ids: ["1", "2", "3", "4"] })
+    );
+  });
+
+  it("is not shown while nothing in the collection is live, and appears once a run is queued", async () => {
+    const { repository, client } = show({ seeds: {} });
+
+    expect(await screen.findByRole("button", { name: "Translate" })).toBeTruthy();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.queryByRole("button", { name: /^Cancel/u })).toBeNull();
+
+    await repository.enqueueList({
+      target_lng: ["de"],
+      collection_slug: "pages",
+      collection_id: ["3"],
+    });
+    await client.invalidateQueries();
+
+    expect(await screen.findByRole("button", { name: "Cancel queued" })).toBeTruthy();
+  });
+
+  it("keeps the open step, at nothing to stop, when every run settles before the confirm", async () => {
+    viewAnswers(VIEW);
+    const { repository, client } = show({ documents: SEVEN, seeds: SIX_LIVE });
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued" }));
+    const step = within(await screen.findByRole("dialog"));
+    expect(await step.findByRole("button", { name: "Stop 4 runs" })).toBeTruthy();
+
+    await repository.cancel({ collection: "pages", ids: ["1", "2", "3", "4", "5", "6"] });
+    await client.invalidateQueries();
+
+    expect(await step.findByText(/^Nothing queued or running in this view/u)).toBeTruthy();
+    fireEvent.click(step.getByRole("button", { name: "Close panel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancel queued" })).toBeNull();
+  });
+
+  it("says how many documents the server refused to stop, and no success", async () => {
+    const { repository } = show({ selected: [2], frozenList: true });
+    vi.spyOn(repository, "cancel").mockResolvedValue({ refused: ["2"] });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel 1 queued" }));
+
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "1 document not stopped: you may not cancel runs another user queued."
+    );
+  });
+
+  it("offers no confirm when the view cannot be counted, and Try again", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof globalThis.fetch>(async () => Response.json({}, { status: 500 }))
+    );
+    show({ documents: SEVEN, seeds: SIX_LIVE });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued" }));
+    const step = within(await screen.findByRole("dialog"));
+
+    expect(await step.findByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(step.queryByRole("button", { name: /^Stop/u })).toBeNull();
+  });
+
+  it("offers no confirm when the collection read fails while the step is open", async () => {
+    viewAnswers(VIEW);
+    const { repository, client } = show({ documents: SEVEN, seeds: SIX_LIVE });
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel queued" }));
+    const step = within(await screen.findByRole("dialog"));
+    expect(await step.findByRole("button", { name: "Stop 4 runs" })).toBeTruthy();
+
+    vi.spyOn(repository, "getCollectionStatus").mockRejectedValue(new Error("down"));
+    await client.invalidateQueries();
+
+    expect(await step.findByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(step.queryByRole("button", { name: /^Stop/u })).toBeNull();
+  });
+
+  it("shows the server's message when the cancel fails, and keeps the count", async () => {
+    const { repository } = show({ selected: [2], frozenList: true });
+    vi.spyOn(repository, "cancel").mockRejectedValue(new Error("The runner is unreachable."));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel 1 queued" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("The runner is unreachable.");
+    expect(await screen.findByRole("button", { name: "Cancel 1 queued" })).toBeTruthy();
   });
 });

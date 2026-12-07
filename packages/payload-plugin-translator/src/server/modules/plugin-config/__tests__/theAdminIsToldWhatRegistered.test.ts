@@ -66,6 +66,7 @@ const adminConfigOf = (config: Config): TranslateKitConfig => {
 };
 
 const ACTIONS = [
+  "collectionStatus",
   "enqueue",
   "cancel",
   "runNow",

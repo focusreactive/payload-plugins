@@ -6,17 +6,15 @@ import { useId, useMemo, useState } from "react";
 
 import type { LocaleCode } from "../../../../types/wire/primitives.js";
 import type { LocaleChoice } from "../../../entities/translation/index.js";
-import {
-  useCancelCollectionTranslations,
-  useListTranslationState,
-} from "../../../entities/translation/index.js";
+import { useListTranslationState } from "../../../entities/translation/index.js";
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
 import { useListView } from "../../../shared/lib/payload/hooks/useListView.js";
-import { useActionError } from "../../../shared/lib/utils/react/useActionError.js";
 import Button from "../../../shared/ui/Button/index.js";
 import SideDrawer from "../../../shared/ui/SideDrawer/index.js";
+import { CancelQueued } from "./CancelQueued.js";
 import { CollectionPanel } from "./CollectionPanel.js";
 import { NothingSelected, ViewCountError } from "./NothingSelected.js";
+import type { NothingSelectedWords } from "./NothingSelected.types.js";
 import { useViewIds } from "./useViewIds.js";
 
 import styles from "./styles.module.scss";
@@ -28,32 +26,18 @@ type BulkTranslationDashboardProps = {
   defaultLocale: LocaleCode | undefined;
 };
 
-/** `view`: every document the list's search and filters match, not only the ticked rows. */
-type Stage = "closed" | "nothing-selected" | "selection" | "view";
+type Stage = "closed" | "nothing-selected" | "selection" | "whole-view";
 
-function CancelQueued({ collection }: { collection: string }) {
-  const cancel = useCancelCollectionTranslations();
-  const { error, run } = useActionError();
-  return (
-    <>
-      {error && (
-        <span role="alert" className={styles.error}>
-          {error.message}
-        </span>
-      )}
-      <Button
-        type="button"
-        $variant="outlined-light"
-        disabled={cancel.isPending}
-        onClick={() => run(() => cancel.mutateAsync({ collection }))}
-      >
-        Cancel queued
-      </Button>
-    </>
-  );
+function translateWords(collection: string): NothingSelectedWords {
+  return {
+    heading: `Translate ${collection}`,
+    wayTitle: "Take everything this view shows",
+    countLabel: (count) => `${count ?? "Counting"} ${collection}`,
+    note: "Locales and options are chosen on the next step.",
+    confirmLabel: (count) => `Continue with all ${count}`,
+  };
 }
 
-/** Above the list: Translate the ticked rows (or what the view shows), and Cancel queued. */
 export default function BulkTranslationDashboard({
   collection,
   locales,
@@ -69,7 +53,7 @@ export default function BulkTranslationDashboard({
   const viewIds = useViewIds(
     collection,
     view.where,
-    stage === "nothing-selected" || stage === "view"
+    stage === "nothing-selected" || stage === "whole-view"
   );
   const headingId = useId();
   const close = () => setStage("closed");
@@ -78,15 +62,15 @@ export default function BulkTranslationDashboard({
 
   const allAvailable = selection.selectAll === SelectAllStatus.AllAvailable;
   const open = () => {
-    if (allAvailable) setStage("view");
+    if (allAvailable) setStage("whole-view");
     else setStage(selection.count === 0 ? "nothing-selected" : "selection");
   };
-  const viewFailed = stage === "view" && viewIds.isError && !viewIds.data;
+  const viewFailed = stage === "whole-view" && viewIds.isError && !viewIds.data;
   const selectedIds = selection.selectedIDs.map(String);
 
   return (
     <div className={styles.toolbar}>
-      {abilities.cancel && <CancelQueued collection={collection} />}
+      {abilities.cancel && <CancelQueued collection={collection} list={list} />}
       {abilities.translate && (
         <Button
           type="button"
@@ -102,9 +86,11 @@ export default function BulkTranslationDashboard({
         {stage === "nothing-selected" && (
           <NothingSelected
             headingId={headingId}
-            collection={collection}
-            viewIds={viewIds}
-            onContinue={() => setStage("view")}
+            words={translateWords(collection)}
+            count={viewIds.data?.length}
+            isError={viewIds.isError}
+            onRetry={() => void viewIds.refetch()}
+            onContinue={() => setStage("whole-view")}
             onClose={close}
           />
         )}
@@ -113,10 +99,10 @@ export default function BulkTranslationDashboard({
             <h2 id={headingId} className={styles.heading}>
               Translate {collection}
             </h2>
-            <ViewCountError viewIds={viewIds} />
+            <ViewCountError onRetry={() => void viewIds.refetch()} />
           </div>
         )}
-        {(stage === "selection" || (stage === "view" && !viewFailed)) && (
+        {(stage === "selection" || (stage === "whole-view" && !viewFailed)) && (
           <CollectionPanel
             headingId={headingId}
             collection={collection}

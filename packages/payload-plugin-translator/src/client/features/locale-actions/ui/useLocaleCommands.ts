@@ -3,7 +3,7 @@ import {
   type DocumentAddress,
   type TranslationScope,
   documentEnqueue,
-  useCancelDocumentTranslation,
+  useCancelTranslations,
   useDismissStaleness,
   useQueueDocumentTranslation,
   useRunDocumentTranslation,
@@ -13,7 +13,7 @@ import { useActionError } from "../../../shared/lib/utils/react/useActionError.j
 export function useLocaleCommands(document: DocumentAddress, locale: LocaleCode) {
   const queue = useQueueDocumentTranslation();
   const runNow = useRunDocumentTranslation();
-  const cancel = useCancelDocumentTranslation();
+  const cancel = useCancelTranslations();
   const dismiss = useDismissStaleness();
   const { error, run } = useActionError();
 
@@ -23,7 +23,8 @@ export function useLocaleCommands(document: DocumentAddress, locale: LocaleCode)
     translate: (scope: TranslationScope) =>
       run(() => queue.mutateAsync(documentEnqueue({ document, targets: [locale], scope }))),
     runNow: () => run(() => runNow.mutateAsync({ document })),
-    cancel: () => run(() => cancel.mutateAsync({ document })),
+    cancel: () =>
+      run(() => cancel.mutateAsync({ collection: document.collection, ids: [document.id] })),
     keep: () => run(() => dismiss.mutateAsync({ ...document, target_lng: locale })),
   };
 }

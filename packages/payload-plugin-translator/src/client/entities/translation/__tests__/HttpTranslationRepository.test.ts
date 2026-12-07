@@ -70,7 +70,7 @@ describe("HttpTranslationRepository", () => {
       collection_slug: "pages",
       collection_id: ["1"],
     });
-    expect(await repository.cancel({ collection: "pages", id: "1" })).toEqual({ refused: [] });
+    expect(await repository.cancel({ collection: "pages", ids: ["1"] })).toEqual({ refused: [] });
   });
 
   it("rejects running a run that is already running as busy, and a document with no run as not found", async () => {
@@ -122,6 +122,23 @@ const recordingFetch = () => {
   };
   return { paths, fetch };
 };
+
+describe("the cancel route", () => {
+  it("names the documents to cancel and never asks for the whole collection", async () => {
+    const bodies: unknown[] = [];
+    const fetch: typeof globalThis.fetch = (_input, init) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return Promise.resolve(Response.json({ data: { refused: [] } }));
+    };
+    const repository = new HttpTranslationRepository(
+      createRequest({ baseURL: "http://host/api/translator", fetch })
+    );
+
+    await repository.cancel({ collection: "pages", ids: ["1", "3"] });
+
+    expect(bodies).toStrictEqual([{ collection_slug: "pages", collection_id: ["1", "3"] }]);
+  });
+});
 
 describe("the two enqueue routes", () => {
   const overFetch = (fetch: typeof globalThis.fetch) =>
