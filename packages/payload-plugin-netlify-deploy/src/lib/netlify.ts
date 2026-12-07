@@ -2,6 +2,7 @@ import { GuardError, safeFetch } from "@focus-reactive/payload-plugin-guard";
 import type { Payload } from "payload";
 
 import {
+  LOG_MAX_LINES,
   LOG_MAX_MS,
   LOG_QUIET_MS,
   LOG_SOCKET,
@@ -45,6 +46,11 @@ export type LogLine = { at: string; text: string; level: "info" | "warn" | "erro
 // Build output is coloured for a terminal; the panel shows plain text. Built from the escape
 // character's code, since a control character in a regex literal reads as a typo.
 const ANSI = new RegExp(`${String.fromCodePoint(27)}\\[[0-9;]*m`, "gu");
+
+const timeOf = (ts: unknown) => {
+  const time = new Date(typeof ts === "string" || typeof ts === "number" ? ts : Date.now());
+  return Number.isNaN(time.getTime()) ? new Date() : time;
+};
 
 const levelOf = (message: { level?: string }, text: string): LogLine["level"] => {
   const level = message.level?.toLowerCase();
@@ -111,8 +117,10 @@ const readLog = (token: string, siteId: string, deployId: string) =>
         .replace(ANSI, "")
         .trimEnd();
       if (text) {
-        const at = message.ts ? new Date(message.ts).toISOString() : new Date().toISOString();
-        lines.push({ at, text, level: levelOf(message, text) });
+        lines.push({ at: timeOf(message.ts).toISOString(), text, level: levelOf(message, text) });
+        if (lines.length > LOG_MAX_LINES) {
+          lines.shift();
+        }
       }
       if (message.type === "report" && message.section === "building") {
         done = true;

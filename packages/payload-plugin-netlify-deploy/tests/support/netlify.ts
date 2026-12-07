@@ -152,6 +152,8 @@ export type FakeNetlify = ReturnType<typeof fakeNetlify>;
 export class FakeLogSocket extends EventTarget {
   static lines = ["Building site", "\u001B[31mError: something failed\u001B[0m"];
 
+  static messages: object[] | null = null;
+
   readonly url: string;
 
   constructor(url: string) {
@@ -161,8 +163,9 @@ export class FakeLogSocket extends EventTarget {
   }
 
   send(_data: string) {
-    for (const log of FakeLogSocket.lines) {
-      this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ log }) }));
+    const messages = FakeLogSocket.messages ?? FakeLogSocket.lines.map((log) => ({ log }));
+    for (const message of messages) {
+      this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(message) }));
     }
     this.dispatchEvent(
       new MessageEvent("message", { data: JSON.stringify({ type: "report", section: "building" }) })
