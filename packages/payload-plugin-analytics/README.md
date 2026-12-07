@@ -698,7 +698,7 @@ What a report shows also follows the user's own read rights:
 
 Anonymous callers get 401; users of another auth collection and users without the capability get 403.
 A body that is not `application/json` gets 415, and a body over 64 KiB gets 413.
-Row limits are capped: `limit` at 100 for top lists and 250 for sessions, and `sampleLimit` at 250 000 for journeys.
+Row limits are capped: `limit` at 100 for top lists and 250 for sessions, and `sampleLimit` at 100 000 for journeys.
 Each user may send 120 analytics requests a minute, and past that the endpoints answer 429.
 Errors carry a generic message, and the GA4 error goes to the server log.
 `GET /api/analytics/capabilities` answers a logged-in admin user with `{ "viewAnalytics": boolean, "viewSessions": boolean, "viewAbResults": boolean }` for that user.
