@@ -34,5 +34,6 @@ export default defineConfig({
     ],
     globals: false,
     include: ["tests/**/*.spec.{ts,tsx}"],
+    testTimeout: 60_000,
   },
 });

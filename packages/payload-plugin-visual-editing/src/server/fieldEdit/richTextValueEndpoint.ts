@@ -1,12 +1,10 @@
-import type { Endpoint } from "payload";
-
 import type { VeRichTextValue } from "../../shared/protocol.js";
 import type { DraftField } from "./draftField.js";
 
 import { readEditedField } from "../../shared/fieldEdit.js";
 import { VE_RICH_TEXT_VALUE_PATH } from "../../shared/protocol.js";
 import { allowedFormatsOf } from "../../shared/richText/formats.js";
-import { draftFieldEndpoint, FIELD_NOT_EDITABLE } from "./draftField.js";
+import { DOCUMENT_NOT_UPDATABLE, draftFieldEndpoint, FIELD_NOT_EDITABLE } from "./draftField.js";
 import { missingRowOf, shownRichTextOf } from "./editedField.js";
 import { formatsOfField } from "./richTextFormats.js";
 
@@ -21,14 +19,21 @@ const isRowNotSavedYet = async (
   return missing !== null && !(await heldRowBefore(missing));
 };
 
-export const richTextValueEndpoint: Endpoint = draftFieldEndpoint({
-  answer: async (field, asked, { payload }) => {
+export const richTextValueEndpoint = draftFieldEndpoint({
+  answer: async (field, asked, req, timings) => {
     const { document, schema, shown } = field;
-    const shownRichText = shownRichTextOf(shown, schema, asked.key);
+    if (!(await document.mayUpdate(req))) return DOCUMENT_NOT_UPDATABLE;
+    const shownRichText = await timings.measure("state", () =>
+      shownRichTextOf(shown, schema, asked.key)
+    );
     if (!shownRichText) {
-      return (await isRowNotSavedYet(field, asked.key)) ? NOTHING_TO_EDIT : FIELD_NOT_EDITABLE;
+      return (await timings.measure("stored", () => isRowNotSavedYet(field, asked.key)))
+        ? NOTHING_TO_EDIT
+        : FIELD_NOT_EDITABLE;
     }
-    const ofEditor = formatsOfField(payload, document, shownRichText.steps);
+    const ofEditor = await timings.measure("formats", () =>
+      formatsOfField(req.payload, document, shownRichText.steps)
+    );
     return {
       formats: allowedFormatsOf(ofEditor, shownRichText.value),
       value: shownRichText.value,

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAbExperimentStats } from "../../../src/services/queries/getAbExperimentStats";
 import { __setGa4ClientForTests } from "../../../src/services/ga4DataClient";
 import { setPluginConfig } from "../../../src/config";
+import { fakeLookup } from "../../__helpers__/lookup";
 
 const r = (dims: string[], metrics: string[] = []) => ({
   dimensionValues: dims.map((value) => ({ value })),
@@ -22,31 +23,24 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-function makeReq() {
-  return {
-    payload: {
-      find: vi.fn().mockImplementation(({ collection }: { collection: string }) => {
-        if (collection === "ab-experiments") {
-          return Promise.resolve({
-            docs: [
-              {
-                manifestKey: "/en/pricing",
-                parentDocId: "p1",
-                parentCollection: "pages",
-                locale: "en",
-                startedAt: "2026-04-20",
-              },
-            ],
-          });
-        }
-        // variant docs
-        return Promise.resolve({
-          docs: [{ slug: "pricing--b", _abPassPercentage: 50, title: "Annual" }],
-        });
-      }),
+const experiment = {
+  manifestKey: "/en/pricing",
+  parentDocId: "p1",
+  parentCollection: "pages",
+  locale: "en",
+  startedAt: "2026-04-20",
+};
+
+const lookup = () =>
+  fakeLookup(
+    {
+      pages: {
+        fields: ["slug", "_abVariantOf"],
+        docs: [{ id: 2, slug: "pricing--b", _abPassPercentage: 50, title: "Annual" }],
+      },
     },
-  };
-}
+    { locales: ["en"] }
+  );
 
 describe("getAbExperimentStats", () => {
   it("returns control-first buckets with sessions, visitors, converting sessions, raw conversions, configured share", async () => {
@@ -70,9 +64,9 @@ describe("getAbExperimentStats", () => {
     __setGa4ClientForTests(fake as never);
 
     const res = await getAbExperimentStats(
-      "/en/pricing",
+      experiment,
       { dateRange: { preset: "last-30d" } },
-      makeReq() as never
+      lookup()
     );
     expect(res.buckets[0].bucket).toBe("original"); // control first
     expect(res.buckets[0]).toMatchObject({

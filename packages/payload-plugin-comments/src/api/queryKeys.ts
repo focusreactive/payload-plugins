@@ -20,6 +20,7 @@ export const QUERY_KEYS = {
     global: () => ["document-titles", "global"] as const,
   },
   mentionableUsers: () => ["mentionable-users"] as const,
+  capabilities: (userId: number | string | undefined) => ["comments-capabilities", userId] as const,
   unreadMentionsCount: (
     mode: Mode,
     collectionSlug: string | null | undefined,

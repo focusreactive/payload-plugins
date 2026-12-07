@@ -1,6 +1,7 @@
-import type { PayloadRequest } from "payload";
+import { GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 
-import { getByPath, ServerResponse } from "../../shared/index.js";
+import { collectionOf, getByPath } from "../../shared/index.js";
+import type { TranslatorGuard } from "../../shared/index.js";
 import { translateContent } from "../../../core/translation-pipeline/index.js";
 import { extractLocaleCodes } from "../../modules/auto-translate/index.js";
 import type { LocalizationLike } from "../../modules/auto-translate/index.js";
@@ -10,10 +11,12 @@ import type {
   FieldTranslationReason,
   FieldTranslationResult,
 } from "../../../types/wire/field-translation.js";
-import { FieldTranslationInputSchema, MAX_FIELD_VALUE_BYTES } from "./model.js";
-import type { FieldTranslationConfig } from "./model.js";
+import { MAX_FIELD_VALUE_BYTES } from "./model.js";
+import type { FieldTranslationConfig, FieldTranslationInput } from "./model.js";
 import { resolveFieldSubtree } from "./resolveFieldSubtree.js";
 import { fetchSourceDocument } from "../../shared/payload/sourceDocument.js";
+import { actingAs } from "../../shared/payload/acting.js";
+import { mayWrite } from "../translate-document/translationPermission.js";
 
 const byteLength = (value: unknown): number =>
   new TextEncoder().encode(JSON.stringify(value) ?? "").length;
@@ -27,82 +30,69 @@ const noop = (
   notice: { level, reason, message },
 });
 
+const answer = (result: FieldTranslationResult) => ({ data: result });
+
 /**
- * `POST {basePath}/field`. Translates the **saved** value at `doc_id` in `source_lng` — the request
- * carries no value, so unsaved form edits are invisible — and writes nothing; the caller persists.
- * "Cannot translate" answers `200` with `status: "noop"` and a `reason`; HTTP status is reserved for
- * a bad request.
+ * Writes nothing, yet takes the right to edit `target_lng`: that is the only use of the result, and
+ * the translation is paid for.
  */
-export type FieldTranslation = (req: PayloadRequest) => Promise<Response>;
-
 export class TranslateFieldHandler {
-  private readonly config: FieldTranslationConfig;
+  constructor(private readonly config: FieldTranslationConfig & { guard: TranslatorGuard }) {}
 
-  constructor(config: FieldTranslationConfig) {
-    this.config = config;
-  }
+  handle = async ({ input, req, principal }: PanelHandlerArgs<FieldTranslationInput>) => {
+    const { collection_slug, field_path, target_lng, source_lng, doc_id } = input;
 
-  handle: FieldTranslation = async (req) => {
-    const parsed = FieldTranslationInputSchema.safeParse(await req.json?.());
-    if (parsed.error) return ServerResponse.validationError(parsed.error.issues);
-
-    const { collection_slug, field_path, target_lng, source_lng, doc_id } = parsed.data;
-
-    const fields = this.config.schemaMap.get(collection_slug);
-    if (!fields) {
-      return ServerResponse.badRequest(
-        `Collection "${collection_slug}" is not available for translation`
-      );
-    }
+    const collection = collectionOf(this.config.guard, collection_slug);
+    const fields = this.config.schemaMap.get(collection);
+    if (!fields) throw new GuardError(400, "Unknown collection");
 
     const known = extractLocaleCodes(
       req.payload?.config?.localization as LocalizationLike | undefined
     );
     if (!known) {
-      return ServerResponse.badRequest(
-        "Localization is not enabled in this Payload config; there is nothing to translate between"
+      throw new GuardError(
+        400,
+        "Localization is not enabled; there is nothing to translate between"
       );
     }
-
-    for (const [name, code] of [
-      ["source_lng", source_lng],
-      ["target_lng", target_lng],
-    ]) {
-      if (!known.has(code)) {
-        return ServerResponse.badRequest(
-          `${name} "${code}" is not one of this project's configured locales`
-        );
-      }
+    if (!known.has(source_lng) || !known.has(target_lng)) {
+      throw new GuardError(400, "The locales must be among this project's locales");
+    }
+    if (source_lng === target_lng) {
+      throw new GuardError(400, "The source and target locales must differ");
     }
 
+    const acting = actingAs(req.payload, principal.user);
     const sourceDoc = await fetchSourceDocument({
-      payload: req.payload,
-      collection: collection_slug,
+      acting,
+      collection,
       id: doc_id,
       locale: source_lng,
-      user: req.user,
     });
+    if (!sourceDoc) throw new GuardError(404, "Not Found");
 
-    if (!sourceDoc) return ServerResponse.notFound();
+    const writable = await mayWrite({
+      acting,
+      collection,
+      id: doc_id,
+      data: {},
+      locale: target_lng,
+    });
+    if (!writable) throw new GuardError(403, "Forbidden");
 
-    const sourceValue = getByPath(sourceDoc as Record<string, unknown>, field_path);
+    const sourceValue = getByPath(sourceDoc, field_path);
 
     if (byteLength(sourceValue) > MAX_FIELD_VALUE_BYTES) {
-      return ServerResponse.custom(
-        `Field value exceeds the ${MAX_FIELD_VALUE_BYTES}-byte limit`,
-        413
-      );
+      throw new GuardError(413, `Field value exceeds the ${MAX_FIELD_VALUE_BYTES}-byte limit`);
     }
 
     const resolution = resolveFieldSubtree(fields, field_path, sourceValue, sourceDoc);
 
     if (resolution.status === "not-found") {
-      return ServerResponse.badRequest(
-        `Field path "${field_path}" was not found in collection "${collection_slug}"`
-      );
+      throw new GuardError(400, "Unknown field path");
     }
     if (resolution.status === "inside-blocks") {
-      return ServerResponse.success(
+      return answer(
         noop(
           "info",
           "block-unresolved",
@@ -111,7 +101,7 @@ export class TranslateFieldHandler {
       );
     }
     if (resolution.status === "localized-list-ancestor") {
-      return ServerResponse.success(
+      return answer(
         noop(
           "warning",
           "localized-list",
@@ -120,14 +110,10 @@ export class TranslateFieldHandler {
       );
     }
     if (resolution.status === "not-translatable") {
-      return ServerResponse.success(
-        noop("info", "not-translatable", "Nothing to translate in this field")
-      );
+      return answer(noop("info", "not-translatable", "Nothing to translate in this field"));
     }
     if (resolution.status === "excluded") {
-      return ServerResponse.success(
-        noop("info", "excluded", "This field is excluded from translation")
-      );
+      return answer(noop("info", "excluded", "This field is excluded from translation"));
     }
 
     const translated = await translateContent({
@@ -135,21 +121,19 @@ export class TranslateFieldHandler {
       sourceData: resolution.sourceData,
       sourceLng: source_lng,
       targetLng: target_lng,
-      document: { collection: collection_slug, id: doc_id },
+      document: { collection, id: doc_id },
       translationProvider: this.config.translationProvider,
       inlineMarks: this.config.inlineMarks,
     });
 
     if (!translated) {
-      return ServerResponse.success(
-        noop("info", "nothing-translatable", "Nothing to translate in this field")
-      );
+      return answer(noop("info", "nothing-translatable", "Nothing to translate in this field"));
     }
 
     const result: FieldTranslationResult = {
       status: "translated",
       value: translated.translatedData[resolution.fieldName],
     };
-    return ServerResponse.success(result);
+    return answer(result);
   };
 }

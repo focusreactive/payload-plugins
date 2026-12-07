@@ -195,6 +195,7 @@ describe("a stored document", () => {
     await pageDocument().saveDraft({
       autosave: false,
       data: { title: "Drafted" },
+      key: "title",
       locale: "en",
       user: editor,
     });
@@ -212,6 +213,7 @@ describe("a stored document", () => {
       pageDocument().saveDraft({
         autosave: false,
         data: { title: "No" },
+        key: "title",
         locale: "en",
         user: reader,
       })
@@ -222,15 +224,16 @@ describe("a stored document", () => {
     await pageDocument().saveDraft({
       autosave: false,
       data: { title: "Versioned" },
+      key: "title",
       locale: "en",
       user: editor,
     });
-    expect(await pageDocument().anyLatestVersionHolds("en", "title", holdsTitle("Versioned"))).toBe(
-      true
-    );
-    expect(await pageDocument().anyLatestVersionHolds("en", "title", holdsTitle("Never"))).toBe(
-      false
-    );
+    expect(
+      await pageDocument().anyLatestVersionHolds(editor, "en", "title", holdsTitle("Versioned"))
+    ).toBe(true);
+    expect(
+      await pageDocument().anyLatestVersionHolds(editor, "en", "title", holdsTitle("Never"))
+    ).toBe(false);
   });
 
   it("reads and saves a draft of a global", async () => {
@@ -242,6 +245,7 @@ describe("a stored document", () => {
     await bulletin.saveDraft({
       autosave: false,
       data: { headline: "Announced" },
+      key: "headline",
       locale: "en",
       user: editor,
     });
@@ -259,14 +263,15 @@ describe("a stored document", () => {
     await bulletin.saveDraft({
       autosave: false,
       data: { headline: "Versioned" },
+      key: "headline",
       locale: "en",
       user: editor,
     });
-    expect(await bulletin.anyLatestVersionHolds("en", "headline", holdsHeadline("Versioned"))).toBe(
-      true
-    );
-    expect(await bulletin.anyLatestVersionHolds("en", "headline", holdsHeadline("Never"))).toBe(
-      false
-    );
+    expect(
+      await bulletin.anyLatestVersionHolds(editor, "en", "headline", holdsHeadline("Versioned"))
+    ).toBe(true);
+    expect(
+      await bulletin.anyLatestVersionHolds(editor, "en", "headline", holdsHeadline("Never"))
+    ).toBe(false);
   });
 });

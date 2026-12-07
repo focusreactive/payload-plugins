@@ -7,7 +7,8 @@ import { schemaPathOfRichText } from "../../shared/editableSchema/editableSchema
 import { isPlainObject } from "../../shared/plainObject.js";
 import { isRichTextNodeKey } from "../../shared/richText/nodeKey.js";
 import { isVeDocument, veDocumentOf } from "../../shared/veDocument.js";
-import { isLocaleOf } from "../localeCodesKeyingValues.js";
+import { projectLocaleOf } from "../localeCodesKeyingValues.js";
+import { mayPreview } from "../previewers.js";
 import { schemaCacheOf } from "../schemaCache.js";
 import { storedDocumentOf } from "../storedDocument.js";
 import { readJsonBody } from "./jsonBody.js";
@@ -81,13 +82,15 @@ export const readUnsaved = (
   const document = field && storedDocumentOf(payload, field);
   const fieldPath = document && fieldPathOf(payload, field);
   const posted = fieldPath && postedStateOf(body.state, maxStateLength);
-  if (!field || !document || !fieldPath || !posted || !isLocaleOf(payload, body.locale))
-    return null;
-  return { document, field, fieldPath, locale: body.locale, state: posted.state };
+  const inProject = projectLocaleOf(payload, body.locale);
+  if (!field || !document || !fieldPath || !posted || !inProject) return null;
+  return { document, field, fieldPath, locale: inProject.locale, state: posted.state };
 };
 
-const userOf = async (payload: Payload, headers: Headers): Promise<User> =>
-  (await payload.auth({ headers })).user;
+const userOf = async (payload: Payload, headers: Headers): Promise<User> => {
+  const { user } = await payload.auth({ headers });
+  return (await mayPreview(payload, user)) ? user : null;
+};
 
 export const signInAndReadBody = async (
   payload: Payload,

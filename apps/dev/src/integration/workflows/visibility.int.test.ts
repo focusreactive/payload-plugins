@@ -169,6 +169,11 @@ const rest = async (who: string, path: string) => {
 
 const ids = (values: string[]) => [...values].sort();
 
+const refusal = (error: { code?: string; message?: string }) => ({
+  code: error.code,
+  named: error.message?.includes("A one") ?? false,
+});
+
 /** While set, `visibility.fromDocument` throws (a host lookup that fails). */
 let broken = false;
 const NOT_UPDATED = /^The document was not saved: its workflow visibility could not be updated/u;
@@ -278,6 +283,28 @@ describe("visibility: each tenant sees only its own workflows", () => {
     ).toBe("unknown-instance");
   });
 
+  it("a run the user cannot see can be neither moved nor stopped, and its view is not returned", async () => {
+    const instanceId = runs["A one"] as string;
+    const before = await getWorkflowState(payload, {
+      collection: "pages",
+      id: pages["A one"] as string | number,
+      user: root,
+    });
+    expect(
+      await fireWorkflowAction(payload, { instanceId, action: "approve", user: bob }).catch(refusal)
+    ).toEqual({ code: "unknown-instance", named: false });
+    expect(await abortWorkflow(payload, { instanceId, user: bob }).catch(refusal)).toEqual({
+      code: "unknown-instance",
+      named: false,
+    });
+    const after = await getWorkflowState(payload, {
+      collection: "pages",
+      id: pages["A one"] as string | number,
+      user: root,
+    });
+    expect(after.instances).toEqual(before.instances);
+  });
+
   it("the runs collection: find, count and findByID with the user's access", async () => {
     expect(ids((await readAs(RUNS, alice)).map((doc) => String(doc.id)))).toEqual(
       ids([runs["A one"], runs["A two"]] as string[])
@@ -381,7 +408,7 @@ describe("visibility: each tenant sees only its own workflows", () => {
     await abortWorkflow(payload, { instanceId: runs["A two"] as string, user: root });
     const finished = runs["A two"] as string;
     const active = await start("A two");
-    const updateMany = vi.spyOn(payload.db, "updateMany");
+    const updateOne = vi.spyOn(payload.db, "updateOne");
     await payload.update({
       collection: "pages",
       id: pages["A two"] as string | number,
@@ -389,7 +416,7 @@ describe("visibility: each tenant sees only its own workflows", () => {
       draft: true,
       overrideAccess: true,
     });
-    expect(updateMany.mock.calls.filter(([args]) => args.collection === RUNS)).toHaveLength(1);
+    expect(updateOne.mock.calls.filter(([args]) => args.collection === RUNS)).toHaveLength(2);
     expect(await listed(alice)).toEqual([runs["A one"]]);
     expect(await listed(bob)).toEqual(ids([runs["B one"], finished, active] as string[]));
     expect(await findByIdAs(RUNS, finished, bob)).toBe(finished);
@@ -471,8 +498,8 @@ describe("visibility that cannot be updated fails the save or the start", () => 
   it("the write of the new values fails: the save fails, nothing changes", async () => {
     const page = await createPage("Write fails", tenantA);
     await start("Write fails");
-    const original = payload.db.updateMany.bind(payload.db);
-    vi.spyOn(payload.db, "updateMany").mockImplementation((args) =>
+    const original = payload.db.updateOne.bind(payload.db);
+    vi.spyOn(payload.db, "updateOne").mockImplementation((args) =>
       args.collection === RUNS ? Promise.reject(new Error("disk full")) : original(args)
     );
     expect(await moveTo(page.id, tenantB)).toEqual(notUpdated);
@@ -517,10 +544,10 @@ describe("visibility that cannot be updated fails the save or the start", () => 
     const page = await createPage("Moves during start", tenantA);
     // The move commits right after the start read the document, before its run is inserted, so
     // the move's own sync cannot see the run.
-    const findByID = payload.findByID.bind(payload);
+    const find = payload.find.bind(payload);
     let moved = false;
-    vi.spyOn(payload, "findByID").mockImplementation(async (args) => {
-      const doc = await findByID(args as never);
+    vi.spyOn(payload, "find").mockImplementation(async (args) => {
+      const doc = await find(args as never);
       if (!moved && (args.collection as string) === "pages") {
         moved = true;
         // A whole save, committed on its own (no run yet for its sync to move).

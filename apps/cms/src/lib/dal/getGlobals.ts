@@ -2,7 +2,9 @@ import { cacheTag } from "@/lib/utils/cacheTags";
 import { revalidateScopedTag, scopedCache } from "@/lib/utils/scopedCache";
 import { resolveLocale } from "@/lib/utils/resolveLocale";
 import type { Locale } from "@/lib/types";
-import { getPayloadClient } from "@/dal/payload-client";
+import { getSite } from "@/dal/payload-client";
+
+import type { SiteReader } from "./getSiteReader";
 
 type GlobalSlug = "site-settings";
 
@@ -16,34 +18,41 @@ export function revalidateGlobalTags(params: { collection: GlobalSlug; locale: L
   revalidateScopedTag(formatGlobalCacheTag(collection, locale), "max");
 }
 
-async function getGlobal(slug: GlobalSlug, depth = 0, locale?: Locale, draft?: boolean) {
-  const payload = await getPayloadClient();
-  return await payload.findGlobal({
+async function getGlobal(
+  slug: GlobalSlug,
+  depth: number,
+  locale: Locale | undefined,
+  { draft, user }: SiteReader
+) {
+  return await (
+    await getSite()
+  ).findGlobal({
     context: { visualEditing: draft },
     depth,
     draft,
     locale,
     slug,
+    user,
   });
 }
 
 export const getCachedGlobal = (
   collection: GlobalSlug,
   depth: number = 2,
-  locale?: Locale,
-  draft?: boolean
+  locale: Locale | undefined,
+  reader: SiteReader
 ) => {
-  if (draft) {
+  if (reader.draft) {
     return async () => {
       const resolvedLocale = locale ? await resolveLocale(locale) : undefined;
-      return getGlobal(collection, depth, resolvedLocale, true);
+      return getGlobal(collection, depth, resolvedLocale, reader);
     };
   }
 
   return scopedCache(
     async () => {
       const resolvedLocale = locale ? await resolveLocale(locale) : undefined;
-      return getGlobal(collection, depth, resolvedLocale);
+      return getGlobal(collection, depth, resolvedLocale, reader);
     },
     [collection, String(depth), locale || ""],
     {

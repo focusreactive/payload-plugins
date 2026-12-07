@@ -9,6 +9,7 @@ import type { VeOpenFormsMessage } from "../../src/shared/protocol";
 import { InlineEditReceiver } from "../../src/admin/inlineEditing/InlineEditReceiver";
 import { createOpenForms, OpenFormsContext } from "../../src/admin/openField/openForms";
 import {
+  VE_DOCUMENT_SAVED_TYPE,
   VE_ENDPOINT_ANSWER_TYPE,
   VE_ENDPOINT_REQUEST_TYPE,
   VE_FIELD_EDIT_PATH,
@@ -131,6 +132,45 @@ describe("InlineEditReceiver", () => {
     expect(admin.setModified).toHaveBeenCalledWith(true);
   });
 
+  describe("when the document autosaves in the background", () => {
+    const rerender = () => act(() => root.render(<InlineEditReceiver />));
+    const savedNews = () =>
+      admin.postToPreview.mock.calls
+        .map(([message]) => message as { type: string })
+        .filter(({ type }) => type === VE_DOCUMENT_SAVED_TYPE);
+
+    const edited = () => {
+      postEdit();
+      admin.isModified = true;
+      rerender();
+    };
+
+    it("tells the page the draft was saved once the form is no longer modified", () => {
+      act(() => root.unmount());
+      admin.autosaves = true;
+      root = createRoot(container);
+      rerender();
+      edited();
+      expect(savedNews()).toEqual([]);
+
+      admin.isModified = false;
+      rerender();
+
+      expect(savedNews()).toEqual([
+        expect.objectContaining({ collectionSlug: "page", docId: "7", locale: "en" }),
+      ]);
+    });
+
+    it("tells nothing for a document that is saved by hand", () => {
+      edited();
+
+      admin.isModified = false;
+      rerender();
+
+      expect(savedNews()).toEqual([]);
+    });
+  });
+
   describe("when an edit brings the form back to what it held before the edits", () => {
     const editTo = (value: string) => {
       postEdit({ data: { ...EDIT, value } });
@@ -177,6 +217,37 @@ describe("InlineEditReceiver", () => {
         editTo("Title");
 
         expect(modifiedStates()).toEqual([true, false]);
+      });
+
+      it("does not tell the page a draft was saved when the form went unchanged by its own revert", () => {
+        editTo("New title");
+        editTo("Title");
+
+        admin.isModified = false;
+        act(() => root.render(<InlineEditReceiver />));
+
+        expect(
+          admin.postToPreview.mock.calls.filter(
+            ([message]) => (message as { type: string }).type === VE_DOCUMENT_SAVED_TYPE
+          )
+        ).toEqual([]);
+      });
+
+      it("tells the page a draft was saved when a save, not a revert, left the form unchanged after one", () => {
+        editTo("New title");
+        editTo("Title");
+        admin.isModified = false;
+        act(() => root.render(<InlineEditReceiver />));
+
+        editTo("Another title");
+        admin.isModified = false;
+        act(() => root.render(<InlineEditReceiver />));
+
+        expect(
+          admin.postToPreview.mock.calls.filter(
+            ([message]) => (message as { type: string }).type === VE_DOCUMENT_SAVED_TYPE
+          )
+        ).toHaveLength(1);
       });
 
       it("keeps the form changed when an autosave could have taken the edited value, so the value brought back is autosaved too", () => {

@@ -1,391 +1,343 @@
-# @focus-reactive/payload-plugin-comments
+# Comments for Payload CMS
 
+`@focus-reactive/payload-plugin-comments`
 
 [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-comments)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-comments)
 
-A collaborative commenting plugin for [Payload CMS](https://payloadcms.com/) v3. Adds a full-featured comments system to the Payload admin panel — supporting document-level and field-level comments on both collections and globals, @mentions with email notifications, comment resolution, multi-tenancy, and locale-aware filtering.
+Editorial comments for the Payload CMS 3 admin: document-level and field-level comments on the collections and globals you name, with @mentions, email notifications, resolution, multi-tenancy and locale-aware filtering.
+Your project's access policy file decides who may read, write, resolve and moderate comments.
 
-## Table of Contents
+Setting up with an AI agent? Give it [this prompt](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-comments/AI_SETUP.md).
 
-- [AI Integration Prompt](#ai-integration-prompt)
-- [UI Screenshots](#ui-screenshots)
+## Table of contents
+
+- [Screenshots](#screenshots)
 - [Features](#features)
-- [Prerequisites](#prerequisites)
-- [Installation](#installation)
-- [Setup](#setup)
-- [Configuration](#configuration)
+- [Requirements](#requirements)
+- [Quick start](#quick-start)
+- [Access and capabilities](#access-and-capabilities)
+- [Multi-tenancy](#multi-tenancy)
+- [Mentions and email notifications](#mentions-and-email-notifications)
+- [Configuration reference](#configuration-reference)
 - [Translations](#translations)
-- [Environment Variables](#environment-variables)
-- [Architecture Overview](#architecture-overview)
-- [Exports Reference](#exports-reference)
-- [Available Scripts](#available-scripts)
-- [Contributing](#contributing)
+- [Migrating from 1.x](#migrating-from-1x)
+- [Architecture overview](#architecture-overview)
+- [Exports reference](#exports-reference)
+- [Available scripts](#available-scripts)
+- [FAQ](#faq)
 - [License](#license)
 
----
+## Screenshots
 
-## AI Integration Prompt
-
-> Copy and paste this prompt into your AI assistant (Cursor, Claude, etc.) to integrate the plugin into an existing Payload v3 project.
-
-```
-I want to add a collaborative commenting system to my Payload CMS v3 project using @focus-reactive/payload-plugin-comments.
-
-## How it works
-
-The plugin injects into every collection and global:
-- A field-level comment badge on every field label — shows comment count, opens a popup to post
-- A document-level comments drawer (sidebar) scoped to the current document
-- A global comments panel (header button) listing all comments across every document and global
-
-Comments are stored in an auto-generated `comments` collection (hidden from the sidebar). Each comment records:
-- documentId / collectionSlug / globalSlug — what it belongs to
-- fieldPath — dot-notation field path (null = document-level)
-- locale — for field-level comments (null = shown in all locales)
-- text — may contain @(userId) mention tokens
-- author, mentions, isResolved, resolvedBy, resolvedAt
-- tenant (optional, when multi-tenancy is enabled)
-
-@mentions use autocomplete from the users collection. Mentioned users receive email notifications via Resend.
-Comments are automatically deleted when their parent document is deleted.
-
-## Installation
-
-pnpm add @focus-reactive/payload-plugin-comments
-
-## Step 1 — Register the plugin in payload.config.ts
-
-import { buildConfig } from 'payload'
-import { commentsPlugin } from '@focus-reactive/payload-plugin-comments'
-
-export default buildConfig({
-  plugins: [
-    commentsPlugin({
-      // Optional: specify which field to use as document title in the UI
-      collections: [
-        { slug: 'pages', titleField: 'title' },
-        { slug: 'products', titleField: 'name' },
-      ],
-      // Optional: customize the display name field on users
-      usernameFieldPath: 'name', // default
-    }),
-  ],
-})
-
-## Step 2 — Import the stylesheet
-
-In your global CSS or admin layout:
-
-@import "@focus-reactive/payload-plugin-comments/styles.css";
-
-Or in a TypeScript/JS file:
-
-import "@focus-reactive/payload-plugin-comments/styles.css";
-
-## Step 3 — Regenerate the import map
-
-Run this after adding the plugin so Payload registers the plugin's admin components:
-
-npx payload generate:importmap
-
-(Or the equivalent for your package manager: pnpm payload generate:importmap / bunx payload generate:importmap)
-If you skip this step the comment badges, drawer, and header button will not appear in the admin UI.
-
-## Step 4 — Create and run a migration (SQL adapters only)
-
-The plugin adds a `comments` collection to your database. If you use PostgreSQL or SQLite, create and apply a migration:
-
-npx payload migrate:create create_comments
-npx payload migrate
-
-Skip this step if you use the MongoDB adapter.
-
-## Optional: Multi-tenancy
-
-commentsPlugin({
-  tenant: {
-    enabled: true,
-    collectionSlug: 'tenants',       // default
-    documentTenantField: 'tenant',   // default
-  },
-})
-
-## Optional: Collection overrides
-
-commentsPlugin({
-  overrides: {
-    access: { /* custom access control */ },
-    fields: (defaultFields) => [...defaultFields],
-    hooks: {
-      afterChange: [async ({ doc }) => { /* ... */ }],
-    },
-  },
-})
-
-## Environment variables (for email notifications)
-
-RESEND_API_KEY=re_xxxxxxxxxxxxxxxx
-RESEND_FROM_EMAIL=comments@yourdomain.com
-
-## Important notes
-
-- All collections and globals automatically get field-level comments — `collections` config only sets UI metadata (titleField).
-- Comments on globals use globalSlug instead of collectionSlug/documentId.
-- Field-level comments are locale-scoped; document-level comments show in all locales.
-- The `comments` collection is hidden from the admin sidebar by default.
-- Auto-cleanup: when a document is deleted, all its comments are deleted too.
-- usernameFieldPath supports dot-notation (e.g. "profile.displayName").
-- If RESEND_FROM_EMAIL is not set, mention emails are silently skipped.
-```
-
----
-
-## UI Screenshots
-
-### Global Comments Panel
+### Global comments panel
 
 A header button in the Payload admin opens a drawer listing all comments across every document and collection.
 
 ![Global comments panel](https://github.com/user-attachments/assets/ff1dd13c-42a8-4434-825f-8903e75d840c)
 
-### Document Comments Panel
+### Document comments panel
 
-When viewing a document, a side panel shows all comments scoped to that document with filter tabs (Open / Resolved / Mentioned me).
+On a document, a side panel lists the comments of that document, with Open, Resolved and Mentioned me filter tabs.
 
 ![Document comments panel](https://github.com/user-attachments/assets/3525ff5e-eb80-48dc-936e-0da3b317ffbb)
 
-### Field Comment Popup
+### Field comment popup
 
-Clicking the comment badge on a field label opens a popup where you can write and post a new comment for that specific field.
+The comment badge on a field label opens a popup for a new comment on that field.
 
 ![Field comment popup](https://github.com/user-attachments/assets/259c7dc6-5b0e-4bcd-9d49-b7e520682f01)
 
-### Field Label Button — Two States
+### Field label button: two states
 
-The comment button embedded in the field label has two visual states: no comments (inactive, appears on hover) and one or more open comments (active, showing the count badge).
+The comment button in the field label has two states.
+With no comments it is inactive and appears on hover.
+With one or more open comments it is active and shows the count badge.
 
 | Inactive (no comments)                                                                                            | Active (has comments)                                                                                           |
 | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| ![Field label button — inactive](https://github.com/user-attachments/assets/f540d6a4-c4e9-473f-883c-c34803da4d2f) | ![Field label button — active](https://github.com/user-attachments/assets/dcfbe20e-7b6e-4fa4-9d30-a0e8bd44b7c0) |
-|  |
-
----
+| ![Field label button, inactive](https://github.com/user-attachments/assets/f540d6a4-c4e9-473f-883c-c34803da4d2f) | ![Field label button, active](https://github.com/user-attachments/assets/dcfbe20e-7b6e-4fa4-9d30-a0e8bd44b7c0) |
 
 ## Features
 
-- **Document-level comments** — Leave comments on any document in any collection or global
-- **Field-level comments** — Comment directly on individual fields; the field label shows a badge with the comment count
-- **Global support** — Field-level and document-level comments work on Payload Globals, not just collections
-- **@mention users** — Mention other users in comments using `@name` autocomplete
-- **Email notifications** — Mentioned users receive email notifications via [Resend](https://resend.com/)
-- **Resolve comments** — Mark comments as resolved/unresolved; filter by open, resolved, or mentioned
-- **Global comments panel** — A header button opens a drawer showing all comments across all documents and globals
-- **Optimistic UI** — Comments appear instantly before the server confirms
-- **Multi-tenancy** — Scope comments to tenants via `@payloadcms/plugin-multi-tenant`
-- **Locale-aware** — Field-level comments are tied to a locale; document-level comments are shown in all locales
-- **Auto-cleanup** — Comments are automatically deleted when their parent document is deleted
-- **i18n / Translations** — All UI strings are translatable; ship your own locale overrides alongside the built-in English defaults
+- Document-level and field-level comments on the collections and globals you configure.
+  A field label shows a badge with its comment count.
+- @mentions with autocomplete, limited to users who share a tenant with the comment.
+  Each mentioned user gets an email through [Resend](https://resend.com/).
+- Users with `resolve` resolve and reopen comments, and the panel filters comments by open, resolved or mentioning you.
+- A header button opens a drawer with every comment the user may see.
+- Multi-tenancy with `@payloadcms/plugin-multi-tenant`.
+  The server reads a comment's tenant from its document.
+- A comment shows only in the admin locale it was written in.
+  A comment without a locale shows in every locale.
+- Deleting a document deletes its comments, and deleting a comment or a user deletes its read markers.
+- Translations for every UI string.
 
----
+## Requirements
 
-## Prerequisites
+- `payload` and `@payloadcms/ui` `^3.90.0`; `next`, `react` and `react-dom` are optional peer dependencies.
+- Node 22.22 or later.
+- [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md), with the config wrapped in `withAccessPolicy`.
 
-- Node.js 20 or higher
-- A working [Payload CMS v3](https://payloadcms.com/docs/getting-started/installation) project with Next.js
-- pnpm (recommended)
-- A [Resend](https://resend.com/) account (required only for mention email notifications)
-
----
-
-## Installation
+## Quick start
 
 ```bash
-pnpm add @focus-reactive/payload-plugin-comments
+pnpm add @focus-reactive/payload-plugin-comments @focus-reactive/payload-plugin-guard
 ```
 
-```bash
-npm install @focus-reactive/payload-plugin-comments
-# or
-yarn add @focus-reactive/payload-plugin-comments
+### Step 1: grant the plugin's capabilities in your access policy
+
+The plugin reads every right from your project's access policy file; see the [guard README](../payload-plugin-guard/README.md) for the whole file.
+Add the entries for the two collections the plugin owns, and a gate for each capability:
+
+```ts
+// src/access.policy.ts
+import { defineAccessPolicy, gate, nobody } from "@focus-reactive/payload-plugin-guard";
+import type { PayloadRequest } from "payload";
+
+const rolesOf = (req: PayloadRequest): string[] =>
+  req.user?.collection === "users" ? (req.user.roles ?? []) : [];
+
+const hasRole = (...roles: string[]) =>
+  gate(({ req }) => rolesOf(req).some((role) => roles.includes(role)));
+
+const pluginOwned = { create: nobody, read: nobody, update: nobody, delete: nobody };
+
+export const accessPolicy = defineAccessPolicy({
+  collections: {
+    // ...your collections
+    comments: pluginOwned,
+    "comment-reads": pluginOwned,
+  },
+  globals: {
+    // ...your globals
+  },
+  jobs: { run: hasRole("admin"), queue: hasRole("admin"), cancel: hasRole("admin") },
+  plugins: {
+    "comments-plugin": {
+      view: hasRole("admin", "editor", "reviewer"),
+      comment: hasRole("admin", "editor", "reviewer"),
+      resolve: hasRole("admin", "editor"),
+      moderate: hasRole("admin"),
+    },
+  },
+});
 ```
 
-**Peer dependencies:** `payload ^3.0.0`, `@payloadcms/ui ^3.0.0`. `next ^14 || ^15`, `react ^18 || ^19`, `react-dom`, and `@payloadcms/plugin-multi-tenant` are optional.
+Every operation of `comments` and `comment-reads` must be `nobody`; the boot fails otherwise.
 
----
-
-## Setup
-
-### 1. Add the plugin to your Payload config
+### Step 2: register the plugin and wrap the config
 
 ```ts
 // payload.config.ts
 import { buildConfig } from "payload";
+import { withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
 import { commentsPlugin } from "@focus-reactive/payload-plugin-comments";
+import { accessPolicy } from "./access.policy";
 
-export default buildConfig({
-  plugins: [
-    commentsPlugin({
-      // Optional: customize which field is used as the document title in the UI
-      collections: [
-        { slug: "pages", titleField: "title" },
-        { slug: "products", titleField: "name" },
-      ],
-    }),
-  ],
-  // ... rest of your config
-});
+export default withAccessPolicy(
+  accessPolicy,
+  buildConfig({
+    plugins: [
+      commentsPlugin({
+        collections: [
+          { slug: "pages", titleField: "title" },
+          { slug: "products", titleField: "name" },
+        ],
+        globals: ["settings"],
+        usernameFieldPath: "name",
+        access: accessPolicy.plugins["comments-plugin"],
+      }),
+    ],
+  })
+);
 ```
 
-### 2. Import the styles
+`access` is required and has no default.
+The plugin refuses to start without it, and `withAccessPolicy` checks that it got exactly the gates in `accessPolicy.plugins["comments-plugin"]`.
+`collections` is required too.
+Only the listed collections and `globals` get comments.
 
-Add the plugin's stylesheet to your global CSS or admin layout:
-
-```css
-/* global CSS */
-@import "@focus-reactive/payload-plugin-comments/styles.css";
-```
-
-Or import it in a layout/page file:
-
-```ts
-import "@focus-reactive/payload-plugin-comments/styles.css";
-```
-
-### 3. Regenerate the import map
-
-Payload needs its import map regenerated whenever you add or remove a plugin that registers admin components. Run:
-
-```bash
-npx payload generate:importmap
-```
-
-This command works regardless of your package manager (`npm`, `pnpm`, `yarn`, `bun`). Alternatively use the equivalent for your package manager:
+### Step 3: regenerate the import map and migrate
 
 ```bash
 pnpm payload generate:importmap
-# yarn payload generate:importmap
-# bunx payload generate:importmap
+pnpm payload migrate:create add_comments
+pnpm payload migrate
 ```
 
-If you skip this step the plugin's admin components (comment badges, drawer, header button) will not appear in the Payload admin UI.
+Skip the migration with the MongoDB adapter.
+The stylesheet loads with the plugin's admin components; there is nothing to import.
 
-### 4. Create and run a migration
+## Access and capabilities
 
-The plugin adds a `comments` collection to your database. If you use a SQL adapter (PostgreSQL, SQLite), create and apply a migration:
+| Capability | Lets a user | Also needs |
+| --- | --- | --- |
+| `view` | see comments and unread mention counts, and mark a comment that mentions them as read | read access to the commented document |
+| `comment` | write comments, see the users they may mention, and delete their own comments | read access to the commented document |
+| `resolve` | resolve and reopen comments | read access to the commented document |
+| `moderate` | delete other users' comments | `view`, and read access to the commented document |
 
-```bash
-npx payload migrate:create create_comments
-npx payload migrate
-```
+The capability says who may act at all.
+The document rights come from the policy entries you already wrote for the commented collections and globals.
+Every check runs on the server; the admin UI only hides what the capability lookup says the user cannot do.
+A user without `view` sees no comment controls: no bell in the header, no comment icon next to a field, and no comments drawer.
+A user with `view` but without `comment` sees the comments of a field but no icon to add one.
 
-Skip this step if you use the MongoDB adapter — Payload creates collections automatically.
+- Comments can be created and listed only for a document or global the plugin is configured for, and only when the caller can read it with their own access.
+  An unconfigured slug gets 400, and a document the caller cannot read gets 404.
+- A comment cannot be edited after it is posted.
+  Its author may delete it with `comment`; anyone else needs `moderate`.
+- Read markers belong to the user who read the comment; nobody can read or write another user's markers.
+- Anonymous callers get 401; users of another auth collection, users the project's `access.admin` refuses, and users without the capability get 403.
+- Error bodies are generic; details go to the server log, and refusals are logged at `warn` with the capability and the caller's kind.
+- `GET /api/comments-plugin/capabilities` answers a logged-in admin user with `{ "view": boolean, "comment": boolean, "resolve": boolean, "moderate": boolean }` for that user.
 
----
+### What the plugin owns
 
-## Configuration
+| Slug | Kind | Written by | Read by |
+| --- | --- | --- | --- |
+| `comments` | collection | the plugin's endpoints and cascade deletes only | the plugin's endpoints only |
+| `comment-reads` | collection | the plugin's endpoints and cascade deletes only | the plugin's endpoints only |
 
-The `commentsPlugin` factory accepts an optional `CommentsPluginConfig` object:
+The server sets `author`, `tenant`, `isResolved`, `resolvedBy`, `resolvedAt` and the `mentions` snapshots.
+The server ignores them when a client sends them in the body, a cookie or a header.
 
-```ts
-commentsPlugin(config?: CommentsPluginConfig)
-```
+### Endpoints
 
-### `CommentsPluginConfig`
+All endpoints are `POST` with a JSON body, except the capability lookup.
 
-| Option              | Type                  | Default  | Description                                                                         |
-| ------------------- | --------------------- | -------- | ----------------------------------------------------------------------------------- |
-| `collections`       | `CollectionEntry[]`   | —        | UI metadata for collections (title field). All collections get comments regardless. |
-| `enabled`           | `boolean`             | `true`   | Set to `false` to disable the plugin entirely                                       |
-| `tenant`            | `TenantPluginConfig`  | —        | Multi-tenancy settings (see below)                                                  |
-| `overrides`         | `CollectionOverrides` | —        | Customize the generated `comments` collection                                       |
-| `translations`      | `Translations`        | —        | Override UI strings per locale (see below)                                          |
-| `usernameFieldPath` | `string`              | `"name"` | Dot-notation path to the display name field on the users collection                 |
+| Path under `/api/comments-plugin` | Capability | Body |
+| --- | --- | --- |
+| `/list` | `view` | `{ collectionSlug, documentId }`, `{ globalSlug }`, or `{}` for every comment the user may see |
+| `/unread-mentions-count` | `view` | the same target as `/list`, plus `locale` |
+| `/document-titles` | `view` | `{ comments: [{ collectionSlug, documentId }] }` |
+| `/field-labels` | `view` | `{ comments: [{ collectionSlug, documentId, globalSlug, fieldPath }] }` |
+| `/mark-read` | `view` | `{ commentId }` |
+| `/delete` | `view`, then `comment` for the author or `moderate` for anyone else | `{ id }` |
+| `/mentionable-users` | `comment` | `{}` |
+| `/create` | `comment` | `{ collectionSlug, documentId }` or `{ globalSlug }`, plus `text`, `fieldPath`, `locale` |
+| `/resolve` | `resolve` | `{ id, resolved }` |
+| `GET /capabilities` | a logged-in admin user | none |
 
-### `CollectionEntry`
+### Limits
 
-Each entry in `collections` is an object that provides UI metadata for a specific collection:
+- `text`: 1 to 5000 characters, with at most 20 mentions.
+- `fieldPath`: dot-separated names, at most 500 characters.
+- `locale`: one of the config's locale codes.
+- A list returns the newest 200 comments; the mentionable list returns at most 200 users.
+- Title and label lookups take at most 200 entries.
 
-```ts
-interface CollectionEntry {
-  slug: string;
-  titleField?: string; // Field used as document title in the UI. Default: "id"
-}
-```
-
-> **Note:** You do not need to list every collection. All collections (and all globals) automatically support comments. The `collections` array only sets display metadata like the title field.
-
-**Examples:**
-
-```ts
-commentsPlugin({
-  collections: [
-    { slug: "pages", titleField: "title" },
-    { slug: "products", titleField: "name" },
-  ],
-});
-```
-
-### `usernameFieldPath`
-
-Specifies which field on the `users` collection is used as the display name in comment UI and @mention autocomplete. Supports dot-notation for nested fields.
-
-```ts
-commentsPlugin({
-  usernameFieldPath: "name", // default
-  // usernameFieldPath: "firstName",
-  // usernameFieldPath: "profile.displayName",
-});
-```
-
-### `TenantPluginConfig`
-
-Configure multi-tenancy when using `@payloadcms/plugin-multi-tenant`:
-
-| Option                | Type      | Default     | Description                                                   |
-| --------------------- | --------- | ----------- | ------------------------------------------------------------- |
-| `enabled`             | `boolean` | `false`     | Enable tenant scoping                                         |
-| `collectionSlug`      | `string`  | `"tenants"` | Slug of the tenants collection                                |
-| `documentTenantField` | `string`  | `"tenant"`  | Field on document collections that holds the tenant reference |
-
-**Example:**
+## Multi-tenancy
 
 ```ts
 commentsPlugin({
+  collections: [{ slug: "pages", titleField: "title" }],
+  access: accessPolicy.plugins["comments-plugin"],
   tenant: {
     enabled: true,
     collectionSlug: "tenants",
     documentTenantField: "tenant",
+    tenantsArrayField: { arrayFieldName: "tenants", arrayTenantFieldName: "tenant" },
+    userHasAccessToAllTenants: (user) => user.roles?.includes("super-admin") ?? false,
   },
 });
 ```
 
-### Collection Overrides
+- A comment's tenant is the tenant of the commented document, read on the server.
+  The tenant cookie and the request body play no part.
+- A user's tenants come from their own record (`tenants[].tenant` by default), or every tenant when `userHasAccessToAllTenants` returns true.
+  Pass the same function you give `@payloadcms/plugin-multi-tenant`.
+- A user sees and writes comments only in their tenants.
+  A user without tenants sees none.
+- A global, or a document without a tenant, has no tenant.
+  Only users with access to every tenant may comment on it.
+- A user can mention only users who share the comment's tenant.
 
-Use `overrides` to customize the generated `comments` collection — for example, to extend access control or add custom fields:
+## Mentions and email notifications
+
+Write a mention as `@(<user id>)` in the text; the editor inserts it from the autocomplete.
+The server keeps the mentions that name a user of the admin user collection (`admin.user`) in the comment's tenant, drops the rest, and stores each one's display name as a snapshot.
+No email address is stored in a comment or sent to the browser.
+
+Mentioned users get one email each, through Resend, when both variables are set:
+
+| Variable | Description | Example |
+| --- | --- | --- |
+| `RESEND_API_KEY` | Your Resend API key | `re_xxxxxxxxxxxxxxxx` |
+| `RESEND_FROM_EMAIL` | Sender address for mention notifications | `comments@yourdomain.com` |
+
+Without them, no email is sent and the server logs a warning.
+The email escapes the comment text and every name.
+Its link to the document is built from the config's `serverURL`, or `NEXT_PUBLIC_SERVER_URL` when `serverURL` is empty, and the admin route; nothing from the request goes into it.
+
+## Configuration reference
+
+### `CommentsPluginConfig`
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `access` | `{ view, comment, resolve, moderate }` | required | The gates from `accessPolicy.plugins["comments-plugin"]` |
+| `collections` | `CollectionEntry[]` | required | The collections whose documents can carry comments |
+| `globals` | `string[]` | `[]` | The globals that can carry comments |
+| `enabled` | `boolean` | `true` | `false` removes the endpoints and the admin UI; the collections stay |
+| `tenant` | `TenantPluginConfig` | none | Multi-tenancy settings |
+| `overrides` | `{ admin?, hooks?, fields? }` | none | Additions to the `comments` collection |
+| `translations` | `Record<string, Partial<CommentsTranslations>>` | none | UI strings per locale |
+| `usernameFieldPath` | `string` | `"name"` | Dot path to the display name on the admin user collection |
+
+### `CollectionEntry`
+
+```ts
+interface CollectionEntry {
+  slug: string;
+  titleField?: string;
+}
+```
+
+`titleField` names the field shown as the document's title in the panel.
+Only that field is read, with the requesting user's access; documents without a `titleField`, or that the user cannot read, show their id.
+
+### `usernameFieldPath`
+
+The field on the admin user collection used as the display name in comments and the mention autocomplete.
+It supports dot paths such as `profile.displayName`.
+It is the only user field the endpoints return; the email is never used as a name.
+
+### `TenantPluginConfig`
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | `boolean` | `false` | Turn tenant scoping on |
+| `collectionSlug` | `string` | `"tenants"` | Slug of the tenants collection |
+| `documentTenantField` | `string` | `"tenant"` | Field on commented collections that holds the document's tenant |
+| `tenantsArrayField` | `{ arrayFieldName?, arrayTenantFieldName? }` | `{ "tenants", "tenant" }` | Where the user record lists the user's tenants |
+| `userHasAccessToAllTenants` | `(user) => boolean` | always `false` | Users for whom it returns true act in every tenant |
+
+### `overrides`
 
 ```ts
 commentsPlugin({
+  // ...
   overrides: {
-    access: {
-      // Override the default "authenticated only" access
-    },
-    fields: (defaultFields) => [...defaultFields],
-    hooks: {
-      afterChange: [
-        async ({ doc }) => {
-          console.log("Comment changed:", doc.id);
-        },
-      ],
-    },
+    admin: { group: "Review" },
+    fields: [{ name: "priority", type: "select", options: ["low", "high"] }],
+    hooks: { afterChange: [notifySlack] },
   },
 });
 ```
 
----
+`admin` is merged into the plugin's settings, `fields` are appended, and `hooks` run after the plugin's own.
+When a commented document is deleted, the plugin removes its comments and their read markers in batches through the database adapter.
+The `beforeDelete` and `afterDelete` hooks of `overrides.hooks` do not run for them.
+They run when a comment is deleted through the plugin's endpoint.
+Access cannot be overridden.
+It comes only from the access policy.
 
 ## Translations
 
-Use `translations` to override any UI string for one or more locales. Each key is a locale code; the value is a partial object of the `CommentsTranslations` shape — keys you omit fall back to the built-in English defaults.
+Use `translations` to override any UI string for one or more locales.
+Each key is a locale code; the value is a partial object of the `CommentsTranslations` shape.
+Keys you omit fall back to the built-in English defaults.
 
 ```ts
 commentsPlugin({
@@ -407,7 +359,7 @@ commentsPlugin({
 });
 ```
 
-All translatable keys (with their English defaults):
+All translatable keys and their English defaults:
 
 | Key                   | Default (English)              |
 | --------------------- | ------------------------------ |
@@ -453,111 +405,140 @@ const myTranslations: Record<string, Partial<CommentsTranslations>> = {
 commentsPlugin({ translations: myTranslations });
 ```
 
----
+## Migrating from 1.x
 
-## Environment Variables
+Version 2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).
+[Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
+You now write every access rule by hand in your project's `src/access.policy.ts`, and nothing is open by default.
+An entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
 
-### Required for email notifications
+### What changes
 
-| Variable            | Description                                    | Example                   |
-| ------------------- | ---------------------------------------------- | ------------------------- |
-| `RESEND_API_KEY`    | Your Resend API key                            | `re_xxxxxxxxxxxxxxxx`     |
-| `RESEND_FROM_EMAIL` | Sender email address for mention notifications | `comments@yourdomain.com` |
+- Payload and every `@payloadcms/*` package 3.90 or later, with the React and Next versions Payload 3.90 requires, Node 22.22 or later, and `@focus-reactive/payload-plugin-guard` installed next to the plugin.
+- `access` is a required option with four capabilities and no default.
+- `collections` is required, and only the listed collections get comments; list the globals that should have comments in `globals`.
+  In 1.x every collection and global had comments.
+- REST and GraphQL on `comments` and `comment-reads` are closed for everyone.
+  Code that read or wrote comments through `/api/comments` uses the plugin's endpoints under `/api/comments-plugin/` instead, whose paths are unchanged.
+- `overrides.access` is gone, `overrides.fields` is an array of fields to append instead of a function, and `overrides.hooks` run after the plugin's hooks instead of replacing them.
+- `enabled: false` turns off the endpoints and the admin UI but keeps the two collections, so their policy entries stay.
+- Comments can no longer be edited, and deleting another user's comment needs `moderate`.
+- When a commented document is deleted, its comments are removed through the database adapter, so the delete hooks of `overrides.hooks` do not run for them.
+- With multi-tenancy, the tenant comes from the commented document and the user's tenants from the user record, never from the tenant cookie.
+  Users without tenants, and comments on globals, are limited to users with `userHasAccessToAllTenants`; existing comments keep their stored tenant.
+- Mentions are limited to 20 per comment and to users of the comment's tenant, the user lookup uses the collection in `admin.user` instead of `users`, and no email address is stored or returned.
+- `@payloadcms/plugin-multi-tenant` is no longer a peer dependency.
 
-If `RESEND_FROM_EMAIL` is not set, mention email notifications are silently skipped and an error is logged to the console.
+### Steps
 
-**.env.local example:**
+1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later, run the server on Node 22.22 or later, and install the guard:
+   `pnpm add @focus-reactive/payload-plugin-guard @focus-reactive/payload-plugin-comments`.
+2. Add the plugin's entries to `src/access.policy.ts`, with gates for your own roles; if the project has no policy file yet, write it first as the [guide](../../docs/upgrading-to-guard.md#steps) describes.
 
-```env
-RESEND_API_KEY=re_xxxxxxxxxxxxxxxx
-RESEND_FROM_EMAIL=comments@yourdomain.com
-```
+   ```ts
+   // src/access.policy.ts, inside defineAccessPolicy({ ... })
+   collections: {
+     comments: { create: nobody, read: nobody, update: nobody, delete: nobody },
+     "comment-reads": { create: nobody, read: nobody, update: nobody, delete: nobody },
+   },
+   plugins: {
+     "comments-plugin": {
+       view: isReviewer,
+       comment: isReviewer,
+       resolve: isEditor,
+       moderate: isAdmin,
+     },
+   },
+   ```
 
----
+   - `view`: see comments and unread mention counts, and mark a comment that mentions the user as read.
+   - `comment`: write comments, see the users they may mention, and delete their own comments.
+   - `resolve`: resolve and reopen comments.
+   - `moderate`: delete other users' comments.
+     It needs `view` as well.
+   - Every capability also needs read access to the commented document.
+     Only the plugin writes and reads `comments` and `comment-reads`, so every operation stays `nobody`.
+3. Pass `access: accessPolicy.plugins["comments-plugin"]` to `commentsPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
+4. The database needs no migration.
+   The two collections keep their columns.
+5. Re-test: an anonymous `POST /api/comments-plugin/list` answers 401, a user of another auth collection 403, and `GET /api/comments` as an admin 403.
+   A user without `moderate` cannot delete another user's comment.
+   Then write, mention, resolve and delete a comment as the roles you granted.
 
-## Architecture Overview
+## Architecture overview
 
-### How It Works
+- `plugin.ts` creates the plugin with `createGuardedPlugin`, adds the `comments` and `comment-reads` collections with every operation locked, and registers the endpoints under `/api/comments-plugin/`.
+- It adds a field-label component and an `afterDelete` cascade to each configured collection, the field-label component to each configured global, and a `beforeDelete` cascade for read markers to the admin user collection.
+- The admin UI (`CommentsProviderWrapper`, `CommentsHeaderButton`) fetches through the endpoints with TanStack Query and updates its cache optimistically.
+- The endpoints read the commented document as the caller to decide whether the caller may see it, and use the plugin's system access only for the two collections it owns and for display names of the admin user collection.
 
-**Plugin initialization** (`plugin.ts`):
+The `comments` collection has these fields:
 
-1. The plugin receives a `CommentsPluginConfig` and returns a standard Payload `Plugin` function.
-2. It creates a `comments` collection (hidden from the admin sidebar by default).
-3. It patches **every collection** to inject `FieldCommentLabel` into each field's admin label and registers an `afterDelete` hook that cascade-deletes comments when a document is removed.
-4. It patches **every global** to inject `FieldCommentLabel` into each field's admin label.
-5. It registers an admin provider (`CommentsProviderWrapper`) and one admin action (`CommentsHeaderButton`).
-6. It registers REST endpoints under `/api/comments-plugin/*` (list, create, delete, resolve, mark-read, unread-mentions-count, mentionable-users, document-titles, field-labels). Each one requires an authenticated user and uses the Payload instance from the request, so it works on a freshly started serverless instance.
+| Field | Type | Description |
+| --- | --- | --- |
+| `documentId` | number | ID of the commented document (null for globals) |
+| `collectionSlug` | text | Slug of the collection (null for globals) |
+| `globalSlug` | text | Slug of the global (null for collection documents) |
+| `fieldPath` | text | Dot path of the field (null for document-level comments) |
+| `locale` | text | Locale of the comment (null shows in every locale) |
+| `text` | textarea | Comment body, with `@(userId)` mention tokens |
+| `mentions` | array | Mentioned users with their display-name snapshots |
+| `author` | relationship | The author, set by the server |
+| `isResolved` | checkbox | Whether the comment is resolved |
+| `resolvedBy` | relationship | Who resolved it, set by the server |
+| `resolvedAt` | date | When it was resolved, set by the server |
+| `tenant` | relationship | The commented document's tenant, when multi-tenancy is on |
 
-**Data loading** (`src/api`):
+## Exports reference
 
-- The admin UI fetches comments, document titles, mentionable users, field labels, and unread mention counts with TanStack Query from the plugin's endpoints.
-- Mutations (add, delete, resolve, mark as read) call the same endpoints and update the query cache optimistically.
+| Import path | Exports |
+| --- | --- |
+| `@focus-reactive/payload-plugin-comments` | `commentsPlugin`, `CommentsPluginConfig` (type), `CommentsTranslations` (type) |
 
-**State management** (`CommentsProvider`):
+## Available scripts
 
-- Holds `allComments` in React state with optimistic updates via `useOptimistic`.
-- `visibleComments` is derived: filtered to the current document/collection/global/locale based on the Next.js `pathname`.
-- Exposes `addComment`, `removeComment`, `resolveComment`, and `syncComments` mutations.
+| Command | Description |
+| --- | --- |
+| `pnpm build` | Build the plugin to `dist/` |
+| `pnpm dev` | Build in watch mode |
+| `pnpm lint` | Lint and check formatting (Ultracite) |
+| `pnpm lint:fix` | Lint and fix, including formatting |
+| `pnpm test` | Unit tests and integration tests on a temporary SQLite database |
 
-**Field-level comments** (`FieldCommentLabel`):
+## FAQ
 
-- The plugin overrides the `Label` component for every named field in every configured collection and global.
-- The label reads comments from context and filters by field path, showing a badge with the count.
-- Clicking the badge opens the comments drawer pre-scrolled to that field's comment group.
+### How do I add comments to fields in the Payload admin?
 
-**Comments collection schema:**
+List the collections in `collections` and the globals in `globals`.
+Each field label in them gets a comment button with a count badge, and the document gets a comments panel with Open, Resolved and Mentioned me tabs.
 
-| Field            | Type                    | Description                                                        |
-| ---------------- | ----------------------- | ------------------------------------------------------------------ |
-| `documentId`     | number                  | ID of the document being commented on (null for globals)           |
-| `collectionSlug` | text                    | Slug of the collection (null for global comments)                  |
-| `globalSlug`     | text                    | Slug of the Payload global (null for collection document comments) |
-| `fieldPath`      | text                    | Dot-notation path of the field (null = document-level)             |
-| `locale`         | text                    | Locale of the comment (null = shown in all locales)                |
-| `text`           | textarea                | Comment body (may contain `@(userId)` mention tokens)              |
-| `mentions`       | array → relationship    | Users mentioned in this comment                                    |
-| `author`         | relationship → users    | Comment author (set automatically)                                 |
-| `isResolved`     | checkbox                | Whether the comment is resolved                                    |
-| `resolvedBy`     | relationship → users    | Who resolved it                                                    |
-| `resolvedAt`     | date                    | When it was resolved                                               |
-| `tenant`         | relationship (optional) | Tenant scope (when multi-tenancy is enabled)                       |
+### Can a comment be edited after it is posted?
 
----
+No.
+Its author may delete it, and deleting anyone else's comment needs `moderate`.
+See [Access and capabilities](#access-and-capabilities).
 
-## Exports Reference
+### Who gets an email when they are mentioned?
 
-| Import path                                          | Exports                                                                         |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `@focus-reactive/payload-plugin-comments`            | `commentsPlugin`, `CommentsPluginConfig` (type), `CommentsTranslations` (type) |
-| `@focus-reactive/payload-plugin-comments/styles.css` | Plugin stylesheet (Tailwind-compiled CSS)                                       |
+Each mentioned user of the admin user collection gets one email through Resend, when `RESEND_API_KEY` and `RESEND_FROM_EMAIL` are set.
+Without them no email is sent and the server logs a warning.
 
----
+### Can users see comments on documents they cannot open?
 
-## Available Scripts
+No.
+Every endpoint reads the commented document with the caller's own access, and a document the caller cannot read answers 404.
 
-Run these from the project root with `pnpm`:
+### Does it work with the multi-tenant plugin?
 
-| Command             | Description                                                    |
-| ------------------- | -------------------------------------------------------------- |
-| `pnpm build`        | Build the plugin to `dist/` (tsup + Tailwind CSS minification) |
-| `pnpm dev`          | Build in watch mode — rebuilds on file changes                 |
-| `pnpm lint`         | Lint + check formatting (Ultracite: oxlint + oxfmt)           |
-| `pnpm lint:fix`     | Lint + fix, including formatting (Ultracite)                  |
-| `pnpm format`       | Format files (Ultracite: oxfmt)                               |
-| `pnpm format:check` | Check formatting without writing                               |
+Yes.
+Set `tenant` as in [Multi-tenancy](#multi-tenancy).
+A comment takes the tenant of its document, and users see and mention only people in their tenants.
 
----
+## Ideal CMS and more plugins
 
-## Contributing
-
-1. Fork the repository and create a feature branch.
-2. Install dependencies: `pnpm install`
-3. Start the build watcher: `pnpm dev`
-4. Make your changes in `src/`.
-5. Run `pnpm lint` and `pnpm format:check` before submitting.
-6. Open a pull request against `main`.
-
----
+This plugin is maintained by [FocusReactive](https://focusreactive.com/) in the [payload-plugins repository](https://github.com/focusreactive/payload-plugins), together with other plugins for Payload CMS.
+[Ideal CMS](https://focusreactive.com/ideal-cms/) is a Payload CMS starter that comes with most of these plugins set up.
+Create a project with `npx create-ideal-cms my-app`.
 
 ## License
 

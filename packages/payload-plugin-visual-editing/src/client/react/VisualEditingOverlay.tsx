@@ -44,6 +44,7 @@ export function VisualEditingOverlay({
         documentLabel: latest.current.session.documentLabel,
         onEdited: latest.current.session.onEdited,
         otherDocuments: latest.current.session.otherDocuments,
+        previewUrlOf: latest.current.session.previewUrlOf,
         richTextEditor: latest.current.session.richTextEditor,
       })
     );

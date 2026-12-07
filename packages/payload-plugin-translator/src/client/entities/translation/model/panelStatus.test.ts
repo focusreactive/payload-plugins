@@ -106,6 +106,7 @@ describe("deriveCollectionPanelStatus", () => {
       ...over,
     },
     failedWindowMs: 259_200_000,
+    cancellablePending: 0,
   });
 
   it("in-progress (running or pending) outranks failures", () => {

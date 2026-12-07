@@ -43,7 +43,7 @@ export default defineConfig({
     "react-dom",
     "next",
     "@payloadcms/ui",
-    "@payloadcms/plugin-multi-tenant",
+    "@focus-reactive/payload-plugin-guard",
     "resend",
   ],
   async onSuccess() {

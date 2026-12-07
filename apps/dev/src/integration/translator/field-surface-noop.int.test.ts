@@ -6,7 +6,7 @@ import { bootTestPayload } from "./bootTestPayload";
 import type { TestPayload } from "./bootTestPayload";
 import { callEndpoint } from "./callEndpoint";
 
-// The five reasons `POST /translate/field` answers with `200` + `status: "noop"` instead of an
+// The five reasons `POST /translator/field` answers with `200` + `status: "noop"` instead of an
 // error. One collection carries every shape that produces one, because a spec file may boot
 // Payload only once.
 
@@ -118,7 +118,7 @@ describe("per-field translation — the reasons a noop is a noop", () => {
 
     const collected: Partial<Record<CaseName, Sent>> = {};
     for (const [name, fieldPath] of Object.entries(CASES) as [CaseName, string][]) {
-      const res = await callEndpoint(ctx.payload, "post", "/translate/field", {
+      const res = await callEndpoint(ctx.payload, "post", "/translator/field", {
         body: {
           collection_slug: "surface",
           field_path: fieldPath,

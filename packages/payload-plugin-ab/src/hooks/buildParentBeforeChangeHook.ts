@@ -1,6 +1,11 @@
-import { ValidationError } from "payload";
-import type { CollectionBeforeChangeHook, CollectionSlug, Where } from "payload";
-import type { AbTestingPluginConfig, CollectionABConfig } from "../types/config";
+import type { HookArgs } from "@focus-reactive/payload-plugin-guard";
+import {
+  type CollectionBeforeChangeHook,
+  type CollectionSlug,
+  ValidationError,
+  type Where,
+} from "payload";
+
 import {
   AB_CASCADE_CONTEXT_KEY,
   AB_MAX_VARIANT_TOTAL,
@@ -12,51 +17,50 @@ import {
 import { buildPercentagePlan } from "../utils/buildPercentagePlan";
 import { resolveId } from "../utils/resolveId";
 
-export function buildParentBeforeChangeHook<TVariantData extends object>(
-  parentCollectionSlug: string,
-  _abConfig: CollectionABConfig<TVariantData>,
-  _pluginConfig: AbTestingPluginConfig<TVariantData>
-): CollectionBeforeChangeHook {
+type Args = HookArgs<CollectionBeforeChangeHook>;
+
+const shareOf = (doc: Record<string, unknown>) => {
+  const value = doc[AB_PASS_PERCENTAGE_FIELD];
+  return typeof value === "number" ? value : 0;
+};
+
+export function buildParentBeforeChangeHook(parentCollectionSlug: string) {
   const collection = parentCollectionSlug as CollectionSlug;
 
-  return async ({ data, originalDoc, req, operation }) => {
+  return async ({ data, originalDoc, req, operation, system }: Args) => {
     if (req.context?.[AB_CASCADE_CONTEXT_KEY]) return data;
 
-    const variantOfValue = data[AB_VARIANT_OF_FIELD] ?? originalDoc?.[AB_VARIANT_OF_FIELD];
+    const parentId = resolveId(
+      AB_VARIANT_OF_FIELD in data ? data[AB_VARIANT_OF_FIELD] : originalDoc?.[AB_VARIANT_OF_FIELD]
+    );
+    const read = () => system("check the traffic split of a page's variants");
 
-    if (variantOfValue) {
-      const passPercentage = data[AB_PASS_PERCENTAGE_FIELD];
-      if (typeof passPercentage !== "number") return data;
-
-      const parentId = resolveId(variantOfValue);
-      if (!parentId) return data;
+    if (parentId) {
+      const passPercentage = shareOf(data);
 
       const conditions: Where[] = [{ [AB_VARIANT_OF_FIELD]: { equals: parentId } }];
       if (operation === "update" && originalDoc?.id) {
         conditions.push({ id: { not_equals: originalDoc.id } });
       }
 
-      const { docs: siblings } = await req.payload.find({
+      const { docs: siblings } = await read().find({
         collection,
         where: { and: conditions },
-        depth: 0,
         draft: true,
-        limit: 100,
-        overrideAccess: true,
-        req,
+        pagination: false,
       });
 
-      const existingSum = siblings.reduce((sum, doc) => {
-        const pct = doc[AB_PASS_PERCENTAGE_FIELD];
-        return sum + (typeof pct === "number" ? pct : 0);
-      }, 0);
+      const existingSum = (siblings as Record<string, unknown>[]).reduce(
+        (sum, doc) => sum + shareOf(doc),
+        0
+      );
 
       if (existingSum + passPercentage > AB_MAX_VARIANT_TOTAL) {
         throw new ValidationError({
           errors: [
             {
               path: AB_PASS_PERCENTAGE_FIELD,
-              message: `Other variants already take ${existingSum}% of this page's traffic. This variant cannot exceed ${AB_MAX_VARIANT_TOTAL - existingSum}%.`,
+              message: `Other variants already take ${existingSum}% of this page's traffic. This variant cannot exceed ${Math.max(0, AB_MAX_VARIANT_TOTAL - existingSum)}%.`,
             },
           ],
         });
@@ -65,8 +69,8 @@ export function buildParentBeforeChangeHook<TVariantData extends object>(
       return data;
     }
 
-    const parentId = originalDoc?.id ?? data.id;
-    if (!parentId) return data;
+    const ownId = originalDoc?.id ?? data.id;
+    if (!ownId) return data;
 
     const pending = data[AB_PENDING_PERCENTAGES_FIELD];
     const hasPending =
@@ -74,12 +78,12 @@ export function buildParentBeforeChangeHook<TVariantData extends object>(
     const isPublish = data._status !== "draft";
     if (!hasPending && !isPublish) return data;
 
-    const where: Where = { [AB_VARIANT_OF_FIELD]: { equals: parentId } };
-    const findArgs = { collection, where, depth: 0, limit: 100, overrideAccess: true, req };
+    const where: Where = { [AB_VARIANT_OF_FIELD]: { equals: ownId } };
+    const findArgs = { collection, where, pagination: false } as const;
 
-    const draftResult = await req.payload.find({ ...findArgs, draft: true });
+    const draftResult = await read().find({ ...findArgs, draft: true });
     if (draftResult.docs.length === 0) return data;
-    const publishedResult = await req.payload.find({ ...findArgs, draft: false });
+    const publishedResult = await read().find({ ...findArgs, draft: false });
 
     const plan = buildPercentagePlan({
       pending: hasPending ? (pending as Record<string, unknown>) : {},
@@ -92,7 +96,7 @@ export function buildParentBeforeChangeHook<TVariantData extends object>(
         errors: [
           {
             path: AB_PENDING_PERCENTAGES_FIELD,
-            message: `Total variant traffic is ${plan.total}%. It cannot exceed ${AB_MAX_VARIANT_TOTAL}% — the original page must keep at least ${100 - AB_MAX_VARIANT_TOTAL}%.`,
+            message: `Total variant traffic is ${plan.total}%. It cannot exceed ${AB_MAX_VARIANT_TOTAL}%; the original page keeps at least ${100 - AB_MAX_VARIANT_TOTAL}%.`,
           },
         ],
       });

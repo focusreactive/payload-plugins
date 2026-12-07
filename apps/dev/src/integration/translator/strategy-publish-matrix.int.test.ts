@@ -72,7 +72,7 @@ const translate = async (
   publish: boolean,
   collection: Slug = "docs"
 ): Promise<void> => {
-  const res = await callEndpoint(payload, "post", "/translate/enqueue", {
+  const res = await callEndpoint(payload, "post", "/translator/enqueue", {
     body: {
       source_lng: "en",
       target_lng: "de",

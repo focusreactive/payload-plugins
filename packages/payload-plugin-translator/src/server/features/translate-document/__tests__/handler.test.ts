@@ -14,6 +14,28 @@ import type { ProvenanceStore } from "../../../../core/domain/provenance/index.j
 import { ProvenanceService, provenanceIo } from "../../../modules/provenance/index.js";
 import type { ProvenanceServiceFactory } from "../../../modules/provenance/index.js";
 import type { TranslateDocumentInput } from "../model.js";
+import type { TranslatorAccess } from "../../../shared/access/index.js";
+
+const { readSource, callerUpdate, ACTING } = vi.hoisted(() => {
+  const callerUpdate = vi.fn();
+  return {
+    readSource: vi.fn(),
+    callerUpdate,
+    ACTING: {
+      user: { id: 1 },
+      req: vi.fn(),
+      caller: vi.fn(async () => ({ update: callerUpdate })),
+    },
+  };
+});
+
+vi.mock("../../../shared/payload/sourceDocument.js", () => ({ fetchSourceDocument: readSource }));
+vi.mock("../translationPermission.js", () => ({
+  rebuildRequester: vi.fn(async () => ACTING),
+  mayWrite: vi.fn(async () => true),
+}));
+
+const ACCESS = {} as TranslatorAccess;
 
 vi.mock("../../../../core/translation-pipeline/index.js", () => ({
   translateContent: vi.fn().mockResolvedValue(null),
@@ -62,9 +84,9 @@ describe("TranslateDocumentHandler", () => {
       ["pages" as CollectionSlug, [{ name: "content", type: "richText", localized: true }]],
     ]) as CollectionSchemaMap;
 
+    readSource.mockResolvedValue({ id: "doc-123", title: "Test" });
+    callerUpdate.mockResolvedValue({});
     mockPayload = {
-      findByID: vi.fn().mockResolvedValue({ id: "doc-123", title: "Test" }),
-      update: vi.fn().mockResolvedValue({}),
       logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
       collections: {
         posts: {
@@ -82,7 +104,7 @@ describe("TranslateDocumentHandler", () => {
       },
     } as unknown as Payload;
 
-    handler = new TranslateDocumentHandler(mockTranslationProvider, mockSchemaMap);
+    handler = new TranslateDocumentHandler(ACCESS, mockTranslationProvider, mockSchemaMap);
   });
 
   describe("schema validation", () => {
@@ -97,25 +119,21 @@ describe("TranslateDocumentHandler", () => {
   });
 
   describe("document fetching", () => {
-    it("reads the source as the current version of that locale only", async () => {
+    it("reads the source as the requester, in the source locale", async () => {
       const input = createInput({ sourceLng: "en" });
 
       await handler.handle(mockPayload, input);
 
-      expect(mockPayload.findByID).toHaveBeenCalledWith({
-        req: {},
+      expect(readSource).toHaveBeenCalledWith({
+        acting: ACTING,
         collection: "posts",
         id: "doc-123",
         locale: "en",
-        depth: 0,
-        disableErrors: true,
-        draft: true,
-        fallbackLocale: false,
       });
     });
 
     it("names the locale that was actually refused, not always the source", async () => {
-      vi.mocked(mockPayload.findByID)
+      readSource
         .mockResolvedValueOnce({ id: "doc-123", title: "Test" } as never)
         .mockResolvedValueOnce(null as never);
 
@@ -127,20 +145,16 @@ describe("TranslateDocumentHandler", () => {
       expect((thrown as Error).message).not.toContain('locale "en"');
     });
 
-    it("fetches target document with target locale and no fallback", async () => {
+    it("reads the target as the requester, in the target locale", async () => {
       const input = createInput({ targetLng: "de" });
 
       await handler.handle(mockPayload, input);
 
-      expect(mockPayload.findByID).toHaveBeenCalledWith({
-        req: {},
+      expect(readSource).toHaveBeenCalledWith({
+        acting: ACTING,
         collection: "posts",
         id: "doc-123",
         locale: "de",
-        fallbackLocale: false,
-        depth: 0,
-        disableErrors: true,
-        draft: true,
       });
     });
 
@@ -150,7 +164,7 @@ describe("TranslateDocumentHandler", () => {
       await handler.handle(mockPayload, createInput({ publishOnTranslation: true }));
 
       const targetReads = vi
-        .mocked(mockPayload.findByID)
+        .mocked(readSource)
         .mock.calls.filter(([args]) => args.locale === TARGET_LNG);
       expect(targetReads).toHaveLength(1);
     });
@@ -220,7 +234,7 @@ describe("TranslateDocumentHandler", () => {
       const result = await handler.handle(mockPayload, input);
 
       expect(result).toEqual({ success: true });
-      expect(mockPayload.update).not.toHaveBeenCalled();
+      expect(callerUpdate).not.toHaveBeenCalled();
     });
 
     it("returns success after saving translated document", async () => {
@@ -251,7 +265,7 @@ describe("TranslateDocumentHandler", () => {
 
       await handler.handle(mockPayload, input);
 
-      expect(mockPayload.update).toHaveBeenCalledWith(
+      expect(callerUpdate).toHaveBeenCalledWith(
         expect.objectContaining({
           collection: "posts",
           id: "doc-123",
@@ -266,7 +280,7 @@ describe("TranslateDocumentHandler", () => {
 
       await handler.handle(mockPayload, input);
 
-      expect(mockPayload.update).toHaveBeenCalledWith(
+      expect(callerUpdate).toHaveBeenCalledWith(
         expect.objectContaining({
           context: { [AUTO_TRANSLATE_SKIP_CONTEXT_KEY]: true },
         })
@@ -278,7 +292,7 @@ describe("TranslateDocumentHandler", () => {
 
       await handler.handle(mockPayload, input);
 
-      expect(mockPayload.update).toHaveBeenCalledWith(
+      expect(callerUpdate).toHaveBeenCalledWith(
         expect.objectContaining({
           autosave: false,
         })
@@ -290,7 +304,7 @@ describe("TranslateDocumentHandler", () => {
 
       await handler.handle(mockPayload, createInput());
 
-      expect(mockPayload.update).toHaveBeenCalledWith(
+      expect(callerUpdate).toHaveBeenCalledWith(
         expect.objectContaining({
           draft: true,
           data: expect.not.objectContaining({ _status: expect.anything() }),
@@ -303,7 +317,7 @@ describe("TranslateDocumentHandler", () => {
 
       await handler.handle(mockPayload, createInput({ publishOnTranslation: true }));
 
-      expect(mockPayload.update).toHaveBeenCalledWith(
+      expect(callerUpdate).toHaveBeenCalledWith(
         expect.objectContaining({
           publishSpecificLocale: TARGET_LNG,
           data: expect.objectContaining({ _status: "published" }),
@@ -317,7 +331,7 @@ describe("TranslateDocumentHandler", () => {
       const input = createInput();
       await handler.handle(mockPayload, input);
 
-      expect(mockPayload.update).toHaveBeenCalledWith(
+      expect(callerUpdate).toHaveBeenCalledWith(
         expect.objectContaining({
           autosave: true,
         })
@@ -330,7 +344,7 @@ describe("TranslateDocumentHandler", () => {
       const input = createInput({ publishOnTranslation: true });
       await handler.handle(mockPayload, input);
 
-      expect(mockPayload.update).toHaveBeenCalledWith(
+      expect(callerUpdate).toHaveBeenCalledWith(
         expect.objectContaining({ draft: true, autosave: true })
       );
     });
@@ -343,7 +357,7 @@ describe("TranslateDocumentHandler", () => {
     };
 
     const publishCalls = () =>
-      vi.mocked(mockPayload.update).mock.calls.filter(([args]) => "publishSpecificLocale" in args);
+      callerUpdate.mock.calls.filter(([args]) => "publishSpecificLocale" in args);
 
     it("publishes the target locale even when there was nothing to translate", async () => {
       enableDrafts();
@@ -352,7 +366,7 @@ describe("TranslateDocumentHandler", () => {
       await handler.handle(mockPayload, createInput({ publishOnTranslation: true }));
 
       expect(publishCalls()).toHaveLength(1);
-      expect(mockPayload.update).toHaveBeenCalledWith(
+      expect(callerUpdate).toHaveBeenCalledWith(
         expect.objectContaining({
           data: { _status: "published" },
           publishSpecificLocale: "de",
@@ -398,6 +412,7 @@ describe("TranslateDocumentHandler", () => {
 
     const makeHandlerWithProvenance = () =>
       new TranslateDocumentHandler(
+        ACCESS,
         mockTranslationProvider,
         mockSchemaMap,
         serviceFactory as unknown as ProvenanceServiceFactory
@@ -436,13 +451,10 @@ describe("TranslateDocumentHandler", () => {
       await withTranslatedData();
       const { computeFieldFingerprints } =
         await import("../../../../core/domain/content-projection/computeFieldFingerprints.js");
-      (mockPayload.findByID as ReturnType<typeof vi.fn>).mockImplementation(
-        ({ locale }: { locale: string }) =>
-          Promise.resolve(
-            locale === "en"
-              ? { id: "doc-123", title: "Source" }
-              : { id: "doc-123", title: "Target" }
-          )
+      readSource.mockImplementation(({ locale }: { locale: string }) =>
+        Promise.resolve(
+          locale === "en" ? { id: "doc-123", title: "Source" } : { id: "doc-123", title: "Target" }
+        )
       );
       const handlerWithProvenance = makeHandlerWithProvenance();
 
@@ -479,13 +491,12 @@ describe("TranslateDocumentHandler", () => {
       const { computeFieldFingerprints } =
         await import("../../../../core/domain/content-projection/computeFieldFingerprints.js");
 
-      (mockPayload.findByID as ReturnType<typeof vi.fn>).mockImplementation(
-        ({ locale }: { locale: string }) =>
-          Promise.resolve(
-            locale === "en"
-              ? { id: "doc-123", title: "Original source" }
-              : { id: "doc-123", title: "Target" }
-          )
+      readSource.mockImplementation(({ locale }: { locale: string }) =>
+        Promise.resolve(
+          locale === "en"
+            ? { id: "doc-123", title: "Original source" }
+            : { id: "doc-123", title: "Target" }
+        )
       );
 
       // Deliberately hostile: writes into the argument it was given.
@@ -584,13 +595,14 @@ describe("TranslateDocumentHandler", () => {
         translatedData: { title: "Hallo" },
         translatedPaths: ["title"],
       });
-      (mockPayload.findByID as ReturnType<typeof vi.fn>).mockResolvedValue({
+      readSource.mockResolvedValue({
         id: "doc-123",
         title: "Source",
         tagline: "Untouched",
       });
 
       const underTest = new TranslateDocumentHandler(
+        ACCESS,
         mockTranslationProvider,
         mockSchemaMap,
         serviceFactory as unknown as ProvenanceServiceFactory
@@ -637,12 +649,13 @@ describe("TranslateDocumentHandler", () => {
         translatedData: { title: "Hallo" },
         translatedPaths: ["title"],
       });
-      (mockPayload.findByID as ReturnType<typeof vi.fn>).mockResolvedValue({
+      readSource.mockResolvedValue({
         id: "doc-123",
         title: "Source",
       });
 
       const underTest = new TranslateDocumentHandler(
+        ACCESS,
         mockTranslationProvider,
         mockSchemaMap,
         serviceFactory as unknown as ProvenanceServiceFactory
@@ -678,12 +691,13 @@ describe("TranslateDocumentHandler", () => {
       translatedData: { title: "Hallo" },
       translatedPaths: ["title"],
     });
-    (mockPayload.findByID as ReturnType<typeof vi.fn>).mockResolvedValue({
+    readSource.mockResolvedValue({
       id: "doc-123",
       title: "Source",
     });
 
     const underTest = new TranslateDocumentHandler(
+      ACCESS,
       mockTranslationProvider,
       mockSchemaMap,
       serviceFactory as unknown as ProvenanceServiceFactory
@@ -692,6 +706,6 @@ describe("TranslateDocumentHandler", () => {
     await expect(underTest.handle(mockPayload, createInput({}))).resolves.toEqual({
       success: true,
     });
-    expect(mockPayload.update, "the translation must still be saved").toHaveBeenCalled();
+    expect(callerUpdate, "the translation must still be saved").toHaveBeenCalled();
   });
 });

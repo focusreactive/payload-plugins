@@ -13,7 +13,7 @@ import {
 
 import { holdLead, userIdsIn, waitingOnText, type People, type T } from "../shared/format.js";
 import { indicatorOf, type Indicator, type RunTone } from "../shared/indicator.js";
-import { usePeople } from "../shared/useWorkflowsApi.js";
+import { useCanView, usePeople } from "../shared/useWorkflowsApi.js";
 import { useWorkflowsT } from "../shared/useWorkflowsT.js";
 import { useWorkflowState } from "./useWorkflowState.js";
 import { WorkflowDrawerBody } from "./WorkflowDrawer.js";
@@ -168,16 +168,14 @@ const IndicatorBody = ({
   );
 };
 
-/**
- * The workflow's one-line indicator beside Save / Publish, and the drawer it opens. Hidden until
- * the document has an id and while there is nothing to show. Owns the document's workflow state:
- * one fetch, refetched on save (`lastUpdateTime`) and after every action; the drawer gets it as
- * props. A drawer, not a page: the document form and its unsaved changes stay as they are.
- */
+const Offered = (props: { collection: string; id: string; refreshKey: unknown }) =>
+  useCanView() ? <IndicatorBody {...props} /> : null;
+
+// A drawer, not a page: the document form and its unsaved changes stay as they are.
 export const WorkflowIndicator = () => {
   const { id, collectionSlug, lastUpdateTime } = useDocumentInfo();
   if (id === undefined || id === null || id === "" || !collectionSlug) {
     return null;
   }
-  return <IndicatorBody collection={collectionSlug} id={String(id)} refreshKey={lastUpdateTime} />;
+  return <Offered collection={collectionSlug} id={String(id)} refreshKey={lastUpdateTime} />;
 };

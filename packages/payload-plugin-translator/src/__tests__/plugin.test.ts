@@ -4,8 +4,9 @@ import type { TaskRunnerContext } from "../server/modules/task-runner/index.js";
 import type { TaskEvent } from "../server/modules/task-runner/types.js";
 import type { TranslationLifecycleCallbacks } from "../server/modules/lifecycle/types.js";
 
+import { gate } from "@focus-reactive/payload-plugin-guard";
+
 import { translatorPlugin } from "../plugin.js";
-import { AnyAccessGuard } from "../server/shared/access/AnyAccessGuard.js";
 import type { TranslatorPluginConfig } from "../plugin.js";
 import { withAutoTranslate } from "../auto-translate-config.js";
 import { documentLevel, fieldLevel } from "../composition/levels/index.js";
@@ -20,10 +21,8 @@ vi.mock("../core/translation-pipeline/index.js", () => ({
   translateContent: vi.fn().mockResolvedValue(null),
 }));
 
-// End-to-end behaviour guard for the levels refactor: the default levels must
-// reproduce today's wiring (6-route bundle, cache provider, doc popup + bulk
-// dashboard on managed collections, runner configured once), and an explicit
-// `levels` list must scope the surfaces accordingly.
+const anyone = gate(() => true);
+const ACCESS = { translate: anyone, translateInBulk: anyone, publish: anyone, manageJobs: anyone };
 
 const makeCollection = () => ({
   slug: "posts",
@@ -41,8 +40,7 @@ async function build(overrides: Partial<TranslatorPluginConfig> = {}) {
   const pluginConfig = {
     collections: [collection],
     translationProvider: { translate: vi.fn() },
-    // The plugin refuses to start without an access decision; these fixtures make the open one.
-    access: new AnyAccessGuard(),
+    access: ACCESS,
     runner,
     ...overrides,
   } as unknown as TranslatorPluginConfig;
@@ -56,30 +54,27 @@ async function build(overrides: Partial<TranslatorPluginConfig> = {}) {
 }
 
 describe("translatorPlugin — default levels (behaviour-preserving)", () => {
-  it("registers the shared route bundle once (document + collection share it)", async () => {
+  it("registers the shared route bundle once (document + collection share it), plus the capabilities probe", async () => {
     const { result } = await build();
-    expect(result.endpoints).toHaveLength(8); // not 16 — deduped across the two doc levels
-    expect(result.endpoints?.map((e) => e.path)).toContain("/translate/enqueue");
+    expect(result.endpoints).toHaveLength(9);
+    expect(result.endpoints?.map((e) => e.path)).toContain("/translator/enqueue");
+    expect(result.endpoints?.map((e) => e.path)).toContain("/translator/capabilities");
   });
 
-  it("does not duplicate endpoints when the same config is run through the plugin twice", async () => {
+  it("refuses to be installed twice on the same config", async () => {
     const collection = makeCollection();
     const pluginConfig = {
       collections: [collection],
       translationProvider: { translate: vi.fn() },
-      // The plugin refuses to start without an access decision; these fixtures make the open one.
-      access: new AnyAccessGuard(),
+      access: ACCESS,
       runner: makeRunner(),
     } as unknown as TranslatorPluginConfig;
 
     const once = await translatorPlugin(pluginConfig)({
       collections: [collection],
     } as unknown as Config);
-    const twice = await translatorPlugin(pluginConfig)(once);
 
-    // Endpoint seeding dedups against routes already on the config, so a second
-    // registration on the same config doesn't double the 6-route bundle.
-    expect(twice.endpoints).toHaveLength(8);
+    await expect(translatorPlugin(pluginConfig)(once)).rejects.toThrow(/installed twice/u);
   });
 
   it("adds the cache provider and configures the runner once", async () => {
@@ -100,31 +95,32 @@ describe("translatorPlugin — default levels (behaviour-preserving)", () => {
     );
   });
 
-  it("threads a custom basePath into every endpoint", async () => {
-    const { result } = await build({ basePath: "/i18n" });
-    expect(result.endpoints?.every((e) => e.path.startsWith("/i18n/"))).toBe(true);
+  it("serves every endpoint under the plugin's own prefix", async () => {
+    const { result } = await build();
+    expect(result.endpoints?.every((e) => e.path.startsWith("/translator/"))).toBe(true);
   });
 });
 
 describe("translatorPlugin — explicit levels", () => {
   it("documentLevel only → bundle present, doc popup yes, bulk dashboard no", async () => {
     const { result, posts } = await build({ levels: [documentLevel()] });
-    expect(result.endpoints).toHaveLength(8);
+    expect(result.endpoints).toHaveLength(9);
     expect(posts.admin.components.edit.beforeDocumentControls).toHaveLength(1);
     expect(posts.admin.components.beforeListTable).toBeUndefined();
   });
 
-  it("fieldLevel only → one /field endpoint, no doc routes, no collection components", async () => {
+  it("fieldLevel only → the /field endpoint and the probe, no doc routes, no collection components", async () => {
     const { result, posts } = await build({ levels: [fieldLevel()] });
-    expect(result.endpoints).toHaveLength(1);
-    expect(result.endpoints?.[0].path).toBe("/translate/field");
-    expect(result.endpoints?.[0].method).toBe("post");
+    expect(result.endpoints?.map((e) => `${e.method} ${e.path}`)).toEqual([
+      "get /translator/capabilities",
+      "post /translator/field",
+    ]);
     expect(posts.admin).toBeUndefined();
   });
 
-  it("empty levels → no endpoints/components, but cache provider + runner config still happen", async () => {
+  it("empty levels → only the capabilities probe, no components, but cache provider + runner config still happen", async () => {
     const { result, runner } = await build({ levels: [] });
-    expect(result.endpoints ?? []).toHaveLength(0);
+    expect(result.endpoints?.map((e) => e.path)).toEqual(["/translator/capabilities"]);
     expect(result.collections?.[0] as Record<string, any>).not.toHaveProperty("admin");
     expect(result.admin?.components?.providers).toHaveLength(1);
     expect(runner.configure).toHaveBeenCalledTimes(1);
@@ -179,52 +175,6 @@ describe("translatorPlugin — provenance (opt-in)", () => {
     ).rejects.toThrow(/posts/u);
   });
 
-  it("does not duplicate the provenance collection when run twice", async () => {
-    const collection = {
-      slug: "posts",
-      fields: [{ name: "title", type: "text", localized: true }],
-    };
-    const pluginConfig = {
-      collections: [collection],
-      translationProvider: { translate: vi.fn() },
-      // The plugin refuses to start without an access decision; these fixtures make the open one.
-      access: new AnyAccessGuard(),
-      runner: { create: vi.fn(), configure: vi.fn().mockReturnValue((c: Config) => c) },
-      provenance: {},
-    } as unknown as TranslatorPluginConfig;
-
-    const once = await translatorPlugin(pluginConfig)({
-      collections: [collection],
-    } as unknown as Config);
-    const twice = await translatorPlugin(pluginConfig)(once);
-
-    expect(twice.collections?.filter((c) => c.slug === "translator-provenance")).toHaveLength(1);
-  });
-
-  it("adds both sidecars when run twice with two different provenance slugs", async () => {
-    const collection = {
-      slug: "posts",
-      fields: [{ name: "title", type: "text", localized: true }],
-    };
-    const makePluginConfig = (slug: string) =>
-      ({
-        collections: [collection],
-        translationProvider: { translate: vi.fn() },
-        // The plugin refuses to start without an access decision; these fixtures make the open one.
-        access: new AnyAccessGuard(),
-        runner: { create: vi.fn(), configure: vi.fn().mockReturnValue((c: Config) => c) },
-        provenance: { slug },
-      }) as unknown as TranslatorPluginConfig;
-
-    const once = await translatorPlugin(makePluginConfig("provenance-a"))({
-      collections: [collection],
-    } as unknown as Config);
-    const twice = await translatorPlugin(makePluginConfig("provenance-b"))(once);
-
-    expect(provenanceOf(twice, "provenance-a")).toBeDefined();
-    expect(provenanceOf(twice, "provenance-b")).toBeDefined();
-  });
-
   it("attaches a delete-cleanup afterDelete hook to translatable collections when enabled", async () => {
     const { posts } = await build({ provenance: {} } as Partial<TranslatorPluginConfig>);
     expect(posts.hooks?.afterDelete).toHaveLength(1);
@@ -239,35 +189,9 @@ describe("translatorPlugin — provenance (opt-in)", () => {
     const { result } = await build({ provenance: {} } as Partial<TranslatorPluginConfig>);
     expect(provenanceOf(result)?.hooks?.afterDelete ?? []).toHaveLength(0);
   });
-
-  it("does not stack duplicate cleanup hooks when run twice", async () => {
-    const collection = {
-      slug: "posts",
-      fields: [{ name: "title", type: "text", localized: true }],
-    };
-    const pluginConfig = {
-      collections: [collection],
-      translationProvider: { translate: vi.fn() },
-      // The plugin refuses to start without an access decision; these fixtures make the open one.
-      access: new AnyAccessGuard(),
-      runner: { create: vi.fn(), configure: vi.fn().mockReturnValue((c: Config) => c) },
-      provenance: {},
-    } as unknown as TranslatorPluginConfig;
-
-    const once = await translatorPlugin(pluginConfig)({
-      collections: [collection],
-    } as unknown as Config);
-    const twice = await translatorPlugin(pluginConfig)(once);
-
-    const posts = twice.collections?.find((c) => c.slug === "posts") as Record<string, any>;
-    expect(posts.hooks?.afterDelete).toHaveLength(1);
-  });
 });
 
-const markedAfterChange = (col: Record<string, any> | undefined) =>
-  (col?.hooks?.afterChange ?? []).filter(
-    (h: { __translatorAutoTranslate?: boolean }) => h.__translatorAutoTranslate === true
-  );
+const markedAfterChange = (col: Record<string, any> | undefined) => col?.hooks?.afterChange ?? [];
 
 describe("translatorPlugin — auto-translate (opt-in wiring)", () => {
   // Run the plugin end-to-end with a caller-supplied collection set (same object used for the
@@ -276,8 +200,7 @@ describe("translatorPlugin — auto-translate (opt-in wiring)", () => {
     const pluginConfig = {
       collections,
       translationProvider: { translate: vi.fn() },
-      // The plugin refuses to start without an access decision; these fixtures make the open one.
-      access: new AnyAccessGuard(),
+      access: ACCESS,
       runner: makeRunner(),
     } as unknown as TranslatorPluginConfig;
     return translatorPlugin(pluginConfig)({ collections } as unknown as Config);
@@ -301,23 +224,6 @@ describe("translatorPlugin — auto-translate (opt-in wiring)", () => {
     for (const c of result.collections ?? []) {
       expect(markedAfterChange(c as Record<string, any>)).toHaveLength(0);
     }
-  });
-
-  it("does not stack duplicate hooks when the same config is run through the plugin twice", async () => {
-    const posts = withAutoTranslate(makeCollection() as never, { targets: ["de"] });
-    const pluginConfig = {
-      collections: [posts],
-      translationProvider: { translate: vi.fn() },
-      // The plugin refuses to start without an access decision; these fixtures make the open one.
-      access: new AnyAccessGuard(),
-      runner: makeRunner(),
-    } as unknown as TranslatorPluginConfig;
-    const once = await translatorPlugin(pluginConfig)({
-      collections: [posts],
-    } as unknown as Config);
-    const twice = await translatorPlugin(pluginConfig)(once);
-    const built = twice.collections?.find((c) => c.slug === "posts") as Record<string, any>;
-    expect(markedAfterChange(built)).toHaveLength(1);
   });
 });
 
@@ -346,17 +252,6 @@ describe("translatorPlugin — lifecycle callbacks", () => {
       logger: { error: vi.fn() },
       collections: { posts: { config: { versions: undefined } } },
     }) as unknown as Payload;
-
-  it("does not fail the task when a lifecycle callback throws (swallow + log)", async () => {
-    const onCompleted = vi.fn(() => {
-      throw new Error("callback boom");
-    });
-    const { runner } = await build({
-      lifecycle: { onCompleted },
-    } as Partial<TranslatorPluginConfig>);
-
-    await expect(capturedHandler(runner)(mockPayload(), handlerInput())).resolves.toBeUndefined();
-  });
 
   describe("the handler translates and reports nothing", () => {
     it("lets a translation failure out, so the runner can see it", async () => {
@@ -405,6 +300,7 @@ describe("translatorPlugin — lifecycle callbacks", () => {
           enqueue: vi.fn().mockResolvedValue(undefined),
           cancel: vi.fn(),
           run: vi.fn(),
+          findByIds: vi.fn(),
           findByCollection: vi.fn(),
         }),
         configure: vi.fn((context: TaskRunnerContext) => {

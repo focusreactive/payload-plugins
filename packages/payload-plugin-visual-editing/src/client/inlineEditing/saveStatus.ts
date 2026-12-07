@@ -174,6 +174,7 @@ export function createSaveStatus(
     mounted.setAttribute(DATA_VE_SAVE_STATUS_ATTR, "");
     mounted.setAttribute(DATA_VE_LAYER_ATTR, "status");
     const shadow = mounted.attachShadow({ mode: "open" });
+    // security-allow raw-html: a constant template of the plugin, no document data
     shadow.innerHTML = TEMPLATE;
     shadow.querySelector("button")?.addEventListener("click", () => {
       if (isReloadAsked) onReload();

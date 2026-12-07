@@ -1,7 +1,27 @@
+import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
+import type { Config } from "payload";
 import { vi } from "vitest";
+import { SYSTEM_CONFIG_KEY } from "../../src/constants";
 import type { Mock } from "vitest";
 
 type RecordedEvent = Record<string, any>;
+
+const OWNED_SLUGS = ["audit-events", "my-log", "journal"];
+
+const ownedByAuditLog = await createGuardedPlugin<object, never>({
+  name: "audit-log",
+  capabilities: [],
+  owns: () => ({ collections: OWNED_SLUGS }),
+  setup: ({ config, guard }) => ({
+    ...config,
+    collections: OWNED_SLUGS.map((slug) =>
+      guard.collection({ slug, fields: [], locked: ["create", "update", "delete"] })
+    ),
+    custom: { ...config.custom, [SYSTEM_CONFIG_KEY]: guard.system },
+  }),
+})({ access: {} })({} as Config);
+
+export const guardedConfig = () => ({ custom: ownedByAuditLog.custom ?? {} });
 
 export function fakeRequest(overrides: Record<string, unknown> = {}) {
   const create = vi.fn().mockResolvedValue({});
@@ -13,7 +33,7 @@ export function fakeRequest(overrides: Record<string, unknown> = {}) {
     payloadAPI: "local",
     headers: new Headers(),
     query: {},
-    payload: { db, logger: { error } },
+    payload: { db, logger: { error }, config: guardedConfig() },
     ...overrides,
   };
   return { req, db, create, error };

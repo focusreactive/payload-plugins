@@ -1,5 +1,3 @@
-"use server";
-
 import type { Pool } from "pg";
 
 import type { SearchRawItem, SearchCollection } from "./types";

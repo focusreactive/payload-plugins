@@ -55,6 +55,12 @@ export interface TaskRunner {
   run(taskId: string): Promise<RunResult>;
 
   /**
+   * One task per locale for each handle, with its document and requester; an unknown handle yields
+   * nothing. The plugin checks the caller's rights on them before it runs or cancels.
+   */
+  findByIds(taskIds: string[]): Promise<Task[]>;
+
+  /**
    * @deprecated Pass `{ documentIds }` instead. Removed in the next major.
    * See docs/DEPRECATIONS.md#find-by-collection-document-ids-array
    */

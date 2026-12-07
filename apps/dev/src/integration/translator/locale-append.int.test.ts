@@ -63,7 +63,7 @@ describe("adding a locale to a running job", () => {
     });
     const id = String(doc.id);
 
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         source_lng: "en",
         target_lng: ["de", "fr"],
@@ -84,7 +84,7 @@ describe("adding a locale to a running job", () => {
       "fixture: de should already be logged when the second request lands"
     ).toEqual(["de"]);
 
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         source_lng: "en",
         target_lng: ["es"],

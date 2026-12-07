@@ -4,13 +4,16 @@ export const AB_PENDING_PERCENTAGES_FIELD = "_abPendingPercentages";
 export const DEFAULT_SLUG_FIELD = "slug";
 
 export const AB_MAX_VARIANT_TOTAL = 99;
+export const AB_INITIAL_PERCENTAGE = 1;
 
 export const AB_PENDING_CONTEXT_KEY = "abPendingPercentages";
 export const AB_CASCADE_CONTEXT_KEY = "abCascade";
 
 export const AB_EXPERIMENTS_SLUG = "ab-experiments";
+export const AB_MANIFEST_GLOBAL_SLUG = "_abManifest";
 
 export const PLUGIN_NAME = "payload-plugin-ab";
+export const GUARD_NAME = "ab";
 
 export const AB_DIMENSION_PARAMS = {
   experiment: "fr_ab_experiment",

@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 import { buildAuditCollection } from "../../src/collection/auditCollection";
 import { normalizeOptions } from "../../src/options";
 
-const call = (fn: unknown, user: unknown) =>
-  (fn as (a: { req: { user: unknown } }) => unknown)({ req: { user } });
-
 type AnyField = {
   name?: string;
   type?: string;
@@ -22,7 +19,7 @@ const walk = (fields: AnyField[], visit: (f: AnyField) => void) => {
 };
 
 describe("buildAuditCollection", () => {
-  const c = buildAuditCollection(normalizeOptions(), { adminUserSlug: "users" });
+  const c = buildAuditCollection(normalizeOptions());
 
   it("refuses create, update and delete even through the Local API (overrideAccess)", async () => {
     const hooks = c.hooks?.beforeOperation ?? [];
@@ -46,17 +43,9 @@ describe("buildAuditCollection", () => {
     expect(c.lockDocuments).toBe(false);
   });
 
-  it("is read-only for everyone", () => {
-    const admin = { id: 1, collection: "users" };
-    expect(call(c.access?.create, admin)).toBe(false);
-    expect(call(c.access?.update, admin)).toBe(false);
-    expect(call(c.access?.delete, admin)).toBe(false);
-  });
-
-  it("is readable by admin users only by default", () => {
-    expect(call(c.access?.read, { id: 1, collection: "users" })).toBe(true);
-    expect(call(c.access?.read, { id: 1, collection: "customers" })).toBe(false);
-    expect(call(c.access?.read, null)).toBe(false);
+  it("leaves access to the project's policy", () => {
+    expect(c).not.toHaveProperty("access");
+    expect(c).not.toHaveProperty("endpoints");
   });
 
   it("stores the client IP and User-Agent as text fields", () => {
@@ -72,13 +61,6 @@ describe("buildAuditCollection", () => {
     );
     expect(c.slug).toBe("audit-events");
     expect(c.disableDuplicate).toBe(true);
-  });
-
-  it("uses a custom read access when given", () => {
-    const custom = buildAuditCollection(normalizeOptions({ access: { read: () => true } }), {
-      adminUserSlug: "users",
-    });
-    expect(call(custom.access?.read, null)).toBe(true);
   });
 
   it("stores each event in one row: no array or hasMany fields", () => {
@@ -150,15 +132,9 @@ describe("buildAuditCollection", () => {
     expect(action?.type).toBe("text");
   });
 
-  it("puts the export button above the list, pointed at the configured slug", () => {
-    const journal = buildAuditCollection(normalizeOptions({ slug: "journal" }), {
-      adminUserSlug: "users",
-    });
-    expect(journal.admin?.components?.beforeListTable).toEqual([
-      {
-        path: "@focus-reactive/payload-plugin-audit-log/client#AuditExportButton",
-        clientProps: { slug: "journal" },
-      },
+  it("puts the export button above the list", () => {
+    expect(c.admin?.components?.beforeListTable).toEqual([
+      "@focus-reactive/payload-plugin-audit-log/client#AuditExportButton",
     ]);
   });
 

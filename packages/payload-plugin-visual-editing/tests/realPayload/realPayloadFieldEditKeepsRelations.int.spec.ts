@@ -1,11 +1,16 @@
-import { type CollectionConfig, createLocalReq, type Payload, type PayloadRequest } from "payload";
+import type { CollectionConfig, Payload } from "payload";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { VE_FIELD_EDIT_PATH } from "../../src/shared/protocol";
 import { withoutMarker } from "../../src/shared/stegaText";
 
+import type { Rest } from "../support/restRequests";
+
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
+import { postOfJson, restOf } from "../support/restRequests";
 import { EDITOR, signIn } from "../support/unsavedRichTextRequests";
+
+const NAME = "field-edit-keeps-relations";
 
 type Related = { relationTo: string; value: number | string } | null | undefined;
 
@@ -51,18 +56,11 @@ describe("a text of a row saved without a form", () => {
     let collection = "menus";
     let payload: Payload;
     let editor: Headers;
+    let rest: Rest;
     let menuId: string;
     let authorId: number | string;
 
     const saveLabel = async (rowId: string, value: string) => {
-      const endpoint = payload.config.endpoints.find(({ path }) => path === VE_FIELD_EDIT_PATH);
-      const { user } = await payload.auth({ headers: editor });
-      const sent = new Headers(editor);
-      sent.set("Content-Type", "application/json");
-      const req = await createLocalReq(
-        { req: { headers: sent } as Partial<PayloadRequest>, user: user ?? undefined },
-        payload
-      );
       const body = {
         collectionSlug: collection,
         docId: menuId,
@@ -71,8 +69,7 @@ describe("a text of a row saved without a form", () => {
         locale: "en",
         value,
       };
-      req.text = async () => JSON.stringify(body);
-      return ((await endpoint!.handler(req)) as Response).status;
+      return (await rest(VE_FIELD_EDIT_PATH, postOfJson(body, editor))).status;
     };
 
     const draft = async (): Promise<NavItem[]> => {
@@ -99,9 +96,10 @@ describe("a text of a row saved without a form", () => {
     beforeAll(async () => {
       payload = await startRealPayload({
         collections: [menus, autosavedMenus],
-        name: "field-edit-keeps-relations",
+        name: NAME,
         plugin: { inlineEditing: true, instantPreview: true },
       });
+      rest = restOf(payload, NAME);
       editor = await signIn(payload, EDITOR);
       const author = await payload.create({
         collection: "authors" as never,

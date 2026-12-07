@@ -1,5 +1,4 @@
 import { TranslatorConfigError } from "./core/errors/index.js";
-import { normalizePath } from "./server/shared/index.js";
 
 import type { TargetSelectionMode } from "./types/TargetSelection.js";
 
@@ -10,12 +9,11 @@ import type { TargetSelectionMode } from "./types/TargetSelection.js";
  */
 export type TranslatorSettingsOptions = {
   /**
-   * Base path for all translation API endpoints.
-   * Useful to avoid conflicts with existing routes.
-   * @example '/my-translate' results in '/my-translate/enqueue', '/my-translate/run/:id', etc.
-   * @default '/translate'
+   * The most documents one request may queue, picked one by one or with "select all"; more is refused.
+   * @default 500
+   * @since 0.20.0
    */
-  basePath?: string;
+  maxDocumentsPerRequest?: number;
   /**
    * How far back (ms) the collection panel counts failures. Work still in flight is listed however
    * old.
@@ -66,13 +64,13 @@ export type TranslatorSettingsOptions = {
  * between relay the whole value without naming a field.
  */
 export type TranslatorSettings = {
-  basePath: string;
+  maxDocumentsPerRequest: number;
   failedWindowMs: number;
   targetSelection: TargetSelectionMode;
   inlineMarks: boolean;
 };
 
-export const DEFAULT_BASE_PATH = "/translate";
+export const DEFAULT_MAX_DOCUMENTS_PER_REQUEST = 500;
 export const DEFAULT_FAILED_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 export const DEFAULT_TARGET_SELECTION: TargetSelectionMode = "single";
 
@@ -86,8 +84,18 @@ const failedWindowOf = (failedWindowMs: number | undefined): number => {
   return resolved;
 };
 
+const maxDocumentsOf = (maxDocumentsPerRequest: number | undefined): number => {
+  const resolved = maxDocumentsPerRequest ?? DEFAULT_MAX_DOCUMENTS_PER_REQUEST;
+  if (!Number.isInteger(resolved) || resolved < 1) {
+    throw new TranslatorConfigError(
+      `[payload-plugin-translator] maxDocumentsPerRequest must be a positive integer (got ${resolved})`
+    );
+  }
+  return resolved;
+};
+
 export const resolveSettings = (options: TranslatorSettingsOptions): TranslatorSettings => ({
-  basePath: normalizePath(options.basePath ?? DEFAULT_BASE_PATH),
+  maxDocumentsPerRequest: maxDocumentsOf(options.maxDocumentsPerRequest),
   failedWindowMs: failedWindowOf(options.failedWindowMs),
   targetSelection: options.targetSelection ?? DEFAULT_TARGET_SELECTION,
   inlineMarks: options.experimental?.inlineMarks === true,

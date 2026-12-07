@@ -91,6 +91,7 @@ export function TranslationStatusList({ rows, collection, id }: TranslationStatu
     row.jobId && withToast(() => cancelApi.mutateAsync({ id: row.jobId! }), "Error cancelling");
 
   const renderAction = (row: TranslationStatusRow) => {
+    if (row.jobId && !row.canManage) return null;
     switch (row.state) {
       case "failed":
         return (

@@ -251,6 +251,39 @@ const isDate = (value: unknown): boolean =>
 const lengthProblem = (value: string, max = TEXT_MAX_LENGTH): string | null =>
   value.length > max ? `must be at most ${max} characters` : null;
 
+const START_VALUE_MAX_JSON_LENGTH = 16_384;
+
+const startValueProblem = (value: unknown): string | null => {
+  if (typeof value === "string") {
+    return lengthProblem(value);
+  }
+  const size = JSON.stringify(value ?? null)?.length ?? 0;
+  return size > START_VALUE_MAX_JSON_LENGTH
+    ? `must be at most ${START_VALUE_MAX_JSON_LENGTH} characters as JSON`
+    : null;
+};
+
+const assigneeFields = (def: WorkflowDefinition): Set<string> =>
+  new Set(
+    def.stages.flatMap((stage) =>
+      activitiesOf(stage).flatMap((activity) => (activity.assignee ? [activity.assignee] : []))
+    )
+  );
+
+// A starter who could fill an assignee field could pick themselves as their own reviewer.
+const startInputProblem = (def: WorkflowDefinition, fields: Patch, actor: Actor): string | null => {
+  const assignees = assigneeFields(def);
+  const problems = Object.entries(fields ?? {}).flatMap(([key, value]) => {
+    const problem = startValueProblem(value);
+    if (problem) {
+      return [`field "${key}" ${problem}`];
+    }
+    const self = actor.id !== undefined && value !== null && String(value) === actor.id;
+    return assignees.has(key) && self ? [`field "${key}" cannot assign the starter`] : [];
+  });
+  return problems.length > 0 ? `start fields: ${problems.join("; ")}.` : null;
+};
+
 /** A problem with a caller-supplied param value, or `null`. */
 const paramProblem = (def: ParamDef, value: unknown): string | null => {
   switch (def.type) {
@@ -388,7 +421,7 @@ export type Verdict =
         "instance-not-active" | "activity-not-active" | "not-allowed"
       >;
       reason: string;
-      reasonCode: Exclude<ViewActionReason, "error">;
+      reasonCode: Exclude<ViewActionReason, "error" | "access">;
     };
 
 /**
@@ -758,6 +791,10 @@ export const start = (
         "invalid-patch",
         `start fields: ${quoted(notInput)} cannot be supplied when starting; only fields declared with \`input: true\` can.`
       );
+    }
+    const problem = startInputProblem(def, input.fields, input.actor);
+    if (problem) {
+      throw new WorkflowError("invalid-patch", problem);
     }
     fields = applyPatch(def, fields, input.fields, "start fields");
   }

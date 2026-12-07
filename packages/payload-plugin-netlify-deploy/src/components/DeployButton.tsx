@@ -13,8 +13,7 @@ import {
 } from "@payloadcms/ui";
 import { useEffect, useRef } from "react";
 
-import { DeployPanel, GREEN_BUTTON, GREY_BUTTON, TONES } from "./DeployPanel.js";
-import type { DeployView } from "./DeployPanel.js";
+import { DeployPanel, type DeployView, GREEN_BUTTON, GREY_BUTTON, TONES } from "./DeployPanel.js";
 import { useDeploy } from "./useDeploy.js";
 
 const LABELS: Record<DeployView, string> = {
@@ -41,7 +40,7 @@ export const DeployButton = ({ placement = "document" }: Props) => {
   const onDocument = placement === "document";
   const id = onDocument ? (info.id ?? null) : null;
 
-  const { status, log, pending, error, build, discard, publish } = useDeploy({
+  const { can, status, log, pending, error, build, discard, publish } = useDeploy({
     collection: onDocument ? (info.collectionSlug ?? null) : null,
     id,
     open: isModalOpen(drawerSlug),
@@ -75,7 +74,7 @@ export const DeployButton = ({ placement = "document" }: Props) => {
     }
   }, [status]);
 
-  if ((onDocument && id === null) || !status) {
+  if ((onDocument && id === null) || !status || !can) {
     return null;
   }
 
@@ -147,6 +146,7 @@ export const DeployButton = ({ placement = "document" }: Props) => {
       </Button>
       <Drawer slug={drawerSlug} title="Deploy site">
         <DeployPanel
+          can={can}
           error={error}
           log={log}
           onBuild={build}

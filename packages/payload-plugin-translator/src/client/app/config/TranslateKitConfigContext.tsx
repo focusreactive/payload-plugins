@@ -8,7 +8,7 @@ type TranslateKitConfig = {
 };
 
 const defaultConfig: TranslateKitConfig = {
-  basePath: "/translate",
+  basePath: "/translator",
 };
 
 const TranslateKitConfigContext = createContext<TranslateKitConfig>(defaultConfig);

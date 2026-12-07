@@ -45,7 +45,7 @@ describe("onFailed reports a final outcome, not an attempt", () => {
       locale: "en",
       data: { _status: "published", title, note: "A note" },
     });
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         source_lng: "en",
         target_lng: locales,
@@ -69,7 +69,7 @@ describe("onFailed reports a final outcome, not an attempt", () => {
     });
     onCompleted.mockClear();
     onFailed.mockClear();
-    await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       body: {
         source_lng: "en",
         target_lng: ["de"],

@@ -130,21 +130,33 @@ Copy the example file and fill in your values:
 cp .env.example .env
 ```
 
-| Variable                         | Required   | Description                                                    |
-| -------------------------------- | ---------- | -------------------------------------------------------------- |
-| `DATABASE_URL`                   | Yes        | PostgreSQL connection string                                   |
-| `PAYLOAD_SECRET`                 | Yes        | Secret key for encrypting Payload data                         |
-| `NEXT_PUBLIC_SERVER_URL`         | Yes        | Public-facing URL of the application                           |
-| `PREVIEW_SECRET`                 | No         | Secret for validating live preview requests                    |
-| `BLOB_READ_WRITE_TOKEN`          | Production | Vercel Blob storage token for media uploads                    |
-| `OPENAI_API_KEY`                 | No         | Enables AI translations and semantic search embeddings         |
-| `OIDC_ISSUER`                    | No         | OIDC provider URL for SSO                                      |
-| `OIDC_CLIENT_ID`                 | No         | OIDC client ID                                                 |
-| `OIDC_CLIENT_SECRET`             | No         | OIDC client secret                                             |
-| `OIDC_REDIRECT_URI`              | No         | Callback URL (defaults to `SERVER_URL/api/auth/oidc/callback`) |
-| `OIDC_USE_PKCE`                  | No         | Enable PKCE flow (recommended for Auth0)                       |
-| `OIDC_PROVIDER_NAME`             | No         | Label shown on the SSO login button                            |
-| `NEXT_PUBLIC_OIDC_PROVIDER_NAME` | No         | Client-side SSO provider label                                 |
+| Variable                         | Required   | Description                                                                                  |
+| -------------------------------- | ---------- | -------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                   | Yes        | PostgreSQL connection string                                                                 |
+| `PAYLOAD_SECRET`                 | Yes        | Secret key for encrypting Payload data                                                       |
+| `NEXT_PUBLIC_SERVER_URL`         | Yes        | Origin of this environment; becomes Payload's `serverURL` and the first trusted CSRF origin |
+| `CSRF_TRUSTED_ORIGINS`           | No         | More origins whose cookie requests Payload accepts, comma-separated                          |
+| `CRON_SECRET`                    | No         | Secret of the scheduled-publishing cron; the run endpoint exists only when it is set        |
+| `BLOB_READ_WRITE_TOKEN`          | Production | Vercel Blob storage token for media uploads                                                  |
+| `OPENAI_API_KEY`                 | No         | Enables SEO meta generation, AI translations and semantic search embeddings                  |
+| `OIDC_ISSUER`                    | No         | OIDC provider URL for SSO                                                                    |
+| `OIDC_CLIENT_ID`                 | No         | OIDC client ID                                                                               |
+| `OIDC_CLIENT_SECRET`             | No         | OIDC client secret                                                                           |
+| `OIDC_ALLOWED_EMAIL_DOMAINS`     | For SSO    | Email domains that may sign in with SSO, comma-separated                                     |
+| `OIDC_ALLOWED_EMAILS`            | For SSO    | Single emails that may sign in with SSO, comma-separated                                     |
+| `OIDC_DEFAULT_ROLE`              | No         | Role of an account created on first SSO login: `user`, `author` or `editor` (default)       |
+| `OIDC_REDIRECT_URI`              | No         | Callback URL (defaults to `SERVER_URL/api/auth/oidc/callback`)                               |
+| `OIDC_USE_PKCE`                  | No         | Enable PKCE flow (recommended for Auth0)                                                     |
+| `NEXT_PUBLIC_OIDC_PROVIDER_NAME` | No         | Label shown on the SSO login button                                                          |
+| `MCP_UPLOAD_ALLOWED_HOSTS`       | No         | Hostnames the MCP `uploadImage` tool may download from; uploads by URL are off while empty  |
+| `PAYLOAD_MCP_LOCAL_AUTH_BYPASS`  | No         | Development only: `true` lets MCP calls to localhost act as a local admin without a key      |
+
+Each environment needs its own `NEXT_PUBLIC_SERVER_URL`, a preview deployment included: the admin sends its API requests there, and Payload refuses cookie requests from other origins.
+On Vercel the deployment's own URLs are trusted for CSRF without listing them.
+
+SSO stays off until the allow-list is set.
+It accepts only identities whose email the provider reports as verified and that match the allow-list, on every login.
+It never creates an admin: promote accounts in the admin.
 
 ### 3. Run database migrations
 
@@ -161,6 +173,22 @@ pnpm dev
 ### 5. Open the admin
 
 Visit [`http://localhost:3333/admin`](http://localhost:3333/admin) and create your first admin user. The frontend uses locale-prefixed routes — `/en/...`, `/es/...`.
+
+## Roles and access
+
+Every rule lives in one file, [`src/access.policy.ts`](./src/access.policy.ts), enforced by `@focus-reactive/payload-plugin-guard`.
+The app does not boot when a collection, global, field rule or plugin capability is missing from it.
+
+- `admin` manages everything, including users, roles, raw HTML blocks, jobs, A/B variants and the audit log export.
+- `user` (site manager) also manages header, footer, site settings, testimonials, redirects and bulk translation, but not users.
+- `author` creates, edits, publishes and deletes pages and global sections.
+- `editor` works on the blog: posts, categories, authors and media, and can preview, comment and translate.
+
+The first account, created on the create-first-user screen, is an admin; every other new account starts as `editor`.
+Only an admin can create accounts or change a role, and an admin cannot delete their own account.
+Anonymous visitors read only published content, and only through the site: the REST and GraphQL APIs refuse them, except for media, whose files are public anyway.
+Draft mode starts only for a signed-in user whom the visual-editing `preview` capability admits (every role by default), at `/next/preview?path=/<path>`.
+Route handlers and server actions of the app go through the guard's `route()` and `action()`, with their gate from the policy file, so a new one is authenticated, size-capped and logged like a plugin endpoint.
 
 ## License
 

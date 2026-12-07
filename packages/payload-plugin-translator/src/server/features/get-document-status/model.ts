@@ -50,13 +50,6 @@ export type JobStatusOutput = {
   cancelled: boolean;
 };
 
-/**
- * Handler configuration
- */
-export type GetDocumentStatusConfig = {
-  availableCollections: Set<CollectionSlug>;
-};
-
 const isNewerTask = (candidate: Task, current: Task): boolean =>
   candidate.createdAt !== current.createdAt
     ? candidate.createdAt > current.createdAt

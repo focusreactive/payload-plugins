@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import {
   X,
@@ -17,7 +18,7 @@ import {
 import { DataCard } from "../../../ui/DataCard";
 import { useLeadActionRegistry } from "../../../contexts/LeadActionRegistryContext";
 import { cn } from "../../../../../utils/style";
-import { AbMultiLineChart } from "../AbMultiLineChart";
+import { SkeletonBlock } from "../../../ui/SkeletonBlock";
 import { BucketName, abLiftClass } from "../cells";
 import {
   getBucketColor,
@@ -44,6 +45,14 @@ import {
 } from "../../../ui/Tooltip";
 import { indBoxVariants, indPillVariants, PANEL_TBL } from "./variants";
 import type { IndTone } from "./variants";
+
+const AbMultiLineChart = dynamic(
+  async () => (await import("../AbMultiLineChart")).AbMultiLineChart,
+  {
+    ssr: false,
+    loading: () => <SkeletonBlock shape="chart" />,
+  }
+);
 
 export interface AbDrawerProps {
   manifestKey: string;

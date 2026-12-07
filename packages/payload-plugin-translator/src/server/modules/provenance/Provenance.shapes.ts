@@ -1,5 +1,7 @@
 import type { CollectionAfterDeleteHook, CollectionSlug } from "payload";
 
+import type { Acting } from "../../shared/payload/acting.js";
+
 /**
  * The slice of a Payload collection provenance's config-time wiring reads and mutates. A real
  * `CollectionConfig` is structurally assignable, so call sites pass the live collection and tests
@@ -33,5 +35,5 @@ export type SourceDocumentReader = (query: {
   collection: CollectionSlug;
   id: string;
   locale: string;
-  user: Record<string, unknown> | null;
+  acting: Acting;
 }) => Promise<Record<string, unknown> | null>;

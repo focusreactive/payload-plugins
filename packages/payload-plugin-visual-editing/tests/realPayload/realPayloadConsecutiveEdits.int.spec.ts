@@ -23,6 +23,7 @@ import { VE_FIELD_EDIT_PATH } from "../../src/shared/protocol";
 import { START_TIMEOUT_MS, richText, startRealPayload } from "../support/realPayload";
 import { page } from "../support/richTextPages";
 import { EDITOR, signIn } from "../support/unsavedRichTextRequests";
+import { withBody } from "../support/accessPolicy";
 
 const SAVE_TIME_LIMIT_MS = 5000;
 
@@ -56,7 +57,7 @@ describe("consecutive edits of one field on a page of its own", () => {
       { req: { headers: sent } as Partial<PayloadRequest>, user: user ?? undefined },
       payload
     );
-    req.text = async () => init.body as string;
+    withBody(req, init.body as string);
     return (await endpoint!.handler(req)) as Response;
   };
 

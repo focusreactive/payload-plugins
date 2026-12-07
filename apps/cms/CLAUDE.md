@@ -11,7 +11,7 @@ bun run build                  # Production build (8GB memory limit)
 bun run lint                   # Lint + format check (Ultracite: oxlint + oxfmt)
 bun run check-types            # tsgo --noEmit
 bun run test:int               # Vitest integration tests
-bun run test:e2e               # Playwright E2E tests (Chromium)
+bun run test:e2e               # Playwright E2E tests (Chromium); starts the dev server on E2E_PORT (default 3333) unless one answers there
 bun run generate:types         # Regenerate Payload TypeScript types — run after schema changes
 bun run generate:importmap     # Regenerate Payload import map — run after adding/editing admin components
 bun run payload migrate:create # Create a new database migration (writes into src/lib/database/migrations)
@@ -42,10 +42,10 @@ src/
 │   ├── seo/                   #   JSON-LD renderers + schema builders
 │   └── <Component>/           #   every other reusable component (absorbs the former entities/ + features/)
 ├── globals/                   # Payload globals (SiteSettings)
+├── access.policy.ts           # Every access rule of the app (guard policy)
 ├── lib/                       # Everything that supports the app
 │   ├── fields/                #   reusable Payload field builders
 │   ├── hooks/                 #   Payload lifecycle hooks
-│   ├── access/                #   composable access-control helpers (superAdmin, admin, or(), and()…)
 │   ├── auth/                  #   OIDC SSO
 │   ├── plugins/               #   plugin wiring (index.ts, seoPlugin, mcp) + per-plugin app glue (ab/, analytics/)
 │   ├── dal/                   #   Domain Access Layer — import root @/dal — see lib/dal/README.md
@@ -131,9 +131,13 @@ The plugin owns the experiment/variant data model. The proxy (`src/proxy.ts`) ca
 
 ### Access Control
 
-Composable helpers exported from `src/lib/access/`: `superAdmin`, `admin`, `author`, `editor`, `user`, `authenticated`, `anyone`, `nobody`, `onlySelf`, `createdBy`. Combine with `or()` and `and()`.
-
-The `editor` role is confined to the Blog group by `restrictEditorAccess` (`src/lib/plugins/restrictEditorAccess.ts`, configured in `src/lib/plugins/index.ts`): every collection/global not on its allow-list is hidden from the editor's admin and denied by access control. When you add a collection an editor needs (e.g. a new relation target of posts), add it to that allow-list **and** grant `editor` in the collection's own access.
+Every rule lives in `src/access.policy.ts`, passed to `withAccessPolicy` in `payload.config.ts` (`@focus-reactive/payload-plugin-guard`; follow the `plugin-security` skill).
+Collections, globals and plugins carry no inline `access`; the policy holds every collection and global by slug, field rules, jobs and plugin capabilities, and the app does not boot when one is missing.
+Roles, highest first: `admin`, `user` (site manager), `author` (pages), `editor` (blog only).
+A new collection or global needs its entry in the policy, and a new role gets nothing until the policy names it in `isStaff` and the predicates it should pass.
+Anonymous reads are allowed only to the site's own render (`siteRender`) and only for published documents; REST, GraphQL and the admin panel refuse them, except for media, whose files are public.
+Site reads go through `getSite()` from `@/dal` and pass the `user` of `getSiteReader()`; a read made another way is not the site's and gets only the rights of its user.
+Hooks read with `system(req, reason, slugs)` when their bookkeeping must see every document, never by relying on a missing user.
 
 ### Custom Admin Components
 

@@ -2,9 +2,15 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import {
+  filter,
+  gate,
+  type Gate,
+  nobody,
+  withAccessPolicy,
+} from "@focus-reactive/payload-plugin-guard";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import {
-  AnyAccessGuard,
   createTranslationProvider,
   createSyncRunner,
   documentLevel,
@@ -18,15 +24,15 @@ import type {
   TranslationProvider,
 } from "@focus-reactive/payload-plugin-translator";
 import { buildConfig } from "payload";
-import type { Block, CollectionConfig, Payload } from "payload";
+import type { Block, CollectionConfig, Payload, SanitizedConfig } from "payload";
 import { getPayload } from "payload";
 
-import { createTestDatabase } from "../../lib/database/resolveAdapter";
+import { createTestDatabase } from "../testDatabase";
 import { fakeComplete } from "../../lib/translator/fakeComplete";
 import type { FakeTranslationOptions } from "../../lib/translator/fakeComplete";
 import { buildTestCollections } from "./testCollections";
 
-/** Payload's `autoRun.limit` default — these specs reproduce the cron's batching, not a run of one. */
+/** Payload's `autoRun.limit` default - these specs reproduce the cron's batching, not a run of one. */
 export const CRON_BATCH_LIMIT = 50;
 
 /**
@@ -34,11 +40,12 @@ export const CRON_BATCH_LIMIT = 50;
  */
 export type TestPayload = {
   payload: Payload;
+  editor: HarnessUser;
   cleanup: () => Promise<void>;
   /**
-   * Running count of translation-provider invocations since boot. Unlike provenance rows — which are
+   * Running count of translation-provider invocations since boot. Unlike provenance rows - which are
    * UPSERTed per (collection, doc, targetLocale) and so are pinned at "one row per configured target"
-   * regardless of how many times translation actually runs — this counter increments on every real
+   * regardless of how many times translation actually runs - this counter increments on every real
    * `translate()` call. It moves when translation WORK happens, so a re-entry that spawns extra passes
    * is observable as a delta. Snapshot it before an action and diff after to attribute work to that
    * action (the loop-guard spec relies on this: one source publish must cause exactly one pass per
@@ -47,22 +54,136 @@ export type TestPayload = {
   translateCount: () => number;
 };
 
+export type HarnessUser = Record<string, unknown> & { id: string; collection: "users" };
+
+const harnessUsers = new WeakMap<Payload, HarnessUser>();
+
+export const harnessUserOf = (payload: Payload): HarnessUser => {
+  const user = harnessUsers.get(payload);
+  if (!user) throw new Error("callEndpoint: this Payload was not booted by bootTestPayload");
+  return user;
+};
+
+const PAYLOAD_INTERNAL = [
+  "payload-jobs",
+  "payload-kv",
+  "payload-locked-documents",
+  "payload-preferences",
+];
+
+const signedIn = gate(({ req }) => Boolean(req.user));
+const harnessUser = gate(({ req }) => req.user?.collection === "users");
+const TRANSLATOR_CAPABILITIES = {
+  translate: harnessUser,
+  translateInBulk: harnessUser,
+  publish: harnessUser,
+  manageJobs: harnessUser,
+};
+
+type Rule = (args: never) => unknown;
+type RuleSet = Partial<Record<string, Rule>>;
+
+type FieldNode = {
+  name?: string;
+  access?: RuleSet;
+  fields?: FieldNode[];
+  tabs?: { name?: string; fields: FieldNode[] }[];
+  blocks?: { slug: string; fields: FieldNode[] }[];
+};
+
+const gates = (rules: RuleSet) =>
+  Object.fromEntries(
+    Object.entries(rules).map(([operation, rule]) => [operation, gate(rule as never)])
+  );
+
+// The guard refuses hand-written access, so a spec's field rules move into the policy under the guard's field paths.
+const liftFields = (
+  fields: FieldNode[],
+  prefix: string,
+  policy: Record<string, Record<string, Gate>>
+): FieldNode[] =>
+  fields.map(({ access, ...field }) => {
+    const path = field.name ? `${prefix}${field.name}` : "";
+    const inner = field.name ? `${path}.` : prefix;
+    if (access) policy[path] = gates(access);
+    return {
+      ...field,
+      ...(field.fields && { fields: liftFields(field.fields, inner, policy) }),
+      ...(field.tabs && {
+        tabs: field.tabs.map((tab) => ({
+          ...tab,
+          fields: liftFields(tab.fields, tab.name ? `${prefix}${tab.name}.` : prefix, policy),
+        })),
+      }),
+      ...(field.blocks && {
+        blocks: field.blocks.map((block) => ({
+          ...block,
+          fields: liftFields(block.fields, `${path}.${block.slug}.`, policy),
+        })),
+      }),
+    };
+  });
+
+const liftAccess = (collections: CollectionConfig[]) =>
+  collections.map(({ access, ...collection }) => {
+    const rules = (access ?? {}) as RuleSet;
+    const fields: Record<string, Record<string, Gate>> = {};
+    const stripped = {
+      ...collection,
+      fields: liftFields(collection.fields as FieldNode[], "", fields),
+    } as CollectionConfig;
+    const rule = (operation: string) =>
+      rules[operation] ? filter(rules[operation] as never) : signedIn;
+    return {
+      collection: stripped,
+      entry: {
+        create: rules.create ? gate(rules.create as never) : signedIn,
+        read: rule("read"),
+        update: rule("update"),
+        delete: rule("delete"),
+        ...(collection.versions && { readVersions: rule("readVersions") }),
+        ...(collection.auth && { admin: rules.admin ? gate(rules.admin as never) : harnessUser }),
+        ...(Object.keys(fields).length > 0 && { fields }),
+      },
+    };
+  });
+
+const policyFor = (lifted: ReturnType<typeof liftAccess>, built: SanitizedConfig) => {
+  const present = new Set(built.collections.map((collection) => collection.slug as string));
+  return {
+    collections: {
+      ...Object.fromEntries(lifted.map(({ collection, entry }) => [collection.slug, entry])),
+      ...Object.fromEntries(
+        PAYLOAD_INTERNAL.filter((slug) => present.has(slug)).map((slug) => [
+          slug,
+          "payload-default",
+        ])
+      ),
+      "payload-migrations": { create: nobody, read: signedIn, update: nobody, delete: nobody },
+      "translator-provenance": { create: nobody, read: nobody, update: nobody, delete: nobody },
+    },
+    globals: {},
+    jobs: { run: harnessUser, queue: harnessUser, cancel: harnessUser },
+    plugins: { translator: TRANSLATOR_CAPABILITIES },
+  };
+};
+
 /**
- * Boot a real Payload for integration tests — translator-scoped (one caller today; the headless boot
+ * Boot a real Payload for integration tests - translator-scoped (one caller today; the headless boot
  * mechanics are structured to lift into a shared helper if a second plugin ever needs them).
  *
  * Design decisions that make the boot deterministic and headless (the load-bearing part):
- * - **Fresh namespace per boot** — a temp SQLite file, a Postgres schema or a Mongo database keyed by
+ * - **Fresh namespace per boot** - a temp SQLite file, a Postgres schema or a Mongo database keyed by
  *   `runId` (see `resolveTestDbAdapter`), so schema `push` is a clean CREATE with no data-loss branch
- *   — Payload never drops to the interactive "accept data loss?" prompt that would hang an
+ *   - Payload never drops to the interactive "accept data loss?" prompt that would hang an
  *   unattended/headless run. `cleanup()` drops the namespace and removes the temp dir even on failure.
  * - **One boot per process:** `getPayload` caches, so a second `bootTestPayload` in the same spec
- *   file returns the first — a case that needs its own boot needs its own file.
+ *   file returns the first - a case that needs its own boot needs its own file.
  * - **Sync runner:** a translation runs INLINE inside the triggering `afterChange`, so it is complete
- *   when the awaited `payload.update`/`create` resolves — no job autorun, no polling, no async race
+ *   when the awaited `payload.update`/`create` resolves - no job autorun, no polling, no async race
  *   in the specs.
- * - **Two in-process triggers:** the `/translate/enqueue` route via `callEndpoint`, and — when
- *   `opts.autoTranslate` is set — a source-locale publish firing the plugin's `afterChange` hook.
+ * - **Two in-process triggers:** the `/translator/enqueue` route via `callEndpoint`, and - when
+ *   `opts.autoTranslate` is set - a source-locale publish firing the plugin's `afterChange` hook.
  *   Both run the real pipeline through the local API, with no HTTP layer.
  *
  * @param opts.autoTranslate - stamped onto the `docs` collection. Omit it and nothing translates on
@@ -100,15 +221,16 @@ export async function bootTestPayload(opts?: {
    * `false` with the flag on to stand in for a third-party provider that cannot keep marks.
    */
   declareCapability?: boolean;
-  /** How the fake answers a marked value — reorder by default, keep order, or corrupt it. */
+  /** How the fake answers a marked value - reorder by default, keep order, or corrupt it. */
   fake?: FakeTranslationOptions;
-  /** Also register the synchronous per-field surface, `POST {basePath}/field`. */
+  /** Also register the synchronous per-field surface, `POST /translator/field`. */
   fieldSurface?: boolean;
 }): Promise<TestPayload> {
   const dir = mkdtempSync(join(tmpdir(), "translator-int-"));
   const { db, drop } = createTestDatabase(join(dir, "test.db"));
 
-  const collections = opts?.collections ?? buildTestCollections();
+  const lifted = liftAccess(opts?.collections ?? buildTestCollections());
+  const collections = lifted.map(({ collection }) => collection);
   const autoTranslate = opts?.autoTranslate;
   if (autoTranslate && !collections.some((c) => c.slug === "docs")) {
     throw new Error("bootTestPayload: autoTranslate needs a `docs` collection in the set");
@@ -135,9 +257,10 @@ export async function bootTestPayload(opts?: {
     },
   };
 
-  const config = await buildConfig({
+  const built = await buildConfig({
     secret: "integration-test-secret",
     db,
+    admin: { user: "users" },
     editor: lexicalEditor(),
     // Quiet the boot: no telemetry, no admin bundle needed for local-API tests.
     telemetry: false,
@@ -165,7 +288,7 @@ export async function bootTestPayload(opts?: {
     plugins: [
       translatorPlugin({
         collections: managed,
-        access: new AnyAccessGuard(),
+        access: TRANSLATOR_CAPABILITIES,
         translationProvider: countingProvider,
         runner: opts?.runner ?? createSyncRunner(),
         levels: opts?.fieldSurface ? [documentLevel(), fieldLevel()] : [documentLevel()],
@@ -176,8 +299,15 @@ export async function bootTestPayload(opts?: {
       }),
     ],
   });
+  const config = await withAccessPolicy(policyFor(lifted, built), built);
 
   const payload = await getPayload({ config });
+  const seeded = await payload.create({
+    collection: "users" as "pages",
+    data: { email: "harness-editor@test.dev", password: "pw123456" } as never,
+  });
+  const editor: HarnessUser = { ...seeded, id: String(seeded.id), collection: "users" };
+  harnessUsers.set(payload, editor);
 
   const cleanup = async () => {
     // Before `payload.db.destroy()` below: dropping the namespace needs the connection destroy closes.
@@ -198,5 +328,5 @@ export async function bootTestPayload(opts?: {
     rmSync(dir, { recursive: true, force: true });
   };
 
-  return { payload, cleanup, translateCount: () => translateCalls };
+  return { payload, editor, cleanup, translateCount: () => translateCalls };
 }

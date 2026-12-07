@@ -10,11 +10,17 @@ export type OverlayClickContext = VeIdentity & {
   href: string;
   adminOrigin: string;
   locale?: string;
+  opensInANewTab?: () => boolean;
 };
 
 export const buildOverlayClickHandler =
   (ctx: OverlayClickContext, win: Window = window) =>
   (event: MouseEvent) => {
+    if (ctx.opensInANewTab?.()) {
+      const opened = win.open(adminUrlIn(ctx.adminOrigin, ctx.href), "_blank");
+      if (opened) event.preventDefault?.();
+      return;
+    }
     event.preventDefault?.();
 
     const message: VeOpenFieldMessage = {

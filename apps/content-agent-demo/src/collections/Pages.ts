@@ -7,7 +7,6 @@ import { heroBlock } from "@/blocks/hero";
 
 export const Pages: CollectionConfig = {
   slug: "pages",
-  access: { read: () => true },
   admin: {
     useAsTitle: "title",
     defaultColumns: ["title", "slug", "_status", "updatedAt"],

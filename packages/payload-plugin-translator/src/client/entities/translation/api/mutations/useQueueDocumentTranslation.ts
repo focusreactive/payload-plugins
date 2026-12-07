@@ -18,19 +18,25 @@ type Variables = {
   publish_on_translation?: boolean;
 };
 
+type Queued = {
+  queued: number;
+  documents: number;
+};
+
 export function useQueueDocumentTranslation() {
   const queryClient = useQueryClient();
   const { basePath } = useTranslateKitConfig();
 
   return useMutation({
     mutationKey: ["queue-document-translation"],
-    mutationFn: async (variables: Variables): Promise<void> => {
-      await handleNextApiError(() =>
-        ofetch<{ data: null }>(`/api${basePath}/enqueue`, {
+    mutationFn: async (variables: Variables): Promise<Queued> => {
+      const { data } = await handleNextApiError(() =>
+        ofetch<{ data: Queued }>(`/api${basePath}/enqueue`, {
           method: "post",
           body: variables,
         })
       );
+      return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["document-translation-status"] });

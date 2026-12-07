@@ -3,17 +3,15 @@ import { TranslatorConfigError } from "../../../core/errors/index.js";
 import type { Payload } from "payload";
 import { APIError } from "payload";
 
-import type { Handler } from "../../shared/index.js";
+import type { TranslatorAccess } from "../../shared/access/index.js";
 import type { TranslationProvider } from "../../../core/domain/translation-providers/index.js";
 import { translateContent } from "../../../core/translation-pipeline/index.js";
 import type { ProvenanceServiceFactory } from "../../modules/provenance/index.js";
 import { fetchSourceDocument } from "../../shared/payload/sourceDocument.js";
+import type { Acting } from "../../shared/payload/acting.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
-import { freshReq } from "../../shared/payload/RequestScope.shapes.js";
-import { enforcedAtTheRead } from "../../shared/payload/enforcedAtTheRead.js";
-import { checkTranslationPermission, mayWrite, rebuildRequester } from "./translationPermission.js";
+import { mayWrite, rebuildRequester } from "./translationPermission.js";
 import { SourceUnreadable } from "./SourceUnreadable.js";
-import type { RebuiltRequester } from "./translationPermission.js";
 import { TranslationRefused } from "./TranslationRefused.js";
 
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
@@ -25,33 +23,21 @@ import { changedLeaves } from "../../../core/domain/provenance/index.js";
 
 const translatorWriteContext = () => ({ [AUTO_TRANSLATE_SKIP_CONTEXT_KEY]: true });
 
-/**
- * Payload applies the collection's field rules to this write itself, deleting a field the requester
- * may not write (`fields/hooks/beforeValidate/promise.js`) — it does not throw, so this is safe even
- * inside the editor's transaction. An unattributed write keeps the behaviour it always had.
- */
-function enforcedAtTheWrite(
-  requester: RebuiltRequester | null
-): { overrideAccess: false; user: RebuiltRequester } | Record<string, never> {
-  if (!requester) return {};
-  return { overrideAccess: false, user: requester };
-}
-
-export class TranslateDocumentHandler implements Handler<
-  TranslateDocumentInput,
-  TranslateDocumentOutput
-> {
+export class TranslateDocumentHandler {
   private readonly translationProvider: TranslationProvider;
   private readonly schemaMap: CollectionSchemaMap;
   private readonly provenanceServiceFactory?: ProvenanceServiceFactory;
   private readonly inlineMarks: boolean;
+  private readonly access: TranslatorAccess;
 
   constructor(
+    access: TranslatorAccess,
     translationProvider: TranslationProvider,
     schemaMap: CollectionSchemaMap,
     provenanceServiceFactory?: ProvenanceServiceFactory,
     inlineMarks = false
   ) {
+    this.access = access;
     this.translationProvider = translationProvider;
     this.schemaMap = schemaMap;
     this.provenanceServiceFactory = provenanceServiceFactory;
@@ -76,41 +62,17 @@ export class TranslateDocumentHandler implements Handler<
       targetLng,
     });
 
-    const requester = await rebuildRequester(payload, scope);
+    const requester = await rebuildRequester(payload, scope, this.access, publishOnTranslation);
+    const id = String(collectionId);
 
     const [sourceData, currentTargetVersion] = await Promise.all([
-      fetchSourceDocument({
-        payload,
-        collection,
-        id: String(collectionId),
-        locale: sourceLng,
-        user: requester,
-        scope,
-      }),
-      payload.findByID({
-        req: freshReq(scope),
-        collection,
-        id: collectionId,
-        locale: targetLng,
-        fallbackLocale: false,
-        depth: 0,
-        ...enforcedAtTheRead(requester),
-        draft: true,
-      }),
+      fetchSourceDocument({ acting: requester, collection, id, locale: sourceLng }),
+      fetchSourceDocument({ acting: requester, collection, id, locale: targetLng }),
     ]);
     if (!sourceData) throw new SourceUnreadable(collection, sourceLng);
     if (!currentTargetVersion) throw new SourceUnreadable(collection, targetLng);
 
-    const allowed = await checkTranslationPermission({
-      payload,
-      collection,
-      id: String(collectionId),
-      data: sourceData,
-      targetLocale: targetLng,
-      scope,
-      user: requester,
-    });
-    if (!allowed) throw new TranslationRefused(collection, targetLng);
+    await this.refuseUnlessAllowed(input, sourceData, requester);
 
     const provenance = this.provenanceServiceFactory?.(payload, scope);
     const provenanceKey = {
@@ -136,15 +98,8 @@ export class TranslateDocumentHandler implements Handler<
 
     if (translated?.translatedData) {
       const { translatedData, translatedPaths } = translated;
-      await this.refuseUnlessAllowed(payload, input, translatedData, scope, requester);
-      await this.saveTranslatedDocument(
-        payload,
-        input,
-        translatedData,
-        layer.write,
-        scope,
-        requester
-      );
+      await this.refuseUnlessAllowed(input, translatedData, requester);
+      await this.saveTranslatedDocument(input, translatedData, layer.write, requester);
 
       if (provenance && currentFields !== null) {
         await provenance.record(
@@ -157,8 +112,8 @@ export class TranslateDocumentHandler implements Handler<
 
     if (publishOnTranslation && layer.kind === "drafts") {
       const status = { _status: layer.publish.status };
-      await this.refuseUnlessAllowed(payload, input, status, scope, requester);
-      await this.publishTargetLocale(payload, input, layer.publish, scope, requester);
+      await this.refuseUnlessAllowed(input, status, requester);
+      await this.publishTargetLocale(input, layer.publish, requester);
     }
 
     return { success: true };
@@ -171,21 +126,16 @@ export class TranslateDocumentHandler implements Handler<
    * once more with exactly what is about to be sent, while a refusal still costs only the translation.
    */
   private async refuseUnlessAllowed(
-    payload: Payload,
     input: TranslateDocumentInput,
     data: Record<string, unknown>,
-    scope: RequestScope,
-    requester: RebuiltRequester | null
+    acting: Acting
   ): Promise<void> {
-    if (!requester) return;
     const allowed = await mayWrite({
-      payload,
+      acting,
       collection: input.collection,
       id: String(input.collectionId),
       data,
-      targetLocale: input.targetLng,
-      scope,
-      user: requester,
+      locale: input.targetLng,
     });
     if (!allowed) throw new TranslationRefused(input.collection, input.targetLng);
   }
@@ -209,41 +159,37 @@ export class TranslateDocumentHandler implements Handler<
   }
 
   private async saveTranslatedDocument(
-    payload: Payload,
     input: TranslateDocumentInput,
     translatedData: Record<string, unknown>,
     write: TargetLayer["write"],
-    scope: RequestScope,
-    requester: RebuiltRequester | null
+    acting: Acting
   ): Promise<void> {
-    await payload.update({
-      req: freshReq(scope),
-      ...enforcedAtTheWrite(requester),
+    const caller = await acting.caller(input.targetLng);
+    await caller.update({
       collection: input.collection,
       id: input.collectionId,
       data: translatedData,
       ...write,
       locale: input.targetLng,
       fallbackLocale: input.sourceLng,
+      depth: 0,
       context: translatorWriteContext(),
     });
   }
 
   private async publishTargetLocale(
-    payload: Payload,
     input: TranslateDocumentInput,
     publish: PublishScope,
-    scope: RequestScope,
-    requester: RebuiltRequester | null
+    acting: Acting
   ): Promise<void> {
-    await payload.update({
-      req: freshReq(scope),
-      ...enforcedAtTheWrite(requester),
+    const caller = await acting.caller(publish.publishSpecificLocale);
+    await caller.update({
       collection: input.collection,
       id: input.collectionId,
       data: { _status: publish.status },
       publishSpecificLocale: publish.publishSpecificLocale,
       locale: publish.publishSpecificLocale,
+      depth: 0,
       context: translatorWriteContext(),
     });
   }

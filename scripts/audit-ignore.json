@@ -1,0 +1,44 @@
+[
+  {
+    "package": "glob",
+    "advisories": ["GHSA-3g3m-2fjr-6pw4", "GHSA-c6wh-w8c3-cv3g"],
+    "reason": "payload-plugin-analytics > @google-analytics/data 5 > google-gax 5 > rimraf 5 > glob 10. google-gax declares rimraf but never imports it, so glob is never loaded. The fix is @google-analytics/data 7 (google-gax 6, no rimraf), which requires Node 22 and is a breaking change for the plugin.",
+    "expires": "2027-03-03"
+  },
+  {
+    "package": "minimatch",
+    "advisories": ["GHSA-c859-jr93-m5j4", "GHSA-g3hv-75wg-m249"],
+    "reason": "Same unused google-gax > rimraf > glob chain as the glob entry: minimatch 9 is never loaded at runtime, and the fix needs @google-analytics/data 7 (Node 22).",
+    "expires": "2027-03-03"
+  },
+  {
+    "package": "immutable",
+    "advisories": ["GHSA-v56q-mh7h-f735", "GHSA-wf6x-7x77-mvgw", "GHSA-xvcm-6775-5m9r"],
+    "reason": "payload-plugin-seo > @yoast/search-metadata-previews 3.0.0 (latest) > draft-js and @draft-js-plugins/editor, which pin immutable ~3.7.4 with no fixed 3.7 release. It runs only in the admin browser on the editor's own text; no server path reaches it.",
+    "expires": "2027-03-03"
+  },
+  {
+    "package": "colord",
+    "advisories": ["GHSA-2wm5-q62r-hmrv"],
+    "reason": "payload-plugin-seo > @yoast/search-metadata-previews 3.0.0 (latest) > @wordpress/rich-text, which pins colord 2.9.3. Slow rejection of malformed colour strings, only in the admin browser on colours from the Yoast preview components.",
+    "expires": "2027-03-03"
+  },
+  {
+    "package": "@babel/runtime",
+    "advisories": ["GHSA-968p-4wvh-cqc8"],
+    "reason": "payload-plugin-seo > @yoast/search-metadata-previews 3.0.0 (latest) > @wordpress/i18n and @wordpress/components, which pin @babel/runtime 7.25.7. The issue is in the helper for named capture groups in .replace, used by those libraries' own regexes in the admin browser, not on patterns from input.",
+    "expires": "2027-03-03"
+  },
+  {
+    "package": "uuid",
+    "advisories": ["GHSA-w5hq-g745-h8pq"],
+    "reason": "payload-plugin-seo > @yoast/search-metadata-previews 3.0.0 (latest) > @wordpress/components > uuid 9. The bug needs a caller-supplied buffer to v3, v5 or v6; @wordpress/components only calls v4() without one.",
+    "expires": "2027-03-03"
+  },
+  {
+    "package": "zod",
+    "advisories": ["GHSA-mrhx-c7xc-m3w5"],
+    "reason": "payload-plugin-translator depends on zod ^3.23.0 and the first fixed release is zod 4.6.6, with no 3.x fix. Moving to zod 4 needs a source change in the translator (z.record takes a key schema), so it is a separate change. Every translator endpoint is a guard endpoint whose body is capped at 64 KiB, which bounds the collections zod validates.",
+    "expires": "2027-03-03"
+  }
+]

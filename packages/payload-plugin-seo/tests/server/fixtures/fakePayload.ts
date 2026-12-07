@@ -1,7 +1,6 @@
 import { vi } from "vitest";
 import { KEYPHRASES_COLLECTION_SLUG } from "../../../src/constants";
-import type { IndexRow, Where } from "./indexMatcher";
-import { matchesWhere } from "./indexMatcher";
+import { type IndexRow, matchesWhere, type Where } from "./indexMatcher";
 
 interface FindArgs {
   collection: string;
@@ -31,7 +30,15 @@ export function fakeIndexPayload({
       serverURL,
     },
     logger: { warn: vi.fn() },
-    collections: { posts: { config: { admin: { useAsTitle: "title" } } } },
+    collections: {
+      posts: {
+        config: {
+          admin: { useAsTitle: "title" },
+          access: { update: vi.fn<() => Promise<unknown>>(async () => true) },
+        },
+      },
+    },
+    count: vi.fn(async () => ({ totalDocs: 1 })),
     findByID: vi.fn(
       async ({ id }: { id: string }): Promise<{ id: string | number } | null> => ({ id })
     ),

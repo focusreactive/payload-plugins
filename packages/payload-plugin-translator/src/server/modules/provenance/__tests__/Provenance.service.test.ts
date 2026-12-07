@@ -10,6 +10,9 @@ import type {
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
 
 import { ProvenanceService } from "../Provenance.service.js";
+import type { Acting } from "../../../shared/payload/acting.js";
+
+const ACTING = { user: { id: 1 } } as unknown as Acting;
 
 const COLLECTION = "posts";
 const schema: Field[] = [{ name: "title", type: "text", localized: true }];
@@ -79,7 +82,7 @@ describe("ProvenanceService", () => {
       {},
       makeIo(async () => sourceDoc)
     );
-    const fresh = await freshService.getStaleness(COLLECTION, "1");
+    const fresh = await freshService.getStaleness(COLLECTION, "1", ACTING);
     expect(fresh).toEqual([
       { target_lng: "de", source_lng: "en", is_stale: false, translated_at: record().translatedAt },
     ]);
@@ -97,7 +100,7 @@ describe("ProvenanceService", () => {
       {},
       makeIo(async () => ({ id: "1", title: "Changed" }))
     );
-    const drifted = await driftService.getStaleness(COLLECTION, "1");
+    const drifted = await driftService.getStaleness(COLLECTION, "1", ACTING);
     expect(drifted[0].is_stale).toBe(true);
   });
 
@@ -115,7 +118,7 @@ describe("ProvenanceService", () => {
     );
     const service = new ProvenanceService(store, schemaMap, {}, io);
 
-    const locales = await service.getStaleness(COLLECTION, "1");
+    const locales = await service.getStaleness(COLLECTION, "1", ACTING);
 
     expect(
       locales.map((l) => l.target_lng),
@@ -133,7 +136,7 @@ describe("ProvenanceService", () => {
     const service = new ProvenanceService(store, schemaMap, { transactionID: "tx-1" }, io);
 
     await expect(
-      service.getStaleness(COLLECTION, "1"),
+      service.getStaleness(COLLECTION, "1", ACTING),
       "the read ran inside the caller's transaction, which Payload has now rolled back"
     ).rejects.toBe(fromPayload);
   });
@@ -145,7 +148,7 @@ describe("ProvenanceService", () => {
     });
     const service = new ProvenanceService(store, schemaMap, { transactionID: "tx-1" }, io);
 
-    await expect(service.getStaleness(COLLECTION, "1")).resolves.toEqual([]);
+    await expect(service.getStaleness(COLLECTION, "1", ACTING)).resolves.toEqual([]);
   });
 
   it("record is best-effort — a store failure of ours is caught and logged, not thrown", async () => {
@@ -217,7 +220,10 @@ describe("ProvenanceService", () => {
       makeIo(async () => sourceDoc)
     );
 
-    await service.dismiss({ collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" });
+    await service.dismiss(
+      { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" },
+      ACTING
+    );
 
     expect(dismiss).toHaveBeenCalledTimes(1);
     const [key, fingerprint] = dismiss.mock.calls[0];

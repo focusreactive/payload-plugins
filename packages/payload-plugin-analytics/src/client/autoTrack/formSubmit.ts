@@ -1,6 +1,7 @@
 import { FR_LEAD_TYPE_PARAM, LEAD_ACTION_EVENT_NAME } from "../../constants/events";
 import type { LeadActionInstaller } from "./types";
 import { shouldSkip } from "./shouldSkip";
+import { getPagePath } from "../../utils/page/getPagePath";
 
 export const installFormSubmit: LeadActionInstaller = (provider) => {
   const handler = (e: Event) => {
@@ -13,7 +14,7 @@ export const installFormSubmit: LeadActionInstaller = (provider) => {
       [FR_LEAD_TYPE_PARAM]: "form_submit",
       form_id: form.id || undefined,
       form_name: form.getAttribute("name") || undefined,
-      page_path: window.location.pathname + window.location.search,
+      page_path: getPagePath(window.location.pathname, window.location.search),
     });
   };
 

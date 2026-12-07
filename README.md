@@ -1,8 +1,10 @@
-# Payload CMS Plugins
+# Payload CMS plugins
 
-Open-source Payload CMS plugins for A/B testing, analytics, SEO, presets, comments, AI translation, and scheduled publishing. Drop one into an existing project, or start from **Ideal CMS** - the full starter at [`apps/cms`](./apps/cms), pre-wired on Payload 3 + Next.js 16 + Postgres.
+Open-source plugins for Payload CMS.
+They cover visual editing and live preview for Next.js and static sites, a simpler page-building UI, an audit log and editorial workflows that include AI agents working through MCP, A/B testing, analytics, SEO, presets, comments, AI translation and scheduled publishing.
+Add one to an existing project, or start from Ideal CMS, the full starter in [`apps/cms`](./apps/cms), set up with Payload 3, Next.js 16 and Postgres.
 
-## About the Ideal CMS Project
+## About the Ideal CMS project
 
 Headless CMS SaaS gets expensive fast - you pay per seat, per language, per request, and hit limits as you grow. Ideal CMS is a self-hosted alternative: Payload as the foundation, extended with the plugins in this repo, plus the boilerplate every project needs - a block-based page builder, locale-scoped semantic search, SSO, deployment config. No license, no vendor lock-in. Use one plugin standalone, or the whole starter - same code either way.
 
@@ -203,7 +205,7 @@ bun add @focus-reactive/payload-plugin-stacked-editing
 
 ## Audit Log Plugin for Payload CMS
 
-![Audit log list](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-audit-log/docs/list.png)
+[audit log demo](https://github.com/user-attachments/assets/3d2c6c68-45af-4c81-8faa-65a616f8aff1)
 
 Who changed what and when. Every create, update, delete, publish and version restore of documents and globals, plus sign-ins, failed sign-ins and password resets, lands in a read-only collection with the actor (user, API key, MCP agent, script), the paths of the changed fields — never their values — IP and User-Agent. Events are written in the same transaction as the change, the site's reads are not affected, and the admin list exports the current filter to CSV or NDJSON.
 

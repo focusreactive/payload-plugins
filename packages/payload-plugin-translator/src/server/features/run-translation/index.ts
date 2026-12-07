@@ -1,1 +1,1 @@
-export { createRunRoute } from "./route.js";
+export { registerRunRoute } from "./route.js";

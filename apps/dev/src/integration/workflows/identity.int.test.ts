@@ -45,6 +45,7 @@ const MESSAGE =
 let booted: WorkflowsTestPayload;
 let payload: Payload;
 let user: TypedUser;
+let starter: TypedUser;
 let client: TypedUser;
 
 const create = async (collection: "users" | "clients", email: string) => {
@@ -70,12 +71,13 @@ beforeAll(async () => {
   booted = await bootWorkflowsPayload({
     workflows: [...BASE_WORKFLOWS, assigned],
     // Callbacks that allow everyone: they may narrow access, never widen it past admin users.
-    access: { start: () => true, fire: () => true, abort: () => true },
+    rules: { start: () => true, fire: () => true, abort: () => true },
     plugins: [mcpPlugin({ userCollection: "clients", mcp: { tools: workflowMcpTools() } })],
   });
   payload = booted.payload;
   user = await create("users", "person@users.test");
   client = await create("clients", "person@clients.test");
+  starter = await create("users", "starter@users.test");
 });
 
 afterAll(async () => {
@@ -99,7 +101,7 @@ describe("only users of the admin user collection take part", () => {
       collection: "pages",
       id: page.id,
       fields: { reviewer: user.id },
-      user,
+      user: starter,
     });
     const instanceId = run.id as string;
     expect(run.waitingOn.users).toEqual([String(user.id)]);
