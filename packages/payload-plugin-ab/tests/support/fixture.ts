@@ -111,7 +111,7 @@ export const abOptions = {
     pages: {
       tenantField: "tenant",
       generatePath: ({ doc, locale }: { doc: Record<string, unknown>; locale?: string }) =>
-        typeof doc.slug === "string" ? `/${locale}/${doc.slug}` : null,
+        typeof doc.slug === "string" ? `/${locale}/${doc.slug.replace(/~.*$/u, "")}` : null,
     },
   },
   storage: payloadGlobalAdapter(),

@@ -99,6 +99,39 @@ describe("resolveAbRewrite", () => {
   });
 });
 
+describe("resolveAbRewrite cookies", () => {
+  const resolveKey = (key: string, cookie = "", url = `https://example.com${PAGE}`) => {
+    const resolveAbRewrite = createResolveAbRewrite<Variant>({
+      getBucket: (v) => v.bucket,
+      getPassPercentage: (v) => v.passPercentage,
+      getRewritePath: (v) => v.rewritePath,
+      storage: { read: async () => [variantB] },
+    });
+    return resolveAbRewrite(new NextRequest(url, { headers: { cookie } }), PAGE, key, "/next/x");
+  };
+
+  it("builds the bucket cookie name from an encoded manifest key", async () => {
+    const res = await resolveKey("/en/a b;c=d(e)");
+
+    expect(res?.cookies.get("payload_ab_bucket_en_a%20b%3Bc%3Dd%28e%29")).toBeDefined();
+  });
+
+  it("keeps the bucket cookie name of an ordinary key", async () => {
+    const res = await resolveKey("/en/about");
+
+    expect(res?.cookies.get("payload_ab_bucket_en_about")).toBeDefined();
+  });
+
+  it("marks cookies secure on https and not on http", async () => {
+    const secure = await resolveKey("/en/about");
+    const plain = await resolveKey("/en/about", "", "http://localhost/every-view");
+
+    expect(secure?.cookies.get("payload_ab_bucket_en_about")?.secure).toBe(true);
+    expect(secure?.cookies.get("ab_visitor_id")?.secure).toBe(true);
+    expect(plain?.cookies.get("payload_ab_bucket_en_about")?.secure).toBeFalsy();
+  });
+});
+
 describe("resolveAbRewrite with a manifest it cannot trust", () => {
   const withVariant = (override: Partial<Variant>) => [{ ...variantB, ...override }];
 
@@ -107,6 +140,9 @@ describe("resolveAbRewrite with a manifest it cannot trust", () => {
     ["the admin", "/admin/collections/users"],
     ["framework files", "/_next/static/chunk.js"],
     ["a reserved prefix in another case", "/API/users"],
+    ["a reserved prefix with an encoded letter", "/%61pi/users"],
+    ["a reserved prefix with an encoded admin letter", "/%41dmin/collections"],
+    ["a malformed escape", "/blog/%zz"],
     ["an absolute URL", "https://evil.example/landing"],
     ["a protocol-relative URL", "//evil.example/landing"],
     ["a backslash path", "/\\evil.example"],

@@ -18,6 +18,8 @@ type Id = number | string;
 interface ExperimentRecord {
   id: Id;
   manifestKey: string;
+  parentDocId: string;
+  parentCollection: string;
   locale?: string | null;
 }
 
@@ -83,28 +85,36 @@ const manifestKeyOf = (ctx: ExperimentContext, doc: Doc, locale?: string) => {
   return typeof key === "string" && key.startsWith("/") ? key : null;
 };
 
-const ensureRecord = async (
+const ownerOf = async (ctx: ExperimentContext, system: AbSystem, manifestKey: string) => {
+  const [owner] = (await findAll(system, experimentsSlugOf(ctx.options), {
+    manifestKey: { equals: manifestKey },
+  })) as unknown as ExperimentRecord[];
+  return owner;
+};
+
+const isOwnedBy = (ctx: ExperimentContext, parentId: Id, owner: ExperimentRecord) =>
+  owner.parentDocId === String(parentId) && owner.parentCollection === ctx.collection;
+
+const claimKey = async (
   ctx: ExperimentContext,
   system: AbSystem,
   { parentId, manifestKey, locale }: { parentId: Id; manifestKey: string; locale?: string }
 ) => {
-  const collection = experimentsSlugOf(ctx.options);
-  const { totalDocs } = await system.count({
-    collection,
-    where: { manifestKey: { equals: manifestKey } },
-  });
-  if (totalDocs === 0) {
-    await system.create({
-      collection,
-      data: {
-        manifestKey,
-        parentDocId: String(parentId),
-        parentCollection: ctx.collection,
-        locale: locale ?? null,
-        startedAt: new Date().toISOString(),
-      },
-    });
+  const owner = await ownerOf(ctx, system, manifestKey);
+  if (owner) {
+    return isOwnedBy(ctx, parentId, owner);
   }
+  await system.create({
+    collection: experimentsSlugOf(ctx.options),
+    data: {
+      manifestKey,
+      parentDocId: String(parentId),
+      parentCollection: ctx.collection,
+      locale: locale ?? null,
+      startedAt: new Date().toISOString(),
+    },
+  });
+  return true;
 };
 
 const unpublishVariants = async (ctx: ExperimentContext, system: AbSystem, parentId: Id) => {
@@ -151,9 +161,12 @@ export const syncExperiment = async (ctx: ExperimentContext, parentId: Id) => {
       const data = variants.length > 0 ? variantDataOf(ctx, parent, variants, locale) : null;
       const recorded = records.some((record) => record.manifestKey === key);
       if (data && data.length > 0) {
-        await store.write(key, data);
-        if (!recorded) {
-          await ensureRecord(ctx, system, { parentId, manifestKey: key, locale });
+        if (recorded || (await claimKey(ctx, system, { parentId, manifestKey: key, locale }))) {
+          await store.write(key, data);
+        } else {
+          ctx.req.payload.logger.error(
+            `[ab] ${ctx.collection} ${String(parentId)} maps to ${key}, which another page already uses; its variants are not served until the paths differ`
+          );
         }
       } else if (recorded) {
         await store.clear(key);
@@ -193,8 +206,11 @@ export const removeExperiment = async (ctx: ExperimentContext, parent: Doc) => {
   const keys = new Set(records.map((record) => record.manifestKey));
   const locale = ctx.req.locale && ctx.req.locale !== "all" ? ctx.req.locale : undefined;
   const ownKey = manifestKeyOf(ctx, parent, locale);
-  if (ownKey) {
-    keys.add(ownKey);
+  if (ownKey && !keys.has(ownKey)) {
+    const owner = await ownerOf(ctx, system, ownKey);
+    if (!owner || isOwnedBy(ctx, parentId, owner)) {
+      keys.add(ownKey);
+    }
   }
   for (const key of keys) {
     await store.clear(key);
