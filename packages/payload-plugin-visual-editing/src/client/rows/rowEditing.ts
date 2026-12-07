@@ -90,13 +90,11 @@ const ELSEWHERE = "elsewhere";
 
 type WhereThePointerIs = typeof ON_THE_ROW | typeof ON_ITS_WAY | typeof ELSEWHERE;
 
-export const ONE_OPERATION_HELD_MS = 400;
+export const REPEATED_PRESS_MS = 300;
 
 export const ROWS_SHOWN_WITHIN_MS = 1500;
 
 export const OWN_STATUS_KEPT_MS = 6000;
-
-const ROWS_SHOWN_CHECK_MS = 50;
 
 const NO_ROW = -1;
 
@@ -190,7 +188,8 @@ export function createRowEditing(
   let focusedOnThePage: HTMLElement | null = null;
   let lastPointed: Point | null = null;
   let isPointerOnTheToolbar = false;
-  let isBusyWithOneOperation = false;
+  let operationsUnanswered = 0;
+  let lastPress: { press: string; at: number } | null = null;
   const fieldsChangedHere = new Set<string>();
   const fieldsToldAsChanged = new Set<string>();
   const fieldsShownInTheOrderStored = new Set<string>();
@@ -404,24 +403,18 @@ export function createRowEditing(
     await Promise.all([...asked.values(), ...(emptyRows ? [askForOptionsOf(emptyRows)] : [])]);
   };
 
-  const letTheNextOperationIn = () => {
-    isBusyWithOneOperation = false;
-    toolbar.setBusy(false);
+  const isARepeatedPress = (target: PageRow | PageRows, operation: VeRowOperation): boolean => {
+    const pressed = operation.type === "setVisibility" ? { ...operation, hidden: null } : operation;
+    const press = JSON.stringify([rowsFieldAddressOf(target), pressed]);
+    const now = Date.now();
+    const isRepeated = lastPress?.press === press && now - lastPress.at < REPEATED_PRESS_MS;
+    lastPress = { at: now, press };
+    return isRepeated;
   };
 
-  const hasThePageShownTheRows = async (rendersBefore: number, pressedAt: number) => {
-    const until = Date.now() + ROWS_SHOWN_WITHIN_MS;
-    const isShown = () => rendersOfRows > rendersBefore || Date.now() >= until;
-    while (!isShown() || Date.now() - pressedAt < ONE_OPERATION_HELD_MS) {
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, ROWS_SHOWN_CHECK_MS);
-      });
-    }
-  };
-
-  const letTheNextInOnceShown = async (rendersBefore: number, pressedAt: number) => {
-    await hasThePageShownTheRows(rendersBefore, pressedAt);
-    letTheNextOperationIn();
+  const tellAnswered = () => {
+    operationsUnanswered -= 1;
+    if (operationsUnanswered === 0) toolbar.setBusy(false);
   };
 
   const runInTurn = async (
@@ -435,8 +428,6 @@ export function createRowEditing(
     },
     earlier: Promise<void>
   ) => {
-    const pressedAt = Date.now();
-    const rendersBefore = rendersOfRows;
     await earlier;
     const answer = await operations.run(field, operation, told.canBeUndone, told.isOfAHiddenRow);
     told.foresight.settle(answer);
@@ -447,7 +438,7 @@ export function createRowEditing(
       });
     }
     ownOperationEndedAt = Date.now();
-    if (operation.type !== "move") void letTheNextInOnceShown(rendersBefore, pressedAt);
+    if (operation.type !== "move") tellAnswered();
     waitingOperations -= 1;
     if (waitingOperations === 0) await askForOptions();
   };
@@ -470,10 +461,9 @@ export function createRowEditing(
       if (waitingOperations === 0) askForOptions();
       return;
     }
-    const runsAlone = operation.type !== "move";
-    if (runsAlone && isBusyWithOneOperation) return;
-    if (runsAlone) {
-      isBusyWithOneOperation = true;
+    if (operation.type !== "move") {
+      if (isARepeatedPress(target, operation)) return;
+      operationsUnanswered += 1;
       toolbar.setBusy(true);
     }
     const isOfAHiddenRow = "rowId" in operation && isHiddenIn(optionsOf(target), operation.rowId);

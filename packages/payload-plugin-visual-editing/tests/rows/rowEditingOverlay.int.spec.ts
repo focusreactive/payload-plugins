@@ -12,7 +12,7 @@ import { ROW_ANSWER_TIME_LIMIT_MS } from "../../src/client/inlineEditing/adminEd
 import { DATA_VE_SAVE_STATUS_ATTR } from "../../src/client/inlineEditing/saveStatus";
 import { DATA_VE_EDITING_ATTR } from "../../src/client/inlineEditing/textEditing";
 import {
-  ONE_OPERATION_HELD_MS,
+  REPEATED_PRESS_MS,
   ROW_CLEAR_GRACE_MS,
   TOOLBAR_AIM_STALL_MS,
   ROWS_SHOWN_WITHIN_MS,
@@ -823,7 +823,7 @@ describe("row operations on the page", () => {
       expect(postToAdmin).toHaveBeenLastCalledWith(expect.anything(), ctx.adminOrigin);
     });
 
-    it("once for a second press of Duplicate while the first is on its way, with the toolbar marked busy until the rows are told again", async () => {
+    it("once for a double click on Duplicate, with the toolbar busy until the admin answers, not until the page shows the rows", async () => {
       start();
       await pointAtRowOfAnOpenForm(grid);
 
@@ -834,49 +834,26 @@ describe("row operations on the page", () => {
       expect(toolbar().getAttribute("aria-busy")).toBe("true");
 
       await answerOperation({ newRowId: "copy", ok: true });
-      await press(ROW_ACTIONS.duplicate);
-      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(1);
 
-      await answerOptions({ ...OPTIONS, rowIds: ["hero", "grid", "copy", "cta"] });
-      await press(ROW_ACTIONS.duplicate);
-      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(1);
-      expect(toolbar().getAttribute("aria-busy")).toBe("true");
-
-      await vi.advanceTimersByTimeAsync(ROWS_SHOWN_WITHIN_MS);
       expect(toolbar().hasAttribute("aria-busy")).toBe(false);
-
-      await press(ROW_ACTIONS.duplicate);
-      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(2);
     });
 
-    it("once for a double click when the form answers at once: the second click waits for the page to show the rows, and a moment at the least", async () => {
+    it("in turn for presses that come while an earlier one is on its way, each sent once the one before is answered", async () => {
       start();
       await pointAtRowOfAnOpenForm(grid);
 
       await press(ROW_ACTIONS.duplicate);
+      await vi.advanceTimersByTimeAsync(REPEATED_PRESS_MS);
+      await press(ROW_ACTIONS.duplicate);
+
+      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(1);
       await answerOperation({ newRowId: "copy", ok: true });
-      await answerOptions({ ...OPTIONS, rowIds: ["hero", "grid", "copy", "cta"] });
-      await vi.advanceTimersByTimeAsync(100);
-      await press(ROW_ACTIONS.duplicate);
-      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(1);
-
-      grid.after(
-        drawn(
-          element(
-            "section",
-            element("h2", textOfRow("Grid", "layout.2.title", "layout.copy.title"))
-          ),
-          300
-        )
-      );
-      await settle();
-      await answerOptions({ ...OPTIONS, rowIds: ["hero", "grid", "copy", "cta"] });
-      await press(ROW_ACTIONS.duplicate);
-      expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(1);
-
-      await vi.advanceTimersByTimeAsync(ONE_OPERATION_HELD_MS);
-      await press(ROW_ACTIONS.duplicate);
       expect(posted(VE_ROW_OPERATION_TYPE)).toHaveLength(2);
+      expect(toolbar().getAttribute("aria-busy")).toBe("true");
+
+      await answerOperation({ newRowId: "second-copy", ok: true });
+
+      expect(toolbar().hasAttribute("aria-busy")).toBe(false);
     });
 
     it("on for the rows inside a row the page just moved, though the page still shows them at the old place of their row", async () => {
