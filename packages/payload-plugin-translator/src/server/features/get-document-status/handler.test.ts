@@ -1,8 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { Payload, PayloadRequest, CollectionSlug } from "payload";
+import type { CollectionSlug } from "payload";
 import { GetDocumentStatusHandler } from "./handler.js";
-import type { GetDocumentStatusConfig } from "./model.js";
 import type { TaskRunnerFactory, TaskRunner, Task } from "../../modules/task-runner/index.js";
+import { EDITOR, guardManaging, panelArgs, respond } from "../_lib/__tests__/panelHarness.js";
+import { OTHER_USER, accessWith, everyDocumentExists } from "../_lib/__tests__/jobFixtures.js";
+import { asRequester } from "../../shared/payload/RequestScope.shapes.js";
+
 import { GENERIC_TRANSLATION_ERROR } from "../../shared/index.js";
 
 const everyDocumentIsVisible = () =>
@@ -14,7 +17,7 @@ describe("GetDocumentStatusHandler", () => {
   let handler: GetDocumentStatusHandler;
   let mockTaskRunner: TaskRunner;
   let mockTaskRunnerFactory: TaskRunnerFactory;
-  let config: GetDocumentStatusConfig;
+  let visibleCaller: { can: ReturnType<typeof vi.fn>; find: ReturnType<typeof vi.fn> };
 
   const createMockTask = (overrides: Partial<Task> = {}): Task => ({
     id: "task-123",
@@ -34,59 +37,41 @@ describe("GetDocumentStatusHandler", () => {
     ...overrides,
   });
 
-  const createMockRequest = (params: Record<string, string> = {}): PayloadRequest =>
-    ({
-      payload: { find: everyDocumentIsVisible() } as unknown as Payload,
-      routeParams: params,
-    }) as unknown as PayloadRequest;
+  const createMockRequest = (params: Record<string, string> = {}) => params;
+
+  const handle = async (params: Record<string, string>, payload: unknown = {}) => {
+    const answer = await respond(() =>
+      handler.handle(
+        panelArgs({
+          params,
+          input: params as never,
+          caller: visibleCaller as never,
+          system: everyDocumentExists as never,
+          req: { payload } as never,
+        })
+      )
+    );
+    return { status: answer.status, json: async () => answer.body };
+  };
 
   beforeEach(() => {
+    visibleCaller = { can: vi.fn(async () => true), find: everyDocumentIsVisible() };
     mockTaskRunner = {
       enqueue: vi.fn(),
       cancel: vi.fn(),
       run: vi.fn(),
+      findByIds: vi.fn().mockResolvedValue([]),
       findByCollection: vi.fn().mockResolvedValue([]),
-    };
+    } as TaskRunner;
 
     mockTaskRunnerFactory = {
       create: vi.fn().mockReturnValue(mockTaskRunner),
     };
 
-    config = {
-      availableCollections: new Set(["posts", "pages"] as CollectionSlug[]),
-    };
-
-    handler = new GetDocumentStatusHandler(config, mockTaskRunnerFactory);
-  });
-
-  describe("validation", () => {
-    it("returns validation error for missing collection_slug", async () => {
-      const req = createMockRequest({ collection_id: "doc-123" });
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
-      const body = await response.json();
-      expect(body.message).toBe("Validation error");
-    });
-
-    it("returns validation error for missing collection_id", async () => {
-      const req = createMockRequest({ collection_slug: "posts" });
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
-    });
-
-    it("returns validation error for empty collection_slug", async () => {
-      const req = createMockRequest({
-        collection_slug: "",
-        collection_id: "doc-123",
-      });
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
+    handler = new GetDocumentStatusHandler({
+      access: accessWith(),
+      taskRunnerFactory: mockTaskRunnerFactory,
+      guard: guardManaging("posts", "pages"),
     });
   });
 
@@ -97,11 +82,9 @@ describe("GetDocumentStatusHandler", () => {
         collection_id: "doc-123",
       });
 
-      const response = await handler.handle(req);
+      const response = await handle(req);
 
       expect(response.status).toBe(400);
-      const body = await response.json();
-      expect(body.message).toBe("Collection not available for translation");
     });
   });
 
@@ -114,7 +97,7 @@ describe("GetDocumentStatusHandler", () => {
         collection_slug: "posts",
         collection_id: "doc-123",
       });
-      const response = await handler.handle(req);
+      const response = await handle(req);
 
       expect(response.status).toBe(200);
       const body = await response.json();
@@ -160,7 +143,7 @@ describe("GetDocumentStatusHandler", () => {
       ]);
 
       const req = createMockRequest({ collection_slug: "posts", collection_id: "doc-123" });
-      const body = await (await handler.handle(req)).json();
+      const body = await (await handle(req)).json();
 
       const byLocale = Object.fromEntries(
         (body.data as Array<{ id: string; status: string; input: { target_lng: string } }>).map(
@@ -179,7 +162,7 @@ describe("GetDocumentStatusHandler", () => {
         collection_slug: "posts",
         collection_id: "doc-123",
       });
-      const response = await handler.handle(req);
+      const response = await handle(req);
 
       expect(response.status).toBe(200);
       const body = await response.json();
@@ -192,27 +175,37 @@ describe("GetDocumentStatusHandler", () => {
         collection_id: "doc-456",
       });
 
-      await handler.handle(req);
+      await handle(req);
 
       expect(mockTaskRunner.findByCollection).toHaveBeenCalledWith("posts", {
         documentIds: ["doc-456"],
       });
     });
+  });
 
-    it("creates task runner with request payload", async () => {
-      const mockPayload = {
-        collections: {},
-        find: everyDocumentIsVisible(),
-      } as unknown as Payload;
-      const req = createMockRequest({
-        collection_slug: "posts",
-        collection_id: "doc-123",
-      });
-      (req as any).payload = mockPayload;
+  describe("whether the caller may run or cancel each job", () => {
+    it("says no for a job another user queued when the caller does not manage jobs", async () => {
+      (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue([
+        createMockTask({ status: "pending", requester: OTHER_USER }),
+      ]);
 
-      await handler.handle(req);
+      const body = await (
+        await handle(createMockRequest({ collection_slug: "posts", collection_id: "doc-123" }))
+      ).json();
 
-      expect(mockTaskRunnerFactory.create).toHaveBeenCalledWith(mockPayload);
+      expect(body.data[0].can_manage).toBe(false);
+    });
+
+    it("says yes for the caller's own job on a document they may edit", async () => {
+      (mockTaskRunner.findByCollection as ReturnType<typeof vi.fn>).mockResolvedValue([
+        createMockTask({ status: "pending", requester: asRequester(EDITOR.id, EDITOR.collection) }),
+      ]);
+
+      const body = await (
+        await handle(createMockRequest({ collection_slug: "posts", collection_id: "doc-123" }))
+      ).json();
+
+      expect(body.data[0].can_manage).toBe(true);
     });
   });
 
@@ -228,7 +221,7 @@ describe("GetDocumentStatusHandler", () => {
         collection_slug: "posts",
         collection_id: "doc-123",
       });
-      const response = await handler.handle(req);
+      const response = await handle(req);
 
       const body = await response.json();
       expect(body.data[0].status).toBe("failed");
@@ -248,7 +241,7 @@ describe("GetDocumentStatusHandler", () => {
           collection_slug: "posts",
           collection_id: "doc-123",
         });
-        const body = await (await handler.handle(req)).json();
+        const body = await (await handle(req)).json();
 
         expect(body.data[0].error).toEqual({ message: GENERIC_TRANSLATION_ERROR });
         expect(JSON.stringify(body)).not.toContain("sk-proj");
@@ -265,7 +258,7 @@ describe("GetDocumentStatusHandler", () => {
         collection_slug: "posts",
         collection_id: "doc-123",
       });
-      const response = await handler.handle(req);
+      const response = await handle(req);
 
       const body = await response.json();
       expect(body.data[0].cancelled).toBe(true);

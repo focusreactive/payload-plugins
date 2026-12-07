@@ -1,4 +1,6 @@
-import type { Payload } from "payload";
+import type { Payload, PayloadRequest } from "payload";
+
+import { randomUUID } from "node:crypto";
 
 export type Credentials = { email: string; password: string };
 
@@ -8,11 +10,37 @@ export const OUTSIDER: Credentials = {
   password: "outsider-password",
 };
 export const WRITER: Credentials = { email: "writer@example.com", password: "writer-password" };
+export const READER: Credentials = { email: "reader@example.com", password: "reader-password" };
 
 export const signIn = async (payload: Payload, credentials: Credentials): Promise<Headers> => {
   await payload.create({ collection: "users", data: credentials });
   const { token } = await payload.login({ collection: "users", data: credentials });
   return new Headers({ Authorization: `JWT ${token}` });
+};
+
+const SESSION_MS = 60 * 60 * 1000;
+
+export const userWithSession = async (
+  payload: Payload,
+  credentials: Credentials
+): Promise<PayloadRequest["user"]> => {
+  const sid = randomUUID();
+  const now = Date.now();
+  const session = {
+    createdAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + SESSION_MS).toISOString(),
+    id: sid,
+  };
+  const created = await payload.create({
+    collection: "users",
+    data: { ...credentials, sessions: [session] },
+  });
+  return {
+    ...created,
+    _sid: sid,
+    _strategy: "local-jwt",
+    collection: "users",
+  } as PayloadRequest["user"];
 };
 
 const RENDER_URL = "http://localhost/unsaved-rich-text";

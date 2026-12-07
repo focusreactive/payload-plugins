@@ -25,7 +25,7 @@ const create = async (title: string): Promise<string> => {
 };
 
 const enqueue = async (ids: string[], locales: string[]): Promise<void> => {
-  await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+  await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
       source_lng: "en",
       target_lng: locales,
@@ -38,7 +38,7 @@ const enqueue = async (ids: string[], locales: string[]): Promise<void> => {
 };
 
 const panel = async (): Promise<{ docs: Entry[]; failed_window_ms: number }> => {
-  const res = await callEndpoint(ctx.payload, "get", "/translate/collection/:collection_slug", {
+  const res = await callEndpoint(ctx.payload, "get", "/translator/collection/:collection_slug", {
     routeParams: { collection_slug: "docs" },
   });
   return (res.data as { data: { docs: Entry[]; failed_window_ms: number } }).data;

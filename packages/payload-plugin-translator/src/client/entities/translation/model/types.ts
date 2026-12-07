@@ -11,6 +11,7 @@ export type DocumentTranslationPending = {
   created_at: string;
   updated_at: string;
   input: InputData;
+  can_manage: boolean;
 };
 
 export type DocumentTranslationFailed = {
@@ -19,6 +20,7 @@ export type DocumentTranslationFailed = {
   created_at: string;
   updated_at: string;
   input: InputData;
+  can_manage: boolean;
   /** Unset until the job stops retrying, so a row can read `failed` with nothing to show. */
   error?: {
     message: string;
@@ -31,6 +33,7 @@ export type DocumentTranslationRunning = {
   created_at: string;
   updated_at: string;
   input: InputData;
+  can_manage: boolean;
 };
 
 export type DocumentTranslationCompleted = {
@@ -40,6 +43,7 @@ export type DocumentTranslationCompleted = {
   updated_at: string;
   completed_at: string;
   input: InputData;
+  can_manage: boolean;
 };
 
 /**
@@ -57,6 +61,7 @@ export type CollectionTranslationStatusItem = { id: string; status: DocumentTran
 export type CollectionTranslationStatus = {
   docs: Array<CollectionTranslationStatusItem>;
   failed_window_ms: number;
+  cancellable_pending: number;
 };
 
 /** What the collection panel reports on: work under way, never work already finished. */
@@ -69,6 +74,7 @@ export type ReportedStatus = Exclude<
 export type CollectionTranslationPanel = {
   counts: Record<ReportedStatus, number>;
   failedWindowMs: number;
+  cancellablePending: number;
 };
 
 /** One translated target locale's staleness relative to its source (#50). */

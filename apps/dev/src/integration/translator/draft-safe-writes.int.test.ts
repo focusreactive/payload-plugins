@@ -63,7 +63,7 @@ async function translate(
   id: string,
   opts: { publish: boolean; strategy?: "overwrite" | "skip_existing" }
 ): Promise<void> {
-  const res = await callEndpoint(payload, "post", "/translate/enqueue", {
+  const res = await callEndpoint(payload, "post", "/translator/enqueue", {
     body: {
       source_lng: "en",
       target_lng: "de",

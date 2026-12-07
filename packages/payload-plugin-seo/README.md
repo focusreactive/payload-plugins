@@ -1,6 +1,6 @@
 # @focus-reactive/payload-plugin-seo
 
-Live SEO analysis for [Payload CMS](https://payloadcms.com/) v3 + Next.js, powered by [Yoast](https://github.com/Yoast/wordpress-seo). Adds a real-time SEO drawer to the document editor — keyphrase optimization, on-page checks, readability, inclusive language, content vitals, and a Google SERP preview — without adding a single field to your documents.
+Live SEO analysis for [Payload CMS](https://payloadcms.com/) v3 + Next.js, powered by [Yoast](https://github.com/Yoast/wordpress-seo). Adds a real-time SEO drawer to the document editor - keyphrase optimization, on-page checks, readability, inclusive language, content vitals, and a Google SERP preview - without adding a single field to your documents.
 
 The plugin injects a button into the editor toolbar of each configured collection. Clicking it opens a drawer that reads the current (unsaved) form values, derives the title, meta description, and slug from dot-path config, runs **your** registered content extractor to build the body content, and runs the Yoast analysis engine **entirely in the browser**. Your documents get no new fields. Keyphrases are stored in one hidden collection by the [keyphrase index](#keyphrase-index), which is on by default; set `keyphraseIndex: false` to keep them in the browser instead.
 
@@ -11,57 +11,117 @@ The plugin injects a button into the editor toolbar of each configured collectio
 > Copy and paste this prompt into your AI assistant (Cursor, Claude, etc.) to integrate the plugin into an existing Payload + Next.js project.
 
 ```
-I want to add live SEO analysis to my Payload CMS v3 + Next.js project using @focus-reactive/payload-plugin-seo.
+I want to add live SEO analysis to my Payload CMS v3 + Next.js project using
+@focus-reactive/payload-plugin-seo. Follow these steps in order, and stop to ask me where a step
+says so.
+
+## Rules you must follow
+
+- Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
+  no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
+- Do not invent roles. Ask me which roles may use each capability.
+- Write every policy entry by hand in `src/access.policy.ts`, and grant each capability and each
+  collection right explicitly to the roles I name. Nothing is open by default.
+- When the boot or a request fails, fix the cause or ask me. Never use `anyone`, a looser gate,
+  `overrideAccess` or a removed or disabled check to make an error go away.
+- Do not add `overrideAccess: true` anywhere, and do not open the `seo-keyphrases` collection:
+  every operation on it stays `nobody`.
+- Pass the OpenAI key explicitly in `generation.apiKey`; never send it to the browser.
 
 ## How it works
 
-By default the plugin adds NO database fields, collections, or globals. It injects a button into the
-document editor toolbar (admin.components.edit.beforeDocumentControls) of each configured
-collection. The button opens a drawer that:
-- Reads the live (unsaved) form values for the document
-- Derives title, meta description, and slug from dot-path config
-- Runs YOUR registered content extractor to build the body content. Content extraction is
-  app-owned — there is no built-in walker. The extractor receives the raw form values plus a
-  toolkit ({ resolveDocs, helpers }); it fetches any referenced/upload docs it needs via
-  resolveDocs and returns a ContentNode[] the plugin serializes to HTML.
-- Runs the Yoast engine (yoastseo + @yoast/search-metadata-previews) in the browser
-- Shows tabs: Keyphrase, On-page SEO, Readability, Inclusive, Content vitals, SERP preview
+The plugin adds an SEO button to the document toolbar of each configured collection. The button
+opens a drawer that reads the live (unsaved) form values, runs YOUR registered content extractor to
+build the body content, and runs the Yoast engine in the browser. Content extraction is app-owned:
+the extractor receives the raw form values plus a toolkit ({ resolveDocs, helpers }), fetches the
+referenced docs it needs through resolveDocs, and returns a ContentNode[] the plugin serializes.
 
-It works with or without a focus keyphrase; keyphrase-specific checks unlock once you enter one.
+By default the keyphrase index stores keyphrases in a hidden, locked `seo-keyphrases` collection and
+adds the endpoints `/api/seo/keyphrases`, `/api/seo/keyphrase-usage` and `/api/seo/link-suggestions`.
+With `generation.apiKey` set it also adds `POST /api/seo/generate` and AI title and description
+generation. It declares three capabilities that the project grants in its access policy:
+- `viewKeyphrases`: read a document's keyphrases, see where a keyphrase is already used, and get
+  internal link suggestions. The caller also needs read rights on the document.
+- `editKeyphrases`: save a document's keyphrases. The caller also needs update rights on it.
+- `generate`: generate a title or description with OpenAI, from the Generate button or on publish.
+  The caller also needs update rights on the document (create rights for a new one).
 
-## Installation
+## Step 1: install
 
-pnpm add @focus-reactive/payload-plugin-seo
+pnpm add @focus-reactive/payload-plugin-seo @focus-reactive/payload-plugin-guard
 
-## Step 1 — Register the plugin in payload.config.ts
+Check that `payload` is 3.90 or later; if it is not, upgrade it first.
 
+## Step 2: ask me about roles
+
+Look at the auth collection named in `admin.user` and the roles it has.
+Ask me: "Which roles may see keyphrases?", "Which roles may change them?", "Which roles may
+generate titles and descriptions with OpenAI?" and "Which collections get the SEO drawer?"
+Wait for my answers. Write each answer as a gate in the policy file in step 3.
+
+## Step 3: the access policy file
+
+Open `src/access.policy.ts`, or create it if the project has none, following the guard README
+(`defineAccessPolicy`, `gate`, `filter`, `nobody`, checked with `satisfies AccessPolicy<Config>`).
+If you create it, every collection and global of the config needs an entry: move each existing
+`access` of the project into the file, and ask me for every rule you cannot read from the code.
+Add these entries for the plugin:
+
+collections: {
+  'seo-keyphrases': { create: nobody, read: nobody, update: nobody, delete: nobody },
+},
+plugins: {
+  seo: {
+    viewKeyphrases: <the gate from my first answer>,
+    editKeyphrases: <the gate from my second answer>,
+    generate: <the gate from my third answer>,
+  },
+},
+
+Leave out the `seo-keyphrases` entry only if I ask for `keyphraseIndex: false`.
+
+## Step 4: register the plugin and wrap the config
+
+// payload.config.ts
+import { buildConfig } from 'payload'
+import { withAccessPolicy } from '@focus-reactive/payload-plugin-guard'
 import { seoPlugin } from '@focus-reactive/payload-plugin-seo'
+import { accessPolicy } from './access.policy'
 
-// Inside buildConfig({ plugins: [...] })
-seoPlugin({
-  collections: [
-    {
-      slug: 'pages',
-      fields: {
-        seoTitle: 'seoTitle',           // dot-path; falls back to useAsTitle / 'title'
-        metaDescription: 'metaDescription',
-        slug: 'slug',                   // default: 'slug'
-      },
-      // REQUIRED: lookup key for a content extractor you register (see Step 4).
-      extractContentPath: '@/seo/extractPageContent#default',
-    },
-  ],
-  site: { name: 'My Site', baseUrl: 'https://example.com', faviconUrl: '/favicon.ico' },
-  supportedLocales: ['en'],            // language packs to load; default ['en']
-})
+export default withAccessPolicy(
+  accessPolicy,
+  buildConfig({
+    // ...the existing config
+    plugins: [
+      seoPlugin({
+        collections: [
+          {
+            slug: 'pages',
+            fields: { seoTitle: 'seoTitle', metaDescription: 'metaDescription', slug: 'slug' },
+            // REQUIRED: lookup key for a content extractor you register (see step 6).
+            extractContentPath: '@/seo/extractPageContent#default',
+          },
+        ],
+        site: { name: 'My Site', baseUrl: 'https://example.com', faviconUrl: '/favicon.ico' },
+        supportedLocales: ['en'],
+        // Only if I want AI generation:
+        generation: { apiKey: process.env.OPENAI_API_KEY },
+        access: accessPolicy.plugins.seo,
+      }),
+    ],
+  })
+)
 
-## Step 2 — Import the admin styles
+The keyphrase index adds a collection, so on SQL adapters run `payload migrate:create`.
+Run `payload generate:importmap`, then start the app.
+A missing or wrong policy entry stops the boot with a list of what to fix.
+Fix each item; never loosen a rule to make an error go away.
+
+## Step 5: admin styles and Next.js
 
 In your Payload admin CSS (e.g. app/(payload)/custom.scss):
 
 @import "@focus-reactive/payload-plugin-seo/admin.css";
-
-## Step 3 — Allow Next.js to transpile the Yoast UI packages
 
 In next.config.mjs:
 
@@ -69,9 +129,9 @@ const nextConfig = {
   transpilePackages: ['@yoast/search-metadata-previews', '@yoast/components'],
 }
 
-## Step 4 — Write and register a content extractor (REQUIRED)
+## Step 6: write and register a content extractor (REQUIRED)
 
-Content extraction is entirely yours — there is no built-in walker, and extractContentPath is
+Content extraction is entirely yours: there is no built-in walker, and extractContentPath is
 required. Write an extractor and register it under the same key, from an admin-mounted client
 module:
 
@@ -81,7 +141,7 @@ const extractPageContent: ContentExtractor = async (values, ctx, { resolveDocs, 
   // 1. collect ids from the RAW values (relationship/upload fields are ids)
   // 2. const docs = await resolveDocs([{ collection: 'media', ids, select: ['url','alt'] }])
   // 3. build the IR with helpers
-  return helpers.compact([helpers.heading(1, values.title as string) /* … */])
+  return helpers.compact([helpers.heading(1, values.title as string) /* ... */])
 }
 export default extractPageContent
 
@@ -91,24 +151,33 @@ import extractPageContent from '@/seo/extractPageContent'
 registerContentExtractors({ '@/seo/extractPageContent#default': extractPageContent })
 // export a component that renders {children} and mount it via admin.components.providers
 
+## Step 7: verify, and show me the output
+
+With the app running, send each request and show me the status code.
+Every one of them must be refused. If one succeeds, the policy is wrong: stop and tell me.
+
+1. Anonymous keyphrases, expect 401:
+   curl -i 'http://localhost:3000/api/seo/keyphrases?collection=pages&docId=<page id>&locale=en'
+2. The same request with the session cookie of a user whose role may not see keyphrases, expect 403.
+3. The keyphrase collection through the REST API, as an admin, expect 403:
+   curl -i -H 'Cookie: <admin session cookie>' http://localhost:3000/api/seo-keyphrases
+4. With generation on, anonymous generation, expect 401:
+   curl -i -X POST -H 'Content-Type: application/json' -d '{}' http://localhost:3000/api/seo/generate
+
+Then, as a user who may edit keyphrases, open a page, open the SEO drawer, add a keyphrase, reload
+and check that it is still there.
+
 ## Important notes
 
 - The plugin reads UNSAVED form values, so while the drawer is open the analysis updates live as you type (debounced ~1s). With the drawer closed, the score badge is refreshed on load, when the drawer opens and after each save.
-- Content extraction is done by YOUR registered extractor; extractContentPath is required and
-  there is no built-in fallback. The extractor receives raw form values, a ctx
-  ({ locale, apiRoute }), and a toolkit ({ resolveDocs, helpers }), and returns ContentNode[].
 - relationship/upload fields arrive as ids; use toolkit.resolveDocs(queries) to fetch only the
-  docs/fields you need (one parallel request per collection), then read them with store.get().
+  docs/fields you need, then read them with store.get(). In the browser resolveDocs reads through
+  the REST API with the editor's session; on the server it reads with the rights of the user who
+  saves the document.
 - Non-English analysis requires the locale code in `supportedLocales`; the matching Yoast
   language pack is dynamically imported on demand.
-- No GA4, no API keys. By default the drawer loads and saves keyphrases through the plugin's
-  endpoints on your Payload server. With keyphraseIndex: false the only server calls are the
-  resolveDocs reads against your own Payload API.
-- The keyphrase index (on by default) stores keyphrases in a hidden `seo-keyphrases` collection,
-  warns when a keyphrase is already used elsewhere, and adds an Internal links tab. It adds a
-  collection, so SQL adapters need a migration (payload migrate:create); set
-  `keyphraseIndex: false` to keep keyphrases in the browser instead. Add a per-collection
-  `resolveUrl: ({ doc, locale, req }) => string | null` to show public URLs in link suggestions.
+- Add a per-collection `resolveUrl: ({ doc, locale, req }) => string | null` to show public URLs
+  in link suggestions.
 ```
 
 ---
@@ -135,59 +204,93 @@ Document editor (configured collection)
    Tabs: Keyphrase · On-page SEO · Readability · Inclusive · Content vitals · SERP preview
 ```
 
-While the drawer is open, the analysis runs on a ~1 second debounce as form values change; while it is closed, the score badge is refreshed on load, on open and after each save. **No document data is written** — the drawer is a read-only overlay on top of the editor's current state. Keyphrases are stored on the server by the [keyphrase index](#keyphrase-index), or kept in the browser with `keyphraseIndex: false`.
+While the drawer is open, the analysis runs on a ~1 second debounce as form values change; while it is closed, the score badge is refreshed on load, on open and after each save. **No document data is written** - the drawer is a read-only overlay on top of the editor's current state. Keyphrases are stored on the server by the [keyphrase index](#keyphrase-index), or kept in the browser with `keyphraseIndex: false`.
 
 ---
 
 ## Installation
 
 ```bash
-pnpm add @focus-reactive/payload-plugin-seo
+pnpm add @focus-reactive/payload-plugin-seo @focus-reactive/payload-plugin-guard
 ```
 
-**Peer dependencies:** `payload ^3.0.0`, `@payloadcms/next ^3.0.0`, `@payloadcms/ui ^3.0.0`, `@payloadcms/richtext-lexical ^3.0.0`, `lucide-react ^0.469.0`. `next ^14 || ^15` and `react`/`react-dom ^18 || ^19` are optional peers.
+**Peer dependencies:** `payload ^3.90.0`, `@payloadcms/next ^3.90.0`, `@payloadcms/ui ^3.90.0`, `@payloadcms/richtext-lexical ^3.90.0`, `lucide-react ^0.469.0`. `next ^14 || ^15` and `react`/`react-dom ^18 || ^19` are optional peers.
 
-The Yoast engine (`yoastseo`, `@yoast/search-metadata-previews`) ships as a direct dependency — you don't install it yourself, but you do need to transpile the two UI packages (see Quick Start step 3).
+The Yoast engine (`yoastseo`, `@yoast/search-metadata-previews`) ships as a direct dependency - you don't install it yourself, but you do need to transpile the two UI packages (see Quick Start step 4).
 
 ---
 
 ## Quick Start
 
-### Step 1 — Register the plugin
+### Step 1 - Grant the capabilities in your access policy
+
+The plugin runs on [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).
+Your project's access policy names who holds each of the plugin's capabilities and locks the keyphrase collection:
+
+```ts
+// src/access.policy.ts
+import { defineAccessPolicy, gate, nobody } from "@focus-reactive/payload-plugin-guard";
+
+const isEditor = gate(
+  ({ req }) => req.user?.collection === "users" && (req.user.roles ?? []).includes("editor")
+);
+
+export const accessPolicy = defineAccessPolicy({
+  collections: {
+    // ...every collection and global of your config
+    "seo-keyphrases": { create: nobody, read: nobody, update: nobody, delete: nobody },
+  },
+  plugins: {
+    seo: { viewKeyphrases: isEditor, editKeyphrases: isEditor, generate: isEditor },
+  },
+});
+```
+
+Leave out the `seo-keyphrases` entry when you set `keyphraseIndex: false`.
+See [Access and capabilities](#access-and-capabilities) for what each capability allows.
+
+### Step 2 - Register the plugin
 
 ```ts
 // payload.config.ts
 import { buildConfig } from "payload";
+import { withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
 import { seoPlugin } from "@focus-reactive/payload-plugin-seo";
+import { accessPolicy } from "./access.policy";
 
-export default buildConfig({
-  plugins: [
-    seoPlugin({
-      collections: [
-        {
-          slug: "pages",
-          fields: {
-            seoTitle: "seoTitle",
-            metaDescription: "metaDescription",
-            slug: "slug",
+export default withAccessPolicy(
+  accessPolicy,
+  buildConfig({
+    plugins: [
+      seoPlugin({
+        collections: [
+          {
+            slug: "pages",
+            fields: {
+              seoTitle: "seoTitle",
+              metaDescription: "metaDescription",
+              slug: "slug",
+            },
+            // Required: register a matching extractor (see "Content Extraction").
+            extractContentPath: "@/seo/extractPageContent#default",
           },
-          // Required: register a matching extractor (see "Content Extraction").
-          extractContentPath: "@/seo/extractPageContent#default",
+        ],
+        site: {
+          name: "My Site",
+          baseUrl: process.env.NEXT_PUBLIC_SERVER_URL ?? "http://localhost:3000",
         },
-      ],
-      site: {
-        name: "My Site",
-        baseUrl: process.env.NEXT_PUBLIC_SERVER_URL ?? "http://localhost:3000",
-      },
-      supportedLocales: ["en", "de", "fr", "es"],
-    }),
-  ],
-});
+        supportedLocales: ["en", "de", "fr", "es"],
+        access: accessPolicy.plugins.seo,
+      }),
+    ],
+  })
+);
 ```
 
-This injects the **SEO** button into the document toolbar of every configured collection. A colored dot on the button reflects the current overall status (good / warn / bad).
+This injects the **SEO** button into the document toolbar of every configured collection.
+A colored dot on the button reflects the current overall status (good / warn / bad).
 
-### Step 2 — Import the admin styles
+### Step 3 - Import the admin styles
 
 The drawer's components import their compiled CSS internally, but the package also ships it at `./admin.css` so you can include it explicitly in your admin stylesheet:
 
@@ -196,7 +299,7 @@ The drawer's components import their compiled CSS internally, but the package al
 @import "@focus-reactive/payload-plugin-seo/admin.css";
 ```
 
-### Step 3 — Transpile the Yoast UI packages
+### Step 4 - Transpile the Yoast UI packages
 
 `@yoast/search-metadata-previews` and `@yoast/components` ship CSS inside `node_modules`, which Next.js (and Turbopack) won't process unless they're listed in `transpilePackages`:
 
@@ -210,9 +313,9 @@ const nextConfig = {
 export default nextConfig;
 ```
 
-### Step 4 — Write and register a content extractor
+### Step 5 - Write and register a content extractor
 
-Required — see [Content Extraction](#content-extraction).
+Required - see [Content Extraction](#content-extraction).
 
 ---
 
@@ -221,7 +324,9 @@ Required — see [Content Extraction](#content-extraction).
 ### Plugin Options
 
 ```ts
-interface SeoPluginConfig {
+interface SeoPluginOptions {
+  /** Who holds each capability, usually `accessPolicy.plugins.seo`. Required. */
+  access: { viewKeyphrases: Gate; editKeyphrases: Gate; generate: Gate };
   /** Skip injection entirely. Default: false */
   disabled?: boolean;
   /** Collections to attach the SEO drawer to. At least one is required. */
@@ -238,6 +343,8 @@ interface SeoPluginConfig {
   keyphraseIndex?: boolean;
   /** Bands of the checks that show a gauge (see "Thresholds"). Default: the Yoast values. */
   thresholds?: SeoThresholds;
+  /** AI generation for `seoTextField` (see "Generated SEO fields"). Off without `apiKey`. */
+  generation?: SeoGenerationConfig;
 }
 ```
 
@@ -250,7 +357,7 @@ interface SeoCollectionConfig {
   /** Dot-paths telling the plugin which fields hold the title / meta description / slug. */
   fields?: SeoFieldPaths;
   /**
-   * REQUIRED. Lookup key for a registered ContentExtractor — the only content path;
+   * REQUIRED. Lookup key for a registered ContentExtractor - the only content path;
    * there is no built-in walker. Set it to the same string you pass as the key in
    * registerContentExtractors(). Convention: the module path of the extractor file,
    * e.g. "@/collections/Page/extractPageContent#default". The extractor runs in the
@@ -259,7 +366,7 @@ interface SeoCollectionConfig {
    * A collection whose extractContentPath is missing/empty is dropped at plugin init
    * (with a warning); if no collection has a valid extractContentPath the plugin no-ops.
    * If the key is set but not registered at runtime, content analysis for that collection
-   * is empty (a one-time console error is logged) — there is no built-in fallback.
+   * is empty (a one-time console error is logged) - there is no built-in fallback.
    */
   extractContentPath: string;
   /**
@@ -285,7 +392,7 @@ interface SeoFieldPaths {
 }
 ```
 
-Dot-paths support nesting, e.g. `"meta.description"` or `"content.body"`. Body content is **not** configured here — it is produced by your registered extractor (see below).
+Dot-paths support nesting, e.g. `"meta.description"` or `"content.body"`. Body content is **not** configured here - it is produced by your registered extractor (see below).
 
 ### SeoSiteConfig
 
@@ -302,7 +409,7 @@ interface SeoSiteConfig {
 
 ## Content Extraction
 
-Content extraction is **app-owned**: you register one `ContentExtractor` per collection. The plugin makes no assumptions about your document schema, relationships, link types, or URL construction — it hands your extractor the raw values plus a small, generic toolkit, and serializes whatever `ContentNode[]` you return.
+Content extraction is **app-owned**: you register one `ContentExtractor` per collection. The plugin makes no assumptions about your document schema, relationships, link types, or URL construction - it hands your extractor the raw values plus a small, generic toolkit, and serializes whatever `ContentNode[]` you return.
 
 ### The `ContentNode` Intermediate Representation
 
@@ -322,7 +429,7 @@ Serialization to HTML (for the Yoast engine) happens entirely inside the plugin.
 
 ### Builder helpers
 
-The `/content` subpath exports pure builder functions. Each helper returns `null` for empty or missing input, and `compact` drops the nulls — so you can build sparse arrays and clean them in one pass. The same helpers are also handed to your extractor as `toolkit.helpers`, so you can use either the imports or the injected object.
+The `/content` subpath exports pure builder functions. Each helper returns `null` for empty or missing input, and `compact` drops the nulls - so you can build sparse arrays and clean them in one pass. The same helpers are also handed to your extractor as `toolkit.helpers`, so you can use either the imports or the injected object.
 
 ```ts
 import {
@@ -369,8 +476,8 @@ interface DocStore {
 
 Your extractor:
 
-- Receives the **raw**, unsaved form values. Relationship and upload fields are **ids** (or id arrays / `{ relationTo, value }`), **not** populated objects — the plugin does no hydration.
-- Owns ref collection and any link/URL building. The plugin makes no assumptions about your link types (internal references, custom URLs, etc.) — you decide what to fetch and how to turn it into a node.
+- Receives the **raw**, unsaved form values. Relationship and upload fields are **ids** (or id arrays / `{ relationTo, value }`), **not** populated objects - the plugin does no hydration.
+- Owns ref collection and any link/URL building. The plugin makes no assumptions about your link types (internal references, custom URLs, etc.) - you decide what to fetch and how to turn it into a node.
 - Uses `toolkit.resolveDocs(queries)` to fetch referenced/upload documents. You pass one query per collection with the `ids` you collected and an optional `select` projection (fetch only the fields you need) and `depth`. **All queries run in parallel.** Read results with `store.get(collection, id)`.
 - Returns `ContentNode[]` (built with the helpers); the plugin serializes it.
 
@@ -388,7 +495,7 @@ const extractPageContent: ContentExtractor = async (values, _ctx, { resolveDocs,
   // 1. Collect the ids you care about from the RAW values (you know your schema).
   const mediaIds = blocks.flatMap((b) => (typeof b.image === "number" ? [b.image] : []));
 
-  // 2. Fetch them — one parallel request per collection, projected to only the fields you need.
+  // 2. Fetch them - one parallel request per collection, projected to only the fields you need.
   const docs: DocStore = await resolveDocs([
     { collection: "media", ids: mediaIds, select: ["url", "alt", "mimeType"] },
   ]);
@@ -412,11 +519,11 @@ export default extractPageContent;
 
 ### The registry: why it exists and how to use it
 
-Payload 3.84 has no client-side import map — `admin.dependencies` resolves path strings to functions server-side only, and a resolved function cannot cross the server→client boundary as a prop. Because the Yoast analysis runs live in the browser, `extractContentPath` cannot be resolved by Payload machinery on the client.
+Payload 3.84 has no client-side import map - `admin.dependencies` resolves path strings to functions server-side only, and a resolved function cannot cross the server→client boundary as a prop. Because the Yoast analysis runs live in the browser, `extractContentPath` cannot be resolved by Payload machinery on the client.
 
 The plugin bridges this with a `globalThis`-backed registry. `extractContentPath` in config is the **lookup key**; the consuming app registers the actual function under the same key in an admin-mounted client module. The registry uses `globalThis` (not a bare module-level `Map`) so the key and function resolve to the same instance across separate bundle chunks.
 
-**Step 1 — Set `extractContentPath` in the plugin config (the lookup key):**
+**Step 1 - Set `extractContentPath` in the plugin config (the lookup key):**
 
 ```ts
 // payload.config.ts (or your plugins file)
@@ -437,7 +544,7 @@ seoPlugin({
 });
 ```
 
-**Step 2 — Create a client registrar component:**
+**Step 2 - Create a client registrar component:**
 
 ```tsx
 // src/providers/SeoExtractorRegistrar.tsx
@@ -461,7 +568,7 @@ export function SeoExtractorRegistrar({ children }: { children: ReactNode }) {
 export default SeoExtractorRegistrar;
 ```
 
-**Step 3 — Mount the registrar as an admin provider:**
+**Step 3 - Mount the registrar as an admin provider:**
 
 ```ts
 // payload.config.ts
@@ -475,11 +582,27 @@ export default buildConfig({
 });
 ```
 
-If the configured `extractContentPath` is set but the function is not registered (e.g. the provider is missing), the plugin logs a one-time console error and content analysis for that collection is empty — there is no built-in fallback.
+If the configured `extractContentPath` is set but the function is not registered (e.g. the provider is missing), the plugin logs a one-time console error and content analysis for that collection is empty - there is no built-in fallback.
+
+### The URL in the search-result preview
+
+By default the search-result preview shows `site.baseUrl` followed by `/<slug>`. That is wrong for a nested page (`/services/web`, not `/web`), a blog post (`/blog/<slug>`) or a locale prefix. Register a preview path resolver per collection slug in the same client module, and the preview shows `site.baseUrl` followed by the path it returns:
+
+```ts
+import { registerPreviewPathResolvers } from "@focus-reactive/payload-plugin-seo/content";
+
+registerPreviewPathResolvers({
+  // `values` are the unsaved form values, `locale` the locale being edited.
+  pages: (values, { locale }) => buildPagePath(values, locale), // "/es/services/web"
+  posts: (values, { locale }) => buildPostPath(values.slug, locale), // "/blog/my-post"
+});
+```
+
+The resolver runs in the browser on every analysis (debounced, on the unsaved form values). It may return a promise, for example to read the path of a parent page that the form does not hold; cache what it fetches. Return `null` or `undefined` to fall back to `/<slug>`; a thrown error is logged and falls back the same way. A collection without a resolver keeps the old behaviour.
 
 ### Limitation: links and uploads embedded inside richText
 
-`helpers.richText(value)` serializes the lexical tree to HTML **as-is**. Internal-link nodes and upload nodes embedded inside richText *body content* are **not** resolved by the plugin — their `href`s / `src`s are left as the lexical tree provides them. This keeps the plugin fully schema-agnostic. If you need those resolved, walk the lexical tree yourself inside your extractor (its structure is standard Payload lexical), collect the referenced ids, fetch them with `resolveDocs`, and rewrite the nodes before building the IR.
+`helpers.richText(value)` serializes the lexical tree to HTML **as-is**. Internal-link nodes and upload nodes embedded inside richText *body content* are **not** resolved by the plugin - their `href`s / `src`s are left as the lexical tree provides them. This keeps the plugin fully schema-agnostic. If you need those resolved, walk the lexical tree yourself inside your extractor (its structure is standard Payload lexical), collect the referenced ids, fetch them with `resolveDocs`, and rewrite the nodes before building the IR.
 
 ---
 
@@ -487,7 +610,7 @@ If the configured `extractContentPath` is set but the function is not registered
 
 `seoTextField` is an optional utility that adds AI-assisted generation directly inside
 a Payload text field. Import it from `@focus-reactive/payload-plugin-seo/fields` and
-drop it anywhere in a collection's `fields` array — it returns a standard Payload `text`
+drop it anywhere in a collection's `fields` array - it returns a standard Payload `text`
 field with an enhanced field component that shows a length meter, a status pill, and
 (optionally) a **Generate** button.
 
@@ -533,7 +656,7 @@ Both modes can be active on the same field at the same time.
 
 ```ts
 interface SeoTextFieldOptions {
-  /** Field name — passed straight to the underlying Payload text field. */
+  /** Field name - passed straight to the underlying Payload text field. */
   name: string;
   /**
    * "title" or "description".
@@ -552,14 +675,14 @@ interface SeoTextFieldOptions {
   /** Standard Payload field admin overrides. */
   admin?: Record<string, unknown>;
   /**
-   * Mode 2 — render a black-shade Generate button in the field's label row.
+   * Mode 2 - render a black-shade Generate button in the field's label row.
    * Clicking it calls the generation endpoint using the current (unsaved) page content.
    * Works on new/unsaved documents.
    * Default: false.
    */
   showButton?: boolean;
   /**
-   * Mode 1 — on publish, auto-fill the field from page content ONLY when it is empty.
+   * Mode 1 - on publish, auto-fill the field from page content ONLY when it is empty.
    * A manual value is never overwritten.
    * Shows a small "generated on publish" tooltip icon next to the label.
    * Default: false.
@@ -584,54 +707,56 @@ with `min` not below `max`.
 
 ### Generation endpoint and OpenAI config
 
-When at least one `seoTextField` has `showButton` or `generateOnPublish` enabled, the
-plugin registers a server endpoint at `POST {apiRoute}/seo/generate`. This endpoint
-reads `OPENAI_API_KEY` from the server environment and calls OpenAI to produce the
-field value.
-
-Configure generation via the plugin's `generation` option:
+Generation is on only when the plugin options carry an OpenAI key in `generation.apiKey`.
+The plugin does not read `OPENAI_API_KEY` or any other environment variable on its own, so pass the key explicitly.
+With a key, the plugin registers `POST {apiRoute}/seo/generate`, and `seoTextField` fields with `showButton` or `generateOnPublish` use it.
 
 ```ts
 seoPlugin({
   collections: [/* ... */],
+  access: accessPolicy.plugins.seo,
   generation: {
+    /** OpenAI API key. Required for generation; it stays on the server. */
+    apiKey: process.env.OPENAI_API_KEY,
     /** OpenAI model. Default: "gpt-4o-mini". */
     model: "gpt-4o-mini",
-    /**
-     * API key. Optional — falls back to process.env.OPENAI_API_KEY automatically.
-     * Useful when the key lives in a non-standard env variable or is resolved at
-     * config time.
-     */
-    apiKey: process.env.OPENAI_API_KEY,
-    /**
-     * Maximum characters of page content sent to the model.
-     * Default: 6000.
-     */
+    /** Maximum characters of page content sent to the model. Default: 6000. */
     maxContentChars: 6000,
     /** Override the system prompt used for title generation. */
-    titlePrompt: "Write an SEO meta title…",
+    titlePrompt: "Write an SEO meta title...",
     /** Override the system prompt used for description generation. */
-    descriptionPrompt: "Write an SEO meta description…",
+    descriptionPrompt: "Write an SEO meta description...",
   },
-})
+});
 ```
 
-If no API key resolves (neither `generation.apiKey` nor `OPENAI_API_KEY` is set),
-generation is **disabled gracefully**: the Generate button is hidden in the UI and
-the on-publish hook is a no-op — no errors are thrown.
+Without a key, generation is off: there is no endpoint, the Generate button is hidden and the on-publish hook does nothing.
 
-Generation is locale-aware: the active document locale is forwarded to the endpoint
-and included in the prompt.
+Who may generate:
+
+- The Generate button shows only for users who hold the `generate` capability, looked up from `GET {apiRoute}/seo/capabilities`.
+- The endpoint answers `401` without a user, `403` for a user outside the admin user collection or without `generate`, and `403` when the user may not update the document (or create one in the collection, for a document that is not saved yet).
+- The request body is `{ kind, contentHtml, collection, id?, locale?, range: { min, max, unit } }`, JSON only and at most 1 MiB.
+  `collection` must be one of the plugin's collections, `locale` one of the config's locales (`localization.localeCodes`, or `supportedLocales` without localization), and `range` whole numbers from 1 to 2000 with `unit` `px` or `char`; anything else gets `400`.
+- Each user may generate 20 times a minute, counting the Generate button and publishing together; the endpoint answers `429` after that, and publishing leaves the field empty.
+- A failure at OpenAI is logged on the server and answered with `502` and a generic message.
+- The request goes to `api.openai.com` only, through the guard's `safeFetch`, with a 30 second timeout.
+
+Generation is locale-aware: the active document locale is forwarded to the endpoint and included in the prompt.
 
 ### Extractors for generation
 
 **Mode 2 (button)** reuses the `extractContentPath` extractor already configured for
-the analysis drawer. No additional registration is needed — the button calls the same
+the analysis drawer. No additional registration is needed - the button calls the same
 client-side extractor.
 
 **Mode 1 (on-publish)** runs server-side and requires a `serverExtractContent` function
 on the collection's plugin config. It follows the same `ContentExtractor` contract, but
-receives a Local-API-backed `resolveDocs` and the document being saved:
+receives a Local-API-backed `resolveDocs` and the document being saved.
+
+On publish, the plugin generates only when the document is saved by a user of the admin user collection who holds the `generate` capability.
+A document saved without a user, for example by a script or a seed through the Local API, gets no generated text and nothing is sent to OpenAI.
+`resolveDocs` reads with that user's rights, so a related document the user cannot read never reaches the prompt.
 
 ```ts
 // src/collections/Page/extractPageContent.server.ts
@@ -643,7 +768,7 @@ export const serverExtractPageContent: ContentExtractor = async (
   { resolveDocs, helpers },
 ) => {
   // values = the document being saved (same shape as the client-side extractor)
-  // resolveDocs = Local API-backed; works the same way as the client version
+  // resolveDocs = Local API-backed, with the rights of the user who publishes
   return helpers.compact([
     helpers.heading(1, values.title as string),
     // … rest of your extraction logic
@@ -669,7 +794,7 @@ seoPlugin({
 ```
 
 Because the extractor only reads ids and calls the injected `resolveDocs`, the same
-function body can usually serve both client and server without modification — just
+function body can usually serve both client and server without modification - just
 export it twice (or re-export from a shared file).
 
 > **Note:** The plugin auto-registers the `SeoClientConfigProvider` admin provider
@@ -683,7 +808,7 @@ The drawer presents six tabs, all derived from a single in-browser Yoast analysi
 
 | Tab                       | What it checks                                                                                                                                     |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Keyphrase**             | Two-pane keyphrase workspace: a **focus keyphrase** — usage in title, slug, meta description, first paragraph, density, image alt, synonyms — plus up to **four related keyphrases** (five total), each with its own synonyms and independent Yoast checks. Only the focus keyphrase's result feeds the overall score; related keyphrases are scored side-by-side for reference and never affect it. Enter a keyphrase to unlock these checks. |
+| **Keyphrase**             | Two-pane keyphrase workspace: a **focus keyphrase** - usage in title, slug, meta description, first paragraph, density, image alt, synonyms - plus up to **four related keyphrases** (five total), each with its own synonyms and independent Yoast checks. Only the focus keyphrase's result feeds the overall score; related keyphrases are scored side-by-side for reference and never affect it. Enter a keyphrase to unlock these checks. |
 | **On-page SEO**           | Title width, meta description presence/length, internal & outbound links, heading structure.                                                       |
 | **Readability**           | Sentence/paragraph length, transition words, passive voice, consecutive sentences.                                                                 |
 | **Inclusive**             | Flags potentially exclusionary or non-inclusive language.                                                                                          |
@@ -695,14 +820,14 @@ The drawer presents six tabs, all derived from a single in-browser Yoast analysi
 
 ### Keyphrase tab
 
-The **Keyphrase** tab is a master–detail workspace: a rail lists all configured keyphrases (the focus keyphrase first, then any related ones), and selecting an entry shows its detail pane — the keyphrase text, its synonyms, and its own Yoast result.
+The **Keyphrase** tab is a master–detail workspace: a rail lists all configured keyphrases (the focus keyphrase first, then any related ones), and selecting an entry shows its detail pane - the keyphrase text, its synonyms, and its own Yoast result.
 
-- **Focus keyphrase** — the first entry. It runs the full `SeoAssessor` (the same checks listed above), and its result is the only one that feeds the drawer's overall score badge.
-- **Related keyphrases** — up to four more entries (five total, a fixed cap with no config option). Each runs Yoast's `RelatedKeywordAssessor`, a smaller check set built for secondary keyphrases (title, meta description, first paragraph, image alt, keyphrase density, and prominent-word coverage). Related results are shown for reference only — they never affect the overall score.
-- **Synonyms** — each keyphrase (focus or related) can have its own synonym list; synonyms are folded into that keyphrase's own analysis pass, the same way they would be for a single Yoast focus keyphrase.
-- **SERP highlighting** — the search-result preview bolds only the focus keyphrase and its synonyms; related keyphrases are not highlighted there.
+- **Focus keyphrase** - the first entry. It runs the full `SeoAssessor` (the same checks listed above), and its result is the only one that feeds the drawer's overall score badge.
+- **Related keyphrases** - up to four more entries (five total, a fixed cap with no config option). Each runs Yoast's `RelatedKeywordAssessor`, a smaller check set built for secondary keyphrases (title, meta description, first paragraph, image alt, keyphrase density, and prominent-word coverage). Related results are shown for reference only - they never affect the overall score.
+- **Synonyms** - each keyphrase (focus or related) can have its own synonym list; synonyms are folded into that keyphrase's own analysis pass, the same way they would be for a single Yoast focus keyphrase.
+- **SERP highlighting** - the search-result preview bolds only the focus keyphrase and its synonyms; related keyphrases are not highlighted there.
 
-**Persistence:** keyphrases are never written to your documents — there are no new fields. By default the [keyphrase index](#keyphrase-index) stores the full list (text + synonyms per entry) on the server, per collection + document + locale. With `keyphraseIndex: false` the list is kept in the browser's `localStorage` under the same key instead and is pruned of empty entries on save. Switching documents or locales loads (or starts) a separate list; clearing browser storage resets a browser-only list.
+**Persistence:** keyphrases are never written to your documents - there are no new fields. By default the [keyphrase index](#keyphrase-index) stores the full list (text + synonyms per entry) on the server, per collection + document + locale. With `keyphraseIndex: false` the list is kept in the browser's `localStorage` under the same key instead and is pruned of empty entries on save. Switching documents or locales loads (or starts) a separate list; clearing browser storage resets a browser-only list.
 
 ---
 
@@ -737,12 +862,7 @@ The plugin registers four endpoints under your API route. `locale` is required w
 - `GET /seo/keyphrase-usage?collection=&docId=&locale=&phrase=` returns `{ docs: [{ collection, id, title }] }`, the other documents that use the same keyphrase.
 - `POST /seo/link-suggestions` with body `{ collection, docId, locale, text, linkedHrefs?: string[], linkedDocs?: [{ collection, docId }] }` returns `{ suggestions, linked }`. `linked` lists the `linkedDocs` the user can read as `[{ collection, id, title }]`, in the order they were sent.
 
-The `seo-keyphrases` collection itself is closed: every operation is denied in its access control, it is hidden from the admin and not exposed over GraphQL. Only these endpoints read or write it.
-
-- Every request needs a logged-in user (otherwise `401`) from the admin user collection `admin.user` (otherwise `403`).
-- The user must be able to read the document the request is about, otherwise `404`.
-- `PUT /seo/keyphrases` also needs update access to that document, otherwise `403`. It is evaluated the way Payload's `GET /api/<collection>/access/<id>` endpoint does it, so the collection's `access.update` gets the document `id` and query constraints are matched against the document. An error thrown while checking counts as no access.
-- Every document returned is loaded with the user's read access, so editors never see titles or URLs they could not open themselves.
+See [Access and capabilities](#access-and-capabilities) for who may call them.
 
 ### "Already used on" notice
 
@@ -790,6 +910,72 @@ Matching rules:
 ### Upgrading from 1.x
 
 `keyphraseIndex` now defaults to `true`. If you never set it, the plugin now adds the hidden `seo-keyphrases` collection, its endpoints and the Internal links tab. On SQL adapters (Postgres, SQLite) run `payload migrate:create` and then `payload migrate`, or set `keyphraseIndex: false` to keep the browser-only behavior. Keyphrases saved in the browser are uploaded the first time the drawer is opened for each document and locale.
+
+---
+
+## Access and capabilities
+
+The plugin runs on [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).
+Its name in the access policy is `seo`, and it declares three capabilities:
+
+| Capability       | Allows                                                                                                   | The caller also needs                                       |
+| ---------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `viewKeyphrases` | `GET /seo/keyphrases`, `GET /seo/keyphrase-usage`, `POST /seo/link-suggestions`                           | read rights on the document                                 |
+| `editKeyphrases` | `PUT /seo/keyphrases`                                                                                    | read and update rights on the document                      |
+| `generate`       | `POST /seo/generate` and generation on publish                                                           | update rights on the document, or create rights for a new one |
+
+- Every endpoint answers `401` without a user and `403` for a user outside the admin user collection or without the capability.
+- A document the user cannot read answers `404`; a document the user can read but not update answers `403` to `PUT /seo/keyphrases`.
+  Update rights are checked with the collection's `access.update` for that document id, so query constraints are matched against the document.
+- `canUpdate` in `GET /seo/keyphrases` is true only when the user holds `editKeyphrases` and may update the document; without it the drawer shows the keyphrases read-only.
+- A user without `viewKeyphrases` gets the drawer with browser-only keyphrases, without the "already used on" notice and the Internal links tab.
+- Every document named in a response is loaded with the user's read rights, so editors never see titles or URLs of documents they could not open.
+- `GET /seo/capabilities` tells the admin UI which capabilities the user holds.
+
+The `seo-keyphrases` collection is owned by the plugin and locked: create, read, update and delete must be `nobody` in the access policy, and the collection is hidden from the admin and not exposed over GraphQL.
+Only the endpoints above read or write it.
+They read and write the rows of a document after checking the user's rights on that document, and the rows of a deleted document are removed when the document is deleted.
+
+---
+
+## Migrating from 3.x
+
+4.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md); [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
+Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default: an entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
+
+### What changes
+
+- Payload and every `@payloadcms/*` package 3.90 or later, with the React and Next versions Payload 3.90 requires, Node 22.22 or later, and `@focus-reactive/payload-plugin-guard` installed next to the plugin.
+- `access` is a required option with three capabilities and no default: before, any logged-in user of the admin user collection could use the endpoints and generate.
+- The `seo-keyphrases` collection is locked: every operation is `nobody` in the policy, and only the plugin's endpoints read and write it.
+- Generation no longer reads `OPENAI_API_KEY` from the environment; pass it as `generation: { apiKey: process.env.OPENAI_API_KEY }`, or generation stays off.
+- `POST /seo/generate` takes `collection` and, for a saved document, `id`, and refuses a user who may not update the document; the Generate button sends both.
+- Generation on publish runs only for a user who holds `generate`, and related documents are read with that user's rights; a save without a user generates nothing.
+- The endpoint paths are unchanged.
+
+### Steps
+
+1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later, run the server on Node 22.22 or later, and install the guard:
+   `pnpm add @focus-reactive/payload-plugin-guard @focus-reactive/payload-plugin-seo`.
+2. Add the plugin's entries to `src/access.policy.ts`, with gates for your own roles; if the project has no policy file yet, write it first as the [guide](../../docs/upgrading-to-guard.md#steps) describes.
+
+   ```ts
+   // src/access.policy.ts, inside defineAccessPolicy({ ... })
+   collections: {
+     "seo-keyphrases": { create: nobody, read: nobody, update: nobody, delete: nobody },
+   },
+   plugins: {
+     seo: { viewKeyphrases: isEditor, editKeyphrases: isEditor, generate: isEditor },
+   },
+   ```
+
+   - `viewKeyphrases`: see the keyphrases of a document, where else they are used, and internal link suggestions; the user also needs read rights on the document.
+   - `editKeyphrases`: change a document's keyphrases; the user also needs read and update rights on the document.
+   - `generate`: generate SEO texts with the button and on publish; the user also needs update rights on the document, or create rights for a new one.
+   - `seo-keyphrases`: leave it out when `keyphraseIndex` is `false`.
+3. Pass `access: accessPolicy.plugins.seo` to `seoPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
+4. Database: no migration; the keyphrase collection keeps its columns.
+5. Re-test: an anonymous `GET /api/seo/keyphrases` answers 401 and a `POST /api/seo/generate` from a user without `generate` 403; `GET /api/seo-keyphrases` as an admin answers 403; then edit keyphrases and generate a description as an editor.
 
 ---
 
@@ -861,7 +1047,7 @@ export default buildConfig({
 });
 ```
 
-The strings are registered as Payload custom translations under the `seo` namespace, so they can be overridden — or a whole language added — with `translations`. Keys are the ones in [`src/translations/messages/en.ts`](./src/translations/messages/en.ts):
+The strings are registered as Payload custom translations under the `seo` namespace, so they can be overridden - or a whole language added - with `translations`. Keys are the ones in [`src/translations/messages/en.ts`](./src/translations/messages/en.ts):
 
 ```ts
 seoPlugin({
@@ -885,13 +1071,13 @@ seoPlugin({
 
 | Import path                                                          | Exports                                                                                                                                                                                                                                              |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@focus-reactive/payload-plugin-seo`                                 | `seoPlugin`, `seoTextField`; types `SeoPluginConfig`, `SeoCollectionConfig`, `SeoFieldPaths`, `SeoSiteConfig`, `ContentExtractor`, `SeoGenerationConfig`, `SeoThresholds`, `ResolveUrl`, `ResolveUrlArgs`, `Translations`, `MessageKey` |
+| `@focus-reactive/payload-plugin-seo`                                 | `seoPlugin`, `seoTextField`; types `SeoPluginConfig`, `SeoPluginOptions`, `SeoCollectionConfig`, `SeoFieldPaths`, `SeoSiteConfig`, `ContentExtractor`, `SeoGenerationConfig`, `SeoThresholds`, `ResolveUrl`, `ResolveUrlArgs`, `Translations`, `MessageKey` |
 | `@focus-reactive/payload-plugin-seo/content`                         | Builder helpers `heading`, `paragraph`, `link`, `image`, `video`, `richText`, `html`, `compact`; `registerContentExtractors`, `resolveContentExtractor`; types `ContentNode`, `HeadingLevel`, `ContentExtractor`, `ExtractContext`, `ExtractToolkit`, `DocQuery`, `DocStore`, `ContentHelpers` |
 | `@focus-reactive/payload-plugin-seo/fields`                          | `seoTextField`; type `SeoTextFieldOptions`                                                                                                                                                                                                           |
 | `@focus-reactive/payload-plugin-seo/admin.css`                       | Compiled admin styles for the drawer & button                                                                                                                                                                                                       |
-| `@focus-reactive/payload-plugin-seo/components/SeoButton`            | `SeoButton` — the toolbar button component (wired automatically by the plugin via the importMap; you normally never import this directly)                                                                                                            |
-| `@focus-reactive/payload-plugin-seo/components/SeoField`             | `SeoField` — the enhanced text field component (length meter + status pill + Generate button); wired automatically via `seoTextField`; you normally never import this directly                                                                       |
-| `@focus-reactive/payload-plugin-seo/providers/SeoClientConfigProvider` | `SeoClientConfigProvider` — carries the client-side plugin config (generation settings, collection map) into the admin bundle; auto-registered by the plugin — do not add it to `admin.components.providers` manually                              |
+| `@focus-reactive/payload-plugin-seo/components/SeoButton`            | `SeoButton` - the toolbar button component (wired automatically by the plugin via the importMap; you normally never import this directly)                                                                                                            |
+| `@focus-reactive/payload-plugin-seo/components/SeoField`             | `SeoField` - the enhanced text field component (length meter + status pill + Generate button); wired automatically via `seoTextField`; you normally never import this directly                                                                       |
+| `@focus-reactive/payload-plugin-seo/providers/SeoClientConfigProvider` | `SeoClientConfigProvider` - carries the client-side plugin config (generation settings, collection map) into the admin bundle; auto-registered by the plugin - do not add it to `admin.components.providers` manually                              |
 
 ---
 

@@ -10,7 +10,7 @@ import type { Comment, QueryContext } from "../../types";
 
 interface DeleteCommentVariables {
   ctx: QueryContext;
-  commentId: string | number;
+  commentId: number;
 }
 
 export function useDeleteCommentMutation() {
@@ -20,7 +20,9 @@ export function useDeleteCommentMutation() {
   return useMutation(
     {
       mutationFn: ({ commentId }: DeleteCommentVariables) =>
-        request<DeleteCommentArgs, Comment>(COMMENTS_ENDPOINT_PATHS.delete, { id: commentId }),
+        request<DeleteCommentArgs, { id: number | string }>(COMMENTS_ENDPOINT_PATHS.delete, {
+          id: commentId,
+        }),
       onMutate: async (variables) => {
         const { ctx, commentId } = variables;
         const key = getCommentsKey(ctx);

@@ -1,6 +1,8 @@
-import type { CollectionConfig, Field, Where } from "payload";
+import type { CollectionConfig, Field, FieldHook, Where } from "payload";
 import type { CollectionABConfig } from "../types/config";
+import { isValidPercentage } from "./percentage";
 import {
+  AB_MAX_VARIANT_TOTAL,
   AB_PASS_PERCENTAGE_FIELD,
   AB_VARIANT_OF_FIELD,
   AB_PENDING_PERCENTAGES_FIELD,
@@ -33,19 +35,17 @@ function patchField(fields: Field[], name: string, patcher: (f: Field) => Field)
   });
 }
 
-export function injectAdminFields<TVariantData extends object>(
+export function injectAdminFields(
   collection: CollectionConfig,
-  collectionSlug: string,
-  abConfig: CollectionABConfig<TVariantData>
+  abConfig: CollectionABConfig,
+  hooks: { variantLink: FieldHook; pendingPercentages: FieldHook }
 ): CollectionConfig {
   const slugField = abConfig.slugField ?? DEFAULT_SLUG_FIELD;
 
-  // 1. _abVariantOf — native relationship field in sidebar, read-only, visible on variant pages only.
-  //    Payload renders this natively: shows the parent page title with a link.
   const variantOfField: Field = {
     name: AB_VARIANT_OF_FIELD,
     type: "relationship",
-    relationTo: collectionSlug as CollectionConfig["slug"],
+    relationTo: collection.slug,
     label: "Variant of",
     admin: {
       position: "sidebar",
@@ -53,20 +53,22 @@ export function injectAdminFields<TVariantData extends object>(
       condition: (data: Record<string, unknown>) => isVariant(data),
       description: "The original page this variant belongs to.",
     },
+    hooks: { beforeDuplicate: [() => null], beforeValidate: [hooks.variantLink] },
   };
 
-  // 2. _abPassPercentage — hidden everywhere; managed inline in the Variants panel.
   const passPercentageField: Field = {
     name: AB_PASS_PERCENTAGE_FIELD,
     type: "number",
-    min: 1,
-    max: 99,
+    validate: (value: unknown) =>
+      value == null ||
+      isValidPercentage(value) ||
+      `A variant takes a whole percentage from 1 to ${AB_MAX_VARIANT_TOTAL}.`,
     admin: {
       hidden: true,
     },
+    hooks: { beforeDuplicate: [() => null] },
   };
 
-  // 3. _abVariants — Variants panel UI field in sidebar, visible on original pages only.
   const variantsUiField: Field = {
     name: "_abVariants",
     type: "ui",
@@ -88,18 +90,19 @@ export function injectAdminFields<TVariantData extends object>(
       readOnly: false,
       condition: (data: Record<string, unknown>) => !isVariant(data),
     },
+    hooks: { beforeValidate: [hooks.pendingPercentages] },
   };
 
-  // 4. Hide slug on variant pages (auto-generated slug must not be changed manually).
+  // Hide slug on variant pages (auto-generated slug must not be changed manually).
   let patchedFields = patchField(collection.fields ?? [], slugField, hideOnVariant);
 
-  // 5. Hide tenantField on variant pages (must match parent — not editable on variants).
+  // Hide tenantField on variant pages; the variant link hook keeps it equal to the parent's.
   if (abConfig.tenantField) {
     const topLevelTenantFieldName = abConfig.tenantField.split(".")[0]!;
     patchedFields = patchField(patchedFields, topLevelTenantFieldName, hideOnVariant);
   }
 
-  // 6. Assemble: pass percentage first (hidden), then user fields, then sidebar UI last.
+  // Assemble: pass percentage first (hidden), then user fields, then sidebar UI last.
   const newFields: Field[] = [
     passPercentageField,
     ...patchedFields,
@@ -108,7 +111,7 @@ export function injectAdminFields<TVariantData extends object>(
     variantsUiField,
   ];
 
-  // 7. Patch admin.baseListFilter to exclude variant docs from the collection list view.
+  // Patch admin.baseListFilter to exclude variant docs from the collection list view.
   const existingBaseListFilter = collection.admin?.baseListFilter;
   const newBaseListFilter = existingBaseListFilter
     ? async (...args: Parameters<NonNullable<typeof existingBaseListFilter>>): Promise<Where> => {

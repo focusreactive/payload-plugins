@@ -1,120 +1,98 @@
-# payload-plugins — Agent Guide
+# payload-plugins - Agent Guide
 
 ## Stack
 
-- **Package manager**: bun
-- **Build system**: Turborepo (`turbo.json`)
-- **Language**: TypeScript (ESM, `"type": "module"`)
-- **Type-checker**: tsgo (`@typescript/native-preview`) — replaces `tsc` for `check-types`
-- **Lint + format**: Ultracite 7 (oxlint + oxfmt) — replaces ESLint + Prettier
-- **Git hooks**: Lefthook — auto-installs via `prepare` script on `bun install`
-- **Monorepo**: bun workspaces
+- bun workspaces (`apps/*`, `packages/*`) + Turborepo, TypeScript ESM.
+- Type-check: tsgo (`@typescript/native-preview`) in `check-types` scripts.
+- Lint + format: Ultracite 7 (oxlint + oxfmt), not ESLint or Prettier.
+- Git hooks: Lefthook, installed by `prepare`.
+  Pre-commit runs `ultracite fix` on staged files, pre-push runs `turbo run check-types` and `bun run check-security`.
 
-## Structure
+## Layout
 
-```
-apps/
-  dev/                                → local Payload CMS sandbox app for plugin development (private)
-  cms/                                → Payload CMS boilerplate app — full reference setup (private)
-packages/
-  payload-plugin-ab/                  → @focus-reactive/payload-plugin-ab (published)
-  payload-plugin-presets/             → @focus-reactive/payload-plugin-presets (published)
-  payload-plugin-comments/            → @focus-reactive/payload-plugin-comments (published)
-  payload-plugin-scheduling/          → @focus-reactive/payload-plugin-scheduling (published)
-  payload-plugin-translator/          → @focus-reactive/payload-plugin-translator (published)
-  payload-plugin-html-preview/        → @focus-reactive/payload-plugin-html-preview (published)
-  payload-plugin-netlify-deploy/      → @focus-reactive/payload-plugin-netlify-deploy (not yet published)
-  payload-plugin-visual-editing/      → @focus-reactive/payload-plugin-visual-editing (published)
-  ui/                                 → @repo/ui — shared React UI components (private)
-  tailwind-config/                    → @repo/tailwind-config — shared Tailwind v4 config (private)
-  typescript-config/                  → @repo/typescript-config (private)
-```
+- `apps/*` are private Next.js + Payload apps that consume the plugins via `workspace:*` and are never released.
+  `apps/dev` is the minimal plugin sandbox, `apps/cms` the full reference app.
+- `packages/payload-plugin-*` are the `@focus-reactive/*` plugins.
+  A package is released when its `package.json` is not `"private": true`.
+- This file holds only what applies to the whole repo.
+  Rules for one app or package live in that directory's own `CLAUDE.md`, which loads when you touch files there; put new package-specific rules there, not here.
 
-`apps/cms` consumes the workspace plugins via `workspace:*`, owns its Postgres
-adapter + migrations under `src/lib/database/`, and runs all app-layer data access
-through its own `src/lib/dal/` (see `apps/cms/src/lib/dal/README.md`). `apps/dev` is
-the minimal plugin sandbox.
+## Rules for every plugin
 
-## Agent setup (`.claude` / `.agents`)
+- A package's `src/index.ts` exports only what a consumer outside the package must name.
+  Before adding an export, write that consumer in a scratch file and type-check it: if it compiles without the name, do not export it.
+  A test or fixture in this repo is not a consumer.
+- Plugin admin UI must look native in Payload and the same across plugins; follow the `payload-plugin-ui` skill before building or changing it.
+- When behaviour changes for a project that uses the plugin, update the package `README.md` in the same change.
+- Plugin and app code follows the `plugin-security` skill (guard API, policy file, allowed exceptions); load it before changing access, endpoints, the Local API, hooks, outbound requests or rendering, and when reviewing a diff.
 
-There is **one** agent config, at the repo root. The convention:
+## How to work
 
-- **`.agents/`** holds the real, tool-agnostic source of truth:
-  - `.agents/skills/<name>/` — skill content (one dir per skill)
-  - `.agents/agents/<name>.md` — subagent definitions
-- **`.claude/`** contains **nothing but relative symlinks** into `.agents/`:
-  - `.claude/skills/<name>  → ../../.agents/skills/<name>`
-  - `.claude/agents/<name>.md → ../../.agents/agents/<name>.md`
-  - (`.claude/settings.local.json` and `.claude/worktrees/` are the only
-    non-symlink entries — both git-ignored.)
+Make it work, make it right, make it fast, in that order.
 
-Rules:
+- **Work**: run what you built and walk the main scenario; passing types and tests is not proof.
+- **Right**: the smallest direct implementation that gives the result, no duplicated logic or markup, files where the package already keeps them.
+  No comments by default: names carry the meaning, and a comment stays only for a reason the code cannot show.
+  No function that only calls another function with the same arguments.
+- **Fast**: optimize only a measured problem.
 
-- Never commit a real file under `.claude/skills` or `.claude/agents`. Add the
-  content under `.agents/`, then symlink it into `.claude/` with a **relative**
-  path so it resolves on every machine and inside git worktrees.
-- Do **not** create per-package `.claude` / `.agents` dirs (e.g. under
-  `apps/cms`). Work from the repo root so root-level skills/agents apply.
-- `AGENTS.md` / `CLAUDE.md` instruction files are separate from this convention
-  and live wherever they're relevant.
+Before you finish a code change, run the `work-right-fast` skill on it.
 
-## Bun layout
+## Build
 
-`bunfig.toml` sets `linker = "hoisted"`. Required because the workspace
-plugins declare `next`/`payload` as peer deps; the default isolated linker
-installs duplicate copies, which TypeScript treats as unrelated types and
-breaks check-types across plugin boundaries. `package.json` `overrides`
-also pin `payload@*`, `@payloadcms/*`, `next`, and `@types/react*` to one
-version each to keep the hoisted layout unambiguous.
+Packages use one of two builders, and relative imports follow the builder:
 
-## Key Commands
+- `swc` packages (`.swcrc`, `build:swc` script): swc does not rewrite specifiers and the output is native ESM, so every relative import must end in `.js` (`import { x } from './foo.js'`).
+  Types come from a separate `tsc --emitDeclarationOnly` step.
+- `tsup` packages (`tsup.config.ts`): most omit the extension.
+
+Follow the existing style of the package you are editing.
+
+## Commands
 
 ```bash
-bun install                        # install deps
-bun run build                      # build all packages via turbo
-bunx turbo run build --filter='./packages/*'  # build publishable packages only
-bun run dev                        # start dev app
-bun run lint                       # lint all
-bun run release                    # run multi-semantic-release (CI only)
-bun run multi-semantic-release --dry-run  # preview release locally
+bun install
+bun run build                                 # all workspaces
+bunx turbo run build --filter='./packages/*'  # publishable packages only
+bunx turbo run dev --filter=dev               # sandbox app on :4040 (plain `bun run dev` starts every app and watcher)
+bun run check-types
+bun run lint                                  # `bun run lint:fix` to fix
+bun run test
+bun run check-security                        # static security checker, also in pre-push
+bun run check-audit                           # `bun audit` of the lockfile, exceptions with a reason and expiry in scripts/audit-ignore.json, also in CI
+bunx multi-semantic-release --dry-run --ignore-private-packages  # preview a release
 ```
 
-## Publishing Flow
+## Dependencies
 
-Releases are fully automated via **multi-semantic-release** + **semantic-release**.
+`bunfig.toml` sets `linker = "hoisted"`.
+The plugins take `next` and `payload` as peer deps, and the isolated linker installs duplicate copies that TypeScript treats as unrelated types, which breaks `check-types` across plugin boundaries.
+Root `package.json` `overrides` pin `payload`, `@payloadcms/*`, `next`, `react`, `react-dom` and `@types/react*` to one version each.
+Bump them together there, never in a single workspace.
 
-**How it works:**
+## Releases
 
-1. Push commits to `main`
-2. GitHub Actions (`.github/workflows/release.yml`) runs `multi-semantic-release --ignore-private-packages`
-3. Each package is released independently based on which files changed in commits since its last tag
-4. Version bump is determined by commit type — **file location determines which package is released, not the commit scope**
+On every push to `main`, `.github/workflows/release.yml` runs `multi-semantic-release --ignore-private-packages`.
+Each package is released on its own, from the commits since its last tag that touched files inside its directory.
+The file location picks the package, not the commit scope.
 
-**Commit types → version bumps:**
-| Type | Bump |
-|------|------|
-| `fix:` | patch |
-| `feat:` | minor |
-| `feat!:` / `BREAKING CHANGE:` | major |
-| `docs:` | patch |
-| `refactor:` | patch |
-| `chore:` | no release |
+The bump comes from the commit type (`.releaserc.json`): `fix`, `docs`, `refactor` give a patch, `feat` a minor, and `chore` releases nothing.
+A major needs a `BREAKING CHANGE:` footer in the commit body.
+The analyzer uses the angular preset, which does not parse `feat!:`, so a `feat!:` commit without that footer releases nothing.
 
-**To trigger a release for a specific package:** commit any change to a file inside its directory using one of the bump-triggering types above.
+- Never bump `version` in `package.json` by hand: semantic-release owns it.
+- npm publishing authenticates only through npm Trusted Publishing (OIDC); there is no npm token for publishing.
+- `repository.url` must be exactly `https://github.com/focusreactive/payload-plugins` (no hyphen, no `.git`), or semantic-release fails with git error 128.
 
-**CI requires:** `GITHUB_TOKEN` (auto-provided) and **npm Trusted Publishing** configured per package — no `NPM_TOKEN` secret is used.
+## Adding a plugin
 
-> npm auth: `provenance: true` alone only signs the artifact, it does NOT authenticate the publish. Authentication is via **npm Trusted Publishers** (OIDC). Each publishable package must be configured at `npmjs.com → <package> → Settings → Publishing access → Add trusted publisher` with this GitHub repo + the `Release` workflow + branch `main`. Without that, `@semantic-release/npm` fails verifyConditions with `ENONPMTOKEN`. The workflow already sets `id-token: write`, which is the only permission required on this side.
+Follow the `payload-plugins-add-package` skill.
+The invariant: the first version is published by hand, and the npm trusted publisher and the version tag must exist before `"private": false` reaches `main`, or the Release workflow fails for every package.
 
-## Adding a New Plugin
+## Agent config (`.agents` / `.claude`)
 
-1. Create `packages/your-plugin-name/` with `package.json` (set `"private": false`, `"publishConfig": { "access": "public" }`)
-2. Set `"repository".url` to `https://github.com/focusreactive/payload-plugins` (no hyphen — matches git remote)
-3. Add a `build` script compatible with turbo
-4. It will be auto-discovered by bun workspaces and included in releases
-
-## Gotchas
-
-- Git remote is `focusreactive/payload-plugins` (no hyphen). Package `repository.url` must match exactly or semantic-release will fail with a 128 git error.
-- `apps/dev` and internal packages (`ui`, `tailwind-config`, `typescript-config`) are skipped via `--ignore-private-packages`.
-- Do not manually bump versions in `package.json` — semantic-release owns version fields.
+- Skills and subagents live only in `.agents/skills/<name>/` and `.agents/agents/<name>.md`.
+- `.claude/skills/` and `.claude/agents/` hold only relative symlinks into `.agents/` (e.g. `../../.agents/skills/<name>`), so they resolve on every machine and in git worktrees.
+  Never commit a real file there.
+- Keep one agent config at the repo root; do not create per-package `.claude` or `.agents` dirs.
+  Per-package `CLAUDE.md` / `AGENTS.md` instruction files are fine.

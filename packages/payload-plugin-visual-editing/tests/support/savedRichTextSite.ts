@@ -10,6 +10,7 @@ import { VE_PREVIEW_GRANT_PATH, VE_UNSAVED_RICH_TEXT_PATH } from "../../src/shar
 import { startRealPayload } from "./realPayload";
 import { seedPages } from "./richTextPages";
 import { EDITOR, OUTSIDER, signIn } from "./unsavedRichTextRequests";
+import { withBody } from "./accessPolicy";
 
 const SITE_ORIGIN = "https://site.example";
 
@@ -42,13 +43,14 @@ export const startSite = async (name: string, plugin: VisualEditingPluginConfig)
 const callEndpoint = async (payload: Payload, path: string, body: unknown, headers?: Headers) => {
   const requestHeaders = new Headers(headers);
   requestHeaders.set("Origin", SITE_ORIGIN);
+  requestHeaders.set("Content-Type", "application/json");
   const { user } = await payload.auth({ headers: requestHeaders });
   const endpoint = payload.config.endpoints.find((candidate) => candidate.path === path);
   const req = await createLocalReq(
     { req: { headers: requestHeaders } as Partial<PayloadRequest>, user: user ?? undefined },
     payload
   );
-  req.text = async () => JSON.stringify(body);
+  withBody(req, JSON.stringify(body));
   const response = (await endpoint!.handler(req)) as Response;
   return (await response.json()) as Record<string, unknown>;
 };

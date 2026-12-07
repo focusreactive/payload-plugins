@@ -1,8 +1,8 @@
 import { PLUGIN_NAME } from "./constants";
-import type { ResolvedSeoThresholds, SeoPluginConfig } from "./types/config";
+import type { ResolvedSeoThresholds, SeoPluginOptions } from "./types/config";
 
 interface PluginState {
-  config: SeoPluginConfig;
+  config: SeoPluginOptions;
   thresholds: ResolvedSeoThresholds;
 }
 
@@ -14,11 +14,11 @@ function getPluginState(): PluginState {
   return pluginState;
 }
 
-export function setPluginConfig(config: SeoPluginConfig, thresholds: ResolvedSeoThresholds): void {
+export function setPluginConfig(config: SeoPluginOptions, thresholds: ResolvedSeoThresholds): void {
   pluginState = { config, thresholds };
 }
 
-export function getPluginConfig(): SeoPluginConfig {
+export function getPluginConfig(): SeoPluginOptions {
   return getPluginState().config;
 }
 

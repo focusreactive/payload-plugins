@@ -9,7 +9,13 @@ import type { PlainObject } from "../../src/shared/plainObject";
 import { createPreviewSession } from "../../src/admin/instantPreview/previewSession";
 import { markRead } from "../../src/server/markRead";
 import { VE_FIELD_SNAPSHOT_TYPE, VE_FIELDS_RENDERED_TYPE } from "../../src/shared/protocol";
-import { fromStegaPayload, META_KEY, toStegaPayload } from "../../src/shared/shared";
+import {
+  fromStegaPayload,
+  leadingWhitespaceOfPayload,
+  META_KEY,
+  toStegaPayload,
+  valueLengthOfPayload,
+} from "../../src/shared/shared";
 
 const pagesSchema = {
   body: "richText",
@@ -246,6 +252,17 @@ describe("the payload of a marker", () => {
       { ...pageInfo, key: "layout.row-a", path: "layout.0.heading" },
     ],
     ["a field named like an index", { ...pageInfo, key: "layout.row-a.0", path: "layout.0.0" }],
+    ["a field of several lines", { ...pageInfo, multiline: true, path: "summary" }],
+    [
+      "a field of several lines of one locale in a row",
+      {
+        ...pageInfo,
+        key: "layout.row-a.body",
+        locale: "de",
+        multiline: true,
+        path: "layout.0.body",
+      },
+    ],
   ])("is read back as the identity it was written from for %s", (_name, identity) => {
     expect(fromStegaPayload(toStegaPayload(identity))).toEqual(identity);
   });
@@ -267,11 +284,103 @@ describe("the payload of a marker", () => {
     expect(toStegaPayload({ ...pageInfo, path: "title" })).toEqual([0, "pages", "page-1", "title"]);
   });
 
+  it("says that a field holds several lines in one more entry, and that a field of one line does not in none", () => {
+    expect(toStegaPayload({ ...pageInfo, multiline: true, path: "summary" })).toEqual([
+      0,
+      "pages",
+      "page-1",
+      "summary",
+      0,
+      0,
+      1,
+    ]);
+    expect(toStegaPayload({ ...pageInfo, path: "title" })).toHaveLength(4);
+  });
+
+  it("says how long the marked value is in a negative number after its last entry", () => {
+    const marked = { leadingWhitespace: 0, length: 26 };
+
+    expect(toStegaPayload({ ...pageInfo, path: "title" }, marked)).toEqual([
+      0,
+      "pages",
+      "page-1",
+      "title",
+      -26,
+    ]);
+    expect(toStegaPayload({ ...pageInfo, multiline: true, path: "summary" }, marked)).toEqual([
+      0,
+      "pages",
+      "page-1",
+      "summary",
+      0,
+      0,
+      1,
+      -26,
+    ]);
+    expect(
+      toStegaPayload({ ...pageInfo, path: "title" }, { leadingWhitespace: 2, length: 26 })
+    ).toEqual([0, "pages", "page-1", "title", 0, 0, 0, 0, 2, -26]);
+  });
+
+  it.each<[string, VeIdentity]>([
+    ["a field outside any row", { ...pageInfo, path: "title" }],
+    ["a field in nested rows", fieldInRows],
+    ["a value of one locale", { ...pageInfo, locale: "de", path: "title" }],
+    ["a field of several lines", { ...pageInfo, multiline: true, path: "summary" }],
+    ["the description of a media", { ...pageInfo, path: "image", valueId: "m-1" }],
+    [
+      "a field of several lines of one locale in a row",
+      {
+        ...pageInfo,
+        key: "layout.row-a.body",
+        locale: "de",
+        multiline: true,
+        path: "layout.0.body",
+      },
+    ],
+  ])(
+    "reads the field, the leading whitespace and the length of the value back for %s",
+    (_name, identity) => {
+      for (const leadingWhitespace of [0, 3]) {
+        const payload = toStegaPayload(identity, { leadingWhitespace, length: 40 });
+
+        expect(fromStegaPayload(payload)).toEqual(identity);
+        expect(leadingWhitespaceOfPayload(payload)).toBe(leadingWhitespace);
+        expect(valueLengthOfPayload(payload)).toBe(40);
+      }
+    }
+  );
+
+  it.each<[string, unknown]>([
+    ["a marker written without it", toStegaPayload({ ...pageInfo, path: "title" })],
+    [
+      "a marker that says only the leading whitespace",
+      toStegaPayload({ ...pageInfo, path: "title" }, { leadingWhitespace: 2 }),
+    ],
+    ["a marker of 1.2.0", { ...pageInfo, path: "title" }],
+  ])("leaves the length of the value unknown for %s", (_name, payload) => {
+    expect(valueLengthOfPayload(payload)).toBeNull();
+  });
+
+  it("costs a few characters more for the length of a value", () => {
+    const title = { ...pageInfo, path: "title" };
+    const costOf = (length: number) =>
+      lengthOf(toStegaPayload(title, { leadingWhitespace: 0, length })) -
+      lengthOf(toStegaPayload(title));
+
+    expect(costOf(9)).toBe(3);
+    expect(costOf(60)).toBe(4);
+    expect(costOf(999)).toBe(5);
+  });
+
   it("is written into the text of a draft read", () => {
     const page = markDraftRead({ layout: [hero("row-a", "First")] });
 
     expect(vercelStegaDecode(page.layout[0]?.heading ?? "")).toEqual(
-      toStegaPayload({ ...pageInfo, key: "layout.row-a.heading", path: "layout.0.heading" })
+      toStegaPayload(
+        { ...pageInfo, key: "layout.row-a.heading", path: "layout.0.heading" },
+        { leadingWhitespace: 0, length: "First".length }
+      )
     );
   });
 

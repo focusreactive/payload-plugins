@@ -26,7 +26,7 @@ interface Args {
 
 export const uploadImage = {
   description:
-    "Upload one or more images to the media library from local file paths (dev only) or remote URLs. " +
+    "Upload one or more images to the media library from http(s) URLs on the hosts the server allows (MCP_UPLOAD_ALLOWED_HOSTS). " +
     "Call this tool BEFORE any create/update operation that requires a media relationship field. " +
     "Pass the returned `id` values as the value of those fields in subsequent create/update calls. " +
     "Always derive `alt` from the visible or described image content — never copy the filename. " +
@@ -78,7 +78,8 @@ export const uploadImage = {
             collection: "media",
             data: { alt },
             file,
-            overrideAccess: true,
+            overrideAccess: false,
+            req,
           });
 
           uploaded.push({
@@ -129,7 +130,7 @@ export const uploadImage = {
           source: z
             .string()
             .describe(
-              "Absolute local file path (development only) or http(s):// URL of the image to upload."
+              "http(s):// URL of the image to upload, on a host the server allows. Local file paths are not accepted."
             ),
         })
       )

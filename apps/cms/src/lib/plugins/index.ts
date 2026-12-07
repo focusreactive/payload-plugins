@@ -1,9 +1,11 @@
 import { abTestingPlugin } from "@focus-reactive/payload-plugin-ab";
 import { analyticsPlugin } from "@focus-reactive/payload-plugin-analytics";
+import { auditLogPlugin } from "@focus-reactive/payload-plugin-audit-log";
 import { commentsPlugin } from "@focus-reactive/payload-plugin-comments";
 import { presetsPlugin } from "@focus-reactive/payload-plugin-presets";
 import { schedulePublicationPlugin } from "@focus-reactive/payload-plugin-scheduling";
 import { seoPlugin as seoAnalysisPlugin } from "@focus-reactive/payload-plugin-seo";
+import { stackedEditing } from "@focus-reactive/payload-plugin-stacked-editing";
 import {
   translatorPlugin,
   createOpenAIProvider,
@@ -25,14 +27,14 @@ import serverExtractPageContent from "@/collections/Page/serverExtractPageConten
 import { Posts } from "@/collections/Posts";
 import serverExtractPostContent from "@/collections/Posts/serverExtractPostContent";
 import { Testimonials } from "@/collections/Testimonials";
+import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
 import { CUSTOM_PAGES_CONFIG } from "@/lib/config/customPages";
 import { resolveDocUrl } from "@/lib/contentExtraction/links";
 import { getMediaStoragePrefix } from "@/lib/storage/mediaStoragePrefix";
 import { I18N_CONFIG } from "@/lib/config/i18n";
 import { abAdapter } from "@/lib/plugins/ab/abAdapter";
 import { buildVariantData } from "@/lib/plugins/ab/buildVariantData";
-import type { ABVariantData } from "@/lib/plugins/ab/types";
-import { superAdmin, or, authenticated, user } from "@/lib/access";
+import { BLOG_CONFIG } from "@/lib/config/blog";
 import { getServerSideURL } from "@/lib/utils/getURL";
 import { shouldIncludeLocalePrefix } from "@/lib/utils/localePrefix";
 import { validateRedirectPath } from "@/lib/utils/redirectUrl";
@@ -42,8 +44,9 @@ import { normalizeRedirectFields } from "@/lib/hooks/normalizeRedirectFields";
 import { revalidateRedirects } from "@/lib/hooks/revalidateRedirects";
 import type { Page } from "@/payload-types";
 
+import { accessPolicy } from "@/access.policy";
+
 import { mcpPluginConfig } from "./mcp";
-import { restrictApiAccess } from "./restrictApiAccess";
 
 const withBlockNameCell = (field: Field): Field => {
   if (field.type !== "blocks" || field.name !== "presetBlock") return field;
@@ -58,8 +61,8 @@ const withBlockNameCell = (field: Field): Field => {
       },
     },
     label: {
-      en: "Block",
-      es: "Bloque",
+      en: "Section",
+      es: "Sección",
     },
   };
 };
@@ -79,12 +82,7 @@ const resolveAnalyticsPagePath = async (ref: string, req: PayloadRequest): Promi
 
   if (collection === "page") {
     const doc = await req.payload
-      .findByID({
-        collection: "page",
-        id,
-        depth: 0,
-        overrideAccess: true,
-      })
+      .findByID({ collection: "page", id, depth: 0, overrideAccess: false, req })
       .catch(() => null);
 
     return (
@@ -99,12 +97,7 @@ const resolveAnalyticsPagePath = async (ref: string, req: PayloadRequest): Promi
 
   if (collection === "posts") {
     const doc = await req.payload
-      .findByID({
-        collection: "posts",
-        id,
-        depth: 0,
-        overrideAccess: true,
-      })
+      .findByID({ collection: "posts", id, depth: 0, overrideAccess: false, req })
       .catch(() => null);
 
     return buildUrl({
@@ -120,6 +113,9 @@ const resolveAnalyticsPagePath = async (ref: string, req: PayloadRequest): Promi
 
 const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365;
 
+const runAfter = (earlier: Plugin, plugin: Plugin): Plugin =>
+  Object.assign(plugin, { order: (earlier.order ?? 0) + 1 });
+
 export const plugins: Plugin[] = [
   vercelBlobStorage({
     alwaysInsertFields: true,
@@ -134,8 +130,8 @@ export const plugins: Plugin[] = [
   redirectsPlugin({
     collections: ["page", "posts"],
     overrides: {
-      admin: { group: "Settings" },
-      // @ts-expect-error — `.map()` over the `Field` union returns spread object literals that TS
+      admin: { defaultColumns: ["from", "type", "isActive", "updatedAt"], group: "Settings" },
+      // @ts-expect-error - `.map()` over the `Field` union returns spread object literals that TS
       // will not re-narrow to `Field`, so the callback's return type is not assignable to
       // `FieldsOverride`'s `Field[]`.
       fields: ({ defaultFields }) => {
@@ -143,8 +139,8 @@ export const plugins: Plugin[] = [
           {
             admin: {
               description: {
-                en: "Whether the redirect is active.",
-                es: "Si la redirección está activa.",
+                en: "Turn off to pause this redirect without deleting it.",
+                es: "Desactívalo para pausar la redirección sin borrarla.",
               },
             },
             defaultValue: true,
@@ -165,8 +161,8 @@ export const plugins: Plugin[] = [
               ...field,
               admin: {
                 description: {
-                  en: "Latin letters, numbers, / - _ . ~ only. No spaces. Stored as lowercase with leading slash.",
-                  es: "Solo letras latinas, números, / - _ . ~. Sin espacios. Se guarda en minúsculas con barra inicial.",
+                  en: "The old address, e.g. /old-page. Letters, numbers and / - _ . ~ only, no spaces.",
+                  es: "La dirección antigua, p. ej. /pagina-antigua. Solo letras, números y / - _ . ~, sin espacios.",
                 },
               },
               unique: false,
@@ -212,18 +208,12 @@ export const plugins: Plugin[] = [
         afterChange: [revalidateRedirects],
         beforeChange: [normalizeRedirectFields],
       },
-      access: {
-        create: or(superAdmin, user),
-        delete: or(superAdmin, user),
-        read: or(superAdmin, user),
-        update: or(superAdmin, user),
-      },
     },
     redirectTypeFieldOverride: {
       admin: {
         description: {
-          en: "Choose the redirect type. 307 - temporary, 308 - permanent.",
-          es: "Elige el tipo de redirección. 307 - temporal, 308 - permanente.",
+          en: "307 = temporary (the old address comes back later), 308 = permanent (best for SEO when a page has moved for good).",
+          es: "307 = temporal (la dirección antigua volverá), 308 = permanente (lo mejor para SEO si la página se ha movido definitivamente).",
         },
       },
       defaultValue: "307",
@@ -265,6 +255,8 @@ export const plugins: Plugin[] = [
       faviconUrl: "/favicon.ico",
     },
     supportedLocales: I18N_CONFIG.locales.map((locale) => locale.code),
+    generation: { apiKey: process.env.OPENAI_API_KEY },
+    access: accessPolicy.plugins.seo,
   }),
 
   nestedDocsPlugin({
@@ -273,26 +265,29 @@ export const plugins: Plugin[] = [
     generateURL: (docs) => docs.reduce((url, doc) => `${url}/${doc.slug}`, ""),
   }),
 
+  // Every collection and global registered so far (app collections, redirects, SEO keyphrases,
+  // site-settings). Must stay before presetsPlugin, which wraps the block labels this sets.
+  stackedEditing(),
+
   presetsPlugin({
     labels: {
-      plural: { en: "Presets", es: "Presets" },
-      singular: { en: "Preset", es: "Preset" },
+      plural: { en: "Section templates", es: "Plantillas de sección" },
+      singular: { en: "Section template", es: "Plantilla de sección" },
     },
+    access: accessPolicy.plugins["presets-plugin"],
     overrides: {
-      access: {
-        create: or(superAdmin, user),
-        delete: or(superAdmin, user),
-        read: authenticated,
-        update: or(superAdmin, user),
-      },
       admin: {
         defaultColumns: ["name", "preview", "presetBlock", "updatedAt"],
-        group: "Settings",
+        group: ADMIN_GROUPS.visualSections,
       },
       fields: (defaultFields: Field[]) => defaultFields.map(withBlockNameCell),
     },
     packageName: "@focus-reactive/payload-plugin-presets",
   }),
+
+  // `presets` only exists once presetsPlugin has run, so it gets its own pass. The plugin is
+  // idempotent: labels and `initCollapsed` already set by the first pass are kept.
+  stackedEditing({ collections: ["presets"], globals: [] }),
 
   commentsPlugin({
     collections: [
@@ -335,6 +330,7 @@ export const plugins: Plugin[] = [
     },
 
     usernameFieldPath: "name",
+    access: accessPolicy.plugins["comments-plugin"],
   }),
 
   schedulePublicationPlugin({
@@ -343,7 +339,8 @@ export const plugins: Plugin[] = [
     schedulePublish: {
       timeIntervals: 60,
     },
-    secret: process.env.CRON_SECRET!,
+    secret: process.env.CRON_SECRET,
+    access: accessPolicy.plugins["scheduled-publish"],
   }),
 
   translatorPlugin({
@@ -359,7 +356,7 @@ export const plugins: Plugin[] = [
     ].map((col) =>
       JSON.parse(JSON.stringify(col, (_, v) => (typeof v === "function" ? undefined : v)))
     ),
-    access: { check: ({ req }) => Boolean(req.user) },
+    access: accessPolicy.plugins.translator,
     runner: createSyncRunner(),
     translationProvider: createOpenAIProvider({
       apiKey: process.env.OPENAI_API_KEY!,
@@ -370,7 +367,7 @@ export const plugins: Plugin[] = [
     }),
   }),
 
-  abTestingPlugin<ABVariantData>({
+  abTestingPlugin({
     collections: {
       page: {
         generatePath: ({ doc: docProp, locale }) => {
@@ -391,9 +388,11 @@ export const plugins: Plugin[] = [
     },
     debug: isDev(),
     storage: abAdapter,
+    access: accessPolicy.plugins.ab,
   }),
 
   analyticsPlugin({
+    access: accessPolicy.plugins.analytics,
     ga4: {
       measurementId: process.env.GA4_MEASUREMENT_ID!,
       propertyId: process.env.GA4_PROPERTY_ID!,
@@ -416,17 +415,15 @@ export const plugins: Plugin[] = [
   }),
 
   visualEditingPlugin({
+    access: accessPolicy.plugins["visual-editing"],
     adminBasePath: "/admin",
     enrichment: "explicit",
+    inlineEditing: true,
     instantPreview: true,
     skipCollections: [
       "users",
       "media",
-      "categories",
       "authors",
-      "testimonials",
-      "header",
-      "footer",
       "document-embeddings",
       "redirects",
       "presets",
@@ -441,9 +438,10 @@ export const plugins: Plugin[] = [
 
   mcpPluginConfig,
 
-  // Must stay last so it also protects collections and globals added by the plugins above.
-  restrictApiAccess({
-    collectionsWithPublicFiles: ["media"],
-    globalsWithPublicRead: abAdapter.createGlobal ? [abAdapter.createGlobal(false).slug] : [],
-  }),
+  runAfter(
+    mcpPluginConfig,
+    auditLogPlugin({
+      access: accessPolicy.plugins["audit-log"],
+    })
+  ),
 ];

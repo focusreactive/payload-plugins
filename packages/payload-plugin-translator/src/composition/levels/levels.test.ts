@@ -7,10 +7,29 @@ import { BulkDocumentTranslationDashboard } from "../../client/widgets/bulk-tran
 import { resolveSettings } from "../../settings.js";
 import { documentLevel } from "./documentLevel.js";
 import { collectionLevel } from "./collectionLevel.js";
+import type { TranslatorAccess, TranslatorGuard } from "../../server/shared/index.js";
 import type {
   CollectionAdminSlot,
   LevelContext,
 } from "../../server/modules/translation-levels/index.js";
+
+const registeredPaths = (ctx: LevelContext) => {
+  const endpoint = vi.fn();
+  const [[key, register]] = (ctx.addRoutes as ReturnType<typeof vi.fn>).mock.calls;
+  register({ endpoint } as unknown as TranslatorGuard);
+  return { key, paths: endpoint.mock.calls.map(([spec]) => `${spec.method} ${spec.path}`) };
+};
+
+const DOCUMENT_ROUTES = [
+  "post /enqueue",
+  "post /run",
+  "delete /cancel",
+  "delete /cancel-by-collection",
+  "get /document/:collection_slug/:collection_id",
+  "get /collection/:collection_slug",
+  "get /stale/:collection_slug/:collection_id",
+  "post /stale/dismiss",
+];
 
 const fakeCollection = {
   slug: "posts",
@@ -31,11 +50,11 @@ const componentFor = (ctx: LevelContext, slot: CollectionAdminSlot) => {
 const makeCtx = (): LevelContext => ({
   collections: [{ slug: "posts", fields: [] } as unknown as CollectionConfig],
   settings: resolveSettings({}),
-  access: undefined,
+  access: {} as TranslatorAccess,
   taskRunnerFactory: { create: vi.fn() },
   schemaMap: new Map(),
   translationProvider: { translate: vi.fn() },
-  addEndpoints: vi.fn(),
+  addRoutes: vi.fn(),
   addCollectionComponent: vi.fn(),
 });
 
@@ -45,8 +64,11 @@ describe("documentLevel", () => {
 
     documentLevel().extend(ctx);
 
-    expect(ctx.addEndpoints).toHaveBeenCalledTimes(1);
-    expect((ctx.addEndpoints as ReturnType<typeof vi.fn>).mock.calls[0][0]).toHaveLength(8);
+    expect(ctx.addRoutes).toHaveBeenCalledTimes(1);
+    const { key, paths } = registeredPaths(ctx);
+    expect(key).toBe("document-translation-api");
+    expect(paths).toEqual(expect.arrayContaining(DOCUMENT_ROUTES));
+    expect(paths).toHaveLength(DOCUMENT_ROUTES.length);
     expect(ctx.addCollectionComponent).toHaveBeenCalledWith(
       "beforeDocumentControls",
       expect.any(Function)
@@ -61,8 +83,11 @@ describe("collectionLevel", () => {
 
     collectionLevel().extend(ctx);
 
-    expect(ctx.addEndpoints).toHaveBeenCalledTimes(1);
-    expect((ctx.addEndpoints as ReturnType<typeof vi.fn>).mock.calls[0][0]).toHaveLength(8);
+    expect(ctx.addRoutes).toHaveBeenCalledTimes(1);
+    const { key, paths } = registeredPaths(ctx);
+    expect(key).toBe("document-translation-api");
+    expect(paths).toEqual(expect.arrayContaining(DOCUMENT_ROUTES));
+    expect(paths).toHaveLength(DOCUMENT_ROUTES.length);
     expect(ctx.addCollectionComponent).toHaveBeenCalledWith(
       "beforeListTable",
       expect.any(Function)

@@ -7,13 +7,9 @@ import { TranslateKitConfigProvider } from "../config/index.js";
 
 const queryClient = new CacheClientProviderFactory().create("client");
 
-type CacheProviderProps = PropsWithChildren<{
-  basePath?: string;
-}>;
-
-export function CacheProvider({ basePath, children }: CacheProviderProps) {
+export function CacheProvider({ children }: PropsWithChildren) {
   return (
-    <TranslateKitConfigProvider basePath={basePath}>
+    <TranslateKitConfigProvider>
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     </TranslateKitConfigProvider>
   );

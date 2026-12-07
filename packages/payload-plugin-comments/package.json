@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-comments",
-  "version": "1.11.3",
+  "version": "2.0.1",
   "license": "MIT",
   "author": "FocusReactive <ship@focusreactive.com>",
   "keywords": [
@@ -57,9 +57,11 @@
     "format": "ultracite fix",
     "format:check": "ultracite check",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/tsconfig.json"
   },
   "dependencies": {
+    "@focus-reactive/payload-plugin-guard": "0.1.1",
     "@radix-ui/react-dropdown-menu": "^2.1.16",
     "@tanstack/react-query": "5.0.0",
     "class-variance-authority": "0.7.1",
@@ -69,12 +71,11 @@
     "tailwind-merge": "3.5.0"
   },
   "peerDependencies": {
-    "@payloadcms/plugin-multi-tenant": "^3.0.0",
-    "@payloadcms/ui": "^3.0.0",
-    "next": "^14.0.0 || ^15.0.0 || ^16.0.0",
-    "payload": "^3.0.0",
-    "react": "^18.0.0 || ^19.0.0",
-    "react-dom": "^18.0.0 || ^19.0.0"
+    "@payloadcms/ui": "^3.90.0",
+    "next": ">=15.2.9 <15.3.0 || >=15.3.9 <15.4.0 || >=15.4.11 <15.5.0 || >=16.3.3 <17.0.0",
+    "payload": "^3.90.0",
+    "react": "^19.0.1 || ^19.1.2 || ^19.2.1",
+    "react-dom": "^19.0.1 || ^19.1.2 || ^19.2.1"
   },
   "peerDependenciesMeta": {
     "next": {
@@ -85,21 +86,18 @@
     },
     "react-dom": {
       "optional": true
-    },
-    "@payloadcms/plugin-multi-tenant": {
-      "optional": true
     }
   },
   "devDependencies": {
     "@faceless-ui/modal": "3.0.0",
+    "@payloadcms/db-sqlite": "3.90.1",
+    "@payloadcms/ui": "3.90.1",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "22.19.9",
     "@types/react": "19.2.9",
     "@types/react-dom": "19.2.3",
     "next": "15.4.10",
     "payload": "3.90.1",
-    "@payloadcms/ui": "3.90.1",
-    "@payloadcms/plugin-multi-tenant": "3.90.1",
     "postcss": "^8.5.1",
     "postcss-cli": "^11.0.0",
     "tailwindcss": "^4.0.0",

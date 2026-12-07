@@ -81,6 +81,24 @@ const PAGE_CORE = {
     "The protocol, the page core and the DOM adapter of visual editing run on a site without React, Next and @payloadcms packages; only src/client/react imports them.",
 };
 
+const CMS_SCOPED_CACHE = {
+  name: "next/cache",
+  importNames: ["unstable_cache", "revalidateTag", "unstable_cacheTag", "cacheTag"],
+  message:
+    "Use scopedCache / revalidateScopedTag from @/lib/utils/scopedCache, which prefix every key and tag with the branch.",
+};
+const CMS_REACT_COMPILER = {
+  name: "react",
+  importNames: ["useMemo", "useCallback"],
+  message: "React Compiler is enabled in apps/cms and memoizes for you.",
+};
+const CMS_DAL_ONLY = {
+  name: "payload",
+  importNames: ["getPayload"],
+  message:
+    "App code reaches Payload through @/dal (getPayloadClient or a domain method), never getPayload directly.",
+};
+
 export default defineConfig({
   extends: [core, next],
   ignorePatterns: [
@@ -117,10 +135,8 @@ export default defineConfig({
     // `!= null` / `== null` is the standard nullish-coalescing check.
     "no-eq-null": "off",
     eqeqeq: "off",
-    // `value!` is intentional when the type system can't see the guarantee.
-    "typescript/no-non-null-assertion": "off",
-    // Allow `any` — we use it sparingly for boundary code.
-    "typescript/no-explicit-any": "off",
+    "typescript/no-non-null-assertion": "warn",
+    "typescript/no-explicit-any": "warn",
 
     // Async / await ─────────────────────────────────────────────────────
     // Next.js requires `async` on certain exports even without await.
@@ -185,13 +201,12 @@ export default defineConfig({
     "unicorn/no-array-sort": "off",
     // Callback-to-await rewrites change semantics; leave to humans.
     "promise/prefer-await-to-callbacks": "off",
-    // Duplicate imports are usually intentional (value + type from same module).
-    "no-duplicate-imports": "off",
+    // One import statement per module: `import { value, type Type } from "x"`.
+    "no-duplicate-imports": "warn",
     "import/no-duplicates": "off",
     // Type-only imports are nice but not load-bearing.
     "typescript/consistent-type-imports": "off",
-    // Import cycles are pre-existing structural issues — track separately.
-    "import/no-cycle": "off",
+    "import/no-cycle": "warn",
     // Barrel files (re-export indexes) are a deliberate API surface choice here.
     "oxc/no-barrel-file": "off",
     // `Array.prototype.reduce` is fine.
@@ -209,8 +224,7 @@ export default defineConfig({
     "import/no-named-default": "off",
     // Object shorthand — autofixable, leave for editor.
     "object-shorthand": "off",
-    // Empty catches and blocks are sometimes intentional.
-    "no-empty": "off",
+    "no-empty": "warn",
     // Other unicorn micro-style rules.
     "unicorn/prefer-ternary": "off",
     "unicorn/prefer-dom-node-dataset": "off",
@@ -256,6 +270,13 @@ export default defineConfig({
     // Warn-level downgrades — visible but non-blocking ──────────────────
     // Variant key management uses dynamic delete intentionally.
     "typescript/no-dynamic-delete": "warn",
+    "no-console": ["warn", { allow: ["warn", "error"] }],
+    "max-lines-per-function": ["warn", { max: 80, skipBlankLines: true, skipComments: true }],
+    "max-depth": ["warn", 4],
+    "max-params": ["warn", 4],
+    "typescript/ban-ts-comment": ["error", { "ts-expect-error": "allow-with-description" }],
+    "no-useless-catch": "error",
+    "no-empty-function": "error",
     // Parameter properties are intentional for DI in classes.
     "typescript/parameter-properties": "warn",
     // Some helpers are intentionally closed over for state isolation.
@@ -267,8 +288,8 @@ export default defineConfig({
     "no-use-before-define": "warn",
     // Most existing regexes are ASCII-only; `u` flag adds no safety.
     "require-unicode-regexp": "warn",
-    // Field definitions sometimes mix inline type annotations with imports.
-    "import/consistent-type-specifier-style": "warn",
+    // Off: its default demands a separate `import type`, which no-duplicate-imports forbids.
+    "import/consistent-type-specifier-style": "off",
     // Shadowing is occasionally meaningful — flag it but don't block.
     "no-shadow": "warn",
     // Unused vars allowed when prefixed with `_`; flag otherwise.
@@ -276,22 +297,36 @@ export default defineConfig({
   },
   overrides: [
     {
+      files: [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.spec.ts",
+        "**/*.spec.tsx",
+        "**/__tests__/**",
+        "**/tests/**",
+        "**/e2e/**",
+      ],
+      rules: {
+        "max-lines-per-function": "off",
+        "typescript/no-non-null-assertion": "off",
+        "typescript/no-explicit-any": "off",
+      },
+    },
+    {
       // Every preview branch of apps/cms shares one Vercel data cache, so an unscoped key lets one
       // branch serve another's content. scopedCache.ts is the one place allowed to reach
       // next/cache's keyed APIs; everything else goes through it.
       files: ["apps/cms/src/**/*.ts", "apps/cms/src/**/*.tsx"],
       rules: {
+        "no-restricted-properties": [
+          "error",
+          { object: "React", property: "useMemo", message: CMS_REACT_COMPILER.message },
+          { object: "React", property: "useCallback", message: CMS_REACT_COMPILER.message },
+        ],
         "no-restricted-imports": [
           "error",
           {
-            paths: [
-              {
-                name: "next/cache",
-                importNames: ["unstable_cache", "revalidateTag", "unstable_cacheTag", "cacheTag"],
-                message:
-                  "Use scopedCache / revalidateScopedTag from @/lib/utils/scopedCache, which prefix every key and tag with the branch.",
-              },
-            ],
+            paths: [CMS_SCOPED_CACHE, CMS_REACT_COMPILER, CMS_DAL_ONLY],
           },
         ],
       },
@@ -299,6 +334,12 @@ export default defineConfig({
     {
       files: ["apps/cms/src/lib/utils/scopedCache.ts"],
       rules: { "no-restricted-imports": "off" },
+    },
+    {
+      files: ["apps/cms/src/lib/dal/**"],
+      rules: {
+        "no-restricted-imports": ["error", { paths: [CMS_SCOPED_CACHE, CMS_REACT_COMPILER] }],
+      },
     },
     {
       // Presentational boundary (apps/cms): each block's and collection's
@@ -310,6 +351,7 @@ export default defineConfig({
         "no-restricted-imports": [
           "error",
           {
+            paths: [CMS_SCOPED_CACHE, CMS_REACT_COMPILER],
             patterns: [
               {
                 group: [
@@ -439,6 +481,7 @@ export default defineConfig({
         `${VISUAL_EDITING}/client/**`,
         `${VISUAL_EDITING}/shared/**`,
         `${VISUAL_EDITING}/dom/**`,
+        `${VISUAL_EDITING}/rich-text/**`,
         `${VISUAL_EDITING}/stripMarkers.ts`,
       ],
       rules: {

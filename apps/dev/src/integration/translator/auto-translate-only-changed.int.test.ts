@@ -22,6 +22,7 @@ describe("what auto-translate still does to a field nobody edited", () => {
       collection: "docs",
       locale: "en",
       data: { _status: "published", title: "Auto title", note: "Auto note" },
+      user: auto.editor,
     });
     const id = String(made.id);
 
@@ -36,6 +37,7 @@ describe("what auto-translate still does to a field nobody edited", () => {
       id,
       locale: "en",
       data: { _status: "published", title: "Auto title", note: "Auto note, rewritten" },
+      user: auto.editor,
     });
 
     const de = (await auto.payload.findByID({ collection: "docs", id, locale: "de" })) as Record<

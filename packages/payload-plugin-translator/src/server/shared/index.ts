@@ -1,21 +1,14 @@
 // HTTP utilities
-export {
-  ServerResponse,
-  withErrorHandler,
-  withAccessCheck,
-  toClientErrorMessage,
-  GENERIC_TRANSLATION_ERROR,
-} from "./http/index.js";
+export { parseInput, toClientErrorMessage, GENERIC_TRANSLATION_ERROR } from "./http/index.js";
 
 // Access control
-export { AnyAccessGuard } from "./access/index.js";
-export type { AccessGuard, AccessGuardRequest, Handler } from "./access/index.js";
+export { TRANSLATOR_CAPABILITIES, collectionOf, demand, holds, jobRights } from "./access/index.js";
+export type { TranslatorAccess, TranslatorCapability, TranslatorGuard } from "./access/index.js";
 
 // General utilities
 export {
   isEmpty,
   isObject,
-  normalizePath,
   pipe,
   getByPath,
   setByPath,

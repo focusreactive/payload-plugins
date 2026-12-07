@@ -78,7 +78,7 @@ describe("a queued translation reads as whoever asked for it", () => {
   };
 
   const queueAndRunAs = async (id: string, user: Record<string, unknown>) => {
-    const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+    const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
       user: user as never,
       body: {
         source_lng: "en",
@@ -103,10 +103,37 @@ describe("a queued translation reads as whoever asked for it", () => {
       })) as { title?: string }
     ).title;
 
-  it("translates nothing for a requester the source is closed to", async () => {
+  it("refuses to queue for a requester the source is closed to", async () => {
     const id = await seed("Closed");
 
-    await queueAndRunAs(id, refused);
+    const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
+      user: refused as never,
+      body: { source_lng: "en", target_lng: ["de"], collection_slug: "docs", collection_id: [id] },
+    });
+
+    expect(res.status).toBe(403);
+    expect(await germanTitle(id)).toBe(UNTOUCHED_DE);
+  });
+
+  it("translates nothing once the requester has lost the read before the job runs", async () => {
+    const id = await seed("Closed later");
+    const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
+      user: allowed as never,
+      body: { source_lng: "en", target_lng: ["de"], collection_slug: "docs", collection_id: [id] },
+    });
+    expect(res.status).toBe(200);
+    await ctx.payload.update({
+      collection: "users" as "pages",
+      id: allowed.id as string,
+      data: { mayRead: false } as never,
+    });
+
+    await ctx.payload.jobs.run({ queue: "translations", limit: 10 });
+    await ctx.payload.update({
+      collection: "users" as "pages",
+      id: allowed.id as string,
+      data: { mayRead: true } as never,
+    });
 
     expect(
       await germanTitle(id),

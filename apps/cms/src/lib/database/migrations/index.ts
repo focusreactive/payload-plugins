@@ -39,6 +39,15 @@ import * as migration_20261028_134213_section_heading_group from './20261028_134
 import * as migration_20261028_134825_dedicated_page_hero from './20261028_134825_dedicated_page_hero';
 import * as migration_20261106_113418_add_seo_keyphrases from './20261106_113418_add_seo_keyphrases';
 import * as migration_20261112_171504_add_autosave_to_live_preview_collections from './20261112_171504_add_autosave_to_live_preview_collections';
+import * as migration_20261117_123529_add_autosave_to_header_footer from './20261117_123529_add_autosave_to_header_footer';
+import * as migration_20261120_165555_redesign_content_layout_footer_socials from './20261120_165555_redesign_content_layout_footer_socials';
+import * as migration_20261123_105827_add_audit_log from './20261123_105827_add_audit_log';
+import * as migration_20261125_170000_add_cadence_card_icons from './20261125_170000_add_cadence_card_icons';
+import * as migration_20261125_180000_add_editor_role from './20261125_180000_add_editor_role';
+import * as migration_20261125_180100_editor_friendly_choices from './20261125_180100_editor_friendly_choices';
+import * as migration_20261125_180200_standard_link_field from './20261125_180200_standard_link_field';
+import * as migration_20261125_180300_post_sections from './20261125_180300_post_sections';
+import * as migration_20261203_093230_guard_policy from './20261203_093230_guard_policy';
 
 export const migrations = [
   {
@@ -244,6 +253,51 @@ export const migrations = [
   {
     up: migration_20261112_171504_add_autosave_to_live_preview_collections.up,
     down: migration_20261112_171504_add_autosave_to_live_preview_collections.down,
-    name: '20261112_171504_add_autosave_to_live_preview_collections'
+    name: '20261112_171504_add_autosave_to_live_preview_collections',
+  },
+  {
+    up: migration_20261117_123529_add_autosave_to_header_footer.up,
+    down: migration_20261117_123529_add_autosave_to_header_footer.down,
+    name: '20261117_123529_add_autosave_to_header_footer',
+  },
+  {
+    up: migration_20261120_165555_redesign_content_layout_footer_socials.up,
+    down: migration_20261120_165555_redesign_content_layout_footer_socials.down,
+    name: '20261120_165555_redesign_content_layout_footer_socials',
+  },
+  {
+    up: migration_20261123_105827_add_audit_log.up,
+    down: migration_20261123_105827_add_audit_log.down,
+    name: '20261123_105827_add_audit_log',
+  },
+  {
+    up: migration_20261125_170000_add_cadence_card_icons.up,
+    down: migration_20261125_170000_add_cadence_card_icons.down,
+    name: '20261125_170000_add_cadence_card_icons',
+  },
+  {
+    up: migration_20261125_180000_add_editor_role.up,
+    down: migration_20261125_180000_add_editor_role.down,
+    name: '20261125_180000_add_editor_role',
+  },
+  {
+    up: migration_20261125_180100_editor_friendly_choices.up,
+    down: migration_20261125_180100_editor_friendly_choices.down,
+    name: '20261125_180100_editor_friendly_choices',
+  },
+  {
+    up: migration_20261125_180200_standard_link_field.up,
+    down: migration_20261125_180200_standard_link_field.down,
+    name: '20261125_180200_standard_link_field',
+  },
+  {
+    up: migration_20261125_180300_post_sections.up,
+    down: migration_20261125_180300_post_sections.down,
+    name: '20261125_180300_post_sections',
+  },
+  {
+    up: migration_20261203_093230_guard_policy.up,
+    down: migration_20261203_093230_guard_policy.down,
+    name: '20261203_093230_guard_policy'
   },
 ];

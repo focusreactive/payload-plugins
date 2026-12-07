@@ -7,6 +7,7 @@ import {
   DEFAULT_INTERNAL_FIELD_NAMES,
   isLocalizedField,
   schemaOfFields,
+  uploadCollectionOf,
 } from "./schemaOfFields.js";
 import { isPlainObject } from "../plainObject.js";
 import { rowWithId } from "../rowWithId.js";
@@ -25,9 +26,11 @@ type FieldKind = "fields" | "richText" | "text" | "value";
 export type HolderField = {
   kind: FieldKind;
   textFieldNames: () => readonly string[];
+  isMultiline: (name?: string) => boolean;
   holdsValuePerLocale: boolean;
   locale?: string;
   localeSegmentIndexes: readonly number[];
+  uploadCollection: string | null;
 };
 
 type RichTextValue = { holder: PlainObject; property: string };
@@ -39,6 +42,8 @@ type Position = { data: unknown; schema: unknown };
 const TEXT_FIELD_TYPES: ReadonlySet<unknown> = new Set(["text", "textarea", "email"]);
 
 const RICH_TEXT_FIELD_TYPE = "richText";
+
+const MULTILINE_FIELD_TYPE = "textarea";
 
 const isText = (schemaNode: unknown): boolean => TEXT_FIELD_TYPES.has(schemaNode);
 
@@ -57,6 +62,12 @@ const textFieldNamesOf = (schemaNode: SchemaNode): string[] =>
 
 const ownField = (schema: PlainObject, name: string): unknown =>
   Object.hasOwn(schema, name) ? schema[name] : undefined;
+
+const isMultilineAt = (schemaNode: SchemaNode, name?: string): boolean => {
+  const field =
+    name === undefined || !isPlainObject(schemaNode) ? schemaNode : ownField(schemaNode, name);
+  return field === MULTILINE_FIELD_TYPE;
+};
 
 const schemaOfRow = (schema: unknown, row: PlainObject): unknown => {
   const { blockType } = row;
@@ -78,13 +89,42 @@ const stepInto = (schemaNode: PlainObject, step: FieldStep): unknown => {
   return step.blockType === undefined ? schemaNode : ownField(schemaNode, step.blockType);
 };
 
-export const isMarkable = (schema: EditableSchema, steps: readonly FieldStep[]): boolean => {
+const schemaNodeAt = (schema: EditableSchema, steps: readonly FieldStep[]): unknown => {
   let schemaNode: unknown = schema;
   for (const step of steps) {
-    if (!isPlainObject(schemaNode)) return false;
+    if (!isPlainObject(schemaNode)) return undefined;
     schemaNode = stepInto(schemaNode, step);
   }
+  return schemaNode;
+};
+
+export const isMarkable = (schema: EditableSchema, steps: readonly FieldStep[]): boolean => {
+  const schemaNode = schemaNodeAt(schema, steps);
   return isText(schemaNode) || isRichText(schemaNode);
+};
+
+export const textFieldTypeAt = (
+  schema: EditableSchema,
+  steps: readonly FieldStep[]
+): string | null => {
+  const schemaNode = schemaNodeAt(schema, steps);
+  return typeof schemaNode === "string" && isText(schemaNode) ? schemaNode : null;
+};
+
+export const isRichTextAt = (schema: EditableSchema, steps: readonly FieldStep[]): boolean =>
+  isRichText(schemaNodeAt(schema, steps));
+
+export const holdsFieldsAt = (schema: EditableSchema, steps: readonly FieldStep[]): boolean =>
+  isPlainObject(schemaNodeAt(schema, steps));
+
+export const uploadCollectionAt = (
+  schema: EditableSchema,
+  steps: readonly FieldStep[]
+): string | null => {
+  const field = steps.at(-1);
+  const holder = schemaNodeAt(schema, steps.slice(0, -1));
+  if (!field || !("name" in field) || !isPlainObject(holder)) return null;
+  return uploadCollectionOf(holder, field.name);
 };
 
 export const holderFieldAt = (
@@ -97,6 +137,7 @@ export const holderFieldAt = (
   let data: unknown = rootData;
   let holdsValuePerLocale = false;
   let locale: string | undefined;
+  let uploadCollection: string | null = null;
   const localeSegmentIndexes: number[] = [];
 
   for (const [index, segment] of segments.entries()) {
@@ -111,6 +152,7 @@ export const holderFieldAt = (
     }
 
     if (isRowIndex(segment)) {
+      uploadCollection = null;
       if (!Array.isArray(data)) return null;
       data = data[Number(segment)];
       if (isPlainObject(data)) schemaNode = schemaOfRow(schemaNode, data) as SchemaNode;
@@ -121,16 +163,19 @@ export const holderFieldAt = (
     const fieldSchema = ownField(schemaNode, segment);
     if (fieldSchema === undefined) return null;
     holdsValuePerLocale = localeKeys.size > 0 && isLocalizedField(schemaNode, segment);
+    uploadCollection = uploadCollectionOf(schemaNode, segment);
     schemaNode = fieldSchema as SchemaNode;
     data = isPlainObject(data) ? ownField(data, segment) : undefined;
   }
 
   return {
     holdsValuePerLocale,
+    isMultiline: (name) => isMultilineAt(schemaNode, name),
     kind: kindOf(schemaNode),
     locale,
     localeSegmentIndexes,
     textFieldNames: () => textFieldNamesOf(schemaNode),
+    uploadCollection,
   };
 };
 

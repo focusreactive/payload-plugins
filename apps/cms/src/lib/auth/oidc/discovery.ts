@@ -1,6 +1,5 @@
-/**
- * OIDC Discovery: loading and caching /.well-known/openid-configuration
- */
+import { safeFetch } from "@focus-reactive/payload-plugin-guard";
+
 export interface OIDCDiscovery {
   authorization_endpoint: string;
   token_endpoint: string;
@@ -10,21 +9,17 @@ export interface OIDCDiscovery {
 }
 
 const cache = new Map<string, { doc: OIDCDiscovery; expiresAt: number }>();
-const TTL_MS = 60 * 60 * 1000; // 1 hour
-
-function discoveryUrl(issuer: string): string {
-  const base = issuer.replace(/\/$/, "");
-  return `${base}/.well-known/openid-configuration`;
-}
+const TTL_MS = 60 * 60 * 1000;
 
 export async function getDiscovery(issuer: string): Promise<OIDCDiscovery> {
-  const url = discoveryUrl(issuer);
-  const cached = cache.get(url);
+  const cached = cache.get(issuer);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.doc;
   }
 
-  const res = await fetch(url, { next: { revalidate: 3600 } });
+  const res = await safeFetch(`${issuer}/.well-known/openid-configuration`, {
+    allowedHosts: [new URL(issuer).hostname],
+  });
   if (!res.ok) {
     throw new Error(`OIDC discovery failed: ${res.status} ${res.statusText}`);
   }
@@ -32,6 +27,12 @@ export async function getDiscovery(issuer: string): Promise<OIDCDiscovery> {
   if (!doc.authorization_endpoint || !doc.token_endpoint || !doc.jwks_uri) {
     throw new Error("Invalid OIDC discovery: missing required endpoints");
   }
-  cache.set(url, { doc, expiresAt: Date.now() + TTL_MS });
+  cache.set(issuer, { doc, expiresAt: Date.now() + TTL_MS });
   return doc;
 }
+
+/** The provider's own discovery document, fetched from the configured issuer, names the hosts it serves from. */
+export const providerHosts = (issuer: string, doc: OIDCDiscovery): string[] =>
+  [issuer, doc.token_endpoint, doc.userinfo_endpoint, doc.jwks_uri]
+    .filter((url) => url !== undefined)
+    .map((url) => new URL(url).hostname);

@@ -3,6 +3,12 @@ import type { Config } from "payload";
 import { createPayloadJobsRunner } from "../PayloadJobsRunnerProvider.js";
 import type { TaskRunnerContext } from "../../TaskRunnerProvider.interface.js";
 
+vi.mock("payload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("payload")>()),
+  createLocalReq: (await import("../../../../shared/payload/__tests__/fakeLocalReq.js"))
+    .fakeLocalReq,
+}));
+
 const minimalContext: TaskRunnerContext = {
   handler: vi.fn(),
   report: vi.fn().mockResolvedValue(undefined),
@@ -15,6 +21,9 @@ const makeConfig = (over: Record<string, unknown> = {}): Config =>
   ({ jobs: {}, ...over }) as unknown as Config;
 
 const makePayload = (overrides?: { update?: ReturnType<typeof vi.fn> }) => ({
+  find: vi.fn().mockResolvedValue({
+    docs: [{ id: "stale", input: {}, createdAt: "", updatedAt: "", processing: true }],
+  }),
   update: overrides?.update ?? vi.fn().mockResolvedValue({ docs: [] }),
   logger: { error: vi.fn() },
 });

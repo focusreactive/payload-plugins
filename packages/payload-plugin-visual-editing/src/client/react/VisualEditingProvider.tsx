@@ -10,11 +10,23 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import type { PreviewUrlOf } from "../overlay/linkGuard.js";
 import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl.js";
+import type { AccentOptions } from "../accent.js";
+import type { RichTextEditorLoader } from "../inlineEditing/richTextEditor.js";
+import type {
+  DocumentBadge,
+  DocumentLabel,
+  OwnerOptions,
+  PageDocument,
+} from "../documents/owners.js";
+import type { OtherDocuments } from "../inlineEditing/pageFields.js";
+import type { BuildImageUrl } from "../inlineEditing/shownImage.js";
 import type { RenderSources } from "../instantPreview/unsavedRender/renderSources.js";
 import type { Session } from "../session.js";
 import type { VisualEditingMode } from "../visualEditingMode.js";
 
+import { applyAccent } from "../accent.js";
 import {
   listenToRenderSources,
   RENDER_SOURCES_OF_THE_PAGE_ALONE,
@@ -26,14 +38,23 @@ import {
   sessionOf,
   toggledMode,
 } from "../session.js";
+import { hearFocusedBlock } from "../focusBlock.js";
 import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
 
-type VisualEditingContextType = Session & {
-  setMode: (mode: VisualEditingMode) => void;
-  toggleEnabled: () => void;
-};
+type VisualEditingContextType = Session &
+  OwnerOptions & {
+    setMode: (mode: VisualEditingMode) => void;
+    toggleEnabled: () => void;
+    onEdited?: () => void;
+    richTextEditor?: RichTextEditorLoader;
+    buildImageUrl?: BuildImageUrl;
+    otherDocuments?: OtherDocuments;
+    previewUrlOf?: PreviewUrlOf;
+  };
 
 const noop = (): void => undefined;
+
+const NO_EDITOR = "The rich text editor of the page was taken away";
 
 const VisualEditingContext = createContext<VisualEditingContextType>({
   ...sessionOf({}, DETACHED_PAGE),
@@ -49,35 +70,101 @@ export function VisualEditingProvider({
   available = false,
   framedOnly = false,
   instantPreview = true,
+  inlineEditing = false,
   buildAdminEditUrl,
   adminOrigin,
   adminBasePath,
   payloadApi: namedPayloadApi,
+  accentColor,
+  accentTextColor,
+  adminAccentColor,
+  globalAccentColor,
+  onEdited,
+  richTextEditor,
+  buildImageUrl,
+  otherDocuments,
+  previewUrlOf,
+  documentBadge,
+  documentLabel,
+  document: pageDocument,
   children,
-}: {
+}: AccentOptions & {
   available?: boolean;
   framedOnly?: boolean;
   instantPreview?: boolean;
+  inlineEditing?: boolean;
   buildAdminEditUrl?: BuildAdminEditUrl;
   adminOrigin?: string;
   adminBasePath?: string;
   payloadApi?: string;
+  onEdited?: () => void;
+  richTextEditor?: RichTextEditorLoader;
+  buildImageUrl?: BuildImageUrl;
+  otherDocuments?: OtherDocuments;
+  previewUrlOf?: PreviewUrlOf;
+  documentBadge?: DocumentBadge;
+  documentLabel?: DocumentLabel;
+  document?: PageDocument;
   children: React.ReactNode;
 }) {
   const [pageStore] = useState(createPageStore);
   const page = useSyncExternalStore(pageStore.subscribe, pageStore.read, readDetachedPage);
 
-  useEffect(() => {
-    pageStore.attach(window);
-  }, [pageStore]);
+  useEffect(
+    () =>
+      applyAccent(document, { accentColor, accentTextColor, adminAccentColor, globalAccentColor }),
+    [accentColor, accentTextColor, adminAccentColor, globalAccentColor]
+  );
+
+  const latestOnEdited = useRef(onEdited);
+  const latestRichTextEditor = useRef(richTextEditor);
+  const latestBuildImageUrl = useRef(buildImageUrl);
+  const latestDocumentLabel = useRef(documentLabel);
+  const latestPreviewUrlOf = useRef(previewUrlOf);
+  const hasPreviewUrlOf = previewUrlOf !== undefined;
+  const hasDocumentLabel = documentLabel !== undefined;
+  const pageDocumentKey = pageDocument && JSON.stringify(pageDocument);
+  const hasBuildImageUrl = buildImageUrl !== undefined;
+  const hasRichTextEditor = richTextEditor !== undefined;
+
+  useIsomorphicLayoutEffect(() => {
+    latestOnEdited.current = onEdited;
+    latestRichTextEditor.current = richTextEditor;
+    latestBuildImageUrl.current = buildImageUrl;
+    latestDocumentLabel.current = documentLabel;
+    latestPreviewUrlOf.current = previewUrlOf;
+  });
 
   const value = useMemo((): VisualEditingContextType => {
     const session = sessionOf(
-      { adminBasePath, adminOrigin, available, buildAdminEditUrl, framedOnly, instantPreview },
+      {
+        adminBasePath,
+        adminOrigin,
+        available,
+        buildAdminEditUrl,
+        framedOnly,
+        inlineEditing,
+        instantPreview,
+        payloadApi: namedPayloadApi,
+      },
       page
     );
     return {
       ...session,
+      buildImageUrl: hasBuildImageUrl
+        ? (media, size) => latestBuildImageUrl.current?.(media, size)
+        : undefined,
+      document: pageDocumentKey ? (JSON.parse(pageDocumentKey) as PageDocument) : undefined,
+      documentBadge,
+      documentLabel: hasDocumentLabel
+        ? (info) => latestDocumentLabel.current?.(info) ?? null
+        : undefined,
+      onEdited: () => latestOnEdited.current?.(),
+      otherDocuments,
+      previewUrlOf: hasPreviewUrlOf ? (url) => latestPreviewUrlOf.current?.(url) : undefined,
+      richTextEditor: hasRichTextEditor
+        ? () => latestRichTextEditor.current?.() ?? Promise.reject(new Error(NO_EDITOR))
+        : undefined,
       setMode: pageStore.setMode,
       toggleEnabled: () => pageStore.setMode(toggledMode(session.mode)),
     };
@@ -87,7 +174,16 @@ export function VisualEditingProvider({
     available,
     buildAdminEditUrl,
     framedOnly,
+    inlineEditing,
     instantPreview,
+    hasBuildImageUrl,
+    hasRichTextEditor,
+    documentBadge,
+    hasDocumentLabel,
+    namedPayloadApi,
+    otherDocuments,
+    hasPreviewUrlOf,
+    pageDocumentKey,
     page,
     pageStore,
   ]);
@@ -97,9 +193,28 @@ export function VisualEditingProvider({
   const latestAdminOrigin = useRef(value.adminOrigin);
   const { isInstantPreviewOn } = value;
 
+  const latestMode = useRef(value.mode);
+
   useIsomorphicLayoutEffect(() => {
     latestAdminOrigin.current = value.adminOrigin;
+    latestMode.current = value.mode;
   });
+
+  useEffect(() => {
+    if (!available) return;
+    return hearFocusedBlock(
+      window,
+      () => latestAdminOrigin.current,
+      () => latestMode.current
+    );
+  }, [available]);
+
+  useIsomorphicLayoutEffect(() => pageStore.attach(window), [pageStore]);
+
+  useIsomorphicLayoutEffect(() => {
+    if (!available) return;
+    return pageStore.hearItsFrame(window, () => latestAdminOrigin.current);
+  }, [pageStore, available]);
 
   useIsomorphicLayoutEffect(() => {
     if (!isInstantPreviewOn || !payloadApi) return;

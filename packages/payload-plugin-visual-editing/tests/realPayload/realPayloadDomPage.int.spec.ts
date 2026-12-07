@@ -31,8 +31,9 @@ import {
 } from "../support/previewWindow";
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { page, readStored, seedPages } from "../support/richTextPages";
-import { EDITOR } from "../support/unsavedRichTextRequests";
+import { EDITOR, userWithSession } from "../support/unsavedRichTextRequests";
 import { waitFor } from "../support/time";
+import { withBody } from "../support/accessPolicy";
 
 const PAYLOAD_API = "https://cms.example/api";
 const SITE_ORIGIN = "https://site.example";
@@ -62,12 +63,13 @@ describe("a page without React that reads Payload over HTTP", () => {
 
   const askEndpoint = async (path: string, init: RequestInit, user?: PayloadRequest["user"]) => {
     const endpoint = payload.config.endpoints.find((candidate) => candidate.path === path);
-    const headers = new Headers({ Origin: SITE_ORIGIN });
+    const headers = new Headers(init.headers);
+    headers.set("Origin", SITE_ORIGIN);
     const req = await createLocalReq(
       { req: { headers } as Partial<PayloadRequest>, user: user ?? undefined },
       payload
     );
-    req.text = async () => init.body as string;
+    withBody(req, init.body as string);
     return (await endpoint!.handler(req)) as Response;
   };
 
@@ -90,8 +92,7 @@ describe("a page without React that reads Payload over HTTP", () => {
       plugin: { instantPreview: true, renderHtml: ({ value }) => siteHtmlOf(value) },
     });
     pages = await seedPages(payload);
-    const created = await payload.create({ collection: "users", data: EDITOR });
-    editor = { ...created, collection: "users" } as PayloadRequest["user"];
+    editor = await userWithSession(payload, EDITOR);
   }, START_TIMEOUT_MS);
 
   afterAll(() => payload.destroy());
@@ -129,7 +130,7 @@ describe("a page without React that reads Payload over HTTP", () => {
   const grantFromAdmin = async (docId: string) => {
     const response = await askEndpoint(
       VE_PREVIEW_GRANT_PATH,
-      { body: JSON.stringify(page(docId)) },
+      { body: JSON.stringify(page(docId)), headers: { "Content-Type": "application/json" } },
       editor
     );
     const { expiresAt, grant } = (await response.json()) as { expiresAt: number; grant: string };

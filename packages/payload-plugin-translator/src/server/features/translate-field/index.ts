@@ -1,5 +1,4 @@
-export { createFieldRoute } from "./route.js";
-export type { CreateFieldRouteArgs } from "./route.js";
+export { registerFieldRoute } from "./route.js";
 export { TranslateFieldHandler } from "./handler.js";
 export { resolveFieldSubtree } from "./resolveFieldSubtree.js";
 export type { FieldSubtreeResolution } from "./resolveFieldSubtree.js";

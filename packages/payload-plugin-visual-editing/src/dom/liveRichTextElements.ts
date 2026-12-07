@@ -13,8 +13,7 @@ import { liveRichTextOf } from "../client/instantPreview/liveRichTextOf.js";
 import { startLiveRichText } from "../client/overlayScope.js";
 import { withVisualEditingPath } from "../client/withVisualEditingPath.js";
 import { isPlainObject } from "../shared/plainObject.js";
-
-export const DATA_VE_LIVE_RICH_TEXT_ATTR = "data-ve-live-rich-text";
+import { DATA_VE_LIVE_RICH_TEXT_ATTR } from "../shared/protocol.js";
 
 export type RenderRichTextHtml = RenderUnsavedRichText<string>;
 
@@ -65,6 +64,7 @@ const startElement = (
       const shown = started.shownFor(snapshot, saved);
       if (shown.node !== inserted) {
         inserted = shown.node;
+        // security-allow raw-html: the markup the site's own rich text renderer produced for the editor's value, as the saved page shows it
         element.innerHTML = shown.node;
       }
       shown.commit();

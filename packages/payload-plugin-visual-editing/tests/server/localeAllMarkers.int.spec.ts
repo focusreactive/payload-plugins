@@ -1,5 +1,5 @@
 import { vercelStegaSplit } from "@vercel/stega";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import type { Field } from "payload";
 
@@ -18,6 +18,7 @@ const LOCALE_CODES = ["en", "de"];
 
 const pageFields = [
   { localized: true, name: "title", type: "text" },
+  { localized: true, name: "summary", type: "textarea" },
   { name: "note", type: "text" },
   {
     fields: [
@@ -107,6 +108,17 @@ describe("a document read with every locale", () => {
     expect(markerOf(page.title.de)).toEqual({ ...inPageA, locale: "de", path: "title" });
     expect(textOf(page.title.de)).toBe("Start");
     expect(page.title).not.toHaveProperty(META_KEY);
+  });
+
+  it("says that a textarea keyed by locale holds several lines", () => {
+    const page = markEveryLocale({ summary: { de: "Zwei\nZeilen", en: "Two\nlines" } });
+
+    expect(markerOf(page.summary.de)).toEqual({
+      ...inPageA,
+      locale: "de",
+      multiline: true,
+      path: "summary",
+    });
   });
 
   it("marks the text of a group keyed by locale without the locale in its path", () => {
@@ -245,7 +257,12 @@ describe("a document read with every locale", () => {
   it("addresses the upload of each locale with the path of its field", () => {
     const page = markEveryLocale({ image: { en: { alt: "A harbour", id: "M" } } });
 
-    expect(page.image.en.alt).toBe("A harbour");
+    expect(markerOf(page.image.en.alt)).toEqual({
+      ...inPageA,
+      locale: "en",
+      path: "image",
+      valueId: "M",
+    });
     expect(page.image.en).toMatchObject({
       [META_KEY]: { ...inPageA, path: "image", terminal: true },
     });
@@ -291,7 +308,11 @@ const EVERY_LOCALE = { localeCodes: LOCALE_CODES };
 type Titled<Title> = { title: Title };
 
 describe("a draft read through the hooks of the plugin", () => {
-  const read = readThroughPlugin(titledConfig);
+  let read: Awaited<ReturnType<typeof readThroughPlugin>>;
+
+  beforeAll(async () => {
+    read = await readThroughPlugin(titledConfig);
+  });
   const everyLocale = draftReadRequest(titledConfig, { locale: "all", localization: EVERY_LOCALE });
 
   it("marks the localized text of a collection document per locale", () => {

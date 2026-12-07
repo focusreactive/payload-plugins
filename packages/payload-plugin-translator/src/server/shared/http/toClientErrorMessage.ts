@@ -6,9 +6,9 @@ const REASON_TEXT: Record<UserFacingFailureReason, string> = {
   "model-unavailable":
     "The configured translation model is not available to this API key. Set `model` in the provider configuration to one your key can use.",
   "permission-denied":
-    "This translation was not written: the access rules of the target collection refuse it for the user who requested it.",
+    "This translation was not written: the access rules of the target collection, or the project's translator capabilities, refuse it for the user who requested it.",
   "requester-missing":
-    "This translation was not written: the user who requested it no longer exists, so there are no permissions to check it against.",
+    "This translation was not written: it names no requesting user who can still be found, so there are no permissions to check it against.",
   "source-unreadable":
     "This translation did not run: the source document is not readable by the user who requested it, under the access rules of its own collection.",
   "permission-check-failed":

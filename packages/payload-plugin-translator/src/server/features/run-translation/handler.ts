@@ -1,34 +1,37 @@
-import type { PayloadRequest } from "payload";
+import { GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 
-import { ServerResponse } from "../../shared/index.js";
+import { jobRights } from "../../shared/index.js";
+import type { TranslatorAccess } from "../../shared/index.js";
 import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
 
-import { RunInputSchema } from "./model.js";
+import type { RunInput } from "./model.js";
 
-/**
- * Runs a translation task by ID
- */
+export type RunDeps = { access: TranslatorAccess; taskRunnerFactory: TaskRunnerFactory };
+
+const notFound = () => new GuardError(404, "Queued task not found");
+
 export class RunTranslationHandler {
-  constructor(private readonly taskRunnerFactory: TaskRunnerFactory) {}
+  constructor(private readonly deps: RunDeps) {}
 
-  async handle(req: PayloadRequest): Promise<Response> {
-    const validationResult = RunInputSchema.safeParse(req.routeParams);
-    if (validationResult.error)
-      return ServerResponse.validationError(validationResult.error.issues);
+  handle = async ({ input, req, caller, system, principal }: PanelHandlerArgs<RunInput>) => {
+    const runner = this.deps.taskRunnerFactory.create(req.payload);
+    const tasks = await runner.findByIds([input.id]);
+    const allowed = await jobRights({
+      req,
+      caller,
+      system,
+      user: principal.user,
+      access: this.deps.access,
+      tasks,
+      action: "run",
+    });
+    if (tasks.length === 0 || !tasks.every(allowed)) throw notFound();
 
-    const { id } = validationResult.data;
-    const runner = this.taskRunnerFactory.create(req.payload);
-    const result = await runner.run(id);
-
-    if (!result.success) {
-      if (result.error === "not_found" || result.error === "already_completed") {
-        return ServerResponse.notFound("Queued task not found");
-      }
-      if (result.error === "already_running") {
-        return ServerResponse.tooManyRequests("Translation task is already in progress");
-      }
+    const result = await runner.run(input.id);
+    if (result.success) return undefined;
+    if (result.error === "already_running") {
+      throw new GuardError(409, "Translation task is already in progress");
     }
-
-    return ServerResponse.noContent();
-  }
+    throw notFound();
+  };
 }

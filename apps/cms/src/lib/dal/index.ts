@@ -1,4 +1,5 @@
-export { getPayloadClient } from "./payload-client";
+export { getPayloadClient, getSite } from "./payload-client";
+export { getSiteReader } from "./getSiteReader";
 
 export { getPageBySlug, PAGE_RENDER_DEPTH } from "./getPageBySlug";
 
@@ -13,6 +14,7 @@ export type { SearchPostsOptions } from "./searchPosts";
 
 export { getCachedDocument, getCachedDocumentByID } from "./getDocument";
 export { getAllDocuments } from "./getAllDocuments";
+export { getPreviewDocument } from "./getPreviewDocument";
 
 export { getCachedGlobal, formatGlobalCacheTag, revalidateGlobalTags } from "./getGlobals";
 export { getSiteSettings } from "./getSiteSettings";

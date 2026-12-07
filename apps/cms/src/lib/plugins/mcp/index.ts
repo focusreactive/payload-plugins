@@ -1,41 +1,12 @@
 import { mcpPlugin } from "@payloadcms/plugin-mcp";
-import type { PayloadRequest } from "payload";
 
 import { buildUrl } from "@/lib/utils/path/buildUrl";
 import type { Page } from "@/payload-types";
 
-import { LOCAL_DEV_MCP_USER, LOCAL_HOSTS } from "./constants/local";
+import { overrideAuth } from "./overrideAuth";
 import { createMcpTools } from "./tools";
 import type { McpToolsRegistry } from "./tools";
 import { uploadImage } from "./tools/uploadImage";
-
-function isLocalDevMcpRequest(req: PayloadRequest) {
-  if (process.env.NODE_ENV !== "development") {
-    return false;
-  }
-
-  if (process.env.PAYLOAD_MCP_LOCAL_AUTH_BYPASS === "false") {
-    return false;
-  }
-
-  try {
-    if (!req.url) {
-      return false;
-    }
-
-    const url = new URL(req.url);
-
-    return LOCAL_HOSTS.includes(url.hostname);
-  } catch {
-    const host = req.headers.get("host")?.split(":")[0];
-
-    if (!host) {
-      return false;
-    }
-
-    return LOCAL_HOSTS.includes(host);
-  }
-}
 
 const registry: McpToolsRegistry = {
   collections: {
@@ -157,7 +128,7 @@ export const mcpPluginConfig = mcpPlugin({
     },
     media: {
       description:
-        "Media library of uploaded files (images and documents). Each item has localized alt text, an optional rich-text caption, platform-default flags, and generated image sizes. Use this collection to read, create, update or delete media.",
+        "Media library of uploaded files (images and documents). Each item has localized alt text, an optional rich-text caption, an `isDefaultImage` checkbox (the image used wherever none was picked), and generated image sizes. Use this collection to read, create, update or delete media.",
       enabled: {
         create: true,
         delete: true,
@@ -177,7 +148,7 @@ export const mcpPluginConfig = mcpPlugin({
     },
     posts: {
       description:
-        "Blog posts. Each post has a title, excerpt, hero image, rich-text body, SEO metadata, categories, authors, and related posts. Supports draft/publish versioning and localization (en/es). Use this collection to read, create, update or delete blog articles.",
+        "Blog posts. Each post has a title, excerpt, hero image, rich-text body, optional sections below the body (`blocks`, the same section blocks as pages, e.g. FAQ and CTA band), SEO metadata, categories, authors, and related posts. Supports draft/publish versioning and localization (en/es). Use this collection to read, create, update or delete blog articles.",
       enabled: {
         create: true,
         delete: true,
@@ -197,7 +168,7 @@ export const mcpPluginConfig = mcpPlugin({
     },
     users: {
       description:
-        "CMS user accounts. Each user has a name, email, and role (admin/author/user). Authentication-enabled. Use this collection to read, create, update or delete users.",
+        "CMS user accounts. Each user has a name, email, and role (admin/author/editor/user). Authentication-enabled. Use this collection to read, create, update or delete users.",
       enabled: {
         create: true,
         delete: true,
@@ -223,30 +194,28 @@ export const mcpPluginConfig = mcpPlugin({
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ] as any,
   },
-  overrideAuth: async (req, getDefaultMcpAccessSettings) => {
-    if (!isLocalDevMcpRequest(req)) {
-      return getDefaultMcpAccessSettings();
-    }
-
-    return {
-      authors: { create: true, delete: true, find: false, update: true },
-      categories: { create: true, delete: true, find: false, update: true },
-      footer: { create: true, delete: true, find: false, update: true },
-      header: { create: true, delete: true, find: false, update: true },
-      media: { create: true, delete: true, find: false, update: true },
-      page: { create: true, delete: true, find: false, update: true },
-      "payload-mcp-tool": {
-        getAllDocuments: true,
-        getDocument: true,
-        getField: true,
-        getGlobalDocument: true,
-        uploadImage: true,
+  // The auth "API Key" field is rendered by Payload's Auth block right above the
+  // collection fields, so a leading UI field lands directly under it.
+  overrideApiKeyCollection: (collection) => ({
+    ...collection,
+    admin: { ...collection.admin, defaultColumns: ["label", "user", "updatedAt"] },
+    // Payload's reveal endpoint runs read and update access, which the policy limits to the key's own user.
+    auth: {
+      ...(typeof collection.auth === "object" ? collection.auth : {}),
+      useAPIKey: { reveal: true },
+    },
+    fields: [
+      {
+        name: "claudeCodeCommand",
+        type: "ui",
+        admin: {
+          components: {
+            Field: "/components/admin/ClaudeCodeMcpCommand#ClaudeCodeMcpCommand",
+          },
+        },
       },
-      posts: { create: true, delete: true, find: false, update: true },
-      siteSettings: { find: false, update: true },
-      testimonials: { create: true, delete: true, find: false, update: true },
-      users: { create: true, delete: true, find: false, update: true },
-      user: LOCAL_DEV_MCP_USER,
-    };
-  },
+      ...collection.fields,
+    ],
+  }),
+  overrideAuth,
 });

@@ -1,3 +1,45 @@
+## @focus-reactive/payload-plugin-ab [3.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@3.0.0...@focus-reactive/payload-plugin-ab@3.0.1) (2026-12-04)
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.1.1
+
+# @focus-reactive/payload-plugin-ab [3.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@2.11.2...@focus-reactive/payload-plugin-ab@3.0.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* check access in every plugin through one shared guard ([#295](https://github.com/focusreactive/payload-plugins/issues/295)) ([87c1a07](https://github.com/focusreactive/payload-plugins/commit/87c1a076019266027f3ccb1d49bede24a6c7b55d))
+
+
+### BREAKING CHANGES
+
+* every plugin requires an access policy built with @focus-reactive/payload-plugin-guard and Payload 3.90 or newer. The upgrade guide in each package README lists the changes.
+
+## @focus-reactive/payload-plugin-ab [2.11.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@2.11.1...@focus-reactive/payload-plugin-ab@2.11.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **ab:** never bucket or rewrite a request that carries Next.js draft/preview cookies ([94c42e5](https://github.com/focusreactive/payload-plugins/commit/94c42e5dc6a82e718756be8aa0f0aef62709202c))
+
+## @focus-reactive/payload-plugin-ab [2.11.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@2.11.0...@focus-reactive/payload-plugin-ab@2.11.1) (2026-11-27)
+
+
+### Bug Fixes
+
+* **ab:** create variants of draft pages as drafts ([63fb3ec](https://github.com/focusreactive/payload-plugins/commit/63fb3ec3fe09d62ec1f3ee9e8803bf05f6b8c532))
+* **ab:** drop running-state explanation from the A/B test panel ([9ea497e](https://github.com/focusreactive/payload-plugins/commit/9ea497e01282d34356377290504664f58447bb9f))
+* **ab:** native primary button and field spacing in the A/B test panel ([c1d15b5](https://github.com/focusreactive/payload-plugins/commit/c1d15b58fcbcb6c073d1a85a3cbd94e762710d51))
+
+# @focus-reactive/payload-plugin-ab [2.11.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@2.10.1...@focus-reactive/payload-plugin-ab@2.11.0) (2026-11-17)
+
+
+### Features
+
+* **ab:** show the traffic split and manage variants from one panel ([a5d6691](https://github.com/focusreactive/payload-plugins/commit/a5d6691417897c795d765880ca1a514342fe2ba4))
+
 ## @focus-reactive/payload-plugin-ab [2.10.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@2.10.0...@focus-reactive/payload-plugin-ab@2.10.1) (2026-10-06)
 
 

@@ -7,18 +7,20 @@ import {
   RichText as RichTextReact,
 } from "@payloadcms/richtext-lexical/react";
 import { withVisualEditingPath } from "@focus-reactive/payload-plugin-visual-editing/client";
-import { Check } from "lucide-react";
+import { Asterisk, Check, House, Link2 } from "lucide-react";
 import { Media } from "@/components/media";
 
 import { CardsGridInlineComponent } from "@/blocks/CardsGrid/InlineComponent";
 import { CodeInlineComponent } from "@/blocks/Code/InlineComponent";
 import { CtaBannerInlineComponent } from "@/blocks/CtaBanner/InlineComponent";
 import { LogosInlineComponent } from "@/blocks/Logos/InlineComponent";
-import { BLOG_CONFIG } from "@/lib/config/blog";
 import { cn } from "@/components/utils";
 import { proseVariants } from "@/components/richText/proseVariants";
 import type { ProseVariant } from "@/components/richText/proseVariants";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
+import type { Locale } from "@/lib/types";
+import { getDocumentPath } from "@/lib/utils/path/getDocumentPath";
+import { localizePath } from "@/lib/utils/path/localizePath";
 import type { Media as MediaDoc } from "@/payload-types";
 
 type UploadNodeWithAspectRatio = DefaultNodeTypes & {
@@ -29,20 +31,25 @@ type UploadNodeWithAspectRatio = DefaultNodeTypes & {
 
 type NodeTypes = DefaultNodeTypes | UploadNodeWithAspectRatio;
 
-const internalDocToHref = ({ linkNode }: { linkNode: SerializedLinkNode }): string => {
-  const { value, relationTo } = linkNode.fields.doc!;
-  if (typeof value !== "object") {
-    throw new TypeError("Expected value to be an object");
-  }
-  const { slug } = value;
-  return relationTo === "posts" ? `${BLOG_CONFIG.basePath}/${slug}` : `/${slug}`;
-};
+/** Highlight-list glyphs, cycled by item position (see the design's highlight panel). */
+const HIGHLIGHT_ICONS = [House, Asterisk, Link2, Check] as const;
+
+const createInternalDocToHref =
+  (locale: Locale) =>
+  ({ linkNode }: { linkNode: SerializedLinkNode }): string => {
+    const path = getDocumentPath(linkNode.fields.doc!);
+    if (!path) {
+      throw new TypeError("Expected a populated document");
+    }
+
+    return localizePath(path, locale);
+  };
 
 const createJsxConverters =
-  (variant?: ProseVariant): JSXConvertersFunction<NodeTypes> =>
+  (locale: Locale, variant?: ProseVariant): JSXConvertersFunction<NodeTypes> =>
   ({ defaultConverters }) => ({
     ...defaultConverters,
-    ...LinkJSXConverter({ internalDocToHref }),
+    ...LinkJSXConverter({ internalDocToHref: createInternalDocToHref(locale) }),
     ...(variant === "content"
       ? {
           listitem: (args: JSXConverterArgs<Extract<DefaultNodeTypes, { type: "listitem" }>>) => {
@@ -55,9 +62,12 @@ const createJsxConverters =
               return typeof fallback === "function" ? fallback(args) : null;
             }
 
+            const position = Math.max((node.value ?? 1) - 1, 0);
+            const Icon = HIGHLIGHT_ICONS[position % HIGHLIGHT_ICONS.length] ?? Check;
+
             return (
               <li>
-                <Check aria-hidden className="prose-content-check" />
+                <Icon aria-hidden strokeWidth={1.5} className="prose-content-check" />
                 {nodesToJSX({ nodes: node.children })}
               </li>
             );
@@ -87,7 +97,7 @@ const createJsxConverters =
       return (
         <Media
           {...prepared.data}
-          className={cn("my-6 overflow-hidden rounded-xl", isAuto && "w-fit")}
+          className={cn("my-6 overflow-hidden rounded-xl border border-border", isAuto && "w-fit")}
           visualEditing={prepared.visualEditing}
           imageProps={prepared.imageProps}
         />
@@ -100,15 +110,23 @@ export type RichTextStyle = {
   variant?: ProseVariant;
 };
 
-export type RichTextBodyProps = RichTextStyle & {
+export type RichTextRenderOptions = RichTextStyle & {
+  locale: Locale;
+};
+
+export type RichTextProps = RichTextStyle & {
   content: SerializedEditorState;
 };
 
-export const RichTextBody = ({ content, className, variant }: RichTextBodyProps) => (
+type RichTextBodyProps = RichTextRenderOptions & {
+  content: SerializedEditorState;
+};
+
+export const RichTextBody = ({ content, className, locale, variant }: RichTextBodyProps) => (
   <div {...withVisualEditingPath(content)}>
     <RichTextReact
       className={cn(proseVariants({ variant }), className)}
-      converters={createJsxConverters(variant)}
+      converters={createJsxConverters(locale, variant)}
       data={content}
     />
   </div>

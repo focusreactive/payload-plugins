@@ -1,4 +1,4 @@
-import type { CollectionConfig, Field } from "payload";
+import type { CollectionConfig, Field, TypedUser } from "payload";
 import type { Translations } from "../translations/types";
 
 /**
@@ -18,8 +18,8 @@ export interface CollectionEntry {
 /**
  * Multi-tenancy configuration for the comments plugin.
  *
- * When enabled, comments are scoped to the current tenant so that users
- * from different tenants cannot see each other's comments.
+ * A comment belongs to the tenant of the document it is on. A user sees, writes
+ * and mentions only within the tenants listed on their own user record.
  */
 export interface TenantPluginConfig {
   /** Whether multi-tenancy support is active.
@@ -32,12 +32,28 @@ export interface TenantPluginConfig {
    */
   collectionSlug?: string;
   /**
-   * Name of the relationship field on each document collection that holds
-   * the tenant reference. This field is used to filter comments by tenant.
+   * Name of the relationship field on each commented collection that holds
+   * the document's tenant.
    * @default "tenant"
    */
   documentTenantField?: string;
+  /**
+   * The array field on the admin user collection that lists a user's tenants,
+   * as `@payloadcms/plugin-multi-tenant` creates it.
+   * @default { arrayFieldName: "tenants", arrayTenantFieldName: "tenant" }
+   */
+  tenantsArrayField?: {
+    arrayFieldName?: string;
+    arrayTenantFieldName?: string;
+  };
+  /**
+   * Users for whom this returns true act in every tenant, as in
+   * `@payloadcms/plugin-multi-tenant`. Everyone else is limited to the tenants on their record.
+   */
+  userHasAccessToAllTenants?: (user: TypedUser) => boolean;
 }
+
+export type CommentsCapability = "view" | "comment" | "resolve" | "moderate";
 
 /**
  * Configuration options for the `commentsPlugin`.
@@ -49,6 +65,8 @@ export interface TenantPluginConfig {
  *       titleField: "title"
  *     }
  *   ],
+ *   globals: ["settings"],
+ *   access: accessPolicy.plugins["comments-plugin"],
  *   tenant: {
  *     enabled: true,
  *     collectionSlug: "tenants",
@@ -57,25 +75,28 @@ export interface TenantPluginConfig {
  * })
  */
 export interface CommentsPluginConfig {
-  /** Set to `false` to disable the plugin entirely.
-   * @default false
+  /** Set to `false` to turn off the endpoints and the admin UI; the plugin's collections stay.
+   * @default true
    */
   enabled?: boolean;
   /**
-   * List of collection config objects to tune collection document comments. In any way all collections have comments.
+   * The collections whose documents can carry comments. Other collections get none.
    */
-  collections?: CollectionEntry[];
+  collections: CollectionEntry[];
+  /**
+   * The globals that can carry comments. Other globals get none.
+   * @default []
+   */
+  globals?: string[];
   /** Optional multi-tenancy settings. Omit if your project is single-tenant. */
   tenant?: TenantPluginConfig;
   /**
-   * Fine-grained overrides for the generated `comments` collection.
-   *
-   * - `access` / `admin` / `hooks` – merged directly into the collection config.
-   * - `fields` – receives the default field array and must return the final
-   *   array, allowing you to add, remove, or reorder fields.
+   * Additions to the generated `comments` collection: `admin` is merged, `hooks`
+   * run after the plugin's own, `fields` are appended. Access comes only from the
+   * project's access policy.
    */
-  overrides?: Partial<Pick<CollectionConfig, "access" | "admin" | "hooks">> & {
-    fields?: (defaultFields: Field[]) => Field[];
+  overrides?: Pick<CollectionConfig, "admin" | "hooks"> & {
+    fields?: Field[];
   };
   /**
    * Translations for the comments UI per locale.
@@ -97,8 +118,9 @@ export interface CommentsPluginConfig {
    */
   translations?: Translations;
   /**
-   * Dot-notation path to the field on the users collection used as the
-   * display name in the comments UI.
+   * Dot-notation path to the field on the admin user collection used as the
+   * display name in the comments UI. It is the only user field the plugin sends
+   * to the browser.
    * @default "name"
    * @example "firstName"
    * @example "profile.displayName"
@@ -110,6 +132,5 @@ export interface CommentsPluginConfigStorage {
   collections?: string[];
   documentTitleFields?: Record<string, string>;
   globals?: string[];
-  tenant?: TenantPluginConfig;
   usernameFieldPath?: string;
 }

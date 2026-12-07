@@ -2,9 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Toggle } from "../../src/client/toggle";
 
-import { DATA_VE_HOVERING_ATTR } from "../../src/client/overlay/constants";
-import { createToggle, DATA_VE_TOGGLE_ATTR } from "../../src/client/toggle";
-import { flushMutations } from "../support/time";
+import {
+  createToggle,
+  DATA_VE_TOGGLE_ATTR,
+  TOGGLE_POSITION_STORAGE_KEY,
+} from "../../src/client/toggle";
+import { zoomEveryElement, zoomNoElement } from "../support/zoom";
+
+const PAGE_ZOOM = 1.25;
 
 const host = () => document.querySelector<HTMLElement>(`[${DATA_VE_TOGGLE_ATTR}]`);
 
@@ -21,7 +26,6 @@ describe("toggle", () => {
   afterEach(() => {
     toggle?.remove();
     toggle = null;
-    document.body.removeAttribute(DATA_VE_HOVERING_ATTR);
   });
 
   it("offers every mode and marks the one it shows", () => {
@@ -29,7 +33,7 @@ describe("toggle", () => {
 
     toggle.show("hover");
 
-    expect(buttons().map((button) => button.textContent)).toEqual(["Off", "Always", "Hover"]);
+    expect(buttons().map((button) => button.textContent)).toEqual(["Off", "Hover", "Always"]);
     expect(checkedLabels()).toEqual(["Hover"]);
   });
 
@@ -37,7 +41,7 @@ describe("toggle", () => {
     const onSelect = vi.fn();
     toggle = createToggle(document, onSelect);
 
-    buttons()[1]?.click();
+    buttons()[2]?.click();
 
     expect(onSelect).toHaveBeenCalledWith("always");
   });
@@ -47,18 +51,6 @@ describe("toggle", () => {
 
     expect(document.querySelector("style, button")).toBeNull();
     expect(host()?.shadowRoot?.querySelector("style")).not.toBeNull();
-  });
-
-  it("steps aside while the editor hovers editable text", async () => {
-    toggle = createToggle(document, vi.fn());
-
-    document.body.setAttribute(DATA_VE_HOVERING_ATTR, "true");
-    await flushMutations();
-    expect(host()?.hasAttribute("data-hidden")).toBe(true);
-
-    document.body.removeAttribute(DATA_VE_HOVERING_ATTR);
-    await flushMutations();
-    expect(host()?.hasAttribute("data-hidden")).toBe(false);
   });
 
   describe("as a radio group on the keyboard", () => {
@@ -80,7 +72,7 @@ describe("toggle", () => {
     const showingWhatIsPicked = () => {
       const onSelect = vi.fn((mode) => toggle?.show(mode));
       toggle = createToggle(document, onSelect);
-      toggle.show("always");
+      toggle.show("hover");
       return onSelect;
     };
 
@@ -95,16 +87,16 @@ describe("toggle", () => {
     });
 
     it.each([
-      ["ArrowRight", "Hover", "hover"],
-      ["ArrowDown", "Hover", "hover"],
+      ["ArrowRight", "Always", "always"],
+      ["ArrowDown", "Always", "always"],
       ["ArrowLeft", "Off", "off"],
       ["ArrowUp", "Off", "off"],
       ["Home", "Off", "off"],
-      ["End", "Hover", "hover"],
+      ["End", "Always", "always"],
     ])("moves to and picks the mode %s leads to", (key, label, mode) => {
       const onSelect = showingWhatIsPicked();
 
-      const event = pressOn("Always", key);
+      const event = pressOn("Hover", key);
 
       expect(onSelect).toHaveBeenCalledWith(mode);
       expect(focusedLabel()).toBe(label);
@@ -115,13 +107,13 @@ describe("toggle", () => {
     it("goes round from the last mode to the first and back", () => {
       const onSelect = showingWhatIsPicked();
 
-      pressOn("Hover", "ArrowRight");
+      pressOn("Always", "ArrowRight");
       expect(onSelect).toHaveBeenLastCalledWith("off");
       expect(focusedLabel()).toBe("Off");
 
       pressOn("Off", "ArrowLeft");
-      expect(onSelect).toHaveBeenLastCalledWith("hover");
-      expect(focusedLabel()).toBe("Hover");
+      expect(onSelect).toHaveBeenLastCalledWith("always");
+      expect(focusedLabel()).toBe("Always");
     });
 
     it("leaves every other key to the page", () => {
@@ -132,6 +124,62 @@ describe("toggle", () => {
       expect(onSelect).not.toHaveBeenCalled();
       expect(event.defaultPrevented).toBe(false);
     });
+  });
+
+  it("starts in the top right corner and comes back where it was dropped", () => {
+    toggle = createToggle(document, vi.fn());
+    expect(host()?.style.top).toBe("");
+    toggle.remove();
+
+    localStorage.setItem(TOGGLE_POSITION_STORAGE_KEY, JSON.stringify({ right: 40, top: 60 }));
+    toggle = createToggle(document, vi.fn());
+
+    expect(host()?.style.top).toBe("60px");
+    expect(host()?.style.right).toBe("40px");
+    localStorage.removeItem(TOGGLE_POSITION_STORAGE_KEY);
+  });
+
+  it("moves into a window too narrow for its place in the top right corner, and wraps its parts to fit", () => {
+    const width = { innerWidth: window.innerWidth };
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 170 });
+    const measured = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue(new DOMRect(-40, 16, 194, 40));
+    const sized = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(146);
+
+    try {
+      toggle = createToggle(document, vi.fn());
+      const style = host()?.shadowRoot?.querySelector("style")?.textContent ?? "";
+
+      expect(host()?.style.right).toBe("12px");
+      expect(style).toContain("max-width: calc(100vw - 24px)");
+      expect(style).toContain("flex-wrap: wrap");
+    } finally {
+      measured.mockRestore();
+      sized.mockRestore();
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: width.innerWidth });
+    }
+  });
+
+  it("comes back where it was dropped on a page the site zoomed", () => {
+    zoomEveryElement(PAGE_ZOOM);
+    localStorage.setItem(TOGGLE_POSITION_STORAGE_KEY, JSON.stringify({ right: 50, top: 75 }));
+
+    toggle = createToggle(document, vi.fn());
+
+    expect([host()?.style.right, host()?.style.top]).toEqual(["40px", "60px"]);
+    localStorage.removeItem(TOGGLE_POSITION_STORAGE_KEY);
+    zoomNoElement();
+  });
+
+  it("lights its dot while visual editing is on", () => {
+    toggle = createToggle(document, vi.fn());
+
+    toggle.show("off");
+    expect(host()?.hasAttribute("data-on")).toBe(false);
+
+    toggle.show("hover");
+    expect(host()?.hasAttribute("data-on")).toBe(true);
   });
 
   it("leaves the page when it is removed", () => {

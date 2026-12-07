@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Task, TaskStatus } from "../../types.js";
 import type { JobLogEntry, PayloadJob } from "./types.js";
 import { readCollectionRef } from "./readCollectionRef.js";
+import { asRequester } from "../../../../shared/payload/RequestScope.shapes.js";
 
 function getJobStatus(job: PayloadJob): TaskStatus {
   if (job.completedAt) return "completed";
@@ -42,6 +43,7 @@ export function normalizeJob(job: PayloadJob): Task {
     completedAt: job.completedAt ?? undefined,
     error: job.error ? { message: extractErrorMessage(job.error) } : undefined,
     cancelled: isCancelled(job.error),
+    requester: asRequester(job.input?.requester_id, job.input?.requester_collection),
   };
 }
 

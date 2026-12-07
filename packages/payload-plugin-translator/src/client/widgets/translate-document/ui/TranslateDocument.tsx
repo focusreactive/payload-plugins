@@ -1,6 +1,6 @@
 "use client";
 
-import { toast, useLocale } from "@payloadcms/ui";
+import { toast, useDocumentInfo, useLocale } from "@payloadcms/ui";
 import { useEffect, useMemo } from "react";
 
 import {
@@ -31,7 +31,7 @@ type TranslateDocumentProps = {
   targetSelection: TargetSelectionMode;
 };
 
-const TranslateDocument = ({
+const TranslateDocumentPanel = ({
   hasDrafts,
   autoTranslate,
   targetSelection,
@@ -95,7 +95,7 @@ const TranslateDocument = ({
       {({ close }) => (
         <>
           <div className={styles.header}>
-            <h4 className={styles.title}>Document translation</h4>
+            <h4 className={styles.title}>Translate document</h4>
             {autoTranslate && (
               <AutoTranslateMarker
                 targets={autoTranslate.targets}
@@ -105,7 +105,6 @@ const TranslateDocument = ({
           </div>
 
           <section className={styles.section}>
-            <h5 className={styles.eyebrow}>Translate</h5>
             <DocumentTranslationForm
               form={form}
               onSubmit={(formData) => handleSubmit(formData, close)}
@@ -128,6 +127,13 @@ const TranslateDocument = ({
       )}
     </OpenDocumentTranslationPopup>
   );
+};
+
+const TranslateDocument = (props: TranslateDocumentProps) => {
+  const capabilities = TranslationsApi.useTranslatorCapabilities();
+  const { hasSavePermission } = useDocumentInfo();
+  if (!(capabilities.translate && hasSavePermission)) return null;
+  return <TranslateDocumentPanel {...props} hasDrafts={props.hasDrafts && capabilities.publish} />;
 };
 
 export default TranslateDocument;

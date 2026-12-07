@@ -1,3 +1,5 @@
+import { vercelStegaSplit } from "@vercel/stega";
+
 import { cn } from "@/components/utils";
 
 function splitTitle(text: string): Array<{ type: "plain" | "accent"; value: string }> {
@@ -44,17 +46,16 @@ export function DisplayHeading({
   className,
   accentClassName,
 }: Props) {
-  const parts = splitTitle(text);
+  const { cleaned, encoded: marker } = vercelStegaSplit(text);
+  const parts = splitTitle(cleaned);
 
   return (
     <Tag
+      data-ve-opens={marker ? "admin" : undefined}
       className={cn(
-        "font-display text-balance text-primary",
+        "font-display font-semibold text-balance text-foreground",
         sizeMap[size],
-        !TOKEN_SIZES.has(size) && [
-          "tracking-tight",
-          size === "xl" ? "leading-[0.95]" : "leading-[1.05]",
-        ],
+        !TOKEN_SIZES.has(size) && [size === "xl" ? "leading-none" : "leading-[1.05]"],
         className
       )}
     >
@@ -67,6 +68,7 @@ export function DisplayHeading({
           <span key={i}>{p.value}</span>
         )
       )}
+      {marker}
     </Tag>
   );
 }
