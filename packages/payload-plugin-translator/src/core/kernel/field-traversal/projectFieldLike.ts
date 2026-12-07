@@ -1,11 +1,12 @@
-import type { BlockLike, BlockSlug, FieldLike, TabLike } from "./types.js";
+import { referencedBlocks } from "./referencedBlocks.js";
+import type { BlockLike, FieldLike, TabLike } from "./types.js";
 
 class FieldProjection {
-  private readonly definitions: Map<BlockSlug, BlockLike>;
-  private readonly projectedShared = new Map<BlockSlug, BlockLike>();
+  private readonly blocksOf: (field: FieldLike) => readonly BlockLike[];
+  private readonly openOnPath = new Map<BlockLike, BlockLike>();
 
   constructor(sharedBlocks: readonly BlockLike[]) {
-    this.definitions = new Map(sharedBlocks.map((block) => [block.slug, block]));
+    this.blocksOf = referencedBlocks(sharedBlocks);
   }
 
   private field(field: FieldLike): FieldLike {
@@ -14,8 +15,9 @@ class FieldProjection {
     if (field.localized !== undefined) out.localized = field.localized;
     if (field.custom !== undefined) out.custom = field.custom;
     if (field.fields) out.fields = this.fields(field.fields);
-    const blocks = field.blockReferences ?? field.blocks;
-    if (blocks) out.blocks = blocks.flatMap((block) => this.block(block) ?? []);
+    if (field.blockReferences || field.blocks) {
+      out.blocks = this.blocksOf(field).map((block) => this.block(block));
+    }
     if (field.tabs) {
       out.tabs = field.tabs.map((tab) => {
         const projected: TabLike = { fields: this.fields(tab.fields) };
@@ -31,54 +33,29 @@ class FieldProjection {
     return fields.map((field) => this.field(field));
   }
 
-  private block(block: BlockLike | BlockSlug): BlockLike | undefined {
-    if (typeof block === "string") return this.sharedBlock(block);
-    return { slug: block.slug, fields: this.fields(block.fields) };
-  }
+  private block(definition: BlockLike): BlockLike {
+    const open = this.openOnPath.get(definition);
+    if (open) return open;
 
-  private sharedBlock(slug: BlockSlug): BlockLike | undefined {
-    const cached = this.projectedShared.get(slug);
-    if (cached) return cached;
-
-    const definition = this.definitions.get(slug);
-    if (!definition) return undefined;
-
-    const projected: BlockLike = { slug, fields: [] };
-    this.projectedShared.set(slug, projected);
+    const projected: BlockLike = { slug: definition.slug, fields: [] };
+    this.openOnPath.set(definition, projected);
     projected.fields = this.fields(definition.fields);
+    this.openOnPath.delete(definition);
     return projected;
   }
 }
 
 /**
- * Deep-project a field schema into an independent {@link FieldLike} tree, copying ONLY the properties
- * this layer reads. Replaces the `JSON.parse(JSON.stringify(fields))` clone the plugin used to snapshot
- * a collection's schema before Payload's sanitizer mutates the originals.
+ * Deep-project a field schema into an independent {@link FieldLike} tree holding only the properties this
+ * layer reads, so Payload's sanitizer, which deletes `localized` in place, cannot change it afterwards.
+ * `structuredClone` cannot do this: field definitions embed Lexical editor configs holding functions.
  *
- * Why a bespoke projection rather than a structural clone:
- * - **Independence is mandatory, not cosmetic.** Payload's `sanitizeFields` does `delete field.localized`
- *   **in place** on any field nested under a localized ancestor (group/array/named tab). The pipeline
- *   reads per-field `localized`, so a shared reference would silently lose it and the field would stop
- *   being translated. Every field/container here is a NEW object, and `localized` is copied by value at
- *   projection time (before sanitize runs), so the snapshot is preserved.
- * - **`structuredClone` can't be used.** Field definitions embed Lexical editor configs containing async
- *   functions, which `structuredClone` throws on. The old JSON round-trip "worked" only by silently
- *   dropping every function; this projection drops them explicitly by copying a typed whitelist.
+ * A `blockReferences` field comes out as a plain `blocks` list; a slug resolves against `sharedBlocks` and
+ * is dropped when nothing defines it. Every use of a block is projected into a separate object, so a change
+ * made to one use never reaches another; a block reached again inside itself gets back the copy still
+ * being built, so the result may be cyclic and a walk must stop on the data or on a cycle guard.
  *
- * The contract is exactly what the traversal/pipeline consumes: `type` (classify), `name`/`localized`
- * (leaf data + translation gate), `custom` (only `custom.translateKit.exclude` is read), and the
- * container members `fields` (group/array/row/collapsible/unnamed-group), `blocks` (with the
- * load-bearing `block.slug` used for block-type dispatch), and `tabs` (named + unnamed). Every field is
- * kept 1:1 (including presentational `ui`/`row`/`collapsible`) so downstream classification is unchanged;
- * only the property set is narrowed.
- *
- * A `blockReferences` field comes out as a plain `blocks` list (Payload's `blockReferences ?? blocks`); a
- * slug resolves against `sharedBlocks` and is dropped when nothing defines it. A shared block is projected
- * once and reused, so the result may be cyclic: consumers must walk it by data, never by schema alone.
- *
- * `custom` is copied by reference: it is a passthrough bag Payload does not mutate during sanitize (only
- * `localized` is deleted, which we snapshot by value), and deep-copying it would re-introduce the
- * `structuredClone`-on-functions problem this projection exists to avoid.
+ * `custom` is shared with the source by reference: Payload's sanitize does not mutate it.
  *
  * @param fields - The source field list (Payload's `Field[]` is structurally assignable to `FieldLike[]`).
  * @param sharedBlocks - The config-level blocks (`config.blocks`) a `blockReferences` slug points into.

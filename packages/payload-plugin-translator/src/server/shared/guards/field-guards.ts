@@ -10,6 +10,8 @@ type TranslatableField = RichTextField | TextareaField | TextField;
  * Narrows a `{ type: string }`-shaped field to the concrete Payload {@link TranslatableField}
  * union.
  */
-export function isTranslatableField(field: { type: string }): field is TranslatableField {
+export function isTranslatableField<F extends { type: string }>(
+  field: F
+): field is F & TranslatableField {
   return isTranslatableFieldType(field);
 }

@@ -94,10 +94,8 @@ export interface TabsFieldLike extends FieldLike {
 }
 
 /**
- * A data-affecting field the engine routes to `leaf`: a scalar/relational leaf, never a
- * container (`group`/`array`/`blocks`/`tabs`). The `never` guards on the container members are
- * what exclude containers — a `FieldLike` carrying `fields`/`blocks`/`tabs` is NOT assignable
- * here, so leaf dispatch can never silently widen onto a container, and `name` is always present.
+ * A field `classifyField` routes to `leaf`. The `never` members are what keep a container out: without
+ * them a named `group`/`array`/`blocks` field would be assignable here.
  *
  * @public
  */
@@ -105,6 +103,7 @@ export interface LeafFieldLike {
   name: string;
   type: string;
   localized?: boolean;
+  storedOnce?: true;
   custom?: Record<string, unknown>;
   fields?: never;
   blocks?: never;

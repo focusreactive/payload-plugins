@@ -19,4 +19,5 @@ export interface SchedulePublicationPluginConfig {
   secret: string | undefined;
   /** Controls the date picker in the schedule drawer. Pass timeIntervals to align selectable times with your cron cadence. */
   schedulePublish?: SchedulePublish;
+  cacheLifetimeSeconds?: number;
 }

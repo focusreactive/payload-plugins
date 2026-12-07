@@ -76,6 +76,7 @@ beforeEach(() => {
         f({ name: "body", type: "richText", localized: true }),
         f({ name: "count", type: "number" }),
         f({ name: "sku", type: "text" }),
+        f({ name: "motto", type: "text", storedOnce: true }),
         f({
           name: "secret",
           type: "text",
@@ -448,6 +449,25 @@ describe("TranslateFieldHandler", () => {
       body.notice.message,
       "the field holds text, so saying there is nothing to translate would send the reader looking for the wrong fault"
     ).toMatch(/not marked localized/u);
+    expect(translateContent).not.toHaveBeenCalled();
+  });
+
+  it("warns that a field declared localized is stored once, and translates nothing (stored once)", async () => {
+    const translateContent = await importTranslateContent();
+
+    const res = await handler.handle(
+      reqWithDoc({ id: "p1", motto: "One for all" }, { field_path: "motto" })
+    );
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()).data;
+    expect(body.status).toBe("noop");
+    expect(body.notice.level).toBe("warning");
+    expect(body.notice.reason).toBe("stored-once");
+    expect(
+      body.notice.message,
+      "the host did mark the field localized, so the not-localized text would be false here"
+    ).not.toMatch(/not marked localized/u);
     expect(translateContent).not.toHaveBeenCalled();
   });
 

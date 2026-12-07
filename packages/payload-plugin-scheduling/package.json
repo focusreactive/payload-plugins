@@ -1,15 +1,25 @@
 {
   "name": "@focus-reactive/payload-plugin-scheduling",
-  "version": "2.0.1",
+  "version": "2.1.1",
   "description": "Schedule publication plugin for Payload CMS",
   "keywords": [
+    "payload",
+    "payloadcms",
     "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "scheduling",
-    "cms"
+    "scheduled-publishing",
+    "schedule-publish",
+    "publish-later",
+    "drafts",
+    "cron",
+    "jobs"
   ],
   "license": "MIT",
   "author": "FocusReactive <ship@focusreactive.com>",
+  "homepage": "https://focusreactive.com/ideal-cms/",
   "repository": {
     "type": "git",
     "url": "https://github.com/focusreactive/payload-plugins",
@@ -29,6 +39,10 @@
     ".": {
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
+    },
+    "./next": {
+      "import": "./dist/next/index.js",
+      "types": "./dist/next/index.d.ts"
     }
   },
   "scripts": {
@@ -43,9 +57,10 @@
     "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/tsconfig.json"
   },
   "dependencies": {
-    "@focus-reactive/payload-plugin-guard": "0.1.1"
+    "@focus-reactive/payload-plugin-guard": "0.1.2"
   },
   "peerDependencies": {
+    "next": "^15.1.0 || ^16.0.0",
     "payload": "^3.90.0"
   },
   "devDependencies": {
@@ -54,6 +69,7 @@
     "tsup": "8.0.0",
     "typescript": "5.0.2",
     "vitest": "^2.1.8",
-    "@payloadcms/db-sqlite": "3.90.1"
+    "@payloadcms/db-sqlite": "3.90.1",
+    "next": "16.4.6"
   }
 }

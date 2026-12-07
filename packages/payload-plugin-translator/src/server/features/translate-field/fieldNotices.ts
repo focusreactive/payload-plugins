@@ -50,6 +50,11 @@ export const UNRESOLVED: Readonly<Record<UnresolvedBecause, FieldTranslationResu
     "not-localized",
     "This field is not marked localized itself, so the translator leaves it alone — set `localized: true` on the field to translate it"
   ),
+  "stored-once": noop(
+    "warning",
+    "stored-once",
+    "Payload stores this field once for every locale, because the same block or field object is also used under a localized field, so translating it would replace the text in every locale — give each use its own object to translate it"
+  ),
   "not-translatable": noop("info", "not-translatable", "Nothing to translate in this field"),
   excluded: noop("info", "excluded", "This field is excluded from translation"),
 };

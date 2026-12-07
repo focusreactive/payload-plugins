@@ -1,35 +1,5 @@
 [
   {
-    "package": "tar",
-    "advisories": [
-      "GHSA-23hp-3jrh-7fpw",
-      "GHSA-34x7-hfp2-rc4v",
-      "GHSA-7c32-79xj-j3jp",
-      "GHSA-83g3-92jg-28cx",
-      "GHSA-8qq5-rm4j-mr97",
-      "GHSA-8x88-c5mf-7j5w",
-      "GHSA-9239-v992-p74f",
-      "GHSA-9hmx-4f52-v64x",
-      "GHSA-9ppj-qmqm-q256",
-      "GHSA-ffhw-4r4q-5cwv",
-      "GHSA-gvrf-jx37-rjv5",
-      "GHSA-gvwx-54wh-qm9j",
-      "GHSA-hqgx-p3r3-2cfg",
-      "GHSA-mhqm-9wj8-w7r4",
-      "GHSA-mpg7-vg3p-wc3m",
-      "GHSA-qffp-2rhf-9h96",
-      "GHSA-qv2w-fc3h-pm27",
-      "GHSA-r292-9mhp-454m",
-      "GHSA-r6q2-hw4h-h46w",
-      "GHSA-vmf3-w455-68vh",
-      "GHSA-w8wr-v893-vjvp",
-      "GHSA-wpwg-r92p-fjjh",
-      "GHSA-xm6h-2993-3ch9"
-    ],
-    "reason": "create-ideal-cms > giget 1.2.5 > tar 6.2.1. The CLI only extracts the GitHub tarball of focusreactive/payload-plugins at its own release tag or a --ref the user passes, so the archive is this repository's own content. giget 3.3.1 removes the dependency (it bundles tar 7.5) with the same downloadTemplate options, but the scaffold test stubs global fetch, which giget 3 uses, so the upgrade needs a test change in create-ideal-cms.",
-    "expires": "2027-03-03"
-  },
-  {
     "package": "glob",
     "advisories": ["GHSA-3g3m-2fjr-6pw4", "GHSA-c6wh-w8c3-cv3g"],
     "reason": "payload-plugin-analytics > @google-analytics/data 5 > google-gax 5 > rimraf 5 > glob 10. google-gax declares rimraf but never imports it, so glob is never loaded. The fix is @google-analytics/data 7 (google-gax 6, no rimraf), which requires Node 22 and is a breaking change for the plugin.",

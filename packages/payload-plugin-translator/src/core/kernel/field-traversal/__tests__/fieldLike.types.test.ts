@@ -41,16 +41,9 @@ const _notLeafArray: LeafFieldLike = payloadArray;
 // @ts-expect-error a named tab is not a leaf
 const _notLeafTab: LeafFieldLike = payloadNamedTab;
 
-// Touch the bindings so they are not flagged as unused by lint.
-void _fieldLike;
-void _groupLike;
-void _arrayLike;
-void _blocksLike;
-void _tabsLike;
-void _leafLike;
-void _notLeafGroup;
-void _notLeafArray;
-void _notLeafTab;
+const _storedOnceLeaf: LeafFieldLike = { name: "motto", type: "text", storedOnce: true };
+// @ts-expect-error a FieldLike, which may be a container, carries no stored-once marker
+const _storedOnceField: FieldLike = { name: "motto", type: "text", storedOnce: true };
 
 describe("FieldLike conformance (compile-time, enforced by tsgo)", () => {
   it("compiles: Payload Field family is assignable to FieldLike; containers are not LeafFieldLike", () => {

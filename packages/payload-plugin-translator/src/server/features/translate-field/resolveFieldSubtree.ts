@@ -32,6 +32,7 @@ export function resolveFieldSubtree(
     case "leaf":
       if (!isTranslatableField(result.field)) return { status: "not-translatable" };
       if (isFieldExcludedFromTranslation(result.field)) return { status: "excluded" };
+      if (result.field.storedOnce) return { status: "stored-once" };
       if (!isLocalizedFieldLike(result.field)) return { status: "not-localized" };
       return {
         status: "resolved",

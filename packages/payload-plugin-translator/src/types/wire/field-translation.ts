@@ -3,6 +3,7 @@ export type FieldTranslationReason =
   | "unpaired-row"
   | "not-translatable"
   | "not-localized"
+  | "stored-once"
   | "excluded"
   | "nothing-translatable"
   | "too-long";
