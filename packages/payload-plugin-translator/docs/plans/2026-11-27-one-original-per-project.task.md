@@ -65,9 +65,13 @@ The plugin therefore has one original for every translation it makes: the projec
   `TranslatorConfigError`.** Lost: ignoring a different value with a warning — the host asked for
   translations from another locale and would silently get translations from the default, over
   content it believes is the original.
-- **D5 The former-original note reads the receipt the row already has.** A tracked locale whose
+- ~~**D5 The former-original note reads the receipt the row already has.** A tracked locale whose
   `sourceLocale` differs from the document's original is labelled; no server change. Lost: a new
-  verdict kind on the wire — it would say the same thing with a contract change.
+  verdict kind on the wire — it would say the same thing with a contract change.~~
+  Superseded 2026-12-07: the label stays, but the server does change — a target is judged always
+  against the current original, with no special case for a switch, so a translation from the
+  former original reads out of date against the new one. See
+  `2026-12-07-a-translation-from-a-former-original-is-stale.task.md`.
 - **D6 `shared/ui/Select` is deleted** once the bulk drawer stops using it: it has no other user.
   Lost: keeping it for later — no caller is named.
 - **D7 One change, committed as `feat(translator): …` with a `BREAKING CHANGE:` footer** naming the

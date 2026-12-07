@@ -53,8 +53,8 @@ function storeHoldingOneRow(seed: ProvenanceReceipt) {
     },
     find: async () => row,
     findByDocument: async () => [row],
-    rebaseSourceFingerprint: async (_key, sourceFingerprint) => {
-      row = { ...row, sourceFingerprint };
+    rebaseSource: async (_key, source) => {
+      row = { ...row, ...source };
     },
     deleteByDocument: async () => {},
   };
@@ -91,7 +91,7 @@ const dismissedAgainst = async (
   seed: ProvenanceReceipt = receiptFrom(sourceWas)
 ) => {
   const kept = storeHoldingOneRow(seed);
-  await panelOver(kept.store, source).dismiss(KEY);
+  await panelOver(kept.store, source).dismiss(KEY, "en");
   return kept;
 };
 
@@ -99,7 +99,7 @@ describe("hiding the out-of-date mark", () => {
   it("leaves the locale reading as current, naming no moved leaves", async () => {
     const kept = await dismissedAgainst(sourceNow);
 
-    const [locale] = await panelOver(kept.store, sourceNow).getStaleness(COLLECTION, "1");
+    const [locale] = await panelOver(kept.store, sourceNow).getStaleness(COLLECTION, "1", "en");
 
     expect(locale?.isStale).toBe(false);
     expect(
@@ -159,7 +159,7 @@ describe("hiding the out-of-date mark", () => {
     const kept = storeHoldingOneRow(seed);
 
     await expect(
-      panelOver(kept.store, sourceNow).dismiss({ ...KEY, collectionSlug: foreign })
+      panelOver(kept.store, sourceNow).dismiss({ ...KEY, collectionSlug: foreign }, "en")
     ).resolves.toBeUndefined();
     expect(kept.row()).toEqual(seed);
   });
@@ -168,7 +168,7 @@ describe("hiding the out-of-date mark", () => {
     const kept = await dismissedAgainst(sourceNow);
     const movedTwice = { id: "1", title: "Hello", body: "Moved twice" };
 
-    const [locale] = await panelOver(kept.store, movedTwice).getStaleness(COLLECTION, "1");
+    const [locale] = await panelOver(kept.store, movedTwice).getStaleness(COLLECTION, "1", "en");
 
     expect(locale?.isStale).toBe(true);
     expect(locale?.changedLeaves).toEqual(["body"]);

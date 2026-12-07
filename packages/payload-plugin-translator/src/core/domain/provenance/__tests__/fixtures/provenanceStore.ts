@@ -20,7 +20,7 @@ export const storeDouble = (
     upsert: vi.fn().mockResolvedValue(undefined),
     find: vi.fn().mockResolvedValue(null),
     findByDocument: vi.fn().mockResolvedValue([]),
-    rebaseSourceFingerprint: vi.fn().mockResolvedValue(undefined),
+    rebaseSource: vi.fn().mockResolvedValue(undefined),
     deleteByDocument: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   }) as ProvenanceStore & ProvenanceStoreDouble;

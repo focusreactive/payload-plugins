@@ -70,10 +70,8 @@ export interface ProvenanceKey {
  */
 export interface ProvenanceStore {
   /**
-   * Write the whole receipt for its `(collectionSlug, documentId, targetLocale)` key, creating the
-   * row when there is none. **Every column is replaced**, so this is only for a caller that owns all
-   * of them: writing one field through here loses a translation that finished since the read — which
-   * is what {@link ProvenanceStore.rebaseSourceFingerprint} exists for.
+   * Replaces every column: a caller changing one field loses a run that finished since its read,
+   * so re-basing alone goes through {@link ProvenanceStore.rebaseSource}.
    */
   upsert(record: ProvenanceReceipt): Promise<void>;
   /**
@@ -101,16 +99,12 @@ export interface ProvenanceStore {
     documentIds: readonly string[]
   ): Promise<ProvenanceReceipt[]>;
   /**
-   * Re-base one record on the source it is now considered current against, touching nothing else.
-   * No-op if the key has no record.
-   *
-   * Narrow on purpose: an editor accepting a translation reads the record, hashes the source and
-   * writes, and a run finishing in between must keep its own `translatedAt` and its own claims
-   * rather than be replaced by the snapshot the read took.
+   * Writes only the two columns of `source`, and nothing when the key has no record: a run finishing
+   * between an editor's read and this write keeps its own `translatedAt` and claims.
    */
-  rebaseSourceFingerprint(
+  rebaseSource(
     key: ProvenanceKey,
-    sourceFingerprint: RecordedFingerprints
+    source: { sourceLocale: string; sourceFingerprint: RecordedFingerprints }
   ): Promise<void>;
   /**
    * Delete every record for a document (all target locales). Used to cascade-clean when the source

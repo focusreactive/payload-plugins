@@ -27,7 +27,7 @@ const asked = (over: Partial<Parameters<typeof localeContentOf>[0]> = {}) =>
     holdsContent: true,
     keepsRecords: true,
     receipt: undefined,
-    sources: new Map([["en", current]]),
+    original: current,
     ...over,
   });
 
@@ -72,16 +72,11 @@ describe("what one target locale holds", () => {
     });
   });
 
-  it("judges a locale against the source its own record names, not another one", () => {
-    const french = hashed({ title: "3333", body: "4444" });
-
+  it("judges a locale from a former original against the current original", () => {
     expect(
       asked({
-        receipt: receipt({ sourceLocale: "fr", sourceFingerprint: french }),
-        sources: new Map([
-          ["en", current],
-          ["fr", { ...french, body: asHash("5555") }],
-        ]),
+        receipt: receipt({ sourceLocale: "fr" }),
+        original: { ...current, body: asHash("5555") },
       })
     ).toStrictEqual({
       kind: "tracked",
@@ -91,15 +86,10 @@ describe("what one target locale holds", () => {
     });
   });
 
-  it("owes every leaf the run covered where the record's source cannot be read", () => {
-    expect(
-      asked({
-        receipt: receipt({ sourceLocale: "fr" }),
-        sources: new Map([
-          ["en", current],
-          ["fr", null],
-        ]),
-      })
-    ).toMatchObject({ verdicts: { title: "unanswered", body: "unanswered" }, sourceLocale: "fr" });
+  it("judges a locale from a locale no longer configured against the current original", () => {
+    expect(asked({ receipt: receipt({ sourceLocale: "xx" }) })).toMatchObject({
+      verdicts: { title: "current", body: "current" },
+      sourceLocale: "xx",
+    });
   });
 });

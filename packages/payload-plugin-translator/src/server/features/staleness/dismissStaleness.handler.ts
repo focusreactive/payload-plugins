@@ -3,7 +3,7 @@ import type { PayloadRequest } from "payload";
 import { ServerResponse } from "../../shared/index.js";
 import { mayInitiate } from "../../shared/access/permission.js";
 import { isCollectionAvailable } from "../_lib/collection-utils.js";
-import { Locales } from "../../../core/domain/locales/index.js";
+import { readLocales } from "../_lib/readLocales.js";
 
 import { DismissStalenessInputSchema } from "./model.js";
 import type { StalenessConfig } from "./model.js";
@@ -27,8 +27,8 @@ export class DismissStalenessHandler {
       return ServerResponse.badRequest("Collection not available for translation");
     }
 
-    const knownLocales = Locales.knownCodes(req.payload.config.localization);
-    if (!knownLocales?.has(target_lng)) {
+    const locales = readLocales(req);
+    if (!locales?.configured.includes(target_lng)) {
       return ServerResponse.badRequest(
         `target_lng "${target_lng}" is not one of this project's configured locales`
       );
@@ -49,6 +49,7 @@ export class DismissStalenessHandler {
         documentId: collection_id,
         targetLocale: target_lng,
       },
+      locales.source,
       req.user
     );
     return ServerResponse.success({ success: true });
