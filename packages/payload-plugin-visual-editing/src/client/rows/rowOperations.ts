@@ -8,6 +8,7 @@ import type {
   VeRowsField,
 } from "../../shared/protocol.js";
 import type { SavedDocument, StatusNotice } from "../inlineEditing/saveStatus.js";
+import type { Foresight } from "./foreseenRows.js";
 import type { RowExecutor } from "./rowExecutor.js";
 
 import { NO_ROW_ANSWER, rowAddressOf, ROWS_CHANGED } from "../../shared/rowOperation.js";
@@ -29,6 +30,8 @@ export type RowOperationsDeps = {
 
 export type FieldOfRows = VeDocument & { path: string; key?: string };
 
+export type Foresee = (field: VeRowsField, operation: VeRowOperation) => Foresight;
+
 export interface RowOperations {
   isOfferedFor(document: VeDocument): boolean;
   optionsOf(field: FieldOfRows, rowId?: string): Promise<VeRowOptions | null>;
@@ -38,7 +41,8 @@ export interface RowOperations {
     operation: VeRowOperation,
     canBeUndone?: boolean,
     isOfAHiddenRow?: boolean
-  ): Promise<boolean>;
+  ): Promise<VeRowOperationAnswer>;
+  foreseeWith(foresee: Foresee): () => void;
   refuse(refusal: VeRowRefusal): void;
   takeBack(refusal: VeRowRefusal): void;
   tellNotShown(field: FieldOfRows, row: RowInTheAdmin): void;
@@ -113,6 +117,8 @@ type MovesOfOneRow = { address: string; inverses: readonly VeRowOperation[]; unt
 
 const NO_INVERSE = null;
 
+const UNFORESEEN: Foresight = { settle: () => undefined };
+
 const once = (run: () => Promise<void>): (() => void) => {
   let hasRun = false;
   return () => {
@@ -151,6 +157,7 @@ export function createRowOperations({
   rowInTheAdminOf = () => null,
 }: RowOperationsDeps): RowOperations {
   const doneListeners = new Set<(done: RowsDone) => void>();
+  let foresee: Foresee = () => UNFORESEEN;
 
   const tellDone = (
     field: VeRowsField,
@@ -243,12 +250,15 @@ export function createRowOperations({
   const undo = async (field: VeRowsField, inverses: readonly VeRowOperation[]) => {
     movesOfOneRow = null;
     let isRestoredInOneLocaleOnly = false;
-    for (const inverse of inverses) {
+    const foresights = inverses.map((inverse) => foresee(field, inverse));
+    for (const [position, inverse] of inverses.entries()) {
       const answer = await operate(field, inverse);
       if (!answer.ok) {
+        for (const foresight of foresights.slice(position)) foresight.settle(answer);
         tellRefusal(answer.refusal);
         return;
       }
+      foresights[position]?.settle(answer);
       isRestoredInOneLocaleOnly ||= answer.inOneLocaleOnly === true;
       tellDone(field, inverse, answer);
     }
@@ -256,6 +266,12 @@ export function createRowOperations({
   };
 
   return {
+    foreseeWith(foreseeing) {
+      foresee = foreseeing;
+      return () => {
+        if (foresee === foreseeing) foresee = () => UNFORESEEN;
+      };
+    },
     isOfferedFor: (document) => executorOf(document) !== null,
     onDone(listener) {
       doneListeners.add(listener);
@@ -297,7 +313,7 @@ export function createRowOperations({
       if (!answer.ok) {
         movesOfOneRow = null;
         tellRefusal(answer.refusal);
-        return false;
+        return answer;
       }
       if (operation.type !== "move") movesOfOneRow = null;
       const inverse = canBeUndone ? inverseOf(operation, answer) : NO_INVERSE;
@@ -313,7 +329,7 @@ export function createRowOperations({
         ...(action && { action }),
       });
       tellDone(field, operation, answer);
-      return true;
+      return answer;
     },
   };
 }

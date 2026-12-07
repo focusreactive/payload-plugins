@@ -28,6 +28,11 @@ import {
   ROWS_LAYER,
 } from "../../src/client/rows/rowToolbar";
 import { DATA_VE_BLOCK_PICKER_ATTR } from "../../src/client/rows/blockPicker";
+import {
+  DATA_VE_FORESEEN_ATTR,
+  DATA_VE_GHOST_ATTR,
+  FORESEEN_GONE,
+} from "../../src/client/rows/foreseenRows";
 import { applyVisualEditingRow, applyVisualEditingRows } from "../../src/client/visualEditingRow";
 import {
   VE_BLOCK_TEMPLATES_PATH,
@@ -1170,6 +1175,46 @@ describe("row operations on the page", () => {
         token: "t-1",
         type: "restore",
       });
+    });
+
+    it("shown at once, before the form answers, and taken back when the form refuses", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid);
+
+      await press(ROW_ACTIONS.remove);
+      await press(ROW_ACTIONS.confirmRemoval);
+      expect(grid.getAttribute(DATA_VE_FORESEEN_ATTR)).toBe(FORESEEN_GONE);
+
+      await answerOperation({ ok: false, refusal: "changed" });
+      expect(grid.hasAttribute(DATA_VE_FORESEEN_ATTR)).toBe(false);
+    });
+
+    it("as a copy shown right after its row at once, while the form is still duplicating it", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid);
+
+      await press(ROW_ACTIONS.duplicate);
+
+      const copy = grid.nextElementSibling;
+      expect(copy?.hasAttribute(DATA_VE_GHOST_ATTR)).toBe(true);
+      expect(copy?.textContent).toBe("GridOneTwo");
+    });
+
+    it("bringing a removed row back at once when its removal is undone", async () => {
+      start();
+      await pointAtRowOfAnOpenForm(grid);
+      await press(ROW_ACTIONS.remove);
+      await press(ROW_ACTIONS.confirmRemoval);
+      await answerOperation({ ok: true, restoreToken: "t-1" });
+      grid.remove();
+      await settle();
+
+      statusButton().click();
+      await settle();
+
+      const restored = hero.nextElementSibling;
+      expect(restored?.hasAttribute(DATA_VE_GHOST_ATTR)).toBe(true);
+      expect(restored?.textContent).toBe("GridOneTwo");
     });
 
     it("without the arrows for a field whose rows cannot be sorted", async () => {

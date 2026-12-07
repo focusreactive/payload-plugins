@@ -12,6 +12,7 @@ import { DATA_VE_ROW_ACTIVE_ATTR } from "../../shared/protocol.js";
 import type { FieldTracker } from "../overlay/fieldTracker.js";
 import type { Measure, Point } from "../overlay/targetGeometry.js";
 import type { RowAvailability } from "./rowAvailability.js";
+import type { Foresight } from "./foreseenRows.js";
 import type { FieldOfRows, RowOperations, RowsDone } from "./rowOperations.js";
 import type { PageRow, PageRows } from "./rowTargets.js";
 
@@ -32,6 +33,7 @@ import {
   pointOf,
 } from "../overlay/targetGeometry.js";
 import { createBlockPicker } from "./blockPicker.js";
+import { createForeseenRows, FORESEEN_MOVE_MS } from "./foreseenRows.js";
 import {
   availabilityOf,
   canAct,
@@ -167,6 +169,7 @@ export function createRowEditing(
   measure: Measure = liveMeasure
 ): RowEditing {
   const targets = createRowTargets(main, tracker);
+  const foreseen = createForeseenRows(targets);
   const optionsOfFields = new Map<string, VeRowOptions>();
   const templatesOfFields = new Map<string, KnownTemplates>();
   let chain: readonly PageRow[] = [];
@@ -415,20 +418,31 @@ export function createRowEditing(
   const runInTurn = async (
     field: FieldOfRows,
     operation: VeRowOperation,
-    told: { canBeUndone: boolean; isOfAHiddenRow: boolean },
+    told: { canBeUndone: boolean; isOfAHiddenRow: boolean; foresight: Foresight },
     earlier: Promise<void>
   ) => {
     const pressedAt = Date.now();
     const rendersBefore = rendersOfRows;
     await earlier;
-    await operations.run(field, operation, told.canBeUndone, told.isOfAHiddenRow);
+    const answer = await operations.run(field, operation, told.canBeUndone, told.isOfAHiddenRow);
+    told.foresight.settle(answer);
     ownOperationEndedAt = Date.now();
     if (operation.type !== "move") void letTheNextInOnceShown(rendersBefore, pressedAt);
     waitingOperations -= 1;
     if (waitingOperations === 0) await askForOptions();
   };
 
-  const runOn = (target: PageRow | PageRows, operation: VeRowOperation) => {
+  let placing: ReturnType<typeof setTimeout> | null = null;
+
+  const placeOnceShifted = () => {
+    if (placing !== null) clearTimeout(placing);
+    placing = setTimeout(() => {
+      placing = null;
+      toolbar.placeAgain();
+    }, FORESEEN_MOVE_MS);
+  };
+
+  const runOn = (target: PageRow | PageRows, operation: VeRowOperation, label?: string) => {
     const expected = optionsAfter(optionsOf(target), operation);
     if (!expected) {
       showStatusAt(target.root, toolbar.taken);
@@ -443,14 +457,24 @@ export function createRowEditing(
       toolbar.setBusy(true);
     }
     const isOfAHiddenRow = "rowId" in operation && isHiddenIn(optionsOf(target), operation.rowId);
+    const foresight = foreseen.foresee(target, operation, {
+      options: optionsOf(target),
+      ...(label !== undefined && { label }),
+    });
     optionsOfFields.set(rowsFieldAddressOf(target), expected);
+    placeOnceShifted();
     waitingOperations += 1;
     focusesTheNewRow = operation.type === "add" && toolbar.holdsFocus();
     showStatusAt(target.root, toolbar.taken);
     showActiveRow();
     const leavesARowToRemove = expected.rowIds.length > expected.minRows;
     const canBeUndone = !ADDS_A_ROW.has(operation.type) || leavesARowToRemove;
-    lastOperation = runInTurn(target, operation, { canBeUndone, isOfAHiddenRow }, lastOperation);
+    lastOperation = runInTurn(
+      target,
+      operation,
+      { canBeUndone, foresight, isOfAHiddenRow },
+      lastOperation
+    );
   };
 
   const run = (operationOf: (row: PageRow) => VeRowOperation) => {
@@ -484,14 +508,18 @@ export function createRowEditing(
     if (!target || !options || !takesNewRow(options) || isWaitingForTemplates) return;
     const beside = isARow(target) ? target.rowId : (options.rowIds.at(-1) ?? null);
     const sideOfTheRow = isARow(target) || beside === null ? side : SIDE_AT_THE_END;
-    const addRow = (blockType?: string, templateId?: string) =>
-      runOn(target, {
-        beside,
-        side: sideOfTheRow,
-        type: "add",
-        ...(blockType !== undefined && { blockType }),
-        ...(templateId !== undefined && { templateId }),
-      });
+    const addRow = (blockType?: string, templateId?: string, label?: string) =>
+      runOn(
+        target,
+        {
+          beside,
+          side: sideOfTheRow,
+          type: "add",
+          ...(blockType !== undefined && { blockType }),
+          ...(templateId !== undefined && { templateId }),
+        },
+        label
+      );
     if (options.kind === "array") {
       addRow();
       return;
@@ -500,7 +528,7 @@ export function createRowEditing(
     const presets = presetsOf(templates, options.blocks);
     const [onlyBlock, ...otherBlocks] = options.blocks;
     if (presets.length === 0 && onlyBlock && otherBlocks.length === 0) {
-      addRow(onlyBlock.slug);
+      addRow(onlyBlock.slug, undefined, onlyBlock.label);
       return;
     }
     const blocks: PickerSource = {
@@ -511,8 +539,8 @@ export function createRowEditing(
     const ofPresets: PickerSource = { id: PRESETS_SOURCE, items: presets, label: PRESETS_LABEL };
     picker.open(presets.length > 0 ? [blocks, ofPresets] : [blocks], ({ item, sourceId }) => {
       const template = templates.find(({ id }) => sourceId === PRESETS_SOURCE && id === item.id);
-      if (template) addRow(template.blockType, template.id);
-      else addRow(item.id);
+      if (template) addRow(template.blockType, template.id, item.label);
+      else addRow(item.id, undefined, item.label);
     });
   };
 
@@ -839,10 +867,14 @@ export function createRowEditing(
   document.addEventListener("keydown", focusTheToolbar, true);
   const stopHearingChanges = targets.onChange(keepActiveRow);
   const stopHearingDone = operations.onDone(followDoneRow);
+  const stopForeseeing = operations.foreseeWith((field, operation) =>
+    foreseen.foresee(field, operation, { options: optionsOf(field) })
+  );
 
   return {
     dispose() {
       stopClearing();
+      if (placing !== null) clearTimeout(placing);
       for (const waited of waitsForNewRows) clearTimeout(waited);
       markActive(null);
       document.removeEventListener("pointerdown", leaveTheWayOnAPressElsewhere, true);
@@ -852,6 +884,8 @@ export function createRowEditing(
       document.removeEventListener("keydown", focusTheToolbar, true);
       stopHearingChanges();
       stopHearingDone();
+      stopForeseeing();
+      foreseen.dispose();
       picker.remove();
       toolbar.dispose();
       targets.dispose();

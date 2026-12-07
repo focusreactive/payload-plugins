@@ -125,7 +125,7 @@ describe("row operations of the page", () => {
   });
 
   it("say what was done, offer Undo and tell which row to follow", async () => {
-    const isDone = await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    const { ok: isDone } = await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
 
     expect(isDone).toBe(true);
     expect(lastNotice()).toMatchObject({ action: { label: "Undo" }, label: "Moved" });
@@ -189,6 +189,28 @@ describe("row operations of the page", () => {
     });
     expect(lastNotice().action).toBeUndefined();
     expect(done.at(-1)).toEqual({ field: LAYOUT_IN_ENGLISH, isNew: false, rowId: "b" });
+  });
+
+  it("foresee every step of an undo at the press, before the owner answers, and settle each with its answer", async () => {
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    const foreseen: VeRowOperation[] = [];
+    const settled: VeRowOperationAnswer[] = [];
+    operations.foreseeWith((_field, operation) => {
+      foreseen.push(operation);
+      return { settle: (answer) => settled.push(answer) };
+    });
+    answers = [{ ok: true }, { ok: false, refusal: "changed" }];
+
+    lastNotice().action?.run();
+
+    expect(foreseen).toEqual([
+      { by: -1, rowId: "a", type: "move" },
+      { by: -1, rowId: "a", type: "move" },
+    ]);
+    expect(settled).toEqual([]);
+    await vi.waitFor(() => expect(settled).toHaveLength(2));
+    expect(settled).toEqual([{ ok: true }, { ok: false, refusal: "changed" }]);
   });
 
   it("undo every move of a series of moves of one row, the latest first", async () => {
@@ -324,7 +346,7 @@ describe("row operations of the page", () => {
   it("say a row that is gone was changed elsewhere and ask to reload", async () => {
     answers = [{ ok: false, refusal: "changed" }];
 
-    const isDone = await operations.run(LAYOUT, { by: 1, rowId: "gone", type: "move" });
+    const { ok: isDone } = await operations.run(LAYOUT, { by: 1, rowId: "gone", type: "move" });
 
     expect(isDone).toBe(false);
     expect(lastNotice()).toEqual({
@@ -534,7 +556,7 @@ describe("row operations of the page", () => {
   it("fail without a word to the owner when nothing executes for the document", async () => {
     executor = null;
 
-    const isDone = await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
+    const { ok: isDone } = await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" });
 
     expect(isDone).toBe(false);
     expect(lastNotice().label).toBe("Not done");
@@ -549,7 +571,7 @@ describe("row operations of the page", () => {
       templatesOf: () => Promise.reject(new Error("closed")),
     };
 
-    expect(await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" })).toBe(false);
+    expect((await operations.run(LAYOUT, { by: 1, rowId: "a", type: "move" })).ok).toBe(false);
     expect(await operations.optionsOf(LAYOUT, "a")).toBeNull();
     expect(await operations.templatesOf(LAYOUT)).toBeNull();
   });
