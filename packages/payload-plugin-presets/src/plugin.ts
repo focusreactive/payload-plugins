@@ -3,7 +3,15 @@ import {
   type Guard,
   type GuardedPluginOptions,
 } from "@focus-reactive/payload-plugin-guard";
-import type { Block, CollectionConfig, CollectionSlug, Field, Plugin, StaticLabel } from "payload";
+import type {
+  Block,
+  CollectionConfig,
+  CollectionSlug,
+  Field,
+  Plugin,
+  StaticLabel,
+  Tab,
+} from "payload";
 
 import packageJson from "../package.json";
 import { createPresetBlockTemplates, withBlockTemplates } from "./blockTemplates.js";
@@ -320,6 +328,23 @@ function transformFields(
   });
 }
 
+function ownCopyOfFields(fields: Field[]): Field[] {
+  return fields.map((field) => {
+    const copy = { ...field } as Field & { fields?: Field[]; blocks?: Block[]; tabs?: Tab[] };
+    if (copy.fields) copy.fields = ownCopyOfFields(copy.fields);
+    if (copy.blocks) {
+      copy.blocks = copy.blocks.map((block) => ({
+        ...block,
+        fields: ownCopyOfFields(block.fields),
+      }));
+    }
+    if (copy.tabs) {
+      copy.tabs = copy.tabs.map((tab) => ({ ...tab, fields: ownCopyOfFields(tab.fields) }));
+    }
+    return copy;
+  });
+}
+
 function buildEffectivePresetTypes(
   blockMap: Map<string, Block>,
   overrides: PresetType[]
@@ -329,7 +354,7 @@ function buildEffectivePresetTypes(
   return Array.from(blockMap.values()).map((block) => ({
     slug: block.slug,
     label: overrideMap.get(block.slug)?.label ?? resolveBlockLabel(block),
-    fields: overrideMap.get(block.slug)?.fields ?? block.fields,
+    fields: ownCopyOfFields(overrideMap.get(block.slug)?.fields ?? block.fields),
   }));
 }
 
