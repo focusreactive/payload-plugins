@@ -16,6 +16,7 @@ export type FieldSubtreeResolution =
   | { status: "not-found" }
   | { status: "not-translatable" }
   | { status: "excluded" }
+  | { status: "stored-once" }
   | { status: "not-localized" }
   | { status: "inside-blocks" };
 
