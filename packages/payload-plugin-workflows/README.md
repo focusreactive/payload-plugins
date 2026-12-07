@@ -1,8 +1,14 @@
-# @focus-reactive/payload-plugin-workflows
+# Editorial workflows for Payload CMS
+
+`@focus-reactive/payload-plugin-workflows`
 
 [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-workflows)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-workflows)
 
-Editorial workflows for [Payload CMS](https://payloadcms.com/), defined in TypeScript next to your collections and run by editors and AI agents alike.
+This plugin adds approval workflows to Payload CMS 3.
+You define review stages in TypeScript next to your collections, and the plugin holds publishing until a reviewer approves.
+Editors and AI agents take the same steps with the same permissions, and every step is recorded in an append-only history.
+
+Setting up with an AI agent? Give it [this prompt](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-workflows/AI_SETUP.md).
 
 ![Workflow drawer on a page in review: the reviewer's turn, publishing on hold, Approve and Request changes, and a history with a step taken by an AI agent](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-workflows/docs/drawer.png)
 
@@ -12,197 +18,35 @@ Editorial workflows for [Payload CMS](https://payloadcms.com/), defined in TypeS
 | --- | --- |
 | ![Page edit screen with the workflow indicator showing the Review stage](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-workflows/docs/indicator.png) | ![Admin dashboard with the Workflows widget listing documents waiting on the user and a board of open documents by stage](https://raw.githubusercontent.com/focusreactive/payload-plugins/main/packages/payload-plugin-workflows/docs/dashboard.png) |
 
-## AI Integration Prompt
+## Features
 
-> Copy and paste this prompt into your AI assistant (Cursor, Claude, etc.) to integrate the plugin into an existing Payload project.
+- **Workflows in code.** `defineWorkflow` takes stages, actions and transitions, and validates the definition.
+- **Publishing on hold.** A stage's guard refuses publish, update or delete of the document while a run is in that stage.
+  The check runs in collection hooks, so it holds for the admin, REST, GraphQL and the Local API.
+- **Approval bound to content.** With `requiredToPublish`, every publish needs a completed, approved run of the version being published, and each approval allows one publish.
+- **Admin UI.** An indicator next to Save and Publish opens a drawer with the stages, whose turn it is, the action buttons and the history.
+  A dashboard widget lists what waits on each user, with a board per workflow.
+- **History for audits.** Each step is one row in the `workflow-events` collection, written in the same transaction as the change and never updated.
+- **AI agents.** The plugin has five tools for AI SDK agents and for `@payloadcms/plugin-mcp`.
+  An agent acts as the user behind its token, its steps are recorded as `via: "agent"`, and `agents: "deny"` reserves a step for a person.
+- **Effects as jobs.** An action can queue handlers that run as Payload jobs and may write fields back to the run.
+- **Multi-tenancy.** The `visibility` option shows runs only to users who may see their tenant, through one access rule that the database applies.
 
-```
-I want to add editorial workflows to my Payload CMS v3 project using
-@focus-reactive/payload-plugin-workflows. Follow these steps in order, and stop to ask me where a step says so.
+## Requirements
 
-## Rules you must follow
+- Payload and `@payloadcms/ui` 3.90 or later, Next.js 15 or 16, React 19.
+- Node 22.22 or later.
+- [`@focus-reactive/payload-plugin-guard`](https://www.npmjs.com/package/@focus-reactive/payload-plugin-guard).
+  The project's access lives in one policy file, and the config is wrapped with `withAccessPolicy`.
+- `zod` 3.25+ or 4, only for the agent tools.
 
-- Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
-  no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
-- Do not invent roles. Ask me which roles get each capability of the plugin.
-- Write every policy entry by hand in `src/access.policy.ts`, and grant each capability and each
-  collection right explicitly to the roles I name. Nothing is open by default.
-- When the boot or a request fails, fix the cause or ask me. Never use `anyone`, a looser gate,
-  `overrideAccess` or a removed or disabled check to make an error go away.
-- Do not add `overrideAccess: true` anywhere, and do not add `access` to the plugin's collections.
+## Quick start
 
-## How it works
-
-A workflow is written in TypeScript as stages (Draft → Review → Approved), each with the actions people
-may take (Submit, Approve, Request changes) and transitions between stages. Editors get an indicator next
-to Save / Publish that opens a drawer: the stages, whose turn it is, their action buttons and a history.
-A "Workflows" dashboard widget shows what waits on each user. A stage's guard can hold publishing until
-review is done (in the admin, REST, GraphQL and the Local API). Nothing is added to your collections; the
-plugin adds two that only it writes: "workflow-instances" (runs, the read-only Workflows list in the nav)
-and "workflow-events" (their history). Its endpoints live under /api/workflows/.
-It declares four capabilities that the project grants in its access policy:
-- `view`: see workflows (the drawer, the dashboard widget, GET /api/workflows/state and /history).
-- `start`: start a workflow on a document. The caller also needs update rights on the document.
-- `fire`: take a step in a workflow. The caller also needs update rights on the document.
-- `abort`: stop a workflow. The caller also needs update rights on the document.
-Who may read runs follows who may read their documents.
-
-## Step 1: install
-
+```bash
 pnpm add @focus-reactive/payload-plugin-workflows @focus-reactive/payload-plugin-guard
-
-Check that `payload` and `@payloadcms/ui` are 3.90 or later; if they are not, upgrade them first.
-React 19 is required; `zod` 3.25+ or 4 only for the agent tools.
-
-## Step 2: ask me about collections, stages and roles
-
-Ask me which collections need a review, and which stages and steps it has, if that is not obvious.
-Look at the auth collection named in `admin.user` and the roles it has. Ask me:
-"Which roles may see workflows?", "Which roles may start a workflow?",
-"Which roles may take steps in a workflow?" and "Which roles may stop a workflow?"
-Wait for my answers. Write each answer as a gate in the policy file in step 4.
-
-## Step 3: the workflow definition
-
-Create src/workflows/editorialReview.ts. Replace 'posts' with the collection from my answer.
-
-import { defineWorkflow, type CallerCondition } from '@focus-reactive/payload-plugin-workflows'
-
-const notAuthor: CallerCondition = ({ actor, fields }) => actor.id !== fields.author // no self-review
-
-export const editorialReview = defineWorkflow({
-  name: 'editorial-review',
-  title: 'Editorial review',
-  collections: ['posts'],
-  initialStage: 'draft',            // no `start`: someone starts it from the drawer
-  requiredToPublish: 'approved',    // every publish needs an approved review of that content
-  fields: [
-    { name: 'author', type: 'user', initialValue: ({ actor }) => actor.id },
-    { name: 'decision', type: 'string' },
-    { name: 'reason', type: 'text' },
-  ],
-  stages: [
-    {
-      name: 'draft',
-      title: 'Draft',
-      assignee: 'author',           // only whoever started the run
-      actions: [{ name: 'submit', title: 'Submit for review', status: 'done' }],
-      transitions: [{ name: 'to-review', to: 'review' }], // no `when`: once submitted
-    },
-    {
-      name: 'review',
-      title: 'Review',
-      // roles: ['editor'],         // if users have roles: only they may act here
-      actions: [
-        { name: 'reset', when: () => true, set: { decision: null, reason: null } }, // automatic, on entry
-        { name: 'approve', title: 'Approve', status: 'done', agents: 'deny', filter: notAuthor,
-          set: { decision: 'approved' } },
-        { name: 'reject', title: 'Request changes', status: 'done', filter: notAuthor,
-          params: [{ name: 'reason', type: 'text', required: true }],
-          set: ({ params }) => ({ decision: 'rejected', reason: params.reason }) },
-      ],
-      transitions: [
-        { name: 'approved', to: 'approved', when: ({ fields }) => fields.decision === 'approved' },
-        { name: 'back', to: 'draft', when: ({ fields }) => fields.decision === 'rejected' },
-      ],
-    },
-    { name: 'approved', title: 'Approved' }, // no transitions: entering it completes the run
-  ],
-})
-
-defineWorkflow throws one error listing every problem with its path.
-`requiredToPublish` and guards on 'publish' need drafts on the collection (versions: { drafts: true });
-without them the plugin refuses the config.
-
-## Step 4: the access policy file
-
-Open `src/access.policy.ts`, or create it if the project has none, following the guard README
-(`defineAccessPolicy`, `gate`, `filter`, `nobody`, `anyone`, checked with `satisfies AccessPolicy<Config>`).
-If you create it, every collection and global of the config needs an entry: move each existing
-`access` of the project into the file, and ask me for every rule you cannot read from the code.
-Add these entries for this plugin:
-
-import { readableWorkflowEvents, readableWorkflowRuns } from '@focus-reactive/payload-plugin-workflows'
-
-collections: {
-  'workflow-instances': { create: nobody, read: readableWorkflowRuns, update: nobody, delete: nobody },
-  'workflow-events': { create: nobody, read: readableWorkflowEvents, update: nobody, delete: nobody },
-},
-plugins: {
-  workflows: {
-    view: <the gate from my first answer>,
-    start: <the gate from my second answer>,
-    fire: <the gate from my third answer>,
-    abort: <the gate from my fourth answer>,
-  },
-},
-
-## Step 5: register the plugin and wrap the config
-
-// payload.config.ts
-import { buildConfig } from 'payload'
-import { withAccessPolicy } from '@focus-reactive/payload-plugin-guard'
-import { workflowsPlugin } from '@focus-reactive/payload-plugin-workflows'
-import { editorialReview } from './workflows/editorialReview'
-import { accessPolicy } from './access.policy'
-
-export default withAccessPolicy(
-  accessPolicy,
-  buildConfig({
-    // ...the existing config
-    plugins: [
-      // after any plugin that creates the collections the workflow names
-      workflowsPlugin({ workflows: [editorialReview], access: accessPolicy.plugins.workflows }),
-    ],
-  })
-)
-
-Run `payload generate:importmap` and `payload generate:types`, then start the app.
-A missing or wrong policy entry stops the boot with a list of what to fix.
-Fix each item; never loosen a rule to make an error go away.
-Postgres / SQLite with migrations: run `payload migrate:create add_workflows && payload migrate`.
-Only if an action names effects: they run as Payload jobs on the "workflows-plugin" queue; add
-jobs: { autoRun: [{ queue: 'workflows-plugin' }] } to the config, or run that queue from a cron.
-
-## Step 6: verify, and show me the output
-
-With the app running, send each request and show me the status code.
-Every one of them must be refused. If one succeeds, the policy is wrong: stop and tell me.
-
-1. Anonymous start, expect 401:
-   curl -i -X POST http://localhost:3000/api/workflows/start -H 'Content-Type: application/json' -d '{"workflow":"editorial-review","collection":"posts","id":"<post id>"}'
-2. The same request with the session cookie of a user whose role may not start workflows, expect 403.
-3. The same request as a user who may start workflows but may not update that post, expect 403 or 404.
-4. Anonymous state read, expect 401:
-   curl -i 'http://localhost:3000/api/workflows/state?collection=posts&id=<post id>'
-5. A write to the runs collection with an admin's session cookie, expect 403:
-   curl -i -X POST http://localhost:3000/api/workflow-instances -H 'Content-Type: application/json' -d '{}'
-
-Then, as a user who may start workflows, open a post, press Workflow next to Save, Start workflow and
-Submit for review. As another user press Publish: it is refused. Approve in the drawer and Publish goes
-through. The dashboard shows the Workflows widget with the documents waiting on you.
-
-Optional:
-- MCP (@payloadcms/plugin-mcp): calls act as the API key's user, recorded as an AI agent.
-  import { workflowMcpTools } from '@focus-reactive/payload-plugin-workflows/agent'
-  mcpPlugin({ mcp: { tools: workflowMcpTools() } })
-- payload-content-agent: contentAgentPlugin({ customTools: (ctx) => workflowAgentTools(ctx) }),
-  workflowAgentTools from the same /agent import. Both need zod.
-- Multi-tenant projects: pass visibility: { fields, fromDocument, read } so runs follow the tenant; see
-  "Visibility and multi-tenancy" in the plugin README.
 ```
 
-## The model
-
-1. A **workflow** is a list of **stages**. Each stage has **actions** and **transitions**.
-2. A document has a **run**: one record holding the current stage and the run's **fields**. Every step it takes is an **event**: one row of its **history**, append-only.
-3. An action changes fields. After every change the engine checks the stage's transitions and moves the run.
-4. A stage's **guard** refuses publishing (or saving, or deleting) the document while a run sits in that stage.
-5. A person and an agent do the same thing: **fire an action**, with the same permissions (unless the action is reserved for a person).
-
-Editors see the run in a small indicator next to Save and Publish (a check and the final stage once it completed; just the dot or check on narrow screens). It opens a drawer laid out like Payload's document view: in the main column the stages, whose turn it is, what is on hold and the actions they may take (an action with params opens a short form in their place; when a person's step with params sent the run back, a banner says who and why); in the sidebar the key facts and the history. Stopping a workflow lives in the drawer's "⋮" menu, asks for confirmation and an optional reason. Status colours are the same everywhere: your turn (warning), in progress (neutral), completed (success), stopped (muted), stuck (error). Agents use the same operations through a set of tools.
-
-## Example
+Define a workflow:
 
 ```ts
 // src/workflows/editorialReview.ts
@@ -260,15 +104,6 @@ export const editorialReview = defineWorkflow({
 
 `defineWorkflow` validates the definition and throws one error listing every problem with its path (`stages[1].transitions[0].to: transition target "ready" is not a declared stage…`).
 
-## Setup
-
-Requires Payload 3.90+, Next.js 15 or 16 and React 19; `zod` (3.25+ or 4) only for the agent tools.
-The plugin is built on [`@focus-reactive/payload-plugin-guard`](https://www.npmjs.com/package/@focus-reactive/payload-plugin-guard): the project's access lives in one policy file, and the config is wrapped with `withAccessPolicy`.
-
-```bash
-pnpm add @focus-reactive/payload-plugin-workflows @focus-reactive/payload-plugin-guard
-```
-
 Grant the plugin's capabilities and give its two collections their entries in your access policy:
 
 ```ts
@@ -297,6 +132,8 @@ export const accessPolicy = defineAccessPolicy({
 });
 ```
 
+Register the plugin and wrap the config:
+
 ```ts
 // payload.config.ts
 import { withAccessPolicy } from "@focus-reactive/payload-plugin-guard";
@@ -318,35 +155,158 @@ export default withAccessPolicy(
 );
 ```
 
-Then run `pnpm payload generate:importmap`, and on SQL databases without `push` create a migration (the plugin adds the `workflow-instances` and `workflow-events` collections and two jobs tasks).
+Then run `pnpm payload generate:importmap`.
+On SQL databases without `push`, create a migration, because the plugin adds the `workflow-instances` and `workflow-events` collections and two jobs tasks.
 
-The plugin adds, to each collection a workflow names, the indicator (`admin.components.edit.beforeDocumentControls`) and the hooks; it adds no fields to them. It also adds the runs collection, the endpoints, two jobs tasks, a dashboard widget and the admin strings. The components are referenced through the import map (`/client` for client components, `/rsc` for server ones), hence `generate:importmap`.
+To try it, save a page, press **Workflow** next to Save, then **Start workflow** and **Submit for review**.
+As another user, press **Take this review** and then Publish.
+Payload refuses the publish with "Publishing is on hold. A reviewer must approve this page first."
+**Approve** completes the run, and publishing goes through.
 
-**On the dashboard**, a **Workflows** widget (Payload's modular dashboard, `admin.dashboard.widgets`): first *Waiting on you* (up to five documents waiting on you or one of your roles, then those open to anyone, each with its stage and how long it has waited), then a board per workflow with open documents (one column per stage, its count and the first three documents). It reads with the viewer's access, like the API below, and shows only to users with the `view` capability. Without a `defaultLayout` of yours it comes first, above Payload's collection cards; with one (an array, or a function) it is appended to it. Payload keeps a layout per user once they save one in the dashboard's edit mode; those users add **Workflows** from *Add* there (or *Reset layout*).
+## The model
 
-**The full list** is Payload's own list view of the runs collection, **Workflows** in the nav (for users of the admin user collection, each seeing only workflows on documents they may read): document, workflow, stage, status, who it waits on, last change, with Payload's filters and sorting. It is read-only (nobody can create, edit or delete a run) and a row opens its document, where the drawer shows and moves the workflow. The widget's *View all* opens it filtered to open workflows (`?where[status][equals]=active`).
+1. A **workflow** is a list of **stages**.
+   Each stage has **actions** and **transitions**.
+2. A document has a **run**, one record that holds the current stage and the run's **fields**.
+   Every step of the run is an **event**, one append-only row of its **history**.
+3. An action changes fields.
+   After every change the engine checks the stage's transitions and moves the run.
+4. A stage's **guard** refuses publishing, saving or deleting the document while a run sits in that stage.
+5. A person and an agent do the same thing: **fire an action**, with the same permissions, unless the action is reserved for a person.
 
-To try it: save a page, press **Workflow** next to Save, **Start workflow** and **Submit for review**; as another user, **Take this review** and press Publish: it is refused ("Publishing is on hold. A reviewer must approve this page first."). **Approve** completes the run and publishing goes through.
+Editors see the run in a small indicator next to Save and Publish.
+It shows a check and the final stage once the run completed, and just the dot or check on narrow screens.
+The indicator opens a drawer laid out like Payload's document view.
+The main column holds the stages, whose turn it is, what is on hold and the actions the user may take.
+An action with params opens a short form in their place.
+When a person's step with params sent the run back, a banner says who and why.
+The sidebar holds the key facts and the history.
+A user stops a workflow from the drawer's "⋮" menu, which asks for confirmation and an optional reason.
+Status colours are the same everywhere: your turn (warning), in progress (neutral), completed (success), stopped (muted), stuck (error).
+Agents use the same operations through a set of tools.
+
+## What the plugin adds
+
+The plugin adds the indicator (`admin.components.edit.beforeDocumentControls`) and its hooks to each collection a workflow names.
+It adds no fields to them.
+It also adds the runs collection, the endpoints, two jobs tasks, a dashboard widget and the admin strings.
+The components are referenced through the import map (`/client` for client components, `/rsc` for server ones), hence `generate:importmap`.
+
+The plugin adds a **Workflows** widget to Payload's modular dashboard (`admin.dashboard.widgets`).
+The widget has two parts:
+
+- *Waiting on you*: up to five documents waiting on you or one of your roles, then those open to anyone, each with its stage and how long it has waited.
+- A board per workflow with open documents: one column per stage, its count and the first three documents.
+
+The widget reads with the viewer's access, like the API below, and shows only to users with the `view` capability.
+Without a `defaultLayout` of yours it comes first, above Payload's collection cards.
+With one, an array or a function, the widget is appended to it.
+Payload keeps a layout per user once they save one in the dashboard's edit mode.
+Those users add **Workflows** from *Add* there, or use *Reset layout*.
+
+The full list is Payload's own list view of the runs collection, **Workflows** in the nav.
+It is there for users of the admin user collection, and each user sees only workflows on documents they may read.
+Its columns are document, workflow, stage, status, who it waits on and last change, with Payload's filters and sorting.
+It is read-only, and nobody can create, edit or delete a run.
+A row opens its document, where the drawer shows and moves the workflow.
+The widget's *View all* opens it filtered to open workflows (`?where[status][equals]=active`).
 
 ## Concepts
 
-- **Stage.** Where a run is. Its task is a list of `actions`, with optional `assignee` and `roles`. A stage without `transitions` is terminal: entering it completes the run.
-- **Action.** The only thing that changes a run. It may write fields (`set`, an object or a function of the context), mark the stage's task finished (`status: "done" | "skipped" | "failed"`), ask the caller for input (`params`: `string`, `text`, `number`, `boolean`, `date`, `select`), narrow who may fire it (`roles`, `filter`, `agents: "deny"` for a step only a person may take) and queue effects. An action with `when` is **automatic**: the engine fires it as soon as the condition holds, at most once per stage visit, and nobody can call it.
-- **Transition.** After every change the current stage's transitions are checked in order, and the first whose `when` holds moves the run. Without `when` a transition opens once the stage's task is done or skipped. This repeats until nothing moves (at most 50 steps, against definitions that loop).
-- **Run and fields.** The run's own state, never written to the document. Field types: `string`, `text`, `number`, `boolean`, `date`, `user`, `json`; every write is type-checked (`invalid-patch` otherwise) and `null` unsets. `initialValue` seeds a field: a value, or a function of the start (`({ actor, doc }) => value`, e.g. `actor.id` to hold who started it; unset when the system starts it); only fields with `input: true` may be passed when starting (`startWorkflow({ fields })`).
-- **Guard.** While a run is in the stage, the listed operations on the document (`publish`, `update`, `delete`) are refused with what is on hold and the guard's title ("Publishing is on hold. A reviewer must approve this page first."), unless its `unless` condition holds. A workflow that starts on create is checked before the insert: creating a document already published is refused when the stage it would start in holds `publish`. It is enforced in collection hooks, so it holds for the admin, REST, GraphQL and the Local API. `publish` needs drafts on the collection (the plugin refuses the config otherwise) and covers publishing a draft, any non-draft save of a published document and, with a status per locale, any non-draft save; moving to the trash counts as `delete`. To let one write through, see the two request flags below.
-- **Effect.** A handler registered under `effects`, run as a Payload job queued in the same transaction as the change. It gets `{ payload, req, instance, doc, effect }` and may return `{ set }` to write fields and move the run. The `set` lands only while the run is still in the stage visit that queued the effect (`effect.stage`, `effect.visit`); if the run has moved on, or left and come back, the outcome is recorded as finished with its result ignored. A handler that throws is retried, so it runs at least once and may run again: make it idempotent. Recording a successful outcome retries on its own and never runs the handler again. With `jobs.enableConcurrencyControl: true` in your Payload config, the effects of one run are also run one at a time.
-- **Assignment.** If the `assignee` field holds a user, only that user may act. Otherwise anyone with one of the `roles` may, or anyone at all without roles. Roles come from `user.roles` or `user.role` unless you pass `roles`.
-- **Who takes part.** Only users of the admin user collection (`admin.user`). A `user` field, an assignee and an actor are ids of that collection. A user of any other auth collection (API clients, customers) is refused every operation and every read with `not-allowed`, whatever the gates or `rules` return: they can narrow who takes part, never widen it, so user 5 of `customers` is never mistaken for user 5 of `users`. An MCP plugin whose `userCollection` is another collection gets the same refusal on every workflow tool. Saves by such users still settle runs and pass guards as anyone's; the history records them as the system.
-- **One locale.** A document has one run per workflow, judged in one locale: every condition (`when`, `filter`, `skipIf`, guard `unless`, `start.when`, `initialValue`, `visibility.fromDocument`) sees the document in the project's default locale, with Payload's usual fallback, whoever saves it in whichever locale. A save in another locale is read again in the default locale (only when a run is active, a workflow may start, or visibility values may have changed); a guard on a localized field is judged on its default-locale value. Editing a translation alone never moves a run.
-- **Conditions** (`when`, `unless`, `filter`, `skipIf`) are synchronous functions of `{ fields, activities, allActivitiesDone, anyActivityFailed, doc, now, stage }`; `doc` is the latest draft. A `filter` also sees the caller (`actor`, `roles`, `assigned`). A condition that throws fails the operation and nothing is written.
-- **Required to publish.** `requiredToPublish` on a workflow names the terminal stage (or stages) that approve, and makes the workflow a gate: **every publish of a document it covers needs a run of it that completed in one of those stages and that no publish has used yet**, and the publish uses it. `requiredToPublish: "approved"`, or `["approved", "approved-with-edits"]` for several approving endings; each must be a declared stage with no transitions (`true` / `false` are refused with a pointer to this form). A run that ended in another terminal stage (say `rejected`) counts as none. Refused otherwise, with what to do: no run or a stopped one, "Publishing requires a completed Editorial review. Start it from the Workflow button."; one in progress, "Publishing requires a completed Editorial review; it is in progress."; one that ended in a stage that does not approve, "The Editorial review ended without approval (Rejected). Publishing requires a new Editorial review; start it from the Workflow button."; the last one already used, "This version was approved and published; changes need a new Editorial review.". It uses the guards' publish detection (publishing a draft, creating a document published, a non-draft save of a published document); draft saves, autosave, unpublishing, trash and delete are never refused. The approval is bound to the content: a run that completes in an approving stage records the document's latest version, and a publish is refused ("The document changed after the Editorial review approved it; publishing it needs a new Editorial review.") when the latest version is not that one, or when the publish itself changes the content. The run records `published` and keeps the time (`publishedAt`). Several required workflows on one collection must all be completed, and are all used. The bypass flag lets a refused publish through and records `guard-bypassed` (guards `["requiredToPublish"]`) on the latest run, if there is one. Needs drafts on the collection (the plugin refuses the config otherwise). The indicator and the drawer say "Required before publishing", that the review approved it and it is ready to publish (the indicator: "Ready to publish") or, once used, that further changes need a new workflow; a run that ended without approval shows as completed in the drawer, with a quiet note that it does not allow publishing, and the indicator is back to "Required before publishing"; Payload's Publish button stays as it is and a refused publish shows the message above.
-- **Start.** Without `start` a person (or agent) starts a run from the drawer or the API. `start: { on: "create", when?: ({ doc }) => boolean }` starts one when a document is created (and `when`, if given, holds for it). A document runs at most one active run of a workflow.
-- **Titles and descriptions** (of the workflow, stages, activities, actions, transitions, guards, fields and params) are a string or one per admin language, like Payload's static labels: `title: { en: "Review", de: "Prüfung" }`. Views resolve them for the request's language, else English, else the first given.
-- **Free text is bounded.** A `string` or `text` param takes at most 5,000 characters (`TEXT_MAX_LENGTH`), or its own `maxLength`; a stop reason at most 5,000. Longer input is refused with `invalid-params`: it would be kept in the history for good.
-- **Version.** Each run is stamped with the definition version it started from: `version` if you declare one (a string or number), else a short hash of the definition's structure (names of stages, activities, actions, transitions and fields, transition targets, field types; not titles, descriptions or functions). When the code's version differs from a run's, the drawer says so in one quiet line.
+- **Stage.** Where a run is.
+  Its task is a list of `actions`, with optional `assignee` and `roles`.
+  A stage without `transitions` is terminal: entering it completes the run.
+- **Action.** The only thing that changes a run.
+  It may write fields (`set`, an object or a function of the context) and mark the stage's task finished (`status: "done" | "skipped" | "failed"`).
+  It may ask the caller for input (`params`: `string`, `text`, `number`, `boolean`, `date`, `select`).
+  It may narrow who may fire it (`roles`, `filter`, `agents: "deny"` for a step only a person may take) and queue effects.
+  An action with `when` is **automatic**: the engine fires it as soon as the condition holds, at most once per stage visit, and nobody can call it.
+- **Transition.** After every change the current stage's transitions are checked in order, and the first whose `when` holds moves the run.
+  Without `when`, a transition opens once the stage's task is done or skipped.
+  This repeats until nothing moves, at most 50 steps, so a definition that loops stops.
+- **Run and fields.** The run's own state, never written to the document.
+  Field types: `string`, `text`, `number`, `boolean`, `date`, `user`, `json`.
+  Every write is type-checked (`invalid-patch` otherwise), and `null` unsets.
+  `initialValue` seeds a field with a value or with a function of the start, `({ actor, doc }) => value`.
+  For example, `actor.id` holds who started the run, and the field stays unset when the system starts it.
+  Only fields with `input: true` may be passed when starting, in `startWorkflow({ fields })`.
+- **Guard.** While a run is in the stage, the listed operations on the document (`publish`, `update`, `delete`) are refused with what is on hold and the guard's title ("Publishing is on hold. A reviewer must approve this page first."), unless its `unless` condition holds.
+  A workflow that starts on create is checked before the insert: creating a document already published is refused when the stage it would start in holds `publish`.
+  The guard is enforced in collection hooks, so it holds for the admin, REST, GraphQL and the Local API.
+  `publish` needs drafts on the collection, and the plugin refuses the config otherwise.
+  It covers publishing a draft, any non-draft save of a published document and, with a status per locale, any non-draft save.
+  Moving to the trash counts as `delete`.
+  To let one write through, see [Request flags](#request-flags).
+- **Effect.** A handler registered under `effects`, run as a Payload job queued in the same transaction as the change.
+  It gets `{ payload, req, instance, doc, effect }` and may return `{ set }` to write fields and move the run.
+  The `set` lands only while the run is still in the stage visit that queued the effect (`effect.stage`, `effect.visit`).
+  If the run has moved on, or left and come back, the outcome is recorded as finished with its result ignored.
+  A handler that throws is retried, so it runs at least once and may run again: make it idempotent.
+  Recording a successful outcome retries on its own and never runs the handler again.
+  With `jobs.enableConcurrencyControl: true` in your Payload config, the effects of one run also run one at a time.
+- **Assignment.** If the `assignee` field holds a user, only that user may act.
+  Otherwise anyone with one of the `roles` may, or anyone at all without roles.
+  Roles come from `user.roles` or `user.role` unless you pass `roles`.
+- **Who takes part.** Only users of the admin user collection (`admin.user`).
+  A `user` field, an assignee and an actor are ids of that collection.
+  A user of any other auth collection, such as API clients or customers, is refused every operation and every read with `not-allowed`, whatever the gates or `rules` return.
+  Gates and rules can narrow who takes part, never widen it, so user 5 of `customers` is never mistaken for user 5 of `users`.
+  An MCP plugin whose `userCollection` is another collection gets the same refusal on every workflow tool.
+  Saves by such users still settle runs and pass guards as anyone's; the history records them as the system.
+- **One locale.** A document has one run per workflow, judged in one locale.
+  Every condition (`when`, `filter`, `skipIf`, guard `unless`, `start.when`, `initialValue`, `visibility.fromDocument`) sees the document in the project's default locale, with Payload's usual fallback, whoever saves it in whichever locale.
+  A save in another locale is read again in the default locale.
+  That happens only when a run is active, a workflow may start, or visibility values may have changed.
+  A guard on a localized field is judged on its default-locale value.
+  Editing a translation alone never moves a run.
+- **Conditions** (`when`, `unless`, `filter`, `skipIf`) are synchronous functions of `{ fields, activities, allActivitiesDone, anyActivityFailed, doc, now, stage }`; `doc` is the latest draft.
+  A `filter` also sees the caller (`actor`, `roles`, `assigned`).
+  A condition that throws fails the operation, and nothing is written.
+- **Required to publish.** `requiredToPublish` on a workflow names the terminal stages that approve, and makes the workflow a gate.
+  **Every publish of a document it covers needs a run of it that completed in one of those stages and that no publish has used yet**, and the publish uses it.
+  Write `requiredToPublish: "approved"`, or `["approved", "approved-with-edits"]` for several approving endings.
+  Each must be a declared stage with no transitions.
+  `true` and `false` are refused with a message that points to this form.
+  A run that ended in another terminal stage, such as `rejected`, counts as none.
+  Otherwise the publish is refused with a message that says what to do:
+  - no run or a stopped one: "Publishing requires a completed Editorial review. Start it from the Workflow button."
+  - one in progress: "Publishing requires a completed Editorial review; it is in progress."
+  - one that ended in a stage that does not approve: "The Editorial review ended without approval (Rejected). Publishing requires a new Editorial review; start it from the Workflow button."
+  - the last one already used: "This version was approved and published; changes need a new Editorial review."
 
-**Activities: when a stage has several parallel tasks.** Instead of `actions`, a stage may declare `activities: [{ name, title, assignee, roles, skipIf, actions }]`, each finished separately by an action's `status`; the default transition waits for all of them. An activity's `skipIf` is evaluated once, on entering the stage: `true` skips it for that visit (an action's `filter`, by contrast, decides every time whether a caller may fire it). Plain stage `actions` are exactly one activity named after the stage, so the two forms behave the same; a stage uses one or the other. When firing an action in a stage with several activities, name the activity.
+  It uses the guards' publish detection: publishing a draft, creating a document published, and a non-draft save of a published document.
+  Draft saves, autosave, unpublishing, trash and delete are never refused.
+  The approval is bound to the content: a run that completes in an approving stage records the document's latest version.
+  A publish is refused when the latest version is not that one, or when the publish itself changes the content.
+  The message is "The document changed after the Editorial review approved it; publishing it needs a new Editorial review."
+  The run records `published` and keeps the time (`publishedAt`).
+  Several required workflows on one collection must all be completed, and are all used.
+  The bypass flag lets a refused publish through and records `guard-bypassed` (guards `["requiredToPublish"]`) on the latest run, if there is one.
+  It needs drafts on the collection, and the plugin refuses the config otherwise.
+  The indicator and the drawer say "Required before publishing" before approval.
+  After approval they say the document is ready to publish, and the indicator shows "Ready to publish".
+  Once the approval is used, they say that further changes need a new workflow.
+  A run that ended without approval shows as completed in the drawer, with a quiet note that it does not allow publishing, and the indicator is back to "Required before publishing".
+  Payload's Publish button does not change, and a refused publish shows the message above.
+- **Start.** Without `start`, a person or an agent starts a run from the drawer or the API.
+  `start: { on: "create", when?: ({ doc }) => boolean }` starts one when a document is created and the optional `when` holds for it.
+  A document runs at most one active run of a workflow.
+- **Titles and descriptions.** The titles and descriptions of the workflow, stages, activities, actions, transitions, guards, fields and params are a string or one per admin language, like Payload's static labels: `title: { en: "Review", de: "Prüfung" }`.
+  Views resolve them for the request's language, else English, else the first given.
+- **Free text is bounded.** A `string` or `text` param takes at most 5,000 characters (`TEXT_MAX_LENGTH`), or its own `maxLength`; a stop reason at most 5,000.
+  Longer input is refused with `invalid-params`, because the history keeps it permanently.
+- **Version.** Each run is stamped with the definition version it started from.
+  That is `version` if you declare one, a string or number.
+  Otherwise it is a short hash of the definition's structure: the names of stages, activities, actions, transitions and fields, the transition targets and the field types.
+  Titles, descriptions and functions do not count.
+  When the code's version differs from a run's, the drawer says so in one quiet line.
+
+**Activities: when a stage has several parallel tasks.** Instead of `actions`, a stage may declare `activities: [{ name, title, assignee, roles, skipIf, actions }]`, each finished separately by an action's `status`.
+The default transition waits for all of them.
+An activity's `skipIf` is evaluated once, on entering the stage: `true` skips it for that visit.
+An action's `filter`, by contrast, decides every time whether a caller may fire it.
+Plain stage `actions` are exactly one activity named after the stage, so the two forms behave the same; a stage uses one or the other.
+When firing an action in a stage with several activities, name the activity.
 
 ## Options
 
@@ -364,8 +324,11 @@ To try it: save a page, press **Workflow** next to Save, **Start workflow** and 
 
 ## API
 
-Every operation acts as `user`, which is required (`unauthorized` without one), and reads the document with that user's access: someone who cannot read a document can neither see nor move its workflow.
-The reads need the `view` capability; starting, firing and aborting need their capability and the document right from `documentAccess`, then `rules` may narrow further (see *Access and capabilities*).
+Every operation acts as `user`, which is required (`unauthorized` without one), and reads the document with that user's access.
+Someone who cannot read a document can neither see nor move its workflow.
+The reads need the `view` capability.
+Starting, firing and aborting need their capability and the document right from `documentAccess`, then `rules` may narrow further.
+See [Access and capabilities](#access-and-capabilities).
 
 ```ts
 import { abortWorkflow, fireWorkflowAction, getWorkflowHistory, getWorkflowState,
@@ -380,13 +343,43 @@ const inbox = await listWorkflowInstances(payload, { scope: "mine", status: "act
 const older = await getWorkflowHistory(payload, { instanceId: run.id!, before: run.olderHistory + 1, user }); // { entries, older }
 ```
 
-`fireWorkflowAction` takes `activity` only when the stage has several. The operations return an `InstanceView`: the stage, the stepper (each stage `current`, `visited` or `unvisited` in this run) with `allowed` and `reason` (from the same check `fire` runs, so an enabled button never fails for a reason the UI could have known; for a caller without the `fire` capability or the document right `documentAccess.fire`, every action of an active run is not allowed, with `reasonCode: "access"`), the guards holding, who it waits on (user ids and roles), whether the caller may stop it (`canAbort`), the fields, who started it (`started`), the definition version it started from and whether the code's differs (`definitionVersion`, `definitionChanged`), and the most recent 50 history entries (`history`), with the count of older ones (`olderHistory`). Entries are numbered per run (`seq`: 1, 2, … without gaps), so `getWorkflowHistory({ before: seq })` reads the page before any entry, one indexed read whatever the history's length. `getWorkflowState` returns a document's active runs and its latest finished one. `listWorkflowInstances` pages, sorts and counts in the database, with the caller's read access, so runs on documents the caller cannot read are neither listed nor counted. The reads take the caller's `req` (`{ …, req }`) so access rules that read its headers or cookies see them. Without `visibility`, when runs are hidden because a per-document read rule allows more than 5,000 documents, the answer says so in `hiddenCollections`. With a workflow `requiredToPublish` on the collection, `getWorkflowState` also answers `publish: { clear, reason? }` (the check a publish would get), the runs carry `requiredToPublish` (the approving stage names: a completed run whose `stage` is not among them does not allow publishing) and `publishedAt`, and `available` entries `requiredToPublish`.
+`fireWorkflowAction` takes `activity` only when the stage has several.
 
-A refusal throws `WorkflowError` with a `code` (`isWorkflowError` narrows it): `unauthorized`, `not-allowed`, `invalid-params`, `invalid-patch`, `already-running`, `conflict`, `instance-not-active`, `activity-not-active`, `not-callable`, or `unknown-workflow` / `-instance` / `-subject` / `-stage` / `-activity` / `-action`. Concurrent changes to one run use optimistic locking: the loser re-runs on fresh state, and after three attempts it is `conflict`.
+The operations return an `InstanceView` with:
 
-The same operations are endpoints under your API route, described in *Access and capabilities* below.
+- the stage;
+- the stepper: each stage `current`, `visited` or `unvisited` in this run, with `allowed` and `reason`.
+  These come from the same check `fire` runs, so an enabled button never fails for a reason the UI could have known.
+  For a caller without the `fire` capability or the document right `documentAccess.fire`, every action of an active run is not allowed, with `reasonCode: "access"`;
+- the guards holding, and who it waits on (user ids and roles);
+- whether the caller may stop it (`canAbort`);
+- the fields, and who started it (`started`);
+- the definition version it started from and whether the code's differs (`definitionVersion`, `definitionChanged`);
+- the most recent 50 history entries (`history`), with the count of older ones (`olderHistory`).
 
-Runs themselves are readable over Payload's own REST and GraphQL API for the `workflow-instances` collection, and their history for `workflow-events`, with the `read` rule your policy gives them (`readableWorkflowRuns` and `readableWorkflowEvents`): like the list view, a caller sees only the runs they may see (see below).
+Entries are numbered per run in `seq`, starting at 1, without gaps.
+`getWorkflowHistory({ before: seq })` reads the page before any entry with one indexed read, whatever the history's length.
+`getWorkflowState` returns a document's active runs and its latest finished one.
+`listWorkflowInstances` pages, sorts and counts in the database, with the caller's read access, so runs on documents the caller cannot read are neither listed nor counted.
+The reads take the caller's `req` (`{ …, req }`), so access rules that read its headers or cookies see them.
+Without `visibility`, when runs are hidden because a per-document read rule allows more than 5,000 documents, the answer says so in `hiddenCollections`.
+With a workflow `requiredToPublish` on the collection:
+
+- `getWorkflowState` also answers `publish: { clear, reason? }`, the check a publish would get;
+- the runs carry `requiredToPublish`, the approving stage names, and `publishedAt`.
+  A completed run whose `stage` is not among them does not allow publishing;
+- `available` entries carry `requiredToPublish`.
+
+A refusal throws `WorkflowError`, which `isWorkflowError` narrows.
+Its `code` is one of: `unauthorized`, `not-allowed`, `invalid-params`, `invalid-patch`, `already-running`, `conflict`, `instance-not-active`, `activity-not-active`, `not-callable`, or `unknown-workflow` / `-instance` / `-subject` / `-stage` / `-activity` / `-action`.
+Concurrent changes to one run use optimistic locking.
+The losing change runs again on fresh state, and after three attempts it fails with `conflict`.
+
+The same operations are endpoints under your API route, described in [Access and capabilities](#access-and-capabilities) below.
+
+Runs themselves are readable over Payload's own REST and GraphQL API for the `workflow-instances` collection, and their history for `workflow-events`.
+The `read` rule your policy gives them, `readableWorkflowRuns` and `readableWorkflowEvents`, applies.
+As in the list view, a caller sees only the runs they may see, as [Visibility and multi-tenancy](#visibility-and-multi-tenancy) describes.
 Nobody can create, update or delete either collection over REST, GraphQL or the Local API; only the plugin writes them.
 
 ## Access and capabilities
@@ -401,7 +394,8 @@ Nobody can create, update or delete either collection over REST, GraphQL or the 
 The capability says who may act at all.
 The document right comes from the policy entry you already wrote for the document's collection.
 Assignment, roles, an action's `filter` and your `rules` then decide each step, as before.
-The admin follows the same checks: a user without `view` sees no workflow indicator on documents, and a user without `fire` or the document right `documentAccess.fire` sees no action buttons and is never told a run waits on them.
+The admin follows the same checks, so a user without `view` sees no workflow indicator on documents.
+A user without `fire` or the document right `documentAccess.fire` sees no action buttons and is never told a run waits on them.
 Only users of the admin user collection take part; a user of any other auth collection is refused, whatever the gates say.
 The same checks apply to the Local API functions, the agent tools and the endpoints.
 
@@ -431,9 +425,20 @@ The same checks apply to the Local API functions, the agent tools and the endpoi
 
 ### Visibility and multi-tenancy
 
-**Without configuration** a run is visible to whoever may read its document: each subject collection's own `read` access decides (`false`: none of its runs; `true`: all; a query constraint, i.e. a per-document rule: the runs on the ids it allows, resolved once per request with one query of at most 5,000 ids; above that the collection's runs are hidden from that user, a warning is logged once, and the plugin's lists, document state and dashboard widget say that some workflows are hidden). That is correct with nothing to set up, and fine for small sites.
+**Without configuration**, a run is visible to whoever may read its document.
+Each subject collection's own `read` access decides:
 
-**Configure `visibility`** when a subject collection has a per-document read rule over many documents, which is always the case with multi-tenancy (a tenant user's `read` is a query on the tenant). You say which facts about a document decide who may see its workflows, the plugin keeps them on the runs, and visibility is one ordinary Payload access rule over them, applied by the database: no ids resolved, no cap, no `hiddenCollections`.
+- `false`: none of its runs.
+- `true`: all of them.
+- A query constraint, which is a per-document rule: the runs on the ids it allows, resolved once per request with one query of at most 5,000 ids.
+  Above that, the collection's runs are hidden from that user, a warning is logged once, and the plugin's lists, document state and dashboard widget say that some workflows are hidden.
+
+This needs no setup and works for small sites.
+
+**Configure `visibility`** when a subject collection has a per-document read rule over many documents, which is always the case with multi-tenancy, because a tenant user's `read` is a query on the tenant.
+You say which facts about a document decide who may see its workflows, and the plugin keeps them on the runs.
+Visibility is then one ordinary Payload access rule over them, and the database applies it.
+No ids are resolved, the 5,000 cap does not apply, and there is no `hiddenCollections`.
 
 ```ts
 visibility: {
@@ -443,15 +448,27 @@ visibility: {
 }
 ```
 
-- A run's values are written when it starts, and whenever a save changes them (or they differ from what the document's active runs hold) they are written to **every** run of the document, finished ones included, in the save's transaction. A save that changes nothing they depend on writes nothing more. They follow the save even with `WORKFLOW_SKIP`.
-- They decide who sees the runs, so keeping them current is the one workflow failure that fails a save: if `fromDocument` throws for the saved document, or writing the new values fails, and the document has runs, the save is refused with a 500, "The document was not saved: its workflow visibility could not be updated…", and nothing of it is kept (a document without runs saves normally; the error is logged). A start whose `fromDocument` throws fails, and no run is created; for the automatic start on create, the document is saved without the run.
-- A person's start reads the document again after inserting the run, in the same transaction, and corrects the run's values if the document moved meanwhile. Two transactions in flight at once (on Postgres, a move whose save has not committed when the start reads again, and whose sync ran before the run was inserted) can still leave the run with the previous values until the document's next save.
-- Events follow their run: the events collection's `run` is a relationship, and `read` applies to events through it (`{ tenant: … }` reads `run.tenant`). Nothing is copied onto events, so they stay append-only.
-- Runs are visible to a user of the admin user collection when the subject collection's `read` is not plainly `false` for them and `read` allows the run. `read` returning `false` shows nothing (an empty list, not a 403).
-- `visibility` decides who **sees** runs and their history (lists, the widget, the runs list view, REST, GraphQL, counts). Acting is unchanged: starting, firing, stopping and the document's state still read the document with the caller's own access first, and the capabilities, document rights and `rules` decide.
-- Field names may not be one of the runs collection's own columns (checked at startup); each field needs a name.
+- A run's values are written when it starts.
+  Whenever a save changes them, or they differ from what the document's active runs hold, they are written to **every** run of the document, finished ones included, in the save's transaction.
+  A save that changes nothing they depend on writes nothing more.
+  They follow the save even with `WORKFLOW_SKIP`.
+- They decide who sees the runs, so a failure to update them is the only workflow failure that fails a save.
+  If `fromDocument` throws for the saved document, or writing the new values fails, and the document has runs, the save is refused with a 500, "The document was not saved: its workflow visibility could not be updated…", and nothing of it is kept.
+  A document without runs saves normally; the error is logged.
+  A start whose `fromDocument` throws fails, and no run is created; for the automatic start on create, the document is saved without the run.
+- A person's start reads the document again after inserting the run, in the same transaction, and corrects the run's values if the document moved meanwhile.
+  Two transactions in flight at once can still leave the run with the previous values until the document's next save: on Postgres, a move whose save has not committed when the start reads again, and whose sync ran before the run was inserted.
+- Events follow their run.
+  The events collection's `run` is a relationship, and `read` applies to events through it, so `{ tenant: … }` reads `run.tenant`.
+  Nothing is copied onto events, so they stay append-only.
+- Runs are visible to a user of the admin user collection when the subject collection's `read` is not plainly `false` for them and `read` allows the run.
+  `read` returning `false` shows nothing, as an empty list and not a 403.
+- `visibility` decides who **sees** runs and their history in lists, the widget, the runs list view, REST, GraphQL and counts.
+  Acting is unchanged: starting, firing, stopping and the document's state still read the document with the caller's own access first, and the capabilities, document rights and `rules` decide.
+- Field names may not be one of the runs collection's own columns, which the plugin checks at startup.
+  Each field needs a name.
 
-With **`@payloadcms/plugin-multi-tenant`**, its `getTenantAccess` (from `@payloadcms/plugin-multi-tenant/utilities`) builds exactly the rule over the runs' own `tenant` field:
+With **`@payloadcms/plugin-multi-tenant`**, its `getTenantAccess` (from `@payloadcms/plugin-multi-tenant/utilities`) builds the rule over the runs' own `tenant` field:
 
 ```ts
 import { multiTenantPlugin } from "@payloadcms/plugin-multi-tenant";
@@ -472,9 +489,35 @@ plugins: [
 ];
 ```
 
-Use a plain relationship field as above, and do not list `workflow-instances` or `workflow-events` in the multi-tenant plugin's `collections`: its tenant field takes its value from the editor's tenant cookie and validates the writer's tenants, while runs are written by the plugin from the document. Pass the same `userHasAccessToAllTenants` to both, as it is not part of `getTenantAccess`. What `visibility` does not do: it does not change who may read the documents themselves, does not filter by the tenant selected in the admin (the runs list shows all of a user's tenants), and does not decide who may act.
+Use a plain relationship field as above, and do not list `workflow-instances` or `workflow-events` in the multi-tenant plugin's `collections`.
+Its tenant field takes its value from the editor's tenant cookie and validates the writer's tenants, while runs are written by the plugin from the document.
+Pass the same `userHasAccessToAllTenants` to both, as it is not part of `getTenantAccess`.
+`visibility` does not change who may read the documents themselves, and it does not decide who may act.
+It does not filter by the tenant selected in the admin, so the runs list shows all of a user's tenants.
 
-**History and audits.** A run's history is the `workflow-events` collection: one row per entry, inserted in the same transaction as the run's change (or not at all), never updated. Columns: `run` (a relationship to the run, never populated), `seq`, `type` (`started`, `action`, `transition`, `effect`, `completed`, `aborted`, `guard-bypassed`, `published`; a later version may add types: treat unknown ones as such, `isKnownEvent` narrows), `at`, `workflow`, `subjectCollection` / `subjectId` (copied, so an audit needs no join), `stage`, who (`actorId`, a user of the admin user collection, and `via`; none on the system's entries), `cause` (on the system's entries: `step` (a person's or agent's step in the same operation), `save`, `delete`, `start`, `tick`, `effect`), `activity`, `action`, `transition`, `toStage`, `effect`, `status` and `detail` (params, a reason, an error, the effect's Payload `job` id, who saved…). It is hidden from the admin nav and read-only over REST, GraphQL and the Local API, with the same rule as runs: an event is readable exactly when its run is. For example:
+## History, retention and testing
+
+### History and audits
+
+A run's history is the `workflow-events` collection.
+It has one row per entry, inserted in the same transaction as the run's change or not at all, and never updated.
+Columns:
+
+- `run`: a relationship to the run, never populated.
+- `seq`.
+- `type`: `started`, `action`, `transition`, `effect`, `completed`, `aborted`, `guard-bypassed`, `published`.
+  A later version may add types, so handle unknown ones.
+  `isKnownEvent` narrows the type.
+- `at`, `workflow`.
+- `subjectCollection` / `subjectId`, copied, so an audit needs no join.
+- `stage`.
+- Who: `actorId` (a user of the admin user collection) and `via`; none on the system's entries.
+- `cause`, on the system's entries: `step` (a person's or agent's step in the same operation), `save`, `delete`, `start`, `tick`, `effect`.
+- `activity`, `action`, `transition`, `toStage`, `effect`, `status`.
+- `detail`: params, a reason, an error, the effect's Payload `job` id, who saved…
+
+It is hidden from the admin nav and read-only over REST, GraphQL and the Local API, with the same rule as runs: an event is readable exactly when its run is.
+For example:
 
 ```ts
 const events = (where: Where) => payload.find({ collection: "workflow-events", where, sort: "-at", user, overrideAccess: false });
@@ -487,21 +530,49 @@ await events({ type: { equals: "guard-bypassed" } });
 await events({ and: [{ via: { equals: "agent" } }, { at: { greater_than_equal: weekAgo } }] });
 ```
 
-**Retention.** Nothing is deleted on its own: stopping a run, or deleting its document, keeps its history (the audit trail). `pruneWorkflows(payload, { finishedBefore: date })` deletes finished runs (completed or stopped) that finished before `date`, with their events, in batches of 200 runs, each in its own transaction, and returns `{ runs, events }`; active runs are never touched. Call it from your own schedule with the retention you need.
+### Retention
 
-**Request flags**, set on a Local API call's `context` (never on a shared `req`): `context: { [WORKFLOW_BYPASS]: true }` lets the write through the guards, for example an effect that publishes as part of the workflow; when a guard would have held it, the run records a `guard-bypassed` entry with the operation and who wrote. `context: { [WORKFLOW_SKIP]: true }` makes the hooks neither start nor settle runs for that write (seeding, imports); guards still apply unless the bypass flag is set too, and deleting a document still stops its runs.
+The plugin deletes nothing on its own.
+Stopping a run, or deleting its document, keeps its history for the audit trail.
+`pruneWorkflows(payload, { finishedBefore: date })` deletes runs that completed or stopped before `date`, with their events.
+It works in batches of 200 runs, each in its own transaction, and returns `{ runs, events }`; active runs are never touched.
+Call it from your own schedule with the retention you need.
 
-**Testing.** `createWorkflowSimulator(definition, { doc })` runs a definition in memory on the same engine, without Payload: `sim.fire("submit", { user: "ann" })`, `sim.fire("reject", { user: "bea", roles: ["editor"], params: { reason: "Too long" } })`, then assert on `sim.state.stage`, `sim.view(caller)`, `sim.events`, `sim.effects`. It also has `setDoc(doc)`, `advance(date)`, `patch(fields)` and `abort(reason, who?)`.
+### Request flags
 
-**Conditions that read `now`.** The plugin re-checks a document's runs on every save, but nothing re-checks them as time passes. If a condition reads `now`, call `tickWorkflows(payload)` from your own schedule, or queue the `workflowsPluginTick` task on one. It settles the active runs whose stage can move without a write (one with an automatic action or a transition with its own `when`), reading their documents a page at a time.
+Set them on a Local API call's `context`, never on a shared `req`.
+
+- `context: { [WORKFLOW_BYPASS]: true }` lets the write through the guards, for example an effect that publishes as part of the workflow.
+  When a guard would have held it, the run records a `guard-bypassed` entry with the operation and who wrote.
+- `context: { [WORKFLOW_SKIP]: true }` makes the hooks neither start nor settle runs for that write, for example when seeding or importing.
+  Guards still apply unless the bypass flag is set too, and deleting a document still stops its runs.
+
+### Testing
+
+`createWorkflowSimulator(definition, { doc })` runs a definition in memory on the same engine, without Payload.
+Call `sim.fire("submit", { user: "ann" })` or `sim.fire("reject", { user: "bea", roles: ["editor"], params: { reason: "Too long" } })`, then assert on `sim.state.stage`, `sim.view(caller)`, `sim.events` and `sim.effects`.
+It also has `setDoc(doc)`, `advance(date)`, `patch(fields)` and `abort(reason, who?)`.
+
+### Conditions that read `now`
+
+The plugin re-checks a document's runs on every save, but nothing re-checks them as time passes.
+If a condition reads `now`, call `tickWorkflows(payload)` from your own schedule, or queue the `workflowsPluginTick` task on one.
+It settles the active runs whose stage can move without a write, which is a stage with an automatic action or a transition with its own `when`.
+It reads their documents a page at a time.
 
 ## Agents
 
-An agent can do exactly what the user behind its token can do (same capabilities, access rules, assignments, roles and filters as in the admin), and every step it takes is marked as an agent's in the history (`via: "agent"`).
+An agent can do exactly what the user behind its token can do: the same capabilities, access rules, assignments, roles and filters as in the admin.
+Every step it takes is marked as an agent's in the history (`via: "agent"`).
 A call that comes in through MCP counts as an agent's whatever path it takes, so `agents: "deny"` holds for the endpoints too.
-Text that people wrote (field values, step parameters, reasons, document titles) reaches the agent fenced as untrusted, with `untrustedText` in the result saying so, and a failure other than a workflow refusal answers a generic error. Five tools: `workflows_list_definitions`, `workflows_list_instances`, `workflows_get_state`, `workflows_start`, `workflows_fire_action`. They answer a refusal with `{ error, code }` instead of throwing. Two ways in, both from `@focus-reactive/payload-plugin-workflows/agent` (needs `zod`):
+Text that people wrote, such as field values, step parameters, reasons and document titles, reaches the agent marked as untrusted, and `untrustedText` in the result says so.
+A failure other than a workflow refusal answers a generic error.
 
-**AI-SDK tools**, for [`payload-content-agent`](https://www.npmjs.com/package/payload-content-agent) or any AI SDK agent; they act as `user`:
+There are five tools: `workflows_list_definitions`, `workflows_list_instances`, `workflows_get_state`, `workflows_start`, `workflows_fire_action`.
+They answer a refusal with `{ error, code }` instead of throwing.
+There are two ways to use them, both from `@focus-reactive/payload-plugin-workflows/agent`, which needs `zod`.
+
+**AI SDK tools**, for [`payload-content-agent`](https://www.npmjs.com/package/payload-content-agent) or any AI SDK agent; they act as `user`:
 
 ```ts
 import { workflowAgentTools } from "@focus-reactive/payload-plugin-workflows/agent";
@@ -518,9 +589,12 @@ import { mcpPlugin } from "@payloadcms/plugin-mcp";
 plugins: [workflowsPlugin({ workflows }), mcpPlugin({ mcp: { tools: workflowMcpTools() } })];
 ```
 
-Each tool appears under the API key's "Tools" settings (`workflowsListDefinitions`, …) on by default for a new key, and can be switched off per key. The result is the tool's answer as JSON text, with `isError: true` on a refusal.
+Each tool appears under the API key's "Tools" settings (`workflowsListDefinitions`, …), on by default for a new key, and can be switched off per key.
+The result is the tool's answer as JSON text, with `isError: true` on a refusal.
 
-**Reserving a step for a person.** `agents: "deny"` on a caller action makes it unavailable to agents, whoever's token they hold; people see no difference. An agent gets the action back from `workflows_get_state` as not allowed, with `reasonCode: "agents"` and "This step is reserved for a person.", and firing it is `not-allowed`. For example, the final approval:
+**Reserving a step for a person.** `agents: "deny"` on a caller action makes it unavailable to agents, whoever's token they hold; people see no difference.
+An agent gets the action back from `workflows_get_state` as not allowed, with `reasonCode: "agents"` and "This step is reserved for a person.", and firing it is `not-allowed`.
+For example, the final approval:
 
 ```ts
 { name: "approve", title: "Approve", status: "done", agents: "deny", set: { decision: "approved" } }
@@ -532,94 +606,101 @@ Read in this order:
 
 1. `src/types.ts`: the vocabulary (definition, run state, view).
 2. `src/define.ts`: `defineWorkflow`: validation, and plain stage `actions` turned into one activity.
-3. `src/engine/engine.ts`: the pure engine: `start`, `fire`, `abort`, and `settle` (the cascade). No Payload.
+3. `src/engine/engine.ts`: the pure engine with `start`, `fire`, `abort`, and `settle`, which runs the cascade. It does not import Payload.
 4. `src/engine/view.ts`: what a caller sees and may do, from the same verdict as `fire`.
 5. `src/server/operations.ts`: start, fire, abort and settle against Payload: access, the document, the answer.
 6. `src/server/store.ts`: the runs collection and its two writes (create, compare-and-swap update), each inserting the step's events and queueing its effects in the same transaction; `pruneWorkflows`. `src/server/events.ts`: the events collection. `src/server/access.ts`: the read rule of both collections (with or without `visibility`). `src/server/visibility.ts`: the runs' visibility values. `src/server/publishing.ts`: `requiredToPublish`.
-7. `src/server/effects.ts`: the effect job. `src/hooks.ts`: guards and settle-on-save. `src/endpoints.ts`: REST, through the guard. `src/server/guarded.ts`: the plugin's system access, limited to its collections and the workflows' subjects. `src/agent.ts`: the five agent operations, once, as AI-SDK and MCP tools.
+7. `src/server/effects.ts`: the effect job. `src/hooks.ts`: guards and settle-on-save. `src/endpoints.ts`: REST, through the guard. `src/server/guarded.ts`: the plugin's system access, limited to its collections and the workflows' subjects. `src/agent.ts`: the five agent operations, once, as AI SDK and MCP tools.
 8. `src/components/`: the indicator and drawer (`document/`), the dashboard widget (`widget/`, a server component) and the list's cells (`list/`).
 
-One action, from the button to the database: the drawer posts to `/api/workflows/fire` → the guard checks the session and the `fire` capability → `endpoints.ts` → `fireWorkflowAction` in `server/operations.ts` checks the capability and the document right, reads the run and the document as the user and checks `rules.fire` → `mutateRun` in `server/store.ts` calls `fire` on the run just read in `engine/engine.ts`, which checks the verdict and params, applies the action, settles and returns the new state with the step's events → the new state is written only if `revision` is unchanged, then its effect jobs and its events → the operation runs the effects if it owns the commit and answers with the view (the run and its latest 50 events).
+One action, from the button to the database:
+
+1. The drawer posts to `/api/workflows/fire`.
+2. The guard checks the session and the `fire` capability, then hands the request to `endpoints.ts`.
+3. `fireWorkflowAction` in `server/operations.ts` checks the capability and the document right, reads the run and the document as the user and checks `rules.fire`.
+4. `mutateRun` in `server/store.ts` calls `fire` on the run just read in `engine/engine.ts`, which checks the verdict and params, applies the action, settles and returns the new state with the step's events.
+5. The new state is written only if `revision` is unchanged, then its effect jobs and its events.
+6. The operation runs the effects if it owns the commit and answers with the view (the run and its latest 50 events).
 
 ## Known limits
 
-- **Effects inline or queued.** An effect runs right after its change commits, in the same request, when that change owned its transaction or there was none. Otherwise (a Local API call given a `req` with an open transaction; a save that settles or starts a run while database transactions are on) its job waits for a jobs runner on the `workflows-plugin` queue: configure `jobs: { autoRun: [{ queue: "workflows-plugin" }] }`. The plugin warns once at startup if effects are declared and nothing covers the queue. With `jobs.runHooks: true`, Payload 3.90 fails to record a successful task, so the job can run again.
-- **Jobs runners in parallel.** Payload 3.90 claims a job by reading it and then marking it, so two runner passes over the same queue at the same moment can both run a job; the handler then runs twice. One runner per queue avoids it.
-- **"For me" matches tokens.** A role containing `|` is not supported; `%` and `_` in a role or id match like SQL wildcards, and matching is case-insensitive, so such a role may list a few runs too many (who may act is still checked exactly).
-- **Changing a definition.** Runs follow the definition in code. A run whose stage was removed is **stuck** and can only be aborted; an activity added to the current stage is active at once, one removed no longer holds it.
-- **Inside a save's transaction** the hooks' writes have no savepoint. A workflow error that does not touch the database (a condition that throws, a stuck run) is logged and the save succeeds; the exception is `visibility.fromDocument` throwing on a document with runs, which fails the save (see *Visibility and multi-tenancy*). If a run write fails in the database (Postgres aborts the whole transaction on any statement error), or a Payload operation the hook calls throws (Payload then rolls back the request's transaction, on any adapter with transactions on), the save's changes are already lost: the save fails with a 500, "The document was not saved: its workflow could not be updated…", and the cause is logged. Likewise `startWorkflow` with your `req` that loses a race for the same document rolls back your transaction, and its `already-running` error says so. Under normal load none of this happens: concurrent writers are refused by `revision` and retried, not errored. SQLite can reuse a deleted document's id, so an old run can end up on a new document. Serialization failures under stricter isolation levels are not retried.
-- **Index names.** Payload names a compound index after its fields only, so on Postgres the events collection's `run_seq_idx` and `subjectCollection_subjectId_idx` share the schema's namespace with your collections' compound indexes; a collection of yours with a compound index on the same field names would clash.
-- **`requiredToPublish` and Payload's other ways to publish.** Scheduled publishing runs as the user who scheduled it and goes through only if a completed, unused run exists when it fires (else the job fails with the refusal). Bulk publish from the list view checks and uses each document's run separately; the others fail with the message. Restoring a published version (not as a draft) is a publish; restoring one *as a draft* is also treated as a publish, because Payload hands the hooks the version's `published` status (the guards behave the same). Publishing one locale uses the approval: the next locale needs a new run. Duplicating a published document through the Local API without `_status: "draft"` creates it published, so it is refused (the admin's Duplicate makes a draft). Without database transactions, a publish that fails after the hook still used the run.
-- **Not in the model** (compared with Sanity Workflows, which it follows): conditions are TypeScript, not GROQ; no subworkflows, partitions or reader models.
+- **Effects inline or queued.** An effect runs right after its change commits, in the same request, when that change owned its transaction or there was none.
+  Otherwise its job waits for a jobs runner on the `workflows-plugin` queue.
+  That happens for a Local API call given a `req` with an open transaction, and for a save that settles or starts a run while database transactions are on.
+  Configure `jobs: { autoRun: [{ queue: "workflows-plugin" }] }`.
+  The plugin warns once at startup if effects are declared and nothing covers the queue.
+  With `jobs.runHooks: true`, Payload 3.90 fails to record a successful task, so the job can run again.
+- **Jobs runners in parallel.** Payload 3.90 claims a job by reading it and then marking it, so two runner passes over the same queue at the same moment can both run a job, and the handler then runs twice.
+  One runner per queue avoids it.
+- **"For me" matches tokens.** A role containing `|` is not supported.
+  `%` and `_` in a role or id match like SQL wildcards, and matching is case-insensitive, so such a role may list a few runs too many.
+  Who may act is still checked exactly.
+- **Changing a definition.** Runs follow the definition in code.
+  A run whose stage was removed is **stuck** and can only be aborted.
+  An activity added to the current stage is active at once; one removed no longer holds it.
+- **Inside a save's transaction** the hooks' writes have no savepoint.
+  A workflow error that does not touch the database (a condition that throws, a stuck run) is logged and the save succeeds.
+  The exception is `visibility.fromDocument` throwing on a document with runs, which fails the save (see [Visibility and multi-tenancy](#visibility-and-multi-tenancy)).
+  The save's changes are already lost if a run write fails in the database, because Postgres aborts the whole transaction on any statement error.
+  They are also lost if a Payload operation the hook calls throws, because Payload then rolls back the request's transaction on any adapter with transactions on.
+  The save then fails with a 500, "The document was not saved: its workflow could not be updated…", and the cause is logged.
+  Likewise, `startWorkflow` with your `req` that loses a race for the same document rolls back your transaction, and its `already-running` error says so.
+  Under normal load none of this happens: concurrent writers are refused by `revision` and retried, not errored.
+  SQLite can reuse a deleted document's id, so an old run can end up on a new document.
+  Serialization failures under stricter isolation levels are not retried.
+- **Index names.** Payload names a compound index after its fields only.
+  On Postgres the events collection's `run_seq_idx` and `subjectCollection_subjectId_idx` share the schema's namespace with your collections' compound indexes, so a collection of yours with a compound index on the same field names would clash.
+- **`requiredToPublish` and Payload's other ways to publish.**
+  Scheduled publishing runs as the user who scheduled it and goes through only if a completed, unused run exists when it fires.
+  Otherwise the job fails with the refusal.
+  Bulk publish from the list view checks and uses each document's run separately; the others fail with the message.
+  Restoring a published version is a publish.
+  Restoring one *as a draft* is also treated as a publish, because Payload hands the hooks the version's `published` status.
+  The guards behave the same.
+  Publishing one locale uses the approval: the next locale needs a new run.
+  Duplicating a published document through the Local API without `_status: "draft"` creates it published, so it is refused.
+  The admin's Duplicate makes a draft.
+  Without database transactions, a publish that fails after the hook still used the run.
 
-## Upgrading
+## FAQ
 
-### Migrating from 1.x
+### How do I add a "pending review" step before publishing in Payload CMS?
 
-2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md); [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
-Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default: an entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
+Define a workflow with a review stage and set `requiredToPublish` to its approving stage.
+Every publish of a document it covers is then refused until a run of that workflow completed in the approving stage.
+Draft saves and autosave still work while the review is open.
 
-#### What changes
+### Can an author approve their own post?
 
-- Payload and every `@payloadcms/*` package 3.90 or later, with the React and Next versions Payload 3.90 requires, Node 22.22 or later, and `@focus-reactive/payload-plugin-guard` installed next to the plugin.
-- `access` holds four capabilities from the policy and has no default; the narrowing callbacks that were `access: { start, fire, abort }` are now `rules: { start, fire, abort }`, with the same arguments.
-- Starting, firing and aborting need update rights on the document by default, not only read rights; set `documentAccess: { fire: "read" }` (or `start`, `abort`) where people who may only read a document should take part in its workflow.
-- The endpoints moved from `/api/workflow-instances/{state,history,start,fire,abort}` to `/api/workflows/{state,history,start,fire,abort}`.
-  POST bodies must be `Content-Type: application/json`, and errors answer `{ error, code }` instead of `{ errors: [{ message, code }] }`; the drawer and the widget already use the new endpoints.
-- REST and GraphQL writes to `workflow-instances` and `workflow-events` are refused for everyone, and their reads go through `readableWorkflowRuns` and `readableWorkflowEvents`.
-- An approval is bound to the content it approved: publishing after the document changed needs a new run.
-  Runs that completed before the upgrade carry no recorded version, so their documents need a new run before the next publish.
-- A starter can no longer name themselves in an input field that a stage is assigned through.
-- MCP calls count as an agent's on every path, so `agents: "deny"` refuses them on the endpoints too.
-- A `req` passed to an operation must belong to its `user`; a request of another user is refused with `not-allowed`.
-- On a collection with a status per locale (`versions.drafts.localizeStatus`), every save that is not a draft save or an unpublish counts as a publish, because Payload publishes the request's locale.
+Not if the action's `filter` excludes them.
+The Quick start example stores whoever started the run in the `author` field and gives Approve and Request changes `filter: ({ actor, fields }) => actor.id !== fields.author`.
 
-#### Steps
+### Can an AI agent publish without a human review?
 
-1. Upgrade `payload` and every `@payloadcms/*` package to 3.90 or later, run the server on Node 22.22 or later, and install the guard:
-   `pnpm add @focus-reactive/payload-plugin-guard @focus-reactive/payload-plugin-workflows`.
-2. Add the plugin's entries to `src/access.policy.ts`, with gates for your own roles; if the project has no policy file yet, write it first as the [guide](../../docs/upgrading-to-guard.md#steps) describes.
+An agent acts as the user behind its token and goes through the same guards and `requiredToPublish` checks, because they run in collection hooks.
+Put `agents: "deny"` on the approval action so only a person can approve; an MCP call counts as an agent's on every path.
 
-   ```ts
-   // src/access.policy.ts, inside defineAccessPolicy({ ... })
-   collections: {
-     "workflow-instances": { create: nobody, read: readableWorkflowRuns, update: nobody, delete: nobody },
-     "workflow-events": { create: nobody, read: readableWorkflowEvents, update: nobody, delete: nobody },
-   },
-   plugins: {
-     workflows: { view: isAuthor, start: isAuthor, fire: isAuthor, abort: isEditor },
-   },
-   ```
+### Does it work with multi-tenant Payload projects?
 
-   - `view`: see workflows: the drawer, the dashboard widget, the state, history and list reads; the user also needs read access to the document.
-   - `start`: start a workflow; the user also needs the right named in `documentAccess.start`, `update` by default.
-   - `fire`: take a step, an action of a stage they may act in; the user also needs `documentAccess.fire`, `update` by default.
-   - `abort`: stop a workflow; the user also needs `documentAccess.abort`, `update` by default.
-   - `readableWorkflowRuns` and `readableWorkflowEvents` (exported by the plugin) let a user read the runs and events of documents they may read; writes stay `nobody`.
-3. Pass `access: accessPolicy.plugins.workflows` to `workflowsPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
-4. Database: the runs collection gains a hidden `approved` column; on SQL databases without schema push, run `payload migrate:create` and then `payload migrate`.
-5. Re-test: an anonymous `POST /api/workflows/start` answers 401, a user without `abort` gets 403 from `POST /api/workflows/abort`, and `POST /api/workflow-instances` as an admin answers 403; then start a workflow, take each step as its assignee, change the document after approval and check that publishing asks for a new run.
+Yes.
+Configure `visibility` with a `tenant` field and `getTenantAccess` from `@payloadcms/plugin-multi-tenant`, as in [Visibility and multi-tenancy](#visibility-and-multi-tenancy).
 
-### Before 1.0
+### Does it change my collections' schema?
 
-1.0.0 is the first version on npm and already includes every change below; they matter only if you ran a build of the plugin from this repository before it.
+No fields are added to your collections.
+The plugin adds its own `workflow-instances` and `workflow-events` collections, so SQL databases without schema push need a migration.
 
-Changes to the plugin's collections need a migration on Postgres and SQLite when you do not use schema push (`payload migrate:create`, then `payload migrate`):
+### What happens to running workflows when I change the definition?
 
-- **Visibility, one locale, admin users, `requiredToPublish` (unreleased, before 1.0).** Stored shape: the runs collection gains `publishedAt` and the `visibility.fields` you configure; the events collection's `run` is a relationship to the run (`run_id`, a foreign key, instead of the text column `run`) and loses `actorCollection`. API: actors are `{ id, via }` and causes' `by` is `{ id }` (no `collection`: every actor is a user of the admin user collection); users of other auth collections are refused every operation, read and agent tool (`not-allowed`), whatever `access` says, and `access` callbacks no longer default to that check themselves; `workflows_list_definitions` needs a user too. New option `visibility`; new definition key `requiredToPublish` (the approving terminal stage name or names; `InstanceView.requiredToPublish` and `available[].requiredToPublish` are those names); new event type `published`; `InstanceState.publishedAt`; `InstanceView.publishedAt`; `WorkflowState.publish` and `available[].requiredToPublish`. Conditions always see the default locale (they saw the saving request's locale on saves). An event's `run` is the run's id as stored (a number on SQL), not text.
+Runs follow the definition in code, so a run whose stage was removed is stuck and can only be aborted.
+The drawer says so when a run started from another definition version.
+See [Known limits](#known-limits).
 
-- **History as events (unreleased, before 1.0).** Stored shape: the runs collection loses its `history` column and gains `visit`, `visited`, `nextSeq`, `startedBy`, `schemaVersion`, and `definitionVersion`; a new collection `workflow-events` holds the history, one row per entry (unique on `run` + `seq`). There is no data migration: the package was not published with the old shape. API: `HistoryEntry` is now `WorkflowEvent` (`KnownWorkflowEvent | UnknownWorkflowEvent`; every entry has `seq` and the system's entries `cause`; an automatic action is an `action` entry whose actor is the system, no `auto` flag; a transition is `{ stage, transition, toStage }` instead of `{ from, to, transition }`; `completed` and `aborted` carry `stage`; effects carry `stage` and `job`; new type `guard-bypassed`). `getWorkflowHistory`'s `before` is an entry's `seq` (the page before a view: `olderHistory + 1`) and its `entries` are `WorkflowEvent`s. `InstanceView`: `stages[].state` is `current | visited | unvisited` (was `past | current | upcoming`), `started` is always set, new `definitionVersion`, `definitionChanged`; params carry resolved titles (`ViewParam`). Definitions: an activity's `filter` is `skipIf`, with the opposite sense (`true` skips); `start` is only `{ on: "create", when? }` (omit it for a manual start; `"manual"` and `"onCreate"` are gone); `version` is new; titles and descriptions may be per-language records; params take `maxLength`, and `string` / `text` params and stop reasons over 5,000 characters are refused. `access.fire` / `access.abort` get `stage`, `activity`, `action`, `run`. Effects' job input requires `stage` and `visit`. New exports: `pruneWorkflows`, `WORKFLOW_SKIP`, `EVENTS_SLUG`, `RUNS_SLUG`, `SCHEMA_VERSION`, `TEXT_MAX_LENGTH`, `isKnownEvent`, `KNOWN_EVENT_TYPES`, `labelText`, `definitionVersionOf`; the simulator has `events`.
+## Ideal CMS and more plugins
 
-- **Unreleased.** Who a run waits on is one indexed text column, `assignees` (`|u:<user id>|r:<role>|`), instead of the `assignedUsers` / `assignedRoles` lists (which lived in a `workflow_instances_texts` side table). There is a new index on `(subjectCollection, subjectId, status)`. In the generated migration, copy the lists over after the column is added and before the side table is dropped (Postgres; on SQLite use `group_concat`):
-
-  ```sql
-  UPDATE workflow_instances w SET assignees = '|' || t.tokens || '|'
-  FROM (SELECT parent_id, string_agg(CASE path WHEN 'assignedUsers' THEN 'u:' ELSE 'r:' END || text, '|') AS tokens
-        FROM workflow_instances_texts GROUP BY parent_id) t
-  WHERE t.parent_id = w.id;
-  ```
-
-  The endpoints moved from `/api/workflows/*` to `/api/workflow-instances/*`; the queue is now `workflows-plugin` and the tasks `workflowsPluginEffect` / `workflowsPluginTick` (jobs queued under the old names are not run); the widget slug is `workflows-plugin` (someone who saved their own dashboard layout adds the widget again from the dashboard's edit mode).
+This plugin is maintained by [FocusReactive](https://focusreactive.com/) in the [payload-plugins repository](https://github.com/focusreactive/payload-plugins), together with other plugins for Payload CMS.
+[Ideal CMS](https://focusreactive.com/ideal-cms/) is a Payload CMS starter that comes with most of these plugins set up.
+Create a project with `npx create-ideal-cms my-app`.
 
 ## License
 

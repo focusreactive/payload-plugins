@@ -1,273 +1,61 @@
-# @focus-reactive/payload-plugin-analytics
-
-A GA4-backed analytics plugin for [Payload CMS](https://payloadcms.com/) v3 + Next.js. Adds a full analytics dashboard **inside the Payload admin** — KPIs, traffic, top pages/sources/events, devices, geography, sessions, journeys, and lead-action conversions — plus a tiny client-side tracking layer for your front end. Optional A/B analytics tab integrates with [`@focus-reactive/payload-plugin-ab`](https://www.npmjs.com/package/@focus-reactive/payload-plugin-ab).
-
-There are two halves:
-
-- **Server** — `analyticsPlugin()` registers an admin dashboard view and REST endpoints that read your data from the **GA4 Data API** using a service account.
-- **Client** — `<AnalyticsProvider>` + `ga4Provider()` load `gtag.js`, track page views and route changes, and fire engagement / lead-action events to GA4.
-
----
-
-## AI Integration Prompt
-
-> Copy and paste this prompt into your AI assistant (Cursor, Claude, etc.) to integrate the plugin into an existing Payload + Next.js project.
-
-```
-I want to add an analytics dashboard to my Payload CMS v3 + Next.js project using
-@focus-reactive/payload-plugin-analytics. Follow these steps in order, and stop to ask me where a step says so.
-
-## Rules you must follow
-
-- Never write an access rule that admits every logged-in user: no `Boolean(req.user)`, no `() => true`,
-  no `({ req }) => !!req.user`. A rule names a role, or it is `nobody`.
-- Do not invent roles. Ask me which roles may see each part of the dashboard.
-- Write every policy entry by hand in `src/access.policy.ts`, and grant each capability and each
-  collection right explicitly to the roles I name. Nothing is open by default.
-- When the boot or a request fails, fix the cause or ask me. Never use `anyone`, a looser gate,
-  `overrideAccess` or a removed or disabled check to make an error go away.
-- Do not add `overrideAccess: true` anywhere, also not in `resolvePagePath` or in a custom block's `fetch`.
-
-## How it works
-
-The plugin has a server half and a client half:
-
-- Server: analyticsPlugin() in payload.config.ts adds an admin view at /admin/analytics and endpoints
-  under /api/analytics/*. The endpoints read reports from the GA4 Data API with a Google service
-  account. Nothing is stored in the database; GA4 is the source of truth.
-- Client: <AnalyticsProvider provider={ga4Provider({ measurementId })}> wraps the front end.
-  It loads gtag.js, tracks page_view on first load and on every route change, and fires engagement
-  and "lead_action" conversion events. It sends only campaign parameters (utm_*, gclid, ...) of a
-  page's query string to GA4.
-
-It declares three capabilities that the project grants in its access policy:
-- `viewAnalytics`: the dashboard, its overview and lead-action reports, journeys and custom blocks.
-- `viewSessions`: the Sessions tab, with each visitor's session and its events.
-- `viewAbResults`: the A/B tab. The user also needs read rights on an experiment in `ab-experiments`.
-Page reports cover only the pages the user may read, and page titles come from those pages only.
-
-## Prerequisites (GA4)
-
-1. A GA4 property: note its Measurement ID (G-XXXXXXX) and numeric Property ID.
-2. A Google Cloud service account with the Google Analytics Data API enabled. Create a JSON key
-   and grant the service account "Viewer" on the GA4 property (Admin → Property Access Management).
-3. In GA4 → Admin → Custom definitions, register the EVENT-SCOPED custom dimensions and the
-   custom metric the plugin reads (see "Register custom dimensions and the conversion event"
-   in the README for the full table). At minimum:
-   - Custom dimensions (scope = Event): `fr_session_id`, `fr_session_start`, `fr_event_seq`,
-     `fr_lead_type`, and, if you use the A/B tab, `fr_ab_experiment`, `fr_ab_variant`,
-     `fr_ab_visitor_id`.
-   - Custom metric (scope = Event): `fr_elapsed_ms`.
-
-## Step 1: install
-
-pnpm add @focus-reactive/payload-plugin-analytics @focus-reactive/payload-plugin-guard
-
-Check that `payload` is 3.90 or later; if it is not, upgrade it first.
-
-## Step 2: ask me about roles
-
-Look at the auth collection named in `admin.user` and the roles it has.
-Ask me: "Which roles may open the analytics dashboard?", "Which roles may see individual visitor
-sessions?" and "Which roles may see A/B test results?"
-Wait for my answers. Write each answer as a gate in the policy file in step 3.
-
-## Step 3: the access policy file
-
-Open `src/access.policy.ts`, or create it if the project has none, following the guard README
-(`defineAccessPolicy`, `gate`, `filter`, `nobody`, `anyone`, checked with `satisfies AccessPolicy<Config>`).
-If you create it, every collection and global of the config needs an entry: move each existing
-`access` of the project into the file, and ask me for every rule you cannot read from the code.
-Add this entry for this plugin:
-
-plugins: {
-  analytics: {
-    viewAnalytics: <the gate from my first answer>,
-    viewSessions: <the gate from my second answer>,
-    viewAbResults: <the gate from my third answer>,
-  },
-},
-
-## Step 4: register the plugin and wrap the config
-
-// payload.config.ts
-import { buildConfig } from 'payload'
-import { withAccessPolicy } from '@focus-reactive/payload-plugin-guard'
-import { analyticsPlugin } from '@focus-reactive/payload-plugin-analytics'
-import { accessPolicy } from './access.policy'
-
-export default withAccessPolicy(
-  accessPolicy,
-  buildConfig({
-    // ...the existing config
-    plugins: [
-      analyticsPlugin({
-        access: accessPolicy.plugins.analytics,
-        ga4: {
-          measurementId: process.env.GA4_MEASUREMENT_ID!,         // G-XXXXXXX
-          propertyId: process.env.GA4_PROPERTY_ID!,               // numeric
-          serviceAccount: {
-            clientEmail: process.env.GA4_CLIENT_EMAIL!,
-            // Env vars escape newlines: un-escape them.
-            privateKey: (process.env.GA4_PRIVATE_KEY ?? '').replace(/\\n/g, '\n'),
-          },
-        },
-        leadActions: {
-          types: ['phone_click', 'email_click', 'form_submit'],   // lead types you fire
-        },
-      }),
-    ],
-  })
-)
-
-The admin dashboard, header link and endpoints are added automatically.
-
-## Step 5: wrap the front end with the provider (Client Component)
-
-// app/providers.tsx
-'use client'
-import { AnalyticsProvider, ga4Provider } from '@focus-reactive/payload-plugin-analytics/client'
-
-export function Analytics({ measurementId, children }) {
-  return <AnalyticsProvider provider={ga4Provider({ measurementId })}>{children}</AnalyticsProvider>
-}
-
-// app/layout.tsx (Server Component)
-import { Analytics } from './providers'
-export default function RootLayout({ children }) {
-  return (
-    <html><body>
-      <Analytics measurementId={process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID!}>{children}</Analytics>
-    </body></html>
-  )
-}
-
-Fire conversion events where they happen:
-
-import { TrackLeadAction } from '@focus-reactive/payload-plugin-analytics/client'
-
-<TrackLeadAction on="click" type="phone_click">
-  <a href="tel:+1234567890">Call us</a>
-</TrackLeadAction>
-
-## Step 6: verify, and show me the output
-
-With the app running, send each request and show me the status code.
-Every one of them must be refused. If one succeeds, the policy is wrong: stop and tell me.
-
-1. Anonymous report, expect 401:
-   curl -i -X POST http://localhost:3000/api/analytics/kpis -H 'Content-Type: application/json' -d '{"dateRange":{"preset":"last-7d"}}'
-2. The same request with the session cookie of a user whose role may not open the dashboard, expect 403.
-3. POST /api/analytics/sessions with the same body and the session cookie of a user without
-   viewSessions, expect 403.
-4. POST /api/analytics/ab/kpis with the same body and the session cookie of a user without
-   viewAbResults, expect 403.
-5. Open /admin/analytics as a user without viewAnalytics: expect a 404 page and no chart icon in the header.
-
-Then open /admin/analytics as a user with viewAnalytics and check that the reports load.
-
-## Important notes
-
-- ga4.measurementId must look like G-XXXXXXX and ga4.propertyId is required; otherwise the plugin
-  logs a warning and stays off.
-- The service account private key must be a real multi-line PEM at runtime. When stored in an env
-  var, un-escape "\n" as shown above.
-- The dashboard reads GA4 directly. New events take a few minutes to appear.
-- The Lead Actions tab only works if "fr_lead_type" is registered as a custom dimension in GA4.
-- AnalyticsProvider must be a client component boundary (it renders gtag scripts). Mount it once,
-  as high as possible: nesting it fires duplicate page_view events (a dev warning is logged).
-```
----
-
-## How It Works
-
-GA4 is the single source of truth. The plugin never writes analytics data to your database — it **reads** GA4 on the server for the dashboard and **writes** to GA4 from the browser via `gtag.js`.
-
-```
-                    ┌─────────────────────────── Browser ───────────────────────────┐
-                    │  <AnalyticsProvider provider={ga4Provider(...)}>                │
-   Your front end → │    • injects gtag.js                                            │
-                    │    • page_view on load + every route change                     │
-                    │    • <Track> / <TrackLeadAction> / useAnalytics() → events      │
-                    └───────────────────────────────┬─────────────────────────────────┘
-                                                     │  events
-                                                     ▼
-                                          ┌──────────────────┐
-                                          │   GA4 property   │
-                                          └────────┬─────────┘
-                                                   │  Data API (service account)
-                                                   ▼
-                    ┌──────────────────────── Payload admin ─────────────────────────┐
-                    │  analyticsPlugin() → /api/analytics/* endpoints                 │
-                    │                    → Analytics view at /admin/analytics         │
-                    │  KPIs · Top pages/sources/events · Devices · Geo · Sessions ·   │
-                    │  Journeys · Lead actions · (optional) A/B tab                   │
-                    └─────────────────────────────────────────────────────────────────┘
-```
-
-The dashboard view, the **Analytics** header icon, the admin providers, and all REST endpoints are injected into your Payload config automatically. You only register the plugin and mount the client provider.
-
----
-
-## GA4 Setup
-
-The plugin talks to two GA4 surfaces: the browser sends events via `gtag.js` (Measurement ID), and the server reads reports via the GA4 **Data API** (Property ID + service account). Set both up once.
-
-### 1. Get your GA4 identifiers
-
-- **Measurement ID** — `G-XXXXXXX`. GA4 → Admin → Data Streams → your web stream.
-- **Property ID** — the numeric ID (e.g. `123456789`). GA4 → Admin → Property Settings.
-
-### 2. Create a service account for the Data API
-
-1. In [Google Cloud Console](https://console.cloud.google.com/), create (or pick) a project.
-2. Enable the **Google Analytics Data API**.
-3. Create a **Service Account** → add a **JSON key**. From the key file you need `client_email` and `private_key`.
-
-### 3. Grant the service account access to the GA4 property
-
-GA4 → Admin → **Property Access Management** → add the service account's `client_email` with at least the **Viewer** role. Without this, every report returns a permission error.
-
-### 4. Register custom dimensions and the conversion event
-
-GA4 → Admin → **Custom definitions** → **Create custom dimension** (scope = **Event**):
-
-| Parameter name     | Scope | Required for                                        |
-| ------------------ | ----- | --------------------------------------------------- |
-| `fr_session_id`    | Event | Sessions tab and Session drawer (session identity)  |
-| `fr_session_start` | Event | Session start time / session ordering               |
-| `fr_event_seq`     | Event | Within-minute event ordering in journeys and drawer |
-| `fr_lead_type`     | Event | Lead Actions tab                                    |
-| `fr_ab_experiment` | Event | A/B tab (optional)                                  |
-| `fr_ab_variant`    | Event | A/B tab (optional)                                  |
-| `fr_ab_visitor_id` | Event | A/B tab (optional)                                  |
-
-Then create the matching **custom metric** under the same **Custom definitions** screen → **Create custom metric** (scope = **Event**):
-
-| Parameter name  | Scope | Unit / Type   | Required for                               |
-| --------------- | ----- | ------------- | ------------------------------------------ |
-| `fr_elapsed_ms` | Event | Standard (ms) | Avg time-to-action on the Lead Actions tab |
-
-The plugin fires lead conversions as a `lead_action` event carrying the `fr_lead_type` parameter (and `fr_elapsed_ms` for timing). GA4 only lets you query a custom parameter once it's registered as a dimension or metric, so these steps are mandatory for the tabs noted above. Dimensions that aren't registered degrade gracefully — the affected tab shows a "setup required" hint instead of failing.
-
-### 5. Provide the values to the plugin
-
-```bash
-# .env
-GA4_MEASUREMENT_ID=G-XXXXXXX
-GA4_PROPERTY_ID=123456789
-GA4_CLIENT_EMAIL=analytics@your-project.iam.gserviceaccount.com
-GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nMIIE...\n-----END PRIVATE KEY-----\n"
-NEXT_PUBLIC_GA4_MEASUREMENT_ID=G-XXXXXXX
-```
-
-> **Gotcha:** env files store the private key with literal `\n` sequences. Un-escape them before passing to the plugin: `privateKey: process.env.GA4_PRIVATE_KEY!.replace(/\\n/g, '\n')`.
-
----
-
-## Installation
-
-The plugin ships its React UI and charts as **peer dependencies** so it shares a single copy with your app. Install the plugin together with its required peers:
+# Google Analytics dashboard for Payload CMS
+
+`@focus-reactive/payload-plugin-analytics`
+
+This plugin shows Google Analytics 4 reports inside the [Payload CMS](https://payloadcms.com/) v3 admin and adds GA4 tracking to your Next.js front end.
+The dashboard reads the GA4 Data API with a service account: KPIs, traffic, top pages, sources and events, devices, geography, sessions, journeys and lead-action conversions.
+An optional A/B tab reports on experiments from [`@focus-reactive/payload-plugin-ab`](https://www.npmjs.com/package/@focus-reactive/payload-plugin-ab).
+
+Setting up with an AI agent? Give it [this prompt](https://github.com/focusreactive/payload-plugins/blob/main/packages/payload-plugin-analytics/AI_SETUP.md).
+
+The plugin has two halves:
+
+- On the server, `analyticsPlugin()` registers an admin dashboard view and REST endpoints that read your data from the GA4 Data API with a service account.
+- On the client, `<AnalyticsProvider>` and `ga4Provider()` load `gtag.js`, track page views and route changes, and send engagement and lead-action events to GA4.
+
+## Features
+
+- An Analytics view at `/admin/analytics` and a chart icon in the admin header, with Overview, Lead Actions and Sessions tabs and a filter bar for the date range and comparison.
+- The server queries the GA4 Data API for each report, and the plugin writes no analytics data to your database.
+- `<AnalyticsProvider>` fires `page_view` on first load and on every Next.js client-side route change.
+- Conversions are one GA4 event, `lead_action`, with the type in `fr_lead_type`.
+  You fire them with `<TrackLeadAction>`, `useAnalytics().trackLeadAction()` or site-wide auto-tracking of `tel:`, `mailto:` and form submits.
+- The Sessions tab lists each visitor's sessions with a drawer of their events, and the Lead Actions tab shows the paths that led to a conversion.
+- `layout` reorders, resizes and hides rows and blocks per tab.
+  A custom block adds your own React component with an optional server-side GA4 query.
+- With an `ab` config, the A/B tab computes exposure, conversion rate, lift, statistical significance, sample-ratio mismatch (SRM) and a portfolio win-rate.
+- Three capabilities from your access policy decide who sees the dashboard, the Sessions tab and the A/B tab, and page reports follow each user's read rights.
+
+## Requirements
+
+- A GA4 property with a web data stream, and a Google Cloud service account with access to the property; see [GA4 setup](#ga4-setup).
+- Node 22.22 or later.
+- [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md), with the config wrapped in `withAccessPolicy`.
+- These peer dependencies.
+  The plugin ships its React UI and charts as peer dependencies, so it shares one copy with your app.
+
+| Peer dependency | Range | Why |
+| --- | --- | --- |
+| `payload` | `^3.90.0` | Core: the plugin targets Payload v3 |
+| `@payloadcms/ui` | `^3.90.0` | Admin UI primitives used by the dashboard |
+| `@payloadcms/next` | `^3.90.0` | Admin view + endpoint wiring |
+| `@tanstack/react-query` | `^5.59.0` | Data fetching/caching in the dashboard |
+| `lucide-react` | `^0.469.0` | Icons (KPIs, lead-action registry) |
+| `react-day-picker` | `^9.0.0` | Date-range picker in the filter bar |
+| `recharts` | `^2.15.0` | Trend / donut charts |
+| `next` | `>=15.2.9 <15.3.0 \|\| >=15.3.9 <15.4.0 \|\| >=15.4.11 <15.5.0 \|\| >=16.3.3 <17.0.0` | Optional: only for the client tracking half |
+| `react` / `react-dom` | `^19.0.1 \|\| ^19.1.2 \|\| ^19.2.1` | Optional: only for the client tracking half |
+
+`next`, `react` and `react-dom` are declared optional, but a Payload 3 app on Next.js already has them.
+
+`@focus-reactive/payload-plugin-guard` is a dependency of the plugin.
+Install it in the project too, because the project imports `withAccessPolicy` and the policy helpers from it.
+
+## Quick start
+
+Set up GA4 first.
+[GA4 setup](#ga4-setup) lists the identifiers, the service account and the custom dimensions the plugin needs.
+Then install the plugin together with its required peers:
 
 ```bash
 pnpm add @focus-reactive/payload-plugin-analytics @focus-reactive/payload-plugin-guard \
@@ -275,27 +63,7 @@ pnpm add @focus-reactive/payload-plugin-analytics @focus-reactive/payload-plugin
   lucide-react react-day-picker recharts
 ```
 
-| Peer dependency         | Range          | Why                                          |
-| ----------------------- | -------------- | -------------------------------------------- |
-| `payload`               | `^3.90.0`      | Core - the plugin targets Payload v3         |
-| `@payloadcms/ui`        | `^3.90.0`      | Admin UI primitives used by the dashboard    |
-| `@payloadcms/next`      | `^3.90.0`      | Admin view + endpoint wiring                 |
-| `@tanstack/react-query` | `^5.59.0`      | Data fetching/caching in the dashboard       |
-| `lucide-react`          | `^0.469.0`     | Icons (KPIs, lead-action registry)           |
-| `react-day-picker`      | `^9.0.0`       | Date-range picker in the filter bar          |
-| `recharts`              | `^2.15.0`      | Trend / donut charts                         |
-| `next`                  | `^14 \|\| ^15` | Optional — only for the client tracking half |
-| `react` / `react-dom`   | `^18 \|\| ^19` | Optional — only for the client tracking half |
-
-`next`, `react`, and `react-dom` are declared optional, but any real Payload v3 + Next.js app already provides them.
-
-`@focus-reactive/payload-plugin-guard` is a dependency of the plugin; install it in the project too, because the project imports `withAccessPolicy` and the policy helpers from it.
-
----
-
-## Quick Start
-
-### Step 1: Grant the plugin's capabilities in your access policy
+### Step 1: grant the plugin's capabilities in your access policy
 
 The plugin runs on [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md), and the project decides who may see what in its access policy file.
 Add an entry for the plugin, with one gate per capability:
@@ -319,10 +87,11 @@ export const accessPolicy = defineAccessPolicy({
 });
 ```
 
-There is no default: without the `access` option the plugin refuses to start.
+There is no default.
+Without the `access` option the plugin refuses to start.
 See [Access and capabilities](#access-and-capabilities) for what each capability allows.
 
-### Step 2: Register the plugin (server)
+### Step 2: register the plugin (server)
 
 ```ts
 // payload.config.ts
@@ -351,16 +120,17 @@ export default withAccessPolicy(accessPolicy, buildConfig({
 }));
 ```
 
-This injects, with no further admin configuration:
+The plugin adds these to the config, with no further admin configuration:
 
-- An **Analytics** view at `/admin/analytics`
-- A chart icon in the admin header (tooltip "Analytics") linking to the view, shown only to users with `viewAnalytics`
+- An Analytics view at `/admin/analytics`
+- A chart icon in the admin header, with the tooltip "Analytics", that links to the view and shows only to users with `viewAnalytics`
 - Endpoints under `/api/analytics/*`
 - The admin providers needed by the dashboard
 
-### Step 3: Wrap your front end with the provider
+### Step 3: wrap your front end with the provider
 
-`ga4Provider()` returns a provider object, so the wrapper must be a Client Component. Create it once and mount it at the root of your app:
+`ga4Provider()` returns a provider object, so the wrapper must be a Client Component.
+Create it once and mount it at the root of your app:
 
 ```tsx
 // app/AnalyticsProviderClient.tsx
@@ -391,24 +161,123 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 }
 ```
 
-`page_view` now fires automatically on first load and on every client-side route change.
+`page_view` now fires on first load and on every client-side route change.
 
-### Step 4: Open the dashboard
+### Step 4: open the dashboard
 
-Start your app, sign into the Payload admin, and click the chart icon in the header (or visit `/admin/analytics`). Pick a date range and comparison in the filter bar. Data appears once GA4 has collected events and the service account has property access.
+Start your app, sign into the Payload admin, and click the chart icon in the header or open `/admin/analytics`.
+Pick a date range and comparison in the filter bar.
+Data appears once GA4 has collected events and the service account has property access.
 
----
+## How is it different from adding the GA4 tag yourself?
 
-## Configuration Reference
+A GA4 tag in your root layout sends page loads to Google Analytics, and you read the reports in the GA4 interface.
+This plugin sends the events and shows the reports inside your Payload project:
 
-### Plugin Options
+- `page_view` fires on Next.js client-side route changes too, not only on the first load.
+- Lead-action conversions use one event, `lead_action`, with helpers and optional auto-tracking for `tel:`, `mailto:` and form submits.
+- Users with `viewAnalytics` read the reports in the Payload admin, and page reports cover only the pages each user may read.
+- Query strings sent to GA4 keep only campaign parameters, so search terms, tokens or e-mail addresses in URLs do not reach GA4.
+
+## How it works
+
+The plugin reads GA4 on the server for the dashboard and writes to GA4 from the browser through `gtag.js`.
+
+```
+                    ┌─────────────────────────── Browser ───────────────────────────┐
+                    │  <AnalyticsProvider provider={ga4Provider(...)}>                │
+   Your front end → │    • injects gtag.js                                            │
+                    │    • page_view on load + every route change                     │
+                    │    • <Track> / <TrackLeadAction> / useAnalytics() → events      │
+                    └───────────────────────────────┬─────────────────────────────────┘
+                                                     │  events
+                                                     ▼
+                                          ┌──────────────────┐
+                                          │   GA4 property   │
+                                          └────────┬─────────┘
+                                                   │  Data API (service account)
+                                                   ▼
+                    ┌──────────────────────── Payload admin ─────────────────────────┐
+                    │  analyticsPlugin() → /api/analytics/* endpoints                 │
+                    │                    → Analytics view at /admin/analytics         │
+                    │  KPIs · Top pages/sources/events · Devices · Geo · Sessions ·   │
+                    │  Journeys · Lead actions · (optional) A/B tab                   │
+                    └─────────────────────────────────────────────────────────────────┘
+```
+
+## GA4 setup
+
+The plugin uses GA4 in two ways.
+The browser sends events through `gtag.js` with the Measurement ID.
+The server reads reports through the GA4 Data API with the Property ID and a service account.
+
+### 1. Get your GA4 identifiers
+
+- Measurement ID, such as `G-XXXXXXX`.
+  In GA4, open Admin, then Data Streams, then your web stream.
+- Property ID, a number such as `123456789`.
+  In GA4, open Admin, then Property Settings.
+
+### 2. Create a service account for the Data API
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create or pick a project.
+2. Enable the Google Analytics Data API.
+3. Create a service account and add a JSON key to it.
+   From the key file you need `client_email` and `private_key`.
+
+### 3. Grant the service account access to the GA4 property
+
+In GA4, open Admin, then Property Access Management, and add the service account's `client_email` with at least the Viewer role.
+Without this, every report returns a permission error.
+
+### 4. Register custom dimensions and the conversion event
+
+In GA4, open Admin, then Custom definitions, and create a custom dimension with the Event scope for each parameter:
+
+| Parameter name | Scope | Required for |
+| --- | --- | --- |
+| `fr_session_id` | Event | Sessions tab and Session drawer (session identity) |
+| `fr_session_start` | Event | Session start time / session ordering |
+| `fr_event_seq` | Event | Within-minute event ordering in journeys and drawer |
+| `fr_lead_type` | Event | Lead Actions tab |
+| `fr_ab_experiment` | Event | A/B tab (optional) |
+| `fr_ab_variant` | Event | A/B tab (optional) |
+| `fr_ab_visitor_id` | Event | A/B tab (optional) |
+
+Then create the matching custom metric on the same Custom definitions screen, with the Event scope:
+
+| Parameter name | Scope | Unit / Type | Required for |
+| --- | --- | --- | --- |
+| `fr_elapsed_ms` | Event | Standard (ms) | Avg time-to-action on the Lead Actions tab |
+
+The plugin fires lead conversions as a `lead_action` event with the `fr_lead_type` parameter, and `fr_elapsed_ms` for timing.
+GA4 lets you query a custom parameter only after it is registered as a dimension or metric, so the tabs listed above need these steps.
+When a dimension is not registered, the affected tab shows a "setup required" hint instead of failing.
+
+### 5. Provide the values to the plugin
+
+```bash
+# .env
+GA4_MEASUREMENT_ID=G-XXXXXXX
+GA4_PROPERTY_ID=123456789
+GA4_CLIENT_EMAIL=analytics@your-project.iam.gserviceaccount.com
+GA4_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nMIIE...\n-----END PRIVATE KEY-----\n"
+NEXT_PUBLIC_GA4_MEASUREMENT_ID=G-XXXXXXX
+```
+
+> Env files store the private key with literal `\n` sequences.
+> Un-escape them before you pass the key to the plugin: `privateKey: process.env.GA4_PRIVATE_KEY!.replace(/\\n/g, '\n')`.
+
+## Configuration reference
+
+### Plugin options
 
 ```ts
 interface AnalyticsPluginConfig {
   /** One gate per capability, usually `accessPolicy.plugins.analytics`. Required, no default. */
   access: { viewAnalytics: Gate; viewSessions: Gate; viewAbResults: Gate };
 
-  /** GA4 connection — required. */
+  /** GA4 connection - required. */
   ga4: Ga4Config;
 
   /** Skip the plugin entirely (returns the config untouched). */
@@ -454,9 +323,9 @@ Read documents in `resolvePagePath` with `overrideAccess: false` and the `req` i
 
 ```ts
 interface Ga4Config {
-  /** GA4 numeric Property ID — used by the Data API (server reports). */
+  /** GA4 numeric Property ID - used by the Data API (server reports). */
   propertyId: string;
-  /** GA4 Measurement ID (G-XXXXXXX) — used by gtag.js (client events). */
+  /** GA4 Measurement ID (G-XXXXXXX) - used by gtag.js (client events). */
   measurementId: string;
   serviceAccount: {
     clientEmail: string;
@@ -465,7 +334,11 @@ interface Ga4Config {
 }
 ```
 
-Validation at `buildConfig` time: `measurementId` must match `^G-[A-Z0-9]+$`, `propertyId` and the service-account credentials are required. If any of them is missing or invalid, a warning is logged and the data endpoints are not registered. The admin view and header link stay registered but hidden (the view answers 404), so `payload generate:importmap` produces the same import map with or without the GA4 env vars. `disabled: true` skips the plugin entirely.
+At `buildConfig` time the plugin checks that `measurementId` matches `^G-[A-Z0-9]+$` and that `propertyId` and the service-account credentials are set.
+If any of them is missing or invalid, the plugin logs a warning and does not register the data endpoints.
+The admin view and header link stay registered but hidden, and the view answers 404.
+So `payload generate:importmap` produces the same import map with or without the GA4 env vars.
+`disabled: true` skips the plugin entirely.
 
 ### LeadActionsPluginConfig
 
@@ -492,17 +365,17 @@ interface AutoTrackLeadActionsConfig {
 }
 ```
 
-Passed to `<AnalyticsProvider autoTrackLeadActions={...}>` on the client; the plugin attaches DOM listeners that fire the matching `lead_action` events without per-element markup.
+Pass it to `<AnalyticsProvider autoTrackLeadActions={...}>` on the client.
+The provider attaches DOM listeners that fire the matching `lead_action` events without per-element markup.
 
----
-
-## Client Tracking
+## Client tracking
 
 All client exports come from `@focus-reactive/payload-plugin-analytics/client`.
 
 ### `<AnalyticsProvider>`
 
-Mount once at the app root. Injects the provider's scripts (gtag.js), tracks route changes, and wires the lead-action registry.
+Mount once at the app root.
+It injects the provider's scripts, such as `gtag.js`, tracks route changes, and sets up the lead-action registry.
 
 ```tsx
 <AnalyticsProvider
@@ -515,14 +388,15 @@ Mount once at the app root. Injects the provider's scripts (gtag.js), tracks rou
 </AnalyticsProvider>
 ```
 
-| Prop                   | Type                         | Default | Description                                       |
-| ---------------------- | ---------------------------- | ------- | ------------------------------------------------- |
-| `provider`             | `AnalyticsProvider` adapter  | —       | Usually `ga4Provider({ measurementId })`          |
-| `leadActionTypes`      | `string[]`                   | —       | Lead-action types available on the client         |
-| `autoTrackLeadActions` | `AutoTrackLeadActionsConfig` | —       | Auto-attach DOM listeners for common lead actions |
-| `trackRouteChanges`    | `boolean`                    | `true`  | Fire `page_view` on Next.js client navigation     |
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `provider` | `AnalyticsProvider` adapter | - | Usually `ga4Provider({ measurementId })` |
+| `leadActionTypes` | `string[]` | - | Lead-action types available on the client |
+| `autoTrackLeadActions` | `AutoTrackLeadActionsConfig` | - | Auto-attach DOM listeners for common lead actions |
+| `trackRouteChanges` | `boolean` | `true` | Fire `page_view` on Next.js client navigation |
 
-> Mount it **once**. A nested `<AnalyticsProvider>` logs a dev warning and causes duplicate `page_view` events.
+> Mount it once.
+> A nested `<AnalyticsProvider>` logs a dev warning and causes duplicate `page_view` events.
 
 ### `ga4Provider`
 
@@ -532,7 +406,8 @@ import { ga4Provider } from "@focus-reactive/payload-plugin-analytics/client";
 const provider = ga4Provider({ measurementId: "G-XXXXXXX" });
 ```
 
-Returns an `AnalyticsProvider` adapter that loads `gtag.js`, pushes events to the GA4 dataLayer, and reports page views (with title + URL). The adapter interface is small — implement it yourself to target a different backend:
+`ga4Provider` returns an `AnalyticsProvider` adapter that loads `gtag.js`, pushes events to the GA4 dataLayer, and reports page views with the title and URL.
+The adapter interface is small; implement it yourself to target a different backend:
 
 ```ts
 interface AnalyticsProvider {
@@ -543,9 +418,10 @@ interface AnalyticsProvider {
 }
 ```
 
-### `<Track>` — declarative events
+### `<Track>`: declarative events
 
-Wraps a **single** child element and fires an event on an interaction. It merges with the child's existing handler, so your `onClick`/`onSubmit` still runs.
+`<Track>` wraps a single child element and fires an event on an interaction.
+It merges with the child's existing handler, so your `onClick`/`onSubmit` still runs.
 
 ```tsx
 import { Track } from "@focus-reactive/payload-plugin-analytics/client";
@@ -555,11 +431,12 @@ import { Track } from "@focus-reactive/payload-plugin-analytics/client";
 </Track>;
 ```
 
-`on` accepts `"click" | "submit" | "view" | "hover"`. `on="view"` fires once when the element scrolls into view.
+`on` accepts `"click" | "submit" | "view" | "hover"`.
+`on="view"` fires once when the element scrolls into view.
 
-### `<TrackLeadAction>` — conversion events
+### `<TrackLeadAction>`: conversion events
 
-A thin wrapper over `<Track>` that fires the `lead_action` event with `fr_lead_type` set to `type`.
+A wrapper over `<Track>` that fires the `lead_action` event with `fr_lead_type` set to `type`.
 
 ```tsx
 import { TrackLeadAction } from "@focus-reactive/payload-plugin-analytics/client";
@@ -569,7 +446,7 @@ import { TrackLeadAction } from "@focus-reactive/payload-plugin-analytics/client
 </TrackLeadAction>;
 ```
 
-### `useAnalytics()` — imperative API
+### `useAnalytics()`: imperative API
 
 ```tsx
 import { useAnalytics } from "@focus-reactive/payload-plugin-analytics/client";
@@ -588,11 +465,11 @@ function ContactForm() {
 }
 ```
 
-| Method                      | Fires                                                          |
-| --------------------------- | -------------------------------------------------------------- |
-| `track(event, payload?)`    | A custom GA4 event                                             |
-| `trackLeadAction(type, p?)` | `lead_action` with `fr_lead_type = type`                       |
-| `pageView(path)`            | A manual `page_view` (rarely needed — route changes auto-fire) |
+| Method | Fires |
+| --- | --- |
+| `track(event, payload?)` | A custom GA4 event |
+| `trackLeadAction(type, p?)` | `lead_action` with `fr_lead_type = type` |
+| `pageView(path)` | A manual `page_view` (rarely needed: route changes auto-fire) |
 
 ### Event names
 
@@ -608,11 +485,10 @@ import {
 } from "@focus-reactive/payload-plugin-analytics/client";
 ```
 
----
+## Lead actions
 
-## Lead Actions
-
-Lead actions are the conversions the dashboard's **Lead Actions** tab measures. They're all the same GA4 event — `lead_action` — distinguished by the `fr_lead_type` parameter.
+Lead actions are the conversions the dashboard's Lead Actions tab measures.
+They are all the same GA4 event, `lead_action`, distinguished by the `fr_lead_type` parameter.
 
 ### Built-in types
 
@@ -623,7 +499,7 @@ telegram_click · website_click · booking_click · form_submit
 
 ### Custom types
 
-Declare your own types in plugin config (so the dashboard knows to query them) and fire them from the client:
+Declare your own types in the plugin config, so the dashboard queries them, and fire them from the client:
 
 ```ts
 // payload.config.ts
@@ -647,17 +523,18 @@ Unknown types still render in the dashboard with a humanized label and a fallbac
 
 ### Firing options
 
-| Approach                           | Use when                                                    |
-| ---------------------------------- | ----------------------------------------------------------- |
-| `<TrackLeadAction>`                | You control the element and want declarative markup         |
-| `useAnalytics().trackLeadAction()` | You fire from a handler / effect                            |
-| `autoTrackLeadActions`             | Common patterns (`tel:`, `mailto:`, form submits) site-wide |
+| Approach | Use when |
+| --- | --- |
+| `<TrackLeadAction>` | You control the element and want declarative markup |
+| `useAnalytics().trackLeadAction()` | You fire from a handler / effect |
+| `autoTrackLeadActions` | Common patterns (`tel:`, `mailto:`, form submits) site-wide |
 
 Auto-tracking respects an opt-out: add `data-analytics-skip` to any element you don't want auto-tracked.
 
-### Admin icons & labels
+### Admin icons and labels
 
-Customize how lead-action types render in the dashboard (icon + label) with a registry. Create a client module that default-exports a registry component:
+A registry sets the icon and label of each lead-action type in the dashboard.
+Create a client module that default-exports a registry component:
 
 ```tsx
 // lead-actions-admin.tsx
@@ -671,7 +548,7 @@ export default createLeadActionRegistry({
 });
 ```
 
-Then point `leadActions.adminRegistry` at it (Payload component-path syntax):
+Then point `leadActions.adminRegistry` at it with a Payload component path:
 
 ```ts
 analyticsPlugin({
@@ -687,21 +564,20 @@ analyticsPlugin({
 
 Your entries are merged over the built-in registry, so you only declare what you want to override.
 
----
-
-## Dashboard & Layout Customization
+## Dashboard and layout customization
 
 The dashboard has three built-in tabs:
 
-| Tab            | Built-in blocks                                                                                                                                                                |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `overview`     | `sessions-kpi`, `users-kpi`, `pageviews-kpi`, `bounce-rate-kpi`, `avg-duration-kpi`, `trend-chart`, `top-pages`, `top-sources`, `top-events`, `devices-donut`, `top-countries` |
-| `lead-actions` | `total-leads-kpi`, `conversion-rate-kpi`, `avg-time-kpi`, `lead-actions-by-type`, `per-page-breakdown`, `discovery-paths`                                                      |
-| `sessions`     | Session list + per-session event drawer                                                                                                                                        |
+| Tab | Built-in blocks |
+| --- | --- |
+| `overview` | `sessions-kpi`, `users-kpi`, `pageviews-kpi`, `bounce-rate-kpi`, `avg-duration-kpi`, `trend-chart`, `top-pages`, `top-sources`, `top-events`, `devices-donut`, `top-countries` |
+| `lead-actions` | `total-leads-kpi`, `conversion-rate-kpi`, `avg-time-kpi`, `lead-actions-by-type`, `per-page-breakdown`, `discovery-paths` |
+| `sessions` | Session list + per-session event drawer |
 
 ### Reorder, resize, hide
 
-The `layout` option lets you override placement per tab → row → block. Each block placement takes `order`, `colSpan`, and `enabled`; each row takes `order`, `columns`, and `enabled`.
+The `layout` option overrides placement per tab, row and block.
+Each block placement takes `order`, `colSpan`, and `enabled`; each row takes `order`, `columns`, and `enabled`.
 
 ```ts
 analyticsPlugin({
@@ -726,11 +602,13 @@ analyticsPlugin({
 });
 ```
 
-Built-in row IDs: overview → `kpi-row`, `trend-row`, `top-row`, `devices-countries-row`; lead-actions → `kpi-row`, `by-type-row`, `per-page-row`, `journeys-row`.
+The built-in row IDs of `overview` are `kpi-row`, `trend-row`, `top-row` and `devices-countries-row`.
+The built-in row IDs of `lead-actions` are `kpi-row`, `by-type-row`, `per-page-row` and `journeys-row`.
 
 ### Custom blocks
 
-Register your own block with a React component and an optional server-side `fetch` that runs against a property-scoped GA4 client. Place it in the layout like any built-in block.
+Register your own block with a React component and an optional server-side `fetch` that runs against a property-scoped GA4 client.
+Place it in the layout like any built-in block.
 
 ```tsx
 // payload.config.ts
@@ -763,7 +641,7 @@ analyticsPlugin({
 });
 ```
 
-The server result is fetched via `/api/analytics/custom/my-metric` and handed to your component as `data`.
+The dashboard fetches the server result from `/api/analytics/custom/my-metric` and passes it to your component as `data`.
 The endpoint needs `viewAnalytics`.
 If `fetch` reads Payload data, pass `req` and `overrideAccess: false` to the Local API, so it returns only what the user may read.
 
@@ -805,7 +683,8 @@ import {
 | `viewAbResults` | see the A/B tab | `ab/kpis`, `ab/experiments`, `ab/experiment/*` |
 
 Every endpoint is a `POST` under `/api/analytics/` that takes a JSON body.
-The capability says who may call it at all; what a report shows also follows the user's own read rights:
+The capability says who may call it.
+What a report shows also follows the user's own read rights:
 
 - With `pages`, page reports cover only the pages the user may read in the configured collections, plus the `syntheticRefs`.
   Page titles come from those pages, read with the user's rights, and `resolvePagePath` runs only for them.
@@ -819,9 +698,9 @@ The capability says who may call it at all; what a report shows also follows the
 
 Anonymous callers get 401; users of another auth collection and users without the capability get 403.
 A body that is not `application/json` gets 415, and a body over 64 KiB gets 413.
-Row limits are capped (`limit` at 100 for top lists, 250 for sessions; `sampleLimit` at 250 000 for journeys).
-Each user may send 120 analytics requests a minute; past that the endpoints answer 429.
-Errors carry a generic message; the GA4 error goes to the server log.
+Row limits are capped: `limit` at 100 for top lists and 250 for sessions, and `sampleLimit` at 250 000 for journeys.
+Each user may send 120 analytics requests a minute, and past that the endpoints answer 429.
+Errors carry a generic message, and the GA4 error goes to the server log.
 `GET /api/analytics/capabilities` answers a logged-in admin user with `{ "viewAnalytics": boolean, "viewSessions": boolean, "viewAbResults": boolean }` for that user.
 
 The plugin owns no collection or global.
@@ -832,16 +711,16 @@ The plugin owns no collection or global.
   Other parameters and the fragment are dropped, because they can carry search terms, tokens or e-mail addresses.
 - `ga4Provider` loads gtag only for a measurement id of the form `G-XXXXXXX`; for any other value it logs an error and loads nothing.
 
----
+## A/B tab
 
-## A/B Tab
+When you pass an `ab` config, the dashboard adds an A/B tab.
+It reads the A/B plugin's `ab-experiments` collection plus the `fr_ab_*` GA4 dimensions.
 
-When you pass an `ab` config, the dashboard gains an **A/B** tab that computes exposure, conversion rate, lift, statistical significance, sample-ratio-mismatch (SRM), and a portfolio win-rate. It reads the A/B plugin's `ab-experiments` collection plus the `fr_ab_*` GA4 dimensions.
+This tab pairs with [`@focus-reactive/payload-plugin-ab`](https://www.npmjs.com/package/@focus-reactive/payload-plugin-ab):
 
-This tab is designed to pair with [`@focus-reactive/payload-plugin-ab`](https://www.npmjs.com/package/@focus-reactive/payload-plugin-ab):
-
-1. Run A/B tests with the AB plugin and mount its `<ExperimentTracker>` on variant-served pages — it stamps `fr_ab_experiment`, `fr_ab_variant`, and `fr_ab_visitor_id` on every GA4 event.
-2. Register those three dimensions in GA4 (see [GA4 Setup](#ga4-setup)).
+1. Run A/B tests with the AB plugin and mount its `<ExperimentTracker>` on variant-served pages.
+   It stamps `fr_ab_experiment`, `fr_ab_variant`, and `fr_ab_visitor_id` on every GA4 event.
+2. Register those three dimensions in GA4, as [GA4 setup](#ga4-setup) describes.
 3. Enable the tab here:
 
 ```ts
@@ -853,7 +732,8 @@ analyticsPlugin({
 });
 ```
 
-Conversions on the A/B tab are the same `lead_action` events as the rest of the dashboard — there's no separate AB conversion event.
+Conversions on the A/B tab are the same `lead_action` events as the rest of the dashboard.
+There is no separate A/B conversion event.
 
 The tab reads `ab-experiments` with the user's own rights, so give the roles that hold `viewAbResults` read access to it in your policy, for example `"ab-experiments": { create: nobody, read: hasRole("admin", "marketing"), update: nobody, delete: nobody }`.
 An experiment record is followed only into a configured collection that has the A/B variant field, and only in a locale of the config.
@@ -887,21 +767,23 @@ interface AbIntegrationConfig {
 }
 ```
 
----
-
 ## Migrating from 1.x
 
-2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md); [Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
-Every access rule is now written by hand in your project's `src/access.policy.ts`, and nothing is open by default: an entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
+Version 2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).
+[Upgrading to the guard](../../docs/upgrading-to-guard.md) explains the model all the plugins share, with a complete example.
+You now write every access rule by hand in your project's `src/access.policy.ts`, and nothing is open by default.
+An entry you leave out stops the boot, and a capability you do not grant is refused for everyone.
 
 ### What changes
 
 - Payload and every `@payloadcms/*` package 3.90 or later, with the React and Next versions Payload 3.90 requires, Node 22.22 or later, and `@focus-reactive/payload-plugin-guard` installed next to the plugin.
 - The `access` function is replaced by three capabilities, and the `AccessFn` type is gone.
-  There is no default: 1.x let any logged-in user of any auth collection in.
-  A former `access: ({ req }) => ...` rule becomes the `viewAnalytics` gate; decide separately who gets `viewSessions` and `viewAbResults`.
+  There is no default, while 1.x let in any logged-in user of any auth collection.
+  A former `access: ({ req }) => ...` rule becomes the `viewAnalytics` gate.
+  Decide separately who gets `viewSessions` and `viewAbResults`.
 - The A/B tab reads `ab-experiments` with the user's own rights, so the roles with `viewAbResults` need read access to it in the policy.
-- With `pages`, page reports cover only the pages the user may read; check that the `read` rules of your page collections let the analytics roles read the pages they should report on.
+- With `pages`, page reports cover only the pages the user may read.
+  Check that the `read` rules of your page collections let the analytics roles read the pages they should report on.
   In `resolvePagePath`, replace `overrideAccess: true` with `overrideAccess: false` and pass `req`.
 - The endpoint paths under `/api/analytics/` are unchanged, but they refuse bodies that are not `application/json`, cap their row limits, allow 120 requests a minute per user, and answer errors with a generic message.
 - The tracking keeps only campaign parameters of the query string in `page_path`, `page_location` and `page_referrer`, so GA4 reports that grouped by full query strings see them collapse.
@@ -924,28 +806,64 @@ Every access rule is now written by hand in your project's `src/access.policy.ts
    },
    ```
 
-   - `viewAnalytics`: open the dashboard: the Overview and Lead Actions tabs, journeys and custom blocks.
+   - `viewAnalytics`: open the dashboard, with the Overview and Lead Actions tabs, journeys and custom blocks.
    - `viewSessions`: see the Sessions tab, each visitor's sessions and their events.
    - `viewAbResults`: see the A/B tab, limited to the experiments the user may read in `ab-experiments`.
 3. Pass `access: accessPolicy.plugins.analytics` to `analyticsPlugin`, and export the config wrapped: `export default withAccessPolicy(accessPolicy, buildConfig({ ... }))`.
-4. Database: no migration; the plugin owns no collection or global.
-5. Re-test: an anonymous `POST /api/analytics/kpis` answers 401, a user without `viewAnalytics` gets 403 and a 404 for the admin view, and a user without `viewSessions` gets 403 from `POST /api/analytics/sessions`; then open the dashboard as each analytics role and check that page reports list only the pages that role may read.
+4. The database needs no migration.
+   The plugin owns no collection or global.
+5. Re-test: an anonymous `POST /api/analytics/kpis` answers 401, a user without `viewAnalytics` gets 403 and a 404 for the admin view, and a user without `viewSessions` gets 403 from `POST /api/analytics/sessions`.
+   Then open the dashboard as each analytics role and check that page reports list only the pages that role may read.
 
----
+## Exports reference
 
-## Exports Reference
+| Import path | Exports |
+| --- | --- |
+| `@focus-reactive/payload-plugin-analytics` | `analyticsPlugin`; config types (`AnalyticsPluginConfig`, `Ga4Config`, `AutoTrackLeadActionsConfig`, `AbIntegrationConfig`, `LeadActionsPluginConfig`, …); query/response types; layout types (`BlockDefinition`, `BlockFetchArgs`, `BlockComponentProps`, `AnalyticsLayoutConfigInput`, …); event + endpoint constants (`TRAFFIC_EVENTS`, `ENGAGEMENT_EVENTS`, `LEAD_ACTION_EVENT_NAME`, `ANALYTICS_ENDPOINT_PATHS`, layout `BUILTIN_*` ids) |
+| `@focus-reactive/payload-plugin-analytics/client` | `AnalyticsProvider`, `ga4Provider`, `Track`, `TrackLeadAction`, `useAnalytics`, `useLeadActionTypes`, `createLeadActionRegistry`, `LeadActionRegistryProvider`, `useLeadActionRegistry`, event constants + types |
+| `@focus-reactive/payload-plugin-analytics/client/blocks` | UI primitives for custom blocks: `DataCard`, `KpiCard`, `BarList`, `TopNTable`, `DonutChart`, `TrendChart`, `SkeletonBlock`, `ErrorTile`, `EmptyTile`, `SetupRequiredCard`; hooks `useCustomBlockQuery`, `useSessionsQuery`, `useSessionDetailQuery` |
+| `@focus-reactive/payload-plugin-analytics/components/AnalyticsView` | The dashboard view component (auto-registered by the plugin) |
+| `@focus-reactive/payload-plugin-analytics/components/AnalyticsView/AnalyticsHeaderLink` | The admin header link component (auto-registered by the plugin) |
+| `@focus-reactive/payload-plugin-analytics/components/AnalyticsView/AnalyticsHeaderAction` | Server wrapper that renders the header link for users with `viewAnalytics` (auto-registered) |
+| `@focus-reactive/payload-plugin-analytics/admin.css` | Dashboard stylesheet (the view imports it itself; exposed for manual control) |
 
-| Import path                                                                             | Exports                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@focus-reactive/payload-plugin-analytics`                                              | `analyticsPlugin`; config types (`AnalyticsPluginConfig`, `Ga4Config`, `AutoTrackLeadActionsConfig`, `AbIntegrationConfig`, `LeadActionsPluginConfig`, …); query/response types; layout types (`BlockDefinition`, `BlockFetchArgs`, `BlockComponentProps`, `AnalyticsLayoutConfigInput`, …); event + endpoint constants (`TRAFFIC_EVENTS`, `ENGAGEMENT_EVENTS`, `LEAD_ACTION_EVENT_NAME`, `ANALYTICS_ENDPOINT_PATHS`, layout `BUILTIN_*` ids) |
-| `@focus-reactive/payload-plugin-analytics/client`                                       | `AnalyticsProvider`, `ga4Provider`, `Track`, `TrackLeadAction`, `useAnalytics`, `useLeadActionTypes`, `createLeadActionRegistry`, `LeadActionRegistryProvider`, `useLeadActionRegistry`, event constants + types                                                                                                                                                                                                                                          |
-| `@focus-reactive/payload-plugin-analytics/client/blocks`                                | UI primitives for custom blocks: `DataCard`, `KpiCard`, `BarList`, `TopNTable`, `DonutChart`, `TrendChart`, `SkeletonBlock`, `ErrorTile`, `EmptyTile`, `SetupRequiredCard`; hooks `useCustomBlockQuery`, `useSessionsQuery`, `useSessionDetailQuery`                                                                                                                                                                                                      |
-| `@focus-reactive/payload-plugin-analytics/components/AnalyticsView`                     | The dashboard view component (auto-registered by the plugin)                                                                                                                                                                                                                                                                                                                                                                                              |
-| `@focus-reactive/payload-plugin-analytics/components/AnalyticsView/AnalyticsHeaderLink` | The admin header link component (auto-registered by the plugin)                                                                                                                                                                                                                                                                                                                                                                                           |
-| `@focus-reactive/payload-plugin-analytics/components/AnalyticsView/AnalyticsHeaderAction` | Server wrapper that renders the header link for users with `viewAnalytics` (auto-registered)                                                                                                                                                                                                                                                                                                                                                                                              |
-| `@focus-reactive/payload-plugin-analytics/admin.css`                                    | Dashboard stylesheet (the view imports it itself; exposed for manual control)                                                                                                                                                                                                                                                                                                                                                                             |
+## FAQ
 
----
+### How do I add Google Analytics to Payload CMS with Next.js?
+
+Mount `<AnalyticsProvider provider={ga4Provider({ measurementId })}>` once at the root of your app, in a Client Component.
+It loads `gtag.js`, fires `page_view` on first load and on every client-side route change, and fires the events you track.
+Register `analyticsPlugin()` on the server to also read the reports in the admin, as in [Quick start](#quick-start).
+
+### Can editors see Google Analytics reports inside the Payload admin?
+
+Yes.
+The Analytics view at `/admin/analytics` reads the GA4 Data API, and capabilities in your access policy decide who sees it.
+See [Access and capabilities](#access-and-capabilities).
+
+### Does the plugin store analytics data in my database?
+
+No.
+The server queries GA4 for each report, and the plugin owns no collection or global.
+See [How it works](#how-it-works).
+
+### Why does a tab say "setup required"?
+
+A custom dimension or metric that tab needs is not registered in GA4.
+Register the `fr_*` parameters listed in step 4 of [GA4 setup](#ga4-setup).
+GA4 lets you query a custom parameter only after that.
+
+### How do I track form submits and phone or email clicks as conversions?
+
+Fire `lead_action` events with `<TrackLeadAction>` or `useAnalytics().trackLeadAction()`, or turn on `autoTrackLeadActions` for `tel:`, `mailto:` and form submits.
+The Lead Actions tab of the dashboard reports them.
+See [Lead actions](#lead-actions).
+
+## Ideal CMS and more plugins
+
+This plugin is maintained by [FocusReactive](https://focusreactive.com/) in the [payload-plugins repository](https://github.com/focusreactive/payload-plugins), together with other plugins for Payload CMS.
+[Ideal CMS](https://focusreactive.com/ideal-cms/) is a Payload CMS starter that comes with most of these plugins set up.
+Create a project with `npx create-ideal-cms my-app`.
 
 ## License
 

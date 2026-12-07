@@ -1,19 +1,28 @@
 {
   "name": "create-ideal-cms",
-  "version": "2.0.0",
+  "version": "2.0.2",
   "description": "Scaffold a production-ready Payload CMS monorepo preconfigured with @focus-reactive plugins.",
   "keywords": [
-    "payload-cms",
     "payload",
+    "payloadcms",
+    "payload-cms",
+    "headless-cms",
+    "cms",
     "create",
     "scaffold",
     "starter",
+    "boilerplate",
+    "template",
     "monorepo",
     "turborepo",
+    "nextjs",
     "next.js",
-    "cms"
+    "page-builder",
+    "semantic-search",
+    "self-hosted"
   ],
   "license": "MIT",
+  "homepage": "https://focusreactive.com/ideal-cms/",
   "repository": {
     "type": "git",
     "url": "https://github.com/focusreactive/payload-plugins",
@@ -41,7 +50,7 @@
   },
   "dependencies": {
     "@clack/prompts": "0.9.1",
-    "giget": "1.2.5",
+    "giget": "3.3.1",
     "picocolors": "1.1.1"
   },
   "devDependencies": {

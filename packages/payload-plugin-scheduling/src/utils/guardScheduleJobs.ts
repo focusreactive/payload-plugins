@@ -1,4 +1,5 @@
 import {
+  type CollectionAfterDeleteHook,
   type CollectionBeforeDeleteHook,
   createLocalReq,
   type Payload,
@@ -8,6 +9,7 @@ import {
 import { GuardError, project } from "@focus-reactive/payload-plugin-guard";
 
 import { JOBS_COLLECTION, SCHEDULE_PUBLISH_TASK } from "../constants";
+import { invalidateNextDue } from "../invalidateNextDue";
 import {
   mayPublish,
   refuseUnlessTheSchedulerMayPublish,
@@ -16,6 +18,21 @@ import {
 } from "../schedulingUser";
 
 type TaskHandler = Extract<TaskConfig["handler"], (...args: never[]) => unknown>;
+
+const guarded = new WeakSet<object>();
+
+const onceFor = (target: object, attach: () => void) => {
+  if (guarded.has(target)) {
+    return;
+  }
+  guarded.add(target);
+  attach();
+};
+
+const namesNoTarget = (input: unknown) => {
+  const { doc, global } = (input ?? {}) as Record<string, unknown>;
+  return doc == null && global == null;
+};
 
 const runAsTheSchedulerOnly = (payload: Payload, system: SchedulingSystem) => {
   const task = payload.config.jobs.tasks?.find(({ slug }) => slug === SCHEDULE_PUBLISH_TASK);
@@ -35,9 +52,14 @@ const routeAndCheckSchedules = (payload: Payload, system: SchedulingSystem, queu
     if (!("task" in args) || args.task !== SCHEDULE_PUBLISH_TASK) {
       return queueJob(args);
     }
+    if (namesNoTarget(args.input)) {
+      return;
+    }
     const req = args.req ?? (await createLocalReq({}, payload));
     await refuseUnlessTheSchedulerMayPublish(system, req, scheduleInputOf(args.input));
-    return queueJob({ ...args, queue });
+    const job = await queueJob({ ...args, queue });
+    invalidateNextDue(payload);
+    return job;
   }) as typeof queueJob;
 };
 
@@ -63,15 +85,24 @@ const refuseCancellingOthersSchedules =
     }
   };
 
+const invalidateOnCancel: CollectionAfterDeleteHook = ({ doc, req }) => {
+  if (doc.taskSlug === SCHEDULE_PUBLISH_TASK && !doc.completedAt) {
+    invalidateNextDue(req.payload);
+  }
+};
+
 // Attached at start: Payload builds the jobs collection after every plugin has run, and `jobs.runHooks` breaks every job in 3.90.
 export const guardScheduleJobs = (payload: Payload, system: SchedulingSystem, queue: string) => {
-  runAsTheSchedulerOnly(payload, system);
-  routeAndCheckSchedules(payload, system, queue);
+  onceFor(payload.config.jobs, () => runAsTheSchedulerOnly(payload, system));
+  onceFor(payload.jobs, () => routeAndCheckSchedules(payload, system, queue));
   const jobs = payload.collections[JOBS_COLLECTION]?.config;
   if (jobs) {
-    jobs.hooks.beforeDelete = [
-      ...(jobs.hooks.beforeDelete ?? []),
-      refuseCancellingOthersSchedules(system),
-    ];
+    onceFor(jobs, () => {
+      jobs.hooks.beforeDelete = [
+        ...(jobs.hooks.beforeDelete ?? []),
+        refuseCancellingOthersSchedules(system),
+      ];
+      jobs.hooks.afterDelete = [...(jobs.hooks.afterDelete ?? []), invalidateOnCancel];
+    });
   }
 };
