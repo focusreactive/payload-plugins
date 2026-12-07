@@ -1,3 +1,5 @@
+## create-ideal-cms [2.0.2](https://github.com/focusreactive/payload-plugins/compare/create-ideal-cms@2.0.1...create-ideal-cms@2.0.2) (2026-12-07)
+
 ## create-ideal-cms [2.0.1](https://github.com/focusreactive/payload-plugins/compare/create-ideal-cms@2.0.0...create-ideal-cms@2.0.1) (2026-12-07)
 
 
