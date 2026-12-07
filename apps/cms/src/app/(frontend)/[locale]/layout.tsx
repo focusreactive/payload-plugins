@@ -10,7 +10,6 @@ import { isEditingTheDraft } from "@/dal";
 import { Providers } from "@/lib/context";
 import { AnalyticsProviderClient } from "@/lib/plugins/analytics/AnalyticsProviderClient";
 import type { Locale } from "@/lib/types";
-import { LivePreviewListener } from "@/components/LivePreviewListener";
 import { VisualEditingEditRouter } from "@/components/VisualEditingEditRouter";
 import { VisualEditingSession } from "@/components/VisualEditingSession";
 
@@ -58,7 +57,6 @@ export default async function RootLayout({ children, params }: Props) {
               <VisualEditingSession isEditorSignedIn={isEditorSignedIn}>
                 <VisualEditing.Toggle />
                 <VisualEditing.Overlay locale={locale}>{children}</VisualEditing.Overlay>
-                <LivePreviewListener />
                 <VisualEditingEditRouter />
               </VisualEditingSession>
             ) : (

@@ -4,7 +4,7 @@ import type React from "react";
 
 import { VisualEditing } from "@focus-reactive/payload-plugin-visual-editing/client";
 
-import { useCoalescedRouterRefresh } from "@/components/LivePreviewListener/useCoalescedRouterRefresh";
+import { useCoalescedRouterRefresh } from "./useCoalescedRouterRefresh";
 
 const loadRichTextEditor = () => import("@focus-reactive/payload-plugin-visual-editing/rich-text");
 
@@ -22,6 +22,7 @@ export const VisualEditingSession: React.FC<{
       inlineEditing
       adminBasePath="/admin"
       onEdited={requestRefresh}
+      onSave={requestRefresh}
       richTextEditor={loadRichTextEditor}
     >
       {children}

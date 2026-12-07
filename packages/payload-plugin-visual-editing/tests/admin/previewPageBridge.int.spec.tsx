@@ -15,6 +15,12 @@ const admin = vi.hoisted(() => {
   const postMessage = vi.fn();
   return {
     iframeRef: { current: { contentWindow: { postMessage } } },
+    documentInfo: {
+      collectionSlug: "pages" as string | undefined,
+      globalSlug: undefined as string | undefined,
+      id: 7 as number | string | undefined,
+      lastUpdateTime: 1000,
+    },
     locale: "en" as string | undefined,
     mostRecentUpdate: null as DocumentEvent | null,
     postMessage,
@@ -35,6 +41,7 @@ vi.mock("@payloadcms/ui", () => ({
     mostRecentUpdate: admin.mostRecentUpdate,
     reportUpdate: admin.reportUpdate,
   }),
+  useDocumentInfo: () => admin.documentInfo,
   useLivePreviewContext: () => ({
     iframeRef: admin.iframeRef,
     isLivePreviewing: true,
@@ -56,8 +63,23 @@ const save = (event: Omit<DocumentEvent, "updatedAt">) => {
   render();
 };
 
+const saveTheForm = (documentInfo: Partial<typeof admin.documentInfo> = {}) => {
+  admin.documentInfo = {
+    ...admin.documentInfo,
+    ...documentInfo,
+    lastUpdateTime: admin.documentInfo.lastUpdateTime + 1,
+  };
+  render();
+};
+
 beforeEach(() => {
   admin.postMessage.mockReset();
+  admin.documentInfo = {
+    collectionSlug: "pages",
+    globalSlug: undefined,
+    id: 7,
+    lastUpdateTime: 1000,
+  };
   admin.mostRecentUpdate = null;
   admin.locale = "en";
   const container = document.createElement("div");
@@ -130,6 +152,70 @@ describe("the save the admin reports to the preview page", () => {
     render();
 
     expect(admin.postMessage).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a save of the document of the form", () => {
+  const SAVED_PAGE = {
+    collectionSlug: "pages",
+    docId: "7",
+    kind: "collection",
+    locale: "en",
+    type: VE_DOCUMENT_SAVED_TYPE,
+  };
+
+  it("is reported as soon as the save is in, before Payload reports the update", () => {
+    saveTheForm();
+
+    expect(admin.postMessage.mock.calls).toEqual([[SAVED_PAGE, PREVIEW_ORIGIN]]);
+  });
+
+  it("is reported once, when Payload reports the same update after it", () => {
+    saveTheForm();
+    save({ entitySlug: "pages", id: 7 });
+
+    expect(admin.postMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not hold back the report of another document saved after it", () => {
+    saveTheForm();
+    save({ entitySlug: "header", id: 3 });
+
+    expect(admin.postMessage.mock.calls[1]?.[0]).toMatchObject({
+      collectionSlug: "header",
+      docId: "3",
+    });
+  });
+
+  it("holds back only one report of Payload for each save", () => {
+    saveTheForm();
+    save({ entitySlug: "pages", id: 7 });
+    save({ entitySlug: "pages", id: 7 });
+
+    expect(admin.postMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it("names a global without an id", () => {
+    saveTheForm({ collectionSlug: undefined, globalSlug: "footer", id: undefined });
+
+    expect(admin.postMessage.mock.calls[0]?.[0]).toEqual({
+      collectionSlug: "footer",
+      kind: "global",
+      locale: "en",
+      type: VE_DOCUMENT_SAVED_TYPE,
+    });
+  });
+
+  it("is not reported for a document that has no id yet", () => {
+    saveTheForm({ id: undefined });
+
+    expect(admin.postMessage).not.toHaveBeenCalled();
+  });
+
+  it("is not reported when the admin only renders again", () => {
+    render();
+
+    expect(admin.postMessage).not.toHaveBeenCalled();
   });
 });
 

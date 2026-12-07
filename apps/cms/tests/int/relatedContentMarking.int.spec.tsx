@@ -20,7 +20,7 @@ vi.mock("@/blocks/contentBlockComponents", () => ({ renderContentBlock: () => nu
 
 vi.mock("@/lib/utils/resolveLocale", () => ({ resolveLocale: async () => "en" }));
 
-vi.mock("@/components/LivePreviewListener/useCoalescedRouterRefresh", () => ({
+vi.mock("@/components/VisualEditingSession/useCoalescedRouterRefresh", () => ({
   useCoalescedRouterRefresh: () => () => undefined,
 }));
 
