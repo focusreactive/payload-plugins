@@ -490,6 +490,7 @@ export function createBlockPicker(doc: Document): BlockPicker {
     if (!sourceId) return;
     open.shownSourceId = sourceId;
     list(open);
+    open.parts.grid.scrollTop = 0;
   };
 
   const pickCard = (open: OpenPick, event: Event) => {
@@ -618,7 +619,11 @@ export function createBlockPicker(doc: Document): BlockPicker {
     cancel.addEventListener("click", close);
     search.addEventListener("input", () => list(open));
     tabs.addEventListener("click", (event) => showSource(open, event));
-    grid.addEventListener("click", (event) => pickCard(open, event));
+    grid.addEventListener("click", (event) => {
+      const isRightAfterItOpened = Date.now() - openedAt < OPENED_JUST_NOW_MS;
+      if (isTheRestOfADoubleClick(event) || (event.detail > 0 && isRightAfterItOpened)) return;
+      pickCard(open, event);
+    });
     doc.addEventListener(KEY_PRESSED, hearKey, IN_CAPTURE_PHASE);
     doc.body.append(host);
     if (typeof host.showPopover === "function") host.showPopover();

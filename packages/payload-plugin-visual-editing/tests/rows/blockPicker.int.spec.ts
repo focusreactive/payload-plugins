@@ -266,6 +266,39 @@ describe("the picker of a block for a new row", () => {
     vi.useRealTimers();
   });
 
+  it("picks no card under the second click of a double click on the button that opened it", () => {
+    vi.useFakeTimers();
+    picker.open([BLOCKS], onPick);
+
+    cards()[0]?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+    vi.advanceTimersByTime(OPENED_JUST_NOW_MS - 1);
+    cards()[0]?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    expect(onPick).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
+    cards()[0]?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    expect(onPick).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it("picks a card chosen with the keyboard right after it opened", () => {
+    picker.open([BLOCKS], onPick);
+
+    cards()[0]?.click();
+
+    expect(onPick).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the top of the list of another tab", () => {
+    picker.open([BLOCKS, PRESETS], onPick);
+    const grid = shadow().querySelector<HTMLElement>(".grid") as HTMLElement;
+    grid.scrollTop = 120;
+
+    tabs()[1]?.click();
+
+    expect(grid.scrollTop).toBe(0);
+  });
+
   it("picks nothing on Cancel, on a click beside the dialog or on Escape", () => {
     picker.open([BLOCKS], onPick);
     shadow().querySelector<HTMLButtonElement>('[data-action="cancel"]')?.click();
