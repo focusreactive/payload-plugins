@@ -7,6 +7,7 @@ import { useContext, useEffect, useRef } from "react";
 
 import type { VeDocument, VeDocumentSavedMessage } from "../shared/protocol.js";
 
+import { isPlainObject } from "../shared/plainObject.js";
 import { VE_DOCUMENT_SAVED_TYPE } from "../shared/protocol.js";
 import { collectionDocumentOf } from "../shared/veDocument.js";
 import { usePreviewWindow } from "./instantPreview/usePreviewWindow.js";
@@ -16,6 +17,9 @@ import { reportWrittenDocument, writtenDocumentOf } from "./writtenDocuments.js"
 type SavedEvent = Pick<DocumentEvent, "entitySlug" | "id">;
 
 const addressOfSaved = ({ entitySlug, id }: SavedEvent): string => `${entitySlug}:${id ?? ""}`;
+
+const savedAtOf = (data: unknown): string | undefined =>
+  isPlainObject(data) && typeof data.updatedAt === "string" ? data.updatedAt : undefined;
 
 const savedDocumentOf = ({ entitySlug, id }: SavedEvent): VeDocument =>
   id === undefined || id === null
@@ -37,8 +41,9 @@ export function PreviewPageBridge() {
   const { code: locale } = useLocale();
   const announcePreviewPage = useContext(PreviewPagesContext);
   const reportedUpdate = useRef(mostRecentUpdate);
-  const { id, collectionSlug, globalSlug, lastUpdateTime } = useDocumentInfo();
-  const reportedSaveTime = useRef(lastUpdateTime);
+  const { id, collectionSlug, data, globalSlug } = useDocumentInfo();
+  const savedAt = savedAtOf(data);
+  const reportedSavedAt = useRef(savedAt);
   const savesReportedEarly = useRef(new Set<string>());
 
   useEffect(() => {
@@ -60,15 +65,16 @@ export function PreviewPageBridge() {
   );
 
   useEffect(() => {
-    if (lastUpdateTime === reportedSaveTime.current) return;
-    reportedSaveTime.current = lastUpdateTime;
+    if (savedAt === reportedSavedAt.current) return;
+    reportedSavedAt.current = savedAt;
+    if (savedAt === undefined) return;
     const saved = collectionSlug
       ? id !== undefined && id !== null && { entitySlug: collectionSlug, id }
       : globalSlug && { entitySlug: globalSlug };
     if (!saved) return;
     savesReportedEarly.current.add(addressOfSaved(saved));
     post([savedMessageOf(saved, locale)]);
-  }, [collectionSlug, globalSlug, id, lastUpdateTime, locale, post]);
+  }, [collectionSlug, globalSlug, id, locale, post, savedAt]);
 
   useEffect(() => {
     if (mostRecentUpdate === reportedUpdate.current) return;
