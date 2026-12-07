@@ -116,6 +116,8 @@ export default withAccessPolicy(
   The hash is HMAC-SHA256 with the Payload secret, of the trimmed and lowercased identifier.
   The actor is `anonymous`, without a label.
 - At most 30 failed logins a minute are recorded per server process.
+  20 of the 30 go to the first attempts that arrive.
+  The other 10 are kept for identifiers that failed at least 3 times in the same minute, so a flood of different identifiers cannot hide repeated attempts on one account.
   The first one recorded after a pause carries `metadata.notRecordedBefore` with the number that were left out.
 - GraphQL login mutations are recorded whether they are sent under their own name or an alias, with the identifier inline or as a variable.
 
@@ -153,6 +155,28 @@ await withAuditActor({ type: "system", label: "initial content" }, async () => {
 `logAuditEvent(payload, { action, target, status?, changes?, overrideAccess?, metadata?, actorOverride?, req?, headers? })` writes a custom event, such as an SSO login.
 It does nothing when the plugin is not installed or disabled.
 
+## Client IP
+
+By default `ip` is the first entry of `x-forwarded-for`, or `x-real-ip` when that header is missing.
+A proxy that appends to `x-forwarded-for` instead of replacing it keeps whatever the client sent as the first entry, so the stored `ip` is then chosen by the client.
+
+Set `clientIp` to the shape of your deployment:
+
+```ts
+auditLogPlugin({
+  access,
+  clientIp: { trustedProxies: 1 },
+});
+```
+
+- `trustedProxies`: the number of proxies in front of the server that each append the address they saw to the header.
+  The plugin takes the entry that many places from the right, so entries added by the client are ignored.
+  Without it the first entry is used.
+- `header`: a header that only your edge sets, for example `cf-connecting-ip`.
+  `trustedProxies` applies to it as well, and `x-real-ip` is not consulted when `header` is set.
+
+Pick the values for your own proxy chain; the plugin cannot tell how many proxies there are.
+
 ## Options
 
 | Option | Default | Meaning |
@@ -164,6 +188,7 @@ It does nothing when the plugin is not installed or disabled.
 | `excludeGlobals` | `[]` | Globals not to log |
 | `retention` | not set | `{ days, queue?, cron? }`: delete events older than `days` (1-36500) |
 | `recordIpAndUserAgent` | `true` | Store `ip` and `userAgent` from request headers |
+| `clientIp` | `{}` | `{ header?, trustedProxies? }`: which header carries the client address and how many proxies in front of the server append to it, see [Client IP](#client-ip) |
 | `maxChangedPaths` | `200` | Maximum entries in `changes`; a longer list ends with `…` |
 
 Invalid `retention.days` or `maxChangedPaths` throws when the config is built.
@@ -224,7 +249,8 @@ Without retention, events are kept forever.
 - Fields cleared by the database (`ON DELETE SET NULL`) are not recorded.
 - Failed logins through the Local API are not recorded.
 - The failed-login limit counts per server process, so several instances record up to 30 a minute each.
-- `ip` and `userAgent` come from client headers; trust `ip` only behind a proxy that sets `x-forwarded-for`.
+  The repeated-attempt share only tracks the first 10000 identifiers of a minute.
+- `ip` and `userAgent` come from client headers; set `clientIp` to match your proxy chain, or `ip` can be written by the client, see [Client IP](#client-ip).
 - `job` in `via` is never detected; label task handlers to get it.
 - A successful REST login of a user of the admin user collection is `via: "admin"` whichever client sent it, because a login carries no session yet.
 
