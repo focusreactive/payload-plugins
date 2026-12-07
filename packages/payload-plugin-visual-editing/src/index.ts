@@ -48,6 +48,7 @@ export {
   type ReadUnsavedRichTextArgs,
   type UnsavedRichTextDepth,
 } from "./readUnsavedRichText.js";
+export { newRowOf, type NewRow, type NewRowOfArgs } from "./newRowOf.js";
 export { isUnsavedRichTextRead } from "./server/unsavedRichText/readContext.js";
 export type { LiveRichTextField, LiveRichTextRequest } from "./shared/protocol.js";
 

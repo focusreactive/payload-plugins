@@ -1,12 +1,14 @@
 import type {
   VeBlockOption,
   VeBlockTemplateOption,
+  VeNewRow,
   VeRowOperation,
   VeRowOptions,
   VeRowSide,
 } from "../../shared/protocol.js";
 import type { VeDocument } from "../../shared/protocol.js";
 import type { PickedItem, PickerItem, PickerSource } from "./blockPicker.js";
+import type { RowRenderer } from "./rowRenderer.js";
 
 import { DATA_VE_ROW_ACTIVE_ATTR } from "../../shared/protocol.js";
 import type { FieldTracker } from "../overlay/fieldTracker.js";
@@ -51,6 +53,7 @@ export type RowEditingDeps = {
   placeStatus(): void;
   ownerOf?(document: VeDocument): string | null;
   opensAddedRows?(): boolean;
+  rowRenderer?: RowRenderer | null;
 };
 
 export interface RowEditing {
@@ -171,12 +174,13 @@ export function createRowEditing(
     opensAddedRows = () => false,
     ownerOf = () => null,
     placeStatus,
+    rowRenderer = null,
     showStatusAt,
   }: RowEditingDeps,
   measure: Measure = liveMeasure
 ): RowEditing {
   const targets = createRowTargets(main, tracker);
-  const foreseen = createForeseenRows(targets);
+  const foreseen = createForeseenRows(targets, undefined, rowRenderer);
   const optionsOfFields = new Map<string, VeRowOptions>();
   const templatesOfFields = new Map<string, KnownTemplates>();
   let chain: readonly PageRow[] = [];
@@ -567,7 +571,7 @@ export function createRowEditing(
       },
       (considered) => {
         const template = templateOf(considered);
-        operations.prepare(
+        prepareRow(
           target,
           template
             ? { blockType: template.blockType, templateId: template.id }
@@ -577,15 +581,19 @@ export function createRowEditing(
     );
   };
 
+  const prepareRow = (target: PageRow | PageRows, row: VeNewRow) => {
+    operations.prepare(target, row);
+    rowRenderer?.prefetch({ ...target, ...row });
+  };
+
   const prepareAdd = () => {
     const target = activeRow() ?? activeEmptyRows();
     const options = target && optionsOf(target);
     if (!target || !options || !takesNewRow(options)) return;
     const [onlyBlock, ...otherBlocks] = options.blocks;
-    if (options.kind === "array") operations.prepare(target, {});
-    else if (onlyBlock && otherBlocks.length === 0) {
-      operations.prepare(target, { blockType: onlyBlock.slug });
-    }
+    if (options.kind === "array") prepareRow(target, {});
+    else if (onlyBlock && otherBlocks.length === 0)
+      prepareRow(target, { blockType: onlyBlock.slug });
   };
 
   toolbar.onPlaced(placeStatus);

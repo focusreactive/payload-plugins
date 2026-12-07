@@ -4,6 +4,7 @@ import type {
   VeRowOperationAnswer,
   VeRowOptions,
 } from "../../shared/protocol.js";
+import type { RowRenderer } from "./rowRenderer.js";
 import type { PageRow, RowTargets } from "./rowTargets.js";
 
 import { DATA_VE_ROW_HIDDEN_ATTR } from "../../shared/protocol.js";
@@ -277,7 +278,8 @@ ${moves.join("\n")}
 
 export function createForeseenRows(
   targets: RowTargets,
-  layoutOf: LayoutOf = pageBoxOf
+  layoutOf: LayoutOf = pageBoxOf,
+  renderer: RowRenderer | null = null
 ): ForeseenRows {
   const views = new Map<string, FieldView>();
   const removals = new Map<string, Removal>();
@@ -462,6 +464,7 @@ export function createForeseenRows(
       );
       if (!isStillAwaited || isShownByThePage) {
         ghost.remove();
+        renderer?.release(ghost);
         ghosts.delete(rowId);
       }
     }
@@ -533,11 +536,11 @@ export function createForeseenRows(
   };
 
   const drawingFor = (
-    fieldAddress: string,
+    field: FieldOfForeseenRows,
     operation: VeRowOperation,
     label: string | undefined
   ): Drawing | null => {
-    const shown = shownRowsOf(fieldAddress);
+    const shown = shownRowsOf(rowsFieldAddressOf(field));
     const rootOf = (rowId: string | null) =>
       shown.find((row) => row.rowId === rowId)?.root ?? ghosts.get(rowId ?? "") ?? null;
     if (operation.type === "duplicate") {
@@ -546,7 +549,16 @@ export function createForeseenRows(
     }
     if (operation.type === "add") {
       const beside = rootOf(operation.beside) ?? shown.at(-1)?.root ?? null;
-      return () => skeletonOf(label ?? "", beside, layoutOf);
+      const { blockType, templateId } = operation;
+      return () => {
+        const skeleton = skeletonOf(label ?? "", beside, layoutOf);
+        renderer?.fill(skeleton, {
+          ...field,
+          ...(blockType !== undefined && { blockType }),
+          ...(templateId !== undefined && { templateId }),
+        });
+        return skeleton;
+      };
     }
     if (operation.type !== "restore") return null;
     const removal = removals.get(operation.token);
@@ -559,7 +571,10 @@ export function createForeseenRows(
       for (const giveUp of keptUntil.values()) clearTimeout(giveUp);
       if (calming !== null) cancelAnimationFrame(calming);
       views.clear();
-      for (const ghost of ghosts.values()) ghost.remove();
+      for (const ghost of ghosts.values()) {
+        ghost.remove();
+        renderer?.release(ghost);
+      }
       for (const element of document.querySelectorAll(
         `[${DATA_VE_FORESEEN_ATTR}], [${DATA_VE_FORESEEN_MOVE_ATTR}]`
       )) {
@@ -575,7 +590,7 @@ export function createForeseenRows(
         operation.type === "add" || operation.type === "duplicate" || operation.type === "restore";
       newRows += 1;
       const newRowId = makesARow ? `${NEW_ROW}${newRows}` : null;
-      const drawing = drawingFor(fieldAddress, operation, label);
+      const drawing = drawingFor(field, operation, label);
       if (newRowId !== null && drawing) drawings.set(newRowId, drawing);
       const before = expectedOf(view);
       const step: Step = {

@@ -8,6 +8,7 @@ import type { BuildImageUrl } from "./inlineEditing/shownImage.js";
 import type { RowEditing } from "./rows/rowEditing.js";
 
 import { createEditTargets } from "./overlay/editTargets.js";
+import type { RowRenderer } from "./rows/rowRenderer.js";
 import type { PreviewUrlOf } from "./overlay/linkGuard.js";
 import { keepLinksInThePreview } from "./overlay/linkGuard.js";
 import { createFieldTracker } from "./overlay/fieldTracker.js";
@@ -15,6 +16,7 @@ import { cleanHeadOutside } from "./overlay/markerCleaner.js";
 import { createInlineEditing } from "./inlineEditing/inlineEditing.js";
 import { createInstantPreview } from "./instantPreview/instantPreview.js";
 import { createRowEditing } from "./rows/rowEditing.js";
+import { inTheLocaleOf } from "./rows/rowRenderer.js";
 
 export type OverlayCtx = OwnerOptions & {
   buildAdminEditUrl: BuildAdminEditUrl;
@@ -33,6 +35,7 @@ export type OverlayCtx = OwnerOptions & {
   rowOperations?: boolean;
   openAddedRows?: boolean;
   previewUrlOf?: PreviewUrlOf;
+  rowRenderer?: RowRenderer | null;
   navigate?: (url: string) => void;
 };
 
@@ -107,6 +110,7 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
       opensAddedRows: () => getCtx().openAddedRows ?? true,
       ownerOf: inlineEditing.ownerOf,
       placeStatus: inlineEditing.placeStatus,
+      rowRenderer: inTheLocaleOf(getCtx().rowRenderer ?? null, () => getCtx().locale),
       showStatusAt: inlineEditing.showStatusAt,
     });
   };

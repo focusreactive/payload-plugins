@@ -5,6 +5,7 @@ import { FIELD_PATH_SEPARATOR, isRowIndex, pathOf } from "../../shared/fieldKey.
 import { DATA_VE_ROW_ATTR, DATA_VE_ROWS_ATTR, VE_ROW_ATTRS } from "../../shared/protocol.js";
 import { rowAddressOf, rowsFieldAddressOf } from "../../shared/rowOperation.js";
 import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
+import { DATA_VE_LAYER_ATTR } from "../overlay/constants.js";
 import { readMarkedRow, readMarkedRows } from "../visualEditingRow.js";
 
 export type PageRow = VeDocument & {
@@ -142,6 +143,7 @@ export function createRowTargets(main: HTMLElement, tracker: FieldTracker): RowT
 
   const rowsMarkedByThePage = (): PageRow[] =>
     [...main.querySelectorAll<HTMLElement>(MARKED_ROWS)].flatMap((root) => {
+      if (root.closest(`[${DATA_VE_LAYER_ATTR}]`)) return [];
       const marked = readMarkedRow(root);
       if (!marked || marked.readInLocale !== undefined) return [];
       const { readInLocale: _readInLocale, ...row } = marked;

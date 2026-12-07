@@ -23,6 +23,7 @@ import type {
 import type { OtherDocuments } from "../inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "../inlineEditing/shownImage.js";
 import type { RenderSources } from "../instantPreview/unsavedRender/renderSources.js";
+import type { RenderRow, RowRenderer } from "../rows/rowRenderer.js";
 import type { Session } from "../session.js";
 import type { VisualEditingMode } from "../visualEditingMode.js";
 
@@ -41,6 +42,7 @@ import {
 } from "../session.js";
 import { hearFocusedBlock } from "../focusBlock.js";
 import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
+import { useRenderedRows } from "./useRenderedRows.js";
 
 type VisualEditingContextType = Session &
   OwnerOptions & {
@@ -53,6 +55,7 @@ type VisualEditingContextType = Session &
     rowOperations?: boolean;
     openAddedRows?: boolean;
     previewUrlOf?: PreviewUrlOf;
+    rowRenderer?: RowRenderer | null;
   };
 
 const noop = (): void => undefined;
@@ -89,6 +92,7 @@ export function VisualEditingProvider({
   otherDocuments,
   rowOperations,
   openAddedRows,
+  renderRow,
   previewUrlOf,
   documentBadge,
   documentLabel,
@@ -110,6 +114,7 @@ export function VisualEditingProvider({
   otherDocuments?: OtherDocuments;
   rowOperations?: boolean;
   openAddedRows?: boolean;
+  renderRow?: RenderRow<React.ReactNode>;
   previewUrlOf?: PreviewUrlOf;
   documentBadge?: DocumentBadge;
   documentLabel?: DocumentLabel;
@@ -117,6 +122,7 @@ export function VisualEditingProvider({
   children: React.ReactNode;
 }) {
   const [pageStore] = useState(createPageStore);
+  const { portals, rowRenderer } = useRenderedRows(renderRow);
   const page = useSyncExternalStore(pageStore.subscribe, pageStore.read, readDetachedPage);
 
   useEffect(
@@ -179,6 +185,7 @@ export function VisualEditingProvider({
         : undefined,
       rowOperations,
       openAddedRows,
+      rowRenderer,
       setMode: pageStore.setMode,
       toggleEnabled: () => pageStore.setMode(toggledMode(session.mode)),
     };
@@ -202,6 +209,7 @@ export function VisualEditingProvider({
     pageStore,
     rowOperations,
     openAddedRows,
+    rowRenderer,
   ]);
 
   const payloadApi = payloadApiOf({ adminOrigin, payloadApi: namedPayloadApi });
@@ -257,6 +265,7 @@ export function VisualEditingProvider({
     <VisualEditingContext.Provider value={value}>
       <RenderSourcesContext.Provider value={renderSources}>
         {children}
+        {portals}
       </RenderSourcesContext.Provider>
     </VisualEditingContext.Provider>
   );

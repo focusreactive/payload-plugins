@@ -6,7 +6,8 @@ import type { PageRow, RowTargets } from "../../src/client/rows/rowTargets";
 import { createFieldTracker } from "../../src/client/overlay/fieldTracker";
 import { createRowTargets } from "../../src/client/rows/rowTargets";
 import { applyVisualEditingRow, applyVisualEditingRows } from "../../src/client/visualEditingRow";
-import { rowAddressOf } from "../../src/shared/rowOperation";
+import { DATA_VE_LAYER_ATTR } from "../../src/client/overlay/constants";
+import { rowAddressOf, rowsFieldAddressOf } from "../../src/shared/rowOperation";
 
 import { markedText } from "../support/markedData";
 import { flushMutations } from "../support/time";
@@ -93,6 +94,17 @@ describe("the roots of the rows of a page", () => {
       track();
 
       expect(targets.chainAt(hero)).toEqual([]);
+    });
+
+    it("are left alone inside what the overlay draws, like a row the site rendered for a placeholder", () => {
+      const rendered = element("section", "A picture alone");
+      applyVisualEditingRow(rendered, OWNER, "layout", "hero");
+      const placeholder = element("div", rendered);
+      placeholder.setAttribute(DATA_VE_LAYER_ATTR, "ghost");
+      main.append(placeholder);
+      track();
+
+      expect(targets.rowsOf(rowsFieldAddressOf({ ...PAGE, path: "layout" }))).toEqual([]);
     });
   });
 

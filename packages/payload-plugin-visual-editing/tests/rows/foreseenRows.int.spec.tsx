@@ -337,6 +337,30 @@ describe("rows foreseen before the page shows an operation", () => {
       expect(rowIdsOf(main)).toEqual(["a", "ghost", "b", "c"]);
       expect(ghosts()[0]?.textContent).toBe("Cards");
     });
+
+    it("lets the site fill the placeholder and takes the fill back with the placeholder", async () => {
+      const renderer = { fill: vi.fn(), prefetch: vi.fn(), release: vi.fn() };
+      foreseen.dispose();
+      foreseen = createForeseenRows(targets, stackedLayout, renderer);
+      const foresight = foreseen.foresee(
+        LAYOUT,
+        { beside: "b", blockType: "cards", side: "before", templateId: "t1", type: "add" },
+        { label: "Cards", options: OPTIONS }
+      );
+      const [ghost] = ghosts();
+
+      expect(renderer.fill).toHaveBeenCalledWith(ghost, {
+        ...LAYOUT,
+        blockType: "cards",
+        templateId: "t1",
+      });
+      foresight.settle({ newRowId: "n", ok: true });
+      rows.b?.before(rowElement("n"));
+      await flushMutations();
+
+      expect(ghosts()).toHaveLength(0);
+      expect(renderer.release).toHaveBeenCalledWith(ghost);
+    });
   });
 
   it("forgets everything it drew when disposed", () => {

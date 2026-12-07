@@ -1377,6 +1377,26 @@ describe("row operations on the page", () => {
       expect(posted(VE_ROW_PREPARE_TYPE).at(-1)).not.toHaveProperty("blockType");
     });
 
+    it("asking the site to render a block in the locale of the page while the editor points at its card, and showing it where the row goes", async () => {
+      const rowRenderer = { fill: vi.fn(), prefetch: vi.fn(), release: vi.fn() };
+      start({ rowRenderer });
+      await pointAtRowOfAnOpenForm(grid);
+      await press(ROW_ACTIONS.addAfter);
+
+      pickerCards()[1]?.dispatchEvent(new MouseEvent("pointerover", { bubbles: true }));
+      expect(rowRenderer.prefetch).toHaveBeenCalledWith(
+        expect.objectContaining({ ...LAYOUT, blockType: "cards", locale: "en" })
+      );
+
+      pickerCards()[1]?.click();
+      await settle();
+
+      expect(rowRenderer.fill).toHaveBeenCalledWith(
+        expect.any(HTMLElement),
+        expect.objectContaining({ ...LAYOUT, blockType: "cards", locale: "en" })
+      );
+    });
+
     it("handing the focus back to the + when the picker closes without a pick, and to the toolbar of the new row once the page shows it", async () => {
       start();
       await pointAtRowOfAnOpenForm(grid);
