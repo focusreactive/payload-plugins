@@ -41,20 +41,23 @@ export const renderPage = async (
   if (!request) {
     throw new GuardError(404, "Nothing to preview for this document");
   }
-  const res = await siteFetch(
-    options.siteOrigins,
-    request.url,
-    siteRequestInit(data, request.body, request.headers)
-  );
+  const siteOrigin = URL.canParse(request.url) ? new URL(request.url).origin : null;
+  const res =
+    siteOrigin &&
+    (await siteFetch(
+      options.siteOrigins,
+      request.url,
+      siteRequestInit(data, request.body, request.headers)
+    ));
   if (!res) {
     req.payload.logger.warn(
-      `[${PLUGIN_NAME}] the site did not answer for ${target.collection} ${target.id}, or site() returned an origin outside siteOrigins`
+      `[${PLUGIN_NAME}] the site did not answer for ${target.collection} ${target.id}, or site() returned a url that is not in siteOrigins`
     );
     throw new GuardError(502, "The site did not answer");
   }
 
   const api = req.payload.config.routes.api;
-  const token = signAssetToken(req.payload.secret, new URL(request.url).origin);
+  const token = signAssetToken(req.payload.secret, siteOrigin);
   const basePath = cleanBasePath(request.basePath ?? res.headers.get("x-preview-base") ?? "");
   const base = `${serverURL(req)}${api}/${PLUGIN_NAME}${ASSET_PATH}/${token}/${basePath}`;
   return new Response(
