@@ -6,14 +6,17 @@ import type { UnsavedRichTextDepth } from "./unsavedRichText/readAsUser.js";
 
 import { project } from "@focus-reactive/payload-plugin-guard";
 
-import { readUnsavedRichTextFor } from "../readUnsavedRichText.js";
+import {
+  DEFAULT_MAX_UNSAVED_STATE_LENGTH,
+  readUnsavedRichTextFor,
+} from "../readUnsavedRichText.js";
 import { json } from "./endpointJson.js";
-import { projectLocaleOf } from "./localeCodesKeyingValues.js";
 import { documentInfoEndpoint } from "./fieldEdit/documentInfoEndpoint.js";
 import { fieldEditEndpoint } from "./fieldEdit/fieldEditEndpoint.js";
 import { mediaOptionsEndpoint } from "./fieldEdit/mediaOptionsEndpoint.js";
 import { richTextValueEndpoint } from "./fieldEdit/richTextValueEndpoint.js";
 import { pathInPlugin } from "./guarded.js";
+import { readUnsaved } from "./unsavedRichText/postedRequest.js";
 import { isPlainObject } from "../shared/plainObject.js";
 import { VE_PREVIEW_GRANT_PATH, VE_UNSAVED_RICH_TEXT_PATH } from "../shared/protocol.js";
 import { documentAddressOf, isVeDocument, veDocumentOf } from "../shared/veDocument.js";
@@ -135,14 +138,16 @@ const unsavedRichTextEndpoint =
           user: granted.user as Parameters<typeof readUnsavedRichTextFor>[0]["user"],
         });
         if (input.format !== HTML_FORMAT) return json({ value }, 200);
-        if (value === null || !renderHtml || !isPlainObject(input.request)) {
-          return json({ html: null }, 200);
-        }
+        const unsaved = readUnsaved(req.payload, input.request, DEFAULT_MAX_UNSAVED_STATE_LENGTH);
+        if (value === null || !renderHtml || !unsaved) return json({ html: null }, 200);
 
-        const request = input.request as { field: LiveRichTextField; locale?: string };
         req.user = granted.user;
-        const { locale } = projectLocaleOf(req.payload, request.locale) ?? { locale: undefined };
-        const html = await renderHtml({ field: request.field, locale, req, value });
+        const html = await renderHtml({
+          field: unsaved.field,
+          locale: unsaved.locale,
+          req,
+          value,
+        });
         return json({ html }, 200);
       },
       input: (raw) => raw,
