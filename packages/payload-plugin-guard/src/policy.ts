@@ -112,6 +112,7 @@ const COLLECTION_OPERATIONS = [
 ] as const;
 const GLOBAL_OPERATIONS = ["read", "update", "readVersions"] as const;
 const FIELD_OPERATIONS: readonly FieldOperation[] = ["create", "read", "update"];
+const CLOSED_OPERATIONS = new Set(["create", "update"]);
 const GATE_KEYS = new Set(["create", "admin"]);
 
 type Access = Record<string, unknown>;
@@ -301,9 +302,20 @@ class PolicyCheck {
         continue;
       }
       this.unknownKeys(`${where}.fields.${path}`, rules, FIELD_OPERATIONS);
-      const valid = Object.entries(rules).filter(([operation, value]) =>
-        this.predicate(`${where}.fields.${path}.${operation}`, value, "gate", false)
-      );
+      const valid = Object.entries(rules).filter(([operation, value]) => {
+        const label = `${where}.fields.${path}.${operation}`;
+        if (!this.predicate(label, value, "gate", false)) {
+          return false;
+        }
+        const closed =
+          CLOSED_OPERATIONS.has(operation) &&
+          value !== nobody &&
+          [...objects].some((field) => field.access?.[operation as FieldOperation] === nobody);
+        if (closed) {
+          this.problem(`${label}: closed by guard.serverField; the policy cannot open it`);
+        }
+        return !closed;
+      });
       const existing = [...objects].find((field) => field.access)?.access;
       const exclusive = existing && pathsOfAccess.get(existing)?.size === 1;
       const access = (exclusive ? existing : { ...existing }) as Access;
@@ -408,6 +420,9 @@ const applyCollections = (check: PolicyCheck, config: SanitizedConfig, policy: P
             : value;
         check.assign(collection.access as Access, operation, forOperation);
       }
+    }
+    if (collection.auth && entry.unlock === undefined) {
+      check.assign(collection.access as Access, "unlock", nobody);
     }
     check.fields(where, collection, entry.fields);
     check.audit(where, collection, COLLECTION_OPERATIONS, !internal.has(collection.slug));
@@ -531,6 +546,13 @@ const checkPlugins = (check: PolicyCheck, config: SanitizedConfig, policy: Polic
   }
 };
 
+const reasonProblems = (allowed: readonly AllowedEndpoint[]) =>
+  allowed.flatMap((entry, index) =>
+    typeof entry.reason === "string" && entry.reason.trim() !== ""
+      ? []
+      : [`allowedEndpoints[${index}]: needs a reason that says what the endpoint checks`]
+  );
+
 const censusProblems = (config: SanitizedConfig, allowed: readonly AllowedEndpoint[]) =>
   censusOf(config).endpoints.flatMap((endpoint) => {
     if (endpoint.origin === "core") {
@@ -617,6 +639,9 @@ export const withAccessPolicy = async (
   check.sharedFields();
   applyJobs(check, config, policy);
   checkPlugins(check, config, policy);
+  for (const problem of reasonProblems(policy.allowedEndpoints ?? [])) {
+    check.problem(problem);
+  }
   failWith(config, "the access policy does not match the config", check.problems);
 
   const allowedEndpoints = policy.allowedEndpoints ?? [];
