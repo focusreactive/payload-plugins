@@ -262,6 +262,6 @@ describe("the presets of a real project as templates", () => {
   it("are none for someone who is not signed in", async () => {
     const anonymous = await createLocalReq({}, payload);
 
-    await expect(templatesFor(anonymous)).rejects.toThrow();
+    expect(await templatesFor(anonymous)).toEqual([]);
   });
 });

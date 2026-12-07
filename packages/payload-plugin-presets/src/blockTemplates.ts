@@ -7,6 +7,8 @@ import type {
   Where,
 } from "payload";
 
+import { caller } from "@focus-reactive/payload-plugin-guard";
+
 import { cleanPresetData } from "./components/utils.js";
 
 type BlockTemplate = {
@@ -116,19 +118,12 @@ const tenantOfTheDocument = async (
   req: PayloadRequest,
   { collectionSlug, docId, kind }: DocumentOfThePage
 ): Promise<unknown> => {
-  const { payload, user } = req;
-  const read = {
-    depth: 0,
-    draft: true,
-    overrideAccess: false,
-    req,
-    select: TENANT_ALONE,
-    user,
-  };
+  const { payload } = req;
+  const read = { depth: 0, draft: true, select: TENANT_ALONE };
   if (kind === "global") {
     const global = payload.globals.config.find(({ slug }) => slug === collectionSlug);
     if (!holdsTenant(global?.flattenedFields)) return undefined;
-    const found: unknown = await payload.findGlobal({
+    const found: unknown = await caller(req).findGlobalOrNull({
       ...read,
       slug: collectionSlug as GlobalSlug,
     });
@@ -136,10 +131,9 @@ const tenantOfTheDocument = async (
   }
   const collection = payload.collections[collectionSlug as CollectionSlug]?.config;
   if (docId === undefined || !holdsTenant(collection?.flattenedFields)) return undefined;
-  const found: unknown = await payload.findByID({
+  const found: unknown = await caller(req).findByIDOrNull({
     ...read,
     collection: collectionSlug as CollectionSlug,
-    disableErrors: true,
     id: docId,
   });
   return isRecord(found) ? found[TENANT_FIELD] : undefined;
@@ -225,15 +219,12 @@ export const createPresetBlockTemplates =
     const { blockSlugs, locale, req, templateId } = args;
     const askedTypes = presetTypes.filter((presetType) => blockSlugs.includes(presetType));
     if (askedTypes.length === 0) return [];
-    const { docs } = await req.payload.find({
+    const { docs } = await caller(req).find({
       collection: slug as CollectionSlug,
       depth: 0,
       limit: PRESET_TEMPLATES_LIMIT,
-      overrideAccess: false,
       pagination: false,
-      req,
       select: PRESET_FIELDS,
-      user: req.user,
       where: presetsFor(askedTypes, await tenantOfThePresets(args, slug), templateId),
       ...(locale !== undefined && { fallbackLocale: false as const, locale: locale as never }),
     });

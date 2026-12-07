@@ -337,6 +337,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
   const host = document.createElement("div");
   host.setAttribute(DATA_VE_LAYER_ATTR, ROWS_LAYER);
   const shadow = host.attachShadow({ mode: "open" });
+  // security-allow raw-html: a constant template of the plugin, no document data
   shadow.innerHTML = TEMPLATE;
   document.body.append(host);
 
@@ -393,6 +394,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     const button = buttonOf(ROW_ACTIONS.visibility);
     hidesTheRow = visibility !== "show";
     button.hidden = visibility === null;
+    // security-allow raw-html: one of the plugin's constant SVG icons
     button.innerHTML = hidesTheRow ? HIDE_ICON : SHOW_ICON;
     nameTheButton(button, hidesTheRow ? HIDE_LABEL : SHOW_LABEL);
     frame.toggleAttribute(DATA_VE_ROW_HIDDEN_FRAME_ATTR, isHidden);

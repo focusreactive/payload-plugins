@@ -24,6 +24,7 @@ export function useRowTemplates(): RowTemplates {
   return useMemo(
     (): RowTemplates => ({
       async dataOf(field, templateId, signal) {
+        // security-allow server-fetch: a browser call from the admin to this Payload API, not a server request
         const response = await window.fetch(`${apiUrl}${VE_BLOCK_TEMPLATE_PATH}`, {
           body: JSON.stringify({ ...field, templateId }),
           credentials: "include",

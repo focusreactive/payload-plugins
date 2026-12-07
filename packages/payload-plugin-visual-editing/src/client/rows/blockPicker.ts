@@ -408,6 +408,7 @@ export function createBlockPicker(doc: Document): BlockPicker {
     const plain = doc.createElement("div");
     plain.className = "plain";
     plain.setAttribute("aria-hidden", "true");
+    // security-allow raw-html: a constant image of the plugin, no document data
     plain.innerHTML = DEFAULT_BLOCK_IMAGE;
     return plain;
   };
@@ -591,6 +592,7 @@ export function createBlockPicker(doc: Document): BlockPicker {
     host.setAttribute(DATA_VE_LAYER_ATTR, BLOCK_PICKER_LAYER);
     host.setAttribute("popover", SHOWN_BY_THE_PICKER_ALONE);
     const shadow = host.attachShadow({ mode: "open" });
+    // security-allow raw-html: a constant template of the plugin, no document data
     shadow.innerHTML = TEMPLATE;
     shadow.addEventListener("mousedown", keepTheFocus);
     const open: OpenPick = {
