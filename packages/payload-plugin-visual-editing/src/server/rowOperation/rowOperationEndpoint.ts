@@ -10,6 +10,7 @@ import type {
 import type { RowWrite, RowWriteResult, StoredRow } from "../../shared/rowWrite.js";
 import type { DraftField, SignedInRequest } from "../fieldEdit/draftField.js";
 import type { BlockTemplates } from "../rowTemplates/blockTemplates.js";
+import type { Timings } from "../serverTiming.js";
 import type { DraftRead } from "../storedDocument.js";
 import type { RemovedRowOfAField } from "./restoreToken.js";
 import type { StoredRows } from "./storedRows.js";
@@ -231,7 +232,8 @@ const answerOf = async (
   field: DraftField,
   asked: AskedRowOperation,
   req: SignedInRequest,
-  options: RowEndpointOptions
+  options: RowEndpointOptions,
+  timings: Timings
 ) => {
   const referencedBlocks = referencedBlocksOf(req);
   const find = (stored: unknown) =>
@@ -243,11 +245,13 @@ const answerOf = async (
       options.rowVisibilityField ?? null
     );
   const rows: RowsOfADocument = { asked, field, find, req };
-  const stored = await field.readStored();
+  const stored = await timings.measure("stored", () => field.readStored());
   const found = find(stored);
   if (!found || found.readOnly) return FIELD_NOT_EDITABLE;
-  if (!(await field.document.mayUpdate(req))) return DOCUMENT_NOT_UPDATABLE;
-  const held = await rowsOfTheUser(found, { data: stored, req });
+  if (!(await timings.measure("access", () => field.document.mayUpdate(req)))) {
+    return DOCUMENT_NOT_UPDATABLE;
+  }
+  const held = await timings.measure("rows", () => rowsOfTheUser(found, { data: stored, req }));
   if (!held.mayUpdateTheField) return FIELD_NOT_EDITABLE;
   if (!isSameList(asked.base, idsOf(held.rows))) return FIELD_CHANGED_SINCE_SHOWN;
 
@@ -275,8 +279,10 @@ const answerOf = async (
   const { newRowId: addedRowId, removed } = written;
   const inOtherLocales = removed && (await rowInOtherLocales(rows, held, String(removed.row.id)));
 
-  await field.save({ [held.topLevelName]: valueToSave(rows, stored, held, written.rows) });
-  const saved = find(await field.readStored());
+  await timings.measure("save", () =>
+    field.save({ [held.topLevelName]: valueToSave(rows, stored, held, written.rows) })
+  );
+  const saved = find(await timings.measure("saved", () => field.readStored()));
   if (!saved || !("type" in write) || !isWritten(saved, written, write, asked.base)) {
     return FIELD_NOT_EDITABLE;
   }
@@ -336,8 +342,8 @@ const answeredOnce = async <Answer extends object>(
 
 export const rowOperationEndpoint = (options: RowEndpointOptions): RegisterEndpoint =>
   draftFieldEndpoint({
-    answer: (field, asked: AskedRowOperation, req) =>
-      answeredOnce(asked, req, () => answerOf(field, asked, req, options)),
+    answer: (field, asked: AskedRowOperation, req, timings) =>
+      answeredOnce(asked, req, () => answerOf(field, asked, req, options, timings)),
     inTurnPerDocument: true,
     path: VE_ROW_OPERATION_PATH,
     readAsked,

@@ -24,7 +24,7 @@ import { withBody } from "../support/accessPolicy";
 
 type Row = Record<string, unknown> & { id: string };
 
-type Answer = { status: number; body: Record<string, unknown> };
+type Answer = { status: number; body: Record<string, unknown>; timing: string };
 
 const SITES = "sites";
 
@@ -160,7 +160,11 @@ describe("row operations on a document without an open form", () => {
     );
     withBody(req, JSON.stringify(body));
     const response = (await endpoint!.handler(req)) as Response;
-    return { body: (await response.json()) as Record<string, unknown>, status: response.status };
+    return {
+      body: (await response.json()) as Record<string, unknown>,
+      status: response.status,
+      timing: response.headers.get("Server-Timing") ?? "",
+    };
   };
 
   const fieldOf = (path: string, extra: object = {}) => ({
@@ -324,6 +328,21 @@ describe("row operations on a document without an open form", () => {
       id: siteId,
     })) as unknown as Record<string, Row[]>;
     expect(idsOf(published.layout)).toEqual(["a", "b", "c"]);
+  });
+
+  it("tells in Server-Timing how long each step of an operation took", async () => {
+    const { timing } = await operate({ by: 1, rowId: "a", type: "move" });
+
+    expect(timing.split(", ").map((entry) => entry.split(";")[0])).toEqual([
+      "read",
+      "stored",
+      "access",
+      "rows",
+      "save",
+      "saved",
+      "answer",
+      "total",
+    ]);
   });
 
   it("adds a blank row with an id shaped as Payload's, and Payload fills the defaults of its block on the save", async () => {
