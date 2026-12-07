@@ -469,6 +469,27 @@ describe("row operations in the open form", () => {
       expect(answer.newRowId).toBe(payloadForm.rowIdsOf("layout")[1]);
     });
 
+    it("answers the id of the copy as soon as the form renders it, not at the next check of a timer", async () => {
+      vi.useFakeTimers();
+      let shown = payloadForm.read();
+      const waitingForARender: (() => void)[] = [];
+      form = formOf({
+        readFormState: () => shown,
+        untilRendered: () =>
+          new Promise<void>((resolve) => {
+            waitingForARender.push(resolve);
+          }),
+      });
+
+      const answered = operate({ rowId: "hero", type: "duplicate" });
+      await vi.advanceTimersByTimeAsync(0);
+      shown = payloadForm.read();
+      for (const render of waitingForARender.splice(0)) render();
+
+      expect((await answered).newRowId).toBe(payloadForm.rowIdsOf("layout")[1]);
+      vi.useRealTimers();
+    });
+
     it("answers without the id of the copy when the form never shows one", async () => {
       vi.useFakeTimers();
       payloadForm.applyLater(ROW_ANSWER_TOLD_WITHIN_MS * 2);

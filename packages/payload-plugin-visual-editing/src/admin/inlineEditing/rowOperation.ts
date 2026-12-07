@@ -357,7 +357,7 @@ const newRowAt = async (
     const row = form.readFormState()[formPath]?.rows?.[rowIndex];
     const newRowId = row && !knownIds.includes(String(row.id)) ? String(row.id) : undefined;
     if (newRowId !== undefined || isPast(answersBefore)) return newRowId;
-    await waitFor(NEW_ROW_CHECK_MS);
+    await (form.untilRendered ?? waitFor)(NEW_ROW_CHECK_MS);
   }
 };
 
