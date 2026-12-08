@@ -1,3 +1,15 @@
+# @focus-reactive/payload-plugin-seo [4.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-seo@4.0.3...@focus-reactive/payload-plugin-seo@4.1.0) (2026-12-08)
+
+
+### Features
+
+* **guard,workflows,audit-log:** stricter defaults, input limits and repo security checks ([#317](https://github.com/focusreactive/payload-plugins/issues/317)) ([121406d](https://github.com/focusreactive/payload-plugins/commit/121406dd255528ca03ca4fdebfa6062c1bf4e662))
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.2.0
+
 ## @focus-reactive/payload-plugin-seo [4.0.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-seo@4.0.2...@focus-reactive/payload-plugin-seo@4.0.3) (2026-12-07)
 
 
