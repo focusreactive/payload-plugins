@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-netlify-deploy",
-  "version": "2.0.2",
+  "version": "2.1.0",
   "description": "Publish button for Payload CMS sites on Netlify: build from the admin, stream the build log, preview a deploy and publish it, one build at a time per site",
   "license": "MIT",
   "author": "FocusReactive <ship@focusreactive.com>",
@@ -65,7 +65,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@focus-reactive/payload-plugin-guard": "0.1.2"
+    "@focus-reactive/payload-plugin-guard": "0.2.0"
   },
   "peerDependencies": {
     "@payloadcms/ui": "^3.90.0",
