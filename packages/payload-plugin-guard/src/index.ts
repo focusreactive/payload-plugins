@@ -31,6 +31,7 @@ export {
   not,
   or,
   panelUser,
+  serviceKey,
 } from "./predicates";
 export { type Channel, type Principal, principalOf } from "./principal";
 export { safeFetch } from "./safeFetch";

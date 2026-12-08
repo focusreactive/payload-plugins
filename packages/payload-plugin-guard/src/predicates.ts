@@ -36,6 +36,23 @@ const register = <T>(
   return predicate as T;
 };
 
+const serviceKeySlugs = singleton(
+  "serviceKeySlugs",
+  () => new WeakMap<object, ReadonlySet<string>>()
+);
+const NO_SLUGS: ReadonlySet<string> = new Set();
+
+export const serviceKeysOf = (predicate: unknown): ReadonlySet<string> =>
+  (typeof predicate === "function" && serviceKeySlugs.get(predicate)) || NO_SLUGS;
+
+const inheritServiceKeys = <T extends object>(predicate: T, sources: readonly unknown[]): T => {
+  const slugs = new Set(sources.flatMap((source) => [...serviceKeysOf(source)]));
+  if (slugs.size > 0) {
+    serviceKeySlugs.set(predicate, slugs);
+  }
+  return predicate;
+};
+
 export const kindOf = (value: unknown): PredicateKind | undefined =>
   typeof value === "function" ? registry.predicates.get(value) : undefined;
 
@@ -77,7 +94,10 @@ const combine = (
   if (kinds.includes(undefined)) {
     throw new TypeError(`[guard] ${name}() accepts only predicates made by gate() or filter()`);
   }
-  return register(evaluate, kinds.every((kind) => kind === "gate") ? "gate" : "filter");
+  return inheritServiceKeys(
+    register<Filter>(evaluate, kinds.every((kind) => kind === "gate") ? "gate" : "filter"),
+    predicates
+  );
 };
 
 export function and<const T extends readonly Filter[]>(...predicates: T): Combined<T> {
@@ -124,7 +144,10 @@ export const not = (predicate: Gate): Gate => {
   if (kindOf(predicate) !== "gate") {
     throw new TypeError("[guard] not() accepts only a gate");
   }
-  return register<Gate>(async (args) => !(await predicate(args)), "gate");
+  return inheritServiceKeys(
+    register<Gate>(async (args) => !(await predicate(args)), "gate"),
+    [predicate]
+  );
 };
 
 const versionedPath = (path: string) => (path === "id" ? "parent" : `version.${path}`);
@@ -154,7 +177,7 @@ export const forVersions = (predicate: Filter): Filter => {
     return typeof result === "boolean" ? result : prefixWhere(result);
   }, "filter");
   versioned.add(wrapped);
-  return wrapped;
+  return inheritServiceKeys(wrapped, [predicate]);
 };
 
 export const nobody: Gate = singleton("nobody", () => gate(() => false));
@@ -164,3 +187,16 @@ export const anyone: Gate = singleton("anyone", () => gate(() => true));
 export const panelUser: Gate = singleton("panelUser", () =>
   gate(async ({ req }) => (await principalOf(req)).kind === "panel")
 );
+
+export const serviceKey = (collection: string): Gate => {
+  const key = gate(async ({ req }) => {
+    const principal = await principalOf(req);
+    return (
+      principal.kind === "foreign" &&
+      principal.channel === "api-key" &&
+      principal.user.collection === collection
+    );
+  });
+  serviceKeySlugs.set(key, new Set([collection]));
+  return key;
+};
