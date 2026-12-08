@@ -616,19 +616,30 @@ MCP access is off until you grant it in the policy, next to the panel grants:
 
 ```ts
 plugins: {
-  ab: { createVariant: isMarketer, splitTraffic: isAdmin, mcp: { createVariant: isMarketer } },
+  ab: {
+    createVariant: isMarketer,
+    splitTraffic: isAdmin,
+    mcp: { createVariant: isMarketer, splitTraffic: isAdmin },
+  },
 },
 ```
 
-With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds two things to its MCP server:
+With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds tools and a skill to its MCP server.
+Every tool acts as the user the MCP API key belongs to, whom the `mcp` gate of its capability must admit, and who needs the same document rights as in the admin panel.
 
-- The `ab_createVariant` tool.
-  It takes `{ "collection": "<slug>", "id": "<id>" }` and creates a variant, as `POST /api/ab/variants` does.
-  It acts as the user the MCP API key belongs to, whom the `mcp.createVariant` gate must admit, and who needs the same document rights as in the admin panel.
-- The `ab` skill, short instructions for agents: how to create a variant, edit it, split traffic and stop a test.
-  The MCP server instructions tell agents to read it with `getSkill` before they use the tool.
+| Tool | Capability | What it does |
+| --- | --- | --- |
+| `ab_createVariant` | `createVariant` | Takes `{ "collection", "id" }` and creates a variant, as `POST /api/ab/variants` does. |
+| `ab_getTest` | `createVariant` | Takes `{ "collection", "id" }` of an original page and answers its variants (`id`, `slug`, `status`, `passPercentage`) and the share the original keeps. Shares are the draft values the panel shows. |
+| `ab_splitTraffic` | `splitTraffic` | Takes `{ "collection", "id", "split" }`, where `split` maps variant ids to whole percentages from 1 to 99, and stages it on the original page as the panel does: it saves a draft of the original, and the split goes live when the original is published. The total of all variants must stay at 99 or less. Variants left out keep their share. |
 
-Each MCP API key has a switch for `ab_createVariant` and for `getSkill` in **MCP > API Keys**.
+There is no tool to stop a test: the skill tells agents to delete the variants with Payload's own collection delete tool, which needs delete rights in the collection.
+
+The `ab` skill is short instructions for agents: how to create a variant, edit it, read and split traffic, and stop a test.
+The MCP server instructions tell agents to read it with `getSkill` before they use the tools.
+
+A tool exists only for a capability with an `mcp` grant, and the skill whenever the entry has `mcp`.
+Each MCP API key has a switch for every tool (`abCreateVariant`, `abGetTest`, `abSplitTraffic`) and for `getSkill` in **MCP > API Keys**.
 Payload turns a new switch on for existing keys, so review the keys after you upgrade.
 With database migrations, create a migration after you upgrade: each tool adds a column to `payload-mcp-api-keys`.
 

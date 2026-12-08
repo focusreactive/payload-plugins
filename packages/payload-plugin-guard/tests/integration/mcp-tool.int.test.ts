@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { buildTool, contributeToMcp } from "../../src/mcp";
-import { createGuardedPlugin, GuardError, system } from "../../src";
+import { createGuardedPlugin, type Gate, gate, GuardError, system } from "../../src";
 import { bootFixture, type Booted, createUser, isEditor, PASSWORD } from "../support/fixture";
 
 let booted: Booted;
@@ -222,6 +222,29 @@ describe("contributeToMcp", () => {
       "notes_readPage",
       "getSkill",
     ]);
+  });
+
+  it("gives the plugin gates that check the MCP grant for MCP callers", async () => {
+    let publish: Gate | undefined;
+    const plugin = createGuardedPlugin<object, "publish">({
+      name: "notes",
+      capabilities: ["publish"],
+      setup: ({ config, options }) => {
+        publish = options.access.publish;
+        return config;
+      },
+    });
+    const viewer = await createUser(booted.payload, "channel-viewer@test.local", ["viewer"]);
+    const grantedTo = async (mcp: Record<string, Gate> | undefined, req: PayloadRequest) => {
+      await plugin({ access: { publish: isEditor, ...(mcp && { mcp }) } })({} as never);
+      return await publish?.({ req });
+    };
+    const anyUser = gate(({ req }) => req.user !== null);
+    expect(await grantedTo(undefined, await requestAs(editorUser))).toBe(true);
+    expect(await grantedTo(undefined, await viaMcp(editorUser))).toBe(false);
+    expect(await grantedTo({ publish: isEditor }, await viaMcp(editorUser))).toBe(true);
+    expect(await grantedTo({ publish: anyUser }, await viaMcp(viewer))).toBe(true);
+    expect(await grantedTo({ publish: anyUser }, await requestAs(viewer))).toBe(false);
   });
 
   it("does nothing without the MCP plugin", () => {

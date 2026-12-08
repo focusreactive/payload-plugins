@@ -1,6 +1,4 @@
-"use client";
-
-import { languageCodeOf, registerResearcher } from "../../engine/researcherAdapter";
+import { languageCodeOf, registerResearcher } from "./researcherAdapter";
 
 const loaded = new Set<string>(["en"]);
 

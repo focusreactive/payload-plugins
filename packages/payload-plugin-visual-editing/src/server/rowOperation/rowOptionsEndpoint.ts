@@ -1,5 +1,3 @@
-import type { RegisterEndpoint } from "../guarded.js";
-
 import type { PlainObject } from "../../shared/plainObject.js";
 import type { VeRowOptions, VeRowsField } from "../../shared/protocol.js";
 import type { SignedInRequest } from "../fieldEdit/draftField.js";
@@ -80,7 +78,7 @@ const answerOf = async (
   return answer;
 };
 
-export const rowOptionsEndpoint = (options: RowEndpointOptions): RegisterEndpoint =>
+export const rowOptionsEndpoint = (options: RowEndpointOptions) =>
   signedInEndpoint({
     answer: (req, field: VeRowsField) => answerOf(req, field, options),
     path: VE_ROW_OPTIONS_PATH,

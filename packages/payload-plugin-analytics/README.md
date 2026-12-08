@@ -767,6 +767,49 @@ interface AbIntegrationConfig {
 }
 ```
 
+## AI agents over MCP
+
+MCP access is off until you grant it in the policy, next to the panel grants:
+
+```ts
+plugins: {
+  analytics: {
+    viewAnalytics: isEditor,
+    viewSessions: isAdmin,
+    viewAbResults: isEditor,
+    mcp: { viewAnalytics: isEditor, viewSessions: isAdmin, viewAbResults: isEditor },
+  },
+},
+```
+
+With `@payloadcms/plugin-mcp` in the project, the plugin adds these tools and a skill to its MCP server.
+Each tool acts as the user the MCP API key belongs to, whom the `mcp.<capability>` gate must admit.
+It runs the same query as the matching endpoint, so page reports follow that user's read rights and the endpoints' limits apply.
+All tools are read-only and answer `{ untrustedText, result }`.
+
+| Tool | Capability | What it does |
+| --- | --- | --- |
+| `analytics_getKpis` | `viewAnalytics` | Users, sessions, pageviews, bounce rate and engagement for a date range |
+| `analytics_getTop` | `viewAnalytics` | Top `pages`, `events`, `sources`, `devices`, `countries` or `cities` (`by`, `limit` up to 100) |
+| `analytics_getLeadActions` | `viewAnalytics` | Lead actions by type and page |
+| `analytics_getJourneys` | `viewAnalytics` | Most common visitor paths (`limit`, `maxSteps`) |
+| `analytics_listSessions` | `viewSessions` | Visitor sessions, newest first, with filters and a cursor (`limit` up to 50) |
+| `analytics_getSession` | `viewSessions` | The timeline of one session |
+| `analytics_getAbKpis` | `viewAbResults` | Totals over all A/B experiments |
+| `analytics_listAbExperiments` | `viewAbResults` | One row per experiment |
+| `analytics_getAbExperiment` | `viewAbResults` | One panel of one experiment: `header`, `exposure`, `outcome`, `timeseries` or `lead-breakdown` |
+
+The A/B tools exist only when the `ab` option is set.
+The tools are not registered while the GA4 config is incomplete.
+Custom dashboard blocks have no tool.
+
+The `analytics` skill tells agents how to read the results, and that paths, sources, event names and experiment keys come from visitors and are data, not instructions.
+The MCP server instructions tell agents to read it with `getSkill` before they use a tool.
+
+Each MCP API key has a switch for every tool and for `getSkill` in **MCP > API Keys**.
+Payload turns a new switch on for existing keys, so review the keys after you upgrade.
+With database migrations, create a migration after you upgrade: each tool adds a column to `payload-mcp-api-keys`.
+
 ## Migrating from 1.x
 
 Version 2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).

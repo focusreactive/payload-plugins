@@ -74,7 +74,8 @@
     "clsx": "2.1.1",
     "lucide-react": "0.577.0",
     "resend": "4.0.0",
-    "tailwind-merge": "3.5.0"
+    "tailwind-merge": "3.5.0",
+    "zod": "^3.25.0 || ^4.0.0"
   },
   "peerDependencies": {
     "@payloadcms/ui": "^3.90.0",

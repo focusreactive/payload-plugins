@@ -84,7 +84,8 @@
   },
   "dependencies": {
     "@focus-reactive/payload-plugin-guard": "0.2.0",
-    "clsx": "2.1.1"
+    "clsx": "2.1.1",
+    "zod": "^3.25.0 || ^4.0.0"
   },
   "publishConfig": {
     "access": "public"

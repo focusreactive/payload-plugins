@@ -1,4 +1,4 @@
-import { GuardError, type PanelHandlerArgs, project } from "@focus-reactive/payload-plugin-guard";
+import { GuardError, project } from "@focus-reactive/payload-plugin-guard";
 import type { PayloadRequest } from "payload";
 import {
   DEFAULT_COLLECTION_SLUG,
@@ -11,7 +11,7 @@ import type { Comment, User } from "../types";
 import { parseMentionIds } from "../utils/mention/parseMentionIds";
 import { resolvePublicName } from "../utils/user/publicUser";
 import { toClientComments } from "./comments";
-import type { CommentsServer } from "./context";
+import type { CommentsServer, PanelCall } from "./context";
 import { optionalString, recordOf } from "./input";
 import { sendMentionEmails } from "./sendMentionEmails";
 import { parseTarget, readTarget, type Target } from "./target";
@@ -75,7 +75,7 @@ const targetFields = (target: Target) =>
 
 export const createComment =
   (server: CommentsServer) =>
-  async ({ input, caller, system, req, principal }: PanelHandlerArgs<CreateInput>) => {
+  async ({ input, caller, system, req, principal }: PanelCall<CreateInput>) => {
     const { user } = principal;
     if (input.locale !== null && !localesOf(req).includes(input.locale)) {
       throw new GuardError(400, "Unknown locale");
@@ -128,5 +128,5 @@ export const createComment =
     });
 
     const [comment] = await toClientComments(server, { system, req }, [created]);
-    return Response.json(comment, { status: 201 });
+    return comment;
   };

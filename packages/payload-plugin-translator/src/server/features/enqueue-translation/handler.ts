@@ -36,6 +36,7 @@ export class EnqueueTranslationHandler {
     const { access, maxDocumentsPerRequest } = this.deps;
 
     const collectionSlug = collectionOf(this.deps.guard, collection_slug);
+    await demand(access.translate, req);
     if (select_all || collection_id.length > 1) await demand(access.translateInBulk, req);
     if (publish_on_translation) await demand(access.publish, req);
 

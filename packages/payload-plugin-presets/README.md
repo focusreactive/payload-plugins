@@ -185,6 +185,31 @@ Mirror every gated field this way, including one inside a named group or array i
 
 With `enabled: false` the collection is left out, and so is its policy entry.
 
+## AI agents over MCP
+
+Presets need no tool of their own: agents save, find and apply them with Payload's collection tools.
+Grant the skill in the policy, and enable the collections in `mcpPlugin`:
+
+```ts
+// access.policy.ts
+plugins: { "presets-plugin": { mcp: {} } },
+
+// payload.config.ts
+mcpPlugin({
+  collections: {
+    presets: { enabled: { find: true, create: true } },
+    pages: { enabled: { find: true, update: true } },
+  },
+});
+```
+
+- The `presets-plugin` skill teaches agents to find presets by block type, put one on a page, and save a page's block as a preset.
+  The MCP server instructions tell agents to read it with `getSkill`.
+  It is registered when the policy entry has `mcp`, even an empty one.
+- The plugin adds no tool, so a key needs only the switch of `getSkill` and of the collection tools you enabled.
+  Payload's per-key switches default to on for new keys.
+- Agents act as the API key's user, with that user's rights on `presets` and on the page collection.
+
 ## Translations
 
 The English and Spanish strings of the admin UI are under the `presetsPlugin` key:

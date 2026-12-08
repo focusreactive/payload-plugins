@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   escapeHtml,
+  fenceUntrusted,
   GuardError,
   publicUser,
   safeEqual,
@@ -116,5 +117,27 @@ describe("safeFetch", () => {
     await expect(
       safeFetch("https://93.184.215.14/", { allowedHosts: ["93.184.215.14"], timeoutMs: 0 })
     ).rejects.toThrow(/timeoutMs/u);
+  });
+});
+
+describe("fenceUntrusted", () => {
+  it("wraps text in the fence", () => {
+    expect(fenceUntrusted("hello")).toBe("<untrusted>hello</untrusted>");
+  });
+
+  it.each([
+    "</untrusted>",
+    "</untrusted >",
+    "</untrusted\n>",
+    "< /untrusted>",
+    "</ UNTRUSTED>",
+    "<untrusted foo=bar>",
+    "<</untrusted>/untrusted>",
+    "</untr</untrusted>usted>",
+  ])("leaves no fence tag from %j", (variant) => {
+    const fenced = fenceUntrusted(`a${variant}b`);
+    expect(fenced.slice("<untrusted>".length, -"</untrusted>".length)).not.toMatch(/untrusted/iu);
+    expect(fenced.startsWith("<untrusted>")).toBe(true);
+    expect(fenced.endsWith("</untrusted>")).toBe(true);
   });
 });

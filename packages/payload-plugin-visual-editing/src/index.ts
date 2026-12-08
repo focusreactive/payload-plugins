@@ -19,6 +19,7 @@ import { withStoredValuesKept } from "./server/hooks/storedValuesHook.js";
 import { registerVisualEditingEndpoints } from "./server/endpoints.js";
 import type { RenderHtml } from "./server/endpoints.js";
 import type { BlockTemplates } from "./server/rowTemplates/blockTemplates.js";
+import { registerPreviewTool, registerVisualEditingSkill } from "./mcp/tools.js";
 import { CAPABILITIES, PLUGIN_NAME } from "./server/guarded.js";
 import {
   withDocumentControlsCollection,
@@ -146,6 +147,8 @@ export const visualEditingPlugin = createGuardedPlugin<
       : [];
     const fieldsOf = (fields: Field[]) => (inlineEditing ? withStoredValuesKept(fields) : fields);
 
+    registerPreviewTool(guard, adminBasePath);
+    registerVisualEditingSkill(guard);
     if (instantPreview) {
       registerVisualEditingEndpoints(guard, {
         blockTemplates: pluginConfig.blockTemplates,
@@ -153,6 +156,7 @@ export const visualEditingPlugin = createGuardedPlugin<
         inlineEditing,
         readWholeDocument: pluginConfig.readWholeDocument,
         renderHtml: pluginConfig.renderHtml,
+        rowOperations: documentControlsOptions.rowOperations,
         rowVisibilityField: pluginConfig.rowVisibilityField,
       });
     }

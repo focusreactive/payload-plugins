@@ -31,7 +31,8 @@ import { GuardError } from "./errors";
 import { isRefusal, logRefusal, reasonOf } from "./log";
 import { type Caller, caller, pluginSystem, type System } from "./localApi";
 import { buildTool, contributeToMcp, type SkillDefinition, type ToolDefinition } from "./mcp";
-import { type Gate, kindOf, nobody } from "./predicates";
+import { type Gate, gate, kindOf, nobody } from "./predicates";
+import { principalOf } from "./principal";
 
 type GuardSlug = CollectionSlug | GlobalSlug;
 
@@ -356,6 +357,22 @@ const checkAccessOption = (name: string, capabilities: readonly string[], access
   }
 };
 
+const byChannel = (panel: Gate, mcp: Gate | undefined): Gate =>
+  gate(async ({ req }) => {
+    const via = (await principalOf(req)).channel === "mcp" ? mcp : panel;
+    return via ? (await via({ req })) === true : false;
+  });
+
+const channelAwareAccess = (access: Record<string, Gate>, mcp: Record<string, Gate>) => ({
+  ...Object.fromEntries(
+    Object.entries(access).map(([capability, panel]) => [
+      capability,
+      byChannel(panel, mcp[capability]),
+    ])
+  ),
+  [MCP_KEY]: mcp,
+});
+
 const PLUGIN_NAME = /^[a-z][a-z0-9-]*$/u;
 
 export const createGuardedPlugin =
@@ -393,7 +410,14 @@ export const createGuardedPlugin =
       definition.manages?.(options) ?? [],
       (sanitized) => definition.reads?.(options, sanitized) ?? []
     );
-    const config = await definition.setup({ config: incoming, options, guard });
+    const config = await definition.setup({
+      config: incoming,
+      options: {
+        ...options,
+        access: channelAwareAccess(descriptor.access, descriptor.mcp) as never,
+      },
+      guard,
+    });
     const { endpoints, tools, skill } = close();
     contributeToMcp(incoming, name, tools, MCP_KEY in options.access ? skill : undefined);
     return {

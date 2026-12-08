@@ -114,9 +114,6 @@ const resolveAnalyticsPagePath = async (ref: string, req: PayloadRequest): Promi
 
 const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365;
 
-const runAfter = (earlier: Plugin, plugin: Plugin): Plugin =>
-  Object.assign(plugin, { order: (earlier.order ?? 0) + 1 });
-
 export const plugins: Plugin[] = [
   vercelBlobStorage({
     alwaysInsertFields: true,
@@ -438,12 +435,9 @@ export const plugins: Plugin[] = [
     skipGlobals: ["site-settings"],
   }),
 
-  mcpPluginConfig,
+  auditLogPlugin({
+    access: accessPolicy.plugins["audit-log"],
+  }),
 
-  runAfter(
-    mcpPluginConfig,
-    auditLogPlugin({
-      access: accessPolicy.plugins["audit-log"],
-    })
-  ),
+  mcpPluginConfig,
 ];

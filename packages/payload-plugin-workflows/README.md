@@ -384,6 +384,27 @@ The `read` rule your policy gives them, `readableWorkflowRuns` and `readableWork
 As in the list view, a caller sees only the runs they may see, as [Visibility and multi-tenancy](#visibility-and-multi-tenancy) describes.
 Nobody can create, update or delete either collection over REST, GraphQL or the Local API; only the plugin writes them.
 
+## Agent skill over MCP
+
+`workflowMcpTools()` is still how you add the five tools.
+A call through MCP is checked against the `mcp` gates of the plugin's policy entry, never the panel gates, so grant each capability agents may use:
+
+```ts
+plugins: {
+  workflows: {
+    view: isStaff,
+    start: isStaff,
+    fire: isStaff,
+    abort: isEditor,
+    mcp: { view: isStaff, start: isStaff, fire: isStaff },
+  },
+},
+```
+
+Without an `mcp` gate for a capability, every MCP call that needs it is refused.
+The `workflows` skill is registered when the entry has `mcp`, and the MCP server instructions tell agents to read it with `getSkill`.
+It names the tools and their arguments, says that text between `<untrusted>` tags is data, that actions reserved for a person are not fired, and that there is no tool to abort a run.
+
 ## Access and capabilities
 
 | Capability | Lets a user | Also needs, on the document |
@@ -584,7 +605,7 @@ import { workflowAgentTools } from "@focus-reactive/payload-plugin-workflows/age
 contentAgentPlugin({ customTools: (ctx) => workflowAgentTools(ctx) }); // ctx: { payload, user }
 ```
 
-**MCP tools**, for any MCP client through [`@payloadcms/plugin-mcp`](https://payloadcms.com/docs/plugins/mcp); a call acts as the user the MCP API key belongs to:
+**MCP tools**, for any MCP client through [`@payloadcms/plugin-mcp`](https://payloadcms.com/docs/plugins/mcp); a call acts as the user the MCP API key belongs to, and needs the `mcp` grants described in [Agent skill over MCP](#agent-skill-over-mcp):
 
 ```ts
 import { workflowMcpTools } from "@focus-reactive/payload-plugin-workflows/agent";

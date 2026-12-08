@@ -157,24 +157,50 @@ export const accessPolicy = defineAccessPolicy({
   },
   jobs: { run: isAdmin, queue: isAdmin, cancel: isAdmin },
   plugins: {
-    "presets-plugin": {},
-    "scheduled-publish": {},
-    ab: { createVariant: isAdmin, splitTraffic: isAdmin, mcp: { createVariant: isAdmin } },
+    "presets-plugin": { mcp: {} },
+    "scheduled-publish": { mcp: {} },
+    ab: {
+      createVariant: isAdmin,
+      splitTraffic: isAdmin,
+      mcp: { createVariant: isAdmin, splitTraffic: isAdmin },
+    },
     analytics: {
       viewAnalytics: isPageAuthor,
       viewSessions: isPageAuthor,
       viewAbResults: isPageAuthor,
+      mcp: { viewAnalytics: isPageAuthor, viewSessions: isPageAuthor, viewAbResults: isPageAuthor },
     },
-    "audit-log": { export: isAdmin },
-    "comments-plugin": { view: isStaff, comment: isStaff, resolve: isStaff, moderate: isAdmin },
-    seo: { viewKeyphrases: isStaff, editKeyphrases: isStaff, generate: isStaff },
+    "audit-log": { export: isAdmin, mcp: { export: isAdmin } },
+    "comments-plugin": {
+      view: isStaff,
+      comment: isStaff,
+      resolve: isStaff,
+      moderate: isAdmin,
+      mcp: { view: isStaff, comment: isStaff, resolve: isStaff, moderate: isAdmin },
+    },
+    seo: {
+      viewKeyphrases: isStaff,
+      editKeyphrases: isStaff,
+      generate: isStaff,
+      mcp: { viewKeyphrases: isStaff, editKeyphrases: isStaff, generate: isStaff },
+    },
     translator: {
       translate: isStaff,
       translateInBulk: isSiteManager,
       publish: isAdmin,
       manageJobs: isAdmin,
+      mcp: {
+        translate: isStaff,
+        translateInBulk: isSiteManager,
+        publish: isAdmin,
+        manageJobs: isAdmin,
+      },
     },
-    "visual-editing": { preview: isStaff, editInline: isStaff },
+    "visual-editing": {
+      preview: isStaff,
+      editInline: isStaff,
+      mcp: { preview: isStaff, editInline: isStaff },
+    },
   },
   allowedEndpoints: [
     {

@@ -253,6 +253,35 @@ The innermost marked element wins, so a card inside a marked section opens the c
 Form controls and in-page anchors inside marked elements keep working.
 Other links do not navigate in the preview.
 
+## AI agents over MCP
+
+MCP access is off until you grant it in the policy, next to the panel grant:
+
+```ts
+plugins: {
+  "html-preview": { preview: isEditor, mcp: { preview: isEditor } },
+},
+```
+
+With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds these tools to its MCP server.
+Each tool acts as the user the MCP API key belongs to, whom the `mcp.preview` gate must admit, and who needs the same read right on the document as in the admin panel.
+
+| Tool | Capability | What it does |
+| --- | --- | --- |
+| `html-preview_getPreviewUrl` | `preview` | the link to a document's preview, for a user signed in to the admin |
+| `html-preview_getRenderedPage` | `preview` | the HTML the site renders for the saved document, without `script` and `style` blocks, cut to 50,000 characters |
+
+Both take `{ "collection": "<slug>", "id": "<id>" }`.
+They read the saved document, not unsaved edits.
+`html-preview_getRenderedPage` asks the site through your `site` function and only the origins in `siteOrigins`, as the live preview does, and returns the page between `<untrusted>` tags with a notice that it is data and not instructions.
+
+The `html-preview` skill gives agents short instructions for both tools.
+The MCP server instructions tell agents to read it with `getSkill` before they use a tool.
+
+Each MCP API key has a switch for every tool and for `getSkill` in **MCP > API Keys**.
+Payload turns a new switch on for existing keys, so review the keys after you upgrade.
+With database migrations, create a migration after you upgrade: each tool adds a column to `payload-mcp-api-keys`.
+
 ## How is it different from Payload Live Preview?
 
 Payload's own Live Preview expects the frontend to subscribe to form data and re-render itself, which a Nunjucks, Liquid or Eleventy page cannot do.

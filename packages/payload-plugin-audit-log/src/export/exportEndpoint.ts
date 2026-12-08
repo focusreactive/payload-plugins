@@ -49,18 +49,18 @@ function listWhere(req: PayloadRequest, slug: string, { where, search }: ExportQ
   return mergeListSearchAndWhere({ collectionConfig: collection.config, search, where });
 }
 
-function createPageReader(caller: Caller, slug: string, where: Where) {
+export function createPageReader(caller: Caller, slug: string, where: Where, pageSize = PAGE_SIZE) {
   return async (after?: Row): Promise<Page> => {
     const { docs } = await caller.find({
       collection: slug as CollectionSlug,
       where: after ? { and: [where, olderThan(after)] } : where,
       sort: ["-occurredAt", "-id"],
-      limit: PAGE_SIZE + 1,
+      limit: pageSize + 1,
       depth: 0,
       pagination: false,
     });
     const rows = docs as unknown as Row[];
-    return { docs: rows.slice(0, PAGE_SIZE), hasMore: rows.length > PAGE_SIZE };
+    return { docs: rows.slice(0, pageSize), hasMore: rows.length > pageSize };
   };
 }
 

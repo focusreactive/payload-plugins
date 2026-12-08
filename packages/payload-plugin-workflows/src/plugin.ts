@@ -31,6 +31,7 @@ import {
   formatIssues,
 } from "./define.js";
 import { registerEndpoints } from "./endpoints.js";
+import { WORKFLOWS_SKILL } from "./mcp/skill.js";
 import { hasDrafts, withWorkflowHooks } from "./hooks.js";
 import { effectTask, tickTask } from "./server/effects.js";
 import { eventsCollection } from "./server/events.js";
@@ -397,6 +398,7 @@ const guardedWorkflowsPlugin = createGuardedPlugin<WorkflowsPluginOptions, Workf
     });
     if (enabled) {
       registerEndpoints(guard);
+      guard.skill(WORKFLOWS_SKILL);
     }
     return {
       ...config,

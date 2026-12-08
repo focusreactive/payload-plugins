@@ -1,10 +1,10 @@
-import { GuardError, type PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
+import { GuardError } from "@focus-reactive/payload-plugin-guard";
 
 import { BUILD_TITLE } from "../lib/constants.js";
 import { isRunning } from "../lib/status.js";
 import type { NetlifyDeployOptions } from "../types.js";
 import { acquireLock, recordBuild, releaseLock } from "./records.js";
-import { type Context, notify, openSite, type TargetInput } from "./target.js";
+import { type Context, notify, openSite, type TargetInput, type ToolArgs } from "./target.js";
 
 // Netlify does not build a site whose builds are stopped, so they are allowed only while this build is queued.
 const queueBuild = async ({ api, site }: Context) => {
@@ -22,10 +22,11 @@ const queueBuild = async ({ api, site }: Context) => {
 };
 
 export const build =
-  (options: NetlifyDeployOptions) => async (args: PanelHandlerArgs<TargetInput>) => {
+  (options: NetlifyDeployOptions) =>
+  async (args: ToolArgs<TargetInput> & { startedBy: number | string }) => {
     const context = await openSite(options, args);
     const { api, site } = context;
-    const { system, principal } = args;
+    const { system, startedBy } = args;
     // Netlify lists an accepted build only after a moment; the lock keeps a second click from starting another.
     const lock = await acquireLock(system, site.id);
     if (lock === null) {
@@ -41,7 +42,7 @@ export const build =
       await releaseLock(system, lock);
       throw error;
     }
-    await recordBuild(system, deployId, principal.user.id);
+    await recordBuild(system, deployId, startedBy);
     await notify(options.onBuild, context, deployId);
     return { deployId };
   };

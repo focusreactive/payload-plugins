@@ -316,6 +316,46 @@ The top-bar button sends neither.
 | `POST /netlify-deploy/publish` | `publish` | `{ deployId }`: publish a finished build |
 | `GET /netlify-deploy/capabilities` | any admin user | one boolean per capability, for the user who asks |
 
+## AI agents over MCP
+
+MCP access is off until you grant it in the policy, next to the panel grants:
+
+```ts
+plugins: {
+  "netlify-deploy": {
+    viewStatus: isStaff,
+    viewLog: isEditor,
+    build: isEditor,
+    discard: isEditor,
+    publish: isAdmin,
+    mcp: { viewStatus: isEditor, viewLog: isEditor, build: isEditor, publish: isAdmin },
+  },
+},
+```
+
+With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds these tools to its MCP server.
+Each tool acts as the user the MCP API key belongs to, whom the matching `mcp` gate must admit, and who needs the same document rights as in the admin panel.
+A capability without an `mcp` grant adds no tool.
+
+| Tool | Capability | What it does |
+| --- | --- | --- |
+| `netlify-deploy_getStatus` | `viewStatus` | the site's phase, the current and recent deploys, the saved changes the next build would carry, as `GET /status` |
+| `netlify-deploy_getBuildLog` | `viewLog` | the last 200 lines of a deploy's build log, each cut to 400 characters, as `GET /log` |
+| `netlify-deploy_startBuild` | `build` | starts a build, as `POST /build` |
+| `netlify-deploy_publishDeploy` | `publish` | puts a finished build live, as `POST /publish` |
+| `netlify-deploy_discardDeploy` | `discard` | cancels a running build or deletes a finished preview, as `POST /discard` |
+
+Every tool takes the optional `collection` and `id` of a document when you set `site` to a function, and `deployId` where it names a deploy.
+Log lines, error messages, build titles, user names and change labels come back between `<untrusted>` tags, with a notice that they are data and not instructions.
+
+The `netlify-deploy` skill gives agents short instructions: how to check the state, follow a build, publish and discard.
+It tells agents to ask the user before every publish.
+The MCP server instructions tell agents to read it with `getSkill` before they use a tool.
+
+Each MCP API key has a switch for every tool and for `getSkill` in **MCP > API Keys**.
+Payload turns a new switch on for existing keys, so review the keys after you upgrade.
+With database migrations, create a migration after you upgrade: each tool adds a column to `payload-mcp-api-keys`.
+
 ## Migrating from 1.x
 
 Version 2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).

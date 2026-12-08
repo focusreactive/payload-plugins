@@ -16,7 +16,7 @@ import type {
 const registeredPaths = (ctx: LevelContext) => {
   const endpoint = vi.fn();
   const [[key, register]] = (ctx.addRoutes as ReturnType<typeof vi.fn>).mock.calls;
-  register({ endpoint } as unknown as TranslatorGuard);
+  register({ endpoint, tool: vi.fn(), skill: vi.fn() } as unknown as TranslatorGuard);
   return { key, paths: endpoint.mock.calls.map(([spec]) => `${spec.method} ${spec.path}`) };
 };
 

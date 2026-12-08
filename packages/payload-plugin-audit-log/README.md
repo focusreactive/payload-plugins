@@ -75,7 +75,7 @@ export default withAccessPolicy(
 - On Postgres / SQLite run `payload migrate:create` and `payload migrate` after installing and after upgrades that change select options.
 - Run `payload generate:importmap` for the export buttons.
 - Place the plugin after plugins that add collections or globals.
-  `@payloadcms/plugin-mcp` has `order: 10`, so give the audit plugin a higher `order` to audit its API keys.
+  It audits the API keys of `@payloadcms/plugin-mcp` wherever it is placed.
 - With `retention`, Payload adds its jobs collection and the `payload-jobs-stats` global, so the policy also needs `"payload-jobs": "payload-default"` and `globals: { "payload-jobs-stats": { read: nobody, update: nobody } }`.
 
 ## Events
@@ -219,6 +219,36 @@ The policy entry is required, and the guard refuses to boot without it.
   Each export writes an `audit.export` event.
 - A collection of your own with the slug `audit-log` would hide the endpoints, so the guard refuses such a config at boot.
 
+## AI agents over MCP
+
+MCP access is off until you grant it in the policy, next to the panel grants:
+
+```ts
+plugins: {
+  "audit-log": { export: isAdmin, mcp: { export: isAdmin } },
+},
+```
+
+With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds two things to its MCP server:
+
+- The `audit-log_queryEvents` tool, capability `export`.
+  It lists events newest first, through the same read path as the export, so the `read` rule of the log applies to each event.
+  Arguments, all optional: `from` and `to` (ISO dates; the range is at most 31 days and defaults to the last 7), `collection` (the target slug), `userId` (the actor's id), `action` (one of the actions in [Events](#events)), `limit` (1 to 100, default 50) and `cursor` (the `nextCursor` of the previous answer).
+  It answers `{ untrustedText, from, to, nextCursor, events }`; `nextCursor` is present when more events match.
+  Each event has `id`, `occurredAt`, `action`, `status`, `via`, `actor`, `target` and up to 50 `changes`; it never returns IP addresses, user agents or metadata.
+  Labels are wrapped in `<untrusted>` tags, because people using the CMS wrote them.
+  Each query writes an `audit.export` event with `metadata.format: "mcp"`.
+- The `audit-log` skill, short instructions for agents.
+  The MCP server instructions tell agents to read it with `getSkill` before they use the tool.
+
+Each MCP API key has a switch for `audit-log_queryEvents` and for `getSkill` in **MCP > API Keys**.
+Payload turns a new switch on for existing keys, so review the keys after you upgrade.
+With database migrations, create a migration after you upgrade: each tool adds a column to `payload-mcp-api-keys`.
+
+The audit plugin must run before `@payloadcms/plugin-mcp` to add the tool, which is the default.
+It still audits the MCP API keys, through the MCP plugin's `overrideApiKeyCollection`.
+With an `order` above 10 the plugin logs a warning and adds no tool.
+
 ## Retention
 
 `retention.days` registers a job that runs daily at 03:00 on queue `default`.
@@ -282,7 +312,7 @@ See [Access and capabilities](#access-and-capabilities) and [Limitations](#limit
 ### Are changes made by AI agents through MCP logged?
 
 Yes, with the actor `agent` and `via: "mcp"`.
-Give the audit plugin a higher `order` than `@payloadcms/plugin-mcp` so it also audits the MCP API keys.
+The MCP API keys are audited too, and agents can read the log through the [query tool](#ai-agents-over-mcp).
 See [Quick start](#quick-start).
 
 ### How long are events kept?

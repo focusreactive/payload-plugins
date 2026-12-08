@@ -4,10 +4,12 @@ export { census, type CensusReport } from "./census";
 export { GuardError } from "./errors";
 export {
   escapeHtml,
+  fenceUntrusted,
   publicUser,
   safeEqual,
   type SandboxAllowance,
   sandboxHeaders,
+  UNTRUSTED_NOTICE,
 } from "./helpers";
 export { type Caller, caller, project, type System, system } from "./localApi";
 export type { MachineHandlerArgs, PanelHandlerArgs, PublicHandlerArgs } from "./endpoint";

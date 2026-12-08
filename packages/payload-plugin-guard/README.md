@@ -432,6 +432,8 @@ plugins: {
 ```
 
 `mcp` names the capabilities that MCP API keys may use, each with its own gate; the panel gates never cover MCP.
+The gates a plugin reads from `options.access` enforce this too: for a caller on the `mcp` channel each one checks the `mcp` gate of its capability and refuses when there is none.
+So a plugin hook that checks a capability also holds when an agent writes through Payload's own collection tools.
 When the project has `mcpPlugin` and the plugin's entry has `mcp`, the guard adds the plugin's skill and its granted tools to the MCP plugin's options before it runs.
 
 ```ts
@@ -461,6 +463,7 @@ setup: ({ config, guard }) => {
 - `parameters` is the zod shape MCP clients see; `input` still parses and caps what arrives, as for an endpoint.
 - The handler gets `caller`, so it acts with the rights of the user the MCP API key belongs to.
   A `GuardError` answers with its public message, a refusal from Payload with `Forbidden` (logged as a refusal), a document the user cannot see with `Not found`, and any other error with a generic message, with details only in the server log.
+- Text that people wrote and a tool returns goes through `fenceUntrusted(text)`, which strips every `<untrusted>` tag variant and wraps the text in `<untrusted>...</untrusted>`; add `untrustedText: UNTRUSTED_NOTICE` to the answer.
 - The skill is short Markdown for agents: when to use the plugin, the steps, and the rules.
   The guard adds one `getSkill` tool and one line per skill to the MCP server instructions, so an agent knows which skill to read before it uses a plugin's tools.
 - Each tool, `getSkill` included, gets a switch on every MCP API key, like any custom MCP tool.

@@ -11,3 +11,6 @@ export const MAX_SYNONYMS = 10;
 export const MAX_SYNONYM_LENGTH = 100;
 export const DEFAULT_KEYPHRASE_INDEX = true;
 export const MAX_IDS_PER_QUERY = 500;
+export const MAX_LOCALE_LENGTH = 20;
+export const MAX_DOC_ID_LENGTH = 64;
+export const MAX_TOOL_CONTENT_CHARS = 200_000;
