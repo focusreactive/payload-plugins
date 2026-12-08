@@ -34,5 +34,6 @@ export {
   serviceKey,
 } from "./predicates";
 export { type Channel, type Principal, principalOf } from "./principal";
+export { remoteSite } from "./remoteSite";
 export { safeFetch } from "./safeFetch";
 export { site, siteRender } from "./site";

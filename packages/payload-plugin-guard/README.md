@@ -14,7 +14,7 @@ It is for projects that use the `@focus-reactive/*` plugins, and for authors of 
 - **Typed predicates.** A gate answers yes or no, a filter answers yes, no or a `where`, and `and`, `or` and `not` combine them.
 - **Guarded plugins.** A plugin declares named capabilities, the project grants each one with a gate, and the plugin's endpoints, collections and Local API calls go through the guard.
 - **Local API wrappers.** `caller` runs as the requesting user with `overrideAccess: false`; `system(reason)` runs with access off, limited to the slugs a plugin owns, manages or reads.
-- **Public site reads.** `site(payload)` and the `siteRender` gate give the site's own Local API reads a rule that no REST, GraphQL or admin request can match; `serviceKey` gives a site on another deployment an API key that only reads.
+- **Public site reads.** `site(payload)` and the `siteRender` gate give the site's own Local API reads a rule that no REST, GraphQL or admin request can match; `serviceKey` and `remoteSite` give a site on another deployment the same reads over REST, with an API key that only reads.
 - **Routes and server actions.** `route()` and `action()` give Next.js route handlers and `"use server"` actions the same checks as plugin endpoints.
 - **An endpoint census** that fails the config when an endpoint was registered outside the guard and was not reviewed.
 
@@ -24,7 +24,7 @@ It is for projects that use the `@focus-reactive/*` plugins, and for authors of 
 - Node 22.22 or later (`engines.node` is `>=22.22.0`).
   The guard was verified on Node 22, 24 and 26.
 - The package is server-only.
-  Its one runtime dependency is `undici`, which `safeFetch` uses to pin its connection.
+  Its runtime dependencies are `undici`, which `safeFetch` uses to pin its connection, and `qs-esm`, with which `remoteSite` writes the query string that Payload parses.
 - Run the server on Node, not on the bun runtime.
   There `safeFetch` throws, because bun's `fetch` cannot be pinned to the checked addresses, so every plugin request that goes through it fails.
 
@@ -515,13 +515,22 @@ const published = filter(() => ({ _status: { equals: "published" } }));
 pages: { read: or(isStaff, and(or(siteRender, websiteKey), published)), /* ... */ },
 ```
 
-The site sends the key with the collection slug in the `Authorization` header, from server code only:
+The site reads with `remoteSite`, which has the same reads as `site(payload)` and sends them over REST with the key:
 
 ```ts
-const response = await fetch(`${process.env.CMS_URL}/api/pages?where[slug][equals]=${encodeURIComponent(slug)}`, {
-  headers: { Authorization: `site-clients API-Key ${process.env.CMS_API_KEY}` },
+// the site's data layer, server code only
+import { remoteSite } from "@focus-reactive/payload-plugin-guard";
+
+const cms = remoteSite({
+  serverURL: process.env.CMS_URL ?? "", // "https://cms.example.com"
+  collection: "site-clients",
+  apiKey: process.env.CMS_API_KEY ?? "",
 });
+
+const { docs } = await cms.find({ collection: "pages", where: { slug: { equals: slug } } });
 ```
+
+A site that moves next to Payload swaps `remoteSite(...)` for `site(payload)`, and its data layer does not change.
 
 - `serviceKey(collection)` is true only for a user of that collection who sent its API key.
   The key reads everything the rule admits, at any `depth` and `limit` it asks for, so the rule must admit only what every visitor may see, such as published documents.
@@ -531,6 +540,36 @@ const response = await fetch(`${process.env.CMS_URL}/api/pages?where[slug][equal
   Anywhere else, also inside `and`, `or` and `not`, the boot fails.
 - The boot also fails unless the collection exists, is not the admin user collection, has `auth.useAPIKey`, has `auth.disableLocalStrategy: true`, and has `admin: nobody` in the policy.
 - A key the policy refuses is logged and heard by `onRefusal` with the reason `policy`, see [Listening to refusals](#listening-to-refusals).
+
+`remoteSite(options)` takes:
+
+- `serverURL`: the http or https origin of the Payload deployment, with no path.
+- `apiRoute`: Payload's `routes.api`, `/api` by default.
+- `collection` and `apiKey`: the service collection and the key of one of its users.
+- `timeoutMs`: passed to `safeFetch`, 10 seconds by default.
+- `privateHosts`: passed to `safeFetch`, for a CMS on a private or loopback address in local development, such as `{ hosts: ["localhost"], reason: "the CMS runs on this machine in development" }`.
+- `onRead`: called once for every request, with `{ method, slug, status, durationMs }`, for timing and logs.
+  `status` is `0` when no response arrived.
+  An error it throws does not fail the read.
+
+It has `find`, `findByID`, `findByIDOrNull`, `count` and `findGlobal`, and a read gives the same answer as the same read through `site(payload)`:
+
+- Every read is a `GET` through `safeFetch`, allowed only to the host of `serverURL`, so it refuses redirects and private addresses like any other outbound request.
+  It needs Node, like `safeFetch`.
+- It sends only the options the REST endpoint of that read honours, and throws a `TypeError` before sending for any other option, so nothing is dropped silently.
+  `find` sends `where`, `sort`, `limit`, `page`, `pagination`, `depth`, `select`, `populate`, `joins`, `locale` and `fallbackLocale`.
+  `findByID` sends `depth`, `select`, `populate`, `joins`, `locale` and `fallbackLocale`.
+  `count` sends `where` and `locale`.
+  `findGlobal` sends `depth`, `select`, `populate`, `locale` and `fallbackLocale`.
+- It refuses `overrideAccess`, `req`, `showHiddenFields` and `disableErrors`, like `site()`.
+- It refuses `draft: true`, a `user` and a non-empty `context`, because a request carries none of them, and a draft must never silently become the published version.
+  `draft: false`, `user: null` and `context: {}` are accepted, because they change nothing.
+  Drafts and previews stay on the deployment that has the Local API.
+- A refused option throws when the read is called, as in `site()`; `findByIDOrNull` rejects instead.
+- A 403 throws Payload's `Forbidden`, a 404 throws `NotFound`, and any other failed status throws an `APIError` with that status and Payload's first error message.
+  `findByIDOrNull` answers `null` for `Forbidden` and `NotFound`, like `site()`.
+- The key is a secret: keep it in server code and server environment variables, never in a client component or a `NEXT_PUBLIC_` variable.
+  It never appears in a URL, an error message or `onRead`.
 
 ### Owned data and fields
 

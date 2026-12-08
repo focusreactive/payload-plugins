@@ -48,25 +48,18 @@ export const siteRender: Gate = singleton("siteRender", () =>
   gate(({ req }: { req: PayloadRequest }) => req.context?.[CONTEXT_KEY] === token)
 );
 
-type Options = Record<string, unknown> & { context?: Record<string, unknown> };
+export type Options = Record<string, unknown> & { context?: Record<string, unknown> };
 type Read = (options: Options) => Promise<unknown>;
+export type SiteRead = "find" | "findByID" | "count" | "findGlobal";
 
-export const site = (payload: Payload): Site => {
-  assertNotFailed(payload.config);
-  const api = payload as unknown as Record<"find" | "findByID" | "count" | "findGlobal", Read>;
-  const run =
-    (method: keyof typeof api): Read =>
-    (options) => {
-      const refused = REFUSED_KEYS.filter((key) => key in options);
-      if (refused.length > 0) {
-        throw new TypeError(`[guard] site() does not accept ${refused.join(", ")}`);
-      }
-      return api[method]({
-        ...options,
-        context: { ...options.context, [CONTEXT_KEY]: token },
-        overrideAccess: false,
-      });
-    };
+export const assertAccepted = (api: string, options: Options) => {
+  const refused = REFUSED_KEYS.filter((key) => key in options);
+  if (refused.length > 0) {
+    throw new TypeError(`[guard] ${api} does not accept ${refused.join(", ")}`);
+  }
+};
+
+export const siteOf = (run: (method: SiteRead) => Read): Site => {
   const findByID = run("findByID");
   return {
     find: run("find"),
@@ -75,4 +68,17 @@ export const site = (payload: Payload): Site => {
     count: run("count"),
     findGlobal: run("findGlobal"),
   } as unknown as Site;
+};
+
+export const site = (payload: Payload): Site => {
+  assertNotFailed(payload.config);
+  const api = payload as unknown as Record<SiteRead, Read>;
+  return siteOf((method) => (options) => {
+    assertAccepted("site()", options);
+    return api[method]({
+      ...options,
+      context: { ...options.context, [CONTEXT_KEY]: token },
+      overrideAccess: false,
+    });
+  });
 };
