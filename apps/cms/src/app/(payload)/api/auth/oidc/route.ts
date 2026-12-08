@@ -24,8 +24,10 @@ export const GET = route({
 
     const discovery = await getDiscovery(oidc.issuer);
     const state = crypto.randomUUID();
+    const nonce = crypto.randomUUID();
     const params = new URLSearchParams({
       client_id: oidc.clientId,
+      nonce,
       redirect_uri: oidc.redirectUri,
       response_type: "code",
       scope: oidc.scopes,
@@ -39,6 +41,7 @@ export const GET = route({
 
     const response = NextResponse.redirect(`${discovery.authorization_endpoint}?${params}`);
     response.cookies.set("oidc_state", state, COOKIE_OPTIONS);
+    response.cookies.set("oidc_nonce", nonce, COOKIE_OPTIONS);
     if (pkce) response.cookies.set("oidc_code_verifier", pkce.codeVerifier, COOKIE_OPTIONS);
     return response;
   },

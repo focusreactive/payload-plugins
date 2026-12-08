@@ -16,6 +16,9 @@ The project is a copy of the reference app in [`focusreactive/payload-plugins`](
   The CLI never prints them.
 - Applies your brand color as a `--color-primary` overlay in `packages/tailwind-config/base.css`.
 - Uses the template from the release tag of the CLI version you run, from any branch, tag or sha with `--ref`, or from a local checkout with `--from-local`.
+  The ref is resolved to a full commit sha through the GitHub API and the template is downloaded by that sha, so the code you receive is the commit that was resolved.
+  The scaffold stops with an error when the ref does not resolve, or when a plugin version of the template is not on npm, instead of falling back to another version.
+- Quotes values in `apps/cms/.env` so that dotenv reads them back unchanged.
 
 ## Requirements
 
@@ -65,7 +68,7 @@ my-app/
 Every package of the source monorepo that is published to npm, which means it is not `"private": true`, is removed, and `apps/cms` depends on its npm release instead.
 The versions are pinned to the exact versions released from the same revision as the template.
 A fresh project always starts on the plugins that match its code, and stays independent afterwards.
-If a version isn't on npm yet, the plugin's `latest` release is used instead.
+If a version isn't on npm yet, the scaffold stops with an error.
 Private workspace packages stay in the project as local workspace packages.
 
 `@focus-reactive/payload-plugin-guard` follows the same rule.

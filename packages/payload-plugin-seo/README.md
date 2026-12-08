@@ -757,6 +757,7 @@ The plugin registers four endpoints under your API route.
 - `GET /seo/keyphrase-usage?collection=&docId=&locale=&phrase=` returns `{ docs: [{ collection, id, title }] }`, the other documents that use the same keyphrase.
 - `POST /seo/link-suggestions` with body `{ collection, docId, locale, text, linkedHrefs?: string[], linkedDocs?: [{ collection, docId }] }` returns `{ suggestions, linked }`.
   `linked` lists the `linkedDocs` the user can read as `[{ collection, id, title }]`, in the order they were sent.
+  Each user may call it 120 times a minute per server process; the next call answers `429`.
 
 See [Access and capabilities](#access-and-capabilities) for who may call them.
 

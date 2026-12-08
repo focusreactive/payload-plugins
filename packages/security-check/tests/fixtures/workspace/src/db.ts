@@ -9,6 +9,8 @@ export const caughtDestructured = () => {
   return db;
 };
 
+export const caughtBracket = () => payload["db"];
+
 // security-allow payload-db: the migration runner owns the connection
 export const allowed = () => payload.db.destroy?.();
 

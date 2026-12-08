@@ -16,7 +16,8 @@ import { optionalString, recordOf } from "./input";
 import { sendMentionEmails } from "./sendMentionEmails";
 import { parseTarget, readTarget, type Target } from "./target";
 import { inScope, scopeOf } from "./tenancy";
-import { mentionRecipients } from "./users";
+import { commentThrottle, mentionEmailThrottle } from "./throttle";
+import { mentionRecipients, recipientsWhoCanRead } from "./users";
 
 export interface CreateCommentArgs {
   documentId?: number | null;
@@ -83,6 +84,10 @@ export const createComment =
     if (server.tenancy && !inScope(scopeOf(server, user), tenant)) {
       throw new GuardError(403, "Forbidden");
     }
+    const userKey = `${user.collection}:${user.id}`;
+    if (commentThrottle.take(userKey) === 0) {
+      throw new GuardError(429, "Too many comments; try again in a minute");
+    }
     const recipients = await mentionRecipients(
       req,
       server,
@@ -112,8 +117,10 @@ export const createComment =
       })
       .then((doc) => project(doc, (value) => value as unknown as Comment));
 
+    const readers = await recipientsWhoCanRead(req, server, recipients, input.target);
+    const mailed = readers.slice(0, mentionEmailThrottle.take(userKey, readers.length));
     await sendMentionEmails(req, {
-      recipients,
+      recipients: mailed,
       authorName:
         resolvePublicName(user as unknown as User, server.usernameFieldPath) ?? FALLBACK_USERNAME,
       text: input.text,

@@ -264,3 +264,24 @@ describe("a user without update access", () => {
     expect((await patch(form, viewer)).status).toBe(403);
   });
 });
+
+describe("a Local API create without a user", () => {
+  it("is refused a form of its own when access checks are on", async () => {
+    await expect(
+      booted.payload.create({
+        collection: "open-pages",
+        data: { settings: clone() },
+        overrideAccess: false,
+      })
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("may set a form of its own when access checks are off", async () => {
+    const created = await booted.payload.create({
+      collection: "open-pages",
+      data: { settings: clone() },
+    });
+
+    expect(created.settings).toEqual(FORM);
+  });
+});

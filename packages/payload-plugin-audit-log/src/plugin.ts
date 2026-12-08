@@ -98,7 +98,11 @@ export const auditLogPlugin = createGuardedPlugin<AuditLogPluginOptions, AuditCa
       folders,
       custom: {
         ...config.custom,
-        [CUSTOM_CONFIG_KEY]: { slug: opts.slug, recordIpAndUserAgent: opts.recordIpAndUserAgent },
+        [CUSTOM_CONFIG_KEY]: {
+          slug: opts.slug,
+          recordIpAndUserAgent: opts.recordIpAndUserAgent,
+          clientIp: opts.clientIp,
+        },
         [SYSTEM_CONFIG_KEY]: guard.system,
       },
       hooks: {

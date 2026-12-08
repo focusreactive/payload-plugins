@@ -392,7 +392,7 @@ export async function bootWorkflowsPayload(
             bypassSeen.push(req.context?.[WORKFLOW_BYPASS] === true);
           },
           boom: () => {
-            throw new Error("handler boom");
+            throw new Error(`handler boom ${"x".repeat(300)}`);
           },
         },
         access: { view: isUser, start: isUser, fire: isUser, abort: isUser },

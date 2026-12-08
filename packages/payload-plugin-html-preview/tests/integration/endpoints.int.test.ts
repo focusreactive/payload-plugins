@@ -2,7 +2,7 @@ import { createLocalReq } from "payload";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signAssetToken } from "../../src/lib/assetToken";
-import { ASSET_TOKEN_TTL_MS } from "../../src/lib/constants";
+import { ASSET_TOKEN_TTL_MS, MAX_ASSET_BYTES, MAX_ID_LIST } from "../../src/lib/constants";
 import {
   boot,
   type Booted,
@@ -90,6 +90,18 @@ describe("who may see a preview", () => {
   it.each(sends)("$name answers an entitled caller who can read the document", async ({ send }) => {
     expect((await send(ownPage, "editor")).status).toBe(200);
     expect((await send(otherPage, "admin")).status).toBe(200);
+  });
+
+  it("refuses an unsaved render with a relationship list longer than the limit", async () => {
+    const related = Array.from({ length: MAX_ID_LIST + 1 }, (_, i) => i + 1);
+    expect((await render(ownPage, "editor", { title: "x", related })).status).toBe(400);
+    expect(site.calls).toHaveLength(0);
+  });
+
+  it("answers a site url that is not a url with a logged error, not a crash", async () => {
+    siteUrls.set(ownPage, "not a url");
+    expect((await get(pagePath(ownPage), "editor")).status).toBe(502);
+    expect((await render(ownPage, "editor")).status).toBe(502);
   });
 
   it("refuses a collection the plugin does not preview", async () => {
@@ -217,6 +229,26 @@ describe("the CMS fetches only from the site, never through it", () => {
     }
     expect((await get(`/html-preview/pages/${ownPage}/_/admin`, "admin")).status).toBe(404);
     expect(site.calls).toHaveLength(0);
+  });
+
+  it("does not serve a page of the site through the asset route", async () => {
+    const token = signAssetToken(booted.payload.secret, SITE);
+    const page = await get(`/html-preview/asset/${token}/pages/${ownPage}`);
+    expect(page.status).toBe(415);
+    expect(await page.text()).not.toContain("Saved page");
+  });
+
+  it("stops a file that is larger than the asset limit", async () => {
+    const token = signAssetToken(booted.payload.secret, SITE);
+    const file = await get(`/html-preview/asset/${token}/big`);
+    let received = 0;
+    await (async () => {
+      const reader = file.body?.getReader();
+      for (let chunk = await reader?.read(); chunk && !chunk.done; chunk = await reader?.read()) {
+        received += chunk.value.length;
+      }
+    })().catch(() => null);
+    expect(received).toBeLessThan(MAX_ASSET_BYTES + 2 * 1024 * 1024);
   });
 
   it("does not fetch an origin outside siteOrigins", async () => {

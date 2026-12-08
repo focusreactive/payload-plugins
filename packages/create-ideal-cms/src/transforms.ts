@@ -68,9 +68,16 @@ async function transformCmsPackageJson(
   await writeJson(file, pkg);
 }
 
-function escapeEnvValue(value: string): string {
+const ENV_QUOTES = ["'", "`", '"'];
+
+export function escapeEnvValue(value: string): string {
   if (value === "") return "";
-  return `'${value.replace(/'/gu, "'\\''")}'`;
+  const quote = ENV_QUOTES.find((candidate) => !value.includes(candidate));
+  if (!quote)
+    throw new Error(
+      "An .env value cannot contain a single quote, a double quote and a backtick together"
+    );
+  return `${quote}${value}${quote}`;
 }
 
 function envLine(key: string, value: string, optional = false): string {

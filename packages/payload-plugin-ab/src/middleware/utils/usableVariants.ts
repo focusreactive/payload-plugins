@@ -7,6 +7,14 @@ const MAX_PATH_LENGTH = 2048;
 const MAX_BUCKET_LENGTH = 200;
 const UNSAFE_PATH = /[\\?#\s]|%(?:2f|5c|2e)|(?:^|\/)\.\.?(?:\/|$)/iu;
 
+const decodeOnce = (path: string) => {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return null;
+  }
+};
+
 export const isSafeRewritePath = (path: unknown, reservedPrefixes: readonly string[]) => {
   if (
     typeof path !== "string" ||
@@ -17,7 +25,9 @@ export const isSafeRewritePath = (path: unknown, reservedPrefixes: readonly stri
   ) {
     return false;
   }
-  const lower = path.toLowerCase();
+  const decoded = decodeOnce(path);
+  if (decoded === null) return false;
+  const lower = decoded.toLowerCase();
   return !reservedPrefixes.some((prefix) => {
     const reserved = prefix.toLowerCase().replace(/\/+$/u, "");
     return lower === reserved || lower.startsWith(`${reserved}/`);

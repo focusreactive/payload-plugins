@@ -1,10 +1,11 @@
-import { project } from "@focus-reactive/payload-plugin-guard";
-import type { PayloadRequest, Where } from "payload";
+import { caller, project } from "@focus-reactive/payload-plugin-guard";
+import { createLocalReq, type PayloadRequest, type TypedUser, type Where } from "payload";
 import { MENTIONABLE_USERS_LIMIT } from "../constants";
 import type { User } from "../types";
 import { buildPathSelect } from "../utils/general/buildPathSelect";
 import { resolvePublicName, toMentionableUser, toPublicUser } from "../utils/user/publicUser";
 import type { CommentsServer } from "./context";
+import { canReadTarget, type Target } from "./target";
 import { hasNoTenants, type Scope, type TenantId, userTenantWhere } from "./tenancy";
 
 export interface Recipient {
@@ -100,4 +101,44 @@ export const mentionRecipients = async (
       email: typeof user.email === "string" ? user.email : "",
     }))
   ) as Recipient[];
+};
+
+const loadUsers = async (req: PayloadRequest, server: CommentsServer, ids: readonly number[]) => {
+  const result = await server
+    .system(req, "check which mentioned users may read the document before they are mailed")
+    .find({
+      collection: server.usersSlug,
+      where: { id: { in: [...ids] } },
+      limit: ids.length,
+      depth: 0,
+      pagination: false,
+    });
+  return project(result, ({ docs }) => docs as unknown as TypedUser[]);
+};
+
+export const recipientsWhoCanRead = async (
+  req: PayloadRequest,
+  server: CommentsServer,
+  recipients: readonly Recipient[],
+  target: Target
+): Promise<Recipient[]> => {
+  if (recipients.length === 0) {
+    return [];
+  }
+  const users = await loadUsers(
+    req,
+    server,
+    recipients.map(({ id }) => id)
+  );
+  const readers = new Set<string>();
+  for (const user of users) {
+    const asUser = await createLocalReq(
+      { user: { ...user, collection: server.usersSlug } },
+      req.payload
+    );
+    if (await canReadTarget(caller(asUser), target)) {
+      readers.add(String(user.id));
+    }
+  }
+  return recipients.filter(({ id }) => readers.has(String(id)));
 };

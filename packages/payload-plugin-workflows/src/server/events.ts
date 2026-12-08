@@ -10,7 +10,7 @@ import { EVENTS_SLUG, RUNS_SLUG } from "../constants.js";
 import { NAMESPACE } from "../translations.js";
 import type { Actor, Cause, KnownWorkflowEvent, UserActor, WorkflowEvent } from "../types.js";
 import { readWorkflowEvents } from "./access.js";
-import { EVENTS, systemOf } from "./guarded.js";
+import { EVENTS, RUNS, isStoredID, systemOf } from "./guarded.js";
 import { writing } from "./transaction.js";
 
 const label =
@@ -216,7 +216,7 @@ export const readEvents = async (
   options: { limit: number; before?: number; as?: "caller" | "system" }
 ): Promise<WorkflowEvent[]> => {
   const rule = options.as === "caller" ? await readWorkflowEvents({ req }) : true;
-  if (rule === false) {
+  if (rule === false || !isStoredID(req, RUNS, run)) {
     return [];
   }
   const query = {

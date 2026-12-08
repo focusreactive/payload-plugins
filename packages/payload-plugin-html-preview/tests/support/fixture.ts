@@ -101,6 +101,7 @@ export const config = (url: string, overrides: Partial<HtmlPreviewConfig> = {}) 
         fields: [
           { name: "title", type: "text" },
           { name: "owner", type: "number" },
+          { name: "related", type: "relationship", relationTo: "pages", hasMany: true },
         ],
       },
     ],

@@ -58,7 +58,7 @@ export function getOIDCConfig(): OIDCConfig | null {
     issuer,
     redirectUri,
     scopes: process.env.OIDC_SCOPES || "openid profile email",
-    usePkce: process.env.OIDC_USE_PKCE === "true",
+    usePkce: process.env.OIDC_USE_PKCE !== "false",
   };
 }
 

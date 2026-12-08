@@ -45,6 +45,10 @@ const isWhere = (value: unknown): value is Where =>
   !Array.isArray(value) &&
   Object.keys(value).length > 0;
 
+const hasUndefined = (value: unknown): boolean =>
+  value === undefined ||
+  (typeof value === "object" && value !== null && Object.values(value).some(hasUndefined));
+
 export const gate = (fn: (args: { req: PayloadRequest }) => boolean | Promise<boolean>): Gate =>
   register<Gate>(async (args) => {
     const result: unknown = await fn(args);
@@ -59,7 +63,13 @@ export const filter = (
 ): Filter =>
   register<Filter>(async (args) => {
     const result: unknown = await fn(args);
-    if (typeof result === "boolean" || isWhere(result)) {
+    if (typeof result === "boolean") {
+      return result;
+    }
+    if (isWhere(result)) {
+      if (hasUndefined(result)) {
+        throw new TypeError("[guard] a filter returned a where with an undefined value");
+      }
       return result;
     }
     throw new TypeError("[guard] a filter returned neither a boolean nor a non-empty where");

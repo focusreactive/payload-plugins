@@ -12,6 +12,10 @@ const { version } = JSON.parse(
 
 export const DEFAULT_REF = `create-ideal-cms@${version}`;
 
+const REPOSITORY = "focusreactive/payload-plugins";
+const COMMIT_LOOKUP_TIMEOUT_MS = 8000;
+const COMMIT_SHA = /^[0-9a-f]{40}$/u;
+
 const PRUNE_PATHS = [
   // Internal example/demo apps, only useful inside the source monorepo.
   "apps/dev",
@@ -93,6 +97,20 @@ async function resetMigrations(targetDir: string): Promise<void> {
   await writeFile(join(dir, "index.ts"), MIGRATION_STUB);
 }
 
+async function resolveCommit(ref: string): Promise<string> {
+  const api = process.env.GIGET_GITHUB_URL || "https://api.github.com";
+  // security-allow server-fetch: a fixed GitHub API host; only the repository ref varies and it is encoded
+  const res = await fetch(`${api}/repos/${REPOSITORY}/commits/${encodeURIComponent(ref)}`, {
+    headers: { Accept: "application/vnd.github.sha" },
+    signal: AbortSignal.timeout(COMMIT_LOOKUP_TIMEOUT_MS),
+  });
+  const sha = (await res.text()).trim();
+  if (!(res.ok && COMMIT_SHA.test(sha))) {
+    throw new Error(`Could not resolve ${ref} to a commit of ${REPOSITORY} (HTTP ${res.status})`);
+  }
+  return sha;
+}
+
 export async function fetchTemplate(
   targetDir: string,
   source: TemplateSource
@@ -100,7 +118,8 @@ export async function fetchTemplate(
   if (source.kind === "local") {
     await copyLocal(source.path, targetDir);
   } else {
-    await downloadTemplate(`gh:focusreactive/payload-plugins#${source.ref}`, {
+    const commit = await resolveCommit(source.ref);
+    await downloadTemplate(`gh:${REPOSITORY}#${commit}`, {
       dir: targetDir,
       force: false,
       preferOffline: false,

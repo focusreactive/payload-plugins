@@ -13,3 +13,5 @@ export const MAX_FORM_BYTES = 2 * 1024 * 1024;
 export const MAX_ID_LENGTH = 128;
 // Scripts run, but the page keeps an opaque origin: it never acts as the CMS.
 export const FRAME_SANDBOX = "allow-scripts";
+export const MAX_ASSET_BYTES = 64 * 1024 * 1024;
+export const MAX_ID_LIST = 500;

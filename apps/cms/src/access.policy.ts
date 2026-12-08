@@ -58,7 +58,10 @@ export const accessPolicy = defineAccessPolicy({
       delete: and(isAdmin, otherAccounts),
       unlock: isAdmin,
       admin: isStaff,
-      fields: { role: { create: isAdmin, update: isAdmin } },
+      fields: {
+        role: { create: isAdmin, update: isAdmin },
+        ssoSubject: { create: nobody, read: nobody, update: nobody },
+      },
     },
     // File URLs are public and served straight from storage, so the records are too.
     media: { create: isStaff, read: anyone, update: isStaff, delete: isPageAuthor },

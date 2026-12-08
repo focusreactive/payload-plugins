@@ -363,6 +363,33 @@ describe("completeness", () => {
     );
   });
 
+  it("refuses an allowed endpoint without a reason", async () => {
+    const withAllowed = (reason: unknown) => (current: FixturePolicy) => ({
+      ...current,
+      allowedEndpoints: [{ method: "get", path: "/health", reason }],
+    });
+    for (const reason of ["", "   ", undefined]) {
+      expect(await problemsOf(withAllowed(reason))).toContain(
+        "allowedEndpoints[0]: needs a reason that says what the endpoint checks"
+      );
+    }
+  });
+
+  it("refuses to reopen create or update on a server field, and keeps read", async () => {
+    const onPages = (fields: object) =>
+      withCollections({ pages: { ...policy.collections.pages, fields } });
+    expect(await problemsOf(onPages({ notesStamp: { update: isAdmin } }))).toContain(
+      "collections.pages.fields.notesStamp.update: closed by guard.serverField; the policy cannot open it"
+    );
+    expect(await problemsOf(onPages({ notesStamp: { create: isAdmin } }))).toContain(
+      "collections.pages.fields.notesStamp.create: closed by guard.serverField; the policy cannot open it"
+    );
+    const kept = onPages({ notesStamp: { create: nobody, update: nobody, read: isAdmin } })(policy);
+    await expect(
+      withAccessPolicy(kept as never, buildFixtureConfig(temporaryDirectory()))
+    ).resolves.toBeDefined();
+  });
+
   it("refuses a plugin named like a collection, or starting with globals, naming both", async () => {
     const named = (name: string) =>
       createGuardedPlugin<object, never>({ name, capabilities: [], setup: ({ config }) => config });

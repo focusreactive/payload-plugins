@@ -443,6 +443,9 @@ If the bucket cookie is gone, the middleware restores the assignment from the ex
 | Visitor ID | `ab_visitor_id` | 365 days | Persistent visitor identifier for analytics |
 | Experiment | `exp_{path}` | 90 days | Bucket name readable client-side by analytics hooks |
 
+The cookies are set with `Secure` when the request is over https.
+The bucket cookie name encodes each segment of the manifest key, so a key with spaces or reserved characters still gives a valid name.
+
 Override names and lifetimes (`visitorIdMaxAge`, `expCookieMaxAge`, `bucketCookieMaxAge`, in seconds) by passing a `cookies` config to `createResolveAbRewrite`:
 
 ```ts
@@ -536,6 +539,10 @@ When set, the server keeps every variant in its original's tenant:
 
 Your policy entries for the collection, which every variant write goes through, decide who may read and write each tenant's pages.
 Percentage validation is per original page, so it never mixes tenants.
+
+A manifest key belongs to one original page.
+When two original pages produce the same `generatePath` result, such as the same slug in two tenants, the first page to publish variants keeps the key, the other page's variants are not served, and the server logs an error.
+Include the tenant or host in the path your middleware looks up so that every tenant's page has its own key.
 
 ## Localization support
 

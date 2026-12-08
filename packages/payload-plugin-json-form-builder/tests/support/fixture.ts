@@ -45,6 +45,7 @@ export const policy = defineAccessPolicy({
     },
     customers: { create: nobody, read: nobody, update: nobody, delete: nobody, admin: nobody },
     pages: { create: isEditor, read: anyone, update: isEditor, delete: isAdmin },
+    "open-pages": { create: anyone, read: anyone, update: nobody, delete: nobody },
     media: { create: isAdmin, read: isStaff, update: isAdmin, delete: isAdmin },
     "payload-kv": "payload-default",
     "payload-locked-documents": "payload-default",
@@ -91,6 +92,10 @@ const config = (url: string) =>
       {
         slug: "pages",
         fields: [{ name: "title", type: "text" }, jsonField({ name: "settings", shares: true })],
+      },
+      {
+        slug: "open-pages",
+        fields: [jsonField({ name: "settings" })],
       },
     ],
     plugins: [

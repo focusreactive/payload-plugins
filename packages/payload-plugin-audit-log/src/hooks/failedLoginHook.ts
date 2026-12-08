@@ -2,8 +2,11 @@ import { createHmac } from "node:crypto";
 import { AuthenticationError, LockedAuth, formatNames, toWords } from "payload";
 import type { AfterErrorHook, Payload, PayloadRequest } from "payload";
 import {
+  FAILED_LOGIN_REPEAT_THRESHOLD,
+  FAILED_LOGIN_REPEAT_RESERVE,
   FAILED_LOGIN_WINDOW_MS,
   MAX_FAILED_LOGIN_EVENTS_PER_WINDOW,
+  MAX_TRACKED_LOGIN_IDENTIFIERS,
   MAX_LOGIN_IDENTIFIER_LENGTH,
 } from "../constants";
 import { recordAuditEventOutsideTransaction } from "../core/writeEvent";
@@ -31,7 +34,13 @@ type Credentials = { email?: unknown; username?: unknown };
 
 type GraphQLBody = { variables?: Record<string, unknown> };
 
-type LoginWindow = { startedAt: number; recorded: number; notRecorded: number };
+type LoginWindow = {
+  startedAt: number;
+  recorded: number;
+  recordedForRepeats: number;
+  notRecorded: number;
+  attempts: Map<string, number>;
+};
 
 const IDENTIFIER_ARGUMENTS: ReadonlySet<string> = new Set(["email", "username"]);
 
@@ -135,18 +144,55 @@ const fingerprintOf = (payload: Payload, identifier: string): string =>
 
 const loginWindows = new WeakMap<object, LoginWindow>();
 
-function admitFailedLogin(payload: Payload, now: number): { notRecorded: number } | undefined {
+const freshWindow = (now: number, notRecorded: number): LoginWindow => ({
+  startedAt: now,
+  recorded: 0,
+  recordedForRepeats: 0,
+  notRecorded,
+  attempts: new Map(),
+});
+
+const countAttempt = (window: LoginWindow, accountKey: string): number => {
+  const previous = window.attempts.get(accountKey);
+  if (previous === undefined && window.attempts.size >= MAX_TRACKED_LOGIN_IDENTIFIERS) return 1;
+  const attempts = (previous ?? 0) + 1;
+  window.attempts.set(accountKey, attempts);
+  return attempts;
+};
+
+const OPEN_SLOTS = MAX_FAILED_LOGIN_EVENTS_PER_WINDOW - FAILED_LOGIN_REPEAT_RESERVE;
+
+const takeSlot = (window: LoginWindow, attempts: number): boolean => {
+  if (window.recorded - window.recordedForRepeats < OPEN_SLOTS) {
+    window.recorded += 1;
+    return true;
+  }
+  if (
+    attempts >= FAILED_LOGIN_REPEAT_THRESHOLD &&
+    window.recordedForRepeats < FAILED_LOGIN_REPEAT_RESERVE
+  ) {
+    window.recorded += 1;
+    window.recordedForRepeats += 1;
+    return true;
+  }
+  return false;
+};
+
+function admitFailedLogin(
+  payload: Payload,
+  now: number,
+  accountKey: string
+): { notRecorded: number } | undefined {
   const current = loginWindows.get(payload);
   const window =
     current && now - current.startedAt < FAILED_LOGIN_WINDOW_MS
       ? current
-      : { startedAt: now, recorded: 0, notRecorded: current?.notRecorded ?? 0 };
+      : freshWindow(now, current?.notRecorded ?? 0);
   loginWindows.set(payload, window);
-  if (window.recorded >= MAX_FAILED_LOGIN_EVENTS_PER_WINDOW) {
+  if (!takeSlot(window, countAttempt(window, accountKey))) {
     window.notRecorded += 1;
     return undefined;
   }
-  window.recorded += 1;
   const { notRecorded } = window;
   window.notRecorded = 0;
   return { notRecorded };
@@ -160,7 +206,10 @@ export function buildFailedLoginHook(opts: ResolvedOptions): AfterErrorHook {
   ) => {
     const failure = detectFailedLogin(error, req, collectionSlug);
     if (!failure) return;
-    const admitted = admitFailedLogin(req.payload, Date.now());
+    const identifierHash = failure.identifier
+      ? fingerprintOf(req.payload, failure.identifier)
+      : undefined;
+    const admitted = admitFailedLogin(req.payload, Date.now(), identifierHash ?? "");
     if (!admitted) return;
     await recordAuditEventOutsideTransaction(req, opts, {
       action: "auth.login_failed",
@@ -168,9 +217,7 @@ export function buildFailedLoginHook(opts: ResolvedOptions): AfterErrorHook {
       target: { kind: "auth", slug: failure.slug },
       metadata: {
         reason: failure.reason,
-        ...(failure.identifier
-          ? { identifierHash: fingerprintOf(req.payload, failure.identifier) }
-          : {}),
+        ...(identifierHash ? { identifierHash } : {}),
         ...(admitted.notRecorded > 0 ? { notRecordedBefore: admitted.notRecorded } : {}),
       },
       localized: false,

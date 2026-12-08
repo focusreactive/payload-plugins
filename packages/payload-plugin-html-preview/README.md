@@ -282,7 +282,7 @@ A click on another document in the preview opens it in a drawer only for a user 
 
 - Anonymous callers get 401; users of another auth collection and users without the capability get 403.
 - The collection must be one of `collections`.
-  The unsaved render takes `application/json` only, up to 2 MiB.
+  The unsaved render takes `application/json` only, up to 2 MiB, and a list of ids (a relationship field with `hasMany`) of at most 500 items.
 - Errors carry a generic message; details go to the server log.
   The plugin logs refusals (401 and 403) at `warn` with the capability and the caller's kind.
 
@@ -300,6 +300,8 @@ The plugin keeps that script away from the admin's session:
   The CMS signs the token when it renders a page for an entitled user.
   The token names the one site origin the files come from and expires after an hour.
   A request without a valid token gets 404 and reaches nothing.
+  The token is readable by the page's scripts, so the asset route serves files only: an HTML document answers 415, and a file larger than 64 MiB is cut off.
+  A `site` URL that is not a valid URL answers 502 and is logged.
 - The CMS fetches only from `siteOrigins`, does not follow redirects, and does not pass the site's cookies on.
 - The preview talks to the admin only through `postMessage`: the ids of the clicked rows, the focused row and its scroll position.
   The admin accepts messages only from its own preview frame.

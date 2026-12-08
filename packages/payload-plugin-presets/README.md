@@ -173,6 +173,10 @@ Applying a preset changes only the form of the document being edited; saving tha
 The collection is created through the guard, so it takes no `access` from the plugin or from `overrides`, and the boot fails while the policy has no entry for it.
 `access` is a required option; pass `accessPolicy.plugins["presets-plugin"]`, which is an empty object.
 
+A preset stores a copy of a block, so a field-level policy on a field of your page collection does not cover the stored copy by itself.
+For every gated block field, such as `"block.rawHtml.html"` on the pages collection, add the matching `"presetBlock.rawHtml.html"` entry to the `fields` of the `presets` collection.
+Mirror every gated field this way, including one inside a named group or array in a block, using its full path.
+
 ### What the plugin owns
 
 | Slug | Kind | Written by | Read by |
