@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-analytics",
-  "version": "2.0.2",
+  "version": "2.1.0",
   "license": "MIT",
   "author": "FocusReactive <ship@focusreactive.com>",
   "keywords": [
@@ -100,7 +100,7 @@
     }
   },
   "dependencies": {
-    "@focus-reactive/payload-plugin-guard": "0.1.2",
+    "@focus-reactive/payload-plugin-guard": "0.2.0",
     "@google-analytics/data": "^5.2.2",
     "class-variance-authority": "0.7.1",
     "clsx": "^2.1.1",
@@ -108,7 +108,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@focus-reactive/payload-plugin-ab": "3.0.2",
+    "@focus-reactive/payload-plugin-ab": "3.1.0",
     "@payloadcms/db-sqlite": "3.90.1",
     "@payloadcms/next": "3.90.1",
     "@payloadcms/ui": "3.90.1",
