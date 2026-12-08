@@ -418,20 +418,25 @@ const canSeeSessions = await holdsCapability(req, { plugin: "analytics", capabil
 
 ### MCP tools and skills
 
-A guarded plugin can give AI agents its own tools and a skill through `@payloadcms/plugin-mcp`, with no wiring in the project.
-When the project has `mcpPlugin` in its plugins, the guard adds them to its options before it runs; without it, nothing happens.
+A guarded plugin can give AI agents its own tools and a skill through `@payloadcms/plugin-mcp`, with no setup in the project.
+When the project has `mcpPlugin`, the guard adds them to its options before it runs; without it, nothing happens.
 
 ```ts
-setup: ({ config, options, guard }) => {
+import { z } from "zod";
+
+setup: ({ config, guard }) => {
   guard.tool({
     name: "createVariant",
     capability: "createVariant",
-    description: "Creates an A/B test variant of a page.",
+    description: "Creates an A/B test variant of a page. Read the ab skill first.",
     parameters: { collection: z.enum(["pages"]), id: z.union([z.string(), z.number()]) },
     input: parseCreateVariantInput(guard.slug),
-    handler: async ({ input, caller }) => createVariant(input, caller),
+    handler: async ({ input, caller }) => await createVariant({ input, caller }),
   });
-  guard.skill({ description: "A/B tests of pages.", body: "# A/B testing\n..." });
+  guard.skill({
+    description: "A/B tests of pages: create a variant, edit it, split traffic, stop a test.",
+    body: "# A/B testing\n\nA variant is a copy of an original page...",
+  });
   return config;
 };
 ```
@@ -441,11 +446,11 @@ setup: ({ config, options, guard }) => {
 - `parameters` is the zod shape MCP clients see; `input` still parses and caps what arrives, as for an endpoint.
 - The handler gets `caller`, so it acts with the rights of the user the MCP API key belongs to.
   A `GuardError` answers with its public message, a refusal from Payload with `Forbidden` (logged as a refusal), a document the user cannot see with `Not found`, and any other error with a generic message, with details only in the server log.
-- The skill is Markdown written for agents.
-  The guard adds a `getSkill` tool and one line per skill to the MCP server instructions, so an agent knows which skill to read before using a plugin's tools.
-- Each tool, `getSkill` included, is a switch on every MCP API key, like any custom MCP tool.
-  On a database with migrations, adding a tool adds a column to `payload-mcp-api-keys`, so create a migration.
-- The plugin must run before `mcpPlugin` (Payload runs it with `order: 10`); otherwise the boot fails with an error that says so.
+- The skill is short Markdown for agents: when to use the plugin, the steps, and the rules.
+  The guard adds one `getSkill` tool and one line per skill to the MCP server instructions, so an agent knows which skill to read before it uses a plugin's tools.
+- Each tool, `getSkill` included, gets a switch on every MCP API key, like any custom MCP tool.
+  Payload turns a new switch on for existing keys, and with database migrations each tool adds a column to `payload-mcp-api-keys`, so create a migration.
+- The plugin must run before `mcpPlugin`, which Payload runs with `order: 10`; otherwise building the config fails with an error that says so.
 
 ### Local API: `caller` and `system`
 

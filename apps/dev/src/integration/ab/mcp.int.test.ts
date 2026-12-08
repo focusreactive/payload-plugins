@@ -3,9 +3,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { bootDevAppPayload } from "../audit-log/bootAuditPayload";
 
-// The ab plugin's MCP tool and skill, registered by the guard into apps/dev's mcpPlugin,
-// driven through /api/mcp with API keys as an MCP client would.
-
 const TOOLS = { getSkill: true, abCreateVariant: true };
 
 let ctx: { payload: Payload; cleanup: () => Promise<void> };

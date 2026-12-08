@@ -612,16 +612,17 @@ An entry you leave out stops the boot, and a capability you do not grant is refu
 
 ## AI agents over MCP
 
-With `@payloadcms/plugin-mcp` in the project, the plugin adds to the MCP server, with no wiring:
+When the project uses `@payloadcms/plugin-mcp`, the plugin adds two things to its MCP server, with no setup:
 
-- `ab_createVariant` takes `{ "collection": "<slug>", "id": "<id>" }` and creates a variant, like `POST /api/ab/variants`.
-  It needs the `createVariant` capability and the same document rights, for the user the MCP API key belongs to.
-- The `ab` skill, which `getSkill` returns: how to create a variant, edit it, split traffic and stop a test.
-  The MCP server instructions tell agents to read it first.
+- The `ab_createVariant` tool.
+  It takes `{ "collection": "<slug>", "id": "<id>" }` and creates a variant, as `POST /api/ab/variants` does.
+  It acts as the user the MCP API key belongs to, who needs the `createVariant` capability and the same document rights as in the admin panel.
+- The `ab` skill, short instructions for agents: how to create a variant, edit it, split traffic and stop a test.
+  The MCP server instructions tell agents to read it with `getSkill` before they use the tool.
 
-Switch `ab_createVariant` and `getSkill` on or off per API key in **MCP > API Keys**.
-On a database with migrations, create a migration after adding the plugin: each tool adds a column to `payload-mcp-api-keys`.
-Register `abTestingPlugin` before `mcpPlugin` runs; the default order already does that.
+Each MCP API key has a switch for `ab_createVariant` and for `getSkill` in **MCP > API Keys**.
+Payload turns a new switch on for existing keys, so review the keys after you upgrade.
+With database migrations, create a migration after you upgrade: each tool adds a column to `payload-mcp-api-keys`.
 
 ## Exports reference
 
