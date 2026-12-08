@@ -1,3 +1,15 @@
+# @focus-reactive/payload-plugin-presets [1.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-presets@1.0.2...@focus-reactive/payload-plugin-presets@1.1.0) (2026-12-08)
+
+
+### Bug Fixes
+
+* **presets:** give the preset collection its own copies of the block fields ([#314](https://github.com/focusreactive/payload-plugins/issues/314)) ([3ee46e3](https://github.com/focusreactive/payload-plugins/commit/3ee46e3440dc0573d02d66f2b96ec8a4e5cd4e75))
+
+
+### Features
+
+* **visual-editing:** move, add, duplicate, delete and hide blocks right on the page ([#273](https://github.com/focusreactive/payload-plugins/issues/273)) ([0b9af3d](https://github.com/focusreactive/payload-plugins/commit/0b9af3db1fbb32af2fe1aaf849cf5d2d9ed0987a))
+
 ## @focus-reactive/payload-plugin-presets [1.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-presets@1.0.1...@focus-reactive/payload-plugin-presets@1.0.2) (2026-12-07)
 
 
