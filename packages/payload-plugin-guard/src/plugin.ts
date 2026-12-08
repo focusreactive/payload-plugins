@@ -225,12 +225,16 @@ const guardedHook =
         } as HookArgs<H>);
       } catch (error) {
         if (isRefusal(error)) {
-          await logRefusal(args.req, {
-            plugin: descriptor.name,
-            status: error.status,
-            reason: reasonOf(error),
-            hook: hookLabel(args),
-          });
+          await logRefusal(
+            args.req,
+            {
+              plugin: descriptor.name,
+              status: error.status,
+              reason: reasonOf(error),
+              hook: hookLabel(args),
+            },
+            error
+          );
         }
         throw error;
       }

@@ -1,10 +1,17 @@
-import { APIError, type PayloadRequest } from "payload";
+import { type AfterErrorHook, APIError, type PayloadRequest } from "payload";
 
 import { GuardError } from "./errors";
 import { type Principal, principalOf } from "./principal";
 import { registry } from "./registry";
 
-type RefusalReason = "anonymous" | "foreign" | "channel" | "capability" | "secret" | "access";
+type RefusalReason =
+  | "anonymous"
+  | "foreign"
+  | "channel"
+  | "capability"
+  | "secret"
+  | "access"
+  | "policy";
 
 export interface Refusal {
   plugin?: string;
@@ -80,11 +87,32 @@ const tell = (req: PayloadRequest, refusal: Refusal, principal: Principal | unde
   void heard();
 };
 
-export const logRefusal = async (req: PayloadRequest, refusal: Refusal) => {
+const reported = new WeakSet<object>();
+
+const refuserOf = (refusal: Refusal) =>
+  refusal.plugin ??
+  (refusal.reason === "policy" ? "the access policy" : "a project route or action");
+
+export const logRefusal = async (req: PayloadRequest, refusal: Refusal, error: object) => {
+  if (reported.has(error)) {
+    return;
+  }
+  reported.add(error);
   const principal = await principalOf(req).catch(() => undefined);
   req.payload.logger.warn(
     { guard: { ...refusal, principal: describe(principal) } },
-    `[guard] ${refusal.plugin ?? "a project route or action"} refused a request with ${refusal.status}`
+    `[guard] ${refuserOf(refusal)} refused a request with ${refusal.status}`
   );
   tell(req, refusal, principal);
+};
+
+// Payload answers these itself, and the admin panel causes session and anonymous ones routinely, so only API-key callers are heard.
+export const logPolicyRefusal: AfterErrorHook = async ({ error, req }) => {
+  if (!isRefusal(error)) {
+    return;
+  }
+  const principal = await principalOf(req).catch(() => undefined);
+  if (principal?.channel === "api-key") {
+    await logRefusal(req, { status: error.status, reason: "policy" }, error);
+  }
 };

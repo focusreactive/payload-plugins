@@ -9,10 +9,18 @@ import {
   type FieldOperation,
   fieldsByPath,
 } from "./fields";
-import { type Filter, forVersions, type Gate, isForVersions, kindOf, nobody } from "./predicates";
+import {
+  type Filter,
+  forVersions,
+  type Gate,
+  isForVersions,
+  kindOf,
+  nobody,
+  serviceKeysOf,
+} from "./predicates";
 import { descriptorsOf, type PluginDescriptor } from "./descriptor";
 import { principalOf } from "./principal";
-import type { RefusalListener } from "./log";
+import { logPolicyRefusal, type RefusalListener } from "./log";
 import { type AppliedPolicy, registry } from "./registry";
 
 export interface AllowedEndpoint {
@@ -113,6 +121,7 @@ const COLLECTION_OPERATIONS = [
 const GLOBAL_OPERATIONS = ["read", "update", "readVersions"] as const;
 const FIELD_OPERATIONS: readonly FieldOperation[] = ["create", "read", "update"];
 const GATE_KEYS = new Set(["create", "admin"]);
+const READ_RULE = /^(?:collections|globals)\..+\.read$/u;
 
 type Access = Record<string, unknown>;
 interface Entity {
@@ -190,6 +199,7 @@ const loadGraphQL = async () => {
 
 class PolicyCheck {
   readonly problems: string[] = [];
+  readonly serviceKeyCollections = new Set<string>();
   private readonly assigned = new Set<unknown>();
   private readonly coreAccess: ReadonlySet<unknown>;
   private readonly blocks: BlocksBySlug;
@@ -206,6 +216,12 @@ class PolicyCheck {
   }
 
   predicate(where: string, value: unknown, kind: "gate" | "filter", required: boolean) {
+    for (const slug of serviceKeysOf(value)) {
+      this.serviceKeyCollections.add(slug);
+      if (!READ_RULE.test(where)) {
+        this.problem(`${where}: serviceKey("${slug}") is accepted only in read rules`);
+      }
+    }
     if (value === undefined) {
       if (required) {
         this.problem(`${where}: missing`);
@@ -531,6 +547,35 @@ const checkPlugins = (check: PolicyCheck, config: SanitizedConfig, policy: Polic
   }
 };
 
+const checkServiceKeys = (check: PolicyCheck, config: SanitizedConfig, policy: PolicyShape) => {
+  for (const slug of check.serviceKeyCollections) {
+    const key = `serviceKey("${slug}")`;
+    const collection = config.collections.find((candidate) => candidate.slug === slug);
+    if (!collection) {
+      check.problem(`${key}: no such collection`);
+      continue;
+    }
+    const where = `collections.${slug}`;
+    if (slug === config.admin.user) {
+      check.problem(
+        `${where}: ${key} cannot name the admin user collection; give the keys a collection of their own`
+      );
+    }
+    if (!collection.auth?.useAPIKey) {
+      check.problem(`${where}.auth.useAPIKey: ${key} needs API keys enabled`);
+    }
+    if (collection.auth?.disableLocalStrategy !== true) {
+      check.problem(
+        `${where}.auth.disableLocalStrategy: ${key} needs true, so nobody signs in to the collection with a password`
+      );
+    }
+    const entry = policy.collections[slug];
+    if (typeof entry !== "object" || entry.admin !== nobody) {
+      check.problem(`${where}.admin: ${key} needs nobody, so a key never opens the admin`);
+    }
+  }
+};
+
 const censusProblems = (config: SanitizedConfig, allowed: readonly AllowedEndpoint[]) =>
   censusOf(config).endpoints.flatMap((endpoint) => {
     if (endpoint.origin === "core") {
@@ -617,6 +662,7 @@ export const withAccessPolicy = async (
   check.sharedFields();
   applyJobs(check, config, policy);
   checkPlugins(check, config, policy);
+  checkServiceKeys(check, config, policy);
   failWith(config, "the access policy does not match the config", check.problems);
 
   const allowedEndpoints = policy.allowedEndpoints ?? [];
@@ -624,6 +670,7 @@ export const withAccessPolicy = async (
     GuardError: "info",
     ...config.loggingLevels,
   } as typeof config.loggingLevels;
+  config.hooks.afterError = [...(config.hooks.afterError ?? []), logPolicyRefusal];
   const applied: AppliedPolicy = {
     coreHandlers: core.handlers,
     coreSources: core.sources,

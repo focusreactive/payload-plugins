@@ -122,7 +122,7 @@ export const publicFailure = async (
   refusal: Omit<Refusal, "status" | "reason">
 ) => {
   if (isRefusal(error)) {
-    await logRefusal(req, { ...refusal, status: error.status, reason: reasonOf(error) });
+    await logRefusal(req, { ...refusal, status: error.status, reason: reasonOf(error) }, error);
   }
   const status =
     error instanceof APIError && error.status >= 400 && error.status < 500 ? error.status : 500;

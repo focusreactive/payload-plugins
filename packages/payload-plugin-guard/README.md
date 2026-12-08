@@ -14,7 +14,7 @@ It is for projects that use the `@focus-reactive/*` plugins, and for authors of 
 - **Typed predicates.** A gate answers yes or no, a filter answers yes, no or a `where`, and `and`, `or` and `not` combine them.
 - **Guarded plugins.** A plugin declares named capabilities, the project grants each one with a gate, and the plugin's endpoints, collections and Local API calls go through the guard.
 - **Local API wrappers.** `caller` runs as the requesting user with `overrideAccess: false`; `system(reason)` runs with access off, limited to the slugs a plugin owns, manages or reads.
-- **Public site reads.** `site(payload)` and the `siteRender` gate give the site's own Local API reads a rule that no REST, GraphQL or admin request can match.
+- **Public site reads.** `site(payload)` and the `siteRender` gate give the site's own Local API reads a rule that no REST, GraphQL or admin request can match; `serviceKey` gives a site on another deployment an API key that only reads.
 - **Routes and server actions.** `route()` and `action()` give Next.js route handlers and `"use server"` actions the same checks as plugin endpoints.
 - **An endpoint census** that fails the config when an endpoint was registered outside the guard and was not reviewed.
 
@@ -169,7 +169,7 @@ It does four things, in this order:
 1. Assigns every entry to the config.
    A `readVersions` filter is rewritten for the versions collection, so it is written with the document's own field paths.
 2. Checks the policy against the config and throws one error that lists every problem:
-   a collection or global with no entry; an entry for a slug that does not exist; `"payload-default"` on a collection that is not Payload-internal; a hand-written access function left on a collection, global or field; a guarded plugin whose capabilities are missing from `plugins` or were given different gates; a plugin-locked operation that is not `nobody`; a guarded plugin whose name is a collection slug or starts with `globals`, because Payload routes those paths to the collection or to globals and never reaches the plugin's endpoints.
+   a collection or global with no entry; an entry for a slug that does not exist; `"payload-default"` on a collection that is not Payload-internal; a hand-written access function left on a collection, global or field; a guarded plugin whose capabilities are missing from `plugins` or were given different gates; a plugin-locked operation that is not `nobody`; a guarded plugin whose name is a collection slug or starts with `globals`, because Payload routes those paths to the collection or to globals and never reaches the plugin's endpoints; a `serviceKey` outside a read rule, or for a collection that is not set up for it, as [Reads of a site on another deployment](#reads-of-a-site-on-another-deployment) lists.
 3. Runs the [endpoint census](#endpoint-census) on the config.
 4. Runs the census again after the project's own `onInit`.
 
@@ -210,6 +210,7 @@ A `Gate` is accepted wherever a `Filter` is, never the other way round.
 | `anyone` | a gate that is always true, for deliberately public reads |
 | `panelUser` | a gate that is true for a user of the admin user collection who may open the admin |
 | `siteRender` | a gate that is true only for a read made through `site(payload)`, see [Reads of the public site](#reads-of-the-public-site) |
+| `serviceKey(collection)` | a gate that is true only for a request with an API key of a user of `collection`, see [Reads of a site on another deployment](#reads-of-a-site-on-another-deployment) |
 
 `principalOf(req)` returns who is calling: `anonymous`, `foreign` (a user of another auth collection, or one the admin collection's `access.admin` refuses) or `panel`, together with the channel (`session`, `api-key`, `mcp`).
 `panelUser` is a floor, never a grant, because low-role users and MCP agents are `panel` too.
@@ -359,6 +360,7 @@ The guard never adds an endpoint to a collection or a global.
 | --- | --- | --- |
 | A 401 or 403 from a guarded endpoint: anonymous, foreign user, channel, capability gate, machine secret, or a `GuardError`/`APIError` with that status from the handler | `warn` | `guard: { plugin, kind, endpoint, capability, status, reason, principal: { kind, channel, user: { collection, id } } }` |
 | A 401 or 403 thrown inside `guard.hook` | `warn` | `guard: { plugin, hook, status, reason, principal }`, where `hook` names the collection or global, field and operation |
+| A 401 or 403 that Payload answers over REST because the policy refused a caller on the channel `api-key` | `warn` | `guard: { status, reason: "policy", principal }` |
 | A not-found answer or another 4xx | not logged | |
 | Anything else thrown | `error` | the error |
 
@@ -380,6 +382,9 @@ export default withAccessPolicy(accessPolicy, buildConfig({ /* ... */ }), {
 
 It hears every refusal the table above logs at `warn`, after it is logged.
 `reason` is `anonymous`, `foreign`, `channel`, `capability` or `secret` when the guard refused the caller, and `access` for a 401 or 403 thrown inside a handler or a guarded hook.
+It is `policy` for a 401 or 403 that Payload answers over REST because a rule of the policy refused the caller, and that is heard only for the channel `api-key`.
+Payload's own refusals of sessions and anonymous callers are not heard, because the admin panel causes them routinely, and refusals in GraphQL answers are not heard either.
+A refusal is heard once, also when a guarded hook refused it and Payload answered it.
 `principal` is the principal's kind and `channel` its channel; the event carries no user, request, body or header, and it is frozen.
 The listener cannot change the answer.
 The guard does not wait for it, and an error it throws or a promise it rejects is logged as an error while the request is still refused as before.
@@ -482,6 +487,50 @@ const { docs } = await site(payload).find({ collection: "pages", where: { slug: 
   The read then gets what the policy gives that user or the site.
 - Use `siteRender` only in read rules, and limit it to what every visitor may see, such as published documents, because any server code that calls `site()` reads what it admits.
 - `site()` reads outside the transaction of a request; a hook reads with `caller(req)` or `system(req, reason, slugs)`.
+
+### Reads of a site on another deployment
+
+A site that runs on another deployment reads the CMS over REST, with an API key.
+Give the keys a collection of their own, in which nobody signs in with a password:
+
+```ts
+// src/collections/SiteClients.ts
+import type { CollectionConfig } from "payload";
+
+export const SiteClients: CollectionConfig = {
+  slug: "site-clients",
+  auth: { useAPIKey: true, disableLocalStrategy: true },
+  fields: [{ name: "name", type: "text" }],
+};
+```
+
+Only admins manage the clients, nobody opens the admin with one, and the read rule admits the key only to published documents:
+
+```ts
+// src/access.policy.ts
+const websiteKey = serviceKey("site-clients");
+const published = filter(() => ({ _status: { equals: "published" } }));
+// ...
+"site-clients": { create: isAdmin, read: isAdmin, update: isAdmin, delete: isAdmin, admin: nobody },
+pages: { read: or(isStaff, and(or(siteRender, websiteKey), published)), /* ... */ },
+```
+
+The site sends the key with the collection slug in the `Authorization` header, from server code only:
+
+```ts
+const response = await fetch(`${process.env.CMS_URL}/api/pages?where[slug][equals]=${encodeURIComponent(slug)}`, {
+  headers: { Authorization: `site-clients API-Key ${process.env.CMS_API_KEY}` },
+});
+```
+
+- `serviceKey(collection)` is true only for a user of that collection who sent its API key.
+  The key reads everything the rule admits, at any `depth` and `limit` it asks for, so the rule must admit only what every visitor may see, such as published documents.
+- It is false for a session of the same user.
+  Payload gives an API-key caller a session token at `POST /api/<collection>/refresh-token`; that token is refused, so the key cannot be traded for a token that reads without it.
+- It is accepted only in read rules: a collection `read`, a global `read` and a field `read`.
+  Anywhere else, also inside `and`, `or` and `not`, the boot fails.
+- The boot also fails unless the collection exists, is not the admin user collection, has `auth.useAPIKey`, has `auth.disableLocalStrategy: true`, and has `admin: nobody` in the policy.
+- A key the policy refuses is logged and heard by `onRefusal` with the reason `policy`, see [Listening to refusals](#listening-to-refusals).
 
 ### Owned data and fields
 
