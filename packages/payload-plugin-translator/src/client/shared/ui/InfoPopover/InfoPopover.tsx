@@ -14,8 +14,6 @@ type InfoPopoverProps = {
   content: ReactNode;
   /** Accessible name for the trigger button (the popover has no visible label). */
   label: string;
-  /** Trigger glyph; defaults to a question mark. */
-  icon?: ReactNode;
   side?: "top" | "bottom" | "left" | "right";
   sideOffset?: number;
   /** Extra class on the trigger button (icon slot styling). */
@@ -31,7 +29,6 @@ type InfoPopoverProps = {
 export default function InfoPopover({
   content,
   label,
-  icon,
   side = "top",
   sideOffset = 6,
   className,
@@ -43,10 +40,10 @@ export default function InfoPopover({
       <Popover.Trigger asChild>
         <button
           type="button"
-          className={`${styles.trigger} ${icon ? "" : styles.help} ${hit.hitArea} ${className ?? ""}`}
+          className={`${styles.trigger} ${styles.help} ${hit.hitArea} ${className ?? ""}`}
           aria-label={label}
         >
-          {icon ?? <QuestionCircleIcon />}
+          <QuestionCircleIcon />
         </button>
       </Popover.Trigger>
       <Popover.Portal>

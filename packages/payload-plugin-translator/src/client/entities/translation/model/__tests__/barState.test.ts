@@ -41,6 +41,7 @@ const state = (locale: string, run: RunState | null): LocaleState => {
 const planned = (locale: string, over: Partial<PlannedLocale>): PlannedLocale => {
   return {
     locale,
+    row: "not-translated",
     offered: true,
     check: "checked",
     pick: null,

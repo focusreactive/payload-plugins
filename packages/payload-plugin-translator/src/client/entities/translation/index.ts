@@ -19,7 +19,7 @@ export type { DocumentAddress } from "./model/TranslationRepository.js";
 export { localeRowOf, treeModeOf } from "./model/localeRow.js";
 export { formerOriginalOf } from "./model/formerOriginal.js";
 export type { LocaleRow, TreeMode } from "./model/localeRow.js";
-export { documentPanelStatus } from "./model/documentPanelStatus.js";
+export { documentPanelStatus, isLiveRun } from "./model/documentPanelStatus.js";
 export { documentEnqueue, documentRunEnqueue } from "./model/documentEnqueue.js";
 export { runPlanOf } from "./model/runPlan.js";
 export type { PlannedLocale, RunPlan, RunScope } from "./model/RunPlan.types.js";
@@ -27,24 +27,27 @@ export { draftUnder, emptyDraft, runKeyOf, toggledLocale, withLocale } from "./m
 export type { LocaleDraft, LocalePick } from "./model/RunDraft.types.js";
 export { barStateOf } from "./model/barState.js";
 export type { BarState, IdleBarState } from "./model/BarState.types.js";
+export type { LabelOf, LocaleLabel } from "./model/BarText.types.js";
 export {
-  failedLine,
-  idleReason,
+  idleWords,
   liveLine,
   planSummary,
   runControlNames,
   translateText,
 } from "./model/barText.js";
+export { failedLine, replacesFailedRun, retryNote, retryText } from "./model/failedRunText.js";
 export { rowScopeText } from "./model/rowScopeText.js";
 export type { ListAnswer } from "./model/DocumentEnqueue.types.js";
 export { allAddresses, filterTree } from "./model/fieldTree.js";
 export { selectedInTreeOrder, toggleNode } from "./model/fieldSelection.js";
 export { lockedAddresses, reachedNodes, withWholeParts } from "./model/wholeParts.js";
-export { rebuildConsequences } from "./model/rebuildConsequences.js";
+export { rebuildConsequences, rebuildWords } from "./model/rebuildConsequences.js";
+export type { RebuildTarget } from "./model/RebuildWords.types.js";
 export { listAnswersFor } from "./model/listAnswers.js";
 export { LocaleStatus } from "./ui/LocaleStatus/index.js";
 export { FieldTree } from "./ui/FieldTree/index.js";
-export { NotLinkedTag } from "./ui/NotLinkedTag/index.js";
+export { UnmatchedTag } from "./ui/UnmatchedTag/index.js";
+export { PICKING_HINT } from "./model/unmatchedBlockWords.js";
 export { TagLegend } from "./ui/TagLegend/index.js";
 export { localeChoicesOf } from "./model/localeChoices.js";
 export type { LocaleChoice } from "./model/localeChoices.js";

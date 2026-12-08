@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import Button from "../../../shared/ui/Button/index.js";
 import { Confirm } from "../../../shared/ui/Confirm/index.js";
@@ -16,8 +17,13 @@ type PanelActionsProps = {
 
 export function PanelActions({ warning, disabled, onTranslate, onClose }: PanelActionsProps) {
   const [confirming, setConfirming] = useState(false);
+  const translateButton = useRef<HTMLButtonElement>(null);
+  const back = () => {
+    flushSync(() => setConfirming(false));
+    translateButton.current?.focus();
+  };
   const translate = () => {
-    setConfirming(false);
+    back();
     onTranslate();
   };
   if (confirming && warning !== null) {
@@ -29,7 +35,7 @@ export function PanelActions({ warning, disabled, onTranslate, onClose }: PanelA
         disabled={disabled}
         backVariant="outlined"
         onConfirm={translate}
-        onBack={() => setConfirming(false)}
+        onBack={back}
       />
     );
   }
@@ -39,6 +45,7 @@ export function PanelActions({ warning, disabled, onTranslate, onClose }: PanelA
         Close
       </Button>
       <Button
+        ref={translateButton}
         type="button"
         $variant="filled"
         disabled={disabled}

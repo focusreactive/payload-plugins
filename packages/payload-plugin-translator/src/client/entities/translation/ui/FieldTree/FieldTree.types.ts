@@ -26,8 +26,7 @@ export type Picking = {
 
 export type Hints = {
   localeLabel: string;
+  sourceLabel: string;
   list: string;
   addedWhole: string;
-  unlinked: string;
-  answered: (answer: ListAnswer, list: UnlinkedList) => string;
 };

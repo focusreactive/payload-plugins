@@ -1,7 +1,6 @@
 "use client";
 
-import type { TreeNode, UnlinkedList } from "../../../../../types/wire/DocumentTranslationState.js";
-import type { ListAnswer } from "../../model/DocumentEnqueue.types.js";
+import type { TreeNode } from "../../../../../types/wire/DocumentTranslationState.js";
 import type { TreeMode } from "../../model/localeRow.js";
 import { plural } from "../../../../shared/lib/text/plural.js";
 import hit from "../../../../shared/ui/HitArea/styles.module.scss";
@@ -17,28 +16,13 @@ type FieldTreeProps = {
   sourceLabel: string;
 } & ({ mode: Extract<TreeMode, "whole"> } | { mode: Extract<TreeMode, "pick">; picking: Picking });
 
-function answeredHint(
-  answer: ListAnswer,
-  { sourceRows, targetRows }: UnlinkedList,
-  sourceLabel: string
-): string {
-  const original = plural(sourceRows, `${sourceLabel} block`, `${sourceLabel} blocks`);
-  if (answer === "append") {
-    return `${original} ${sourceRows === 1 ? "is" : "are"} added after these ${targetRows}.`;
-  }
-  const these =
-    targetRows === 1 ? "This block is" : `These ${plural(targetRows, "block", "blocks")} are`;
-  return `${these} replaced by ${original}.`;
-}
-
 export function FieldTree(props: FieldTreeProps) {
   const picking = props.mode === "pick" ? props.picking : null;
   const hint: Hints = {
     localeLabel: props.localeLabel,
     list: `Translating updates and adds blocks here, and keeps the ones only ${props.localeLabel} has.`,
     addedWhole: `Not in ${props.localeLabel} yet — it will be added with all fields translated.`,
-    unlinked: `not linked to ${props.sourceLabel}`,
-    answered: (answer, list) => answeredHint(answer, list, props.sourceLabel),
+    sourceLabel: props.sourceLabel,
   };
   return (
     <div className={picking ? `${styles.tree} ${styles.picking}` : styles.tree}>

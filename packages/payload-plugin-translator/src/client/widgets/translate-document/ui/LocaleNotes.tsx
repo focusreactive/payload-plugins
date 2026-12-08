@@ -2,7 +2,7 @@
 
 import type { LocaleState } from "../../../../types/wire/DocumentTranslationState.js";
 import type { LocaleCode } from "../../../../types/wire/primitives.js";
-import { NotLinkedTag, formerOriginalOf } from "../../../entities/translation/index.js";
+import { UnmatchedTag, formerOriginalOf } from "../../../entities/translation/index.js";
 
 import styles from "./styles.module.scss";
 
@@ -14,7 +14,10 @@ type LocaleNotesProps = {
 
 export function LocaleNotes({ state, source, labelOf }: LocaleNotesProps) {
   const formerOriginal = formerOriginalOf(state.content, source);
-  const unlinked = state.rows?.unlinkedLists ?? [];
+  const blocks = (state.rows?.unlinkedLists ?? []).reduce(
+    (sum, { targetRows }) => sum + targetRows,
+    0
+  );
   return (
     <>
       {formerOriginal && (
@@ -22,16 +25,7 @@ export function LocaleNotes({ state, source, labelOf }: LocaleNotesProps) {
           from {labelOf(formerOriginal)} — former original
         </span>
       )}
-      {unlinked.length === 1 && (
-        <NotLinkedTag meaning={`1 list not linked to ${labelOf(source)} — choose in the fields`} />
-      )}
-      {unlinked.length > 1 && (
-        <NotLinkedTag
-          count={unlinked.length}
-          word="lists not linked"
-          meaning={`${unlinked.length} lists not linked to ${labelOf(source)} — choose in the fields`}
-        />
-      )}
+      {blocks > 0 && <UnmatchedTag blocks={blocks} />}
     </>
   );
 }

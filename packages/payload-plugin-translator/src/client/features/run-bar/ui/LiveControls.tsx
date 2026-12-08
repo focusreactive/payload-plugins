@@ -2,10 +2,10 @@
 
 import { type BarState, liveLine, runControlNames } from "../../../entities/translation/index.js";
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
+import { BarLine } from "./BarLine.js";
 import type { RunCommands } from "./RunCommands.types.js";
 import { RunButton } from "./RunButton.js";
-
-import styles from "./styles.module.scss";
+import { RunRules } from "./RunRules.js";
 
 type LiveControlsProps = {
   state: Extract<BarState, { kind: "queued" | "translating" }>;
@@ -17,11 +17,15 @@ type LiveControlsProps = {
 export function LiveControls({ state, commands, labelOf, now }: LiveControlsProps) {
   const { abilities } = useTranslateKitConfig();
   const names = runControlNames(state.undelivered.map(labelOf));
+
   return (
     <>
-      <p role="status" className={styles.line}>
-        {liveLine(state, labelOf, now)}
-      </p>
+      <BarLine
+        text={liveLine(state, labelOf, now)}
+        error={commands.error}
+        tone="status"
+        aside={<RunRules />}
+      />
       {state.kind === "queued" && abilities.runNow && (
         <RunButton
           command="run-now"

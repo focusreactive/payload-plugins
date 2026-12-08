@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  failedLine,
-  idleReason,
-  liveLine,
-  planSummary,
-  runControlNames,
-  translateText,
-} from "../barText.js";
+import { idleWords, liveLine, planSummary, runControlNames, translateText } from "../barText.js";
+import { failedLine, replacesFailedRun, retryNote, retryText } from "../failedRunText.js";
 
 const AT = "2026-12-07T09:00:00.000Z";
 const SOON = new Date("2026-12-07T09:01:00.000Z");
@@ -33,7 +27,7 @@ describe("the run bar's words", () => {
     );
   });
 
-  it("says which locale failed and why", () => {
+  it("says which locale failed", () => {
     const failed = {
       kind: "failed",
       failedLocale: "fr",
@@ -41,15 +35,47 @@ describe("the run bar's words", () => {
       idle: { kind: "nothing-ticked" },
     } as const;
 
-    expect(failedLine({ ...failed, message: "No answer" }, labelOf)).toBe(
-      "Français failed — No answer"
+    expect(failedLine({ ...failed, message: "No answer" }, labelOf)).toBe("Français failed");
+  });
+
+  it("gives the line and the button's own label for each state where Translate cannot act", () => {
+    expect(idleWords({ kind: "up-to-date" }, labelOf)).toEqual({
+      line: "Every locale is up to date",
+      button: "Up to date",
+    });
+    expect(idleWords({ kind: "nothing-ticked" }, labelOf)).toEqual({
+      line: "Tick a locale to translate",
+      button: "Tick a locale",
+    });
+    expect(idleWords({ kind: "unanswered", locale: "fr" }, labelOf)).toEqual({
+      line: "Choose what to do with the blocks that don't match in Français.",
+      button: "Answer for Français",
+    });
+  });
+
+  it("has no words of this kind for a bar that is ready to run", () => {
+    // @ts-expect-error a ready bar's Translate can act
+    expect(() => idleWords({ kind: "ready", locales: ["fr"], fields: 1 }, labelOf)).not.toThrow();
+  });
+
+  it("says a new run beside a failed one leaves the failed locales untranslated", () => {
+    expect(replacesFailedRun(["Français", "Español"])).toBe(
+      "Starting a new run replaces the failed one — Français and Español stay untranslated."
+    );
+    expect(replacesFailedRun(["Deutsch"])).toBe(
+      "Starting a new run replaces the failed one — Deutsch stays untranslated."
     );
   });
 
-  it("says why Translate cannot act", () => {
-    expect(idleReason({ kind: "nothing-ticked" }, labelOf)).toBe("No locale is ticked.");
-    expect(idleReason({ kind: "unanswered", locale: "fr" }, labelOf)).toContain("Français");
-    expect(idleReason({ kind: "up-to-date" }, labelOf)).toBe("No locale is ticked.");
+  it("says Retry repeats one locale plainly, and counts several", () => {
+    expect(retryText(1)).toBe("Retry");
+    expect(retryText(3)).toBe("Retry all 3");
+  });
+
+  it("says Retry repeats the translation of the run's locales", () => {
+    expect(retryNote(["Français", "Español"])).toBe(
+      "Repeats the translation of Français and Español."
+    );
   });
 
   it("names one locale on the button, and counts several", () => {

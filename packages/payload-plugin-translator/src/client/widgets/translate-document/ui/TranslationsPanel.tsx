@@ -18,8 +18,8 @@ import {
 } from "../../../entities/translation/index.js";
 import { RunBar, useRunCommands } from "../../../features/run-bar/index.js";
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import { CloseIcon } from "../../../shared/lib/assets/icons/CloseIcon.js";
 import hit from "../../../shared/ui/HitArea/styles.module.scss";
+import IconButton from "../../../shared/ui/IconButton/index.js";
 import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
 import { LocaleRowView } from "./LocaleRowView.js";
 import type { RunDrafting } from "./RunDraft.types.js";
@@ -115,7 +115,7 @@ function Body({
       <div className={styles.notice}>
         <p className={styles.noticeTitle}>This collection has nothing to translate into.</p>
         <p className={styles.noticeText}>
-          Only one locale is configured, or the source locale is the only one left. Add locales in
+          Only one locale is configured, or the original is the only one left. Add locales in
           Payload’s localization config to translate this document.
         </p>
       </div>
@@ -157,17 +157,17 @@ export function TranslationsPanel({
             <InfoPopover label="What the tags mean" side="bottom" content={<TagLegend />} />
           </span>
         )}
-        <button
-          type="button"
-          className={`${styles.close} ${hit.hitArea}`}
-          aria-label="Close panel"
-          onClick={onClose}
-        >
-          <CloseIcon />
-        </button>
+        <IconButton icon="close" aria-label="Close panel" onClick={onClose} />
       </header>
 
-      <RunBar state={bar} plan={plan} commands={commands} labelOf={labelOf} now={new Date()} />
+      <RunBar
+        state={bar}
+        plan={plan}
+        commands={commands}
+        labelOf={labelOf}
+        original={labelOf(source)}
+        now={new Date()}
+      />
 
       <div className={styles.body}>
         <Body

@@ -1,5 +1,9 @@
 .trigger {
   display: inline-flex;
+  flex: none;
+  align-self: center;
+  margin-inline-start: 4px;
+  vertical-align: middle;
   align-items: center;
   justify-content: center;
   padding: 0;
@@ -16,6 +20,7 @@
 }
 
 .help {
+  color: var(--theme-elevation-600);
   font-size: 14px;
   cursor: help;
 }
@@ -27,7 +32,7 @@
   border: 1px solid var(--theme-elevation-150);
   border-radius: var(--style-radius-s);
   background: var(--theme-elevation-50);
-  color: var(--theme-elevation-900);
+  color: var(--theme-elevation-800);
   font-size: 12px;
   line-height: 1.4;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);

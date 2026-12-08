@@ -9,141 +9,39 @@ import {
   useLocale,
   useTranslation,
 } from "@payloadcms/ui";
-import { useMemo, useState } from "react";
+import { useRef, useState } from "react";
 
 import { localeChoicesOf, useTranslateField } from "../../../entities/translation/index.js";
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import { LanguageTranslateIcon } from "../../../shared/lib/assets/icons/LanguageTranslateIcon.js";
-import Button from "../../../shared/ui/Button/index.js";
-import hit from "../../../shared/ui/HitArea/styles.module.scss";
-import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
-import { fieldControlView, originalFor, outcomeOf } from "../model/fieldControl.js";
-import type { ControlOutcome, FieldControlView } from "../model/FieldControl.types.js";
+import { fieldControlView, localePairOf, outcomeOf } from "../model/fieldControl.js";
+import type { LocaleCode } from "../../../../types/wire/primitives.js";
+import type { ControlOutcome } from "../model/FieldControl.types.js";
 import type { LabelledField } from "../model/FieldLabel.shapes.js";
 import { fieldLabelOf } from "../model/fieldLabel.js";
+import { ControlBody } from "./ControlBody.js";
 
 import styles from "./styles.module.scss";
 
-const SAVE_HINT = "Save the document to translate this field from the original.";
+const IDLE: ControlOutcome = { kind: "idle" };
 
-const SMALL_BUTTON = {
-  type: "button",
-  className: hit.hitArea,
-  $variant: "outlined-light",
-  $size: "sm",
-} as const;
+const unlessMadeFor = (target: LocaleCode) => {
+  return (current: ControlOutcome): ControlOutcome =>
+    "target" in current && current.target === target ? IDLE : current;
+};
 
 const asError = (reason: unknown): Error => {
   return reason instanceof Error ? reason : new Error(String(reason));
 };
-
-function DisabledTranslate({ hint }: { hint: string }) {
-  return (
-    <>
-      <InfoPopover label="Why Translate is unavailable" content={hint} />
-      <Button {...SMALL_BUTTON} disabled>
-        Translate
-      </Button>
-    </>
-  );
-}
-
-type ControlBodyProps = {
-  view: Exclude<FieldControlView, { kind: "hidden" }>;
-  fieldLabel: string;
-  originalLabel: string;
-  onTranslate: () => void;
-  onUndo: () => void;
-  onRepeat: () => void;
-};
-
-function ControlBody({
-  view,
-  fieldLabel,
-  originalLabel,
-  onTranslate,
-  onUndo,
-  onRepeat,
-}: ControlBodyProps) {
-  switch (view.kind) {
-    case "unsaved":
-      return <DisabledTranslate hint={SAVE_HINT} />;
-    case "unpaired":
-      return <DisabledTranslate hint={view.hint} />;
-    case "translating":
-      return (
-        <span role="status" className={styles.progress}>
-          <span aria-hidden="true" className={styles.spinner} />
-          Translating
-        </span>
-      );
-    case "translated":
-      return (
-        <>
-          <Button
-            {...SMALL_BUTTON}
-            aria-label={`Undo translation of ${fieldLabel}`}
-            onClick={onUndo}
-          >
-            Undo
-          </Button>
-          <Button
-            {...SMALL_BUTTON}
-            aria-label={`Translate ${fieldLabel} again from ${originalLabel}`}
-            onClick={onRepeat}
-          >
-            Again
-          </Button>
-        </>
-      );
-    case "failed":
-      return (
-        <>
-          <span role="alert" className={styles.error} title={view.error.message}>
-            <span aria-hidden="true">!</span> Couldn&rsquo;t translate
-          </span>
-          <Button {...SMALL_BUTTON} onClick={onRepeat}>
-            Try again
-          </Button>
-        </>
-      );
-    case "ready":
-      return (
-        <>
-          {view.notice && (
-            <span
-              role="status"
-              className={view.notice.level === "warning" ? styles.warning : styles.notice}
-            >
-              {view.notice.message}
-            </span>
-          )}
-          <button
-            type="button"
-            className={`${styles.translate} ${hit.hitArea}`}
-            title={`From ${originalLabel}`}
-            onClick={onTranslate}
-          >
-            <LanguageTranslateIcon />
-            Translate
-          </button>
-        </>
-      );
-    default: {
-      const exhaustive: never = view;
-      return exhaustive;
-    }
-  }
-}
 
 /**
  * Per-field Translate control for `admin.components.beforeInput`: translates the saved value in the
  * original into the edited locale and writes it to the form only; Payload's Save persists it.
  *
  * @param props Payload's `beforeInput` props; only `field` is read, and its label names the field
- *   in the Undo and Again buttons.
- * @returns The control, or `null` when field translation is not allowed, the config has no
- *   localization, or the edited locale is the original.
+ *   in the control's button names.
+ * @returns The control, or `null` when field translation is not allowed, the document is not a saved
+ *   collection document (a new document, or any global), the config has no localization, or the
+ *   edited locale is the original.
  */
 const TranslateFieldControl = ({ field }: { field: LabelledField }) => {
   const { abilities } = useTranslateKitConfig();
@@ -155,23 +53,22 @@ const TranslateFieldControl = ({ field }: { field: LabelledField }) => {
   const { setModified, setProcessing } = useForm();
   const dispatchFields = useFormFields(([, dispatch]) => dispatch);
   const { mutateAsync } = useTranslateField();
-  const [outcome, setOutcome] = useState<ControlOutcome>({ kind: "idle" });
+  const [outcome, setOutcome] = useState<ControlOutcome>(IDLE);
 
   const target = locale?.code ?? "";
+  const currentTarget = useRef(target);
+  const inFlight = useRef(0);
+  currentTarget.current = target;
   const { localization } = config;
-  const original = useMemo(
-    () =>
-      localization
-        ? originalFor({
-            locales: localeChoicesOf(localization.locales),
-            defaultLocale: localization.defaultLocale,
-            target,
-          })
-        : null,
-    [localization, target]
-  );
+  const pair = localization
+    ? localePairOf({
+        locales: localeChoicesOf(localization.locales),
+        defaultLocale: localization.defaultLocale,
+        target,
+      })
+    : null;
   const saved = collectionSlug !== undefined && id !== undefined && id !== null;
-  const view = fieldControlView({ allowed: abilities.translateField, saved, original, outcome });
+  const view = fieldControlView({ allowed: abilities.translateField, saved, pair, outcome });
 
   const writeFieldValue = (next: unknown) => {
     dispatchFields({ type: "UPDATE", path, value: next, initialValue: next });
@@ -180,7 +77,9 @@ const TranslateFieldControl = ({ field }: { field: LabelledField }) => {
 
   const translate = async (previous: unknown) => {
     if (!saved) return;
-    setOutcome({ kind: "translating", previous });
+    const request = { previous, target };
+    setOutcome({ kind: "translating", ...request });
+    inFlight.current += 1;
     setProcessing(true);
     try {
       const answer = await mutateAsync({
@@ -189,12 +88,18 @@ const TranslateFieldControl = ({ field }: { field: LabelledField }) => {
         targetLng: target,
         docId: id,
       });
+      if (currentTarget.current !== target) {
+        setOutcome(unlessMadeFor(target));
+        return;
+      }
       if (answer.status === "translated") writeFieldValue(answer.value);
-      setOutcome(outcomeOf(answer, { previous }));
+      setOutcome(outcomeOf(answer, request));
     } catch (reason) {
-      setOutcome({ kind: "failed", previous, error: asError(reason) });
+      if (currentTarget.current !== target) setOutcome(unlessMadeFor(target));
+      else setOutcome({ kind: "failed", ...request, error: asError(reason) });
     } finally {
-      setProcessing(false);
+      inFlight.current -= 1;
+      setProcessing(inFlight.current > 0);
     }
   };
 
@@ -207,16 +112,16 @@ const TranslateFieldControl = ({ field }: { field: LabelledField }) => {
   const undo = () => {
     if (outcome.kind !== "translated") return;
     writeFieldValue(outcome.previous);
-    setOutcome({ kind: "idle" });
+    setOutcome(IDLE);
   };
 
-  if (view.kind === "hidden" || original === null) return null;
+  if (view.kind === "hidden" || pair === null) return null;
   return (
     <div className={styles.control}>
       <ControlBody
         view={view}
         fieldLabel={fieldLabelOf(field, i18n)}
-        originalLabel={original.label}
+        pair={pair}
         onTranslate={() => void translate(value)}
         onUndo={undo}
         onRepeat={repeat}

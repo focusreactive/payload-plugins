@@ -151,7 +151,7 @@ describe("a list whose rows are the locale's own", () => {
     expect(within(itemOf("Lead")).getByRole("img", { name: CHANGED })).toBeTruthy();
     expect(within(itemOf("Heading")).queryByRole("img")).toBeNull();
     expect(screen.getAllByText("own Deutsch blocks", { exact: false })).toHaveLength(1);
-    expect(screen.queryByText("Not linked", { exact: false })).toBeNull();
+    expect(screen.queryByText("match", { exact: false })).toBeNull();
     expect(screen.queryByText("translated as a whole", { exact: false })).toBeNull();
   });
 });

@@ -41,6 +41,7 @@ function plainRowOf({ state, offered, draft }: Planning, row: LocaleRow, total: 
   const ticked = stored?.kind === "whole" ? stored.ticked : row.kind === "not-translated";
   return {
     locale: state.locale,
+    row: row.kind,
     offered,
     check: ticked ? "checked" : "unchecked",
     pick: null,
@@ -60,7 +61,17 @@ function fieldsRowOf(planning: Planning, row: LocaleRow, total: number): Planned
   const scope = runScopeOf({ selection: pick.selection, staleDefault, tree, answers: toSend });
   const fields = pick.selection.size;
   const check = checkStateOfCounts(fields, total);
-  return { locale: state.locale, offered, check, pick, unanswered, scope, fields, total };
+  return {
+    locale: state.locale,
+    row: row.kind,
+    offered,
+    check,
+    pick,
+    unanswered,
+    scope,
+    fields,
+    total,
+  };
 }
 
 function plannedOf(planning: Planning): PlannedLocale {

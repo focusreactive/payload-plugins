@@ -1,3 +1,3 @@
-import type { useLocaleActions } from "./useLocaleActions.js";
+import type { useLocaleCommands } from "./useLocaleCommands.js";
 
-export type LocaleActionsState = ReturnType<typeof useLocaleActions>;
+export type LocaleCommands = ReturnType<typeof useLocaleCommands>;

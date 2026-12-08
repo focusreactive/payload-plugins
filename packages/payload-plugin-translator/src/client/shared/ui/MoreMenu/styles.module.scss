@@ -15,7 +15,7 @@
   border: 0;
   background: transparent;
   color: var(--theme-text);
-  font-size: 0.8125rem;
+  font-size: 13px;
   text-align: left;
   cursor: pointer;
 
@@ -23,4 +23,21 @@
   &:focus-visible {
     background: var(--theme-elevation-100);
   }
+}
+
+.menuItem[aria-disabled="true"] {
+  color: var(--theme-elevation-600);
+  cursor: default;
+
+  &:hover {
+    background: transparent;
+  }
+}
+
+.reason {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--theme-elevation-600);
 }

@@ -1,32 +1,54 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
-import type { BarState, RunPlan } from "../../../entities/translation/index.js";
-import { ErrorLine } from "../../../shared/ui/ErrorLine/index.js";
+import {
+  type BarState,
+  type LabelOf,
+  type LocaleLabel,
+  type RunPlan,
+  rebuildWords,
+} from "../../../entities/translation/index.js";
+import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog/index.js";
+import type { MenuItem } from "../../../shared/ui/MoreMenu/index.js";
+import { BarLine } from "./BarLine.js";
 import { FailedControls } from "./FailedControls.js";
 import { IdleControls } from "./IdleControls.js";
 import { LiveControls } from "./LiveControls.js";
+import type { RebuildQuestion } from "./RebuildQuestion.types.js";
 import type { RunCommands } from "./RunCommands.types.js";
+import { useFocusKeptInBar } from "./useFocusKeptInBar.js";
 
 import styles from "./styles.module.scss";
+
+const WAIT_FOR_THE_RUN = "Wait until the current run finishes.";
 
 type RunBarProps = {
   state: BarState;
   plan: RunPlan | null;
   commands: RunCommands;
   labelOf: (locale: string) => string;
+  original: string;
   now: Date;
 };
 
-function Contents({ state, plan, commands, labelOf, now }: RunBarProps): ReactNode {
+type ContentsProps = Omit<RunBarProps, "original"> & {
+  rebuild: MenuItem;
+  untranslated: readonly LocaleLabel[];
+};
+
+function Contents({
+  state,
+  plan,
+  commands,
+  labelOf,
+  now,
+  rebuild,
+  untranslated,
+}: ContentsProps): ReactNode {
   switch (state.kind) {
     case "loading":
-      return (
-        <p role="status" className={styles.line}>
-          Reading the translations…
-        </p>
-      );
+      return <BarLine text="Reading the translations…" error={commands.error} tone="status" />;
     case "unread":
     case "no-right":
       return null;
@@ -34,28 +56,76 @@ function Contents({ state, plan, commands, labelOf, now }: RunBarProps): ReactNo
     case "translating":
       return <LiveControls state={state} commands={commands} labelOf={labelOf} now={now} />;
     case "failed":
-      return <FailedControls state={state} plan={plan} commands={commands} labelOf={labelOf} />;
+      return (
+        <FailedControls
+          state={state}
+          plan={plan}
+          commands={commands}
+          labelOf={labelOf}
+          rebuild={rebuild}
+          untranslated={untranslated}
+        />
+      );
     case "nothing-joinable":
     case "up-to-date":
     case "nothing-ticked":
     case "unanswered":
     case "ready":
       return (
-        plan && <IdleControls state={state} plan={plan} commands={commands} labelOf={labelOf} />
+        plan && (
+          <IdleControls
+            state={state}
+            plan={plan}
+            commands={commands}
+            labelOf={labelOf}
+            rebuild={rebuild}
+          />
+        )
       );
   }
   const unhandled: never = state;
   return unhandled;
 }
 
+function questionOf(plan: RunPlan | null, labelOf: LabelOf): RebuildQuestion {
+  return (plan?.ticked ?? []).map(({ locale, row }) => ({
+    code: locale,
+    label: labelOf(locale),
+    row,
+  }));
+}
+
 export function RunBar(props: RunBarProps) {
-  if (props.state.kind === "unread" || props.state.kind === "no-right") return null;
+  const { state, plan, commands, labelOf, original } = props;
+  const [asking, setAsking] = useState<RebuildQuestion | null>(null);
+  const keptFocus = useFocusKeptInBar();
+  if (state.kind === "unread" || state.kind === "no-right") return null;
+
+  const untranslated = state.kind === "failed" ? state.retry.map(labelOf) : [];
+  const question = questionOf(plan, labelOf);
+  const offer = rebuildWords(question, original, untranslated);
+  const rebuild: MenuItem = { ...offer.item, onSelect: () => setAsking(question) };
+  const words = asking && rebuildWords(asking, original, untranslated);
+  const live = state.kind === "queued" || state.kind === "translating";
+
   return (
-    <section className={styles.bar} aria-label="Translation run">
+    <section className={styles.bar} aria-label="Translation run" {...keptFocus}>
       <div className={styles.controls}>
-        <Contents {...props} />
+        <Contents {...props} rebuild={rebuild} untranslated={untranslated} />
       </div>
-      <ErrorLine error={props.commands.error} className={styles.error} />
+      {asking && words && (
+        <ConfirmDialog
+          question={words.question}
+          consequence={words.consequence}
+          confirmLabel={words.confirm}
+          confirmReason={live || commands.pending !== null ? WAIT_FOR_THE_RUN : null}
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            setAsking(null);
+            commands.rebuild(asking.map(({ code }) => code));
+          }}
+        />
+      )}
     </section>
   );
 }

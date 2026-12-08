@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import { type ComponentProps, useEffect, useRef } from "react";
 
 import Button from "../Button/index.js";
 
@@ -25,11 +25,15 @@ export function Confirm({
   onConfirm,
   onBack,
 }: ConfirmProps) {
+  const keep = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    keep.current?.focus();
+  }, []);
   return (
     <div className={className ? `${styles.confirm} ${className}` : styles.confirm}>
       <p className={styles.warning}>{warning}</p>
       <div className={styles.buttons}>
-        <Button type="button" $variant={backVariant} onClick={onBack}>
+        <Button ref={keep} type="button" $variant={backVariant} onClick={onBack}>
           Keep
         </Button>
         <Button

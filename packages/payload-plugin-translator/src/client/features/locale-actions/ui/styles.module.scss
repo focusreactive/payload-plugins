@@ -2,13 +2,9 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  justify-content: center;
   gap: 0.25rem;
-}
-
-.confirm {
-  align-items: flex-end;
-  max-width: 20rem;
-  text-align: right;
+  min-height: 32px;
 }
 
 .error {

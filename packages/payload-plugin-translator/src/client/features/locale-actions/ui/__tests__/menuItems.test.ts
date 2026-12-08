@@ -27,28 +27,21 @@ const ALL: Abilities = {
   translateField: true,
 };
 
-const REBUILD = "Rebuild from English…";
 const KEEP = "Keep the current translation";
 
 const noop = (): void => undefined;
 
 function labelsFor(kind: LocaleRow["kind"], abilities: Abilities): string[] {
-  return menuItemsOf({
-    row: ROWS[kind],
-    abilities,
-    sourceLabel: "English",
-    askRebuild: noop,
-    keep: noop,
-  }).map((item) => item.label);
+  return menuItemsOf({ row: ROWS[kind], abilities, keep: noop }).map((item) => item.label);
 }
 
-describe("the arrow menu of a locale row", () => {
+describe("the menu of a locale row", () => {
   it.each([
-    ["up-to-date", [REBUILD]],
-    ["behind", [REBUILD, KEEP]],
+    ["up-to-date", []],
+    ["behind", [KEEP]],
     ["not-translated", []],
-    ["written-by-hand", [REBUILD]],
-    ["translated", [REBUILD]],
+    ["written-by-hand", []],
+    ["translated", []],
     ["translating", []],
     ["queued", []],
     ["failed", []],
@@ -57,13 +50,20 @@ describe("the arrow menu of a locale row", () => {
     expect(labelsFor(kind, ALL)).toEqual(expected);
   });
 
-  it("offers no rebuild to someone who may not translate", () => {
-    expect(labelsFor("translated", { ...ALL, translate: false })).toEqual([]);
+  it("offers no rebuild for any row, with or without the right to translate", () => {
+    for (const kind of Object.keys(ROWS) as LocaleRow["kind"][]) {
+      for (const abilities of [ALL, { ...ALL, translate: false }]) {
+        expect(labelsFor(kind, abilities).some((label) => label.startsWith("Rebuild"))).toBe(false);
+      }
+    }
+  });
+
+  it("offers keeping without the right to translate", () => {
     expect(labelsFor("behind", { ...ALL, translate: false })).toEqual([KEEP]);
   });
 
   it("offers no keeping when staleness is not tracked", () => {
-    expect(labelsFor("behind", { ...ALL, staleness: false })).toEqual([REBUILD]);
+    expect(labelsFor("behind", { ...ALL, staleness: false })).toEqual([]);
   });
 
   it.each([
@@ -73,24 +73,22 @@ describe("the arrow menu of a locale row", () => {
     const labels = menuItemsOf({
       row: { kind: "behind", drift, translatedAt: AT },
       abilities: ALL,
-      sourceLabel: "English",
-      askRebuild: noop,
       keep: noop,
     }).map((item) => item.label);
 
-    expect(labels).toEqual([REBUILD]);
+    expect(labels).toEqual([]);
   });
 
-  it("calls back the command of the item chosen", () => {
+  it("gives Keep no reason and calls back its command", () => {
     const chosen: string[] = [];
     const items = menuItemsOf({
       row: ROWS.behind,
       abilities: ALL,
-      sourceLabel: "English",
-      askRebuild: () => chosen.push("rebuild"),
       keep: () => chosen.push("keep"),
     });
     for (const item of items) item.onSelect();
-    expect(chosen).toEqual(["rebuild", "keep"]);
+
+    expect(items.map(({ reason }) => reason)).toEqual([null]);
+    expect(chosen).toEqual(["keep"]);
   });
 });

@@ -6,7 +6,7 @@ import { driftOf } from "../../model/drift.js";
 import { pickedIn } from "../../model/fieldSelection.js";
 import { addressesOf } from "../../model/fieldTree.js";
 import { DriftTag } from "../DriftTag/index.js";
-import { NotLinkedTag } from "../NotLinkedTag/index.js";
+import { UnmatchedTag } from "../UnmatchedTag/index.js";
 import { plural } from "../../../../shared/lib/text/plural.js";
 
 import type { Hints, Picking } from "./FieldTree.types.js";
@@ -47,12 +47,7 @@ export function TreeItem({ node, hint, picking }: TreeItemProps) {
             <InfoPopover label="About blocks added whole" content={hint.addedWhole} />
           </span>
         )}
-        {unlinked && (
-          <NotLinkedTag
-            count={unlinked.targetRows}
-            meaning={`${plural(unlinked.targetRows, "block", "blocks")} ${hint.unlinked}`}
-          />
-        )}
+        {unlinked && <UnmatchedTag blocks={unlinked.targetRows} />}
         {node.kind === "own-rows" && !unlinked && (
           <span className={`${styles.muted} ${styles.note}`}>
             · own {hint.localeLabel} blocks

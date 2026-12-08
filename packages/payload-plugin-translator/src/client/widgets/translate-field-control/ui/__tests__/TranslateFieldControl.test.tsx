@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FieldTranslationResult } from "../../../../../types/wire/field-translation.js";
@@ -65,6 +65,8 @@ const EVERY_ABILITY: Abilities = {
 
 const UNDO = "Undo translation of Title";
 const AGAIN = "Translate Title again from English";
+const TRANSLATE = "Translate Title from English into Español";
+const TRANSLATING = "Translating Title into Español";
 
 function show({ abilities = EVERY_ABILITY }: { abilities?: Abilities } = {}) {
   const repository = new InMemoryTranslationRepository([{ collection: "pages", id: "1" }], {
@@ -72,7 +74,7 @@ function show({ abilities = EVERY_ABILITY }: { abilities?: Abilities } = {}) {
     targets: ["de", "es"],
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = render(
+  const tree = () => (
     <TranslateKitConfigProvider config={{ basePath: "/translator", abilities, collections: {} }}>
       <TranslationRepositoryProvider repository={repository}>
         <QueryClientProvider client={client}>
@@ -81,11 +83,41 @@ function show({ abilities = EVERY_ABILITY }: { abilities?: Abilities } = {}) {
       </TranslationRepositoryProvider>
     </TranslateKitConfigProvider>
   );
-  return { repository, container: view.container };
+  const view = render(tree());
+  return { repository, container: view.container, rerender: () => view.rerender(tree()) };
 }
 
 const answering = (repository: InMemoryTranslationRepository, answer: FieldTranslationResult) => {
   return vi.spyOn(repository, "translateField").mockResolvedValue(answer);
+};
+
+type Settle = {
+  resolve: (answer: FieldTranslationResult) => void;
+  reject: (reason: unknown) => void;
+};
+
+const held = (repository: InMemoryTranslationRepository) => {
+  const settle: Settle = { resolve: () => undefined, reject: () => undefined };
+  const spy = vi.spyOn(repository, "translateField").mockReturnValue(
+    new Promise<FieldTranslationResult>((resolve, reject) => {
+      settle.resolve = resolve;
+      settle.reject = reject;
+    })
+  );
+  return {
+    spy,
+    ...settle,
+    resolve: (answer: FieldTranslationResult) => settle.resolve(answer),
+    reject: (reason: unknown) => settle.reject(reason),
+  };
+};
+
+const notOperable = (button: HTMLElement) => {
+  return button.getAttribute("aria-disabled") === "true" && !button.hasAttribute("disabled");
+};
+
+const hasIcon = (button: HTMLElement) => {
+  return button.querySelector("svg") !== null;
 };
 
 const writes = () => {
@@ -105,9 +137,10 @@ describe("the field control", () => {
     const { repository } = show();
     const translate = answering(repository, { status: "translated", value: "[es] Summer" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Translate" }));
+    fireEvent.click(screen.getByRole("button", { name: TRANSLATE }));
 
     await screen.findByRole("button", { name: UNDO });
+    expect(hasIcon(screen.getByRole("button", { name: AGAIN }))).toBe(true);
     expect(translate).toHaveBeenCalledWith({
       collection_slug: "pages",
       field_path: "title",
@@ -130,16 +163,37 @@ describe("the field control", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: UNDO }));
     expect(writes().at(-1)).toBe("Festival de verano");
-    expect(screen.getByRole("button", { name: "Translate" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: TRANSLATE })).toBeTruthy();
   });
 
-  it("shows Translating while the provider is asked", async () => {
+  it("reads the direction in codes and names the field and both locales", () => {
+    show();
+
+    const button = screen.getByRole("button", { name: TRANSLATE });
+
+    expect(button.textContent).toBe("EN → ES");
+    expect(button.getAttribute("title")).toBe(TRANSLATE);
+    expect(hasIcon(button)).toBe(true);
+  });
+
+  it("is busy while the provider is asked, in the same button, and sends one request", async () => {
     const { repository } = show();
-    vi.spyOn(repository, "translateField").mockReturnValue(new Promise(() => undefined));
+    const answer = held(repository);
+    const button = screen.getByRole("button", { name: TRANSLATE });
+    button.focus();
 
-    fireEvent.click(screen.getByRole("button", { name: "Translate" }));
+    fireEvent.click(button);
+    const busy = await screen.findByRole("button", { name: TRANSLATING });
+    fireEvent.click(busy);
 
-    expect((await screen.findByRole("status")).textContent).toContain("Translating");
+    expect(busy).toBe(button);
+    expect(document.activeElement).toBe(button);
+    expect(busy.getAttribute("aria-busy")).toBe("true");
+    expect(notOperable(busy)).toBe(true);
+    expect(hasIcon(busy)).toBe(false);
+    expect(busy.textContent).toBe("EN → ES");
+    expect(screen.getAllByRole("button")).toEqual([busy]);
+    expect(answer.spy).toHaveBeenCalledTimes(1);
     expect(host.setProcessing).toHaveBeenCalledWith(true);
   });
 
@@ -149,54 +203,57 @@ describe("the field control", () => {
       .spyOn(repository, "translateField")
       .mockRejectedValue(new ApiRequestError("timeout", "The provider did not answer"));
 
-    fireEvent.click(screen.getByRole("button", { name: "Translate" }));
+    fireEvent.click(screen.getByRole("button", { name: TRANSLATE }));
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Couldn’t translate");
     expect(host.dispatch).not.toHaveBeenCalled();
     expect(host.toast).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    const tryAgain = screen.getByRole("button", { name: "Try again" });
+    expect(hasIcon(tryAgain)).toBe(true);
+    fireEvent.click(tryAgain);
     await waitFor(() => expect(translate).toHaveBeenCalledTimes(2));
   });
 
   it("shows a noop answer's notice inline, not as a toast", async () => {
     show();
 
-    fireEvent.click(screen.getByRole("button", { name: "Translate" }));
+    fireEvent.click(screen.getByRole("button", { name: TRANSLATE }));
 
     expect((await screen.findByRole("status")).textContent).toBe("The fake does not translate.");
     expect(host.toast).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Translate" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: TRANSLATE })).toBeTruthy();
   });
 
-  it("is shown disabled with the save hint on an unsaved document", async () => {
+  it("is not shown on a document that has never been saved", () => {
     host.id = undefined;
-    show();
+    const { repository, container } = show();
+    const translate = vi.spyOn(repository, "translateField");
 
-    expect((screen.getByRole("button", { name: "Translate" }) as HTMLButtonElement).disabled).toBe(
-      true
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Why Translate is unavailable" }));
-    expect(
-      await screen.findByText("Save the document to translate this field from the original.")
-    ).toBeTruthy();
+    expect(container.textContent).toBe("");
+    expect(screen.queryAllByRole("button")).toEqual([]);
+    expect(translate).not.toHaveBeenCalled();
   });
 
-  it("is disabled with the server's reason once it says the block has no pair", async () => {
-    const { repository } = show();
+  it("shows the server's hint as text in the button's place once the block has no pair", async () => {
+    const { repository, rerender } = show();
     answering(repository, {
       status: "noop",
       notice: { level: "warning", reason: "unpaired-row", message: "This block is a copy." },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Translate" }));
+    fireEvent.click(screen.getByRole("button", { name: TRANSLATE }));
 
-    fireEvent.click(await screen.findByRole("button", { name: "Why Translate is unavailable" }));
-    expect(await screen.findByText("This block is a copy.")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Translate" }) as HTMLButtonElement).disabled).toBe(
-      true
-    );
+    expect((await screen.findByRole("status")).textContent).toBe("This block is a copy.");
+    expect(screen.queryAllByRole("button")).toEqual([]);
+
+    host.locale = "de";
+    rerender();
+
+    const ready = screen.getByRole("button", { name: "Translate Title from English into Deutsch" });
+    expect(ready.textContent).toBe("EN → DE");
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("translates from the original only, with no other source to choose", async () => {
@@ -204,9 +261,7 @@ describe("the field control", () => {
     const translate = answering(repository, { status: "translated", value: "[es] Summer" });
 
     expect(screen.queryByRole("button", { name: "Choose another source locale" })).toBeNull();
-    const button = screen.getByRole("button", { name: "Translate" });
-    expect(button.getAttribute("title")).toBe("From English");
-    fireEvent.click(button);
+    fireEvent.click(screen.getByRole("button", { name: TRANSLATE }));
 
     await waitFor(() => expect(translate).toHaveBeenCalledTimes(1));
     expect(translate.mock.calls[0]?.[0]).not.toHaveProperty("source_lng");
@@ -224,5 +279,119 @@ describe("the field control", () => {
     const { container } = show({ abilities: { ...EVERY_ABILITY, translateField: false } });
 
     expect(container.innerHTML).toBe("");
+  });
+});
+
+describe("a field translation and a locale switch", () => {
+  it("writes nothing when the answer arrives after the switch, and shows Translate for the new locale", async () => {
+    const { repository, rerender } = show();
+    const answer = held(repository);
+    fireEvent.click(screen.getByRole("button", { name: TRANSLATE }));
+    await screen.findByRole("button", { name: TRANSLATING });
+
+    host.locale = "de";
+    rerender();
+    await act(async () => answer.resolve({ status: "translated", value: "[es] Summer" }));
+
+    expect(host.dispatch).not.toHaveBeenCalled();
+    expect(host.setModified).not.toHaveBeenCalledWith(true);
+    expect(host.setProcessing.mock.calls.at(-1)).toEqual([false]);
+    const ready = screen.getByRole("button", { name: "Translate Title from English into Deutsch" });
+    expect(ready.textContent).toBe("EN → DE");
+    expect(screen.queryByRole("button", { name: UNDO })).toBeNull();
+    expect(screen.queryByRole("button", { name: AGAIN })).toBeNull();
+
+    host.locale = "es";
+    rerender();
+    expect(screen.getByRole("button", { name: TRANSLATE })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: UNDO })).toBeNull();
+  });
+
+  it("leaves no failure behind when the request fails after the switch", async () => {
+    const { repository, rerender } = show();
+    const answer = held(repository);
+    fireEvent.click(screen.getByRole("button", { name: TRANSLATE }));
+    await screen.findByRole("button", { name: TRANSLATING });
+
+    host.locale = "de";
+    rerender();
+    await act(async () => answer.reject(new Error("provider down")));
+
+    expect(screen.queryByText("Couldn’t translate")).toBeNull();
+    host.locale = "es";
+    rerender();
+    expect(screen.queryByText("Couldn’t translate")).toBeNull();
+    expect(screen.getByRole("button", { name: TRANSLATE })).toBeTruthy();
+  });
+
+  it("leaves a newer translation in the new locale busy when the old answer arrives", async () => {
+    const { repository, rerender } = show();
+    const first = held(repository);
+    fireEvent.click(screen.getByRole("button", { name: TRANSLATE }));
+    await screen.findByRole("button", { name: TRANSLATING });
+
+    host.locale = "de";
+    rerender();
+    held(repository);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Translate Title from English into Deutsch" })
+    );
+    await screen.findByRole("button", { name: "Translating Title into Deutsch" });
+    await act(async () => first.resolve({ status: "translated", value: "[es] Summer" }));
+
+    expect(
+      screen
+        .getByRole("button", { name: "Translating Title into Deutsch" })
+        .getAttribute("aria-busy")
+    ).toBe("true");
+    expect(host.setProcessing.mock.calls.at(-1)).toEqual([true]);
+    expect(host.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("drops Undo and Again when the editor switches after a translation", async () => {
+    const { repository, rerender } = show();
+    answering(repository, { status: "translated", value: "[es] Summer" });
+    fireEvent.click(screen.getByRole("button", { name: TRANSLATE }));
+    await screen.findByRole("button", { name: UNDO });
+    const written = host.dispatch.mock.calls.length;
+
+    host.locale = "de";
+    rerender();
+
+    expect(screen.queryByRole("button", { name: UNDO })).toBeNull();
+    expect(screen.queryByRole("button", { name: AGAIN })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Translate Title from English into Deutsch" }).textContent
+    ).toBe("EN → DE");
+    expect(host.dispatch.mock.calls.length).toBe(written);
+  });
+});
+
+const everyWord = (container: HTMLElement) => {
+  const named = [...container.querySelectorAll("[aria-label],[title]")].flatMap((node) => [
+    node.getAttribute("aria-label") ?? "",
+    node.getAttribute("title") ?? "",
+  ]);
+  return [container.textContent ?? "", ...named].join(" ");
+};
+
+describe("the field control's words", () => {
+  const FORBIDDEN = /\b(lists?|arrays?|links?|linked|source locales?)\b/iu;
+
+  it("says nothing of lists, arrays, links or the source locale in any state", async () => {
+    host.id = undefined;
+    const unsaved = show();
+    expect(everyWord(unsaved.container)).not.toMatch(FORBIDDEN);
+    cleanup();
+
+    host.id = "1";
+    const { repository, container } = show();
+    expect(everyWord(container)).not.toMatch(FORBIDDEN);
+    const answer = held(repository);
+    fireEvent.click(screen.getByRole("button", { name: TRANSLATE }));
+    await screen.findByRole("button", { name: TRANSLATING });
+    expect(everyWord(container)).not.toMatch(FORBIDDEN);
+    await act(async () => answer.resolve({ status: "translated", value: "[es] Summer" }));
+    expect(everyWord(container)).not.toMatch(FORBIDDEN);
   });
 });

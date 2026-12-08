@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import {
   FieldTree,
+  PICKING_HINT,
   allAddresses,
   filterTree,
   rowScopeText,
@@ -38,7 +39,7 @@ export function PickFields(props: PickingFields) {
       />
       <p className={styles.count}>
         {rowScopeText({ fields: pick.picked.length, total })}
-        {pick.unanswered && " · choose what to do with the lists without links"}
+        {pick.unanswered && ` · ${PICKING_HINT}`}
       </p>
     </div>
   );

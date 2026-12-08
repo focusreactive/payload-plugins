@@ -4,12 +4,19 @@ export type LiveBarState = Extract<BarState, { kind: "queued" | "translating" }>
 
 export type FailedBarState = Extract<BarState, { kind: "failed" }>;
 
-export type IdleReasonState = Extract<
+export type IdleWordsState = Extract<
   BarState,
   { kind: "up-to-date" | "nothing-ticked" | "unanswered" }
 >;
 
-export type LabelOf = (locale: string) => string;
+export type IdleWords = {
+  readonly line: string;
+  readonly button: string;
+};
+
+export type LocaleLabel = string;
+
+export type LabelOf = (locale: string) => LocaleLabel;
 
 export type RunControlNames = {
   readonly translate: string;

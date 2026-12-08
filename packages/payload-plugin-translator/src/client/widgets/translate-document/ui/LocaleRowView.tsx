@@ -13,7 +13,7 @@ import {
   toggledLocale,
   treeModeOf,
 } from "../../../entities/translation/index.js";
-import { LocaleActions, useLocaleActions } from "../../../features/locale-actions/index.js";
+import { LocaleActions, useLocaleCommands } from "../../../features/locale-actions/index.js";
 import { Checkbox } from "../../../shared/ui/Checkbox/index.js";
 import hit from "../../../shared/ui/HitArea/styles.module.scss";
 
@@ -55,7 +55,7 @@ export function LocaleRowView({
   const mode = treeModeOf(row);
   const label = labelOf(state.locale);
   const isOpen = expanded && mode !== null;
-  const actions = useLocaleActions(document, state.locale);
+  const commands = useLocaleCommands(document, state.locale);
   const { offered } = planned;
   const muted = documentRunLive && row.kind !== "queued" && row.kind !== "translating";
 
@@ -65,7 +65,7 @@ export function LocaleRowView({
       data-muted={muted || undefined}
     >
       <div className={styles.row}>
-        {offered && (
+        {offered ? (
           <label className={`${styles.include} ${hit.hitArea}`}>
             <Checkbox
               aria-label={`Include ${label} in the run`}
@@ -75,6 +75,8 @@ export function LocaleRowView({
               onChange={() => drafting.set(state.locale, toggledLocale(planned, tree))}
             />
           </label>
+        ) : (
+          <span className={styles.include} aria-hidden="true" />
         )}
         <LocaleToggle
           expandable={mode !== null}
@@ -91,10 +93,10 @@ export function LocaleRowView({
         </span>
         <LocaleActions
           localeLabel={label}
-          sourceLabel={labelOf(source)}
           row={row}
+          run={state.run}
           blocked={documentRunLive || runCommandPending}
-          actions={actions}
+          commands={commands}
         />
       </div>
       {isOpen && (

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index.js";
-import { CONTENTS, openPanel, rowOf, show, tracked } from "./panel.fixture.js";
+import { CONTENTS, openPanel, rowOf, seeded, show, tracked } from "./panel.fixture.js";
 
 vi.mock("@payloadcms/ui", () => ({ useDocumentInfo: () => ({ lastUpdateTime: 0 }) }));
 
@@ -39,7 +39,7 @@ describe("the document panel — a long locale label", () => {
 });
 
 describe("the document panel — notes beside a locale's status", () => {
-  it("keeps the former-original note and the Not linked tag in the status column", async () => {
+  it("keeps the former-original note and the Doesn't match tag in the status column", async () => {
     show({
       rules: {
         ...SCENARIOS.empty,
@@ -68,7 +68,7 @@ describe("the document panel — notes beside a locale's status", () => {
     const french = rowOf(dialog, "Français");
     const tagColumn = sharedParentOf(
       french.getByText("1 Changed"),
-      french.getByRole("img", { name: /not linked to English/u })
+      french.getByRole("img", { name: /Don.t match/u })
     );
     expect(tagColumn?.contains(french.getByText("Français", { selector: "span" }))).toBe(false);
   });
@@ -100,5 +100,30 @@ describe("the document panel — a field's name", () => {
     expect(lead.disabled).toBe(true);
     fireEvent.click(within(dialog).getByText("Lead"));
     expect(lead.checked).toBe(true);
+  });
+});
+
+describe("the document panel — rows line up", () => {
+  const beforeName = (dialog: HTMLElement, label: string) => {
+    return rowOf(dialog, label).getByText(label, { selector: "span" }).parentElement
+      ?.previousElementSibling;
+  };
+
+  it("keeps the checkbox's slot, empty and hidden, in a row that offers no checkbox", async () => {
+    show({ rules: seeded({ status: "failed", locales: ["fr", "es"] }) });
+    const dialog = await openPanel();
+    await within(dialog).findByRole("alert");
+
+    for (const label of ["Français", "Español"]) {
+      const slot = beforeName(dialog, label);
+      expect(slot).toBeTruthy();
+      expect(slot?.childNodes).toHaveLength(0);
+      expect(slot?.getAttribute("aria-hidden")).toBe("true");
+    }
+    expect(
+      within(beforeName(dialog, "Nederlands") as HTMLElement).getByRole("checkbox", {
+        name: "Include Nederlands in the run",
+      })
+    ).toBeTruthy();
   });
 });

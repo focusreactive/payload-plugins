@@ -17,20 +17,19 @@
   border-radius: var(--style-radius-s);
   background: var(--theme-input-bg, var(--theme-elevation-0));
   color: var(--theme-text);
-  font-size: 0.8125rem;
+  font-size: 13px;
 }
 
 .whole {
   display: flex;
   align-items: center;
-  gap: 0.4375rem;
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: 13px;
   font-weight: 500;
 }
 
 .count {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: 12px;
   color: var(--theme-elevation-600);
 }

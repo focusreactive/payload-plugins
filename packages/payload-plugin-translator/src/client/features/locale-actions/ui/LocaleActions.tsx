@@ -1,63 +1,34 @@
 "use client";
 
-import { type LocaleRow, rebuildConsequences } from "../../../entities/translation/index.js";
+import type { RunState } from "../../../../types/wire/RunState.js";
+import { type LocaleRow, isLiveRun } from "../../../entities/translation/index.js";
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import { Confirm } from "../../../shared/ui/Confirm/index.js";
 import { ErrorLine } from "../../../shared/ui/ErrorLine/index.js";
 import { MoreMenu } from "../../../shared/ui/MoreMenu/index.js";
-import type { LocaleActionsState } from "./LocaleActions.types.js";
+import type { LocaleCommands } from "./LocaleActions.types.js";
 import { menuItemsOf } from "./menuItems.js";
 
 import styles from "./styles.module.scss";
 
 type LocaleActionsProps = {
   localeLabel: string;
-  sourceLabel: string;
   row: LocaleRow;
+  run: Pick<RunState, "status"> | null;
   blocked: boolean;
-  actions: LocaleActionsState;
+  commands: LocaleCommands;
 };
 
-export function LocaleActions({
-  localeLabel,
-  sourceLabel,
-  row,
-  blocked,
-  actions,
-}: LocaleActionsProps) {
+export function LocaleActions({ localeLabel, row, run, blocked, commands }: LocaleActionsProps) {
   const { abilities } = useTranslateKitConfig();
-  const { commands } = actions;
-  const disabled = blocked || commands.pending;
-  const items = menuItemsOf({
-    row,
-    abilities,
-    sourceLabel,
-    askRebuild: actions.askRebuild,
-    keep: commands.keep,
-  });
+  const items = menuItemsOf({ row, abilities, keep: commands.keep });
+  const showsMore = items.length > 0 || commands.pending || isLiveRun(run);
 
   return (
     <div className={styles.actions}>
-      {actions.askingRebuild && (
-        <Confirm
-          className={styles.confirm}
-          warning={`Rebuild ${localeLabel} from ${sourceLabel}? ${rebuildConsequences(localeLabel)} The block order becomes ${sourceLabel}'s.`}
-          confirm={`Rebuild ${localeLabel}`}
-          confirmAriaLabel={`Confirm: rebuild ${localeLabel}`}
-          backVariant="outlined-light"
-          disabled={disabled}
-          onBack={actions.settleRebuild}
-          onConfirm={() => {
-            actions.settleRebuild();
-            commands.rebuild();
-          }}
-        />
-      )}
-      {!actions.askingRebuild && items.length > 0 && (
+      {showsMore && (
         <MoreMenu
-          trigger="more"
           label={`More actions for ${localeLabel}`}
-          disabled={disabled}
+          disabled={blocked || commands.pending || items.length === 0}
           items={items}
         />
       )}

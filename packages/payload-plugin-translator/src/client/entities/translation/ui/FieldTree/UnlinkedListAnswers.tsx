@@ -1,16 +1,16 @@
 "use client";
 
 import type { TreeNode, UnlinkedList } from "../../../../../types/wire/DocumentTranslationState.js";
+import { ChoiceGroup } from "../../../../shared/ui/ChoiceGroup/index.js";
 import type { ListAnswer } from "../../model/DocumentEnqueue.types.js";
 import { pickedIn } from "../../model/fieldSelection.js";
+import { ANSWER_LABEL, consequenceOf } from "../../model/unmatchedBlockWords.js";
+import { BlockExample } from "../BlockExample/index.js";
 
 import type { Hints, Picking } from "./FieldTree.types.js";
 import styles from "./styles.module.scss";
 
-const ANSWERS: readonly { answer: ListAnswer; label: string }[] = [
-  { answer: "append", label: "Add beside" },
-  { answer: "replace", label: "Replace the list" },
-];
+const ANSWERS: readonly ListAnswer[] = ["append", "replace"];
 
 type UnlinkedListAnswersProps = {
   node: TreeNode;
@@ -24,22 +24,17 @@ export function UnlinkedListAnswers({ node, list, picking, hint }: UnlinkedListA
   const answer = picking.lists.answers[list.address];
   return (
     <div className={styles.unlinked}>
-      <span className={styles.answers} role="radiogroup" aria-label={`${node.label}: what to do`}>
-        {ANSWERS.map(({ answer: option, label }) => (
-          <label key={option} className={styles.answer}>
-            <input
-              type="radio"
-              name={`answer-${node.address}`}
-              aria-label={`${label} ${node.label}`}
-              checked={answer === option}
-              disabled={picking.disabled}
-              onChange={() => picking.lists.onAnswer(node.address, option)}
-            />
-            {label}
-          </label>
-        ))}
-      </span>
-      {answer !== undefined && <span className={styles.muted}>{hint.answered(answer, list)}</span>}
+      <ChoiceGroup
+        legend={`${node.label}: what to do with blocks that don't match`}
+        name={`answer-${node.address}`}
+        choices={ANSWERS.map((value) => ({ value, label: ANSWER_LABEL[value] }))}
+        chosen={answer}
+        disabled={picking.disabled}
+        onChange={(value) => picking.lists.onAnswer(node.address, value)}
+        consequence={answer && consequenceOf(answer, list, hint.sourceLabel)}
+      >
+        {answer && <BlockExample answer={answer} />}
+      </ChoiceGroup>
     </div>
   );
 }

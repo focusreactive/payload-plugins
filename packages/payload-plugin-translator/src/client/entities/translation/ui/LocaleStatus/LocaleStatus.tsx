@@ -19,7 +19,7 @@ type LocaleStatusProps = {
 
 const NoNews = ({ since }: { since: IsoDateTime }) => (
   <span className={`${styles.status} ${styles.warning}`}>
-    <ColorIndicator $color="amber" />
+    <ColorIndicator $color="amber" className={styles.dot} />
     No news since {clockTime(since)}
   </span>
 );
@@ -56,7 +56,7 @@ export function LocaleStatus({ row, labelOf, now }: LocaleStatusProps) {
       if (hasGoneQuiet(row.queuedAt, now)) return <NoNews since={row.queuedAt} />;
       return (
         <span className={styles.status}>
-          <ColorIndicator $color="blue" $animated />
+          <ColorIndicator $color="blue" $animated className={styles.dot} />
           Translating <span className={styles.when}>queued {timeAgo(row.queuedAt, now)}</span>
         </span>
       );
@@ -65,7 +65,7 @@ export function LocaleStatus({ row, labelOf, now }: LocaleStatusProps) {
       if (hasGoneQuiet(row.queuedAt, now)) return <NoNews since={row.queuedAt} />;
       return (
         <span className={styles.status}>
-          <ColorIndicator $color="gray" />
+          <ColorIndicator $color="gray" className={styles.dot} />
           Queued
         </span>
       );
@@ -73,7 +73,7 @@ export function LocaleStatus({ row, labelOf, now }: LocaleStatusProps) {
     case "failed":
       return (
         <span className={`${styles.status} ${styles.error} ${styles.long}`}>
-          <ColorIndicator $color="red" />
+          <ColorIndicator $color="red" className={styles.dot} />
           <span className={styles.message}>Failed — {row.message}</span>
         </span>
       );

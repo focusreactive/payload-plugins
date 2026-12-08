@@ -1,3 +1,1 @@
-export type MenuItem = { label: string; onSelect: () => void };
-
-export type MenuTrigger = "more" | "arrow";
+export type MenuItem = { label: string; reason: string | null; onSelect: () => void };

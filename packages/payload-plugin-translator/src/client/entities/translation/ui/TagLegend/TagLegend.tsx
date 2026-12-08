@@ -3,12 +3,10 @@
 import type { ReactNode } from "react";
 
 import { DRIFT_MEANING, DRIFT_ORDER, DriftTag } from "../DriftTag/index.js";
-import { NotLinkedTag } from "../NotLinkedTag/index.js";
+import { UNMATCHED_LEGEND } from "../../model/unmatchedBlockWords.js";
+import { UnmatchedTag } from "../UnmatchedTag/index.js";
 
 import styles from "./styles.module.scss";
-
-const NOT_LINKED_MEANING =
-  "Not linked to the source — skipped until you choose. Tick the list to choose.";
 
 const ENTRIES: readonly { key: string; tag: ReactNode; meaning: string }[] = [
   ...DRIFT_ORDER.map((drift) => ({
@@ -17,9 +15,9 @@ const ENTRIES: readonly { key: string; tag: ReactNode; meaning: string }[] = [
     meaning: DRIFT_MEANING[drift],
   })),
   {
-    key: "not-linked",
-    tag: <NotLinkedTag meaning={NOT_LINKED_MEANING} />,
-    meaning: NOT_LINKED_MEANING,
+    key: "unmatched",
+    tag: <UnmatchedTag blocks={1} />,
+    meaning: UNMATCHED_LEGEND,
   },
 ];
 

@@ -2,53 +2,62 @@
 
 import {
   type BarState,
+  type LocaleLabel,
   type RunPlan,
   failedLine,
+  replacesFailedRun,
+  retryNote,
+  retryText,
   runControlNames,
 } from "../../../entities/translation/index.js";
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
-import { FailedMessage } from "./FailedMessage.js";
-import { IdleControls } from "./IdleControls.js";
+import type { MenuItem } from "../../../shared/ui/MoreMenu/index.js";
+import { BarLine } from "./BarLine.js";
+import { StartControl } from "./IdleControls.js";
 import type { RunCommands } from "./RunCommands.types.js";
 import { RunButton } from "./RunButton.js";
-
-import styles from "./styles.module.scss";
 
 type FailedControlsProps = {
   state: Extract<BarState, { kind: "failed" }>;
   plan: RunPlan | null;
   commands: RunCommands;
   labelOf: (locale: string) => string;
+  rebuild: MenuItem;
+  untranslated: readonly LocaleLabel[];
 };
 
-export function FailedControls({ state, plan, commands, labelOf }: FailedControlsProps) {
+export function FailedControls({
+  state,
+  plan,
+  commands,
+  labelOf,
+  rebuild,
+  untranslated,
+}: FailedControlsProps) {
   const { abilities } = useTranslateKitConfig();
   return (
     <>
-      <div className={styles.group}>
-        <FailedMessage text={failedLine(state, labelOf)} />
-        {abilities.runNow && (
-          <RunButton
-            command="retry"
-            pending={commands.pending}
-            text={`Retry · ${state.retry.length}`}
-            name={runControlNames(state.retry.map(labelOf)).retry}
-            onPress={commands.retry}
-          />
-        )}
-      </div>
-      <div className={styles.group}>
-        {plan && state.idle.kind !== "nothing-joinable" && (
-          <IdleControls state={state.idle} plan={plan} commands={commands} labelOf={labelOf} />
-        )}
-        {state.idle.kind === "ready" && (
-          <p className={styles.note}>
-            Starting a new run replaces the failed one —{" "}
-            {new Intl.ListFormat("en", { type: "conjunction" }).format(state.retry.map(labelOf))}{" "}
-            stay untranslated.
-          </p>
-        )}
-      </div>
+      <BarLine text={failedLine(state, labelOf)} error={commands.error} tone="alert" />
+      {abilities.runNow && (
+        <RunButton
+          command="retry"
+          pending={commands.pending}
+          text={retryText(state.retry.length)}
+          name={runControlNames(untranslated).retry}
+          note={retryNote(untranslated)}
+          onPress={commands.retry}
+        />
+      )}
+      {plan && (
+        <StartControl
+          state={state.idle}
+          plan={plan}
+          commands={commands}
+          labelOf={labelOf}
+          rebuild={rebuild}
+          note={replacesFailedRun(untranslated)}
+        />
+      )}
     </>
   );
 }

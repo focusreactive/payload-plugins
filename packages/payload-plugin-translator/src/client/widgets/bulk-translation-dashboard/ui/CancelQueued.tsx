@@ -95,7 +95,7 @@ export function CancelQueued({ collection, list }: CancelQueuedProps) {
         <ReasonedButton
           $variant="outlined-light"
           reason={reason}
-          aria-busy={cancel.isPending}
+          busy={cancel.isPending}
           aria-haspopup={someRowsTicked ? undefined : "dialog"}
           aria-expanded={someRowsTicked ? undefined : open}
           onClick={() => {
