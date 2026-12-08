@@ -66,6 +66,7 @@ const bootedPolicy = () => {
       ...changed.collections,
       pages: { ...pages, update: or(pages.update, keyInHandWrittenGate) },
     },
+    globals: { settings: { ...changed.globals.settings, read: or(isAdmin, websiteKey) } },
   };
 };
 
@@ -197,6 +198,18 @@ describe("serviceKey over REST", () => {
     expect(await status("/pages?depth=4", { headers: siteKey })).toBe(403);
     expect(await status(`/pages/${pageId}?depth=4`, { headers: siteKey })).toBe(403);
     expect(await status("/pages/count?depth=4", { headers: siteKey })).toBe(403);
+
+    for (const depth of ["9e-7", "0.0000009", "9&depth=1"]) {
+      expect(await status(`/pages/${pageId}?depth=${depth}`, { headers: siteKey }), depth).toBe(
+        403
+      );
+      expect(await status(`/globals/settings?depth=${depth}`, { headers: siteKey }), depth).toBe(
+        403
+      );
+    }
+    expect(await status("/globals/settings?depth=3", { headers: siteKey })).toBe(200);
+    const padding = Array.from({ length: 1000 }, (_, index) => `p${index}=1`).join("&");
+    expect(await status(`/globals/settings?${padding}&depth=9`, { headers: siteKey })).toBe(403);
 
     const override = { ...siteKey, "x-payload-http-method-override": "GET" };
     expect(

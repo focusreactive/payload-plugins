@@ -6,12 +6,13 @@ import { serviceKey } from "../../src";
 const requestOf = (
   user: object,
   method: string | undefined,
-  depth: { query?: unknown; body?: unknown } = {}
+  depth: { query?: unknown; body?: unknown; url?: string } = {}
 ) =>
   ({
     user,
     method,
     query: "query" in depth ? { depth: depth.query } : {},
+    searchParams: new URLSearchParams(depth.url),
     data: "body" in depth ? { depth: depth.body } : undefined,
     payload: {
       config: { admin: { user: "users" }, defaultDepth: 2 },
@@ -66,19 +67,51 @@ describe("serviceKey", () => {
     }
   });
 
-  it("counts a missing or unreadable depth as Payload's default depth", async () => {
-    for (const depth of [undefined, "", " ", "deep"]) {
-      expect(
-        await serviceKey("site-clients", { maxDepth: 2 })({
-          req: requestOf(client, "GET", { query: depth }),
-        })
-      ).toBe(true);
-      expect(
-        await serviceKey("site-clients", { maxDepth: 1 })({
-          req: requestOf(client, "GET", { query: depth }),
-        })
-      ).toBe(false);
+  it("counts a missing depth as Payload's default depth", async () => {
+    expect(
+      await serviceKey("site-clients", { maxDepth: 2 })({ req: requestOf(client, "GET") })
+    ).toBe(true);
+    expect(
+      await serviceKey("site-clients", { maxDepth: 1 })({ req: requestOf(client, "GET") })
+    ).toBe(false);
+  });
+
+  it("refuses a depth that is not a plain whole number, which Payload could read as a larger one", async () => {
+    const key = serviceKey("site-clients", { maxDepth: 3 });
+    for (const depth of [
+      "9e-7",
+      "0.0000009",
+      9e-7,
+      "",
+      " ",
+      " 1",
+      "1.0",
+      "-1",
+      -1,
+      "0x1",
+      "deep",
+      ["1"],
+      { x: 1 },
+      null,
+      true,
+    ]) {
+      expect(await key({ req: requestOf(client, "GET", { query: depth }) }), String(depth)).toBe(
+        false
+      );
+      expect(await key({ req: requestOf(client, "GET", { body: depth }) }), String(depth)).toBe(
+        false
+      );
     }
+  });
+
+  it("refuses a depth repeated in the URL, and one the parsed query dropped", async () => {
+    const key = serviceKey("site-clients", { maxDepth: 3 });
+    expect(await key({ req: requestOf(client, "GET", { url: "depth=1", query: "1" }) })).toBe(true);
+    expect(
+      await key({ req: requestOf(client, "GET", { url: "depth=9&depth=1", query: ["9", "1"] }) })
+    ).toBe(false);
+    expect(await key({ req: requestOf(client, "GET", { url: "depth=1&depth=1" }) })).toBe(false);
+    expect(await key({ req: requestOf(client, "GET", { url: "depth=9" }) })).toBe(false);
   });
 
   it("refuses to build a key without a whole maxDepth", () => {

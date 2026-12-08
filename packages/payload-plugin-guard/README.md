@@ -537,9 +537,10 @@ A site that moves next to Payload swaps `remoteSite(...)` for `site(payload)`, a
 - `serviceKey(collection, { maxDepth })` is true only for a `GET` request of a user of that collection who sent its API key and asked for a `depth` of `maxDepth` or less.
   `maxDepth` is required: set it to the deepest read the site makes.
   A request without a `depth` counts as Payload's `defaultDepth`, and a deeper request is refused with 403 like any other refusal, never cut down.
+  The key sends `depth` once, as a plain whole number: a value such as `9e-7`, an empty one or a repeated one is refused, because Payload reads those differently in different places.
   It is false for every other method and for a Local API call, so a rule that admits the key never admits a write with it.
   A `POST` with `X-Payload-HTTP-Method-Override: GET` is a `GET` by the time the policy sees it, and is read like one.
-- The key reads everything the rule admits at any `limit`, including `limit=0`, which returns every document, and `maxDepth` does not bound `populate` or `joins`.
+- The key reads everything the rule admits at any `limit`, including `limit=0`, which returns every document, and a join returns as many ids as the request asks for.
   The guard sets no cap on those, so the rule must admit only what every visitor may see, such as published documents.
 - It is false for a session of the same user.
   Payload gives an API-key caller a session token at `POST /api/<collection>/refresh-token`; Payload's own JWT strategy already refuses the tokens of a collection with `disableLocalStrategy: true`, and the gate refuses them as well, because their channel is `session`.

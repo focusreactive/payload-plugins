@@ -188,11 +188,12 @@ export const panelUser: Gate = singleton("panelUser", () =>
   gate(async ({ req }) => (await principalOf(req)).kind === "panel")
 );
 
-const depthOf = (value: unknown, defaultDepth: number) => {
-  const depth =
-    typeof value === "string" && value.trim() === "" ? Number.NaN : Number(value ?? Number.NaN);
-  return Number.isNaN(depth) ? defaultDepth : depth;
-};
+const WHOLE_NUMBER = /^\d+$/u;
+// Payload parses depth more loosely than this and in several places, so the key may send it only as a plain whole number.
+const depthWithin = (value: unknown, maxDepth: number) =>
+  (typeof value === "number"
+    ? Number.isInteger(value) && value >= 0
+    : typeof value === "string" && WHOLE_NUMBER.test(value)) && Number(value) <= maxDepth;
 
 export const serviceKey = (collection: string, { maxDepth }: { maxDepth: number }): Gate => {
   if (!Number.isInteger(maxDepth) || maxDepth < 0) {
@@ -202,15 +203,22 @@ export const serviceKey = (collection: string, { maxDepth }: { maxDepth: number 
   }
   const key = gate(async ({ req }) => {
     const principal = await principalOf(req);
-    const { defaultDepth } = req.payload.config;
-    // Payload reads depth from the query, and from the JSON body of a POST sent with a GET override.
-    const asked = [req.query?.depth, (req.data as { depth?: unknown } | undefined)?.depth];
+    // Payload reads depth from the parsed query, from the raw search params, and from the JSON body of a POST sent with a GET override.
+    const inURL = req.searchParams?.getAll("depth") ?? [];
+    const asked = [
+      ...inURL,
+      req.query?.depth,
+      (req.data as { depth?: unknown } | undefined)?.depth,
+    ].filter((depth) => depth !== undefined);
     return (
       req.method === "GET" &&
       principal.kind === "foreign" &&
       principal.channel === "api-key" &&
       principal.user.collection === collection &&
-      asked.every((depth) => depthOf(depth, defaultDepth) <= maxDepth)
+      inURL.length <= 1 &&
+      (asked.length > 0
+        ? asked.every((depth) => depthWithin(depth, maxDepth))
+        : req.payload.config.defaultDepth <= maxDepth)
     );
   });
   serviceKeySlugs.set(key, new Set([collection]));
