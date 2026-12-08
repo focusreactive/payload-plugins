@@ -52,9 +52,21 @@ describe("the document panel", () => {
     expect(rowOf(dialog, "Nederlands").getByText("Written by hand")).toBeTruthy();
     expect(within(dialog).getByText("Saved as drafts", { exact: false })).toBeTruthy();
     expect(
-      within(dialog).getByText("Auto-translates into de when English is published", {
+      within(dialog).getByText("Auto-translates into Deutsch when English is published", {
         exact: false,
       })
+    ).toBeTruthy();
+  });
+
+  it("names every auto-translate target by its label", async () => {
+    show({ autoTranslate: { source: "en", targets: ["de", "fr"] } });
+    const dialog = await openPanel();
+
+    expect(
+      await within(dialog).findByText(
+        "Auto-translates into Deutsch · Français when English is published",
+        { exact: false }
+      )
     ).toBeTruthy();
   });
 

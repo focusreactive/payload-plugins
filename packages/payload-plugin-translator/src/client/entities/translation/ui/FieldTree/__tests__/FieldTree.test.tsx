@@ -218,7 +218,7 @@ describe("a block the locale is missing", () => {
     );
 
     expect(screen.getAllByText("added whole", { exact: false })).toHaveLength(1);
-    const block = screen.getByRole("checkbox", { name: "Hero 1" }).parentElement;
+    const block = screen.getByRole("checkbox", { name: "Hero 1" }).closest("label")?.parentElement;
     expect(block?.textContent).toContain("added whole");
   });
 });

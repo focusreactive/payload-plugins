@@ -78,7 +78,7 @@ another at 520px (the only overlap is L2 at 360px).
 | S2 | List status column | "Written by hand", "behind the source" and "came back empty" all read "translated (12 hours ago)", indistinguishable from up to date. The list read carries only filled or empty (`ListLocaleState.content`). | — | Decide whether the list should flag behind; if so, add a behind bit to the list read. Otherwise state in the README that the column shows presence, not freshness. |
 | S3 | List status chips | 19px tall, 8.9px text, codes instead of labels (labels only in `title`). | — | Raise the text to 11–12px; keep codes but expose the label in the screen-reader text (already done) and the tooltip. |
 | S4 | Per-field control, after a translation | Undo and Again are 24px tall; their names do not say which field ("Undo", "Again"), and Again drops the "From English" title Translate had. | — | `aria-label="Undo translation of {field}"` / `"Translate {field} again from {Original}"`; 32px hit area. |
-| S5 | Per-field control, Undo | After Translate then Undo the value equals the saved one, yet the form stays modified: leaving the page raises "Leave site?". | — (browser dialog) | Restore the field's pristine flag when Undo returns to the value the form loaded with. |
+| S5 | Per-field control, Undo | After Translate then Undo the value equals the saved one, yet the form stays modified: leaving the page raises "Leave site?". | — (browser dialog) | Restore the field's pristine flag when Undo returns to the value the form loaded with. Declined by the owner on 2026-12-08 (see Decisions by the owner). |
 | S6 | Drawer on a real document | At 760px the drawer is 560px and at 1456px ~470px, so the 520px and 360px walks bracket it; no new defect beyond L1–L12. | — | — |
 | S7 | Pages list after sign-in | Next.js dev overlay reported a runtime TypeError "Cannot read properties of undefined (reading 'value')", all frames library-internal; not reproduced on later loads. | — | Not assigned to the plugin; watch for it. |
 
@@ -170,6 +170,7 @@ None.
 - 2026-12-07 — decided by the owner: Cancel queued cancels only the ticked rows; with nothing ticked it asks for confirmation naming how many runs it stops.
 - 2026-12-07 — decided by the owner: Hide until the source changes re-bases only changed fields; fields that came back empty stay flagged.
 - 2026-12-07 — decided by the owner: this report ends at the findings; no fix is designed or built from it here, and the fixes are chosen later one at a time.
+- 2026-12-08 — decided by the owner: S5 is declined and not fixed; a Payload field edited and then changed back also leaves the form modified, so the per-field control behaves the same as Payload's own fields.
 
 ### Risks & Constraints
 

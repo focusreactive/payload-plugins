@@ -4,6 +4,7 @@ import type { TreeNode, UnlinkedList } from "../../../../../types/wire/DocumentT
 import type { ListAnswer } from "../../model/DocumentEnqueue.types.js";
 import type { TreeMode } from "../../model/localeRow.js";
 import { plural } from "../../../../shared/lib/text/plural.js";
+import hit from "../../../../shared/ui/HitArea/styles.module.scss";
 
 import type { Hints, Picking } from "./FieldTree.types.js";
 import styles from "./styles.module.scss";
@@ -48,7 +49,7 @@ export function FieldTree(props: FieldTreeProps) {
       </ul>
       {props.excluded.length > 0 && (
         <details className={styles.excluded}>
-          <summary>
+          <summary className={hit.hitArea}>
             {plural(props.excluded.length, "field", "fields")} excluded from translation
           </summary>
           <ul className={styles.list}>

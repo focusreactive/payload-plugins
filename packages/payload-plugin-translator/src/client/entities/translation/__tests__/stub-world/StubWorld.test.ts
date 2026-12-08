@@ -23,6 +23,7 @@ const worldOf = (over: Partial<WorldRules> = {}, seed: DocumentSeed = quiet): St
       fixture: FIXTURE_DOCUMENT,
       seed: () => seed,
       runsFail: false,
+      failureMessage: "The stub's scenario fails every run.",
       keepsRecords: true,
       ...over,
     },

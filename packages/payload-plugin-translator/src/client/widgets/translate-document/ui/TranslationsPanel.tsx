@@ -19,6 +19,7 @@ import {
 import { RunBar, useRunCommands } from "../../../features/run-bar/index.js";
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
 import { CloseIcon } from "../../../shared/lib/assets/icons/CloseIcon.js";
+import hit from "../../../shared/ui/HitArea/styles.module.scss";
 import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
 import { LocaleRowView } from "./LocaleRowView.js";
 import type { RunDrafting } from "./RunDraft.types.js";
@@ -90,7 +91,11 @@ function Body({
         <p className={styles.noticeText}>
           Nothing was changed. Translating still works — only what each locale holds is unknown.
         </p>
-        <button type="button" className={styles.action} onClick={() => void read.refetch()}>
+        <button
+          type="button"
+          className={`${styles.action} ${hit.hitArea}`}
+          onClick={() => void read.refetch()}
+        >
           Try again
         </button>
       </div>
@@ -152,7 +157,12 @@ export function TranslationsPanel({
             <InfoPopover label="What the tags mean" side="bottom" content={<TagLegend />} />
           </span>
         )}
-        <button type="button" className={styles.close} aria-label="Close panel" onClick={onClose}>
+        <button
+          type="button"
+          className={`${styles.close} ${hit.hitArea}`}
+          aria-label="Close panel"
+          onClick={onClose}
+        >
           <CloseIcon />
         </button>
       </header>
@@ -171,8 +181,8 @@ export function TranslationsPanel({
         />
         {auto && read.data && (
           <p className={styles.auto}>
-            Auto-translates into {auto.targets.join(" · ")} when {labelOf(auto.source)} is published
-            — and publishes those translations.
+            Auto-translates into {auto.targets.map(labelOf).join(" · ")} when {labelOf(auto.source)}{" "}
+            is published — and publishes those translations.
           </p>
         )}
       </div>

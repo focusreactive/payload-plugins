@@ -5,6 +5,7 @@ import { useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 
 import { QuestionCircleIcon } from "../../lib/assets/icons/QuestionCircleIcon.js";
+import hit from "../HitArea/styles.module.scss";
 
 import styles from "./styles.module.scss";
 
@@ -40,7 +41,11 @@ export default function InfoPopover({
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button type="button" className={`${styles.trigger} ${className ?? ""}`} aria-label={label}>
+        <button
+          type="button"
+          className={`${styles.trigger} ${icon ? "" : styles.help} ${hit.hitArea} ${className ?? ""}`}
+          aria-label={label}
+        >
           {icon ?? <QuestionCircleIcon />}
         </button>
       </Popover.Trigger>

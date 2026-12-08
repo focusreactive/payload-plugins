@@ -7,6 +7,7 @@ import {
   useForm,
   useFormFields,
   useLocale,
+  useTranslation,
 } from "@payloadcms/ui";
 import { useMemo, useState } from "react";
 
@@ -14,13 +15,23 @@ import { localeChoicesOf, useTranslateField } from "../../../entities/translatio
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
 import { LanguageTranslateIcon } from "../../../shared/lib/assets/icons/LanguageTranslateIcon.js";
 import Button from "../../../shared/ui/Button/index.js";
+import hit from "../../../shared/ui/HitArea/styles.module.scss";
 import InfoPopover from "../../../shared/ui/InfoPopover/index.js";
 import { fieldControlView, originalFor, outcomeOf } from "../model/fieldControl.js";
 import type { ControlOutcome, FieldControlView } from "../model/FieldControl.types.js";
+import type { LabelledField } from "../model/FieldLabel.shapes.js";
+import { fieldLabelOf } from "../model/fieldLabel.js";
 
 import styles from "./styles.module.scss";
 
 const SAVE_HINT = "Save the document to translate this field from the original.";
+
+const SMALL_BUTTON = {
+  type: "button",
+  className: hit.hitArea,
+  $variant: "outlined-light",
+  $size: "sm",
+} as const;
 
 const asError = (reason: unknown): Error => {
   return reason instanceof Error ? reason : new Error(String(reason));
@@ -30,7 +41,7 @@ function DisabledTranslate({ hint }: { hint: string }) {
   return (
     <>
       <InfoPopover label="Why Translate is unavailable" content={hint} />
-      <Button type="button" $variant="outlined-light" $size="sm" disabled>
+      <Button {...SMALL_BUTTON} disabled>
         Translate
       </Button>
     </>
@@ -39,13 +50,21 @@ function DisabledTranslate({ hint }: { hint: string }) {
 
 type ControlBodyProps = {
   view: Exclude<FieldControlView, { kind: "hidden" }>;
-  translateTitle: string | undefined;
+  fieldLabel: string;
+  originalLabel: string;
   onTranslate: () => void;
   onUndo: () => void;
   onRepeat: () => void;
 };
 
-function ControlBody({ view, translateTitle, onTranslate, onUndo, onRepeat }: ControlBodyProps) {
+function ControlBody({
+  view,
+  fieldLabel,
+  originalLabel,
+  onTranslate,
+  onUndo,
+  onRepeat,
+}: ControlBodyProps) {
   switch (view.kind) {
     case "unsaved":
       return <DisabledTranslate hint={SAVE_HINT} />;
@@ -61,10 +80,18 @@ function ControlBody({ view, translateTitle, onTranslate, onUndo, onRepeat }: Co
     case "translated":
       return (
         <>
-          <Button type="button" $variant="outlined-light" $size="sm" onClick={onUndo}>
+          <Button
+            {...SMALL_BUTTON}
+            aria-label={`Undo translation of ${fieldLabel}`}
+            onClick={onUndo}
+          >
             Undo
           </Button>
-          <Button type="button" $variant="outlined-light" $size="sm" onClick={onRepeat}>
+          <Button
+            {...SMALL_BUTTON}
+            aria-label={`Translate ${fieldLabel} again from ${originalLabel}`}
+            onClick={onRepeat}
+          >
             Again
           </Button>
         </>
@@ -75,7 +102,7 @@ function ControlBody({ view, translateTitle, onTranslate, onUndo, onRepeat }: Co
           <span role="alert" className={styles.error} title={view.error.message}>
             <span aria-hidden="true">!</span> Couldn&rsquo;t translate
           </span>
-          <Button type="button" $variant="outlined-light" $size="sm" onClick={onRepeat}>
+          <Button {...SMALL_BUTTON} onClick={onRepeat}>
             Try again
           </Button>
         </>
@@ -93,8 +120,8 @@ function ControlBody({ view, translateTitle, onTranslate, onUndo, onRepeat }: Co
           )}
           <button
             type="button"
-            className={styles.translate}
-            title={translateTitle}
+            className={`${styles.translate} ${hit.hitArea}`}
+            title={`From ${originalLabel}`}
             onClick={onTranslate}
           >
             <LanguageTranslateIcon />
@@ -112,9 +139,15 @@ function ControlBody({ view, translateTitle, onTranslate, onUndo, onRepeat }: Co
 /**
  * Per-field Translate control for `admin.components.beforeInput`: translates the saved value in the
  * original into the edited locale and writes it to the form only; Payload's Save persists it.
+ *
+ * @param props Payload's `beforeInput` props; only `field` is read, and its label names the field
+ *   in the Undo and Again buttons.
+ * @returns The control, or `null` when field translation is not allowed, the config has no
+ *   localization, or the edited locale is the original.
  */
-const TranslateFieldControl = () => {
+const TranslateFieldControl = ({ field }: { field: LabelledField }) => {
   const { abilities } = useTranslateKitConfig();
+  const { i18n } = useTranslation();
   const { value, path } = useField<unknown>();
   const locale = useLocale();
   const { collectionSlug, id } = useDocumentInfo();
@@ -177,12 +210,13 @@ const TranslateFieldControl = () => {
     setOutcome({ kind: "idle" });
   };
 
-  if (view.kind === "hidden") return null;
+  if (view.kind === "hidden" || original === null) return null;
   return (
     <div className={styles.control}>
       <ControlBody
         view={view}
-        translateTitle={original ? `From ${original.label}` : undefined}
+        fieldLabel={fieldLabelOf(field, i18n)}
+        originalLabel={original.label}
         onTranslate={() => void translate(value)}
         onUndo={undo}
         onRepeat={repeat}

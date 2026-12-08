@@ -10,7 +10,11 @@ type LocaleToggleProps = {
 };
 
 export function LocaleToggle({ expandable, open, label, onToggle }: LocaleToggleProps) {
-  const name = <span className={styles.name}>{label}</span>;
+  const name = (
+    <span className={styles.name} title={label}>
+      {label}
+    </span>
+  );
   if (!expandable) {
     return (
       <span className={styles.toggle}>

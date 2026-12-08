@@ -19,8 +19,40 @@
   color: var(--theme-elevation-800);
 }
 
+.group {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+
+  &:empty {
+    display: none;
+  }
+}
+
 .failed {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   color: var(--theme-error-750, var(--theme-error-600));
+}
+
+.clamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--theme-elevation-800);
+  font-size: 0.75rem;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .note {

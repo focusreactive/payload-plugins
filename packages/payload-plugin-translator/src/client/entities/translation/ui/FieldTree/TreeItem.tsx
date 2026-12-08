@@ -23,10 +23,10 @@ type TreeItemProps = {
 export function TreeItem({ node, hint, picking }: TreeItemProps) {
   if (node.kind === "leaf") {
     const drift = picking ? driftOf(picking.verdicts[node.address]) : null;
+    const name = <span className={styles.name}>{node.label}</span>;
     return (
       <li className={styles.item}>
-        {picking && <NodeCheckbox node={node} picking={picking} label={node.label} />}
-        <span className={styles.name}>{node.label}</span>
+        {picking ? <NodeCheckbox node={node} picking={picking} name={name} /> : name}
         {drift && <DriftTag drift={drift} />}
         {!picking && node.required && <span className={styles.muted}>required</span>}
       </li>
@@ -36,11 +36,11 @@ export function TreeItem({ node, hint, picking }: TreeItemProps) {
   const total = addressesOf(node).length;
   const picked = picking ? pickedIn(node, picking.selection).length : 0;
   const unlinked = picking?.lists.unlinked.find(({ address }) => address === node.address);
+  const name = <span className={`${styles.name} ${styles.strong}`}>{node.label}</span>;
   return (
     <li className={styles.group}>
       <div className={styles.item}>
-        {picking && <NodeCheckbox node={node} picking={picking} label={node.label} />}
-        <span className={`${styles.name} ${styles.strong}`}>{node.label}</span>
+        {picking ? <NodeCheckbox node={node} picking={picking} name={name} /> : name}
         {picking?.addedWhole.has(node.address) && (
           <span className={`${styles.muted} ${styles.note}`}>
             · added whole

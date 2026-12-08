@@ -44,6 +44,7 @@ export type WorldRules = {
   fixture: StubFixture;
   seed: (document: DocumentRef, targets: readonly LocaleCode[]) => DocumentSeed;
   runsFail: boolean;
+  failureMessage: string;
   keepsRecords: boolean;
 };
 
@@ -70,8 +71,6 @@ type Run = {
   status: SeededRun["status"];
 };
 
-const FAILURE_MESSAGE = "The stub's scenario fails every run.";
-
 const FAILED_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const TASK_STATUS: Record<SeededRun["status"], CollectionStatusEntry["status"]> = {
@@ -92,23 +91,23 @@ const latestRunCovering = (runs: readonly Run[], locale: LocaleCode): Run | unde
   return [...runs].reverse().find((run) => run.locales.includes(locale));
 };
 
-function runStateFor(run: Run, locale: LocaleCode): RunState {
+function runStateFor(run: Run, locale: LocaleCode, message: string): RunState {
   const { locales, queuedAt } = run;
   if (run.status !== "failed") return { status: run.status, locales, queuedAt };
 
   const [failedLocale] = locales;
   if (locale === failedLocale) {
-    return { status: "failed", locales, queuedAt, message: FAILURE_MESSAGE };
+    return { status: "failed", locales, queuedAt, message };
   }
   return { status: "not-started", locales, queuedAt, failedLocale };
 }
 
-function documentRunFor({ status, locales, queuedAt }: Run): DocumentRunState {
+function documentRunFor({ status, locales, queuedAt }: Run, message: string): DocumentRunState {
   const [first] = locales;
   const covers = { locales, queuedAt, undelivered: locales };
   if (status === "queued") return { status, ...covers };
   if (status === "running") return { status, ...covers, current: first };
-  return { status, ...covers, failedLocale: first, message: FAILURE_MESSAGE };
+  return { status, ...covers, failedLocale: first, message };
 }
 
 function listContentOf(content: ContentState): ListLocaleState["content"] {
@@ -266,7 +265,7 @@ export class StubWorld {
       return {
         locale,
         content,
-        run: run ? runStateFor(run, locale) : null,
+        run: run ? runStateFor(run, locale, this.rules.failureMessage) : null,
         rows: this.rows.get(key)?.get(locale) ?? { unlinkedLists: [], missingRows: [] },
       };
     });
@@ -301,7 +300,7 @@ export class StubWorld {
 
   private newestRunOf(document: DocumentKey): DocumentRunState | null {
     const newest = this.runsOf(document).at(-1);
-    return newest ? documentRunFor(newest) : null;
+    return newest ? documentRunFor(newest, this.rules.failureMessage) : null;
   }
 
   private runsOf(document: DocumentKey): Run[] {

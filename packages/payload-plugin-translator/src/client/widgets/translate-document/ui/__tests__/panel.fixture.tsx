@@ -15,7 +15,10 @@ import type {
 } from "../../../../../types/wire/DocumentTranslationState.js";
 import type { Abilities } from "../../../../../types/wire/TranslateKitConfig.js";
 import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture.js";
-import { TranslationRepositoryProvider } from "../../../../entities/translation/index.js";
+import {
+  type LocaleChoice,
+  TranslationRepositoryProvider,
+} from "../../../../entities/translation/index.js";
 import { TranslateKitConfigProvider } from "../../../../shared/config/index.js";
 import TranslateDocument from "../TranslateDocument.js";
 
@@ -30,7 +33,7 @@ vi.stubGlobal(
 
 export const AT = "2026-11-01T09:00:00.000Z";
 const LOCALES = { source: "en", targets: ["de", "fr", "es", "nl"] };
-const CHOICES = [
+const CHOICES: readonly LocaleChoice[] = [
   { code: "en", label: "English" },
   { code: "de", label: "Deutsch" },
   { code: "fr", label: "Français" },
@@ -105,6 +108,7 @@ type Showing = {
   abilities?: Abilities;
   id?: string;
   autoTranslate?: { source: string; targets: string[] } | null;
+  choices?: readonly LocaleChoice[];
 };
 
 export function show({
@@ -112,6 +116,7 @@ export function show({
   autoTranslate = { source: "en", targets: ["de"] },
   abilities = EVERY_ABILITY,
   id = DOCUMENT.id,
+  choices = CHOICES,
 }: Showing = {}) {
   const repository = new InMemoryTranslationRepository([DOCUMENT], LOCALES, rules);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -122,7 +127,7 @@ export function show({
       >
         <TranslationRepositoryProvider repository={repository}>
           <QueryClientProvider client={client}>
-            <TranslateDocument collection={DOCUMENT.collection} id={id} locales={CHOICES} />
+            <TranslateDocument collection={DOCUMENT.collection} id={id} locales={choices} />
           </QueryClientProvider>
         </TranslationRepositoryProvider>
       </TranslateKitConfigProvider>

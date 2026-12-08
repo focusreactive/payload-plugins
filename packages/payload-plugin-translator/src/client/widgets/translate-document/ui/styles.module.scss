@@ -32,6 +32,7 @@
 }
 
 .close {
+  margin-inline-start: 0.75rem;
   padding: 0.25rem;
   border: 0;
   background: transparent;
@@ -65,8 +66,9 @@
 }
 
 .include {
+  display: inline-flex;
   flex-shrink: 0;
-  margin: 0;
+  margin-inline-end: 0.25rem;
 }
 
 .status {
@@ -77,10 +79,19 @@
   min-width: 0;
 }
 
+.statusLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.5rem;
+  min-width: 0;
+}
+
 .scope {
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
-  color: var(--theme-elevation-500);
+  white-space: nowrap;
+  color: var(--theme-elevation-600);
 }
 
 .row {
@@ -121,14 +132,15 @@
 }
 
 .name {
-  flex-shrink: 0;
-  width: 6rem;
+  max-width: 10rem;
+  overflow: hidden;
   font-size: 0.875rem;
   font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .formerOriginal {
-  flex-shrink: 0;
   font-size: 0.75rem;
   color: var(--theme-warning-650, var(--theme-warning-500));
 }
@@ -181,7 +193,7 @@
   margin: 0;
   padding: 1rem 1.5rem;
   font-size: 0.75rem;
-  color: var(--theme-elevation-500);
+  color: var(--theme-elevation-600);
 }
 
 .foot {
@@ -195,5 +207,5 @@
 .drafts {
   flex-grow: 1;
   font-size: 0.75rem;
-  color: var(--theme-elevation-500);
+  color: var(--theme-elevation-600);
 }

@@ -23,6 +23,7 @@ const host = vi.hoisted(() => ({
 vi.mock("@payloadcms/ui", () => ({
   useField: () => ({ value: host.value, path: "title" }),
   useLocale: () => ({ code: host.locale }),
+  useTranslation: () => ({ i18n: { language: "en", fallbackLanguage: "en" } }),
   useDocumentInfo: () => ({ collectionSlug: "pages", id: host.id }),
   useConfig: () => ({
     config: {
@@ -62,6 +63,9 @@ const EVERY_ABILITY: Abilities = {
   translateField: true,
 };
 
+const UNDO = "Undo translation of Title";
+const AGAIN = "Translate Title again from English";
+
 function show({ abilities = EVERY_ABILITY }: { abilities?: Abilities } = {}) {
   const repository = new InMemoryTranslationRepository([{ collection: "pages", id: "1" }], {
     source: "en",
@@ -72,7 +76,7 @@ function show({ abilities = EVERY_ABILITY }: { abilities?: Abilities } = {}) {
     <TranslateKitConfigProvider config={{ basePath: "/translator", abilities, collections: {} }}>
       <TranslationRepositoryProvider repository={repository}>
         <QueryClientProvider client={client}>
-          <TranslateFieldControl />
+          <TranslateFieldControl field={{ name: "title", label: "Title" }} />
         </QueryClientProvider>
       </TranslationRepositoryProvider>
     </TranslateKitConfigProvider>
@@ -103,7 +107,7 @@ describe("the field control", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Translate" }));
 
-    await screen.findByRole("button", { name: "Undo" });
+    await screen.findByRole("button", { name: UNDO });
     expect(translate).toHaveBeenCalledWith({
       collection_slug: "pages",
       field_path: "title",
@@ -120,11 +124,11 @@ describe("the field control", () => {
     expect(host.setProcessing.mock.calls).toEqual([[true], [false]]);
     expect(host.toast).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Again" }));
+    fireEvent.click(screen.getByRole("button", { name: AGAIN }));
     await waitFor(() => expect(translate).toHaveBeenCalledTimes(2));
     expect(translate.mock.calls[1]?.[0]).not.toHaveProperty("source_lng");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    fireEvent.click(await screen.findByRole("button", { name: UNDO }));
     expect(writes().at(-1)).toBe("Festival de verano");
     expect(screen.getByRole("button", { name: "Translate" })).toBeTruthy();
   });

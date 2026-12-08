@@ -15,6 +15,7 @@ import {
 } from "../../../entities/translation/index.js";
 import { LocaleActions, useLocaleActions } from "../../../features/locale-actions/index.js";
 import { Checkbox } from "../../../shared/ui/Checkbox/index.js";
+import hit from "../../../shared/ui/HitArea/styles.module.scss";
 
 import { LocaleFields } from "./LocaleFields.js";
 import { LocaleNotes } from "./LocaleNotes.js";
@@ -65,14 +66,15 @@ export function LocaleRowView({
     >
       <div className={styles.row}>
         {offered && (
-          <Checkbox
-            className={styles.include}
-            aria-label={`Include ${label} in the run`}
-            checked={planned.check === "checked"}
-            mixed={planned.check === "mixed"}
-            disabled={runCommandPending}
-            onChange={() => drafting.set(state.locale, toggledLocale(planned, tree))}
-          />
+          <label className={`${styles.include} ${hit.hitArea}`}>
+            <Checkbox
+              aria-label={`Include ${label} in the run`}
+              checked={planned.check === "checked"}
+              mixed={planned.check === "mixed"}
+              disabled={runCommandPending}
+              onChange={() => drafting.set(state.locale, toggledLocale(planned, tree))}
+            />
+          </label>
         )}
         <LocaleToggle
           expandable={mode !== null}
@@ -81,10 +83,12 @@ export function LocaleRowView({
           onToggle={() => setExpanded(!isOpen)}
         />
         <span className={styles.status}>
-          <LocaleStatus row={row} labelOf={labelOf} now={now} />
+          <span className={styles.statusLine}>
+            <LocaleStatus row={row} labelOf={labelOf} now={now} />
+            <LocaleNotes state={state} source={source} labelOf={labelOf} />
+          </span>
           {offered && <span className={styles.scope}>{rowScopeText(planned)}</span>}
         </span>
-        <LocaleNotes state={state} source={source} labelOf={labelOf} />
         <LocaleActions
           localeLabel={label}
           sourceLabel={labelOf(source)}
