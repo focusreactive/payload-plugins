@@ -395,7 +395,7 @@ export const createGuardedPlugin =
     );
     const config = await definition.setup({ config: incoming, options, guard });
     const { endpoints, tools, skill } = close();
-    contributeToMcp(incoming, name, tools, skill);
+    contributeToMcp(incoming, name, tools, MCP_KEY in options.access ? skill : undefined);
     return {
       ...config,
       ...(config.db && {

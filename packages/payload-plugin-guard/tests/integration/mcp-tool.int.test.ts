@@ -194,7 +194,7 @@ describe("contributeToMcp", () => {
     ).toThrow(/already has a tool named "getSkill"/u);
   });
 
-  it("registers a plugin's tool only when the policy grants its capability for MCP", async () => {
+  it("registers the skill when the policy has an mcp entry, and a tool only for a granted capability", async () => {
     const plugin = createGuardedPlugin<object, "publish">({
       name: "notes",
       capabilities: ["publish"],
@@ -217,6 +217,7 @@ describe("contributeToMcp", () => {
       return options.mcp?.tools?.map((tool) => tool.name);
     };
     expect(await toolsWith({ publish: isEditor })).toBeUndefined();
+    expect(await toolsWith({ publish: isEditor, mcp: {} })).toEqual(["getSkill"]);
     expect(await toolsWith({ publish: isEditor, mcp: { publish: isEditor } })).toEqual([
       "notes_readPage",
       "getSkill",

@@ -176,7 +176,7 @@ export const contributeToMcp = (
   tools: readonly McpTool[],
   skill: SkillDefinition | undefined
 ) => {
-  if (tools.length === 0) {
+  if (tools.length === 0 && !skill) {
     return;
   }
   const options = mcpOptionsOf(config);

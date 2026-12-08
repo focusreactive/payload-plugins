@@ -432,7 +432,7 @@ plugins: {
 ```
 
 `mcp` names the capabilities that MCP API keys may use, each with its own gate; the panel gates never cover MCP.
-When the project has `mcpPlugin` and grants at least one capability for MCP, the guard adds the plugin's tools and skill to the MCP plugin's options before it runs.
+When the project has `mcpPlugin` and the plugin's entry has `mcp`, the guard adds the plugin's skill and its granted tools to the MCP plugin's options before it runs.
 
 ```ts
 import { z } from "zod";
@@ -456,7 +456,8 @@ setup: ({ config, guard }) => {
 
 - The tool is named `<plugin>_<name>` (`ab_createVariant`).
   It runs only for a panel user on the `mcp` channel whom the `mcp` gate admits; everyone else gets `{ "error": "Forbidden" }`, and the refusal is logged.
-- A tool whose capability has no `mcp` grant is not registered, and a plugin with no registered tool adds no skill.
+- A tool whose capability has no `mcp` grant is not registered.
+  The skill is registered when the plugin's entry has `mcp`, even an empty `mcp: {}`, which suits a plugin that agents use only through collection tools.
 - `parameters` is the zod shape MCP clients see; `input` still parses and caps what arrives, as for an endpoint.
 - The handler gets `caller`, so it acts with the rights of the user the MCP API key belongs to.
   A `GuardError` answers with its public message, a refusal from Payload with `Forbidden` (logged as a refusal), a document the user cannot see with `Not found`, and any other error with a generic message, with details only in the server log.
