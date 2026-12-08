@@ -28,7 +28,7 @@ directly** — it imports from `@/dal/...`.
 src/lib/dal/                  (import root: @/dal)
 ├── README.md
 ├── index.ts                  ← public barrel (import from '@/dal')
-├── payload-client.ts         ← the ONLY caller of getPayload({ config }), and getSite(): the reads of the public site
+├── payload-client.ts         ← the ONLY caller of getPayload({ config }), and getSite(): the reads of the public site, through the Local API or over HTTP
 ├── getSiteReader.ts          ← who the site reads as: the signed-in admin user in draft mode, else an anonymous visitor
 ├── getPageBySlug.ts          ← page reads
 ├── getPostBySlug.ts · getPosts.ts · getRelatedPosts.ts   ← post reads + listing + related
@@ -68,6 +68,15 @@ operation joins the surrounding transaction.
 Every read of the site goes through `getSite()`, which reads with access control and marks the read as the site's, and passes the `user` from `getSiteReader()`.
 An anonymous visitor reads only published documents, as `src/access.policy.ts` says: its `siteRender` admits a read made through `getSite()` and nothing else, so the same read made with `getPayloadClient()` is refused.
 Draft reads happen only in draft mode, for the signed-in admin user, with that user's access.
+
+### Reads over HTTP
+
+With `SITE_READS_OVER_HTTP=true`, `getSite()` reads over Payload's REST API with the API key of a site client (`SITE_CLIENT_API_KEY`, issued in the admin under Settings > Site clients), from `CMS_SERVER_URL` or, without it, from this deployment.
+The DAL functions do not change: the same read gives the same answer either way, and `src/access.policy.ts` admits the key exactly where it admits `siteRender`.
+A read that carries a `user`, `draft: true` or `context.visualEditing` still goes through the Local API, because a draft read as the signed-in editor cannot be sent over HTTP.
+Each read over HTTP is logged with its duration, as `[site-read] find page 200 87ms`.
+The key is refused everything but those reads, and a refused key is logged as an error with `"alert":"api-key-refused"`.
+`getPayloadClient()` and what is built on it (previews, search, admin defaults) still need the database.
 
 ## How to add a new method
 

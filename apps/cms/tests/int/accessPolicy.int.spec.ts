@@ -1,5 +1,7 @@
 // @vitest-environment node
 import { randomUUID } from "node:crypto";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 
 import { census } from "@focus-reactive/payload-plugin-guard";
 import type { Migration, Payload, SanitizedConfig } from "payload";
@@ -549,6 +551,144 @@ describe("the API key of a site client", () => {
     expect((await request("/users", { as: "editor", body: {}, method: "POST" })).status).toBe(403);
 
     expect(alerts()).toEqual([]);
+  });
+});
+
+describe("the site's reads over HTTP", () => {
+  const key = randomUUID();
+  const requested: string[] = [];
+  let server: Server;
+  let logged: ReturnType<typeof vi.spyOn>;
+  let editor: Awaited<ReturnType<Payload["find"]>>["docs"][number];
+
+  const both = async <T>(read: () => Promise<T>) => {
+    vi.stubEnv("SITE_READS_OVER_HTTP", "false");
+    const local = await read();
+    const before = requested.length;
+    vi.stubEnv("SITE_READS_OVER_HTTP", "true");
+    const remote = await read();
+    return { local: structuredClone(local), remote, requests: requested.length - before };
+  };
+
+  beforeAll(async () => {
+    server = createServer(async (incoming, outgoing) => {
+      requested.push(incoming.url ?? "");
+      const response = await handleEndpoints({
+        config,
+        request: new Request(`${SERVER}${incoming.url}`, {
+          headers: incoming.headers as Record<string, string>,
+        }),
+      });
+      outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+      outgoing.end(await response.text());
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    vi.stubEnv("CMS_SERVER_URL", `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+    vi.stubEnv("SITE_CLIENT_API_KEY", key);
+    logged = vi.spyOn(console, "info").mockImplementation(() => undefined);
+
+    await payload.create({
+      collection: "site-clients",
+      data: { apiKey: key, enableAPIKey: true, name: "http reads" },
+    });
+    await payload.create({ collection: "categories", data: { slug: "news", title: "News" } });
+    await publishPage("http-live");
+    const changed = await publishPage("http-changed");
+    await payload.update({
+      collection: "page",
+      data: { title: "http-unpublished-change" },
+      draft: true,
+      id: changed.id,
+    });
+    await payload.create({
+      collection: "page",
+      data: { slug: "http-draft", title: "http-draft" },
+      draft: true,
+    });
+    [editor] = (
+      await payload.find({
+        collection: "users",
+        limit: 1,
+        where: { email: { equals: "editor@example.com" } },
+      })
+    ).docs;
+  });
+
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  it("gives the data layer the same answers as the Local API", async () => {
+    const { getPageBySlug, getPosts, getRedirects, getSite, getSiteSettings } =
+      await import("@/dal");
+    const reads: [string, () => Promise<unknown>][] = [
+      ["a published page", () => getPageBySlug(["http-live"], "en")],
+      ["a page with an unpublished change", () => getPageBySlug(["http-changed"], "en")],
+      ["a draft page", () => getPageBySlug(["http-draft"], "en")],
+      ["a page that does not exist", () => getPageBySlug(["http-missing"], "en")],
+      ["the posts list", () => getPosts({ locale: "en" })],
+      ["the redirects", () => getRedirects("en")],
+      ["the site settings", () => getSiteSettings({ locale: "es" })],
+      [
+        "the categories",
+        async () =>
+          (await getSite()).find({
+            collection: "categories",
+            depth: 0,
+            limit: 100,
+            locale: "en",
+            select: { slug: true, title: true },
+            sort: "title",
+          }),
+      ],
+    ];
+
+    for (const [name, read] of reads) {
+      const { local, remote, requests } = await both(read);
+      expect(remote, name).toEqual(local);
+      expect(requests, name).toBeGreaterThan(0);
+    }
+    expect((await getPageBySlug(["http-changed"], "en"))?.title).toBe("http-changed");
+    expect(await getPageBySlug(["http-draft"], "en")).toBeNull();
+  });
+
+  it("logs how long each read over HTTP took", async () => {
+    const { getRedirects } = await import("@/dal");
+    logged.mockClear();
+
+    await getRedirects("en");
+
+    expect(logged.mock.calls).toEqual([
+      [expect.stringMatching(/^\[site-read\] find redirects 200 \d+ms$/u)],
+    ]);
+  });
+
+  it("keeps an editor's draft read on the Local API", async () => {
+    const { getSite } = await import("@/dal");
+    const before = requested.length;
+
+    const { docs } = await (
+      await getSite()
+    ).find({
+      collection: "page",
+      context: { visualEditing: true },
+      draft: true,
+      user: { ...editor, collection: "users" },
+      where: { slug: { equals: "http-changed" } },
+    });
+
+    expect(docs.map(({ title }) => title)).toEqual(["http-unpublished-change"]);
+    expect(requested.length).toBe(before);
+  });
+
+  it("is refused when the key is wrong, instead of reading as an anonymous visitor", async () => {
+    vi.resetModules();
+    vi.stubEnv("SITE_CLIENT_API_KEY", "not-the-key");
+    const { getRedirects } = await import("@/dal");
+
+    await expect(getRedirects("en")).rejects.toMatchObject({ status: 403 });
   });
 });
 

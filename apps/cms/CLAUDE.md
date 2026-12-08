@@ -137,6 +137,7 @@ Roles, highest first: `admin`, `user` (site manager), `author` (pages), `editor`
 A new collection or global needs its entry in the policy, and a new role gets nothing until the policy names it in `isStaff` and the predicates it should pass.
 Anonymous reads are allowed only to the site's own render (`siteRender`) and only for published documents; REST, GraphQL and the admin panel refuse them, except for media, whose files are public.
 Site reads go through `getSite()` from `@/dal` and pass the `user` of `getSiteReader()`; a read made another way is not the site's and gets only the rights of its user.
+With `SITE_READS_OVER_HTTP=true` the same reads go over REST with the API key of a site client (`site-clients`), which the policy admits where it admits `siteRender`, on GET requests only; see `src/lib/dal/README.md`.
 Hooks read with `system(req, reason, slugs)` when their bookkeeping must see every document, never by relying on a missing user.
 
 ### Custom Admin Components
