@@ -192,6 +192,7 @@ export const serviceKey = (collection: string): Gate => {
   const key = gate(async ({ req }) => {
     const principal = await principalOf(req);
     return (
+      req.method === "GET" &&
       principal.kind === "foreign" &&
       principal.channel === "api-key" &&
       principal.user.collection === collection

@@ -488,11 +488,10 @@ describe("the API key of a site client", () => {
       body: {},
       method: "POST",
     });
-    const token = body?.refreshedToken;
-
-    if (typeof token === "string") {
-      expect((await request("/page", { authorization: `JWT ${token}` })).status).toBe(403);
-    }
+    expect(body.refreshedToken).toEqual(expect.any(String));
+    expect(
+      (await request("/page", { authorization: `JWT ${body.refreshedToken as string}` })).status
+    ).toBe(403);
     expect((await request("/site-clients/me", { authorization })).body?.user ?? null).toBeNull();
   });
 
