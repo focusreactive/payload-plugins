@@ -104,7 +104,7 @@ export const accessPolicy = defineAccessPolicy({
   jobs: { run: isAdmin, queue: isAdmin, cancel: isAdmin },
   plugins: {
     "presets-plugin": {},
-    ab: { createVariant: isEditor, splitTraffic: isAdmin },
+    ab: { createVariant: isEditor, splitTraffic: isAdmin, mcp: { createVariant: isEditor } },
     "comments-plugin": { view: isEditor, comment: isEditor, resolve: isEditor, moderate: isAdmin },
     analytics: { viewAnalytics: isEditor, viewSessions: isAdmin, viewAbResults: isEditor },
     seo: { viewKeyphrases: isStaff, editKeyphrases: isStaff, generate: isEditor },

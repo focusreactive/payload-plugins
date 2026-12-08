@@ -418,8 +418,21 @@ const canSeeSessions = await holdsCapability(req, { plugin: "analytics", capabil
 
 ### MCP tools and skills
 
-A guarded plugin can give AI agents its own tools and a skill through `@payloadcms/plugin-mcp`, with no setup in the project.
-When the project has `mcpPlugin`, the guard adds them to its options before it runs; without it, nothing happens.
+A guarded plugin can give AI agents its own tools and a skill through `@payloadcms/plugin-mcp`.
+MCP access is closed by default: a tool exists only for a capability the project grants for MCP, in the plugin's policy entry.
+
+```ts
+plugins: {
+  ab: {
+    createVariant: isEditor,
+    splitTraffic: isAdmin,
+    mcp: { createVariant: isEditor },
+  },
+},
+```
+
+`mcp` names the capabilities that MCP API keys may use, each with its own gate; the panel gates never cover MCP.
+When the project has `mcpPlugin` and grants at least one capability for MCP, the guard adds the plugin's tools and skill to the MCP plugin's options before it runs.
 
 ```ts
 import { z } from "zod";
@@ -442,7 +455,8 @@ setup: ({ config, guard }) => {
 ```
 
 - The tool is named `<plugin>_<name>` (`ab_createVariant`).
-  It runs only for a panel user on the `mcp` channel who holds the capability; everyone else gets `{ "error": "Forbidden" }`, and the refusal is logged.
+  It runs only for a panel user on the `mcp` channel whom the `mcp` gate admits; everyone else gets `{ "error": "Forbidden" }`, and the refusal is logged.
+- A tool whose capability has no `mcp` grant is not registered, and a plugin with no registered tool adds no skill.
 - `parameters` is the zod shape MCP clients see; `input` still parses and caps what arrives, as for an endpoint.
 - The handler gets `caller`, so it acts with the rights of the user the MCP API key belongs to.
   A `GuardError` answers with its public message, a refusal from Payload with `Forbidden` (logged as a refusal), a document the user cannot see with `Not found`, and any other error with a generic message, with details only in the server log.

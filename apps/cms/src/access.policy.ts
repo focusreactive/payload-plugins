@@ -159,7 +159,7 @@ export const accessPolicy = defineAccessPolicy({
   plugins: {
     "presets-plugin": {},
     "scheduled-publish": {},
-    ab: { createVariant: isAdmin, splitTraffic: isAdmin },
+    ab: { createVariant: isAdmin, splitTraffic: isAdmin, mcp: { createVariant: isAdmin } },
     analytics: {
       viewAnalytics: isPageAuthor,
       viewSessions: isPageAuthor,

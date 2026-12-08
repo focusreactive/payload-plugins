@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { buildTool, contributeToMcp } from "../../src/mcp";
-import { GuardError, system } from "../../src";
-import { bootFixture, type Booted, createUser, PASSWORD } from "../support/fixture";
+import { createGuardedPlugin, GuardError, system } from "../../src";
+import { bootFixture, type Booted, createUser, isEditor, PASSWORD } from "../support/fixture";
 
 let booted: Booted;
 let otherPageId: number | string;
@@ -27,23 +27,27 @@ const requestAs = async (user: object | undefined, collection = "users", strateg
 const viaMcp = (user: object | undefined, collection = "users") =>
   requestAs(user, collection, "mcp-api-key");
 
-const readPage = buildTool("notes", {
-  name: "readPage",
-  capability: "publish",
-  description: "Reads a page.",
-  parameters: { id: z.union([z.string(), z.number()]) },
-  input: (raw) => {
-    const { id } = (raw ?? {}) as { id?: unknown };
-    if (typeof id !== "string" && typeof id !== "number") {
-      throw new GuardError(400, "id is required");
-    }
-    return { id };
+const readPage = buildTool(
+  "notes",
+  {
+    name: "readPage",
+    capability: "publish",
+    description: "Reads a page.",
+    parameters: { id: z.union([z.string(), z.number()]) },
+    input: (raw) => {
+      const { id } = (raw ?? {}) as { id?: unknown };
+      if (typeof id !== "string" && typeof id !== "number") {
+        throw new GuardError(400, "id is required");
+      }
+      return { id };
+    },
+    handler: async ({ input, caller }) => {
+      const page = await caller.findByID({ collection: "pages", id: input.id });
+      return { title: page.title };
+    },
   },
-  handler: async ({ input, caller }) => {
-    const page = await caller.findByID({ collection: "pages", id: input.id });
-    return { title: page.title };
-  },
-});
+  isEditor
+);
 
 const run = async (req: PayloadRequest, args: Record<string, unknown>) => {
   const result = await readPage.handler(args, req);
@@ -108,15 +112,19 @@ describe("a guarded MCP tool", () => {
   });
 
   it("refuses to return a system() result that was not projected", async () => {
-    const leak = buildTool("notes", {
-      name: "leakPages",
-      capability: "publish",
-      description: "Returns every page.",
-      parameters: {},
-      input: () => ({}),
-      handler: async ({ req }) =>
-        await system(req, "read every page for a test", ["pages"]).find({ collection: "pages" }),
-    });
+    const leak = buildTool(
+      "notes",
+      {
+        name: "leakPages",
+        capability: "publish",
+        description: "Returns every page.",
+        parameters: {},
+        input: () => ({}),
+        handler: async ({ req }) =>
+          await system(req, "read every page for a test", ["pages"]).find({ collection: "pages" }),
+      },
+      isEditor
+    );
     const result = await leak.handler({}, await viaMcp(editorUser));
     expect(result.isError).toBe(true);
     expect(JSON.parse(result.content[0]?.text ?? "")).toEqual({
@@ -179,11 +187,40 @@ describe("contributeToMcp", () => {
   it("fails when the project already has a tool with the same name", () => {
     const options = { mcp: { tools: [{ name: "getSkill" }] } };
     expect(() =>
-      contributeToMcp({ plugins: [mcpPlugin(options)] } as never, "notes", [], {
+      contributeToMcp({ plugins: [mcpPlugin(options)] } as never, "notes", [readPage], {
         description: "Notes and pages.",
         body: "# Notes",
       })
     ).toThrow(/already has a tool named "getSkill"/u);
+  });
+
+  it("registers a plugin's tool only when the policy grants its capability for MCP", async () => {
+    const plugin = createGuardedPlugin<object, "publish">({
+      name: "notes",
+      capabilities: ["publish"],
+      setup: ({ config, guard }) => {
+        guard.tool({
+          name: "readPage",
+          capability: "publish",
+          description: "Reads a page.",
+          parameters: {},
+          input: () => ({}),
+          handler: async () => ({}),
+        });
+        guard.skill({ description: "Notes.", body: "# Notes" });
+        return config;
+      },
+    });
+    const toolsWith = async (access: Parameters<typeof plugin>[0]["access"]) => {
+      const options = {} as { mcp?: { tools?: { name: string }[] } };
+      await plugin({ access })({ plugins: [mcpPlugin(options)] } as never);
+      return options.mcp?.tools?.map((tool) => tool.name);
+    };
+    expect(await toolsWith({ publish: isEditor })).toBeUndefined();
+    expect(await toolsWith({ publish: isEditor, mcp: { publish: isEditor } })).toEqual([
+      "notes_readPage",
+      "getSkill",
+    ]);
   });
 
   it("does nothing without the MCP plugin", () => {

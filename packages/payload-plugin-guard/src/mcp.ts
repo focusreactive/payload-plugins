@@ -1,10 +1,12 @@
 import { APIError, type Config, type PayloadRequest } from "payload";
 import { z } from "zod";
 
-import { holdsCapability } from "./capability";
+import { assertBooted } from "./boot";
 import { GuardError } from "./errors";
 import { isRefusal, logRefusal, reasonOf } from "./log";
 import { type Caller, caller } from "./localApi";
+import type { Gate } from "./predicates";
+import { principalOf } from "./principal";
 import { assertUnbranded } from "./request";
 
 const MCP_PLUGIN = "@payloadcms/plugin-mcp";
@@ -57,9 +59,18 @@ const publicError = (error: unknown) => {
     : "The tool failed. Try again later.";
 };
 
+const holdsMcpGrant = async (req: PayloadRequest, gate: Gate) => {
+  assertBooted(req.payload.config, "a guarded MCP tool");
+  const principal = await principalOf(req);
+  return (
+    principal.kind === "panel" && principal.channel === "mcp" && (await gate({ req })) === true
+  );
+};
+
 export const buildTool = <TCaps extends string, I>(
   plugin: string,
-  definition: ToolDefinition<TCaps, I>
+  definition: ToolDefinition<TCaps, I>,
+  gate: Gate
 ): McpTool => {
   const name = `${plugin}_${definition.name}`;
   return {
@@ -68,7 +79,7 @@ export const buildTool = <TCaps extends string, I>(
     parameters: definition.parameters,
     handler: async (args, req) => {
       const { capability } = definition;
-      if (!(await holdsCapability(req, { plugin, capability, channels: ["mcp"] }))) {
+      if (!(await holdsMcpGrant(req, gate))) {
         await logRefusal(req, { plugin, status: 403, reason: "capability", capability });
         return answer({ error: "Forbidden" }, true);
       }
@@ -165,7 +176,7 @@ export const contributeToMcp = (
   tools: readonly McpTool[],
   skill: SkillDefinition | undefined
 ) => {
-  if (tools.length === 0 && !skill) {
+  if (tools.length === 0) {
     return;
   }
   const options = mcpOptionsOf(config);

@@ -22,6 +22,7 @@ import {
   type CollectionOperation,
   descriptorsOf,
   GUARD_KEY,
+  MCP_KEY,
   type GlobalOperation,
   type PluginDescriptor,
 } from "./descriptor";
@@ -99,7 +100,7 @@ export interface GuardedPluginDefinition<TOptions, TCaps extends string> {
 }
 
 export type GuardedPluginOptions<TOptions, TCaps extends string> = TOptions & {
-  access: Record<TCaps, Gate>;
+  access: Record<TCaps, Gate> & { mcp?: Partial<Record<TCaps, Gate>> };
 };
 
 const mergeHooks = (
@@ -275,7 +276,10 @@ const createGuard = <TCaps extends string>(
       }
     }),
     tool: during("tool", (definition) => {
-      tools.push(buildTool(descriptor.name, definition));
+      const gate = descriptor.mcp[definition.capability];
+      if (gate) {
+        tools.push(buildTool(descriptor.name, definition, gate));
+      }
     }),
     skill: during("skill", (definition) => {
       skill = definition;
@@ -316,19 +320,37 @@ const createGuard = <TCaps extends string>(
   return { guard, close };
 };
 
+const grantProblems = (
+  where: string,
+  capabilities: readonly string[],
+  grants: Record<string, unknown>,
+  required: boolean
+) => [
+  ...capabilities
+    .filter((cap) => (required || cap in grants) && kindOf(grants[cap]) !== "gate")
+    .map((cap) => `${where}.${cap} must be a gate`),
+  ...Object.keys(grants)
+    .filter((key) => !capabilities.includes(key))
+    .map((key) => `${where}.${key} is not a capability`),
+];
+
 const checkAccessOption = (name: string, capabilities: readonly string[], access: unknown) => {
   if (typeof access !== "object" || access === null) {
     throw new TypeError(`[guard] ${name}: the "access" option is required`);
   }
-  const given = Object.keys(access);
-  const problems = [
-    ...capabilities
-      .filter((cap) => kindOf((access as Record<string, unknown>)[cap]) !== "gate")
-      .map((cap) => `access.${cap} must be a gate`),
-    ...given
-      .filter((key) => !capabilities.includes(key))
-      .map((key) => `access.${key} is not a capability`),
-  ];
+  const { [MCP_KEY]: mcp = {}, ...panel } = access as Record<string, unknown>;
+  const problems =
+    typeof mcp === "object" && mcp !== null
+      ? [
+          ...grantProblems("access", capabilities, panel, true),
+          ...grantProblems(
+            `access.${MCP_KEY}`,
+            capabilities,
+            mcp as Record<string, unknown>,
+            false
+          ),
+        ]
+      : [`access.${MCP_KEY} must be an object of gates`];
   if (problems.length > 0) {
     throw new TypeError(`[guard] ${name}: ${problems.join("; ")}`);
   }
@@ -348,7 +370,11 @@ export const createGuardedPlugin =
         `[guard] the plugin name "${name}" must be lowercase letters, digits and dashes; it becomes the endpoint path prefix`
       );
     }
+    if ((capabilities as readonly string[]).includes(MCP_KEY)) {
+      throw new TypeError(`[guard] ${name}: "${MCP_KEY}" is reserved and cannot be a capability`);
+    }
     checkAccessOption(name, capabilities, options?.access);
+    const { mcp = {}, ...access } = options.access;
     const existing = descriptorsOf(incoming);
     if (existing.some((plugin) => plugin.name === name)) {
       throw new Error(`[guard] the plugin "${name}" is installed twice`);
@@ -357,7 +383,8 @@ export const createGuardedPlugin =
     const descriptor: PluginDescriptor = {
       name,
       capabilities,
-      access: options.access,
+      access: access as Record<string, Gate>,
+      mcp: mcp as Record<string, Gate>,
       locked: { collections: {}, globals: {} },
     };
     const { guard, close } = createGuard<TCaps>(

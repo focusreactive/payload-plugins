@@ -272,7 +272,7 @@ When the published shares exceed 99%, the plugin leaves that page out of the man
 interface AbTestingPluginConfig<TVariantData extends object = object> {
   storage: StorageAdapter<TVariantData>;
   collections: Record<string, CollectionABConfig<TVariantData>>;
-  access: { createVariant: Gate; splitTraffic: Gate }; // required: accessPolicy.plugins.ab
+  access: { createVariant: Gate; splitTraffic: Gate; mcp?: { createVariant?: Gate } }; // required: accessPolicy.plugins.ab
   enabled?: boolean; // default: true; when false, only the plugin's own collection and global are registered
   debug?: boolean; // show the experiments collection in the admin. default: false
   experimentsCollectionSlug?: string; // default: 'ab-experiments'
@@ -612,11 +612,19 @@ An entry you leave out stops the boot, and a capability you do not grant is refu
 
 ## AI agents over MCP
 
-When the project uses `@payloadcms/plugin-mcp`, the plugin adds two things to its MCP server, with no setup:
+MCP access is off until you grant it in the policy, next to the panel grants:
+
+```ts
+plugins: {
+  ab: { createVariant: isMarketer, splitTraffic: isAdmin, mcp: { createVariant: isMarketer } },
+},
+```
+
+With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds two things to its MCP server:
 
 - The `ab_createVariant` tool.
   It takes `{ "collection": "<slug>", "id": "<id>" }` and creates a variant, as `POST /api/ab/variants` does.
-  It acts as the user the MCP API key belongs to, who needs the `createVariant` capability and the same document rights as in the admin panel.
+  It acts as the user the MCP API key belongs to, whom the `mcp.createVariant` gate must admit, and who needs the same document rights as in the admin panel.
 - The `ab` skill, short instructions for agents: how to create a variant, edit it, split traffic and stop a test.
   The MCP server instructions tell agents to read it with `getSkill` before they use the tool.
 

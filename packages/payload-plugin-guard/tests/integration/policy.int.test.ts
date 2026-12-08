@@ -16,6 +16,7 @@ import {
   createUser,
   type FixturePolicy,
   isAdmin,
+  isEditor,
   isStaff,
   json,
   login,
@@ -248,6 +249,15 @@ describe("completeness", () => {
       ],
     }));
     expect(different).toContain("plugins.notes.publish: the plugin was given a different gate");
+  });
+
+  it("refuses MCP grants that do not match the plugin's or name no capability", async () => {
+    const granted = await problemsOf((current) => ({
+      ...current,
+      plugins: { notes: { ...current.plugins.notes, mcp: { publish: isEditor, ghost: isEditor } } },
+    }));
+    expect(granted).toContain("plugins.notes.mcp.ghost: unknown key");
+    expect(granted).toContain("plugins.notes.mcp.publish: the plugin was given a different gate");
   });
 
   it("refuses a locked operation whose entry is not nobody", async () => {
