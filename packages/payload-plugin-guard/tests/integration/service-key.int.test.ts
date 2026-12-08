@@ -22,7 +22,7 @@ const SITE_KEY = "site-clients-key-for-tests-0123456789";
 const ADMIN_KEY = "admin-key-for-service-key-tests-0123";
 const siteKey = { authorization: `site-clients API-Key ${SITE_KEY}` };
 
-const websiteKey = serviceKey("site-clients");
+const websiteKey = serviceKey("site-clients", { maxDepth: 3 });
 const published = filter(() => ({ _status: { equals: "published" } }));
 
 const siteClients = (auth: CollectionConfig["auth"]): CollectionConfig => ({
@@ -192,6 +192,29 @@ describe("serviceKey over REST", () => {
     expect(stored.title).toBe("Published");
   });
 
+  it("refuses a read deeper than maxDepth, however the depth is sent", async () => {
+    expect(await status("/pages?depth=3", { headers: siteKey })).toBe(200);
+    expect(await status("/pages?depth=4", { headers: siteKey })).toBe(403);
+    expect(await status(`/pages/${pageId}?depth=4`, { headers: siteKey })).toBe(403);
+    expect(await status("/pages/count?depth=4", { headers: siteKey })).toBe(403);
+
+    const override = { ...siteKey, "x-payload-http-method-override": "GET" };
+    expect(
+      await status("/pages", {
+        method: "POST",
+        headers: { ...override, "content-type": "application/x-www-form-urlencoded" },
+        body: "depth=4",
+      })
+    ).toBe(403);
+    expect(
+      await status("/pages", {
+        method: "POST",
+        headers: { ...override, "content-type": "application/json" },
+        body: JSON.stringify({ depth: 4 }),
+      })
+    ).toBe(403);
+  });
+
   it("treats a POST with a GET override as the read it becomes", async () => {
     const override = { ...siteKey, "x-payload-http-method-override": "GET" };
 
@@ -359,13 +382,13 @@ describe("serviceKey boot checks", () => {
   });
 
   it("refuses an unknown collection", async () => {
-    expect(await problemsOf(withReadOf(serviceKey("ghosts")))).toContain(
+    expect(await problemsOf(withReadOf(serviceKey("ghosts", { maxDepth: 3 })))).toContain(
       'serviceKey("ghosts"): no such collection'
     );
   });
 
   it("refuses the admin user collection, with every condition it fails", async () => {
-    const message = await problemsOf(withReadOf(serviceKey("users")));
+    const message = await problemsOf(withReadOf(serviceKey("users", { maxDepth: 3 })));
 
     expect(message).toContain(
       'collections.users: serviceKey("users") cannot name the admin user collection; give the keys a collection of their own'

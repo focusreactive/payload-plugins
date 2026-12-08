@@ -3,18 +3,24 @@ import { describe, expect, it } from "vitest";
 
 import { serviceKey } from "../../src";
 
-const requestOf = (user: object, method: string | undefined) =>
+const requestOf = (
+  user: object,
+  method: string | undefined,
+  depth: { query?: unknown; body?: unknown } = {}
+) =>
   ({
     user,
     method,
+    query: "query" in depth ? { depth: depth.query } : {},
+    data: "body" in depth ? { depth: depth.body } : undefined,
     payload: {
-      config: { admin: { user: "users" } },
+      config: { admin: { user: "users" }, defaultDepth: 2 },
       collections: { users: { config: { access: {} } } },
     },
   }) as unknown as PayloadRequest;
 
 const admits = async (collection: string, user: object, method: string | undefined = "GET") =>
-  await serviceKey(collection)({ req: requestOf(user, method) });
+  await serviceKey(collection, { maxDepth: 3 })({ req: requestOf(user, method) });
 
 const client = { id: 1, collection: "site-clients", _strategy: "api-key" };
 
@@ -42,6 +48,42 @@ describe("serviceKey", () => {
     for (const method of ["POST", "PATCH", "PUT", "DELETE"]) {
       expect(await admits("site-clients", client, method)).toBe(false);
     }
-    expect(await serviceKey("site-clients")({ req: requestOf(client, undefined) })).toBe(false);
+    expect(
+      await serviceKey("site-clients", { maxDepth: 3 })({ req: requestOf(client, undefined) })
+    ).toBe(false);
+  });
+
+  it("refuses a depth above maxDepth, in the query or in the body of a GET override", async () => {
+    const admitsDepth = async (maxDepth: number, depth: { query?: unknown; body?: unknown }) =>
+      await serviceKey("site-clients", { maxDepth })({ req: requestOf(client, "GET", depth) });
+
+    expect(await admitsDepth(3, { query: "3" })).toBe(true);
+    expect(await admitsDepth(3, { query: 3 })).toBe(true);
+    for (const depth of ["4", 4, "1e999", "10"]) {
+      expect(await admitsDepth(3, { query: depth })).toBe(false);
+      expect(await admitsDepth(3, { body: depth })).toBe(false);
+      expect(await admitsDepth(3, { query: "0", body: depth })).toBe(false);
+    }
+  });
+
+  it("counts a missing or unreadable depth as Payload's default depth", async () => {
+    for (const depth of [undefined, "", " ", "deep"]) {
+      expect(
+        await serviceKey("site-clients", { maxDepth: 2 })({
+          req: requestOf(client, "GET", { query: depth }),
+        })
+      ).toBe(true);
+      expect(
+        await serviceKey("site-clients", { maxDepth: 1 })({
+          req: requestOf(client, "GET", { query: depth }),
+        })
+      ).toBe(false);
+    }
+  });
+
+  it("refuses to build a key without a whole maxDepth", () => {
+    for (const maxDepth of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => serviceKey("site-clients", { maxDepth })).toThrow("needs maxDepth");
+    }
   });
 });

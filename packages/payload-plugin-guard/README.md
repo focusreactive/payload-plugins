@@ -14,7 +14,7 @@ It is for projects that use the `@focus-reactive/*` plugins, and for authors of 
 - **Typed predicates.** A gate answers yes or no, a filter answers yes, no or a `where`, and `and`, `or` and `not` combine them.
 - **Guarded plugins.** A plugin declares named capabilities, the project grants each one with a gate, and the plugin's endpoints, collections and Local API calls go through the guard.
 - **Local API wrappers.** `caller` runs as the requesting user with `overrideAccess: false`; `system(reason)` runs with access off, limited to the slugs a plugin owns, manages or reads.
-- **Public site reads.** `site(payload)` and the `siteRender` gate give the site's own Local API reads a rule that no REST, GraphQL or admin request can match; `serviceKey` and `remoteSite` give a site on another deployment the same reads over REST, with an API key that the gate admits only on `GET` requests.
+- **Public site reads.** `site(payload)` and the `siteRender` gate give the site's own Local API reads a rule that no REST, GraphQL or admin request can match; `serviceKey` and `remoteSite` give a site on another deployment the same reads over REST, with an API key that the gate admits only on `GET` requests, up to the depth the policy names.
 - **Routes and server actions.** `route()` and `action()` give Next.js route handlers and `"use server"` actions the same checks as plugin endpoints.
 - **An endpoint census** that fails the config when an endpoint was registered outside the guard and was not reviewed.
 
@@ -211,7 +211,7 @@ A `Gate` is accepted wherever a `Filter` is, never the other way round.
 | `anyone` | a gate that is always true, for deliberately public reads |
 | `panelUser` | a gate that is true for a user of the admin user collection who may open the admin |
 | `siteRender` | a gate that is true only for a read made through `site(payload)`, see [Reads of the public site](#reads-of-the-public-site) |
-| `serviceKey(collection)` | a gate that is true only for a `GET` request with an API key of a user of `collection`, see [Reads of a site on another deployment](#reads-of-a-site-on-another-deployment) |
+| `serviceKey(collection, { maxDepth })` | a gate that is true only for a `GET` request with an API key of a user of `collection` that asks for no more than `maxDepth`, see [Reads of a site on another deployment](#reads-of-a-site-on-another-deployment) |
 
 `principalOf(req)` returns who is calling: `anonymous`, `foreign` (a user of another auth collection, or one the admin collection's `access.admin` refuses) or `panel`, together with the channel (`session`, `api-key`, `mcp`).
 `panelUser` is a floor, never a grant, because low-role users and MCP agents are `panel` too.
@@ -510,7 +510,7 @@ Only admins manage the clients, nobody opens the admin with one, and the read ru
 
 ```ts
 // src/access.policy.ts
-const websiteKey = serviceKey("site-clients");
+const websiteKey = serviceKey("site-clients", { maxDepth: 2 });
 const published = filter(() => ({ _status: { equals: "published" } }));
 // ...
 "site-clients": { create: isAdmin, read: isAdmin, update: isAdmin, delete: isAdmin, admin: nobody },
@@ -534,11 +534,13 @@ const { docs } = await cms.find({ collection: "pages", where: { slug: { equals: 
 
 A site that moves next to Payload swaps `remoteSite(...)` for `site(payload)`, and its data layer does not change.
 
-- `serviceKey(collection)` is true only for a `GET` request of a user of that collection who sent its API key.
+- `serviceKey(collection, { maxDepth })` is true only for a `GET` request of a user of that collection who sent its API key and asked for a `depth` of `maxDepth` or less.
+  `maxDepth` is required: set it to the deepest read the site makes.
+  A request without a `depth` counts as Payload's `defaultDepth`, and a deeper request is refused with 403 like any other refusal, never cut down.
   It is false for every other method and for a Local API call, so a rule that admits the key never admits a write with it.
   A `POST` with `X-Payload-HTTP-Method-Override: GET` is a `GET` by the time the policy sees it, and is read like one.
-- The key reads everything the rule admits, at any `depth` up to Payload's `maxDepth` and any `limit`, including `limit=0`, which returns every document.
-  The guard sets no cap of its own, so the rule must admit only what every visitor may see, such as published documents, and a project that needs a lower depth lowers `maxDepth`.
+- The key reads everything the rule admits at any `limit`, including `limit=0`, which returns every document, and `maxDepth` does not bound `populate` or `joins`.
+  The guard sets no cap on those, so the rule must admit only what every visitor may see, such as published documents.
 - It is false for a session of the same user.
   Payload gives an API-key caller a session token at `POST /api/<collection>/refresh-token`; Payload's own JWT strategy already refuses the tokens of a collection with `disableLocalStrategy: true`, and the gate refuses them as well, because their channel is `session`.
 - It is accepted only in read rules: a collection `read`, a global `read` and a field `read`.

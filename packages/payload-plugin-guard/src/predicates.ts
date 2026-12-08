@@ -188,14 +188,29 @@ export const panelUser: Gate = singleton("panelUser", () =>
   gate(async ({ req }) => (await principalOf(req)).kind === "panel")
 );
 
-export const serviceKey = (collection: string): Gate => {
+const depthOf = (value: unknown, defaultDepth: number) => {
+  const depth =
+    typeof value === "string" && value.trim() === "" ? Number.NaN : Number(value ?? Number.NaN);
+  return Number.isNaN(depth) ? defaultDepth : depth;
+};
+
+export const serviceKey = (collection: string, { maxDepth }: { maxDepth: number }): Gate => {
+  if (!Number.isInteger(maxDepth) || maxDepth < 0) {
+    throw new Error(
+      `[guard] serviceKey("${collection}") needs maxDepth as a whole number, 0 or more`
+    );
+  }
   const key = gate(async ({ req }) => {
     const principal = await principalOf(req);
+    const { defaultDepth } = req.payload.config;
+    // Payload reads depth from the query, and from the JSON body of a POST sent with a GET override.
+    const asked = [req.query?.depth, (req.data as { depth?: unknown } | undefined)?.depth];
     return (
       req.method === "GET" &&
       principal.kind === "foreign" &&
       principal.channel === "api-key" &&
-      principal.user.collection === collection
+      principal.user.collection === collection &&
+      asked.every((depth) => depthOf(depth, defaultDepth) <= maxDepth)
     );
   });
   serviceKeySlugs.set(key, new Set([collection]));

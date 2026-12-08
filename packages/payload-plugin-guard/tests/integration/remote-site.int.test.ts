@@ -19,7 +19,7 @@ const LOCAL = "127.0.0.1";
 const privateHosts = { hosts: [LOCAL], reason: "the test CMS runs on this machine" };
 
 const published = filter(() => ({ _status: { equals: "published" } }));
-const siteReads = or(siteRender, serviceKey("site-clients"));
+const siteReads = or(siteRender, serviceKey("site-clients", { maxDepth: 3 }));
 
 type Method = "find" | "findByID" | "findByIDOrNull" | "count" | "findGlobal";
 type Reads = Record<Method, (options: object) => Promise<unknown>>;
