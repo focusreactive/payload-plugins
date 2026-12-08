@@ -7,7 +7,7 @@ import type { WholeDocumentFields } from "./TranslateFields.types.js";
 import styles from "./styles.module.scss";
 
 const REQUIRED_REASON =
-  "Payload will not save a locale with its required fields left empty, so a first translation cannot be partial.";
+  "A first translation covers every field — required fields can't stay empty.";
 
 export function WholeDocument(props: WholeDocumentFields) {
   const total = allAddresses(props.tree).length;

@@ -4,14 +4,12 @@ import {
   type IdleBarState,
   type RunPlan,
   idleReason,
-  planSummary,
   runControlNames,
   translateText,
 } from "../../../entities/translation/index.js";
+import { IdleLine } from "./IdleLine.js";
 import type { RunCommands } from "./RunCommands.types.js";
 import { RunButton } from "./RunButton.js";
-
-import styles from "./styles.module.scss";
 
 type IdleControlsProps = {
   state: IdleBarState;
@@ -21,20 +19,11 @@ type IdleControlsProps = {
 };
 
 export function IdleControls({ state, plan, commands, labelOf }: IdleControlsProps) {
-  if (state.kind === "no-right") return null;
-  if (state.kind === "nothing-tickable") {
-    return (
-      <p role="status" className={styles.line}>
-        Every locale is up to date
-      </p>
-    );
-  }
+  if (state.kind === "no-right" || state.kind === "nothing-joinable") return null;
   const labels = plan.ticked.map(({ locale }) => labelOf(locale));
   return (
     <>
-      <p role="status" className={styles.line}>
-        {planSummary(plan.ticked.length, plan.fields)}
-      </p>
+      <IdleLine state={state} plan={plan} />
       <RunButton
         command="start"
         pending={commands.pending}

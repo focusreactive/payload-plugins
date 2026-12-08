@@ -4,6 +4,7 @@ import {
   type ListAnswer,
   listAnswersFor,
   lockedAddresses,
+  reachedNodes,
   selectedInTreeOrder,
   toggleNode,
   withWholeParts,
@@ -30,7 +31,8 @@ export function useFieldPick({
       verdicts,
       disabled: onPick === null,
       locked: lockedAddresses(selection, tree, wholes),
-      addedWhole: lockedAddresses(selection, tree, missingRows),
+      addedWhole: new Set(reachedNodes(selection, tree, missingRows)),
+      takenWhole: new Set(reachedNodes(selection, tree, wholes)),
       lists: {
         unlinked: unlinkedLists,
         answers,

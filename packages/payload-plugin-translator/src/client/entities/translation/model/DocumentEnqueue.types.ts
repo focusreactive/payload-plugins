@@ -2,9 +2,9 @@ import type { EnqueueDocumentRequest } from "../../../../types/wire/ActionBodies
 import type { LeafAddress } from "../../../../types/wire/primitives.js";
 
 export type TranslationScope =
-  | { kind: "whole" }
+  | { kind: "whole"; answers: Readonly<ListAnswers> }
   | { kind: "leaves"; addresses: readonly LeafAddress[]; answers: Readonly<ListAnswers> }
-  | { kind: "behind" }
+  | { kind: "behind"; answers: Readonly<ListAnswers> }
   | { kind: "anew" };
 
 export type ListAnswers = NonNullable<EnqueueDocumentRequest["unlinked_list_answers"]>;

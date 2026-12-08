@@ -54,13 +54,18 @@ const ALL_CURRENT: Record<string, LeafVerdict> = {
   "s.1.lead": "current",
 };
 
-type Locks = { locked?: ReadonlySet<string>; addedWhole?: ReadonlySet<string> };
+type Locks = {
+  locked?: ReadonlySet<string>;
+  addedWhole?: ReadonlySet<string>;
+  takenWhole?: ReadonlySet<string>;
+  tree?: readonly TreeNode[];
+};
 
 function showTree(verdicts: Record<string, LeafVerdict>, locks: Locks = {}) {
   return render(
     <FieldTree
       mode="pick"
-      tree={TREE}
+      tree={locks.tree ?? TREE}
       excluded={[]}
       localeLabel="Deutsch"
       sourceLabel="English"
@@ -70,6 +75,7 @@ function showTree(verdicts: Record<string, LeafVerdict>, locks: Locks = {}) {
         disabled: false,
         locked: locks.locked ?? new Set(),
         addedWhole: locks.addedWhole ?? new Set(),
+        takenWhole: locks.takenWhole ?? new Set(),
         lists: { unlinked: [], answers: {}, onAnswer: () => undefined },
         onToggle: () => undefined,
       }}
@@ -150,15 +156,69 @@ describe("a list whose rows are the locale's own", () => {
   });
 });
 
-describe("a locked field", () => {
-  it("is disabled, and says it is added whole only inside a missing row", () => {
-    showTree(ALL_CURRENT, {
-      locked: new Set(["s.1.heading", "s.1.lead"]),
-      addedWhole: new Set(["s.1.lead"]),
-    });
+const MISSING_BLOCK: readonly TreeNode[] = [
+  leaf("Title", "title"),
+  {
+    kind: "own-rows",
+    label: "Sections",
+    address: "s",
+    children: [
+      {
+        kind: "group",
+        label: "Hero 1",
+        address: "s.1",
+        children: [
+          leaf("Heading", "s.1.heading"),
+          {
+            kind: "group",
+            label: "Points",
+            address: "s.1.points",
+            children: [
+              {
+                kind: "group",
+                label: "Point 1",
+                address: "s.1.points.p1",
+                children: [leaf("Text", "s.1.points.p1.text")],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+];
 
-    expect(screen.getByRole("checkbox", { name: "Heading" })).toHaveProperty("disabled", true);
-    expect(within(itemOf("Heading")).queryByText("added whole", { exact: false })).toBeNull();
-    expect(within(itemOf("Lead")).getByText("added whole", { exact: false })).toBeTruthy();
+describe("a block the locale is missing", () => {
+  it("is dropped only as a whole: its fields and its inner groups are disabled, the block is not", () => {
+    showTree(
+      { title: "current", "s.1.heading": "unrecorded", "s.1.points.p1.text": "unrecorded" },
+      {
+        tree: MISSING_BLOCK,
+        locked: new Set(["s.1.heading", "s.1.points.p1.text"]),
+        addedWhole: new Set(["s.1"]),
+        takenWhole: new Set(["s.1"]),
+      }
+    );
+
+    const box = (name: string) => screen.getByRole("checkbox", { name }) as HTMLInputElement;
+    expect([box("Heading").disabled, box("Text").disabled]).toEqual([true, true]);
+    expect([box("Points").disabled, box("Point 1").disabled]).toEqual([true, true]);
+    expect([box("Hero 1").disabled, box("Sections").disabled]).toEqual([false, false]);
+  });
+
+  it("says once, on the block, that it is added whole", () => {
+    showTree(
+      { title: "current", "s.1.heading": "unrecorded", "s.1.points.p1.text": "unrecorded" },
+      {
+        tree: MISSING_BLOCK,
+        locked: new Set(["s.1.heading", "s.1.points.p1.text"]),
+        addedWhole: new Set(["s.1"]),
+        takenWhole: new Set(["s.1"]),
+      }
+    );
+
+    expect(screen.getAllByText("added whole", { exact: false })).toHaveLength(1);
+    const block = screen.getByRole("checkbox", { name: "Hero 1" }).parentElement;
+    expect(block?.textContent).toContain("added whole");
   });
 });

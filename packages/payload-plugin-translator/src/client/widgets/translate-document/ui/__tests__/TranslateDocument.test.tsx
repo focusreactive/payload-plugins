@@ -141,7 +141,7 @@ describe("the document panel", () => {
     fireEvent.click(await within(dialog).findByRole("button", { name: "Show Nederlands fields" }));
 
     expect(within(dialog).getByRole("checkbox", { name: "Summary" })).toBeTruthy();
-    expect(within(dialog).getByText("0 of 8 fields")).toBeTruthy();
+    expect(within(dialog).getByText("0 of 8 fields", { selector: "p" })).toBeTruthy();
     expect(rowOf(dialog, "Nederlands").queryByRole("button", { name: /^Translate/u })).toBeNull();
   });
 
@@ -210,7 +210,7 @@ describe("the document panel", () => {
     );
 
     const row = rowOf(dialog, "Français");
-    expect(row.getByText("3 of 8 fields")).toBeTruthy();
+    expect(row.getByText("3 of 8 fields", { selector: "p" })).toBeTruthy();
     expect(row.queryByRole("button", { name: /^(Translate|Update)/u })).toBeNull();
     expect(row.getAllByRole("button", { name: "More actions for Français" })).toHaveLength(1);
   });
@@ -415,7 +415,7 @@ describe("the document panel — lists with their own blocks in each locale", ()
 
     const row = rowOf(dialog, "Français");
     expect(row.getByText("1 Changed")).toBeTruthy();
-    expect(row.getByText("Update · 3 fields")).toBeTruthy();
+    expect(row.getByText("3 of 8 fields")).toBeTruthy();
     const tag = row.getByRole("img", { name: NOT_LINKED_IN_ROW });
     expect(tag.textContent).toBe("? Not linked");
     expect(tag.getAttribute("title")).toMatch(NOT_LINKED_IN_ROW);

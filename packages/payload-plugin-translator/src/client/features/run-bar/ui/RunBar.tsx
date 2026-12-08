@@ -35,10 +35,10 @@ function Contents({ state, plan, commands, labelOf, now }: RunBarProps): ReactNo
       return <LiveControls state={state} commands={commands} labelOf={labelOf} now={now} />;
     case "failed":
       return <FailedControls state={state} plan={plan} commands={commands} labelOf={labelOf} />;
-    case "nothing-tickable":
+    case "nothing-joinable":
+    case "up-to-date":
     case "nothing-ticked":
     case "unanswered":
-    case "empty-pick":
     case "ready":
       return (
         plan && <IdleControls state={state} plan={plan} commands={commands} labelOf={labelOf} />

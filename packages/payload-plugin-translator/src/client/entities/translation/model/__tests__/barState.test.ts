@@ -6,7 +6,6 @@ import type { RunState } from "../../../../../types/wire/RunState.js";
 import type { BarInput, BarState, IdleBarState } from "../BarState.types.js";
 import { barStateOf } from "../barState.js";
 import type { PlannedLocale, RunPlan } from "../RunPlan.types.js";
-import type { RunOffer } from "../RunOffer.types.js";
 
 const AT = "2026-11-01T09:00:00.000Z";
 const EARLIER = "2026-10-30T09:00:00.000Z";
@@ -39,73 +38,46 @@ const state = (locale: string, run: RunState | null): LocaleState => {
   return { locale, content: { kind: "empty" }, run, rows: { unlinkedLists: [], missingRows: [] } };
 };
 
-const offeredWith = (ticked: boolean): RunOffer => {
-  return { kind: "offered", defaultTicked: ticked, defaultScope: "whole" };
+const planned = (locale: string, over: Partial<PlannedLocale>): PlannedLocale => {
+  return {
+    locale,
+    offered: true,
+    check: "checked",
+    pick: null,
+    unanswered: false,
+    scope: { kind: "whole", answers: {} },
+    fields: 4,
+    total: 4,
+    ...over,
+  };
 };
 
 const whole = (locale: string, fields: number, ticked = true): PlannedLocale => {
-  return {
-    locale,
-    offer: offeredWith(ticked),
-    ticked,
-    pick: null,
-    edited: false,
-    unanswered: false,
-    scope: { kind: "whole" },
-    fields,
-    total: fields,
-  };
+  return planned(locale, { check: ticked ? "checked" : "unchecked", fields, total: fields });
 };
 
 const notOffered = (locale: string): PlannedLocale => {
-  return {
-    locale,
-    offer: { kind: "none" },
-    ticked: false,
-    pick: null,
-    edited: false,
-    unanswered: false,
-    scope: { kind: "whole" },
-    fields: 0,
-    total: 4,
-  };
-};
-
-const emptyPick = (locale: string, ticked = true): PlannedLocale => {
-  return {
-    locale,
-    offer: offeredWith(ticked),
-    ticked,
-    pick: { selection: new Set<string>(), answers: {} },
-    edited: true,
-    unanswered: false,
-    scope: { kind: "leaves", addresses: [], answers: {} },
-    fields: 0,
-    total: 4,
-  };
+  return planned(locale, { offered: false, check: "unchecked", fields: 0 });
 };
 
 const unansweredList = (locale: string, ticked = true): PlannedLocale => {
-  return {
-    locale,
-    offer: offeredWith(ticked),
-    ticked,
+  return planned(locale, {
+    check: ticked ? "mixed" : "unchecked",
     pick: { selection: new Set([LIST]), answers: {} },
-    edited: true,
     unanswered: true,
     scope: { kind: "leaves", addresses: [LIST], answers: {} },
     fields: 1,
-    total: 4,
-  };
+  });
 };
 
 const planOf = (...locales: PlannedLocale[]): RunPlan => {
-  const ticked = locales.filter((planned) => planned.ticked);
+  const ticked = locales.filter((each) => each.offered && each.check !== "unchecked");
   return {
     live: false,
     locales,
     ticked,
-    fields: ticked.reduce((sum, planned) => sum + planned.fields, 0),
+    fields: ticked.reduce((sum, each) => sum + each.fields, 0),
+    upToDate: false,
   };
 };
 
@@ -193,7 +165,7 @@ describe("a failed run", () => {
       failedLocale: "de",
       message: "Quota exceeded",
       retry: ["de", "it"],
-      idle: { kind: "nothing-tickable" },
+      idle: { kind: "nothing-joinable" },
     });
   });
 
@@ -258,8 +230,27 @@ describe("an idle bar", () => {
     ["no plan", null],
     ["a plan of no locales", planOf()],
     ["a plan where no locale is offered", planOf(notOffered("fr"), notOffered("de"))],
-  ])("has nothing tickable with %s", (_, plan) => {
-    expect(barStateOf(idleInput(plan))).toEqual({ kind: "nothing-tickable" });
+    ["a plan of rows of a failed run only", { ...planOf(notOffered("fr")), upToDate: false }],
+  ])("has nothing joinable with %s", (_, plan) => {
+    expect(barStateOf(idleInput(plan))).toEqual({ kind: "nothing-joinable" });
+  });
+
+  it("says every locale is up to date when nothing is ticked and every row is", () => {
+    const plan = { ...planOf(whole("de", 4, false), whole("fr", 4, false)), upToDate: true };
+
+    expect(barStateOf(idleInput(plan))).toEqual({ kind: "up-to-date" });
+  });
+
+  it("is ready, not up to date, once a locale of an up-to-date document is ticked", () => {
+    const plan = { ...planOf(whole("de", 4), whole("fr", 4, false)), upToDate: true };
+
+    expect(barStateOf(idleInput(plan))).toMatchObject({ kind: "ready", locales: ["de"] });
+  });
+
+  it("claims nothing is up to date when only a no-staleness behind row is left out", () => {
+    expect(barStateOf(idleInput(planOf(notOffered("fr"), whole("de", 4, false))))).toEqual({
+      kind: "nothing-ticked",
+    });
   });
 
   it("has nothing ticked when an offered locale is left unticked", () => {
@@ -273,21 +264,8 @@ describe("an idle bar", () => {
     expect(barStateOf(idleInput(plan))).toEqual({ kind: "unanswered", locale: "fr" });
   });
 
-  it("names an unanswered list before an earlier empty pick", () => {
-    const plan = planOf(emptyPick("fr"), unansweredList("de"));
-    expect(barStateOf(idleInput(plan))).toEqual({ kind: "unanswered", locale: "de" });
-  });
-
-  it("names the first ticked locale in plan order whose edited pick is empty", () => {
-    const plan = planOf(whole("es", 4), emptyPick("fr"), emptyPick("de"));
-    expect(barStateOf(idleInput(plan))).toEqual({ kind: "empty-pick", locale: "fr" });
-  });
-
-  it.each<[string, PlannedLocale]>([
-    ["an unanswered list", unansweredList("fr", false)],
-    ["an empty pick", emptyPick("fr", false)],
-  ])("passes over %s on an unticked locale", (_, unticked) => {
-    expect(barStateOf(idleInput(planOf(unticked, whole("de", 3))))).toEqual({
+  it("passes over an unanswered list on an unticked locale", () => {
+    expect(barStateOf(idleInput(planOf(unansweredList("fr", false), whole("de", 3))))).toEqual({
       kind: "ready",
       locales: ["de"],
       fields: 3,

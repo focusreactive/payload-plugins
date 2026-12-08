@@ -20,6 +20,7 @@ export type Picking = {
   disabled: boolean;
   locked: ReadonlySet<LeafAddress>;
   addedWhole: ReadonlySet<LeafAddress>;
+  takenWhole: ReadonlySet<LeafAddress>;
   lists: ListAnswering;
 };
 

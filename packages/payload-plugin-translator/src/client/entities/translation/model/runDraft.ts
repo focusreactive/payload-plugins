@@ -1,10 +1,13 @@
+import type { TreeNode } from "../../../../types/wire/DocumentTranslationState.js";
 import type { DocumentRunState } from "../../../../types/wire/DocumentRunState.js";
 import type { LocaleCode } from "../../../../types/wire/primitives.js";
 import { isLiveRun } from "./documentPanelStatus.js";
-import type { PickChange, RunDraft, RunKey, TickChange } from "./RunDraft.types.js";
+import { allAddresses } from "./fieldTree.js";
+import type { LocaleDraft, RunDraft, RunKey } from "./RunDraft.types.js";
+import type { PlannedLocale } from "./RunPlan.types.js";
 
 export function emptyDraft(runKey: RunKey): RunDraft {
-  return { runKey, tickOverrides: {}, editedPicks: {} };
+  return { runKey, locales: {} };
 }
 
 export function runKeyOf(run: DocumentRunState | null): RunKey {
@@ -15,17 +18,18 @@ export function draftUnder(draft: RunDraft, runKey: RunKey): RunDraft {
   return draft.runKey === runKey ? draft : emptyDraft(runKey);
 }
 
-export function withTick(draft: RunDraft, { locale, ticked, defaultTicked }: TickChange): RunDraft {
-  const { [locale]: _previous, ...others } = draft.tickOverrides;
-  const tickOverrides: Record<LocaleCode, boolean> =
-    ticked === defaultTicked ? others : { ...others, [locale]: ticked };
-  return { ...draft, tickOverrides };
+export function withLocale(draft: RunDraft, locale: LocaleCode, entry: LocaleDraft): RunDraft {
+  return { ...draft, locales: { ...draft.locales, [locale]: entry } };
 }
 
-export function withPickTicked(
-  draft: RunDraft,
-  { locale, pick, defaultTicked }: PickChange
-): RunDraft {
-  const picked = { ...draft, editedPicks: { ...draft.editedPicks, [locale]: pick } };
-  return withTick(picked, { locale, ticked: true, defaultTicked });
+export function toggledLocale(
+  { check, pick }: Pick<PlannedLocale, "check" | "pick">,
+  tree: readonly TreeNode[]
+): LocaleDraft {
+  if (pick === null) return { kind: "whole", ticked: check !== "checked" };
+  if (check === "checked") return { kind: "fields", pick: { selection: new Set(), answers: {} } };
+  return {
+    kind: "fields",
+    pick: { selection: new Set(allAddresses(tree)), answers: pick.answers },
+  };
 }

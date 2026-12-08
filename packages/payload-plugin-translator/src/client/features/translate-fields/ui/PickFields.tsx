@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 
-import { FieldTree, allAddresses, filterTree } from "../../../entities/translation/index.js";
+import {
+  FieldTree,
+  allAddresses,
+  filterTree,
+  rowScopeText,
+} from "../../../entities/translation/index.js";
 import type { PickingFields } from "./TranslateFields.types.js";
 import { useFieldPick } from "./useFieldPick.js";
 
@@ -32,7 +37,7 @@ export function PickFields(props: PickingFields) {
         picking={pick.picking}
       />
       <p className={styles.count}>
-        {pick.picked.length} of {total} fields
+        {rowScopeText({ fields: pick.picked.length, total })}
         {pick.unanswered && " · choose what to do with the lists without links"}
       </p>
     </div>

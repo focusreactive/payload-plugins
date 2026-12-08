@@ -25,12 +25,11 @@ export function failedLine({ failedLocale, message }: FailedBarState, labelOf: L
 
 export function idleReason(state: IdleReasonState, labelOf: LabelOf): string {
   switch (state.kind) {
+    case "up-to-date":
     case "nothing-ticked":
       return "No locale is ticked.";
     case "unanswered":
       return `Choose what to do with the lists without links in ${labelOf(state.locale)}.`;
-    case "empty-pick":
-      return `No field of ${labelOf(state.locale)} is ticked.`;
   }
 }
 
@@ -42,7 +41,8 @@ export function translateText(labels: readonly string[]): string {
 }
 
 export function planSummary(locales: number, fields: number): string {
-  return `${plural(locales, "locale", "locales")} · ${plural(fields, "field", "fields")}`;
+  const counted = plural(locales, "locale", "locales");
+  return fields === 0 ? counted : `${counted} · ${plural(fields, "field", "fields")}`;
 }
 
 export function runControlNames(labels: readonly string[]): RunControlNames {

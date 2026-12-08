@@ -8,7 +8,11 @@ import type {
   WorldRules,
 } from "../../../../entities/translation/__tests__/stub-world/model/index.js";
 import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index.js";
-import type { ContentState } from "../../../../../types/wire/DocumentTranslationState.js";
+import type {
+  ContentState,
+  LocaleRows,
+  TreeNode,
+} from "../../../../../types/wire/DocumentTranslationState.js";
 import type { Abilities } from "../../../../../types/wire/TranslateKitConfig.js";
 import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture.js";
 import { TranslationRepositoryProvider } from "../../../../entities/translation/index.js";
@@ -72,8 +76,28 @@ export const CONTENTS: Record<string, ContentState> = {
   nl: { kind: "untracked" },
 };
 
+type WorldSeed = {
+  contents?: Record<string, ContentState>;
+  rows?: Record<string, LocaleRows>;
+  tree?: readonly TreeNode[];
+  run?: SeededRun | null;
+};
+
+export const world = ({
+  contents = CONTENTS,
+  rows = {},
+  tree = SCENARIOS.empty.fixture.tree,
+  run = null,
+}: WorldSeed = {}): WorldRules => {
+  return {
+    ...SCENARIOS.empty,
+    fixture: { ...SCENARIOS.empty.fixture, tree },
+    seed: () => ({ contents, run, rows }),
+  };
+};
+
 export const seeded = (run: SeededRun | null = null): WorldRules => {
-  return { ...SCENARIOS.empty, seed: () => ({ contents: CONTENTS, run }) };
+  return world({ run });
 };
 
 type Showing = {

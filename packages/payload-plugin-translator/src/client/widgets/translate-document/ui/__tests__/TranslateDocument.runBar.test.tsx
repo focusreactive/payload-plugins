@@ -4,8 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { SeededRun } from "../../../../entities/translation/__tests__/stub-world/model/index.js";
 import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index.js";
+import { EnqueueDocumentInputSchema } from "../../../../../server/features/enqueue-translation/model.js";
 import { ApiRequestError } from "../../../../shared/api/errors/ApiRequestError.js";
 import {
+  CONTENTS,
   EVERY_ABILITY,
   barOf,
   loadedPanel,
@@ -14,6 +16,7 @@ import {
   seeded,
   show,
   tracked,
+  world,
 } from "./panel.fixture.js";
 
 const saved = vi.hoisted(() => ({ time: 0 }));
@@ -29,9 +32,20 @@ const include = (dialog: HTMLElement, label: string) => {
   return rowOf(dialog, label).queryByRole("checkbox", { name: `Include ${label} in the run` });
 };
 
-const ticked = (dialog: HTMLElement, label: string): boolean | null => {
+type Check = "checked" | "mixed" | "unchecked";
+
+const checkOf = (dialog: HTMLElement, label: string): Check | null => {
   const box = include(dialog, label);
-  return box === null ? null : (box as HTMLInputElement).checked;
+  if (!(box instanceof HTMLInputElement)) return null;
+  if (box.indeterminate && box.checked) throw new Error(`${label} is both checked and mixed`);
+  if (box.indeterminate) return "mixed";
+  return box.checked ? "checked" : "unchecked";
+};
+
+const clickInclude = (dialog: HTMLElement, label: string) => {
+  const box = include(dialog, label);
+  if (!box) throw new Error(`no checkbox for ${label}`);
+  fireEvent.click(box);
 };
 
 const barButton = (dialog: HTMLElement, name: RegExp | string) => {
@@ -60,25 +74,28 @@ describe("the run bar", () => {
     show();
     const dialog = await loadedPanel();
 
-    expect([ticked(dialog, "Français"), ticked(dialog, "Español")]).toEqual([true, true]);
-    expect(ticked(dialog, "Nederlands")).toBe(false);
-    expect(ticked(dialog, "Deutsch")).toBe(false);
+    expect(
+      ["Français", "Español", "Nederlands", "Deutsch"].map((label) => checkOf(dialog, label))
+    ).toEqual(["mixed", "checked", "unchecked", "unchecked"]);
     expect(barOf(dialog).getByText("2 locales · 11 fields")).toBeTruthy();
     const translate = barButton(dialog, "Translate Français and Español");
     expect(translate.textContent).toBe("Translate 2 locales");
 
-    fireEvent.click(include(dialog, "Français")!);
+    clickInclude(dialog, "Français");
+    expect(barOf(dialog).getByText("2 locales · 16 fields")).toBeTruthy();
+    clickInclude(dialog, "Français");
 
     expect(barButton(dialog, "Translate Español").textContent).toBe("Translate Español");
     expect(barOf(dialog).getByText("1 locale · 8 fields")).toBeTruthy();
   });
 
-  it("does nothing with nothing ticked, and says why", async () => {
+  it("does nothing with nothing ticked, says why, and sums nothing", async () => {
     const { repository } = show();
     const enqueue = vi.spyOn(repository, "enqueueDocument");
     const dialog = await loadedPanel();
-    fireEvent.click(include(dialog, "Français")!);
-    fireEvent.click(include(dialog, "Español")!);
+    clickInclude(dialog, "Français");
+    clickInclude(dialog, "Français");
+    clickInclude(dialog, "Español");
 
     const translate = barButton(dialog, /^Translate/u);
     fireEvent.click(translate);
@@ -86,7 +103,31 @@ describe("the run bar", () => {
     expect(translate.getAttribute("aria-disabled")).toBe("true");
     const reason = document.querySelector(`[id="${translate.getAttribute("aria-describedby")}"]`);
     expect(reason?.textContent).toBe("No locale is ticked.");
+    expect(barOf(dialog).queryByText(/0 locales/u)).toBeNull();
+    expect(barOf(dialog).queryByText("Every locale is up to date")).toBeNull();
     expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it("says every locale is up to date only when every row is, with nothing to sum", async () => {
+    const current = tracked({});
+    show({ rules: world({ contents: { de: current, fr: current, es: current, nl: current } }) });
+    const dialog = await loadedPanel();
+
+    expect(barOf(dialog).getByText("Every locale is up to date")).toBeTruthy();
+    expect(barOf(dialog).queryByText(/0 locales/u)).toBeNull();
+    expect(barButton(dialog, /^Translate/u).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("claims no locale is up to date when the behind ones cannot join", async () => {
+    const behind = tracked({ summary: "drifted" });
+    show({
+      rules: world({ contents: { de: behind, fr: behind, es: behind, nl: behind } }),
+      abilities: { ...EVERY_ABILITY, staleness: false },
+    });
+    const dialog = await loadedPanel();
+
+    expect(within(dialog).queryByText("Every locale is up to date")).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /^Translate/u })).toBeNull();
   });
 
   it("names a queued run's locales and acts on all of them", async () => {
@@ -136,7 +177,7 @@ describe("the run bar", () => {
       "Starting a new run replaces the failed one — Français and Español stay untranslated.";
 
     expect(within(dialog).queryByText(warning)).toBeNull();
-    fireEvent.click(include(dialog, "Deutsch")!);
+    clickInclude(dialog, "Deutsch");
 
     expect(barOf(dialog).getByText(warning)).toBeTruthy();
   });
@@ -155,6 +196,7 @@ describe("the run bar", () => {
 
     await within(dialog).findByRole("alert");
     expect(within(dialog).queryByText("Every locale is up to date")).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /^Translate/u })).toBeNull();
   });
 
   it("hides the controls the editor may not use", async () => {
@@ -194,14 +236,21 @@ describe("the rows while a run is live", () => {
 });
 
 describe("what a row says it will get", () => {
-  it("names the fields of a behind row, the whole document of an empty or hand-written one", async () => {
+  it("counts the ticked fields of every row as its open tree does", async () => {
     show();
     const dialog = await loadedPanel();
-    fireEvent.click(include(dialog, "Nederlands")!);
 
-    expect(rowOf(dialog, "Français").getByText("Update · 3 fields")).toBeTruthy();
-    expect(rowOf(dialog, "Español").getByText("Whole document · 8 fields")).toBeTruthy();
-    expect(rowOf(dialog, "Nederlands").getByText("Whole document · 8 fields")).toBeTruthy();
+    expect(rowOf(dialog, "Français").getByText("3 of 8 fields")).toBeTruthy();
+    expect(rowOf(dialog, "Español").getByText("8 of 8 fields")).toBeTruthy();
+    expect(rowOf(dialog, "Nederlands").getByText("0 of 8 fields")).toBeTruthy();
+    expect(rowOf(dialog, "Deutsch").getByText("0 of 8 fields")).toBeTruthy();
+    for (const label of ["Français", "Nederlands", "Deutsch"]) {
+      fireEvent.click(within(dialog).getByRole("button", { name: `Show ${label} fields` }));
+      const row = rowOf(dialog, label);
+      expect(row.getByText(/of 8 fields/u, { selector: "p" }).textContent).toBe(
+        row.getByText(/of 8 fields/u, { selector: "span" }).textContent
+      );
+    }
   });
 
   it("counts an edited pick, and the bar's total drops with it", async () => {
@@ -213,6 +262,139 @@ describe("what a row says it will get", () => {
 
     expect(rowOf(dialog, "Français").getByText("2 of 8 fields", { selector: "span" })).toBeTruthy();
     expect(barOf(dialog).getByText("2 locales · 10 fields")).toBeTruthy();
+  });
+});
+
+describe("a locale's checkbox and its fields", () => {
+  it("ticks every field from mixed, unticks them all from checked, and follows the tree", async () => {
+    show();
+    const dialog = await loadedPanel();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Show Français fields" }));
+    const summary = () => within(dialog).getByRole("checkbox", { name: "Summary" });
+
+    clickInclude(dialog, "Français");
+    expect(checkOf(dialog, "Français")).toBe("checked");
+    expect(summary()).toHaveProperty("checked", true);
+    fireEvent.click(summary());
+    expect(checkOf(dialog, "Français")).toBe("mixed");
+    fireEvent.click(summary());
+    expect(checkOf(dialog, "Français")).toBe("checked");
+    clickInclude(dialog, "Français");
+
+    expect(checkOf(dialog, "Français")).toBe("unchecked");
+    expect(summary()).toHaveProperty("checked", false);
+    expect(rowOf(dialog, "Français").getByText("0 of 8 fields", { selector: "span" })).toBeTruthy();
+  });
+
+  it("joins an unchecked locale through one field, and forgets its pick once unticked", async () => {
+    show();
+    const dialog = await loadedPanel();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Show Nederlands fields" }));
+    const box = (name: string) => within(dialog).getByRole("checkbox", { name });
+
+    fireEvent.click(box("Summary"));
+    expect(checkOf(dialog, "Nederlands")).toBe("mixed");
+    clickInclude(dialog, "Nederlands");
+    clickInclude(dialog, "Nederlands");
+    expect(checkOf(dialog, "Nederlands")).toBe("unchecked");
+    clickInclude(dialog, "Nederlands");
+
+    expect(checkOf(dialog, "Nederlands")).toBe("checked");
+    expect(
+      [box("Title"), box("Summary")].map((each) => (each as HTMLInputElement).checked)
+    ).toEqual([true, true]);
+  });
+
+  it("gives a locale that holds nothing a plain tick that never shows mixed", async () => {
+    show();
+    const dialog = await loadedPanel();
+    const box = include(dialog, "Español") as HTMLInputElement;
+
+    clickInclude(dialog, "Español");
+    expect([box.checked, box.indeterminate]).toEqual([false, false]);
+    expect(barButton(dialog, /^Translate/u).textContent).toBe("Translate Français");
+    clickInclude(dialog, "Español");
+
+    expect([box.checked, box.indeterminate]).toEqual([true, false]);
+  });
+
+  it("gives a tree with no fields a plain tick, unticked, that sends the whole document", async () => {
+    const { repository } = show({ rules: world({ tree: [] }) });
+    const enqueue = vi
+      .spyOn(repository, "enqueueDocument")
+      .mockResolvedValue({ success: true, queued: 1 });
+    const dialog = await loadedPanel();
+
+    expect(checkOf(dialog, "Nederlands")).toBe("unchecked");
+    expect(rowOf(dialog, "Nederlands").getByText("Whole document")).toBeTruthy();
+    clickInclude(dialog, "Nederlands");
+    expect(checkOf(dialog, "Nederlands")).toBe("checked");
+    fireEvent.click(barButton(dialog, /^Translate .*Nederlands$/u));
+
+    await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(1));
+    expect(enqueue.mock.calls[0]?.[0].locale_scopes?.nl).toEqual({});
+  });
+
+  it("ticks and locks a whole missing row from one of its fields", async () => {
+    show({ rules: world({ rows: { nl: { unlinkedLists: [], missingRows: ["sections.b1"] } } }) });
+    const dialog = await loadedPanel();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Show Nederlands fields" }));
+
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Heading" }));
+
+    const lead = within(dialog).getByRole("checkbox", { name: "Lead" });
+    expect([(lead as HTMLInputElement).checked, (lead as HTMLInputElement).disabled]).toEqual([
+      true,
+      true,
+    ]);
+    expect(checkOf(dialog, "Nederlands")).toBe("mixed");
+    expect(
+      rowOf(dialog, "Nederlands").getByText("2 of 8 fields", { selector: "span" })
+    ).toBeTruthy();
+  });
+});
+
+describe("a behind locale whose changed fields reach a list without links", () => {
+  const SIDEBAR = { address: "sidebar", sourceRows: 2, targetRows: 3 };
+  const listWorld = () => {
+    return world({
+      contents: { ...CONTENTS, fr: tracked({ "sidebar.s1.text": "drifted" }) },
+      rows: { fr: { unlinkedLists: [SIDEBAR], missingRows: [] } },
+    });
+  };
+
+  it("waits for the answer, then sends it beside the stale rule, or with every field and no filter", async () => {
+    const { repository } = show({ rules: listWorld() });
+    const enqueue = vi
+      .spyOn(repository, "enqueueDocument")
+      .mockResolvedValue({ success: true, queued: 2 });
+    const dialog = await loadedPanel();
+    clickInclude(dialog, "Español");
+    const translate = barButton(dialog, /^Translate/u);
+    const reason = () => {
+      return document.querySelector(`[id="${translate.getAttribute("aria-describedby")}"]`)
+        ?.textContent;
+    };
+
+    expect(translate.getAttribute("aria-disabled")).toBe("true");
+    expect(reason()).toBe("Choose what to do with the lists without links in Français.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Show Français fields" }));
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Replace the list Sidebar" }));
+    fireEvent.click(barButton(dialog, /^Translate/u));
+    await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(1));
+    clickInclude(dialog, "Français");
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Add beside Sidebar" }));
+    fireEvent.click(barButton(dialog, /^Translate/u));
+    await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(2));
+
+    const bodies = enqueue.mock.calls.map(([body]) => body);
+    expect(bodies.map((body) => body.locale_scopes?.fr)).toEqual([
+      { filters: [{ kind: "rule", name: "stale" }], unlinked_list_answers: { sidebar: "replace" } },
+      { unlinked_list_answers: { sidebar: "append" } },
+    ]);
+    for (const body of bodies) {
+      expect(EnqueueDocumentInputSchema.safeParse(body).success).toBe(true);
+    }
   });
 });
 
@@ -238,27 +420,10 @@ describe("the editor's choices", () => {
     expect(rowOf(dialog, "Français").getByText("2 of 8 fields", { selector: "span" })).toBeTruthy();
   });
 
-  it("tick a row whose pick is edited, and keep the pick through an untick", async () => {
-    show();
-    const dialog = await loadedPanel();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Show Nederlands fields" }));
-
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Summary" }));
-    expect(ticked(dialog, "Nederlands")).toBe(true);
-    fireEvent.click(include(dialog, "Nederlands")!);
-    fireEvent.click(include(dialog, "Nederlands")!);
-
-    expect(ticked(dialog, "Nederlands")).toBe(true);
-    expect(within(dialog).getByRole("checkbox", { name: "Summary" })).toHaveProperty(
-      "checked",
-      true
-    );
-  });
-
   it("return to the defaults when a run starts elsewhere, with an open tree still open", async () => {
     const { repository, rerender } = show();
     const dialog = await loadedPanel();
-    fireEvent.click(include(dialog, "Español")!);
+    clickInclude(dialog, "Español");
     fireEvent.click(within(dialog).getByRole("button", { name: "Show Nederlands fields" }));
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Summary" }));
     await repository.enqueueDocument({
@@ -276,7 +441,10 @@ describe("the editor's choices", () => {
     await readAgain(2, /^Translating Deutsch/u);
     await readAgain(3, /^\d+ locales? · \d+ fields?$/u);
 
-    expect([ticked(dialog, "Español"), ticked(dialog, "Nederlands")]).toEqual([true, false]);
+    expect([checkOf(dialog, "Español"), checkOf(dialog, "Nederlands")]).toEqual([
+      "checked",
+      "unchecked",
+    ]);
     expect(rowOf(dialog, "Nederlands").getByText("0 of 8 fields", { selector: "p" })).toBeTruthy();
   });
 });
@@ -286,13 +454,13 @@ describe("the editor's choices after a start", () => {
     const { repository } = show();
     vi.spyOn(repository, "enqueueDocument").mockResolvedValue({ success: true, queued: 3 });
     const dialog = await loadedPanel();
-    fireEvent.click(include(dialog, "Nederlands")!);
-    fireEvent.click(include(dialog, "Español")!);
+    clickInclude(dialog, "Nederlands");
+    clickInclude(dialog, "Español");
 
     fireEvent.click(barButton(dialog, "Translate Français and Nederlands"));
 
-    await waitFor(() => expect(ticked(dialog, "Nederlands")).toBe(false));
-    expect(ticked(dialog, "Español")).toBe(true);
+    await waitFor(() => expect(checkOf(dialog, "Nederlands")).toBe("unchecked"));
+    expect(checkOf(dialog, "Español")).toBe("checked");
   });
 });
 
@@ -340,17 +508,17 @@ describe("a command waiting for the server", () => {
     const { repository } = show();
     vi.spyOn(repository, "enqueueDocument").mockRejectedValue(failure);
     const dialog = await loadedPanel();
-    fireEvent.click(include(dialog, "Nederlands")!);
-    fireEvent.click(include(dialog, "Español")!);
+    clickInclude(dialog, "Nederlands");
+    clickInclude(dialog, "Español");
 
     fireEvent.click(barButton(dialog, "Translate Français and Nederlands"));
 
     expect((await barOf(dialog).findByRole("alert")).textContent).toBe(said);
     expect([
-      ticked(dialog, "Français"),
-      ticked(dialog, "Español"),
-      ticked(dialog, "Nederlands"),
-    ]).toEqual([true, false, true]);
+      checkOf(dialog, "Français"),
+      checkOf(dialog, "Español"),
+      checkOf(dialog, "Nederlands"),
+    ]).toEqual(["mixed", "unchecked", "checked"]);
   });
 });
 

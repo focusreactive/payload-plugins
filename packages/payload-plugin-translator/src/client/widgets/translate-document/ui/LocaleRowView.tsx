@@ -10,6 +10,7 @@ import {
   LocaleStatus,
   localeRowOf,
   rowScopeText,
+  toggledLocale,
   treeModeOf,
 } from "../../../entities/translation/index.js";
 import { LocaleActions, useLocaleActions } from "../../../features/locale-actions/index.js";
@@ -54,8 +55,7 @@ export function LocaleRowView({
   const label = labelOf(state.locale);
   const isOpen = expanded && mode !== null;
   const actions = useLocaleActions(document, state.locale);
-  const { offer } = planned;
-  const defaultTicked = offer.kind === "offered" && offer.defaultTicked;
+  const { offered } = planned;
   const muted = documentRunLive && row.kind !== "queued" && row.kind !== "translating";
 
   return (
@@ -64,13 +64,14 @@ export function LocaleRowView({
       data-muted={muted || undefined}
     >
       <div className={styles.row}>
-        {offer.kind === "offered" && (
+        {offered && (
           <Checkbox
             className={styles.include}
             aria-label={`Include ${label} in the run`}
-            checked={planned.ticked}
+            checked={planned.check === "checked"}
+            mixed={planned.check === "mixed"}
             disabled={runCommandPending}
-            onChange={(event) => drafting.tick(state.locale, event.target.checked, defaultTicked)}
+            onChange={() => drafting.set(state.locale, toggledLocale(planned, tree))}
           />
         )}
         <LocaleToggle
@@ -81,9 +82,7 @@ export function LocaleRowView({
         />
         <span className={styles.status}>
           <LocaleStatus row={row} labelOf={labelOf} now={now} />
-          {offer.kind === "offered" && (
-            <span className={styles.scope}>{rowScopeText(planned)}</span>
-          )}
+          {offered && <span className={styles.scope}>{rowScopeText(planned)}</span>}
         </span>
         <LocaleNotes state={state} source={source} labelOf={labelOf} />
         <LocaleActions
@@ -100,8 +99,8 @@ export function LocaleRowView({
           state={state}
           pick={planned.pick}
           onPick={
-            offer.kind === "offered" && !runCommandPending
-              ? (pick) => drafting.pick(state.locale, pick, defaultTicked)
+            offered && !runCommandPending
+              ? (pick) => drafting.set(state.locale, { kind: "fields", pick })
               : null
           }
           localeLabel={label}

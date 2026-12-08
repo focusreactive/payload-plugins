@@ -3,12 +3,11 @@ import { useState } from "react";
 import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
 import type { LocaleCode } from "../../../../types/wire/primitives.js";
 import {
-  type LocalePick,
+  type LocaleDraft,
   draftUnder,
   emptyDraft,
   runKeyOf,
-  withPickTicked,
-  withTick,
+  withLocale,
 } from "../../../entities/translation/index.js";
 
 export function useRunDraft(state: DocumentTranslationState | undefined) {
@@ -20,15 +19,8 @@ export function useRunDraft(state: DocumentTranslationState | undefined) {
   return {
     draft,
     clear: () => setStored(emptyDraft(runKey)),
-    tick: (locale: LocaleCode, ticked: boolean, defaultTicked: boolean) => {
-      setStored((current) =>
-        withTick(draftUnder(current, runKey), { locale, ticked, defaultTicked })
-      );
-    },
-    pick: (locale: LocaleCode, pick: LocalePick, defaultTicked: boolean) => {
-      setStored((current) =>
-        withPickTicked(draftUnder(current, runKey), { locale, pick, defaultTicked })
-      );
+    set: (locale: LocaleCode, entry: LocaleDraft) => {
+      setStored((current) => withLocale(draftUnder(current, runKey), locale, entry));
     },
   };
 }

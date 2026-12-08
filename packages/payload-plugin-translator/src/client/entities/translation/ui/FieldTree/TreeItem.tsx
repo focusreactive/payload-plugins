@@ -28,12 +28,6 @@ export function TreeItem({ node, hint, picking }: TreeItemProps) {
         {picking && <NodeCheckbox node={node} picking={picking} label={node.label} />}
         <span className={styles.name}>{node.label}</span>
         {drift && <DriftTag drift={drift} />}
-        {picking?.addedWhole.has(node.address) && (
-          <span className={`${styles.muted} ${styles.note}`}>
-            · added whole
-            <InfoPopover label="About blocks added whole" content={hint.addedWhole} />
-          </span>
-        )}
         {!picking && node.required && <span className={styles.muted}>required</span>}
       </li>
     );
@@ -47,6 +41,12 @@ export function TreeItem({ node, hint, picking }: TreeItemProps) {
       <div className={styles.item}>
         {picking && <NodeCheckbox node={node} picking={picking} label={node.label} />}
         <span className={`${styles.name} ${styles.strong}`}>{node.label}</span>
+        {picking?.addedWhole.has(node.address) && (
+          <span className={`${styles.muted} ${styles.note}`}>
+            · added whole
+            <InfoPopover label="About blocks added whole" content={hint.addedWhole} />
+          </span>
+        )}
         {unlinked && (
           <NotLinkedTag
             count={unlinked.targetRows}

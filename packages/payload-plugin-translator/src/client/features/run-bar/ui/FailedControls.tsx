@@ -36,7 +36,7 @@ export function FailedControls({ state, plan, commands, labelOf }: FailedControl
           onPress={commands.retry}
         />
       )}
-      {plan && state.idle.kind !== "nothing-tickable" && (
+      {plan && state.idle.kind !== "nothing-joinable" && (
         <IdleControls state={state.idle} plan={plan} commands={commands} labelOf={labelOf} />
       )}
       {state.idle.kind === "ready" && (

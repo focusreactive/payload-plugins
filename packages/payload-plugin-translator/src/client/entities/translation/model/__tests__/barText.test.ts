@@ -49,7 +49,7 @@ describe("the run bar's words", () => {
   it("says why Translate cannot act", () => {
     expect(idleReason({ kind: "nothing-ticked" }, labelOf)).toBe("No locale is ticked.");
     expect(idleReason({ kind: "unanswered", locale: "fr" }, labelOf)).toContain("Français");
-    expect(idleReason({ kind: "empty-pick", locale: "es" }, labelOf)).toContain("Español");
+    expect(idleReason({ kind: "up-to-date" }, labelOf)).toBe("No locale is ticked.");
   });
 
   it("names one locale on the button, and counts several", () => {
@@ -61,6 +61,10 @@ describe("the run bar's words", () => {
   it("sums the ticked locales and their fields", () => {
     expect(planSummary(2, 9)).toBe("2 locales · 9 fields");
     expect(planSummary(1, 1)).toBe("1 locale · 1 field");
+  });
+
+  it("counts only the locales when every ticked one goes in with no fields to count", () => {
+    expect(planSummary(1, 0)).toBe("1 locale");
   });
 
   it("names every locale a control acts on, by label", () => {

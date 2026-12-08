@@ -5,10 +5,10 @@ import type { RunPlan } from "./RunPlan.types.js";
 
 export type IdleBarState =
   | { readonly kind: "no-right" }
-  | { readonly kind: "nothing-tickable" }
+  | { readonly kind: "nothing-joinable" }
+  | { readonly kind: "up-to-date" }
   | { readonly kind: "nothing-ticked" }
   | { readonly kind: "unanswered"; readonly locale: LocaleCode }
-  | { readonly kind: "empty-pick"; readonly locale: LocaleCode }
   | { readonly kind: "ready"; readonly locales: readonly LocaleCode[]; readonly fields: number };
 
 type LiveRun = {

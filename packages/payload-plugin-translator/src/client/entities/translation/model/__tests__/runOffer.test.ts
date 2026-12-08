@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import type { LocaleRow } from "../localeRow.js";
 import { runOfferOf } from "../runOffer.js";
-import type { RunOffer } from "../RunOffer.types.js";
 
 const AT = "2026-11-01T09:00:00.000Z";
 const locales = ["de", "fr"];
@@ -35,8 +34,6 @@ const everyRow: readonly LocaleRow[] = [
 const runRows: readonly LocaleRow[] = [queued, translating, failed, notStarted];
 const stalenessEither: readonly boolean[] = [true, false];
 
-const nothing: RunOffer = { kind: "none" };
-
 const underEitherStaleness = (rows: readonly LocaleRow[]): [string, LocaleRow, boolean][] => {
   return rows.flatMap((row) => {
     return stalenessEither.map((staleness): [string, LocaleRow, boolean] => [
@@ -47,74 +44,45 @@ const underEitherStaleness = (rows: readonly LocaleRow[]): [string, LocaleRow, b
   });
 };
 
-describe("what a locale row offers the document's run", () => {
+describe("whether a locale row may join the document's run", () => {
   it.each(underEitherStaleness(everyRow))(
-    "offers nothing without the translate right (%s, staleness %s)",
+    "lets no locale join without the translate right (%s, staleness %s)",
     (_, row, staleness) => {
-      expect(runOfferOf(row, { translate: false, staleness })).toEqual(nothing);
+      expect(runOfferOf(row, { translate: false, staleness })).toBe(false);
     }
   );
 
-  it("offers a behind locale ticked and sent the stale rule", () => {
-    expect(runOfferOf(behind, { translate: true, staleness: true })).toEqual({
-      kind: "offered",
-      defaultTicked: true,
-      defaultScope: "behind",
-    });
+  it("lets a behind locale join with the staleness ability", () => {
+    expect(runOfferOf(behind, { translate: true, staleness: true })).toBe(true);
   });
 
-  it("offers a behind locale nothing without the staleness ability", () => {
-    expect(runOfferOf(behind, { translate: true, staleness: false })).toEqual(nothing);
+  it("keeps a behind locale out without the staleness ability", () => {
+    expect(runOfferOf(behind, { translate: true, staleness: false })).toBe(false);
+  });
+
+  it.each(stalenessEither)("lets a locale with nothing in it join (staleness %s)", (staleness) => {
+    expect(runOfferOf(notTranslated, { translate: true, staleness })).toBe(true);
+  });
+
+  it.each(stalenessEither)("lets a locale written by hand join (staleness %s)", (staleness) => {
+    expect(runOfferOf(writtenByHand, { translate: true, staleness })).toBe(true);
   });
 
   it.each(stalenessEither)(
-    "offers a locale with nothing in it ticked and whole (staleness %s)",
+    "lets a locale translated where no records are kept join (staleness %s)",
     (staleness) => {
-      expect(runOfferOf(notTranslated, { translate: true, staleness })).toEqual({
-        kind: "offered",
-        defaultTicked: true,
-        defaultScope: "whole",
-      });
+      expect(runOfferOf(translated, { translate: true, staleness })).toBe(true);
     }
   );
 
-  it.each(stalenessEither)(
-    "offers a locale written by hand unticked and whole (staleness %s)",
-    (staleness) => {
-      expect(runOfferOf(writtenByHand, { translate: true, staleness })).toEqual({
-        kind: "offered",
-        defaultTicked: false,
-        defaultScope: "whole",
-      });
-    }
-  );
-
-  it.each(stalenessEither)(
-    "offers a locale translated where no records are kept unticked and whole (staleness %s)",
-    (staleness) => {
-      expect(runOfferOf(translated, { translate: true, staleness })).toEqual({
-        kind: "offered",
-        defaultTicked: false,
-        defaultScope: "whole",
-      });
-    }
-  );
-
-  it.each(stalenessEither)(
-    "offers an up-to-date locale unticked, whole (staleness %s)",
-    (staleness) => {
-      expect(runOfferOf(upToDate, { translate: true, staleness })).toEqual({
-        kind: "offered",
-        defaultTicked: false,
-        defaultScope: "whole",
-      });
-    }
-  );
+  it.each(stalenessEither)("lets an up-to-date locale join (staleness %s)", (staleness) => {
+    expect(runOfferOf(upToDate, { translate: true, staleness })).toBe(true);
+  });
 
   it.each(underEitherStaleness(runRows))(
-    "offers a locale of a run nothing, whatever stage the run is at (%s, staleness %s)",
+    "keeps a locale of a run out, whatever stage the run is at (%s, staleness %s)",
     (_, row, staleness) => {
-      expect(runOfferOf(row, { translate: true, staleness })).toEqual(nothing);
+      expect(runOfferOf(row, { translate: true, staleness })).toBe(false);
     }
   );
 });

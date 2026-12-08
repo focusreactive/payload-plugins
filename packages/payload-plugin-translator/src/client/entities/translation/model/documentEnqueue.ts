@@ -20,14 +20,19 @@ type DocumentRunEnqueue = {
   scopes: readonly (readonly [LocaleCode, RunScope])[];
 };
 
+function filtersOf(scope: RunScope): LocaleScopeBody["filters"] {
+  if (scope.kind === "leaves") return [{ kind: "leaves", addresses: [...scope.addresses] }];
+  if (scope.kind === "behind") return [{ kind: "rule", name: "stale" }];
+  return undefined;
+}
+
 function localeScopeOf(scope: RunScope): LocaleScopeBody {
-  if (scope.kind === "leaves") {
-    const filters = [{ kind: "leaves" as const, addresses: [...scope.addresses] }];
-    if (Object.keys(scope.answers).length === 0) return { filters };
-    return { filters, unlinked_list_answers: { ...scope.answers } };
-  }
-  if (scope.kind === "behind") return { filters: [{ kind: "rule", name: "stale" }] };
-  return {};
+  const filters = filtersOf(scope);
+  const answers = Object.keys(scope.answers).length > 0 ? { ...scope.answers } : undefined;
+  return {
+    ...(filters && { filters }),
+    ...(answers && { unlinked_list_answers: answers }),
+  };
 }
 
 function addressOf(document: DocumentAddress, targets: readonly LocaleCode[]): EnqueueBody {

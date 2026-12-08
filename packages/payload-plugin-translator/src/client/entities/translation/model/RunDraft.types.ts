@@ -9,20 +9,11 @@ export type LocalePick = {
   readonly answers: Readonly<ListAnswers>;
 };
 
+export type LocaleDraft =
+  | { readonly kind: "fields"; readonly pick: LocalePick }
+  | { readonly kind: "whole"; readonly ticked: boolean };
+
 export type RunDraft = {
   readonly runKey: RunKey;
-  readonly tickOverrides: Readonly<Record<LocaleCode, boolean>>;
-  readonly editedPicks: Readonly<Record<LocaleCode, LocalePick>>;
-};
-
-export type TickChange = {
-  readonly locale: LocaleCode;
-  readonly ticked: boolean;
-  readonly defaultTicked: boolean;
-};
-
-export type PickChange = {
-  readonly locale: LocaleCode;
-  readonly pick: LocalePick;
-  readonly defaultTicked: boolean;
+  readonly locales: Readonly<Record<LocaleCode, LocaleDraft>>;
 };
