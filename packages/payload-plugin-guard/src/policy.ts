@@ -1,4 +1,10 @@
-import { buildConfig, type PayloadRequest, type SanitizedConfig } from "payload";
+import {
+  buildConfig,
+  type Endpoint,
+  Forbidden,
+  type PayloadRequest,
+  type SanitizedConfig,
+} from "payload";
 
 import { assertNotFailed, checkBeforeInit, failBoot } from "./boot";
 import { censusOf, endpointsOf, lockEndpoints } from "./census";
@@ -368,6 +374,29 @@ const panelOnly = (access: Access): Access =>
     ])
   );
 
+// Payload's preference endpoints check only that a user exists and write through the database adapter, so no access function runs.
+const panelOnlyPreferences = (config: SanitizedConfig, coreHandlers: Set<unknown>) => {
+  const preferences = config.collections.find(
+    (collection) => (collection.slug as string) === "payload-preferences"
+  );
+  if (!preferences?.endpoints) {
+    return;
+  }
+  preferences.endpoints = preferences.endpoints.map((endpoint): Endpoint => {
+    if (!coreHandlers.has(endpoint.handler)) {
+      return endpoint;
+    }
+    const handler: Endpoint["handler"] = async (req) => {
+      if (req.user && (await principalOf(req)).kind !== "panel") {
+        throw new Forbidden(req.t);
+      }
+      return await endpoint.handler(req);
+    };
+    coreHandlers.add(handler);
+    return { ...endpoint, handler };
+  });
+};
+
 const applyCollections = (check: PolicyCheck, config: SanitizedConfig, policy: PolicyShape) => {
   const folders = config.folders ? config.folders.slug : "payload-folders";
   const defaultable = new Set<string>([
@@ -671,6 +700,7 @@ export const withAccessPolicy = async (
     ...config.loggingLevels,
   } as typeof config.loggingLevels;
   config.hooks.afterError = [...(config.hooks.afterError ?? []), logPolicyRefusal];
+  panelOnlyPreferences(config, core.handlers);
   const applied: AppliedPolicy = {
     coreHandlers: core.handlers,
     coreSources: core.sources,

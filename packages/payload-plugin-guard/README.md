@@ -14,7 +14,7 @@ It is for projects that use the `@focus-reactive/*` plugins, and for authors of 
 - **Typed predicates.** A gate answers yes or no, a filter answers yes, no or a `where`, and `and`, `or` and `not` combine them.
 - **Guarded plugins.** A plugin declares named capabilities, the project grants each one with a gate, and the plugin's endpoints, collections and Local API calls go through the guard.
 - **Local API wrappers.** `caller` runs as the requesting user with `overrideAccess: false`; `system(reason)` runs with access off, limited to the slugs a plugin owns, manages or reads.
-- **Public site reads.** `site(payload)` and the `siteRender` gate give the site's own Local API reads a rule that no REST, GraphQL or admin request can match; `serviceKey` and `remoteSite` give a site on another deployment the same reads over REST, with an API key that only reads.
+- **Public site reads.** `site(payload)` and the `siteRender` gate give the site's own Local API reads a rule that no REST, GraphQL or admin request can match; `serviceKey` and `remoteSite` give a site on another deployment the same reads over REST, with an API key that the gate admits only on `GET` requests.
 - **Routes and server actions.** `route()` and `action()` give Next.js route handlers and `"use server"` actions the same checks as plugin endpoints.
 - **An endpoint census** that fails the config when an endpoint was registered outside the guard and was not reviewed.
 
@@ -180,6 +180,7 @@ Rules worth knowing:
 - A config without globals may leave out the `globals` key; with globals, a missing key reports every global as missing.
 - `"payload-default"` keeps Payload's own access and is accepted only for `payload-preferences`, `payload-locked-documents`, `payload-jobs`, `payload-kv`, the folders collection and `payload-query-presets`.
   Payload's defaults admit any signed-in user, so the guard also requires a panel user and refuses a user of another auth collection.
+  Payload's preference endpoints, `/api/payload-preferences/<key>`, run no access function and write through the database adapter, so the guard answers them with 403 for every signed-in caller who is not a panel user, whatever the policy entry says; anonymous callers keep Payload's 401.
   Query presets accept nothing else, because their access carries the per-preset sharing rules.
   `payload-migrations` needs a real entry, because Payload gives it no access of its own, which lets any logged-in user read it.
   The global `payload-jobs-stats`, which Payload adds when a task or workflow has a `schedule`, needs `{ read: nobody, update: nobody }`, because the job scheduler reads and writes it through the database adapter, so no user needs it.
@@ -210,7 +211,7 @@ A `Gate` is accepted wherever a `Filter` is, never the other way round.
 | `anyone` | a gate that is always true, for deliberately public reads |
 | `panelUser` | a gate that is true for a user of the admin user collection who may open the admin |
 | `siteRender` | a gate that is true only for a read made through `site(payload)`, see [Reads of the public site](#reads-of-the-public-site) |
-| `serviceKey(collection)` | a gate that is true only for a request with an API key of a user of `collection`, see [Reads of a site on another deployment](#reads-of-a-site-on-another-deployment) |
+| `serviceKey(collection)` | a gate that is true only for a `GET` request with an API key of a user of `collection`, see [Reads of a site on another deployment](#reads-of-a-site-on-another-deployment) |
 
 `principalOf(req)` returns who is calling: `anonymous`, `foreign` (a user of another auth collection, or one the admin collection's `access.admin` refuses) or `panel`, together with the channel (`session`, `api-key`, `mcp`).
 `panelUser` is a floor, never a grant, because low-role users and MCP agents are `panel` too.
@@ -382,7 +383,8 @@ export default withAccessPolicy(accessPolicy, buildConfig({ /* ... */ }), {
 
 It hears every refusal the table above logs at `warn`, after it is logged.
 `reason` is `anonymous`, `foreign`, `channel`, `capability` or `secret` when the guard refused the caller, and `access` for a 401 or 403 thrown inside a handler or a guarded hook.
-It is `policy` for a 401 or 403 that Payload answers over REST because a rule of the policy refused the caller, and that is heard only for the channel `api-key`.
+It is `policy` for a 401 or 403 that Payload answers over REST to a caller on the channel `api-key`, whatever raised it.
+A wrong key, or a right key sent under another collection's slug, makes an anonymous caller, so it is not heard as `policy`; only a valid key that is refused is.
 Payload's own refusals of sessions and anonymous callers are not heard, because the admin panel causes them routinely, and refusals in GraphQL answers are not heard either.
 A refusal is heard once, also when a guarded hook refused it and Payload answered it.
 `principal` is the principal's kind and `channel` its channel; the event carries no user, request, body or header, and it is frozen.
@@ -532,13 +534,19 @@ const { docs } = await cms.find({ collection: "pages", where: { slug: { equals: 
 
 A site that moves next to Payload swaps `remoteSite(...)` for `site(payload)`, and its data layer does not change.
 
-- `serviceKey(collection)` is true only for a user of that collection who sent its API key.
-  The key reads everything the rule admits, at any `depth` and `limit` it asks for, so the rule must admit only what every visitor may see, such as published documents.
+- `serviceKey(collection)` is true only for a `GET` request of a user of that collection who sent its API key.
+  It is false for every other method and for a Local API call, so a rule that admits the key never admits a write with it.
+  A `POST` with `X-Payload-HTTP-Method-Override: GET` is a `GET` by the time the policy sees it, and is read like one.
+- The key reads everything the rule admits, at any `depth` up to Payload's `maxDepth` and any `limit`, including `limit=0`, which returns every document.
+  The guard sets no cap of its own, so the rule must admit only what every visitor may see, such as published documents, and a project that needs a lower depth lowers `maxDepth`.
 - It is false for a session of the same user.
-  Payload gives an API-key caller a session token at `POST /api/<collection>/refresh-token`; that token is refused, so the key cannot be traded for a token that reads without it.
+  Payload gives an API-key caller a session token at `POST /api/<collection>/refresh-token`; Payload's own JWT strategy already refuses the tokens of a collection with `disableLocalStrategy: true`, and the gate refuses them as well, because their channel is `session`.
 - It is accepted only in read rules: a collection `read`, a global `read` and a field `read`.
   Anywhere else, also inside `and`, `or` and `not`, the boot fails.
 - The boot also fails unless the collection exists, is not the admin user collection, has `auth.useAPIKey`, has `auth.disableLocalStrategy: true`, and has `admin: nobody` in the policy.
+- The boot sees `serviceKey()` only through `and`, `or`, `not` and `forVersions`.
+  Called from inside a hand-written `gate()` or `filter()`, it is invisible to these checks, both where it is used and how its collection is set up, so compose it only with `and`, `or` and `not`.
+- The key cannot write preferences either: the preference endpoints refuse every signed-in caller who is not a panel user, see [Applying the policy](#applying-the-policy).
 - A key the policy refuses is logged and heard by `onRefusal` with the reason `policy`, see [Listening to refusals](#listening-to-refusals).
 
 `remoteSite(options)` takes:

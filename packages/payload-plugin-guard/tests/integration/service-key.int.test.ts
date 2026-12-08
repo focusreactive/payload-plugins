@@ -1,7 +1,7 @@
 import type { CollectionConfig, Config } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { and, filter, nobody, not, or, serviceKey, withAccessPolicy } from "../../src";
+import { and, filter, gate, nobody, not, or, serviceKey, withAccessPolicy } from "../../src";
 import {
   bootFixture,
   type Booted,
@@ -11,6 +11,7 @@ import {
   isAdmin,
   json,
   login,
+  PASSWORD,
   pagesRead,
   policy,
   temporaryDirectory,
@@ -54,8 +55,23 @@ const keyPolicy = (current: FixturePolicy = policy) => ({
   },
 });
 
+const keyInHandWrittenGate = gate((args) => websiteKey(args));
+
+const bootedPolicy = () => {
+  const changed = keyPolicy();
+  const { pages } = changed.collections;
+  return {
+    ...changed,
+    collections: {
+      ...changed.collections,
+      pages: { ...pages, update: or(pages.update, keyInHandWrittenGate) },
+    },
+  };
+};
+
 let booted: Booted;
 let viewer: Record<string, string>;
+let customer: Record<string, string>;
 let pageId: number | string;
 let listener: (event: object) => unknown = () => undefined;
 
@@ -80,7 +96,7 @@ const titles = async (path: string, headers: Record<string, string>) => {
 
 beforeAll(async () => {
   booted = await bootFixture({
-    policy: keyPolicy(),
+    policy: bootedPolicy(),
     policyOptions: { onRefusal: (event) => listener(event) as void },
     extend: withSiteClients(),
   });
@@ -96,6 +112,12 @@ beforeAll(async () => {
   });
   await createUser(payload, "viewer@test.local", ["viewer"]);
   viewer = await login(booted, "users", "viewer@test.local");
+  await payload.create({
+    collection: "customers",
+    data: { email: "customer@test.local", password: PASSWORD },
+    overrideAccess: true,
+  });
+  customer = await login(booted, "customers", "customer@test.local");
   pageId = (
     await payload.create({
       collection: "pages",
@@ -159,6 +181,26 @@ describe("serviceKey over REST", () => {
     expect(await status(`/pages/${pageId}`, { method: "DELETE", headers: siteKey })).toBe(403);
   });
 
+  it("refuses a write through a hand-written gate that the boot check cannot see", async () => {
+    const response = await booted.request(`/pages/${pageId}`, {
+      ...json({ title: "Changed through the gate" }, siteKey),
+      method: "PATCH",
+    });
+    const stored = await booted.payload.findByID({ collection: "pages", id: pageId });
+
+    expect(response.status).toBe(403);
+    expect(stored.title).toBe("Published");
+  });
+
+  it("treats a POST with a GET override as the read it becomes", async () => {
+    const override = { ...siteKey, "x-payload-http-method-override": "GET" };
+
+    const read = await booted.request("/pages", { method: "POST", headers: override });
+    const { docs } = (await read.json()) as { docs: { title: string }[] };
+    expect(docs.map((doc) => doc.title)).toEqual(["Published"]);
+    expect(await status("/users", { method: "POST", headers: override })).toBe(403);
+  });
+
   it("refuses a session token refreshed from the key", async () => {
     const refreshed = await booted.request("/site-clients/refresh-token", {
       method: "POST",
@@ -183,6 +225,43 @@ const policyEvent = (fields: object) => ({
   channel: "api-key",
   reason: "policy",
   ...fields,
+});
+
+const preferenceRows = async () =>
+  (
+    await booted.payload.count({
+      collection: "payload-preferences",
+      where: { key: { equals: "probe" } },
+      overrideAccess: true,
+    })
+  ).totalDocs;
+
+describe("preferences", () => {
+  it("refuses every principal that is not a panel user, and writes no row", async () => {
+    for (const headers of [siteKey, customer]) {
+      expect(await status("/payload-preferences/probe", json({ value: { a: 1 } }, headers))).toBe(
+        403
+      );
+      expect(await status("/payload-preferences/probe", { headers })).toBe(403);
+      expect(await status("/payload-preferences/probe", { method: "DELETE", headers })).toBe(403);
+    }
+    expect(await preferenceRows()).toBe(0);
+  });
+
+  it("keeps Payload's own answer for anonymous callers", async () => {
+    expect(await status("/payload-preferences/probe", json({ value: { a: 1 } }))).toBe(401);
+    expect(await preferenceRows()).toBe(0);
+  });
+
+  it("lets a panel user write, read and delete their own preferences", async () => {
+    expect(await status("/payload-preferences/probe", json({ value: { a: 1 } }, viewer))).toBe(200);
+    const read = await booted.request("/payload-preferences/probe", { headers: viewer });
+    expect(((await read.json()) as { value: unknown }).value).toEqual({ a: 1 });
+    expect(await status("/payload-preferences/probe", { method: "DELETE", headers: viewer })).toBe(
+      200
+    );
+    expect(await preferenceRows()).toBe(0);
+  });
 });
 
 describe("onRefusal for policy refusals", () => {
