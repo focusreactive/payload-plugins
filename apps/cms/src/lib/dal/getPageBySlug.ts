@@ -1,6 +1,7 @@
 import type { RequiredDataFromCollectionSlug } from "payload";
 import { cache } from "react";
 
+import { MAX_SITE_READ_DEPTH } from "@/lib/constants/siteReadDepth";
 import { cacheTag } from "@/lib/utils/cacheTags";
 import { scopedCache } from "@/lib/utils/scopedCache";
 import { resolveLocale } from "@/lib/utils/resolveLocale";
@@ -9,7 +10,7 @@ import type { Locale } from "@/lib/types";
 import { getAllDocuments } from "./getAllDocuments";
 import { getSiteReader, type SiteReader } from "./getSiteReader";
 
-export const PAGE_RENDER_DEPTH = 3;
+export const PAGE_RENDER_DEPTH = MAX_SITE_READ_DEPTH;
 
 export async function getPageBySlugQuery(
   pathSegmentsNorm: string[],

@@ -8,6 +8,8 @@ import type { Migration, Payload, SanitizedConfig } from "payload";
 import { Client, type Pool } from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MAX_SITE_READ_DEPTH } from "@/lib/constants/siteReadDepth";
+
 const { draftDisable, draftEnable, requestHeaders } = vi.hoisted(() => ({
   draftDisable: vi.fn(),
   draftEnable: vi.fn(),
@@ -464,6 +466,17 @@ describe("the API key of a site client", () => {
     const read = await titles("/page?where[slug][like]=key-&limit=100");
     expect(read.toSorted()).toEqual(["key-live", "key-live-with-draft"]);
     expect(alerts()).toEqual([]);
+  });
+
+  it("reads as deep as a page render and is refused, with an alert, one level deeper", async () => {
+    const read = async (depth: number) =>
+      (await request(`/page/${liveId}?depth=${depth}`, { authorization })).status;
+
+    expect(await read(MAX_SITE_READ_DEPTH)).toBe(200);
+    expect(alerts()).toEqual([]);
+
+    expect(await read(MAX_SITE_READ_DEPTH + 1)).toBe(403);
+    expect(alerts()).toMatchObject([{ reason: "policy" }]);
   });
 
   it("gets no draft and no unpublished change when it asks for drafts", async () => {

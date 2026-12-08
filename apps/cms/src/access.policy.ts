@@ -12,6 +12,7 @@ import {
 } from "@focus-reactive/payload-plugin-guard";
 import type { PayloadRequest } from "payload";
 
+import { MAX_SITE_READ_DEPTH } from "./lib/constants/siteReadDepth";
 import type { Config, User } from "./payload-types";
 
 type Role = User["role"];
@@ -43,7 +44,7 @@ const ownMcpKeys = filter(({ req }) =>
 
 const published = filter(() => ({ _status: { equals: "published" } }));
 // The site renders either next to Payload, through getSite(), or on its own deployment, over REST with the API key of a site client.
-const siteReader = or(siteRender, serviceKey("site-clients"));
+const siteReader = or(siteRender, serviceKey("site-clients", { maxDepth: MAX_SITE_READ_DEPTH }));
 const siteReadsPublished = or(isStaff, and(siteReader, published));
 const siteReads = or(isStaff, siteReader);
 
