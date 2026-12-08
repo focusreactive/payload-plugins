@@ -7,6 +7,7 @@ import {
   gate,
   nobody,
   or,
+  serviceKey,
   siteRender,
 } from "@focus-reactive/payload-plugin-guard";
 import type { PayloadRequest } from "payload";
@@ -41,8 +42,10 @@ const ownMcpKeys = filter(({ req }) =>
 );
 
 const published = filter(() => ({ _status: { equals: "published" } }));
-const siteReadsPublished = or(isStaff, and(siteRender, published));
-const siteReads = or(isStaff, siteRender);
+// The site renders either next to Payload, through getSite(), or on its own deployment, over REST with the API key of a site client.
+const siteReader = or(siteRender, serviceKey("site-clients"));
+const siteReadsPublished = or(isStaff, and(siteReader, published));
+const siteReads = or(isStaff, siteReader);
 
 const pluginOwned = { create: nobody, read: nobody, update: nobody, delete: nobody } as const;
 const adminOnly = { create: isAdmin, read: isAdmin, update: isAdmin, delete: isAdmin } as const;
@@ -111,10 +114,12 @@ export const accessPolicy = defineAccessPolicy({
     "document-embeddings": adminOnly,
     redirects: {
       create: isSiteManager,
-      read: or(isSiteManager, siteRender),
+      read: or(isSiteManager, siteReader),
       update: isSiteManager,
       delete: isSiteManager,
     },
+    // An admin issues and revokes the keys; nobody signs in to this collection.
+    "site-clients": { ...adminOnly, admin: nobody },
     "seo-keyphrases": pluginOwned,
     presets: {
       create: isPageAuthor,

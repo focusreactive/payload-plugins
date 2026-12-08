@@ -17,6 +17,7 @@ import { Header } from "@/collections/Header/config";
 import { Media } from "@/collections/Media";
 import { Page } from "@/collections/Page/Page";
 import { Posts } from "@/collections/Posts";
+import { SiteClients } from "@/collections/SiteClients";
 import { Testimonials } from "@/collections/Testimonials";
 import { Users } from "@/collections/Users";
 import { I18N_CONFIG } from "@/lib/config/i18n";
@@ -24,6 +25,7 @@ import { MAX_UPLOAD_BYTES } from "@/lib/constants/uploadLimits";
 import { createDatabaseAdapter } from "@/lib/database";
 import { SiteSettings } from "@/globals/SiteSettings/config";
 import { plugins } from "@/lib/plugins";
+import { alertOnRefusedApiKey } from "@/lib/utils/alertOnRefusedApiKey";
 import { getServerSideURL } from "@/lib/utils/getURL";
 
 import { accessPolicy } from "./access.policy";
@@ -93,6 +95,7 @@ export default withAccessPolicy(
       Footer,
       GlobalBlock,
       DocumentEmbeddings,
+      SiteClients,
     ],
     db: createDatabaseAdapter({
       connectionString: process.env.DATABASE_URL,
@@ -151,5 +154,6 @@ export default withAccessPolicy(
       outputFile: path.resolve(baseDir, "payload-types.ts"),
       declare: false,
     },
-  })
+  }),
+  { onRefusal: alertOnRefusedApiKey }
 );

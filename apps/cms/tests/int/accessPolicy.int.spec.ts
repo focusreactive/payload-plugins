@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { census } from "@focus-reactive/payload-plugin-guard";
 import type { Migration, Payload, SanitizedConfig } from "payload";
 import { Client, type Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { draftDisable, draftEnable, requestHeaders } = vi.hoisted(() => ({
   draftDisable: vi.fn(),
@@ -70,10 +70,16 @@ const withDatabase = async (run: (client: Client) => Promise<unknown>) => {
 
 const request = async (
   path: string,
-  { as, body, method = "GET" }: { as?: keyof typeof tokens; body?: unknown; method?: string } = {}
+  {
+    as,
+    authorization,
+    body,
+    method = "GET",
+  }: { as?: keyof typeof tokens; authorization?: string; body?: unknown; method?: string } = {}
 ) => {
   const headers = new Headers({ "Content-Type": "application/json" });
   if (as) headers.set("Authorization", `JWT ${tokens[as]}`);
+  if (authorization) headers.set("Authorization", authorization);
   const response = await handleEndpoints({
     config,
     request: new Request(`${SERVER}/api${path}`, {
@@ -397,6 +403,153 @@ describe("admin panel reads of the CMS template", () => {
     expect(await getSiteSettings({ locale: "en" })).toBeTruthy();
     const site = await getSite();
     expect((await site.count({ collection: "redirects" })).totalDocs).toBeGreaterThan(0);
+  });
+});
+
+describe("the API key of a site client", () => {
+  const key = randomUUID();
+  const authorization = `site-clients API-Key ${key}`;
+  const alerts = () =>
+    vi
+      .mocked(console.error)
+      .mock.calls.map(([line]) => line as unknown)
+      .filter(
+        (line): line is string => typeof line === "string" && line.includes("api-key-refused")
+      )
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+  let liveId: number;
+
+  beforeAll(async () => {
+    await payload.create({
+      collection: "site-clients",
+      data: { apiKey: key, enableAPIKey: true, name: "integration" },
+    });
+    liveId = (await publishPage("key-live")).id;
+    const withDraft = await publishPage("key-live-with-draft");
+    await payload.update({
+      collection: "page",
+      data: { title: "key-unpublished-change" },
+      draft: true,
+      id: withDraft.id,
+    });
+    await payload.create({
+      collection: "page",
+      data: { slug: "key-draft", title: "key-draft" },
+      draft: true,
+    });
+  });
+
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const titles = async (path: string) => {
+    const { body, status } = await request(path, { authorization });
+    expect(status, path).toBe(200);
+    return (body.docs as { title: string }[]).map(({ title }) => title);
+  };
+
+  it("reads what the site reads: published content, redirects and the site settings", async () => {
+    for (const collection of SITE_COLLECTIONS) {
+      expect((await request(`/${collection}`, { authorization })).status, collection).toBe(200);
+    }
+    expect((await request("/globals/site-settings", { authorization })).status).toBe(200);
+
+    const read = await titles("/page?where[slug][like]=key-&limit=100");
+    expect(read.toSorted()).toEqual(["key-live", "key-live-with-draft"]);
+    expect(alerts()).toEqual([]);
+  });
+
+  it("gets no draft and no unpublished change when it asks for drafts", async () => {
+    const read = await titles("/page?where[slug][like]=key-&limit=100&draft=true");
+
+    expect(read).not.toContain("key-draft");
+    expect(read).not.toContain("key-unpublished-change");
+  });
+
+  it("is refused without the key, with a wrong key and under another collection's name", async () => {
+    for (const header of [
+      undefined,
+      "site-clients API-Key not-the-key",
+      `users API-Key ${key}`,
+      `payload-mcp-api-keys API-Key ${key}`,
+    ]) {
+      expect((await request("/page", { authorization: header })).status, header).toBe(403);
+    }
+  });
+
+  it("is refused a session: the token Payload refreshes from the key reads nothing", async () => {
+    const { body } = await request("/site-clients/refresh-token", {
+      authorization,
+      body: {},
+      method: "POST",
+    });
+    const token = body?.refreshedToken;
+
+    if (typeof token === "string") {
+      expect((await request("/page", { authorization: `JWT ${token}` })).status).toBe(403);
+    }
+    expect((await request("/site-clients/me", { authorization })).body?.user ?? null).toBeNull();
+  });
+
+  it("is refused everything but the site's reads, and each refusal raises an alert", async () => {
+    const refused = [
+      ["GET", "/users"],
+      ["GET", "/site-clients"],
+      ["GET", "/payload-mcp-api-keys"],
+      ["GET", "/audit-events"],
+      ["GET", "/presets"],
+      ["GET", "/page/versions"],
+      ["GET", "/globals/site-settings/versions"],
+      ["POST", "/page"],
+      ["PATCH", `/page/${liveId}`],
+      ["DELETE", `/page/${liveId}`],
+      ["POST", "/globals/site-settings"],
+      ["POST", "/media"],
+      ["POST", "/users"],
+    ] as const;
+
+    for (const [method, path] of refused) {
+      const { status } = await request(path, {
+        authorization,
+        body: method === "GET" ? undefined : { title: "by the key" },
+        method,
+      });
+      expect(status, `${method} ${path}`).toBe(403);
+    }
+
+    expect(alerts().map(({ method, path }) => `${method} ${path}`)).toEqual(
+      refused.map(([method, path]) => `${method} /api${path}`)
+    );
+    expect(alerts()[0]).toMatchObject({
+      channel: "api-key",
+      principal: "foreign",
+      reason: "policy",
+      status: 403,
+    });
+    expect((await payload.findByID({ collection: "page", id: liveId })).title).toBe("key-live");
+  });
+
+  it("is refused by the plugin endpoints", async () => {
+    for (const [method, path] of ADMIN_ONLY_PLUGIN_ENDPOINTS) {
+      const { status } = await request(path, {
+        authorization,
+        body: method === "GET" ? undefined : {},
+        method,
+      });
+      expect(status, `${method} ${path}`).toBe(403);
+    }
+  });
+
+  it("raises no alert for a refusal that carries no API key", async () => {
+    expect((await request("/users")).status).toBe(403);
+    expect((await request("/users", { as: "editor", body: {}, method: "POST" })).status).toBe(403);
+
+    expect(alerts()).toEqual([]);
   });
 });
 

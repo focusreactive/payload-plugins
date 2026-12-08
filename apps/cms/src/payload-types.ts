@@ -64,6 +64,7 @@ export type SupportedTimezones =
 export interface Config {
   auth: {
     users: UserAuthOperations;
+    'site-clients': SiteClientAuthOperations;
     'payload-mcp-api-keys': PayloadMcpApiKeyAuthOperations;
   };
   blocks: {};
@@ -79,6 +80,7 @@ export interface Config {
     footer: Footer;
     globalBlock: GlobalBlock;
     'document-embeddings': DocumentEmbedding;
+    'site-clients': SiteClient;
     redirects: Redirect;
     'seo-keyphrases': SeoKeyphrase;
     presets: Preset;
@@ -111,6 +113,7 @@ export interface Config {
     footer: FooterSelect<false> | FooterSelect<true>;
     globalBlock: GlobalBlockSelect<false> | GlobalBlockSelect<true>;
     'document-embeddings': DocumentEmbeddingsSelect<false> | DocumentEmbeddingsSelect<true>;
+    'site-clients': SiteClientsSelect<false> | SiteClientsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     'seo-keyphrases': SeoKeyphrasesSelect<false> | SeoKeyphrasesSelect<true>;
     presets: PresetsSelect<false> | PresetsSelect<true>;
@@ -142,7 +145,7 @@ export interface Config {
   widgets: {
     collections: CollectionsWidget;
   };
-  user: User | PayloadMcpApiKey;
+  user: User | SiteClient | PayloadMcpApiKey;
   jobs: {
     tasks: {
       schedulePublish: TaskSchedulePublish;
@@ -155,6 +158,24 @@ export interface Config {
   };
 }
 export interface UserAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
+  };
+}
+export interface SiteClientAuthOperations {
   forgotPassword: {
     email: string;
     password: string;
@@ -1305,6 +1326,24 @@ export interface DocumentEmbedding {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-clients".
+ */
+export interface SiteClient {
+  id: number;
+  /**
+   * Which deployment of the site reads with this key, for example production.
+   */
+  name: string;
+  updatedAt: string;
+  createdAt: string;
+  enableAPIKey?: boolean | null;
+  apiKey?: string | null;
+  apiKeyIndex?: string | null;
+  hasAPIKey?: boolean | null;
+  collection: 'site-clients';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "redirects".
  */
 export interface Redirect {
@@ -2368,6 +2407,10 @@ export interface PayloadLockedDocument {
         value: number | DocumentEmbedding;
       } | null)
     | ({
+        relationTo: 'site-clients';
+        value: number | SiteClient;
+      } | null)
+    | ({
         relationTo: 'redirects';
         value: number | Redirect;
       } | null)
@@ -2406,6 +2449,10 @@ export interface PayloadLockedDocument {
         value: number | User;
       }
     | {
+        relationTo: 'site-clients';
+        value: number | SiteClient;
+      }
+    | {
         relationTo: 'payload-mcp-api-keys';
         value: number | PayloadMcpApiKey;
       };
@@ -2422,6 +2469,10 @@ export interface PayloadPreference {
     | {
         relationTo: 'users';
         value: number | User;
+      }
+    | {
+        relationTo: 'site-clients';
+        value: number | SiteClient;
       }
     | {
         relationTo: 'payload-mcp-api-keys';
@@ -3364,6 +3415,19 @@ export interface DocumentEmbeddingsSelect<T extends boolean = true> {
   locale?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-clients_select".
+ */
+export interface SiteClientsSelect<T extends boolean = true> {
+  name?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  enableAPIKey?: T;
+  apiKey?: T;
+  apiKeyIndex?: T;
+  hasAPIKey?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -4328,6 +4392,10 @@ export interface TaskSchedulePublish {
       | ({
           relationTo: 'users';
           value: number | User;
+        } | null)
+      | ({
+          relationTo: 'site-clients';
+          value: number | SiteClient;
         } | null)
       | ({
           relationTo: 'payload-mcp-api-keys';
