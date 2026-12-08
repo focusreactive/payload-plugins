@@ -29,6 +29,7 @@ import { assertBooted, checkBeforeInit } from "./boot";
 import { GuardError } from "./errors";
 import { isRefusal, logRefusal, reasonOf } from "./log";
 import { type Caller, caller, pluginSystem, type System } from "./localApi";
+import { buildTool, contributeToMcp, type SkillDefinition, type ToolDefinition } from "./mcp";
 import { type Gate, kindOf, nobody } from "./predicates";
 
 type GuardSlug = CollectionSlug | GlobalSlug;
@@ -64,6 +65,8 @@ export interface Guard<TCaps extends string> {
   endpoint<const M extends EndpointMethod, I = unknown, R = unknown>(
     definition: EndpointDefinition<TCaps, M, I, R>
   ): void;
+  tool<I>(definition: ToolDefinition<TCaps, I>): void;
+  skill(definition: SkillDefinition): void;
   collection(definition: OwnedCollection): CollectionConfig;
   global(definition: OwnedGlobal): GlobalConfig;
   serverField<F extends Field>(field: F): F;
@@ -250,6 +253,8 @@ const createGuard = <TCaps extends string>(
   const owner = { ...descriptor, system: boundSystem };
   const endpoints: Endpoint[] =
     descriptor.capabilities.length > 0 ? [buildCapabilitiesEndpoint(owner)] : [];
+  const tools: ReturnType<typeof buildTool>[] = [];
+  let skill: SkillDefinition | undefined;
   let open = true;
   const during =
     <A extends unknown[], R>(what: string, run: (...args: A) => R) =>
@@ -268,6 +273,12 @@ const createGuard = <TCaps extends string>(
       if (endpoint) {
         endpoints.push(endpoint);
       }
+    }),
+    tool: during("tool", (definition) => {
+      tools.push(buildTool(descriptor.name, definition));
+    }),
+    skill: during("skill", (definition) => {
+      skill = definition;
     }),
     collection: during("collection", (definition) =>
       ownEntity<CollectionConfig>(descriptor, owned, "collections", definition)
@@ -299,7 +310,7 @@ const createGuard = <TCaps extends string>(
         `[guard] ${descriptor.name}: owned ${missing.join(", ")} must be created with guard.collection() or guard.global()`
       );
     }
-    return endpoints;
+    return { endpoints, tools, skill };
   };
 
   return { guard, close };
@@ -356,7 +367,8 @@ export const createGuardedPlugin =
       (sanitized) => definition.reads?.(options, sanitized) ?? []
     );
     const config = await definition.setup({ config: incoming, options, guard });
-    const endpoints = close();
+    const { endpoints, tools, skill } = close();
+    contributeToMcp(incoming, name, tools, skill);
     return {
       ...config,
       ...(config.db && {

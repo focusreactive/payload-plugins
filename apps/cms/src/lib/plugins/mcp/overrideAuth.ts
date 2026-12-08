@@ -34,6 +34,9 @@ function isLocalDevMcpRequest(req: PayloadRequest) {
   }
 }
 
+// The guard tells the MCP channel by the strategy Payload's own API key resolver sets.
+const LOCAL_DEV_MCP_PRINCIPAL = { ...LOCAL_DEV_MCP_USER, _strategy: "mcp-api-key" };
+
 const LOCAL_DEV_MCP_ACCESS_SETTINGS: MCPAccessSettings = {
   authors: { create: true, delete: true, find: false, update: true },
   categories: { create: true, delete: true, find: false, update: true },
@@ -42,17 +45,19 @@ const LOCAL_DEV_MCP_ACCESS_SETTINGS: MCPAccessSettings = {
   media: { create: true, delete: true, find: false, update: true },
   page: { create: true, delete: true, find: false, update: true },
   "payload-mcp-tool": {
+    abCreateVariant: true,
     getAllDocuments: true,
     getDocument: true,
     getField: true,
     getGlobalDocument: true,
+    getSkill: true,
     uploadImage: true,
   },
   posts: { create: true, delete: true, find: false, update: true },
   siteSettings: { find: false, update: true },
   testimonials: { create: true, delete: true, find: false, update: true },
   users: { create: true, delete: true, find: false, update: true },
-  user: LOCAL_DEV_MCP_USER,
+  user: LOCAL_DEV_MCP_PRINCIPAL,
 };
 
 export const overrideAuth: NonNullable<MCPPluginConfig["overrideAuth"]> = async (

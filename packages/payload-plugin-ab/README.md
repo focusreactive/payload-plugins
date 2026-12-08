@@ -610,6 +610,19 @@ An entry you leave out stops the boot, and a capability you do not grant is refu
 5. Re-test: an anonymous `POST /api/ab/variants` answers 401 and one from a user without `createVariant` 403; a REST write to `/api/globals/_abManifest` as an admin answers 403.
    Then a user with `createVariant` creates a variant from the Variants panel, a user with `splitTraffic` publishes a new split, and the middleware serves the variant at its share.
 
+## AI agents over MCP
+
+With `@payloadcms/plugin-mcp` in the project, the plugin adds to the MCP server, with no wiring:
+
+- `ab_createVariant` takes `{ "collection": "<slug>", "id": "<id>" }` and creates a variant, like `POST /api/ab/variants`.
+  It needs the `createVariant` capability and the same document rights, for the user the MCP API key belongs to.
+- The `ab` skill, which `getSkill` returns: how to create a variant, edit it, split traffic and stop a test.
+  The MCP server instructions tell agents to read it first.
+
+Switch `ab_createVariant` and `getSkill` on or off per API key in **MCP > API Keys**.
+On a database with migrations, create a migration after adding the plugin: each tool adds a column to `payload-mcp-api-keys`.
+Register `abTestingPlugin` before `mcpPlugin` runs; the default order already does that.
+
 ## Exports reference
 
 | Import path | Exports |

@@ -416,6 +416,37 @@ const canSeeSessions = await holdsCapability(req, { plugin: "analytics", capabil
 - It throws when the plugin or the capability does not exist, or when the config did not go through `withAccessPolicy`, because that is a mistake in the code, not an answer.
 - A capability is never enough on its own: check the user's right on the document as well, as a panel endpoint does.
 
+### MCP tools and skills
+
+A guarded plugin can give AI agents its own tools and a skill through `@payloadcms/plugin-mcp`, with no wiring in the project.
+When the project has `mcpPlugin` in its plugins, the guard adds them to its options before it runs; without it, nothing happens.
+
+```ts
+setup: ({ config, options, guard }) => {
+  guard.tool({
+    name: "createVariant",
+    capability: "createVariant",
+    description: "Creates an A/B test variant of a page.",
+    parameters: { collection: z.enum(["pages"]), id: z.union([z.string(), z.number()]) },
+    input: parseCreateVariantInput(guard.slug),
+    handler: async ({ input, caller }) => createVariant(input, caller),
+  });
+  guard.skill({ description: "A/B tests of pages.", body: "# A/B testing\n..." });
+  return config;
+};
+```
+
+- The tool is named `<plugin>_<name>` (`ab_createVariant`).
+  It runs only for a panel user on the `mcp` channel who holds the capability; everyone else gets `{ "error": "Forbidden" }`, and the refusal is logged.
+- `parameters` is the zod shape MCP clients see; `input` still parses and caps what arrives, as for an endpoint.
+- The handler gets `caller`, so it acts with the rights of the user the MCP API key belongs to.
+  A `GuardError` answers with its public message, a refusal from Payload with `Forbidden` (logged as a refusal), a document the user cannot see with `Not found`, and any other error with a generic message, with details only in the server log.
+- The skill is Markdown written for agents.
+  The guard adds a `getSkill` tool and one line per skill to the MCP server instructions, so an agent knows which skill to read before using a plugin's tools.
+- Each tool, `getSkill` included, is a switch on every MCP API key, like any custom MCP tool.
+  On a database with migrations, adding a tool adds a column to `payload-mcp-api-keys`, so create a migration.
+- The plugin must run before `mcpPlugin` (Payload runs it with `order: 10`); otherwise the boot fails with an error that says so.
+
 ### Local API: `caller` and `system`
 
 `caller` runs the Local API as the requesting user, with `overrideAccess: false`; it does not accept `overrideAccess`, `user` or `showHiddenFields`.

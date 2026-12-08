@@ -215,7 +215,7 @@
     },
     "packages/create-ideal-cms": {
       "name": "create-ideal-cms",
-      "version": "2.0.2",
+      "version": "2.1.0",
       "bin": {
         "create-ideal-cms": "./dist/index.js",
       },
@@ -234,9 +234,10 @@
     },
     "packages/payload-plugin-ab": {
       "name": "@focus-reactive/payload-plugin-ab",
-      "version": "3.0.2",
+      "version": "3.1.0",
       "dependencies": {
-        "@focus-reactive/payload-plugin-guard": "0.1.1",
+        "@focus-reactive/payload-plugin-guard": "0.2.0",
+        "zod": "^3.25.0 || ^4.0.0",
       },
       "devDependencies": {
         "@payloadcms/db-sqlite": "3.90.1",
@@ -269,7 +270,7 @@
     },
     "packages/payload-plugin-analytics": {
       "name": "@focus-reactive/payload-plugin-analytics",
-      "version": "2.0.2",
+      "version": "2.1.0",
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "0.1.1",
         "@google-analytics/data": "^5.2.2",
@@ -324,7 +325,7 @@
     },
     "packages/payload-plugin-audit-log": {
       "name": "@focus-reactive/payload-plugin-audit-log",
-      "version": "2.0.2",
+      "version": "2.1.0",
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "0.1.1",
       },
@@ -349,7 +350,7 @@
     },
     "packages/payload-plugin-comments": {
       "name": "@focus-reactive/payload-plugin-comments",
-      "version": "2.0.2",
+      "version": "2.1.0",
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "0.1.1",
         "@radix-ui/react-dropdown-menu": "^2.1.16",
@@ -392,9 +393,10 @@
     },
     "packages/payload-plugin-guard": {
       "name": "@focus-reactive/payload-plugin-guard",
-      "version": "0.1.2",
+      "version": "0.2.0",
       "dependencies": {
         "undici": "^7.24.4",
+        "zod": "^3.25.0 || ^4.0.0",
       },
       "devDependencies": {
         "@payloadcms/db-sqlite": "3.90.1",
@@ -411,7 +413,7 @@
     },
     "packages/payload-plugin-html-preview": {
       "name": "@focus-reactive/payload-plugin-html-preview",
-      "version": "2.0.2",
+      "version": "2.1.0",
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "workspace:*",
       },
@@ -436,7 +438,7 @@
     },
     "packages/payload-plugin-json-form-builder": {
       "name": "@focus-reactive/payload-plugin-json-form-builder",
-      "version": "2.0.2",
+      "version": "2.1.0",
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "workspace:*",
         "clsx": "2.1.1",
@@ -470,7 +472,7 @@
     },
     "packages/payload-plugin-netlify-deploy": {
       "name": "@focus-reactive/payload-plugin-netlify-deploy",
-      "version": "2.0.2",
+      "version": "2.1.0",
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "workspace:*",
       },
@@ -494,7 +496,7 @@
     },
     "packages/payload-plugin-presets": {
       "name": "@focus-reactive/payload-plugin-presets",
-      "version": "1.0.2",
+      "version": "1.2.0",
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "0.1.1",
         "@radix-ui/react-popover": "1.1.15",
@@ -524,7 +526,7 @@
     },
     "packages/payload-plugin-scheduling": {
       "name": "@focus-reactive/payload-plugin-scheduling",
-      "version": "2.1.1",
+      "version": "2.2.0",
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "0.1.1",
       },
@@ -544,7 +546,7 @@
     },
     "packages/payload-plugin-seo": {
       "name": "@focus-reactive/payload-plugin-seo",
-      "version": "4.0.3",
+      "version": "4.1.0",
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "0.1.1",
         "@yoast/search-metadata-previews": "^3.0.0",
@@ -592,7 +594,7 @@
     },
     "packages/payload-plugin-stacked-editing": {
       "name": "@focus-reactive/payload-plugin-stacked-editing",
-      "version": "2.0.1",
+      "version": "2.1.0",
       "devDependencies": {
         "@payloadcms/ui": "3.90.1",
         "@swc/cli": "0.4.0",
@@ -612,7 +614,7 @@
     },
     "packages/payload-plugin-translator": {
       "name": "@focus-reactive/payload-plugin-translator",
-      "version": "0.20.2",
+      "version": "0.20.3",
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "0.1.1",
         "@hookform/resolvers": "^3.9.0",
@@ -653,7 +655,7 @@
     },
     "packages/payload-plugin-visual-editing": {
       "name": "@focus-reactive/payload-plugin-visual-editing",
-      "version": "2.0.4",
+      "version": "2.2.0",
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "0.1.1",
         "@vercel/stega": "^1.1.0",
@@ -712,7 +714,7 @@
     },
     "packages/payload-plugin-workflows": {
       "name": "@focus-reactive/payload-plugin-workflows",
-      "version": "2.0.2",
+      "version": "2.1.0",
       "dependencies": {
         "@focus-reactive/payload-plugin-guard": "workspace:*",
       },
