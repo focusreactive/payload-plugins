@@ -5,6 +5,7 @@ import { holdsCapability } from "./capability";
 import { GuardError } from "./errors";
 import { isRefusal, logRefusal, reasonOf } from "./log";
 import { type Caller, caller } from "./localApi";
+import { assertUnbranded } from "./request";
 
 const MCP_PLUGIN = "@payloadcms/plugin-mcp";
 const MCP_KEYS_COLLECTION = "payload-mcp-api-keys";
@@ -73,7 +74,9 @@ export const buildTool = <TCaps extends string, I>(
       }
       try {
         const input = definition.input(args);
-        return answer(await definition.handler({ input, caller: caller(req), req }));
+        const result = await definition.handler({ input, caller: caller(req), req });
+        assertUnbranded(result);
+        return answer(result);
       } catch (error) {
         if (isRefusal(error)) {
           await logRefusal(req, {
@@ -92,6 +95,7 @@ export const buildTool = <TCaps extends string, I>(
 };
 
 const skillsByServer = new WeakMap<McpOptions, Map<string, SkillDefinition>>();
+const guardToolNames = new WeakMap<McpOptions, Set<string>>();
 
 const getSkillTool = (skills: Map<string, SkillDefinition>): McpTool => ({
   name: GET_SKILL,
@@ -113,25 +117,45 @@ const mcpOptionsOf = (config: Config) =>
       | undefined
   )?.options;
 
-const addInstruction = (options: McpOptions, line: string) => {
+const mcpSectionOf = (options: McpOptions) => {
   options.mcp ??= {};
-  options.mcp.serverOptions ??= {};
-  const { instructions } = options.mcp.serverOptions;
-  options.mcp.serverOptions.instructions = [instructions, line].filter(Boolean).join("\n");
+  return options.mcp;
+};
+
+const addTool = (options: McpOptions, tool: McpTool) => {
+  const mcp = mcpSectionOf(options);
+  mcp.tools ??= [];
+  const ownNames = guardToolNames.get(options) ?? new Set<string>();
+  guardToolNames.set(options, ownNames);
+  const index = mcp.tools.findIndex((existing) => existing.name === tool.name);
+  if (index === -1) {
+    mcp.tools.push(tool);
+  } else if (ownNames.has(tool.name)) {
+    mcp.tools[index] = tool;
+  } else {
+    throw new Error(`[guard] ${MCP_PLUGIN} already has a tool named "${tool.name}"`);
+  }
+  ownNames.add(tool.name);
+};
+
+const addInstruction = (options: McpOptions, line: string) => {
+  const mcp = mcpSectionOf(options);
+  mcp.serverOptions ??= {};
+  const { instructions } = mcp.serverOptions;
+  if (!instructions?.split("\n").includes(line)) {
+    mcp.serverOptions.instructions = [instructions, line].filter(Boolean).join("\n");
+  }
 };
 
 const registerSkill = (options: McpOptions, plugin: string, skill: SkillDefinition) => {
-  let skills = skillsByServer.get(options);
-  if (!skills) {
-    skills = new Map();
-    skillsByServer.set(options, skills);
-    options.mcp?.tools?.push(getSkillTool(skills));
-    addInstruction(
-      options,
-      `Plugin skills: before you use a plugin's tools, call ${GET_SKILL} with the plugin's name and follow what it returns.`
-    );
-  }
+  const skills = skillsByServer.get(options) ?? new Map<string, SkillDefinition>();
+  skillsByServer.set(options, skills);
   skills.set(plugin, skill);
+  addTool(options, getSkillTool(skills));
+  addInstruction(
+    options,
+    `Plugin skills: before you use a plugin's tools, call ${GET_SKILL} with the plugin's name and follow what it returns.`
+  );
   addInstruction(options, `- ${plugin}: ${skill.description}`);
 };
 
@@ -153,9 +177,9 @@ export const contributeToMcp = (
       `[guard] ${plugin}: the plugin must run before ${MCP_PLUGIN} to add its MCP tools`
     );
   }
-  options.mcp ??= {};
-  options.mcp.tools ??= [];
-  options.mcp.tools.push(...tools);
+  for (const tool of tools) {
+    addTool(options, tool);
+  }
   if (skill) {
     registerSkill(options, plugin, skill);
   }

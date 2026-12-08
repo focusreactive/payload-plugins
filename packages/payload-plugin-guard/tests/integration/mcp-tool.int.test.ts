@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { buildTool, contributeToMcp } from "../../src/mcp";
-import { GuardError } from "../../src";
+import { GuardError, system } from "../../src";
 import { bootFixture, type Booted, createUser, PASSWORD } from "../support/fixture";
 
 let booted: Booted;
@@ -107,6 +107,23 @@ describe("a guarded MCP tool", () => {
     });
   });
 
+  it("refuses to return a system() result that was not projected", async () => {
+    const leak = buildTool("notes", {
+      name: "leakPages",
+      capability: "publish",
+      description: "Returns every page.",
+      parameters: {},
+      input: () => ({}),
+      handler: async ({ req }) =>
+        await system(req, "read every page for a test", ["pages"]).find({ collection: "pages" }),
+    });
+    const result = await leak.handler({}, await viaMcp(editorUser));
+    expect(result.isError).toBe(true);
+    expect(JSON.parse(result.content[0]?.text ?? "")).toEqual({
+      error: "The tool failed. Try again later.",
+    });
+  });
+
   it("answers invalid input with the parser's public message", async () => {
     expect(await run(await viaMcp(editorUser), {})).toEqual({
       isError: true,
@@ -141,6 +158,32 @@ describe("contributeToMcp", () => {
     const req = await viaMcp(editorUser);
     expect((await getSkill!.handler({ name: "notes" }, req)).content[0]?.text).toBe("# Notes");
     expect((await getSkill!.handler({ name: "ghost" }, req)).isError).toBe(true);
+  });
+
+  it("adds nothing twice when the config is built again", () => {
+    const options = {} as {
+      mcp?: { tools?: { name: string }[]; serverOptions?: { instructions?: string } };
+    };
+    const contribute = () =>
+      contributeToMcp({ plugins: [mcpPlugin(options)] } as never, "notes", [readPage], {
+        description: "Notes and pages.",
+        body: "# Notes",
+      });
+    contribute();
+    const instructions = options.mcp?.serverOptions?.instructions;
+    contribute();
+    expect(options.mcp?.tools?.map((tool) => tool.name)).toEqual(["notes_readPage", "getSkill"]);
+    expect(options.mcp?.serverOptions?.instructions).toBe(instructions);
+  });
+
+  it("fails when the project already has a tool with the same name", () => {
+    const options = { mcp: { tools: [{ name: "getSkill" }] } };
+    expect(() =>
+      contributeToMcp({ plugins: [mcpPlugin(options)] } as never, "notes", [], {
+        description: "Notes and pages.",
+        body: "# Notes",
+      })
+    ).toThrow(/already has a tool named "getSkill"/u);
   });
 
   it("does nothing without the MCP plugin", () => {
