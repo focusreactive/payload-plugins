@@ -504,7 +504,7 @@ describe("the rows of the open form asked by the preview page", () => {
           };
         });
 
-        await post({ data: fromTemplate });
+        await post({ data: { ...fromTemplate, requestId: "r-from-template" } });
 
         expect(admin.addFieldRow).toHaveBeenCalledWith({
           blockType: "hero",
@@ -516,7 +516,11 @@ describe("the rows of the open form asked by the preview page", () => {
             title: BUILT.title,
           },
         });
-        expect(toldOfType(VE_ROW_OPERATION_ANSWER_TYPE)).toMatchObject([{ ok: true }]);
+        expect(
+          toldOfType(VE_ROW_OPERATION_ANSWER_TYPE).filter(
+            (answer) => (answer as { requestId?: string }).requestId === "r-from-template"
+          )
+        ).toMatchObject([{ ok: true }]);
       });
 
       it.each([
