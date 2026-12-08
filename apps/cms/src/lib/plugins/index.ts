@@ -28,6 +28,7 @@ import { Posts } from "@/collections/Posts";
 import serverExtractPostContent from "@/collections/Posts/serverExtractPostContent";
 import { Testimonials } from "@/collections/Testimonials";
 import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
+import { HIDDEN_FIELD_NAME } from "@/lib/fields/section/constants";
 import { CUSTOM_PAGES_CONFIG } from "@/lib/config/customPages";
 import { resolveDocUrl } from "@/lib/contentExtraction/links";
 import { getMediaStoragePrefix } from "@/lib/storage/mediaStoragePrefix";
@@ -420,6 +421,7 @@ export const plugins: Plugin[] = [
     enrichment: "explicit",
     inlineEditing: true,
     instantPreview: true,
+    rowVisibilityField: HIDDEN_FIELD_NAME,
     skipCollections: [
       "users",
       "media",

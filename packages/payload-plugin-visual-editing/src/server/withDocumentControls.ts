@@ -18,6 +18,8 @@ export type DocumentControlsOptions = {
   imageDescriptionField: string;
   inlineEditing: boolean;
   instantPreview: boolean;
+  rowOperations: boolean;
+  rowVisibilityField?: string;
   syncScroll?: boolean;
 };
 
@@ -43,6 +45,8 @@ const documentControlsOf = (
     imageDescriptionField,
     inlineEditing,
     instantPreview,
+    rowOperations,
+    rowVisibilityField,
     syncScroll = true,
   }: DocumentControlsOptions
 ): CustomComponent[] => {
@@ -57,7 +61,14 @@ const documentControlsOf = (
       : []),
     ...(inlineEditing && isPreviewed
       ? [
-          { clientProps, path: INLINE_EDIT_RECEIVER_PATH },
+          {
+            clientProps: {
+              ...clientProps,
+              rowOperations,
+              ...(rowVisibilityField !== undefined && { rowVisibilityField }),
+            },
+            path: INLINE_EDIT_RECEIVER_PATH,
+          },
           {
             clientProps: { ...clientProps, imageDescriptionField },
             path: MEDIA_PICK_RECEIVER_PATH,

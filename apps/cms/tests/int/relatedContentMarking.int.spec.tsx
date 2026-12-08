@@ -9,7 +9,10 @@ const demo = vi.hoisted(() => ({
   providerProps: null as Record<string, unknown> | null,
 }));
 
-vi.mock("next/headers", () => ({ draftMode: async () => ({ isEnabled: demo.draft }) }));
+vi.mock("next/headers", () => ({
+  draftMode: async () => ({ isEnabled: demo.draft }),
+  headers: async () => new Headers(),
+}));
 
 vi.mock("@/dal", () => ({
   PAGE_RENDER_DEPTH: 3,
@@ -21,7 +24,7 @@ vi.mock("@/blocks/contentBlockComponents", () => ({ renderContentBlock: () => nu
 
 vi.mock("@/lib/utils/resolveLocale", () => ({ resolveLocale: async () => "en" }));
 
-vi.mock("@/components/LivePreviewListener/useCoalescedRouterRefresh", () => ({
+vi.mock("@/components/VisualEditingSession/useCoalescedRouterRefresh", () => ({
   useCoalescedRouterRefresh: () => () => undefined,
 }));
 
@@ -65,8 +68,16 @@ describe("the content a draft page shows from other documents", () => {
 });
 
 describe("the visual editing session of the site", () => {
-  it("runs only in the Live Preview frame and its pop-up window", () => {
-    renderToStaticMarkup(<VisualEditingSession>page</VisualEditingSession>);
+  it("runs in every tab of a draft for a signed-in editor, such as the tab of the Preview button", () => {
+    renderToStaticMarkup(<VisualEditingSession isEditorSignedIn>page</VisualEditingSession>);
+
+    expect(demo.providerProps).toMatchObject({ available: true, framedOnly: false });
+  });
+
+  it("runs only in the Live Preview frame and its pop-up window for a draft read without a signed-in editor", () => {
+    renderToStaticMarkup(
+      <VisualEditingSession isEditorSignedIn={false}>page</VisualEditingSession>
+    );
 
     expect(demo.providerProps).toMatchObject({ available: true, framedOnly: true });
   });

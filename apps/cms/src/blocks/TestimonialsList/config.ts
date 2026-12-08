@@ -6,6 +6,7 @@ import {
   testimonialsListFields,
   testimonialsListLookFields,
 } from "@/lib/fields/testimonialsListFields";
+import { SECTION_LABELS } from "@/blocks/sectionLabels";
 
 export const TestimonialsListBlock: Block = injectSection(
   {
@@ -14,7 +15,7 @@ export const TestimonialsListBlock: Block = injectSection(
     ...getBlockPreviewImage("Testimonials"),
     labels: {
       plural: { en: "Testimonials", es: "Testimonios" },
-      singular: { en: "Testimonials", es: "Testimonios" },
+      singular: SECTION_LABELS.testimonialsList,
     },
     fields: [...testimonialsListFields],
   },

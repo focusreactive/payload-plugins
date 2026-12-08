@@ -72,10 +72,11 @@ vi.mock("@payloadcms/ui", async () => {
     }),
     useDocumentInfo: () => ({ collectionSlug: "page", docPermissions: admin.permissions, id: 7 }),
     useFormBackgroundProcessing: () => false,
+    useFormProcessing: () => false,
     useFormModified: () => false,
     useForm: () => ({
       dispatchFields: admin.dispatchFields,
-      getFields: () => admin.fields,
+      getFields: () => ({ ...admin.fields }),
       setModified: admin.setModified,
     }),
     useListDrawer: (options: unknown) => {
@@ -201,7 +202,7 @@ describe("MediaPickReceiver", () => {
 
     await select({ id: 9 });
 
-    expect(fetchMedia).toHaveBeenCalledWith("https://cms.example.com/api/media/9?depth=0", {
+    expect(fetchMedia).toHaveBeenCalledWith("/api/media/9?depth=0", {
       credentials: "include",
     });
     expect(admin.postToPreview).toHaveBeenCalledWith(
@@ -434,7 +435,7 @@ describe("MediaPickReceiver", () => {
 });
 
 describe("MediaPickReceiver, for the list of media of a page in a pop-up", () => {
-  const API = "https://cms.example.com/api";
+  const API = "/api";
   const LISTED = { collection: "media", documents: [LIGHTHOUSE], hasNextPage: false };
   const LISTING = {
     ...FIELD,

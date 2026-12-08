@@ -4,11 +4,15 @@ import type {
   VeFieldEdit,
   VeLiveDocument,
   VeMediaOptionsRequest,
+  VeNewRow,
+  VeRowOperation,
+  VeRowsField,
 } from "../../shared/protocol.js";
 
 import { readEditedField, readFieldEdit, readRichTextEdit } from "../../shared/fieldEdit.js";
 import { isPlainObject } from "../../shared/plainObject.js";
 import {
+  VE_BLOCK_TEMPLATES_PATH,
   VE_DOCUMENTS_PATH,
   VE_ENDPOINT_REQUEST_TYPE,
   VE_FIELD_EDIT_PATH,
@@ -25,7 +29,13 @@ import {
   VE_RICH_TEXT_EDIT_TYPE,
   VE_RICH_TEXT_STATE_REQUEST_TYPE,
   VE_RICH_TEXT_VALUE_PATH,
+  VE_ROW_OPERATION_PATH,
+  VE_ROW_OPTIONS_PATH,
+  VE_ROW_OPERATION_TYPE,
+  VE_ROW_OPTIONS_REQUEST_TYPE,
+  VE_ROW_PREPARE_TYPE,
 } from "../../shared/protocol.js";
+import { readRowOperation, readRowsField } from "../../shared/rowOperation.js";
 import { documentAddressOf, idOf } from "../../shared/veDocument.js";
 
 type JsonRequest = { requestId: string; path: string; body: unknown };
@@ -45,6 +55,11 @@ export type MediaLibraryRequest =
   | (Asked & { type: typeof VE_MEDIA_OPTIONS_REQUEST_TYPE; options: VeMediaOptionsRequest })
   | (Asked & { type: typeof VE_MEDIA_UPLOAD_TYPE; collection: string; file: File });
 
+export type RowsRequest = { requestId: string; field: VeRowsField; isOfTheForm: boolean } & (
+  | { type: typeof VE_ROW_OPERATION_TYPE; operation: VeRowOperation | null }
+  | { type: typeof VE_ROW_OPTIONS_REQUEST_TYPE; rowId?: string }
+);
+
 export type PostedRichTextEdit = { field: VeEditedField; state: VeEditorState | null };
 
 const PAGE_ANNOUNCEMENTS: ReadonlySet<unknown> = new Set([
@@ -54,10 +69,13 @@ const PAGE_ANNOUNCEMENTS: ReadonlySet<unknown> = new Set([
 ]);
 
 const PROXIED_PATHS: ReadonlySet<unknown> = new Set([
+  VE_BLOCK_TEMPLATES_PATH,
   VE_DOCUMENTS_PATH,
   VE_FIELD_EDIT_PATH,
   VE_MEDIA_OPTIONS_PATH,
   VE_RICH_TEXT_VALUE_PATH,
+  VE_ROW_OPERATION_PATH,
+  VE_ROW_OPTIONS_PATH,
 ]);
 
 const EDITS_OF_A_FORM: ReadonlySet<unknown> = new Set([VE_FIELD_EDIT_TYPE, VE_RICH_TEXT_EDIT_TYPE]);
@@ -158,4 +176,40 @@ export function richTextEditOfDocument(
 ): PostedRichTextEdit | null {
   const field = fieldOfDocument(data, VE_RICH_TEXT_EDIT_TYPE, document);
   return field && { field, state: readRichTextEdit(data)?.state ?? null };
+}
+
+export type RowPreparation = { field: VeRowsField; row: VeNewRow };
+
+const textOrNothing = (value: unknown): string | undefined =>
+  typeof value === "string" && value !== "" ? value : undefined;
+
+export function rowPreparationOf(data: unknown, document: VeLiveDocument): RowPreparation | null {
+  if (!isPlainObject(data) || data.type !== VE_ROW_PREPARE_TYPE) return null;
+  const field = readRowsField(data);
+  if (!field || documentAddressOf(field) !== documentAddressOf(document)) return null;
+  const blockType = textOrNothing(data.blockType);
+  const templateId = textOrNothing(data.templateId);
+  return {
+    field,
+    row: {
+      ...(blockType !== undefined && { blockType }),
+      ...(templateId !== undefined && { templateId }),
+    },
+  };
+}
+
+export function rowsRequestOf(data: unknown, document: VeLiveDocument): RowsRequest | null {
+  const field = readRowsField(data);
+  if (!field || !isPlainObject(data) || typeof data.requestId !== "string") return null;
+  const asked = {
+    field,
+    isOfTheForm: documentAddressOf(field) === documentAddressOf(document),
+    requestId: data.requestId,
+  };
+  if (data.type === VE_ROW_OPERATION_TYPE) {
+    return { ...asked, operation: readRowOperation(data.operation), type: data.type };
+  }
+  if (data.type !== VE_ROW_OPTIONS_REQUEST_TYPE) return null;
+  const { rowId } = data;
+  return { ...asked, type: data.type, ...(typeof rowId === "string" && { rowId }) };
 }

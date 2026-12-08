@@ -47,6 +47,7 @@ export interface StoredDocument {
   titleField(): string | null;
   drafts(): { autosave: boolean } | null;
   fields(): unknown[];
+  schemaFields(): unknown[];
   mayUpdate(req: PayloadRequest): Promise<boolean>;
   readAsTheEditor(read: DraftRead): Promise<unknown>;
   readAsStored(read: DraftRead): Promise<unknown>;
@@ -56,7 +57,8 @@ export interface StoredDocument {
     topLevelName: string,
     holds: (version: unknown) => boolean
   ): Promise<boolean>;
-  saveDraft(save: DraftSave): Promise<void>;
+  saveDraft(save: DraftSave): Promise<unknown>;
+  saveDraftAsStored(save: DraftSave): Promise<unknown>;
 }
 
 type ReadOptions = {
@@ -98,7 +100,7 @@ type Kind = {
   slug: CollectionSlug | GlobalSlug;
   find(reader: Caller, options: ReadOptions): Promise<unknown>;
   findStored(reader: StoredReader, options: ReadOptions): Promise<unknown>;
-  update(writer: Caller, options: SaveOptions): Promise<unknown>;
+  update(writer: Caller | StoredReader, options: SaveOptions): Promise<unknown>;
   findVersions(reader: Caller, options: VersionsOptions): Promise<{ docs: { version: unknown }[] }>;
   mayUpdate(req: PayloadRequest): Promise<{ update?: unknown }>;
 };
@@ -119,6 +121,13 @@ const storedReaderOf = async (payload: Payload, user: User, slug: Kind["slug"]) 
   system(
     await localReqOf(payload, user),
     "read the stored draft an edit is written into, so the fields the editor cannot read stay as they are",
+    [slug]
+  );
+
+const storedWriterOf = async (payload: Payload, user: User, slug: Kind["slug"]) =>
+  system(
+    await localReqOf(payload, user),
+    "write back a row the editor removed, as it was stored, once every check of the editor passed",
     [slug]
   );
 
@@ -225,6 +234,16 @@ export const storedDocumentOf = (payload: Payload, document: VeDocument): Stored
   const kind = kindOf(payload, document);
   if (!kind) return null;
   const { entity } = kind;
+  const saveOptionsOf = ({ autosave, data, key, locale }: DraftSave): SaveOptions => ({
+    autosave,
+    context: { ...UNMARKED, ...fieldEditContextOf(document, key, data[topLevelNameOf(key)]) },
+    data,
+    depth: 0,
+    draft: true,
+    fallbackLocale: false,
+    locale,
+    overrideLock: false,
+  });
   return {
     async anyLatestVersionHolds(user, locale, topLevelName, holds) {
       const { docs } = await kind.findVersions(await callerOf(payload, user), {
@@ -241,6 +260,10 @@ export const storedDocumentOf = (payload: Payload, document: VeDocument): Stored
     drafts: () => draftsOf(entity()),
     fields: () => {
       const fields = entity()?.flattenedFields;
+      return Array.isArray(fields) ? fields : [];
+    },
+    schemaFields: () => {
+      const fields = entity()?.fields;
       return Array.isArray(fields) ? fields : [];
     },
     label(req) {
@@ -265,17 +288,10 @@ export const storedDocumentOf = (payload: Payload, document: VeDocument): Stored
     },
     readAsTheEditor: async (read) =>
       kind.find(await callerOf(payload, read.user), readOptionsOf(read)),
-    saveDraft: async ({ autosave, data, key, locale, user }) => {
-      await kind.update(await callerOf(payload, user), {
-        autosave,
-        context: { ...UNMARKED, ...fieldEditContextOf(document, key, data[topLevelNameOf(key)]) },
-        data,
-        depth: 0,
-        draft: true,
-        fallbackLocale: false,
-        locale,
-        overrideLock: false,
-      });
+    saveDraft: async (save) => kind.update(await callerOf(payload, save.user), saveOptionsOf(save)),
+    saveDraftAsStored: async (save) => {
+      const writer = await storedWriterOf(payload, save.user, kind.slug);
+      return project(await kind.update(writer, saveOptionsOf(save)), (doc) => doc);
     },
     titleField() {
       const admin = entity()?.admin;

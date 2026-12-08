@@ -10,10 +10,11 @@ import type { TargetMark } from "../overlay/constants.js";
 import type { TargetConfig } from "../overlay/targetRegistry.js";
 import type { OpenForms, OtherDocuments } from "./pageFields.js";
 import type { RichTextEditorLoader } from "./richTextEditor.js";
-import type { SavedDocument, SaveStatus } from "./saveStatus.js";
+import type { KeptClear, SavedDocument, SaveStatus } from "./saveStatus.js";
 import type { BuildAdminEditUrl } from "../../shared/buildAdminEditUrl.js";
 import type { VeDocument } from "../../shared/protocol.js";
 import type { BuildImageUrl } from "./shownImage.js";
+import type { RowInTheAdmin, RowOperations } from "../rows/rowOperations.js";
 
 import { documentAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 import { createDocuments } from "../documents/documents.js";
@@ -31,6 +32,9 @@ import { createSaveStatus } from "./saveStatus.js";
 import { adminUrlIn } from "../../shared/buildAdminEditUrl.js";
 import { buildOverlayClickHandler } from "../overlayClickHandler.js";
 import { opensInTheAdmin } from "../visualEditingField.js";
+import { createRowOperations } from "../rows/rowOperations.js";
+import type { InterruptedTextEdit } from "./textEditing.js";
+
 import { createTextEditing } from "./textEditing.js";
 
 export type InlineEditingCtx = OwnerOptions & {
@@ -44,6 +48,7 @@ export type InlineEditingCtx = OwnerOptions & {
   richTextEditor?: RichTextEditorLoader;
   buildImageUrl?: BuildImageUrl;
   otherDocuments?: OtherDocuments;
+  rowOperations?: boolean;
 };
 
 export const SAVES_ON_DISPOSE_TIME_LIMIT_MS = 10_000;
@@ -70,6 +75,9 @@ export interface InlineEditing {
   editInPlace(target: HTMLElement, event: MouseEvent, openField: () => void): ClickTaken;
   actionOf(target: HTMLElement): BadgeAction | null;
   ownerOf: OwnerOf;
+  rows: RowOperations;
+  showStatusAt(element: Element, keptClear?: KeptClear): void;
+  placeStatus(): void;
   isReadOnly(document: VeDocument): boolean;
   onDocumentsAnswered(listener: () => void): () => void;
   sync(): void;
@@ -97,6 +105,18 @@ const isOnWhatThePageDrawsInAControl = ({ textNode }: FieldMatch, event: MouseEv
   return drawn !== null && control.contains(drawn);
 };
 
+export const EDIT_RESUMED_WITHIN_MS = 1500;
+
+const isTheSameField = (one: FieldMatch, other: FieldMatch): boolean =>
+  documentAddressOf(one) === documentAddressOf(other) &&
+  (one.key ?? one.path) === (other.key ?? other.path);
+
+const hasTheFocusMovedOn = (rendered: Element): boolean => {
+  const focused = rendered.ownerDocument.activeElement;
+  const isNowhere = focused === null || focused === rendered.ownerDocument.body;
+  return !isNowhere && !rendered.contains(focused);
+};
+
 export function createInlineEditing(
   tracker: FieldTracker,
   getCtx: () => InlineEditingCtx,
@@ -116,6 +136,8 @@ export function createInlineEditing(
 
   const routes = createEditRoutes({
     adminForms,
+    editsOtherDocuments: () => getCtx().otherDocuments !== "admin",
+    onEdited: () => getCtx().onEdited?.(),
     endpoints: endpointsOf(channel, () => getCtx().payloadApi, window),
     holdsAnyForm: () => openForms?.holdsAnyForm() ?? false,
     win: window,
@@ -212,9 +234,61 @@ export function createInlineEditing(
   });
   saveStatus = createSaveStatus(document, transport.retry);
 
+  const rowInTheAdmin = (rowsDocument: VeDocument, { key, path }: RowInTheAdmin) => {
+    const { adminBasePath, adminOrigin, buildAdminEditUrl, locale } = getCtx();
+    const identity = { ...veDocumentOf(rowsDocument), key, path };
+    const href = adminUrlIn(adminOrigin, buildAdminEditUrl({ ...identity, adminBasePath, locale }));
+    return { href, open: buildOverlayClickHandler({ ...identity, adminOrigin, href, locale }) };
+  };
+
+  const rows = createRowOperations({
+    executorOf(rowsDocument) {
+      const { inlineEditing, rowOperations = true } = getCtx();
+      return inlineEditing && rowOperations
+        ? routes.rowExecutorOf(rowsDocument, isTheTurnOfTheAdminOver)
+        : null;
+    },
+    getLocale: () => getCtx().locale,
+    notify: (notice) => saveStatus?.notify(notice),
+    openRow(rowsDocument, row) {
+      const { href, open } = rowInTheAdmin(rowsDocument, row);
+      if (!routes.currentAdmin()) return window.open(href, "_blank") !== null;
+      open(new MouseEvent("click"));
+      return true;
+    },
+    rowInTheAdminOf: (rowsDocument, row) => ({
+      ...rowInTheAdmin(rowsDocument, row),
+      name: owners.nameOf(rowsDocument) ?? "",
+    }),
+    savedDocumentOf: (rowsDocument) => savedDocumentOf?.(rowsDocument) ?? null,
+    withdraw: (label) => saveStatus?.withdraw(label),
+  });
+  channel.onNotSaved((rowsDocument) => rows.tellNotSaved(rowsDocument));
+
   const textFieldEditedHereOf = (match: FieldMatch | undefined): VeEditedField | null => {
     const answer = match && pageFields.editableFieldOf(match, "text");
     return answer && isPageField(answer) ? answer.field : null;
+  };
+
+  let interruptedEdit: (InterruptedTextEdit & { until: number }) | null = null;
+
+  const resumeIn = (matches: readonly FieldMatch[]) => {
+    const interrupted = interruptedEdit;
+    if (!interrupted) return;
+    if (Date.now() > interrupted.until) {
+      interruptedEdit = null;
+      return;
+    }
+    const rendered = matches.find(
+      (match) => match.holder?.isConnected && isTheSameField(match, interrupted.match)
+    );
+    const field = rendered && textFieldEditedHereOf(rendered);
+    if (!rendered?.holder || !field) return;
+    interruptedEdit = null;
+    if (!textEditing.isIdle() || hasTheFocusMovedOn(rendered.holder)) return;
+    const { left, top } = rendered.holder.getBoundingClientRect();
+    const { caret, text } = interrupted;
+    textEditing.begin(rendered, field, { x: left, y: top }, caret, text);
   };
 
   const stopTracking = tracker.subscribe({
@@ -222,13 +296,16 @@ export function createInlineEditing(
       for (const match of matches) {
         if (match.holder && isPlainTextOfThePage(match)) fields.set(match.holder, match);
       }
+      resumeIn(matches);
       for (const match of matches) {
         shownDocuments.set(documentAddressOf(match), veDocumentOf(match));
       }
       askForShownDocuments();
     },
     onContentRemoved: () => {
-      textEditing.endIfRemoved();
+      const interrupted = textEditing.endIfRemoved();
+      if (interrupted)
+        interruptedEdit = { ...interrupted, until: Date.now() + EDIT_RESUMED_WITHIN_MS };
       richTextEditing.endIfRemoved();
     },
     onNodesReleased: (matches) => {
@@ -306,6 +383,7 @@ export function createInlineEditing(
     event: MouseEvent,
     openField: () => void
   ): ClickTaken => {
+    interruptedEdit = null;
     if (!getCtx().inlineEditing || opensInTheAdmin(target)) return false;
     const match = fields.get(target);
     const field = textFieldEditedHereOf(match);
@@ -372,6 +450,12 @@ export function createInlineEditing(
       };
     },
     ownerOf: (document) => (getCtx().inlineEditing ? owners.ownerOf(document) : null),
+    rows,
+    placeStatus: () => saveStatus?.placeAgain(),
+    showStatusAt(element, keptClear) {
+      saveStatus?.withdrawTheAction();
+      saveStatus?.follow(element, keptClear);
+    },
     sync() {
       if (!getCtx().inlineEditing) endEdits();
       askForShownDocuments();

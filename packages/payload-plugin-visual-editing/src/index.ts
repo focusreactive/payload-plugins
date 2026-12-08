@@ -18,6 +18,7 @@ import { createStripStegaHook } from "./server/hooks/stripStegaHook.js";
 import { withStoredValuesKept } from "./server/hooks/storedValuesHook.js";
 import { registerVisualEditingEndpoints } from "./server/endpoints.js";
 import type { RenderHtml } from "./server/endpoints.js";
+import type { BlockTemplates } from "./server/rowTemplates/blockTemplates.js";
 import { CAPABILITIES, PLUGIN_NAME } from "./server/guarded.js";
 import {
   withDocumentControlsCollection,
@@ -47,6 +48,7 @@ export {
   type ReadUnsavedRichTextArgs,
   type UnsavedRichTextDepth,
 } from "./readUnsavedRichText.js";
+export { newRowOf, type NewRow, type NewRowOfArgs } from "./newRowOf.js";
 export { isUnsavedRichTextRead } from "./server/unsavedRichText/readContext.js";
 export type { LiveRichTextField, LiveRichTextRequest } from "./shared/protocol.js";
 
@@ -78,6 +80,9 @@ export type VisualEditingPluginConfig = {
   enrichment?: Enrichment;
   instantPreview?: boolean;
   inlineEditing?: boolean;
+  rowOperations?: boolean;
+  rowVisibilityField?: string;
+  blockTemplates?: BlockTemplates;
   renderHtml?: RenderHtml;
   readWholeDocument?: boolean;
   imageDescriptionField?: string;
@@ -86,6 +91,11 @@ export type VisualEditingPluginConfig = {
 };
 
 export type { RenderHtml } from "./server/endpoints.js";
+export type {
+  BlockTemplate,
+  BlockTemplates,
+  BlockTemplatesArgs,
+} from "./server/rowTemplates/blockTemplates.js";
 
 export const visualEditingPlugin = createGuardedPlugin<
   VisualEditingPluginConfig,
@@ -111,6 +121,10 @@ export const visualEditingPlugin = createGuardedPlugin<
       inlineEditing,
       instantPreview,
       rootLivePreview: config.admin?.livePreview,
+      rowOperations: inlineEditing && (pluginConfig.rowOperations ?? true),
+      ...(pluginConfig.rowVisibilityField !== undefined && {
+        rowVisibilityField: pluginConfig.rowVisibilityField,
+      }),
       syncScroll: pluginConfig.syncScroll ?? true,
     };
 
@@ -134,10 +148,12 @@ export const visualEditingPlugin = createGuardedPlugin<
 
     if (instantPreview) {
       registerVisualEditingEndpoints(guard, {
+        blockTemplates: pluginConfig.blockTemplates,
         imageDescriptionField,
         inlineEditing,
         readWholeDocument: pluginConfig.readWholeDocument,
         renderHtml: pluginConfig.renderHtml,
+        rowVisibilityField: pluginConfig.rowVisibilityField,
       });
     }
 
@@ -181,7 +197,7 @@ export const visualEditingPlugin = createGuardedPlugin<
             ...(config.admin?.components?.providers ?? []),
             {
               path: BRIDGE_COMPONENT_PATH,
-              clientProps: { adminBasePath },
+              clientProps: { adminBasePath, rowOperations: documentControlsOptions.rowOperations },
             },
           ],
         },

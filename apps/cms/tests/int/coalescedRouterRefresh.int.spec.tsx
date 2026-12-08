@@ -2,11 +2,11 @@ import { act, render } from "@testing-library/react";
 import { useEffect, useRef } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { LivePreviewListener } from "@/components/LivePreviewListener";
+import { useCoalescedRouterRefresh } from "@/components/VisualEditingSession/useCoalescedRouterRefresh";
 
 const preview = vi.hoisted(() => ({
   pendingRefreshes: [] as (() => void)[],
-  refreshesOnReady: 1,
+  savesAtOnce: 1,
   requestRefresh: () => {},
   routerRefresh: vi.fn(),
 }));
@@ -32,47 +32,44 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: preview.routerRefresh }),
 }));
 
-vi.mock("@payloadcms/live-preview-react", () => ({
-  RefreshRouteOnSave: ({ refresh }: { refresh: () => void }) => {
-    const hasSentReady = useRef(false);
-    useEffect(() => {
-      preview.requestRefresh = refresh;
-      if (hasSentReady.current) return;
-      hasSentReady.current = true;
-      for (let request = 0; request < preview.refreshesOnReady; request += 1) {
-        refresh();
-      }
-    }, [refresh]);
-    return null;
-  },
-}));
+function Saves() {
+  const refresh = useCoalescedRouterRefresh();
+  const hasSaved = useRef(false);
+  useEffect(() => {
+    preview.requestRefresh = refresh;
+    if (hasSaved.current) return;
+    hasSaved.current = true;
+    for (let save = 0; save < preview.savesAtOnce; save += 1) refresh();
+  }, [refresh]);
+  return null;
+}
 
 function finishPendingRefresh() {
   act(() => preview.pendingRefreshes.shift()?.());
 }
 
-describe("LivePreviewListener", () => {
+describe("the refresh of the page after a save", () => {
   beforeEach(() => {
     preview.routerRefresh.mockClear();
     preview.pendingRefreshes = [];
-    preview.refreshesOnReady = 1;
+    preview.savesAtOnce = 1;
   });
 
-  it("refreshes the route when the preview asks right after the ready handshake", () => {
-    render(<LivePreviewListener />);
+  it("refreshes the route after a save", () => {
+    render(<Saves />);
 
     expect(preview.routerRefresh).toHaveBeenCalledOnce();
   });
 
-  it("coalesces a burst of refresh requests into one route refresh", () => {
-    preview.refreshesOnReady = 3;
-    render(<LivePreviewListener />);
+  it("coalesces a burst of saves into one route refresh", () => {
+    preview.savesAtOnce = 3;
+    render(<Saves />);
 
     expect(preview.routerRefresh).toHaveBeenCalledOnce();
   });
 
-  it("refreshes once more after the pending refresh when requests arrive meanwhile", () => {
-    render(<LivePreviewListener />);
+  it("refreshes once more after the pending refresh when saves arrive meanwhile", () => {
+    render(<Saves />);
     act(() => {
       preview.requestRefresh();
       preview.requestRefresh();

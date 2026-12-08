@@ -1,4 +1,4 @@
-import type { Payload, PayloadRequest, SelectType } from "payload";
+import type { Payload, PayloadRequest } from "payload";
 
 import type { EditableSchema } from "../../shared/editableSchema/editableSchema.js";
 import type { SaveRefusal } from "../../shared/fieldEdit.js";
@@ -16,6 +16,7 @@ import { topLevelNameOf } from "../../shared/fieldKey.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
 import { json } from "../endpointJson.js";
 import { pathInPlugin } from "../guarded.js";
+import { isFromTheOriginOfTheServer } from "../requestOrigin.js";
 import { projectLocaleOf } from "../localeCodesKeyingValues.js";
 import { schemaCacheOf } from "../schemaCache.js";
 import { timingsOf } from "../serverTiming.js";
@@ -34,6 +35,7 @@ export type DraftField = {
   readStored(): Promise<unknown>;
   heldRowBefore(rowKey: string): Promise<boolean>;
   save(data: Record<string, unknown>): Promise<unknown>;
+  saveAsStored(data: Record<string, unknown>): Promise<unknown>;
 };
 
 type Refusal = { reason: SaveRefusal; status: number };
@@ -84,6 +86,8 @@ export const FIELD_CHANGED_SINCE_SHOWN = refusalOfStatus(CHANGED_SINCE_SHOWN);
 
 export const DOCUMENT_NOT_UPDATABLE = refusalOfStatus(FORBIDDEN);
 
+const FROM_ANOTHER_ORIGIN = refusalOfStatus(FORBIDDEN);
+
 export const BODY_UNREADABLE: Refusal = { reason: REQUEST_UNREADABLE, status: UNREADABLE };
 
 const LOCALE_UNKNOWN = refusalOfStatus(UNREADABLE);
@@ -106,10 +110,6 @@ const namesLocaleOf = (payload: Payload, locale: string | undefined): boolean =>
 const inLocaleOfProject = <Asked extends VeEditedField>(payload: Payload, asked: Asked): Asked =>
   payload.config.localization ? asked : { ...asked, locale: undefined };
 
-const selectOf = (key: string): SelectType => ({
-  [topLevelNameOf(key)]: true,
-});
-
 const draftFieldOf = async (
   req: SignedInRequest,
   asked: VeEditedField
@@ -127,7 +127,7 @@ const draftFieldOf = async (
   if (!schema) return FIELD_NOT_EDITABLE;
 
   const { key, locale } = asked;
-  const read = { depth: 0, locale, select: selectOf(key), user };
+  const read = { depth: 0, locale, user };
   const shown = await document.readAsTheEditor(read);
   const { autosave } = drafts;
   return {
@@ -140,6 +140,7 @@ const draftFieldOf = async (
     readShown: () => document.readAsTheEditor({ ...read, fallbackLocale: false }),
     readStored: () => document.readAsStored(read),
     save: (data) => document.saveDraft({ autosave, data, key, locale, user }),
+    saveAsStored: (data) => document.saveDraftAsStored({ autosave, data, key, locale, user }),
     schema,
     shown,
   };
@@ -173,11 +174,13 @@ type SignedInEndpoint<Asked, Answer extends object> = {
   answer(req: SignedInRequest, asked: Asked, timings: Timings): Promise<Answer | Refusal>;
   refusedAnswer: object;
   maxBodyBytes?: number;
+  fromTheAdminAlone?: boolean;
 };
 
 export const signedInEndpoint =
   <Asked, Answer extends object>({
     answer,
+    fromTheAdminAlone = false,
     maxBodyBytes,
     path,
     readAsked,
@@ -191,6 +194,9 @@ export const signedInEndpoint =
       capability: "editInline",
       handler: async ({ input, req }) => {
         const timings = timingsOf();
+        if (fromTheAdminAlone && !isFromTheOriginOfTheServer(req)) {
+          return refuse(FROM_ANOTHER_ORIGIN, timings);
+        }
         const asked = readAsked(input);
         if (!asked) return refuse(BODY_UNREADABLE, timings);
         try {
@@ -199,7 +205,11 @@ export const signedInEndpoint =
             ? refuse(answered, timings)
             : json(answered, ANSWERED, timings);
         } catch (error) {
-          return refuse(refusalOfFailure(error), timings);
+          const refusal = refusalOfFailure(error);
+          if (refusal.status === FAILED) {
+            req.payload.logger.error({ err: error, msg: `[visual-editing] ${path} failed` });
+          }
+          return refuse(refusal, timings);
         }
       },
       input: (raw: unknown) => raw,

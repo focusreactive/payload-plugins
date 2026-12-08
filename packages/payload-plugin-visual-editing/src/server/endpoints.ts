@@ -19,6 +19,13 @@ import { VE_PREVIEW_GRANT_PATH, VE_UNSAVED_RICH_TEXT_PATH } from "../shared/prot
 import { documentAddressOf, isVeDocument, veDocumentOf } from "../shared/veDocument.js";
 import { mayPreview } from "./previewers.js";
 import { PREVIEW_GRANT_TTL_MS, readPreviewGrant, signPreviewGrant } from "./previewGrant.js";
+import { rowOperationEndpoint } from "./rowOperation/rowOperationEndpoint.js";
+import { rowOptionsEndpoint } from "./rowOperation/rowOptionsEndpoint.js";
+import type { BlockTemplates } from "./rowTemplates/blockTemplates.js";
+import {
+  blockTemplateEndpoint,
+  blockTemplatesEndpoint,
+} from "./rowTemplates/blockTemplatesEndpoint.js";
 import { idOfCollection, storedDocumentOf } from "./storedDocument.js";
 
 export type RenderHtml = (args: {
@@ -148,10 +155,16 @@ const unsavedRichTextEndpoint =
 export const registerVisualEditingEndpoints = (
   guard: VisualEditingGuard,
   {
+    blockTemplates,
     imageDescriptionField,
     inlineEditing,
+    rowVisibilityField,
     ...options
-  }: UnsavedRichTextEndpointOptions & { imageDescriptionField: string }
+  }: UnsavedRichTextEndpointOptions & {
+    imageDescriptionField: string;
+    blockTemplates?: BlockTemplates;
+    rowVisibilityField?: string;
+  }
 ): void => {
   const endpoints: RegisterEndpoint[] = [
     grantEndpoint,
@@ -162,6 +175,10 @@ export const registerVisualEditingEndpoints = (
           mediaOptionsEndpoint(imageDescriptionField),
           richTextValueEndpoint,
           documentInfoEndpoint,
+          blockTemplatesEndpoint(blockTemplates),
+          blockTemplateEndpoint(blockTemplates),
+          rowOperationEndpoint({ blockTemplates, rowVisibilityField }),
+          rowOptionsEndpoint({ blockTemplates, rowVisibilityField }),
         ]
       : []),
   ];

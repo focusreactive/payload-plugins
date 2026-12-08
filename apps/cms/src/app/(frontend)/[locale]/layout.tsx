@@ -6,10 +6,10 @@ import React from "react";
 
 import { VisualEditing } from "@focus-reactive/payload-plugin-visual-editing/client";
 
+import { isEditingTheDraft } from "@/dal";
 import { Providers } from "@/lib/context";
 import { AnalyticsProviderClient } from "@/lib/plugins/analytics/AnalyticsProviderClient";
 import type { Locale } from "@/lib/types";
-import { LivePreviewListener } from "@/components/LivePreviewListener";
 import { VisualEditingEditRouter } from "@/components/VisualEditingEditRouter";
 import { VisualEditingSession } from "@/components/VisualEditingSession";
 
@@ -44,6 +44,7 @@ interface Props {
 export default async function RootLayout({ children, params }: Props) {
   const { locale } = await params;
   const { isEnabled: draft } = await draftMode();
+  const isEditorSignedIn = await isEditingTheDraft();
   const messages = await getMessages();
 
   return (
@@ -53,10 +54,9 @@ export default async function RootLayout({ children, params }: Props) {
         <AnalyticsProviderClient measurementId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID!}>
           <Providers locale={locale as Locale} messages={messages}>
             {draft ? (
-              <VisualEditingSession>
+              <VisualEditingSession isEditorSignedIn={isEditorSignedIn}>
                 <VisualEditing.Toggle />
                 <VisualEditing.Overlay locale={locale}>{children}</VisualEditing.Overlay>
-                <LivePreviewListener />
                 <VisualEditingEditRouter />
               </VisualEditingSession>
             ) : (

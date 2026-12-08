@@ -46,7 +46,6 @@
     "@lexical/selection": "0.50.0",
     "@lexical/utils": "0.50.0",
     "@payloadcms/db-postgres": "3.90.1",
-    "@payloadcms/live-preview-react": "3.90.1",
     "@payloadcms/next": "3.90.1",
     "@payloadcms/plugin-mcp": "3.90.1",
     "@payloadcms/plugin-multi-tenant": "3.90.1",

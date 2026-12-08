@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
 
 import { createOverlay } from "../../src/client/createOverlay";
+import { TARGET_REGISTERED_WITHIN_MS } from "../../src/client/overlay/editTargets";
 import { EDIT_SAVE_PAUSE_MS } from "../../src/client/inlineEditing/editTransport";
 import {
+  EDIT_RESUMED_WITHIN_MS,
   ADMIN_ANSWER_GRACE_MS,
   SAVES_ON_DISPOSE_TIME_LIMIT_MS,
 } from "../../src/client/inlineEditing/inlineEditing";
@@ -1582,6 +1584,27 @@ describe("editing text on the page", () => {
       expect(heading.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
     });
 
+    it("ends the edit when the page renders the text of another field into the edited element, as a list does that reuses its elements after its rows moved", async () => {
+      click(heading);
+      type(heading, "Hello world");
+
+      (heading.firstChild as Text).data = stega("Lead", "lead");
+      await flushMutations();
+
+      expect(heading.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(false);
+      expect(heading.textContent).toBe("Lead");
+
+      await pause();
+      expect(sentToEndpoint()).toEqual([
+        expect.objectContaining({ key: "title", value: "Hello world" }),
+      ]);
+
+      click(heading);
+      type(heading, "Lead!");
+      await pause();
+      expect(sentToEndpoint().at(-1)).toMatchObject({ base: "Lead", key: "lead", value: "Lead!" });
+    });
+
     it("ends the edit of a text the page removed", async () => {
       click(heading);
       type(heading, "Hello world");
@@ -1595,6 +1618,125 @@ describe("editing text on the page", () => {
       await flushMutations();
       click(lead);
       expect(lead.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+    });
+
+    it("goes on with the edit in the element the page rendered in place of the edited one, as after a move of its row", async () => {
+      click(heading);
+
+      heading.remove();
+      const rendered = render(stega("Hello"), "h1");
+      await flushMutations();
+
+      expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+      expect(rendered.getAttribute("contenteditable")).not.toBeNull();
+
+      type(rendered, "Hello!");
+      press(rendered, "Enter");
+      await flushMutations();
+
+      expect(sentToEndpoint().at(-1)).toMatchObject({ value: "Hello!" });
+    });
+
+    it("goes on with what the editor had typed, not with the older text the page rendered again", async () => {
+      click(heading);
+      type(heading, "Hello world");
+
+      heading.remove();
+      const rendered = render(stega("Hello"), "h1");
+      await flushMutations();
+
+      expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+      expect(rendered.textContent).toBe("Hello world");
+
+      press(rendered, "Enter");
+      await flushMutations();
+      await pause();
+
+      expect(sentToEndpoint().at(-1)).toMatchObject({ value: "Hello world" });
+    });
+
+    it("does not go on with the edit once the editor began to edit another text", async () => {
+      const lead = render(stega("Lead", "lead"));
+      await flushMutations();
+      click(heading);
+
+      heading.remove();
+      await flushMutations();
+      click(lead);
+      const rendered = render(stega("Hello"), "h1");
+      await flushMutations();
+
+      expect(lead.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+      expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(false);
+    });
+
+    it("does not go on with the edit once the focus is in another control of the page", async () => {
+      const search = document.createElement("input");
+      main.append(search);
+      click(heading);
+
+      heading.remove();
+      await flushMutations();
+      search.focus();
+      const rendered = render(stega("Hello"), "h1");
+      await flushMutations();
+
+      expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(false);
+      expect(document.activeElement).toBe(search);
+    });
+
+    it("begins the edit of a text clicked the moment the page rendered it, before the overlay knew its element", async () => {
+      heading.remove();
+      const rendered = render(stega("Hello"), "h1");
+
+      click(rendered);
+      expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(false);
+      await vi.advanceTimersByTimeAsync(TARGET_REGISTERED_WITHIN_MS);
+
+      expect(rendered.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+    });
+
+    it("begins nothing later for a click on what shows no field", async () => {
+      const plain = render("No field here");
+
+      click(plain);
+      await vi.advanceTimersByTimeAsync(TARGET_REGISTERED_WITHIN_MS);
+
+      expect(document.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).toBeNull();
+    });
+
+    it("begins nothing later for a click on a link or a button beside a field, though a field is registered under the pointer by then", async () => {
+      const button = document.createElement("button");
+      button.textContent = "Menu";
+      main.append(button);
+      await flushMutations();
+
+      click(button);
+      const covering = render(stega("Lead", "lead"));
+      covering.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
+      await vi.advanceTimersByTimeAsync(TARGET_REGISTERED_WITHIN_MS);
+
+      expect(document.querySelector(`[${DATA_VE_EDITING_ATTR}]`)).toBeNull();
+    });
+
+    it("goes on once only, and not with an element that comes too late or shows another field", async () => {
+      click(heading);
+      heading.remove();
+      const lead = render(stega("Lead", "lead"));
+      await flushMutations();
+      expect(lead.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(false);
+
+      const first = render(stega("Hello"), "h1");
+      await flushMutations();
+      expect(first.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(true);
+
+      first.remove();
+      await flushMutations();
+      vi.setSystemTime(Date.now() + EDIT_RESUMED_WITHIN_MS + 1);
+      const late = render(stega("Hello"), "h1");
+      await flushMutations();
+
+      expect(late.hasAttribute(DATA_VE_EDITING_ATTR)).toBe(false);
     });
 
     it("says when the save failed", async () => {

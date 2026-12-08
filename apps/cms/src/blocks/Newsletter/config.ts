@@ -4,6 +4,7 @@ import { getBlockPreviewImage } from "@/lib/utils/blockPreviewImage";
 import { createLocalizedDefault } from "@/lib/utils/createLocalizedDefault";
 import { injectSection } from "@/lib/fields/section/injectSection";
 import { sectionHeadingField } from "@/lib/fields/sectionHeadingField";
+import { SECTION_LABELS } from "@/blocks/sectionLabels";
 
 const fields: Field[] = [
   sectionHeadingField({
@@ -54,7 +55,7 @@ export const NewsletterBlock: Block = injectSection({
   ...getBlockPreviewImage("Newsletter"),
   labels: {
     plural: { en: "Newsletter signups", es: "Suscripciones al boletín" },
-    singular: { en: "Newsletter signup", es: "Suscripción al boletín" },
+    singular: SECTION_LABELS.newsletter,
   },
   fields,
 });

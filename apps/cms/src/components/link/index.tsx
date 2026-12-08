@@ -1,4 +1,4 @@
-import NextLink from "next/link";
+import { NextLink } from "@/components/shared/NextLink";
 
 import { cn, getLinkClickParams } from "@/components/utils";
 import { Button } from "../button";

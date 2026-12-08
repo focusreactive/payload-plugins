@@ -18,6 +18,7 @@ import { idOf } from "../../shared/veDocument.js";
 import { MediaLibraryReceiver } from "./MediaLibraryReceiver.js";
 import { fetchPickedMedia, mediaPickOf } from "./mediaPick.js";
 import { chosenMediaOf, pickOfDocument } from "./pageMessages.js";
+import { useAdminApiUrl } from "../useAdminApiUrl.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 
 type AskedPick = MediaPick & { request: number };
@@ -68,8 +69,8 @@ export function MediaPickReceiver({
   excludeFieldNames?: string[];
   imageDescriptionField?: string;
 }) {
-  const { config, getEntityConfig } = useConfig();
-  const apiUrl = `${config.serverURL}${config.routes.api}`;
+  const { getEntityConfig } = useConfig();
+  const apiUrl = useAdminApiUrl();
   const [asked, setAsked] = useState<AskedPick | null>(null);
   const requests = useRef(0);
 
@@ -86,7 +87,13 @@ export function MediaPickReceiver({
     media: unknown
   ) => {
     if (!form.isOpen()) return;
-    form.write({ path, value: mediaId });
+    form.writeInTurn(
+      () => {
+        form.write({ path, value: mediaId });
+        return true;
+      },
+      () => tellPickCancelled(form, field)
+    );
     const describedBy = descriptionFieldOf(
       getEntityConfig({ collectionSlug: collection })?.fields ?? [],
       imageDescriptionField

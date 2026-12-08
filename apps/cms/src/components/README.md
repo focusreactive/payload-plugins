@@ -15,7 +15,7 @@ components/
                #   FaqSection, CtaBandSection, AuthorAvatar, PageRange, ErrorBoundary, EmptyState,
                #   SkeletonFallback, EmptyBlock, blog, newsletter, ctaBand, cookieBanner, copy, linksList,
                #   Testimonials, RelatedPosts, BlogPostsGrid, ThemeSelector, LocaleSelector,
-               #   LivePreviewListener, PayloadRedirects   (← former entities/ + features/)
+               #   VisualEditingSession, PayloadRedirects   (← former entities/ + features/)
   utils.ts     # the one canonical cn / cva / resolveBackdropTone — import from "@/components/utils"
 ```
 

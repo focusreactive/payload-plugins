@@ -1,6 +1,7 @@
 import type { VeEditedField, VeMediaOption } from "../../shared/protocol.js";
 import type { MediaLibrary } from "./mediaLibrary.js";
 
+import { focusedElementOf } from "../focusedElement.js";
 import { DATA_VE_LAYER_ATTR } from "../overlay/constants.js";
 import { FIELD_REFUSED } from "./mediaLibrary.js";
 
@@ -439,7 +440,7 @@ export function createMediaPicker(
       descriptionField: null,
       documents: [],
       field,
-      focusedBefore: doc.activeElement,
+      focusedBefore: focusedElementOf(doc),
       host,
       listing: 0,
       onRefused,

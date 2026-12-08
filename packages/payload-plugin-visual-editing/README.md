@@ -567,6 +567,14 @@ The snippet is for an admin served from the same origin as the page, as in a Nex
 The component renders nothing, and its listener starts in the browser, where the origin is known.
 With the admin on another origin, pass that origin, without a trailing slash.
 
+A refresh that starts sooner, with `onSave` of the provider in place of `RefreshRouteOnSave`:
+
+```tsx
+<VisualEditing.Provider available={isEnabled} onSave={() => router.refresh()}>
+```
+
+Payload reports a save to the preview only after the admin has built its form again from the saved document, which takes from a few hundred milliseconds to a second. The plugin's admin reports a save of the open document as soon as the save is in, so a page that refreshes on `onSave` shows it that much sooner. Use one of the two: a page with both refreshes twice after every save.
+
 ### What updates instantly
 
 - `text`, `textarea` and `email` fields that have a marker on the page, the block name included.
@@ -1159,6 +1167,8 @@ An editor who picked **Off** keeps it.
 - A status says **Unsaved changes**, **In the admin form, not saved yet**, **Saving…**, **Saved** or, with a **Retry** button, why a save was refused: **Locked by another editor**, **This content has no drafts**, **This field cannot be edited here**, **Sign in to the admin to edit**, or **Not saved** for anything else.
   It shows right below the text or image the editor edits, or above it where there is no room below, and follows it as the page scrolls.
   It goes to the bottom right corner while that element is out of view.
+  It looks like a toast of the Payload admin: its colours, border, corner and type, green for a save or an operation done, red for a failure, grey for a status to act on, in light or dark as the system of the editor is, with a **×** that dismisses it.
+  Saves that follow one another are told in the same toast.
   A preview frame can be taller than the part of it the admin shows, as when Live Preview sizes it to a device, so the bottom of the frame may be out of sight while the edited element is where the editor looks.
   The form of the admin gives the same reasons.
   It says **This field cannot be edited here** for an edit or a pick it cannot write, and **Not saved** for a pick while its drawer is open or of an image it could not read.
@@ -1387,6 +1397,7 @@ An admin of an earlier version tells nothing, and the page then opens every othe
 The pop-up window of Live Preview does not announce itself as a frame does, so it asks the admin for its forms with `ve:open-forms-request` as it starts.
 It posts that request to `adminOrigin`, so on a site whose admin runs on another origin, pass `adminOrigin`.
 Otherwise the admin never hears it, and after two seconds the pop-up edits other documents as a tab of its own.
+When the admin leaves the document, the pop-up is told at once that its form is closed, and the admin then calls the endpoints for it. When the admin window reloads or navigates away from Payload, it posts `ve:admin-unloaded` to the pop-up, which then edits every document as a tab of its own until an admin tells it of its forms again.
 
 In a tab of its own every document is edited through the endpoint already.
 There a document without drafts opens in the admin as well, and one the editor may only read is not framed.
@@ -1421,6 +1432,207 @@ Without React, `applyVisualEditingField(element, owner, path, options)` from `./
 A field in a row passes `key`, the path with the row ids, so the admin finds the row once the rows moved.
 Such an element is never edited on the page, also when it holds text or an image.
 
+An empty `upload` field has no media to carry a marker, so the page cannot find its image. A site that shows a placeholder image in its place while the page is edited marks the element around that image with `visualEditingImage(owner, path, options)`, which takes the same arguments: the placeholder then offers **Replace image** as an image of the field does, and a picked image takes its place.
+
+```tsx
+import { visualEditingImage } from '@focus-reactive/payload-plugin-visual-editing/client'
+
+<div {...visualEditingImage({ collection: 'pages', id: page.id }, 'layout.2.image', { key: `layout.${block.id}.image` })}>
+  <img src={placeholderSrc} alt="" />
+</div>
+```
+
+### Rows on the page
+
+The sections of a `blocks` field and the rows of an `array` field are changed where they are shown. This chapter covers, in order: the toolbar with [Move, Duplicate and Delete](#moving-duplicating-and-deleting-rows), [how a row is marked](#marking-a-row), [adding a row](#adding-a-row) with [templates in the picker](#templates-in-the-picker), [hiding and showing a row](#hiding-and-showing-a-row), and the [rows of a document without an open form](#rows-of-a-document-without-an-open-form): another document shown on the page, or a page in a tab of its own. `rowOperations: false` turns all of it off.
+
+#### Moving, duplicating and deleting rows
+
+In Live Preview the editor reorders the page on the page: a section of a `blocks` field and a row of an `array` field, at any depth, get a dashed frame and a toolbar with **Move up**, **Move down**, **Duplicate** and **Delete**. The toolbar sits outside the row, as a tab above the left corner of its frame; where a sticky header or the top of the window leaves no room it hangs inside the frame or below it, and it moves aside rather than lie over the **Edit** badge or the **Replace image** button of a field. It is on wherever editing on the page is on: for the document whose form is open next to the admin, in the frame and in the pop-up window, and for every other document with drafts, see [Rows of a document without an open form](#rows-of-a-document-without-an-open-form). It also keeps clear of the toggle of visual editing, and it stays where it is while the pointer is on its way to it. The frame is drawn for the row the toolbar belongs to, in **Hover** and in **Always**.
+
+- The toolbar belongs to the innermost row under the pointer, or around the element that holds the focus. **Select the parent row** goes up to the next row around it that can do something, from a card to the section that holds it. A row that can do nothing and has no such parent, such as the only block of a field that takes exactly one, gets no toolbar and no frame, and neither does any row before the form told the rows of its field.
+- A button is disabled when the form says the operation is not possible: the first row does not move up and the last one not down, no row moves in a field with `admin.isSortable: false`, a field at its `maxRows` duplicates nothing and one at its `minRows` deletes nothing, and nothing can be done in a field with `admin.readOnly`, in a disabled form or by an editor who may not update the field.
+- **Delete** asks **Delete? Yes / No** in the toolbar first.
+- Operations queue: quick presses run one after the other, each once the one before was answered, and the buttons of **Move up** and **Move down** follow the order the presses will leave, not the order the page still shows. The toolbar is marked busy only until the admin or the endpoint answered, not until the page showed the rows again, so the next operation can be pressed while the preview still renders the last one. A second press on the same button of the same row within 300 ms is taken as a double click and ignored, so a double click on **Duplicate** makes one row.
+- The admin runs the operation on its form through Payload's own form API, as the buttons of the row in the admin do, and the form is marked as modified. Nothing more is saved: a collection with autosave saves the draft, any other waits for **Save Draft**, and the page shows the new order when the preview renders the document again. When that autosave fails, the status says **Not saved** in place of **Moved** and its **Undo**, and the page shows the rows again as the document stores them; the form keeps the change, and its next autosave tries again. When it does, the page scrolls the moved or copied row into view and keeps the toolbar on it.
+- The toolbar is offered only while the page shows the rows as their document holds them. When a row the page renders is no longer in the document, the page is stale: no toolbar is shown for that field and the status says **Changed elsewhere, reload the page**. The order is compared as well, but only for a field whose rows the page has shown in the stored order at least once since it loaded; rows swapped elsewhere after that are stale too. A field the site renders in an order of its own from the start, such as a sorted, grouped or reversed list, is never taken as stale for its order; it gets no **Move up** and **Move down**, since the result of a move would not show where the editor expects it, and keeps every other operation. Rows the document holds that the site renders nothing of, such as an empty new item or a hidden row, do not count against the page.
+- The root of the row the toolbar is shown for carries `data-ve-row-active` while it is. A row inside a menu the site opens on hover loses its toolbar when the site closes the menu as the pointer leaves the link for the toolbar; keep such a menu open in the preview while a row inside it is active, for example with `.menu:has([data-ve-row-active]) { display: block }`. On its way from the row to the toolbar the pointer may cross other rows: the row stays the active one while the pointer moves toward the toolbar, and the row under the pointer takes over when the pointer goes another way or rests for a moment.
+- The status says **Moved**, **Duplicated** or **Removed** with **Undo** for a few seconds. Undo runs the opposite operation. For a removed row the admin keeps what the row held, for a minute and only for the latest removal of the form, and answers the page a token; Undo posts the token back, and the admin puts exactly that row back, with its id, into the list of the same parent rows, wherever those are now. Nothing the row held leaves the admin, and the admin puts back nothing the page sends. It is one step, not a history, with one exception: moves of the same row made one after the other while **Undo** is still offered are one gesture, and Undo takes all of them back. **Undo** is offered on the status of its own operation alone, never next to the save of a text: the status of an operation takes the place of a save that is on its way and stays when that save ends, a new edit shows its own status without **Undo**, and a save that failed keeps its place with **Retry**. It never lies over the toolbar of the row or the **Edit** badge: for a row taller than the window it goes beside the toolbar, on its line.
+- The form holds a row in the language of the admin alone. In a project with several locales, a removed row with `localized` fields inside a field that is not localized itself comes back on **Undo** with its values of that language; once the removal was saved, by autosave as well, the values of the other languages are gone, as after removing and adding the row in the admin. The status then says **Restored in this language only, check the others** instead of **Undone**.
+- A row is addressed by the path of its field and its `id`, never by its index: the form finds the row where it is now. A row the form no longer holds is refused, and the status says **Changed elsewhere, reload the page**.
+- The toolbar is hidden while a text or a rich text is edited and while the toggle is **Off**. From the keyboard, Alt+F10 moves the focus from the page into the toolbar of the row that holds it, the arrow keys move between its buttons and Escape hands the focus back.
+
+#### Marking a row
+
+The page has to know which element is a row. Mark it, next to `visualEditingField`:
+
+```tsx
+import { visualEditingRow } from '@focus-reactive/payload-plugin-visual-editing/client'
+
+{page.layout.map((block) => (
+  <section key={block.id} {...visualEditingRow({ collection: 'pages', id: page.id }, 'layout', block.id)}>
+    …
+  </section>
+))}
+```
+
+`visualEditingRow(owner, path, rowId, options?)` takes the document as `visualEditingField` does, the path of the `blocks` or `array` field as the page read it (`layout`, or `layout.2.items` for a list inside the third section) and the `id` of the row, and returns `data-ve-row*` attributes for the root element of the row. Without React, `applyVisualEditingRow(element, owner, path, rowId, options?)` from `./dom` sets the same attributes. Pass them only in draft mode. `options.locale` names the locale of a row read with `locale: 'all'`; such a row gets no toolbar. For a list inside a row, pass `options.key`, the path with the ids of the rows around it in place of their indexes (`layout.<section id>.items`): the rows are then found by those ids, so an operation after the rows around the list moved cannot land in the list of another row. A row that shows a marked text of the document gets that key from the marker by itself.
+
+A row without that markup is still found when it shows text of its own: the marker of a text in a row carries the path of its field and the ids of its rows. The page starts at the element that holds all marked texts of the row and takes a wrapper around it only while that wrapper shows nothing else: no other marked text of any document, no marked root of a row, and no text, picture or other content beside it. So the frame is never drawn over a neighbouring section or a header, and for a section that shows a heading from the document next to a button or a picture no field marks, it is the element of the heading alone. When the texts of two rows share one element or interleave without a wrapper of their own, that row gets no toolbar. Mark the root with `visualEditingRow` whenever the frame should be the whole section, and for a row that shows no text of the document, such as a picture alone.
+
+Next to an admin of an earlier version no toolbar is shown; in a tab of its own, and for a document no form holds, such as the header shown on a page, the rows go to the endpoints of [Rows of a document without an open form](#rows-of-a-document-without-an-open-form). For the document of the open form the admin says in `ve:open-forms` that it supports rows, and the page asks the form for the rows of a field (`ve:row-options-request`) and posts each operation as `ve:row-operation`, which the admin takes only from the Live Preview window on the origin of its URL. The answer to a removal carries a token and no content of the row.
+
+#### Adding a row
+
+A row whose field takes one more row has a **+** on the middle of the top edge of its frame and one on the bottom edge: **Add before** and **Add after**. For rows the page lays out beside each other, such as cards in a grid, they sit on the left and the right edge instead (the other way round in a right-to-left page); the page tells that from where the other rows of the field are drawn. They move along the edge rather than lie under the toolbar or the **Edit** badge, go beside a corner of the row on the line of that edge when the toolbar and the badge cover all of a short row's edge, are hidden for an edge the window does not show or a sticky header covers, and are reached from the toolbar with the arrow keys.
+
+- In an `array` field the **+** adds an empty row at once.
+- In a `blocks` field it opens a picker on the page, in the top layer as the list of media is: a dialog in the look of the block drawer of the Payload admin, in light or dark as the system of the editor is, with the blocks the field offers and a search by name, slug and group. Each block is a card with its thumbnail (`admin.images.thumbnail`, else `imageURL`) in 3:2, or the default image of a block the admin shows, and its name. Blocks with an `admin.group` are listed under the name of their group, after the blocks without one, as the admin lists them. A click on a card adds that block; Escape, the **×** or a click beside the dialog adds nothing. The arrow keys move among the cards, down from the search into them, and the focus goes back to the **+** when the picker closes, then to the toolbar of the new row once the page shows it. A field that offers one block adds it at once, without the picker.
+- The blocks and their names come from the form of the admin with the options of the field: only the blocks its `blocksFilterOptions` lets through, named in the language of the admin. The admin checks the block of an addition against the same list and against `maxRows`, the permissions of the editor, `admin.readOnly` and the locale, and adds the row through Payload's form, so it gets the default values Payload gives a new row.
+- The status of a row operation stays where it first appeared for as long as it is shown, also when the preview renders the rows again or the row moves, so a click aimed at **Undo** does not land on the page; it lies above the toolbar of whatever row the pointer goes to and takes clicks only on its buttons, so what is under the rest of it can still be pressed, and its time stops while the pointer is over it or the focus is in it. A status that asks for a reload stays until it is dismissed with its **×**. A preview opened in a window of its own keeps asking the admin that opened it for its forms. When the admin goes to a page without the form, it tells the window at once that no form takes its edits, and goes on passing its requests to the endpoints, so the page saves as it does for [another document](#rows-of-a-document-without-an-open-form) without waiting. When that admin has not answered for about a quarter of a minute while its window is still open, as after a reload that shows the preview in its frame again, the page saves the way it does in a tab of its own, through its endpoint, until the admin answers again. An operation the admin has not answered within 300 ms says so there (**Adding…**, **Moving…**, **Removing…**) until the result replaces it.
+- The status says **Added** with **Undo**, which removes the new row; Undo is not offered where the field would then hold fewer rows than its `minRows` allows to remove from. Once the preview renders the new row the page scrolls to it and shows its toolbar; a new row the site renders nothing of, such as a navigation item without a label, is told once the page still lacks it after 30 seconds, while it asks for the page again every five seconds (`onEdited` in a tab of its own, `ve:document-written` to the admin): the status says **Added — not shown on this page**, keeps **Undo** and offers **Open**, which opens the document in the admin at that row.
+- A row added bare, an empty `array` row or a block picked from the **Blocks** tab, holds only the default values of its fields, so it is opened in the admin to be filled in once the admin added it: in the form next to the page, where [stacked editing](https://github.com/focusreactive/payload-plugins/tree/main/packages/payload-plugin-stacked-editing) or another listener of `payload:open-field` shows the row in a panel of its own, or, in a tab of its own, in a new tab of the admin at that row. When the browser blocks that tab, the status says **Added — fill it in** with **Open** and **Undo**. A row added from a template comes filled in and is not opened. `openAddedRows: false` on `VisualEditing.Provider` or `mountVisualEditing` leaves new rows where they are.
+- The **+** is not offered in a full field, in a `blocks` field that offers no block, next to an admin of the version before, or where nothing else can be done either.
+- Payload's own form adds a new row bare and lets the server fill it afterwards: the answers to its next form-state request and to its next autosave both carry the default values of the row and are merged by the path of each field, so a row that moved to that path in between is written over (Payload's admin does this too when a row is removed right after it was added). The admin of this plugin therefore asks Payload for the state of an empty row first, with its `getFormState` server function at the schema path of the block or the array, and adds the row with that state, so no later answer brings anything for it. It asks ahead while the editor points at a card of the picker, or at the **+** of an `array` field or of a field with one block: one state at a time, and of the cards pointed at meanwhile only the latest, each kept for a minute and used by one addition alone. The row appears once that state is there, and when Payload cannot build it nothing is added and the status says **Not done**. The admin takes what the page asks of one form in turn: row operations, text and rich text edits and picked images wait in one line, each until the form shows what the one before it did. A row operation also waits while a row of the form is still loading or the form is saving, and an edit while a row is loading. An operation has three and a half seconds in all, from the moment it arrives until the form is changed, and an addition eight, since building the state of a new row calls a server function that may start cold; both are less than the page waits for the answer. Past that the operation is refused with **Still loading, try again** and never applied later, and an edit is told **Not saved**. A copy made with **Duplicate** gets ids of its own for the blocks inside its rich text.
+
+A field without rows has no row to add beside. Mark the element that holds its rows, also while it holds none, and give it a height of its own when it is empty:
+
+```tsx
+import { visualEditingRows } from '@focus-reactive/payload-plugin-visual-editing/client'
+
+<div {...visualEditingRows({ collection: 'pages', id: page.id }, 'layout')} className={page.layout.length ? undefined : 'min-h-40'}>
+  {page.layout.map((block) => …)}
+</div>
+```
+
+`visualEditingRows(owner, path, options?)` returns `data-ve-rows*` attributes; without React, `applyVisualEditingRows(element, owner, path, options?)` from `./dom` sets them. While the field holds no row, the pointer over that element shows its frame and one **+** in its middle, which adds the first row; inside a row, **Select the parent row** next to it goes to that row. An element whose field holds rows is left alone, so it may wrap them at all times. A field with a `defaultValue` is never empty on the page: Payload fills the default into every read of a document whose value for that field is missing, which for a localized `blocks` or `array` field is what an emptied one looks like, so the removed rows are followed by the default ones, with new ids on each read. Give a new document its first rows in a `beforeValidate` hook of the field on `create` instead, and an emptied field stays empty. For a field inside a row pass `options.key`, the path with the ids of the rows around it (`layout.${block.id}.items` for `layout.2.items`), so the admin finds the list of that block after the blocks moved; without it the admin takes the path as the page rendered it. Pass the attributes only in draft mode.
+
+`rowOperations: false`, on the plugin, on `VisualEditing.Provider` or on `mountVisualEditing`, turns it off: on the plugin the admin then says it supports no rows and answers no operation, on the page no toolbar is drawn.
+
+#### Showing a new row as the site renders it
+
+Until the preview renders a new row, the page shows a placeholder where it goes: a box with the name of the block. When the row the site renders for it (see below) or the row itself comes, it grows from the height of the placeholder to its own, unless the reader asks for reduced motion. A site can show the row itself there instead, as it will render it, by passing `renderRow` to `VisualEditing.Provider`, such as a server action of its own, or `renderRowHtml` to `mountVisualEditing`:
+
+```tsx
+'use server'
+
+import config from '@payload-config'
+import { headers } from 'next/headers'
+import { getPayload } from 'payload'
+import { newRowOf } from '@focus-reactive/payload-plugin-visual-editing'
+
+export async function renderRow(row: unknown) {
+  const payload = await getPayload({ config })
+  const data = await newRowOf({ headers: await headers(), payload, row })
+  return data ? <RenderBlock block={data} /> : null
+}
+```
+
+```tsx
+<VisualEditing.Provider renderRow={renderRow} …>
+```
+
+- `renderRow(row)` gets the field and the block of the row to add: `collectionSlug`, `docId`, `kind`, `path`, `key`, the `locale` of the page, `blockType` and `templateId`, and returns what to show, or `null` to keep the placeholder. It is asked while the editor points at a card of the picker or at a **+** that adds at once, and again on the addition; an answer is kept for five minutes for the same block, template and locale of a field. What it shows is mounted inside the provider, so it reads the contexts set above `VisualEditing.Provider`, not those inside it. It is removed with the placeholder, once the page renders the row, the operation is refused, or the row is told as not shown on this page.
+- `newRowOf({ payload, headers, row, blockTemplates? })` from the plugin returns the data of such a row: the default values of its fields in that locale, the data of its template over them, a new `id` and the `blockType`. It returns `null` unless the user of the `headers` may edit on the page (`editInline`), may update the document and the field, and the field offers that block to that user; a template comes from `blockTemplates` as passed to the plugin, which `newRowOf` needs again. The row is never saved; the admin still adds its own.
+- `renderRowHtml(row)` on `mountVisualEditing` returns HTML, or a promise of it; it is written into the placeholder with `innerHTML`, so it must be escaped as for `renderRichTextValue`.
+- Rows marked inside what is shown get no toolbar. Without either option the placeholder stays.
+
+#### Templates in the picker
+
+A project can offer ready-made blocks next to the empty ones: section templates, presets, anything that is a block type with values. Give the plugin a `blockTemplates` function, or let another plugin provide one (see below), and the picker of a `blocks` field gets a second tab, **Presets**:
+
+```ts
+visualEditingPlugin({
+  instantPreview: true,
+  inlineEditing: true,
+  blockTemplates: async ({ req, blockSlugs, locale }) => {
+    const { docs } = await req.payload.find({
+      collection: 'section-templates',
+      where: { blockType: { in: blockSlugs } },
+      locale,
+      overrideAccess: false,
+      req,
+    })
+    return docs.map((doc) => ({
+      id: String(doc.id),
+      label: doc.name,
+      blockType: doc.blockType,
+      imageURL: doc.preview?.url,
+      data: doc.values,
+    }))
+  },
+})
+```
+
+- The function is called with `{ req, blockSlugs, locale, document, path, templateId? }`: the request of the signed-in editor, the slugs of the blocks the field declares (its `blocks` and `blockReferences`), the locale of the page, the document (`{ kind, collectionSlug, docId }`), the path of the field and, when the admin adds a row, the id of the one template it needs. It returns, or resolves to, a list of `{ id, label, blockType, imageURL?, imageAltText?, data }`. `id` is a string that names the template in a later call, `data` is what the fields of the block hold as a document stores them: without `id`, `blockType` and `blockName`, an upload or a relationship as an id (read with `depth: 0`), not as the related document. The function reads with the access of `req.user` itself; the plugin calls it only for a signed-in user who may update the document. With `templateId` it may return that template alone; the plugin picks it by its id whatever comes back.
+- A template of a block the field does not declare, and anything that is no template, is dropped; of two templates with one id the first is kept; a field is offered at most 200 templates. An `imageURL` without an origin, such as the `url` of a media document, is resolved on `serverURL` of the Payload config, else on the origin the request came to, so a page of another origin loads it. An array field has no templates.
+- The **Presets** tab lists the templates under the name of their block, in the order of the blocks, with the picture of each or the default image of a block. The tabs are shown only when the field has at least one template for a block it offers here (`blocksFilterOptions` applies to templates as it does to blocks); without one the picker is what it was, and a field that offers one block and has no template still adds that block at once. A search with both tabs looks in both, by the name of a block or a template and by the name and the slug of its block, never by the id of a template, and lists what it finds under **Blocks** and **Presets** in place of the tabs, which come back when the search is cleared. Arrow up from the first row of cards goes back to the search. The tabs are one tab stop: the left and right arrows go from one to the other and show it, and arrow down goes from a tab to its first card.
+- The page never receives `data`. It asks `POST <payloadApi>/visual-editing/block-templates` with `{ kind, collectionSlug, docId, path, locale }` through the admin, as it asks `documents`, and gets `{ templates }` without `data`; an editor who may not update the document gets none. The page asks when the pointer first reaches a row of the field and asks again after a minute; a request that failed or was not answered is asked again at the next look. The picker opens at once with the answer the page has, also an older one that is being asked for again. Only when the **+** is pressed before any answer arrived does it wait, at most a second and a half from the press: the **+** keeps the focus and is marked busy (`aria-busy`, `aria-disabled`), a second press does nothing and the keys pressed meanwhile do not reach the page. The page waits five seconds for the admin to answer about templates, so a window that was closed or reloaded is asked again at the next look instead of being waited for. Next to an admin of a version that knows no templates (it does not name `templates` in `supports` of `ve:open-forms`) the page asks nothing and waits for nothing.
+- A pick posts the addition with the id of the template and its block. The admin checks the block as it checks any addition, asks `POST /api/visual-editing/block-template` on its own origin for that one template (the same body with `templateId`, answered `{ template: { id, blockType, data } }` or `{ template: null }`), has Payload build the form state of the block from `data` with its `getFormState` server function, as a new block of the form is built, and adds the row through Payload's form. Default values fill what `data` leaves out. The row, every row of an array or a `blocks` field inside it and every block and inline block inside its rich text get new ids, whatever ids `data` held, so two rows added from one template share none.
+- `block-template` answers the admin alone. It refuses with `403` a request the browser does not call same-origin (`Sec-Fetch-Site`), or, for a browser that does not say, one whose `Origin` is not `serverURL` of the Payload config or, without one, the host the request was sent to; and it refuses a request that names no origin. The scheme counts: `http://cms.example.com` is not `https://cms.example.com`. That check is the whole protection: Payload adds its CORS headers to the answer of every endpoint, this one too, so a site listed in `cors` is kept out by the refusal, which comes before the function is asked, not by a missing header. The admin does not call it for the page either. The admin calls it, as every request of its own, on the origin it is opened on, through `routes.api` and not `serverURL`, so an admin opened on another origin than `serverURL`, such as a preview deployment, adds rows from templates too.
+- Nothing is added, and the status says **Not done**, when the template is no longer known, is of another block than the one picked, when the function throws or Payload cannot build the state from `data`. **Undo** of an addition from a template removes the row.
+
+**For another plugin.** When the option is not set, the plugin looks for the function at `config.custom.visualEditing.blockTemplates` each time it is asked, so a plugin provides templates without importing this package and wherever it stands in `plugins`:
+
+```ts
+const myPlugin = (): Plugin => (config) => ({
+  ...config,
+  custom: {
+    ...config.custom,
+    visualEditing: { ...config.custom?.visualEditing, blockTemplates: myTemplates },
+  },
+})
+```
+
+The `blockTemplates` option wins over the key. `@focus-reactive/payload-plugin-presets` registers its presets this way; with both plugins installed the picker offers them with no further setup. The types `BlockTemplate`, `BlockTemplates` and `BlockTemplatesArgs` are exported from the package root.
+
+#### Hiding and showing a row
+
+A project whose blocks or array rows carry a checkbox that hides them names that field once, and the toolbar of such a row gets a **Hide** button:
+
+```ts
+visualEditingPlugin({
+  instantPreview: true,
+  inlineEditing: true,
+  rowVisibilityField: '_hidden',
+})
+```
+
+- The button is offered for a row whose block (or array) has a `checkbox` field of that name, directly or inside a row, a collapsible or a group without a name, that is not `admin.readOnly` and that the editor may update. A field that an `admin.condition` hides for that row is not offered either. Other rows have no such button. The page learns this from the form with the options of the field, never from its own markup.
+- **Hide** sets the field to `true` in the form of the admin, through Payload's form, so the autosave or **Save draft** stores it as any other change; the status says **Hidden** with **Undo**. A hidden row offers **Show**, which sets it to `false` and says **Shown**. The copy of a hidden row is hidden too, so the status of **Duplicate** says **Duplicated, hidden** when the page may show nothing new. Both wait for the form to settle and take their turn as the other row operations do.
+- A site usually does not render a hidden row, so there is nothing on the page to press **Show** on: the row comes back with **Undo** right after it was hidden, or in the admin. To bring it back from the page at any time, render a placeholder for it in draft mode and mark it as the row it stands for:
+
+  ```tsx
+  {page.layout.map((block) =>
+    block._hidden ? (
+      isDraft && (
+        <div key={block.id} {...visualEditingRow(owner, 'layout', block.id, { hidden: true })}>
+          Hidden section: {block.blockType}
+        </div>
+      )
+    ) : (
+      <Section key={block.id} {...visualEditingRow(owner, 'layout', block.id)} block={block} />
+    )
+  )}
+  ```
+
+  `{ hidden: true }` adds `data-ve-row-hidden` to the attributes, for the styles of the site; without React, `applyVisualEditingRow(element, owner, path, rowId, { hidden: true })`. The placeholder is a row as any other: it can be moved, duplicated and deleted, and its frame is dotted and hatched while the form holds the row as hidden. A site that keeps rendering a hidden row in the preview without a placeholder gets the same frame and **Show** on the row itself.
+- The element marked with `visualEditingRows` shows its **+** when the page renders no row inside it and the field holds none, or holds only hidden ones: with every row hidden and no placeholder drawn, the new row goes after the last row of the field. A field that holds rows which are not hidden gets no **+** on that element, also when the plugin finds none of them on the page, as with rows rendered without a marker or a list the site filters.
+
+#### Rows of a document without an open form
+
+The rows of another document shown on the page, such as the links of a header or the columns of a footer, and every row of a page opened in a tab of its own, have no form to change. Their operations go to two endpoints, added with `inlineEditing`:
+
+- `POST <payloadApi>/visual-editing/row-options` takes `{ kind, collectionSlug, docId, path, key?, locale }` and answers `{ options }` in the shape the form answers: the kind of the field, the ids of its rows, its limits, its blocks with their labels and thumbnails, which rows can be hidden and which are, and `canUpdate`, which is `false` for a user who may not update the document, for a user the `access.update` of the field refuses, and for a collection or global without drafts; the page shows no toolbar for such rows, and a click on a text of that document opens the admin as before. A row is listed as one that can be hidden only when the `access.update` of the field named by `rowVisibilityField` allows the user. For a blocks field with `filterOptions` the blocks are the ones the filter allows for this user and this document; the filter is asked with the whole stored document, as Payload asks it, and a filter that throws on the server offers no block and takes none, since nothing else checks a draft. A localized field that holds no rows in the locale asked for, while the page shows the rows of the fallback locale, answers `canUpdate: false` and no rows. `options` is `null` for a field that holds no rows.
+- `POST <payloadApi>/visual-editing/row-operation` takes the same field with `operation`, `base`, the ids of the rows the page knew, without which the request is refused with `400`, and an optional `operationId`: an operation sent again under the same id within five minutes gets the answer the first one got and is not applied twice (kept per server process; across instances `base` is the guard). It reads the whole stored draft at depth 0, never with `select`, which leaves out what Payload stores beside a row, and writes an explicit empty value for every relationship, upload and `hasMany` text or number of every row, so no row takes over the value of the row that was at its index before. It checks the operation as the admin does (the block is one the field declares and its `filterOptions` allows, `minRows` and `maxRows`, `admin.readOnly`, `admin.isSortable`, the field named by `rowVisibilityField`, and the `access.update` of the field and of the visibility field, evaluated before anything is written, since Payload validates neither the filter nor required fields on a draft save and drops a field the user may not update silently), applies it and saves a draft of that document with the user's access (`overrideAccess: false`, `draft: true`, the locale asked for, no fallback locale), one operation of a document at a time. It answers `{ ok: true, rowIds, options, newRowId?, restoreToken?, inOneLocaleOnly? }`, where `options` are the options of the field after the operation, so the page asks for none again. A new row gets an id shaped as Payload's and the default values Payload fills on the save; a row added from a template is built on the server from the `templateId`, so what the template holds still never reaches the page; a copy gets new ids for itself, the rows inside it and the blocks in its rich text, and is saved with the user's access, so it holds no value of a field the user may not update. The operations of one document wait for each other within one server process; across instances the last save wins, as for text edits.
+- Refusals are those of `field-edit`: `401` signed out, `403` a user who may not update, `409` no drafts, `412` the rows are no longer the ones in `base` or the row is gone, `422` an operation the field does not allow, `423` locked. A limit of the field (`limit`, `edge`) is answered with `200` and `{ ok: false, refusal }`.
+- **Undo of a removal** needs the removed row, and the server keeps nothing between requests: the answer to a removal carries `restoreToken`, which holds the row as it is stored, with the fields the editor may not read and its values of every locale, and the row it came after. The token is encrypted with a key derived from the secret of Payload (AES-256-GCM), so the page can read nothing in it, and it is bound to the document, the field, the row key, the locale and the user: posted back as `{ type: "restore", token }` anywhere else, by anyone else, changed, or after ten minutes, it is refused. The row comes back in every locale it had values in, written as the token holds it once every check of the user passed, so the fields the user may not update come back too; when a locale other than the one asked for cannot be written, the row is back in that locale only and the answer says `inOneLocaleOnly`. A row whose token would be larger than 64 000 bytes is not removed from the page at all, since a removal there is always undone: the request is refused with `422` before anything is saved, and the row can be removed in the admin. When a hook of the field changes the rows on the save, the answer carries the ids of the rows as they were saved.
+
+Next to the admin the page asks both through the admin, as it asks `documents`, for a document that is not open in a form, when the admin names `row-endpoints` in `supports` of `ve:open-forms`; a document a drawer of the admin holds, and every other document of a site with `otherDocuments: 'admin'`, gets no toolbar. In a tab of its own the page calls the endpoints itself, and so does a window an admin opened that tells it no forms, such as the tab of Payload's **Preview** button, once the admin had two seconds to answer. Through the admin a request for rows, for templates or for an operation is given up after ten seconds, not the minute of other requests, and the page waits five seconds for the templates of a field.
+
+After an operation the status says what a text edit of that document says, **Saved as a draft of Header** with the **Open** link, next to **Undo**; for the document of the page itself in a tab of its own it says **Moved**, **Added** and so on. While an operation is on its way longer than a moment, the status says **Moving…**, **Adding…** and so on. The toolbar of a row of another document names that document after its buttons, in at most 120 px, by the rules of `documentBadge` and `documentLabel` of [Fields of other documents](#fields-of-other-documents). The admin is told of the written document (`ve:document-written`) and reports it to Payload, which refreshes the preview once; in a tab of its own `onEdited` is called, as after a text edit. The operations of one document run one after the other on the page, and those of another document do not wait for them.
+
+A change made elsewhere since the page read the rows is refused with **Changed elsewhere, reload the page**; a form of the same document open in another admin tab that the page does not know of is not detected, and the queue of a document is kept per server process, so `base` is the guard.
 ### Links in the Live Preview
 
 In mode **Off** with `instantPreview`, a plain click on a link is kept from leaving the preview, and `previewUrlOf` says where a link to a page of the site goes instead.
@@ -1608,6 +1820,9 @@ mountVisualEditing({
 | `onSave` | none | Called after the admin saves the document, autosave included. |
 | `onEdited` | none | Called after an edit made on the page in a tab of its own was saved, see [Where an edit is saved](#where-an-edit-is-saved). |
 | `otherDocuments`, `documentBadge`, `documentLabel`, `document` | as for `VisualEditing.Provider` | See [Fields of other documents](#fields-of-other-documents). |
+| `rowOperations` | `true` | As for `VisualEditing.Provider`, see [Moving, duplicating and deleting rows](#moving-duplicating-and-deleting-rows). |
+| `openAddedRows` | `true` | As for `VisualEditing.Provider`, see [Adding a row](#adding-a-row). |
+| `renderRowHtml` | none | `(row) => Promise<string \| null>`. HTML of a row the editor is adding, shown until the preview renders it, see [Showing a new row as the site renders it](#showing-a-new-row-as-the-site-renders-it). |
 | `richTextEditor` | none | `() => import('@focus-reactive/payload-plugin-visual-editing/rich-text')`. With it and `inlineEditing`, rich text is edited on the page, see [Editing on the page](#editing-on-the-page). |
 | `buildImageUrl` | the URL of the media in the Payload API | `(media, size?) => string \| undefined`. The address a replaced image is shown at on the page, and the address of each thumbnail in the list of media the **Replace image** button opens, for a site that serves its images through its own path or image optimizer, such as `` (media, size) => `/images/${media.filename}?width=${size?.width ?? 1080}` ``. `media` holds the `url`, `width` and `height` of the picked media, and its `id`, `filename` and `alt` when the admin or the API gave them. For a thumbnail, `url` is the thumbnail of the media (its `thumbnailURL`, or its own `url` when it has none) and `size` is `{ width: 320 }`, the width in pixels a thumbnail is wanted at; for the image on the page, `size` is `undefined`. Without it, or when it returns `undefined`, the page shows the `url` of the media, resolved against the origin of `payloadApi`. A site whose media the browser cannot load from the origin of `payloadApi`, such as an admin behind a login, passes it so the thumbnails load too. |
 | `payloadApi` | `<adminOrigin>/api` when `adminOrigin` is set | URL of the Payload REST API, where the page asks the `unsaved-rich-text` endpoint for unsaved rich text. Set it when `routes.api` of your Payload config is not `/api` or the API is served from another origin than the admin; an empty string keeps the page from asking. The endpoint is read with a grant, without cookies; a page on another origin than Payload needs its origin in `cors` of the Payload config, see [How the page is allowed to read the unsaved value](#how-the-page-is-allowed-to-read-the-unsaved-value). |
@@ -1636,7 +1851,7 @@ Without `onSave` and without a reload of your own, the page keeps the content it
 Typed text stays on screen through instant preview, and everything that waits for the save never appears.
 A site that already reloads its preview after a save should leave `onSave` out, or it reloads twice.
 
-`onSave` follows `ve:document-saved`, a message the plugin's admin posts after Payload reports a save.
+`onSave` follows `ve:document-saved`, a message the plugin's admin posts as soon as a save of the open document is in, before Payload reports it, and after Payload reports a save of another document, such as one saved in a drawer.
 The message names the saved document (`collectionSlug`, `kind`, `docId`) and the locale of the admin.
 `onSave` is called for every such message, also for a document saved in a drawer.
 Do not use Payload's own `payload-document-event` for this.
@@ -1826,7 +2041,10 @@ A translation or a truncation is such a change.
 | `adminBasePath` | `string` | `/admin` | Admin base path. Reads from below it are not marked; the bridge uses it to recognise the open document. A slash at its end is ignored. |
 | `enrichment` | `'auto' \| 'explicit'` | `'explicit'` | See [Enrichment modes](#enrichment-modes). |
 | `instantPreview` | `boolean` | `false` | See [Instant preview](#instant-preview). |
-| `inlineEditing` | `boolean` | `false` | Adds the receivers of edits, of media picks and of rich text edits to the admin and the `field-edit`, `media-options`, `rich-text-value` and `documents` endpoints, see [Editing on the page](#editing-on-the-page). Needs `instantPreview`. |
+| `inlineEditing` | `boolean` | `false` | Adds the receivers of edits, of media picks and of rich text edits to the admin and the `field-edit`, `media-options`, `rich-text-value`, `documents`, `block-templates`, `block-template`, `row-options` and `row-operation` endpoints, see [Editing on the page](#editing-on-the-page). Needs `instantPreview`. |
+| `rowOperations` | `boolean` | `true` with `inlineEditing` | The admin moves, duplicates and removes the rows of the open form for the page, see [Moving, duplicating and deleting rows](#moving-duplicating-and-deleting-rows). `false` turns it off. |
+| `rowVisibilityField` | `string` | none | The name of the checkbox field that hides a block or an array row, such as `_hidden`. Rows that have it get **Hide** and **Show** in their toolbar, see [Hiding and showing a row](#hiding-and-showing-a-row). |
+| `blockTemplates` | `({ req, blockSlugs, locale, document, path, templateId? }) => BlockTemplate[] \| Promise<BlockTemplate[]>` | `config.custom.visualEditing.blockTemplates`, else none | Ready-made blocks the picker of a new row offers on a **Presets** tab, see [Templates in the picker](#templates-in-the-picker). Needs `inlineEditing`. |
 | `renderHtml` | `({ value, field, locale, req }) => string \| Promise<string>` | none | Renders unsaved rich text to HTML for a page without React, see [Pages without React](#unsaved-rich-text-on-a-page-without-react). |
 | `readWholeDocument` | `boolean` | `false` | The `unsaved-rich-text` endpoint reads every field of the document instead of the top-level field that holds the rich text. For `afterRead` hooks that need other fields, see [Upgrading from 1.2.0](#upgrading-from-120). |
 | `imageDescriptionField` | `string` | `'alt'` | The `text` or `textarea` field of a media document that describes its image; a field of another type describes nothing. Read through an `upload` field, it carries the marker of that field, so an `<img>` rendered with that `alt` is found as the image of the field. An image replaced on the page shows the picked media's value of this field in its `alt`. |
@@ -1856,9 +2074,13 @@ A translation or a truncation is such a change.
 | `instantPreview` | `true` | See [Instant preview](#instant-preview). `false` keeps the page from listening to the admin. |
 | `inlineEditing` | `false` | Turns on editing on the page in the **Hover** and **Always** modes, see [Editing on the page](#editing-on-the-page). |
 | `onEdited` | none | Called after an edit made on the page in a tab of its own was saved, see [Where an edit is saved](#where-an-edit-is-saved). The latest function passed is the one called. |
+| `onSave` | none | Called after the admin saves a document, autosave included, as `onSave` of [`mountVisualEditing`](#pages-without-react) is; a refresh on it starts sooner than one on Payload's `payload-document-event`, see [Requirements](#requirements). The latest function passed is the one called. |
 | `richTextEditor` | none | `() => import('@focus-reactive/payload-plugin-visual-editing/rich-text')`. With it and `inlineEditing`, rich text is edited on the page. The latest function passed is the one called. |
 | `buildImageUrl` | the URL of the media in the Payload API | `(media, size?) => string \| undefined`. The address a replaced image is shown at on the page, and the address of each thumbnail in the list of media the **Replace image** button opens, for a site that serves its images through its own path or image optimizer, such as `` (media, size) => `/images/${media.filename}?width=${size?.width ?? 1080}` ``. `media` holds the `url`, `width` and `height` of the picked media, and its `id`, `filename` and `alt` when the admin or the API gave them. For a thumbnail, `url` is the thumbnail of the media (its `thumbnailURL`, or its own `url` when it has none) and `size` is `{ width: 320 }`, the width in pixels a thumbnail is wanted at; for the image on the page, `size` is `undefined`. Without it, or when it returns `undefined`, the page shows the `url` of the media, resolved against the origin of `payloadApi`. A site whose media the browser cannot load from the origin of `payloadApi`, such as an admin behind a login, passes it so the thumbnails load too. The latest function passed is the one called. |
 | `otherDocuments`, `documentBadge`, `documentLabel`, `document` | `'admin'`, `'others'`, label and title, none | See [Fields of other documents](#fields-of-other-documents). |
+| `rowOperations` | `true` | With `inlineEditing`, shows the toolbar that moves, duplicates and deletes a row, see [Moving, duplicating and deleting rows](#moving-duplicating-and-deleting-rows). |
+| `openAddedRows` | `true` | Opens a row added without a template in the admin to be filled in, see [Adding a row](#adding-a-row). |
+| `renderRow` | none | `(row) => Promise<ReactNode \| null>`, such as a server action. What a row the editor is adding looks like, shown until the preview renders it, see [Showing a new row as the site renders it](#showing-a-new-row-as-the-site-renders-it). |
 | `previewUrlOf` | none | `(url: URL) => string \| URL \| null \| undefined`, see [Links in the Live Preview](#links-in-the-live-preview). |
 | `buildAdminEditUrl` | built in | Builds the link used when the page was not opened from the admin. A link without an origin opens on `adminOrigin`. It is given the `key` of a field in a row as well; the built-in one passes it to the admin as `veKey`. |
 | `payloadApi` | `<adminOrigin>/api` when `adminOrigin` is set | URL of the Payload REST API, such as `https://cms.example.com/api`. With `renderValue` on `LiveRichText`, unsaved rich text is checked through the `unsaved-rich-text` endpoint instead of the action. With `inlineEditing`, a page in a tab of its own saves edits there; without the option it uses `/api` of the page's own origin. |
@@ -1880,7 +2102,7 @@ The plugin declares two capabilities, which the project grants in the `plugins["
 | Capability | What it lets a user of the admin collection do |
 |---|---|
 | `preview` | Get a preview grant for a document they may read, read its unsaved rich text with that grant, and have `readUnsavedRichText` answer them. |
-| `editInline` | Use `field-edit`, `rich-text-value`, `media-options` and `documents`, the endpoints of [editing on the page](#editing-on-the-page). |
+| `editInline` | Use `field-edit`, `rich-text-value`, `media-options`, `documents` and the endpoints of rows and templates, the endpoints of [editing on the page](#editing-on-the-page). |
 
 A capability is never enough on its own.
 Every read runs with `overrideAccess: false` and the user's own access, and every save also needs the user's update access to the document and the field, as in the admin.
@@ -1895,8 +2117,12 @@ The plugin owns no collections, so it needs no collection entries of its own.
 | `POST /api/visual-editing/rich-text-value` | panel | `editInline`, update access to the document |
 | `POST /api/visual-editing/media-options` | panel | `editInline`, update access to the document, read access to the media |
 | `POST /api/visual-editing/documents` | panel | `editInline`; lists only documents the user may read |
+| `POST /api/visual-editing/row-options` | panel | `editInline`, update access to the document |
+| `POST /api/visual-editing/row-operation` | panel | `editInline`, update access to the document and the field |
+| `POST /api/visual-editing/block-templates` | panel | `editInline`, update access to the document |
+| `POST /api/visual-editing/block-template` | panel, from the origin of the admin alone | `editInline`, update access to the document |
 
-The endpoints are added only with `instantPreview`, and the last four only with `inlineEditing` as well.
+The endpoints are added only with `instantPreview`, and all but the first two only with `inlineEditing` as well.
 Every one of them reads only a body sent as `application/json`.
 
 The plugin reads with its own rights in two places, and never returns what it read:
@@ -1905,6 +2131,16 @@ The plugin reads with its own rights in two places, and never returns what it re
   The endpoint loads that user by the id the signed grant holds, to check their session and capability again.
 - An edit on the page is written into the stored draft of the top-level field, so the fields of a row the editor cannot read stay as they are.
   The plugin reads that field as it is stored, and saves the result with the editor's access.
+
+## Upgrading from 2.0
+
+No config change is needed. What changes with `inlineEditing` on:
+
+- **In Live Preview the sections and rows of the open document get a toolbar** that moves, duplicates and deletes them, see [Moving, duplicating and deleting rows](#moving-duplicating-and-deleting-rows). Pass `rowOperations: false` to the plugin or to the page to keep the page as it was.
+- A row that shows no text of its own gets its toolbar once the page marks its root with `visualEditingRow`.
+- **A row gets a + above and below it that adds a row**, from a picker of the blocks of the field or at once in an array, see [Adding a row](#adding-a-row). An empty field gets its first row once the page marks the element of its rows with `visualEditingRows`.
+- **A row can be hidden and shown from the page** once the project names the field that hides it with `rowVisibilityField`, see [Hiding and showing a row](#hiding-and-showing-a-row). The element marked with `visualEditingRows` now shows its **+** also for a field whose rows are all hidden and not rendered; the new row then goes to the end of the field.
+- **The picker of a new block gets a Presets tab when the project offers templates**, through the `blockTemplates` option or a plugin that provides them, such as `@focus-reactive/payload-plugin-presets` from the version that registers them; see [Templates in the picker](#templates-in-the-picker). Without templates the picker is unchanged.
 
 ## Upgrading from 1.x
 
@@ -1982,10 +2218,10 @@ What changes with `inlineEditing` on:
   A protected preview deployment answers a cross-site call with a redirect.
   Without an admin window the page calls the API as before.
   Unsaved rich text rendering through `unsaved-rich-text`, which the preview grant authorises, still calls the API from the page.
-- **A document with draft autosave reports its save from the form.**
-  Once the form of an autosaved document is no longer modified after an edit, the admin tells the page the draft was saved.
+- **A document with draft autosave reports its save from the stored document.**
+  Once the admin holds the draft with a new `updatedAt`, it tells the page the draft was saved, once for each save, whichever of the stored document and Payload's report of the update comes first.
   The status then leaves "In the admin form, not saved yet" even when Payload's background autosave reports no update.
-  Documents saved by hand are unchanged.
+  An autosave the server refused tells the page nothing was saved.
 - **A field of another document opens in the admin.**
   The header, the footer, a related document and every global are not part of the page's own document.
   A click opens them in the admin, in a new tab or their drawer, and the Live Preview tab stays.

@@ -7,6 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VeOpenFormsMessage } from "../../src/shared/protocol";
 
 import { InlineEditReceiver } from "../../src/admin/inlineEditing/InlineEditReceiver";
+import {
+  ROWS_SETTLE_CHECK_MS,
+  ROW_OPERATION_TIME_LIMIT_MS,
+} from "../../src/admin/inlineEditing/settlingRows";
 import { createOpenForms, OpenFormsContext } from "../../src/admin/openField/openForms";
 import {
   VE_DOCUMENT_SAVED_TYPE,
@@ -35,6 +39,7 @@ const admin = vi.hoisted(() => {
     permissions: EVERY_FIELD as object,
     postToPreview: postMessage,
     dispatchFields: vi.fn(),
+    getFormState: vi.fn(),
     isFormDisabled: false,
     isModified: false,
     holdsFiles: false,
@@ -58,11 +63,12 @@ vi.mock("@payloadcms/ui", () => ({
   }),
   useDocumentInfo: () => ({ collectionSlug: "page", docPermissions: admin.permissions, id: 7 }),
   useFormBackgroundProcessing: () => admin.isSavingInTheBackground,
+  useFormProcessing: () => false,
   useFormModified: () => admin.isModified,
   useForm: () => ({
     disabled: admin.isFormDisabled,
     dispatchFields: admin.dispatchFields,
-    getFields: () => admin.fields,
+    getFields: () => ({ ...admin.fields }),
     setModified: admin.setModified,
   }),
   useLivePreviewContext: () => ({
@@ -73,6 +79,7 @@ vi.mock("@payloadcms/ui", () => ({
     url: `${PREVIEW_ORIGIN}/en/home`,
   }),
   useLocale: () => ({ code: "en" }),
+  useServerFunctions: () => ({ getFormState: admin.getFormState }),
 }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -145,20 +152,17 @@ describe("InlineEditReceiver", () => {
       rerender();
     };
 
-    it("tells the page the draft was saved once the form is no longer modified", () => {
+    it("leaves the report of an autosaved draft to the preview bridge, which sees the stored document", () => {
       act(() => root.unmount());
       admin.autosaves = true;
       root = createRoot(container);
       rerender();
       edited();
-      expect(savedNews()).toEqual([]);
 
       admin.isModified = false;
       rerender();
 
-      expect(savedNews()).toEqual([
-        expect.objectContaining({ collectionSlug: "page", docId: "7", locale: "en" }),
-      ]);
+      expect(savedNews()).toEqual([]);
     });
 
     it("tells nothing for a document that is saved by hand", () => {
@@ -233,23 +237,6 @@ describe("InlineEditReceiver", () => {
         ).toEqual([]);
       });
 
-      it("tells the page a draft was saved when a save, not a revert, left the form unchanged after one", () => {
-        editTo("New title");
-        editTo("Title");
-        admin.isModified = false;
-        act(() => root.render(<InlineEditReceiver />));
-
-        editTo("Another title");
-        admin.isModified = false;
-        act(() => root.render(<InlineEditReceiver />));
-
-        expect(
-          admin.postToPreview.mock.calls.filter(
-            ([message]) => (message as { type: string }).type === VE_DOCUMENT_SAVED_TYPE
-          )
-        ).toHaveLength(1);
-      });
-
       it("keeps the form changed when an autosave could have taken the edited value, so the value brought back is autosaved too", () => {
         editTo("New title");
         vi.advanceTimersByTime(AUTOSAVE_INTERVAL_MS + 100);
@@ -301,6 +288,63 @@ describe("InlineEditReceiver", () => {
     postEdit({ source: {} });
 
     expect(admin.dispatchFields).not.toHaveBeenCalled();
+  });
+
+  describe("while a row the form just added is still loading", () => {
+    const LOADING = { layout: { rows: [{ id: "new", isLoading: true }], value: 1 } };
+
+    const LOADED = { layout: { rows: [{ id: "new", isLoading: false }], value: 1 } };
+
+    const writtenValues = () =>
+      admin.dispatchFields.mock.calls.map(([update]) => (update as { value: unknown }).value);
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      admin.fields = { ...admin.fields, ...LOADING } as never;
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("holds an edit back until the form has the answer of the server, which would write over it", async () => {
+      postEdit();
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      expect(admin.dispatchFields).not.toHaveBeenCalled();
+
+      admin.fields = { ...admin.fields, ...LOADED } as never;
+      await act(() => vi.advanceTimersByTimeAsync(ROWS_SETTLE_CHECK_MS));
+
+      expect(writtenValues()).toEqual(["New title"]);
+    });
+
+    it("writes the edits it held in the order they came, and the next one at once", async () => {
+      postEdit();
+      postEdit({ data: { ...EDIT, value: "Newer title" } });
+      admin.fields = { ...admin.fields, ...LOADED } as never;
+      await act(() => vi.advanceTimersByTimeAsync(ROWS_SETTLE_CHECK_MS));
+
+      postEdit({ data: { ...EDIT, value: "Newest title" } });
+
+      expect(writtenValues()).toEqual(["New title", "Newer title", "Newest title"]);
+    });
+
+    it("tells the page the edit was not saved when the form never gets its answer", async () => {
+      postEdit();
+      await act(() =>
+        vi.advanceTimersByTimeAsync(ROW_OPERATION_TIME_LIMIT_MS + ROWS_SETTLE_CHECK_MS)
+      );
+
+      expect(admin.dispatchFields).not.toHaveBeenCalled();
+      expect(admin.postToPreview).toHaveBeenCalledWith(
+        expect.objectContaining({
+          key: "title",
+          reason: "failed",
+          type: VE_FIELD_EDIT_REFUSED_TYPE,
+        }),
+        PREVIEW_ORIGIN
+      );
+    });
   });
 
   it("tells the preview page when it cannot write an edit of its document", () => {
@@ -409,7 +453,7 @@ describe("InlineEditReceiver", () => {
       await act(() => Promise.resolve());
 
       expect(fetchEndpoint).toHaveBeenCalledWith(
-        `https://cms.example.com/api${VE_FIELD_EDIT_PATH}`,
+        `/api${VE_FIELD_EDIT_PATH}`,
         expect.objectContaining({
           body: JSON.stringify(EDIT_OF_THE_HEADER),
           credentials: "include",
@@ -443,7 +487,12 @@ describe("InlineEditReceiver", () => {
 
     it("as soon as it hears the page, with the document whose form takes the edits", () => {
       expect(toldOpenForms()).toEqual([
-        { open: [], takesEdits: { ...PAGE, locale: "en" }, type: VE_OPEN_FORMS_TYPE },
+        {
+          open: [],
+          supports: ["rows", "templates", "row-endpoints"],
+          takesEdits: { ...PAGE, locale: "en" },
+          type: VE_OPEN_FORMS_TYPE,
+        },
       ]);
       expect(admin.postToPreview).toHaveBeenCalledWith(expect.anything(), PREVIEW_ORIGIN);
     });

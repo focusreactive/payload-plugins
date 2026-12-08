@@ -7,6 +7,7 @@ export interface AccordionItemData {
   id: string;
   trigger: React.ReactNode;
   content: React.ReactNode;
+  rowAttrs?: Record<string, string>;
 }
 
 type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
@@ -75,6 +76,7 @@ export function Accordion({
               "transition-[padding] duration-[320ms] ease-out motion-reduce:transition-none",
               isOpen && "pb-6"
             )}
+            {...item.rowAttrs}
           >
             <div
               className={cn(

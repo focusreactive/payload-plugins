@@ -1,11 +1,13 @@
 import type { EndpointCaller } from "../../shared/endpointCaller.js";
 import type { MediaApi } from "../../shared/mediaApi.js";
 import type {
+  VeDocument,
   VeEditedField,
   VePickedMedia,
   VePickMediaMessage,
   VeRichTextStateRequestMessage,
 } from "../../shared/protocol.js";
+import type { RowExecutor } from "../rows/rowExecutor.js";
 import type {
   AdminAnswers,
   AdminEditChannel,
@@ -16,14 +18,17 @@ import type { AdminFormRoute, AdminForms } from "./adminForms.js";
 
 import { directEndpointCaller } from "../../shared/endpointCaller.js";
 import { payloadMediaApi } from "../../shared/mediaApi.js";
-import { editedFieldAddressOf } from "../../shared/veDocument.js";
+import { VE_DOCUMENT_WRITTEN_TYPE } from "../../shared/protocol.js";
+import { editedFieldAddressOf, veDocumentOf } from "../../shared/veDocument.js";
 
 import { findAdminWindow, isFramedByAdmin } from "../adminWindow.js";
+import { endpointRowExecutor } from "../rows/endpointRowExecutor.js";
 
 export interface AdminOfThePage {
   readonly endpoint: EndpointCaller;
   readonly endpointMediaApi: MediaApi;
   readonly formMediaApi: MediaApi;
+  readonly rows: RowExecutor;
   tell(message: VeToldOfAnEdit): void;
   pickMedia(request: VePickMediaMessage, answers: AdminAnswers<VePickedMedia>): boolean;
   askForTheState(
@@ -65,6 +70,7 @@ export const endpointsOf = (
       channel.mediaPicks.ask(adminWindow, request, answers);
       return true;
     },
+    rows: channel.rowsOf(adminWindow),
     tell: (message) => channel.tell(adminWindow, message),
   }),
   mediaApiOfThePage: relayedThroughTheFrame(
@@ -83,6 +89,8 @@ export type EditRoutesDeps = {
   holdsAnyForm(): boolean;
   endpoints: Endpoints;
   adminForms?: AdminForms | null;
+  editsOtherDocuments?(): boolean;
+  onEdited?(): void;
 };
 
 export type IsFinished = (field: VeEditedField) => boolean;
@@ -100,6 +108,7 @@ export interface EditRoutes {
   pin(field: VeEditedField): void;
   releaseFinished(isFinished: IsFinished): void;
   senderOf(field: VeEditedField): EditSender;
+  rowExecutorOf(document: VeDocument, hasTheAdminHadItsTurn: boolean): RowExecutor | null;
   endpointOfDocuments(hasTheAdminHadItsTurn: boolean): EndpointCaller | null;
 }
 
@@ -109,17 +118,38 @@ type PinnedRoute = Route & { field: VeEditedField };
 
 const NO_ADMIN: Route = { form: null, proxy: null };
 
+const noTemplatesKnown = (): Promise<null> => Promise.resolve(null);
+
 export function createEditRoutes({
   adminForms = null,
+  editsOtherDocuments = () => true,
   endpoints,
+  onEdited = () => undefined,
   holdsAnyForm,
   win,
 }: EditRoutesDeps): EditRoutes {
   const pinnedRoutes = new Map<string, PinnedRoute>();
+  const rowsOfThePage = endpointRowExecutor(endpoints.ofThePage, () => onEdited());
+  const rowsOfAdmins = new WeakMap<Window, RowExecutor>();
+
+  const rowsThroughTheAdmin = (adminWindow: Window): RowExecutor => {
+    const known = rowsOfAdmins.get(adminWindow);
+    if (known) return known;
+    const admin = endpoints.adminAt(adminWindow);
+    const executor = endpointRowExecutor(admin.endpoint, ({ locale, ...field }) =>
+      admin.tell({
+        ...veDocumentOf(field),
+        ...(locale !== undefined && { locale }),
+        type: VE_DOCUMENT_WRITTEN_TYPE,
+      })
+    );
+    rowsOfAdmins.set(adminWindow, executor);
+    return executor;
+  };
 
   const currentAdmin = (): Window | null => {
     const adminWindow = findAdminWindow(win);
-    if (!adminWindow) return null;
+    if (!adminWindow || adminForms?.hasGoneSilent()) return null;
     const isTold = isFramedByAdmin(win) || holdsAnyForm() || Boolean(adminForms?.isKnown());
     return isTold ? adminWindow : null;
   };
@@ -173,6 +203,22 @@ export function createEditRoutes({
     },
     pin(field) {
       pinnedRoutes.set(editedFieldAddressOf(field), { ...newRouteOf(field), field });
+    },
+    rowExecutorOf(document, hasTheAdminHadItsTurn) {
+      const adminWindow = currentAdmin();
+      if (!adminWindow) {
+        const mayStillBeTold = findAdminWindow(win) !== null && !hasTheAdminHadItsTurn;
+        return !mayStillBeTold && editsOtherDocuments() ? rowsOfThePage : null;
+      }
+      if (!adminForms?.supports("rows")) return null;
+      const route = adminForms.routeOf(document);
+      if (route === "endpoint") {
+        const isOffered = adminForms.supports("row-endpoints") && editsOtherDocuments();
+        return isOffered ? rowsThroughTheAdmin(adminWindow) : null;
+      }
+      if (route !== "form") return null;
+      const { rows } = endpoints.adminAt(adminWindow);
+      return adminForms.supports("templates") ? rows : { ...rows, templatesOf: noTemplatesKnown };
     },
     releaseFinished(isFinished) {
       for (const [address, pinned] of pinnedRoutes) {

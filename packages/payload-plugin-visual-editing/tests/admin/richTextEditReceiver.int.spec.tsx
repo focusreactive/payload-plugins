@@ -141,11 +141,12 @@ vi.mock("@payloadcms/ui", () => ({
   useAuth: () => ({ user: admin.user }),
   useDocumentInfo: () => ({ collectionSlug: "page", docPermissions: admin.permissions, id: 7 }),
   useFormBackgroundProcessing: () => false,
+  useFormProcessing: () => false,
   useFormModified: () => false,
   useForm: () => ({
     disabled: admin.isFormDisabled,
     dispatchFields: admin.dispatchFields,
-    getFields: () => admin.fields,
+    getFields: () => ({ ...admin.fields }),
     setModified: admin.setModified,
   }),
   useLivePreviewContext: () => ({
@@ -276,7 +277,7 @@ describe("RichTextEditReceiver", () => {
       await post();
 
       const [url, init] = askEndpoint.mock.lastCall as [string, RequestInit];
-      expect(url).toBe("https://cms.example.com/api/visual-editing/rich-text-value");
+      expect(url).toBe("/api/visual-editing/rich-text-value");
       expect(init).toMatchObject({
         credentials: "include",
         headers: { "Content-Type": "application/json" },

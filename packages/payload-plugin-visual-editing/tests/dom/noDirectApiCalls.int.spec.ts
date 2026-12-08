@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { OPENER_ASKED_EVERY_MS } from "../../src/client/inlineEditing/adminForms";
 import { STORAGE_KEY } from "../../src/client/visualEditingMode";
 import { mountVisualEditing } from "../../src/dom";
 import { VE_OPEN_FORMS_REQUEST_TYPE, VE_OPEN_FORMS_TYPE } from "../../src/shared/protocol";
@@ -90,7 +91,7 @@ describe("a page framed by the admin on another origin", () => {
       { source: parent }
     );
     const asked = requests();
-    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(OPENER_ASKED_EVERY_MS - 100);
 
     expect(requests()).toBe(asked);
     expect(fetchApi).not.toHaveBeenCalled();
