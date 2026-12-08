@@ -62,9 +62,7 @@ describe("the drawer's words", () => {
     fireEvent.click(within(panel).getByRole("button", { name: "What the tags mean" }));
     expectPlainWords("picking with an unanswered field");
 
-    fireEvent.click(
-      within(panel).getByRole("radio", { name: "Replace them with the original's blocks" })
-    );
+    fireEvent.click(within(panel).getByRole("radio", { name: "Replace them" }));
     expectPlainWords("answered");
   });
 

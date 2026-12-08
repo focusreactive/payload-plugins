@@ -9,6 +9,5 @@ export type ChoiceGroupProps<T extends string> = {
   chosen: T | undefined;
   disabled: boolean;
   onChange: (value: T) => void;
-  consequence?: string;
-  children?: ReactNode;
+  consequence?: ReactNode;
 };

@@ -309,10 +309,14 @@ describe("the document panel — what the tags mean", () => {
     const entries = within(legend.closest("dl") ?? legend);
     expect(entries.getByText("The last translation came back empty")).toBeTruthy();
     expect(entries.getByText("Added after the translation, or was empty then")).toBeTruthy();
-    expect(entries.getByText("Blocks made by hand, left alone until you choose.")).toBeTruthy();
+    expect(
+      entries.getByText(
+        "Made by hand, so translation skips them until you choose what to do with them."
+      )
+    ).toBeTruthy();
     expect(
       entries.getByRole("img", {
-        name: "Doesn't match: blocks made by hand, left alone until you choose.",
+        name: "Doesn't match: made by hand, so translation skips them until you choose what to do with them.",
       })
     ).toBeTruthy();
     expect(entries.getAllByRole("img").map((tag) => tag.textContent)).toEqual([
@@ -420,7 +424,8 @@ describe("the document panel — lists with their own blocks in each locale", ()
   };
 
   const SIDEBAR_UNLINKED = { address: "sidebar", sourceRows: 2, targetRows: 3 };
-  const UNMATCHED_IN_ROW = "3 Don't match: blocks made by hand, left alone until you choose.";
+  const UNMATCHED_IN_ROW =
+    "3 Don't match: made by hand, so translation skips them until you choose what to do with them.";
 
   it("keeps a locale's status and what it will get when a list has no links, and tags the row", async () => {
     show({ rules: withRows({ fr: { unlinkedLists: [SIDEBAR_UNLINKED], missingRows: [] } }) });
@@ -510,7 +515,7 @@ describe("the document panel — lists with their own blocks in each locale", ()
     expect(translate.getAttribute("aria-disabled")).toBe("true");
 
     const tags = within(dialog).getAllByRole("img", {
-      name: "3 Don't match: blocks made by hand, left alone until you choose.",
+      name: "3 Don't match: made by hand, so translation skips them until you choose what to do with them.",
     });
     expect(tags.map((tag) => tag.textContent)).toEqual(["? 3 Don't match", "? 3 Don't match"]);
     expect(within(dialog).queryByText("own Nederlands blocks", { exact: false })).toBeNull();
@@ -520,31 +525,27 @@ describe("the document panel — lists with their own blocks in each locale", ()
       within(group)
         .getAllByRole("radio")
         .map((radio) => radio.closest("label")?.textContent)
-    ).toEqual(["Add the original's blocks after them", "Replace them with the original's blocks"]);
+    ).toEqual(["Add after them", "Replace them"]);
     expect(within(dialog).queryByText("For example")).toBeNull();
     expect(within(dialog).queryByText(/Expect repeats|are lost/u)).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Example of the result" })).toBeNull();
     expect(barOf(dialog).queryByRole("button", { name: "How a run works" })).toBeNull();
 
-    fireEvent.click(
-      within(group).getByRole("radio", { name: "Replace them with the original's blocks" })
+    fireEvent.click(within(group).getByRole("radio", { name: "Replace them" }));
+    const replaced = within(dialog).getByText(
+      "These 3 blocks are replaced by the 2 translated English blocks. Blocks made by hand are lost."
     );
-    expect(
-      within(dialog).getByText(
-        "These 3 blocks are replaced by the 2 translated English blocks. Blocks made by hand are lost."
-      )
-    ).toBeTruthy();
-    expect(within(dialog).getByText("For example")).toBeTruthy();
-    fireEvent.click(
-      within(group).getByRole("radio", { name: "Add the original's blocks after them" })
-    );
+    expect(screen.queryByText("For example"), "the example waits behind its icon").toBeNull();
+    fireEvent.click(within(replaced).getByRole("button", { name: "Example of the result" }));
+    const example = await screen.findByText("For example");
+    expect(example.closest("figure")?.textContent).toMatch(/Original.*Translation now.*After/u);
+    fireEvent.click(within(group).getByRole("radio", { name: "Add after them" }));
     expect(
       within(dialog).getByText(
         "2 English blocks are translated and added after these 3. Expect repeats."
       )
     ).toBeTruthy();
-    fireEvent.click(
-      within(group).getByRole("radio", { name: "Replace them with the original's blocks" })
-    );
+    fireEvent.click(within(group).getByRole("radio", { name: "Replace them" }));
     expect(translate.getAttribute("aria-disabled")).toBe("false");
     fireEvent.click(translate);
 
@@ -575,9 +576,7 @@ describe("the document panel — lists with their own blocks in each locale", ()
     const dialog = await openPanel();
     fireEvent.click(await within(dialog).findByRole("button", { name: "Show Nederlands fields" }));
     fireEvent.click(within(dialog).getAllByRole("checkbox", { name: "Line" })[0]!);
-    fireEvent.click(
-      within(dialog).getByRole("radio", { name: "Replace them with the original's blocks" })
-    );
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Replace them" }));
 
     const read = repository.getDocumentState.bind(repository);
     vi.spyOn(repository, "getDocumentState").mockImplementation(async (document) => {

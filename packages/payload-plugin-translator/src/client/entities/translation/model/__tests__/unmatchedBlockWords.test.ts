@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   ANSWER_LABEL,
+  UNMATCHED_LEGEND,
   consequenceOf,
   unansweredReason,
   unmatchedMeaning,
@@ -19,10 +20,16 @@ describe("the tag for blocks that don't match the original", () => {
 
   it("is spoken in the same words", () => {
     expect(unmatchedMeaning(3)).toBe(
-      "3 Don't match: blocks made by hand, left alone until you choose."
+      "3 Don't match: made by hand, so translation skips them until you choose what to do with them."
     );
     expect(unmatchedMeaning(1)).toBe(
-      "Doesn't match: blocks made by hand, left alone until you choose."
+      "Doesn't match: made by hand, so translation skips them until you choose what to do with them."
+    );
+  });
+
+  it("is explained in the legend in the same words", () => {
+    expect(UNMATCHED_LEGEND).toBe(
+      "Made by hand, so translation skips them until you choose what to do with them."
     );
   });
 });
@@ -30,8 +37,8 @@ describe("the tag for blocks that don't match the original", () => {
 describe("the answers and their consequence", () => {
   it("names the answers by what happens to the blocks", () => {
     expect(ANSWER_LABEL).toEqual({
-      append: "Add the original's blocks after them",
-      replace: "Replace them with the original's blocks",
+      append: "Add after them",
+      replace: "Replace them",
     });
   });
 

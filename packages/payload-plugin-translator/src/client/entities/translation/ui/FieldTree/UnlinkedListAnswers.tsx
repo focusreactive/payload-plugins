@@ -2,6 +2,7 @@
 
 import type { TreeNode, UnlinkedList } from "../../../../../types/wire/DocumentTranslationState.js";
 import { ChoiceGroup } from "../../../../shared/ui/ChoiceGroup/index.js";
+import InfoPopover from "../../../../shared/ui/InfoPopover/index.js";
 import type { ListAnswer } from "../../model/DocumentEnqueue.types.js";
 import { pickedIn } from "../../model/fieldSelection.js";
 import { ANSWER_LABEL, consequenceOf } from "../../model/unmatchedBlockWords.js";
@@ -31,10 +32,18 @@ export function UnlinkedListAnswers({ node, list, picking, hint }: UnlinkedListA
         chosen={answer}
         disabled={picking.disabled}
         onChange={(value) => picking.lists.onAnswer(node.address, value)}
-        consequence={answer && consequenceOf(answer, list, hint.sourceLabel)}
-      >
-        {answer && <BlockExample answer={answer} />}
-      </ChoiceGroup>
+        consequence={
+          answer && (
+            <>
+              {consequenceOf(answer, list, hint.sourceLabel)}
+              <InfoPopover
+                label="Example of the result"
+                content={<BlockExample answer={answer} />}
+              />
+            </>
+          )
+        }
+      />
     </div>
   );
 }

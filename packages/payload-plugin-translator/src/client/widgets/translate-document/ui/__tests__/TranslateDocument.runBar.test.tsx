@@ -441,15 +441,11 @@ describe("a behind locale whose changed fields reach a list without links", () =
     expect(barOf(dialog).getByRole("button", { description: unanswered })).toBe(translate);
     expect(enqueue).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Show Français fields" }));
-    fireEvent.click(
-      within(dialog).getByRole("radio", { name: "Replace them with the original's blocks" })
-    );
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Replace them" }));
     fireEvent.click(barButton(dialog, /^Translate/u));
     await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(1));
     clickInclude(dialog, "Français");
-    fireEvent.click(
-      within(dialog).getByRole("radio", { name: "Add the original's blocks after them" })
-    );
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Add after them" }));
     fireEvent.click(barButton(dialog, /^Translate/u));
     await waitFor(() => expect(enqueue).toHaveBeenCalledTimes(2));
 

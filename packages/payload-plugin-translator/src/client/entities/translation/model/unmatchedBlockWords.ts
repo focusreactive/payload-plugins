@@ -2,13 +2,15 @@ import type { UnlinkedList } from "../../../../types/wire/DocumentTranslationSta
 import { plural } from "../../../shared/lib/text/plural.js";
 import type { ListAnswer } from "./DocumentEnqueue.types.js";
 
-const LEFT_ALONE = "blocks made by hand, left alone until you choose.";
+const SKIPPED_UNTIL_CHOSEN =
+  "made by hand, so translation skips them until you choose what to do with them.";
 
-export const UNMATCHED_LEGEND = "Blocks made by hand, left alone until you choose.";
+export const UNMATCHED_LEGEND =
+  "Made by hand, so translation skips them until you choose what to do with them.";
 
 export const ANSWER_LABEL: Readonly<Record<ListAnswer, string>> = {
-  append: "Add the original's blocks after them",
-  replace: "Replace them with the original's blocks",
+  append: "Add after them",
+  replace: "Replace them",
 };
 
 export const PICKING_HINT = "choose what to do with the blocks that don't match";
@@ -21,7 +23,7 @@ export function unmatchedTag(blocks: number): { count: number | undefined; word:
 
 export function unmatchedMeaning(blocks: number): string {
   const count = blocks === 1 ? "" : `${blocks} `;
-  return `${count}${unmatchedTag(blocks).word}: ${LEFT_ALONE}`;
+  return `${count}${unmatchedTag(blocks).word}: ${SKIPPED_UNTIL_CHOSEN}`;
 }
 
 export function unansweredReason(locale: string): string {

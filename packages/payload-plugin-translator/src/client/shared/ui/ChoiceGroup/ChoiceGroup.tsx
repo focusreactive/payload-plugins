@@ -12,7 +12,6 @@ export function ChoiceGroup<T extends string>({
   disabled,
   onChange,
   consequence,
-  children,
 }: ChoiceGroupProps<T>) {
   return (
     <div className={styles.group}>
@@ -31,7 +30,6 @@ export function ChoiceGroup<T extends string>({
         ))}
       </div>
       {consequence !== undefined && <p className={styles.consequence}>{consequence}</p>}
-      {children}
     </div>
   );
 }
