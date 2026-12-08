@@ -84,6 +84,7 @@
     "format:check": "ultracite check",
     "test": "vitest run",
     "test:watch": "vitest",
+    "eval:translation": "bun --no-env-file src/__tests__/translation-quality/measure.ts",
     "check-types": "tsgo --noEmit -p tsconfig.check.json"
   },
   "peerDependencies": {
