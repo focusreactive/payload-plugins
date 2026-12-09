@@ -21,7 +21,7 @@ export async function translateDocument(
 ): Promise<void> {
   const modules = deps.modules ?? [];
 
-  const walk = translationLanguages(deps.embeds);
+  const walk = deps.walk ?? translationLanguages();
 
   const run = await openRun({ payload, taskInput: input, scope, schemaMap: deps.schemaMap });
   const source = await run.doc.readSourceIfAllowed();

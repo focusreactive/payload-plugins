@@ -11,6 +11,7 @@ import {
 import type { LeafFieldLike, TabLike } from "../../../core/kernel/field-traversal/types.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import type { ConfigModifier } from "../../../types/ConfigModifier.js";
+import { chainBefore } from "../../shared/payload/contribute.js";
 import type { SanitizedPayload } from "./StoredOnce.shapes.js";
 
 type StoredAs = "per-locale" | "once";
@@ -98,16 +99,13 @@ function correctStoredOnce(copy: CollectionSchemaMap, payload: SanitizedPayload)
  * Payload's sanitize deletes `localized` in place under a localized parent, so a block or field
  * object sanitized there first is stored once in its later non-localized uses too
  * (payload 3.90 `fields/config/sanitize.js`).
- * Runs before the host's `onInit`, unlike `chain` in `contribute.ts`, so the host's boot code
- * reads the corrected copy.
+ * Runs before the host's `onInit`, so the host's boot code reads the corrected copy.
  */
 export const configureStoredOnce = (schemaMap: CollectionSchemaMap): ConfigModifier => {
   return (config) => {
-    const existing = config.onInit;
-    config.onInit = async (payload) => {
+    config.onInit = chainBefore(config.onInit, (payload) => {
       correctStoredOnce(schemaMap, payload);
-      if (existing) await existing(payload);
-    };
+    });
     return config;
   };
 };

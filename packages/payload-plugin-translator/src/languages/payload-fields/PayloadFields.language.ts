@@ -12,7 +12,7 @@ import { isEmpty } from "../../core/kernel/utils/isEmpty.js";
 import type { ContentCrossing } from "../contentCrossing.js";
 import type { EmbedResolver } from "../embedCrossing.js";
 import type { Crossing, Language, TextLeaf, TextUnit } from "../../traversal/index.js";
-import type { PayloadFieldsCursor } from "./PayloadFields.types.js";
+import type { PayloadFieldsCursor, ReportUnknownEmbed } from "./PayloadFields.types.js";
 import { stepOf } from "./payloadFieldsStep.js";
 
 export const PAYLOAD_FIELDS_ID = "payload-fields";
@@ -20,6 +20,7 @@ export const PAYLOAD_FIELDS_ID = "payload-fields";
 type PayloadFieldsConfig = {
   crossings?: readonly ContentCrossing[];
   blocks?: readonly BlockLike[];
+  onUnknownEmbed?: ReportUnknownEmbed;
 };
 
 const isOfferable = (field: FieldLike): boolean => {
@@ -38,7 +39,10 @@ export function payloadFieldsLanguage(
 
   const resolveEmbed: EmbedResolver = ({ name, data }) => {
     const fields = blocks.get(name);
-    if (fields === undefined) return null;
+    if (fields === undefined) {
+      config.onUnknownEmbed?.(name);
+      return null;
+    }
     const context: FieldWalkStart = { fields, data, source: data };
     return { languageId: PAYLOAD_FIELDS_ID, context };
   };

@@ -18,14 +18,13 @@ import { type TranslatorPluginConfig, translatorPlugin } from "../../plugin.js";
 import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
 
 const wired = vi.fn();
-vi.mock("../../server/features/translate-document/index.js", async (original) => {
-  const actual =
-    await original<typeof import("../../server/features/translate-document/index.js")>();
+vi.mock("../../server/features/_lib/index.js", async (original) => {
+  const actual = await original<typeof import("../../server/features/_lib/index.js")>();
   return {
     ...actual,
-    wireTranslateRunner: (params: Parameters<typeof actual.wireTranslateRunner>[0]) => {
-      wired(params.translation.embeds);
-      return actual.wireTranslateRunner(params);
+    translationLanguages: (...args: Parameters<typeof actual.translationLanguages>) => {
+      wired(args[0]);
+      return actual.translationLanguages(...args);
     },
   };
 });
