@@ -1,0 +1,102 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { type Booted, boot, createUser, login, send } from "../support/fixture";
+
+type Node = Record<string, unknown>;
+
+const LOGOS: Node = {
+  name: "logos",
+  type: "collapsible",
+  fields: [
+    { name: "color", type: "text", value: "#fef502" },
+    { name: "note", type: "text", value: "fixed", readOnly: true },
+    { name: "items", type: "array", rows: [[{ name: "url", type: "text", value: "/a" }]] },
+  ],
+};
+
+const blankLogos = (): Node => ({
+  name: "logos",
+  type: "collapsible",
+  fields: [
+    { name: "color", type: "text", value: "" },
+    { name: "note", type: "text", value: "", readOnly: true },
+    { name: "items", type: "array", rows: [] },
+  ],
+});
+
+let booted: Booted;
+let pageId: number | string;
+let ids: string[];
+let editor: Record<string, string>;
+
+const patch = (dates: unknown, headers: Record<string, string>) =>
+  booted.request(`/pages/${pageId}?depth=0`, send({ dates }, headers));
+
+const stored = async () =>
+  (await booted.payload.findByID({ collection: "pages", id: pageId, depth: 0 })).dates as Node[];
+
+const rows = (second: unknown) => [
+  { id: ids?.[0], settings: [structuredClone(LOGOS)] },
+  { id: ids?.[1], settings: second },
+];
+
+beforeAll(async () => {
+  booted = await boot();
+  await createUser(booted.payload, "users", "editor@example.com", ["editor"]);
+  editor = await login(booted, "users", "editor@example.com");
+});
+
+beforeEach(async () => {
+  const page = await booted.payload.create({
+    collection: "pages",
+    data: {
+      title: "Home",
+      dates: [{ settings: [structuredClone(LOGOS)] }, { settings: [] }],
+    },
+  });
+  pageId = page.id;
+  ids = (page.dates as Node[]).map((row) => row.id as string);
+});
+
+afterAll(async () => {
+  await booted?.cleanup();
+});
+
+describe("an editor in a row of a list", () => {
+  it("attaches a section another row already has", async () => {
+    const response = await patch(rows([blankLogos()]), editor);
+
+    expect(response.status).toBe(200);
+    expect((await stored())[1].settings).toEqual([blankLogos()]);
+  });
+
+  it("fills in the section after attaching it", async () => {
+    const filled = blankLogos();
+    (filled.fields as Node[])[0].value = "#43ff01";
+
+    const response = await patch(rows([filled]), editor);
+
+    expect(response.status).toBe(200);
+  });
+
+  it("duplicates a row with its values", async () => {
+    const response = await patch([...rows([]), { settings: [structuredClone(LOGOS)] }], editor);
+
+    expect(response.status).toBe(200);
+  });
+
+  it("cannot attach a section no row has", async () => {
+    const response = await patch(rows([{ ...blankLogos(), name: "other" }]), editor);
+
+    expect(response.status).toBe(403);
+  });
+
+  it("cannot attach a section with fields of its own", async () => {
+    const changed = blankLogos();
+    (changed.fields as Node[]).push({ name: "extra", type: "text", value: "" });
+
+    const response = await patch(rows([changed]), editor);
+
+    expect(response.status).toBe(403);
+  });
+});

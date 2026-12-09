@@ -91,7 +91,11 @@ const config = (url: string) =>
       },
       {
         slug: "pages",
-        fields: [{ name: "title", type: "text" }, jsonField({ name: "settings", shares: true })],
+        fields: [
+          { name: "title", type: "text" },
+          jsonField({ name: "settings", shares: true }),
+          { name: "dates", type: "array", fields: [jsonField({ name: "settings" })] },
+        ],
       },
       {
         slug: "open-pages",

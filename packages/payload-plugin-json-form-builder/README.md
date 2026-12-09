@@ -13,7 +13,7 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 ## Features
 
 - `jsonField()` draws a `json` field as Payload components that editors fill in, hide, drag and delete like ordinary fields.
-- A builder drawer in the admin adds, renames and reorders fields, with 13 kinds: text, textarea, rich text, number, date, checkbox, select, radio, upload, group, collapsible, tabs and array, nested to any depth.
+- A builder drawer in the admin adds, renames and reorders fields, with 14 kinds: text, textarea, rich text, number, date, color, checkbox, select, radio, upload, group, collapsible, tabs and array, nested to any depth.
 - The shape lives in the field value, so the database keeps one `json` column however many fields you add.
 - The site receives plain values by key, without the shape.
 - The `build` capability in your access policy decides who may change a form's shape.
@@ -21,6 +21,7 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 - Rich text is stored and returned as sanitized HTML.
 - An optional library holds shared sections.
   A json field that points at a section keeps its own values and takes its form from the library.
+- In a json field inside an array, every row offers the sections the other rows already have, and a change to a section's fields in the builder reaches every row that holds it.
 
 ## Requirements
 
@@ -137,7 +138,8 @@ Without `build`, a user who may update the document can do what the form itself 
 
 - fill in values of fields that are not read-only;
 - hide, reorder and delete sections that are not read-only;
-- add, duplicate, hide, reorder and delete list rows, where a new row is a blank or exact copy of an existing one.
+- add, duplicate, hide, reorder and delete list rows, where a new row is a blank or exact copy of an existing one;
+- in a json field inside an array, attach a section that another row of that array already has, blank or as a copy, under *Add section*.
 
 On a document the user may not update, or one locked by another user, the form is read-only for everyone.
 Inputs cannot be edited, sections and rows have no menu, and the gear, *Add field* and the builder drawer are not offered.

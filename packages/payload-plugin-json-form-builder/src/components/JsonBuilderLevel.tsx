@@ -87,7 +87,7 @@ const Card = ({
           {kind?.glyph ?? "?"}
         </span>
         <span className="json-builder__card-text">
-          <span className="json-builder__name">
+          <span className={cn("json-builder__name", node.hidden && "json-builder__struck")}>
             {labelOf(node) || <em>no name</em>}
             {node.name ? <code className="json-builder__key">#{node.name}</code> : null}
           </span>

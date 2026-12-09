@@ -8,6 +8,7 @@ export const KINDS: Record<NodeType, Kind> = {
   richText: { draws: "The editor the blocks use, stored as html.", glyph: "R", group: "Text" },
   number: { draws: "A number, with a min and a max.", glyph: "42", group: "Values" },
   date: { draws: "A date from the calendar.", glyph: "31", group: "Values" },
+  color: { draws: "A colour from the picker, stored as hex.", glyph: "◐", group: "Values" },
   checkbox: { draws: "True or false.", glyph: "✓", group: "Values" },
   select: { draws: "One of a list of options.", glyph: "▼", group: "Values" },
   radio: { draws: "The same, drawn as buttons in a row.", glyph: "◉", group: "Values" },
