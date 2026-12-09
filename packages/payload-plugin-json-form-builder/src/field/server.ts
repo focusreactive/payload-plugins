@@ -101,15 +101,16 @@ const dig = (from: unknown, keys: string[]): unknown =>
     from
   );
 
-const otherRows = ({ field, originalDoc, path }: Args): unknown[] => {
+const otherRows = ({ data, field, originalDoc, path }: Args): unknown[] => {
   if (!(field.custom?.[MARKER] as Mark | undefined)?.rows) return [];
   const keys = path.map(String);
   const at = keys.findLastIndex((key) => /^\d+$/u.test(key));
   const list = at < 0 ? undefined : dig(originalDoc, keys.slice(0, at));
   if (!Array.isArray(list)) return [];
   const rest = keys.slice(at + 1);
-  return list.flatMap((row, index) => {
-    const value = index === Number(keys[at]) ? undefined : dig(row, rest);
+  const own = dig(data, [...keys.slice(0, at + 1), "id"]);
+  return list.flatMap((row) => {
+    const value = own !== undefined && dig(row, ["id"]) === own ? undefined : dig(row, rest);
     return Array.isArray(value) ? value : [];
   });
 };

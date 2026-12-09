@@ -85,6 +85,35 @@ describe("an editor in a row of a list", () => {
     expect(response.status).toBe(200);
   });
 
+  it("attaches a sibling's section after moving its row", async () => {
+    const [first, second] = rows([blankLogos()]);
+    const response = await patch([second, first], editor);
+
+    expect(response.status).toBe(200);
+  });
+
+  it("finds the sibling by row id, not by position", async () => {
+    await booted.payload.update({
+      collection: "pages",
+      id: pageId,
+      data: {
+        dates: [
+          { id: ids[0], settings: [] },
+          { id: ids[1], settings: [structuredClone(LOGOS)] },
+        ],
+      },
+    });
+    const response = await patch(
+      [
+        { id: ids[1], settings: [] },
+        { id: ids[0], settings: [blankLogos()] },
+      ],
+      editor
+    );
+
+    expect(response.status).toBe(200);
+  });
+
   it("cannot attach a section no row has", async () => {
     const response = await patch(rows([{ ...blankLogos(), name: "other" }]), editor);
 
