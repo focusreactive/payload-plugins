@@ -12,7 +12,9 @@ const timeOf = (html: string) => {
   return performance.now() - start;
 };
 
-const best = (html: string) => Math.min(timeOf(html), timeOf(html), timeOf(html));
+const RUNS = 9;
+
+const best = (html: string) => Math.min(...Array.from({ length: RUNS }, () => timeOf(html)));
 
 const growth = (build: (size: number) => string) => {
   best(build(2000));
