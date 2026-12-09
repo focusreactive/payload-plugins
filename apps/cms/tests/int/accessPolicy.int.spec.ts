@@ -48,7 +48,12 @@ let adminUrl: URL;
 let payload: Payload;
 let config: SanitizedConfig;
 let handleEndpoints: typeof import("payload").handleEndpoints;
-const tokens: Record<"admin" | "author" | "editor", string> = { admin: "", author: "", editor: "" };
+const tokens: Record<"admin" | "author" | "editor" | "user", string> = {
+  admin: "",
+  author: "",
+  editor: "",
+  user: "",
+};
 
 const localDatabaseUrl = () => {
   const url = new URL(process.env.DATABASE_URL ?? "");
@@ -117,6 +122,7 @@ beforeAll(async () => {
   await signIn("admin");
   await signIn("author");
   await signIn("editor");
+  await signIn("user");
 }, 120_000);
 
 afterAll(async () => {
@@ -195,10 +201,11 @@ describe("access policy of the CMS template", () => {
   });
 
   it("refuses the content agent to anonymous callers and non-admins", async () => {
+    expect((await request("/content-agent/init", { as: "admin" })).status).toBe(200);
     for (const [method, path] of CONTENT_AGENT_ENDPOINTS) {
       const body = method === "GET" ? undefined : {};
       expect((await request(path, { body, method })).status, `${method} ${path}`).toBe(401);
-      for (const role of ["editor", "author"] as const) {
+      for (const role of ["user", "editor", "author"] as const) {
         const { status } = await request(path, { as: role, body, method });
         expect(status, `${role} ${method} ${path}`).toBe(403);
       }

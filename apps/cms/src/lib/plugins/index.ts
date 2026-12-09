@@ -455,6 +455,11 @@ export const plugins: Plugin[] = [
       apiKey: process.env.ANTHROPIC_API_KEY,
       disabled: !process.env.MCP_API_KEY,
       mcpApiKey: process.env.MCP_API_KEY ?? "",
+      // serverURL falls back to the production domain, so a preview would drive production's MCP.
+      mcpUrl:
+        process.env.VERCEL_ENV === "preview"
+          ? `https://${process.env.VERCEL_BRANCH_URL}/api/mcp`
+          : undefined,
       memoryDatabaseUrl: process.env.DATABASE_URL,
       provider: "anthropic",
       schemaPromptMode: "auto",
