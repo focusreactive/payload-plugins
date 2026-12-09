@@ -115,6 +115,8 @@ const resolveAnalyticsPagePath = async (ref: string, req: PayloadRequest): Promi
 
 const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365;
 
+const isPreview = process.env.VERCEL_ENV === "preview";
+
 const runAfter = (earlier: Plugin, plugin: Plugin): Plugin =>
   Object.assign(plugin, { order: (earlier.order ?? 0) + 1 });
 
@@ -455,11 +457,10 @@ export const plugins: Plugin[] = [
       apiKey: process.env.ANTHROPIC_API_KEY,
       disabled: !process.env.MCP_API_KEY,
       mcpApiKey: process.env.MCP_API_KEY ?? "",
-      // serverURL falls back to the production domain, so a preview would drive production's MCP.
-      mcpUrl:
-        process.env.VERCEL_ENV === "preview"
-          ? `https://${process.env.VERCEL_BRANCH_URL}/api/mcp`
-          : undefined,
+      // serverURL falls back to the production domain on a preview: the agent would drive
+      // production's MCP and send the admin's cookie there when it loads an image.
+      imageInput: !isPreview,
+      mcpUrl: isPreview ? `https://${process.env.VERCEL_URL}/api/mcp` : undefined,
       memoryDatabaseUrl: process.env.DATABASE_URL,
       provider: "anthropic",
       schemaPromptMode: "auto",
