@@ -202,10 +202,6 @@ export const Footer: CollectionConfig<"footer"> = {
       type: "array",
     },
     {
-      defaultValue: createLocalizedDefault({
-        en: "© 2026 Cadence (The Netherlands)",
-        es: "© 2026 Cadence (Países Bajos)",
-      }),
       label: { en: "Copyright line", es: "Texto de copyright" },
       localized: true,
       name: "copyrightText",
