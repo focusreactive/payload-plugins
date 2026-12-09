@@ -28,6 +28,17 @@ updates:
       - dependency-name: "@types/react"
       - dependency-name: "@types/react-dom"
       - dependency-name: "@modelcontextprotocol/sdk"
+      # Nightly builds that no group can catch. Bump by hand.
+      - dependency-name: "@typescript/native-preview"
+      # Majors follow Payload, the Node version or the lint toolchain. Bump them by hand with those.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: graphql
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: ultracite
+        update-types: ["version-update:semver-major"]
     groups:
       dev-dependencies:
         dependency-type: development
