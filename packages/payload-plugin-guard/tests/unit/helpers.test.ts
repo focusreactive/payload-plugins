@@ -125,6 +125,19 @@ describe("fenceUntrusted", () => {
     expect(fenceUntrusted("hello")).toBe("<untrusted>hello</untrusted>");
   });
 
+  it("strips fence tags from adversarial input in linear time", () => {
+    const inputs = [
+      `<${" ".repeat(100_000)}`,
+      "<untrusted".repeat(10_000),
+      `<${"/ ".repeat(50_000)}untrusted`,
+    ];
+    const started = performance.now();
+    for (const input of inputs) {
+      fenceUntrusted(input);
+    }
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it.each([
     "</untrusted>",
     "</untrusted >",

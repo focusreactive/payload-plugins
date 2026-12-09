@@ -26,7 +26,7 @@ const REFUSALS: [
   ["comments-plugin_unreadMentions", "view", "none", {}],
   ["comments-plugin_addComment", "comment", "none", { text: "hello" }],
   ["comments-plugin_resolveComment", "resolve", "none", { id: 1, resolved: true }],
-  ["comments-plugin_deleteComment", "moderate", "editor", { id: 1 }],
+  ["comments-plugin_deleteComment", "view", "none", { id: 1 }],
   ["comments-plugin_mentionableUsers", "comment", "none", {}],
   [
     "translator_translateInBulk",

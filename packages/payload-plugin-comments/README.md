@@ -258,7 +258,7 @@ Each tool reuses the logic of the endpoint of the same name, so its limits are t
 | `comments-plugin_addComment` | `comment` | Adds a comment, on a field when `fieldPath` is set, with `@(<user id>)` mentions |
 | `comments-plugin_mentionableUsers` | `comment` | Lists the users a comment may mention |
 | `comments-plugin_resolveComment` | `resolve` | Resolves a comment or reopens it |
-| `comments-plugin_deleteComment` | `moderate` | Deletes a comment |
+| `comments-plugin_deleteComment` | `view`, then `comment` for the author or `moderate` for anyone else | Deletes a comment |
 
 The plugin does not add tools for `/mark-read`, `/document-titles` and `/field-labels`.
 Marking a comment read records that a person saw it, and the two lookups only label the admin UI.

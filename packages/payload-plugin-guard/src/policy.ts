@@ -520,6 +520,11 @@ const checkGrants = (
 ) => {
   for (const capability of capabilities) {
     if (!check.predicate(`${where}.${capability}`, entry[capability], "gate", required)) {
+      if (!required && entry[capability] === undefined && given[capability] !== undefined) {
+        check.problem(
+          `${where}.${capability}: the plugin was given a gate the policy does not grant; pass accessPolicy.${where}`
+        );
+      }
       continue;
     }
     if (entry[capability] !== given[capability]) {
@@ -561,7 +566,7 @@ const checkPlugins = (check: PolicyCheck, config: SanitizedConfig, policy: Polic
       given: plugin.access,
       required: true,
     });
-    const mcp = entry[MCP_KEY] === MCP_ALL ? plugin.access : entry[MCP_KEY];
+    const mcp = entry[MCP_KEY] === MCP_ALL ? plugin.access : (entry[MCP_KEY] ?? {});
     if (typeof mcp === "object" && mcp !== null) {
       check.unknownKeys(`${where}.${MCP_KEY}`, mcp, plugin.capabilities);
       checkGrants(check, `${where}.${MCP_KEY}`, {

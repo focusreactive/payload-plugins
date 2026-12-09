@@ -97,6 +97,33 @@ describe("comments over MCP", () => {
     expect(deleted.data).toEqual({ id });
   });
 
+  it("lets an editor delete their own comment but not another user's", async () => {
+    const add = async (key: string, text: string) =>
+      (
+        await answer(key, "comments-plugin_addComment", {
+          collectionSlug: "pages",
+          documentId: pageId,
+          text,
+        })
+      ).data.comment.id as number;
+    const own = await add(keys.editor!, "Mine");
+    const adminsComment = await add(keys.admin!, "Admin's");
+    expect((await answer(keys.editor!, "comments-plugin_deleteComment", { id: own })).data).toEqual(
+      {
+        id: own,
+      }
+    );
+    const refused = await answer(keys.editor!, "comments-plugin_deleteComment", {
+      id: adminsComment,
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.data).toEqual({ error: "Forbidden" });
+    const adminDelete = await answer(keys.admin!, "comments-plugin_deleteComment", {
+      id: adminsComment,
+    });
+    expect(adminDelete.data).toEqual({ id: adminsComment });
+  });
+
   it("refuses users without the capability and unknown targets", async () => {
     const forbidden = await answer(keys.norole!, "comments-plugin_addComment", {
       collectionSlug: "pages",
@@ -105,8 +132,6 @@ describe("comments over MCP", () => {
     });
     expect(forbidden.isError).toBe(true);
     expect(forbidden.data).toEqual({ error: "Forbidden" });
-    const editorDelete = await answer(keys.editor!, "comments-plugin_deleteComment", { id: 1 });
-    expect(editorDelete.data).toEqual({ error: "Forbidden" });
     const unknown = await answer(keys.editor!, "comments-plugin_addComment", {
       collectionSlug: "users",
       documentId: 1,

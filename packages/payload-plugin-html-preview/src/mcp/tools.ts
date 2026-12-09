@@ -6,16 +6,11 @@ import { readableTarget, readTarget } from "../endpoints/target.js";
 import { MAX_ID_LENGTH } from "../lib/constants.js";
 import { pagePreviewUrl } from "../lib/pagePreviewUrl.js";
 import type { HtmlPreviewCapability, HtmlPreviewOptions } from "../types.js";
+import { readable } from "./readable.js";
 import { HTML_PREVIEW_SKILL } from "./skill.js";
 import { UNTRUSTED_NOTICE } from "./untrusted.js";
 
 const MAX_HTML_CHARS = 50_000;
-
-const readable = (html: string) =>
-  html
-    .replaceAll(/<(script|style)\b[\s\S]*?<\/\1\s*>/giu, "")
-    .replaceAll(/<!--[\s\S]*?-->/gu, "")
-    .replaceAll(/\n\s*\n+/gu, "\n");
 
 export const registerHtmlPreviewTools = (
   guard: Guard<HtmlPreviewCapability>,

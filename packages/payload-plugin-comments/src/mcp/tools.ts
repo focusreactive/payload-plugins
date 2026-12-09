@@ -112,8 +112,9 @@ const registerWriteTools = (
   });
   guard.tool({
     name: "deleteComment",
-    capability: "moderate",
-    description: "Deletes a comment for good. Needs the moderate right.",
+    capability: "view",
+    description:
+      "Deletes a comment for good. The user may delete their own comments, and other users' comments only with the moderate right.",
     parameters: { id: commentId },
     input: parseDeleteInput,
     handler: asPanel(deleteComment(server)),

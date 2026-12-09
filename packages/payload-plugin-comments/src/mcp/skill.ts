@@ -45,8 +45,8 @@ Call ${tool("resolveComment")} with \`{ id, resolved }\`: \`true\` resolves, \`f
 ## Delete
 
 Call ${tool("deleteComment")} with \`{ id }\`.
-It deletes for good, and needs the moderate right even for the user's own comments.
-Where the key has no moderate grant, the tool is not there: tell the user.
+It deletes for good.
+The user may delete their own comments, and other users' comments only with the moderate right: on a refusal, tell the user.
 
 ## Rules
 
