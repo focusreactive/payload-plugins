@@ -1,7 +1,7 @@
 import type { SanitizedConfig } from "payload";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { action, GuardError, project, route } from "../../src";
+import { action, gate, GuardError, project, route } from "../../src";
 import {
   bootFixture,
   type Booted,
@@ -34,6 +34,28 @@ const countPages = route({
     query: new URL(request.url).searchParams.get("q"),
     params,
   }),
+});
+
+const isCustomer = gate(({ req }) => req.user?.collection === "customers");
+
+const customerOrders = route({
+  config,
+  method: "GET",
+  kind: "gated",
+  gate: isCustomer,
+  handler: async ({ caller }) => ({
+    visible: (await caller.find({ collection: "pages" })).totalDocs,
+  }),
+});
+
+const customerAction = action({
+  config,
+  headers,
+  name: "customer-action",
+  kind: "gated",
+  gate: isCustomer,
+  input: () => undefined,
+  handler: () => "for customers",
 });
 
 const renamePage = route({
@@ -241,6 +263,23 @@ describe("route", () => {
     });
   });
 
+  it("opens a gated route only to whom its gate admits, of any collection", async () => {
+    expect(await read(await customerOrders(get("/orders")))).toEqual({
+      status: 401,
+      body: { error: "Unauthorized" },
+    });
+    for (const refused of [editor, viewer, { authorization: `users API-Key ${API_KEY}` }]) {
+      expect(await read(await customerOrders(get("/orders", { headers: refused })))).toEqual({
+        status: 403,
+        body: { error: "Forbidden" },
+      });
+    }
+    expect(await read(await customerOrders(get("/orders", { headers: customer })))).toEqual({
+      status: 200,
+      body: { visible: 0 },
+    });
+  });
+
   it("needs JSON, caps the body, parses the input and checks the method", async () => {
     expect((await renamePage(post({ title: "x" }, editor, "text/plain"))).status).toBe(415);
     expect((await renamePage(post({ title: "x".repeat(300) }, editor))).status).toBe(413);
@@ -324,6 +363,28 @@ describe("action", () => {
     expect(await tick()).toEqual({ ok: false, status: 401, error: "Unauthorized" });
     headersOfAction = new Headers({ authorization: `Bearer ${ROUTE_SECRET}` });
     expect(await tick()).toEqual({ ok: true, data: "ticked" });
+  });
+
+  it("opens a gated action only to whom its gate admits", async () => {
+    headersOfAction = new Headers();
+    expect(await customerAction()).toMatchObject({ ok: false, status: 401 });
+    headersOfAction = new Headers(editor);
+    expect(await customerAction()).toMatchObject({ ok: false, status: 403 });
+    headersOfAction = new Headers(customer);
+    expect(await customerAction()).toEqual({ ok: true, data: "for customers" });
+    headersOfAction = new Headers();
+  });
+
+  it("refuses a gated definition without a gate when it is defined", () => {
+    expect(() =>
+      route({
+        config,
+        method: "GET",
+        kind: "gated",
+        gate: (() => Promise.resolve(true)) as never,
+        handler: () => undefined,
+      })
+    ).toThrow("a gated kind needs a gate");
   });
 
   it("refuses a panel definition without a gate when it is defined", () => {

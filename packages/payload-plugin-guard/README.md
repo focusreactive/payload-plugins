@@ -645,6 +645,7 @@ export const search = action({
 | Kind | Who gets in | Handler gets |
 | --- | --- | --- |
 | `panel` | a principal of the admin user collection on a channel in `channels` (default `["session"]`) whom `gate` admits; 401 for anonymous, 403 otherwise | `input`, `caller`, `system`, `principal` |
+| `gated` | whoever `gate` admits, of any collection and on any channel, such as the service key of a site on another deployment; 401 for anonymous, 403 otherwise | `input`, `caller`, `system` |
 | `machine` | a request that presents `secret`, compared in constant time; an empty secret answers 404 | `input`, `caller` (anonymous), `system` |
 | `public` | anyone | `input`, `caller` (with the request's rights), `system` |
 
@@ -654,6 +655,7 @@ export const search = action({
 - `config` is the config `withAccessPolicy` returned, or the promise of it, such as the `@payload-config` import.
   When Payload cannot start for it, the config did not go through `withAccessPolicy`, or its boot failed, a route answers a generic 500 and an action `{ ok: false, status: 500, error }`, and the error is logged with `console.error`, since there is no Payload logger to use.
 - `gate` is a gate, such as one from the policy file; anything else throws when the route or action is defined.
+  A `gated` kind checks nothing but its gate, so the gate must name who gets in: `caller` hides what its user may not read as missing or empty and never refuses, so a read through it is not a check.
 - A route also hands the handler `request` and the route's `params`.
   `method` must match the request (a `GET` route also answers `HEAD`), or it answers 405.
   `POST`, `PUT`, `PATCH` and `DELETE` need `Content-Type: application/json` and an `input` parser, and the body is capped at `maxBodyBytes` (64 KiB by default).

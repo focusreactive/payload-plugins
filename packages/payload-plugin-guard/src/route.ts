@@ -66,6 +66,11 @@ type KindOption<I, R, Extra, Token> =
       handler: Handler<ProjectHandlerArgs<I> & Extra, R>;
     } & Token)
   | {
+      kind: "gated";
+      gate: Gate;
+      handler: Handler<ProjectHandlerArgs<I> & Extra, R>;
+    }
+  | {
       kind: "public";
       handler: Handler<ProjectHandlerArgs<I> & Extra, R>;
     };
@@ -97,7 +102,7 @@ type ActionResult<R> =
 
 interface AnyDefinition {
   config: ConfigInput;
-  kind: "panel" | "machine" | "public";
+  kind: "panel" | "gated" | "machine" | "public";
   input?: (raw: unknown) => unknown;
   gate?: Gate;
   channels?: readonly Channel[];
@@ -109,11 +114,16 @@ const BODY_METHODS: ReadonlySet<string> = new Set(["POST", "PUT", "PATCH", "DELE
 
 const validate = (label: string, definition: AnyDefinition, needsInput: boolean) => {
   const problem = (message: string) => new TypeError(`[guard] ${label}: ${message}`);
-  if (!["panel", "machine", "public"].includes(definition.kind)) {
-    throw problem('kind must be "panel", "machine" or "public"');
+  if (!["panel", "gated", "machine", "public"].includes(definition.kind)) {
+    throw problem('kind must be "panel", "gated", "machine" or "public"');
   }
-  if (definition.kind === "panel" && kindOf(definition.gate) !== "gate") {
-    throw problem("a panel kind needs a gate, such as one from the access policy file");
+  if (
+    (definition.kind === "panel" || definition.kind === "gated") &&
+    kindOf(definition.gate) !== "gate"
+  ) {
+    throw problem(
+      `a ${definition.kind} kind needs a gate, such as one from the access policy file`
+    );
   }
   if (needsInput && typeof definition.input !== "function") {
     throw problem("input is required");
@@ -161,6 +171,12 @@ const authorize = async (
   req.user = (await req.payload.auth({ headers: req.headers })).user;
   if (definition.kind === "public") {
     return undefined;
+  }
+  if (definition.kind === "gated") {
+    if ((await definition.gate?.({ req })) === true) {
+      return undefined;
+    }
+    return req.user ? refuse(403, "policy") : refuse(401, "anonymous");
   }
   const principal = await panelPrincipal(req, definition.channels ?? DEFAULT_CHANNELS);
   return (await definition.gate?.({ req })) === true ? principal : refuse(403, "capability");
