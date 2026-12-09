@@ -1,13 +1,13 @@
 import type { Endpoint } from "payload";
 
-import {
-  withAccessCheck,
-  withErrorHandler,
-  type TranslatorAccess,
-} from "../../../../../../server/shared/index.js";
+import type {
+  TranslatorAccess,
+  TranslatorCapability,
+} from "../../../../../../types/TranslatorAccess.types.js";
 import type { RouteHandler } from "../../../../../../server/shared/http/withErrorHandler.js";
+import { guardedRoute } from "../../../../../../server/modules/plugin-config/guardedRoute.js";
+import { TRANSLATE } from "../../../../../../server/modules/plugin-config/rights.js";
 import { ENDPOINTS, type EndpointName } from "../../../../../../types/wire/endpoints.js";
-import type { TranslatorAction } from "../../../../../../types/TranslatorAction.js";
 
 import { cancel, dismissStaleness, enqueue, enqueueList, runNow } from "./actions.js";
 import { readDocumentState, readListState } from "./reads.js";
@@ -24,25 +24,24 @@ export type StubRoutesArgs = StubDeps & {
 
 type StubRoute = {
   name: EndpointName;
-  action: TranslatorAction;
+  capability: TranslatorCapability;
   handler: (deps: StubDeps) => RouteHandler;
 };
 
 const ALWAYS: readonly StubRoute[] = [
-  { name: "documentState", action: "document-status", handler: readDocumentState },
-  { name: "listState", action: "collection-status", handler: readListState },
-  { name: "enqueue", action: "enqueue", handler: enqueue },
-  { name: "enqueueList", action: "enqueue-list", handler: enqueueList },
-  { name: "dismissStaleness", action: "dismiss-staleness", handler: dismissStaleness },
-  { name: "translateField", action: "translate-field", handler: translateField },
+  { name: "documentState", capability: "translate", handler: readDocumentState },
+  { name: "listState", capability: "translate", handler: readListState },
+  { name: "enqueue", capability: "translate", handler: enqueue },
+  { name: "enqueueList", capability: "translateInBulk", handler: enqueueList },
+  { name: "dismissStaleness", capability: "translate", handler: dismissStaleness },
+  { name: "translateField", capability: "translate", handler: translateField },
 ];
 
 const STOP_AND_RUN: readonly StubRoute[] = [
-  { name: "cancel", action: "cancel", handler: cancel },
-  { name: "runNow", action: "run", handler: runNow },
+  { name: "cancel", capability: "translate", handler: cancel },
+  { name: "runNow", capability: "translate", handler: runNow },
 ];
 
-/** The guard sits outside the error handler, as on every real route. */
 export function createStubRoutes({
   access,
   basePath,
@@ -52,9 +51,16 @@ export function createStubRoutes({
 }: StubRoutesArgs): Endpoint[] {
   const routes = servesCancelAndRunNow ? [...ALWAYS, ...STOP_AND_RUN] : ALWAYS;
 
-  return routes.map(({ name, action, handler }) => ({
-    method: ENDPOINTS[name].method,
-    path: `${basePath}${ENDPOINTS[name].path}`,
-    handler: withAccessCheck(withErrorHandler(delayed(handler(deps), latencyMs)), access, action),
-  }));
+  return routes.map(({ name, capability, handler }) =>
+    guardedRoute(
+      {
+        method: ENDPOINTS[name].method,
+        path: ENDPOINTS[name].path,
+        right: TRANSLATE,
+        handler: delayed(handler(deps), latencyMs),
+      },
+      access[capability],
+      `${basePath}${ENDPOINTS[name].path}`
+    )
+  );
 }

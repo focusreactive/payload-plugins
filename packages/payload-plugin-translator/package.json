@@ -38,9 +38,9 @@
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
     },
-    "./client/app/cache/CacheProvider": {
-      "import": "./dist/client/app/cache/CacheProvider.js",
-      "types": "./dist/client/app/cache/CacheProvider.d.ts"
+    "./client/app/cache/CacheProvider.server": {
+      "import": "./dist/client/app/cache/CacheProvider.server.js",
+      "types": "./dist/client/app/cache/CacheProvider.server.d.ts"
     },
     "./client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server": {
       "import": "./dist/client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server.js",

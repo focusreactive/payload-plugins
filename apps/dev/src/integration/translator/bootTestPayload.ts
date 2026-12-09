@@ -16,7 +16,14 @@ import {
   type TranslationProvider,
   type TranslationRequest,
 } from "@focus-reactive/payload-plugin-translator";
-import { buildConfig, getPayload, type Block, type CollectionConfig, type Payload } from "payload";
+import {
+  buildConfig,
+  getPayload,
+  type Block,
+  type CollectionConfig,
+  type Payload,
+  type Plugin,
+} from "payload";
 
 import { createTestDatabase } from "../../lib/database/resolveAdapter";
 import { fakeAsk, type FakeTranslationOptions } from "../../lib/translator/fakeAsk";
@@ -95,6 +102,8 @@ export type BootOptions = {
   fake?: FakeTranslationOptions;
   /** Also register the synchronous per-field surface, `POST {basePath}/field`. */
   fieldSurface?: boolean;
+  laterPlugins?: Plugin[];
+  logger?: NonNullable<Parameters<typeof buildConfig>[0]["logger"]>;
 };
 
 /** The options that steer the fake provider, rather than the Payload config. */
@@ -185,6 +194,7 @@ export async function bootTestPayload(opts?: BootOptions): Promise<TestPayload> 
     editor: lexicalEditor(),
     // Quiet the boot: no telemetry, no admin bundle needed for local-API tests.
     telemetry: false,
+    ...(opts?.logger ? { logger: opts.logger } : {}),
     // A Mongo boot regenerates the committed `src/payload-types.ts` with string ids, dirtying the tree.
     typescript: { autoGenerate: false },
     localization: {
@@ -226,6 +236,7 @@ export async function bootTestPayload(opts?: BootOptions): Promise<TestPayload> 
         ...(opts?.lifecycle ? { lifecycle: opts.lifecycle } : {}),
         ...(opts?.failedWindowMs === undefined ? {} : { failedWindowMs: opts.failedWindowMs }),
       }),
+      ...(opts?.laterPlugins ?? []),
     ],
   });
 

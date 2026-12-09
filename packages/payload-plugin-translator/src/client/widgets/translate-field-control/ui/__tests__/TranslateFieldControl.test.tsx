@@ -50,6 +50,7 @@ const EVERY_ABILITY: Abilities = {
   runNow: true,
   staleness: true,
   translateField: true,
+  listState: true,
 };
 
 function show({ abilities = EVERY_ABILITY }: { abilities?: Abilities } = {}) {

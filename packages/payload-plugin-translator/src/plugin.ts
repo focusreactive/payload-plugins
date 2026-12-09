@@ -17,9 +17,11 @@ import type { TranslationLifecycleCallbacks } from "./server/modules/lifecycle/i
 import {
   type TranslationComponent,
   type TranslationModule,
-  deriveAbilities,
 } from "./server/modules/plugin-config/index.js";
 import { PluginConfigBuilder } from "./server/modules/plugin-config/PluginConfigBuilder.js";
+import { setUpModules } from "./server/modules/plugin-config/setUpModule.js";
+import { refuseDuplicateNames } from "./server/modules/plugin-config/refuseDuplicateNames.js";
+import { toChainMember } from "./server/modules/plugin-config/toChainMember.js";
 import { configureRowLinks } from "./server/modules/row-links/index.js";
 import { configureStoredOnce } from "./server/modules/stored-once/index.js";
 import { TranslatorConfigError } from "./core/errors/index.js";
@@ -179,23 +181,6 @@ function refuseAWorldWeCannotServe(
 }
 
 /**
- * A module's name keys its slot in the run's `moduleState`, so two modules sharing one would share
- * the slot: the second overwrites, and the first reads back a value that is not its own.
- */
-function refuseDuplicateNames(chain: readonly TranslationModule[]): void {
-  const seen = new Set<string>();
-  for (const member of chain) {
-    if (seen.has(member.name)) {
-      throw new TranslatorConfigError(
-        `payload-plugin-translator: two modules are named "${member.name}". ` +
-          "Module names must differ — each one keys its own state for the duration of a run."
-      );
-    }
-    seen.add(member.name);
-  }
-}
-
-/**
  * Both sources of block definitions, projected by value and keyed by slug.
  *
  * Projected here rather than read later because `sanitizeFields` deletes `localized` in place on
@@ -294,7 +279,7 @@ export function translatorPlugin(
         translationProvider,
         schemaMap,
         embeds,
-        modules: chain,
+        modules: chain.map(toChainMember),
         criteria: provenanceParts?.criteria,
         providerCallConcurrency: settings.providerCallConcurrency,
       },
@@ -321,7 +306,7 @@ export function translatorPlugin(
       walk,
     });
     builder.addConfigModifier(configureStoredOnce(schemaMap));
-    for (const member of chain) member.setup?.(builder);
+    setUpModules(chain, builder);
     for (const component of components) component.attach(builder);
 
     builder.addConfigModifier(runnerConfigModifier);
@@ -331,10 +316,11 @@ export function translatorPlugin(
     builder.addConfigModifier(runRecord.cleanUpOnDelete(collectionSlugs));
     builder.addConfigModifier(configureRowLinks(collectionSlugs));
     builder.addAdminProvider(
-      ({ config, endpoints }) =>
+      ({ config, endpoints, routeCutOff }) =>
         new CacheProviderExport({
           basePath: settings.basePath,
-          abilities: deriveAbilities(endpoints, settings.basePath),
+          registered: endpoints.map(({ method, path }) => ({ method, path })),
+          routeCutOff,
           collections: collectionFacts(
             (config.collections ?? []).filter((collection) => collectionSlugs.has(collection.slug)),
             config.localization ? config.localization.defaultLocale : undefined

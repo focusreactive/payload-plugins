@@ -68,12 +68,7 @@ describe("EnqueueTranslationHandler", () => {
       maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
       canHoldText: () => true,
       holdsText: () => true,
-      access: {
-        translate: () => true,
-        translateInBulk: () => true,
-        publish: () => true,
-        manageJobs: () => true,
-      },
+      mayPublish: async () => true,
     };
 
     handler = new EnqueueTranslationHandler(config, mockTaskRunnerFactory, () => storeDouble());
@@ -447,12 +442,7 @@ describe("EnqueueTranslationHandler", () => {
           maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
           canHoldText: () => true,
           holdsText: () => true,
-          access: {
-            translate: () => true,
-            translateInBulk: () => true,
-            publish: () => true,
-            manageJobs: () => true,
-          },
+          mayPublish: async () => true,
         },
         mockTaskRunnerFactory,
         () => storeDouble()
@@ -487,12 +477,7 @@ describe("EnqueueTranslationHandler", () => {
           maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
           canHoldText: () => false,
           holdsText: () => false,
-          access: {
-            translate: () => true,
-            translateInBulk: () => true,
-            publish: () => true,
-            manageJobs: () => true,
-          },
+          mayPublish: async () => true,
         },
         mockTaskRunnerFactory,
         () => storeDouble()

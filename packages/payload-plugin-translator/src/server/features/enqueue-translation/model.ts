@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { CollectionSlug } from "payload";
+import type { CollectionSlug, PayloadRequest } from "payload";
 
 import { isObject } from "../../../core/kernel/utils/isObject.js";
 
@@ -14,7 +14,6 @@ import {
 } from "../../../core/domain/row-pairing/index.js";
 import type { TranslatableTextPresence } from "../../../core/domain/content-projection/holdsTranslatableText.js";
 import type { CollectionCanHoldText } from "../_lib/index.js";
-import type { TranslatorAccess } from "../../shared/access/index.js";
 
 const declaredToBeRefused = (message: string) => {
   return z.never({ invalid_type_error: message }).optional();
@@ -90,7 +89,7 @@ export type EnqueueConfig = {
   maxDocumentsPerRequest: number;
   holdsText: TranslatableTextPresence;
   canHoldText: CollectionCanHoldText;
-  access: TranslatorAccess;
+  mayPublish(req: PayloadRequest): Promise<boolean>;
 };
 
 export type EnqueueAssignmentOutput = {

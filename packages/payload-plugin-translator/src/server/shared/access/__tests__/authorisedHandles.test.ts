@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, PayloadRequest } from "payload";
 
-import type { TranslatorAccess } from "../types.js";
 import type { RunAssignment } from "../../../modules/task-runner/types.js";
 
 vi.mock("../refusedTargets.js", () => ({
@@ -18,14 +17,7 @@ const req = {
   user: ANNA,
 } as unknown as PayloadRequest;
 
-const granting = (manageJobs: boolean): TranslatorAccess => {
-  return {
-    translate: vi.fn().mockResolvedValue(true),
-    translateInBulk: vi.fn().mockResolvedValue(true),
-    publish: vi.fn().mockResolvedValue(true),
-    manageJobs: vi.fn().mockResolvedValue(manageJobs),
-  };
-};
+const granting = (manageJobs: boolean) => vi.fn().mockResolvedValue(manageJobs);
 
 const run = (startedBy: RunAssignment["startedBy"]): RunAssignment => {
   return {
@@ -51,23 +43,23 @@ describe("who may act on a run", () => {
   });
 
   it("lets the caller act on a run they queued, without asking for an operator's right", async () => {
-    const access = granting(false);
+    const mayManageJobs = granting(false);
 
-    const { authorised } = await authorisedHandles({ req, access, runs: [HERS] });
+    const { authorised } = await authorisedHandles({ req, mayManageJobs, runs: [HERS] });
 
     expect(authorised).toHaveLength(1);
     expect(
-      access.manageJobs,
+      mayManageJobs,
       "stopping work you just started must not need the right to touch other people's"
     ).not.toHaveBeenCalled();
   });
 
   it("asks for the right before acting on a run someone else queued", async () => {
-    const access = granting(true);
+    const mayManageJobs = granting(true);
 
-    const { authorised, refused } = await authorisedHandles({ req, access, runs: [HIS] });
+    const { authorised, refused } = await authorisedHandles({ req, mayManageJobs, runs: [HIS] });
 
-    expect(access.manageJobs).toHaveBeenCalled();
+    expect(mayManageJobs).toHaveBeenCalled();
     expect(authorised).toHaveLength(1);
     expect(refused).toHaveLength(0);
   });
@@ -75,7 +67,7 @@ describe("who may act on a run", () => {
   it("refuses someone else's run without that right", async () => {
     const { authorised, refused } = await authorisedHandles({
       req,
-      access: granting(false),
+      mayManageJobs: granting(false),
       runs: [HIS],
     });
 
@@ -88,7 +80,7 @@ describe("who may act on a run", () => {
 
     const { authorised, refused } = await authorisedHandles({
       req,
-      access: granting(true),
+      mayManageJobs: granting(true),
       runs: [HIS],
     });
 
@@ -99,7 +91,7 @@ describe("who may act on a run", () => {
   it("treats a run that names nobody as nobody's, not as everyone's", async () => {
     const { authorised } = await authorisedHandles({
       req,
-      access: granting(false),
+      mayManageJobs: granting(false),
       runs: [NOBODYS],
     });
 
@@ -109,7 +101,7 @@ describe("who may act on a run", () => {
   it("lets the right clear a run that names nobody, so such work is not stranded", async () => {
     const { authorised } = await authorisedHandles({
       req,
-      access: granting(true),
+      mayManageJobs: granting(true),
       runs: [NOBODYS],
     });
 

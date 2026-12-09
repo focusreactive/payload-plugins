@@ -18,12 +18,8 @@ const { CancelHandler } = await import("../handler.js");
 const AVAILABLE = {
   availableCollections: new Set<CollectionSlug>(["posts" as CollectionSlug]),
   maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
-  access: {
-    translate: () => true,
-    translateInBulk: () => true,
-    publish: () => true,
-    manageJobs: () => true,
-  },
+  mayTranslateInBulk: async () => true,
+  mayManageJobs: async () => true,
 };
 
 const liveRun = (collectionId: string, handle: string) =>

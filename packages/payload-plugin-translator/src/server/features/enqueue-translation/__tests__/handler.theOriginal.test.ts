@@ -41,12 +41,7 @@ describe("enqueue translates from the original", () => {
         maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
         canHoldText: () => true,
         holdsText: () => true,
-        access: {
-          translate: () => true,
-          translateInBulk: () => true,
-          publish: () => true,
-          manageJobs: () => true,
-        },
+        mayPublish: async () => true,
       },
       factory,
       () => storeDouble()

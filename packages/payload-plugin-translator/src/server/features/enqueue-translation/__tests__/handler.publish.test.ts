@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload, PayloadRequest, CollectionSlug } from "payload";
 
 import type { TaskRunnerFactory, TaskRunner } from "../../../modules/task-runner/index.js";
-import type { TranslatorAccess } from "../../../shared/access/index.js";
 import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 import { DEFAULT_MAX_DOCUMENTS_PER_REQUEST } from "../../../../settings.js";
 
@@ -20,14 +19,7 @@ const { EnqueueTranslationHandler } = await import("../handler.js");
 
 const ANNA = { id: "anna", collection: "users", _strategy: "local-jwt" };
 
-const granting = (publish: boolean): TranslatorAccess => {
-  return {
-    translate: vi.fn().mockResolvedValue(true),
-    translateInBulk: vi.fn().mockResolvedValue(true),
-    publish: vi.fn().mockResolvedValue(publish),
-    manageJobs: vi.fn().mockResolvedValue(true),
-  };
-};
+const granting = (publish: boolean) => vi.fn().mockResolvedValue(publish);
 
 describe("the right to publish is asked for by the request, not by the route", () => {
   let runner: TaskRunner;
@@ -50,14 +42,14 @@ describe("the right to publish is asked for by the request, not by the route", (
     collection_id: ["mine"],
   };
 
-  const handlerWith = (access: TranslatorAccess) =>
+  const handlerWith = (mayPublish: ReturnType<typeof granting>) =>
     new EnqueueTranslationHandler(
       {
         availableCollections: new Set(["posts"] as CollectionSlug[]),
         maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
         canHoldText: () => true,
         holdsText: () => true,
-        access,
+        mayPublish,
       },
       factory,
       () => storeDouble()
@@ -74,32 +66,32 @@ describe("the right to publish is asked for by the request, not by the route", (
   });
 
   it("asks when the request asked to publish", async () => {
-    const access = granting(true);
+    const mayPublish = granting(true);
 
-    await handlerWith(access).handleDocument(
+    await handlerWith(mayPublish).handleDocument(
       request({ ...oneDocument, publish_on_translation: true })
     );
 
-    expect(access.publish).toHaveBeenCalled();
+    expect(mayPublish).toHaveBeenCalled();
     expect(runner.enqueue).toHaveBeenCalled();
   });
 
   it("never asks when the request did not", async () => {
-    const access = granting(false);
+    const mayPublish = granting(false);
 
-    await handlerWith(access).handleDocument(request(oneDocument));
+    await handlerWith(mayPublish).handleDocument(request(oneDocument));
 
     expect(
-      access.publish,
+      mayPublish,
       "an editor who may not publish must still be able to ask for a translation"
     ).not.toHaveBeenCalled();
     expect(runner.enqueue).toHaveBeenCalled();
   });
 
   it("queues nothing when the right is refused", async () => {
-    const access = granting(false);
+    const mayPublish = granting(false);
 
-    const response = await handlerWith(access).handleDocument(
+    const response = await handlerWith(mayPublish).handleDocument(
       request({ ...oneDocument, publish_on_translation: true })
     );
 

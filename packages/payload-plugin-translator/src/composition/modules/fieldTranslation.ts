@@ -1,4 +1,6 @@
 import { createFieldRoute } from "../../server/features/translate-field/index.js";
+import { BUILT_IN_MODULE_NAMES } from "../../server/modules/plugin-config/builtInNames.js";
+import { registerBuiltIn } from "../../server/modules/plugin-config/builtInRegistry.js";
 import type { TranslationModule } from "../../server/modules/plugin-config/index.js";
 
 /**
@@ -9,19 +11,17 @@ import type { TranslationModule } from "../../server/modules/plugin-config/index
  * @since 1.0.0
  */
 export function fieldTranslation(): TranslationModule {
-  return {
-    name: "field-translation",
-    setup(ctx) {
-      ctx.addEndpoints([
+  return registerBuiltIn({
+    name: BUILT_IN_MODULE_NAMES.fieldTranslation,
+    setup(ctx, internals) {
+      ctx.addRoute(
         createFieldRoute({
-          schemaMap: ctx.schemaMap,
-          translationProvider: ctx.translationProvider,
-          walk: ctx.walk,
-          access: ctx.access,
-          basePath: ctx.settings.basePath,
-          fieldTextLimit: ctx.settings.fieldTextLimit,
-        }),
-      ]);
+          schemaMap: internals.schemaMap,
+          translationProvider: internals.translationProvider,
+          walk: internals.walk,
+          fieldTextLimit: internals.settings.fieldTextLimit,
+        })
+      );
     },
-  };
+  });
 }

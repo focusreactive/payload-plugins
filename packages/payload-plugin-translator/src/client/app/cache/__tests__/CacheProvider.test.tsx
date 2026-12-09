@@ -11,7 +11,14 @@ vi.mock("@payloadcms/ui", () => ({ useConfig: () => ({ config: { routes: { api: 
 
 const config: TranslateKitConfig = {
   basePath: "/translator",
-  abilities: { translate: true, cancel: true, runNow: true, staleness: true, translateField: true },
+  abilities: {
+    translate: true,
+    cancel: true,
+    runNow: true,
+    staleness: true,
+    translateField: true,
+    listState: true,
+  },
   collections: {},
 };
 

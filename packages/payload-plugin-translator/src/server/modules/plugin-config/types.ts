@@ -1,6 +1,7 @@
-import type { CollectionConfig, Endpoint, Field } from "payload";
+import type { CollectionConfig, Field, PayloadRequest } from "payload";
 
 import type { TranslatorAccess } from "../../../types/TranslatorAccess.types.js";
+import type { ModuleRoute, RightReference } from "./ModuleRoute.types.js";
 import type { ConfigModifier } from "../../../types/ConfigModifier.js";
 import type { RawPayloadComponentExport } from "../../../types/PayloadComponentExport.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
@@ -9,7 +10,6 @@ import type { LanguageTable } from "../../../traversal/index.js";
 import type { TaskRunnerFactory } from "../task-runner/index.js";
 import type { RunRecordStoreFactory } from "../runs/index.js";
 import type { DocumentStalenessFactory, ProvenanceStoreFactory } from "../provenance/index.js";
-import type { ChainMember } from "../translation-run/index.js";
 import type { TranslatorSettings } from "../../../settings.js";
 
 export type CollectionAdminSlot = "beforeDocumentControls" | "beforeListTable";
@@ -32,15 +32,16 @@ export type ConfigTimeContext = {
 };
 
 /**
- * What a module may contribute while the config is being built.
  * @internal
  */
-export interface ModuleContext extends ConfigTimeContext {
-  /**
-   * A method + path another of the plugin's contributions already claimed throws
-   * `DuplicateEndpointError`; one the host's own config already holds stays the host's.
-   */
-  addEndpoints(endpoints: Endpoint[]): void;
+export interface ModuleContext {
+  readonly settings: { readonly basePath: string };
+  readonly collections: readonly string[];
+  addRoute(route: ModuleRoute): void;
+  rightCheck(right: RightReference): (req: PayloadRequest) => Promise<boolean>;
+}
+
+export interface BuiltInInternals extends ConfigTimeContext {
   addConfigModifier(modifier: ConfigModifier): void;
 }
 
@@ -59,16 +60,6 @@ export interface ComponentContext extends ConfigTimeContext {
    * configs it sanitizes. A name the collection already has throws `CollectionFieldClashError`.
    */
   addCollectionField(make: () => Field): void;
-}
-
-/**
- * Create one with a built-in factory and list it in `translatorPlugin({ modules })`; writing your own
- * is not supported yet.
- *
- * @since 1.0.0
- */
-export interface TranslationModule extends ChainMember {
-  setup?(ctx: ModuleContext): void;
 }
 
 /**

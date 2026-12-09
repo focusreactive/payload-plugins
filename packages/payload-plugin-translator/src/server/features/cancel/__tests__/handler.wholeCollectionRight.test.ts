@@ -16,13 +16,6 @@ vi.mock("../../../shared/access/refusedTargets.js", () => ({
 const { CancelHandler } = await import("../handler.js");
 
 const ANNA = { id: "anna", collection: "users" };
-const EVERY_RIGHT = {
-  translate: () => true,
-  translateInBulk: () => true,
-  publish: () => true,
-  manageJobs: () => true,
-};
-
 const liveRun = runRow({
   handle: "mine",
   collectionSlug: "posts" as CollectionSlug,
@@ -47,7 +40,8 @@ describe("cancelling a whole collection asks for the right to act in bulk", () =
       {
         availableCollections: new Set<CollectionSlug>(["posts" as CollectionSlug]),
         maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
-        access: { ...EVERY_RIGHT, translateInBulk: () => translateInBulk },
+        mayTranslateInBulk: async () => translateInBulk,
+        mayManageJobs: async () => true,
       },
       {
         create: vi.fn().mockReturnValue(runner),

@@ -6,6 +6,7 @@ export type Abilities = {
   runNow: boolean;
   staleness: boolean;
   translateField: boolean;
+  listState: boolean;
 };
 
 export type AutoTranslateFacts = {

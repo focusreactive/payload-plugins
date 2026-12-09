@@ -69,6 +69,7 @@ const EVERY_ABILITY: Abilities = {
   runNow: true,
   staleness: true,
   translateField: true,
+  listState: true,
 };
 
 const SEEDS: Record<string, DocumentSeed> = {

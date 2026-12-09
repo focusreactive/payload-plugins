@@ -11,13 +11,16 @@ import type { RunRecordStoreFactory } from "../runs/index.js";
 import type { TranslatorSettings } from "../../../settings.js";
 
 import { CollectionFieldClashError } from "./errors/CollectionFieldClashError.js";
-import { DuplicateEndpointError } from "./errors/DuplicateEndpointError.js";
+import { hostEndpointsAreCompared, withoutRoutesTheHostOverrides } from "./hostCoverage.js";
 import { isMarkedByPlugin, PLUGIN_FIELD_MARK } from "./pluginField.js";
-import { routeKey, type RouteKey } from "./routeKey.js";
+import { refuseAnOverlap } from "./routeOverlap.js";
+import type { RouteCutOff } from "./RouteCutOff.js";
+import { RouterDispatch } from "./RouterDispatch.js";
+import type { OwnedRoute } from "./routerDispatchClash.types.js";
 import type {
+  BuiltInInternals,
   CollectionAdminSlot,
   ComponentContext,
-  ModuleContext,
   ConfigTimeContext,
   ProvenanceAccess,
 } from "./types.js";
@@ -26,6 +29,7 @@ import type {
 type AppliedConfig = {
   config: Config;
   endpoints: readonly Endpoint[];
+  routeCutOff: RouteCutOff;
 };
 
 type MakeAdminProvider = (applied: AppliedConfig) => RawPayloadComponentExport;
@@ -76,7 +80,7 @@ const isPluginField = (collection: CollectionConfig, name: string): boolean =>
   );
 
 /** The only place that mutates the Payload `config`; modules and components merely describe contributions. */
-export class PluginConfigBuilder implements ComponentContext, ModuleContext {
+export class PluginConfigBuilder implements ComponentContext, BuiltInInternals {
   readonly collections: CollectionConfig[];
   readonly settings: TranslatorSettings;
   readonly access: TranslatorAccess;
@@ -88,7 +92,7 @@ export class PluginConfigBuilder implements ComponentContext, ModuleContext {
   readonly walk: LanguageTable;
 
   private readonly endpoints: Endpoint[] = [];
-  private readonly endpointKeys = new Set<RouteKey>();
+  private readonly dispatch: RouterDispatch;
   private readonly collectionComponents: CollectionComponent[] = [];
   private readonly collectionFields: (() => Field)[] = [];
   private readonly adminProviders: MakeAdminProvider[] = [];
@@ -104,15 +108,13 @@ export class PluginConfigBuilder implements ComponentContext, ModuleContext {
     this.schemaMap = deps.schemaMap;
     this.translationProvider = deps.translationProvider;
     this.walk = deps.walk;
+    this.dispatch = new RouterDispatch(deps.settings.basePath);
   }
 
-  addEndpoints(endpoints: Endpoint[]): void {
-    for (const endpoint of endpoints) {
-      const key = routeKey(endpoint);
-      if (this.endpointKeys.has(key)) throw new DuplicateEndpointError(key);
-      this.endpointKeys.add(key);
-      this.endpoints.push(endpoint);
-    }
+  addGuardedEndpoint(endpoint: Endpoint, owner: OwnedRoute["owner"]): void {
+    refuseAnOverlap(endpoint, this.endpoints);
+    this.endpoints.push(endpoint);
+    this.dispatch.own(endpoint, owner);
   }
 
   addCollectionComponent(
@@ -141,19 +143,23 @@ export class PluginConfigBuilder implements ComponentContext, ModuleContext {
     let result = config;
     for (const modify of this.configModifiers) result = modify(result);
 
-    this.attachAdminProviders(result);
+    const registered = this.registerEndpoints(result);
+    this.attachAdminProviders(result, registered);
     this.attachCollectionComponents(result);
     this.attachCollectionFields(result);
-    this.registerEndpoints(result);
     return result;
   }
 
-  private attachAdminProviders(config: Config): void {
+  private attachAdminProviders(config: Config, registered: readonly Endpoint[]): void {
     if (this.adminProviders.length === 0) return;
     if (!config.admin) config.admin = {};
     if (!config.admin.components) config.admin.components = {};
     if (!config.admin.components.providers) config.admin.components.providers = [];
-    const applied: AppliedConfig = { config, endpoints: this.endpoints };
+    const applied: AppliedConfig = {
+      config,
+      endpoints: registered,
+      routeCutOff: this.dispatch.routeCutOff,
+    };
     config.admin.components.providers.push(...this.adminProviders.map((make) => make(applied)));
   }
 
@@ -192,14 +198,17 @@ export class PluginConfigBuilder implements ComponentContext, ModuleContext {
     });
   }
 
-  private registerEndpoints(config: Config): void {
-    if (this.endpoints.length === 0) return;
-    if (!config.endpoints) config.endpoints = [];
+  private registerEndpoints(config: Config): readonly Endpoint[] {
+    if (this.endpoints.length === 0) return [];
 
-    const hostRoutes = new Set(config.endpoints.map(routeKey));
-    for (const endpoint of this.endpoints) {
-      if (hostRoutes.has(routeKey(endpoint))) continue;
-      config.endpoints.push(endpoint);
-    }
+    const host = [...(config.endpoints ??= [])];
+    const notCovered = withoutRoutesTheHostOverrides(this.endpoints, host, this.settings.basePath);
+    this.dispatch.refuseAClash(
+      notCovered,
+      (config.collections ?? []).map((collection) => collection.slug)
+    );
+    config.endpoints.push(...notCovered);
+    this.dispatch.cutOffAtInit(config, notCovered, hostEndpointsAreCompared(host));
+    return notCovered;
   }
 }

@@ -111,13 +111,15 @@ describe("translatorPlugin — the listed surfaces", () => {
   it("names the module that was declared twice", async () => {
     const twice = [documentTranslation(), documentTranslation()];
 
-    await expect(build({ modules: twice })).rejects.toThrow(/"document-translation"/u);
+    await expect(build({ modules: twice })).rejects.toThrow(/"translator:document-translation"/u);
   });
 
   it("refuses a module that takes the name of a built-in one", async () => {
     const collides = [documentTranslation(), { name: PROVENANCE_MODULE }];
 
-    await expect(build({ provenance: true, modules: collides })).rejects.toThrow(/"provenance"/u);
+    await expect(build({ provenance: true, modules: collides })).rejects.toThrow(
+      /"translator:provenance"/u
+    );
   });
 
   it("boots a chain whose modules all differ", async () => {

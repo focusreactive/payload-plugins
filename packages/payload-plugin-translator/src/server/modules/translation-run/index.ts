@@ -1,5 +1,6 @@
 export type { Criteria, Criterion, CriterionQuestion } from "./Criterion.interface.js";
 export type {
+  AfterSave,
   BeforeTranslation,
   ChainMember,
   ModuleState,

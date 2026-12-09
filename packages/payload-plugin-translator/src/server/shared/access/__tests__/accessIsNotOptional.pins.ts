@@ -5,32 +5,30 @@ import type { CollectionConfig, PayloadRequest } from "payload";
 import { BulkDocumentTranslationDashboard } from "../../../../client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.export.js";
 import { TranslateDocumentExport } from "../../../../client/widgets/translate-document/ui/TranslateDocument.export.js";
 
-import { createEnqueueRoute } from "../../../features/enqueue-translation/index.js";
-import type { TaskRunnerFactory } from "../../../modules/task-runner/index.js";
+import type { ModuleContext } from "../../../modules/plugin-config/types.js";
 import type { ConfigTimeContext } from "../../../modules/plugin-config/index.js";
-import { withAccessCheck } from "../../http/withAccessCheck.js";
 import type { TranslatorAccess } from "../types.js";
 
 declare const handler: (req: PayloadRequest) => Promise<Response>;
-declare const runner: TaskRunnerFactory;
+declare const ctx: ModuleContext;
 declare const guard: TranslatorAccess;
 
-// @ts-expect-error every route is guarded: there is no "open by omission"
-withAccessCheck(handler);
+// @ts-expect-error every route names its right: there is no "open by omission"
+ctx.addRoute({ method: "get", path: "/export", handler });
 
-// @ts-expect-error a route factory cannot be built without a guard either
-createEnqueueRoute(runner, { availableCollections: new Set<string>() }, undefined, "/translate");
+// @ts-expect-error a right is a module and a name, never a bare string
+ctx.addRoute({ method: "get", path: "/export", right: "translate", handler });
 
 // @ts-expect-error the shared context carries a guard, never the absence of one
 const _contextWithoutAGuard: ConfigTimeContext["access"] = undefined;
 
-// @ts-expect-error a guarded route must also say which action it is guarding
-withAccessCheck(handler, guard);
-
-// @ts-expect-error the action is a closed union, not any string
-withAccessCheck(handler, guard, "whatever-the-caller-felt-like");
-
-export const aGuardedRouteCompiles = () => withAccessCheck(handler, guard, "enqueue");
+export const aGuardedRouteCompiles = () =>
+  ctx.addRoute({
+    method: "get",
+    path: "/export",
+    right: { module: "translator", right: "translate" },
+    handler,
+  });
 
 declare const collection: CollectionConfig;
 

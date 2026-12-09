@@ -1,9 +1,11 @@
 import type { Payload, PayloadRequest, TypedUser } from "payload";
 
-import type { TranslatorAction } from "../../../types/TranslatorAction.js";
-import type { TranslatorAccess } from "../../../types/TranslatorAccess.types.js";
+import type {
+  TranslatorAccess,
+  TranslatorCapability,
+} from "../../../types/TranslatorAccess.types.js";
 
-import { askTheGuard } from "./askTheGuard.js";
+import { holdsCapability } from "./holdsCapability.js";
 
 /**
  * An admin control renders where no request exists, and a gate is written against one. What a gate
@@ -16,7 +18,7 @@ import { askTheGuard } from "./askTheGuard.js";
  */
 export async function askFromThePanel(
   access: TranslatorAccess,
-  action: TranslatorAction,
+  capability: TranslatorCapability,
   panel: { payload: Payload; user: TypedUser | undefined; headers: Headers }
 ): Promise<boolean> {
   const asIfRequested = {
@@ -24,5 +26,5 @@ export async function askFromThePanel(
     headers: panel.headers,
     payload: panel.payload,
   } as PayloadRequest;
-  return await askTheGuard(access, asIfRequested, action);
+  return await holdsCapability(access, asIfRequested, capability);
 }

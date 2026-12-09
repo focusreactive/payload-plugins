@@ -14,7 +14,7 @@ type TranslateDocumentServerProps = BeforeDocumentControlsServerProps & {
 
 async function TranslateDocumentServer(props: TranslateDocumentServerProps) {
   const headers = await getHeaders();
-  const mayEnqueue = await askFromThePanel(props.access, "enqueue", {
+  const mayEnqueue = await askFromThePanel(props.access, "translate", {
     payload: props.payload,
     user: props.user,
     headers,

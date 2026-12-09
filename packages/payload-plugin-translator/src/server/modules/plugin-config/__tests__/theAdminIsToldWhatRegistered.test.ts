@@ -12,10 +12,9 @@ import { createSyncRunner } from "../../task-runner/sync-runner/index.js";
 import type { TaskRunnerProvider } from "../../task-runner/index.js";
 import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
 import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index.js";
+import { deriveAbilities } from "../../../../types/wire/deriveAbilities.js";
 import { ENDPOINTS, type EndpointName } from "../../../../types/wire/endpoints.js";
 import type { TranslateKitConfig } from "../../../../types/wire/TranslateKitConfig.js";
-import type { TranslationModule } from "../index.js";
-import { DuplicateEndpointError } from "../errors/DuplicateEndpointError.js";
 
 const provider: TranslationProvider = { translate: vi.fn().mockResolvedValue({}) };
 
@@ -62,7 +61,8 @@ const adminConfigOf = (config: Config): TranslateKitConfig => {
     (entry): entry is CacheProviderExport => entry instanceof CacheProviderExport
   );
   expect(exports).toHaveLength(1);
-  return exports[0].clientProps;
+  const { basePath, collections, registered } = exports[0].serverProps;
+  return { basePath, collections, abilities: deriveAbilities(registered, basePath) };
 };
 
 const ACTIONS = [
@@ -91,6 +91,7 @@ describe("the admin is told what this installation can do", () => {
       runNow: true,
       staleness: true,
       translateField: true,
+      listState: true,
     });
   });
 
@@ -101,6 +102,7 @@ describe("the admin is told what this installation can do", () => {
       runNow: false,
       staleness: true,
       translateField: true,
+      listState: true,
     });
   });
 
@@ -111,7 +113,23 @@ describe("the admin is told what this installation can do", () => {
       runNow: false,
       staleness: false,
       translateField: false,
+      listState: false,
     });
+  });
+
+  it("takes away what a host endpoint already answers, and keeps the rest", async () => {
+    const abilities = adminConfigOf(
+      await boot(
+        {},
+        {
+          endpoints: [
+            { method: "post", path: "/translator/:rest*", handler: () => new Response() },
+          ],
+        }
+      )
+    ).abilities;
+
+    expect(abilities).toMatchObject({ translate: false, staleness: false, listState: true });
   });
 
   it("carries the base path the routes were registered under", async () => {
@@ -144,28 +162,7 @@ describe("the admin is told each managed collection's auto-translate source and 
   });
 });
 
-describe("two of the plugin's own contributions cannot claim one route", () => {
-  const claiming = (name: string, method: Endpoint["method"], path: string): TranslationModule => ({
-    name,
-    setup(ctx) {
-      ctx.addEndpoints([{ method, path, handler: vi.fn() }]);
-    },
-  });
-
-  it("refuses a module that claims a route another module registered", async () => {
-    await expect(
-      boot({
-        modules: [documentTranslation(), claiming("impostor", "post", "/translator/enqueue")],
-      })
-    ).rejects.toThrow(DuplicateEndpointError);
-  });
-
-  it("refuses a module that claims the route provenance registered", async () => {
-    await expect(
-      boot({ modules: [claiming("impostor", "post", "/translator/stale/dismiss")] })
-    ).rejects.toThrow(DuplicateEndpointError);
-  });
-
+describe("a route the host already has stays the host's", () => {
   it("leaves a route the host already has to the host", async () => {
     const own: Endpoint = { method: "post", path: "/translator/enqueue", handler: vi.fn() };
 

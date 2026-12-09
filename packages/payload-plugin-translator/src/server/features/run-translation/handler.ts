@@ -46,7 +46,7 @@ export class RunTranslationHandler {
 
     const { authorised } = await authorisedHandles({
       req,
-      access: this.config.access,
+      mayManageJobs: this.config.mayManageJobs,
       runs: [run],
     });
     const [handle] = authorised;

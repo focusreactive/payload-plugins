@@ -4,8 +4,9 @@ import type { CollectionConfig, Config, Endpoint } from "payload";
 import type { RawPayloadComponentExport } from "../../../../types/PayloadComponentExport.js";
 
 import { resolveSettings } from "../../../../settings.js";
+import { RouteCutOff } from "../RouteCutOff.js";
 import { PluginConfigBuilder } from "../PluginConfigBuilder.js";
-import { DuplicateEndpointError } from "../errors/DuplicateEndpointError.js";
+import { TranslatorConfigError } from "../../../../core/errors/index.js";
 import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
 import { translationLanguages } from "../../../features/_lib/index.js";
 
@@ -28,29 +29,34 @@ const deps = (collections: Array<{ slug: string }> = []) => ({
 const ep = (method: string, path: string): Endpoint =>
   ({ method, path, handler: vi.fn() }) as unknown as Endpoint;
 
+const owner = { module: "translator:document-translation", builtIn: true };
+
 const component = (path: string) => ({ path }) as unknown as RawPayloadComponentExport;
 
 describe("PluginConfigBuilder", () => {
   it("refuses a second contribution of the same method + path", () => {
     const builder = new PluginConfigBuilder(deps());
-    builder.addEndpoints([ep("post", "/translator/enqueue"), ep("post", "/translator/run/:id")]);
+    builder.addGuardedEndpoint(ep("post", "/translator/enqueue"), owner);
+    builder.addGuardedEndpoint(ep("post", "/translator/run/:id"), owner);
 
-    expect(() => builder.addEndpoints([ep("post", "/translator/enqueue")])).toThrow(
-      DuplicateEndpointError
+    expect(() => builder.addGuardedEndpoint(ep("post", "/translator/enqueue"), owner)).toThrow(
+      TranslatorConfigError
     );
   });
 
-  it("refuses the same method + path twice within one contribution", () => {
+  it("refuses a path that some URL reaches on both routes", () => {
     const builder = new PluginConfigBuilder(deps());
+    builder.addGuardedEndpoint(ep("get", "/translator/list-state/:collection_slug"), owner);
 
-    expect(() =>
-      builder.addEndpoints([ep("post", "/translator/field"), ep("post", "/translator/field")])
-    ).toThrow(DuplicateEndpointError);
+    expect(() => builder.addGuardedEndpoint(ep("get", "/translator/:x/:y"), owner)).toThrow(
+      TranslatorConfigError
+    );
   });
 
   it("keeps endpoints that differ in method or path", () => {
     const builder = new PluginConfigBuilder(deps());
-    builder.addEndpoints([ep("post", "/translator/cancel"), ep("delete", "/translator/cancel")]);
+    builder.addGuardedEndpoint(ep("post", "/translator/cancel"), owner);
+    builder.addGuardedEndpoint(ep("delete", "/translator/cancel"), owner);
 
     const config = {} as Config;
     builder.applyTo(config);
@@ -128,7 +134,7 @@ describe("PluginConfigBuilder", () => {
   it("makes an admin provider from the config every modifier has written, and the plugin's own endpoints", () => {
     const builder = new PluginConfigBuilder(deps());
     const enqueue = ep("post", "/translator/enqueue");
-    builder.addEndpoints([enqueue]);
+    builder.addGuardedEndpoint(enqueue, owner);
     builder.addConfigModifier((config) => ({ ...config, custom: { written: true } }));
     const make = vi.fn().mockReturnValue(component("cache"));
     builder.addAdminProvider(make);
@@ -138,6 +144,7 @@ describe("PluginConfigBuilder", () => {
     expect(make).toHaveBeenCalledWith({
       config: expect.objectContaining({ custom: { written: true } }),
       endpoints: [enqueue],
+      routeCutOff: expect.any(RouteCutOff),
     });
   });
 
@@ -160,7 +167,7 @@ describe("PluginConfigBuilder", () => {
 
   it("does not re-add an endpoint already present in config.endpoints (keeps the existing one)", () => {
     const builder = new PluginConfigBuilder(deps());
-    builder.addEndpoints([ep("post", "/translator/enqueue")]);
+    builder.addGuardedEndpoint(ep("post", "/translator/enqueue"), owner);
 
     const original = ep("post", "/translator/enqueue");
     const config = { endpoints: [original] } as unknown as Config;

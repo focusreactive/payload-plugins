@@ -1,31 +1,24 @@
-import type { Endpoint } from "payload";
+import { TRANSLATE } from "../../modules/plugin-config/rights.js";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types.js";
 
-import { withErrorHandler, withAccessCheck, type TranslatorAccess } from "../../shared/index.js";
 import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
 
 import type { GetCollectionStatusConfig } from "./model.js";
 import { GetCollectionStatusHandler } from "./handler.js";
-import { DEFAULT_BASE_PATH } from "../../../settings.js";
 
 /**
  * Creates the get collection status endpoint
  */
 export function createGetCollectionStatusRoute(
   config: GetCollectionStatusConfig,
-  runRecordStoreFactory: RunRecordStoreFactory,
-  access: TranslatorAccess,
-  basePath = DEFAULT_BASE_PATH
-): Endpoint {
+  runRecordStoreFactory: RunRecordStoreFactory
+): ModuleRoute {
   const handler = new GetCollectionStatusHandler(config, runRecordStoreFactory);
 
-  // security-allow raw-endpoint: withAccessCheck asks the host's "collection-status" gate before the handler; everyRegisteredRouteIsGuarded.test.ts boots the plugin and pins that every registered route refuses when a gate says no
   return {
-    path: `${basePath}/collection/:collection_slug`,
+    path: "/collection/:collection_slug",
     method: "get",
-    handler: withAccessCheck(
-      withErrorHandler(handler.handle.bind(handler)),
-      access,
-      "collection-status"
-    ),
+    right: TRANSLATE,
+    handler: handler.handle.bind(handler),
   };
 }

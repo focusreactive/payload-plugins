@@ -15,12 +15,7 @@ const { refusedTargets } = await import("../../../shared/access/refusedTargets.j
 const ANNA = { id: "anna", collection: "users" };
 const AVAILABLE = {
   availableCollections: new Set<CollectionSlug>(["posts" as CollectionSlug]),
-  access: {
-    translate: () => true,
-    translateInBulk: () => true,
-    publish: () => true,
-    manageJobs: () => true,
-  },
+  mayManageJobs: async () => true,
 };
 const MINE: RunRecord = runRow({
   handle: "run-1",
@@ -72,7 +67,7 @@ describe("POST /run asks about the document it was given", () => {
     } as unknown as TaskRunner;
     const runs = storeDouble({ findByDocument: vi.fn().mockResolvedValue(rows) });
     handler = new RunTranslationHandler(
-      { ...AVAILABLE, access: { ...AVAILABLE.access, manageJobs: () => manageJobs } },
+      { ...AVAILABLE, mayManageJobs: async () => manageJobs },
       {
         create: vi.fn().mockReturnValue(runner),
         capabilities: { stop: true, run: true },

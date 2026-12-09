@@ -75,12 +75,7 @@ describe("enqueue asks about every document it was named", () => {
         maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
         canHoldText: () => true,
         holdsText: () => true,
-        access: {
-          translate: () => true,
-          translateInBulk: () => true,
-          publish: () => true,
-          manageJobs: () => true,
-        },
+        mayPublish: async () => true,
       },
       factory,
       () => storeDouble()
@@ -176,12 +171,7 @@ describe("a document the caller may not read, where the write is live", () => {
         maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
         canHoldText: () => true,
         holdsText: () => true,
-        access: {
-          translate: () => true,
-          translateInBulk: () => true,
-          publish: () => true,
-          manageJobs: () => true,
-        },
+        mayPublish: async () => true,
       },
       {
         create: vi.fn().mockReturnValue(runner),

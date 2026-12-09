@@ -5,6 +5,7 @@ import { useMemo } from "react";
 
 import type { ListChip } from "../../../entities/translation/index.js";
 import { listChipOf, useListTranslationState } from "../../../entities/translation/index.js";
+import { useTranslateKitConfig } from "../../../shared/config/index.js";
 import { useListView } from "../../../shared/lib/payload/hooks/useListView.js";
 import { timeAgo } from "../../../shared/lib/time/timeAgo.js";
 
@@ -37,7 +38,11 @@ function lookOf(chip: ListChip, now: Date): ChipLook {
  */
 export default function TranslationStatusCell({ rowData }: DefaultCellComponentProps) {
   const { collection, rows } = useListView();
-  const ids = useMemo(() => rows.map(({ id }) => id), [rows]);
+  const { abilities } = useTranslateKitConfig();
+  const ids = useMemo(
+    () => (abilities.listState ? rows.map(({ id }) => id) : []),
+    [rows, abilities.listState]
+  );
   const read = useListTranslationState({ collection, ids });
 
   const id = String(rowData.id);

@@ -13,6 +13,7 @@ import {
 } from "../staleness/route.js";
 import { createFieldRoute } from "../translate-field/route.js";
 import { translationLanguages } from "../_lib/index.js";
+import { checksGranted, served } from "./served.js";
 
 const MCP_KEYS = "mcp-api-keys";
 const USERS = "users";
@@ -42,16 +43,10 @@ function setup() {
   const runRecordStoreFactory = vi.fn(() => storeDouble());
   const stalenessFactory = vi.fn();
   const translationProvider: TranslationProvider = { translate: vi.fn() };
-  const access = {
-    translate: () => true,
-    translateInBulk: () => true,
-    publish: () => true,
-    manageJobs: () => true,
-  };
   const availableCollections = new Set<CollectionSlug>(["pages" as CollectionSlug]);
   const schemaMap = new Map([["pages", pagesFields]]) as CollectionSchemaMap;
 
-  const endpoints = [
+  const endpoints = served([
     ...createTranslationRoutes({
       taskRunnerFactory,
       runRecordStoreFactory,
@@ -60,19 +55,18 @@ function setup() {
       state: { fingerprintOf: () => null },
       canHoldText: () => true,
       holdsText: () => true,
-      access,
+      checks: checksGranted,
       settings: resolveSettings({}),
     }),
-    createGetDocumentStalenessRoute({ availableCollections, stalenessFactory }, access),
-    createDismissStalenessRoute({ availableCollections, stalenessFactory }, access),
+    createGetDocumentStalenessRoute({ availableCollections, stalenessFactory }),
+    createDismissStalenessRoute({ availableCollections, stalenessFactory }),
     createFieldRoute({
-      access,
       schemaMap,
       translationProvider,
       walk: translationLanguages(),
       fieldTextLimit: DEFAULT_FIELD_TEXT_LIMIT,
     }),
-  ];
+  ]);
 
   const call = (method: string, path: string, req: Partial<PayloadRequest>) => {
     const endpoint = endpoints.find((e) => e.method === method && e.path === `/translator${path}`);

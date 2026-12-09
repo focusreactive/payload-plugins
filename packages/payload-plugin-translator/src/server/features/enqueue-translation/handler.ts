@@ -13,7 +13,6 @@ import {
   authorisedWork,
   type AuthorisedWork,
 } from "../../shared/access/authorised.js";
-import { holdsCapability } from "../../shared/access/holdsCapability.js";
 
 import type { TranslationFilter } from "../../../core/domain/selection/index.js";
 import { localesHoldingContent } from "../../shared/payload/localesHoldingContent.js";
@@ -115,7 +114,7 @@ export class EnqueueTranslationHandler {
       answers,
     };
 
-    if (publishOnTranslation && !(await holdsCapability(this.config.access, req, "publish"))) {
+    if (publishOnTranslation && !(await this.config.mayPublish(req))) {
       return ServerResponse.forbidden();
     }
 

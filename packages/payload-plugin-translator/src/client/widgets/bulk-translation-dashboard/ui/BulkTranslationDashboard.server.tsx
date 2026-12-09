@@ -13,7 +13,7 @@ type BulkTranslationDashboardServerProps = BeforeListTableServerProps & {
 
 const BulkTranslationDashboardServer = async (props: BulkTranslationDashboardServerProps) => {
   const headers = await getHeaders();
-  const mayEnqueue = await askFromThePanel(props.access, "enqueue-list", {
+  const mayEnqueue = await askFromThePanel(props.access, "translateInBulk", {
     payload: props.payload,
     user: props.user,
     headers,

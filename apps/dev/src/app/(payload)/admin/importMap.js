@@ -47,7 +47,7 @@ import { CommentsHeaderButton as CommentsHeaderButton_30d38dd40c31eff500900a16a2
 import { default as default_0f4aa67c74e567cc226cf63e7dc32b9d } from '@focus-reactive/payload-plugin-analytics/components/AnalyticsView/AnalyticsHeaderAction'
 import { default as default_e63483988d805b1f8cc41d2048b688d6 } from '../../../lib/seo/SeoExtractorRegistrar'
 import { CommentsProviderWrapper as CommentsProviderWrapper_bc62ec20ac2037360812e296d7662f4a } from '@focus-reactive/payload-plugin-comments/providers/CommentsProviderWrapper'
-import { default as default_5668654bc04fc84f784cb30b290f6f3d } from '@focus-reactive/payload-plugin-translator/client/app/cache/CacheProvider'
+import { default as default_d6ed93d82e5128be8d2c96eff1fd0f80 } from '@focus-reactive/payload-plugin-translator/client/app/cache/CacheProvider.server'
 import { default as default_52a4825d4da29270feb1d813ea3de6c8 } from '@/lead-actions-admin'
 import { SeoClientConfigProvider as SeoClientConfigProvider_f1e7cc56df4c13de864b4f015213d8e2 } from '@focus-reactive/payload-plugin-seo/providers/SeoClientConfigProvider'
 import { default as default_7772b5ceb4db588e7e8d7d6ad669ce76 } from '@focus-reactive/payload-plugin-analytics/components/AnalyticsView'
@@ -106,7 +106,7 @@ export const importMap = {
   "@focus-reactive/payload-plugin-analytics/components/AnalyticsView/AnalyticsHeaderAction#default": default_0f4aa67c74e567cc226cf63e7dc32b9d,
   "/lib/seo/SeoExtractorRegistrar#default": default_e63483988d805b1f8cc41d2048b688d6,
   "@focus-reactive/payload-plugin-comments/providers/CommentsProviderWrapper#CommentsProviderWrapper": CommentsProviderWrapper_bc62ec20ac2037360812e296d7662f4a,
-  "@focus-reactive/payload-plugin-translator/client/app/cache/CacheProvider#default": default_5668654bc04fc84f784cb30b290f6f3d,
+  "@focus-reactive/payload-plugin-translator/client/app/cache/CacheProvider.server#default": default_d6ed93d82e5128be8d2c96eff1fd0f80,
   "@/lead-actions-admin#default": default_52a4825d4da29270feb1d813ea3de6c8,
   "@focus-reactive/payload-plugin-seo/providers/SeoClientConfigProvider#SeoClientConfigProvider": SeoClientConfigProvider_f1e7cc56df4c13de864b4f015213d8e2,
   "@focus-reactive/payload-plugin-analytics/components/AnalyticsView#default": default_7772b5ceb4db588e7e8d7d6ad669ce76,
