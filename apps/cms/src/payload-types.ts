@@ -783,6 +783,14 @@ export interface CardsGridBlock {
           | 'lightbulb'
           | 'monitor'
           | 'notification-box'
+          | 'mic'
+          | 'pen-line'
+          | 'signpost'
+          | 'chart-line'
+          | 'phone'
+          | 'mail'
+          | 'funnel'
+          | 'trending-up'
         )
       | null;
     description?: string | null;
@@ -1587,6 +1595,14 @@ export interface Preset {
                 | 'lightbulb'
                 | 'monitor'
                 | 'notification-box'
+                | 'mic'
+                | 'pen-line'
+                | 'signpost'
+                | 'chart-line'
+                | 'phone'
+                | 'mail'
+                | 'funnel'
+                | 'trending-up'
               )
             | null;
           description?: string | null;
@@ -4373,6 +4389,14 @@ export interface CardsGridInlineBlock {
           | 'lightbulb'
           | 'monitor'
           | 'notification-box'
+          | 'mic'
+          | 'pen-line'
+          | 'signpost'
+          | 'chart-line'
+          | 'phone'
+          | 'mail'
+          | 'funnel'
+          | 'trending-up'
         )
       | null;
     description?: string | null;
