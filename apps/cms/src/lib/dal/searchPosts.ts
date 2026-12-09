@@ -6,13 +6,11 @@ import { scopedCache } from "@/lib/utils/scopedCache";
 import { resolveLocale } from "@/lib/utils/resolveLocale";
 import type { Locale } from "@/lib/types";
 import { orderDocsByIds } from "@/lib/utils/orderDocsByIds";
-import { generateEmbedding } from "@/lib/search/generateEmbedding";
 import { capSearchQuery, isSearchRateLimited } from "@/lib/search/searchLimits";
-import { vectorPool } from "@/lib/search/vectorPool";
+import { rankPosts } from "@/lib/search/semanticRanking";
 
 import type { getPosts } from "./getPosts";
-import { getPayloadClient, getSite } from "./payload-client";
-import { runPostSemanticSearch } from "./runPostSemanticSearch";
+import { getSite } from "./payload-client";
 
 type PostsResult = Awaited<ReturnType<typeof getPosts>>;
 
@@ -46,15 +44,12 @@ async function searchPostsQuery(
   locale: Locale,
   category: string | undefined
 ): Promise<PostsResult> {
-  const payload = await getPayloadClient();
-  const embedding = await generateEmbedding(query);
-  const { ids, total } = await runPostSemanticSearch({
+  const { ids, total } = await rankPosts({
     category,
-    embedding,
     limit,
     locale,
     offset: (page - 1) * limit,
-    pool: vectorPool(payload),
+    query,
   });
 
   if (ids.length === 0) {

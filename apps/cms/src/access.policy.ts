@@ -46,7 +46,7 @@ const published = filter(() => ({ _status: { equals: "published" } }));
 // The site renders either next to Payload, through getSite(), or on its own deployment, over REST with the API key of a site client.
 const siteReader = or(siteRender, serviceKey("site-clients", { maxDepth: MAX_SITE_READ_DEPTH }));
 const siteReadsPublished = or(isStaff, and(siteReader, published));
-const siteReads = or(isStaff, siteReader);
+export const siteReads = or(isStaff, siteReader);
 
 const pluginOwned = { create: nobody, read: nobody, update: nobody, delete: nobody } as const;
 const adminOnly = { create: isAdmin, read: isAdmin, update: isAdmin, delete: isAdmin } as const;

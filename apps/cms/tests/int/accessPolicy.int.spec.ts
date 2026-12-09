@@ -151,6 +151,19 @@ const publishPage = async (slug: string) => {
   return payload.update({ collection: "page", data: { _status: "published" }, id });
 };
 
+const noParams = { params: Promise.resolve({}) };
+
+const siteSearch = async (query: string, authorization?: string) => {
+  const { GET } = await import("@/app/(payload)/api/site-search/route");
+  const response = await GET(
+    new Request(`${SERVER}/api/site-search?${query}`, {
+      headers: authorization ? { authorization } : {},
+    }),
+    noParams
+  );
+  return { body: (await response.json().catch(() => null)) as unknown, status: response.status };
+};
+
 describe("access policy of the CMS template", () => {
   it("boots with every endpoint either core, made by the guard, or listed with a reason", () => {
     const unregistered = census(payload)
@@ -548,6 +561,48 @@ describe("the API key of a site client", () => {
     expect((await payload.findByID({ collection: "page", id: liveId })).title).toBe("key-live");
   });
 
+  it("searches for the site: only documents it may read, and nothing without the key", async () => {
+    const { docs: drafts } = await payload.find({
+      collection: "page",
+      depth: 0,
+      limit: 100,
+      where: { _status: { equals: "draft" } },
+    });
+    const draftIds = new Set(drafts.map(({ id }) => String(id)));
+
+    const documents = await siteSearch("kind=documents&locale=en&q=key", authorization);
+    expect(documents.status).toBe(200);
+    const ranked = documents.body as { collection: string; documentId: string }[];
+    expect(ranked.length).toBeGreaterThan(0);
+    expect(ranked.filter((item) => draftIds.has(item.documentId))).toEqual([]);
+
+    const posts = await siteSearch("kind=posts&locale=en&q=key&limit=5", authorization);
+    expect(posts.status).toBe(200);
+    expect(posts.body).toMatchObject({ ids: expect.any(Array), total: expect.any(Number) });
+    expect(alerts()).toEqual([]);
+
+    for (const refused of [undefined, "site-clients API-Key wrong-key", `users API-Key ${key}`]) {
+      expect((await siteSearch("kind=documents&locale=en&q=key", refused)).status).toBe(401);
+    }
+  });
+
+  it("refuses a search that is malformed or asks for too much", async () => {
+    for (const query of [
+      "locale=en&q=key",
+      "kind=users&locale=en&q=key",
+      "kind=documents&locale=en",
+      "kind=documents&locale=en&q=%20",
+      "kind=documents&locale=xx&q=key",
+      "kind=posts&locale=en&q=key&limit=51",
+      "kind=posts&locale=en&q=key&limit=-1",
+      "kind=posts&locale=en&q=key&limit=1e1",
+      "kind=posts&locale=en&q=key&offset=10001",
+      `kind=posts&locale=en&q=key&category=${"c".repeat(101)}`,
+    ]) {
+      expect((await siteSearch(query, authorization)).status, query).toBe(400);
+    }
+  });
+
   it("is refused by the plugin endpoints", async () => {
     for (const [method, path] of ADMIN_ONLY_PLUGIN_ENDPOINTS) {
       const { status } = await request(path, {
@@ -586,12 +641,12 @@ describe("the site's reads over HTTP", () => {
   beforeAll(async () => {
     server = createServer(async (incoming, outgoing) => {
       requested.push(incoming.url ?? "");
-      const response = await handleEndpoints({
-        config,
-        request: new Request(`${SERVER}${incoming.url}`, {
-          headers: incoming.headers as Record<string, string>,
-        }),
+      const request = new Request(`${SERVER}${incoming.url}`, {
+        headers: incoming.headers as Record<string, string>,
       });
+      const response = incoming.url?.startsWith("/api/site-search")
+        ? await (await import("@/app/(payload)/api/site-search/route")).GET(request, noParams)
+        : await handleEndpoints({ config, request });
       outgoing.writeHead(response.status, Object.fromEntries(response.headers));
       outgoing.end(await response.text());
     });
@@ -634,8 +689,10 @@ describe("the site's reads over HTTP", () => {
   });
 
   it("gives the data layer the same answers as the Local API", async () => {
-    const { getPageBySlug, getPosts, getRedirects, getSite, getSiteSettings } =
+    const { getPageBySlug, getPosts, getRedirects, getSite, getSiteSettings, searchPosts } =
       await import("@/dal");
+    const { search } = await import("@/lib/search/search");
+    requestHeaders.current = new Headers({ "x-forwarded-for": "198.51.100.2" });
     const reads: [string, () => Promise<unknown>][] = [
       ["a published page", () => getPageBySlug(["http-live"], "en")],
       ["a page with an unpublished change", () => getPageBySlug(["http-changed"], "en")],
@@ -644,6 +701,8 @@ describe("the site's reads over HTTP", () => {
       ["the posts list", () => getPosts({ locale: "en" })],
       ["the redirects", () => getRedirects("en")],
       ["the site settings", () => getSiteSettings({ locale: "es" })],
+      ["a search of the blog", () => searchPosts({ locale: "en", query: "http" })],
+      ["a search of the site", () => search({ locale: "en", query: "http" })],
       [
         "the categories",
         async () =>

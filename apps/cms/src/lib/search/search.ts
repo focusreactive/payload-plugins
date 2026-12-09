@@ -1,11 +1,7 @@
-import { getPayloadClient } from "@/dal";
-
-import { generateEmbedding } from "./generateEmbedding";
 import { getDocumentSearchData } from "./getDocumentSearchData";
 import { groupResultsByCollection } from "./groupResultsByCollection";
-import { runSemanticSearch } from "./runSemanticSearch";
 import { capSearchQuery, isSearchRateLimited } from "./searchLimits";
-import { vectorPool } from "./vectorPool";
+import { rankDocuments } from "./semanticRanking";
 import type { SearchResultGroup } from "./types";
 
 type Response =
@@ -38,9 +34,7 @@ export async function search({ query: rawQuery, locale }: Params): Promise<Respo
   }
 
   try {
-    const [embedding, payload] = await Promise.all([generateEmbedding(query), getPayloadClient()]);
-
-    const rawItems = await runSemanticSearch({ embedding, locale, pool: vectorPool(payload) });
+    const rawItems = await rankDocuments(query, locale);
 
     const enrichedItems = await Promise.all(
       rawItems.map(async (item) => {
