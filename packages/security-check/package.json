@@ -15,9 +15,9 @@
     "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/fixtures/workspace/tsconfig.json"
   },
   "devDependencies": {
-    "@types/node": "22.19.9",
+    "@types/node": "22.20.7",
     "payload": "3.90.1",
-    "typescript": "5.9.2",
+    "typescript": "5.9.3",
     "vitest": "^5.1.2"
   }
 }
