@@ -7,8 +7,14 @@ const __dirname = import.meta.dirname;
 
 const THIRTY_DAYS_IN_SECONDS = 60 * 60 * 24 * 30;
 
+// The Website contour has no database, so everything that needs Payload answers 404 there.
+const CMS_ONLY_ROUTES = ["/admin", "/api", "/next", "/preview", "/:locale/preview"];
+const isWebsite = process.env.APP_CONTOUR === "website";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // The Website contour runs next to the CMS from the same directory, so it needs build output of its own.
+  ...(process.env.NEXT_DIST_DIR && { distDir: process.env.NEXT_DIST_DIR }),
   turbopack: {
     root: path.resolve(__dirname, "../.."),
   },
@@ -22,6 +28,14 @@ const nextConfig = {
 
     return webpackConfig;
   },
+  ...(isWebsite && {
+    rewrites: async () => ({
+      beforeFiles: CMS_ONLY_ROUTES.flatMap((source) => [
+        { destination: "/closed", source },
+        { destination: "/closed", source: `${source}/:path*` },
+      ]),
+    }),
+  }),
   reactCompiler: true,
   transpilePackages: ["@yoast/search-metadata-previews", "@yoast/components"],
   experimental: {

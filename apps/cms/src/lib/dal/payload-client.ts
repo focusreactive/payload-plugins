@@ -67,7 +67,7 @@ const readsOverHttp = (remote: Site): Site =>
 let siteOverHttp: Site | undefined;
 
 export const getSite = async (): Promise<Site> => {
-  if (process.env.SITE_READS_OVER_HTTP !== "true") {
+  if (process.env.APP_CONTOUR !== "website" && process.env.SITE_READS_OVER_HTTP !== "true") {
     return await getLocalSite();
   }
   siteOverHttp ??= readsOverHttp(createRemoteSite());
