@@ -76,7 +76,21 @@ The DAL functions do not change: the same read gives the same answer either way,
 A read that carries a `user`, `draft: true` or `context.visualEditing` still goes through the Local API, because a draft read as the signed-in editor cannot be sent over HTTP.
 Each read over HTTP is logged with its duration, as `[site-read] find page 200 87ms`.
 The key is refused everything but those reads, and a refused key is logged as an error with `"alert":"api-key-refused"`.
-`getPayloadClient()` and what is built on it (previews, search, admin defaults) still need the database.
+`getPayloadClient()` and what is built on it (previews, admin defaults) still need the database.
+
+### Two contours
+
+With `APP_CONTOUR=website` the deployment is the public site only, and the other deployment, with the variable empty, is the CMS.
+`bun run dev` starts the CMS on port 3333 and `bun run dev:website` the Website on 3334, next to it and without a database (`SITE_CLIENT_API_KEY` comes from `.env`).
+
+- The Website reads over HTTP as above and has no `DATABASE_URL` and no `PAYLOAD_SECRET`.
+  `/admin`, `/api`, `/next/preview`, `/next/exit-preview` and `/preview` answer 404 there (`next.config.mjs`), so nothing on it starts Payload.
+  Previews, drafts and visual editing are served by the CMS.
+- Search: the vector index is in the database of the CMS, so the Website asks `GET /api/site-search` of the CMS for the ranking (`src/lib/search/semanticRanking.ts`) and reads the documents with `getSite()`.
+  The route admits staff and the key of a site client, and the per-client rate limit stays on the site.
+- Cache: `revalidateScopedTag` on the CMS also sends the tag to `POST /next/revalidate` of the Website (`WEBSITE_URL`, `WEBSITE_REVALIDATE_SECRET`), once per change and after the response.
+  A request that fails is logged as an error with `"alert":"website-cache-not-revalidated"`, and the Website then serves the old page until the next change of that document.
+- A/B: with `EDGE_CONFIG` set, both contours use Edge Config for the manifest; without it the Website reads the global of the CMS over REST on every request.
 
 ## How to add a new method
 
