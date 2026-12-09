@@ -1,3 +1,15 @@
+# @focus-reactive/payload-plugin-json-form-builder [1.7.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-json-form-builder@1.6.0...@focus-reactive/payload-plugin-json-form-builder@1.7.0) (2026-12-09)
+
+
+### Bug Fixes
+
+* keep attach-only saves to one row and check colours as hex ([5232a24](https://github.com/focusreactive/payload-plugins/commit/5232a24fdc7701003d45736d60880730b2e61501))
+
+
+### Features
+
+* offer other rows' sections in the builder ([94b424d](https://github.com/focusreactive/payload-plugins/commit/94b424dff20b544982a3083badfb130f95acf061))
+
 # @focus-reactive/payload-plugin-json-form-builder [1.6.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-json-form-builder@1.5.0...@focus-reactive/payload-plugin-json-form-builder@1.6.0) (2026-10-15)
 
 
