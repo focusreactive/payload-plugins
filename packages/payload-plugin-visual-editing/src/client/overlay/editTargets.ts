@@ -1,3 +1,4 @@
+import { type Translate, translateEnglish } from "../../translations/translate.js";
 import type { ActionOf, OwnerOf } from "./editBadge.js";
 import type { FieldMatch, FieldTracker } from "./fieldTracker.js";
 import type { TargetMark } from "./constants.js";
@@ -40,6 +41,7 @@ export type ClickTaken = boolean | typeof CLICK_LEFT_TO_THE_PAGE;
 
 export type EditTargetsCtx = TargetRegistryCtx & {
   mode: "always" | "hover";
+  t?: Translate;
   editInPlace?: (target: HTMLElement, event: MouseEvent, openField: () => void) => ClickTaken;
   actionOf?: ActionOf;
   ownerOf?: OwnerOf;
@@ -126,7 +128,11 @@ export function createEditTargets(
     const config = registry.get(target);
     return (config && getCtx().markOf?.(target, config)) ?? "inline";
   };
-  const badge = createEditBadge((document) => getCtx().ownerOf?.(document) ?? null, measure);
+  const badge = createEditBadge(
+    (document) => getCtx().ownerOf?.(document) ?? null,
+    measure,
+    (key, vars) => (getCtx().t ?? translateEnglish)(key, vars)
+  );
   const textsOfTargets = new WeakMap<HTMLElement, readonly Text[]>();
   const measureNow = () => measureTargets(main, measure);
   const isShown = (target: HTMLElement): boolean => {

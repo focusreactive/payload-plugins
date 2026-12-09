@@ -261,13 +261,13 @@ describe("page store in a frame that turns visual editing off", () => {
     expect(store.read().isTurnedOffByFrame).toBe(false);
   });
 
-  it("asks nothing in a window of its own", () => {
+  it("asks the opener of a preview window for its settings", () => {
     const postToOpener = vi.fn();
     stubOpenerWindow({ closed: false, postMessage: postToOpener });
 
     attached();
 
-    expect(postToOpener).not.toHaveBeenCalled();
+    expect(postToOpener).toHaveBeenCalledWith({ type: VE_FRAME_HELLO_TYPE }, ADMIN_ORIGIN);
   });
 });
 

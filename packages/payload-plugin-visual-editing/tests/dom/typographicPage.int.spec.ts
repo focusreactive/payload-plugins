@@ -77,7 +77,7 @@ describe("a page of cards with typographic characters under mountVisualEditing",
 
   it("outlines every field, strips only the markers and settles", async () => {
     localStorage.setItem(STORAGE_KEY, "always");
-    const writes = recordAttributeWrites();
+    const writes = recordAttributeWrites(main);
 
     mounted = mountVisualEditing({ adminOrigin: ADMIN_ORIGIN, locale: "en", root: main });
     await flushMutations();

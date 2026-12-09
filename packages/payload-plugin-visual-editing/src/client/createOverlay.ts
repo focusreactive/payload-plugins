@@ -1,3 +1,4 @@
+import { type Translate, translateEnglish } from "../translations/translate.js";
 import type { VisualEditingMode } from "./visualEditingMode.js";
 import type { BuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
 import type { RichTextEditorLoader } from "./inlineEditing/richTextEditor.js";
@@ -37,6 +38,7 @@ export type OverlayCtx = OwnerOptions & {
   previewUrlOf?: PreviewUrlOf;
   rowRenderer?: RowRenderer | null;
   navigate?: (url: string) => void;
+  t?: Translate;
 };
 
 export interface Overlay {
@@ -47,6 +49,7 @@ export interface Overlay {
 const defaultNavigate = (url: string) => window.location.assign(url);
 
 export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Overlay {
+  const t: Translate = (key, vars) => (getCtx().t ?? translateEnglish)(key, vars);
   const cleanedHead = cleanHeadOutside(main);
   const tracker = createFieldTracker(main);
   const instantPreview = getCtx().instantPreview ? createInstantPreview(tracker, getCtx) : null;
@@ -84,6 +87,7 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
         payloadApi,
         richTextEditor,
         rowOperations,
+        t,
       };
     },
     instantPreview
@@ -112,6 +116,7 @@ export function createOverlay(main: HTMLElement, getCtx: () => OverlayCtx): Over
       placeStatus: inlineEditing.placeStatus,
       rowRenderer: inTheLocaleOf(getCtx().rowRenderer ?? null, () => getCtx().locale),
       showStatusAt: inlineEditing.showStatusAt,
+      t,
     });
   };
 

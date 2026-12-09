@@ -1,3 +1,4 @@
+import type { InterfaceTranslations } from "../translations/translate.js";
 import type { SaveRefusal } from "./fieldEdit.js";
 
 export const DATA_VE_PATH_ATTR = "data-ve-path";
@@ -138,6 +139,7 @@ export type VeFrameHelloMessage = {
 export const VE_FRAME_SETTINGS_TYPE = "ve:frame-settings";
 
 export type VeFrameSettingsMessage = {
+  i18n?: InterfaceTranslations;
   type: typeof VE_FRAME_SETTINGS_TYPE;
   visualEditing: FrameVisualEditing;
 };

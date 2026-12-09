@@ -364,22 +364,23 @@ describe("row operations of the page", () => {
     expect(lastNotice()).toEqual({
       asksToReload: true,
       hasFailed: true,
+      id: "save.changed",
       label: "Changed elsewhere, reload the page",
     });
     expect(done).toEqual([]);
   });
 
   it.each([
-    ["limit", "The row limit of this field is reached"],
-    ["edge", "This row cannot move any further"],
-    ["not-editable", "These rows cannot be changed here"],
-    ["failed", "Not done"],
-  ] as const)("say why an operation refused as %s was not done", async (refusal, label) => {
+    ["limit", "rows.limit", "The row limit of this field is reached"],
+    ["edge", "rows.edge", "This row cannot move any further"],
+    ["not-editable", "rows.notEditable", "These rows cannot be changed here"],
+    ["failed", "rows.failed", "Not done"],
+  ] as const)("say why an operation refused as %s was not done", async (refusal, id, label) => {
     answers = [{ ok: false, refusal }];
 
     await operations.run(LAYOUT, { rowId: "a", type: "duplicate" });
 
-    expect(lastNotice()).toEqual({ asksToReload: false, hasFailed: true, label });
+    expect(lastNotice()).toEqual({ asksToReload: false, hasFailed: true, id, label });
   });
 
   it("say an undo that was refused failed", async () => {

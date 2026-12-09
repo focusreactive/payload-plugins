@@ -44,6 +44,7 @@ const overlayCtxOf = (session: Session, pageEditing: PageEditing): ScopedOverlay
   instantPreview: session.isInstantPreviewOn,
   mode: session.enabled ? session.mode : "off",
   payloadApi: session.payloadApi,
+  t: session.t,
 });
 
 export function startSessionOverlay(
@@ -109,13 +110,13 @@ export function startSessionToggle(
   };
 
   const sync = () => {
-    const { available, mode } = session();
+    const { available, mode, t } = session();
     if (!available) {
       remove();
       return;
     }
     toggle ??= createToggle(doc, setMode);
-    toggle.show(mode);
+    toggle.show(mode, t);
   };
   sync();
 

@@ -41,7 +41,7 @@ export const countObserverCallbacks = (): (() => number) => {
 
 export type AttributeWrite = { name: string; value: string };
 
-export const recordAttributeWrites = (): AttributeWrite[] => {
+export const recordAttributeWrites = (root?: Element): AttributeWrite[] => {
   const writes: AttributeWrite[] = [];
   const write = Element.prototype.setAttribute;
   vi.spyOn(Element.prototype, "setAttribute").mockImplementation(function setAttribute(
@@ -49,7 +49,7 @@ export const recordAttributeWrites = (): AttributeWrite[] => {
     name: string,
     value: string
   ) {
-    writes.push({ name, value });
+    if (!root || root.contains(this)) writes.push({ name, value });
     write.call(this, name, value);
   });
   return writes;

@@ -1,3 +1,5 @@
+import { type Translate, translateEnglish } from "../../../translations/translate.js";
+import { translateMarkup } from "../../translateMarkup.js";
 import type { VeRichTextFormats } from "../../../shared/richText/formats.js";
 import type { BlockType, ShownLink, TextFormat } from "./formatting.js";
 import type { IconName } from "./icons.js";
@@ -48,30 +50,6 @@ export const EDIT_LINK_ACTION = "edit-link";
 export const REMOVE_LINK_ACTION = "remove-link";
 export const SAVE_LINK_ACTION = "save-link";
 
-export const BLOCK_LABELS: Readonly<Record<BlockType, string>> = {
-  bullet: "Unordered List",
-  check: "Check List",
-  h1: "Heading 1",
-  h2: "Heading 2",
-  h3: "Heading 3",
-  h4: "Heading 4",
-  h5: "Heading 5",
-  h6: "Heading 6",
-  number: "Ordered List",
-  paragraph: "Normal Text",
-  quote: "Blockquote",
-};
-
-export const FORMAT_LABELS: Readonly<Record<TextFormat, string>> = {
-  bold: "Bold",
-  code: "Inline code",
-  italic: "Italic",
-  strikethrough: "Strikethrough",
-  subscript: "Subscript",
-  superscript: "Superscript",
-  underline: "Underline",
-};
-
 const PRESSED_ATTR = "aria-pressed";
 const CHECKED_ATTR = "aria-checked";
 const EXPANDED_ATTR = "aria-expanded";
@@ -91,9 +69,6 @@ const VIEWPORT_MARGIN_PX = 8;
 const CARET_MARGIN_PX = 12;
 const MENU_GAP_PX = 5;
 const LINK_PROBLEM_ID = "ve-link-problem";
-const LINK_PROBLEM =
-  "Use an address that starts with http:, https:, mailto: or tel:, or a relative one.";
-const ADDRESS_OF_A_DOCUMENT = "Link to a document";
 const OUT_OF_VIEW = "hidden";
 const IN_CAPTURE_PHASE = true;
 const KEYBOARD_CLICK = 0;
@@ -101,19 +76,19 @@ const KEYBOARD_CLICK = 0;
 const iconOf = (name: IconName): string => ICONS[name];
 
 const formatButtonOf = (format: TextFormat): string =>
-  `<button type="button" class="button" ${ACTION_ATTR}="${format}" ${PRESSED_ATTR}="false" aria-label="${FORMAT_LABELS[format]}" title="${FORMAT_LABELS[format]}">${iconOf(format)}</button>`;
+  `<button type="button" class="button" ${ACTION_ATTR}="${format}" ${PRESSED_ATTR}="false" data-ve-label="richText.${format}" data-ve-title="richText.${format}">${iconOf(format)}</button>`;
 
 const blockItemOf = (type: BlockType): string =>
-  `<button type="button" role="menuitemradio" class="dropdown-item" ${BLOCK_TYPE_ATTR}="${type}" ${CHECKED_ATTR}="false" tabindex="-1">${iconOf(type)}<span class="text">${BLOCK_LABELS[type]}</span></button>`;
+  `<button type="button" role="menuitemradio" class="dropdown-item" ${BLOCK_TYPE_ATTR}="${type}" ${CHECKED_ATTR}="false" tabindex="-1">${iconOf(type)}<span class="text" data-ve-message="richText.${type}"></span></button>`;
 
 const blockGroupOf = (types: readonly BlockType[]): string =>
   types.length === 0
     ? ""
     : `<div class="group" data-group="text">
-  <button type="button" class="dropdown" ${ACTION_ATTR}="${BLOCK_TYPE_ACTION}" aria-haspopup="menu" ${EXPANDED_ATTR}="false" aria-label="Block type" title="Turn the whole block into another type">
-    <span class="dropdown-icon">${iconOf(PARAGRAPH)}</span><span class="dropdown-label">${BLOCK_LABELS.paragraph}</span><i class="dropdown-caret"></i>
+  <button type="button" class="dropdown" ${ACTION_ATTR}="${BLOCK_TYPE_ACTION}" aria-haspopup="menu" ${EXPANDED_ATTR}="false" data-ve-label="richText.blockType" data-ve-title="richText.changeBlockType">
+    <span class="dropdown-icon">${iconOf(PARAGRAPH)}</span><span class="dropdown-label" data-ve-message="richText.paragraph"></span><i class="dropdown-caret"></i>
   </button>
-  <div class="dropdown-items" role="menu" aria-label="Turn the whole block into" hidden>${types.map(blockItemOf).join("")}</div>
+  <div class="dropdown-items" role="menu" data-ve-label="richText.changeBlockMenu" hidden>${types.map(blockItemOf).join("")}</div>
 </div>`;
 
 const formatGroupOf = (formats: readonly TextFormat[]): string =>
@@ -123,20 +98,20 @@ const formatGroupOf = (formats: readonly TextFormat[]): string =>
 
 const linkGroupOf = (hasLinks: boolean): string =>
   hasLinks
-    ? `<div class="group" data-group="features"><button type="button" class="button" ${ACTION_ATTR}="${LINK_ACTION}" ${PRESSED_ATTR}="false" aria-label="Link" title="Link">${iconOf("link")}</button></div>`
+    ? `<div class="group" data-group="features"><button type="button" class="button" ${ACTION_ATTR}="${LINK_ACTION}" ${PRESSED_ATTR}="false" data-ve-label="richText.link" data-ve-title="richText.link">${iconOf("link")}</button></div>`
     : "";
 
 const LINK_EDITOR = `<div class="link-editor" hidden>
   <div class="link-preview">
-    <span class="new-tab" title="Opens in a new tab" hidden>${iconOf("newTab")}</span>
+    <span class="new-tab" data-ve-title="richText.newTab" hidden>${iconOf("newTab")}</span>
     <a class="address" target="_blank" rel="noopener noreferrer"></a>
-    <button type="button" class="button" ${ACTION_ATTR}="${EDIT_LINK_ACTION}" aria-label="Edit link" title="Edit link">${iconOf("edit")}</button>
-    <button type="button" class="button" ${ACTION_ATTR}="${REMOVE_LINK_ACTION}" aria-label="Remove link" title="Remove link">${iconOf("remove")}</button>
+    <button type="button" class="button" ${ACTION_ATTR}="${EDIT_LINK_ACTION}" data-ve-label="richText.editLink" data-ve-title="richText.editLink">${iconOf("edit")}</button>
+    <button type="button" class="button" ${ACTION_ATTR}="${REMOVE_LINK_ACTION}" data-ve-label="richText.removeLink" data-ve-title="richText.removeLink">${iconOf("remove")}</button>
   </div>
   <form class="link-form" novalidate hidden>
-    <input type="text" inputmode="url" aria-label="Link address" aria-describedby="${LINK_PROBLEM_ID}" placeholder="https://">
-    <label class="choice"><input type="checkbox"> Open in new tab</label>
-    <button type="submit" class="save" ${ACTION_ATTR}="${SAVE_LINK_ACTION}">Save</button>
+    <input type="text" inputmode="url" data-ve-label="richText.linkAddress" aria-describedby="${LINK_PROBLEM_ID}" placeholder="https://">
+    <label class="choice"><input type="checkbox"> <span data-ve-message="richText.openInNewTab"></span></label>
+    <button type="submit" class="save" ${ACTION_ATTR}="${SAVE_LINK_ACTION}" data-ve-message="common.save"></button>
     <p role="alert" id="${LINK_PROBLEM_ID}" hidden></p>
   </form>
 </div>`;
@@ -148,7 +123,7 @@ const templateOf = (formats: VeRichTextFormats): string => {
     linkGroupOf(formats.hasLinks),
   ].filter((group) => group !== "");
   return `<style>${TOOLBAR_STYLE}</style>
-<div class="inline-toolbar" role="toolbar" aria-label="Text formatting" hidden>
+<div class="inline-toolbar" role="toolbar" data-ve-label="richText.formatting" hidden>
   <div class="caret"></div>
   ${groups.join('<div class="divider"></div>')}
 </div>
@@ -244,7 +219,8 @@ export function createToolbar(
   doc: Document,
   formats: VeRichTextFormats,
   anchors: ToolbarAnchors,
-  events: ToolbarEvents
+  events: ToolbarEvents,
+  t: Translate = translateEnglish
 ): Toolbar {
   const win = doc.defaultView ?? window;
   const host = doc.createElement("div");
@@ -253,6 +229,7 @@ export function createToolbar(
   const shadow = host.attachShadow({ mode: "open" });
   // security-allow raw-html: built only from the plugin's constant icons and labels, picked by known format names
   shadow.innerHTML = templateOf(formats);
+  translateMarkup(shadow, t);
   doc.body.append(host);
 
   const textFormats = textFormatsOf(formats);
@@ -352,7 +329,7 @@ export function createToolbar(
     // security-allow raw-html: one of the plugin's constant SVG icons
     if (icon) icon.innerHTML = iconOf(type ?? PARAGRAPH);
     if (label) {
-      label.textContent = type === null ? "" : BLOCK_LABELS[type];
+      label.textContent = type === null ? "" : t(`richText.${type}`);
       label.toggleAttribute("hidden", type === null);
     }
     for (const item of menu.querySelectorAll(`[${BLOCK_TYPE_ATTR}]`)) {
@@ -404,7 +381,7 @@ export function createToolbar(
     linkEditor.hidden = link === null;
     linkPreview.hidden = link === null;
     if (!link) return;
-    linkAddress.textContent = link.url === "" ? ADDRESS_OF_A_DOCUMENT : link.url;
+    linkAddress.textContent = link.url === "" ? t("richText.documentLink") : link.url;
     if (isAllowedLinkUrl(link.url)) linkAddress.setAttribute("href", link.url);
     else linkAddress.removeAttribute("href");
     if (newTabSign) newTabSign.hidden = !link.newTab;
@@ -440,7 +417,7 @@ export function createToolbar(
     if (!linkInput) return;
     const url = linkUrlOf(linkInput.value);
     if (url !== "" && !isAllowedLinkUrl(url)) {
-      sayLinkProblem(LINK_PROBLEM);
+      sayLinkProblem(t("richText.invalidLink"));
       return;
     }
     events.onLink(url === "" ? null : { newTab: newTabChoice?.checked === true, url });

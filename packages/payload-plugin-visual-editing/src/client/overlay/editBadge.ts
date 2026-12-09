@@ -1,3 +1,4 @@
+import { type Translate, translateEnglish } from "../../translations/translate.js";
 import {
   ACTION_HIDDEN_DISPLAY,
   ACTION_INSET_PX,
@@ -127,7 +128,8 @@ const widthOfTheViewport = (): number => document.documentElement.clientWidth ||
 
 export function createEditBadge(
   ownerOf: OwnerOf = noOwner,
-  measure: Measure = liveMeasure
+  measure: Measure = liveMeasure,
+  t: Translate = translateEnglish
 ): EditBadge {
   const layer = document.createElement("div");
   layer.setAttribute(DATA_VE_LAYER_ATTR, "badge");
@@ -161,7 +163,10 @@ export function createEditBadge(
 
   const label = document.createElement("a");
   // security-allow raw-html: a constant SVG icon and label of the plugin
-  label.innerHTML = `${LABEL_ICON_SVG}<span>Edit</span>`;
+  label.innerHTML = `${LABEL_ICON_SVG}`;
+  const edit = document.createElement("span");
+  edit.textContent = t("field.edit");
+  label.append(edit);
   const owner = document.createElement("span");
   owner.setAttribute(DATA_VE_OWNER_ATTR, "");
   Object.assign(owner.style, OWNER_STYLES);
@@ -250,6 +255,7 @@ export function createEditBadge(
       nameOwner(config.document ? ownerOf(config.document) : null);
       reposition(target);
       openFieldOfTarget = config.clickHandler;
+      edit.textContent = t("field.edit");
       label.href = config.href;
       label.setAttribute(DATA_VE_FOR_ATTR, target.getAttribute(DATA_VE_TARGET_ATTR) ?? "");
       if (currentClickHandler) label.removeEventListener("click", currentClickHandler);

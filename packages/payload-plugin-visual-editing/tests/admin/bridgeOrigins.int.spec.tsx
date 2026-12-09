@@ -18,7 +18,12 @@ import {
 } from "../../src/shared/protocol";
 import type { VeOpenFieldMessage } from "../../src/shared/protocol";
 
+const { translation } = vi.hoisted(() => ({
+  translation: { language: "en", translations: {} as Record<string, unknown> },
+}));
+
 vi.mock("@payloadcms/ui", () => ({
+  useTranslation: () => ({ i18n: translation }),
   useConfig: () => ({
     config: { routes: { api: "/api" }, serverURL: "" },
     getEntityConfig: () => null,
@@ -81,6 +86,8 @@ function post(origin: string, source: Window | null): void {
 const previewWindow = (): Window => ({ postMessage: vi.fn() }) as unknown as Window;
 
 beforeEach(() => {
+  translation.language = "en";
+  translation.translations = {};
   openSpy.mockReset();
   openSpy.mockReturnValue({} as Window);
   window.open = openSpy as unknown as typeof window.open;
@@ -228,6 +235,31 @@ describe("VisualEditingBridgeProvider — frames asking whether to edit visually
     helloFrom(frame, SITE_ORIGIN);
 
     expect(postToFrame).toHaveBeenCalledWith(settings("on"), SITE_ORIGIN);
+  });
+
+  it("sends the plugin catalog to the asking live preview and updates it on language changes", () => {
+    translation.language = "fr";
+    translation.translations = {
+      general: { save: "Enregistrer" },
+      visualEditing: { "toggle.always": "Toujours" },
+    };
+    const { frame, postToFrame } = frameInTheAdmin({ id: LIVE_PREVIEW_FRAME_ID });
+    mountBridgeWith(null);
+
+    expect(postToFrame).toHaveBeenLastCalledWith(settings("on"), "*");
+    helloFrom(frame, SITE_ORIGIN);
+    expect(postToFrame).toHaveBeenLastCalledWith(
+      { ...settings("on"), i18n: { language: "fr", messages: { "toggle.always": "Toujours" } } },
+      SITE_ORIGIN
+    );
+
+    translation.language = "en";
+    translation.translations = { visualEditing: { "toggle.always": "Always" } };
+    act(() => root!.render(<VisualEditingBridgeProvider>{null}</VisualEditingBridgeProvider>));
+    expect(postToFrame).toHaveBeenLastCalledWith(
+      { ...settings("on"), i18n: { language: "en", messages: { "toggle.always": "Always" } } },
+      SITE_ORIGIN
+    );
   });
 
   it("turns visual editing off in any other frame of the admin, such as a card in a field", () => {

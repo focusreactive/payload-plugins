@@ -1,3 +1,4 @@
+import { type Translate, translateEnglish } from "../../translations/translate.js";
 import type { VeEditedField, VeMediaOption, VePickedMedia } from "../../shared/protocol.js";
 import type { BadgeAction } from "../overlay/editBadge.js";
 import type { FieldTracker } from "../overlay/fieldTracker.js";
@@ -24,6 +25,7 @@ export type ImageReplacementCtx = {
 export type ImageReplacementOptions = {
   tracker: FieldTracker;
   getCtx: () => ImageReplacementCtx;
+  t?: Translate;
   pageFields: PageFields;
   isInsideRichText: (target: Element) => boolean;
   mediaApiOf: MediaApiOf;
@@ -34,8 +36,6 @@ export interface ImageReplacement {
   actionOf(target: HTMLElement): BadgeAction | null;
   dispose(): void;
 }
-
-export const REPLACE_IMAGE_LABEL = "Replace image";
 
 export const THUMBNAIL_SIZE = { width: 320 } as const;
 
@@ -57,6 +57,7 @@ const onlyImageOf = (target: HTMLElement): HTMLImageElement | null => {
 export function createImageReplacement({
   beginImageEdit,
   getCtx,
+  t = translateEnglish,
   isInsideRichText,
   mediaApiOf,
   pageFields,
@@ -67,7 +68,7 @@ export function createImageReplacement({
   const thumbnailSrcOf = (media: VeMediaOption) =>
     getCtx().buildImageUrl?.({ ...media, url: media.thumbnailUrl }, THUMBNAIL_SIZE) ??
     urlOf(media.thumbnailUrl);
-  const picker = createMediaPicker(document, createMediaLibrary(mediaApiOf), thumbnailSrcOf);
+  const picker = createMediaPicker(document, createMediaLibrary(mediaApiOf), thumbnailSrcOf, t);
 
   const stopTracking = tracker.subscribe({
     onFields: (_root, matches) => {
@@ -119,7 +120,7 @@ export function createImageReplacement({
       const replaceable = replaceableImageOf(target);
       if (!getCtx().inlineEditing || !replaceable) return null;
       return {
-        label: REPLACE_IMAGE_LABEL,
+        label: t("field.replaceImage"),
         run: (openField) => replace(replaceable, openField),
       };
     },

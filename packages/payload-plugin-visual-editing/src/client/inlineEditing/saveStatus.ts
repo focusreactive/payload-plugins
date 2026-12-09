@@ -1,3 +1,6 @@
+import { type MessageKey, type Translate, translateEnglish } from "../../translations/translate.js";
+import { en } from "../../translations/messages/en.js";
+import { translateMarkup } from "../translateMarkup.js";
 import type { SaveRefusal } from "../../shared/fieldEdit.js";
 import type { EditStatus } from "./editTransport.js";
 
@@ -7,6 +10,7 @@ import { DATA_VE_LAYER_ATTR } from "../overlay/constants.js";
 export type SavedDocument = { name: string; href: string; open(event: MouseEvent): void };
 
 export type StatusNotice = {
+  id?: string;
   label: string;
   hasFailed?: boolean;
   isPending?: boolean;
@@ -33,7 +37,7 @@ export interface SaveStatus {
   notify(notice: StatusNotice): void;
   withdrawTheAction(): void;
   remove(): void;
-  withdraw(label: string): void;
+  withdraw(id: string): void;
 }
 
 type Tone = "default" | "success" | "error" | "info";
@@ -41,6 +45,7 @@ type Tone = "default" | "success" | "error" | "info";
 type StatusAction = { label: string; run(): void };
 
 type ShownStatus = {
+  id?: string;
   status: string;
   tone: Tone;
   label: string;
@@ -77,34 +82,23 @@ const TYPED_STATUSES: ReadonlySet<EditStatus> = new Set<EditStatus>(["unsaved", 
 
 const KEPT_OVER_A_NOTICE: ReadonlySet<EditStatus | null> = new Set<EditStatus>(["failed"]);
 
-const SAVED_DOCUMENT_LABEL = "Saved as a draft of";
-
-const OPEN_LABEL = "Open";
-
-const LABELS: Record<EditStatus, string> = {
-  failed: "Not saved",
-  "in-form": "In the admin form, not saved yet",
-  saved: "Saved",
-  saving: "Saving…",
-  unsaved: "Unsaved changes",
+const LABELS: Record<EditStatus, MessageKey> = {
+  failed: "save.failed",
+  "in-form": "save.inForm",
+  saved: "save.saved",
+  saving: "save.saving",
+  unsaved: "save.unsaved",
 };
 
-export const REFUSAL_LABELS: Record<SaveRefusal, string> = {
-  changed: "Changed elsewhere, reload the page",
+const REFUSAL_LABELS: Record<SaveRefusal, MessageKey> = {
+  changed: "save.changed",
   failed: LABELS.failed,
-  locked: "Locked by another editor",
-  "no-drafts": "This content has no drafts",
-  "not-editable": "This field cannot be edited here",
-  "signed-out": "Sign in to the admin to edit",
+  locked: "save.locked",
+  "no-drafts": "save.noDrafts",
+  "not-editable": "save.notEditable",
+  "signed-out": "save.signedOut",
   unreadable: LABELS.failed,
 };
-
-const RETRY_LABEL = "Retry";
-
-const RELOAD_LABEL = "Reload";
-
-const labelOf = (status: EditStatus, refusal: SaveRefusal): string =>
-  status === "failed" ? REFUSAL_LABELS[refusal] : LABELS[status];
 
 const asksToReload = (status: EditStatus, refusal: SaveRefusal): boolean =>
   status === "failed" && refusal === CHANGED_ELSEWHERE;
@@ -119,7 +113,7 @@ const NARROW_INSET_PX = 16;
 
 const TOAST_WIDTH_PX = 356;
 
-export const DISMISS_LABEL = "Dismiss";
+export const DISMISS_LABEL = en["common.dismiss"];
 
 const TEMPLATE = `
 <style>
@@ -269,7 +263,7 @@ const TEMPLATE = `
     cursor: pointer;
   }
 </style>
-<div role="status"><span></span><a target="_blank" rel="noopener noreferrer" hidden></a><button type="button" hidden></button><button type="button" ${DISMISS_ATTR} aria-label="${DISMISS_LABEL}" title="${DISMISS_LABEL}">×</button></div>
+<div role="status"><span></span><a target="_blank" rel="noopener noreferrer" hidden></a><button type="button" hidden></button><button type="button" ${DISMISS_ATTR} data-ve-label="common.dismiss" data-ve-title="common.dismiss">×</button></div>
 `;
 
 const reloadThePage = (doc: Document) => () => doc.defaultView?.location.reload();
@@ -309,7 +303,8 @@ const toneOf = ({ hasFailed, isPending, staysUntilDismissed }: StatusNotice): To
 export function createSaveStatus(
   doc: Document,
   onRetry: () => void,
-  onReload: () => void = reloadThePage(doc)
+  onReload: () => void = reloadThePage(doc),
+  t: Translate = translateEnglish
 ): SaveStatus {
   let host: HTMLElement | null = null;
   let hiding: ReturnType<typeof setTimeout> | null = null;
@@ -324,7 +319,7 @@ export function createSaveStatus(
   let keepsItsPlace = false;
   let leftToShowMs: number | null = null;
   let hidesAt = 0;
-  let shownLabel: string | null = null;
+  let shownNoticeId: string | null = null;
   let isUnderThePointer = false;
   const view = doc.defaultView ?? window;
 
@@ -434,7 +429,7 @@ export function createSaveStatus(
     view.removeEventListener("resize", placeAnew);
     host?.remove();
     host = null;
-    shownLabel = null;
+    shownNoticeId = null;
     shownSave = null;
     kept = null;
     clearTimeout(actionExpiry);
@@ -515,12 +510,15 @@ export function createSaveStatus(
     kept && Date.now() < kept.until ? kept.action : null;
 
   const retryOrReload = (isReloadAsked: boolean): StatusAction =>
-    isReloadAsked ? { label: RELOAD_LABEL, run: onReload } : { label: RETRY_LABEL, run: onRetry };
+    isReloadAsked
+      ? { label: t("common.reload"), run: onReload }
+      : { label: t("common.retry"), run: onRetry };
 
-  const display = ({ button, document, label, shownMs, status, tone }: ShownStatus) => {
+  const display = ({ button, document, id, label, shownMs, status, tone }: ShownStatus) => {
     stopHiding();
     host ??= mount();
     const shadow = host.shadowRoot;
+    if (shadow) translateMarkup(shadow, t);
     const text = shadow?.querySelector("span");
     const control = shadow?.querySelector("button");
     const link = shadow?.querySelector("a");
@@ -530,10 +528,10 @@ export function createSaveStatus(
     toast?.setAttribute("data-status", status);
     toast?.setAttribute("data-tone", tone);
     if (text) text.textContent = label;
-    shownLabel = label;
+    shownNoticeId = id ?? label;
     if (link) {
       link.hidden = document === null;
-      link.textContent = OPEN_LABEL;
+      link.textContent = t("common.open");
       if (document) link.href = document.href;
       else link.removeAttribute("href");
     }
@@ -563,7 +561,9 @@ export function createSaveStatus(
     display({
       button: status === FAILED_STATUS ? retryOrReload(asksToReload(status, refusal)) : null,
       document,
-      label: document ? `${SAVED_DOCUMENT_LABEL} ${document.name}` : labelOf(status, refusal),
+      label: document
+        ? t("save.draft", { name: document.name })
+        : t(status === "failed" ? REFUSAL_LABELS[refusal] : LABELS[status]),
       shownMs: status === "saved" ? (document ? SAVED_DOCUMENT_SHOWN_MS : SAVED_SHOWN_MS) : null,
       status,
       tone: TONES[status],
@@ -584,6 +584,7 @@ export function createSaveStatus(
         document = null,
         hasFailed = false,
         label,
+        id,
         opens = null,
         staysUntilDismissed = false,
       } = notice;
@@ -601,7 +602,8 @@ export function createSaveStatus(
       display({
         button: isReloadAsked ? retryOrReload(true) : own,
         document: document ?? opens,
-        label: document ? `${SAVED_DOCUMENT_LABEL} ${document.name}` : label,
+        id,
+        label: document ? t("save.draft", { name: document.name }) : label,
         shownMs: isReloadAsked || staysUntilDismissed ? null : NOTICE_SHOWN_MS,
         status: hasFailed ? FAILED_STATUS : NOTICE_STATUS,
         tone: toneOf(notice),
@@ -613,8 +615,8 @@ export function createSaveStatus(
       kept = null;
       if (action) hideTheAction(action);
     },
-    withdraw(label) {
-      if (shownLabel === label) remove();
+    withdraw(id) {
+      if (shownNoticeId === id) remove();
     },
     show(status, refusal = SAVE_FAILED, saved = null) {
       keepsItsPlace = false;

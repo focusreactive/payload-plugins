@@ -1,6 +1,6 @@
 "use client";
 
-import { useConfig } from "@payloadcms/ui";
+import { useConfig, useTranslation } from "@payloadcms/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { VeDocument } from "../shared/protocol.js";
@@ -17,6 +17,7 @@ import { documentAddressOf } from "../shared/veDocument.js";
 import type { DocKind, VeAdminUnloadedMessage } from "../shared/protocol.js";
 import type { VeOpenFieldMessage } from "../shared/protocol.js";
 import { endWalks, expandAndFocus, expandAndShow } from "./expandAndFocus.js";
+import { messagesOf, TRANSLATION_NAMESPACE } from "../translations/translate.js";
 import { answerFrameHellos } from "./frameSettings.js";
 import { createLeftPreviewPages, ROW_CAPABILITIES } from "./leftPreviewPages.js";
 import { openDocumentOf } from "./openField/openDocument.js";
@@ -152,6 +153,9 @@ export function VisualEditingBridgeProvider({
   rowOperations?: boolean;
 }) {
   const { getEntityConfig } = useConfig();
+  const { i18n } = useTranslation();
+  const messages = (i18n.translations as Record<string, unknown>)[TRANSLATION_NAMESPACE];
+  const frames = useRef<ReturnType<typeof answerFrameHellos> | null>(null);
   const apiUrl = useAdminApiUrl();
   const latestApiUrl = useRef(apiUrl);
   latestApiUrl.current = apiUrl;
@@ -169,6 +173,7 @@ export function VisualEditingBridgeProvider({
   const announcePreviewPage = useCallback<AnnouncePreviewPage>(
     (page) => {
       previewPages.add(page);
+      frames.current?.tellPreviewPage(page);
       leftPages.return(page);
       return () => {
         previewPages.delete(page);
@@ -301,7 +306,23 @@ export function VisualEditingBridgeProvider({
     return () => window.removeEventListener("message", handle);
   }, [getEntityConfig, adminBasePath, openForms, previewPages, linkedFocus]);
 
-  useEffect(() => answerFrameHellos(window), []);
+  useEffect(() => {
+    const bridge = answerFrameHellos(window, previewPages);
+    frames.current = bridge;
+    return () => {
+      bridge.dispose();
+      frames.current = null;
+    };
+  }, [previewPages]);
+
+  useEffect(() => {
+    const translated = messagesOf(messages);
+    const bridge = frames.current;
+    bridge?.setTranslations(
+      translated ? { language: i18n.language, messages: translated } : undefined
+    );
+    for (const page of previewPages) bridge?.tellPreviewPage(page);
+  }, [i18n.language, messages, previewPages]);
 
   useEffect(() => endWalks, []);
 

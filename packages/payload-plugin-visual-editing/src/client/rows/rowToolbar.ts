@@ -1,3 +1,6 @@
+import { type MessageKey, type Translate, translateEnglish } from "../../translations/translate.js";
+import { en } from "../../translations/messages/en.js";
+import { translateMarkup } from "../translateMarkup.js";
 import type { BadgeSide } from "../overlay/editBadge.js";
 import type { Measure } from "../overlay/targetGeometry.js";
 import type { RowAvailability, RowVisibilityChange } from "./rowAvailability.js";
@@ -83,9 +86,9 @@ export const DATA_VE_ROW_HIDDEN_FRAME_ATTR = "data-ve-row-frame-hidden";
 
 export const DATA_VE_ROW_OWNER_ATTR = "data-ve-row-owner";
 
-export const HIDE_LABEL = "Hide";
+export const HIDE_LABEL = en["rows.hide"];
 
-export const SHOW_LABEL = "Show";
+export const SHOW_LABEL = en["rows.show"];
 
 type RowAction = (typeof ROW_ACTIONS)[keyof typeof ROW_ACTIONS];
 
@@ -135,33 +138,27 @@ const ICONS: Record<Exclude<RowAction, "confirm-removal" | "keep-row">, string> 
   visibility: HIDE_ICON,
 };
 
-const ADD_TO_EMPTY_LABEL = "Add a row";
-
-const LABELS: Record<RowAction, string> = {
-  "add-after": "Add after",
-  "add-before": "Add before",
-  "confirm-removal": "Yes",
-  down: "Move down",
-  duplicate: "Duplicate",
-  "keep-row": "No",
-  parent: "Select the parent row",
-  remove: "Delete",
-  up: "Move up",
-  visibility: HIDE_LABEL,
+const LABELS: Record<RowAction, MessageKey> = {
+  "add-after": "rows.addAfter",
+  "add-before": "rows.addBefore",
+  "confirm-removal": "common.yes",
+  down: "rows.moveDown",
+  duplicate: "rows.duplicate",
+  "keep-row": "common.no",
+  parent: "rows.parent",
+  remove: "rows.delete",
+  up: "rows.moveUp",
+  visibility: "rows.hide",
 };
 
-const TOOLBAR_LABEL = "Row actions";
-
-const CONFIRM_QUESTION = "Delete?";
-
 const iconButton = (action: keyof typeof ICONS): string =>
-  `<button type="button" ${DATA_VE_ROW_ACTION_ATTR}="${action}" aria-label="${LABELS[action]}" title="${LABELS[action]}">${ICONS[action]}</button>`;
+  `<button type="button" ${DATA_VE_ROW_ACTION_ATTR}="${action}" data-ve-label="${LABELS[action]}" data-ve-title="${LABELS[action]}">${ICONS[action]}</button>`;
 
 const plusButton = (action: "add-after" | "add-before"): string =>
-  `<button type="button" class="plus" ${DATA_VE_ROW_ACTION_ATTR}="${action}" aria-label="${LABELS[action]}" title="${LABELS[action]}">${ICONS[action]}</button>`;
+  `<button type="button" class="plus" ${DATA_VE_ROW_ACTION_ATTR}="${action}" data-ve-label="${LABELS[action]}" data-ve-title="${LABELS[action]}">${ICONS[action]}</button>`;
 
 const textButton = (action: "confirm-removal" | "keep-row"): string =>
-  `<button type="button" ${DATA_VE_ROW_ACTION_ATTR}="${action}">${LABELS[action]}</button>`;
+  `<button type="button" ${DATA_VE_ROW_ACTION_ATTR}="${action}" data-ve-message="${LABELS[action]}"></button>`;
 
 const TEMPLATE = `
 <style>
@@ -289,9 +286,9 @@ const TEMPLATE = `
   }
 </style>
 <div ${DATA_VE_ROW_FRAME_ATTR}></div>
-<div role="toolbar" aria-label="${TOOLBAR_LABEL}">
+<div role="toolbar" data-ve-label="rows.actions">
   <div role="group">${iconButton("parent")}${iconButton("up")}${iconButton("down")}${iconButton("duplicate")}${iconButton("visibility")}${iconButton("remove")}</div>
-  <div role="group" hidden><span>${CONFIRM_QUESTION}</span>${textButton("confirm-removal")}${textButton("keep-row")}</div>
+  <div role="group" hidden><span data-ve-message="rows.confirmDelete"></span>${textButton("confirm-removal")}${textButton("keep-row")}</div>
   <span ${DATA_VE_ROW_OWNER_ATTR} hidden></span>
 </div>
 ${plusButton("add-before")}${plusButton("add-after")}
@@ -334,12 +331,16 @@ const isTheSameBox = (one: DOMRect, other: DOMRect): boolean =>
 const isInTheViewport = ({ bottom, height, top, width }: DOMRect): boolean =>
   (width > 0 || height > 0) && bottom > 0 && top < window.innerHeight;
 
-export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
+export function createRowToolbar(
+  measure: Measure = liveMeasure,
+  t: Translate = translateEnglish
+): RowToolbar {
   const host = document.createElement("div");
   host.setAttribute(DATA_VE_LAYER_ATTR, ROWS_LAYER);
   const shadow = host.attachShadow({ mode: "open" });
   // security-allow raw-html: a constant template of the plugin, no document data
   shadow.innerHTML = TEMPLATE;
+  translateMarkup(shadow, t);
   document.body.append(host);
 
   const frame = shadow.querySelector<HTMLElement>(`[${DATA_VE_ROW_FRAME_ATTR}]`) as HTMLElement;
@@ -397,7 +398,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     button.hidden = visibility === null;
     // security-allow raw-html: one of the plugin's constant SVG icons
     button.innerHTML = hidesTheRow ? HIDE_ICON : SHOW_ICON;
-    nameTheButton(button, hidesTheRow ? HIDE_LABEL : SHOW_LABEL);
+    nameTheButton(button, t(hidesTheRow ? "rows.hide" : "rows.show"));
     frame.toggleAttribute(DATA_VE_ROW_HIDDEN_FRAME_ATTR, isHidden);
   };
 
@@ -676,6 +677,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
     },
     holdsFocus: () => shadow.activeElement !== null,
     showEmpty(root, hasParent) {
+      translateMarkup(shadow, t);
       if (root !== shownRoot) watch(root);
       askToConfirm(false);
       hasToolbar = hasParent;
@@ -685,10 +687,11 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
       showOwner(null);
       buttonOf(ROW_ACTIONS.parent).hidden = !hasParent;
       shownPluses = [{ button: plusBefore, edge: "middle" }];
-      nameTheButton(plusBefore, ADD_TO_EMPTY_LABEL);
+      nameTheButton(plusBefore, t("rows.add"));
       placeAndTell();
     },
     show(root, state) {
+      translateMarkup(shadow, t);
       const { add, down, duplicate, hasParent, isBesideItsRows = false, remove, up } = state;
       showVisibility(state);
       showOwner(state.owner ?? null);
@@ -701,7 +704,7 @@ export function createRowToolbar(measure: Measure = liveMeasure): RowToolbar {
             { button: plusAfter, edge: after },
           ]
         : [];
-      nameTheButton(plusBefore, LABELS[ROW_ACTIONS.addBefore]);
+      nameTheButton(plusBefore, t(LABELS[ROW_ACTIONS.addBefore]));
       for (const action of ACTIONS_OF_A_ROW) buttonOf(action).hidden = false;
       if (root !== shownRoot) {
         askToConfirm(false);

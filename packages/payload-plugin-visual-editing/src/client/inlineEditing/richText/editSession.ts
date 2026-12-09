@@ -61,6 +61,7 @@ export function startEditSession({
   rendered,
   state,
   twin,
+  t,
 }: EditSessionOptions): EditSession | null {
   const doc = twin.ownerDocument;
   const win = doc.defaultView ?? window;
@@ -142,7 +143,8 @@ export function startEditSession({
         editor.restoreSelection();
         if (shownSelection) showSelection(shownSelection);
       },
-    }
+    },
+    t
   );
   toolbar = shownToolbar;
 

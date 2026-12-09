@@ -1,4 +1,6 @@
 import type { BuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
+import type { InterfaceTranslations, Messages, Translate } from "../translations/translate.js";
+import { createTranslator } from "../translations/translate.js";
 import type { VisualEditingMode } from "./visualEditingMode.js";
 
 import { defaultBuildAdminEditUrl } from "../shared/buildAdminEditUrl.js";
@@ -15,6 +17,8 @@ export type SessionOptions = {
   adminOrigin?: string;
   adminBasePath?: string;
   payloadApi?: string;
+  language?: string;
+  messages?: Messages;
 };
 
 export type Session = {
@@ -30,6 +34,7 @@ export type Session = {
   adminOrigin: string;
   adminBasePath: string;
   payloadApi: string;
+  t: Translate;
 };
 
 export type PageState = {
@@ -37,6 +42,7 @@ export type PageState = {
   isFramed: boolean;
   isTurnedOffByFrame: boolean;
   pageOrigin: string;
+  i18n?: InterfaceTranslations;
 };
 
 export interface PageStore {
@@ -142,8 +148,12 @@ export function createPageStore(): PageStore {
       });
     },
     hearItsFrame(win, adminOrigin) {
-      return hearFrameSettings(win, adminOrigin, (isTurnedOffByFrame) =>
-        change({ ...state, isTurnedOffByFrame })
+      return hearFrameSettings(win, adminOrigin, ({ visualEditing, i18n }) =>
+        change({
+          ...state,
+          i18n: i18n ?? state.i18n,
+          isTurnedOffByFrame: visualEditing === "off",
+        })
       );
     },
     setMode(mode) {
@@ -173,6 +183,10 @@ export const sessionOf = (options: SessionOptions, page: PageState): Session => 
     isInlineEditingOn: enabled && inlineEditing,
     isInstantPreviewOn: available && instantPreview,
     mode,
+    t: createTranslator(
+      page.i18n?.language ?? options.language,
+      page.i18n ? page.i18n.messages : options.messages
+    ),
     payloadApi: options.payloadApi ?? `${adminOrigin}${DEFAULT_API_PATH}`,
   };
 };

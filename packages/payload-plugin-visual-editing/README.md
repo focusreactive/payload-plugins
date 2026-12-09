@@ -2046,6 +2046,7 @@ A translation or a truncation is such a change.
 | `rowVisibilityField` | `string` | none | The name of the checkbox field that hides a block or an array row, such as `_hidden`. Rows that have it get **Hide** and **Show** in their toolbar, see [Hiding and showing a row](#hiding-and-showing-a-row). |
 | `blockTemplates` | `({ req, blockSlugs, locale, document, path, templateId? }) => BlockTemplate[] \| Promise<BlockTemplate[]>` | `config.custom.visualEditing.blockTemplates`, else none | Ready-made blocks the picker of a new row offers on a **Presets** tab, see [Templates in the picker](#templates-in-the-picker). Needs `inlineEditing`. |
 | `renderHtml` | `({ value, field, locale, req }) => string \| Promise<string>` | none | Renders unsaved rich text to HTML for a page without React, see [Pages without React](#unsaved-rich-text-on-a-page-without-react). |
+| `translations` | `Record<string, Partial<Record<MessageKey, string>>>` | none | Override UI messages by [admin language](#admin-language). |
 | `readWholeDocument` | `boolean` | `false` | The `unsaved-rich-text` endpoint reads every field of the document instead of the top-level field that holds the rich text. For `afterRead` hooks that need other fields, see [Upgrading from 1.2.0](#upgrading-from-120). |
 | `imageDescriptionField` | `string` | `'alt'` | The `text` or `textarea` field of a media document that describes its image; a field of another type describes nothing. Read through an `upload` field, it carries the marker of that field, so an `<img>` rendered with that `alt` is found as the image of the field. An image replaced on the page shows the picked media's value of this field in its `alt`. |
 
@@ -2084,6 +2085,39 @@ A translation or a truncation is such a change.
 | `previewUrlOf` | none | `(url: URL) => string \| URL \| null \| undefined`, see [Links in the Live Preview](#links-in-the-live-preview). |
 | `buildAdminEditUrl` | built in | Builds the link used when the page was not opened from the admin. A link without an origin opens on `adminOrigin`. It is given the `key` of a field in a row as well; the built-in one passes it to the admin as `veKey`. |
 | `payloadApi` | `<adminOrigin>/api` when `adminOrigin` is set | URL of the Payload REST API, such as `https://cms.example.com/api`. With `renderValue` on `LiveRichText`, unsaved rich text is checked through the `unsaved-rich-text` endpoint instead of the action. With `inlineEditing`, a page in a tab of its own saves edits there; without the option it uses `/api` of the page's own origin. |
+
+## Admin language
+
+The visual editing controls follow the language selected in the Payload admin, including in a Live Preview iframe or pop-up at a different origin.
+English and French ship with the plugin. Each missing message falls back to English.
+The content locale still chooses the version of the document being edited.
+
+Enable the admin languages you want in Payload's `i18n.supportedLanguages`.
+Override labels or add messages for another enabled language with the plugin's `translations` option:
+
+```ts
+visualEditingPlugin({
+  access: accessPolicy.plugins["visual-editing"],
+  translations: {
+    fr: { "toggle.always": "Tout afficher" },
+    es: { "toggle.always": "Siempre" },
+  },
+})
+```
+
+The keys are listed in the [English catalog](./src/translations/messages/en.ts).
+You can also set messages under `i18n.translations.<language>.visualEditing` in your Payload config.
+The plugin option takes precedence over that config, then the bundled catalog supplies the remaining messages.
+For an external preview, set `adminOrigin` to the Payload origin as usual so the preview can receive settings from the admin.
+
+In a standalone preview, set `language` and optionally `messages` on `VisualEditing.Provider` or `mountVisualEditing`.
+For example, `language: "fr"` selects the French catalog, and `messages: { "field.edit": "Éditer" }` overrides one label.
+Standalone previews default to English. A connected admin supplies its own language and overrides.
+
+### Upgrading
+
+The plugin applies the admin language automatically. Upgrade the admin and the frontend package together
+to enable it in Live Preview. Existing plugin settings and document locales require no migration.
 
 ## Reads with every locale
 

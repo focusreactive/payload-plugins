@@ -11,6 +11,7 @@ import { VE_MESSAGE_TYPE } from "../../src/shared/protocol";
 import type { VeOpenFieldMessage } from "../../src/shared/protocol";
 
 vi.mock("@payloadcms/ui", () => ({
+  useTranslation: () => ({ i18n: { language: "en", translations: {} } }),
   useConfig: () => ({
     config: { routes: { api: "/api" }, serverURL: "" },
     getEntityConfig: () => null,
