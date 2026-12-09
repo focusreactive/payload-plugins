@@ -4,6 +4,7 @@ import { getPayload } from "payload";
 import type { Payload } from "payload";
 import { cache } from "react";
 
+import { loopbackHostOf } from "@/lib/utils/loopbackHost";
 import { getServerSideURL } from "@/lib/utils/getURL";
 
 /**
@@ -27,7 +28,6 @@ type ReadOptions = Record<string, unknown> & {
 type Read = (options: ReadOptions) => Promise<unknown>;
 
 const READS = ["find", "findByID", "findByIDOrNull", "count", "findGlobal"] as const;
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
 const getLocalSite = cache(async () => site(await getPayloadClient()));
 
@@ -41,12 +41,7 @@ const createRemoteSite = () => {
       console.info(`[site-read] ${method} ${slug} ${status} ${Math.round(durationMs)}ms`);
     },
     serverURL,
-    ...(LOOPBACK_HOSTS.has(hostname) && {
-      privateHosts: {
-        hosts: [hostname],
-        reason: "Local development and tests: the CMS runs on this machine",
-      },
-    }),
+    ...loopbackHostOf(hostname, "Local development and tests: the CMS runs on this machine"),
   });
 };
 

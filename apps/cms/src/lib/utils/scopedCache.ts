@@ -2,6 +2,8 @@ import { revalidateTag, unstable_cache } from "next/cache";
 
 import { migrations } from "@/lib/database/migrations";
 
+import { revalidateWebsiteTag } from "./websiteCache";
+
 /**
  * Vercel's data cache is shared by every preview deployment of a project and outlives each
  * deployment, while `unstable_cache` builds its key from the callback's source and the key parts
@@ -31,6 +33,11 @@ export function scopedCache<Arguments extends unknown[], Result>(
   });
 }
 
-export function revalidateScopedTag(tag: string, profile: RevalidateProfile): void {
+export function revalidateOwnScopedTag(tag: string, profile: RevalidateProfile): void {
   revalidateTag(scopeCacheTag(tag), profile);
+}
+
+export function revalidateScopedTag(tag: string, profile: RevalidateProfile): void {
+  revalidateOwnScopedTag(tag, profile);
+  revalidateWebsiteTag({ expireNow: profile !== "max", tag });
 }

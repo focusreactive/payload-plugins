@@ -8,7 +8,14 @@ const __dirname = import.meta.dirname;
 const THIRTY_DAYS_IN_SECONDS = 60 * 60 * 24 * 30;
 
 // The Website contour has no database, so everything that needs Payload answers 404 there.
-const CMS_ONLY_ROUTES = ["/admin", "/api", "/next", "/preview", "/:locale/preview"];
+const CMS_ONLY_ROUTES = [
+  "/admin",
+  "/api",
+  "/next/preview",
+  "/next/exit-preview",
+  "/preview",
+  "/:locale/preview",
+];
 const isWebsite = process.env.APP_CONTOUR === "website";
 
 /** @type {import('next').NextConfig} */
