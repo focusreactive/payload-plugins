@@ -1,3 +1,10 @@
+# @focus-reactive/payload-plugin-translator [1.0.0-next.25](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.24...@focus-reactive/payload-plugin-translator@1.0.0-next.25) (2026-12-09)
+
+
+### Bug Fixes
+
+* **translator:** warn once about a block in rich text the plugin was not given ([581d9b1](https://github.com/focusreactive/payload-plugins/commit/581d9b1d52cc7defdb1d0a0b3d1cad8f9f30a3eb))
+
 # @focus-reactive/payload-plugin-translator [1.0.0-next.24](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.23...@focus-reactive/payload-plugin-translator@1.0.0-next.24) (2026-12-09)
 
 
