@@ -19,7 +19,7 @@ export const documentShape = {
 
 export const localeShape = { locale: z.string().max(MAX_LOCALE).optional() };
 
-const fieldsOf = (raw: unknown) =>
+export const fieldsOf = (raw: unknown) =>
   (raw !== null && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
 
 export const textOf = (value: unknown, name: string, max: number): string => {

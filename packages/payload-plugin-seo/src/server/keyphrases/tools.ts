@@ -1,4 +1,9 @@
-import { fenceUntrusted, GuardError, UNTRUSTED_NOTICE } from "@focus-reactive/payload-plugin-guard";
+import {
+  type Caller,
+  fenceUntrusted,
+  GuardError,
+  UNTRUSTED_NOTICE,
+} from "@focus-reactive/payload-plugin-guard";
 import type { PayloadRequest } from "payload";
 import { z } from "zod";
 import { MAX_KEYPHRASE_LENGTH } from "../../constants";
@@ -18,7 +23,6 @@ import {
   storeKeyphrases,
 } from "./endpoints";
 import type { KeyphraseScope, SeoGuard } from "./types";
-import type { Caller } from "@focus-reactive/payload-plugin-guard";
 
 export function registerKeyphraseTools(
   guard: SeoGuard,
@@ -46,11 +50,11 @@ export function registerKeyphraseTools(
     parameters: docParameters,
     input: readObject,
     handler: async ({ input, caller, req }) => {
-      const answer = await readKeyphrases(contextOf(req, caller), input, access);
+      const read = await readKeyphrases(contextOf(req, caller), input, access);
 
       return {
-        ...answer,
-        keyphrases: answer.keyphrases.map(({ text, synonyms }) => ({
+        ...read,
+        keyphrases: read.keyphrases.map(({ text, synonyms }) => ({
           text: fenceUntrusted(text),
           synonyms: synonyms.map((synonym) => fenceUntrusted(synonym)),
         })),
@@ -67,12 +71,12 @@ export function registerKeyphraseTools(
     parameters: { ...docParameters, keyphrases: keyphrasesParameter },
     input: readKeyphraseWrite,
     handler: async ({ input, caller, req }) => {
-      const result = await storeKeyphrases(contextOf(req, caller), input);
-      if ("conflict" in result) {
+      const stored = await storeKeyphrases(contextOf(req, caller), input);
+      if ("conflict" in stored) {
         throw new GuardError(409, "Keyphrases are already stored for this document");
       }
 
-      return result;
+      return stored;
     },
   });
 

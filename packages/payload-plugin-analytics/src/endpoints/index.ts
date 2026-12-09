@@ -62,9 +62,7 @@ export function registerEndpoints(
     path: "/sessions/:id",
     capability: "viewSessions",
     schema: AnalyticsQuerySchema,
-    run: async (args) => {
-      return sessionOf(propertyId, args, args.params.id);
-    },
+    run: (args) => sessionOf(propertyId, args, args.params.id),
   });
 
   for (const [blockId, definition] of Object.entries(registry)) {

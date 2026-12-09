@@ -341,25 +341,13 @@ const checkAccessOption = (name: string, capabilities: readonly string[], access
     throw new TypeError(`[guard] ${name}: the "access" option is required`);
   }
   const { [MCP_KEY]: mcp = {}, ...panel } = access as Record<string, unknown>;
-  if (mcp === MCP_ALL) {
-    const problems = grantProblems("access", capabilities, panel, true);
-    if (problems.length > 0) {
-      throw new TypeError(`[guard] ${name}: ${problems.join("; ")}`);
-    }
-    return;
-  }
-  const problems =
-    typeof mcp === "object" && mcp !== null
-      ? [
-          ...grantProblems("access", capabilities, panel, true),
-          ...grantProblems(
-            `access.${MCP_KEY}`,
-            capabilities,
-            mcp as Record<string, unknown>,
-            false
-          ),
-        ]
-      : [`access.${MCP_KEY} must be "${MCP_ALL}" or an object of gates`];
+  const mcpProblems =
+    mcp === MCP_ALL
+      ? []
+      : typeof mcp === "object" && mcp !== null
+        ? grantProblems(`access.${MCP_KEY}`, capabilities, mcp as Record<string, unknown>, false)
+        : [`access.${MCP_KEY} must be "${MCP_ALL}" or an object of gates`];
+  const problems = [...grantProblems("access", capabilities, panel, true), ...mcpProblems];
   if (problems.length > 0) {
     throw new TypeError(`[guard] ${name}: ${problems.join("; ")}`);
   }

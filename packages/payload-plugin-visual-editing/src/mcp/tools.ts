@@ -7,6 +7,7 @@ import { storedDocumentOf } from "../server/storedDocument.js";
 import { settled } from "./answer.js";
 import {
   documentShape,
+  fieldsOf,
   localeShape,
   MAX_PATH,
   MAX_ROWS,
@@ -17,7 +18,6 @@ import {
   textOf,
 } from "./document.js";
 import { editUrlOf, previewUrlOf } from "./previewUrl.js";
-import { VISUAL_EDITING_SKILL } from "./skill.js";
 
 const MAX_VALUE_CHARS = 50_000;
 const MAX_TOKEN_CHARS = 64_000;
@@ -43,9 +43,6 @@ const operationShape = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("restore"), token: z.string().max(MAX_TOKEN_CHARS) }),
 ]);
-
-const fieldsOf = (raw: unknown) =>
-  (raw !== null && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
 
 const readRows = (raw: unknown) => {
   const { path, key, base, operation } = fieldsOf(raw);
@@ -190,8 +187,4 @@ export const registerEditingTools = (guard: VisualEditingGuard, operations: Oper
       return answer;
     },
   });
-};
-
-export const registerVisualEditingSkill = (guard: VisualEditingGuard) => {
-  guard.skill(VISUAL_EDITING_SKILL);
 };

@@ -98,14 +98,16 @@ const guardedAbPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapability>
       input: parseCreateVariantInput(guard.slug),
       handler: async (args) => Response.json(await variantOf(args), { status: 201 }),
     });
-    const collectionParameter = z.enum(Object.keys(options.collections) as [string, ...string[]]);
-    const idParameter = z.union([z.string(), z.number()]);
+    const pageParameters = {
+      collection: z.enum(Object.keys(options.collections) as [string, ...string[]]),
+      id: z.union([z.string(), z.number()]),
+    };
     guard.tool({
       name: "createVariant",
       capability: "createVariant",
       description:
         "Creates an A/B test variant of a page: a copy that takes 1% of the page's traffic. Read the ab skill first.",
-      parameters: { collection: collectionParameter, id: idParameter },
+      parameters: pageParameters,
       input: parseCreateVariantInput(guard.slug),
       handler: variantOf,
     });
@@ -114,7 +116,7 @@ const guardedAbPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapability>
       capability: "createVariant",
       description:
         "Reads the A/B test of a page: its variants with their ids, slugs and shares of traffic, and the share the original keeps.",
-      parameters: { collection: collectionParameter, id: idParameter },
+      parameters: pageParameters,
       input: parseCreateVariantInput(guard.slug),
       handler: getTest(options),
     });
@@ -124,8 +126,7 @@ const guardedAbPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapability>
       description:
         "Sets the shares of traffic of a page's variants and saves them as a draft of the original page. The split goes live when the original is published. Read the ab skill first.",
       parameters: {
-        collection: collectionParameter,
-        id: idParameter,
+        ...pageParameters,
         split: z.record(z.string().max(64), z.number().int().min(1).max(99)),
       },
       input: parseSplitTrafficInput(parseCreateVariantInput(guard.slug)),
