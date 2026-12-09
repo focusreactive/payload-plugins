@@ -2,9 +2,12 @@ import type { Root } from "react-dom/client";
 
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RichTextEditReceiver } from "../../src/admin/inlineEditing/RichTextEditReceiver";
+import { forgetAskedFormats } from "../../src/admin/inlineEditing/richTextFormEdit";
 import {
   VE_FIELD_EDIT_REFUSED_TYPE,
   VE_RICH_TEXT_EDIT_ENDED_TYPE,
@@ -122,6 +125,7 @@ const admin = vi.hoisted(() => {
     permissions: EVERY_FIELD as object,
     postToPreview: postMessage,
     setModified: vi.fn(),
+    user: { id: 1 } as { id: number } | null,
   };
 });
 
@@ -136,11 +140,15 @@ vi.mock("@payloadcms/ui", () => ({
       ],
     }),
   }),
+  useAuth: () => ({ user: admin.user }),
   useDocumentInfo: () => ({ collectionSlug: "page", docPermissions: admin.permissions, id: 7 }),
+  useFormBackgroundProcessing: () => false,
+  useFormProcessing: () => false,
+  useFormModified: () => false,
   useForm: () => ({
     disabled: admin.isFormDisabled,
     dispatchFields: admin.dispatchFields,
-    getFields: () => admin.fields,
+    getFields: () => ({ ...admin.fields }),
     setModified: admin.setModified,
   }),
   useLivePreviewContext: () => ({
@@ -190,12 +198,14 @@ const post = ({
 describe("RichTextEditReceiver", () => {
   let root: Root;
   let container: HTMLElement;
-  let askEndpoint: ReturnType<typeof vi.fn>;
+  let askEndpoint: Mock;
 
   const render = () =>
     act(() => root.render(<RichTextEditReceiver excludeFieldNames={["internal"]} />));
 
   beforeEach(() => {
+    forgetAskedFormats();
+    admin.user = { id: 1 };
     admin.fields = {
       body: { value: heldState() },
       internal: { value: heldState() },
@@ -238,11 +248,38 @@ describe("RichTextEditReceiver", () => {
       );
     });
 
+    it("asks the endpoint again for another signed-in user, never reusing the answer of the first", async () => {
+      await post();
+
+      admin.user = { id: 2 };
+      await render();
+      await post();
+
+      expect(askEndpoint).toHaveBeenCalledTimes(2);
+    });
+
+    it("asks the endpoint once for the same request heard twice, and not again for a later click", async () => {
+      await post();
+      await post();
+      await post();
+
+      expect(askEndpoint).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks again after an answer that held no formats", async () => {
+      askEndpoint.mockImplementationOnce(() => Promise.reject(new TypeError("Failed to fetch")));
+
+      await post();
+      await post();
+
+      expect(askEndpoint).toHaveBeenCalledTimes(2);
+    });
+
     it("asks the rich text value endpoint for the formats the editor of the field allows", async () => {
       await post();
 
       const [url, init] = askEndpoint.mock.lastCall as [string, RequestInit];
-      expect(url).toBe("https://cms.example.com/api/visual-editing/rich-text-value");
+      expect(url).toBe("/api/visual-editing/rich-text-value");
       expect(init).toMatchObject({
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -255,6 +292,10 @@ describe("RichTextEditReceiver", () => {
       ["refuses", () => answerOfTheEndpoint({ formats: null, value: null }, false)],
       ["cannot be reached", () => Promise.reject(new TypeError("Failed to fetch"))],
       ["answers no formats", () => answerOfTheEndpoint({ value: null })],
+      [
+        "says the field is not saved yet",
+        () => answerOfTheEndpoint({ formats: null, value: null }),
+      ],
     ])("offers the formats the form holds when the endpoint %s", async (_name, answer) => {
       askEndpoint.mockImplementation(answer);
 
@@ -574,6 +615,25 @@ describe("RichTextEditReceiver", () => {
           expect(admin.postToPreview).toHaveBeenCalledTimes(1);
         }
       );
+
+      it("writes it into a field the form emptied since, as the endpoint does", async () => {
+        await post();
+        admin.fields.body = { value: null };
+
+        await post({ data: editOf(edited()) });
+
+        expect(admin.dispatchFields).toHaveBeenCalledWith(
+          expect.objectContaining({
+            path: "body",
+            value: stateOf(
+              paragraphOf(text("Changed", BOLD)),
+              block(HELD_BLOCK),
+              paragraphOf(HELD_LINK)
+            ),
+          })
+        );
+        expect(admin.postToPreview).toHaveBeenCalledTimes(1);
+      });
 
       it.each<[string, object]>([
         ["a text format", paragraphOf(text("Struck", STRIKETHROUGH))],

@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BadgeAction } from "../../src/client/overlay/editBadge";
@@ -8,6 +10,9 @@ import { createEditTargets } from "../../src/client/overlay/editTargets";
 import { createFieldTracker } from "../../src/client/overlay/fieldTracker";
 import { DATA_VE_COLLECTION_ATTR, DATA_VE_PATH_ATTR } from "../../src/shared/protocol";
 
+import type { MeasuredPage } from "../support/measuredPage";
+
+import { measuredPage } from "../support/measuredPage";
 import { click, overlayCtx } from "../support/overlay";
 import { restorePreviewWindow, stubAdminWindow } from "../support/previewWindow";
 import { waitFor } from "../support/time";
@@ -20,9 +25,12 @@ const actionButton = () =>
 
 const editLabel = () => document.querySelector<HTMLElement>(`.${LABEL_CLASS}`) as HTMLElement;
 
+// The action sits in the active frame; the Edit label is the frame's sibling (so the clip under a
+// sticky header never hides it). Both live in the overlay layer, which is what shows them.
+const layerOf = (element: HTMLElement) => element.closest<HTMLElement>("[data-ve-layer]");
+
 const isShown = (element: HTMLElement) =>
-  element.style.display !== "none" &&
-  element.parentElement?.parentElement?.style.visibility === "visible";
+  element.style.display !== "none" && layerOf(element)?.style.visibility === "visible";
 
 const frameOf = (button: HTMLElement) => button.parentElement as HTMLElement;
 
@@ -37,7 +45,8 @@ describe("the action the overlay offers for a target", () => {
   let caption: HTMLElement;
   let tracker: FieldTracker;
   let removeEditTargets: () => void;
-  let postToAdmin: ReturnType<typeof vi.fn>;
+  let postToAdmin: Mock;
+  let page: MeasuredPage;
   const run = vi.fn();
   const replacePhoto: BadgeAction = { label: "Replace image", run };
 
@@ -57,12 +66,18 @@ describe("the action the overlay offers for a target", () => {
     caption = marked("p", "caption");
     postToAdmin = vi.fn();
     stubAdminWindow({ postMessage: postToAdmin });
+    page = measuredPage({ measuresText: false });
     tracker = createFieldTracker(main);
-    removeEditTargets = createEditTargets(main, tracker, () => ({
-      ...overlayCtx({ mode: "hover" }),
-      actionOf: (target) => (target === photo ? replacePhoto : null),
-      mode: "hover",
-    }));
+    removeEditTargets = createEditTargets(
+      main,
+      tracker,
+      () => ({
+        ...overlayCtx({ mode: "hover" }),
+        actionOf: (target) => (target === photo ? replacePhoto : null),
+        mode: "hover",
+      }),
+      page
+    );
   });
 
   afterEach(() => {
@@ -82,9 +97,7 @@ describe("the action the overlay offers for a target", () => {
 
   describe("on an image larger than the window", () => {
     const placeImage = (left: number, top: number) =>
-      vi
-        .spyOn(photo, "getBoundingClientRect")
-        .mockReturnValue(new DOMRect(left, top, window.innerWidth * 2, window.innerHeight * 3));
+      page.draw(photo, new DOMRect(left, top, window.innerWidth * 2, window.innerHeight * 3));
 
     it("sits at the top left corner of an image whose corner is in view", () => {
       placeImage(40, 60);
@@ -103,10 +116,10 @@ describe("the action the overlay offers for a target", () => {
     });
 
     it("follows the page as it scrolls", () => {
-      const placed = placeImage(40, 60);
+      placeImage(40, 60);
       pointerOver(photo);
 
-      placed.mockReturnValue(new DOMRect(40, -900, window.innerWidth * 2, window.innerHeight * 3));
+      placeImage(40, -900);
       window.dispatchEvent(new Event("scroll"));
 
       expect(actionButton().style.top).toBe("908px");
@@ -116,15 +129,11 @@ describe("the action the overlay offers for a target", () => {
   describe("on a page the site zoomed", () => {
     const PAGE_ZOOM = 1.25;
 
-    const placePhoto = (rect: DOMRect) =>
-      vi.spyOn(photo, "getBoundingClientRect").mockReturnValue(rect);
+    const placePhoto = (rect: DOMRect) => page.draw(photo, rect);
 
     beforeEach(() => zoomEveryElement(PAGE_ZOOM));
 
-    afterEach(() => {
-      zoomNoElement();
-      vi.restoreAllMocks();
-    });
+    afterEach(() => zoomNoElement());
 
     it("frames the target where it is drawn, not where the zoom would move the frame again", () => {
       placePhoto(new DOMRect(500, 250, 400, 200));
@@ -153,10 +162,13 @@ describe("the action the overlay offers for a target", () => {
 
     expect(main.contains(actionButton())).toBe(false);
     expect(photo.childElementCount).toBe(0);
-    expect(actionButton().parentElement).toBe(editLabel().parentElement);
+    expect(layerOf(actionButton())).not.toBeNull();
+    expect(layerOf(actionButton())).toBe(layerOf(editLabel()));
   });
 
   it("is not shown for a target that offers none", () => {
+    // A target without a box of its own gets no Edit label, so the caption needs one here.
+    page.draw(caption, new DOMRect(0, 0, 200, 20));
     pointerOver(caption);
 
     expect(isShown(editLabel())).toBe(true);

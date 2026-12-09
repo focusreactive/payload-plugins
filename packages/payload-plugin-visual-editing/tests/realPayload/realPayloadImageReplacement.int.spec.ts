@@ -11,6 +11,7 @@ import { VE_FIELD_EDIT_PATH, VE_MEDIA_OPTIONS_PATH } from "../../src/shared/prot
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { page } from "../support/richTextPages";
 import { EDITOR, OUTSIDER, READER, signIn, WRITER } from "../support/unsavedRichTextRequests";
+import { withBody } from "../support/accessPolicy";
 
 type Answered<Body> = { body: Body; status: number };
 
@@ -18,9 +19,16 @@ type Row = { id: string; [field: string]: unknown };
 
 const PRIVATE_ALT = "Private";
 
-const NOTHING_LISTED: VeMediaOptions = { collection: null, documents: [], hasNextPage: false };
+const NOTHING_LISTED: VeMediaOptions = {
+  collection: null,
+  descriptionField: null,
+  documents: [],
+  hasNextPage: false,
+};
 
 const LIBRARIAN = { email: "librarian@example.com", password: "librarian-password" };
+
+const AUDITOR = { email: "auditor@example.com", password: "auditor-password" };
 
 const failsToReadADocumentFor =
   (email: string, access: Access): Access =>
@@ -36,11 +44,17 @@ const everyoneButTheOutsider = failsToReadADocumentFor(
   ({ req }) => req.user?.email !== OUTSIDER.email
 );
 
-const everyoneButTheReader: Access = ({ req }) => req.user?.email !== READER.email;
+const everyoneButTheReader: Access = failsToReadADocumentFor(
+  AUDITOR.email,
+  ({ req }) => req.user?.email !== READER.email
+);
 
 const whatIsNotPrivate = failsToReadADocumentFor(LIBRARIAN.email, () => ({
   alt: { not_equals: PRIVATE_ALT },
 }));
+
+const ONE_PIXEL_PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 describe("replacing an image through the endpoints", () => {
   let payload: Payload;
@@ -49,6 +63,7 @@ describe("replacing an image through the endpoints", () => {
   let writer: Headers;
   let librarian: Headers;
   let reader: Headers;
+  let auditor: Headers;
   let harbour: string;
   let lighthouse: string;
   let secretPhoto: string;
@@ -63,7 +78,7 @@ describe("replacing an image through the endpoints", () => {
       { req: { headers: sent } as Partial<PayloadRequest>, user: user ?? undefined },
       payload
     );
-    req.text = async () => JSON.stringify({ locale: "en", ...body });
+    withBody(req, JSON.stringify({ locale: "en", ...body }));
     const response = (await endpoint!.handler(req)) as Response;
     return { body: (await response.json()) as Body, status: response.status };
   };
@@ -79,11 +94,24 @@ describe("replacing an image through the endpoints", () => {
   const options = (body: object, headers = editor): Promise<Answered<VeMediaOptions>> =>
     post<VeMediaOptions>(VE_MEDIA_OPTIONS_PATH, { page: 1, search: "", ...body }, headers);
 
-  const upload = async (collection: "documents" | "media", name: string, alt: string) => {
+  const contentOf = (mimetype: string, name: string): Buffer =>
+    mimetype === "image/png" ? Buffer.from(ONE_PIXEL_PNG, "base64") : Buffer.from(name);
+
+  const upload = async (
+    collection: "documents" | "media",
+    name: string,
+    alt: string,
+    mimetype = "image/png"
+  ) => {
     const created = await payload.create({
       collection,
       data: { alt },
-      file: { data: Buffer.from(name), mimetype: "text/plain", name, size: name.length },
+      file: {
+        data: contentOf(mimetype, name),
+        mimetype,
+        name,
+        size: contentOf(mimetype, name).length,
+      },
     });
     return String(created.id);
   };
@@ -121,6 +149,7 @@ describe("replacing an image through the endpoints", () => {
     writer = await signIn(payload, WRITER);
     librarian = await signIn(payload, LIBRARIAN);
     reader = await signIn(payload, READER);
+    auditor = await signIn(payload, AUDITOR);
     harbour = await upload("media", "harbour.txt", "A harbour");
     lighthouse = await upload("media", "lighthouse.txt", "A lighthouse");
     secretPhoto = await upload("media", "secret.txt", PRIVATE_ALT);
@@ -258,7 +287,7 @@ describe("replacing an image through the endpoints", () => {
 
       it("for a request without a user", async () => {
         expect(await refused({ key: "image" }, new Headers())).toEqual({
-          saved: false,
+          saved: undefined,
           status: 401,
         });
       });
@@ -319,13 +348,28 @@ describe("replacing an image through the endpoints", () => {
 
       expect(status).toBe(200);
       expect(body.collection).toBe("media");
+      expect(body.descriptionField).toBe("alt");
       expect(body.documents).toContainEqual({
         alt: "A harbour",
         filename: "harbour.txt",
+        height: 1,
         id: Number(harbour),
         thumbnailUrl: "/api/media/file/harbour.txt",
         url: "/api/media/file/harbour.txt",
+        width: 1,
       });
+    });
+
+    it("lists only images, since it offers the media to replace an image with", async () => {
+      await upload("media", "notes.json", "Notes", "application/json");
+      await upload("media", "terms.pdf", "Terms", "application/pdf");
+
+      const { body } = await options({ ...page(docId), key: "image" });
+
+      const listed = body.documents.map(({ filename }) => filename);
+      expect(listed).toContain("harbour.txt");
+      expect(listed).not.toContain("notes.json");
+      expect(listed).not.toContain("terms.pdf");
     });
 
     it("lists the collection of the field, not another upload collection", async () => {
@@ -386,9 +430,16 @@ describe("replacing an image through the endpoints", () => {
         });
       });
 
+      it("for a user whose right to update the document cannot be checked", async () => {
+        expect(await options({ ...page(docId), key: "image" }, auditor)).toEqual({
+          body: { ...NOTHING_LISTED, reason: "not-editable" },
+          status: 403,
+        });
+      });
+
       it("for a request without a user", async () => {
         expect(await options({ ...page(docId), key: "image" }, new Headers())).toEqual({
-          body: { ...NOTHING_LISTED, reason: "signed-out" },
+          body: { error: "Unauthorized" },
           status: 401,
         });
       });

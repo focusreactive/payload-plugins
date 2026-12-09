@@ -7,6 +7,7 @@ import { useCommentsRequest } from "../useCommentsRequest";
 import { useCommentsQueryClient } from "../../providers/CommentsQueryClientProvider";
 import { COMMENTS_ENDPOINT_PATHS, UNREAD_COUNT_REFETCH_INTERVAL } from "../../constants";
 import type { Mode } from "../../types";
+import { useCapabilities } from "./useCapabilitiesQuery";
 
 interface Props {
   mode: Mode;
@@ -25,6 +26,7 @@ export function useUnreadMentionsCountQuery({
 }: Props) {
   const queryClient = useCommentsQueryClient();
   const request = useCommentsRequest();
+  const { view: canView } = useCapabilities();
 
   return useQuery(
     {
@@ -36,21 +38,22 @@ export function useUnreadMentionsCountQuery({
         locale
       ),
       queryFn: async () => {
+        const target: CountUnreadMentionsArgs =
+          mode === "document"
+            ? { collectionSlug, documentId }
+            : mode === "global-document"
+              ? { globalSlug }
+              : {};
         const res = await request<CountUnreadMentionsArgs, { count: number }>(
           COMMENTS_ENDPOINT_PATHS.unreadMentionsCount,
-          {
-            mode,
-            collectionSlug,
-            documentId,
-            globalSlug,
-            locale,
-          }
+          { ...target, locale }
         );
 
         if (!res.success) throw new Error(res.error);
 
         return res.data;
       },
+      enabled: canView,
       staleTime: 0,
       refetchInterval: UNREAD_COUNT_REFETCH_INTERVAL,
       refetchIntervalInBackground: false,

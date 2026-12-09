@@ -359,6 +359,9 @@ body.json-builder-open {
   grid-template-columns: 19rem minmax(0, 1fr) 23rem;
   min-height: 0;
 }
+.json-builder--attach {
+  grid-template-columns: 19rem;
+}
 .json-builder .btn,
 .json-builder__options .btn,
 .json-builder__buttons .btn {
@@ -412,8 +415,6 @@ body.json-builder-open {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-
 
 .json-builder__cards {
   display: grid;
@@ -787,14 +788,6 @@ body.json-builder-open {
   margin-inline-start: 10px;
 }
 
-
-
-
-
-
-
-
-
 .json-form__said {
   margin-block-start: calc(var(--base) * 0.6);
 }
@@ -817,9 +810,14 @@ body.json-builder-open {
   inline-size: 100%;
   text-align: start;
 
-  &:hover {
+  &:not(.json-builder__row--held):hover {
     background: var(--theme-elevation-100);
   }
+}
+
+.json-builder__struck {
+  opacity: 0.5;
+  text-decoration: line-through;
 }
 
 .json-builder__row--held {
@@ -855,4 +853,21 @@ body.json-builder-open {
   border-top: 1px solid var(--theme-elevation-100);
   margin-block-start: 32px;
   padding-block-start: 32px;
+}
+
+.json-form__color-row {
+  align-items: center;
+  display: flex;
+  gap: calc(var(--base) * 0.4);
+
+  input[type="text"] {
+    min-width: 0;
+  }
+}
+
+.json-form__swatch {
+  cursor: pointer;
+  flex: 0 0 auto;
+  padding: 4px;
+  width: 52px;
 }

@@ -15,7 +15,7 @@ type Job = {
 let ctx: TestPayload;
 
 const enqueue = async (id: string, targets: string[] = ["de"]) => {
-  const res = await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+  const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
       source_lng: "en",
       target_lng: targets,

@@ -11,7 +11,7 @@ function isLocalDevMcpRequest(req: PayloadRequest) {
     return false;
   }
 
-  if (process.env.PAYLOAD_MCP_LOCAL_AUTH_BYPASS === "false") {
+  if (process.env.PAYLOAD_MCP_LOCAL_AUTH_BYPASS !== "true") {
     return false;
   }
 
@@ -34,6 +34,9 @@ function isLocalDevMcpRequest(req: PayloadRequest) {
   }
 }
 
+// The guard tells the MCP channel by the strategy Payload's own API key resolver sets.
+const LOCAL_DEV_MCP_PRINCIPAL = { ...LOCAL_DEV_MCP_USER, _strategy: "mcp-api-key" };
+
 const LOCAL_DEV_MCP_ACCESS_SETTINGS: MCPAccessSettings = {
   authors: { create: true, delete: true, find: false, update: true },
   categories: { create: true, delete: true, find: false, update: true },
@@ -42,17 +45,56 @@ const LOCAL_DEV_MCP_ACCESS_SETTINGS: MCPAccessSettings = {
   media: { create: true, delete: true, find: false, update: true },
   page: { create: true, delete: true, find: false, update: true },
   "payload-mcp-tool": {
+    abCreateVariant: true,
+    abGetTest: true,
+    abSplitTraffic: true,
+    analyticsGetAbExperiment: true,
+    analyticsGetAbKpis: true,
+    analyticsGetJourneys: true,
+    analyticsGetKpis: true,
+    analyticsGetLeadActions: true,
+    analyticsGetSession: true,
+    analyticsGetTop: true,
+    analyticsListAbExperiments: true,
+    analyticsListSessions: true,
+    auditLogQueryEvents: true,
+    commentsPluginAddComment: true,
+    commentsPluginDeleteComment: true,
+    commentsPluginListComments: true,
+    commentsPluginMentionableUsers: true,
+    commentsPluginResolveComment: true,
+    commentsPluginUnreadMentions: true,
     getAllDocuments: true,
     getDocument: true,
     getField: true,
     getGlobalDocument: true,
+    getSkill: true,
+    seoGenerate: true,
+    seoGetAnalysis: true,
+    seoGetKeyphraseUsage: true,
+    seoGetKeyphrases: true,
+    seoSetKeyphrases: true,
+    translatorCancelCollectionJobs: true,
+    translatorCancelJobs: true,
+    translatorDismissStaleness: true,
+    translatorGetCollectionStatus: true,
+    translatorGetDocumentStatus: true,
+    translatorGetStaleness: true,
+    translatorRunJob: true,
+    translatorTranslateAndPublish: true,
+    translatorTranslateDocument: true,
+    translatorTranslateInBulk: true,
     uploadImage: true,
+    visualEditingChangeRows: true,
+    visualEditingEditField: true,
+    visualEditingGetPreviewUrl: true,
+    visualEditingGetRows: true,
   },
   posts: { create: true, delete: true, find: false, update: true },
   siteSettings: { find: false, update: true },
   testimonials: { create: true, delete: true, find: false, update: true },
   users: { create: true, delete: true, find: false, update: true },
-  user: LOCAL_DEV_MCP_USER,
+  user: LOCAL_DEV_MCP_PRINCIPAL,
 };
 
 export const overrideAuth: NonNullable<MCPPluginConfig["overrideAuth"]> = async (

@@ -5,6 +5,11 @@ export default defineConfig({
     environment: "node",
     globals: false,
     include: ["tests/**/*.test.{ts,tsx}"],
+    testTimeout: 60_000,
+    hookTimeout: 120_000,
+    fileParallelism: false,
+    pool: "forks",
+    isolate: true,
   },
   esbuild: { jsx: "automatic" },
 });

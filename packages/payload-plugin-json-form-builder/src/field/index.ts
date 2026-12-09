@@ -1,42 +1,52 @@
-import type { JSONField } from "payload";
+import type { FieldHook, JSONField, PayloadRequest } from "payload";
+import { CONFIG_KEY } from "../config.js";
+import type { JsonFormServer } from "../config.js";
 import { jsonErrors } from "./checks.js";
 import { deepMerge } from "./deepMerge.js";
-import { flattenTypedJson } from "./flatten.js";
-
-export type BuildGate = boolean | string | string[] | ((args: { user: unknown }) => boolean);
 
 export const MARKER = "jsonFormBuilder";
 
 export type JsonFieldOptions = {
-  build?: BuildGate;
   shares?: boolean;
 };
 
-export type Mark = { build?: BuildGate; library?: boolean; shares?: boolean };
+export type Mark = { library?: boolean; shares?: boolean; rows?: boolean };
+
+export const serverOf = (req: PayloadRequest): JsonFormServer => {
+  const server = req.payload.config.custom?.[CONFIG_KEY] as JsonFormServer | undefined;
+  if (!server) {
+    throw new Error("[json-form-builder] jsonField needs jsonFormPlugin in the plugins array");
+  }
+  return server;
+};
+
+const beforeValidate: FieldHook = (args) => serverOf(args.req).beforeValidate(args);
+const beforeChange: FieldHook = (args) => serverOf(args.req).beforeChange(args);
+const afterRead: FieldHook = (args) => serverOf(args.req).afterRead(args);
+
+// The change check runs on the value project hooks leave, and they read what the reader may see.
+const aroundProjectHooks = (hooks: JSONField["hooks"]): JSONField["hooks"] => ({
+  ...hooks,
+  beforeValidate: [beforeValidate, ...(hooks?.beforeValidate ?? [])],
+  beforeChange: [...(hooks?.beforeChange ?? []), beforeChange],
+  afterRead: [afterRead, ...(hooks?.afterRead ?? [])],
+});
 
 export const jsonField = ({
-  build,
   shares,
+  hooks,
   ...overrides
-}: JsonFieldOptions & Partial<JSONField> = {}): JSONField =>
-  deepMerge<JSONField>(
+}: JsonFieldOptions & Partial<JSONField> = {}): JSONField => ({
+  ...deepMerge<JSONField>(
     {
       name: "settings",
       type: "json",
-      hooks: { afterRead: [flattenTypedJson] },
-      // Replaces Payload's own, so `jsonError` — its report for json that does not parse — is kept.
+      // Replaces Payload's own, so `jsonError` - its report for json that does not parse - is kept.
       validate: (value, { jsonError, required }) => jsonError || jsonErrors(value, required),
       admin: { editorOptions: { insertSpaces: true, tabSize: 3 }, maxHeight: 600 },
-      custom: { [MARKER]: { build, shares } },
+      custom: { [MARKER]: { shares } },
     },
     overrides
-  );
-
-export const allows = (gate: BuildGate | undefined, user: unknown): boolean => {
-  if (typeof gate === "function") return gate({ user });
-  if (gate === undefined || typeof gate === "boolean") return gate ?? true;
-  const wanted = Array.isArray(gate) ? gate : [gate];
-  const holder = user as { role?: unknown; roles?: unknown } | null;
-  const held = [holder?.role, ...(Array.isArray(holder?.roles) ? holder.roles : [])];
-  return held.some((role) => typeof role === "string" && wanted.includes(role));
-};
+  ),
+  hooks: aroundProjectHooks(hooks),
+});

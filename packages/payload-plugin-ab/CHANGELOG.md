@@ -1,3 +1,79 @@
+# @focus-reactive/payload-plugin-ab [4.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@3.1.0...@focus-reactive/payload-plugin-ab@4.0.0) (2026-12-09)
+
+
+### Features
+
+* MCP tools and agent skills for every guarded plugin ([#318](https://github.com/focusreactive/payload-plugins/issues/318)) ([d9d1151](https://github.com/focusreactive/payload-plugins/commit/d9d1151464a66a6d4855bd746e00390c9c03b143))
+
+
+### BREAKING CHANGES
+
+* over MCP a plugin capability now needs an `mcp` grant in
+the access policy entry of that plugin, next to the panel gate. Without it
+every MCP call for that capability is refused, including
+`workflowMcpTools()` and plugin hooks reached through Payload's own
+collection tools. Add `mcp: "all"` (or a gate per capability) to each
+plugin entry in the policy file and pass it to the plugin.
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 1.0.0
+
+# @focus-reactive/payload-plugin-ab [3.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@3.0.2...@focus-reactive/payload-plugin-ab@3.1.0) (2026-12-08)
+
+
+### Features
+
+* **guard,workflows,audit-log:** stricter defaults, input limits and repo security checks ([#317](https://github.com/focusreactive/payload-plugins/issues/317)) ([121406d](https://github.com/focusreactive/payload-plugins/commit/121406dd255528ca03ca4fdebfa6062c1bf4e662))
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.2.0
+
+## @focus-reactive/payload-plugin-ab [3.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@3.0.1...@focus-reactive/payload-plugin-ab@3.0.2) (2026-12-07)
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.1.2
+
+## @focus-reactive/payload-plugin-ab [3.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@3.0.0...@focus-reactive/payload-plugin-ab@3.0.1) (2026-12-04)
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.1.1
+
+# @focus-reactive/payload-plugin-ab [3.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@2.11.2...@focus-reactive/payload-plugin-ab@3.0.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* check access in every plugin through one shared guard ([#295](https://github.com/focusreactive/payload-plugins/issues/295)) ([87c1a07](https://github.com/focusreactive/payload-plugins/commit/87c1a076019266027f3ccb1d49bede24a6c7b55d))
+
+
+### BREAKING CHANGES
+
+* every plugin requires an access policy built with @focus-reactive/payload-plugin-guard and Payload 3.90 or newer. The upgrade guide in each package README lists the changes.
+
+## @focus-reactive/payload-plugin-ab [2.11.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@2.11.1...@focus-reactive/payload-plugin-ab@2.11.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **ab:** never bucket or rewrite a request that carries Next.js draft/preview cookies ([94c42e5](https://github.com/focusreactive/payload-plugins/commit/94c42e5dc6a82e718756be8aa0f0aef62709202c))
+
+## @focus-reactive/payload-plugin-ab [2.11.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@2.11.0...@focus-reactive/payload-plugin-ab@2.11.1) (2026-11-27)
+
+
+### Bug Fixes
+
+* **ab:** create variants of draft pages as drafts ([63fb3ec](https://github.com/focusreactive/payload-plugins/commit/63fb3ec3fe09d62ec1f3ee9e8803bf05f6b8c532))
+* **ab:** drop running-state explanation from the A/B test panel ([9ea497e](https://github.com/focusreactive/payload-plugins/commit/9ea497e01282d34356377290504664f58447bb9f))
+* **ab:** native primary button and field spacing in the A/B test panel ([c1d15b5](https://github.com/focusreactive/payload-plugins/commit/c1d15b58fcbcb6c073d1a85a3cbd94e762710d51))
+
 # @focus-reactive/payload-plugin-ab [2.11.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-ab@2.10.1...@focus-reactive/payload-plugin-ab@2.11.0) (2026-11-17)
 
 

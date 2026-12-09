@@ -124,10 +124,10 @@ the single source of truth — code annotations link here by anchor instead of d
 
 ### cancel-by-collection-route
 
-- **What:** `POST {basePath}/cancel-by-collection` endpoint.
+- **What:** `DELETE /api/translator/cancel-by-collection` endpoint.
 - **Status:** planned
 - **Deprecated:** 2026-06-05 / PR #TBD
-- **Replacement:** unified `POST {basePath}/cancel` accepting `{ ids: string[] } | { collection: slug }`.
+- **Replacement:** unified `DELETE /api/translator/cancel` accepting `{ ids: string[] } | { collection: slug }`.
 - **Remove in:** next major
 - **Why:** two routes differing only in the where-clause shape. After unification the old route
   becomes a thin alias delegating to the same handler.

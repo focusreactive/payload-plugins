@@ -64,6 +64,7 @@ const startElement = (
       const shown = started.shownFor(snapshot, saved);
       if (shown.node !== inserted) {
         inserted = shown.node;
+        // security-allow raw-html: the markup the site's own rich text renderer produced for the editor's value, as the saved page shows it
         element.innerHTML = shown.node;
       }
       shown.commit();

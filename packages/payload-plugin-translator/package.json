@@ -1,10 +1,11 @@
 {
   "name": "@focus-reactive/payload-plugin-translator",
-  "version": "0.19.0",
+  "version": "1.0.0",
   "description": "Translation plugin for Payload CMS 3.x. Automatically translate your localized content using any translation provider.",
   "type": "module",
   "license": "MIT",
   "author": "FocusReactive <ship@focusreactive.com>",
+  "homepage": "https://focusreactive.com/ideal-cms/",
   "repository": {
     "type": "git",
     "url": "https://github.com/focusreactive/payload-plugins",
@@ -13,16 +14,22 @@
   "bugs": {
     "url": "https://github.com/focusreactive/payload-plugins/issues"
   },
-  "homepage": "https://github.com/focusreactive/payload-plugins/tree/main/packages/payload-plugin-translator",
   "keywords": [
     "payload",
     "payloadcms",
+    "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "translation",
+    "ai-translation",
+    "auto-translate",
+    "machine-translation",
     "i18n",
     "localization",
+    "l10n",
     "openai",
-    "ai-translation"
+    "llm"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -57,41 +64,43 @@
     "format:check": "ultracite check",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check-types": "tsgo --noEmit -p tsconfig.check.json"
+    "check-types": "tsgo --noEmit -p tsconfig.check.json && tsgo --noEmit -p tests/tsconfig.json"
   },
   "peerDependencies": {
-    "@payloadcms/richtext-lexical": "^3.76.0",
-    "@payloadcms/ui": "^3.76.0",
-    "payload": "^3.76.0",
+    "@payloadcms/richtext-lexical": "^3.90.0",
+    "@payloadcms/ui": "^3.90.0",
+    "payload": "^3.90.0",
     "react": "^18.0.0 || ^19.0.0"
   },
   "dependencies": {
+    "@focus-reactive/payload-plugin-guard": "1.0.0",
     "@hookform/resolvers": "^3.9.0",
-    "@radix-ui/react-popover": "^1.1.0",
+    "@radix-ui/react-popover": "^1.3.2",
     "@radix-ui/react-tooltip": "^1.2.8",
-    "@tanstack/react-query": "^5.0.0",
+    "@tanstack/react-query": "^5.108.6",
     "classnames": "^2.5.0",
     "ofetch": "^1.4.0",
-    "react-hook-form": "^7.54.0",
-    "zod": "^3.23.0"
+    "react-hook-form": "^7.93.0",
+    "zod": "^3.25.0 || ^4.0.0"
   },
   "optionalDependencies": {
     "openai": "^4.50.0"
   },
   "devDependencies": {
+    "@payloadcms/db-sqlite": "3.90.1",
     "@payloadcms/richtext-lexical": "3.90.1",
     "@payloadcms/ui": "3.90.1",
-    "@swc/cli": "0.4.0",
-    "@swc/core": "1.7.0",
-    "@testing-library/dom": "10.4.1",
-    "@testing-library/react": "16.3.0",
+    "@swc/cli": "0.8.2",
+    "@swc/core": "1.16.30",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
     "@types/react": "19.2.9",
-    "@vitest/coverage-v8": "3.2.4",
+    "@vitest/coverage-v8": "5.1.2",
     "copyfiles": "2.4.1",
     "jsdom": "26.1.0",
     "payload": "3.90.1",
     "react": "19.0.0",
     "typescript": "5.5.2",
-    "vitest": "3.2.4"
+    "vitest": "5.1.2"
   }
 }

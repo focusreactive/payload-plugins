@@ -1,23 +1,31 @@
 {
   "name": "@focus-reactive/payload-plugin-visual-editing",
-  "version": "1.7.1",
-  "description": "Visual editing for Payload CMS — click-to-edit overlays on your frontend via Vercel stega and a postMessage bridge back to the admin.",
+  "version": "3.0.0",
+  "description": "Visual editing for Payload CMS - click-to-edit overlays on your frontend via Vercel stega and a postMessage bridge back to the admin.",
   "license": "MIT",
   "author": "FocusReactive <ship@focusreactive.com>",
   "keywords": [
     "payload",
+    "payloadcms",
     "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "visual-editing",
     "click-to-edit",
+    "inline-editing",
     "live-preview",
+    "preview",
     "stega",
-    "nextjs"
+    "nextjs",
+    "next.js",
+    "react"
   ],
   "private": false,
   "publishConfig": {
     "access": "public"
   },
+  "homepage": "https://focusreactive.com/ideal-cms/",
   "repository": {
     "type": "git",
     "url": "https://github.com/focusreactive/payload-plugins",
@@ -26,7 +34,6 @@
   "bugs": {
     "url": "https://github.com/focusreactive/payload-plugins/issues"
   },
-  "homepage": "https://github.com/focusreactive/payload-plugins/tree/main/packages/payload-plugin-visual-editing",
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.js",
@@ -87,46 +94,48 @@
     "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/tsconfig.json"
   },
   "peerDependencies": {
-    "@lexical/history": "0.50.0",
-    "@lexical/list": "0.50.0",
-    "@lexical/rich-text": "0.50.0",
-    "@lexical/selection": "0.50.0",
-    "@lexical/utils": "0.50.0",
-    "@payloadcms/ui": "^3.79.0",
-    "lexical": "0.50.0",
-    "payload": "^3.79.0",
+    "@lexical/history": "0.54.0",
+    "@lexical/list": "0.54.0",
+    "@lexical/rich-text": "0.54.0",
+    "@lexical/selection": "0.54.0",
+    "@lexical/utils": "0.54.0",
+    "@payloadcms/ui": "^3.90.0",
+    "lexical": "0.54.0",
+    "payload": "^3.90.0",
     "react": "^18.2.0 || ^19.0.0",
     "react-dom": "^18.2.0 || ^19.0.0"
   },
   "dependencies": {
-    "@vercel/stega": "^1.1.0"
+    "@focus-reactive/payload-plugin-guard": "1.0.0",
+    "@vercel/stega": "^1.1.0",
+    "zod": "^3.25.0 || ^4.0.0"
   },
   "devDependencies": {
-    "@lexical/history": "0.50.0",
-    "@lexical/list": "0.50.0",
-    "@lexical/rich-text": "0.50.0",
-    "@lexical/selection": "0.50.0",
-    "@lexical/utils": "0.50.0",
+    "@lexical/history": "0.54.0",
+    "@lexical/list": "0.54.0",
+    "@lexical/rich-text": "0.54.0",
+    "@lexical/selection": "0.54.0",
+    "@lexical/utils": "0.54.0",
     "@payloadcms/db-sqlite": "3.90.1",
     "@payloadcms/graphql": "3.90.1",
     "@payloadcms/richtext-lexical": "3.90.1",
     "@payloadcms/translations": "3.90.1",
     "@payloadcms/ui": "3.90.1",
-    "@swc/cli": "0.4.0",
-    "@swc/core": "1.7.0",
-    "@testing-library/react": "^16.0.0",
+    "@swc/cli": "0.8.2",
+    "@swc/core": "1.16.30",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "22.19.9",
     "@types/react": "19.2.9",
     "@types/react-dom": "19.2.3",
-    "@vitejs/plugin-react": "^4.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^25.0.0",
-    "lexical": "0.50.0",
+    "lexical": "0.54.0",
     "next": "16.3.6",
     "payload": "3.90.1",
     "react": "19.2.1",
     "react-dom": "19.2.1",
     "typescript": "5.9.2",
-    "vitest": "^2.1.0"
+    "vitest": "^5.1.2"
   },
   "peerDependenciesMeta": {
     "@lexical/history": {

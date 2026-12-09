@@ -1,6 +1,8 @@
+import type { CollectionSlug } from "payload";
+
 import type { SignedInRequest } from "./draftField.js";
 
-import { idOfCollection } from "../unsavedRichText/postedRequest.js";
+import { callerOf, idOfCollection } from "../storedDocument.js";
 
 export const readableMediaIdOf = async (
   { payload, user }: SignedInRequest,
@@ -9,14 +11,12 @@ export const readableMediaIdOf = async (
 ): Promise<number | string | null> => {
   const id = idOfCollection(payload, collection, postedId);
   if (id === null) return null;
-  const media: unknown = await payload.findByID({
-    collection,
+  const reader = await callerOf(payload, user);
+  const media = await reader.findByIDOrNull({
+    collection: collection as CollectionSlug,
     context: { visualEditing: false },
     depth: 0,
-    disableErrors: true,
     id,
-    overrideAccess: false,
-    user,
   });
-  return media ? id : null;
+  return media === null ? null : id;
 };

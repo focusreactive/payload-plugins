@@ -28,13 +28,16 @@ directly** — it imports from `@/dal/...`.
 src/lib/dal/                  (import root: @/dal)
 ├── README.md
 ├── index.ts                  ← public barrel (import from '@/dal')
-├── payload-client.ts         ← the ONLY caller of getPayload({ config })
+├── payload-client.ts         ← the ONLY caller of getPayload({ config }), and getSite(): the reads of the public site
+├── getSiteReader.ts          ← who the site reads as: the signed-in admin user in draft mode, else an anonymous visitor
 ├── getPageBySlug.ts          ← page reads
 ├── getPostBySlug.ts · getPosts.ts · getRelatedPosts.ts   ← post reads + listing + related
 ├── getGlobals.ts · getSiteSettings.ts · getBlogPageSettings.ts   ← globals
 ├── getDocument.ts · getAllDocuments.ts                   ← generic find / findByID
 ├── getPreviewDocument.ts      ← draft header / footer / global block for an editor's preview
+├── isEditingTheDraft.ts       ← whether a draft page is read by a signed-in editor, who may edit it in any tab
 ├── getUnsavedRichText.ts     ← unsaved rich text of the open draft, read as the signed-in editor
+├── getNewRow.ts              ← the data of a row the editor is adding on the page, for the preview to show before it is saved
 ├── getRedirects.ts · getAlternateLocales.ts · getDefaultMediaId.ts
 └── searchPosts.ts · runPostSemanticSearch.ts             ← search-backed reads
 ```
@@ -60,12 +63,19 @@ The rule: **inside Payload's request lifecycle, use `req.payload` — outside it
 use the DAL.** Hooks that read sibling data must pass `req` through so the
 operation joins the surrounding transaction.
 
+## Access
+
+Every read of the site goes through `getSite()`, which reads with access control and marks the read as the site's, and passes the `user` from `getSiteReader()`.
+An anonymous visitor reads only published documents, as `src/access.policy.ts` says: its `siteRender` admits a read made through `getSite()` and nothing else, so the same read made with `getPayloadClient()` is refused.
+Draft reads happen only in draft mode, for the signed-in admin user, with that user's access.
+
 ## How to add a new method
 
 1. Add a typed function in its own file (one read per file is the current convention).
 2. Give it a small, named-arg options object.
-3. Get the Payload instance via `await getPayloadClient()` — never import
-   `getPayload` from `payload` outside `payload-client.ts`.
+3. Read through `await getSite()` for content the site renders, or get the
+   Payload instance via `await getPayloadClient()` for anything else — never
+   import `getPayload` from `payload` outside `payload-client.ts`.
 4. Wrap with `react.cache` (per-request memoization) and/or
    `scopedCache` (cross-request cache with tags) as appropriate.
 5. Re-export from `src/lib/dal/index.ts` if it's part of the public surface.

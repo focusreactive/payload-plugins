@@ -1,3 +1,4 @@
+import type { FieldHook, PayloadRequest } from "payload";
 import type { Holds } from "./field/htmlToLexical.js";
 import type { TypedNode } from "./field/typedJson.js";
 
@@ -9,6 +10,13 @@ export type JsonFormClientConfig = {
   uploads: false | string;
   library: null | { global: string; field: string };
   shapes: Record<string, TypedNode[]>;
+};
+
+export type JsonFormServer = {
+  mayBuild: (req: PayloadRequest) => Promise<boolean>;
+  beforeValidate: FieldHook;
+  beforeChange: FieldHook;
+  afterRead: FieldHook;
 };
 
 export const CONFIG_KEY = "jsonFormBuilder";

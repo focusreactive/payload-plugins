@@ -1,6 +1,7 @@
 import { FR_LEAD_TYPE_PARAM, LEAD_ACTION_EVENT_NAME } from "../../constants/events";
 import type { LeadActionInstaller } from "./types";
 import { shouldSkip } from "./shouldSkip";
+import { getPagePath } from "../../utils/page/getPagePath";
 
 const DIRECTIONS_HOSTS = new Set(["google.com", "www.google.com", "goo.gl", "maps.app.goo.gl"]);
 const DIRECTIONS_PATH_RE = /\/maps(\/|$)/u;
@@ -31,7 +32,7 @@ export const installDirectionsClick: LeadActionInstaller = (provider) => {
     provider.trackEvent(LEAD_ACTION_EVENT_NAME, {
       [FR_LEAD_TYPE_PARAM]: "directions_click",
       link_url: anchor.href,
-      page_path: window.location.pathname + window.location.search,
+      page_path: getPagePath(window.location.pathname, window.location.search),
       page_title: document.title,
     });
   };

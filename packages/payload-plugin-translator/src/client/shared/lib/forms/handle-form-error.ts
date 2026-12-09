@@ -1,24 +1,20 @@
+import { toast } from "@payloadcms/ui";
 import type { UseFormReturn } from "react-hook-form";
 
-import { NextApiError } from "../errors/handleApiError.js";
+import { isRefusal, NextApiError } from "../errors/handleApiError.js";
 
 export function handleFormError<D extends object>(
   error: unknown,
-  form: UseFormReturn<D, unknown, any>
+  form: UseFormReturn<D, unknown, any>,
+  refusal?: string
 ) {
-  if (error instanceof NextApiError) {
-    if (error.details) {
-      error.details?.forEach((error) => {
-        form.setError(error.path.join(".") as `root.${string}`, {
-          message: error.message,
-        });
-      });
-    } else {
-      form.setError("root", { message: error.message });
-    }
-  } else if (error instanceof Error) {
-    form.setError("root", { message: error.message });
+  if (error instanceof NextApiError && error.details) {
+    error.details.forEach((issue) => {
+      form.setError(issue.path.join(".") as `root.${string}`, { message: issue.message });
+    });
+  } else if (refusal && isRefusal(error)) {
+    toast.error(refusal);
   } else {
-    form.setError("root", { message: "Unknown error" });
+    toast.error(error instanceof Error ? error.message : "Unknown error");
   }
 }

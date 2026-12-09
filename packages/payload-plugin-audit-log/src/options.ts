@@ -1,10 +1,10 @@
-import type { Access } from "payload";
 import {
   DEFAULT_MAX_CHANGED_PATHS,
   DEFAULT_SLUG,
   LOG_PREFIX,
   MAX_RETENTION_DAYS,
 } from "./constants";
+import type { ClientIpSource } from "./core/clientInfo";
 import type { AuditLogPluginOptions, AuditRetentionOptions } from "./types";
 
 export type ResolvedOptions = {
@@ -12,8 +12,8 @@ export type ResolvedOptions = {
   excludedCollections: ReadonlySet<string>;
   excludedGlobals: ReadonlySet<string>;
   retention?: AuditRetentionOptions;
-  readAccess?: Access;
   recordIpAndUserAgent: boolean;
+  clientIp: ClientIpSource;
   maxChangedPaths: number;
 };
 
@@ -35,6 +35,20 @@ function assertRetentionDays(days: unknown): void {
   }
 }
 
+function normalizeClientIp(clientIp: AuditLogPluginOptions["clientIp"]): ClientIpSource {
+  const header = clientIp?.header?.trim().toLowerCase();
+  if (clientIp?.header !== undefined && !header) {
+    throw new Error(`${LOG_PREFIX} clientIp.header must not be empty`);
+  }
+  if (clientIp?.trustedProxies !== undefined) {
+    assertPositiveInteger("clientIp.trustedProxies", clientIp.trustedProxies);
+  }
+  return {
+    ...(header ? { header } : {}),
+    ...(clientIp?.trustedProxies === undefined ? {} : { trustedProxies: clientIp.trustedProxies }),
+  };
+}
+
 export function normalizeOptions(options: AuditLogPluginOptions = {}): ResolvedOptions {
   const slug = options.slug ?? DEFAULT_SLUG;
   if (options.retention) assertRetentionDays(options.retention.days);
@@ -46,8 +60,8 @@ export function normalizeOptions(options: AuditLogPluginOptions = {}): ResolvedO
     excludedCollections: new Set([slug, ...(options.excludeCollections ?? [])]),
     excludedGlobals: new Set(options.excludeGlobals),
     retention: options.retention,
-    readAccess: options.access?.read,
     recordIpAndUserAgent: options.recordIpAndUserAgent ?? true,
+    clientIp: normalizeClientIp(options.clientIp),
     maxChangedPaths: options.maxChangedPaths ?? DEFAULT_MAX_CHANGED_PATHS,
   };
 }

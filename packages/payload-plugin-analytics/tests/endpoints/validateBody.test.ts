@@ -5,6 +5,8 @@ import {
   TopNQuerySchema,
   SessionsListQuerySchema,
   TopCountriesQuerySchema,
+  JourneysQuerySchema,
+  MAX_JOURNEY_SAMPLE_LIMIT,
 } from "../../src/endpoints/validateBody";
 import type {
   AnalyticsQuery,
@@ -177,3 +179,13 @@ void _x1;
 void _x2;
 void _x3;
 void _x4;
+
+describe("JourneysQuerySchema", () => {
+  const query = (sampleLimit: number) =>
+    JourneysQuerySchema.safeParse({ dateRange: { preset: "last-7d" }, sampleLimit });
+
+  it("accepts a sampleLimit up to the cap and rejects one above it", () => {
+    expect(query(MAX_JOURNEY_SAMPLE_LIMIT).success).toBe(true);
+    expect(query(MAX_JOURNEY_SAMPLE_LIMIT + 1).success).toBe(false);
+  });
+});

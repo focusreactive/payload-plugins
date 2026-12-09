@@ -6,7 +6,12 @@ import type {
   FieldAccess,
   GlobalConfig,
   Payload,
+  Plugin,
 } from "payload";
+
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import {
@@ -18,17 +23,22 @@ import {
   UploadFeature,
   lexicalEditor,
 } from "@payloadcms/richtext-lexical";
-import { buildConfig, getPayload } from "payload";
+import { getPayload } from "payload";
 
 import type { VisualEditingPluginConfig } from "../../src/index";
 
 import { visualEditingPlugin } from "../../src/index";
+import { buildGuardedConfig, capabilitiesOfTheUsers } from "./accessPolicy";
 
 export const START_TIMEOUT_MS = 60_000;
 export const SLOW_READ_MS = 400;
 export const SHORT_TIME_LIMIT_MS = 100;
 
-const IN_MEMORY_DATABASE = ":memory:";
+export const sqliteFileUrl = (name: string): string => {
+  const url = `file:${join(mkdtempSync(join(tmpdir(), "visual-editing-")), `${name}.db`)}`;
+  console.log(`[visual-editing tests] database ${url}`);
+  return url;
+};
 const SKIPPED_COLLECTIONS = ["plainAuthors", "documents"];
 const EXCLUDED_FIELD_NAMES = ["internal"];
 
@@ -178,6 +188,12 @@ export type RealPayloadOptions = {
   canReadMedia?: Access;
   canReadGuardedBody?: FieldAccess;
   userDepth?: number;
+  collections?: CollectionConfig[];
+  globals?: GlobalConfig[];
+  cors?: string[];
+  withoutLocales?: boolean;
+  pluginsBefore?: Plugin[];
+  pluginsAfter?: Plugin[];
 };
 
 const ignoreReadPage: ReadPage = () => undefined;
@@ -189,9 +205,15 @@ export async function startRealPayload({
   canReadGuardedBody,
   canReadMedia,
   canUpdate,
+  collections = [],
+  cors,
+  globals = [],
   onPageReadBeforeThePlugin = ignoreReadPage,
   plugin = {},
+  pluginsAfter = [],
+  pluginsBefore = [],
   userDepth,
+  withoutLocales = false,
 }: RealPayloadOptions): Promise<Payload> {
   const access = (canRead || canUpdate) && {
     ...(canRead && { read: canRead }),
@@ -201,6 +223,12 @@ export async function startRealPayload({
   const guardedBody: Field[] = canReadGuardedBody
     ? [
         { access: { read: canReadGuardedBody }, name: "guardedBody", type: "richText" },
+        {
+          access: { read: canReadGuardedBody },
+          fields: [{ name: "note", type: "richText" }],
+          name: "guardedGroup",
+          type: "group",
+        },
         { admin: { readOnly: true }, name: "lockedBody", type: "richText" },
         { hidden: true, name: "hiddenBody", type: "richText" },
         {
@@ -242,43 +270,61 @@ export async function startRealPayload({
     },
     versions: { drafts: autosave ? { autosave: true } : true },
   };
-  const config = await buildConfig({
-    blocks: [quoteBlock],
-    collections: [
-      pages,
-      {
-        slug: "users",
-        auth: userDepth === undefined ? true : { depth: userDepth },
-        fields: [
-          { name: "bio", type: "richText" },
-          { name: "team", type: "relationship", relationTo: "authors" },
-        ],
-      },
-      { slug: "authors", fields: authorFields },
-      { slug: "plainAuthors", fields: authorFields },
-      {
-        slug: "media",
-        access: mediaAccess,
-        fields: uploadFields,
-        upload: { disableLocalStorage: true },
-      },
-      { slug: "documents", fields: uploadFields, upload: { disableLocalStorage: true } },
-    ],
-    db: sqliteAdapter({ client: { url: IN_MEMORY_DATABASE } }),
-    editor: lexicalEditor(),
-    globals: [{ ...settings, access }, notice],
-    localization: { defaultLocale: "en", fallback: true, locales: ["en", "de"] },
-    plugins: [
-      visualEditingPlugin({
-        excludeFieldNames: EXCLUDED_FIELD_NAMES,
-        skipCollections: SKIPPED_COLLECTIONS,
-        ...plugin,
+  const capabilities = capabilitiesOfTheUsers();
+  const config = await buildGuardedConfig(
+    {
+      blocks: [quoteBlock],
+      ...(cors && { cors }),
+      collections: [
+        pages,
+        {
+          slug: "users",
+          auth: userDepth === undefined ? true : { depth: userDepth },
+          fields: [
+            { name: "bio", type: "richText" },
+            { name: "team", type: "relationship", relationTo: "authors" },
+            {
+              name: "deniedCapabilities",
+              type: "select",
+              hasMany: true,
+              options: ["preview", "editInline"],
+            },
+          ],
+        },
+        { slug: "authors", fields: authorFields },
+        { slug: "plainAuthors", fields: authorFields },
+        {
+          slug: "media",
+          access: mediaAccess,
+          fields: uploadFields,
+          upload: { disableLocalStorage: true },
+        },
+        { slug: "documents", fields: uploadFields, upload: { disableLocalStorage: true } },
+        ...collections,
+      ],
+      db: sqliteAdapter({ client: { url: sqliteFileUrl(name) } }),
+      editor: lexicalEditor(),
+      globals: [{ ...settings, access }, notice, ...globals],
+      ...(!withoutLocales && {
+        localization: { defaultLocale: "en", fallback: true, locales: ["en", "de"] },
       }),
-    ],
-    secret: "real-payload-test",
-    telemetry: false,
-    typescript: { autoGenerate: false },
-  });
+      plugins: [
+        ...pluginsBefore,
+        visualEditingPlugin({
+          enrichment: "auto",
+          excludeFieldNames: EXCLUDED_FIELD_NAMES,
+          skipCollections: SKIPPED_COLLECTIONS,
+          ...plugin,
+          access: capabilities,
+        }),
+        ...pluginsAfter,
+      ],
+      secret: "real-payload-test",
+      telemetry: false,
+      typescript: { autoGenerate: false },
+    },
+    capabilities
+  );
   return getPayload({ config, key: name });
 }
 

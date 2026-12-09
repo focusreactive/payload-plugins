@@ -8,7 +8,7 @@ import type { FieldLike } from "../../../core/kernel/field-traversal/index.js";
  * - `resolved` — the path lands on a translatable leaf; `schema` + `sourceData`
  *   are ready for `translateContent`, and `fieldName` is the key to unwrap the result.
  * - `not-found` — the path resolves to no field at all (a typo) → caller returns 400.
- * - `not-translatable` — resolves to a field that isn't a text-like leaf → caller no-ops.
+ * - `not-translatable` - resolves to a field that isn't a localized text-like leaf → caller no-ops.
  * - `excluded` — resolves to a translatable leaf that opted out via `withFieldTranslation({ exclude })`
  *   → caller no-ops. Kept distinct from `not-translatable` so the notice can say *why* (a deliberate
  *   opt-out, not a wrong type), and because this route must honor the same exclude the whole-document
@@ -57,7 +57,9 @@ export function resolveFieldSubtree(
   const result = findFieldByPath(rootFields, segments, doc);
   switch (result.status) {
     case "leaf":
-      if (!isTranslatableField(result.field)) return { status: "not-translatable" };
+      if (!isTranslatableField(result.field) || result.field.localized !== true) {
+        return { status: "not-translatable" };
+      }
       if (isFieldExcludedFromTranslation(result.field)) return { status: "excluded" };
       return {
         status: "resolved",

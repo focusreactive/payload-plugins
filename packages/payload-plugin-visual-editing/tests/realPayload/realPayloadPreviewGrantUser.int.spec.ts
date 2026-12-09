@@ -1,4 +1,4 @@
-import type { Access, Payload } from "payload";
+import type { Access, Payload, PayloadRequest } from "payload";
 
 import { createLocalReq } from "payload";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -9,7 +9,8 @@ import { documentAddressOf } from "../../src/shared/veDocument";
 
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { page, seedPages } from "../support/richTextPages";
-import { EDITOR } from "../support/unsavedRichTextRequests";
+import { EDITOR, signIn } from "../support/unsavedRichTextRequests";
+import { withBody } from "../support/accessPolicy";
 
 describe("the user a preview grant reads as", () => {
   let payload: Payload;
@@ -34,25 +35,27 @@ describe("the user a preview grant reads as", () => {
   it("is loaded with the depth of its collection, as Payload loads the user of a session", async () => {
     const pages = await seedPages(payload);
     const team = await payload.create({ collection: "authors", data: { name: "Editors" } });
-    const user = await payload.create({
-      collection: "users",
-      data: { ...EDITOR, team: team.id },
-    });
+    const { user } = await payload.auth({ headers: await signIn(payload, EDITOR) });
+    await payload.update({ collection: "users", data: { team: team.id }, id: user!.id });
     const grant = signPreviewGrant(
       {
         document: documentAddressOf(page(pages.landing)),
         expiresAt: Date.now() + 60_000,
+        sid: (user as { _sid?: string })._sid,
         userCollection: "users",
-        userId: user.id,
+        userId: user!.id,
       },
       payload.secret
     );
     const endpoint = payload.config.endpoints.find(
       (candidate) => candidate.path === VE_UNSAVED_RICH_TEXT_PATH
     );
-    const req = await createLocalReq({}, payload);
-    req.text = async () =>
-      JSON.stringify({ grant, request: { field: { ...page(pages.landing), key: "body" } } });
+    const headers = new Headers({ "Content-Type": "application/json" });
+    const req = await createLocalReq({ req: { headers } as Partial<PayloadRequest> }, payload);
+    withBody(
+      req,
+      JSON.stringify({ grant, request: { field: { ...page(pages.landing), key: "body" } } })
+    );
 
     const response = (await endpoint!.handler(req)) as Response;
 

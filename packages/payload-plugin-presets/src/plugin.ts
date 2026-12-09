@@ -1,18 +1,25 @@
+import {
+  createGuardedPlugin,
+  type Guard,
+  type GuardedPluginOptions,
+} from "@focus-reactive/payload-plugin-guard";
 import type {
-  Access,
   Block,
   CollectionConfig,
   CollectionSlug,
-  Config,
   Field,
   Plugin,
   StaticLabel,
+  Tab,
 } from "payload";
 
 import packageJson from "../package.json";
+import { createPresetBlockTemplates, withBlockTemplates } from "./blockTemplates.js";
+import { PRESETS_SKILL } from "./mcp/skill.js";
 
 /** Default npm package name */
 const DEFAULT_PACKAGE_NAME = packageJson.name;
+const DEFAULT_SLUG = "presets";
 
 /**
  * Generates component path for Payload admin components.
@@ -56,15 +63,15 @@ export interface PresetsPluginClientConfig {
 }
 
 export interface PresetType {
-  /** Block slug to target — must match block.slug exactly */
+  /** Block slug to target - must match block.slug exactly */
   slug: string;
-  /** Optional — falls back to block.labels.singular or slug */
+  /** Optional - falls back to block.labels.singular or slug */
   label?: StaticLabel;
-  /** Optional — falls back to block.fields */
+  /** Optional - falls back to block.fields */
   fields?: Field[];
 }
 
-/** Internal resolved shape — all fields required after merging blockMap + overrides */
+/** Internal resolved shape - all fields required after merging blockMap + overrides */
 interface ResolvedPresetType {
   slug: string;
   label: StaticLabel;
@@ -83,17 +90,10 @@ export interface PresetsPluginConfig {
   packageName?: string;
   /** Media collection slug for preview images (default: 'media') */
   mediaCollection?: string;
-  /** Override list — optional, defaults to [] */
+  /** Override list - optional, defaults to [] */
   presetTypes?: PresetType[];
-  /** Collection overrides */
+  /** Collection overrides; the collection's access comes from the access policy */
   overrides?: {
-    /** Access control */
-    access?: {
-      create?: Access;
-      read?: Access;
-      update?: Access;
-      delete?: Access;
-    };
     /** Modify fields - receives default fields, return final fields */
     fields?: (defaultFields: Field[]) => Field[];
     /** All collection hooks */
@@ -104,19 +104,20 @@ export interface PresetsPluginConfig {
 }
 
 const createPresetsCollection = (
-  config: PresetsPluginConfig | undefined,
+  guard: Guard<never>,
+  config: PresetsPluginConfig,
   resolvedPresetTypes: ResolvedPresetType[]
-): CollectionConfig<"presets"> => {
+): CollectionConfig => {
   const {
     overrides = {},
-    slug = "presets",
+    slug = DEFAULT_SLUG,
     labels = {
       singular: { en: "Preset", es: "Preset" },
       plural: { en: "Presets", es: "Presets" },
     },
     packageName,
     mediaCollection = "media",
-  } = config ?? {};
+  } = config;
 
   const previewFieldPath = getPluginComponentPath(
     packageName,
@@ -183,10 +184,9 @@ const createPresetsCollection = (
 
   const finalFields = overrides.fields ? overrides.fields(defaultFields) : defaultFields;
 
-  return {
+  return guard.collection({
     slug,
     labels,
-    access: overrides.access || {},
     admin: {
       useAsTitle: "name",
       defaultColumns: ["name", "preview", "updatedAt"],
@@ -201,7 +201,7 @@ const createPresetsCollection = (
     fields: finalFields,
     timestamps: true,
     hooks: overrides.hooks || {},
-  };
+  });
 };
 
 function getBlocksFieldWithPresetsPath(packageName?: string): string {
@@ -329,6 +329,23 @@ function transformFields(
   });
 }
 
+function ownCopyOfFields(fields: Field[]): Field[] {
+  return fields.map((field) => {
+    const copy = { ...field } as Field & { fields?: Field[]; blocks?: Block[]; tabs?: Tab[] };
+    if (copy.fields) copy.fields = ownCopyOfFields(copy.fields);
+    if (copy.blocks) {
+      copy.blocks = copy.blocks.map((block) => ({
+        ...block,
+        fields: ownCopyOfFields(block.fields),
+      }));
+    }
+    if (copy.tabs) {
+      copy.tabs = copy.tabs.map((tab) => ({ ...tab, fields: ownCopyOfFields(tab.fields) }));
+    }
+    return copy;
+  });
+}
+
 function buildEffectivePresetTypes(
   blockMap: Map<string, Block>,
   overrides: PresetType[]
@@ -338,7 +355,7 @@ function buildEffectivePresetTypes(
   return Array.from(blockMap.values()).map((block) => ({
     slug: block.slug,
     label: overrideMap.get(block.slug)?.label ?? resolveBlockLabel(block),
-    fields: overrideMap.get(block.slug)?.fields ?? block.fields,
+    fields: ownCopyOfFields(overrideMap.get(block.slug)?.fields ?? block.fields),
   }));
 }
 
@@ -385,6 +402,8 @@ const pluginTranslations = {
         confirm: "Delete",
         confirming: "Deleting...",
         cancel: "Cancel",
+        errorForbidden: 'You don\'t have permission to delete the preset "{{name}}".',
+        errorFailed: 'The preset "{{name}}" could not be deleted. Try again.',
       },
     },
   },
@@ -430,115 +449,137 @@ const pluginTranslations = {
         confirm: "Eliminar",
         confirming: "Eliminando...",
         cancel: "Cancelar",
+        errorForbidden: 'No tienes permiso para eliminar el preset "{{name}}".',
+        errorFailed: 'No se pudo eliminar el preset "{{name}}". Inténtalo de nuevo.',
       },
     },
   },
 };
 
-export const presetsPlugin =
-  (config?: PresetsPluginConfig): Plugin =>
-  (incomingConfig: Config): Config => {
-    const {
-      enabled = true,
-      slug = "presets",
-      presetTypes = [],
-      mediaCollection = "media",
-      packageName,
-    } = config ?? {};
+export const presetsPlugin: (options: GuardedPluginOptions<PresetsPluginConfig, never>) => Plugin =
+  createGuardedPlugin<PresetsPluginConfig, never>({
+    name: "presets-plugin",
+    capabilities: [],
+    owns: ({ enabled = true, slug = DEFAULT_SLUG }) => ({ collections: enabled ? [slug] : [] }),
+    setup: ({ config: incomingConfig, options: config, guard }) => {
+      const {
+        enabled = true,
+        slug = DEFAULT_SLUG,
+        presetTypes = [],
+        mediaCollection = "media",
+        packageName,
+      } = config;
 
-    if (!enabled) {
-      return incomingConfig;
-    }
+      if (!enabled) {
+        return incomingConfig;
+      }
+      if (config.overrides && "access" in config.overrides) {
+        throw new TypeError(
+          "[presets] overrides.access is not accepted: the presets collection's access comes from the access policy"
+        );
+      }
 
-    const blockMap = new Map<string, Block>();
-    const userLabels: unknown[] = [];
+      guard.skill(PRESETS_SKILL);
 
-    const transformedCollections = (incomingConfig.collections || []).map((collection) => ({
-      ...collection,
-      fields: transformFields(collection.fields, blockMap, packageName, userLabels),
-    }));
+      const blockMap = new Map<string, Block>();
+      const userLabels: unknown[] = [];
 
-    const transformedGlobals = (incomingConfig.globals || []).map((global) => ({
-      ...global,
-      fields: transformFields(global.fields, blockMap, packageName, userLabels),
-    }));
+      const transformedCollections = (incomingConfig.collections || []).map((collection) => ({
+        ...collection,
+        fields: transformFields(collection.fields, blockMap, packageName, userLabels),
+      }));
 
-    const userLabelDeps: Record<string, { path: string; type: "component" }> = {};
-    for (const label of userLabels) {
-      if (typeof label === "string") {
-        userLabelDeps[`presetsUserLabel:${label}`] = {
-          path: label,
-          type: "component",
-        };
-      } else if (label && typeof label === "object") {
-        const obj = label as { path?: string; exportName?: string };
-        if (obj.path) {
-          const key = obj.exportName ? `${obj.path}#${obj.exportName}` : obj.path;
-          userLabelDeps[`presetsUserLabel:${key}`] = {
-            path: key,
+      const transformedGlobals = (incomingConfig.globals || []).map((global) => ({
+        ...global,
+        fields: transformFields(global.fields, blockMap, packageName, userLabels),
+      }));
+
+      const userLabelDeps: Record<string, { path: string; type: "component" }> = {};
+      for (const label of userLabels) {
+        if (typeof label === "string") {
+          userLabelDeps[`presetsUserLabel:${label}`] = {
+            path: label,
             type: "component",
           };
+        } else if (label && typeof label === "object") {
+          const obj = label as { path?: string; exportName?: string };
+          if (obj.path) {
+            const key = obj.exportName ? `${obj.path}#${obj.exportName}` : obj.path;
+            userLabelDeps[`presetsUserLabel:${key}`] = {
+              path: key,
+              type: "component",
+            };
+          }
         }
       }
-    }
 
-    const effectivePresetTypes = buildEffectivePresetTypes(blockMap, presetTypes);
+      const effectivePresetTypes = buildEffectivePresetTypes(blockMap, presetTypes);
 
-    const presetsCollection = createPresetsCollection(config, effectivePresetTypes);
+      const presetsCollection = createPresetsCollection(guard, config, effectivePresetTypes);
 
-    const clientConfig: PresetsPluginClientConfig = {
-      slug: slug as CollectionSlug,
-      presetTypes: effectivePresetTypes.map((pt) => pt.slug),
-      excludeKeys: ["id", "blockType", "blockName", "experiment"],
-      mediaCollection,
-    };
-
-    // Merge translations with English fallback for unsupported languages
-    const incomingTranslations = incomingConfig.i18n?.translations as
-      | Record<string, object>
-      | undefined;
-    const mergedTranslations: Record<string, object> = {
-      ...incomingTranslations,
-    };
-    const supportedLanguages = Object.keys(pluginTranslations);
-
-    for (const [lang, translations] of Object.entries(pluginTranslations)) {
-      mergedTranslations[lang] = {
-        ...(mergedTranslations[lang] || {}),
-        ...translations,
+      const clientConfig: PresetsPluginClientConfig = {
+        slug: slug as CollectionSlug,
+        presetTypes: effectivePresetTypes.map((pt) => pt.slug),
+        excludeKeys: ["id", "blockType", "blockName", "experiment"],
+        mediaCollection,
       };
-    }
 
-    for (const lang of Object.keys(mergedTranslations)) {
-      if (!supportedLanguages.includes(lang)) {
-        const existing = mergedTranslations[lang] as Record<string, unknown>;
-        if (!existing?.presetsPlugin) {
-          mergedTranslations[lang] = {
-            ...existing,
-            ...pluginTranslations.en,
-          };
+      // Merge translations with English fallback for unsupported languages
+      const incomingTranslations = incomingConfig.i18n?.translations as
+        | Record<string, object>
+        | undefined;
+      const mergedTranslations: Record<string, object> = {
+        ...incomingTranslations,
+      };
+      const supportedLanguages = Object.keys(pluginTranslations);
+
+      for (const [lang, translations] of Object.entries(pluginTranslations)) {
+        mergedTranslations[lang] = {
+          ...(mergedTranslations[lang] || {}),
+          ...translations,
+        };
+      }
+
+      for (const lang of Object.keys(mergedTranslations)) {
+        if (!supportedLanguages.includes(lang)) {
+          const existing = mergedTranslations[lang] as Record<string, unknown>;
+          if (!existing?.presetsPlugin) {
+            mergedTranslations[lang] = {
+              ...existing,
+              ...pluginTranslations.en,
+            };
+          }
         }
       }
-    }
 
-    return {
-      ...incomingConfig,
-      admin: {
-        ...incomingConfig.admin,
-        custom: {
-          ...incomingConfig.admin?.custom,
-          presetsPlugin: clientConfig,
+      return {
+        ...incomingConfig,
+        custom: withBlockTemplates(
+          incomingConfig.custom,
+          createPresetBlockTemplates({
+            excludeKeys: clientConfig.excludeKeys,
+            mediaCollection,
+            presetTypes: clientConfig.presetTypes,
+            slug,
+          })
+        ),
+        admin: {
+          ...incomingConfig.admin,
+          custom: {
+            ...incomingConfig.admin?.custom,
+            presetsPlugin: clientConfig,
+          },
+          dependencies: {
+            ...incomingConfig.admin?.dependencies,
+            ...userLabelDeps,
+          },
         },
-        dependencies: {
-          ...incomingConfig.admin?.dependencies,
-          ...userLabelDeps,
+        i18n: {
+          ...incomingConfig.i18n,
+          translations: mergedTranslations,
         },
-      },
-      i18n: {
-        ...incomingConfig.i18n,
-        translations: mergedTranslations,
-      },
-      collections: [...transformedCollections, presetsCollection],
-      globals: transformedGlobals,
-    };
-  };
+        collections: [...transformedCollections, presetsCollection],
+        globals: transformedGlobals,
+      };
+    },
+  });

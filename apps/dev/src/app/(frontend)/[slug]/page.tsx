@@ -25,6 +25,7 @@ export default async function Page({ params, searchParams }: Props) {
     depth: 1,
     limit: 1,
     locale,
+    overrideAccess: false,
     where: {
       and: [{ slug: { equals: slug } }, { _status: { equals: "published" } }],
     },

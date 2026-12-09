@@ -32,7 +32,7 @@ describe("when one locale's provider fails", () => {
     });
     const id = String(doc.id);
 
-    const res = await callEndpoint(failing.payload, "post", "/translate/enqueue", {
+    const res = await callEndpoint(failing.payload, "post", "/translator/enqueue", {
       body: {
         source_lng: "en",
         target_lng: ["de", "fr", "es"],
@@ -81,7 +81,7 @@ describe("when one locale's provider fails", () => {
     const status = await callEndpoint(
       failing.payload,
       "get",
-      "/translate/document/:collection_slug/:collection_id",
+      "/translator/document/:collection_slug/:collection_id",
       { routeParams: { collection_slug: "docs", collection_id: id } }
     );
     const rows =
@@ -99,8 +99,8 @@ describe("when one locale's provider fails", () => {
     // Payload backs a failed job off exponentially; only the manual-run endpoint lifts that, so the
     // retry has to go through it.
     const before = failing.translateCount();
-    const retry = await callEndpoint(failing.payload, "post", "/translate/run/:id", {
-      routeParams: { id: String((docs[0] as { id: string | number }).id) },
+    const retry = await callEndpoint(failing.payload, "post", "/translator/run", {
+      body: { id: String((docs[0] as { id: string | number }).id) },
     });
     expect(retry.status, "the retry endpoint did not accept the job").toBe(204);
 

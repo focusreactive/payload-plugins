@@ -1,8 +1,13 @@
+import { GuardError, safeFetch } from "@focus-reactive/payload-plugin-guard";
+import type { Payload } from "payload";
+
 import {
+  LOG_MAX_LINES,
   LOG_MAX_MS,
   LOG_QUIET_MS,
   LOG_SOCKET,
   NETLIFY_API,
+  NETLIFY_HOST,
   REQUEST_TIMEOUT_MS,
 } from "./constants.js";
 
@@ -38,18 +43,14 @@ export type NetlifyDeploy = {
 
 export type LogLine = { at: string; text: string; level: "info" | "warn" | "error" };
 
-export class NetlifyError extends Error {
-  readonly status: number;
-
-  constructor(message: string, status: number) {
-    super(message);
-    this.status = status;
-  }
-}
-
 // Build output is coloured for a terminal; the panel shows plain text. Built from the escape
 // character's code, since a control character in a regex literal reads as a typo.
 const ANSI = new RegExp(`${String.fromCodePoint(27)}\\[[0-9;]*m`, "gu");
+
+const timeOf = (ts: unknown) => {
+  const time = new Date(typeof ts === "string" || typeof ts === "number" ? ts : Date.now());
+  return Number.isNaN(time.getTime()) ? new Date() : time;
+};
 
 const levelOf = (message: { level?: string }, text: string): LogLine["level"] => {
   const level = message.level?.toLowerCase();
@@ -69,7 +70,6 @@ type SocketMessage = {
   level?: string;
   section?: string;
   type?: string;
-  status?: number;
 };
 
 // One read of a deploy's log: everything so far, and whether the build has ended. Short-lived by
@@ -110,15 +110,17 @@ const readLog = (token: string, siteId: string, deployId: string) =>
         return;
       }
       if (message.type === "error") {
-        finish(new NetlifyError("Netlify refused the build log", message.status ?? 502));
+        finish(new GuardError(502, "The build log is not available"));
         return;
       }
       const text = String(message.log ?? message.message ?? "")
         .replace(ANSI, "")
         .trimEnd();
       if (text) {
-        const at = message.ts ? new Date(message.ts).toISOString() : new Date().toISOString();
-        lines.push({ at, text, level: levelOf(message, text) });
+        lines.push({ at: timeOf(message.ts).toISOString(), text, level: levelOf(message, text) });
+        if (lines.length > LOG_MAX_LINES) {
+          lines.shift();
+        }
       }
       if (message.type === "report" && message.section === "building") {
         done = true;
@@ -129,15 +131,27 @@ const readLog = (token: string, siteId: string, deployId: string) =>
       timers.quiet = setTimeout(() => finish(), LOG_QUIET_MS);
     });
     socket.addEventListener("error", () =>
-      finish(new NetlifyError("The build log is not available", 502))
+      finish(new GuardError(502, "The build log is not available"))
     );
     socket.addEventListener("close", () => finish());
   });
 
-export const netlifyClient = (token: string) => {
-  const call = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
-    const res = await fetch(`${NETLIFY_API}${path}`, {
+const path = (strings: TemplateStringsArray, ...ids: string[]) =>
+  strings.reduce((url, part, index) => {
+    const id = ids[index - 1];
+    return `${url}${id === undefined ? "" : encodeURIComponent(id)}${part}`;
+  });
+
+const unavailable = (status: number) =>
+  status === 404
+    ? new GuardError(404, "Netlify has no such site or deploy")
+    : new GuardError(502, "The request to Netlify failed");
+
+export const netlifyClient = (token: string, logger: Payload["logger"]) => {
+  const call = async <T>(route: string, init: RequestInit = {}): Promise<T> => {
+    const res = await safeFetch(`${NETLIFY_API}${route}`, {
       ...init,
+      allowedHosts: [NETLIFY_HOST],
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
@@ -145,41 +159,45 @@ export const netlifyClient = (token: string) => {
       },
       cache: "no-store",
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    }).catch((error: unknown) => {
+      logger.error({ err: error, msg: `netlify-deploy: ${route.split("?")[0]} failed` });
+      throw unavailable(502);
     });
     if (!res.ok) {
       const body = await res.text().catch(() => "");
-      throw new NetlifyError(
-        `Netlify answered ${res.status}${body ? `: ${body.slice(0, 200)}` : ""}`,
-        res.status
-      );
+      logger.error({
+        msg: `netlify-deploy: Netlify answered ${res.status} to ${route.split("?")[0]}`,
+        body: body.slice(0, 500),
+      });
+      throw unavailable(res.status);
     }
     return (res.status === 204 ? null : await res.json()) as T;
   };
 
   return {
     /** A site by its id or any of its domains — Netlify takes either wherever it takes an id. */
-    site: (site: string) => call<NetlifySite>(`/sites/${encodeURIComponent(site)}`),
-    deploys: (siteId: string, perPage = 10) =>
-      call<NetlifyDeploy[]>(`/sites/${siteId}/deploys?production=true&per_page=${perPage}`),
-    deploy: (deployId: string) => call<NetlifyDeploy>(`/deploys/${deployId}`),
+    site: (site: string) => call<NetlifySite>(path`/sites/${site}`),
+    deploys: (siteId: string, perPage: number) =>
+      call<NetlifyDeploy[]>(
+        `${path`/sites/${siteId}/deploys`}?production=true&per_page=${perPage}`
+      ),
+    deploy: (deployId: string) => call<NetlifyDeploy>(path`/deploys/${deployId}`),
     stopBuilds: (siteId: string, stop: boolean) =>
-      call<NetlifySite>(`/sites/${siteId}`, {
+      call<NetlifySite>(path`/sites/${siteId}`, {
         method: "PATCH",
         body: JSON.stringify({ build_settings: { stop_builds: stop } }),
       }),
     build: (siteId: string, title: string) =>
       call<{ id: string; deploy_id: string }>(
-        `/sites/${siteId}/builds?title=${encodeURIComponent(title)}`,
-        {
-          method: "POST",
-        }
+        `${path`/sites/${siteId}/builds`}?title=${encodeURIComponent(title)}`,
+        { method: "POST" }
       ),
     remove: (siteId: string, deployId: string) =>
-      call<null>(`/sites/${siteId}/deploys/${deployId}`, { method: "DELETE" }),
+      call<null>(path`/sites/${siteId}/deploys/${deployId}`, { method: "DELETE" }),
     cancel: (deployId: string) =>
-      call<NetlifyDeploy>(`/deploys/${deployId}/cancel`, { method: "POST" }),
+      call<NetlifyDeploy>(path`/deploys/${deployId}/cancel`, { method: "POST" }),
     publish: (siteId: string, deployId: string) =>
-      call<NetlifyDeploy>(`/sites/${siteId}/deploys/${deployId}/restore`, { method: "POST" }),
+      call<NetlifyDeploy>(path`/sites/${siteId}/deploys/${deployId}/restore`, { method: "POST" }),
     log: (siteId: string, deployId: string) => readLog(token, siteId, deployId),
   };
 };

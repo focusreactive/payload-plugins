@@ -7,7 +7,7 @@ export type Shapes = Record<string, TypedNode[]>;
 const level = (nodes: TypedNode[], shapes: Shapes): TypedNode[] => {
   const out: TypedNode[] = [];
 
-  for (let at = 0; at < nodes.length; ) {
+  for (let at = 0; at < nodes.length;) {
     const shape = nodes[at].shape;
     if (!shape) {
       out.push(deep(nodes[at], shapes));

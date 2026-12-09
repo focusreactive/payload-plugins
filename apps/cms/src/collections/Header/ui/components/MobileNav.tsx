@@ -1,6 +1,6 @@
 "use client";
 
-import NextLink from "next/link";
+import { NextLink } from "@/components/shared/NextLink";
 import { useEffect, useId, useState } from "react";
 
 import { cn } from "@/components/utils";
@@ -85,6 +85,8 @@ export function MobileNav({ navItems, actions }: MobileNavProps) {
                   aria-current={item.active ? "page" : undefined}
                   className={cn(panelLinkClassName, item.active && "font-bold")}
                   {...newTabProps}
+                  {...item.rowAttrs}
+                  {...item.labelAttrs}
                 >
                   {item.label}
                 </NextLink>
@@ -94,7 +96,7 @@ export function MobileNav({ navItems, actions }: MobileNavProps) {
             const isExpanded = expanded === itemKey;
 
             return (
-              <div key={itemKey} className="border-b border-border">
+              <div key={itemKey} className="border-b border-border" {...item.rowAttrs}>
                 <button
                   type="button"
                   aria-expanded={isExpanded}
@@ -142,6 +144,8 @@ export function MobileNav({ navItems, actions }: MobileNavProps) {
                             link.active ? "border-white text-foreground" : "text-muted-foreground"
                           )}
                           {...linkNewTabProps}
+                          {...link.rowAttrs}
+                          {...link.labelAttrs}
                         >
                           {link.label}
                         </NextLink>
@@ -165,8 +169,14 @@ export function MobileNav({ navItems, actions }: MobileNavProps) {
                   asChild
                   size={ButtonSize.Small}
                   variant={action.variant}
+                  {...action.rowAttrs}
                 >
-                  <NextLink href={action.href} onClick={close} {...newTabProps}>
+                  <NextLink
+                    href={action.href}
+                    onClick={close}
+                    {...newTabProps}
+                    {...action.labelAttrs}
+                  >
                     {action.label}
                   </NextLink>
                 </Button>

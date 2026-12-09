@@ -1,82 +1,178 @@
-import type { CollectionConfig, Config, Plugin } from "payload";
-import type { AbTestingPluginConfig } from "./types/config";
-import { injectAdminFields } from "./utils/injectAdminFields";
-import { buildParentAfterChangeHook } from "./hooks/buildParentAfterChangeHook";
-import { buildParentAfterDeleteHook } from "./hooks/buildParentAfterDeleteHook";
-import { buildParentBeforeChangeHook } from "./hooks/buildParentBeforeChangeHook";
-import { duplicateVariantHandler } from "./endpoints/duplicateVariant";
+import {
+  createGuardedPlugin,
+  type GuardedPluginOptions,
+} from "@focus-reactive/payload-plugin-guard";
+import type { CollectionConfig, CollectionSlug, Config, Plugin } from "payload";
+import { z } from "zod";
+
 import { buildExperimentsCollection } from "./collections/buildExperimentsCollection";
-import { AB_EXPERIMENTS_SLUG, PLUGIN_NAME } from "./constants";
+import { DEFAULT_SLUG_FIELD, GUARD_NAME } from "./constants";
+import { createVariant, parseCreateVariantInput } from "./endpoints/createVariant";
+import { experimentsSlugOf } from "./experiment/context";
+import { buildParentAfterChangeHook } from "./hooks/buildParentAfterChangeHook";
+import {
+  buildParentAfterDeleteHook,
+  buildParentBeforeDeleteHook,
+} from "./hooks/buildParentDeleteHooks";
+import { buildParentBeforeChangeHook } from "./hooks/buildParentBeforeChangeHook";
+import { buildPendingPercentagesHook } from "./hooks/pendingPercentagesHook";
+import { buildVariantLinkHook } from "./hooks/variantLinkHook";
+import type { AbCapability, AbTestingPluginConfig, CollectionABConfig } from "./types/config";
+import { injectAdminFields } from "./utils/injectAdminFields";
+import { isFieldPathExists } from "./utils/isFieldPathExists";
+import { AB_SKILL } from "./mcp/skill";
+import { getTest, parseSplitTrafficInput, splitTraffic } from "./mcp/test";
 
-const PREFIX = `[${PLUGIN_NAME}]`;
-
-export const abTestingPlugin =
-  <TVariantData extends object>(pluginConfig: AbTestingPluginConfig<TVariantData>): Plugin =>
-  (incomingConfig: Config): Config => {
-    const { enabled = true, debug = false, collections, storage } = pluginConfig;
-
-    if (!enabled) return incomingConfig;
-
-    if ((storage as typeof storage | undefined) == null) {
-      console.warn(
-        `${PREFIX} Disabled: required option "storage" is missing (provide a storage adapter, e.g. payloadGlobalAdapter() or vercelEdgeAdapter(...)). Plugin not registered.`
-      );
-      return incomingConfig;
+const checkCollections = (config: Config, options: AbTestingPluginConfig) => {
+  const slugs = Object.keys(options.collections ?? {});
+  if (slugs.length === 0) {
+    throw new Error(`[${GUARD_NAME}] the "collections" option needs at least one collection`);
+  }
+  for (const slug of slugs) {
+    const collection = config.collections?.find((entry) => entry.slug === slug);
+    const slugField = options.collections[slug]?.slugField ?? DEFAULT_SLUG_FIELD;
+    const problem = !collection
+      ? "is not in the config"
+      : collection.upload || collection.auth
+        ? "is an upload or auth collection, which cannot have variants"
+        : !slugField.includes(".") && isFieldPathExists(collection.fields, slugField)
+          ? null
+          : `has no top-level field "${slugField}" (set slugField)`;
+    if (problem) {
+      throw new Error(`[${GUARD_NAME}] the collection "${slug}" ${problem}`);
     }
+  }
+};
 
-    if (!collections || Object.keys(collections).length === 0) {
-      console.warn(
-        `${PREFIX} Disabled: required option "collections" is missing or empty. Plugin not registered.`
-      );
-      return incomingConfig;
-    }
+const manifestGlobal = (slug: string) => ({
+  slug,
+  locked: ["update"] as const,
+  admin: { hidden: true },
+  fields: [
+    {
+      name: "manifest",
+      type: "json" as const,
+      admin: {
+        description: "A/B testing manifest, written by the plugin. Anyone can read it.",
+        readOnly: true,
+      },
+    },
+  ],
+});
 
-    const extraGlobals = storage.createGlobal ? [storage.createGlobal(debug)] : [];
-
-    const patchedCollections = (incomingConfig.collections ?? []).map(
-      (collection): CollectionConfig => {
-        const abConfig = collections[collection.slug];
-        if (!abConfig) return collection;
-
-        // Inject admin fields (UI panel, hidden data fields, list filter)
-        const withAdminFields = injectAdminFields(collection, collection.slug, abConfig);
-
-        // Inject hooks
-        return {
-          ...withAdminFields,
-          hooks: {
-            ...withAdminFields.hooks,
-            beforeChange: [
-              ...(withAdminFields.hooks?.beforeChange ?? []),
-              buildParentBeforeChangeHook(collection.slug, abConfig, pluginConfig),
-            ],
-            afterChange: [
-              ...(withAdminFields.hooks?.afterChange ?? []),
-              buildParentAfterChangeHook(collection.slug, abConfig, pluginConfig),
-            ],
-            afterDelete: [
-              ...(withAdminFields.hooks?.afterDelete ?? []),
-              buildParentAfterDeleteHook(collection.slug, abConfig, pluginConfig),
-            ],
-          },
-        };
-      }
-    );
-
-    const experimentsSlug = pluginConfig.experimentsCollectionSlug ?? AB_EXPERIMENTS_SLUG;
-    const experimentsCollection = buildExperimentsCollection(debug, experimentsSlug);
-
-    return {
-      ...incomingConfig,
-      collections: [...patchedCollections, experimentsCollection],
-      globals: [...(incomingConfig.globals ?? []), ...extraGlobals],
-      endpoints: [
-        ...(incomingConfig.endpoints ?? []),
-        {
-          path: "/_ab/duplicate",
-          method: "post",
-          handler: duplicateVariantHandler,
-        },
+const guardedAbPlugin = createGuardedPlugin<AbTestingPluginConfig, AbCapability>({
+  name: GUARD_NAME,
+  capabilities: ["createVariant", "splitTraffic"],
+  owns: (options) => ({
+    collections: [experimentsSlugOf(options)],
+    globals: options.storage.globalSlug ? [options.storage.globalSlug] : [],
+  }),
+  manages: (options) => Object.keys(options.collections),
+  setup: ({ config, options, guard }) => {
+    const { enabled = true, debug = false, access } = options;
+    const { globalSlug } = options.storage;
+    const owned = {
+      collections: [
+        ...(config.collections ?? []),
+        guard.collection({
+          ...buildExperimentsCollection(debug, experimentsSlugOf(options)),
+          locked: ["create", "update", "delete"],
+        }),
+      ],
+      globals: [
+        ...(config.globals ?? []),
+        ...(globalSlug === undefined ? [] : [guard.global(manifestGlobal(globalSlug))]),
       ],
     };
-  };
+    if (!enabled) {
+      return { ...config, ...owned };
+    }
+    checkCollections(config, options);
+
+    const variantOf = createVariant(options);
+    guard.endpoint({
+      kind: "panel",
+      capability: "createVariant",
+      method: "post",
+      path: "/variants",
+      input: parseCreateVariantInput(guard.slug),
+      handler: async (args) => Response.json(await variantOf(args), { status: 201 }),
+    });
+    const pageParameters = {
+      collection: z.enum(Object.keys(options.collections) as [string, ...string[]]),
+      id: z.union([z.string(), z.number()]),
+    };
+    guard.tool({
+      name: "createVariant",
+      capability: "createVariant",
+      description:
+        "Creates an A/B test variant of a page: a copy that takes 1% of the page's traffic. Read the ab skill first.",
+      parameters: pageParameters,
+      input: parseCreateVariantInput(guard.slug),
+      handler: variantOf,
+    });
+    guard.tool({
+      name: "getTest",
+      capability: "createVariant",
+      description:
+        "Reads the A/B test of a page: its variants with their ids, slugs and shares of traffic, and the share the original keeps.",
+      parameters: pageParameters,
+      input: parseCreateVariantInput(guard.slug),
+      handler: getTest(options),
+    });
+    guard.tool({
+      name: "splitTraffic",
+      capability: "splitTraffic",
+      description:
+        "Sets the shares of traffic of a page's variants and saves them as a draft of the original page. The split goes live when the original is published. Read the ab skill first.",
+      parameters: {
+        ...pageParameters,
+        split: z.record(z.string().max(64), z.number().int().min(1).max(99)),
+      },
+      input: parseSplitTrafficInput(parseCreateVariantInput(guard.slug)),
+      handler: splitTraffic(options),
+    });
+    guard.skill(AB_SKILL);
+
+    const withAb = (collection: CollectionConfig): CollectionConfig => {
+      const abConfig: CollectionABConfig | undefined = options.collections[collection.slug];
+      if (!abConfig) return collection;
+      const slug = collection.slug as CollectionSlug;
+      const context = { collection: slug, abConfig, options };
+      const patched = injectAdminFields(collection, abConfig, {
+        variantLink: guard.hook(
+          buildVariantLinkHook({ collection: slug, access, tenantField: abConfig.tenantField })
+        ),
+        pendingPercentages: buildPendingPercentagesHook(access),
+      });
+      return {
+        ...patched,
+        hooks: {
+          ...patched.hooks,
+          beforeChange: [
+            ...(patched.hooks?.beforeChange ?? []),
+            guard.hook(buildParentBeforeChangeHook(slug)),
+          ],
+          afterChange: [
+            ...(patched.hooks?.afterChange ?? []),
+            guard.hook(buildParentAfterChangeHook(context)),
+          ],
+          beforeDelete: [
+            ...(patched.hooks?.beforeDelete ?? []),
+            guard.hook(buildParentBeforeDeleteHook(context)),
+          ],
+          afterDelete: [
+            ...(patched.hooks?.afterDelete ?? []),
+            guard.hook(buildParentAfterDeleteHook(context)),
+          ],
+        },
+      };
+    };
+
+    return { ...config, ...owned, collections: owned.collections.map(withAb) };
+  },
+});
+
+export const abTestingPlugin: <TVariantData extends object = object>(
+  options: GuardedPluginOptions<AbTestingPluginConfig<TVariantData>, AbCapability>
+) => Plugin = guardedAbPlugin;

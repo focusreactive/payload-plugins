@@ -1,11 +1,15 @@
-import { getPayload } from "payload";
+import { getPayload, type Payload, type RequiredDataFromCollectionSlug } from "payload";
 
 import { richText } from "./lib/lexical";
 import config from "./payload.config";
+import type { User } from "./payload-types";
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? "admin@admin.com";
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "admin";
+const EDITOR_EMAIL = "editor@editor.com";
+const EDITOR_PASSWORD = "editor";
 const MCP_API_KEY = process.env.MCP_API_KEY ?? "";
+const MCP_KEY_LABEL = "Content Agent (local dev)";
 
 const CATEGORIES = [
   { title: "Engineering", slug: "engineering" },
@@ -55,78 +59,135 @@ const TOPICS = [
   "Planning quarters without theatre",
 ];
 
-const run = async () => {
-  const payload = await getPayload({ config });
+type SeedUser = User & { collection: "users" };
 
-  if (!MCP_API_KEY) {
-    throw new Error("MCP_API_KEY is not set — the agent cannot authenticate against /api/mcp.");
-  }
-
-  const existingUsers = await payload.find({
+const seedAdmin = async (payload: Payload): Promise<SeedUser> => {
+  // security-allow local-api: the seed looks up its own admin by email before any user exists to act as
+  const existing = await payload.find({
     collection: "users",
     where: { email: { equals: ADMIN_EMAIL } },
     limit: 1,
   });
+  let admin = existing.docs[0];
+  if (!admin) {
+    // security-allow local-api: creates the first admin, which no signed-in user exists yet to do
+    admin = await payload.create({
+      collection: "users",
+      data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD, name: "Demo Admin", roles: ["admin"] },
+    });
+  }
+  if (!admin.roles?.includes("admin")) {
+    throw new Error(
+      `${ADMIN_EMAIL} exists without the admin role. Run \`bun run payload migrate\` first.`
+    );
+  }
+  return { ...admin, collection: "users" };
+};
 
-  const adminId =
-    existingUsers.docs[0]?.id ??
-    (
-      await payload.create({
-        collection: "users",
-        data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD, name: "Demo Admin" },
-      })
-    ).id;
+const seedEditor = async (payload: Payload, user: SeedUser) => {
+  const existing = await payload.find({
+    collection: "users",
+    where: { email: { equals: EDITOR_EMAIL } },
+    limit: 1,
+    overrideAccess: false,
+    user,
+  });
+  if (existing.docs.length === 0) {
+    await payload.create({
+      collection: "users",
+      data: {
+        email: EDITOR_EMAIL,
+        password: EDITOR_PASSWORD,
+        name: "Demo Editor",
+        roles: ["editor"],
+      },
+      overrideAccess: false,
+      user,
+    });
+  }
+};
 
+const seedMcpKey = async (payload: Payload, user: SeedUser) => {
   const crud = { create: true, delete: true, find: true, update: true };
-
   const keyData = {
     apiKey: MCP_API_KEY,
     authors: crud,
     categories: crud,
     description: "Seeded local dev key for the content agent",
     enableAPIKey: true,
-    label: "Content Agent (local dev)",
+    label: MCP_KEY_LABEL,
     media: crud,
     pages: crud,
     posts: crud,
     siteSettings: { find: true, update: true },
-    user: adminId,
+    user: user.id,
   };
-
-  const existingKeys = await payload.find({
+  const existing = await payload.find({
     collection: "payload-mcp-api-keys",
-    where: { label: { equals: keyData.label } },
+    where: { label: { equals: MCP_KEY_LABEL } },
     limit: 1,
+    overrideAccess: false,
+    user,
   });
-
-  const existingKeyId = existingKeys.docs[0]?.id;
-  if (existingKeyId) {
+  const existingId = existing.docs[0]?.id;
+  if (existingId) {
     await payload.update({
       collection: "payload-mcp-api-keys",
-      id: existingKeyId,
+      id: existingId,
       data: keyData,
+      overrideAccess: false,
+      user,
     });
   } else {
-    await payload.create({ collection: "payload-mcp-api-keys", data: keyData });
+    await payload.create({
+      collection: "payload-mcp-api-keys",
+      data: keyData,
+      overrideAccess: false,
+      user,
+    });
   }
+};
 
-  await payload.delete({ collection: "posts", where: { id: { exists: true } } });
-  await payload.delete({ collection: "pages", where: { id: { exists: true } } });
-  await payload.delete({ collection: "categories", where: { id: { exists: true } } });
-  await payload.delete({ collection: "authors", where: { id: { exists: true } } });
+const wipe = async (payload: Payload, user: SeedUser) => {
+  for (const collection of ["posts", "pages", "categories", "authors"] as const) {
+    await payload.delete({
+      collection,
+      where: { id: { exists: true } },
+      overrideAccess: false,
+      user,
+    });
+  }
+};
 
+const seedTaxonomy = async (payload: Payload, user: SeedUser) => {
   const categoryIds: number[] = [];
   for (const category of CATEGORIES) {
-    const created = await payload.create({ collection: "categories", data: category });
+    const created = await payload.create({
+      collection: "categories",
+      data: category,
+      overrideAccess: false,
+      user,
+    });
     categoryIds.push(created.id);
   }
-
   const authorIds: number[] = [];
   for (const author of AUTHORS) {
-    const created = await payload.create({ collection: "authors", data: author });
+    const created = await payload.create({
+      collection: "authors",
+      data: author,
+      overrideAccess: false,
+      user,
+    });
     authorIds.push(created.id);
   }
+  return { authorIds, categoryIds };
+};
 
+const seedPosts = async (
+  payload: Payload,
+  user: SeedUser,
+  { authorIds, categoryIds }: { authorIds: number[]; categoryIds: number[] }
+) => {
   for (const [index, topic] of TOPICS.entries()) {
     const slug = topic
       .toLowerCase()
@@ -135,6 +196,8 @@ const run = async () => {
 
     await payload.create({
       collection: "posts",
+      overrideAccess: false,
+      user,
       data: {
         _status: index < 24 ? "published" : "draft",
         authors: [authorIds[index % authorIds.length]],
@@ -151,107 +214,105 @@ const run = async () => {
       },
     });
   }
+};
 
-  await payload.create({
-    collection: "pages",
-    data: {
-      _status: "published",
-      blocks: [
-        {
-          blockType: "hero",
-          heading: "Content that keeps up with you",
-          subheading: "A demo CMS wired to an AI content agent.",
-        },
-        {
-          blockType: "content",
-          body: richText(
-            "This page was composed from blocks: a hero, this content section, an FAQ, and a call to action.",
-            "Ask the agent to add a section, rewrite this paragraph, or translate the page into Spanish. Every change lands as a draft for you to review."
-          ),
-        },
-        {
-          blockType: "faq",
-          heading: "Frequently asked questions",
-          items: [
-            {
-              question: "Can the agent publish on its own?",
-              answer: richText(
-                "No. Writes are forced to drafts and surfaced in the review panel for a human to approve."
-              ),
-            },
-            {
-              question: "Does it understand this schema?",
-              answer: richText(
-                "Yes — it introspects the Payload config at runtime, so new collections and blocks are understood without configuration."
-              ),
-            },
-            {
-              question: "Where does its memory live?",
-              answer: richText(
-                "In a separate `content_agent` Postgres schema, alongside this app's own tables."
-              ),
-            },
-          ],
-        },
-        {
-          blockType: "cta",
-          buttonLabel: "Read the blog",
-          buttonUrl: "/en/blog",
-          heading: "See what the agent has been writing",
-        },
-      ],
-      slug: "home",
-      title: "Home",
-    },
-  });
+const PAGES: RequiredDataFromCollectionSlug<"pages">[] = [
+  {
+    _status: "published",
+    blocks: [
+      {
+        blockType: "hero",
+        heading: "Content that keeps up with you",
+        subheading: "A demo CMS wired to an AI content agent.",
+      },
+      {
+        blockType: "content",
+        body: richText(
+          "This page was composed from blocks: a hero, this content section, an FAQ, and a call to action.",
+          "Ask the agent to add a section, rewrite this paragraph, or translate the page into Spanish. Every change lands as a draft for you to review."
+        ),
+      },
+      {
+        blockType: "faq",
+        heading: "Frequently asked questions",
+        items: [
+          {
+            question: "Can the agent publish on its own?",
+            answer: richText(
+              "No. Writes are forced to drafts and surfaced in the review panel for a human to approve."
+            ),
+          },
+          {
+            question: "Does it understand this schema?",
+            answer: richText(
+              "Yes - it introspects the Payload config at runtime, so new collections and blocks are understood without configuration."
+            ),
+          },
+          {
+            question: "Where does its memory live?",
+            answer: richText(
+              "In a separate `content_agent` Postgres schema, alongside this app's own tables."
+            ),
+          },
+        ],
+      },
+      {
+        blockType: "cta",
+        buttonLabel: "Read the blog",
+        buttonUrl: "/en/blog",
+        heading: "See what the agent has been writing",
+      },
+    ],
+    slug: "home",
+    title: "Home",
+  },
+  {
+    _status: "published",
+    blocks: [
+      {
+        blockType: "hero",
+        heading: "About this demo",
+        subheading: "Six collections, four blocks, two locales.",
+      },
+      {
+        blockType: "content",
+        body: richText(
+          "The schema here exists to exercise the agent: block editing, array rows, surgical rich-text edits, translation, and bulk find-and-replace across thirty posts.",
+          "Nothing in this app is shared with the production CMS."
+        ),
+      },
+    ],
+    slug: "about",
+    title: "About",
+  },
+  {
+    _status: "draft",
+    blocks: [
+      {
+        blockType: "hero",
+        heading: "Pricing",
+        subheading: "Left as a draft on purpose.",
+      },
+      {
+        blockType: "cta",
+        buttonLabel: "Talk to us",
+        buttonUrl: "/en/about",
+        heading: "Questions about pricing?",
+      },
+    ],
+    slug: "pricing",
+    title: "Pricing",
+  },
+];
 
-  await payload.create({
-    collection: "pages",
-    data: {
-      _status: "published",
-      blocks: [
-        {
-          blockType: "hero",
-          heading: "About this demo",
-          subheading: "Six collections, four blocks, two locales.",
-        },
-        {
-          blockType: "content",
-          body: richText(
-            "The schema here exists to exercise the agent: block editing, array rows, surgical rich-text edits, translation, and bulk find-and-replace across thirty posts.",
-            "Nothing in this app is shared with the production CMS."
-          ),
-        },
-      ],
-      slug: "about",
-      title: "About",
-    },
-  });
-
-  await payload.create({
-    collection: "pages",
-    data: {
-      _status: "draft",
-      blocks: [
-        {
-          blockType: "hero",
-          heading: "Pricing",
-          subheading: "Left as a draft on purpose.",
-        },
-        {
-          blockType: "cta",
-          buttonLabel: "Talk to us",
-          buttonUrl: "/en/about",
-          heading: "Questions about pricing?",
-        },
-      ],
-      slug: "pricing",
-      title: "Pricing",
-    },
-  });
-
+const seedPagesAndSettings = async (payload: Payload, user: SeedUser) => {
+  for (const data of PAGES) {
+    await payload.create({ collection: "pages", data, overrideAccess: false, user });
+  }
   await payload.updateGlobal({
     slug: "site-settings",
+    overrideAccess: false,
+    user,
     data: {
       _status: "published",
       nav: [
@@ -262,12 +323,25 @@ const run = async () => {
       siteName: "Content Agent Demo",
     },
   });
+};
+
+const run = async () => {
+  if (!MCP_API_KEY) {
+    throw new Error("MCP_API_KEY is not set - the agent cannot authenticate against /api/mcp.");
+  }
+  const payload = await getPayload({ config });
+  const user = await seedAdmin(payload);
+  await seedEditor(payload, user);
+  await seedMcpKey(payload, user);
+  await wipe(payload, user);
+  await seedPosts(payload, user, await seedTaxonomy(payload, user));
+  await seedPagesAndSettings(payload, user);
 
   payload.logger.info(
     `Seeded 30 posts, 3 pages, ${AUTHORS.length} authors, ${CATEGORIES.length} categories.`
   );
-  payload.logger.info(`Admin: ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
-  payload.logger.info("MCP API key seeded from MCP_API_KEY — the agent is ready to chat.");
+  payload.logger.info(`Admin: ${ADMIN_EMAIL}, editor: ${EDITOR_EMAIL}`);
+  payload.logger.info("MCP API key seeded from MCP_API_KEY; the agent is ready to chat.");
 };
 
 await run();

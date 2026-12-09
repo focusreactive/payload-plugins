@@ -17,6 +17,10 @@ describe("the address of a link written on the page", () => {
     "#section",
     "?page=2",
     "//cdn.example.com/file",
+    "localhost:3000/x",
+    "localhost:3000",
+    "example.com:8080/docs?page=2",
+    "preview.example.co.uk:443#top",
   ])("may be %s", (url) => {
     expect(isAllowedLinkUrl(url)).toBe(true);
   });
@@ -33,6 +37,14 @@ describe("the address of a link written on the page", () => {
     "ftp://files.example.com",
     "file:///etc/passwd",
     "blob:https://example.com/id",
+    `${SCRIPT}:1/x`,
+    `${SCRIPT.toUpperCase()}:1`,
+    "data:1/x",
+    "vbscript:1",
+    "localhost:abc",
+    "localhost:3000x",
+    "example:8080",
+    "example.com:8080@evil",
   ])("may not be %j", (url) => {
     expect(isAllowedLinkUrl(url)).toBe(false);
   });

@@ -3,14 +3,26 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { OpenFormsContext } from "../../src/admin/openField/openForms";
 import { PreviewPagesContext } from "../../src/admin/previewPages";
 import type { PreviewPage } from "../../src/admin/previewPages";
 import { VisualEditingBridgeProvider } from "../../src/admin/VisualEditingBridgeProvider";
-import { VE_MESSAGE_TYPE } from "../../src/shared/protocol";
+import {
+  DATA_VISUAL_EDITING_ADMIN_ATTR,
+  VE_ADMIN_UNLOADED_TYPE,
+  VE_OPEN_FORMS_TYPE,
+  LIVE_PREVIEW_FRAME_ID,
+  VE_FRAME_HELLO_TYPE,
+  VE_FRAME_SETTINGS_TYPE,
+  VE_MESSAGE_TYPE,
+} from "../../src/shared/protocol";
 import type { VeOpenFieldMessage } from "../../src/shared/protocol";
 
 vi.mock("@payloadcms/ui", () => ({
-  useConfig: () => ({ getEntityConfig: () => null }),
+  useConfig: () => ({
+    config: { routes: { api: "/api" }, serverURL: "" },
+    getEntityConfig: () => null,
+  }),
 }));
 
 const SITE_ORIGIN = "https://site.example";
@@ -31,6 +43,17 @@ let root: Root | null = null;
 function AnnouncedPreviewPage({ page }: { page: PreviewPage }) {
   const announce = useContext(PreviewPagesContext);
   useEffect(() => announce(page), [announce, page]);
+  return null;
+}
+
+const OPEN_PAGE = { collectionSlug: "pages", docId: "7", kind: "collection" } as const;
+
+function AnnouncedOpenForm() {
+  const openForms = useContext(OpenFormsContext);
+  useEffect(
+    () => openForms.announce({ document: OPEN_PAGE, readFormState: () => ({}) }),
+    [openForms]
+  );
   return null;
 }
 
@@ -114,5 +137,181 @@ describe("VisualEditingBridgeProvider — preview pages on another origin", () =
     post(SITE_ORIGIN, frame);
 
     expect(openSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("VisualEditingBridgeProvider — a preview page the admin leaves", () => {
+  const mountDocumentViewWith = (page: PreviewPage) => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    act(() => {
+      root!.render(
+        <VisualEditingBridgeProvider rowOperations>
+          <AnnouncedPreviewPage page={page} />
+          <AnnouncedOpenForm />
+        </VisualEditingBridgeProvider>
+      );
+    });
+  };
+
+  const leaveTheDocumentView = () =>
+    act(() =>
+      root!.render(<VisualEditingBridgeProvider rowOperations>{null}</VisualEditingBridgeProvider>)
+    );
+
+  it("is told at once, once the form of the document view is gone, that no form is open", () => {
+    const shown = previewWindow();
+    mountDocumentViewWith({ getWindow: () => shown, origin: SITE_ORIGIN });
+
+    leaveTheDocumentView();
+
+    expect(shown.postMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ open: [], takesEdits: null, type: VE_OPEN_FORMS_TYPE }),
+      SITE_ORIGIN
+    );
+  });
+
+  it("is told the admin unloads when the admin window navigates away or reloads, so it saves through its own endpoints at once", () => {
+    const shown = previewWindow();
+    mountDocumentViewWith({ getWindow: () => shown, origin: SITE_ORIGIN });
+
+    window.dispatchEvent(new Event("pagehide"));
+
+    expect(shown.postMessage).toHaveBeenLastCalledWith(
+      { type: VE_ADMIN_UNLOADED_TYPE },
+      SITE_ORIGIN
+    );
+  });
+
+  it("left by an earlier document view is told the admin unloads too", () => {
+    const shown = previewWindow();
+    mountDocumentViewWith({ getWindow: () => shown, origin: SITE_ORIGIN });
+    leaveTheDocumentView();
+
+    window.dispatchEvent(new Event("pagehide"));
+
+    expect(shown.postMessage).toHaveBeenLastCalledWith(
+      { type: VE_ADMIN_UNLOADED_TYPE },
+      SITE_ORIGIN
+    );
+  });
+});
+
+describe("VisualEditingBridgeProvider — frames asking whether to edit visually", () => {
+  const frameInTheAdmin = ({ id, visualEditing }: { id?: string; visualEditing?: string } = {}) => {
+    const frame = document.createElement("iframe");
+    if (id) frame.id = id;
+    if (visualEditing) frame.setAttribute("data-visual-editing", visualEditing);
+    document.body.append(frame);
+    const postToFrame = vi.spyOn(frame.contentWindow!, "postMessage");
+    return { frame, postToFrame };
+  };
+
+  const helloFrom = (frame: HTMLIFrameElement, origin: string) =>
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { type: VE_FRAME_HELLO_TYPE },
+          origin,
+          source: frame.contentWindow,
+        })
+      );
+    });
+
+  const settings = (visualEditing: string) => ({ type: VE_FRAME_SETTINGS_TYPE, visualEditing });
+
+  it("keeps visual editing on in the Live Preview frame", () => {
+    mountBridgeWith({ getWindow: previewWindow, origin: SITE_ORIGIN });
+    const { frame, postToFrame } = frameInTheAdmin({ id: LIVE_PREVIEW_FRAME_ID });
+
+    helloFrom(frame, SITE_ORIGIN);
+
+    expect(postToFrame).toHaveBeenCalledWith(settings("on"), SITE_ORIGIN);
+  });
+
+  it("turns visual editing off in any other frame of the admin, such as a card in a field", () => {
+    mountBridgeWith({ getWindow: previewWindow, origin: SITE_ORIGIN });
+    const { frame, postToFrame } = frameInTheAdmin();
+
+    helloFrom(frame, SITE_ORIGIN);
+
+    expect(postToFrame).toHaveBeenCalledWith(settings("off"), SITE_ORIGIN);
+  });
+
+  it("answers a frame of an origin it has no Live Preview for", () => {
+    mountBridgeWith(null);
+    const { frame, postToFrame } = frameInTheAdmin();
+
+    helloFrom(frame, OTHER_ORIGIN);
+
+    expect(postToFrame).toHaveBeenCalledWith(settings("off"), OTHER_ORIGIN);
+  });
+
+  it("follows the attribute of the frame over its place", () => {
+    mountBridgeWith({ getWindow: previewWindow, origin: SITE_ORIGIN });
+    const card = frameInTheAdmin({ visualEditing: "on" });
+    const preview = frameInTheAdmin({ id: LIVE_PREVIEW_FRAME_ID, visualEditing: "off" });
+
+    helloFrom(card.frame, SITE_ORIGIN);
+    helloFrom(preview.frame, SITE_ORIGIN);
+
+    expect(card.postToFrame).toHaveBeenCalledWith(settings("on"), SITE_ORIGIN);
+    expect(preview.postToFrame).toHaveBeenCalledWith(settings("off"), SITE_ORIGIN);
+  });
+
+  it("answers no frame of an opaque origin, such as a sandboxed iframe", () => {
+    mountBridgeWith({ getWindow: previewWindow, origin: SITE_ORIGIN });
+    const { frame, postToFrame } = frameInTheAdmin();
+
+    helloFrom(frame, "null");
+
+    expect(postToFrame).not.toHaveBeenCalled();
+  });
+
+  it("tells the frames already in the admin when it mounts, whatever their origin", () => {
+    const card = frameInTheAdmin();
+    const preview = frameInTheAdmin({ id: LIVE_PREVIEW_FRAME_ID });
+
+    mountBridgeWith(null);
+
+    expect(card.postToFrame).toHaveBeenCalledWith(settings("off"), "*");
+    expect(preview.postToFrame).toHaveBeenCalledWith(settings("on"), "*");
+  });
+
+  it("marks its document as the admin while it is mounted", () => {
+    mountBridgeWith(null);
+    expect(document.documentElement.hasAttribute(DATA_VISUAL_EDITING_ADMIN_ATTR)).toBe(true);
+
+    act(() => root?.unmount());
+    expect(document.documentElement.hasAttribute(DATA_VISUAL_EDITING_ADMIN_ATTR)).toBe(false);
+  });
+
+  it("answers only the frame that asked", () => {
+    mountBridgeWith({ getWindow: previewWindow, origin: SITE_ORIGIN });
+    const asking = frameInTheAdmin();
+    const other = frameInTheAdmin();
+
+    helloFrom(asking.frame, SITE_ORIGIN);
+
+    expect(asking.postToFrame).toHaveBeenCalledOnce();
+    expect(other.postToFrame).not.toHaveBeenCalled();
+  });
+
+  it("answers no window that is not a frame of the admin", () => {
+    mountBridgeWith({ getWindow: previewWindow, origin: SITE_ORIGIN });
+    const { postToFrame } = frameInTheAdmin();
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { type: VE_FRAME_HELLO_TYPE },
+          origin: SITE_ORIGIN,
+          source: previewWindow(),
+        })
+      );
+    });
+
+    expect(postToFrame).not.toHaveBeenCalled();
   });
 });

@@ -19,6 +19,7 @@ import { metaAt, valueAt } from "../support/markedData";
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { page } from "../support/richTextPages";
 import { EDITOR, signIn } from "../support/unsavedRichTextRequests";
+import { withBody } from "../support/accessPolicy";
 
 const POPULATED = 1;
 
@@ -49,7 +50,7 @@ describe("the key of an upload in a draft read with instantPreview", () => {
       { req: { headers: sent } as Partial<PayloadRequest>, user: user ?? undefined },
       payload
     );
-    req.text = async () => JSON.stringify({ ...page(docId), locale: "en", ...body });
+    withBody(req, JSON.stringify({ ...page(docId), locale: "en", ...body }));
     const response = (await endpoint!.handler(req)) as Response;
     return { body: (await response.json()) as Body, status: response.status };
   };

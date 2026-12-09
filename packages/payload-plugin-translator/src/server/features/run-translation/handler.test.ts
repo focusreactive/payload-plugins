@@ -1,127 +1,89 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import type { Payload, PayloadRequest } from "payload";
+import { describe, it, expect, vi } from "vitest";
+
 import { RunTranslationHandler } from "./handler.js";
-import type { TaskRunnerFactory, TaskRunner } from "../../modules/task-runner/index.js";
+import type { TaskRunner } from "../../modules/task-runner/index.js";
+import type { TranslatorAccess } from "../../shared/index.js";
+import { panelArgs, respond } from "../_lib/__tests__/panelHarness.js";
+import {
+  OTHER_USER,
+  accessWith,
+  allow,
+  callerUpdating,
+  everyDocumentExists,
+  runnerWith,
+  task,
+} from "../_lib/__tests__/jobFixtures.js";
 
-describe("RunTranslationHandler", () => {
-  let handler: RunTranslationHandler;
-  let mockTaskRunner: TaskRunner;
-  let mockTaskRunnerFactory: TaskRunnerFactory;
+const run = (runner: TaskRunner, access: TranslatorAccess, caller = callerUpdating("doc-1")) =>
+  respond(() =>
+    new RunTranslationHandler({ access, taskRunnerFactory: { create: () => runner } }).handle(
+      panelArgs({
+        input: { id: "job-1" },
+        caller: caller as never,
+        system: everyDocumentExists as never,
+      })
+    )
+  );
 
-  const createMockRequest = (params: Record<string, string> = {}): PayloadRequest =>
-    ({
-      payload: {} as Payload,
-      routeParams: params,
-    }) as unknown as PayloadRequest;
+describe("who may run a queued translation now", () => {
+  it("runs the caller's own job on a document they can edit", async () => {
+    const runner = runnerWith([task()]);
 
-  beforeEach(() => {
-    mockTaskRunner = {
-      enqueue: vi.fn(),
-      cancel: vi.fn(),
-      run: vi.fn().mockResolvedValue({ success: true }),
-      findByCollection: vi.fn(),
-    };
+    const res = await run(runner, accessWith());
 
-    mockTaskRunnerFactory = {
-      create: vi.fn().mockReturnValue(mockTaskRunner),
-    };
-
-    handler = new RunTranslationHandler(mockTaskRunnerFactory);
+    expect(res.status).toBe(204);
+    expect(runner.run).toHaveBeenCalledWith("job-1");
   });
 
-  describe("validation", () => {
-    it("returns validation error for missing id", async () => {
-      const req = createMockRequest({});
+  it("does not run another user's job without the job-management capability", async () => {
+    const runner = runnerWith([task({ requester: OTHER_USER })]);
 
-      const response = await handler.handle(req);
+    const res = await run(runner, accessWith());
 
-      expect(response.status).toBe(400);
-      const body = await response.json();
-      expect(body.message).toBe("Validation error");
-    });
-
-    it("returns validation error for empty id", async () => {
-      const req = createMockRequest({ id: "" });
-
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(400);
-    });
+    expect(res.status).toBe(404);
+    expect(runner.run).not.toHaveBeenCalled();
   });
 
-  describe("success responses", () => {
-    it("returns 204 on successful run", async () => {
-      (mockTaskRunner.run as ReturnType<typeof vi.fn>).mockResolvedValue({
-        success: true,
-      });
+  it("runs another user's job for a caller who manages jobs", async () => {
+    const runner = runnerWith([task({ requester: OTHER_USER })]);
 
-      const req = createMockRequest({ id: "task-123" });
-      const response = await handler.handle(req);
+    const res = await run(runner, accessWith({ manageJobs: allow }));
 
-      expect(response.status).toBe(204);
-      expect(response.body).toBeNull();
-    });
-
-    it("calls runner.run with correct task id", async () => {
-      const req = createMockRequest({ id: "task-456" });
-
-      await handler.handle(req);
-
-      expect(mockTaskRunner.run).toHaveBeenCalledWith("task-456");
-    });
-
-    it("creates task runner with request payload", async () => {
-      const mockPayload = { collections: {} } as Payload;
-      const req = createMockRequest({ id: "task-123" });
-      (req as any).payload = mockPayload;
-
-      await handler.handle(req);
-
-      expect(mockTaskRunnerFactory.create).toHaveBeenCalledWith(mockPayload);
-    });
+    expect(res.status).toBe(204);
   });
 
-  describe("error responses", () => {
-    it("returns 404 when task not found", async () => {
-      (mockTaskRunner.run as ReturnType<typeof vi.fn>).mockResolvedValue({
-        success: false,
-        error: "not_found",
-      });
+  it("does not run a job on a document the caller cannot edit, even their own", async () => {
+    const runner = runnerWith([task()]);
 
-      const req = createMockRequest({ id: "non-existent" });
-      const response = await handler.handle(req);
+    const res = await run(runner, accessWith({ manageJobs: allow }), callerUpdating());
 
-      expect(response.status).toBe(404);
-      const body = await response.json();
-      expect(body.message).toBe("Queued task not found");
+    expect(res.status).toBe(404);
+    expect(runner.run).not.toHaveBeenCalled();
+  });
+
+  it("does not run a job that names no requester", async () => {
+    const runner = runnerWith([task({ requester: null })]);
+
+    const res = await run(runner, accessWith());
+
+    expect(res.status).toBe(404);
+  });
+
+  it("answers not found for an unknown job", async () => {
+    const res = await run(runnerWith([]), accessWith());
+
+    expect(res.status).toBe(404);
+  });
+
+  it("answers conflict when the job is already running", async () => {
+    const runner = runnerWith([task()]);
+    vi.mocked(runner.run).mockResolvedValue({
+      success: false,
+      error: "already_running",
     });
 
-    it("returns 404 when task already completed", async () => {
-      (mockTaskRunner.run as ReturnType<typeof vi.fn>).mockResolvedValue({
-        success: false,
-        error: "already_completed",
-      });
+    const res = await run(runner, accessWith());
 
-      const req = createMockRequest({ id: "completed-task" });
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(404);
-      const body = await response.json();
-      expect(body.message).toBe("Queued task not found");
-    });
-
-    it("returns 429 when task is already running", async () => {
-      (mockTaskRunner.run as ReturnType<typeof vi.fn>).mockResolvedValue({
-        success: false,
-        error: "already_running",
-      });
-
-      const req = createMockRequest({ id: "running-task" });
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(429);
-      const body = await response.json();
-      expect(body.message).toBe("Translation task is already in progress");
-    });
+    expect(res.status).toBe(409);
   });
 });

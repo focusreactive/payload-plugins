@@ -38,8 +38,17 @@ export function VisualEditingOverlay({
       () => latest.current.scope,
       () => latest.current.session,
       () => ({
+        buildImageUrl: latest.current.session.buildImageUrl,
+        document: latest.current.session.document,
+        documentBadge: latest.current.session.documentBadge,
+        documentLabel: latest.current.session.documentLabel,
         onEdited: latest.current.session.onEdited,
+        otherDocuments: latest.current.session.otherDocuments,
+        previewUrlOf: latest.current.session.previewUrlOf,
         richTextEditor: latest.current.session.richTextEditor,
+        rowOperations: latest.current.session.rowOperations,
+        openAddedRows: latest.current.session.openAddedRows,
+        rowRenderer: latest.current.session.rowRenderer,
       })
     );
     overlay.current = started;

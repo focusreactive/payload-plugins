@@ -1,5 +1,6 @@
 import type { VeIdentity } from "../shared/shared.js";
 
+import { adminUrlIn } from "../shared/buildAdminEditUrl.js";
 import { VE_MESSAGE_TYPE } from "../shared/protocol.js";
 import type { VeOpenFieldMessage } from "../shared/protocol.js";
 import { veIdentityOf } from "../shared/shared.js";
@@ -9,14 +10,23 @@ export type OverlayClickContext = VeIdentity & {
   href: string;
   adminOrigin: string;
   locale?: string;
+  opensInANewTab?: () => boolean;
 };
 
-const adminUrlOf = ({ adminOrigin, href }: OverlayClickContext): string =>
-  adminOrigin ? new URL(href, adminOrigin).href : href;
+const openInANewTab = (win: Window, url: string) => {
+  const opened = win.open(url, "_blank");
+  if (opened) opened.opener = null;
+  return opened;
+};
 
 export const buildOverlayClickHandler =
   (ctx: OverlayClickContext, win: Window = window) =>
   (event: MouseEvent) => {
+    if (ctx.opensInANewTab?.()) {
+      const opened = openInANewTab(win, adminUrlIn(ctx.adminOrigin, ctx.href));
+      if (opened) event.preventDefault?.();
+      return;
+    }
     event.preventDefault?.();
 
     const message: VeOpenFieldMessage = {
@@ -30,5 +40,5 @@ export const buildOverlayClickHandler =
       return;
     }
 
-    win.open(adminUrlOf(ctx), "_blank");
+    openInANewTab(win, adminUrlIn(ctx.adminOrigin, ctx.href));
   };

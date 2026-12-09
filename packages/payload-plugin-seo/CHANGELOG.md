@@ -1,3 +1,85 @@
+# @focus-reactive/payload-plugin-seo [5.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-seo@4.1.0...@focus-reactive/payload-plugin-seo@5.0.0) (2026-12-09)
+
+
+### Features
+
+* MCP tools and agent skills for every guarded plugin ([#318](https://github.com/focusreactive/payload-plugins/issues/318)) ([d9d1151](https://github.com/focusreactive/payload-plugins/commit/d9d1151464a66a6d4855bd746e00390c9c03b143))
+
+
+### BREAKING CHANGES
+
+* over MCP a plugin capability now needs an `mcp` grant in
+the access policy entry of that plugin, next to the panel gate. Without it
+every MCP call for that capability is refused, including
+`workflowMcpTools()` and plugin hooks reached through Payload's own
+collection tools. Add `mcp: "all"` (or a gate per capability) to each
+plugin entry in the policy file and pass it to the plugin.
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 1.0.0
+
+# @focus-reactive/payload-plugin-seo [4.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-seo@4.0.3...@focus-reactive/payload-plugin-seo@4.1.0) (2026-12-08)
+
+
+### Features
+
+* **guard,workflows,audit-log:** stricter defaults, input limits and repo security checks ([#317](https://github.com/focusreactive/payload-plugins/issues/317)) ([121406d](https://github.com/focusreactive/payload-plugins/commit/121406dd255528ca03ca4fdebfa6062c1bf4e662))
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.2.0
+
+## @focus-reactive/payload-plugin-seo [4.0.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-seo@4.0.2...@focus-reactive/payload-plugin-seo@4.0.3) (2026-12-07)
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.1.2
+
+## @focus-reactive/payload-plugin-seo [4.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-seo@4.0.1...@focus-reactive/payload-plugin-seo@4.0.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **seo:** colour the proportion bars by the check status ([16f8716](https://github.com/focusreactive/payload-plugins/commit/16f8716ad1a3a1b88dc744eed7648585f06f809b))
+* **seo:** give specific recommendations for the remaining checks ([d19846e](https://github.com/focusreactive/payload-plugins/commit/d19846e9242542ae620a83870a0d69f19da5df9e))
+* **seo:** keep addResearch off the researcher type used by the assessments ([9868d44](https://github.com/focusreactive/payload-plugins/commit/9868d445ac59c894d9830e9ebc94146b46f0333e))
+* **seo:** keep internal rich text links in the analysed html ([6b903f7](https://github.com/focusreactive/payload-plugins/commit/6b903f773987aacfe09c60197c7713676d54a5c1))
+* **seo:** keep resolving link targets until every linked url is matched ([9ed0f1d](https://github.com/focusreactive/payload-plugins/commit/9ed0f1dd470dcb877a9361c9969342d2d7f8601d))
+* **seo:** list documents linked by url as already linked ([1d899e4](https://github.com/focusreactive/payload-plugins/commit/1d899e458a6e2417b073fdb2e598e6c5ad9b5ce5))
+* **seo:** register the keyphrase distribution research ([cfe3888](https://github.com/focusreactive/payload-plugins/commit/cfe38881f3342a95aec8c45957b2c6abf3d5a5a7))
+* **seo:** skip the live analysis while the drawer is closed ([283191f](https://github.com/focusreactive/payload-plugins/commit/283191fcd5599853542cbf14c7971558d57e13f3))
+* **seo:** stop resolving link targets once ten suggestions are found ([7a09bed](https://github.com/focusreactive/payload-plugins/commit/7a09beda3ef514a71dcf23770fd681af0aaf322d))
+
+## @focus-reactive/payload-plugin-seo [4.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-seo@4.0.0...@focus-reactive/payload-plugin-seo@4.0.1) (2026-12-04)
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.1.1
+
+# @focus-reactive/payload-plugin-seo [4.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-seo@3.1.0...@focus-reactive/payload-plugin-seo@4.0.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* check access in every plugin through one shared guard ([#295](https://github.com/focusreactive/payload-plugins/issues/295)) ([87c1a07](https://github.com/focusreactive/payload-plugins/commit/87c1a076019266027f3ccb1d49bede24a6c7b55d))
+
+
+### BREAKING CHANGES
+
+* every plugin requires an access policy built with @focus-reactive/payload-plugin-guard and Payload 3.90 or newer. The upgrade guide in each package README lists the changes.
+
+# @focus-reactive/payload-plugin-seo [3.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-seo@3.0.0...@focus-reactive/payload-plugin-seo@3.1.0) (2026-11-27)
+
+
+### Features
+
+* **seo:** let the app give the search-result preview the real document URL ([94dcf7c](https://github.com/focusreactive/payload-plugins/commit/94dcf7c6604457916bf05143a1ec8eb9ff5172b0))
+
 # @focus-reactive/payload-plugin-seo [3.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-seo@2.0.0...@focus-reactive/payload-plugin-seo@3.0.0) (2026-11-17)
 
 

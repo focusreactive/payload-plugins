@@ -3,9 +3,17 @@ import type { CollectionAfterChangeHook, CollectionSlug, Field } from "payload";
 
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
 import type { TaskRunnerFactory } from "../../task-runner/TaskRunnerProvider.interface.js";
+import { accessWith } from "../../../features/_lib/__tests__/jobFixtures.js";
+import { EDITOR, guardManaging } from "../../../features/_lib/__tests__/panelHarness.js";
 import { makeCollectionPolicyResolver } from "../AutoTranslate.policy.js";
 import type { NormalizedAutoTranslatePolicy } from "../AutoTranslate.policy.js";
 import { makeAutoTranslateHook } from "../AutoTranslateEnqueue.hook.js";
+
+vi.mock("@focus-reactive/payload-plugin-guard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@focus-reactive/payload-plugin-guard")>()),
+  principalOf: async (req: { user?: unknown }) =>
+    req.user ? { kind: "panel", channel: "session", user: req.user } : { kind: "anonymous" },
+}));
 
 const schemaMap: CollectionSchemaMap = new Map([
   ["posts" as CollectionSlug, [{ name: "title", type: "text", localized: true }] as Field[]],
@@ -27,6 +35,8 @@ function setup() {
     resolvePolicy: makeCollectionPolicyResolver(new Map([["posts", policy]])),
     schemaMap,
     taskRunnerFactory,
+    access: accessWith(),
+    guard: guardManaging(),
   });
   return { hook, enqueue };
 }
@@ -38,6 +48,7 @@ function hookArgs(req: Record<string, unknown>) {
     collection: { slug: "posts", versions: { drafts: true } },
     operation: "update",
     req: {
+      user: EDITOR,
       locale: "en",
       context: {},
       payload: {

@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-stacked-editing",
-  "version": "1.0.1",
+  "version": "2.1.0",
   "private": false,
   "description": "Stacked, breadcrumb-navigated editing panels for nested Payload CMS blocks and arrays, built on Payload's own drawers and fields",
   "license": "MIT",
@@ -25,14 +25,21 @@
   ],
   "keywords": [
     "payload",
+    "payloadcms",
     "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "blocks",
-    "page-builder",
+    "nested-blocks",
     "nested-editing",
+    "page-builder",
     "breadcrumbs",
-    "drawer"
+    "drawer",
+    "admin-ui",
+    "ux"
   ],
+  "homepage": "https://focusreactive.com/ideal-cms/",
   "repository": {
     "type": "git",
     "url": "https://github.com/focusreactive/payload-plugins",
@@ -41,7 +48,6 @@
   "bugs": {
     "url": "https://github.com/focusreactive/payload-plugins/issues"
   },
-  "homepage": "https://github.com/focusreactive/payload-plugins/tree/main/packages/payload-plugin-stacked-editing",
   "scripts": {
     "build": "bun run build:swc && bun run build:types",
     "build:swc": "swc ./src -d ./dist --config-file .swcrc --strip-leading-paths",
@@ -56,22 +62,22 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@payloadcms/ui": "^3.84.0",
-    "payload": "^3.84.0",
-    "react": "^19.0.0"
+    "@payloadcms/ui": "^3.90.0",
+    "payload": "^3.90.0",
+    "react": "^19.0.1 || ^19.1.2 || ^19.2.1"
   },
   "publishConfig": {
     "access": "public"
   },
   "devDependencies": {
     "@payloadcms/ui": "3.90.1",
-    "@swc/cli": "0.4.0",
-    "@swc/core": "1.7.0",
+    "@swc/cli": "0.8.2",
+    "@swc/core": "1.16.30",
     "@types/react": "19.2.9",
     "jsdom": "^25.0.0",
     "payload": "3.90.1",
     "react": "19.2.1",
     "typescript": "5.9.2",
-    "vitest": "^2.1.0"
+    "vitest": "^5.1.2"
   }
 }

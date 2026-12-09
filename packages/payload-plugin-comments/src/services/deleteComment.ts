@@ -1,33 +1,33 @@
+import { GuardError } from "@focus-reactive/payload-plugin-guard";
 import { DEFAULT_COLLECTION_SLUG } from "../constants";
-import { getDefaultErrorMessage } from "../utils/error/getDefaultErrorMessage";
-import type { Response, Comment, ServiceContext } from "../types";
+import { authorId, loadComment } from "./comments";
+import type { CommentsServer, PanelCall } from "./context";
+import { isId, recordOf } from "./input";
 
 export interface DeleteCommentArgs {
-  id: number | string;
+  id: number;
 }
 
-export async function deleteComment(
-  { payload, user }: ServiceContext,
-  { id }: DeleteCommentArgs
-): Promise<Response<Comment>> {
-  try {
-    const data = (await payload.delete({
-      collection: DEFAULT_COLLECTION_SLUG,
-      id,
-      overrideAccess: false,
-      user,
-    })) as Comment;
-
-    return {
-      success: true,
-      data,
-    };
-  } catch (e) {
-    console.error(`Failed to delete ${id} comment`, e);
-
-    return {
-      success: false,
-      error: getDefaultErrorMessage(e),
-    };
+export const parseDeleteInput = (raw: unknown): DeleteCommentArgs => {
+  const { id } = recordOf(raw);
+  if (!isId(id)) {
+    throw new GuardError(400, "id is required");
   }
-}
+  return { id };
+};
+
+export const deleteComment =
+  (server: CommentsServer) =>
+  async ({ input, caller, system, req, principal }: PanelCall<DeleteCommentArgs>) => {
+    const comment = await loadComment(server, { caller, system, req }, input.id);
+    const ownComment = String(authorId(comment)) === String(principal.user.id);
+    const allowed = ownComment ? server.access.comment : server.access.moderate;
+    if (!(await allowed({ req }))) {
+      throw new GuardError(403, "Forbidden");
+    }
+    await system("delete a comment its author or a moderator removed").delete({
+      collection: DEFAULT_COLLECTION_SLUG,
+      id: input.id,
+    });
+    return { id: input.id };
+  };

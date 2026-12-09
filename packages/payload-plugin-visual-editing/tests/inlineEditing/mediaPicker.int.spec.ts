@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MediaLibrary, UploadAnswer } from "../../src/client/inlineEditing/mediaLibrary";
@@ -41,6 +43,7 @@ const PIER = media(3, "pier");
 
 const listed = (documents: VeMediaOption[], hasNextPage = false): VeMediaOptions => ({
   collection: "media",
+  descriptionField: "alt",
   documents,
   hasNextPage,
 });
@@ -106,12 +109,29 @@ const loseFocus = () => {
   expect(host()?.shadowRoot?.activeElement).toBeNull();
 };
 
+const siteWidgetAbove = () => {
+  const widget = document.createElement("div");
+  widget.style.cssText = "position: fixed; right: 0; bottom: 0; z-index: 2147483647";
+  document.documentElement.append(widget);
+  return widget;
+};
+
+const siteWidgetInAStackingContext = () => {
+  const context = document.createElement("div");
+  context.style.cssText = "transform: translateZ(0); position: relative; z-index: 2147483647";
+  const widget = document.createElement("div");
+  widget.style.cssText = "position: fixed; inset: 0; z-index: 2147483647";
+  context.append(widget);
+  document.body.append(context);
+  return context;
+};
+
 describe("the media picker of a page of its own", () => {
-  let list: ReturnType<typeof vi.fn<MediaLibrary["list"]>>;
-  let upload: ReturnType<typeof vi.fn<MediaLibrary["upload"]>>;
+  let list: Mock<MediaLibrary["list"]>;
+  let upload: Mock<MediaLibrary["upload"]>;
   let picker: MediaPicker;
-  let onUse: ReturnType<typeof vi.fn>;
-  let onRefused: ReturnType<typeof vi.fn>;
+  let onUse: Mock;
+  let onRefused: Mock;
 
   const open = async () => {
     picker.open(FIELD, onUse, onRefused);
@@ -124,7 +144,11 @@ describe("the media picker of a page of its own", () => {
     upload = vi.fn<MediaLibrary["upload"]>();
     onUse = vi.fn();
     onRefused = vi.fn();
-    picker = createMediaPicker(document, { list, upload }, (url) => `${CMS}${url}`);
+    picker = createMediaPicker(
+      document,
+      { list, upload },
+      ({ thumbnailUrl }) => `${CMS}${thumbnailUrl}`
+    );
   });
 
   afterEach(() => {
@@ -219,6 +243,19 @@ describe("the media picker of a page of its own", () => {
     press("Escape");
 
     expect(document.activeElement).toBe(opener);
+  });
+
+  it("gives the focus back to a control inside a shadow root, such as a button of an overlay", async () => {
+    const shadowHost = document.createElement("div");
+    const opener = document.createElement("button");
+    shadowHost.attachShadow({ mode: "open" }).append(opener);
+    document.body.append(shadowHost);
+    opener.focus();
+    await open();
+
+    press("Escape");
+
+    expect(shadowHost.shadowRoot?.activeElement).toBe(opener);
   });
 
   it("keeps the focus inside the dialog on Tab", async () => {
@@ -361,6 +398,41 @@ describe("the media picker of a page of its own", () => {
     expect(declarationsFor(host(), ".grid")).toContain("flex: 1");
   });
 
+  describe("above the page", () => {
+    afterEach(() => {
+      Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
+    });
+
+    it("is shown in the top layer, above a site element of the highest z-index after the body and one in a stacking context", async () => {
+      const shownInTheTopLayer: Element[] = [];
+      Object.defineProperty(HTMLElement.prototype, "showPopover", {
+        configurable: true,
+        value(this: HTMLElement) {
+          shownInTheTopLayer.push(this);
+        },
+      });
+      const widget = siteWidgetAbove();
+      const stacked = siteWidgetInAStackingContext();
+
+      await open();
+
+      expect(host()?.getAttribute("popover")).toBe("manual");
+      expect(shownInTheTopLayer).toEqual([host()]);
+      expect(widget.isConnected && stacked.isConnected).toBe(true);
+      expect(host()?.shadowRoot?.activeElement).toBe(part('input[type="search"]'));
+    });
+
+    it("keeps the highest z-index on its host where the browser has no top layer", async () => {
+      siteWidgetAbove();
+
+      await open();
+
+      expect(declarationsFor(host(), ":host")).toContain("z-index: 2147483647");
+      expect(declarationsFor(host(), ":host")).toContain("position: fixed");
+      expect(host()?.parentElement).toBe(document.body);
+    });
+  });
+
   it("shows the answer of the search the editor typed last, whichever arrives last", async () => {
     const firstList = heldAnswer<VeMediaOptions>();
     list.mockReturnValueOnce(firstList.promise);
@@ -404,12 +476,25 @@ describe("the media picker of a page of its own", () => {
       chooseFile(file);
       await flushMutations();
 
-      expect(upload).toHaveBeenCalledWith("media", file);
+      expect(upload).toHaveBeenCalledWith(FIELD, "media", "alt", file);
       expect(names()).toEqual(["pier.jpg", "harbour.jpg", "lighthouse.jpg"]);
       expect(options()[0]!.getAttribute("aria-pressed")).toBe("true");
 
       button("use").click();
       expect(onUse).toHaveBeenCalledWith(PIER);
+    });
+
+    it("shows the uploaded document at the address of its thumbnail", async () => {
+      const held = heldAnswer<VeMediaOptions>();
+      upload.mockResolvedValue({ media: PIER });
+      await open();
+      list.mockReturnValue(held.promise);
+
+      chooseFile(file);
+      await flushMutations();
+
+      const thumbnail = options()[0]!.querySelector("img") as HTMLImageElement;
+      expect(thumbnail.getAttribute("src")).toBe(`${CMS}/api/media/file/pier-small.jpg`);
     });
 
     it("puts the focus on the uploaded document, and keeps it there when the list arrives", async () => {

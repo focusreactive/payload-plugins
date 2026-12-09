@@ -3,6 +3,7 @@ export type LeafType =
   | "textarea"
   | "number"
   | "date"
+  | "color"
   | "richText"
   | "upload"
   | "checkbox"
@@ -50,6 +51,7 @@ export const TYPES = [
   "textarea",
   "number",
   "date",
+  "color",
   "richText",
   "upload",
   "checkbox",
@@ -121,10 +123,10 @@ const blankValue = (type: LeafType | string) =>
 export const flatten = (value: unknown, resolve?: ResolveUpload) =>
   isTyped(value) ? fieldsOf(value, resolve) : value;
 
-const blankRow = (shape: TypedNode[]): TypedNode[] =>
+export const blankRow = (shape: TypedNode[]): TypedNode[] =>
   shape.map((field) =>
     field.type === "array"
-      ? { ...field, rows: [] }
+      ? { ...field, fields: rowShape(field), rows: [] }
       : "fields" in field
         ? { ...field, fields: blankRow(field.fields ?? []) }
         : { ...field, value: blankValue(field.type) }

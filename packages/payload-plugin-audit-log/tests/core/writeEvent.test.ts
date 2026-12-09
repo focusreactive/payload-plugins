@@ -5,6 +5,12 @@ import {
   recordAuditEvent,
   writeAuditEvent,
 } from "../../src/core/writeEvent";
+import { guardedConfig } from "../helpers/fakeRequest";
+
+vi.mock("payload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("payload")>()),
+  createLocalReq: async (_options: unknown, payload: unknown) => ({ context: {}, payload }),
+}));
 
 const SETTINGS = { slug: "audit-events", recordIpAndUserAgent: true };
 
@@ -58,8 +64,8 @@ describe("buildEvent", () => {
 describe("writeAuditEvent", () => {
   it("inserts through the adapter in the caller's transaction", async () => {
     const create = vi.fn().mockResolvedValue({});
-    const payload = { db: { create } };
-    const req = { context: {} };
+    const payload = { db: { create }, config: guardedConfig() };
+    const req = { context: {}, payload };
     const event = {
       occurredAt: "t",
       action: "doc.delete" as const,
@@ -83,7 +89,11 @@ describe("recordAuditEvent", () => {
     const create = vi.fn();
     const error = vi.fn();
     const req = Object.defineProperty(
-      { context: {}, payloadAPI: "REST", payload: { db: { create }, logger: { error } } },
+      {
+        context: {},
+        payloadAPI: "REST",
+        payload: { db: { create }, logger: { error }, config: guardedConfig() },
+      },
       "headers",
       {
         get() {
@@ -108,7 +118,8 @@ const browser = () =>
 describe("recordAuditEvent client", () => {
   const recordWith = async (recordIpAndUserAgent: boolean, headers?: Headers) => {
     const create = vi.fn().mockResolvedValue({});
-    const req = { context: {}, payloadAPI: "REST", headers, payload: { db: { create } } };
+    const payload = { db: { create }, config: guardedConfig() };
+    const req = { context: {}, payloadAPI: "REST", headers, payload };
     await recordAuditEvent(
       req as never,
       { slug: "audit-events", recordIpAndUserAgent },
@@ -141,7 +152,11 @@ describe("recordAuditEvent client", () => {
 describe("logAuditEvent", () => {
   const payloadWith = (custom: Record<string, unknown> | undefined) => {
     const create = vi.fn().mockResolvedValue({});
-    return { create, payload: { db: { create }, config: { custom } } as never };
+    const guarded = guardedConfig().custom;
+    return {
+      create,
+      payload: { db: { create }, config: { custom: { ...custom, ...guarded } } } as never,
+    };
   };
   const args = {
     action: "auth.login" as const,
@@ -173,7 +188,11 @@ describe("logAuditEvent", () => {
       userAgent: "curl/8",
     });
     const fromReq = payloadWith(settings);
-    const req = { context: {}, headers: new Headers({ "user-agent": "Safari" }) };
+    const req = {
+      context: {},
+      headers: new Headers({ "user-agent": "Safari" }),
+      payload: fromReq.payload,
+    };
     await logAuditEvent(fromReq.payload, { ...args, req: req as never });
     expect(fromReq.create.mock.calls[0]?.[0].data).toMatchObject({
       ip: null,

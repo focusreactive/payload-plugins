@@ -12,6 +12,7 @@ import {
 import { useState } from "react";
 
 import { useTranslateField } from "../../../entities/translation/api/mutations/useTranslateField.js";
+import { useTranslatorCapabilities } from "../../../entities/translation/api/queries/useTranslatorCapabilities.js";
 import { LanguageTranslateIcon } from "../../../shared/lib/assets/icons/LanguageTranslateIcon.js";
 import { ReloadIcon } from "../../../shared/lib/assets/icons/ReloadIcon.js";
 import { SendIcon } from "../../../shared/lib/assets/icons/SendIcon.js";
@@ -51,12 +52,13 @@ import styles from "./styles.module.scss";
 const TranslateFieldControl = () => {
   const { value, path } = useField();
   const locale = useLocale();
-  const { collectionSlug, id } = useDocumentInfo();
+  const { collectionSlug, id, hasSavePermission } = useDocumentInfo();
   const { config } = useConfig();
   const { setModified } = useForm();
   const dispatchFields = useFormFields(([, dispatch]) => dispatch);
   const localeOptions = useLocaleOptions();
   const { mutateAsync, isPending } = useTranslateField();
+  const capabilities = useTranslatorCapabilities();
 
   // `config.localization` is `false | {…}`, so the truthy check is load-bearing (not just a nil guard).
   const defaultLocale = config.localization ? config.localization.defaultLocale : undefined;
@@ -76,7 +78,9 @@ const TranslateFieldControl = () => {
   // fieldLevel is off while creating a document: from-locale reads the *saved* document's value,
   // which doesn't exist yet — so the control is hidden entirely on a new/unsaved doc. (Re-enable
   // once translating the unsaved value in place is supported.) All hooks above run unconditionally.
-  if (id === undefined || id === null) return null;
+  if (id === undefined || id === null || !(capabilities.translate && hasSavePermission)) {
+    return null;
+  }
 
   // Source options: every locale except the one being edited (it's the fixed target).
   const sourceLocaleOptions = localeOptions.filter((option) => option.value !== targetCode);

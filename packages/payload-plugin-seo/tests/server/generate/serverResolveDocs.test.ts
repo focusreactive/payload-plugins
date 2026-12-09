@@ -1,30 +1,37 @@
+import { caller } from "@focus-reactive/payload-plugin-guard";
+import type { PayloadRequest } from "payload";
 import { describe, expect, it, vi } from "vitest";
 import { createServerResolveDocs } from "../../../src/server/generate/serverResolveDocs";
 
-function fakePayload(docsByCollection: Record<string, Array<{ id: number | string }>>) {
-  return {
-    find: vi.fn(async ({ collection }: { collection: string }) => ({
-      docs: docsByCollection[collection] ?? [],
-    })),
-  } as never;
+const USER = { id: 1, collection: "users" };
+
+function fakeRequest(docsByCollection: Record<string, Array<Record<string, unknown>>>) {
+  const find = vi.fn(async ({ collection }: { collection: string }) => ({
+    docs: docsByCollection[collection] ?? [],
+  }));
+  return { find, req: { user: USER, payload: { find } } as unknown as PayloadRequest };
 }
 
 describe("createServerResolveDocs", () => {
-  it("resolves docs by collection + id", async () => {
-    const payload = fakePayload({ media: [{ id: 1, url: "/a.jpg" } as never] });
+  it("resolves docs by collection and id with the caller's rights", async () => {
+    const { find, req } = fakeRequest({ media: [{ id: 1, url: "/a.jpg" }] });
     const store = await createServerResolveDocs(
-      payload,
+      caller(req),
       undefined
     )([{ collection: "media", ids: [1] }]);
     expect(store.get("media", 1)).toMatchObject({ url: "/a.jpg" });
-    expect((payload as { find: ReturnType<typeof vi.fn> }).find).toHaveBeenCalledWith(
-      expect.objectContaining({ collection: "media", overrideAccess: true })
+    expect(find).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: "media", overrideAccess: false, user: USER, req })
     );
   });
+
   it("returns undefined for missing ids and skips empty queries", async () => {
-    const payload = fakePayload({});
-    const store = await createServerResolveDocs(payload, "en")([{ collection: "media", ids: [] }]);
+    const { find, req } = fakeRequest({});
+    const store = await createServerResolveDocs(
+      caller(req),
+      "en"
+    )([{ collection: "media", ids: [] }]);
     expect(store.get("media", 99)).toBeUndefined();
-    expect((payload as { find: ReturnType<typeof vi.fn> }).find).not.toHaveBeenCalled();
+    expect(find).not.toHaveBeenCalled();
   });
 });

@@ -27,6 +27,7 @@ vi.mock("@payloadcms/ui", () => ({
 
 vi.mock("../../src/content/registry", () => ({
   resolveContentExtractor: () => () => Promise.resolve([]),
+  resolvePreviewPathResolver: () => undefined,
 }));
 
 // getInput echoes the current focus text into input.keyphrase (like the real build).
@@ -46,7 +47,7 @@ vi.mock("../../src/components/SeoDrawer/build-analysis-input", () => ({
 }));
 
 // Hold each analysis in flight until the test flushes it.
-vi.mock("../../src/components/SeoDrawer/languagePacks", () => ({
+vi.mock("../../src/engine/languagePacks", () => ({
   ensureLanguagePack: () =>
     new Promise<void>((resolve) => {
       packResolvers.push(resolve);

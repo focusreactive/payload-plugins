@@ -1,17 +1,36 @@
-import type { Endpoint, PayloadRequest } from "payload";
+import type { CollectionSlug, PayloadRequest, TypedUser } from "payload";
 
 import type { LiveRichTextField } from "../shared/protocol.js";
+import type { RegisterEndpoint, VisualEditingGuard } from "./guarded.js";
 import type { UnsavedRichTextDepth } from "./unsavedRichText/readAsUser.js";
 
-import { readUnsavedRichTextFor } from "../readUnsavedRichText.js";
-import { bodyOf, json, jsonBodyOf } from "./endpointJson.js";
+import { project } from "@focus-reactive/payload-plugin-guard";
+
+import {
+  DEFAULT_MAX_UNSAVED_STATE_LENGTH,
+  readUnsavedRichTextFor,
+} from "../readUnsavedRichText.js";
+import { json } from "./endpointJson.js";
+import { documentInfoEndpoint } from "./fieldEdit/documentInfoEndpoint.js";
 import { fieldEditEndpoint } from "./fieldEdit/fieldEditEndpoint.js";
 import { mediaOptionsEndpoint } from "./fieldEdit/mediaOptionsEndpoint.js";
 import { richTextValueEndpoint } from "./fieldEdit/richTextValueEndpoint.js";
+import { pathInPlugin } from "./guarded.js";
+import { readUnsaved } from "./unsavedRichText/postedRequest.js";
 import { isPlainObject } from "../shared/plainObject.js";
 import { VE_PREVIEW_GRANT_PATH, VE_UNSAVED_RICH_TEXT_PATH } from "../shared/protocol.js";
 import { documentAddressOf, isVeDocument, veDocumentOf } from "../shared/veDocument.js";
+import { mayPreview } from "./previewers.js";
 import { PREVIEW_GRANT_TTL_MS, readPreviewGrant, signPreviewGrant } from "./previewGrant.js";
+import { rowOperationEndpoint } from "./rowOperation/rowOperationEndpoint.js";
+import { rowOptionsEndpoint } from "./rowOperation/rowOptionsEndpoint.js";
+import type { BlockTemplates } from "./rowTemplates/blockTemplates.js";
+import {
+  blockTemplateEndpoint,
+  blockTemplatesEndpoint,
+} from "./rowTemplates/blockTemplatesEndpoint.js";
+import { registerEditingTools } from "../mcp/tools.js";
+import { idOfCollection, storedDocumentOf } from "./storedDocument.js";
 
 export type RenderHtml = (args: {
   value: unknown;
@@ -29,94 +48,155 @@ export type UnsavedRichTextEndpointOptions = {
 
 export const ENDPOINT_READ_TIME_LIMIT_MS = 8000;
 const HTML_FORMAT = "html";
+const MAX_UNSAVED_REQUEST_BYTES = 4 * 1024 * 1024;
 
-const jsonToAnyOrigin = (body: unknown, status: number, req: PayloadRequest): Response => {
-  const origin = req.headers.get("Origin");
-  const headers = new Headers({ "Cache-Control": "no-store", Vary: "Origin" });
-  if (origin) headers.set("Access-Control-Allow-Origin", origin);
-  return Response.json(body, { headers, status });
+const documentOf = (raw: unknown) => {
+  if (!isPlainObject(raw) || !isVeDocument(raw)) throw new TypeError("not a document");
+  return veDocumentOf(raw);
 };
 
-const grantEndpoint: Endpoint = {
-  handler: async (req) => {
-    const { user } = req;
-    if (!user) return json({ grant: null }, 401);
-    const body = await jsonBodyOf(req);
-    if (!isPlainObject(body) || !isVeDocument(body)) return json({ grant: null }, 400);
+const grantEndpoint: RegisterEndpoint = (guard) =>
+  guard.endpoint({
+    capability: "preview",
+    handler: async ({ input, req }) => {
+      const user = req.user as TypedUser;
+      const document = storedDocumentOf(req.payload, input);
+      const readable =
+        document && (await document.readAsTheEditor({ depth: 0, locale: undefined, user }));
+      if (!readable) return json({ grant: null }, 404);
 
-    const expiresAt = Date.now() + PREVIEW_GRANT_TTL_MS;
-    const grant = signPreviewGrant(
-      {
-        document: documentAddressOf(veDocumentOf(body)),
-        expiresAt,
-        userCollection: user.collection,
-        userId: user.id,
-      },
-      req.payload.secret
-    );
-    return json({ expiresAt, grant }, 200);
-  },
-  method: "post",
-  path: VE_PREVIEW_GRANT_PATH,
-};
-
-const grantedUserOf = async (req: PayloadRequest, token: unknown) => {
-  const grant = readPreviewGrant(token, req.payload.secret, Date.now());
-  if (!grant) return null;
-  const auth = req.payload.collections[grant.userCollection]?.config.auth;
-  if (!auth) return null;
-  const user = await req.payload.findByID({
-    collection: grant.userCollection,
-    depth: auth.depth,
-    disableErrors: true,
-    id: grant.userId,
-    overrideAccess: true,
+      const expiresAt = Date.now() + PREVIEW_GRANT_TTL_MS;
+      const sid = (user as { _sid?: unknown })._sid;
+      const grant = signPreviewGrant(
+        {
+          document: documentAddressOf(input),
+          expiresAt,
+          userCollection: user.collection,
+          userId: user.id,
+          ...(typeof sid === "string" && { sid }),
+        },
+        req.payload.secret
+      );
+      return json({ expiresAt, grant }, 200);
+    },
+    input: documentOf,
+    kind: "panel",
+    method: "post",
+    path: pathInPlugin(VE_PREVIEW_GRANT_PATH),
   });
-  return user
-    ? { document: grant.document, user: { ...user, collection: grant.userCollection } }
+
+const holdsTheSession = (user: Record<string, unknown>, sid: string | undefined): boolean =>
+  sid !== undefined &&
+  Array.isArray(user.sessions) &&
+  user.sessions.some((session) => isPlainObject(session) && session.id === sid);
+
+const grantedUserOf = async (guard: VisualEditingGuard, req: PayloadRequest, token: unknown) => {
+  const grant = readPreviewGrant(token, req.payload.secret, Date.now());
+  const adminCollection = req.payload.config.admin.user as CollectionSlug;
+  if (!grant || grant.userCollection !== adminCollection) return null;
+  const auth = req.payload.collections[adminCollection]?.config.auth;
+  const id = idOfCollection(req.payload, adminCollection, String(grant.userId));
+  if (!auth || id === null) return null;
+  const found = await guard
+    .system(
+      req,
+      "load the admin user a signed preview grant names, to check their session and rights again"
+    )
+    .findByID({ collection: adminCollection, depth: auth.depth, id })
+    .catch(() => null);
+  if (!found) return null;
+  const stored = project(found, (doc) => doc as Record<string, unknown>);
+  if (auth.verify && !stored._verified) return null;
+  if (auth.useSessions && !holdsTheSession(stored, grant.sid)) return null;
+  const { sessions: _sessions, ...user } = stored;
+  const granted = { ...user, collection: adminCollection } as unknown as TypedUser;
+  return (await mayPreview(req.payload, granted))
+    ? { document: grant.document, user: granted }
     : null;
 };
 
-const unsavedRichTextEndpoint = ({
-  depth,
-  readWholeDocument,
-  renderHtml,
-}: Omit<UnsavedRichTextEndpointOptions, "inlineEditing">): Endpoint => ({
-  handler: async (req) => {
-    const body = await bodyOf(req);
-    if (!isPlainObject(body)) return jsonToAnyOrigin({ value: null }, 400, req);
+const unsavedRichTextEndpoint =
+  ({
+    depth,
+    readWholeDocument,
+    renderHtml,
+  }: Omit<UnsavedRichTextEndpointOptions, "inlineEditing">): RegisterEndpoint =>
+  (guard) =>
+    guard.endpoint({
+      handler: async ({ input, req }) => {
+        if (!isPlainObject(input)) return json({ value: null }, 400);
 
-    const granted = await grantedUserOf(req, body.grant);
-    if (!granted) return jsonToAnyOrigin({ value: null }, 401, req);
+        const granted = await grantedUserOf(guard, req, input.grant);
+        if (!granted) return json({ value: null }, 401);
 
-    const value = await readUnsavedRichTextFor({
-      allows: ({ field }) => documentAddressOf(field) === granted.document,
-      depth,
-      payload: req.payload,
-      readWholeDocument,
-      request: body.request,
-      timeLimitMs: ENDPOINT_READ_TIME_LIMIT_MS,
-      user: granted.user as Parameters<typeof readUnsavedRichTextFor>[0]["user"],
+        const value = await readUnsavedRichTextFor({
+          allows: ({ field }) => documentAddressOf(field) === granted.document,
+          depth,
+          payload: req.payload,
+          readWholeDocument,
+          request: input.request,
+          timeLimitMs: ENDPOINT_READ_TIME_LIMIT_MS,
+          user: granted.user as Parameters<typeof readUnsavedRichTextFor>[0]["user"],
+        });
+        if (input.format !== HTML_FORMAT) return json({ value }, 200);
+        const unsaved = readUnsaved(req.payload, input.request, DEFAULT_MAX_UNSAVED_STATE_LENGTH);
+        if (value === null || !renderHtml || !unsaved) return json({ html: null }, 200);
+
+        req.user = granted.user;
+        const html = await renderHtml({
+          field: unsaved.field,
+          locale: unsaved.locale,
+          req,
+          value,
+        });
+        return json({ html }, 200);
+      },
+      input: (raw) => raw,
+      kind: "public",
+      maxBodyBytes: MAX_UNSAVED_REQUEST_BYTES,
+      method: "post",
+      path: pathInPlugin(VE_UNSAVED_RICH_TEXT_PATH),
     });
-    if (body.format !== HTML_FORMAT) return jsonToAnyOrigin({ value }, 200, req);
-    if (value === null || !renderHtml || !isPlainObject(body.request)) {
-      return jsonToAnyOrigin({ html: null }, 200, req);
-    }
 
-    const request = body.request as { field: LiveRichTextField; locale?: string };
-    req.user = granted.user as PayloadRequest["user"];
-    const html = await renderHtml({ field: request.field, locale: request.locale, req, value });
-    return jsonToAnyOrigin({ html }, 200, req);
-  },
-  method: "post",
-  path: VE_UNSAVED_RICH_TEXT_PATH,
-});
-
-export const visualEditingEndpoints = ({
-  inlineEditing,
-  ...options
-}: UnsavedRichTextEndpointOptions): Endpoint[] => [
-  grantEndpoint,
-  unsavedRichTextEndpoint(options),
-  ...(inlineEditing ? [fieldEditEndpoint, mediaOptionsEndpoint, richTextValueEndpoint] : []),
-];
+export const registerVisualEditingEndpoints = (
+  guard: VisualEditingGuard,
+  {
+    blockTemplates,
+    imageDescriptionField,
+    inlineEditing,
+    rowOperations,
+    rowVisibilityField,
+    ...options
+  }: UnsavedRichTextEndpointOptions & {
+    imageDescriptionField: string;
+    blockTemplates?: BlockTemplates;
+    rowOperations: boolean;
+    rowVisibilityField?: string;
+  }
+): void => {
+  const rowOptionsOf = { blockTemplates, rowVisibilityField };
+  const rowOperation = rowOperationEndpoint(rowOptionsOf);
+  const rowOptions = rowOptionsEndpoint(rowOptionsOf);
+  const endpoints: RegisterEndpoint[] = [
+    grantEndpoint,
+    unsavedRichTextEndpoint(options),
+    ...(inlineEditing
+      ? [
+          fieldEditEndpoint,
+          mediaOptionsEndpoint(imageDescriptionField),
+          richTextValueEndpoint,
+          documentInfoEndpoint,
+          blockTemplatesEndpoint(blockTemplates),
+          blockTemplateEndpoint(blockTemplates),
+          ...(rowOperations ? [rowOperation, rowOptions] : []),
+        ]
+      : []),
+  ];
+  for (const register of endpoints) register(guard);
+  if (inlineEditing) {
+    registerEditingTools(guard, {
+      fieldEdit: fieldEditEndpoint,
+      ...(rowOperations && { rowOperation, rowOptions }),
+    });
+  }
+};

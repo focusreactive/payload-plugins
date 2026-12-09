@@ -1,4 +1,11 @@
-import type { CollectionConfig } from "payload";
+import { type CollectionBeforeValidateHook, type CollectionConfig, ValidationError } from "payload";
+
+const requireTenantOnCreate: CollectionBeforeValidateHook = ({ data, operation }) => {
+  if (operation === "create" && !data?.tenant) {
+    throw new ValidationError({ errors: [{ message: "A tenant is required.", path: "tenant" }] });
+  }
+  return data;
+};
 
 // A tenant-scoped content collection. The multi-tenant plugin adds a `tenant`
 // field automatically (made visible in the admin via `debug: true`) and filters
@@ -8,12 +15,10 @@ export const Pages: CollectionConfig = {
     useAsTitle: "title",
     defaultColumns: ["title", "tenant"],
   },
-  access: {
-    read: () => true,
-  },
   // Visual editing only enriches DRAFT reads, so the collection needs Payload
   // drafts enabled. The frontend reads published content by default and switches
   // to drafts under Next.js draft mode (see the /next/preview route).
+  hooks: { beforeValidate: [requireTenantOnCreate] },
   versions: {
     drafts: true,
   },
@@ -29,7 +34,7 @@ export const Pages: CollectionConfig = {
       required: true,
       index: true,
       // Intentionally NOT globally unique: each tenant has its own `home`,
-      // `products`, etc. Uniqueness is per-tenant — the same slug under a
+      // `products`, etc. Uniqueness is per-tenant - the same slug under a
       // different tenant is a different page, and a slug that only exists for
       // one tenant 404s under another. That isolation is the whole demo.
       admin: {

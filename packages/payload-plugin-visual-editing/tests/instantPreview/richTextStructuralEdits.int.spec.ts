@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminState } from "../../src/admin/instantPreview/previewSession";
@@ -70,7 +72,7 @@ const announcedKeysOf = ({
 describe("rich text in the preview while the editor changes its structure", () => {
   let content: HTMLElement;
   let overlay: Overlay | undefined;
-  let postToAdmin: ReturnType<typeof vi.fn>;
+  let postToAdmin: Mock;
   let editor: EditorState;
   let savedDocument: { [FIELD_KEY]: EditorState };
   let renderedByReact: WeakMap<Element, string>;

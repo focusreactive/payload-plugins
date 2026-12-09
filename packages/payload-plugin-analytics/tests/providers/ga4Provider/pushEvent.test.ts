@@ -67,8 +67,8 @@ describe("pushPageView", () => {
   it("calls gtag with page_view + page_path/title/location AND the three session params", () => {
     const spy = vi.fn();
     window.gtag = spy;
-    pushPageView("/about", "About", "https://example.com/about");
-    const [, name, params] = spy.mock.calls[0];
+    pushPageView("/about", "About");
+    const [, name, params] = spy.mock.calls.find(([kind]) => kind === "event")!;
     expect(name).toBe("page_view");
     expect(params.page_path).toBe("/about");
     expect(params.fr_session_id).toMatch(/^[0-9a-f-]{36}$/u);
@@ -77,7 +77,24 @@ describe("pushPageView", () => {
 
   it("no-ops when gtag is undefined", () => {
     delete window.gtag;
-    expect(() => pushPageView("/x", "X", "https://x")).not.toThrow();
+    expect(() => pushPageView("/x", "X")).not.toThrow();
+  });
+});
+
+describe("page URLs sent to GA4", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("drop every query parameter but the campaign ones, and the fragment", () => {
+    window.history.replaceState(null, "", "/reset?token=abc&email=a%40b.c&utm_source=news#done");
+    const spy = vi.fn();
+    window.gtag = spy;
+    pushEvent("form_submit");
+    pushPageView("/reset?utm_source=news", "Reset");
+    const location = `${window.location.origin}/reset?utm_source=news`;
+    expect(spy.mock.calls[0]![2].page_location).toBe(location);
+    expect(spy).toHaveBeenCalledWith("set", expect.objectContaining({ page_location: location }));
+    const events = spy.mock.calls.filter(([kind]) => kind === "event").map((call) => call[2]);
+    expect(JSON.stringify(events)).not.toMatch(/token|email|#done/u);
   });
 });
 

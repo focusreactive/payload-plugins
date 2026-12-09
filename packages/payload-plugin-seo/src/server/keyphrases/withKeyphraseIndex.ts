@@ -1,24 +1,24 @@
 import type { Config } from "payload";
-import { DEFAULT_LOCALES } from "../../constants";
-import type { SeoPluginConfig } from "../../types/config";
-import { isKeyphraseIndexEnabled } from "../../utils/config/isKeyphraseIndexEnabled";
-import { createLinkSuggestionsEndpoint } from "../links/endpoint";
+import type { SeoPluginOptions } from "../../types/config";
+import { registerLinkSuggestionsEndpoint } from "../links/endpoint";
 import { createKeyphraseCleanupHook } from "./cleanupHook";
 import { createKeyphraseCollection } from "./collection";
-import { createKeyphraseEndpoints } from "./endpoints";
-import type { KeyphraseScope } from "./types";
+import { registerKeyphraseEndpoints } from "./endpoints";
+import { registerKeyphraseTools } from "./tools";
+import type { KeyphraseScope, SeoGuard } from "./types";
 
-export function withKeyphraseIndex(incoming: Config, config: SeoPluginConfig): Config {
-  if (!isKeyphraseIndexEnabled(config)) return incoming;
-
-  const indexedSlugs = config.collections.map((c) => c.slug);
-  const scope: KeyphraseScope = {
-    collections: indexedSlugs,
-    locales: config.supportedLocales ?? DEFAULT_LOCALES,
-  };
+export function withKeyphraseIndex(
+  incoming: Config,
+  options: SeoPluginOptions,
+  scope: KeyphraseScope,
+  guard: SeoGuard
+): Config {
+  registerKeyphraseEndpoints(guard, scope, options.access);
+  registerKeyphraseTools(guard, scope, options.access);
+  registerLinkSuggestionsEndpoint(guard, scope);
 
   const collections = (incoming.collections ?? []).map((collection) => {
-    if (!indexedSlugs.includes(collection.slug)) return collection;
+    if (!scope.collections.includes(collection.slug)) return collection;
 
     return {
       ...collection,
@@ -26,19 +26,11 @@ export function withKeyphraseIndex(incoming: Config, config: SeoPluginConfig): C
         ...collection.hooks,
         afterDelete: [
           ...(collection.hooks?.afterDelete ?? []),
-          createKeyphraseCleanupHook(collection.slug),
+          createKeyphraseCleanupHook(guard, collection.slug),
         ],
       },
     };
   });
 
-  return {
-    ...incoming,
-    collections: [...collections, createKeyphraseCollection()],
-    endpoints: [
-      ...(incoming.endpoints ?? []),
-      ...createKeyphraseEndpoints(scope),
-      createLinkSuggestionsEndpoint(scope),
-    ],
-  };
+  return { ...incoming, collections: [...collections, createKeyphraseCollection(guard)] };
 }

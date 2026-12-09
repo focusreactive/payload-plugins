@@ -1,56 +1,81 @@
 import type { CollectionAfterDeleteHook, CollectionConfig, Config } from "payload";
 import { describe, expect, it, vi } from "vitest";
-import { KEYPHRASES_COLLECTION_SLUG } from "../../../src/constants";
+import {
+  KEYPHRASES_COLLECTION_SLUG,
+  KEYPHRASES_PATH,
+  KEYPHRASE_USAGE_PATH,
+  LINK_SUGGESTIONS_PATH,
+} from "../../../src/constants";
 import { withKeyphraseIndex } from "../../../src/server/keyphrases/withKeyphraseIndex";
+import { fakeGuard } from "../fixtures/fakeGuard";
 
 const incoming = {
   collections: [
     { slug: "posts", fields: [] },
     { slug: "media", fields: [] },
   ],
-  endpoints: [],
 } as unknown as Config;
 
-const pluginConfig = { collections: [{ slug: "posts", extractContentPath: "@/x#default" }] };
+const options = {
+  collections: [{ slug: "posts", extractContentPath: "@/x#default" }],
+  access: {},
+} as never;
 
 function findCollection(config: Config, slug: string): CollectionConfig | undefined {
   return config.collections?.find((c) => c.slug === slug);
 }
 
-const enabled = () => withKeyphraseIndex(incoming, pluginConfig);
+function indexed() {
+  const { guard, definitions, tools } = fakeGuard(["posts"]);
+  const config = withKeyphraseIndex(
+    incoming,
+    options,
+    { collections: ["posts"], locales: ["en"] },
+    guard
+  );
+  return { config, definitions, tools };
+}
 
 describe("withKeyphraseIndex", () => {
-  it("changes nothing when the option is off", () => {
-    expect(withKeyphraseIndex(incoming, { ...pluginConfig, keyphraseIndex: false })).toBe(incoming);
-  });
-
-  it("is on by default", () => {
-    expect(findCollection(enabled(), KEYPHRASES_COLLECTION_SLUG)).toBeDefined();
-  });
-
   it("adds the collection, endpoints and an afterDelete hook on indexed collections", () => {
-    const result = enabled();
+    const { config, definitions } = indexed();
 
-    expect(findCollection(result, KEYPHRASES_COLLECTION_SLUG)).toBeDefined();
-    expect(result.endpoints?.map((e) => e.path)).toEqual(
-      expect.arrayContaining(["/seo/keyphrases", "/seo/keyphrase-usage", "/seo/link-suggestions"])
-    );
-    expect(findCollection(result, "posts")?.hooks?.afterDelete).toHaveLength(1);
-    expect(findCollection(result, "media")?.hooks?.afterDelete).toBeUndefined();
+    expect(findCollection(config, KEYPHRASES_COLLECTION_SLUG)).toBeDefined();
+    expect(definitions.map((d) => `${d.method} ${d.path}`)).toEqual([
+      `get ${KEYPHRASES_PATH}`,
+      `put ${KEYPHRASES_PATH}`,
+      `get ${KEYPHRASE_USAGE_PATH}`,
+      `post ${LINK_SUGGESTIONS_PATH}`,
+    ]);
+    expect(findCollection(config, "posts")?.hooks?.afterDelete).toHaveLength(1);
+    expect(findCollection(config, "media")?.hooks?.afterDelete).toBeUndefined();
   });
 
-  it("the hook deletes the document's rows in every locale", async () => {
-    const hook = findCollection(enabled(), "posts")?.hooks?.afterDelete?.[0];
-    const del = vi.fn(async () => ({ docs: [] }));
-    const req = { payload: { delete: del } };
+  it("adds the keyphrase tools, each on the capability of its endpoint", () => {
+    const { tools } = indexed();
+
+    expect(tools.map(({ name, capability }) => `${name} ${capability}`)).toEqual([
+      "getKeyphrases viewKeyphrases",
+      "setKeyphrases editKeyphrases",
+      "getKeyphraseUsage viewKeyphrases",
+    ]);
+  });
+
+  it("the hook deletes the document's rows in every locale, one by one", async () => {
+    const hook = findCollection(indexed().config, "posts")?.hooks?.afterDelete?.[0];
+    const find = vi.fn(async () => ({ docs: [{ id: 3 }, { id: 4 }] }));
+    const del = vi.fn(async (_args: { id: number }) => ({}));
+    const req = { payload: { find, delete: del } };
 
     await hook?.({ id: 12, req } as unknown as Parameters<CollectionAfterDeleteHook>[0]);
 
-    expect(del).toHaveBeenCalledWith({
-      collection: KEYPHRASES_COLLECTION_SLUG,
-      where: { and: [{ docCollection: { equals: "posts" } }, { docId: { equals: "12" } }] },
-      overrideAccess: true,
-      req,
-    });
+    expect(find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: KEYPHRASES_COLLECTION_SLUG,
+        where: { and: [{ docCollection: { equals: "posts" } }, { docId: { equals: "12" } }] },
+        overrideAccess: true,
+      })
+    );
+    expect(del.mock.calls.map(([args]) => args.id)).toEqual([3, 4]);
   });
 });

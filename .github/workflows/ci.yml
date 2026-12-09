@@ -1,0 +1,155 @@
+name: CI
+
+# Pull requests run this workflow directly. Pushes to main and major/* run it through
+# release.yml, which calls it and releases only when every job here passed on that commit.
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  static:
+    name: Build, types, lint, security
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      - name: Build the packages
+        run: bunx turbo run build --filter='./packages/*'
+
+      - name: Check types
+        run: |
+          bunx turbo run check-types
+          bunx tsgo --noEmit -p scripts
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Security check
+        run: bun run check-security
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Audit the published runtime dependencies
+        run: bun run check-audit
+
+  test-packages:
+    name: Package tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      - name: Build the packages
+        run: bunx turbo run build --filter='./packages/*'
+
+      - name: Test the packages
+        run: bunx turbo run test --filter='./packages/*'
+
+  test-apps-sqlite:
+    name: App tests (sqlite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      - name: Build the packages
+        run: bunx turbo run build --filter='./packages/*'
+
+      - name: apps/dev unit tests
+        working-directory: apps/dev
+        run: bun run test
+
+      - name: apps/dev integration tests
+        working-directory: apps/dev
+        run: bun run test:integration:sqlite
+
+      - name: apps/multi-tenancy-demo tests
+        working-directory: apps/multi-tenancy-demo
+        run: bun run test
+
+  test-cms:
+    name: cms tests (Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      - name: Build the packages
+        run: bunx turbo run build --filter='./packages/*'
+
+      - name: Generate a Payload secret for this run
+        run: |
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          echo "PAYLOAD_SECRET=$secret" >> "$GITHUB_ENV"
+
+      - name: Migrate the test database
+        working-directory: apps/cms
+        run: bun run migrate
+
+      - name: Integration tests
+        working-directory: apps/cms
+        run: bun run test:int

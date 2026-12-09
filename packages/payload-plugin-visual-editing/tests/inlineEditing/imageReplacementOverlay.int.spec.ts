@@ -1,10 +1,14 @@
-import type { MockInstance } from "vitest";
+import type { Mock, MockInstance } from "vitest";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
 
+import type { ImageSize } from "../../src/client/inlineEditing/shownImage";
+
 import { createOverlay } from "../../src/client/createOverlay";
+import { MEDIA_API_TIME_LIMIT_MS } from "../../src/client/inlineEditing/adminEditChannel";
+import { THUMBNAIL_SIZE } from "../../src/client/inlineEditing/imageReplacement";
 import { DATA_VE_MEDIA_PICKER_ATTR } from "../../src/client/inlineEditing/mediaPicker";
 import { DATA_VE_SAVE_STATUS_ATTR } from "../../src/client/inlineEditing/saveStatus";
 import { DATA_VE_ACTION_ATTR } from "../../src/client/overlay/constants";
@@ -17,12 +21,20 @@ import {
   DATA_VE_LOCALE_ATTR,
   DATA_VE_PATH_ATTR,
   DATA_VE_VALUE_ID_ATTR,
+  VE_DOCUMENTS_PATH,
+  VE_ENDPOINT_ANSWER_TYPE,
+  VE_ENDPOINT_REQUEST_TYPE,
+  VE_FIELD_EDIT_PATH,
   VE_FIELD_EDIT_REFUSED_TYPE,
   VE_FIELD_EDIT_TYPE,
   VE_FIELD_SNAPSHOT_TYPE,
-  VE_MEDIA_PICK_CANCELLED_TYPE,
+  VE_MEDIA_OPTIONS_ANSWER_TYPE,
+  VE_MEDIA_OPTIONS_PATH,
+  VE_MEDIA_OPTIONS_REQUEST_TYPE,
   VE_MEDIA_PICKED_TYPE,
+  VE_MEDIA_PICK_CANCELLED_TYPE,
   VE_MESSAGE_TYPE,
+  VE_OPEN_FORMS_TYPE,
   VE_PICK_MEDIA_TYPE,
 } from "../../src/shared/protocol";
 
@@ -45,6 +57,7 @@ const PAGE = { collectionSlug: "page", docId: "1", kind: "collection" } as const
 const IMAGE_FIELD = { ...PAGE, key: "image", locale: "en" };
 
 const LIGHTHOUSE = {
+  alt: "A lighthouse",
   filename: "lighthouse.jpg",
   id: 9,
   thumbnailUrl: "/api/media/file/lighthouse-small.jpg",
@@ -76,7 +89,7 @@ const retryButton = () =>
 
 const retry = () => retryButton()?.click();
 
-const messagesOfType = (post: ReturnType<typeof vi.fn>, type: string) =>
+const messagesOfType = (post: Mock, type: string) =>
   post.mock.calls.map(([message]) => message as { type: string }).filter((m) => m.type === type);
 
 const renderImage = (src = "/old.jpg") => {
@@ -91,8 +104,9 @@ describe("replacing an image on the page", () => {
   let image: HTMLImageElement;
   let overlay: Overlay;
   let ctx: OverlayCtx;
-  let fetchApi: ReturnType<typeof vi.fn>;
+  let fetchApi: Mock;
   let isSaved: boolean;
+  let listed: object[];
   let optionsStatus: number;
   let optionsRefusal: string | undefined;
   let open: MockInstance<typeof window.open>;
@@ -147,6 +161,7 @@ describe("replacing an image on the page", () => {
     image = mark(renderImage());
     main.append(heading, image);
     isSaved = true;
+    listed = [LIGHTHOUSE];
     optionsStatus = 200;
     optionsRefusal = undefined;
     fetchApi = vi.fn((url: string) => {
@@ -154,7 +169,7 @@ describe("replacing an image on the page", () => {
       const body = isListing
         ? {
             collection: "media",
-            documents: [LIGHTHOUSE],
+            documents: listed,
             hasNextPage: false,
             reason: optionsRefusal,
           }
@@ -232,6 +247,74 @@ describe("replacing an image on the page", () => {
       expect(offersReplacement(described)).toBe(false);
     });
 
+    it("offers to replace an image whose description names its upload field, and saves from the media it showed", async () => {
+      image.remove();
+      image = await render(renderImage("/images/harbour.jpg?width=1080"));
+      image.setAttribute("alt", stega("A harbour", "image", { valueId: "3" }));
+      await flushMutations();
+
+      expect(offersReplacement(image)).toBe(true);
+      expect(image.getAttribute(DATA_VE_VALUE_ID_ATTR)).toBe("3");
+
+      await useLighthouse();
+
+      expect(image.getAttribute("src")).toBe(`${CMS}/api/media/file/lighthouse.jpg`);
+      expect(requestsTo("/visual-editing/field-edit")).toEqual([
+        { ...IMAGE_FIELD, base: "3", value: "9" },
+      ]);
+    });
+
+    describe("whose description names its upload field", () => {
+      beforeEach(async () => {
+        image.remove();
+        image = await render(renderImage());
+        image.setAttribute("alt", stega("A harbour", "image", { valueId: "3" }));
+        await flushMutations();
+      });
+
+      it("shows the description of the picked media", async () => {
+        await useLighthouse();
+
+        expect(image.getAttribute("alt")).toBe("A lighthouse");
+      });
+
+      it("shows no description for picked media that has none", async () => {
+        const { alt: _alt, ...undescribed } = LIGHTHOUSE;
+        listed = [undescribed];
+
+        await useLighthouse();
+
+        expect(image.getAttribute("alt")).toBe("");
+      });
+
+      it("shows its own description again when the save is refused", async () => {
+        isSaved = false;
+
+        await useLighthouse();
+
+        expect(image.getAttribute("alt")).toBe("A harbour");
+      });
+    });
+
+    it("leaves the description of an image the page marked itself", async () => {
+      image.setAttribute("alt", "Old harbour");
+
+      await useLighthouse();
+
+      expect(image.getAttribute("alt")).toBe("Old harbour");
+    });
+
+    it("offers it for an element the page marked around one image whose description names the field too", async () => {
+      const figure = mark(document.createElement("figure"), "portrait");
+      const portrait = renderImage();
+      portrait.setAttribute("alt", stega("A portrait", "portrait", { valueId: "4" }));
+      figure.append(portrait);
+      await render(figure);
+
+      expect(portrait.hasAttribute(DATA_VE_PATH_ATTR)).toBe(false);
+      expect(offersReplacement(figure)).toBe(true);
+    });
+
     it("offers nothing for a value read in every locale", async () => {
       const localized = mark(renderImage(), "localizedImage");
       localized.setAttribute(DATA_VE_LOCALE_ATTR, "de");
@@ -278,6 +361,71 @@ describe("replacing an image on the page", () => {
       expect(image.hasAttribute("srcset")).toBe(false);
       expect(requestsTo("/visual-editing/field-edit")).toEqual([{ ...IMAGE_FIELD, value: "9" }]);
       expect(statusLabel()).toBe("Saved");
+    });
+
+    it("shows the picked media at the address the site gives for it", async () => {
+      const buildImageUrl = vi.fn(
+        ({ filename }: { filename?: string }) => `/images/${filename}?width=1080`
+      );
+      ctx = { ...ctx, buildImageUrl };
+
+      await useLighthouse();
+
+      expect(image.getAttribute("src")).toBe("/images/lighthouse.jpg?width=1080");
+      expect(buildImageUrl).toHaveBeenCalledWith(expect.objectContaining(LIGHTHOUSE));
+    });
+
+    describe("the thumbnails of the picker", () => {
+      const openPicker = async () => {
+        offersReplacement(image);
+        click(actionButton());
+        await flushMutations();
+      };
+
+      const thumbnailSrc = () => picker()?.querySelector(".grid img")?.getAttribute("src");
+
+      it("are at the address the site gives for the thumbnail of the media, at the size of a thumbnail", async () => {
+        const buildImageUrl = vi.fn(
+          ({ url }: { url: string }, size?: ImageSize) =>
+            `/_image?url=${encodeURIComponent(url)}&w=${size?.width ?? 1920}`
+        );
+        ctx = { ...ctx, buildImageUrl };
+
+        await openPicker();
+
+        expect(thumbnailSrc()).toBe(
+          `/_image?url=${encodeURIComponent(LIGHTHOUSE.thumbnailUrl)}&w=${THUMBNAIL_SIZE.width}`
+        );
+        expect(buildImageUrl).toHaveBeenCalledWith(
+          { ...LIGHTHOUSE, url: LIGHTHOUSE.thumbnailUrl },
+          THUMBNAIL_SIZE
+        );
+      });
+
+      it("are at the address of the API when the site gives none", async () => {
+        ctx = { ...ctx, buildImageUrl: () => undefined };
+
+        await openPicker();
+
+        expect(thumbnailSrc()).toBe(`${CMS}/api/media/file/lighthouse-small.jpg`);
+      });
+
+      it("are at the address of the API without the option", async () => {
+        await openPicker();
+
+        expect(thumbnailSrc()).toBe(`${CMS}/api/media/file/lighthouse-small.jpg`);
+      });
+
+      it("leave the picked image on the page at the full address the site gives", async () => {
+        ctx = {
+          ...ctx,
+          buildImageUrl: ({ url }, size) => `/_image?url=${url}&w=${size?.width ?? 1920}`,
+        };
+
+        await useLighthouse();
+
+        expect(image.getAttribute("src")).toBe("/_image?url=/api/media/file/lighthouse.jpg&w=1920");
+      });
     });
 
     it("names the media the page shows as the one the save began from", async () => {
@@ -420,9 +568,39 @@ describe("replacing an image on the page", () => {
       ...overrides,
     });
 
-    const ask = () => {
+    const openThePicker = async () => {
       offersReplacement(image);
       click(actionButton());
+      await flushMutations();
+    };
+
+    const answerTheListOf = (admin: Mock, answer: unknown, ok = true) => {
+      const [request] = messagesOfType(admin, VE_MEDIA_OPTIONS_REQUEST_TYPE).slice(-1) as {
+        requestId?: string;
+      }[];
+      postFromAdmin({
+        answer,
+        ok,
+        requestId: request?.requestId,
+        type: VE_MEDIA_OPTIONS_ANSWER_TYPE,
+      });
+    };
+
+    const listLighthouse = async (admin = postToAdmin) => {
+      await openThePicker();
+      answerTheListOf(admin, { collection: "media", documents: [LIGHTHOUSE], hasNextPage: false });
+      await flushMutations();
+    };
+
+    const useListed = async () => {
+      picker()?.querySelector<HTMLButtonElement>(".grid button")?.click();
+      picker()?.querySelector<HTMLButtonElement>('[data-action="use"]')?.click();
+      await flushMutations();
+    };
+
+    const ask = async (admin = postToAdmin) => {
+      await listLighthouse(admin);
+      await useListed();
     };
 
     beforeEach(() => {
@@ -433,6 +611,15 @@ describe("replacing an image on the page", () => {
 
     it("offers nothing for a document the admin holds no form of", () => {
       expect(offersReplacement(image)).toBe(false);
+    });
+
+    it("offers nothing for an image the page asks to open in the admin", async () => {
+      formOfThePage();
+      const opensInTheAdmin = mark(renderImage(), "logo");
+      opensInTheAdmin.setAttribute("data-ve-opens", "admin");
+      await render(opensInTheAdmin);
+
+      expect(offersReplacement(opensInTheAdmin)).toBe(false);
     });
 
     it("offers to replace the image once the admin sent values of its document", () => {
@@ -450,69 +637,160 @@ describe("replacing an image on the page", () => {
       expect(offersReplacement(ofHeader)).toBe(false);
     });
 
-    it("asks the admin to pick media for the field and draws no picker of its own", async () => {
+    it("replaces an image of a document no form takes with the picker of the page, through the endpoints the admin calls", async () => {
+      ctx.otherDocuments = "inline";
       formOfThePage();
+      postFromAdmin({
+        open: [PAGE],
+        takesEdits: { ...PAGE, locale: "en" },
+        type: VE_OPEN_FORMS_TYPE,
+      });
+      const ofHeader = mark(renderImage(), "logo");
+      ofHeader.setAttribute(DATA_VE_COLLECTION_ATTR, "header");
+      await render(ofHeader);
+      type Request = { path: string; body: Record<string, unknown>; requestId: string };
+      const requestsFor = (path: string) =>
+        (messagesOfType(postToAdmin, VE_ENDPOINT_REQUEST_TYPE) as unknown as Request[]).filter(
+          (request) => request.path === path
+        );
+      const answer = (request: Request | undefined, answered: unknown) =>
+        postFromAdmin({
+          answer: answered,
+          ok: true,
+          requestId: request?.requestId,
+          type: VE_ENDPOINT_ANSWER_TYPE,
+        });
 
-      ask();
+      expect(offersReplacement(ofHeader)).toBe(true);
+      click(actionButton());
+      await flushMutations();
+      answer(requestsFor(VE_MEDIA_OPTIONS_PATH)[0], {
+        collection: "media",
+        documents: [LIGHTHOUSE],
+        hasNextPage: false,
+      });
+      await flushMutations();
+      picker()?.querySelector<HTMLButtonElement>(".grid button")?.click();
+      picker()?.querySelector<HTMLButtonElement>('[data-action="use"]')?.click();
       await flushMutations();
 
-      expect(messagesOfType(postToAdmin, VE_PICK_MEDIA_TYPE)).toEqual([
-        { ...IMAGE_FIELD, type: VE_PICK_MEDIA_TYPE },
+      expect(messagesOfType(postToAdmin, VE_PICK_MEDIA_TYPE)).toEqual([]);
+      expect(requestsFor(VE_MEDIA_OPTIONS_PATH)[0]?.body).toMatchObject({
+        collectionSlug: "header",
+        key: "logo",
+      });
+      expect(requestsFor(VE_FIELD_EDIT_PATH)[0]?.body).toMatchObject({
+        collectionSlug: "header",
+        key: "logo",
+        value: "9",
+      });
+      expect(
+        fetchApi.mock.calls.filter(([url]) => !String(url).endsWith(VE_DOCUMENTS_PATH))
+      ).toEqual([]);
+    });
+
+    it("opens the picker of the page for an image of the document of the form and lists its media through the admin, asking for no drawer", async () => {
+      formOfThePage();
+
+      await openThePicker();
+
+      expect(picker()).not.toBeNull();
+      expect(messagesOfType(postToAdmin, VE_MEDIA_OPTIONS_REQUEST_TYPE)).toEqual([
+        {
+          ...IMAGE_FIELD,
+          page: 1,
+          requestId: expect.any(String),
+          search: "",
+          type: VE_MEDIA_OPTIONS_REQUEST_TYPE,
+        },
       ]);
+      expect(messagesOfType(postToAdmin, VE_PICK_MEDIA_TYPE)).toEqual([]);
       expect(postToAdmin.mock.calls.every(([, origin]) => origin === ADMIN_ORIGIN)).toBe(true);
       expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toEqual([]);
-      expect(picker()).toBeNull();
       expect(fetchApi).not.toHaveBeenCalled();
     });
 
-    it("shows the media the admin picked and says the form holds unsaved changes", () => {
+    it("asks the form of the admin to take the media picked on the page and says the form holds unsaved changes", async () => {
       formOfThePage();
-      ask();
+
+      await ask();
+
+      expect(picker()).toBeNull();
+      expect(messagesOfType(postToAdmin, VE_PICK_MEDIA_TYPE)).toEqual([
+        { ...IMAGE_FIELD, mediaId: 9, type: VE_PICK_MEDIA_TYPE },
+      ]);
+      expect(messagesOfType(postToAdmin, VE_FIELD_EDIT_TYPE)).toEqual([]);
+      expect(statusLabel()).toBe("In the admin form, not saved yet");
+      expect(fetchApi).not.toHaveBeenCalled();
+    });
+
+    it("shows the media the admin picked and says the form holds unsaved changes", async () => {
+      formOfThePage();
+      await ask();
 
       postFromAdmin(picked());
 
       expect(image.getAttribute("src")).toBe(`${CMS}/api/media/file/lighthouse.jpg`);
       expect(image.hasAttribute("srcset")).toBe(false);
-      expect(statusLabel()).toBe("Unsaved changes");
+      expect(statusLabel()).toBe("In the admin form, not saved yet");
     });
 
-    it("asks a new admin window again, whatever the window that was asked first never answered", () => {
+    it("shows the media the admin picked at the address the site gives for it", async () => {
+      const buildImageUrl = vi.fn(({ filename }: { filename?: string }) => `/images/${filename}`);
+      ctx = { ...ctx, buildImageUrl };
       formOfThePage();
-      ask();
+      await ask();
+
+      postFromAdmin(picked({ alt: "A lighthouse", filename: "lighthouse.jpg", id: 9 }));
+
+      expect(image.getAttribute("src")).toBe("/images/lighthouse.jpg");
+      expect(buildImageUrl).toHaveBeenCalledWith({
+        alt: "A lighthouse",
+        filename: "lighthouse.jpg",
+        height: 600,
+        id: 9,
+        url: "/api/media/file/lighthouse.jpg",
+        width: 800,
+      });
+    });
+
+    it("asks a new admin window again, whatever the window that was asked first never answered", async () => {
+      formOfThePage();
+      await ask();
       const otherAdmin = vi.fn();
       stubAdminWindow({ postMessage: otherAdmin });
 
-      ask();
+      await ask(otherAdmin);
 
       expect(messagesOfType(otherAdmin, VE_PICK_MEDIA_TYPE)).toHaveLength(1);
     });
 
-    it("asks again once the admin window that was asked is closed", () => {
+    it("asks again once the admin window that was asked is closed", async () => {
       const closing = { closed: false, postMessage: postToAdmin };
       stubAdminWindow(closing);
       formOfThePage();
-      ask();
+      await ask();
 
+      await listLighthouse();
       closing.closed = true;
-      ask();
+      await useListed();
 
       expect(messagesOfType(postToAdmin, VE_PICK_MEDIA_TYPE)).toHaveLength(2);
     });
 
-    it("forgets a pick the editor cancelled in the admin and says nothing about it", () => {
+    it("forgets a pick the admin cancelled and shows nothing it posts later", async () => {
       formOfThePage();
-      ask();
+      await ask();
 
       postFromAdmin({ ...IMAGE_FIELD, type: VE_MEDIA_PICK_CANCELLED_TYPE });
       postFromAdmin(picked());
 
       expect(image.getAttribute("src")).toBe("/old.jpg");
-      expect(statusLabel()).toBeUndefined();
     });
 
-    it("ignores picked media that is not from the admin", () => {
+    it("ignores picked media that is not from the admin", async () => {
       formOfThePage();
-      ask();
+      await ask();
 
       postFromAdmin(picked(), { origin: "https://elsewhere.example" });
       postFromAdmin(picked(), { source: {} });
@@ -520,9 +798,9 @@ describe("replacing an image on the page", () => {
       expect(image.getAttribute("src")).toBe("/old.jpg");
     });
 
-    it("ignores picked media of a field it did not ask for", () => {
+    it("ignores picked media of a field it did not ask for", async () => {
       formOfThePage();
-      ask();
+      await ask();
 
       postFromAdmin(picked({ key: "cover" }));
       postFromAdmin(picked({ url: undefined }));
@@ -530,9 +808,9 @@ describe("replacing an image on the page", () => {
       expect(image.getAttribute("src")).toBe("/old.jpg");
     });
 
-    it("shows picked media once, not again for a later message", () => {
+    it("shows picked media once, not again for a later message", async () => {
       formOfThePage();
-      ask();
+      await ask();
       postFromAdmin(picked());
 
       postFromAdmin(picked({ url: "/api/media/file/other.jpg" }));
@@ -540,28 +818,36 @@ describe("replacing an image on the page", () => {
       expect(image.getAttribute("src")).toBe(`${CMS}/api/media/file/lighthouse.jpg`);
     });
 
-    it("opens the field instead when the form cannot take the request, and offers no Retry, as the endpoint does", () => {
+    it("closes the picker and opens the field when the form refuses to list media for the field", async () => {
       formOfThePage();
-      ask();
+      await openThePicker();
 
-      postFromAdmin({ ...IMAGE_FIELD, type: VE_FIELD_EDIT_REFUSED_TYPE });
+      answerTheListOf(postToAdmin, { reason: "not-editable" }, false);
+      await flushMutations();
 
+      expect(picker()).toBeNull();
       expect(statusLabel()).toBeUndefined();
       expect(retryButton()).toBeNull();
-      expect(image.getAttribute("src")).toBe("/old.jpg");
+      expect(messagesOfType(postToAdmin, VE_PICK_MEDIA_TYPE)).toEqual([]);
       expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toMatchObject([{ path: "image" }]);
     });
 
-    it("asks the admin for no drawer again after a refusal", () => {
+    it("opens the field when the form refuses the picked media, keeps the image the page had and asks the form again on Retry", async () => {
       formOfThePage();
-      ask();
-      postFromAdmin({ ...IMAGE_FIELD, type: VE_FIELD_EDIT_REFUSED_TYPE });
+      await ask();
+
+      postFromAdmin({ ...IMAGE_FIELD, reason: "not-editable", type: VE_FIELD_EDIT_REFUSED_TYPE });
+
+      expect(image.getAttribute("src")).toBe("/old.jpg");
+      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toMatchObject([{ path: "image" }]);
 
       retry();
-      postFromAdmin({ ...IMAGE_FIELD, type: VE_FIELD_EDIT_REFUSED_TYPE });
 
-      expect(messagesOfType(postToAdmin, VE_PICK_MEDIA_TYPE)).toHaveLength(1);
-      expect(messagesOfType(postToAdmin, VE_MESSAGE_TYPE)).toHaveLength(1);
+      expect(messagesOfType(postToAdmin, VE_PICK_MEDIA_TYPE)).toEqual([
+        { ...IMAGE_FIELD, mediaId: 9, type: VE_PICK_MEDIA_TYPE },
+        { ...IMAGE_FIELD, mediaId: 9, type: VE_PICK_MEDIA_TYPE },
+      ]);
+      expect(fetchApi).not.toHaveBeenCalled();
     });
   });
 
@@ -601,11 +887,26 @@ describe("replacing an image on the page", () => {
   describe("in the pop-up window of Live Preview", () => {
     const postToOpener = vi.fn();
 
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     const fromOpener = (data: unknown) => postFromAdmin(data, { source: window.opener });
 
-    const refused = () => fromOpener({ ...IMAGE_FIELD, type: VE_FIELD_EDIT_REFUSED_TYPE });
+    const sentOfType = <Sent>(type: string) => messagesOfType(postToOpener, type) as Sent[];
 
-    const picks = () => messagesOfType(postToOpener, VE_PICK_MEDIA_TYPE);
+    const optionsRequests = () => sentOfType<{ requestId: string }>(VE_MEDIA_OPTIONS_REQUEST_TYPE);
+
+    const answerTheList = (answer: unknown, ok = true) => {
+      const [request] = optionsRequests().slice(-1);
+      fromOpener({ answer, ok, requestId: request?.requestId, type: VE_MEDIA_OPTIONS_ANSWER_TYPE });
+    };
+
+    const ask = async () => {
+      offersReplacement(image);
+      click(actionButton());
+      await flushMutations();
+    };
 
     beforeEach(() => {
       postToOpener.mockClear();
@@ -619,62 +920,71 @@ describe("replacing an image on the page", () => {
       });
     });
 
-    it("asks the admin to write the media picked on the page", async () => {
-      await useLighthouse();
+    it("opens the list of media in the pop-up and asks the admin for it, not the API of Payload", async () => {
+      await ask();
 
-      expect(picks()).toEqual([{ ...IMAGE_FIELD, mediaId: 9, type: VE_PICK_MEDIA_TYPE }]);
-      expect(requestsTo("/visual-editing/field-edit")).toEqual([]);
+      expect(picker()).not.toBeNull();
+      expect(optionsRequests()).toEqual([
+        {
+          ...IMAGE_FIELD,
+          page: 1,
+          requestId: expect.any(String),
+          search: "",
+          type: VE_MEDIA_OPTIONS_REQUEST_TYPE,
+        },
+      ]);
+      expect(sentOfType(VE_PICK_MEDIA_TYPE)).toEqual([]);
+      expect(fetchApi).not.toHaveBeenCalled();
     });
 
-    it("says the pick was not saved when the form refuses it, and opens the field", async () => {
-      await useLighthouse();
+    it("writes the media picked in the pop-up into the form of the admin", async () => {
+      await ask();
+      answerTheList({ collection: "media", documents: [LIGHTHOUSE], hasNextPage: false });
+      await flushMutations();
 
-      refused();
+      picker()?.querySelector<HTMLButtonElement>(".grid button")?.click();
+      picker()?.querySelector<HTMLButtonElement>('[data-action="use"]')?.click();
+      await flushMutations();
 
-      expect(statusLabel()).toBe("Not saved");
-      expect(image.getAttribute("src")).toBe("/old.jpg");
-      expect(messagesOfType(postToOpener, VE_MESSAGE_TYPE)).toMatchObject([{ path: "image" }]);
-    });
-
-    it("asks the admin again for the same media on Retry, without a drawer", async () => {
-      await useLighthouse();
-      refused();
-
-      retry();
-
-      expect(picks()).toEqual([
-        { ...IMAGE_FIELD, mediaId: 9, type: VE_PICK_MEDIA_TYPE },
+      expect(picker()).toBeNull();
+      expect(sentOfType(VE_PICK_MEDIA_TYPE)).toEqual([
         { ...IMAGE_FIELD, mediaId: 9, type: VE_PICK_MEDIA_TYPE },
       ]);
-      expect(statusLabel()).toBe("Unsaved changes");
-    });
-
-    it("shows the media once the admin wrote the pick it was asked again", async () => {
-      await useLighthouse();
-      refused();
-      retry();
+      expect(statusLabel()).toBe("In the admin form, not saved yet");
 
       fromOpener({
         ...IMAGE_FIELD,
-        height: 600,
         type: VE_MEDIA_PICKED_TYPE,
         url: "/api/media/file/lighthouse.jpg",
-        width: 800,
       });
 
       expect(image.getAttribute("src")).toBe(`${CMS}/api/media/file/lighthouse.jpg`);
-      expect(statusLabel()).toBe("Unsaved changes");
+      expect(fetchApi).not.toHaveBeenCalled();
     });
 
-    it("says so again when the form refuses the pick it was asked again", async () => {
-      await useLighthouse();
-      refused();
-      retry();
+    it("closes the list and opens the field when the admin refuses the field", async () => {
+      await ask();
 
-      refused();
+      answerTheList({ reason: "not-editable" }, false);
+      await flushMutations();
 
-      expect(statusLabel()).toBe("Not saved");
-      expect(retryButton()?.hidden).toBe(false);
+      expect(picker()).toBeNull();
+      expect(sentOfType(VE_MESSAGE_TYPE)).toMatchObject([{ path: "image" }]);
+    });
+
+    it("says the media could not be loaded when the admin does not answer in time", async () => {
+      vi.useFakeTimers();
+      offersReplacement(image);
+      click(actionButton());
+
+      const alert = () => picker()?.querySelector('[role="alert"]')?.textContent;
+      await vi.advanceTimersByTimeAsync(MEDIA_API_TIME_LIMIT_MS - 1);
+
+      expect(alert()).toBe("");
+
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(alert()).toBe("The media could not be loaded");
     });
   });
 });

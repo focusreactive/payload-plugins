@@ -32,6 +32,9 @@ const declaredSubclasses = (files: string[]): Set<string> => {
   return found;
 };
 
+/** An endpoint's refusal: the guard answers it with its own status before any transaction exists. */
+const GUARD_REFUSAL = "GuardError";
+
 describe("every literal `throw new X(...)` constructs one of ours", () => {
   const files = [...ROOTS, "translation-providers"].flatMap((r) => sourceFilesIn(join(SRC, r)));
   const ours = declaredSubclasses(files);
@@ -51,6 +54,6 @@ describe("every literal `throw new X(...)` constructs one of ours", () => {
   it.each(files.map((f) => [relative(SRC, f), f]))("%s", (_label, file) => {
     const thrown = [...readFileSync(file, "utf-8").matchAll(THROW)].map((m) => m[1] as string);
 
-    expect(thrown.filter((name) => !ours.has(name))).toEqual([]);
+    expect(thrown.filter((name) => !ours.has(name) && name !== GUARD_REFUSAL)).toEqual([]);
   });
 });

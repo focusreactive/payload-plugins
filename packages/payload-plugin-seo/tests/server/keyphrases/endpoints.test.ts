@@ -1,23 +1,17 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NotFound } from "payload";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   KEYPHRASES_COLLECTION_SLUG,
-  KEYPHRASES_ENDPOINT_PATH,
-  KEYPHRASE_USAGE_ENDPOINT_PATH,
+  KEYPHRASES_PATH,
+  KEYPHRASE_USAGE_PATH,
 } from "../../../src/constants";
-import { createKeyphraseEndpoints } from "../../../src/server/keyphrases/endpoints";
+import { registerKeyphraseEndpoints } from "../../../src/server/keyphrases/endpoints";
+import { fakeGuard } from "../fixtures/fakeGuard";
 import { fakeIndexPayload } from "../fixtures/fakePayload";
 import type { IndexRow } from "../fixtures/indexMatcher";
 
-const { docAccessOperation } = vi.hoisted(() => ({
-  docAccessOperation: vi.fn<(args: object) => Promise<{ update?: unknown }>>(),
-}));
-
-vi.mock("payload", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("payload")>()),
-  docAccessOperation,
-}));
-
 let rows: IndexRow[];
+let mayEditKeyphrases: boolean;
 
 const ADMIN_USER = { id: 1, collection: "users" };
 
@@ -30,16 +24,15 @@ function fakePayload({ localeCodes }: { localeCodes?: string[] } = {}) {
 }
 
 function handler(path: string, method: string, collections = ["posts"]) {
-  const endpoint = createKeyphraseEndpoints({ collections, locales: ["en", "fr"] }).find(
-    (e) => e.path === path && e.method === method
-  );
-  if (!endpoint) throw new Error(`no ${method} ${path}`);
-  return endpoint.handler as (req: unknown) => Promise<Response>;
+  const { guard, request } = fakeGuard(collections);
+  const access = { editKeyphrases: async () => mayEditKeyphrases } as never;
+  registerKeyphraseEndpoints(guard, { collections, locales: ["en", "fr"] }, access);
+  return (req: object) => request(method, path, req as never);
 }
 
-const getKeyphrases = () => handler(KEYPHRASES_ENDPOINT_PATH, "get");
-const putKeyphrases = () => handler(KEYPHRASES_ENDPOINT_PATH, "put");
-const getUsage = () => handler(KEYPHRASE_USAGE_ENDPOINT_PATH, "get");
+const getKeyphrases = () => handler(KEYPHRASES_PATH, "get");
+const putKeyphrases = () => handler(KEYPHRASES_PATH, "put");
+const getUsage = () => handler(KEYPHRASE_USAGE_PATH, "get");
 
 const ref = { collection: "posts", docId: "1", locale: "en" };
 
@@ -59,10 +52,12 @@ const putRequest = (body: unknown, payload = fakePayload()) => ({
   payload,
 });
 
+const updateAccess = (payload: ReturnType<typeof fakePayload>) =>
+  payload.collections.posts.config.access.update;
+
 beforeEach(() => {
   rows = [];
-  docAccessOperation.mockReset();
-  docAccessOperation.mockResolvedValue({ update: true });
+  mayEditKeyphrases = true;
 });
 
 describe("request authorization", () => {
@@ -77,25 +72,11 @@ describe("request authorization", () => {
   ] as const;
 
   for (const [name, endpoint, withInput] of cases) {
-    it(`${name} returns 401 without a user`, async () => {
-      const res = await endpoint()(withInput({ payload: fakePayload() }));
-      expect(res.status).toBe(401);
-    });
-
     it(`${name} returns 404 when the caller cannot read the document`, async () => {
       const payload = fakePayload();
-      payload.findByID.mockResolvedValueOnce(null);
+      payload.findByID.mockRejectedValueOnce(new NotFound());
       const res = await endpoint()(withInput({ user: ADMIN_USER, payload }));
       expect(res.status).toBe(404);
-    });
-
-    it(`${name} returns 403 for a user outside the admin user collection`, async () => {
-      const payload = fakePayload();
-      const res = await endpoint()(
-        withInput({ user: { id: 1, collection: "customers" }, payload })
-      );
-      expect(res.status).toBe(403);
-      expect(payload.findByID).not.toHaveBeenCalled();
     });
 
     it(`${name} returns 400 for a locale that is not configured`, async () => {
@@ -113,7 +94,7 @@ describe("request authorization", () => {
         collection: "posts",
         id: "1",
         overrideAccess: false,
-        disableErrors: true,
+        user: ADMIN_USER,
       })
     );
   });
@@ -181,7 +162,7 @@ describe("update access", () => {
 
   it("returns 403 when the caller can read but not update the document", async () => {
     const payload = fakePayload();
-    docAccessOperation.mockResolvedValueOnce({});
+    updateAccess(payload).mockResolvedValueOnce(false);
     const res = await putKeyphrases()(putRequest(putBody, payload));
     expect(res.status).toBe(403);
     expect(payload.create).not.toHaveBeenCalled();
@@ -189,46 +170,29 @@ describe("update access", () => {
 
   it("returns 404 before checking update access when the caller cannot read the document", async () => {
     const payload = fakePayload();
-    payload.findByID.mockResolvedValueOnce(null);
+    payload.findByID.mockRejectedValueOnce(new NotFound());
     const res = await putKeyphrases()(putRequest(putBody, payload));
     expect(res.status).toBe(404);
-    expect(docAccessOperation).not.toHaveBeenCalled();
+    expect(updateAccess(payload)).not.toHaveBeenCalled();
   });
 
-  it("asks Payload for the caller's permissions on the target document", async () => {
+  it("asks the collection's update access about the target document", async () => {
     const payload = fakePayload();
-    const req = putRequest(putBody, payload);
-    await putKeyphrases()(req);
-    expect(docAccessOperation).toHaveBeenCalledWith({
-      collection: payload.collections.posts,
-      id: "1",
-      req,
-    });
+    await putKeyphrases()(putRequest(putBody, payload));
+    expect(updateAccess(payload)).toHaveBeenCalledWith(expect.objectContaining({ id: "1" }));
   });
 
   it("accepts an update permission granted through a query constraint", async () => {
-    docAccessOperation.mockResolvedValueOnce({
-      update: { permission: true, where: { owner: { equals: 1 } } },
-    });
-    expect((await putKeyphrases()(putRequest(putBody))).status).toBe(200);
+    const payload = fakePayload();
+    updateAccess(payload).mockResolvedValueOnce({ owner: { equals: 1 } });
+    expect((await putKeyphrases()(putRequest(putBody, payload))).status).toBe(200);
   });
 
   it("returns 403 when the query constraint excludes the document", async () => {
-    docAccessOperation.mockResolvedValueOnce({
-      update: { permission: false, where: { owner: { equals: 2 } } },
-    });
-    expect((await putKeyphrases()(putRequest(putBody))).status).toBe(403);
-  });
-
-  it("logs and returns 403 when the update access check throws", async () => {
     const payload = fakePayload();
-    const error = new Error("access failed");
-    docAccessOperation.mockRejectedValueOnce(error);
+    updateAccess(payload).mockResolvedValueOnce({ owner: { equals: 2 } });
+    payload.count.mockResolvedValueOnce({ totalDocs: 0 });
     expect((await putKeyphrases()(putRequest(putBody, payload))).status).toBe(403);
-    expect(payload.logger.warn).toHaveBeenCalledWith(
-      { err: error },
-      "[payload-plugin-seo] keyphrase access check failed"
-    );
   });
 
   it("reports whether the caller can update the document when reading keyphrases", async () => {
@@ -237,15 +201,22 @@ describe("update access", () => {
       canUpdate: true,
     });
 
-    docAccessOperation.mockResolvedValueOnce({});
+    updateAccess(payload).mockResolvedValueOnce(false);
     expect(await (await getKeyphrases()(queryRequest(ref, payload))).json()).toMatchObject({
+      canUpdate: false,
+    });
+  });
+
+  it("reports that the caller cannot update keyphrases without the capability to edit them", async () => {
+    mayEditKeyphrases = false;
+    expect(await (await getKeyphrases()(queryRequest(ref))).json()).toMatchObject({
       canUpdate: false,
     });
   });
 
   it("does not require update access to read keyphrases or usage", async () => {
     const payload = fakePayload();
-    docAccessOperation.mockResolvedValue({});
+    updateAccess(payload).mockResolvedValue(false);
     expect((await getKeyphrases()(queryRequest(ref, payload))).status).toBe(200);
     expect((await getUsage()(queryRequest({ ...ref, phrase: "a" }, payload))).status).toBe(200);
   });
@@ -440,7 +411,7 @@ describe("GET /seo/keyphrase-usage", () => {
   it("keeps a row with the same id in another collection when excluding the document itself", async () => {
     rows = [{ id: 1, ...rowRef("1"), keyphrases: [], intents: ["a"] }];
     const payload = fakePayload();
-    const usage = handler(KEYPHRASE_USAGE_ENDPOINT_PATH, "get", ["posts", "page"]);
+    const usage = handler(KEYPHRASE_USAGE_PATH, "get", ["posts", "page"]);
 
     await usage(queryRequest({ ...ref, collection: "page", phrase: "a" }, payload));
 

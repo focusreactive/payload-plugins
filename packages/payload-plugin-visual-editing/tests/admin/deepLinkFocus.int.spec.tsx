@@ -15,16 +15,26 @@ type DocumentInfo = { collectionSlug?: string; globalSlug?: string; id?: number 
 const admin = vi.hoisted(() => ({
   documentInfo: {} as DocumentInfo,
   expandAndFocus: vi.fn(),
+  formState: {} as FormState,
   getEntityConfig: () => null,
 }));
 
 vi.mock("@payloadcms/ui", () => ({
-  useConfig: () => ({ getEntityConfig: admin.getEntityConfig }),
+  useConfig: () => ({
+    config: { routes: { api: "/api" }, serverURL: "" },
+    getEntityConfig: admin.getEntityConfig,
+  }),
   useDocumentInfo: () => admin.documentInfo,
-  useForm: () => ({ getFields: () => ({}) as FormState }),
+  useFormBackgroundProcessing: () => false,
+  useFormProcessing: () => false,
+  useFormModified: () => false,
+  useForm: () => ({ getFields: () => admin.formState }),
 }));
 
-vi.mock("../../src/admin/expandAndFocus", () => ({ expandAndFocus: admin.expandAndFocus }));
+vi.mock("../../src/admin/expandAndFocus", () => ({
+  endWalks: () => {},
+  expandAndFocus: admin.expandAndFocus,
+}));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -59,6 +69,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   admin.expandAndFocus.mockReset();
   admin.documentInfo = {};
+  admin.formState = {};
 });
 
 afterEach(() => {
@@ -82,6 +93,19 @@ describe("a link to the admin with a field to focus", () => {
 
     expect(admin.expandAndFocus).toHaveBeenCalledTimes(1);
     expect(admin.expandAndFocus).toHaveBeenCalledWith([], "field-hero__title");
+  });
+
+  it("focuses the row the key names where the form holds it now", async () => {
+    openAdminAt("/admin/collections/header/3", "?veFocus=nav.1.label&veKey=nav.r2.label");
+    admin.documentInfo = { collectionSlug: "header", id: 3 };
+    admin.formState = { nav: { rows: [{ id: "r2" }, { id: "r1" }] } } as unknown as FormState;
+    renderAdmin(<OpenFormAnnouncer />);
+    await pass(0);
+
+    expect(admin.expandAndFocus).toHaveBeenCalledWith(
+      [{ kind: "row", rowContainerId: "nav-row-0" }],
+      "field-nav__0__label"
+    );
   });
 
   it("focuses the field at once when the form is open before the bridge looks", async () => {

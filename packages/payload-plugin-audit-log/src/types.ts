@@ -1,4 +1,3 @@
-import type { Access } from "payload";
 import type {
   ACTOR_SOURCES,
   ACTOR_TYPES,
@@ -82,7 +81,7 @@ export type AuditLogPluginOptions = {
   excludeCollections?: string[];
   excludeGlobals?: string[];
   retention?: AuditRetentionOptions;
-  access?: { read?: Access };
   recordIpAndUserAgent?: boolean;
+  clientIp?: { header?: string; trustedProxies?: number };
   maxChangedPaths?: number;
 };

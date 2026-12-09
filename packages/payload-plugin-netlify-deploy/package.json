@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-netlify-deploy",
-  "version": "1.1.1",
+  "version": "3.0.0",
   "description": "Publish button for Payload CMS sites on Netlify: build from the admin, stream the build log, preview a deploy and publish it, one build at a time per site",
   "license": "MIT",
   "author": "FocusReactive <ship@focusreactive.com>",
@@ -23,8 +23,11 @@
   ],
   "keywords": [
     "payload",
+    "payloadcms",
     "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "netlify",
     "netlify-deploy",
     "netlify-build",
@@ -35,10 +38,11 @@
     "deploy-preview",
     "build-log",
     "build-hook",
+    "rebuild",
     "static-site",
-    "jamstack",
-    "headless-cms"
+    "jamstack"
   ],
+  "homepage": "https://focusreactive.com/ideal-cms/",
   "repository": {
     "type": "git",
     "url": "https://github.com/focusreactive/payload-plugins",
@@ -47,34 +51,41 @@
   "bugs": {
     "url": "https://github.com/focusreactive/payload-plugins/issues"
   },
-  "homepage": "https://github.com/focusreactive/payload-plugins/tree/main/packages/payload-plugin-netlify-deploy",
   "scripts": {
     "build": "bun run build:swc && bun run build:types",
     "build:swc": "swc ./src -d ./dist --config-file .swcrc --strip-leading-paths",
     "build:types": "tsc --emitDeclarationOnly --outDir dist",
-    "check-types": "tsgo --noEmit",
+    "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/tsconfig.json",
     "clean": "rm -rf dist",
     "dev": "bun run build:swc -- --watch",
     "lint": "ultracite check",
     "lint:fix": "ultracite fix",
     "format": "ultracite fix",
-    "format:check": "ultracite check"
+    "format:check": "ultracite check",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@focus-reactive/payload-plugin-guard": "1.0.0",
+    "zod": "^3.25.0 || ^4.0.0"
   },
   "peerDependencies": {
-    "@payloadcms/ui": "^3.84.0",
-    "payload": "^3.84.0",
-    "react": "^19.0.0"
+    "@payloadcms/ui": "^3.90.0",
+    "payload": "^3.90.0",
+    "react": "^19.0.1 || ^19.1.2 || ^19.2.1"
   },
   "publishConfig": {
     "access": "public"
   },
   "devDependencies": {
+    "@payloadcms/db-sqlite": "3.90.1",
     "@payloadcms/ui": "3.90.1",
-    "@swc/cli": "0.4.0",
-    "@swc/core": "1.7.0",
+    "@swc/cli": "0.8.2",
+    "@swc/core": "1.16.30",
+    "@types/node": "22.19.9",
     "@types/react": "19.2.9",
     "payload": "3.90.1",
     "react": "19.2.1",
-    "typescript": "5.9.2"
+    "typescript": "5.9.2",
+    "vitest": "^5.1.2"
   }
 }

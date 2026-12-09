@@ -48,7 +48,7 @@ const create = async (title: string): Promise<string> => {
 };
 
 const enqueue = async (ids: string[], locales: string[]): Promise<void> => {
-  await callEndpoint(ctx.payload, "post", "/translate/enqueue", {
+  await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
     body: {
       source_lng: "en",
       target_lng: locales,
@@ -137,7 +137,7 @@ describe("the status endpoints read only what they answer about", () => {
     await seedForeignRow("somewhere-else");
 
     watchJobReads();
-    await callEndpoint(ctx.payload, "get", "/translate/collection/:collection_slug", {
+    await callEndpoint(ctx.payload, "get", "/translator/collection/:collection_slug", {
       routeParams: { collection_slug: "docs" },
     });
 
@@ -154,7 +154,7 @@ describe("the status endpoints read only what they answer about", () => {
     const id = await create("Legacy");
     await seedLegacyRow("docs", id);
 
-    const res = await callEndpoint(ctx.payload, "get", "/translate/collection/:collection_slug", {
+    const res = await callEndpoint(ctx.payload, "get", "/translator/collection/:collection_slug", {
       routeParams: { collection_slug: "docs" },
     });
 
@@ -173,7 +173,7 @@ describe("the status endpoints read only what they answer about", () => {
     const res = await callEndpoint(
       ctx.payload,
       "get",
-      "/translate/document/:collection_slug/:collection_id",
+      "/translator/document/:collection_slug/:collection_id",
       { routeParams: { collection_slug: "docs", collection_id: id } }
     );
 
@@ -190,7 +190,7 @@ describe("the status endpoints read only what they answer about", () => {
     await enqueue([asked, other], ["de"]);
 
     watchJobReads();
-    await callEndpoint(ctx.payload, "get", "/translate/document/:collection_slug/:collection_id", {
+    await callEndpoint(ctx.payload, "get", "/translator/document/:collection_slug/:collection_id", {
       routeParams: { collection_slug: "docs", collection_id: asked },
     });
 
@@ -213,7 +213,7 @@ describe("the status endpoints read only what they answer about", () => {
     const res = await callEndpoint(
       ctx.payload,
       "get",
-      "/translate/document/:collection_slug/:collection_id",
+      "/translator/document/:collection_slug/:collection_id",
       { routeParams: { collection_slug: "docs", collection_id: id } }
     );
 

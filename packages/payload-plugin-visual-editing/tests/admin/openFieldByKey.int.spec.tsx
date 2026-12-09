@@ -11,10 +11,14 @@ import { createOverlay } from "../../src/client/createOverlay";
 import { withVisualEditingPath } from "../../src/client/withVisualEditingPath";
 import { OpenFormAnnouncer } from "../../src/admin/openField/OpenFormAnnouncer";
 import { VisualEditingBridgeProvider } from "../../src/admin/VisualEditingBridgeProvider";
+import { LABEL_CLASS } from "../../src/client/overlay/constants";
+import { OPEN_FIELD_EVENT } from "../../src/shared/openFieldEvent";
 import { VE_MESSAGE_TYPE } from "../../src/shared/protocol";
 
+import { markedText } from "../support/markedData";
 import { click, overlayCtx } from "../support/overlay";
 import { restorePreviewWindow, stubAdminWindow } from "../support/previewWindow";
+import { flushMutations } from "../support/time";
 
 type DocumentInfo = { collectionSlug?: string; globalSlug?: string; id?: number | string };
 
@@ -25,12 +29,21 @@ const admin = vi.hoisted(() => ({
 }));
 
 vi.mock("@payloadcms/ui", () => ({
-  useConfig: () => ({ getEntityConfig: () => null }),
+  useConfig: () => ({
+    config: { routes: { api: "/api" }, serverURL: "" },
+    getEntityConfig: () => null,
+  }),
   useDocumentInfo: () => admin.documentInfo,
+  useFormBackgroundProcessing: () => false,
+  useFormProcessing: () => false,
+  useFormModified: () => false,
   useForm: () => ({ getFields: () => admin.formState as FormState }),
 }));
 
-vi.mock("../../src/admin/expandAndFocus", () => ({ expandAndFocus: admin.expandAndFocus }));
+vi.mock("../../src/admin/expandAndFocus", () => ({
+  endWalks: () => {},
+  expandAndFocus: admin.expandAndFocus,
+}));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -91,6 +104,45 @@ const clickRichTextWrapperInPreview = (richTextValue: unknown): VeOpenFieldMessa
   );
 
   click(wrapper);
+
+  overlay.dispose();
+  main.remove();
+  restorePreviewWindow();
+  return postToAdmin.mock.calls[0]?.[0];
+};
+
+const QUESTION_OF_THE_THIRD_ITEM = {
+  collectionSlug: "pages",
+  docId: "7",
+  key: "blocks.row-a.items.item-c.question",
+  kind: "collection",
+  path: "blocks.0.items.2.question",
+} as const;
+
+const ROWS_OF_THE_ITEMS = {
+  ...ROWS_AS_RENDERED,
+  "blocks.0.items": {
+    rows: [{ id: "item-a" }, { id: "item-b" }, { id: "item-c" }],
+  },
+};
+
+const clickEditBadgeOfQuestionInPreview = async (): Promise<VeOpenFieldMessage> => {
+  const postToAdmin = vi.fn();
+  stubAdminWindow({ postMessage: postToAdmin });
+  const main = document.createElement("main");
+  const trigger = document.createElement("button");
+  const question = document.createElement("span");
+  question.textContent = markedText("How is billing handled?", QUESTION_OF_THE_THIRD_ITEM);
+  trigger.append(question);
+  main.append(trigger);
+  document.body.append(main);
+  const overlay = createOverlay(main, () =>
+    overlayCtx({ adminOrigin: window.location.origin, locale: "en" })
+  );
+  await flushMutations();
+
+  trigger.dispatchEvent(new MouseEvent("mouseenter"));
+  document.querySelector<HTMLElement>(`.${LABEL_CLASS}`)?.click();
 
   overlay.dispose();
   main.remove();
@@ -246,6 +298,44 @@ describe("opening a field by its key", () => {
     await postFromPreview(headingOfRowA);
 
     expect(focusedFieldId()).toBe("field-blocks__0__heading");
+  });
+
+  it("posts the path and the key of a question in a row of a row from its Edit badge, without the length its marker carries", async () => {
+    expect(await clickEditBadgeOfQuestionInPreview()).toEqual({
+      ...QUESTION_OF_THE_THIRD_ITEM,
+      locale: "en",
+      type: VE_MESSAGE_TYPE,
+    });
+  });
+
+  it("opens the question of an item of the open document each time its Edit badge is clicked in the Live Preview", async () => {
+    mountAdmin({ withForm: true });
+    admin.formState = ROWS_OF_THE_ITEMS;
+    const announced: unknown[] = [];
+    const hearOpenField = (event: Event) => announced.push((event as CustomEvent).detail);
+    window.addEventListener(OPEN_FIELD_EVENT, hearOpenField);
+    const clicked = await clickEditBadgeOfQuestionInPreview();
+
+    for (let badgeClick = 0; badgeClick < 4; badgeClick += 1) await postFromPreview(clicked);
+
+    window.removeEventListener(OPEN_FIELD_EVENT, hearOpenField);
+    expect(announced).toEqual(
+      Array.from({ length: 4 }, () => ({
+        collectionSlug: "pages",
+        docId: "7",
+        locale: "en",
+        path: "blocks.0.items.2.question",
+      }))
+    );
+    expect(admin.expandAndFocus.mock.calls).toEqual(
+      Array.from({ length: 4 }, () => [
+        [
+          { kind: "row", rowContainerId: "blocks-row-0" },
+          { kind: "row", rowContainerId: "blocks-0-items-row-2" },
+        ],
+        "field-blocks__0__items__2__question",
+      ])
+    );
   });
 
   it("reads the form of a global", async () => {

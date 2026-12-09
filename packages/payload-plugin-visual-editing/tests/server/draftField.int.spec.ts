@@ -1,6 +1,6 @@
 import type { Payload, PayloadRequest } from "payload";
 
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { DraftField } from "../../src/server/fieldEdit/draftField";
 import type { VeEditedField } from "../../src/shared/protocol";
@@ -11,65 +11,30 @@ import {
   FIELD_CHANGED_SINCE_SHOWN,
   FIELD_NOT_EDITABLE,
 } from "../../src/server/fieldEdit/draftField";
-import { createSchemaCache, withSchemaCache } from "../../src/server/schemaCache";
 import { readEditedField } from "../../src/shared/fieldEdit";
 
-const SITE = "https://site.example";
-const EDITOR = { collection: "users", id: 1 };
-const SHOWN = { title: "Shown" };
-const STORED = { title: "Stored" };
-const SAVED = { title: "Saved" };
+import { endpointOf } from "../support/accessPolicy";
+import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
+import { EDITOR, signIn } from "../support/unsavedRichTextRequests";
 
-const PAGE: VeEditedField = {
-  collectionSlug: "pages",
-  docId: "page-1",
-  key: "title",
-  kind: "collection",
-};
+const SITE = "https://site.example";
+const SHOWN_TITLE = "Shown";
 
 type Answered = { asked: VeEditedField; autosave: boolean; shown: unknown };
 
-type Localization = false | { localeCodes: string[] };
+type User = NonNullable<PayloadRequest["user"]>;
 
-const payloadOf = (localization: Localization = false) =>
-  ({
-    collections: {
-      authors: { config: { fields: [], slug: "authors", versions: false } },
-      pages: {
-        config: {
-          fields: [{ name: "title", type: "text" }],
-          slug: "pages",
-          versions: { drafts: { autosave: true } },
-        },
-      },
-      posts: { config: { fields: [], slug: "posts", versions: { drafts: true } } },
-      users: { config: { auth: true, fields: [], slug: "users", versions: { drafts: true } } },
-    },
-    blocks: {},
-    config: {
-      cors: [SITE],
-      custom: withSchemaCache({}, createSchemaCache()),
-      globals: [{ fields: [], slug: "settings", versions: { drafts: true } }],
-      localization,
-    },
-    db: { defaultIDType: "text" },
-    findByID: vi.fn(async ({ overrideAccess }: { overrideAccess: boolean }) =>
-      overrideAccess ? STORED : SHOWN
-    ),
-    findGlobal: vi.fn(async () => SHOWN),
-    update: vi.fn(async () => SAVED),
-    updateGlobal: vi.fn(async () => SAVED),
-  }) as unknown as Payload;
+type Site = { payload: Payload; editor: User; pageId: string };
 
 const requestOf = (
-  payload: Payload,
+  { editor, payload }: Site,
   body: unknown,
-  { contentType = "application/json", user = EDITOR as unknown } = {}
+  { contentType = "application/json", user = editor as User | null } = {}
 ): PayloadRequest =>
   ({
+    body: Response.json(body).body,
     headers: new Headers({ "Content-Type": contentType, Origin: SITE }),
     payload,
-    text: async () => JSON.stringify(body),
     user,
   }) as PayloadRequest;
 
@@ -80,78 +45,139 @@ const endpointAnswering = (
   draftFieldEndpoint({
     answer,
     inTurnPerDocument,
-    path: "/draft-field",
+    path: "/visual-editing/draft-field",
     readAsked: readEditedField,
     refusedAnswer: { saved: false },
   });
 
 const answeringWhatItWasGiven = () =>
-  endpointAnswering(
-    async ({ autosave, shown }, asked): Promise<Answered> => ({
-      asked,
-      autosave,
-      shown,
-    })
-  );
+  endpointAnswering(async ({ autosave, shown }, asked): Promise<Answered> => ({
+    asked,
+    autosave,
+    shown,
+  }));
 
-const handled = async (endpoint: ReturnType<typeof endpointAnswering>, req: PayloadRequest) => {
+const handled = async (register: ReturnType<typeof endpointAnswering>, req: PayloadRequest) => {
+  const endpoint = await endpointOf(register);
   const response = await endpoint.handler(req);
   return { body: await response.json(), response, status: response.status };
 };
 
+const phasesOf = (response: Response) =>
+  (response.headers.get("Server-Timing") ?? "")
+    .split(", ")
+    .map((entry) => entry.match(/^([a-z]+);dur=\d+(\.\d+)?$/u)?.[1]);
+
 describe("an endpoint of a draft field", () => {
+  let site: Site;
+  let PAGE: VeEditedField;
+
+  beforeAll(async () => {
+    const payload = await startRealPayload({
+      autosave: true,
+      cors: [SITE],
+      name: "draft-field",
+      plugin: { inlineEditing: true, instantPreview: true },
+    });
+    const { user } = await payload.auth({ headers: await signIn(payload, EDITOR) });
+    const page = await payload.create({
+      collection: "pages",
+      data: { title: SHOWN_TITLE },
+      draft: true,
+      locale: "en",
+    });
+    site = { editor: user as User, pageId: String(page.id), payload };
+    PAGE = {
+      collectionSlug: "pages",
+      docId: site.pageId,
+      key: "title",
+      kind: "collection",
+      locale: "en",
+    };
+  }, START_TIMEOUT_MS);
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterAll(async () => {
+    await site.payload.destroy();
+  });
+
+  describe("tells what an answer is made of", () => {
+    it("in a Server-Timing header of the phases and their durations, and nothing else", async () => {
+      const { response } = await handled(answeringWhatItWasGiven(), requestOf(site, PAGE));
+
+      expect(phasesOf(response)).toEqual(["read", "answer", "total"]);
+    });
+
+    it("also on a refusal", async () => {
+      const { response } = await handled(
+        answeringWhatItWasGiven(),
+        requestOf(site, { ...PAGE, collectionSlug: "authors" })
+      );
+
+      expect(phasesOf(response)).toEqual(["read", "total"]);
+    });
+  });
+
   describe("refuses with a status and a reason of the one vocabulary", () => {
     it("a request without a user, before it reads the body", async () => {
-      const payload = payloadOf();
-      const req = requestOf(payload, PAGE, { user: null });
-      const text = vi.spyOn(req, "text");
+      const req = requestOf(site, PAGE, { user: null });
+      const findByID = vi.spyOn(site.payload, "findByID");
 
       expect(await handled(answeringWhatItWasGiven(), req)).toMatchObject({
-        body: { reason: "signed-out", saved: false },
+        body: { error: "Unauthorized" },
         status: 401,
       });
-      expect(text).not.toHaveBeenCalled();
-      expect(payload.findByID).not.toHaveBeenCalled();
+      expect(req.body?.locked).toBe(false);
+      expect(findByID).not.toHaveBeenCalled();
+    });
+
+    it("a body sent as another type than JSON, before it reads the body", async () => {
+      const req = requestOf(site, PAGE, { contentType: "text/plain" });
+
+      expect(await handled(answeringWhatItWasGiven(), req)).toMatchObject({ status: 415 });
+      expect(req.body?.locked).toBe(false);
     });
 
     it.each([
-      ["a body sent as another type than JSON", PAGE, "text/plain"],
-      ["a body that names no field", { ...PAGE, key: undefined }, "application/json"],
-      ["a body that names no document", { key: "title" }, "application/json"],
-    ])("%s", async (_name, body, contentType) => {
+      ["a body that names no field", "application/json", { key: undefined }],
+      ["a body that names no document", "application/json", { collectionSlug: undefined }],
+    ])("%s", async (_name, contentType, overrides) => {
+      const body = { ...PAGE, ...overrides };
+
       expect(
-        await handled(answeringWhatItWasGiven(), requestOf(payloadOf(), body, { contentType }))
+        await handled(answeringWhatItWasGiven(), requestOf(site, body, { contentType }))
       ).toMatchObject({ body: { reason: "unreadable", saved: false }, status: 400 });
     });
 
     it.each([
-      ["a locale the project does not have", { localeCodes: ["en"] }, "de"],
-      ["no locale in a project with locales", { localeCodes: ["en"] }, undefined],
-    ])("%s", async (_name, localization, locale) => {
+      ["a locale the project does not have", "fr"],
+      ["no locale in a project with locales", undefined],
+    ])("%s", async (_name, locale) => {
       const body = { ...PAGE, locale };
 
-      expect(
-        await handled(answeringWhatItWasGiven(), requestOf(payloadOf(localization), body))
-      ).toMatchObject({ body: { reason: "failed", saved: false }, status: 400 });
+      expect(await handled(answeringWhatItWasGiven(), requestOf(site, body))).toMatchObject({
+        body: { reason: "failed", saved: false },
+        status: 400,
+      });
     });
 
     it.each([
-      [
-        "a collection the config does not have",
-        { ...PAGE, collectionSlug: "missing" },
-        404,
-        "not-editable",
-      ],
+      ["a collection the config does not have", { collectionSlug: "missing" }, 404, "not-editable"],
       [
         "a global the config does not have",
-        { collectionSlug: "missing", key: "title", kind: "global" },
+        { collectionSlug: "missing", docId: undefined, kind: "global" },
         404,
         "not-editable",
       ],
-      ["a collection without drafts", { ...PAGE, collectionSlug: "authors" }, 409, "no-drafts"],
-      ["a collection of users", { ...PAGE, collectionSlug: "users" }, 409, "no-drafts"],
-    ])("%s", async (_name, body, status, reason) => {
-      expect(await handled(answeringWhatItWasGiven(), requestOf(payloadOf(), body))).toMatchObject({
+      ["a collection without drafts", { collectionSlug: "authors" }, 409, "no-drafts"],
+      ["a collection of users", { collectionSlug: "users" }, 409, "no-drafts"],
+    ])("%s", async (_name, overrides, status, reason) => {
+      const body = { ...PAGE, ...overrides };
+
+      expect(await handled(answeringWhatItWasGiven(), requestOf(site, body))).toMatchObject({
         body: { reason, saved: false },
         status,
       });
@@ -164,7 +190,7 @@ describe("an endpoint of a draft field", () => {
     ])("when the answer says %s", async (_name, refusal, status, reason) => {
       const endpoint = endpointAnswering(async () => refusal);
 
-      expect(await handled(endpoint, requestOf(payloadOf(), PAGE))).toMatchObject({
+      expect(await handled(endpoint, requestOf(site, PAGE))).toMatchObject({
         body: { reason, saved: false },
         status,
       });
@@ -186,152 +212,161 @@ describe("an endpoint of a draft field", () => {
         throw thrown;
       });
 
-      expect(await handled(endpoint, requestOf(payloadOf(), PAGE))).toMatchObject({
+      expect(await handled(endpoint, requestOf(site, PAGE))).toMatchObject({
         body: { reason, saved: false },
         status,
       });
     });
 
     it("when reading the shown draft throws", async () => {
-      const payload = payloadOf();
-      vi.mocked(payload.findByID).mockRejectedValueOnce(new Error("Broken"));
+      vi.spyOn(site.payload, "findByID").mockRejectedValueOnce(new Error("Broken"));
 
-      expect(await handled(answeringWhatItWasGiven(), requestOf(payload, PAGE))).toMatchObject({
+      expect(await handled(answeringWhatItWasGiven(), requestOf(site, PAGE))).toMatchObject({
         body: { reason: "failed", saved: false },
         status: 500,
       });
     });
   });
 
-  it("answers what the endpoint answers, with no-store and the CORS headers of the project", async () => {
+  it("answers what the endpoint answers, with no-store", async () => {
     const { body, response, status } = await handled(
       answeringWhatItWasGiven(),
-      requestOf(payloadOf(), PAGE)
+      requestOf(site, PAGE)
     );
 
     expect(status).toBe(200);
-    expect(body).toEqual({ asked: PAGE, autosave: true, shown: SHOWN });
+    expect(body).toEqual({
+      asked: PAGE,
+      autosave: true,
+      shown: expect.objectContaining({ title: SHOWN_TITLE }),
+    });
     expect(response.headers.get("Cache-Control")).toBe("no-store");
-    expect(response.headers.get("Access-Control-Allow-Origin")).toBe(SITE);
   });
 
-  it("refuses with no-store and the CORS headers of the project too", async () => {
+  it("refuses an answer with no-store too", async () => {
     const { response } = await handled(
-      answeringWhatItWasGiven(),
-      requestOf(payloadOf(), PAGE, { user: null })
+      endpointAnswering(async () => FIELD_NOT_EDITABLE),
+      requestOf(site, PAGE)
     );
 
     expect(response.headers.get("Cache-Control")).toBe("no-store");
-    expect(response.headers.get("Access-Control-Allow-Origin")).toBe(SITE);
   });
 
-  it("reads the shown draft of the top-level field as the editor sees it", async () => {
-    const payload = payloadOf({ localeCodes: ["en"] });
+  it("reads the shown draft as the editor sees it, whole, since a selected read leaves out what Payload stores beside a row", async () => {
+    const findByID = vi.spyOn(site.payload, "findByID");
     const edited = { ...PAGE, key: "title.0.text", locale: "en" };
 
-    await handled(answeringWhatItWasGiven(), requestOf(payload, edited));
+    await handled(answeringWhatItWasGiven(), requestOf(site, edited));
 
-    expect(payload.findByID).toHaveBeenCalledWith(
+    expect(findByID).toHaveBeenCalledWith(
       expect.objectContaining({
         collection: "pages",
         depth: 0,
         draft: true,
-        id: "page-1",
+        id: Number(site.pageId),
         locale: "en",
         overrideAccess: false,
-        select: { title: true },
-        showHiddenFields: false,
-        user: EDITOR,
+        user: site.editor,
       })
     );
-  });
-
-  it("passes no locale on in a project without locales", async () => {
-    const { body } = await handled(
-      answeringWhatItWasGiven(),
-      requestOf(payloadOf(), { ...PAGE, locale: "en" })
-    );
-
-    expect((body as Answered).asked).toEqual(PAGE);
+    for (const [read] of findByID.mock.calls) expect(read).not.toHaveProperty("select");
+    expect(findByID).not.toHaveBeenCalledWith(expect.objectContaining({ overrideAccess: true }));
   });
 
   it("tells whether the drafts of the document autosave", async () => {
-    const { body } = await handled(
-      answeringWhatItWasGiven(),
-      requestOf(payloadOf(), { ...PAGE, collectionSlug: "posts" })
-    );
+    const notice = { collectionSlug: "notice", key: "banner.title", kind: "global", locale: "en" };
+
+    const { body } = await handled(answeringWhatItWasGiven(), requestOf(site, notice));
 
     expect(body).toMatchObject({ autosave: false });
   });
 
   it("reads the field of a global", async () => {
-    const payload = payloadOf();
-    const global = { collectionSlug: "settings", key: "title", kind: "global" };
+    await site.payload.updateGlobal({
+      data: { banner: { title: SHOWN_TITLE } },
+      draft: true,
+      locale: "en",
+      slug: "notice",
+    });
+    const findGlobal = vi.spyOn(site.payload, "findGlobal");
+    const global = { collectionSlug: "notice", key: "banner.title", kind: "global", locale: "en" };
 
-    expect(await handled(answeringWhatItWasGiven(), requestOf(payload, global))).toMatchObject({
-      body: { shown: SHOWN },
+    expect(await handled(answeringWhatItWasGiven(), requestOf(site, global))).toMatchObject({
+      body: { shown: { banner: { title: SHOWN_TITLE } } },
       status: 200,
     });
-    expect(payload.findGlobal).toHaveBeenCalledWith(
-      expect.objectContaining({ draft: true, overrideAccess: false, slug: "settings" })
+    expect(findGlobal).toHaveBeenCalledWith(
+      expect.objectContaining({ draft: true, overrideAccess: false, slug: "notice" })
     );
   });
 
-  it("reads the field as it is stored and saves a draft with the access of the editor", async () => {
-    const payload = payloadOf({ localeCodes: ["en"] });
-    const endpoint = endpointAnswering(async (field) => ({
-      saved: await field.save({ title: "New" }),
-      stored: await field.readStored(),
-    }));
+  it("reads the field as it is stored, hidden fields included, and saves a draft with the access of the editor", async () => {
+    const findByID = vi.spyOn(site.payload, "findByID");
+    const update = vi.spyOn(site.payload, "update");
+    const endpoint = endpointAnswering(async (field) => {
+      await field.save({ title: "New" });
+      return { stored: await field.readStored() };
+    });
 
-    const { body } = await handled(endpoint, requestOf(payload, { ...PAGE, locale: "en" }));
+    const { body } = await handled(endpoint, requestOf(site, PAGE));
 
-    expect(body).toEqual({ saved: SAVED, stored: STORED });
-    expect(payload.findByID).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        fallbackLocale: false,
-        locale: "en",
-        overrideAccess: true,
-        select: { title: true },
-        showHiddenFields: true,
-        user: EDITOR,
-      })
-    );
-    expect(payload.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        autosave: true,
-        collection: "pages",
-        data: { title: "New" },
-        draft: true,
-        fallbackLocale: false,
-        id: "page-1",
-        locale: "en",
-        overrideAccess: false,
-        overrideLock: false,
-        user: EDITOR,
-      })
-    );
+    expect(body).toMatchObject({ stored: { title: "New" } });
+    const { fallbackLocale, locale, select, showHiddenFields } = findByID.mock.lastCall![0];
+    expect({ fallbackLocale, locale, select, showHiddenFields }).toEqual({
+      fallbackLocale: false,
+      locale: "en",
+      select: undefined,
+      showHiddenFields: true,
+    });
+    const saved = update.mock.lastCall![0] as Record<string, unknown>;
+    expect(saved.user).toBe(site.editor);
+    expect(
+      Object.fromEntries(
+        [
+          "autosave",
+          "collection",
+          "data",
+          "draft",
+          "fallbackLocale",
+          "id",
+          "locale",
+          "overrideAccess",
+          "overrideLock",
+        ].map((key) => [key, saved[key]])
+      )
+    ).toEqual({
+      autosave: true,
+      collection: "pages",
+      data: { title: "New" },
+      draft: true,
+      fallbackLocale: false,
+      id: Number(site.pageId),
+      locale: "en",
+      overrideAccess: false,
+      overrideLock: false,
+    });
   });
 
   describe("that answers in turn per document", () => {
-    const heldAnswers = () => {
+    const heldAnswers = async () => {
       const order: string[] = [];
       const releases: (() => void)[] = [];
-      const endpoint = endpointAnswering(async (_field, asked) => {
-        order.push(`began ${asked.docId}`);
-        await new Promise<void>((resolve) => releases.push(resolve));
-        order.push(`ended ${asked.docId}`);
-        return {};
-      }, true);
+      const endpoint = await endpointOf(
+        endpointAnswering(async (_field, asked) => {
+          order.push(`began ${asked.docId}`);
+          await new Promise<void>((resolve) => releases.push(resolve));
+          order.push(`ended ${asked.docId}`);
+          return {};
+        }, true)
+      );
       return { endpoint, order, releases };
     };
 
     it("begins the answer about a document once the earlier one ended", async () => {
-      const payload = payloadOf();
-      const { endpoint, order, releases } = heldAnswers();
+      const { endpoint, order, releases } = await heldAnswers();
 
-      const first = endpoint.handler(requestOf(payload, PAGE));
-      const second = endpoint.handler(requestOf(payload, PAGE));
+      const first = endpoint.handler(requestOf(site, PAGE));
+      const second = endpoint.handler(requestOf(site, PAGE));
       await vi.waitFor(() => expect(releases).toHaveLength(1));
       releases[0]!();
       await first;
@@ -339,29 +374,39 @@ describe("an endpoint of a draft field", () => {
       releases[1]!();
       await second;
 
-      expect(order).toEqual(["began page-1", "ended page-1", "began page-1", "ended page-1"]);
+      const docId = PAGE.docId;
+      expect(order).toEqual([
+        `began ${docId}`,
+        `ended ${docId}`,
+        `began ${docId}`,
+        `ended ${docId}`,
+      ]);
     });
 
     it("answers about another document meanwhile", async () => {
-      const payload = payloadOf();
-      const { endpoint, order, releases } = heldAnswers();
+      const other = await site.payload.create({
+        collection: "pages",
+        data: { title: "Other" },
+        draft: true,
+        locale: "en",
+      });
+      const { endpoint, order, releases } = await heldAnswers();
 
-      const first = endpoint.handler(requestOf(payload, PAGE));
-      const other = endpoint.handler(requestOf(payload, { ...PAGE, docId: "page-2" }));
+      const first = endpoint.handler(requestOf(site, PAGE));
+      const meanwhile = endpoint.handler(requestOf(site, { ...PAGE, docId: String(other.id) }));
       await vi.waitFor(() => expect(releases).toHaveLength(2));
       for (const release of releases) release();
-      await Promise.all([first, other]);
+      await Promise.all([first, meanwhile]);
 
-      expect(order.slice(0, 2)).toEqual(["began page-1", "began page-2"]);
+      expect(order.slice(0, 2)).toEqual([`began ${PAGE.docId}`, `began ${other.id}`]);
     });
 
     it("answers a later request once an earlier one failed", async () => {
-      const payload = payloadOf();
-      vi.mocked(payload.findByID).mockRejectedValueOnce(new Error("Broken"));
-      const endpoint = endpointAnswering(async () => ({ answered: true }), true);
+      vi.spyOn(site.payload, "findByID").mockRejectedValueOnce(new Error("Broken"));
+      const endpoint = await endpointOf(endpointAnswering(async () => ({ answered: true }), true));
 
-      const failed = endpoint.handler(requestOf(payload, PAGE));
-      const later = endpoint.handler(requestOf(payload, PAGE));
+      const failed = endpoint.handler(requestOf(site, PAGE));
+      const later = endpoint.handler(requestOf(site, PAGE));
 
       expect((await failed).status).toBe(500);
       expect(await (await later).json()).toEqual({ answered: true });

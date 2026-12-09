@@ -1,79 +1,88 @@
-import type { Config, Plugin } from "payload";
+import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
+import type { Plugin } from "payload";
 import { setPluginConfig, setResolvedLayout } from "./config";
-import type { AnalyticsPluginConfig } from "./types/config";
+import type { AnalyticsCapability, AnalyticsOptions, AnalyticsPluginConfig } from "./types/config";
 import { PLUGIN_NAME } from "./constants";
-import { buildEndpoints } from "./endpoints";
+import { ANALYTICS_CAPABILITIES, GUARD_NAME } from "./constants/access";
+import { MEASUREMENT_ID } from "./constants/ga4";
+import { registerEndpoints } from "./endpoints";
+import { ANALYTICS_SKILL } from "./mcp/skill";
 import { overrideAdmin } from "./utils/config/overrideAdmin";
 import { mergeTranslations } from "./utils/config/mergeTranslations";
 import { registerAnalyticsMocks } from "./services/analyticsService/mockRegistry";
 import { resolveLayout } from "./services/layout/resolveLayout";
 
-const MEASUREMENT_ID_RE = /^G-[A-Z0-9]+$/u;
 const PREFIX = `[${PLUGIN_NAME}]`;
 
-export const analyticsPlugin =
-  (config: AnalyticsPluginConfig): Plugin =>
-  (incomingConfig: Config): Config => {
-    if (config.disabled) return incomingConfig;
+/** Why the GA4 config cannot be used, or undefined when it is complete. */
+function ga4ConfigProblem(ga4: AnalyticsPluginConfig["ga4"] | undefined): string | undefined {
+  if (!ga4) return "ga4 config is missing";
 
-    if (!config.ga4) {
-      console.warn(`${PREFIX} Disabled: ga4 config is missing. Plugin not registered.`);
-      return incomingConfig;
-    }
+  if (!MEASUREMENT_ID.test(ga4.measurementId ?? "")) {
+    return `ga4.measurementId "${ga4.measurementId ?? ""}" is not a valid GA4 ID (expected G-XXXXXXX, likely GA4_MEASUREMENT_ID not set)`;
+  }
 
-    if (!MEASUREMENT_ID_RE.test(config.ga4.measurementId ?? "")) {
+  if (!ga4.propertyId) return "ga4.propertyId is missing (likely GA4_PROPERTY_ID not set)";
+
+  if (!ga4.serviceAccount?.clientEmail || !ga4.serviceAccount?.privateKey) {
+    return "ga4.serviceAccount.{ clientEmail, privateKey } missing (likely GA4_CLIENT_EMAIL / GA4_PRIVATE_KEY not set)";
+  }
+
+  return undefined;
+}
+
+export const analyticsPlugin: (options: AnalyticsOptions) => Plugin = createGuardedPlugin<
+  AnalyticsPluginConfig,
+  AnalyticsCapability
+>({
+  name: GUARD_NAME,
+  capabilities: ANALYTICS_CAPABILITIES,
+  setup: ({ config: incomingConfig, options, guard }) => {
+    if (options.disabled) return incomingConfig;
+
+    const { resolved, registry } = resolveLayout(options);
+    const adminOptions = {
+      adminRegistry: options.leadActions?.adminRegistry,
+      registry,
+      sessionsTabComponent: resolved.sessionsTabComponent,
+    };
+
+    const problem = ga4ConfigProblem(options.ga4);
+    if (problem) {
+      // Credentials usually come from env vars, so the admin components stay registered (they hide
+      // themselves while the plugin is not configured). Otherwise `payload generate:importmap` run
+      // without GA4 env vars drops them, and a deployment that has the vars cannot render them.
       console.warn(
-        `${PREFIX} Disabled: ga4.measurementId "${config.ga4.measurementId ?? ""}" is not a valid GA4 ID (expected G-XXXXXXX, likely GA4_MEASUREMENT_ID not set). Plugin not registered.`
+        `${PREFIX} Disabled: ${problem}. Endpoints not registered; the admin view stays hidden.`
       );
-      return incomingConfig;
+      return overrideAdmin(incomingConfig, adminOptions);
     }
 
-    if (!config.ga4.propertyId) {
-      console.warn(
-        `${PREFIX} Disabled: ga4.propertyId is missing (likely GA4_PROPERTY_ID not set). Plugin not registered.`
-      );
-      return incomingConfig;
-    }
-
-    const serviceAccount = config.ga4.serviceAccount;
-    if (!serviceAccount?.clientEmail || !serviceAccount?.privateKey) {
-      console.warn(
-        `${PREFIX} Disabled: ga4.serviceAccount.{ clientEmail, privateKey } missing (likely GA4_CLIENT_EMAIL / GA4_PRIVATE_KEY not set). Plugin not registered.`
-      );
-      return incomingConfig;
-    }
-
-    setPluginConfig(config);
-
-    const { resolved, registry } = resolveLayout(config);
+    setPluginConfig(options);
     setResolvedLayout(resolved, registry);
 
-    if (config.mocks === true) {
+    if (options.mocks === true) {
       void (async () => {
         const { defaultMocks } = await import("./services/analyticsService/mocks");
         registerAnalyticsMocks(defaultMocks);
       })();
     }
 
-    const incomingConfigTranslations = incomingConfig.i18n?.translations ?? {};
-    const mergedTranslations = mergeTranslations(
-      incomingConfigTranslations,
-      config.translations ?? {}
-    );
+    registerEndpoints(guard, options, registry);
+    guard.skill(ANALYTICS_SKILL);
 
     return overrideAdmin(
       {
         ...incomingConfig,
         i18n: {
           ...incomingConfig.i18n,
-          translations: mergedTranslations,
+          translations: mergeTranslations(
+            incomingConfig.i18n?.translations ?? {},
+            options.translations ?? {}
+          ),
         },
-        endpoints: [...(incomingConfig.endpoints ?? []), ...buildEndpoints(config, registry)],
       },
-      {
-        adminRegistry: config.leadActions?.adminRegistry,
-        registry,
-        sessionsTabComponent: resolved.sessionsTabComponent,
-      }
+      adminOptions
     );
-  };
+  },
+});

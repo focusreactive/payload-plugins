@@ -3,6 +3,7 @@ import type { CollectionSlug } from "payload";
 import type { TranslationProvider } from "../../../core/domain/translation-providers/index.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import type { ConfigModifier } from "../../../types/ConfigModifier.js";
+import type { TranslatorAccess } from "../../shared/access/index.js";
 import type { ProvenanceServiceFactory } from "../../modules/provenance/index.js";
 import { LifecycleNotifier, taskFromAssignment } from "../../modules/lifecycle/index.js";
 import type { TranslationLifecycleCallbacks } from "../../modules/lifecycle/index.js";
@@ -15,6 +16,7 @@ import type {
 import { TranslateDocumentHandler } from "./handler.js";
 
 type WireTranslateRunnerParams = {
+  access: TranslatorAccess;
   translationProvider: TranslationProvider;
   schemaMap: CollectionSchemaMap;
   provenanceServiceFactory?: ProvenanceServiceFactory;
@@ -33,6 +35,7 @@ type WireTranslateRunnerParams = {
  * this once and registers the returned `configModifier` through the shared builder.
  */
 export function wireTranslateRunner({
+  access,
   translationProvider,
   schemaMap,
   provenanceServiceFactory,
@@ -45,6 +48,7 @@ export function wireTranslateRunner({
   configModifier: ConfigModifier;
 } {
   const translateHandler = new TranslateDocumentHandler(
+    access,
     translationProvider,
     schemaMap,
     provenanceServiceFactory,

@@ -19,6 +19,20 @@ export const CARD_ICONS = [
   "compass",
   "target",
   "wand-2",
+  "star",
+  "hourglass",
+  "lightning",
+  "lightbulb",
+  "monitor",
+  "notification-box",
+  "mic",
+  "pen-line",
+  "signpost",
+  "chart-line",
+  "phone",
+  "mail",
+  "funnel",
+  "trending-up",
 ] as const;
 
 export type CardIcon = (typeof CARD_ICONS)[number];

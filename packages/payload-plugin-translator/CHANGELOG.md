@@ -1,3 +1,53 @@
+# @focus-reactive/payload-plugin-translator [1.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@0.20.3...@focus-reactive/payload-plugin-translator@1.0.0) (2026-12-09)
+
+
+### Features
+
+* MCP tools and agent skills for every guarded plugin ([#318](https://github.com/focusreactive/payload-plugins/issues/318)) ([d9d1151](https://github.com/focusreactive/payload-plugins/commit/d9d1151464a66a6d4855bd746e00390c9c03b143))
+
+
+### BREAKING CHANGES
+
+* over MCP a plugin capability now needs an `mcp` grant in
+the access policy entry of that plugin, next to the panel gate. Without it
+every MCP call for that capability is refused, including
+`workflowMcpTools()` and plugin hooks reached through Payload's own
+collection tools. Add `mcp: "all"` (or a gate per capability) to each
+plugin entry in the policy file and pass it to the plugin.
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 1.0.0
+
+## @focus-reactive/payload-plugin-translator [0.20.3](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@0.20.2...@focus-reactive/payload-plugin-translator@0.20.3) (2026-12-08)
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.2.0
+
+## @focus-reactive/payload-plugin-translator [0.20.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@0.20.1...@focus-reactive/payload-plugin-translator@0.20.2) (2026-12-07)
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.1.2
+
+## @focus-reactive/payload-plugin-translator [0.20.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@0.20.0...@focus-reactive/payload-plugin-translator@0.20.1) (2026-12-04)
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.1.1
+
+## @focus-reactive/payload-plugin-translator [0.19.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@0.19.0...@focus-reactive/payload-plugin-translator@0.19.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **translator:** require a signed-in caller and document access ([2947023](https://github.com/focusreactive/payload-plugins/commit/29470231b7db8aaccd5640a5aca0a8aa4661a7c1))
+
 # @focus-reactive/payload-plugin-translator [0.19.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@0.18.1...@focus-reactive/payload-plugin-translator@0.19.0) (2026-11-17)
 
 

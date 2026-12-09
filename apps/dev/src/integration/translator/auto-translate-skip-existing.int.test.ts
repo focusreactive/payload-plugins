@@ -24,6 +24,7 @@ describe("auto-translate on a collection that chose skip_existing", () => {
       collection: "docs",
       locale: "en",
       data: { _status: "published", title: "Skip title", note: "Skip note" },
+      user: auto.editor,
     });
     const id = String(made.id);
 
@@ -38,6 +39,7 @@ describe("auto-translate on a collection that chose skip_existing", () => {
       id,
       locale: "en",
       data: { _status: "published", title: "Skip title", note: "Skip note, rewritten" },
+      user: auto.editor,
     });
 
     const de = (await auto.payload.findByID({ collection: "docs", id, locale: "de" })) as Record<

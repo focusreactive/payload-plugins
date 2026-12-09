@@ -8,6 +8,10 @@ import type {
 } from "./ui/types";
 import React from "react";
 
+import type { PageDocument } from "@focus-reactive/payload-plugin-visual-editing/client";
+
+import { rowAttrsAt } from "@/lib/visualEditing/editedRows";
+import { emptyLabelAttrsAt, shownHrefOf, shownLabelOf } from "@/lib/visualEditing/emptyLink";
 import { resolveLocale } from "@/lib/utils/resolveLocale";
 import { withoutVisualEditing } from "@/lib/utils/withoutVisualEditing";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
@@ -37,13 +41,10 @@ const actionAppearanceToVariant: Record<string, ButtonVariant> = {
 function resolveHeaderLink(
   link: PayloadLink | null | undefined,
   locale: string,
-  fallbackLabel?: string
+  fallbackLabel?: string,
+  isEdited = false
 ): HeaderLink | undefined {
-  if (!link) {
-    return undefined;
-  }
-
-  const { href } = prepareLinkProps(link, locale);
+  const href = shownHrefOf(link ? prepareLinkProps(link, locale).href : null, isEdited);
 
   if (!href) {
     return undefined;
@@ -51,8 +52,8 @@ function resolveHeaderLink(
 
   return {
     href,
-    label: link.label ?? fallbackLabel ?? "",
-    newTab: link.newTab ?? false,
+    label: shownLabelOf(link?.label ?? fallbackLabel, isEdited),
+    newTab: link?.newTab ?? false,
   };
 }
 
@@ -68,29 +69,67 @@ function mapFeatured(
   };
 }
 
-function mapNavItem(item: PayloadNavItem, locale: string): HeaderNavItem | null {
+const NAV_ITEMS_FIELD = "navItems";
+
+const ACTIONS_FIELD = "actions";
+
+const linksFieldOf = (navItem: number | string) => `${NAV_ITEMS_FIELD}.${navItem}.dropdown.links`;
+
+function mapNavItem(
+  item: PayloadNavItem,
+  index: number,
+  locale: string,
+  editedDocument?: PageDocument
+): HeaderNavItem | null {
+  const rowAttrs = rowAttrsAt(editedDocument, NAV_ITEMS_FIELD, item.id);
+  const isEdited = editedDocument !== undefined;
+
   if (item.type === "link") {
-    const resolved = resolveHeaderLink(item.link, locale, item.label);
+    const resolved = resolveHeaderLink(item.link, locale, item.label, isEdited);
     if (!resolved) {
       return null;
     }
-    return { kind: "link", label: item.label, href: resolved.href, newTab: resolved.newTab };
+    return {
+      kind: "link",
+      label: shownLabelOf(item.label, isEdited),
+      labelAttrs: emptyLabelAttrsAt(
+        editedDocument,
+        item.label,
+        `${NAV_ITEMS_FIELD}.${index}.label`,
+        item.id ? `${NAV_ITEMS_FIELD}.${item.id}.label` : undefined
+      ),
+      href: resolved.href,
+      newTab: resolved.newTab,
+      rowAttrs,
+    };
   }
 
   const dropdown = item.dropdown;
   const featuredEnabled = dropdown?.featured?.enabled === true;
 
-  const links: HeaderLink[] = (dropdown?.links ?? []).flatMap((entry) => {
-    const resolved = resolveHeaderLink(entry.link, locale, entry.title);
+  const links: HeaderLink[] = (dropdown?.links ?? []).flatMap((entry, linkIndex) => {
+    const resolved = resolveHeaderLink(entry.link, locale, entry.title, isEdited);
     if (!resolved) {
       return [];
     }
     return [
       {
         href: resolved.href,
-        label: entry.title,
+        label: shownLabelOf(entry.title, isEdited),
+        labelAttrs: emptyLabelAttrsAt(
+          editedDocument,
+          entry.title,
+          `${linksFieldOf(index)}.${linkIndex}.title`,
+          item.id && entry.id ? `${linksFieldOf(item.id)}.${entry.id}.title` : undefined
+        ),
         newTab: resolved.newTab,
         description: entry.description ?? undefined,
+        rowAttrs: rowAttrsAt(
+          editedDocument,
+          linksFieldOf(index),
+          entry.id,
+          item.id ? linksFieldOf(item.id) : undefined
+        ),
       },
     ];
   });
@@ -102,19 +141,34 @@ function mapNavItem(item: PayloadNavItem, locale: string): HeaderNavItem | null 
     featured:
       featuredEnabled && dropdown?.featured ? mapFeatured(dropdown.featured, locale) : undefined,
     links,
+    rowAttrs,
   };
 }
 
-function mapAction(action: PayloadAction, locale: string): HeaderAction | null {
-  const { href } = prepareLinkProps(action, locale);
+function mapAction(
+  action: PayloadAction,
+  index: number,
+  locale: string,
+  editedDocument?: PageDocument
+): HeaderAction | null {
+  const { link } = action;
+  const isEdited = editedDocument !== undefined;
+  const href = shownHrefOf(prepareLinkProps(link, locale).href, isEdited);
   if (!href) {
     return null;
   }
   return {
     href,
-    label: action.label,
-    newTab: action.newTab ?? false,
-    variant: actionAppearanceToVariant[action.appearance ?? "default"] ?? ButtonVariant.Primary,
+    label: shownLabelOf(link.label, isEdited),
+    labelAttrs: emptyLabelAttrsAt(
+      editedDocument,
+      link.label,
+      `${ACTIONS_FIELD}.${index}.link.label`,
+      action.id ? `${ACTIONS_FIELD}.${action.id}.link.label` : undefined
+    ),
+    newTab: link.newTab ?? false,
+    variant: actionAppearanceToVariant[link.appearance ?? "default"] ?? ButtonVariant.Primary,
+    rowAttrs: rowAttrsAt(editedDocument, ACTIONS_FIELD, action.id),
   };
 }
 
@@ -129,6 +183,10 @@ export async function Header({ data: rawData, disableActive, editable = false }:
 
   const logo: Media | null = typeof data.logo === "object" ? data.logo : null;
 
+  const editedDocument: PageDocument | undefined = editable
+    ? { collection: "header", id: data.id }
+    : undefined;
+
   const props: IHeaderProps = {
     brand: {
       href: "/",
@@ -136,11 +194,12 @@ export async function Header({ data: rawData, disableActive, editable = false }:
       logo: logo ? prepareMediaProps({ image: logo }) : null,
     },
     navItems: (data.navItems ?? [])
-      .map((item) => mapNavItem(item, locale))
+      .map((item, index) => mapNavItem(item, index, locale, editedDocument))
       .filter((item): item is HeaderNavItem => item !== null),
     actions: (data.actions ?? [])
-      .map((action) => mapAction(action, locale))
+      .map((action, index) => mapAction(action, index, locale, editedDocument))
       .filter((action): action is HeaderAction => action !== null),
+    staysOpenWhileEdited: editable,
   };
 
   return <HeaderClient {...props} disableActive={disableActive} />;

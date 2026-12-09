@@ -11,10 +11,6 @@ export type OpenForm = { document: VeDocument; readFormState: () => FormState };
 
 export type AnnounceOpenForm = (form: OpenForm) => () => void;
 
-const ignoreOpenForm: AnnounceOpenForm = () => () => undefined;
-
-export const OpenFormsContext = createContext<AnnounceOpenForm>(ignoreOpenForm);
-
 export const OPEN_FORM_BUDGET_MS = 15_000;
 
 const nothingToStop = (): void => undefined;
@@ -22,12 +18,29 @@ const nothingToStop = (): void => undefined;
 export type OpenForms = {
   announce: AnnounceOpenForm;
   forms: ReadonlySet<OpenForm>;
+  documents: () => VeDocument[];
+  subscribe: (listener: () => void) => () => void;
   whenOpen: (document: VeDocument, budgetMs?: number) => Promise<boolean>;
 };
+
+const NO_OPEN_FORMS: OpenForms = {
+  announce: () => nothingToStop,
+  documents: () => [],
+  forms: new Set(),
+  subscribe: () => nothingToStop,
+  whenOpen: async () => false,
+};
+
+export const OpenFormsContext = createContext<OpenForms>(NO_OPEN_FORMS);
 
 export function createOpenForms(): OpenForms {
   const forms = new Set<OpenForm>();
   const watchers = new Set<() => void>();
+  const listeners = new Set<() => void>();
+
+  const tellListeners = () => {
+    for (const listener of listeners) listener();
+  };
 
   const isOpen = (document: VeDocument): boolean => {
     const documentAddress = documentAddressOf(document);
@@ -37,8 +50,23 @@ export function createOpenForms(): OpenForms {
   const announce: AnnounceOpenForm = (form) => {
     forms.add(form);
     for (const watch of watchers) watch();
+    tellListeners();
     return () => {
       forms.delete(form);
+      tellListeners();
+    };
+  };
+
+  const documents = (): VeDocument[] => {
+    const byAddress = new Map<string, VeDocument>();
+    for (const { document } of forms) byAddress.set(documentAddressOf(document), document);
+    return [...byAddress.values()];
+  };
+
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
     };
   };
 
@@ -59,7 +87,7 @@ export function createOpenForms(): OpenForms {
     return opened.finally(stopWaiting);
   };
 
-  return { announce, forms, whenOpen };
+  return { announce, documents, forms, subscribe, whenOpen };
 }
 
 export function currentFormPathOf(

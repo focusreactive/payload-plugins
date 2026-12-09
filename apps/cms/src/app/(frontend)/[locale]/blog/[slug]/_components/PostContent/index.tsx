@@ -1,11 +1,13 @@
+import { draftMode } from "next/headers";
+
+import { RenderBlocks } from "@/blocks/RenderBlocks";
 import type { Locale } from "@/lib/types";
 import { PostHero } from "@/components/PostHero";
 import { RichText } from "@/components/shared";
+import { isEditingTheDraft } from "@/dal";
 import { getRelatedPosts } from "@/dal/getRelatedPosts";
 import type { Post } from "@/payload-types";
 
-import { PostCta } from "./components/PostCta";
-import { PostFaq } from "./components/PostFaq";
 import { RelatedPostsSection } from "./components/RelatedPostsSection";
 
 interface PostContentProps {
@@ -20,9 +22,8 @@ export const PostContent: React.FC<PostContentProps> = async ({
   relatedPostsLabel,
 }) => {
   const relatedPosts = await getRelatedPosts({ locale, post });
-
-  const hasFaq = (post.faq?.items?.length ?? 0) > 0;
-  const hasCta = Boolean(post.cta?.heading?.title);
+  const { isEnabled: draft } = await draftMode();
+  const isEditorSignedIn = await isEditingTheDraft();
 
   return (
     <article>
@@ -36,13 +37,16 @@ export const PostContent: React.FC<PostContentProps> = async ({
         </div>
       </section>
 
-      {hasFaq && post.faq && <PostFaq faq={post.faq} />}
+      <RenderBlocks
+        blocks={post.blocks ?? []}
+        editedDocument={draft ? { collection: "posts", id: post.id } : undefined}
+        showsHiddenSections={isEditorSignedIn}
+        locale={locale}
+      />
 
       {relatedPosts.length > 0 && (
         <RelatedPostsSection posts={relatedPosts} relatedPostsLabel={relatedPostsLabel} />
       )}
-
-      {hasCta && post.cta && <PostCta cta={post.cta} />}
     </article>
   );
 };

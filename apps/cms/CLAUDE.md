@@ -11,7 +11,7 @@ bun run build                  # Production build (8GB memory limit)
 bun run lint                   # Lint + format check (Ultracite: oxlint + oxfmt)
 bun run check-types            # tsgo --noEmit
 bun run test:int               # Vitest integration tests
-bun run test:e2e               # Playwright E2E tests (Chromium)
+bun run test:e2e               # Playwright E2E tests (Chromium); starts the dev server on E2E_PORT (default 3333) unless one answers there
 bun run generate:types         # Regenerate Payload TypeScript types — run after schema changes
 bun run generate:importmap     # Regenerate Payload import map — run after adding/editing admin components
 bun run payload migrate:create # Create a new database migration (writes into src/lib/database/migrations)
@@ -24,11 +24,11 @@ Validate changes with: `bun run check-types && bun run lint`.
 
 ## Tech Stack
 
-Next.js 16 + React 19 with Payload CMS 3.90, PostgreSQL, Tailwind CSS 4, next-intl 4. **React Compiler is enabled — do not use `useMemo` or `useCallback`.**
+Next.js 16 + React 19 with Payload CMS 3.90, PostgreSQL, Tailwind CSS 4, next-intl 4.
 
 ## Architecture
 
-Two ideas govern placement: **content + UI you build with lives at `src/` root** (the Payload nouns and the UI kit); **everything that supports it lives in `src/lib/`**. A folder is earned by 2+ tightly-related files — anything smaller is a flat file in `lib/utils/`; plugin app-side wiring groups by plugin under `lib/plugins/<name>/`. See [ADR-0001](../../docs/adr/0001-flatten-src-into-lib.md) for the rationale.
+Two ideas govern placement: **content + UI you build with lives at `src/` root** (the Payload nouns and the UI kit); **everything that supports it lives in `src/lib/`**. A folder is earned by 2+ tightly-related files — anything smaller is a flat file in `lib/utils/`; plugin app-side wiring groups by plugin under `lib/plugins/<name>/`.
 
 ```
 src/
@@ -42,17 +42,17 @@ src/
 │   ├── seo/                   #   JSON-LD renderers + schema builders
 │   └── <Component>/           #   every other reusable component (absorbs the former entities/ + features/)
 ├── globals/                   # Payload globals (SiteSettings)
+├── access.policy.ts           # Every access rule of the app (guard policy)
 ├── lib/                       # Everything that supports the app
 │   ├── fields/                #   reusable Payload field builders
 │   ├── hooks/                 #   Payload lifecycle hooks
-│   ├── access/                #   composable access-control helpers (superAdmin, admin, or(), and()…)
 │   ├── auth/                  #   OIDC SSO
 │   ├── plugins/               #   plugin wiring (index.ts, seoPlugin, mcp) + per-plugin app glue (ab/, analytics/)
 │   ├── dal/                   #   Domain Access Layer — import root @/dal — see lib/dal/README.md
 │   ├── database/              #   Postgres adapter + migrations
 │   ├── search/                #   pgvector semantic search
 │   ├── config/                #   i18n, blog, customPages
-│   ├── constants/             #   default values, media defaults
+│   ├── constants/             #   default values
 │   ├── i18n/                  #   next-intl integration
 │   ├── context/               #   React contexts + providers
 │   ├── adapters/              #   prop-prep adapters (image / link / richText / section)
@@ -131,7 +131,13 @@ The plugin owns the experiment/variant data model. The proxy (`src/proxy.ts`) ca
 
 ### Access Control
 
-Composable helpers exported from `src/lib/access/`: `superAdmin`, `admin`, `author`, `user`, `authenticated`, `anyone`, `nobody`, `onlySelf`, `createdBy`. Combine with `or()` and `and()`.
+Every rule lives in `src/access.policy.ts`, passed to `withAccessPolicy` in `payload.config.ts` (`@focus-reactive/payload-plugin-guard`; follow the `plugin-security` skill).
+Collections, globals and plugins carry no inline `access`; the policy holds every collection and global by slug, field rules, jobs and plugin capabilities, and the app does not boot when one is missing.
+Roles, highest first: `admin`, `user` (site manager), `author` (pages), `editor` (blog only).
+A new collection or global needs its entry in the policy, and a new role gets nothing until the policy names it in `isStaff` and the predicates it should pass.
+Anonymous reads are allowed only to the site's own render (`siteRender`) and only for published documents; REST, GraphQL and the admin panel refuse them, except for media, whose files are public.
+Site reads go through `getSite()` from `@/dal` and pass the `user` of `getSiteReader()`; a read made another way is not the site's and gets only the rights of its user.
+Hooks read with `system(req, reason, slugs)` when their bookkeeping must see every document, never by relying on a missing user.
 
 ### Custom Admin Components
 
@@ -156,4 +162,14 @@ When Payload MCP tools (`getPageContent`, `getPostsContent`, etc.) return conten
 
 ## See Also
 
-`AGENTS.md` for comprehensive Payload conventions. `.cursor/rules/` for detailed guides on collections, fields, hooks, access control, plugins, and components.
+The `payload` skill for Payload conventions. `.cursor/rules/` for detailed guides on collections, fields, hooks, access control, plugins, and components.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

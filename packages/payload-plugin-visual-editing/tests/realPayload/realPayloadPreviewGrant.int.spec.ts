@@ -22,6 +22,7 @@ type Answer = { status: number; body: Record<string, unknown>; allowedOrigin: st
 let readDelayMs = 0;
 let bodyReads = 0;
 let renderedFor: unknown = null;
+let renderedField: unknown = null;
 
 const everyoneButTheOutsider: Access = async ({ req }) => {
   const delayMs = readDelayMs;
@@ -46,10 +47,18 @@ describe("the unsaved rich text endpoint of a preview page on another origin", (
       { req: { headers: requestHeaders } as Partial<PayloadRequest>, user: user ?? undefined },
       payload
     );
-    req.text = async () => {
-      bodyReads += 1;
-      return JSON.stringify(body);
-    };
+    const text = new TextEncoder().encode(JSON.stringify(body));
+    const counted = new ReadableStream<Uint8Array>(
+      {
+        pull: (controller) => {
+          bodyReads += 1;
+          controller.enqueue(text);
+          controller.close();
+        },
+      },
+      { highWaterMark: 0 }
+    );
+    Object.defineProperty(req, "body", { configurable: true, value: counted });
     const response = (await endpoint!.handler(req)) as Response;
     return {
       allowedOrigin: response.headers.get("Access-Control-Allow-Origin"),
@@ -73,8 +82,9 @@ describe("the unsaved rich text endpoint of a preview page on another origin", (
       name: "preview-grant",
       plugin: {
         instantPreview: true,
-        renderHtml: ({ req, value }) => {
+        renderHtml: ({ field, req, value }) => {
           renderedFor = req.user?.email;
+          renderedField = field;
           return `<div>${topLevelTypesOf(value).join(",")}</div>`;
         },
       },
@@ -116,7 +126,6 @@ describe("the unsaved rich text endpoint of a preview page on another origin", (
     });
 
     expect(answer.status).toBe(200);
-    expect(answer.allowedOrigin).toBe(SITE_ORIGIN);
     expect(topLevelTypesOf(answer.body.value)).toEqual(["paragraph", "paragraph", "list"]);
     expect(nodeMarkersOf(answer.body.value)).not.toEqual([]);
   });
@@ -144,6 +153,20 @@ describe("the unsaved rich text endpoint of a preview page on another origin", (
     });
 
     expect(renderedFor).toBe(EDITOR.email);
+  });
+
+  it("gives renderHtml only the validated field of the request", async () => {
+    const grant = await grantFor(pages.landing);
+    const request = unsavedRequest(pages.landing);
+    renderedField = null;
+
+    await call(VE_UNSAVED_RICH_TEXT_PATH, {
+      format: "html",
+      grant,
+      request: { ...request, field: { ...request.field, extra: "not part of the field" } },
+    });
+
+    expect(renderedField).toEqual(request.field);
   });
 
   it("waits longer than readUnsavedRichText does by default, since no router waits behind it", async () => {

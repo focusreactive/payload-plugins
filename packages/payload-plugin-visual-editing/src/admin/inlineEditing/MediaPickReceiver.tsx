@@ -8,10 +8,17 @@ import type { MediaPick } from "./mediaPick.js";
 import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
 
 import { NOT_EDITABLE, SAVE_FAILED } from "../../shared/fieldEdit.js";
-import { shownMediaOf } from "../../shared/mediaOption.js";
+import {
+  DEFAULT_IMAGE_DESCRIPTION_FIELD,
+  descriptionFieldOf,
+  pickedMediaOf,
+} from "../../shared/mediaOption.js";
 import { VE_MEDIA_PICK_CANCELLED_TYPE, VE_MEDIA_PICKED_TYPE } from "../../shared/protocol.js";
 import { idOf } from "../../shared/veDocument.js";
-import { chosenMediaOf, fetchPickedMedia, mediaPickOf, pickOfDocument } from "./mediaPick.js";
+import { MediaLibraryReceiver } from "./MediaLibraryReceiver.js";
+import { fetchPickedMedia, mediaPickOf } from "./mediaPick.js";
+import { chosenMediaOf, pickOfDocument } from "./pageMessages.js";
+import { useAdminApiUrl } from "../useAdminApiUrl.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 
 type AskedPick = MediaPick & { request: number };
@@ -55,9 +62,15 @@ function MediaDrawer({ collection, onClosed, onDismissed, onPicked }: MediaDrawe
   );
 }
 
-export function MediaPickReceiver({ excludeFieldNames }: { excludeFieldNames?: string[] }) {
-  const { config } = useConfig();
-  const apiUrl = `${config.serverURL}${config.routes.api}`;
+export function MediaPickReceiver({
+  excludeFieldNames,
+  imageDescriptionField = DEFAULT_IMAGE_DESCRIPTION_FIELD,
+}: {
+  excludeFieldNames?: string[];
+  imageDescriptionField?: string;
+}) {
+  const { getEntityConfig } = useConfig();
+  const apiUrl = useAdminApiUrl();
   const [asked, setAsked] = useState<AskedPick | null>(null);
   const requests = useRef(0);
 
@@ -69,13 +82,23 @@ export function MediaPickReceiver({ excludeFieldNames }: { excludeFieldNames?: s
 
   const writePicked = (
     form: OpenDocumentForm,
-    { field, path }: MediaPick,
+    { collection, field, path }: MediaPick,
     mediaId: number | string,
     media: unknown
   ) => {
     if (!form.isOpen()) return;
-    form.write({ path, value: mediaId });
-    const shown = shownMediaOf(media);
+    form.writeInTurn(
+      () => {
+        form.write({ path, value: mediaId });
+        return true;
+      },
+      () => tellPickCancelled(form, field)
+    );
+    const describedBy = descriptionFieldOf(
+      getEntityConfig({ collectionSlug: collection })?.fields ?? [],
+      imageDescriptionField
+    );
+    const shown = pickedMediaOf(media, describedBy);
     if (!shown) {
       tellPickCancelled(form, field);
       return;
@@ -126,14 +149,20 @@ export function MediaPickReceiver({ excludeFieldNames }: { excludeFieldNames?: s
 
   useEffect(() => () => cancelOpenPick.current?.(), []);
 
-  if (!asked) return null;
   return (
-    <MediaDrawer
-      collection={asked.collection}
-      key={asked.request}
-      onClosed={forgetPick}
-      onDismissed={() => tellPickCancelled(form, asked.field)}
-      onPicked={(media) => void takePicked(form, asked, media)}
-    />
+    <>
+      <MediaLibraryReceiver excludeFieldNames={excludeFieldNames} />
+      {asked && (
+        <MediaDrawer
+          collection={asked.collection}
+          key={asked.request}
+          onClosed={forgetPick}
+          onDismissed={() => tellPickCancelled(form, asked.field)}
+          onPicked={(media) => {
+            void takePicked(form, asked, media);
+          }}
+        />
+      )}
+    </>
   );
 }

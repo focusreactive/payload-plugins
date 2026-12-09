@@ -1,3 +1,83 @@
+# @focus-reactive/payload-plugin-presets [2.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-presets@1.2.0...@focus-reactive/payload-plugin-presets@2.0.0) (2026-12-09)
+
+
+### Features
+
+* MCP tools and agent skills for every guarded plugin ([#318](https://github.com/focusreactive/payload-plugins/issues/318)) ([d9d1151](https://github.com/focusreactive/payload-plugins/commit/d9d1151464a66a6d4855bd746e00390c9c03b143))
+
+
+### BREAKING CHANGES
+
+* over MCP a plugin capability now needs an `mcp` grant in
+the access policy entry of that plugin, next to the panel gate. Without it
+every MCP call for that capability is refused, including
+`workflowMcpTools()` and plugin hooks reached through Payload's own
+collection tools. Add `mcp: "all"` (or a gate per capability) to each
+plugin entry in the policy file and pass it to the plugin.
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 1.0.0
+
+# @focus-reactive/payload-plugin-presets [1.2.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-presets@1.1.0...@focus-reactive/payload-plugin-presets@1.2.0) (2026-12-08)
+
+
+### Features
+
+* **guard,workflows,audit-log:** stricter defaults, input limits and repo security checks ([#317](https://github.com/focusreactive/payload-plugins/issues/317)) ([121406d](https://github.com/focusreactive/payload-plugins/commit/121406dd255528ca03ca4fdebfa6062c1bf4e662))
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.2.0
+
+# @focus-reactive/payload-plugin-presets [1.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-presets@1.0.2...@focus-reactive/payload-plugin-presets@1.1.0) (2026-12-08)
+
+
+### Bug Fixes
+
+* **presets:** give the preset collection its own copies of the block fields ([#314](https://github.com/focusreactive/payload-plugins/issues/314)) ([3ee46e3](https://github.com/focusreactive/payload-plugins/commit/3ee46e3440dc0573d02d66f2b96ec8a4e5cd4e75))
+
+
+### Features
+
+* **visual-editing:** move, add, duplicate, delete and hide blocks right on the page ([#273](https://github.com/focusreactive/payload-plugins/issues/273)) ([0b9af3d](https://github.com/focusreactive/payload-plugins/commit/0b9af3db1fbb32af2fe1aaf849cf5d2d9ed0987a))
+
+## @focus-reactive/payload-plugin-presets [1.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-presets@1.0.1...@focus-reactive/payload-plugin-presets@1.0.2) (2026-12-07)
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.1.2
+
+## @focus-reactive/payload-plugin-presets [1.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-presets@1.0.0...@focus-reactive/payload-plugin-presets@1.0.1) (2026-12-04)
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.1.1
+
+# @focus-reactive/payload-plugin-presets [1.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-presets@0.13.1...@focus-reactive/payload-plugin-presets@1.0.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* check access in every plugin through one shared guard ([#295](https://github.com/focusreactive/payload-plugins/issues/295)) ([87c1a07](https://github.com/focusreactive/payload-plugins/commit/87c1a076019266027f3ccb1d49bede24a6c7b55d))
+
+
+### BREAKING CHANGES
+
+* every plugin requires an access policy built with @focus-reactive/payload-plugin-guard and Payload 3.90 or newer. The upgrade guide in each package README lists the changes.
+
+## @focus-reactive/payload-plugin-presets [0.13.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-presets@0.13.0...@focus-reactive/payload-plugin-presets@0.13.1) (2026-11-27)
+
+
+### Bug Fixes
+
+* **presets:** keep native field spacing below the blocks field ([15d1e9e](https://github.com/focusreactive/payload-plugins/commit/15d1e9e6cee8b6b33771f098dc20639f21e37dec))
+* **presets:** respect maxRows in the blocks field add-block button ([2699c9b](https://github.com/focusreactive/payload-plugins/commit/2699c9b7f3fa3bf5b7885ec29302423e3803a3ec))
+
 # @focus-reactive/payload-plugin-presets [0.13.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-presets@0.12.1...@focus-reactive/payload-plugin-presets@0.13.0) (2026-11-17)
 
 

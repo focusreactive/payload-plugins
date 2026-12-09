@@ -1,29 +1,33 @@
+import { createGuardedPlugin } from "@focus-reactive/payload-plugin-guard";
+import type { GuardedPluginOptions } from "@focus-reactive/payload-plugin-guard";
 import type { Config, Field, GlobalConfig, JSONField, Plugin, RichTextField } from "payload";
 import { anchorField } from "./field/anchorField.js";
 import { jsonLibraryField } from "./library/jsonLibraryField.js";
 import type { JsonLibraryOptions } from "./library/jsonLibraryField.js";
 import { MARKER } from "./field/index.js";
-import type { BuildGate, Mark } from "./field/index.js";
+import type { Mark } from "./field/index.js";
 import type { Holds } from "./field/htmlToLexical.js";
+import { jsonFormServer } from "./field/server.js";
 import { CONFIG_KEY } from "./config.js";
 import type { JsonFormClientConfig } from "./config.js";
 import type { TypedNode } from "./field/typedJson.js";
+import { registerJsonFormTools } from "./mcp/tools.js";
 
 const FIELD = "@focus-reactive/payload-plugin-json-form-builder/rsc#JsonFormField";
 const ANCHOR_NAME = "jsonFormAnchor";
 const GLOBAL_SLUG = "json-form";
 
+export type JsonFormCapability = "build";
+
 export type JsonFormGlobalConfig = {
   slug?: string;
   label?: GlobalConfig["label"];
-  access?: GlobalConfig["access"];
   admin?: GlobalConfig["admin"];
   hooks?: GlobalConfig["hooks"];
   fields?: Field[];
 };
 
 export type JsonFormPluginConfig = {
-  build?: BuildGate;
   global?: false | JsonFormGlobalConfig;
   library?: boolean | JsonLibraryOptions;
   richText?:
@@ -36,12 +40,17 @@ export type JsonFormPluginConfig = {
   shapes?: Record<string, TypedNode[]>;
 };
 
-const walk = (fields: Field[] | undefined, visit: (field: Field) => void) => {
+const walk = (
+  fields: Field[] | undefined,
+  visit: (field: Field, inRow: boolean) => void,
+  inRow = false
+) => {
   for (const field of fields ?? []) {
-    visit(field);
-    if ("fields" in field && Array.isArray(field.fields)) walk(field.fields, visit);
+    visit(field, inRow);
+    if ("fields" in field && Array.isArray(field.fields))
+      walk(field.fields, visit, inRow || field.type === "array");
     if ("tabs" in field && Array.isArray(field.tabs))
-      for (const tab of field.tabs) walk(tab.fields, visit);
+      for (const tab of field.tabs) walk(tab.fields, visit, inRow);
     if ("blocks" in field && Array.isArray(field.blocks)) {
       for (const block of field.blocks) if (typeof block === "object") walk(block.fields, visit);
     }
@@ -58,11 +67,22 @@ const freeName = (fields: Field[]) => {
   return name;
 };
 
-export const jsonFormPlugin =
-  (options: JsonFormPluginConfig = {}): Plugin =>
-  (incoming: Config): Config => {
+const ownGlobal = (options: JsonFormPluginConfig) =>
+  options.global === false ? [] : [options.global?.slug ?? GLOBAL_SLUG];
+
+export const jsonFormPlugin: (
+  options: GuardedPluginOptions<JsonFormPluginConfig, JsonFormCapability>
+) => Plugin = createGuardedPlugin<JsonFormPluginConfig, JsonFormCapability>({
+  name: "json-form-builder",
+  capabilities: ["build"],
+  owns: (options) => ({ globals: ownGlobal(options) }),
+  setup: ({ config: incoming, options, guard }) => {
+    if ("build" in options) {
+      throw new TypeError(
+        '[json-form-builder] the build option is replaced by the build capability: pass access: accessPolicy.plugins["json-form-builder"]'
+      );
+    }
     const {
-      build = true,
       global = {},
       library: wanted = false,
       richText = false,
@@ -70,11 +90,12 @@ export const jsonFormPlugin =
       uploads = "media",
     } = options;
     const config: Config = { ...incoming };
+    registerJsonFormTools(guard, options);
 
     let library: JsonFormClientConfig["library"] = null;
 
     const attach = (fields: Field[], global = "") => {
-      walk(fields, (field) => {
+      walk(fields, (field, inRow) => {
         const own = marked(field);
         if (!own) return;
         if (own.library && "name" in field) {
@@ -91,6 +112,8 @@ export const jsonFormPlugin =
           }
         }
         const json = field as JSONField;
+        const rows = inRow && !own.library;
+        json.custom = { ...json.custom, [MARKER]: { ...own, rows } };
         json.admin = {
           ...json.admin,
           components: {
@@ -98,9 +121,9 @@ export const jsonFormPlugin =
             Field: {
               path: FIELD,
               serverProps: {
-                build: own.build ?? build,
                 library: Boolean(own.library),
                 shares: Boolean(own.shares),
+                rows,
               },
             },
           },
@@ -131,13 +154,13 @@ export const jsonFormPlugin =
         : declared;
       attach(fields, slug);
       const name = richText ? freeName(fields) : "";
-      const mine: GlobalConfig = {
+      const mine = guard.global({
         ...rest,
         slug,
         label,
         admin: { hidden: fields.length === 0, ...admin },
         fields: richText && name ? [...fields, anchorField(name, richText.editor)] : fields,
-      };
+      });
       config.globals = [...(config.globals ?? []), mine];
       // Payload reads a schema path as exactly three parts: `[entityType, entitySlug, ...field]`.
       if (name) anchor = `global.${slug}.${name}`;
@@ -151,6 +174,11 @@ export const jsonFormPlugin =
       uploads,
     };
     config.admin = { ...config.admin, custom: { ...config.admin?.custom, [CONFIG_KEY]: client } };
+    config.custom = {
+      ...config.custom,
+      [CONFIG_KEY]: jsonFormServer(guard, options.access.build),
+    };
 
     return config;
-  };
+  },
+});

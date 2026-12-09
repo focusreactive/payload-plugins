@@ -7,7 +7,7 @@ import { OpenFormsContext } from "./openForms.js";
 export function useOpenFormAnnouncement(): void {
   const { getFields } = useForm();
   const { id, collectionSlug, globalSlug } = useDocumentInfo();
-  const announceOpenForm = useContext(OpenFormsContext);
+  const { announce: announceOpenForm } = useContext(OpenFormsContext);
 
   useEffect(() => {
     const document = openDocumentOf({ collectionSlug, globalSlug, id });

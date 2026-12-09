@@ -1,3 +1,74 @@
+# @focus-reactive/payload-plugin-comments [3.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-comments@2.1.0...@focus-reactive/payload-plugin-comments@3.0.0) (2026-12-09)
+
+
+### Features
+
+* MCP tools and agent skills for every guarded plugin ([#318](https://github.com/focusreactive/payload-plugins/issues/318)) ([d9d1151](https://github.com/focusreactive/payload-plugins/commit/d9d1151464a66a6d4855bd746e00390c9c03b143))
+
+
+### BREAKING CHANGES
+
+* over MCP a plugin capability now needs an `mcp` grant in
+the access policy entry of that plugin, next to the panel gate. Without it
+every MCP call for that capability is refused, including
+`workflowMcpTools()` and plugin hooks reached through Payload's own
+collection tools. Add `mcp: "all"` (or a gate per capability) to each
+plugin entry in the policy file and pass it to the plugin.
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 1.0.0
+
+# @focus-reactive/payload-plugin-comments [2.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-comments@2.0.2...@focus-reactive/payload-plugin-comments@2.1.0) (2026-12-08)
+
+
+### Features
+
+* **guard,workflows,audit-log:** stricter defaults, input limits and repo security checks ([#317](https://github.com/focusreactive/payload-plugins/issues/317)) ([121406d](https://github.com/focusreactive/payload-plugins/commit/121406dd255528ca03ca4fdebfa6062c1bf4e662))
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.2.0
+
+## @focus-reactive/payload-plugin-comments [2.0.2](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-comments@2.0.1...@focus-reactive/payload-plugin-comments@2.0.2) (2026-12-07)
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.1.2
+
+## @focus-reactive/payload-plugin-comments [2.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-comments@2.0.0...@focus-reactive/payload-plugin-comments@2.0.1) (2026-12-04)
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.1.1
+
+# @focus-reactive/payload-plugin-comments [2.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-comments@1.12.1...@focus-reactive/payload-plugin-comments@2.0.0) (2026-12-04)
+
+
+### Bug Fixes
+
+* check access in every plugin through one shared guard ([#295](https://github.com/focusreactive/payload-plugins/issues/295)) ([87c1a07](https://github.com/focusreactive/payload-plugins/commit/87c1a076019266027f3ccb1d49bede24a6c7b55d))
+
+
+### BREAKING CHANGES
+
+* every plugin requires an access policy built with @focus-reactive/payload-plugin-guard and Payload 3.90 or newer. The upgrade guide in each package README lists the changes.
+
+## @focus-reactive/payload-plugin-comments [1.12.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-comments@1.12.0...@focus-reactive/payload-plugin-comments@1.12.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **comments:** allow only admin-collection users on the comments collections ([c14c062](https://github.com/focusreactive/payload-plugins/commit/c14c0620225bed6e9c252619e8f6a6f0aba1c1b6))
+* **comments:** read document titles only for collections with a title field ([a50b3af](https://github.com/focusreactive/payload-plugins/commit/a50b3affc8eff3ef4d353481901b7a2e8f18d6c5))
+* **comments:** restrict title and field-label lookups to configured collections ([f3c965d](https://github.com/focusreactive/payload-plugins/commit/f3c965dff22c79753d1b17e000a6809cd62acded))
+* **comments:** return only the id from the delete endpoint ([ebcdced](https://github.com/focusreactive/payload-plugins/commit/ebcdcedf13ed6cdf26fc4b6706857421fd201c08))
+* **comments:** send comment users as id and display name only ([5df9c2c](https://github.com/focusreactive/payload-plugins/commit/5df9c2c05f6492057c86a3536eacdb2dc3c41108))
+
 # @focus-reactive/payload-plugin-comments [1.12.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-comments@1.11.3...@focus-reactive/payload-plugin-comments@1.12.0) (2026-11-17)
 
 

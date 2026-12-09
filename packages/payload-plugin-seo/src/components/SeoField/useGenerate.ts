@@ -45,7 +45,7 @@ interface UseGenerateProps {
 export function useGenerate({ kind, measurement, setValue }: UseGenerateProps) {
   const [formFields] = useAllFormFields();
   const { config } = useConfig();
-  const { collectionSlug } = useDocumentInfo();
+  const { collectionSlug, id } = useDocumentInfo();
   const locale = useLocale();
   const { t } = useSeoTranslation();
 
@@ -55,18 +55,20 @@ export function useGenerate({ kind, measurement, setValue }: UseGenerateProps) {
   const ref = useRef({
     formFields,
     collectionSlug,
+    id,
     locale,
     apiRoute: config.routes.api,
   });
   ref.current = {
     formFields,
     collectionSlug,
+    id,
     locale,
     apiRoute: config.routes.api,
   };
 
   const generate = useCallback(async () => {
-    const { formFields: ff, collectionSlug: slug, locale: loc, apiRoute } = ref.current;
+    const { formFields: ff, collectionSlug: slug, id: docId, locale: loc, apiRoute } = ref.current;
 
     const clientConfig = getSeoClientConfig();
     const extractPath = slug ? clientConfig.extractByCollection[slug] : undefined;
@@ -99,6 +101,8 @@ export function useGenerate({ kind, measurement, setValue }: UseGenerateProps) {
         body: JSON.stringify({
           kind,
           contentHtml,
+          collection: slug,
+          id: docId,
           locale: localeCode,
           range: { min: measurement.min, max: measurement.max, unit: measurement.unit },
         }),

@@ -10,7 +10,7 @@ import type {
 } from "../../src/client/inlineEditing/editTransport";
 
 import { createAdminEditChannel } from "../../src/client/inlineEditing/adminEditChannel";
-import { createEditRoutes } from "../../src/client/inlineEditing/editRoutes";
+import { createEditRoutes, endpointsOf } from "../../src/client/inlineEditing/editRoutes";
 import {
   createEditTransport,
   EDIT_SAVE_PAUSE_MS,
@@ -20,6 +20,7 @@ import { VE_FIELD_EDIT_PATH } from "../../src/shared/protocol";
 import { START_TIMEOUT_MS, startRealPayload } from "../support/realPayload";
 import { page } from "../support/richTextPages";
 import { EDITOR, signIn } from "../support/unsavedRichTextRequests";
+import { withBody } from "../support/accessPolicy";
 
 const SAVE_TIME_LIMIT_MS = 5000;
 
@@ -40,7 +41,7 @@ describe("the versions edits on a page of its own add", () => {
       { req: { headers: sent } as Partial<PayloadRequest>, user: user ?? undefined },
       payload
     );
-    req.text = async () => init.body as string;
+    withBody(req, init.body as string);
     return (await endpoint!.handler(req)) as Response;
   };
 
@@ -83,12 +84,16 @@ describe("the versions edits on a page of its own add", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: [...TIMERS_OF_THE_PAUSE] });
     statuses = [];
+    const channel = createAdminEditChannel(pageWindow, () => "");
     transport = createEditTransport(
       () => ({ payloadApi: "" }),
       (status) => statuses.push(status),
-      pageWindow,
-      createEditRoutes({ holdsAnyForm: () => false, win: pageWindow }),
-      createAdminEditChannel(pageWindow, () => "")
+      createEditRoutes({
+        endpoints: endpointsOf(channel, () => "", pageWindow),
+        holdsAnyForm: () => false,
+        win: pageWindow,
+      }),
+      channel
     );
   });
 

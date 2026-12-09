@@ -1,5 +1,5 @@
 import * as NavigationMenu from "@radix-ui/react-navigation-menu";
-import NextLink from "next/link";
+import { NextLink } from "@/components/shared/NextLink";
 
 import { cn } from "@/components/utils";
 import type { HeaderLink } from "../types";
@@ -20,12 +20,14 @@ export function MegaLink({ link }: MegaLinkProps) {
           "flex flex-col gap-1 rounded-lg px-4 py-3 transition-colors duration-150 hover:bg-surface focus-visible:bg-surface focus-visible:outline-none"
         )}
         {...newTabProps}
+        {...link.rowAttrs}
       >
         <span
           className={cn(
             "text-body font-semibold text-foreground",
             link.active && "underline decoration-white-40 underline-offset-4"
           )}
+          {...link.labelAttrs}
         >
           {link.label}
         </span>

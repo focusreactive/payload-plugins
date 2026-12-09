@@ -1,85 +1,63 @@
+import type { PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionSlug } from "payload";
-import { getDefaultErrorMessage } from "../utils/error/getDefaultErrorMessage";
-import type { Response, Comment, BaseDocument, DocumentTitles, ServiceContext } from "../types";
+import { MAX_REQUESTED_TARGETS } from "../constants";
+import type { BaseDocument, Comment, DocumentTitles } from "../types";
+import { buildPathSelect } from "../utils/general/buildPathSelect";
+import { getValueByPath } from "../utils/general/getValueByPath";
+import type { CommentsServer } from "./context";
+import { isId, listOf, optionalString, recordOf } from "./input";
 
 export interface GetDocumentTitlesArgs {
-  comments: Comment[];
-  documentTitleFields: Record<string, string>;
+  comments: Pick<Comment, "collectionSlug" | "documentId">[];
   locale?: string | null;
 }
 
-function buildDocumentTitlesFromDocs(
-  docs: BaseDocument[],
-  titleField: string
-): Record<string, string> {
-  const result: Record<string, string> = {};
-
-  for (const doc of docs) {
-    const key = String(doc.id);
-
-    result[key] = String(doc[titleField]);
-  }
-
-  return result;
+export interface TitlesInput {
+  documents: Map<string, Set<number>>;
+  locale: string | null;
 }
 
-export async function getDocumentTitles(
-  { payload }: ServiceContext,
-  { comments, documentTitleFields, locale }: GetDocumentTitlesArgs
-): Promise<Response<DocumentTitles>> {
-  try {
-    const documentIdsMap = new Map<string, Set<number>>();
-
-    for (const { collectionSlug, documentId } of comments) {
-      if (!collectionSlug || documentId == null) continue;
-
-      if (!documentIdsMap.has(collectionSlug)) {
-        documentIdsMap.set(collectionSlug, new Set());
+export const parseTitlesInput =
+  (server: CommentsServer) =>
+  (raw: unknown): TitlesInput => {
+    const input = recordOf(raw);
+    const documents = new Map<string, Set<number>>();
+    for (const { collectionSlug, documentId } of listOf(input.comments, MAX_REQUESTED_TARGETS)) {
+      if (
+        typeof collectionSlug === "string" &&
+        server.titleFields.has(collectionSlug) &&
+        isId(documentId)
+      ) {
+        documents.set(collectionSlug, (documents.get(collectionSlug) ?? new Set()).add(documentId));
       }
-
-      documentIdsMap.get(collectionSlug)!.add(documentId);
     }
+    return { documents, locale: optionalString(input.locale, 64, "locale") };
+  };
 
-    const documentTitles: DocumentTitles = {};
+const idsAsTitles = (ids: Set<number>) =>
+  Object.fromEntries([...ids].map((id) => [String(id), String(id)]));
 
+export const getDocumentTitles =
+  (server: CommentsServer) =>
+  async ({ input, caller }: PanelHandlerArgs<TitlesInput>): Promise<DocumentTitles> => {
+    const titles: DocumentTitles = {};
     await Promise.all(
-      [...documentIdsMap.entries()].map(async ([slug, ids]) => {
-        const titleField = documentTitleFields[slug] ?? "id";
-
-        try {
-          const { docs } = await payload.find({
-            collection: slug as CollectionSlug,
-            where: {
-              id: {
-                in: [...ids],
-              },
-            },
-            limit: ids.size,
-            depth: 0,
-            overrideAccess: true,
-            locale,
-          });
-
-          documentTitles[slug] = buildDocumentTitlesFromDocs(
-            docs as unknown as BaseDocument[],
-            titleField
-          );
-        } catch {
-          documentTitles[slug] = Object.fromEntries([...ids].map((id) => [String(id), String(id)]));
+      [...input.documents].map(async ([slug, ids]) => {
+        const titleField = server.titleFields.get(slug) as string;
+        const { docs } = await caller.find({
+          collection: slug as CollectionSlug,
+          where: { id: { in: [...ids] } },
+          select: buildPathSelect(titleField),
+          limit: ids.size,
+          pagination: false,
+          depth: 0,
+          locale: input.locale ?? undefined,
+        });
+        titles[slug] = idsAsTitles(ids);
+        for (const doc of docs as unknown as BaseDocument[]) {
+          titles[slug][String(doc.id)] = getValueByPath(doc, titleField) ?? String(doc.id);
         }
       })
     );
-
-    return {
-      success: true,
-      data: documentTitles,
-    };
-  } catch (e) {
-    console.error(`Failed to fetch document titles`, e);
-
-    return {
-      success: false,
-      error: getDefaultErrorMessage(e),
-    };
-  }
-}
+    return titles;
+  };

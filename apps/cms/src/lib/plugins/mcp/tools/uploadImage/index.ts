@@ -1,4 +1,3 @@
-import { CTX_ACTOR } from "@focus-reactive/payload-plugin-audit-log";
 import type { PayloadRequest } from "payload";
 import { z } from "zod";
 
@@ -25,11 +24,9 @@ interface Args {
   images: ImageInput[];
 }
 
-const auditActorOf = (req: PayloadRequest) => ({ [CTX_ACTOR]: req.context[CTX_ACTOR] });
-
 export const uploadImage = {
   description:
-    "Upload one or more images to the media library from local file paths (dev only) or remote URLs. " +
+    "Upload one or more images to the media library from http(s) URLs on the hosts the server allows (MCP_UPLOAD_ALLOWED_HOSTS). " +
     "Call this tool BEFORE any create/update operation that requires a media relationship field. " +
     "Pass the returned `id` values as the value of those fields in subsequent create/update calls. " +
     "Always derive `alt` from the visible or described image content — never copy the filename. " +
@@ -79,10 +76,10 @@ export const uploadImage = {
 
           const result = await req.payload.create({
             collection: "media",
-            context: auditActorOf(req),
             data: { alt },
             file,
-            overrideAccess: true,
+            overrideAccess: false,
+            req,
           });
 
           uploaded.push({
@@ -133,7 +130,7 @@ export const uploadImage = {
           source: z
             .string()
             .describe(
-              "Absolute local file path (development only) or http(s):// URL of the image to upload."
+              "http(s):// URL of the image to upload, on a host the server allows. Local file paths are not accepted."
             ),
         })
       )
