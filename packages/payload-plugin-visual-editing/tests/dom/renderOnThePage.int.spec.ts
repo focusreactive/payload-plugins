@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MountVisualEditingOptions, VisualEditing } from "../../src/dom";
@@ -104,7 +106,7 @@ describe("a rich text structure rendered on a page without React", () => {
   let saved: ReturnType<typeof draftReadOf>;
   let asked: Asked[];
   let answerOf: (asked: Asked) => unknown;
-  let renderRichTextValue: ReturnType<typeof vi.fn<(value: unknown) => string>>;
+  let renderRichTextValue: Mock<(value: unknown) => string>;
 
   const askedForState = () => asked.filter(({ request }) => request.state !== undefined);
   const askedForBase = () => asked.filter(({ request }) => request.state === undefined);

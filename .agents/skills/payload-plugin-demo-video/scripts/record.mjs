@@ -61,14 +61,9 @@ const director = readFileSync(
   "utf-8"
 );
 const steps = readFileSync(resolve(dirname(resolve(configPath)), config.stepsFile), "utf-8");
-await page.evaluate(
-  ([directorSource, stepsSource]) => {
-    (0, eval)(directorSource);
-    (0, eval)(stepsSource);
-    document.scrollingElement.scrollTo({ top: 0 });
-  },
-  [director, steps]
-);
+await page.evaluate(director);
+await page.evaluate(steps);
+await page.evaluate(() => document.scrollingElement.scrollTo({ top: 0 }));
 if (config.intro) {
   await page.evaluate(({ h, p }) => {
     const t = document.querySelector("#__dir .title");

@@ -2,6 +2,8 @@ import type { Root } from "react-dom/client";
 
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminEditChannel } from "../../src/client/inlineEditing/adminEditChannel";
@@ -154,8 +156,8 @@ const answersOfTheAdmin = (url: string) => {
 };
 
 type PageImage = ShownImage & {
-  show: ReturnType<typeof vi.fn>;
-  openField: ReturnType<typeof vi.fn>;
+  show: Mock;
+  openField: Mock;
 };
 
 const pageImage = (): PageImage => ({
@@ -176,8 +178,8 @@ describe("the page and the admin, wired through their windows", () => {
   let routes: EditRoutes;
   let transport: EditTransport;
   let statuses: [string, string | undefined][];
-  let fetchOfTheAdmin: ReturnType<typeof vi.fn>;
-  let fetchOfThePage: ReturnType<typeof vi.fn>;
+  let fetchOfTheAdmin: Mock;
+  let fetchOfThePage: Mock;
 
   const open = ({ isPopup = false } = {}) => {
     pair = createWindowPair({ adminOrigin: ADMIN_ORIGIN, isPopup, pageOrigin: PAGE_ORIGIN });

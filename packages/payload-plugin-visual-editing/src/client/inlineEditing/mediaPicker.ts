@@ -372,7 +372,9 @@ export function createMediaPicker(
 
   const listAfterPause = (open: OpenPick) => {
     if (open.searchPause !== null) clearTimeout(open.searchPause);
-    open.searchPause = setTimeout(() => void list(open, FIRST_PAGE), SEARCH_PAUSE_MS);
+    open.searchPause = setTimeout(() => {
+      void list(open, FIRST_PAGE);
+    }, SEARCH_PAUSE_MS);
   };
 
   const uploadChosenFile = async (open: OpenPick) => {
@@ -458,10 +460,14 @@ export function createMediaPicker(
     backdrop.addEventListener("click", close);
     cancel.addEventListener("click", close);
     useSelected.addEventListener("click", () => use(open));
-    more.addEventListener("click", () => void list(open, open.page + 1));
+    more.addEventListener("click", () => {
+      void list(open, open.page + 1);
+    });
     search.addEventListener("input", () => listAfterPause(open));
     upload.addEventListener("click", () => file.click());
-    file.addEventListener("change", () => void uploadChosenFile(open));
+    file.addEventListener("change", () => {
+      void uploadChosenFile(open);
+    });
     doc.addEventListener(KEY_PRESSED, hearKey, IN_CAPTURE_PHASE);
     doc.body.append(host);
     if (typeof host.showPopover === "function") host.showPopover();

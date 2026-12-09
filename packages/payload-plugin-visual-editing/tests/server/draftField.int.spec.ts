@@ -51,13 +51,11 @@ const endpointAnswering = (
   });
 
 const answeringWhatItWasGiven = () =>
-  endpointAnswering(
-    async ({ autosave, shown }, asked): Promise<Answered> => ({
-      asked,
-      autosave,
-      shown,
-    })
-  );
+  endpointAnswering(async ({ autosave, shown }, asked): Promise<Answered> => ({
+    asked,
+    autosave,
+    shown,
+  }));
 
 const handled = async (register: ReturnType<typeof endpointAnswering>, req: PayloadRequest) => {
   const endpoint = await endpointOf(register);

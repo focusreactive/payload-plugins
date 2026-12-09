@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
@@ -150,7 +152,7 @@ describe("row operations on the page", () => {
   let cta: HTMLElement;
   let overlay: Overlay;
   let ctx: OverlayCtx;
-  let postToAdmin: ReturnType<typeof vi.fn>;
+  let postToAdmin: Mock;
 
   const start = (overrides: Partial<OverlayCtx> = {}) => {
     ctx = overlayCtx({

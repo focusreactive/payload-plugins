@@ -118,7 +118,7 @@
     }
   },
   "optionalDependencies": {
-    "@vercel/edge-config": "1.0.0"
+    "@vercel/edge-config": "1.5.1"
   },
   "publishConfig": {
     "access": "public"
@@ -126,8 +126,8 @@
   "devDependencies": {
     "@payloadcms/db-sqlite": "3.90.1",
     "@payloadcms/ui": "3.90.1",
-    "@testing-library/dom": "^10.4.0",
-    "@testing-library/react": "^16.1.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "22.19.9",
     "@types/react": "19.2.9",
     "jsdom": "^25.0.1",
@@ -136,6 +136,6 @@
     "react-dom": "19.2.1",
     "tsup": "8.0.0",
     "typescript": "5.9.2",
-    "vitest": "^2.1.8"
+    "vitest": "^5.1.2"
   }
 }

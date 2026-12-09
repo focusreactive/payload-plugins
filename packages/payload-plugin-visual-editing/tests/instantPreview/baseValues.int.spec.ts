@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BaseValues } from "../../src/client/instantPreview/unsavedRender/baseValues";
@@ -42,7 +44,7 @@ const saveDocument = () => postFromAdmin({ type: VE_DOCUMENT_SAVED_TYPE });
 describe("the base values of the live rich texts of a page", () => {
   let bases: BaseValues;
   let canAsk: boolean;
-  let source: ValueSource & { value: ReturnType<typeof vi.fn> };
+  let source: ValueSource & { value: Mock };
 
   const askedFields = () => source.value.mock.calls.map(([request]) => request);
 

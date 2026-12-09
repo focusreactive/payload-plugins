@@ -20,21 +20,19 @@ const PREVIEW_ORIGIN = "http://localhost:3333";
 
 const EVERY_FIELD = vi.hoisted(() => ({ fields: true, read: true, update: true }));
 
-const LAYOUT_ROWS = vi.hoisted(
-  (): FormState => ({
-    layout: {
-      rows: [
-        { blockType: "hero", id: "hero" },
-        { blockType: "hero", id: "second" },
-      ],
-      value: 2,
-    },
-    "layout.0.id": { value: "hero" },
-    "layout.0.title": { value: "Hello" },
-    "layout.1.id": { value: "second" },
-    "layout.1.title": { value: "Again" },
-  })
-);
+const LAYOUT_ROWS = vi.hoisted((): FormState => ({
+  layout: {
+    rows: [
+      { blockType: "hero", id: "hero" },
+      { blockType: "hero", id: "second" },
+    ],
+    value: 2,
+  },
+  "layout.0.id": { value: "hero" },
+  "layout.0.title": { value: "Hello" },
+  "layout.1.id": { value: "second" },
+  "layout.1.title": { value: "Again" },
+}));
 
 const admin = vi.hoisted(() => {
   const postMessage = vi.fn();

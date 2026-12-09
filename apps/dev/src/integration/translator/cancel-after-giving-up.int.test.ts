@@ -53,8 +53,9 @@ describe("cancelling a run that has already given up", () => {
         publish_on_translation: false,
       },
     });
-    const handle = ((res.data as { data: { assignments?: Assignment[] } }).data.assignments ??
-      [])[0]?.handle;
+    const handle = (
+      (res.data as { data: { assignments?: Assignment[] } }).data.assignments ?? []
+    )[0]?.handle;
     for (let pass = 0; pass < DRAIN; pass++) {
       await ctx.payload.jobs.run({ queue: "translations" });
     }

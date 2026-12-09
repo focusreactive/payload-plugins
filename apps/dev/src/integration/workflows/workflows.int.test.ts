@@ -110,10 +110,8 @@ describe("workflows against a real Payload", () => {
         data: { _status: "published" } as never,
         overrideAccess: true,
       })
-      .then(
-        () => null,
-        (error: { status?: number; message?: string }) => error
-      );
+      .then(() => null)
+      .catch((error: { status?: number; message?: string }) => error);
     expect(blocked?.status).toBe(403);
     expect(blocked?.message).toBe(
       "Publishing is on hold. Publishing is held until review is approved"

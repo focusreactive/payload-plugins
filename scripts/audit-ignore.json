@@ -34,11 +34,5 @@
     "advisories": ["GHSA-w5hq-g745-h8pq"],
     "reason": "payload-plugin-seo > @yoast/search-metadata-previews 3.0.0 (latest) > @wordpress/components > uuid 9. The bug needs a caller-supplied buffer to v3, v5 or v6; @wordpress/components only calls v4() without one.",
     "expires": "2027-03-03"
-  },
-  {
-    "package": "zod",
-    "advisories": ["GHSA-mrhx-c7xc-m3w5"],
-    "reason": "payload-plugin-translator depends on zod ^3.23.0 and the first fixed release is zod 4.6.6, with no 3.x fix. Moving to zod 4 needs a source change in the translator (z.record takes a key schema), so it is a separate change. Every translator endpoint is a guard endpoint whose body is capped at 64 KiB, which bounds the collections zod validates.",
-    "expires": "2027-03-03"
   }
 ]

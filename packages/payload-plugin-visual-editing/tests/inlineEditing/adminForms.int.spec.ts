@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminForms } from "../../src/client/inlineEditing/adminForms";
@@ -145,7 +147,7 @@ describe("the forms the admin told the page of", () => {
 describe("a preview in a window of its own, whose admin may be reloaded under it", () => {
   type Heard = (event: MessageEvent) => void;
 
-  const popupOf = (opener: { closed: boolean; postMessage: ReturnType<typeof vi.fn> }) => {
+  const popupOf = (opener: { closed: boolean; postMessage: Mock }) => {
     const listeners = new Set<Heard>();
     const popup = {
       addEventListener: (_type: string, listener: Heard) => listeners.add(listener),
@@ -173,11 +175,11 @@ describe("a preview in a window of its own, whose admin may be reloaded under it
 
   let forms: AdminForms;
   let popup: Window;
-  let opener: { closed: boolean; postMessage: ReturnType<typeof vi.fn> };
+  let opener: { closed: boolean; postMessage: Mock };
   let answer: () => void;
   let unload: () => void;
   let posted: ReturnType<typeof popupOf>["posted"];
-  let told: ReturnType<typeof vi.fn>;
+  let told: Mock;
 
   const SILENCE_MS = OPENER_ASKED_EVERY_MS * (ASKS_LEFT_UNANSWERED + 2);
 

@@ -1,4 +1,4 @@
-import type { MockInstance } from "vitest";
+import type { Mock, MockInstance } from "vitest";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -89,7 +89,7 @@ const retryButton = () =>
 
 const retry = () => retryButton()?.click();
 
-const messagesOfType = (post: ReturnType<typeof vi.fn>, type: string) =>
+const messagesOfType = (post: Mock, type: string) =>
   post.mock.calls.map(([message]) => message as { type: string }).filter((m) => m.type === type);
 
 const renderImage = (src = "/old.jpg") => {
@@ -104,7 +104,7 @@ describe("replacing an image on the page", () => {
   let image: HTMLImageElement;
   let overlay: Overlay;
   let ctx: OverlayCtx;
-  let fetchApi: ReturnType<typeof vi.fn>;
+  let fetchApi: Mock;
   let isSaved: boolean;
   let listed: object[];
   let optionsStatus: number;
@@ -574,7 +574,7 @@ describe("replacing an image on the page", () => {
       await flushMutations();
     };
 
-    const answerTheListOf = (admin: ReturnType<typeof vi.fn>, answer: unknown, ok = true) => {
+    const answerTheListOf = (admin: Mock, answer: unknown, ok = true) => {
       const [request] = messagesOfType(admin, VE_MEDIA_OPTIONS_REQUEST_TYPE).slice(-1) as {
         requestId?: string;
       }[];

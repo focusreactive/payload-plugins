@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
@@ -102,7 +104,7 @@ const announcementOf = (...keys: string[]) => ({
 describe("the text nodes of rich text in the overlay", () => {
   let main: HTMLElement;
   let overlay: Overlay | undefined;
-  let postToAdmin: ReturnType<typeof vi.fn>;
+  let postToAdmin: Mock;
 
   const start = (overrides: Partial<OverlayCtx> = {}) => {
     overlay = createOverlay(main, () => ({ ...ctx, ...overrides }));

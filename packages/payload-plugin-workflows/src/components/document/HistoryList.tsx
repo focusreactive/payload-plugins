@@ -173,7 +173,9 @@ export const HistoryList = ({ view, people }: { view?: InstanceView; people: Peo
       <button
         className="workflows-history__more"
         disabled={loading}
-        onClick={() => void loadOlder()}
+        onClick={() => {
+          void loadOlder();
+        }}
         type="button"
       >
         {t("timelineLoadOlder", { count: merged.older })}

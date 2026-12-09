@@ -158,7 +158,9 @@ export function MediaPickReceiver({
           key={asked.request}
           onClosed={forgetPick}
           onDismissed={() => tellPickCancelled(form, asked.field)}
-          onPicked={(media) => void takePicked(form, asked, media)}
+          onPicked={(media) => {
+            void takePicked(form, asked, media);
+          }}
         />
       )}
     </>

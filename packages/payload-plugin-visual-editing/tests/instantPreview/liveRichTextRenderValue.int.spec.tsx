@@ -3,6 +3,8 @@ import type { Root } from "react-dom/client";
 
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LiveRichTextIdentity } from "../../src/client/instantPreview/liveRichTextOf";
@@ -113,8 +115,8 @@ describe("LiveRichText with a renderer of the value on the page", () => {
   let identity: LiveRichTextIdentity;
   let asked: Asked[];
   let answerOf: (asked: Asked) => unknown;
-  let action: ReturnType<typeof vi.fn<(request: unknown) => Promise<ReactNode>>>;
-  let renderValue: ReturnType<typeof vi.fn<(value: unknown) => ReactNode>>;
+  let action: Mock<(request: unknown) => Promise<ReactNode>>;
+  let renderValue: Mock<(value: unknown) => ReactNode>;
 
   const askedForState = () => asked.filter(({ request }) => request.state !== undefined);
   const askedForBase = () => asked.filter(({ request }) => request.state === undefined);

@@ -158,7 +158,9 @@ const StartPanel = ({
             buttonStyle="primary"
             disabled={busy}
             margin={false}
-            onClick={() => void start(only)}
+            onClick={() => {
+              void start(only);
+            }}
             size="medium"
           >
             {t("startWorkflow")}
@@ -186,7 +188,9 @@ const StartPanel = ({
               buttonStyle="secondary"
               disabled={busy}
               margin={false}
-              onClick={() => void start(def)}
+              onClick={() => {
+                void start(def);
+              }}
               size="medium"
             >
               {t("start", { title: def.title })}
@@ -249,7 +253,9 @@ export const WorkflowDrawerBody = ({
                   <Button
                     buttonStyle="secondary"
                     margin={false}
-                    onClick={() => void reload()}
+                    onClick={() => {
+                      void reload();
+                    }}
                     size="small"
                   >
                     {t("retry")}
@@ -281,7 +287,9 @@ export const WorkflowDrawerBody = ({
         menu.push({
           key: `start-${def.name}`,
           label: t("start", { title: def.title }),
-          onClick: () => void start(def),
+          onClick: () => {
+            void start(def);
+          },
         });
       }
     }
@@ -365,7 +373,13 @@ export const WorkflowDrawerBody = ({
         view={view}
       />
       {again ? (
-        <StartAgain busy={busy} onStart={() => void start(again)} title={again.title} />
+        <StartAgain
+          busy={busy}
+          onStart={() => {
+            void start(again);
+          }}
+          title={again.title}
+        />
       ) : null}
     </>
   ) : (

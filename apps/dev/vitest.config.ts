@@ -1,9 +1,7 @@
-import tsconfigPaths from "vite-tsconfig-paths";
 import { configDefaults, defineConfig } from "vitest/config";
-import type { Plugin } from "vitest/config";
 
 export default defineConfig({
-  plugins: [tsconfigPaths() as Plugin],
+  resolve: { tsconfigPaths: true },
   test: {
     environment: "jsdom",
     globals: false,

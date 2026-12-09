@@ -1,5 +1,7 @@
 import type { CollectionConfig, FormState, Payload } from "payload";
 
+import type { Mock } from "vitest";
+
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminState } from "../../src/admin/instantPreview/previewSession";
@@ -76,7 +78,7 @@ describe("a rich text edit from a draft read through Payload to the preview", ()
   let pages: Pages;
   let main: HTMLElement;
   let overlay: Overlay;
-  let postToAdmin: ReturnType<typeof vi.fn>;
+  let postToAdmin: Mock;
 
   const startOverlay = () => {
     overlay = createOverlay(main, () => overlayCtx({ instantPreview: true, locale: LOCALE }));

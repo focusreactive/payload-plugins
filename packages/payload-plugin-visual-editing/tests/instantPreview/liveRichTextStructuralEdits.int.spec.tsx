@@ -3,6 +3,8 @@ import type { Root } from "react-dom/client";
 
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminState, PreviewMessage } from "../../src/admin/instantPreview/previewSession";
@@ -57,7 +59,7 @@ function Body({ content }: { content: ReturnType<typeof draftReadOf> }) {
 describe("unsaved rich text structure from the admin to the page of a live rich text", () => {
   let container: HTMLDivElement;
   let root: Root;
-  let postToAdmin: ReturnType<typeof vi.fn>;
+  let postToAdmin: Mock;
   let editor: EditorState;
   let savedDocument: { [FIELD_KEY]: EditorState };
   let heldRenders: (() => void)[] | null;
