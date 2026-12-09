@@ -1,9 +1,25 @@
 import { defineConfig } from "vitest/config";
 
+const DOM_SPECS = "tests/**/*.dom.spec.ts";
+
 export default defineConfig({
   test: {
-    environment: "node",
-    environmentMatchGlobs: [["tests/**/*.dom.spec.ts", "jsdom"]],
-    include: ["tests/**/*.spec.ts"],
+    projects: [
+      {
+        test: {
+          name: "node",
+          environment: "node",
+          include: ["tests/**/*.spec.ts"],
+          exclude: [DOM_SPECS],
+        },
+      },
+      {
+        test: {
+          name: "dom",
+          environment: "jsdom",
+          include: [DOM_SPECS],
+        },
+      },
+    ],
   },
 });

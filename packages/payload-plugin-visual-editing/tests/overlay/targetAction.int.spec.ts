@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BadgeAction } from "../../src/client/overlay/editBadge";
@@ -43,7 +45,7 @@ describe("the action the overlay offers for a target", () => {
   let caption: HTMLElement;
   let tracker: FieldTracker;
   let removeEditTargets: () => void;
-  let postToAdmin: ReturnType<typeof vi.fn>;
+  let postToAdmin: Mock;
   let page: MeasuredPage;
   const run = vi.fn();
   const replacePhoto: BadgeAction = { label: "Replace image", run };

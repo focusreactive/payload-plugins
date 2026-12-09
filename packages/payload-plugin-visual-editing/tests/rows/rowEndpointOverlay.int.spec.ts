@@ -1,4 +1,4 @@
-import type { MockInstance } from "vitest";
+import type { Mock, MockInstance } from "vitest";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -170,9 +170,9 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
   let options: VeRowOptions;
   let templates: VeBlockTemplateOption[] | null;
   let operationReply: (body: Record<string, unknown>) => Reply;
-  let postToAdmin: ReturnType<typeof vi.fn>;
-  let fetchEndpoint: ReturnType<typeof vi.fn>;
-  let onEdited: ReturnType<typeof vi.fn>;
+  let postToAdmin: Mock;
+  let fetchEndpoint: Mock;
+  let onEdited: Mock;
   let open: MockInstance<typeof window.open>;
 
   const replyTo = (path: string, body: Record<string, unknown>): Reply => {

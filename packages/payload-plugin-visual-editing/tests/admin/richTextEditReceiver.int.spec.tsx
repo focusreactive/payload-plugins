@@ -2,6 +2,8 @@ import type { Root } from "react-dom/client";
 
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RichTextEditReceiver } from "../../src/admin/inlineEditing/RichTextEditReceiver";
@@ -196,7 +198,7 @@ const post = ({
 describe("RichTextEditReceiver", () => {
   let root: Root;
   let container: HTMLElement;
-  let askEndpoint: ReturnType<typeof vi.fn>;
+  let askEndpoint: Mock;
 
   const render = () =>
     act(() => root.render(<RichTextEditReceiver excludeFieldNames={["internal"]} />));

@@ -16,7 +16,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 5
     ignore:
       # Pinned to one version each by the root package.json overrides, which Dependabot does not
       # edit. Bump them together there by hand, as CLAUDE.md describes.
@@ -39,3 +39,6 @@ updates:
         update-types:
           - minor
           - patch
+      major-updates:
+        update-types:
+          - major

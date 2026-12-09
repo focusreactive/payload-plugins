@@ -34,14 +34,10 @@ const CollectionRefSchema = z.preprocess(
     collection_slug: true,
     collection_id: true,
     collection: true,
-  }).transform(
-    (input): CollectionRef => ({
-      collectionSlug: (input.collection_slug ??
-        input.collection?.relationTo ??
-        "") as CollectionSlug,
-      collectionId: String(input.collection_id ?? input.collection?.value ?? ""),
-    })
-  )
+  }).transform((input): CollectionRef => ({
+    collectionSlug: (input.collection_slug ?? input.collection?.relationTo ?? "") as CollectionSlug,
+    collectionId: String(input.collection_id ?? input.collection?.value ?? ""),
+  }))
 );
 
 const NOTHING: CollectionRef = { collectionSlug: "" as CollectionSlug, collectionId: "" };

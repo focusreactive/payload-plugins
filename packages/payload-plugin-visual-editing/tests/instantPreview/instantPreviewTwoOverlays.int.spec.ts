@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Overlay } from "../../src/client/createOverlay";
@@ -25,7 +27,7 @@ describe("two overlays on one page", () => {
   let header: HTMLElement;
   let body: HTMLElement;
   let overlays: Overlay[];
-  let postToAdmin: ReturnType<typeof vi.fn>;
+  let postToAdmin: Mock;
 
   const announcements = (): VeRenderedMessage<typeof VE_FIELDS_RENDERED_TYPE>[] =>
     postToAdmin.mock.calls

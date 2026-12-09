@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OPENER_ASKED_EVERY_MS } from "../../src/client/inlineEditing/adminForms";
@@ -17,7 +19,7 @@ const PAGE = { collectionSlug: "page", docId: "1", kind: "collection" } as const
 const HEADER = { collectionSlug: "header", docId: "3", kind: "collection" } as const;
 
 describe("a page framed by the admin on another origin", () => {
-  let fetchApi: ReturnType<typeof vi.fn>;
+  let fetchApi: Mock;
   let mounted: ReturnType<typeof mountVisualEditing> | null;
   const parent = { postMessage: vi.fn() };
 

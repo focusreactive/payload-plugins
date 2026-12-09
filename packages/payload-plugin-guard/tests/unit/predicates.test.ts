@@ -84,14 +84,12 @@ describe("combinators", () => {
 
 describe("forVersions", () => {
   it("prefixes document paths for the versions collection", async () => {
-    const owned = filter(
-      (): Where => ({
-        or: [
-          { id: { equals: 7 } },
-          { and: [{ "author.name": { equals: "a" } }, { title: { exists: true } }] },
-        ],
-      })
-    );
+    const owned = filter((): Where => ({
+      or: [
+        { id: { equals: 7 } },
+        { and: [{ "author.name": { equals: "a" } }, { title: { exists: true } }] },
+      ],
+    }));
     expect(await forVersions(owned)(args())).toEqual({
       or: [
         { parent: { equals: 7 } },

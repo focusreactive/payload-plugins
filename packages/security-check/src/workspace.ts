@@ -133,7 +133,7 @@ const testSupport = (edges: Edges, tests: string[]) => {
   }
   const testOnly = new Set(importers.keys());
   const known = new Set(tests);
-  for (let changed = true; changed; ) {
+  for (let changed = true; changed;) {
     changed = false;
     for (const file of testOnly) {
       const outsider = importers

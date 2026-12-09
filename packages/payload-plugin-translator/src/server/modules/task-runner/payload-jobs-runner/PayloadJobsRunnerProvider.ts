@@ -181,7 +181,8 @@ export class PayloadJobsRunnerProvider implements TaskRunnerProvider {
         },
       };
 
-      const jobs = (config.jobs ??= {});
+      config.jobs ??= {};
+      const { jobs } = config;
       jobs.tasks = contribute(jobs.tasks, [task], (registered) => registered.slug);
       jobs.workflows = contribute(jobs.workflows, [workflow], (registered) => registered.slug);
       if (autoRun) {

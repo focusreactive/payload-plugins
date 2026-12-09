@@ -49,16 +49,16 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@clack/prompts": "0.9.1",
+    "@clack/prompts": "1.9.0",
     "giget": "3.3.1",
     "picocolors": "1.1.1"
   },
   "devDependencies": {
     "@types/node": "22.19.9",
-    "dotenv": "16.4.7",
+    "dotenv": "18.0.10",
     "tsup": "8.0.0",
     "typescript": "5.9.2",
-    "vitest": "^4.1.8"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=18.20.0"

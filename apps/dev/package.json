@@ -57,8 +57,8 @@
     "@payloadcms/richtext-lexical": "3.90.1",
     "@payloadcms/ui": "3.90.1",
     "cross-env": "7.0.3",
-    "dotenv": "16.4.7",
-    "google-auth-library": "^10.6.2",
+    "dotenv": "18.0.10",
+    "google-auth-library": "^11.3.4",
     "google-gax": "^5.0.6",
     "graphql": "16.8.1",
     "next": "16.3.6",
@@ -73,8 +73,7 @@
     "@types/react-dom": "19.2.3",
     "jsdom": "26.1.0",
     "typescript": "5.9.2",
-    "vite-tsconfig-paths": "5.1.4",
-    "vitest": "^4.1.8"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": "^18.20.2 || >=20.9.0"

@@ -91,7 +91,7 @@ describe("contribute", () => {
       const host = () => answers.shift() ?? [];
 
       const result = contribute(host, [{ id: "ours" }], keyOf);
-      if (typeof result !== "function") throw new Error("expected a function");
+      if (typeof result !== "function") throw new TypeError("expected a function");
 
       expect((await result()).map(keyOf)).toEqual(["host", "ours"]);
       expect((await result()).map(keyOf), "the second call must not say `ours` twice").toEqual([

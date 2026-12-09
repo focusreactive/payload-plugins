@@ -1,4 +1,4 @@
-import type { MockInstance } from "vitest";
+import type { Mock, MockInstance } from "vitest";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -51,7 +51,7 @@ const statusLabel = () =>
   document.querySelector(`[${DATA_VE_SAVE_STATUS_ATTR}]`)?.shadowRoot?.querySelector("span")
     ?.textContent;
 
-const messagesOfType = (post: ReturnType<typeof vi.fn>, type: string) =>
+const messagesOfType = (post: Mock, type: string) =>
   post.mock.calls.map(([message]) => message as { type: string }).filter((m) => m.type === type);
 
 const type = (element: HTMLElement, text: string) => {
@@ -103,7 +103,7 @@ describe("editing text on the page", () => {
   let heading: HTMLElement;
   let overlay: Overlay;
   let ctx: OverlayCtx;
-  let fetchEndpoint: ReturnType<typeof vi.fn>;
+  let fetchEndpoint: Mock;
   let open: MockInstance<typeof window.open>;
 
   const render = (text: string, tag = "p") => {
@@ -1315,7 +1315,7 @@ describe("editing text on the page", () => {
 
     describe("line breaks", () => {
       const LINES = "One\r\nTwo\u2028Three\vFour";
-      let execCommand: ReturnType<typeof vi.fn>;
+      let execCommand: Mock;
       let summary: HTMLElement;
 
       beforeEach(() => {

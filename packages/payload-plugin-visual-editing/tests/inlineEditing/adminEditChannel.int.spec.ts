@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
@@ -68,7 +70,7 @@ const STATE = editorState(paragraph(textNode("Hello")));
 
 const FORMATS = { hasLinks: false, hasQuotes: false, headings: [], lists: [], textFormats: 1 };
 
-type AdminWindow = { closed: boolean; postMessage: ReturnType<typeof vi.fn> };
+type AdminWindow = { closed: boolean; postMessage: Mock };
 
 const answersOf = <Answer>() => ({
   answered: vi.fn<(answer: Answer) => void>(),

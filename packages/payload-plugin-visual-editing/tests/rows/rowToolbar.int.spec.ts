@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RowToolbar, RowToolbarActions } from "../../src/client/rows/rowToolbar";
@@ -517,7 +519,7 @@ describe("where a button on the edge of the frame of a row goes", () => {
 describe("the toolbar of a row", () => {
   let section: HTMLElement;
   let toolbar: RowToolbar;
-  let actions: { [Name in keyof RowToolbarActions]: ReturnType<typeof vi.fn> };
+  let actions: { [Name in keyof RowToolbarActions]: Mock };
 
   beforeEach(() => {
     document.body.innerHTML = "";

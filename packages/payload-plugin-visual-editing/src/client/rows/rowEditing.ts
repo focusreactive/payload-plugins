@@ -618,7 +618,9 @@ export function createRowEditing(
   toolbar.onPlaced(placeStatus);
 
   toolbar.listen({
-    add: (side) => void addBeside(side),
+    add: (side) => {
+      void addBeside(side);
+    },
     prepareAdd,
     duplicate: () => run(({ rowId }) => ({ rowId, type: "duplicate" })),
     setVisibility: (hidden) => run(({ rowId }) => ({ hidden, rowId, type: "setVisibility" })),

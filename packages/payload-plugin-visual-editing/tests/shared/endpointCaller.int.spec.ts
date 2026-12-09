@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -13,7 +15,7 @@ const neverAnswered = (_url: string, init: RequestInit) =>
   });
 
 describe("a request the page sends to an endpoint itself", () => {
-  let fetchOf: ReturnType<typeof vi.fn>;
+  let fetchOf: Mock;
 
   beforeEach(() => {
     vi.useFakeTimers();

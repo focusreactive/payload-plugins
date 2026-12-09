@@ -307,14 +307,12 @@ export interface InstanceList {
 /** Runs whose stage is still in their workflow's definition: a stuck run can be picked up by nobody. */
 const inKnownStage = (workflows: WorkflowDefinition[]): Where => ({
   or: [
-    ...workflows.map(
-      (def): Where => ({
-        and: [
-          { workflow: { equals: def.name } },
-          { stage: { in: def.stages.map((stage) => stage.name) } },
-        ],
-      })
-    ),
+    ...workflows.map((def): Where => ({
+      and: [
+        { workflow: { equals: def.name } },
+        { stage: { in: def.stages.map((stage) => stage.name) } },
+      ],
+    })),
     // Nothing configured: a condition nothing matches.
     ...(workflows.length === 0 ? [{ id: { exists: false } }] : []),
   ],

@@ -661,13 +661,11 @@ const isHttpConstruction = ({ checker, client }: Context, node: ts.Node) => {
     return false;
   }
   const constructor = unwrap(node.expression);
-  if (
-    !(
-      ts.isIdentifier(constructor) &&
-      HTTP_CONSTRUCTORS.has(constructor.text) &&
-      isGlobalSymbol(checker, constructor)
-    )
-  ) {
+  if (!(
+    ts.isIdentifier(constructor) &&
+    HTTP_CONSTRUCTORS.has(constructor.text) &&
+    isGlobalSymbol(checker, constructor)
+  )) {
     return false;
   }
   const [url] = node.arguments ?? [];

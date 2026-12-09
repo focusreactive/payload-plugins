@@ -9,7 +9,7 @@ export default defineConfig({
     hookTimeout: 120_000,
     fileParallelism: false,
     pool: "forks",
-    poolOptions: { forks: { singleFork: false, isolate: true } },
+    isolate: true,
   },
   esbuild: { jsx: "automatic" },
 });
