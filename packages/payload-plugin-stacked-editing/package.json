@@ -71,8 +71,8 @@
   },
   "devDependencies": {
     "@payloadcms/ui": "3.90.1",
-    "@swc/cli": "0.4.0",
-    "@swc/core": "1.7.0",
+    "@swc/cli": "0.8.2",
+    "@swc/core": "1.16.30",
     "@types/react": "19.2.9",
     "jsdom": "^25.0.0",
     "payload": "3.90.1",
