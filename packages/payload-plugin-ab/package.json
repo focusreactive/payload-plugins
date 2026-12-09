@@ -118,7 +118,7 @@
     }
   },
   "optionalDependencies": {
-    "@vercel/edge-config": "1.0.0"
+    "@vercel/edge-config": "1.5.1"
   },
   "publishConfig": {
     "access": "public"
