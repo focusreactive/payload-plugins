@@ -31,8 +31,8 @@
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "turbo": "2.11.14",
-    "typescript": "5.9.2",
-    "ultracite": "7.7.0"
+    "typescript": "7.0.2",
+    "ultracite": "8.3.2"
   },
   "overrides": {
     "@modelcontextprotocol/sdk": "1.32.2",

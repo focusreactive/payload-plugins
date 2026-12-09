@@ -79,14 +79,14 @@
     "@payloadcms/ui": "3.90.1",
     "@swc/cli": "0.8.2",
     "@swc/core": "1.16.30",
-    "@types/node": "22.19.9",
+    "@types/node": "26.6.11",
     "@types/react": "19.2.9",
     "@types/react-dom": "19.2.3",
     "copyfiles": "2.4.1",
     "payload": "3.90.1",
     "react": "19.0.0",
     "react-dom": "19.0.0",
-    "typescript": "5.5.2",
+    "typescript": "7.0.2",
     "vitest": "^5.1.2"
   },
   "dependencies": {

@@ -73,14 +73,14 @@
   "devDependencies": {
     "@payloadcms/db-sqlite": "3.90.1",
     "@payloadcms/ui": "3.90.1",
-    "@types/node": "22.19.9",
+    "@types/node": "26.6.11",
     "@types/react": "19.2.9",
     "@types/react-dom": "19.2.3",
     "payload": "3.90.1",
     "react": "19.2.1",
     "react-dom": "19.2.1",
-    "tsup": "8.0.0",
-    "typescript": "5.0.2",
+    "tsup": "9.0.0",
+    "typescript": "7.0.2",
     "vitest": "^5.1.2"
   }
 }
