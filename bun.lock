@@ -24,6 +24,7 @@
       "name": "cms",
       "version": "1.0.0",
       "dependencies": {
+        "@ai-sdk/anthropic": "4.0.118",
         "@ai-sdk/openai": "4.0.132",
         "@auth0/nextjs-auth0": "4.20.0",
         "@focus-reactive/payload-plugin-ab": "workspace:*",

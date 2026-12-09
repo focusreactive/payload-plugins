@@ -455,7 +455,7 @@ export const plugins: Plugin[] = [
       disabled: !process.env.MCP_API_KEY,
       mcpApiKey: process.env.MCP_API_KEY ?? "",
       memoryDatabaseUrl: process.env.DATABASE_URL,
-      provider: "openai",
+      provider: "anthropic",
       schemaPromptMode: "auto",
     })
   ),
