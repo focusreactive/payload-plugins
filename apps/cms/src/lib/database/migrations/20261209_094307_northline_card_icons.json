@@ -41013,6 +41013,366 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.payload_mcp_api_keys": {
+      "name": "payload_mcp_api_keys",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description": {
+          "name": "description",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "authors_create": {
+          "name": "authors_create",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "authors_update": {
+          "name": "authors_update",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "authors_delete": {
+          "name": "authors_delete",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "categories_create": {
+          "name": "categories_create",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "categories_update": {
+          "name": "categories_update",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "categories_delete": {
+          "name": "categories_delete",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "footer_create": {
+          "name": "footer_create",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "footer_update": {
+          "name": "footer_update",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "footer_delete": {
+          "name": "footer_delete",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "header_create": {
+          "name": "header_create",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "header_update": {
+          "name": "header_update",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "header_delete": {
+          "name": "header_delete",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "media_create": {
+          "name": "media_create",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "media_update": {
+          "name": "media_update",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "media_delete": {
+          "name": "media_delete",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "page_create": {
+          "name": "page_create",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "page_update": {
+          "name": "page_update",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "page_delete": {
+          "name": "page_delete",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "posts_create": {
+          "name": "posts_create",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "posts_update": {
+          "name": "posts_update",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "posts_delete": {
+          "name": "posts_delete",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "testimonials_create": {
+          "name": "testimonials_create",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "testimonials_update": {
+          "name": "testimonials_update",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "testimonials_delete": {
+          "name": "testimonials_delete",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "users_create": {
+          "name": "users_create",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "users_update": {
+          "name": "users_update",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "users_delete": {
+          "name": "users_delete",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "site_settings_update": {
+          "name": "site_settings_update",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "payload_mcp_tool_get_document": {
+          "name": "payload_mcp_tool_get_document",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": true
+        },
+        "payload_mcp_tool_get_all_documents": {
+          "name": "payload_mcp_tool_get_all_documents",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": true
+        },
+        "payload_mcp_tool_get_global_document": {
+          "name": "payload_mcp_tool_get_global_document",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": true
+        },
+        "payload_mcp_tool_get_field": {
+          "name": "payload_mcp_tool_get_field",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": true
+        },
+        "payload_mcp_tool_upload_image": {
+          "name": "payload_mcp_tool_upload_image",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "enable_a_p_i_key": {
+          "name": "enable_a_p_i_key",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "api_key": {
+          "name": "api_key",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "api_key_index": {
+          "name": "api_key_index",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "payload_mcp_api_keys_user_idx": {
+          "name": "payload_mcp_api_keys_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payload_mcp_api_keys_updated_at_idx": {
+          "name": "payload_mcp_api_keys_updated_at_idx",
+          "columns": [
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payload_mcp_api_keys_created_at_idx": {
+          "name": "payload_mcp_api_keys_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "payload_mcp_api_keys_user_id_users_id_fk": {
+          "name": "payload_mcp_api_keys_user_id_users_id_fk",
+          "tableFrom": "payload_mcp_api_keys",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.audit_events": {
       "name": "audit_events",
       "schema": "",
@@ -41315,639 +41675,6 @@
         }
       },
       "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.payload_mcp_api_keys": {
-      "name": "payload_mcp_api_keys",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "label": {
-          "name": "label",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "description": {
-          "name": "description",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "authors_create": {
-          "name": "authors_create",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "authors_update": {
-          "name": "authors_update",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "authors_delete": {
-          "name": "authors_delete",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "categories_create": {
-          "name": "categories_create",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "categories_update": {
-          "name": "categories_update",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "categories_delete": {
-          "name": "categories_delete",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "footer_create": {
-          "name": "footer_create",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "footer_update": {
-          "name": "footer_update",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "footer_delete": {
-          "name": "footer_delete",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "header_create": {
-          "name": "header_create",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "header_update": {
-          "name": "header_update",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "header_delete": {
-          "name": "header_delete",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "media_create": {
-          "name": "media_create",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "media_update": {
-          "name": "media_update",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "media_delete": {
-          "name": "media_delete",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "page_create": {
-          "name": "page_create",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "page_update": {
-          "name": "page_update",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "page_delete": {
-          "name": "page_delete",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "posts_create": {
-          "name": "posts_create",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "posts_update": {
-          "name": "posts_update",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "posts_delete": {
-          "name": "posts_delete",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "testimonials_create": {
-          "name": "testimonials_create",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "testimonials_update": {
-          "name": "testimonials_update",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "testimonials_delete": {
-          "name": "testimonials_delete",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "users_create": {
-          "name": "users_create",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "users_update": {
-          "name": "users_update",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "users_delete": {
-          "name": "users_delete",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "site_settings_update": {
-          "name": "site_settings_update",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": false
-        },
-        "payload_mcp_tool_get_document": {
-          "name": "payload_mcp_tool_get_document",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_get_all_documents": {
-          "name": "payload_mcp_tool_get_all_documents",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_get_global_document": {
-          "name": "payload_mcp_tool_get_global_document",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_get_field": {
-          "name": "payload_mcp_tool_get_field",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_upload_image": {
-          "name": "payload_mcp_tool_upload_image",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_seo_generate": {
-          "name": "payload_mcp_tool_seo_generate",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_seo_get_analysis": {
-          "name": "payload_mcp_tool_seo_get_analysis",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_seo_get_keyphrases": {
-          "name": "payload_mcp_tool_seo_get_keyphrases",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_seo_set_keyphrases": {
-          "name": "payload_mcp_tool_seo_set_keyphrases",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_seo_get_keyphrase_usage": {
-          "name": "payload_mcp_tool_seo_get_keyphrase_usage",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_get_skill": {
-          "name": "payload_mcp_tool_get_skill",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_comments_plugin_list_comments": {
-          "name": "payload_mcp_tool_comments_plugin_list_comments",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_comments_plugin_unread_mentions": {
-          "name": "payload_mcp_tool_comments_plugin_unread_mentions",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_comments_plugin_add_comment": {
-          "name": "payload_mcp_tool_comments_plugin_add_comment",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_comments_plugin_resolve_comment": {
-          "name": "payload_mcp_tool_comments_plugin_resolve_comment",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_comments_plugin_delete_comment": {
-          "name": "payload_mcp_tool_comments_plugin_delete_comment",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_comments_plugin_mentionable_users": {
-          "name": "payload_mcp_tool_comments_plugin_mentionable_users",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_translator_translate_document": {
-          "name": "payload_mcp_tool_translator_translate_document",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_translator_translate_in_bulk": {
-          "name": "payload_mcp_tool_translator_translate_in_bulk",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_translator_translate_and_publish": {
-          "name": "payload_mcp_tool_translator_translate_and_publish",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_translator_get_document_status": {
-          "name": "payload_mcp_tool_translator_get_document_status",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_translator_get_collection_status": {
-          "name": "payload_mcp_tool_translator_get_collection_status",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_translator_get_staleness": {
-          "name": "payload_mcp_tool_translator_get_staleness",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_translator_dismiss_staleness": {
-          "name": "payload_mcp_tool_translator_dismiss_staleness",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_translator_run_job": {
-          "name": "payload_mcp_tool_translator_run_job",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_translator_cancel_jobs": {
-          "name": "payload_mcp_tool_translator_cancel_jobs",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_translator_cancel_collection_jobs": {
-          "name": "payload_mcp_tool_translator_cancel_collection_jobs",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_ab_create_variant": {
-          "name": "payload_mcp_tool_ab_create_variant",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_ab_get_test": {
-          "name": "payload_mcp_tool_ab_get_test",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_ab_split_traffic": {
-          "name": "payload_mcp_tool_ab_split_traffic",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_analytics_get_kpis": {
-          "name": "payload_mcp_tool_analytics_get_kpis",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_analytics_get_lead_actions": {
-          "name": "payload_mcp_tool_analytics_get_lead_actions",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_analytics_get_journeys": {
-          "name": "payload_mcp_tool_analytics_get_journeys",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_analytics_list_sessions": {
-          "name": "payload_mcp_tool_analytics_list_sessions",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_analytics_get_top": {
-          "name": "payload_mcp_tool_analytics_get_top",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_analytics_get_session": {
-          "name": "payload_mcp_tool_analytics_get_session",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_analytics_get_ab_kpis": {
-          "name": "payload_mcp_tool_analytics_get_ab_kpis",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_analytics_list_ab_experiments": {
-          "name": "payload_mcp_tool_analytics_list_ab_experiments",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_analytics_get_ab_experiment": {
-          "name": "payload_mcp_tool_analytics_get_ab_experiment",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_visual_editing_get_preview_url": {
-          "name": "payload_mcp_tool_visual_editing_get_preview_url",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_visual_editing_edit_field": {
-          "name": "payload_mcp_tool_visual_editing_edit_field",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_visual_editing_get_rows": {
-          "name": "payload_mcp_tool_visual_editing_get_rows",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_visual_editing_change_rows": {
-          "name": "payload_mcp_tool_visual_editing_change_rows",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "payload_mcp_tool_audit_log_query_events": {
-          "name": "payload_mcp_tool_audit_log_query_events",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "enable_a_p_i_key": {
-          "name": "enable_a_p_i_key",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "api_key": {
-          "name": "api_key",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "api_key_index": {
-          "name": "api_key_index",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "payload_mcp_api_keys_user_idx": {
-          "name": "payload_mcp_api_keys_user_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "payload_mcp_api_keys_updated_at_idx": {
-          "name": "payload_mcp_api_keys_updated_at_idx",
-          "columns": [
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "payload_mcp_api_keys_created_at_idx": {
-          "name": "payload_mcp_api_keys_created_at_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "payload_mcp_api_keys_user_id_users_id_fk": {
-          "name": "payload_mcp_api_keys_user_id_users_id_fk",
-          "tableFrom": "payload_mcp_api_keys",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -45189,7 +44916,15 @@
         "lightning",
         "lightbulb",
         "monitor",
-        "notification-box"
+        "notification-box",
+        "mic",
+        "pen-line",
+        "signpost",
+        "chart-line",
+        "phone",
+        "mail",
+        "funnel",
+        "trending-up"
       ]
     },
     "public.enum_page_blocks_cards_grid_items_image_aspect_ratio": {
@@ -45882,7 +45617,15 @@
         "lightning",
         "lightbulb",
         "monitor",
-        "notification-box"
+        "notification-box",
+        "mic",
+        "pen-line",
+        "signpost",
+        "chart-line",
+        "phone",
+        "mail",
+        "funnel",
+        "trending-up"
       ]
     },
     "public.enum__page_v_blocks_cards_grid_items_image_aspect_ratio": {
@@ -46500,7 +46243,15 @@
         "lightning",
         "lightbulb",
         "monitor",
-        "notification-box"
+        "notification-box",
+        "mic",
+        "pen-line",
+        "signpost",
+        "chart-line",
+        "phone",
+        "mail",
+        "funnel",
+        "trending-up"
       ]
     },
     "public.enum_posts_blocks_cards_grid_items_image_aspect_ratio": {
@@ -47110,7 +46861,15 @@
         "lightning",
         "lightbulb",
         "monitor",
-        "notification-box"
+        "notification-box",
+        "mic",
+        "pen-line",
+        "signpost",
+        "chart-line",
+        "phone",
+        "mail",
+        "funnel",
+        "trending-up"
       ]
     },
     "public.enum__posts_v_blocks_cards_grid_items_image_aspect_ratio": {
@@ -48042,7 +47801,15 @@
         "lightning",
         "lightbulb",
         "monitor",
-        "notification-box"
+        "notification-box",
+        "mic",
+        "pen-line",
+        "signpost",
+        "chart-line",
+        "phone",
+        "mail",
+        "funnel",
+        "trending-up"
       ]
     },
     "public.enum_gsec_blocks_cards_grid_items_image_aspect_ratio": {
@@ -48644,7 +48411,15 @@
         "lightning",
         "lightbulb",
         "monitor",
-        "notification-box"
+        "notification-box",
+        "mic",
+        "pen-line",
+        "signpost",
+        "chart-line",
+        "phone",
+        "mail",
+        "funnel",
+        "trending-up"
       ]
     },
     "public.enum__gsec_v_blocks_cards_grid_items_image_aspect_ratio": {
@@ -49361,7 +49136,15 @@
         "lightning",
         "lightbulb",
         "monitor",
-        "notification-box"
+        "notification-box",
+        "mic",
+        "pen-line",
+        "signpost",
+        "chart-line",
+        "phone",
+        "mail",
+        "funnel",
+        "trending-up"
       ]
     },
     "public.enum_presets_blocks_cards_grid_items_image_aspect_ratio": {
@@ -49954,6 +49737,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "4ee33049-7706-468d-a7b5-835e4ef05527",
+  "id": "29214cb8-90c0-4adb-9447-2ffcf31ccc0d",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

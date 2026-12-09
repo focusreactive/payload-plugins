@@ -36,7 +36,7 @@ jobs:
 
       - name: Check types
         run: |
-          bunx turbo run check-types --filter='!content-agent-demo'
+          bunx turbo run check-types
           bunx tsgo --noEmit -p scripts
 
       - name: Lint

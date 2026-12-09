@@ -48,7 +48,12 @@ let adminUrl: URL;
 let payload: Payload;
 let config: SanitizedConfig;
 let handleEndpoints: typeof import("payload").handleEndpoints;
-const tokens: Record<"admin" | "author" | "editor", string> = { admin: "", author: "", editor: "" };
+const tokens: Record<"admin" | "author" | "editor" | "user", string> = {
+  admin: "",
+  author: "",
+  editor: "",
+  user: "",
+};
 
 const localDatabaseUrl = () => {
   const url = new URL(process.env.DATABASE_URL ?? "");
@@ -106,6 +111,7 @@ beforeAll(async () => {
   process.env.GA4_MEASUREMENT_ID = "G-TEST0000";
   process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID = "G-TEST0000";
   process.env.GA4_PROPERTY_ID = "000000000";
+  process.env.MCP_API_KEY = "local-content-agent-key";
 
   ({ handleEndpoints } = await import("payload"));
   config = await (await import("@/payload.config")).default;
@@ -116,6 +122,7 @@ beforeAll(async () => {
   await signIn("admin");
   await signIn("author");
   await signIn("editor");
+  await signIn("user");
 }, 120_000);
 
 afterAll(async () => {
@@ -132,6 +139,18 @@ const ADMIN_ONLY_PLUGIN_ENDPOINTS = [
   ["DELETE", "/translator/cancel-by-collection"],
 ] as const;
 
+const CONTENT_AGENT_ENDPOINTS = [
+  ["POST", "/content-agent/chat"],
+  ["GET", "/content-agent/conversations"],
+  ["GET", "/content-agent/messages"],
+  ["GET", "/content-agent/init"],
+  ["POST", "/content-agent/init"],
+  ["GET", "/content-agent/diff"],
+  ["POST", "/content-agent/publish"],
+  ["GET", "/content-agent/changes"],
+  ["POST", "/content-agent/discard"],
+] as const;
+
 const publishPage = async (slug: string) => {
   const { id } = await payload.create({
     collection: "page",
@@ -146,7 +165,13 @@ describe("access policy of the CMS template", () => {
     const unregistered = census(payload)
       .endpoints.filter((endpoint) => endpoint.origin === "unregistered")
       .map(({ method, path }) => `${method} ${path}`);
-    expect(unregistered.toSorted()).toEqual(["GET /mcp", "POST /mcp"]);
+    expect(unregistered.toSorted()).toEqual(
+      [
+        ...CONTENT_AGENT_ENDPOINTS.map(([method, path]) => `${method} ${path}`),
+        "GET /mcp",
+        "POST /mcp",
+      ].toSorted()
+    );
   });
 
   it("refuses an anonymous caller on every plugin endpoint", async () => {
@@ -172,6 +197,18 @@ describe("access policy of the CMS template", () => {
         method,
       });
       expect(status, `${method} ${path}`).toBe(403);
+    }
+  });
+
+  it("refuses the content agent to anonymous callers and non-admins", async () => {
+    expect((await request("/content-agent/init", { as: "admin" })).status).toBe(200);
+    for (const [method, path] of CONTENT_AGENT_ENDPOINTS) {
+      const body = method === "GET" ? undefined : {};
+      expect((await request(path, { body, method })).status, `${method} ${path}`).toBe(401);
+      for (const role of ["user", "editor", "author"] as const) {
+        const { status } = await request(path, { as: role, body, method });
+        expect(status, `${role} ${method} ${path}`).toBe(403);
+      }
     }
   });
 

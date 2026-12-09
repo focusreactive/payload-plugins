@@ -783,6 +783,14 @@ export interface CardsGridBlock {
           | 'lightbulb'
           | 'monitor'
           | 'notification-box'
+          | 'mic'
+          | 'pen-line'
+          | 'signpost'
+          | 'chart-line'
+          | 'phone'
+          | 'mail'
+          | 'funnel'
+          | 'trending-up'
         )
       | null;
     description?: string | null;
@@ -1587,6 +1595,14 @@ export interface Preset {
                 | 'lightbulb'
                 | 'monitor'
                 | 'notification-box'
+                | 'mic'
+                | 'pen-line'
+                | 'signpost'
+                | 'chart-line'
+                | 'phone'
+                | 'mail'
+                | 'funnel'
+                | 'trending-up'
               )
             | null;
           description?: string | null;
@@ -2240,7 +2256,7 @@ export interface PayloadMcpApiKey {
      */
     commentsPluginResolveComment?: boolean | null;
     /**
-     * Deletes a comment for good. Needs the moderate right.
+     * Deletes a comment for good. The user may delete their own comments, and other users' comments only with the moderate right.
      */
     commentsPluginDeleteComment?: boolean | null;
     /**
@@ -4568,6 +4584,14 @@ export interface CardsGridInlineBlock {
           | 'lightbulb'
           | 'monitor'
           | 'notification-box'
+          | 'mic'
+          | 'pen-line'
+          | 'signpost'
+          | 'chart-line'
+          | 'phone'
+          | 'mail'
+          | 'funnel'
+          | 'trending-up'
         )
       | null;
     description?: string | null;
