@@ -6,6 +6,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "build:deploy": "if [ \"$APP_CONTOUR\" != website ]; then bun run migrate; fi && bun run build",
     "build": "cross-env NODE_OPTIONS=\"--no-deprecation --max-old-space-size=8000\" next build",
     "dev": "cross-env NODE_OPTIONS=--no-deprecation next dev --turbopack --port=3333",
     "dev:website": "cross-env NODE_OPTIONS=--no-deprecation APP_CONTOUR=website NEXT_DIST_DIR=.next-website DATABASE_URL= PAYLOAD_SECRET= CMS_SERVER_URL=http://localhost:3333 NEXT_PUBLIC_SERVER_URL=http://localhost:3334 next dev --turbopack --port=3334",
