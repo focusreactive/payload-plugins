@@ -2,17 +2,9 @@ import { describe, it, expect, vi } from "vitest";
 import type { Payload, CollectionSlug } from "payload";
 
 import { SyncTaskRunner } from "../SyncTaskRunner.js";
-import type { TaskInput } from "../../types.js";
-import { DEFAULT_LIST_POLICY } from "../../../../../core/domain/row-pairing/index.js";
+import { aWork } from "../../__tests__/fixtures/aWork.js";
 
-const task: TaskInput = {
-  lists: DEFAULT_LIST_POLICY,
-  collectionSlug: "posts" as CollectionSlug,
-  collectionId: "doc-1",
-  sourceLng: "en",
-  targetLng: "de",
-  publishOnTranslation: false,
-};
+const task = aWork({ collectionId: "doc-1" });
 
 function makeRunner() {
   const handler = vi.fn().mockResolvedValue(undefined);

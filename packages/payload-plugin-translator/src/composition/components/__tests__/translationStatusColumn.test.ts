@@ -7,10 +7,11 @@ import type { CollectionConfig, Config, Field } from "payload";
 
 import { translatorPlugin, type TranslatorPluginConfig } from "../../../plugin.js";
 import { CollectionFieldClashError } from "../../../server/modules/plugin-config/errors/CollectionFieldClashError.js";
-import { TranslationStatusCellExport } from "../../../client/widgets/translation-status-column/index.js";
+import { GuardedTargetExport } from "../../../client/shared/ui/GuardedTarget/GuardedTarget.export.js";
 import { documentTranslation } from "../../modules/index.js";
 import { TRANSLATION_STATUS_FIELD, translationStatusColumn } from "../translationStatusColumn.js";
 import { translateDocumentControl } from "../translateDocumentControl.js";
+import { everyoneInDocuments } from "../../../server/modules/plugin-config/__tests__/bootWith.js";
 
 const collection = (slug: string, fields: Field[] = []): CollectionConfig => ({
   slug,
@@ -25,19 +26,14 @@ const boot = async (
   await translatorPlugin({
     collections: managed,
     translationProvider: { translate: vi.fn() },
-    access: {
-      translate: () => true,
-      translateInBulk: () => true,
-      publish: () => true,
-      manageJobs: () => true,
-    },
+    access: { translate: () => true },
     runner: {
       capabilities: { stop: true, run: true },
       report: vi.fn(),
       create: vi.fn(),
       configure: () => (config: Config) => config,
     },
-    modules: [documentTranslation()],
+    modules: [documentTranslation({ access: everyoneInDocuments })],
     components,
   } as unknown as TranslatorPluginConfig)({ collections: host } as unknown as Config);
 
@@ -57,7 +53,7 @@ describe("the translation status column", () => {
     const column = columnOf(config, "pages");
     expect(column).toMatchObject({ type: "ui", label: "Translations" });
     expect(column && "admin" in column ? column.admin?.components?.Cell : undefined).toBeInstanceOf(
-      TranslationStatusCellExport
+      GuardedTargetExport
     );
     expect(columnOf(config, "users")).toBeUndefined();
   });

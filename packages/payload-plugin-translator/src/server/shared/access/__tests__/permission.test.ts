@@ -1,4 +1,5 @@
 import { PermissionCheckFailed } from "../PermissionCheckFailed.js";
+import type { ActingScope } from "../../payload/RequestScope.shapes.js";
 import { RequesterMissing } from "../RequesterMissing.js";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { Payload } from "payload";
@@ -32,14 +33,14 @@ const payload = {
   findByID: vi.fn().mockResolvedValue({ id: "anna", email: "anna@test" }),
 } as unknown as Payload;
 
-const ask = async (data: Record<string, unknown>, scope = ANNA) =>
+const ask = async (data: Record<string, unknown>, scope: ActingScope = ANNA) =>
   checkTranslationPermission({
     payload,
     collection: "posts" as never,
     id: "d1",
     data,
     targetLocale: "de",
-    scope,
+    scope: { transactionID: scope.transactionID },
     user: await rebuildRequester(payload, scope),
   });
 
@@ -122,7 +123,7 @@ describe("checkTranslationPermission — reading Payload's permission shape", ()
   it("carries the caller's transaction to the evaluator", async () => {
     (await evaluator()).mockResolvedValue({ update: true, fields: true });
 
-    await ask({ title: "t" }, { ...ANNA, transactionID: "tx-1" } as never);
+    await ask({ title: "t" }, { ...ANNA, transactionID: "tx-1" });
 
     const [args] = (await evaluator()).mock.calls[0] as [{ req: { transactionID?: string } }];
     expect(args.req.transactionID).toBe("tx-1");
@@ -140,7 +141,7 @@ describe("checkTranslationPermission — reading Payload's permission shape", ()
   it("hands the evaluator a request Payload built, not a stand-in", async () => {
     (await evaluator()).mockResolvedValue({ update: true, fields: true });
 
-    await ask({ title: "t" }, { ...ANNA, transactionID: "tx-1" } as never);
+    await ask({ title: "t" }, { ...ANNA, transactionID: "tx-1" });
 
     const [built] = (await requestBuilder()).mock.calls[0] as [
       { user: { id: string }; req: { transactionID?: string } },

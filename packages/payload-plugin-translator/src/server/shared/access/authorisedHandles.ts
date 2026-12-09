@@ -1,10 +1,8 @@
 import type { PayloadRequest } from "payload";
 
 import type { RunAssignment, RunHandle } from "../../modules/task-runner/types.js";
-import type { TranslatorAccess } from "../../../types/TranslatorAccess.types.js";
 
 import type { AuthorisedHandle } from "./authorised.js";
-import { holdsCapability } from "./holdsCapability.js";
 import { refusedPerCollection } from "./refusedPerCollection.js";
 
 function asHandles(handles: readonly RunHandle[]): AuthorisedHandle[] {
@@ -31,13 +29,13 @@ function queuedBy(run: RunAssignment, user: PayloadRequest["user"]): boolean {
  */
 export async function authorisedHandles(query: {
   req: PayloadRequest;
-  access: TranslatorAccess;
+  mayManageJobs(req: PayloadRequest): Promise<boolean>;
   runs: readonly RunAssignment[];
 }): Promise<{ authorised: AuthorisedHandle[]; refused: RunHandle[] }> {
-  const { req, access, runs } = query;
+  const { req, mayManageJobs, runs } = query;
   const isRefused = await refusedPerCollection(req.payload, req.user, runs);
   const someoneElses = runs.some((run) => !queuedBy(run, req.user));
-  const managesOthers = someoneElses ? await holdsCapability(access, req, "manageJobs") : false;
+  const managesOthers = someoneElses ? await mayManageJobs(req) : false;
 
   const authorised: RunHandle[] = [];
   const refused: RunHandle[] = [];

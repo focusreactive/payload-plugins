@@ -15,11 +15,10 @@ export type TranslationTask = {
    * The run translating this locale, as the enqueue answer named it. Every callback carries it,
    * `onQueued` included: the runner names the run before it says it took the work.
    *
-   * Optional because a runner written outside this package may answer an enqueue with nothing.
-   *
    * @since 0.16.0
+   * @since 1.0.0 always present.
    */
-  handle?: string;
+  handle: string;
 };
 
 /**
@@ -31,6 +30,12 @@ export type TranslationTask = {
  * Each fires once per target locale, never per attempt — a runner's retries are not reported. A
  * host that counts locales still owed must listen to all four endings, and to `onCancelled`'s
  * caveat below: a locale already in flight may be announced cancelled and still complete.
+ *
+ * `onQueued` is not always followed by an ending: a queue failure on Payload Jobs reports `queued`
+ * and nothing after it, and a run record pruned before its locale settles fires nothing.
+ *
+ * Callbacks fire before the caller's transaction commits, in the request or in a job worker
+ * depending on the runner, and a slow callback blocks the run.
  *
  * @since 0.16.0 `onFailed` reports a final outcome; it previously fired on every failed attempt.
  *
@@ -46,10 +51,15 @@ export type TranslationLifecycleCallbacks = {
    * @since 0.7.0
    */
   onQueued?: (task: TranslationTask) => void | Promise<void>;
-  /** @since 0.7.0 */
+  /**
+   * Fired once for a locale the run finished, including one with a partial or empty result.
+   *
+   * @since 0.7.0
+   */
   onCompleted?: (task: TranslationTask) => void | Promise<void>;
   /**
-   * Fired once for a locale that was attempted and failed.
+   * Fired once for a locale that was attempted and failed. For a provider failure `error` carries
+   * `code`; any other `error` is a plugin or Payload failure.
    *
    * @since 1.0.0 no longer fires for a locale the run never reached — see {@link
    * TranslationLifecycleCallbacks.onAbandoned}.
@@ -64,7 +74,7 @@ export type TranslationLifecycleCallbacks = {
    */
   onAbandoned?: (task: TranslationTask) => void | Promise<void>;
   /**
-   * Once per target locale the run still owed, fired before the run's record is deleted, so a host
+   * Once per target locale the run still owed. The run's record is settled, not deleted, so a host
    * can still read it. A locale already in flight is announced and may then still complete.
    *
    * @since 0.16.0

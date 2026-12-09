@@ -1,6 +1,4 @@
-export { ServerResponse, withErrorHandler, withAccessCheck, withJsonBody } from "./http/index.js";
-
-export type { TranslatorAccess } from "./access/index.js";
+export { ServerResponse, withJsonBody } from "./http/index.js";
 
 export { normalizePath, getByPath } from "./utils/index.js";
 export { isTranslatableField } from "./guards/index.js";

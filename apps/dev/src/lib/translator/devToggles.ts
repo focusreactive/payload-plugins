@@ -73,6 +73,8 @@ export function resolveTranslationProvider(): TranslationProvider {
   return createTranslationProvider({ askModel: askOpenAIOnFirstUse });
 }
 
-export function resolveTranslatorModules(): Pick<TranslatorPluginConfig, "modules" | "provenance"> {
-  return { modules: [documentTranslation(), fieldTranslation()], provenance: true };
+export function resolveTranslatorModules(
+  access: Parameters<typeof documentTranslation>[0]["access"]
+): Pick<TranslatorPluginConfig, "modules" | "provenance"> {
+  return { modules: [documentTranslation({ access }), fieldTranslation()], provenance: true };
 }

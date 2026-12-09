@@ -23,7 +23,7 @@ import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import { buildConfig } from "payload";
 import sharp from "sharp";
 
-import { accessPolicy, translatorAccess } from "./access.policy";
+import { accessPolicy, documentTranslationAccess, translatorAccess } from "./access.policy";
 import { Articles } from "./collections/Articles";
 import { BlocksLab } from "./collections/BlocksLab";
 import { Media } from "./collections/Media";
@@ -122,7 +122,7 @@ export default withAccessPolicy(
         access: translatorAccess,
         runner: resolveTranslatorRunner(),
         translationProvider: resolveTranslationProvider(),
-        ...resolveTranslatorModules(),
+        ...resolveTranslatorModules(documentTranslationAccess),
         components: [
           translateDocumentControl(),
           bulkTranslationDashboard(),

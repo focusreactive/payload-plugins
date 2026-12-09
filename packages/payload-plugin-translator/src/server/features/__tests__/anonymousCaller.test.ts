@@ -13,6 +13,7 @@ import {
 } from "../staleness/route.js";
 import { createFieldRoute } from "../translate-field/route.js";
 import { translationLanguages } from "../_lib/index.js";
+import { checksGranted, served } from "./served.js";
 
 const pages = "pages" as CollectionSlug;
 
@@ -25,18 +26,12 @@ const buildEndpoints = () => {
   const runRecordStoreFactory = vi.fn(() => storeDouble());
   const stalenessFactory = vi.fn();
   const translationProvider: TranslationProvider = { translate: vi.fn() };
-  const access = {
-    translate: () => true,
-    translateInBulk: () => true,
-    publish: () => true,
-    manageJobs: () => true,
-  };
   const availableCollections = new Set([pages]);
   const schemaMap = new Map([
     [pages, [{ name: "title", type: "text", localized: true }] as Field[]],
   ]) as CollectionSchemaMap;
 
-  const endpoints: Endpoint[] = [
+  const endpoints: Endpoint[] = served([
     ...createTranslationRoutes({
       taskRunnerFactory,
       runRecordStoreFactory,
@@ -45,19 +40,18 @@ const buildEndpoints = () => {
       state: { fingerprintOf: () => null },
       canHoldText: () => true,
       holdsText: () => true,
-      access,
+      checks: checksGranted,
       settings: resolveSettings({}),
     }),
-    createGetDocumentStalenessRoute({ availableCollections, stalenessFactory }, access),
-    createDismissStalenessRoute({ availableCollections, stalenessFactory }, access),
+    createGetDocumentStalenessRoute({ availableCollections, stalenessFactory }),
+    createDismissStalenessRoute({ availableCollections, stalenessFactory }),
     createFieldRoute({
-      access,
       schemaMap,
       translationProvider,
       walk: translationLanguages(),
       fieldTextLimit: DEFAULT_FIELD_TEXT_LIMIT,
     }),
-  ];
+  ]);
   return {
     endpoints,
     taskRunnerFactory,

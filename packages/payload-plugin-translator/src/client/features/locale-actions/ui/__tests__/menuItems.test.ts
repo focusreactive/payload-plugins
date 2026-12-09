@@ -25,6 +25,7 @@ const ALL: Abilities = {
   runNow: true,
   staleness: true,
   translateField: true,
+  listState: true,
 };
 
 const KEEP = "Keep the current translation";

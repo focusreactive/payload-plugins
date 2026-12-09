@@ -1,22 +1,26 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { TaskRunner } from "../server/modules/task-runner/TaskRunner.interface.js";
-import type { TaskRunnerContext } from "../server/modules/task-runner/TaskRunnerProvider.interface.js";
-import type { RunnerCapabilities } from "../server/modules/task-runner/RunnerCapabilities.js";
+import type {
+  TaskRunnerContext,
+  TaskRunnerProvider,
+} from "../server/modules/task-runner/TaskRunnerProvider.interface.js";
 import type { EnqueueAssignment, TaskEvent, RunRef } from "../server/modules/task-runner/types.js";
 import type { AuthorisedHandle, AuthorisedWork } from "../server/shared/access/authorised.js";
 import { asHandle, input } from "./runnerWork.js";
 
-type Addressed = { collectionSlug: string; collectionId: string; targetLng: string };
+type Addressed = AuthorisedWork | EnqueueAssignment;
 
-const addressOf = (target: Addressed): string =>
-  `${target.collectionSlug}/${target.collectionId}/${target.targetLng}`;
+const addressOf = (target: Addressed): string => {
+  const work = "work" in target ? target.work : target;
+  return `${work.collectionSlug}/${work.collectionId}/${work.targetLng}`;
+};
 
 const runKey = (run: RunRef): string => `${run.handle}@${run.targetLng}`;
 
 const refOf = (assignment: EnqueueAssignment): RunRef => ({
   handle: assignment.handle,
-  targetLng: assignment.targetLng,
+  targetLng: assignment.work.targetLng,
 });
 
 type ReportState = TaskEvent["state"];
@@ -62,13 +66,15 @@ export type MakeTaskRunner = (
  *
  * @param name - how the implementation under test is reported
  * @param make - called fresh for every check
+ * @param provider - the provider that creates the runner; the suite reads what it declares it can do
  * @since 1.0.0
  */
 export function assertTaskRunnerContract(
   name: string,
   make: MakeTaskRunner,
-  capabilities: RunnerCapabilities
+  provider: Pick<TaskRunnerProvider, "capabilities">
 ): void {
+  const { stop: stops = false, run: runs = false } = provider.capabilities;
   describe(name, () => {
     let runner: TaskRunner;
     let reported: Reported[] = [];
@@ -124,7 +130,7 @@ export function assertTaskRunnerContract(
         expect(
           { stop: typeof runner.stop === "function", run: typeof runner.run === "function" },
           "a declared capability decides whether a route exists, so it cannot be a wish"
-        ).toEqual({ stop: capabilities.stop, run: capabilities.run });
+        ).toEqual({ stop: stops, run: runs });
       });
     });
 
@@ -326,11 +332,11 @@ export function assertTaskRunnerContract(
       });
     });
 
-    const stopping = capabilities.stop
+    const stopping = stops
       ? (handles: AuthorisedHandle[]) => (runner.stop as NonNullable<TaskRunner["stop"]>)(handles)
       : undefined;
 
-    describe.runIf(capabilities.stop)("stopping is answered, not refused", () => {
+    describe.runIf(stops)("stopping is answered, not refused", () => {
       it("answers an empty stop", async () => {
         const answer: unknown = await stopping?.([]);
 
@@ -357,7 +363,7 @@ export function assertTaskRunnerContract(
       });
     });
 
-    describe.runIf(capabilities.stop)("stopping reports what the run still owed", () => {
+    describe.runIf(stops)("stopping reports what the run still owed", () => {
       it("reports cancelled for every locale the run still owed", async (ctx) => {
         const answer = await enqueued(twoLocales());
         if (!answer) {
@@ -433,7 +439,7 @@ export function assertTaskRunnerContract(
       });
     });
 
-    describe.runIf(capabilities.stop && capabilities.run)(
+    describe.runIf(stops && runs)(
       "a handle that no longer names anything is an answer, not a failure",
       () => {
         /**

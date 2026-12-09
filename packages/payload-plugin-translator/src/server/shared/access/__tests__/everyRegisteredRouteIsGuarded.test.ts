@@ -1,7 +1,3 @@
-/*
- * Deliberately overlaps `everyRouteNamesItsAction`: that one reads a hand-written table of route
- * factories, so a route nobody added to the table is invisible to it. This boots the plugin instead.
- */
 import { describe, it, expect, vi } from "vitest";
 import type { CollectionConfig, Config, Endpoint, PayloadRequest } from "payload";
 
@@ -9,8 +5,10 @@ import { translatorPlugin, type TranslatorPluginConfig } from "../../../../plugi
 import { createSyncRunner } from "../../../modules/task-runner/sync-runner/index.js";
 import type { TaskRunnerProvider } from "../../../modules/task-runner/index.js";
 import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
+import type { DocumentTranslationAccess } from "../../../../types/DocumentTranslationAccess.types.js";
 import type { TranslatorAccess } from "../types.js";
 import { documentTranslation, fieldTranslation } from "../../../../composition/modules/index.js";
+import type { TranslationModule } from "../../../modules/plugin-config/TranslationModule.interface.js";
 
 const provider: TranslationProvider = { translate: vi.fn().mockResolvedValue({}) };
 
@@ -19,11 +17,28 @@ const posts: CollectionConfig = {
   fields: [{ name: "title", type: "text", localized: true }],
 };
 
-const refusing = {
-  translate: vi.fn().mockReturnValue(false),
-  translateInBulk: vi.fn().mockReturnValue(false),
-  publish: vi.fn().mockReturnValue(false),
-  manageJobs: vi.fn().mockReturnValue(false),
+type Guards = { access: TranslatorAccess; documentAccess: DocumentTranslationAccess };
+
+const refusing: Guards = {
+  access: { translate: vi.fn().mockReturnValue(false) },
+  documentAccess: {
+    translateInBulk: vi.fn().mockReturnValue(false),
+    publish: vi.fn().mockReturnValue(false),
+    manageJobs: vi.fn().mockReturnValue(false),
+  },
+};
+
+const refusedByItsOwnRight = vi.fn().mockReturnValue(false);
+const audit: TranslationModule = {
+  name: "audit",
+  rights: { exportAudit: refusedByItsOwnRight },
+  setup: (ctx) =>
+    ctx.addRoute({
+      method: "get",
+      path: "/export",
+      right: { module: "audit", right: "exportAudit" },
+      handler: async () => Response.json({}),
+    }),
 };
 
 const canDoEverything: TaskRunnerProvider = {
@@ -37,16 +52,21 @@ const canDoEverything: TaskRunnerProvider = {
 };
 
 const registeredRoutes = async (
-  access: TranslatorAccess = refusing,
-  runner: TaskRunnerProvider = canDoEverything
+  guards: Guards = refusing,
+  runner: TaskRunnerProvider = canDoEverything,
+  handWritten: TranslationModule = audit
 ): Promise<Endpoint[]> => {
   const options: TranslatorPluginConfig = {
     collections: [posts],
     translationProvider: provider,
     runner,
-    access,
+    access: guards.access,
     provenance: true,
-    modules: [documentTranslation(), fieldTranslation()],
+    modules: [
+      documentTranslation({ access: guards.documentAccess }),
+      fieldTranslation(),
+      handWritten,
+    ],
     components: [],
   };
 
@@ -70,6 +90,7 @@ describe("every route the plugin registers is behind the guard", () => {
     const paths = (await registeredRoutes()).map((e) => e.path).sort();
 
     expect(paths).toEqual([
+      "/translator/audit/export",
       "/translator/cancel",
       "/translator/collection/:collection_slug",
       "/translator/document-state/:collection_slug/:collection_id",
@@ -92,6 +113,7 @@ describe("every route the plugin registers is behind the guard", () => {
       paths,
       "a route with nothing behind it would answer 404 from the control that called it"
     ).toEqual([
+      "/translator/audit/export",
       "/translator/collection/:collection_slug",
       "/translator/document-state/:collection_slug/:collection_id",
       "/translator/document/:collection_slug/:collection_id",
@@ -126,11 +148,6 @@ describe("every route the plugin registers is behind the guard", () => {
   });
 });
 
-/*
- * The guard is asked outside the error handler, never inside it. `askTheGuard` re-throws a framework
- * navigation signal on purpose; wrapped the other way round the error handler catches it and answers
- * 500, so the redirect a host asked for never happens. Nine route files hold that order by hand.
- */
 describe("a navigation a guard asks for is not swallowed", () => {
   const navigating = Object.assign(new Error("NEXT_REDIRECT"), {
     digest: "NEXT_REDIRECT;push;/login;307;",
@@ -138,15 +155,21 @@ describe("a navigation a guard asks for is not swallowed", () => {
   const refuseByNavigating = () => {
     throw navigating;
   };
-  const navigatingGuard: TranslatorAccess = {
-    translate: refuseByNavigating,
-    translateInBulk: refuseByNavigating,
-    publish: refuseByNavigating,
-    manageJobs: refuseByNavigating,
+  const navigatingGuard: Guards = {
+    access: { translate: refuseByNavigating },
+    documentAccess: {
+      translateInBulk: refuseByNavigating,
+      publish: refuseByNavigating,
+      manageJobs: refuseByNavigating,
+    },
+  };
+  const navigatingAudit: TranslationModule = {
+    ...audit,
+    rights: { exportAudit: refuseByNavigating },
   };
 
   it("reaches the framework from every registered route", async () => {
-    const routes = await registeredRoutes(navigatingGuard);
+    const routes = await registeredRoutes(navigatingGuard, canDoEverything, navigatingAudit);
 
     const swallowed = [];
     for (const endpoint of routes) {

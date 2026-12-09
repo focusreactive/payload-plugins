@@ -24,13 +24,6 @@ const { getAllCollectionIds } = await import("../../../shared/payload/collection
 const CEILING = 3;
 const ANNA = { id: "anna", collection: "users", _strategy: "local-jwt" };
 
-const granting = {
-  translate: () => true,
-  translateInBulk: () => true,
-  publish: () => true,
-  manageJobs: () => true,
-};
-
 const documents = (count: number): string[] =>
   Array.from({ length: count }, (_, index) => `doc-${index}`);
 
@@ -64,7 +57,7 @@ describe("one request may not queue more documents than the host allows", () => 
         availableCollections: new Set(["posts"] as CollectionSlug[]),
         canHoldText: () => true,
         holdsText: () => true,
-        access: granting,
+        mayPublish: async () => true,
         maxDocumentsPerRequest,
       },
       factory,

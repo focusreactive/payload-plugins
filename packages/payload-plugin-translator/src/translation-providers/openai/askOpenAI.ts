@@ -15,10 +15,11 @@ import type {
 } from "./OpenAI.shapes.js";
 
 /**
- * OpenAI's request body, minus what {@link askOpenAI} fills in.
+ * The request fields this type names: `model` and four sampling parameters. Anything else the
+ * request body takes, such as `reasoning_effort`, is the host's own and does not compile here.
  *
- * Nothing is defaulted here: several models reject sampling parameters outright, so an unset field
- * is left out of the request.
+ * Nothing is defaulted: several models reject sampling parameters outright, so an unset field is
+ * left out of the request.
  *
  * @since 1.0.0
  */

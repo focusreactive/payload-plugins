@@ -9,6 +9,7 @@ import type {
 } from "../../../../core/domain/provenance/index.js";
 import type { BeforeTranslation, RunContribution } from "../../translation-run/index.js";
 import type { FieldFingerprints } from "../../../../core/domain/content-projection/computeFieldFingerprints.js";
+import { builtInOf } from "../../plugin-config/builtInRegistry.js";
 import { PROVENANCE_MODULE, provenanceModule } from "../Provenance.module.js";
 import { ProvenanceRecorder } from "../ProvenanceRecorder.service.js";
 import { NO_PANEL_IN_THESE_CHECKS } from "./fixtures/inAChain.js";
@@ -70,9 +71,9 @@ const joinedWith = async (
   stored: RecordedFingerprints | null,
   over: Partial<BeforeTranslation> = {}
 ) => {
-  const tenant = moduleReading(stored);
-  if (!tenant.beforeTranslation) throw new Error("the module must take the first position");
-  return tenant.beforeTranslation(run(over));
+  const tenant = builtInOf(moduleReading(stored));
+  if (!tenant?.hooks.beforeTranslation) throw new Error("the module must take the first position");
+  return tenant.hooks.beforeTranslation(run(over));
 };
 
 const fingerprintsLeftBy = (contribution: RunContribution): FieldFingerprints => {

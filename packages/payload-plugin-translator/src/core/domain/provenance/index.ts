@@ -2,7 +2,6 @@ export type {
   ProvenanceKey,
   ProvenanceReceipt,
   ProvenanceStore,
-  TranslationProvenanceRecord,
 } from "./ProvenanceStore.interface.js";
 export { leafVerdicts } from "./leafVerdicts.js";
 export { receiptsByDocument } from "./receiptsByDocument.js";

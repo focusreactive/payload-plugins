@@ -68,12 +68,7 @@ describe("POST /enqueue and an actor the project cannot name", () => {
         maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
         canHoldText: () => true,
         holdsText: () => true,
-        access: {
-          translate: () => true,
-          translateInBulk: () => true,
-          publish: () => true,
-          manageJobs: () => true,
-        },
+        mayPublish: async () => true,
       },
       factory,
       () => storeDouble()

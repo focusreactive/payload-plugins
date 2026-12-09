@@ -16,6 +16,7 @@ import type { CollectionSchemaMap } from "../../types/CollectionSchemaMap.js";
 import type { BlockLike } from "../../core/kernel/field-traversal/index.js";
 import { type TranslatorPluginConfig, translatorPlugin } from "../../plugin.js";
 import { DEFAULT_LIST_POLICY } from "../../core/domain/row-pairing/index.js";
+import { everyoneInDocuments } from "../../server/modules/plugin-config/__tests__/bootWith.js";
 
 const wired = vi.fn();
 vi.mock("../../server/features/_lib/index.js", async (original) => {
@@ -81,19 +82,14 @@ const asThePluginResolvesIt = async (embeds: Block[]): Promise<readonly BlockLik
   await translatorPlugin({
     collections: [collection],
     translationProvider: { translate: vi.fn() },
-    access: {
-      translate: () => true,
-      translateInBulk: () => true,
-      publish: () => true,
-      manageJobs: () => true,
-    },
+    access: { translate: () => true },
     runner: {
       capabilities: { stop: true, run: true },
       report: vi.fn(),
       create: vi.fn(),
       configure: vi.fn().mockReturnValue((config: Config) => config),
     },
-    modules: [documentTranslation()],
+    modules: [documentTranslation({ access: everyoneInDocuments })],
     components: [translateDocumentControl()],
     embeds,
   } as unknown as TranslatorPluginConfig)({ collections: [collection] } as unknown as Config);

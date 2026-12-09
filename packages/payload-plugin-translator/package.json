@@ -38,9 +38,13 @@
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
     },
-    "./client/app/cache/CacheProvider": {
-      "import": "./dist/client/app/cache/CacheProvider.js",
-      "types": "./dist/client/app/cache/CacheProvider.d.ts"
+    "./client/app/cache/CacheProvider.server": {
+      "import": "./dist/client/app/cache/CacheProvider.server.js",
+      "types": "./dist/client/app/cache/CacheProvider.server.d.ts"
+    },
+    "./client/shared/ui/GuardedTarget/GuardedTarget.server": {
+      "import": "./dist/client/shared/ui/GuardedTarget/GuardedTarget.server.js",
+      "types": "./dist/client/shared/ui/GuardedTarget/GuardedTarget.server.d.ts"
     },
     "./client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server": {
       "import": "./dist/client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server.js",
@@ -57,6 +61,18 @@
     "./client/widgets/translation-status-column/ui/TranslationStatusCell": {
       "import": "./dist/client/widgets/translation-status-column/ui/TranslationStatusCell.js",
       "types": "./dist/client/widgets/translation-status-column/ui/TranslationStatusCell.d.ts"
+    },
+    "./provider": {
+      "import": "./dist/provider/index.js",
+      "types": "./dist/provider/index.d.ts"
+    },
+    "./runner": {
+      "import": "./dist/runner/index.js",
+      "types": "./dist/runner/index.d.ts"
+    },
+    "./module": {
+      "import": "./dist/module/index.js",
+      "types": "./dist/module/index.d.ts"
     },
     "./testing": {
       "import": "./dist/testing/index.js",

@@ -365,12 +365,7 @@ describe("the document's run", () => {
     const handler = new RunTranslationHandler(
       {
         availableCollections: new Set(["posts"] as CollectionSlug[]),
-        access: {
-          translate: () => true,
-          translateInBulk: () => true,
-          publish: () => true,
-          manageJobs: () => true,
-        },
+        mayManageJobs: async () => true,
       },
       runners,
       () => storeDouble({ findByDocument: vi.fn().mockResolvedValue(rows) })

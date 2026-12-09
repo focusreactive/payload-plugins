@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  inlineMarksInstruction,
-  canEncodeSegments,
-  decodeSegments,
-  encodeSegments,
-} from "../index.js";
+import { canEncodeSegments, decodeSegments, encodeSegments } from "../provider/index.js";
 import type { TranslationProvider } from "../index.js";
 
 const reverseMarks = (marked: string): string =>
@@ -62,9 +57,5 @@ describe("a provider built from the public mark utilities alone", () => {
   it("refuses to encode a paragraph whose own text looks like a mark", () => {
     expect(canEncodeSegments([{ id: 1, text: "Use <1> here" }])).toBe(false);
     expect(canEncodeSegments([{ id: 1, text: "plain" }])).toBe(true);
-  });
-
-  it("ships the instruction a model needs", () => {
-    expect(inlineMarksInstruction()).toMatch(/<1>/u);
   });
 });

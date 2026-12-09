@@ -1,18 +1,13 @@
-import type { Endpoint } from "payload";
+import { TRANSLATE } from "../../modules/plugin-config/rights.js";
+import type { ModuleRoute } from "../../modules/plugin-config/ModuleRoute.types.js";
 
-import {
-  withErrorHandler,
-  withAccessCheck,
-  withJsonBody,
-  type TranslatorAccess,
-} from "../../shared/index.js";
+import { withJsonBody } from "../../shared/index.js";
 import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
 import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
 import { ENDPOINTS } from "../../../types/wire/endpoints.js";
 
 import { CancelHandler } from "./handler.js";
 import type { CancelConfig } from "./model.js";
-import { DEFAULT_BASE_PATH } from "../../../settings.js";
 
 /**
  * Creates the cancel endpoint
@@ -20,20 +15,14 @@ import { DEFAULT_BASE_PATH } from "../../../settings.js";
 export function createCancelRoute(
   config: CancelConfig,
   taskRunnerFactory: TaskRunnerFactory,
-  runRecordStoreFactory: RunRecordStoreFactory,
-  access: TranslatorAccess,
-  basePath = DEFAULT_BASE_PATH
-): Endpoint {
+  runRecordStoreFactory: RunRecordStoreFactory
+): ModuleRoute {
   const handler = new CancelHandler(config, taskRunnerFactory, runRecordStoreFactory);
 
-  // security-allow raw-endpoint: withAccessCheck asks the host's "cancel" gate before the handler; everyRegisteredRouteIsGuarded.test.ts boots the plugin and pins that every registered route refuses when a gate says no
   return {
-    path: `${basePath}${ENDPOINTS.cancel.path}`,
+    path: ENDPOINTS.cancel.path,
     method: ENDPOINTS.cancel.method,
-    handler: withAccessCheck(
-      withErrorHandler(withJsonBody(handler.handle.bind(handler))),
-      access,
-      "cancel"
-    ),
+    right: TRANSLATE,
+    handler: withJsonBody(handler.handle.bind(handler)),
   };
 }

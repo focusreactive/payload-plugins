@@ -5,12 +5,14 @@ import {
   createGetDocumentStalenessRoute,
 } from "../../features/staleness/index.js";
 import type { ConfigModifier } from "../../../types/ConfigModifier.js";
-import type { ModuleContext, TranslationModule } from "../plugin-config/index.js";
+import { BUILT_IN_MODULE_NAMES } from "../plugin-config/builtInNames.js";
+import { registerBuiltIn } from "../plugin-config/builtInRegistry.js";
+import type { TranslationModule } from "../plugin-config/index.js";
 import type { BeforeTranslation, RunTarget } from "../translation-run/index.js";
 
 import type { DocumentStalenessFactory, ProvenanceRecorderFactory } from "./Provenance.wiring.js";
 
-export const PROVENANCE_MODULE = "provenance";
+export const PROVENANCE_MODULE = BUILT_IN_MODULE_NAMES.provenance;
 
 const isFingerprints = (recorded: unknown): recorded is FieldFingerprints => {
   if (typeof recorded !== "object" || recorded === null) return false;
@@ -42,43 +44,46 @@ export function provenanceModule({
   addTheCollection,
   cleanUpOnDelete,
 }: ProvenanceModuleDeps): TranslationModule {
-  return {
+  return registerBuiltIn({
     name: PROVENANCE_MODULE,
 
-    setup(ctx: ModuleContext) {
-      const managedSlugs = new Set(ctx.collections.map((collection) => collection.slug));
+    setup(ctx, internals) {
+      const managedSlugs = new Set(internals.collections.map((collection) => collection.slug));
       const config = {
         availableCollections: managedSlugs,
         stalenessFactory,
       };
-      ctx.addEndpoints([
-        createGetDocumentStalenessRoute(config, ctx.access, ctx.settings.basePath),
-        createDismissStalenessRoute(config, ctx.access, ctx.settings.basePath),
-      ]);
+      ctx.addRoute(createGetDocumentStalenessRoute(config));
+      ctx.addRoute(createDismissStalenessRoute(config));
       // refuseACollidingSlug first: a collision must leave the host's config untouched.
-      ctx.addConfigModifier(refuseACollidingSlug);
-      ctx.addConfigModifier(addTheCollection);
-      ctx.addConfigModifier(cleanUpOnDelete(managedSlugs));
+      internals.addConfigModifier(refuseACollidingSlug);
+      internals.addConfigModifier(addTheCollection);
+      internals.addConfigModifier(cleanUpOnDelete(managedSlugs));
     },
 
-    async beforeTranslation(state: BeforeTranslation) {
-      const recorder = recorderFactory(state.payload, state.scope);
-      const currentFields = recorder.captureFingerprint(state.target.collection, state.sourceData);
-      if (currentFields === null) return {};
+    hooks: {
+      async beforeTranslation(state: BeforeTranslation) {
+        const recorder = recorderFactory(state.payload, state.scope);
+        const currentFields = recorder.captureFingerprint(
+          state.target.collection,
+          state.sourceData
+        );
+        if (currentFields === null) return {};
 
-      return { moduleState: { [PROVENANCE_MODULE]: currentFields } };
+        return { moduleState: { [PROVENANCE_MODULE]: currentFields } };
+      },
+
+      async afterSave(state) {
+        const fingerprints = state.moduleState[PROVENANCE_MODULE];
+        if (!isFingerprints(fingerprints)) return;
+
+        const recorder = recorderFactory(state.payload, state.scope);
+        await recorder.record(
+          { ...receiptKey(state.target), sourceLocale: state.target.sourceLocale },
+          fingerprints,
+          state.leaves
+        );
+      },
     },
-
-    async afterSave(state) {
-      const fingerprints = state.moduleState[PROVENANCE_MODULE];
-      if (!isFingerprints(fingerprints)) return;
-
-      const recorder = recorderFactory(state.payload, state.scope);
-      await recorder.record(
-        { ...receiptKey(state.target), sourceLocale: state.target.sourceLocale },
-        fingerprints,
-        state.leaves
-      );
-    },
-  };
+  });
 }

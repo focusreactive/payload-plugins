@@ -1,6 +1,7 @@
 import type { Block, CollectionConfig, Config } from "payload";
 
 import { CacheProviderExport } from "./client/app/cache/CacheProvider.export.js";
+import { GuardedTargetExport } from "./client/shared/ui/GuardedTarget/GuardedTarget.export.js";
 import { collectionFacts } from "./client/app/cache/collectionFacts.js";
 import { configureAutoTranslate } from "./server/modules/auto-translate/index.js";
 import { configureProvenance } from "./server/modules/provenance/index.js";
@@ -21,13 +22,15 @@ import type { TranslationLifecycleCallbacks } from "./server/modules/lifecycle/i
 import {
   type TranslationComponent,
   type TranslationModule,
-  deriveAbilities,
 } from "./server/modules/plugin-config/index.js";
 import { PluginConfigBuilder } from "./server/modules/plugin-config/PluginConfigBuilder.js";
+import { setUpModules } from "./server/modules/plugin-config/setUpModule.js";
+import { refuseDuplicateNames } from "./server/modules/plugin-config/refuseDuplicateNames.js";
+import { withOneName } from "./server/modules/plugin-config/withOneName.js";
+import { toChainMember } from "./server/modules/plugin-config/toChainMember.js";
 import { configureRowLinks } from "./server/modules/row-links/index.js";
 import { configureStoredOnce } from "./server/modules/stored-once/index.js";
 import { TranslatorConfigError } from "./core/errors/index.js";
-import { EVERY_CAPABILITY } from "./server/shared/access/capabilities.js";
 import {
   unsupportedWorldOf,
   type HostExperiments,
@@ -53,18 +56,22 @@ export type TranslatorPluginConfig = TranslatorSettingsOptions & {
    */
   runner: TaskRunnerProvider;
   /**
-   * Who may do each of the four things the plugin does. Required — there is no default.
+   * Who may translate a document: the one right this plugin answers, `translate`. Required — there
+   * is no default.
    *
    * The routes write to your documents and spend money at your translation provider, so who may
    * reach them is a decision rather than a detail. A request with no session gets `401 Unauthorized`
    * before any gate is asked. A gate answers yes or no and is told the request and the channel the
-   * caller arrived on; `() => true` is how you grant one to every signed-in user, in writing.
+   * caller arrived on; `() => true` is how you grant it to every signed-in user, in writing.
    *
-   * @since 1.0.0 — four named capabilities, replacing one guard answering about nine actions.
+   * The other three rights, `translateInBulk`, `publish` and `manageJobs`, are answered by the
+   * module that asks them: `documentTranslation({ access })`.
+   *
+   * @since 1.0.0 — a named right, replacing one guard answering about nine actions.
    */
   access: TranslatorAccess;
   /**
-   * Which server modules to enable, as factories — `documentTranslation()`, `fieldTranslation()`.
+   * Which server modules to enable, as factories — `documentTranslation({ access })`, `fieldTranslation()`.
    * Required, and `[]` is a real answer: auto-translate needs no route at all.
    *
    * @since 1.0.0 — replaces `levels`.
@@ -144,13 +151,11 @@ export type TranslatorPluginConfig = TranslatorSettingsOptions & {
 
 /** Each field is required by the type, so only a plain-JavaScript caller reaches these. */
 function refuseAnUnusableConfig(pluginConfig: TranslatorPluginConfig): void {
-  const unanswered = EVERY_CAPABILITY.filter(
-    (capability) => typeof pluginConfig.access?.[capability] !== "function"
-  );
-  if (unanswered.length > 0) {
+  if (typeof pluginConfig.access?.translate !== "function") {
     throw new TranslatorConfigError(
-      "payload-plugin-translator: `access` answers every capability with a gate, and these are " +
-        `unanswered: ${unanswered.join(", ")}. Refusing here rather than at each request, which ` +
+      "payload-plugin-translator: `access` answers `translate` with a gate, and it is unanswered. " +
+        "The other three rights, `translateInBulk`, `publish` and `manageJobs`, are answered at " +
+        "`documentTranslation({ access })`. Refusing here rather than at each request, which " +
         "would answer 403 everywhere and say nothing about why."
     );
   }
@@ -159,7 +164,7 @@ function refuseAnUnusableConfig(pluginConfig: TranslatorPluginConfig): void {
     throw new TranslatorConfigError(
       "payload-plugin-translator: `modules` and `components` are both required, and `[]` is a " +
         "valid answer for either. `levels` is gone: `documentLevel()` becomes " +
-        "`modules: [documentTranslation()]` plus `components: [translateDocumentControl()]`, " +
+        "`modules: [documentTranslation({ access })]` plus `components: [translateDocumentControl()]`, " +
         "`collectionLevel()` becomes the same module plus " +
         "`components: [bulkTranslationDashboard()]`, and `fieldLevel()` becomes " +
         "`modules: [fieldTranslation()]`."
@@ -182,22 +187,20 @@ function refuseAWorldWeCannotServe(
   }
 }
 
-/**
- * A module's name keys its slot in the run's `moduleState`, so two modules sharing one would share
- * the slot: the second overwrites, and the first reads back a value that is not its own.
- */
-function refuseDuplicateNames(chain: readonly TranslationModule[]): void {
-  const seen = new Set<string>();
-  for (const member of chain) {
-    if (seen.has(member.name)) {
-      throw new TranslatorConfigError(
-        `payload-plugin-translator: two modules are named "${member.name}". ` +
-          "Module names must differ — each one keys its own state for the duration of a run."
-      );
-    }
-    seen.add(member.name);
-  }
-}
+const schemaMapOf = (
+  collections: CollectionConfig[],
+  blocks: Config["blocks"]
+): CollectionSchemaMap => {
+  return new Map(
+    collections.map((col) => [col.slug, projectFieldsToFieldLike(col.fields, blocks)])
+  );
+};
+
+const provenanceSection = (parts: ReturnType<typeof configureProvenance>) => {
+  return parts
+    ? { provenance: { storeFactory: parts.storeFactory, stalenessFactory: parts.stalenessFactory } }
+    : {};
+};
 
 /**
  * Creates a translation plugin for Payload CMS collections.
@@ -214,30 +217,27 @@ function refuseDuplicateNames(chain: readonly TranslationModule[]): void {
  *           client: new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 60_000 }),
  *           params: { model: 'gpt-5.4-mini' },
  *         }),
+ *         // What one call may carry; without it every call is unlimited.
+ *         capabilities: { callBudget: OPENAI_CALL_BUDGET.json_schema },
  *       }),
  *       runner: createPayloadJobsRunner(),
  *       // Each right is yours to decide; see Access control in the README.
- *       access: { translate: fromThePanel(isStaff), translateInBulk: fromThePanel(isEditor), publish: fromThePanel(isEditor), manageJobs: fromThePanel(isAdmin) },
+ *       access: { translate: fromThePanel(isStaff) },
+ *       modules: [
+ *         documentTranslation({
+ *           access: {
+ *             translateInBulk: fromThePanel(isEditor),
+ *             publish: fromThePanel(isEditor),
+ *             manageJobs: fromThePanel(isAdmin),
+ *           },
+ *         }),
+ *       ],
+ *       components: [translateDocumentControl(), bulkTranslationDashboard()],
  *     }),
  *   ],
  * })
  * ```
  */
-const schemaMapOf = (
-  collections: CollectionConfig[],
-  blocks: Config["blocks"]
-): CollectionSchemaMap => {
-  return new Map(
-    collections.map((col) => [col.slug, projectFieldsToFieldLike(col.fields, blocks)])
-  );
-};
-
-const provenanceSection = (parts: ReturnType<typeof configureProvenance>) => {
-  return parts
-    ? { provenance: { storeFactory: parts.storeFactory, stalenessFactory: parts.stalenessFactory } }
-    : {};
-};
-
 export function translatorPlugin(
   pluginConfig: TranslatorPluginConfig
 ): (config: Config) => Promise<Config> {
@@ -260,9 +260,9 @@ export function translatorPlugin(
     const provenanceParts = configureProvenance(provenance, fingerprintOf);
     const runRecord = configureRunRecord(runs);
 
-    const chain: TranslationModule[] = provenanceParts
-      ? [provenanceParts.module, ...modules]
-      : modules;
+    const chain: TranslationModule[] = (
+      provenanceParts ? [provenanceParts.module, ...modules] : modules
+    ).map(withOneName);
     refuseDuplicateNames(chain);
 
     const { taskRunnerFactory, configModifier: runnerConfigModifier } = wireTranslateRunner({
@@ -270,7 +270,7 @@ export function translatorPlugin(
         translationProvider,
         schemaMap,
         walk,
-        modules: chain,
+        modules: chain.map(toChainMember),
         criteria: provenanceParts?.criteria,
         providerCallConcurrency: settings.providerCallConcurrency,
       },
@@ -295,11 +295,12 @@ export function translatorPlugin(
       schemaMap,
       translationProvider,
       walk,
+      guardedEntry: (source) => new GuardedTargetExport(source),
     });
     builder.addConfigModifier(configureStoredOnce(schemaMap));
     builder.addConfigModifier(unknownEmbeds.configure);
-    for (const member of chain) member.setup?.(builder);
-    for (const component of components) component.attach(builder);
+    const rights = setUpModules(chain, builder);
+    builder.addComponents(components, rights, new Set(chain.map((member) => member.name)));
 
     builder.addConfigModifier(runnerConfigModifier);
     builder.addConfigModifier(autoTranslateModule.configure(collectionSlugs));
@@ -308,11 +309,12 @@ export function translatorPlugin(
     builder.addConfigModifier(runRecord.cleanUpOnDelete(collectionSlugs));
     builder.addConfigModifier(configureRowLinks(collectionSlugs));
     builder.addAdminProvider(
-      ({ config, endpoints }) =>
+      ({ config, endpoints, routeCutOff }) =>
         new CacheProviderExport({
           basePath: settings.basePath,
           maxDocumentsPerRequest: settings.maxDocumentsPerRequest,
-          abilities: deriveAbilities(endpoints, settings.basePath),
+          registered: endpoints.map(({ method, path }) => ({ method, path })),
+          routeCutOff,
           collections: collectionFacts(
             (config.collections ?? []).filter((collection) => collectionSlugs.has(collection.slug)),
             config.localization ? config.localization.defaultLocale : undefined

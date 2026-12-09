@@ -21,12 +21,8 @@ const ANNA = { id: "anna", collection: "users" };
 const AVAILABLE = {
   availableCollections: new Set<CollectionSlug>(["posts" as CollectionSlug]),
   maxDocumentsPerRequest: DEFAULT_MAX_DOCUMENTS_PER_REQUEST,
-  access: {
-    translate: () => true,
-    translateInBulk: () => true,
-    publish: () => true,
-    manageJobs: () => true,
-  },
+  mayTranslateInBulk: async () => true,
+  mayManageJobs: async () => true,
 };
 
 const refuse = (documentIds: string[]) =>
@@ -86,7 +82,7 @@ describe("DELETE /cancel asks about every document behind the runs it would stop
 
   const handlerWhoseOperatorRightIs = (manageJobs: boolean) => {
     return new CancelHandler(
-      { ...AVAILABLE, access: { ...AVAILABLE.access, manageJobs: () => manageJobs } },
+      { ...AVAILABLE, mayManageJobs: async () => manageJobs },
       {
         create: vi.fn().mockReturnValue(runner),
         capabilities: { stop: true, run: true },

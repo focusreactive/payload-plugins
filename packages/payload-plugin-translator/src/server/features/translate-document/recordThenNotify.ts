@@ -13,13 +13,9 @@ import {
 import type { RunOutcome } from "../../modules/runs/RunRecord.types.js";
 import type { TaskRunnerContext } from "../../modules/task-runner/index.js";
 import { toClientErrorMessage } from "../../shared/http/index.js";
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
+import { askOf } from "../../shared/access/authorised.js";
 
 import { now, writeOrLog } from "./runRecordWrites.js";
-
-const requesterIdOf = (scope: RequestScope): string | null => {
-  return scope.requester == null ? null : String(scope.requester.userId);
-};
 
 function messageOf(error: unknown): string | undefined {
   if (error instanceof Error) return error.message;
@@ -55,17 +51,18 @@ export const recordThenNotify = (
     const notifier = new LifecycleNotifier(lifecycle, payload.logger);
 
     if (event.state === "queued") {
+      const { filters, lists, publishOnTranslation, requester } = askOf(event.work);
       await runs.recordQueued({
         handle: run.handle,
         targetLng: run.targetLng,
         collectionSlug: event.work.collectionSlug,
         collectionId: event.work.collectionId,
         sourceLng: event.work.sourceLng,
-        filters: storedFilters(event.work.filters),
-        lists: storedLists(event.work.lists),
-        publishOnTranslation: event.work.publishOnTranslation,
-        requesterId: requesterIdOf(asked),
-        requesterCollection: asked.requester?.userCollection ?? null,
+        filters: storedFilters(filters),
+        lists: storedLists(lists),
+        publishOnTranslation,
+        requesterId: requester == null ? null : String(requester.userId),
+        requesterCollection: requester?.userCollection ?? null,
         queuedAt: now(),
       });
       return await notifier.queued({ ...run, ...documentOf(event.work) });

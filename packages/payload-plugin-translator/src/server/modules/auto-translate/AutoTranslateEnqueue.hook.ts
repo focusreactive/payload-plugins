@@ -1,6 +1,6 @@
 import type { CollectionAfterChangeHook, CollectionSlug } from "payload";
 
-import { authCollectionsOf, identityOf, scopeOf } from "../../shared/payload/identityOf.js";
+import { authCollectionsOf, identityOf, requesterOf } from "../../shared/payload/identityOf.js";
 import { authorisedByTheSave } from "../../shared/access/authorised.js";
 import { swallowOrThrow } from "../../shared/payload/swallowOrThrow.js";
 import { worldOfCollection } from "../../shared/payload/worldOfCollection.js";
@@ -98,7 +98,7 @@ export function makeAutoTranslateHook(deps: AutoTranslateHookDeps): CollectionAf
         }
 
         const { admitted, busyDocumentIds: busy } = admitWork({
-          work: authorisedByTheSave(tasks),
+          work: authorisedByTheSave(tasks, requesterOf(identity)),
           inFlight: await runRecordStoreFactory(req.payload, scope).findLiveForDocuments(
             collection.slug as CollectionSlug,
             [String(doc.id)]
@@ -110,10 +110,7 @@ export function makeAutoTranslateHook(deps: AutoTranslateHookDeps): CollectionAf
           );
         }
 
-        await taskRunnerFactory.create(req.payload).enqueue(admitted, {
-          ...scope,
-          ...scopeOf(identity),
-        });
+        await taskRunnerFactory.create(req.payload).enqueue(admitted, scope);
       },
       (error) =>
         req.payload.logger.error({

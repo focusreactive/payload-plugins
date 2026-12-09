@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { ViewDocuments } from "../../../../types/wire/ViewDocuments.js";
-import { withErrorHandler } from "../../../shared/index.js";
+import { withErrorHandler } from "../../../shared/http/withErrorHandler.js";
 import { GetViewDocumentsHandler } from "../handler.js";
 
 import { AVAILABLE, requestFor, type CollectionWorld } from "./world.js";

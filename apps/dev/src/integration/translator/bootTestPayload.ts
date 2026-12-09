@@ -12,11 +12,20 @@ import {
   translatorPlugin,
   withAutoTranslate,
   type TaskRunnerProvider,
+  type TranslatorAccess,
+  type TranslatorPluginConfig,
   type TranslationLifecycleCallbacks,
   type TranslationProvider,
-  type TranslationRequest,
 } from "@focus-reactive/payload-plugin-translator";
-import { buildConfig, getPayload, type Block, type CollectionConfig, type Payload } from "payload";
+import type { TranslationRequest } from "@focus-reactive/payload-plugin-translator/provider";
+import {
+  buildConfig,
+  getPayload,
+  type Block,
+  type CollectionConfig,
+  type Payload,
+  type Plugin,
+} from "payload";
 
 import { createTestDatabase } from "../../lib/database/resolveAdapter";
 import { fakeAsk, type FakeTranslationOptions } from "../../lib/translator/fakeAsk";
@@ -24,6 +33,9 @@ import { buildTestCollections } from "./testCollections";
 
 /** Payload's `autoRun.limit` default — these specs reproduce the cron's batching, not a run of one. */
 export const CRON_BATCH_LIMIT = 50;
+
+type TranslationComponent = TranslatorPluginConfig["components"][number];
+type TranslationModule = TranslatorPluginConfig["modules"][number];
 
 /**
  * A booted test Payload plus the throwaway resources to tear down after the suite.
@@ -95,6 +107,24 @@ export type BootOptions = {
   fake?: FakeTranslationOptions;
   /** Also register the synchronous per-field surface, `POST {basePath}/field`. */
   fieldSurface?: boolean;
+  laterPlugins?: Plugin[];
+  /**
+   * Replaces `[translateDocumentControl()]`.
+   */
+  components?: TranslationComponent[];
+  /**
+   * Defaults to `translate` open.
+   */
+  access?: TranslatorAccess;
+  /**
+   * Defaults to all three open; ignored when `modules` is passed.
+   */
+  documentAccess?: Parameters<typeof documentTranslation>[0]["access"];
+  /**
+   * Replaces `[documentTranslation({ access: documentAccess })]`; `fieldSurface` is ignored when this is passed.
+   */
+  modules?: TranslationModule[];
+  logger?: NonNullable<Parameters<typeof buildConfig>[0]["logger"]>;
 };
 
 /** The options that steer the fake provider, rather than the Payload config. */
@@ -146,6 +176,12 @@ async function tearDown(
   rmSync(dir, { recursive: true, force: true });
 }
 
+export const everyDocumentRightOpen = {
+  translateInBulk: () => true,
+  publish: () => true,
+  manageJobs: () => true,
+};
+
 /**
  * Boot a real Payload for integration tests — translator-scoped (one caller today; the headless boot
  * mechanics are structured to lift into a shared helper if a second plugin ever needs them).
@@ -170,6 +206,7 @@ export async function bootTestPayload(opts?: BootOptions): Promise<TestPayload> 
 
   const collections = opts?.collections ?? buildTestCollections();
   const autoTranslate = opts?.autoTranslate;
+  const documentAccess = opts?.documentAccess ?? everyDocumentRightOpen;
   if (autoTranslate && !collections.some((c) => c.slug === "docs")) {
     throw new Error("bootTestPayload: autoTranslate needs a `docs` collection in the set");
   }
@@ -185,6 +222,7 @@ export async function bootTestPayload(opts?: BootOptions): Promise<TestPayload> 
     editor: lexicalEditor(),
     // Quiet the boot: no telemetry, no admin bundle needed for local-API tests.
     telemetry: false,
+    ...(opts?.logger ? { logger: opts.logger } : {}),
     // A Mongo boot regenerates the committed `src/payload-types.ts` with string ids, dirtying the tree.
     typescript: { autoGenerate: false },
     localization: {
@@ -210,22 +248,20 @@ export async function bootTestPayload(opts?: BootOptions): Promise<TestPayload> 
     plugins: [
       translatorPlugin({
         collections: managed,
-        access: {
-          translate: () => true,
-          translateInBulk: () => true,
-          publish: () => true,
-          manageJobs: () => true,
-        },
+        access: opts?.access ?? { translate: () => true },
         translationProvider: provider,
         runner: opts?.runner ?? createSyncRunner(),
-        modules: opts?.fieldSurface
-          ? [documentTranslation(), fieldTranslation()]
-          : [documentTranslation()],
-        components: [translateDocumentControl()],
+        modules:
+          opts?.modules ??
+          (opts?.fieldSurface
+            ? [documentTranslation({ access: documentAccess }), fieldTranslation()]
+            : [documentTranslation({ access: documentAccess })]),
+        components: opts?.components ?? [translateDocumentControl()],
         provenance: true,
         ...(opts?.lifecycle ? { lifecycle: opts.lifecycle } : {}),
         ...(opts?.failedWindowMs === undefined ? {} : { failedWindowMs: opts.failedWindowMs }),
       }),
+      ...(opts?.laterPlugins ?? []),
     ],
   });
 

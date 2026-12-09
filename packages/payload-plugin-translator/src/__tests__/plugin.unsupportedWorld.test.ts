@@ -21,12 +21,7 @@ const build = (managed: CollectionConfig[], registered: CollectionConfig[], flag
     collections: managed,
     translationProvider: provider,
     runner: createSyncRunner(),
-    access: {
-      translate: () => true,
-      translateInBulk: () => true,
-      publish: () => true,
-      manageJobs: () => true,
-    },
+    access: { translate: () => true },
     modules: [],
     components: [],
   };

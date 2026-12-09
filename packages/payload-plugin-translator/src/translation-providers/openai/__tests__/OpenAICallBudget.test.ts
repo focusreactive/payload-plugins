@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { assertCallBudgetIsHonest } from "../../../testing/index.js";
 import { readCallBudget } from "../../../core/translation-pipeline/model/index.js";
 import { createTranslationProvider } from "../../shared/index.js";
 import { OPENAI_CALL_BUDGET } from "../OpenAICallBudget.js";
@@ -44,4 +45,15 @@ describe("a provider built from the factory", () => {
   it("carries no budget when none was given, so nothing divides its calls", () => {
     expect(createTranslationProvider({ askModel }).capabilities).toBeUndefined();
   });
+});
+
+describe.each(Object.entries(OPENAI_CALL_BUDGET))("the %s budget OpenAI ships", (_, callBudget) => {
+  assertCallBudgetIsHonest(
+    "passes the suite the host is told to run",
+    createTranslationProvider({
+      askModel: async ({ userContent }) => userContent,
+      capabilities: { callBudget },
+    }),
+    { sourceLng: "en", targetLng: "de" }
+  );
 });

@@ -1,8 +1,8 @@
 import type { Endpoint, PayloadRequest } from "payload";
 
 import { resolveSettings } from "../../../../settings.js";
-import type { TranslatorAccess } from "../../../../types/TranslatorAccess.types.js";
 import { createStubRoutes } from "./stub-world/http/index.js";
+import type { StubAccess } from "./stub-world/http/createStubRoutes.js";
 import { StubWorld } from "./stub-world/model/index.js";
 import { SCENARIOS } from "./stub-world/scenarios/index.js";
 import type { ApiBase } from "../../../shared/api/createRequest.js";
@@ -14,7 +14,7 @@ const API_ROUTE = "/api";
 export type InProcessServer = {
   documents: readonly DocumentAddress[];
   locales: ContractLocales;
-  access: TranslatorAccess;
+  access: StubAccess;
 };
 
 export type InProcessFetch = { fetch: typeof globalThis.fetch; baseURL: ApiBase };
@@ -23,7 +23,7 @@ const keyOf = ({ collection, id }: DocumentAddress): string => `${collection}:${
 
 const SCENARIO = SCENARIOS.empty;
 
-function stubRoutes(collections: readonly string[], access: TranslatorAccess): Endpoint[] {
+function stubRoutes(collections: readonly string[], access: StubAccess): Endpoint[] {
   return createStubRoutes({
     world: new StubWorld(SCENARIO),
     managed: new Set(collections),

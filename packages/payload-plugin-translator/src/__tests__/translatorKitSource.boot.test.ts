@@ -10,12 +10,7 @@ const boot = async (managed: CollectionConfig[], blocks: Block[] = []) => {
     collections: managed,
     translationProvider: { translate: vi.fn() },
     runner: createSyncRunner(),
-    access: {
-      translate: () => true,
-      translateInBulk: () => true,
-      publish: () => true,
-      manageJobs: () => true,
-    },
+    access: { translate: () => true },
     modules: [],
     components: [],
   } satisfies TranslatorPluginConfig)({

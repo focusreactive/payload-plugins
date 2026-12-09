@@ -37,8 +37,8 @@ describe("buildSystemPrompt", () => {
       sourceLng: "en",
       targetLng: "fr",
       document: DOCUMENT,
-      override: ({ sourceLang, targetLang }) => {
-        seen.push(sourceLang, targetLang);
+      override: ({ sourceLng, targetLng }) => {
+        seen.push(sourceLng, targetLng);
         return "replaced";
       },
     });

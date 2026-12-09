@@ -2,7 +2,6 @@ import type { PayloadRequest } from "payload";
 
 import { ServerResponse } from "../../shared/index.js";
 import { authorisedHandles } from "../../shared/access/authorisedHandles.js";
-import { holdsCapability } from "../../shared/access/holdsCapability.js";
 import {
   assignmentsFromRows,
   type RunRecord,
@@ -68,7 +67,7 @@ export class CancelHandler {
 
     const { collection_slug, collection_id, select_all } = validationResult.data;
 
-    if (select_all && !(await holdsCapability(this.config.access, req, "translateInBulk"))) {
+    if (select_all && !(await this.config.mayTranslateInBulk(req))) {
       return ServerResponse.forbidden();
     }
 
@@ -92,7 +91,7 @@ export class CancelHandler {
 
     const { authorised, refused } = await authorisedHandles({
       req,
-      access: this.config.access,
+      mayManageJobs: this.config.mayManageJobs,
       runs: assignmentsFromRows(live),
     });
 

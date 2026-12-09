@@ -46,6 +46,7 @@ const ABILITIES: Abilities = {
   runNow: true,
   staleness: true,
   translateField: true,
+  listState: true,
 };
 
 const SEEDS: Record<string, DocumentSeed> = {
@@ -63,7 +64,7 @@ const rules: WorldRules = {
 
 const letPendingQueriesSettle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
-function showCells(selected: string[] = []) {
+function showCells(selected: string[] = [], abilities: Abilities = ABILITIES) {
   const repository = new InMemoryTranslationRepository(DOCUMENTS, LOCALES, rules);
   const getListState = vi.spyOn(repository, "getListState");
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -77,7 +78,7 @@ function showCells(selected: string[] = []) {
       config={{
         basePath: "/translator",
         maxDocumentsPerRequest: 500,
-        abilities: ABILITIES,
+        abilities,
         collections: {},
       }}
     >
@@ -119,6 +120,15 @@ afterEach(() => {
 });
 
 describe("the translation status column", () => {
+  it("asks nothing and shows nothing when the list-state route is not served", async () => {
+    const { getListState } = showCells([], { ...ABILITIES, listState: false });
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(getListState).not.toHaveBeenCalled();
+    expect(screen.queryAllByRole("listitem")).toEqual([]);
+  });
+
   it("marks each locale of its own row", async () => {
     showCells();
 

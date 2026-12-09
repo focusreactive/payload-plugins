@@ -7,6 +7,7 @@ import type { TranslationProvider } from "../../../../core/domain/translation-pr
 import { documentTranslation } from "../../../../composition/modules/index.js";
 import { TranslatorConfigError } from "../../../../core/errors/index.js";
 import { DEFAULT_RUNS_SLUG, isRunRecordCollection } from "../RunRecord.collection.js";
+import { everyone, everyoneInDocuments } from "../../plugin-config/__tests__/bootWith.js";
 
 const provider: TranslationProvider = { translate: vi.fn().mockResolvedValue({}) };
 
@@ -25,13 +26,8 @@ const boot = async (
     collections: [posts],
     translationProvider: provider,
     runner: createSyncRunner(),
-    access: {
-      translate: () => true,
-      translateInBulk: () => true,
-      publish: () => true,
-      manageJobs: () => true,
-    },
-    modules: [documentTranslation()],
+    access: everyone,
+    modules: [documentTranslation({ access: everyoneInDocuments })],
     components: [],
     runs,
   };
@@ -87,13 +83,8 @@ describe("registering the run record", () => {
       collections: [posts],
       translationProvider: provider,
       runner: createSyncRunner(),
-      access: {
-        translate: () => true,
-        translateInBulk: () => true,
-        publish: () => true,
-        manageJobs: () => true,
-      },
-      modules: [documentTranslation()],
+      access: everyone,
+      modules: [documentTranslation({ access: everyoneInDocuments })],
       components: [],
     })({
       collections: [posts],
@@ -103,13 +94,8 @@ describe("registering the run record", () => {
       collections: [posts],
       translationProvider: provider,
       runner: createSyncRunner(),
-      access: {
-        translate: () => true,
-        translateInBulk: () => true,
-        publish: () => true,
-        manageJobs: () => true,
-      },
-      modules: [documentTranslation()],
+      access: everyone,
+      modules: [documentTranslation({ access: everyoneInDocuments })],
       components: [],
     })(once);
 

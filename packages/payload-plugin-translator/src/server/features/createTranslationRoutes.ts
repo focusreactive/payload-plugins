@@ -1,6 +1,7 @@
-import type { CollectionSlug, Endpoint } from "payload";
+import type { CollectionSlug, PayloadRequest } from "payload";
 
 import type { ConfigTimeContext, ProvenanceAccess } from "../modules/plugin-config/index.js";
+import type { ModuleRoute } from "../modules/plugin-config/ModuleRoute.types.js";
 import type { SourceFingerprinter } from "../../core/domain/content-projection/sourceFingerprinter.js";
 import type { TranslatableTextPresence } from "../../core/domain/content-projection/holdsTranslatableText.js";
 import type { CollectionCanHoldText } from "./_lib/index.js";
@@ -16,7 +17,7 @@ import { createGetViewDocumentsRoute } from "./get-view-documents/index.js";
 
 export type TranslationRoutesDeps = Pick<
   ConfigTimeContext,
-  "taskRunnerFactory" | "runRecordStoreFactory" | "access" | "settings" | "schemaMap"
+  "taskRunnerFactory" | "runRecordStoreFactory" | "settings" | "schemaMap"
 > & {
   /** What a state read needs to say how a locale stands against its source. */
   state: { fingerprintOf: SourceFingerprinter; provenance?: ProvenanceAccess };
@@ -24,6 +25,11 @@ export type TranslationRoutesDeps = Pick<
   canHoldText: CollectionCanHoldText;
   collectionConfig: {
     availableCollections: Set<CollectionSlug>;
+  };
+  checks: {
+    mayPublish(req: PayloadRequest): Promise<boolean>;
+    mayTranslateInBulk(req: PayloadRequest): Promise<boolean>;
+    mayManageJobs(req: PayloadRequest): Promise<boolean>;
   };
 };
 
@@ -35,62 +41,55 @@ export function createTranslationRoutes({
   state,
   holdsText,
   canHoldText,
-  access,
+  checks,
   settings,
-}: TranslationRoutesDeps): Endpoint[] {
-  const { basePath, failedWindowMs, maxDocumentsPerRequest } = settings;
+}: TranslationRoutesDeps): ModuleRoute[] {
+  const { failedWindowMs, maxDocumentsPerRequest } = settings;
   const { stop, run } = taskRunnerFactory.capabilities;
   const enqueueConfig = {
     ...collectionConfig,
     holdsText,
     canHoldText,
-    access,
+    mayPublish: checks.mayPublish,
     maxDocumentsPerRequest,
   };
-  const runConfig = { ...collectionConfig, access };
 
   return [
-    createEnqueueRoute(taskRunnerFactory, runRecordStoreFactory, enqueueConfig, access, basePath),
-    createEnqueueListRoute(
-      taskRunnerFactory,
-      runRecordStoreFactory,
-      enqueueConfig,
-      access,
-      basePath
-    ),
+    createEnqueueRoute(taskRunnerFactory, runRecordStoreFactory, enqueueConfig),
+    createEnqueueListRoute(taskRunnerFactory, runRecordStoreFactory, enqueueConfig),
     ...(run
-      ? [createRunRoute(runConfig, taskRunnerFactory, runRecordStoreFactory, access, basePath)]
+      ? [
+          createRunRoute(
+            { ...collectionConfig, mayManageJobs: checks.mayManageJobs },
+            taskRunnerFactory,
+            runRecordStoreFactory
+          ),
+        ]
       : []),
     ...(stop
       ? [
           createCancelRoute(
-            { ...runConfig, maxDocumentsPerRequest },
+            {
+              ...collectionConfig,
+              maxDocumentsPerRequest,
+              mayTranslateInBulk: checks.mayTranslateInBulk,
+              mayManageJobs: checks.mayManageJobs,
+            },
             taskRunnerFactory,
-            runRecordStoreFactory,
-            access,
-            basePath
+            runRecordStoreFactory
           ),
         ]
       : []),
-    createGetDocumentStatusRoute(collectionConfig, runRecordStoreFactory, access, basePath),
+    createGetDocumentStatusRoute(collectionConfig, runRecordStoreFactory),
     createGetDocumentStateRoute(
       { ...collectionConfig, schemaMap, failedWindowMs, holdsText, ...state },
-      runRecordStoreFactory,
-      access,
-      basePath
+      runRecordStoreFactory
     ),
-    createGetCollectionStatusRoute(
-      { ...collectionConfig, failedWindowMs },
-      runRecordStoreFactory,
-      access,
-      basePath
-    ),
+    createGetCollectionStatusRoute({ ...collectionConfig, failedWindowMs }, runRecordStoreFactory),
     createGetListStateRoute(
       { ...collectionConfig, schemaMap, failedWindowMs, holdsText, ...state },
-      runRecordStoreFactory,
-      access,
-      basePath
+      runRecordStoreFactory
     ),
-    createGetViewDocumentsRoute({ ...collectionConfig, maxDocumentsPerRequest }, access, basePath),
+    createGetViewDocumentsRoute({ ...collectionConfig, maxDocumentsPerRequest }),
   ];
 }

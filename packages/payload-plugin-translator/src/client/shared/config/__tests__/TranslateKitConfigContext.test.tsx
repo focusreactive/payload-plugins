@@ -19,6 +19,7 @@ const config: TranslateKitConfig = {
     runNow: false,
     staleness: true,
     translateField: true,
+    listState: true,
   },
   collections: { posts: { autoTranslate: { source: "en", targets: ["de"] } } },
 };

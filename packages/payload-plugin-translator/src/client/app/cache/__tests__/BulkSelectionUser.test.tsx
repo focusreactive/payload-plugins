@@ -20,7 +20,14 @@ vi.mock("@payloadcms/ui", () => ({
 const config: TranslateKitConfig = {
   basePath: "/translator",
   maxDocumentsPerRequest: 500,
-  abilities: { translate: true, cancel: true, runNow: true, staleness: true, translateField: true },
+  abilities: {
+    translate: true,
+    cancel: true,
+    runNow: true,
+    staleness: true,
+    translateField: true,
+    listState: true,
+  },
   collections: {},
 };
 

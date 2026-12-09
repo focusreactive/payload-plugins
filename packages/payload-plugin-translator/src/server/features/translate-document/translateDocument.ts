@@ -1,6 +1,6 @@
 import type { Payload } from "payload";
 
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
+import type { ActingScope } from "../../shared/payload/RequestScope.shapes.js";
 import { openRun, type Run } from "./run.js";
 import { runModulesAfter, runModulesBefore } from "./runModules.js";
 import { selectLeaves } from "./selectLeaves.js";
@@ -17,7 +17,7 @@ export async function translateDocument(
   deps: TranslateDocumentDeps,
   payload: Payload,
   input: TranslateDocumentInput,
-  scope: RequestScope
+  scope: ActingScope
 ): Promise<void> {
   const modules = deps.modules ?? [];
 

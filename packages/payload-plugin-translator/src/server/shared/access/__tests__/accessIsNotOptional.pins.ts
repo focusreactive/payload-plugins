@@ -1,46 +1,46 @@
 /** Never imported and never run: `check-types` fails if any `@ts-expect-error` below stops being an error. */
 
-import type { CollectionConfig, PayloadRequest } from "payload";
+import type { PayloadRequest } from "payload";
 
-import { BulkDocumentTranslationDashboard } from "../../../../client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.export.js";
-import { TranslateDocumentExport } from "../../../../client/widgets/translate-document/ui/TranslateDocument.export.js";
-
-import { createEnqueueRoute } from "../../../features/enqueue-translation/index.js";
-import type { TaskRunnerFactory } from "../../../modules/task-runner/index.js";
+import type { ModuleContext } from "../../../modules/plugin-config/types.js";
+import type { ComponentContext } from "../../../modules/plugin-config/ComponentContext.interface.js";
 import type { ConfigTimeContext } from "../../../modules/plugin-config/index.js";
-import { withAccessCheck } from "../../http/withAccessCheck.js";
-import type { TranslatorAccess } from "../types.js";
 
 declare const handler: (req: PayloadRequest) => Promise<Response>;
-declare const runner: TaskRunnerFactory;
-declare const guard: TranslatorAccess;
+declare const ctx: ModuleContext;
 
-// @ts-expect-error every route is guarded: there is no "open by omission"
-withAccessCheck(handler);
+// @ts-expect-error every route names its right: there is no "open by omission"
+ctx.addRoute({ method: "get", path: "/export", handler });
 
-// @ts-expect-error a route factory cannot be built without a guard either
-createEnqueueRoute(runner, { availableCollections: new Set<string>() }, undefined, "/translate");
+// @ts-expect-error a right is a module and a name, never a bare string
+ctx.addRoute({ method: "get", path: "/export", right: "translate", handler });
 
 // @ts-expect-error the shared context carries a guard, never the absence of one
 const _contextWithoutAGuard: ConfigTimeContext["access"] = undefined;
 
-// @ts-expect-error a guarded route must also say which action it is guarding
-withAccessCheck(handler, guard);
+export const aGuardedRouteCompiles = () =>
+  ctx.addRoute({
+    method: "get",
+    path: "/export",
+    right: { module: "translator", right: "translate" },
+    handler,
+  });
 
-// @ts-expect-error the action is a closed union, not any string
-withAccessCheck(handler, guard, "whatever-the-caller-felt-like");
+declare const components: ComponentContext;
 
-export const aGuardedRouteCompiles = () => withAccessCheck(handler, guard, "enqueue");
+components.addSlot({
+  slot: "beforeListTable",
+  component: { path: "/components/Export" },
+  // @ts-expect-error a slot names its right: the plugin enforces it, so there is no open slot
+  right: undefined,
+});
 
-declare const collection: CollectionConfig;
+// @ts-expect-error a column names its right, because a server cell reads without access control
+components.addColumn({ name: "audit", cell: { path: "/components/AuditCell" } });
 
-// @ts-expect-error the per-document control cannot be built without saying who may use it
-const _controlWithoutAccess = new TranslateDocumentExport(collection);
-
-// @ts-expect-error nor can the bulk dashboard, which used to default to granting everything
-const _dashboardWithoutAccess = new BulkDocumentTranslationDashboard();
-
-export const bothControlsCompileWhenTheyAreTold = [
-  new TranslateDocumentExport(collection, guard),
-  new BulkDocumentTranslationDashboard(guard),
-];
+export const aGuardedColumnCompiles = () =>
+  components.addColumn({
+    name: "audit",
+    cell: { path: "/components/AuditCell" },
+    right: { module: "translator", right: "translate" },
+  });

@@ -4,6 +4,8 @@ import type { TaskRunnerContext } from "../server/modules/task-runner/index.js";
 import type { TaskEvent } from "../server/modules/task-runner/types.js";
 import type { TranslationLifecycleCallbacks } from "../server/modules/lifecycle/types.js";
 
+import { authorisedByTheSave } from "../server/shared/access/authorised.js";
+import { DEFAULT_LIST_POLICY } from "../core/domain/row-pairing/index.js";
 import { translatorPlugin, type TranslatorPluginConfig } from "../plugin.js";
 import { TranslatorConfigError } from "../core/errors/index.js";
 import { withAutoTranslate } from "../auto-translate-config.js";
@@ -13,8 +15,8 @@ import {
   bulkTranslationDashboard,
   translateDocumentControl,
 } from "../composition/components/index.js";
-import { TranslateDocumentExport } from "../client/widgets/translate-document/index.js";
-import { BulkDocumentTranslationDashboard } from "../client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.export.js";
+import { GuardedTargetExport } from "../client/shared/ui/GuardedTarget/GuardedTarget.export.js";
+import { everyoneInDocuments } from "../server/modules/plugin-config/__tests__/bootWith.js";
 
 // `vi.mock` is hoisted; it sits below the imports only for the import/first lint rule.
 vi.mock("../core/translation-pipeline/index.js", async () => {
@@ -44,15 +46,9 @@ async function build(overrides: Partial<TranslatorPluginConfig> = {}) {
   const pluginConfig = {
     collections: [collection],
     translationProvider: { translate: vi.fn() },
-    // The plugin refuses to start without an access decision; these fixtures make the open one.
-    access: {
-      translate: () => true,
-      translateInBulk: () => true,
-      publish: () => true,
-      manageJobs: () => true,
-    },
+    access: { translate: () => true },
     runner,
-    modules: [documentTranslation()],
+    modules: [documentTranslation({ access: everyoneInDocuments })],
     components: [translateDocumentControl(), bulkTranslationDashboard()],
     ...overrides,
   } as unknown as TranslatorPluginConfig;
@@ -98,37 +94,55 @@ describe("translatorPlugin — the listed surfaces", () => {
       TranslatorConfigError
     );
     await expect(
-      build({ modules: [documentTranslation(), documentTranslation()] })
+      build({
+        modules: [
+          documentTranslation({ access: everyoneInDocuments }),
+          documentTranslation({ access: everyoneInDocuments }),
+        ],
+      })
     ).rejects.toThrow(TranslatorConfigError);
   });
 
   it("refuses two modules that share a name", async () => {
-    const twice = [documentTranslation(), documentTranslation()];
+    const twice = [
+      documentTranslation({ access: everyoneInDocuments }),
+      documentTranslation({ access: everyoneInDocuments }),
+    ];
 
     await expect(build({ modules: twice })).rejects.toThrow(/two modules are named/u);
   });
 
   it("names the module that was declared twice", async () => {
-    const twice = [documentTranslation(), documentTranslation()];
+    const twice = [
+      documentTranslation({ access: everyoneInDocuments }),
+      documentTranslation({ access: everyoneInDocuments }),
+    ];
 
-    await expect(build({ modules: twice })).rejects.toThrow(/"document-translation"/u);
+    await expect(build({ modules: twice })).rejects.toThrow(/"translator:document-translation"/u);
   });
 
   it("refuses a module that takes the name of a built-in one", async () => {
-    const collides = [documentTranslation(), { name: PROVENANCE_MODULE }];
+    const collides = [
+      documentTranslation({ access: everyoneInDocuments }),
+      { name: PROVENANCE_MODULE },
+    ];
 
-    await expect(build({ provenance: true, modules: collides })).rejects.toThrow(/"provenance"/u);
+    await expect(build({ provenance: true, modules: collides })).rejects.toThrow(
+      /"translator:provenance"/u
+    );
   });
 
   it("boots a chain whose modules all differ", async () => {
-    const { result } = await build({ modules: [documentTranslation(), fieldTranslation()] });
+    const { result } = await build({
+      modules: [documentTranslation({ access: everyoneInDocuments }), fieldTranslation()],
+    });
 
     expect(result.endpoints).toHaveLength(10);
   });
 
   it("names the replacement for each level it removed", async () => {
     await expect(build({ modules: undefined, components: undefined })).rejects.toThrow(
-      /documentTranslation\(\)/u
+      /documentTranslation\(\{ access \}\)/u
     );
   });
 
@@ -137,15 +151,9 @@ describe("translatorPlugin — the listed surfaces", () => {
     const pluginConfig = {
       collections: [collection],
       translationProvider: { translate: vi.fn() },
-      // The plugin refuses to start without an access decision; these fixtures make the open one.
-      access: {
-        translate: () => true,
-        translateInBulk: () => true,
-        publish: () => true,
-        manageJobs: () => true,
-      },
+      access: { translate: () => true },
       runner: makeRunner(),
-      modules: [documentTranslation()],
+      modules: [documentTranslation({ access: everyoneInDocuments })],
       components: [translateDocumentControl(), bulkTranslationDashboard()],
     } as unknown as TranslatorPluginConfig;
 
@@ -167,11 +175,15 @@ describe("translatorPlugin — the listed surfaces", () => {
     const { posts } = await build();
     expect(posts.admin.components.edit.beforeDocumentControls).toHaveLength(1);
     expect(posts.admin.components.edit.beforeDocumentControls[0]).toBeInstanceOf(
-      TranslateDocumentExport
+      GuardedTargetExport
+    );
+    expect(posts.admin.components.edit.beforeDocumentControls[0].serverProps.target.path).toMatch(
+      /TranslateDocument\.server$/
     );
     expect(posts.admin.components.beforeListTable).toHaveLength(1);
-    expect(posts.admin.components.beforeListTable[0]).toBeInstanceOf(
-      BulkDocumentTranslationDashboard
+    expect(posts.admin.components.beforeListTable[0]).toBeInstanceOf(GuardedTargetExport);
+    expect(posts.admin.components.beforeListTable[0].serverProps.target.path).toMatch(
+      /BulkTranslationDashboard\.server$/
     );
   });
 
@@ -184,7 +196,7 @@ describe("translatorPlugin — the listed surfaces", () => {
 describe("translatorPlugin — listing the surfaces one at a time", () => {
   it("one control only → bundle present, doc popup yes, bulk dashboard no", async () => {
     const { result, posts } = await build({
-      modules: [documentTranslation()],
+      modules: [documentTranslation({ access: everyoneInDocuments })],
       components: [translateDocumentControl()],
     });
     expect(result.endpoints).toHaveLength(9);
@@ -271,20 +283,14 @@ describe("translatorPlugin — provenance (opt-in)", () => {
     const pluginConfig = {
       collections: [collection],
       translationProvider: { translate: vi.fn() },
-      // The plugin refuses to start without an access decision; these fixtures make the open one.
-      access: {
-        translate: () => true,
-        translateInBulk: () => true,
-        publish: () => true,
-        manageJobs: () => true,
-      },
+      access: { translate: () => true },
       runner: {
         create: vi.fn(),
         configure: vi.fn().mockReturnValue((c: Config) => c),
         capabilities: { stop: true, run: true },
         report: vi.fn(),
       },
-      modules: [documentTranslation()],
+      modules: [documentTranslation({ access: everyoneInDocuments })],
       components: [translateDocumentControl(), bulkTranslationDashboard()],
       provenance: {},
     } as unknown as TranslatorPluginConfig;
@@ -306,20 +312,14 @@ describe("translatorPlugin — provenance (opt-in)", () => {
       ({
         collections: [collection],
         translationProvider: { translate: vi.fn() },
-        // The plugin refuses to start without an access decision; these fixtures make the open one.
-        access: {
-          translate: () => true,
-          translateInBulk: () => true,
-          publish: () => true,
-          manageJobs: () => true,
-        },
+        access: { translate: () => true },
         runner: {
           create: vi.fn(),
           configure: vi.fn().mockReturnValue((c: Config) => c),
           capabilities: { stop: true, run: true },
           report: vi.fn(),
         },
-        modules: [documentTranslation()],
+        modules: [documentTranslation({ access: everyoneInDocuments })],
         components: [translateDocumentControl(), bulkTranslationDashboard()],
         provenance: { slug },
       }) as unknown as TranslatorPluginConfig;
@@ -356,20 +356,14 @@ describe("translatorPlugin — provenance (opt-in)", () => {
     const pluginConfig = {
       collections: [collection],
       translationProvider: { translate: vi.fn() },
-      // The plugin refuses to start without an access decision; these fixtures make the open one.
-      access: {
-        translate: () => true,
-        translateInBulk: () => true,
-        publish: () => true,
-        manageJobs: () => true,
-      },
+      access: { translate: () => true },
       runner: {
         create: vi.fn(),
         configure: vi.fn().mockReturnValue((c: Config) => c),
         capabilities: { stop: true, run: true },
         report: vi.fn(),
       },
-      modules: [documentTranslation()],
+      modules: [documentTranslation({ access: everyoneInDocuments })],
       components: [translateDocumentControl(), bulkTranslationDashboard()],
       provenance: {},
     } as unknown as TranslatorPluginConfig;
@@ -396,15 +390,9 @@ describe("translatorPlugin — auto-translate (opt-in wiring)", () => {
     const pluginConfig = {
       collections,
       translationProvider: { translate: vi.fn() },
-      // The plugin refuses to start without an access decision; these fixtures make the open one.
-      access: {
-        translate: () => true,
-        translateInBulk: () => true,
-        publish: () => true,
-        manageJobs: () => true,
-      },
+      access: { translate: () => true },
       runner: makeRunner(),
-      modules: [documentTranslation()],
+      modules: [documentTranslation({ access: everyoneInDocuments })],
       components: [translateDocumentControl(), bulkTranslationDashboard()],
     } as unknown as TranslatorPluginConfig;
     return translatorPlugin(pluginConfig)({ collections } as unknown as Config);
@@ -435,15 +423,9 @@ describe("translatorPlugin — auto-translate (opt-in wiring)", () => {
     const pluginConfig = {
       collections: [posts],
       translationProvider: { translate: vi.fn() },
-      // The plugin refuses to start without an access decision; these fixtures make the open one.
-      access: {
-        translate: () => true,
-        translateInBulk: () => true,
-        publish: () => true,
-        manageJobs: () => true,
-      },
+      access: { translate: () => true },
       runner: makeRunner(),
-      modules: [documentTranslation()],
+      modules: [documentTranslation({ access: everyoneInDocuments })],
       components: [translateDocumentControl(), bulkTranslationDashboard()],
     } as unknown as TranslatorPluginConfig;
     const once = await translatorPlugin(pluginConfig)({
@@ -586,12 +568,19 @@ describe("translatorPlugin — lifecycle callbacks", () => {
         "onQueued",
         {
           state: "queued",
-          work: {
-            collectionSlug: "posts" as CollectionSlug,
-            collectionId: "doc-1",
-            sourceLng: "en",
-            publishOnTranslation: false,
-          },
+          work: authorisedByTheSave(
+            [
+              {
+                collectionSlug: "posts" as CollectionSlug,
+                collectionId: "doc-1",
+                sourceLng: "en",
+                targetLng: "de",
+                lists: DEFAULT_LIST_POLICY,
+                publishOnTranslation: false,
+              },
+            ],
+            null
+          )[0],
         },
       ],
       ["delivered", "onCompleted", { state: "delivered" }],

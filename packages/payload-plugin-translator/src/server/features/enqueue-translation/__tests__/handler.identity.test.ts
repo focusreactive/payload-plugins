@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { AuthorisedWork } from "../../../shared/access/authorised.js";
+import { asAsked } from "./asAsked.js";
 import type { CollectionSlug, PayloadRequest } from "payload";
 import { storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 
@@ -46,8 +48,10 @@ describe("POST /enqueue — the queued run carries its caller, because an unattr
 
     await handler.handleDocument(req);
 
-    const [, scope] = enqueue.mock.calls[0] as [unknown, Record<string, unknown>];
-    expect(scope).toMatchObject({ requester: { userId: "anna", userCollection: "users" } });
+    const [work] = enqueue.mock.calls[0] as [AuthorisedWork[]];
+    expect(asAsked(work)[0]).toMatchObject({
+      requester: { userId: "anna", userCollection: "users" },
+    });
   });
 
   it("records nobody when the request carried no session", async () => {
@@ -55,7 +59,7 @@ describe("POST /enqueue — the queued run carries its caller, because an unattr
 
     await handler.handleDocument(req);
 
-    const [, scope] = enqueue.mock.calls[0] as [unknown, Record<string, unknown>];
-    expect(scope.requester).toBeNull();
+    const [work] = enqueue.mock.calls[0] as [AuthorisedWork[]];
+    expect(asAsked(work)[0]?.requester).toBeNull();
   });
 });

@@ -23,6 +23,7 @@ const wrapper = ({ children }: PropsWithChildren) => (
         runNow: true,
         staleness: true,
         translateField: true,
+        listState: true,
       },
       collections: {},
     }}

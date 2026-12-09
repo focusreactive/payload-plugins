@@ -59,6 +59,7 @@ const ABILITIES: Abilities = {
   runNow: true,
   staleness: true,
   translateField: true,
+  listState: true,
 };
 const LIMIT = 500;
 const WHOLE_VIEW = Array.from({ length: 40 }, (_, index) => ({

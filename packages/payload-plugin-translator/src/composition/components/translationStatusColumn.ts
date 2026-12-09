@@ -1,5 +1,7 @@
-import { TranslationStatusCellExport } from "../../client/widgets/translation-status-column/index.js";
+import { clientComponentPath } from "../../client/shared/utils/componentPath.js";
+import { BUILT_IN_MODULE_NAMES } from "../../server/modules/plugin-config/builtInNames.js";
 import type { TranslationComponent } from "../../server/modules/plugin-config/index.js";
+import { TRANSLATE } from "../../server/modules/plugin-config/rights.js";
 
 /** Unlikely to be a host's own: the column is refused on a collection that already has it. */
 export const TRANSLATION_STATUS_FIELD = "translatorStatus";
@@ -13,16 +15,16 @@ export const TRANSLATION_STATUS_FIELD = "translatorStatus";
  */
 export function translationStatusColumn(): TranslationComponent {
   return {
+    needs: [BUILT_IN_MODULE_NAMES.documentTranslation],
     attach(ctx) {
-      ctx.addCollectionField(() => ({
+      ctx.addColumn({
         name: TRANSLATION_STATUS_FIELD,
-        type: "ui",
         label: "Translations",
-        admin: {
-          components: { Cell: new TranslationStatusCellExport() },
-          disableListColumn: false,
+        cell: {
+          path: clientComponentPath("widgets/translation-status-column/ui/TranslationStatusCell"),
         },
-      }));
+        right: TRANSLATE,
+      });
     },
   };
 }

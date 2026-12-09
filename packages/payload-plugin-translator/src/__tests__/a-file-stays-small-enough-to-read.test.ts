@@ -11,7 +11,6 @@ const MAX_FUNCTIONS = 8;
 
 const FROZEN: Readonly<Record<string, { statements: number; functions: number }>> = {
   "testing/TaskRunner.invariants.ts": { statements: 226, functions: 11 },
-  "server/modules/plugin-config/PluginConfigBuilder.ts": { statements: 116, functions: 4 },
   "core/kernel/lexical/collectInlineFragments.ts": { statements: 98, functions: 9 },
   "server/modules/task-runner/payload-jobs-runner/PayloadJobsRunnerProvider.ts": {
     statements: 97,

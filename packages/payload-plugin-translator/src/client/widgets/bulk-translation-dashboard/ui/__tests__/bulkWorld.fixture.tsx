@@ -40,6 +40,7 @@ export const EVERY_ABILITY: Abilities = {
   runNow: true,
   staleness: true,
   translateField: true,
+  listState: true,
 };
 export const QUEUED: DocumentSeed = { contents: {}, run: { status: "queued", locales: ["de"] } };
 

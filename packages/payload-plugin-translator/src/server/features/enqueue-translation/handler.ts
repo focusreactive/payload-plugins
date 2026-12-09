@@ -1,7 +1,7 @@
 import type { PayloadRequest } from "payload";
 
 import { ServerResponse } from "../../shared/index.js";
-import { authCollectionsOf, identityOf, scopeOf } from "../../shared/payload/identityOf.js";
+import { authCollectionsOf, identityOf, requesterOf } from "../../shared/payload/identityOf.js";
 import type { TaskInput, TaskRunnerFactory } from "../../modules/task-runner/index.js";
 import type { RunRecordStoreFactory } from "../../modules/runs/index.js";
 import { admitWork } from "../../../core/domain/runs/index.js";
@@ -13,7 +13,6 @@ import {
   authorisedWork,
   type AuthorisedWork,
 } from "../../shared/access/authorised.js";
-import { holdsCapability } from "../../shared/access/holdsCapability.js";
 
 import {
   EnqueueDocumentInputSchema,
@@ -87,7 +86,7 @@ export class EnqueueTranslationHandler {
       lists: { rebuild: ask.rebuild, unlinkedLists: ask.unlinked_lists, answers },
     };
 
-    if (publishOnTranslation && !(await holdsCapability(this.config.access, req, "publish"))) {
+    if (publishOnTranslation && !(await this.config.mayPublish(req))) {
       return ServerResponse.forbidden();
     }
 
@@ -121,6 +120,7 @@ export class EnqueueTranslationHandler {
 
     const identity = identityOf(req, authCollectionsOf(req.payload), req.payload.logger);
     if (identity.kind === "unnameable") return ServerResponse.forbidden();
+    const requester = requesterOf(identity);
 
     const everyDocument = which.kind === "every";
     const allowed = this.config.maxDocumentsPerRequest;
@@ -132,8 +132,13 @@ export class EnqueueTranslationHandler {
 
     const runs = this.runRecordStoreFactory(req.payload);
     const { authorised, refused } = everyDocument
-      ? { authorised: authorisedByTheReadFilter(workFor(ids)), refused: [] }
-      : await authorisedWork({ payload: req.payload, user: req.user, tasks: workFor(ids) });
+      ? { authorised: authorisedByTheReadFilter(workFor(ids), requester), refused: [] }
+      : await authorisedWork({
+          payload: req.payload,
+          user: req.user,
+          requester,
+          tasks: workFor(ids),
+        });
 
     const unwritten = await localesHoldingNothing({
       payload: req.payload,
@@ -150,7 +155,7 @@ export class EnqueueTranslationHandler {
     const { admitted, busyDocumentIds: busy } = admitWork({ work: authorised, inFlight });
 
     const runner = this.taskRunnerFactory.create(req.payload);
-    const assigned = await runner.enqueue(admitted, scopeOf(identity));
+    const assigned = await runner.enqueue(admitted);
 
     return ServerResponse.success({
       success: true,

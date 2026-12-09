@@ -23,7 +23,8 @@ import {
 
 /**
  * One question for a language model. Every field is already built: send it as it is, never rebuild
- * the prompt or the schema.
+ * the prompt or the schema. `userContent` is opaque: it carries no languages, so do not parse it to
+ * find them. The target language is in `systemPrompt`.
  *
  * @since 1.0.0
  */

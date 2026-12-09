@@ -16,12 +16,7 @@ const { RunTranslationHandler } = await import("../handler.js");
 
 const AVAILABLE = {
   availableCollections: new Set<CollectionSlug>(["posts" as CollectionSlug]),
-  access: {
-    translate: () => true,
-    translateInBulk: () => true,
-    publish: () => true,
-    manageJobs: () => true,
-  },
+  mayManageJobs: async () => true,
 };
 
 describe("RunTranslationHandler", () => {
