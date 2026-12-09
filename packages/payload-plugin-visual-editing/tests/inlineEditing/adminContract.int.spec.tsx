@@ -2,6 +2,8 @@ import type { Root } from "react-dom/client";
 
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminEditChannel } from "../../src/client/inlineEditing/adminEditChannel";
@@ -29,6 +31,7 @@ import { createWindowPair } from "../support/windowPair";
 const ADMIN_ORIGIN = "https://cms.example.com";
 const PAGE_ORIGIN = "http://localhost:3333";
 const API = `${ADMIN_ORIGIN}/api`;
+const ADMIN_API = "/api";
 
 const BOLD = 1;
 
@@ -91,11 +94,12 @@ vi.mock("@payloadcms/ui", async () => {
     }),
     useDocumentInfo: () => ({ collectionSlug: "page", docPermissions: admin.permissions, id: 7 }),
     useFormBackgroundProcessing: () => false,
+    useFormProcessing: () => false,
     useFormModified: () => false,
     useForm: () => ({
       disabled: admin.isFormDisabled,
       dispatchFields: admin.dispatchFields,
-      getFields: () => admin.fields,
+      getFields: () => ({ ...admin.fields }),
       setModified: admin.setModified,
     }),
     useListDrawer: () => {
@@ -120,6 +124,7 @@ vi.mock("@payloadcms/ui", async () => {
       url: `${PAGE_ORIGIN}/en/home`,
     }),
     useLocale: () => ({ code: "en" }),
+    useServerFunctions: () => ({ getFormState: () => Promise.resolve({ state: null }) }),
   };
 });
 
@@ -141,18 +146,18 @@ const answerOf = (body: unknown) =>
   Promise.resolve({ json: () => Promise.resolve(body), ok: true } as Response);
 
 const answersOfTheAdmin = (url: string) => {
-  if (url === `${API}${VE_RICH_TEXT_VALUE_PATH}`)
+  if (url === `${ADMIN_API}${VE_RICH_TEXT_VALUE_PATH}`)
     return answerOf({ formats: FORMATS, value: null });
-  if (url.startsWith(`${API}/media/9`)) return answerOf(LIGHTHOUSE);
-  if (url === `${API}${VE_MEDIA_OPTIONS_PATH}`) {
+  if (url.startsWith(`${ADMIN_API}/media/9`)) return answerOf(LIGHTHOUSE);
+  if (url === `${ADMIN_API}${VE_MEDIA_OPTIONS_PATH}`) {
     return answerOf({ collection: "media", documents: [LIGHTHOUSE], hasNextPage: false });
   }
   return answerOf({});
 };
 
 type PageImage = ShownImage & {
-  show: ReturnType<typeof vi.fn>;
-  openField: ReturnType<typeof vi.fn>;
+  show: Mock;
+  openField: Mock;
 };
 
 const pageImage = (): PageImage => ({
@@ -173,8 +178,8 @@ describe("the page and the admin, wired through their windows", () => {
   let routes: EditRoutes;
   let transport: EditTransport;
   let statuses: [string, string | undefined][];
-  let fetchOfTheAdmin: ReturnType<typeof vi.fn>;
-  let fetchOfThePage: ReturnType<typeof vi.fn>;
+  let fetchOfTheAdmin: Mock;
+  let fetchOfThePage: Mock;
 
   const open = ({ isPopup = false } = {}) => {
     pair = createWindowPair({ adminOrigin: ADMIN_ORIGIN, isPopup, pageOrigin: PAGE_ORIGIN });

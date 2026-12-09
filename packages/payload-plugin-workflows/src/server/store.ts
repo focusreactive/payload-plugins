@@ -347,6 +347,10 @@ export const latestVersionOf = async (
   return latest ? { version: String(latest.id), updatedAt: String(latest.updatedAt) } : null;
 };
 
+/** The latest version as a caller names it (`documentVersion`): the one they saw when deciding. */
+export const versionToken = (version: ApprovedVersion | null): string | undefined =>
+  version ? `${version.version}@${version.updatedAt}` : undefined;
+
 // ---- Writes ---------------------------------------------------------------------------------
 
 export interface Committed {

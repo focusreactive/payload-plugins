@@ -251,6 +251,19 @@ The endpoint answers:
 - If `versions` is `true` or has `drafts: true`, the plugin replaces `drafts` with `{ schedulePublish: true }`.
 - If `versions.drafts` is an object, the plugin merges `schedulePublish: true` into it and keeps other draft options such as `autosave`.
 
+## AI agents over MCP
+
+The plugin adds no tool for agents: Payload's collection tools cannot create or cancel a scheduled publish, which stays a step in the admin.
+Grant the skill in the policy:
+
+```ts
+plugins: { "scheduled-publish": { mcp: {} } },
+```
+
+The `scheduled-publish` skill tells agents what they can do: prepare the document as a draft with the collection's update tool, say plainly that they cannot schedule, and send the user to the Schedule Publish control in the sidebar.
+It forbids publishing now as a substitute.
+The MCP server instructions tell agents to read it with `getSkill`, which has its own switch in **MCP > API Keys**.
+
 ## Migrating from 1.x
 
 2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).

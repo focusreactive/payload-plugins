@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MediaLibrary } from "../../src/client/inlineEditing/mediaLibrary";
@@ -47,7 +49,7 @@ const answerOf = (body: unknown, ok = true, status = ok ? 200 : 500) =>
   Promise.resolve({ json: () => Promise.resolve(body), ok, status } as Response);
 
 describe("the media API of Payload", () => {
-  let fetchApi: ReturnType<typeof vi.fn>;
+  let fetchApi: Mock;
   let api: MediaApi;
 
   beforeEach(() => {
@@ -264,8 +266,8 @@ describe("an upload only into the collection of the field", () => {
 describe("the media library of a page that asks another API, such as the admin's", () => {
   const file = new File(["pixels"], "lighthouse.jpg", { type: "image/jpeg" });
   const NO_ANSWER = { answer: null, ok: false };
-  let api: { list: ReturnType<typeof vi.fn>; upload: ReturnType<typeof vi.fn> };
-  let apiOf: ReturnType<typeof vi.fn>;
+  let api: { list: Mock; upload: Mock };
+  let apiOf: Mock;
   let library: MediaLibrary;
 
   beforeEach(() => {

@@ -102,10 +102,7 @@ const REQUESTS: ModelRequest[] = [
 ];
 
 const rejectionOf = async (pending: Promise<string>): Promise<unknown> => {
-  return pending.then(
-    () => "resolved",
-    (thrown: unknown) => thrown
-  );
+  return pending.then(() => "resolved").catch((thrown: unknown) => thrown);
 };
 
 describe("a run's saved replies, read back from their file, replay to the verdicts that run saved", () => {

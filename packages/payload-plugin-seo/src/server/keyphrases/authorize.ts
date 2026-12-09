@@ -12,7 +12,7 @@ export interface DocAccess {
   scope: KeyphraseScope;
 }
 
-function resolveLocale(req: PayloadRequest, locale: unknown, scope: KeyphraseScope): string {
+export function resolveLocale(req: PayloadRequest, locale: unknown, scope: KeyphraseScope): string {
   const { localization } = req.payload.config;
   if (!localization) return scope.locales[0] ?? invalidRequest();
 

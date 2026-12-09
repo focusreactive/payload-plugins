@@ -115,6 +115,17 @@ export const readTarget = async (
   return tenancy ? relationId((doc as Record<string, unknown>)[tenancy.documentField]) : null;
 };
 
+export const canReadTarget = async (caller: Caller, target: Target) =>
+  target.kind === "global"
+    ? await readableGlobal(caller, target.global)
+    : (await caller.findByIDOrNull({
+        collection: target.collection,
+        id: target.id,
+        depth: 0,
+        draft: true,
+        select: { id: true },
+      })) !== null;
+
 export const readableTargetKeys = async (caller: Caller, refs: readonly TargetRef[]) => {
   const ids = new Map<CollectionSlug, Set<number>>();
   const globals = new Set<GlobalSlug>();

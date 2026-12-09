@@ -1,3 +1,44 @@
+# @focus-reactive/payload-plugin-visual-editing [3.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@2.2.0...@focus-reactive/payload-plugin-visual-editing@3.0.0) (2026-12-09)
+
+
+### Features
+
+* MCP tools and agent skills for every guarded plugin ([#318](https://github.com/focusreactive/payload-plugins/issues/318)) ([d9d1151](https://github.com/focusreactive/payload-plugins/commit/d9d1151464a66a6d4855bd746e00390c9c03b143))
+
+
+### BREAKING CHANGES
+
+* over MCP a plugin capability now needs an `mcp` grant in
+the access policy entry of that plugin, next to the panel gate. Without it
+every MCP call for that capability is refused, including
+`workflowMcpTools()` and plugin hooks reached through Payload's own
+collection tools. Add `mcp: "all"` (or a gate per capability) to each
+plugin entry in the policy file and pass it to the plugin.
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 1.0.0
+
+# @focus-reactive/payload-plugin-visual-editing [2.2.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@2.1.0...@focus-reactive/payload-plugin-visual-editing@2.2.0) (2026-12-08)
+
+
+### Features
+
+* **guard,workflows,audit-log:** stricter defaults, input limits and repo security checks ([#317](https://github.com/focusreactive/payload-plugins/issues/317)) ([121406d](https://github.com/focusreactive/payload-plugins/commit/121406dd255528ca03ca4fdebfa6062c1bf4e662))
+
+
+### Dependencies
+
+* **@focus-reactive/payload-plugin-guard:** upgraded to 0.2.0
+
+# @focus-reactive/payload-plugin-visual-editing [2.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@2.0.4...@focus-reactive/payload-plugin-visual-editing@2.1.0) (2026-12-08)
+
+
+### Features
+
+* **visual-editing:** move, add, duplicate, delete and hide blocks right on the page ([#273](https://github.com/focusreactive/payload-plugins/issues/273)) ([0b9af3d](https://github.com/focusreactive/payload-plugins/commit/0b9af3db1fbb32af2fe1aaf849cf5d2d9ed0987a))
+
 ## @focus-reactive/payload-plugin-visual-editing [2.0.4](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-visual-editing@2.0.3...@focus-reactive/payload-plugin-visual-editing@2.0.4) (2026-12-07)
 
 

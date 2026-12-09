@@ -1,5 +1,6 @@
 import type { PreparedMedia } from "@/components/media";
 import type { LinkProps } from "@/components/link/types";
+import type { RowAttrs } from "@/lib/visualEditing/editedRows";
 
 export enum AlignVariant {
   Left = "left",
@@ -10,6 +11,7 @@ export enum AlignVariant {
 export interface ILogoItem {
   link?: LinkProps;
   image: PreparedMedia;
+  rowAttrs?: RowAttrs;
 }
 
 export interface ILogosProps {

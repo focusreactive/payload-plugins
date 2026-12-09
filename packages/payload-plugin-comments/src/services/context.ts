@@ -1,10 +1,20 @@
-import type { Gate, Guard, GuardedPluginOptions } from "@focus-reactive/payload-plugin-guard";
+import type {
+  Gate,
+  Guard,
+  GuardedPluginOptions,
+  PanelHandlerArgs,
+} from "@focus-reactive/payload-plugin-guard";
 import type { CollectionSlug, Config, TypedUser } from "payload";
 import { USERNAME_DEFAULT_FIELD_PATH } from "../constants";
 import type { CommentsCapability, CommentsPluginConfig } from "../types";
 import { getDocumentTitleFields } from "../utils/config/getDocumentTitleFields";
 
 export type CommentsOptions = GuardedPluginOptions<CommentsPluginConfig, CommentsCapability>;
+
+export type PanelCall<I> = Pick<
+  PanelHandlerArgs<I>,
+  "caller" | "input" | "principal" | "req" | "system"
+>;
 
 export interface Tenancy {
   tenantsSlug: string;

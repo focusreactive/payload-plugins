@@ -17,7 +17,7 @@ import type { CollectionCanHoldText } from "../_lib/index.js";
 import type { TranslatorAccess } from "../../shared/access/index.js";
 
 const declaredToBeRefused = (message: string) => {
-  return z.never({ invalid_type_error: message }).optional();
+  return z.never({ error: message }).optional();
 };
 
 export const wholeDocumentOnly = (locales: readonly string[]): string =>

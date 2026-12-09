@@ -1,5 +1,5 @@
 import { createPayloadJobsRunner } from "@focus-reactive/payload-plugin-translator";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { bootTestPayload } from "./bootTestPayload";
 import type { TestPayload } from "./bootTestPayload";
@@ -13,8 +13,14 @@ const DRAIN = 8;
 
 type Seen = { targetLng: string };
 
-const onCompleted = vi.fn<(task: Seen) => void>();
-const onFailed = vi.fn<(task: Seen, error: unknown) => void>();
+const completed: string[] = [];
+const onCompleted = (task: Seen): void => {
+  completed.push(task.targetLng);
+};
+const failed: string[] = [];
+const onFailed = (task: Seen): void => {
+  failed.push(task.targetLng);
+};
 
 let ctx: TestPayload;
 
@@ -79,8 +85,8 @@ describe("auto-translate while the host validates its own job rows", () => {
 
   it("tells the host the locale completed, not that it failed", () => {
     expect({
-      completed: onCompleted.mock.calls.map(([task]) => task.targetLng),
-      failed: onFailed.mock.calls.map(([task]) => task.targetLng),
+      completed: [...completed],
+      failed: [...failed],
     }).toStrictEqual({ completed: ["de"], failed: [] });
   });
 });

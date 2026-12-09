@@ -24,6 +24,19 @@ describe("normalizeOptions", () => {
     expect(normalizeOptions({ recordIpAndUserAgent: false }).recordIpAndUserAgent).toBe(false);
   });
 
+  it("validates the client IP source", () => {
+    expect(normalizeOptions().clientIp).toEqual({});
+    expect(
+      normalizeOptions({ clientIp: { header: "X-Real-IP", trustedProxies: 2 } }).clientIp
+    ).toEqual({ header: "x-real-ip", trustedProxies: 2 });
+    for (const trustedProxies of [0, -1, 1.5, Number.NaN]) {
+      expect(() => normalizeOptions({ clientIp: { trustedProxies } })).toThrow(
+        /clientIp.trustedProxies must be a positive integer/u
+      );
+    }
+    expect(() => normalizeOptions({ clientIp: { header: " " } })).toThrow(/clientIp.header/u);
+  });
+
   it("keeps a retention of up to MAX_RETENTION_DAYS days", () => {
     expect(normalizeOptions({ retention: { days: MAX_RETENTION_DAYS } }).retention?.days).toBe(
       MAX_RETENTION_DAYS

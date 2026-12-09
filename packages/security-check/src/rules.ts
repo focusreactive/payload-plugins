@@ -47,6 +47,37 @@ const LOCAL_API = new Set([
 
 const HTML_PROPERTIES = new Set(["innerHTML", "outerHTML"]);
 const FETCH_HOSTS = new Set(["globalThis", "window", "self"]);
+const HTTP_MODULES = new Set([
+  "@actions/http-client",
+  "axios",
+  "bent",
+  "cross-fetch",
+  "follow-redirects",
+  "got",
+  "http",
+  "http2",
+  "https",
+  "isomorphic-fetch",
+  "ky",
+  "ky-universal",
+  "make-fetch-happen",
+  "needle",
+  "node-fetch",
+  "ofetch",
+  "phin",
+  "request",
+  "request-promise",
+  "superagent",
+  "undici",
+  "urllib",
+  "wretch",
+]);
+const HTTP_CONSTRUCTORS = new Set(["EventSource", "WebSocket", "XMLHttpRequest"]);
+const URL_KEYS = new Set(["baseURL", "host", "hostname", "href", "origin", "prefixUrl", "url"]);
+const PAYLOAD_VALUE = /(?:^|\.)payload$/u;
+const PAYLOAD_PROPERTY = /\.payload$/u;
+const JAVASCRIPT = /\.[cm]?jsx?$/u;
+const FIXED_ORIGIN = /^(?:\/[^/\\]|https?:\/\/[^/?#\\@]+[/?#])/u;
 const MIN_REASON_LENGTH = 10;
 const ALLOW = /security-allow\s+([a-z-]+)\s*:\s*([\s\S]*)/u;
 const COMMENT_MARKS = /^\/[/*]|\*\/$|^\s*\*(?!\/)/gmu;
@@ -110,6 +141,9 @@ const deniesAccessOverride = (call: ts.CallExpression) => {
   return last >= 0 && !ts.isSpreadAssignment(properties[last] as ts.ObjectLiteralElementLike);
 };
 
+const isLiteralStringType = (type: ts.Type): boolean =>
+  type.isStringLiteral() || (type.isUnion() && type.types.every(isLiteralStringType));
+
 const isConstantString = (checker: ts.TypeChecker, expression: ts.Expression): boolean => {
   const node = unwrap(expression);
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
@@ -120,6 +154,9 @@ const isConstantString = (checker: ts.TypeChecker, expression: ts.Expression): b
   }
   if (!ts.isIdentifier(node)) {
     return false;
+  }
+  if (isLiteralStringType(checker.getTypeAtLocation(node))) {
+    return true;
   }
   const declaration = checker.getSymbolAtLocation(node)?.valueDeclaration;
   return Boolean(
@@ -132,19 +169,51 @@ const isConstantString = (checker: ts.TypeChecker, expression: ts.Expression): b
   );
 };
 
-const isGlobalFetch = (checker: ts.TypeChecker, callee: ts.Expression) => {
-  const node = unwrap(callee);
-  if (ts.isIdentifier(node) && node.text === "fetch") {
-    const declarations = checker.getSymbolAtLocation(node)?.declarations ?? [];
-    return declarations.some((declaration) => declaration.getSourceFile().isDeclarationFile);
+interface Head {
+  text: string;
+  complete: boolean;
+}
+
+const constantText = (checker: ts.TypeChecker, expression: ts.Expression): string | undefined => {
+  const node = unwrap(expression);
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+    return node.text;
   }
-  return (
-    ts.isPropertyAccessExpression(node) &&
-    node.name.text === "fetch" &&
-    ts.isIdentifier(node.expression) &&
-    FETCH_HOSTS.has(node.expression.text)
-  );
+  if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node)) {
+    return constantText(checker, node.expression);
+  }
+  const type = checker.getTypeAtLocation(node);
+  return type.isStringLiteral() ? type.value : undefined;
 };
+
+const constantHead = (checker: ts.TypeChecker, expression: ts.Expression): Head => {
+  const node = unwrap(expression);
+  if (ts.isTemplateExpression(node)) {
+    let text = node.head.text;
+    for (const span of node.templateSpans) {
+      const value = constantText(checker, span.expression);
+      if (value === undefined) {
+        return { text, complete: false };
+      }
+      text += value + span.literal.text;
+    }
+    return { text, complete: true };
+  }
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const left = constantHead(checker, node.left);
+    if (!left.complete) {
+      return left;
+    }
+    const right = constantHead(checker, node.right);
+    return { text: left.text + right.text, complete: right.complete };
+  }
+  const text = constantText(checker, node);
+  return { text: text ?? "", complete: text !== undefined };
+};
+
+// Only the part of a URL after a fixed origin varies, so the request cannot be sent to another host.
+const hasFixedTarget = (checker: ts.TypeChecker, url: ts.Expression) =>
+  isConstantString(checker, url) || FIXED_ORIGIN.test(constantHead(checker, url).text);
 
 const isEndpointType = (type: ts.Type | undefined): boolean => {
   if (!type) {
@@ -280,33 +349,270 @@ interface Context {
   client: boolean;
 }
 
-const callRules = ({ checker, scope, client }: Context, node: ts.CallExpression): Rule[] => {
-  const callee = unwrap(node.expression);
-  const method = ts.isPropertyAccessExpression(callee) ? callee : undefined;
-  const [url] = node.arguments;
-  return [
-    scope.localApi &&
-    method &&
-    LOCAL_API.has(method.name.text) &&
-    isBasePayloadSymbol(checker.getSymbolAtLocation(method.name)) &&
-    !deniesAccessOverride(node)
-      ? "local-api"
-      : undefined,
-    method?.name.text === "insertAdjacentHTML" ? "raw-html" : undefined,
-    !client && isGlobalFetch(checker, callee) && !(url && isConstantString(checker, url))
-      ? "server-fetch"
-      : undefined,
-  ].filter((rule): rule is Rule => rule !== undefined);
+const isCallee = (node: ts.Node) => {
+  if (!node.parent) {
+    return false;
+  }
+  let current = node;
+  while (
+    ts.isParenthesizedExpression(current.parent) ||
+    ts.isNonNullExpression(current.parent) ||
+    ts.isAsExpression(current.parent) ||
+    ts.isSatisfiesExpression(current.parent)
+  ) {
+    current = current.parent;
+  }
+  return ts.isCallExpression(current.parent) && current.parent.expression === current;
 };
 
-const isPayloadDb = ({ checker, sourceFile }: Context, node: ts.Node) =>
-  (ts.isPropertyAccessExpression(node) &&
-    node.name.text === "db" &&
-    isBasePayloadSymbol(checker.getSymbolAtLocation(node.name))) ||
-  (ts.isBindingElement(node) &&
-    ts.isObjectBindingPattern(node.parent) &&
-    (node.propertyName ?? node.name).getText(sourceFile) === "db" &&
-    isBasePayloadSymbol(checker.getTypeAtLocation(node.parent).getProperty("db")));
+const isMemberAccess = (
+  node: ts.Node
+): node is ts.PropertyAccessExpression | ts.ElementAccessExpression =>
+  ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node);
+
+const literalKey = (node: ts.PropertyAccessExpression | ts.ElementAccessExpression) => {
+  if (ts.isPropertyAccessExpression(node)) {
+    return node.name.text;
+  }
+  const key = unwrap(node.argumentExpression);
+  return ts.isStringLiteral(key) || ts.isNoSubstitutionTemplateLiteral(key) ? key.text : undefined;
+};
+
+const isAny = (type: ts.Type) => Boolean(type.flags & ts.TypeFlags.Any);
+
+// An untyped receiver is judged by its name: a bare `payload` only where the file has no types at all.
+const isPayloadName = (sourceFile: ts.SourceFile, expression: ts.Expression) =>
+  (JAVASCRIPT.test(sourceFile.fileName) ? PAYLOAD_VALUE : PAYLOAD_PROPERTY).test(
+    unwrap(expression).getText(sourceFile)
+  );
+
+interface Holder {
+  receiver: ts.Expression | undefined;
+  type: ts.Type;
+}
+
+const payloadMemberNamed = (
+  { sourceFile }: Context,
+  { receiver, type }: Holder,
+  names: Set<string>,
+  name: string
+) =>
+  names.has(name) &&
+  (isAny(type)
+    ? receiver !== undefined && isPayloadName(sourceFile, receiver)
+    : isBasePayloadSymbol(type.getProperty(name)));
+
+const isDynamicPayloadKey = ({ checker }: Context, node: ts.ElementAccessExpression) => {
+  const key = checker.getTypeAtLocation(node.argumentExpression);
+  const receiver = checker.getTypeAtLocation(node.expression);
+  const keys = key.isUnion() ? key.types : [key];
+  return (
+    [...LOCAL_API].some((name) => isBasePayloadSymbol(receiver.getProperty(name))) &&
+    keys.some(
+      (candidate) =>
+        !candidate.isStringLiteral() || LOCAL_API.has(candidate.value) || candidate.value === "db"
+    )
+  );
+};
+
+const isLocalApiAccess = (
+  context: Context,
+  node: ts.PropertyAccessExpression | ts.ElementAccessExpression
+) => {
+  const name = literalKey(node);
+  const type = context.checker.getTypeAtLocation(node.expression);
+  if (name === undefined) {
+    return ts.isElementAccessExpression(node) && isDynamicPayloadKey(context, node);
+  }
+  return payloadMemberNamed(context, { receiver: node.expression, type }, LOCAL_API, name);
+};
+
+type Destructured = ts.BindingElement | ts.ShorthandPropertyAssignment | ts.PropertyAssignment;
+
+const destructuredFrom = (node: Destructured) => {
+  const holder = node.parent;
+  if (ts.isObjectBindingPattern(holder)) {
+    return {
+      source: ts.isVariableDeclaration(holder.parent) ? holder.parent.initializer : undefined,
+      holder,
+    };
+  }
+  if (
+    ts.isObjectLiteralExpression(holder) &&
+    ts.isBinaryExpression(holder.parent) &&
+    holder.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+    holder.parent.left === holder
+  ) {
+    return { source: holder.parent.right, holder };
+  }
+  return undefined;
+};
+
+const destructuredKey = (node: Destructured) => {
+  if (ts.isBindingElement(node) && node.dotDotDotToken) {
+    return undefined;
+  }
+  const key = ts.isBindingElement(node) ? (node.propertyName ?? node.name) : node.name;
+  return ts.isIdentifier(key) || ts.isStringLiteral(key) ? key.text : undefined;
+};
+
+const isDestructuredPayloadMember = (context: Context, node: Destructured, names: Set<string>) => {
+  const from = destructuredFrom(node);
+  const key = destructuredKey(node);
+  if (!(from && key)) {
+    return false;
+  }
+  const type = context.checker.getTypeAtLocation(
+    from.source && !ts.isObjectBindingPattern(from.holder) ? from.source : from.holder
+  );
+  return payloadMemberNamed(context, { receiver: from.source, type }, names, key);
+};
+
+const moduleOfSpecifier = (specifier: ts.Expression | undefined) =>
+  specifier && ts.isStringLiteralLike(specifier)
+    ? specifier.text.replace(/^node:/u, "")
+    : undefined;
+
+const requiredModule = (expression: ts.Expression | undefined): string | undefined => {
+  if (!expression) {
+    return undefined;
+  }
+  const node = unwrap(expression);
+  if (ts.isAwaitExpression(node)) {
+    return requiredModule(node.expression);
+  }
+  if (ts.isPropertyAccessExpression(node)) {
+    return requiredModule(node.expression);
+  }
+  if (ts.isCallExpression(node)) {
+    const callee = unwrap(node.expression);
+    return (ts.isIdentifier(callee) && callee.text === "require") ||
+      callee.kind === ts.SyntaxKind.ImportKeyword
+      ? moduleOfSpecifier(node.arguments[0])
+      : undefined;
+  }
+  return undefined;
+};
+
+const moduleOfDeclaration = (declaration: ts.Declaration): string | undefined => {
+  if (ts.isImportSpecifier(declaration)) {
+    return moduleOfSpecifier(declaration.parent.parent.parent.moduleSpecifier);
+  }
+  if (ts.isImportClause(declaration)) {
+    return moduleOfSpecifier(declaration.parent.moduleSpecifier);
+  }
+  if (ts.isNamespaceImport(declaration)) {
+    return moduleOfSpecifier(declaration.parent.parent.moduleSpecifier);
+  }
+  if (
+    ts.isImportEqualsDeclaration(declaration) &&
+    ts.isExternalModuleReference(declaration.moduleReference)
+  ) {
+    return moduleOfSpecifier(declaration.moduleReference.expression);
+  }
+  let node: ts.Node = declaration;
+  while (
+    ts.isBindingElement(node) ||
+    ts.isObjectBindingPattern(node) ||
+    ts.isArrayBindingPattern(node)
+  ) {
+    node = node.parent;
+  }
+  return ts.isVariableDeclaration(node) ? requiredModule(node.initializer) : undefined;
+};
+
+const rootOf = (expression: ts.Expression): ts.Expression => {
+  const node = unwrap(expression);
+  return isMemberAccess(node) ? rootOf(node.expression) : node;
+};
+
+const isHttpClient = (checker: ts.TypeChecker, callee: ts.Expression) => {
+  const root = rootOf(callee);
+  if (!ts.isIdentifier(root)) {
+    return false;
+  }
+  const declaration = checker.getSymbolAtLocation(root)?.declarations?.[0];
+  const specifier = declaration ? moduleOfDeclaration(declaration) : undefined;
+  return specifier !== undefined && HTTP_MODULES.has(specifier);
+};
+
+const isConstantRequest = (checker: ts.TypeChecker, argument: ts.Expression | undefined) => {
+  if (!argument) {
+    return true;
+  }
+  const node = unwrap(argument);
+  if (!ts.isObjectLiteralExpression(node)) {
+    return hasFixedTarget(checker, node);
+  }
+  return node.properties.every(
+    (property) =>
+      !ts.isSpreadAssignment(property) &&
+      (!URL_KEYS.has(propertyName(property) ?? "") ||
+        (ts.isPropertyAssignment(property) && isConstantString(checker, property.initializer)))
+  );
+};
+
+const isGlobalSymbol = (checker: ts.TypeChecker, node: ts.Identifier) =>
+  (checker.getSymbolAtLocation(node)?.declarations ?? []).some(
+    (declaration) => declaration.getSourceFile().isDeclarationFile
+  );
+
+const isGlobalFetchKey = (node: ts.PropertyAccessExpression | ts.ElementAccessExpression) =>
+  literalKey(node) === "fetch" &&
+  ts.isIdentifier(unwrap(node.expression)) &&
+  FETCH_HOSTS.has((unwrap(node.expression) as ts.Identifier).text);
+
+const isGlobalFetch = (checker: ts.TypeChecker, callee: ts.Expression) => {
+  const node = unwrap(callee);
+  return ts.isIdentifier(node)
+    ? node.text === "fetch" && isGlobalSymbol(checker, node)
+    : isMemberAccess(node) && isGlobalFetchKey(node);
+};
+
+const callRules = (context: Context, node: ts.CallExpression): Rule[] => {
+  const { checker, scope, client } = context;
+  const callee = unwrap(node.expression);
+  const [url] = node.arguments;
+  const rules = new Set<Rule>();
+  if (
+    scope.localApi &&
+    isMemberAccess(callee) &&
+    isLocalApiAccess(context, callee) &&
+    !deniesAccessOverride(node)
+  ) {
+    rules.add("local-api");
+  }
+  if (isMemberAccess(callee) && literalKey(callee) === "insertAdjacentHTML") {
+    rules.add("raw-html");
+  }
+  if (
+    !client &&
+    (isGlobalFetch(checker, callee)
+      ? !(url && hasFixedTarget(checker, url))
+      : isHttpClient(checker, callee) && !isConstantRequest(checker, url))
+  ) {
+    rules.add("server-fetch");
+  }
+  return [...rules];
+};
+
+const DB = new Set(["db"]);
+
+const isPayloadDb = (context: Context, node: ts.Node) =>
+  isMemberAccess(node)
+    ? payloadMemberNamed(
+        context,
+        {
+          receiver: node.expression,
+          type: context.checker.getTypeAtLocation(node.expression),
+        },
+        DB,
+        literalKey(node) ?? ""
+      )
+    : (ts.isBindingElement(node) ||
+        ts.isShorthandPropertyAssignment(node) ||
+        ts.isPropertyAssignment(node)) &&
+      isDestructuredPayloadMember(context, node, DB);
 
 const isRawHtml = ({ sourceFile }: Context, node: ts.Node) =>
   ((ts.isJsxAttribute(node) || ts.isPropertyAssignment(node)) &&
@@ -314,8 +620,8 @@ const isRawHtml = ({ sourceFile }: Context, node: ts.Node) =>
   (ts.isBinaryExpression(node) &&
     (node.operatorToken.kind === ts.SyntaxKind.EqualsToken ||
       node.operatorToken.kind === ts.SyntaxKind.PlusEqualsToken) &&
-    ts.isPropertyAccessExpression(node.left) &&
-    HTML_PROPERTIES.has(node.left.name.text));
+    isMemberAccess(node.left) &&
+    HTML_PROPERTIES.has(literalKey(node.left) ?? ""));
 
 const isRawEndpoint = ({ checker, scope }: Context, node: ts.Node) =>
   scope.rawEndpoint &&
@@ -324,17 +630,61 @@ const isRawEndpoint = ({ checker, scope }: Context, node: ts.Node) =>
     isEndpointsPush(node) ||
     isEndpointType(checker.getContextualType(node)));
 
+const isRawFetchReference = ({ checker, client }: Context, node: ts.Node) => {
+  if (client || isCallee(node)) {
+    return false;
+  }
+  if (ts.isIdentifier(node)) {
+    const { parent } = node;
+    return (
+      node.text === "fetch" &&
+      !(ts.isPropertyAccessExpression(parent) && parent.name === node) &&
+      !ts.isTypeQueryNode(parent) &&
+      !ts.isImportSpecifier(parent) &&
+      isGlobalSymbol(checker, node)
+    );
+  }
+  return isMemberAccess(node) && isGlobalFetchKey(node);
+};
+
+const isLocalApiReference = (context: Context, node: ts.Node) =>
+  context.scope.localApi &&
+  (isMemberAccess(node)
+    ? !isCallee(node) && isLocalApiAccess(context, node)
+    : (ts.isBindingElement(node) ||
+        ts.isShorthandPropertyAssignment(node) ||
+        ts.isPropertyAssignment(node)) &&
+      isDestructuredPayloadMember(context, node, LOCAL_API));
+
+const isHttpConstruction = ({ checker, client }: Context, node: ts.Node) => {
+  if (client || !ts.isNewExpression(node)) {
+    return false;
+  }
+  const constructor = unwrap(node.expression);
+  if (!(
+    ts.isIdentifier(constructor) &&
+    HTTP_CONSTRUCTORS.has(constructor.text) &&
+    isGlobalSymbol(checker, constructor)
+  )) {
+    return false;
+  }
+  const [url] = node.arguments ?? [];
+  return constructor.text === "XMLHttpRequest" || !(url && hasFixedTarget(checker, url));
+};
+
 const rulesOf = (context: Context, node: ts.Node): Rule[] => {
   if (ts.isCallExpression(node)) {
     return callRules(context, node);
   }
-  if (isPayloadDb(context, node)) {
-    return ["payload-db"];
-  }
-  if (isRawHtml(context, node)) {
-    return ["raw-html"];
-  }
-  return isRawEndpoint(context, node) ? ["raw-endpoint"] : [];
+  return [
+    isLocalApiReference(context, node) ? "local-api" : undefined,
+    isPayloadDb(context, node) ? "payload-db" : undefined,
+    isRawHtml(context, node) ? "raw-html" : undefined,
+    isRawEndpoint(context, node) ? "raw-endpoint" : undefined,
+    isRawFetchReference(context, node) || isHttpConstruction(context, node)
+      ? "server-fetch"
+      : undefined,
+  ].filter((rule): rule is Rule => rule !== undefined);
 };
 
 const GUARD_MODULE = "@focus-reactive/payload-plugin-guard";
@@ -400,16 +750,20 @@ const useServerDirectives = ({ checker }: Context, node: ts.Node) => {
     : [];
 };
 
+export const hasClientDirective = (sourceFile: ts.SourceFile) =>
+  hasDirective(sourceFile.statements, "use client");
+
 export const scanFile = (
   checker: ts.TypeChecker,
   sourceFile: ts.SourceFile,
-  scope: RuleScope
+  scope: RuleScope,
+  clientCode: boolean
 ): Occurrence[] => {
   const context: Context = {
     checker,
     sourceFile,
     scope,
-    client: hasDirective(sourceFile.statements, "use client"),
+    client: clientCode,
   };
   const lines = linesOf(sourceFile);
   const occurrences: Occurrence[] = [];

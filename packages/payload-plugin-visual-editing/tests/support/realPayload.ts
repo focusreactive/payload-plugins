@@ -6,6 +6,7 @@ import type {
   FieldAccess,
   GlobalConfig,
   Payload,
+  Plugin,
 } from "payload";
 
 import { mkdtempSync } from "node:fs";
@@ -191,6 +192,8 @@ export type RealPayloadOptions = {
   globals?: GlobalConfig[];
   cors?: string[];
   withoutLocales?: boolean;
+  pluginsBefore?: Plugin[];
+  pluginsAfter?: Plugin[];
 };
 
 const ignoreReadPage: ReadPage = () => undefined;
@@ -207,6 +210,8 @@ export async function startRealPayload({
   globals = [],
   onPageReadBeforeThePlugin = ignoreReadPage,
   plugin = {},
+  pluginsAfter = [],
+  pluginsBefore = [],
   userDepth,
   withoutLocales = false,
 }: RealPayloadOptions): Promise<Payload> {
@@ -304,6 +309,7 @@ export async function startRealPayload({
         localization: { defaultLocale: "en", fallback: true, locales: ["en", "de"] },
       }),
       plugins: [
+        ...pluginsBefore,
         visualEditingPlugin({
           enrichment: "auto",
           excludeFieldNames: EXCLUDED_FIELD_NAMES,
@@ -311,6 +317,7 @@ export async function startRealPayload({
           ...plugin,
           access: capabilities,
         }),
+        ...pluginsAfter,
       ],
       secret: "real-payload-test",
       telemetry: false,

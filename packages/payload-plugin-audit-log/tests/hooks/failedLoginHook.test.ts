@@ -118,6 +118,23 @@ describe("failed login hook", () => {
     expect(create.mock.calls[31]?.[0].data.metadata).not.toHaveProperty("notRecordedBefore");
   });
 
+  it("still records the repeated attempts on one account after a flood of other identifiers", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-01T10:00:00.000Z") });
+    const create = vi.fn().mockResolvedValue({});
+    const payload = fakePayload(create);
+    const attempt = (email: string) =>
+      hook({
+        ...setup(new AuthenticationError()).args,
+        req: { ...setup(new AuthenticationError()).args.req, data: { email }, payload },
+      } as never);
+    for (let i = 0; i < 200; i += 1) await attempt(`noise-${i}@example.com`);
+    expect(create).toHaveBeenCalledTimes(20);
+    for (let i = 0; i < 8; i += 1) await attempt("target@example.com");
+    const targeted = create.mock.calls.slice(20).map(([call]) => call.data.metadata.identifierHash);
+    expect(targeted).toHaveLength(6);
+    expect(new Set(targeted).size).toBe(1);
+  });
+
   it("records locked accounts", async () => {
     const data = await recorded(new LockedAuth(), {});
     expect(data.metadata).toEqual({ reason: "locked" });

@@ -1,4 +1,4 @@
-import type { MockInstance } from "vitest";
+import type { Mock, MockInstance } from "vitest";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -226,7 +226,7 @@ describe("a heading a site script splits into an element per letter, edited on t
   let heading: HTMLHeadingElement;
   let overlay: Overlay;
   let open: MockInstance<typeof window.open>;
-  let fetchEndpoint: ReturnType<typeof vi.fn>;
+  let fetchEndpoint: Mock;
 
   const sentToEndpoint = () =>
     fetchEndpoint.mock.calls

@@ -82,5 +82,6 @@ export type AuditLogPluginOptions = {
   excludeGlobals?: string[];
   retention?: AuditRetentionOptions;
   recordIpAndUserAgent?: boolean;
+  clientIp?: { header?: string; trustedProxies?: number };
   maxChangedPaths?: number;
 };

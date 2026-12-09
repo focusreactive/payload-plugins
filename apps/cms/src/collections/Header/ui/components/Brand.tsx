@@ -1,4 +1,4 @@
-import NextLink from "next/link";
+import { NextLink } from "@/components/shared/NextLink";
 
 import { Media } from "@/components/media";
 import type { MediaProps, PreparedMedia } from "@/components/media";

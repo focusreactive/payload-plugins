@@ -1,8 +1,7 @@
-import type { PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 import type { Where } from "payload";
 import type { Comment } from "../types";
 import { findComments, type Tools, toClientComments } from "./comments";
-import type { CommentsServer } from "./context";
+import type { CommentsServer, PanelCall } from "./context";
 import { recordOf } from "./input";
 import {
   configuredTargetsWhere,
@@ -68,7 +67,12 @@ export const visibleComments = async (
 
 export const findAllComments =
   (server: CommentsServer) =>
-  async ({ input, caller, system, req }: PanelHandlerArgs<ListInput>) =>
+  async ({
+    input,
+    caller,
+    system,
+    req,
+  }: Pick<PanelCall<ListInput>, "caller" | "input" | "req" | "system">) =>
     await toClientComments(
       server,
       { system, req },

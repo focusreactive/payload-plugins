@@ -9,6 +9,7 @@ import type { LinkFieldValue } from "@/lib/adapters/prepareLinkProps";
 export interface CtaBandSectionAction {
   id?: string | null;
   link: LinkFieldValue;
+  rowAttrs?: Record<string, string>;
 }
 
 interface CtaBandSectionProps {
@@ -20,11 +21,21 @@ export function CtaBandSection({ heading, actions }: CtaBandSectionProps) {
   return (
     <CtaBand
       heading={heading}
-      actions={(actions ?? []).map((action) => (
-        <TrackLeadAction key={action.id ?? action.link.label} on="click" type="cta_click">
-          <CMSLink link={action.link} size={ButtonSize.Large} />
-        </TrackLeadAction>
-      ))}
+      actions={(actions ?? []).map((action) => {
+        const key = action.id ?? action.link.label;
+        const tracked = (
+          <TrackLeadAction key={key} on="click" type="cta_click">
+            <CMSLink link={action.link} size={ButtonSize.Large} />
+          </TrackLeadAction>
+        );
+        return action.rowAttrs ? (
+          <div key={key} {...action.rowAttrs}>
+            {tracked}
+          </div>
+        ) : (
+          tracked
+        );
+      })}
     />
   );
 }

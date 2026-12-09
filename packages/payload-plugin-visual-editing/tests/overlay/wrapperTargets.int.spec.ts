@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Overlay } from "../../src/client/createOverlay";
@@ -26,7 +28,7 @@ describe("an element marked with withVisualEditingPath", () => {
   let main: HTMLElement;
   let richText: HTMLElement;
   let overlay: Overlay;
-  let postToAdmin: ReturnType<typeof vi.fn>;
+  let postToAdmin: Mock;
 
   const openedField = () => postToAdmin.mock.calls.at(-1)?.[0];
 

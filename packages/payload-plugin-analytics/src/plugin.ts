@@ -6,6 +6,7 @@ import { PLUGIN_NAME } from "./constants";
 import { ANALYTICS_CAPABILITIES, GUARD_NAME } from "./constants/access";
 import { MEASUREMENT_ID } from "./constants/ga4";
 import { registerEndpoints } from "./endpoints";
+import { ANALYTICS_SKILL } from "./mcp/skill";
 import { overrideAdmin } from "./utils/config/overrideAdmin";
 import { mergeTranslations } from "./utils/config/mergeTranslations";
 import { registerAnalyticsMocks } from "./services/analyticsService/mockRegistry";
@@ -68,6 +69,7 @@ export const analyticsPlugin: (options: AnalyticsOptions) => Plugin = createGuar
     }
 
     registerEndpoints(guard, options, registry);
+    guard.skill(ANALYTICS_SKILL);
 
     return overrideAdmin(
       {

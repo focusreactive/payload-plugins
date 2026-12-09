@@ -168,6 +168,22 @@ describe("multi-tenancy-demo access policy", () => {
     expect(ownPage.status).toBe(201);
   });
 
+  it("refuses a new page without a tenant, as a draft or published", async () => {
+    for (const _status of ["draft", "published"]) {
+      const response = await request(
+        `/pages?draft=${_status === "draft"}`,
+        json({ title: "tenantless", slug: `tenantless-${_status}`, _status }, auth.editorA)
+      );
+      expect(response.status).toBe(400);
+    }
+    const found = await payload.find({
+      collection: "pages",
+      draft: true,
+      where: { title: { equals: "tenantless" } },
+    });
+    expect(found.totalDocs).toBe(0);
+  });
+
   it("keeps an editor out of other accounts, roles and tenant assignments", async () => {
     expect(await idsOf(await request("/users", { headers: auth.editorA }))).toEqual([editorAId]);
     await request(
@@ -219,6 +235,7 @@ describe("draft mode routes", () => {
     expect(draft.enable).toHaveBeenCalledTimes(1);
 
     expect((await preview("/\\evil.example", auth.editorA)).status).toBe(400);
+    expect((await preview("/.//evil.example", auth.editorA)).status).toBe(400);
     expect(draft.enable).toHaveBeenCalledTimes(1);
   });
 
@@ -231,6 +248,7 @@ describe("draft mode routes", () => {
 
     expect(await exit("/a-published")).toBe("/a-published");
     expect(await exit("//evil.example")).toBe("/");
-    expect(draft.disable).toHaveBeenCalledTimes(2);
+    expect(await exit("/.//evil.example")).toBe("/");
+    expect(draft.disable).toHaveBeenCalledTimes(3);
   });
 });

@@ -378,3 +378,11 @@ describe("route and action when Payload cannot start", () => {
     logged.mockRestore();
   });
 });
+
+describe("route secrets", () => {
+  it("refuses a machine secret shorter than 16 characters", () => {
+    expect(() =>
+      route({ config, method: "GET", kind: "machine", secret: "short", handler: () => ({}) })
+    ).toThrow(/secret must be at least 16 characters/u);
+  });
+});

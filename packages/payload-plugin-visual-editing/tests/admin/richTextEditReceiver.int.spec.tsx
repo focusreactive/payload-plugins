@@ -2,6 +2,8 @@ import type { Root } from "react-dom/client";
 
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RichTextEditReceiver } from "../../src/admin/inlineEditing/RichTextEditReceiver";
@@ -141,11 +143,12 @@ vi.mock("@payloadcms/ui", () => ({
   useAuth: () => ({ user: admin.user }),
   useDocumentInfo: () => ({ collectionSlug: "page", docPermissions: admin.permissions, id: 7 }),
   useFormBackgroundProcessing: () => false,
+  useFormProcessing: () => false,
   useFormModified: () => false,
   useForm: () => ({
     disabled: admin.isFormDisabled,
     dispatchFields: admin.dispatchFields,
-    getFields: () => admin.fields,
+    getFields: () => ({ ...admin.fields }),
     setModified: admin.setModified,
   }),
   useLivePreviewContext: () => ({
@@ -195,7 +198,7 @@ const post = ({
 describe("RichTextEditReceiver", () => {
   let root: Root;
   let container: HTMLElement;
-  let askEndpoint: ReturnType<typeof vi.fn>;
+  let askEndpoint: Mock;
 
   const render = () =>
     act(() => root.render(<RichTextEditReceiver excludeFieldNames={["internal"]} />));
@@ -276,7 +279,7 @@ describe("RichTextEditReceiver", () => {
       await post();
 
       const [url, init] = askEndpoint.mock.lastCall as [string, RequestInit];
-      expect(url).toBe("https://cms.example.com/api/visual-editing/rich-text-value");
+      expect(url).toBe("/api/visual-editing/rich-text-value");
       expect(init).toMatchObject({
         credentials: "include",
         headers: { "Content-Type": "application/json" },

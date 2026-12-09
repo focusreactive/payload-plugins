@@ -35,7 +35,9 @@ src/lib/dal/                  (import root: @/dal)
 ├── getGlobals.ts · getSiteSettings.ts · getBlogPageSettings.ts   ← globals
 ├── getDocument.ts · getAllDocuments.ts                   ← generic find / findByID
 ├── getPreviewDocument.ts      ← draft header / footer / global block for an editor's preview
+├── isEditingTheDraft.ts       ← whether a draft page is read by a signed-in editor, who may edit it in any tab
 ├── getUnsavedRichText.ts     ← unsaved rich text of the open draft, read as the signed-in editor
+├── getNewRow.ts              ← the data of a row the editor is adding on the page, for the preview to show before it is saved
 ├── getRedirects.ts · getAlternateLocales.ts · getDefaultMediaId.ts
 └── searchPosts.ts · runPostSemanticSearch.ts             ← search-backed reads
 ```

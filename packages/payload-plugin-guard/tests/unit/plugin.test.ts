@@ -80,3 +80,26 @@ describe("guard.collection overrides", () => {
     await expect(plugin({ access: { read } })({} as Config)).rejects.toThrow(/plugin name/u);
   });
 });
+
+describe("machine secrets", () => {
+  const withSecret = (secret: string) =>
+    createGuardedPlugin({
+      name: "secrets",
+      capabilities: [],
+      setup: ({ config, guard }) => {
+        guard.endpoint({
+          kind: "machine",
+          secret,
+          method: "get",
+          path: "/tick",
+          handler: () => ({}),
+        });
+        return config;
+      },
+    })({ access: {} })({} as Config);
+
+  it("refuses a short secret, and accepts a long one", async () => {
+    await expect(withSecret("short")).rejects.toThrow(/secret must be at least 16 characters/u);
+    await expect(withSecret("a-long-enough-secret")).resolves.toBeDefined();
+  });
+});

@@ -129,7 +129,8 @@ The guard uses the same Payload access, but every rule lives in one file and is 
 - Payload's defaults admit any signed-in user.
   The guard accepts `"payload-default"` only on Payload-internal collections, and also requires a panel user there.
 - `payload-migrations` needs a real entry, because Payload gives it no access of its own, which lets any logged-in user read it.
-- Endpoints registered outside the guard fail the boot until the policy lists them with a reason.
+- Endpoints registered outside the guard fail the boot until the policy lists them with a non-empty reason.
+- `unlock` on an auth collection is `nobody` unless the policy says otherwise, because Payload's own default admits every signed-in user of the admin collection, whatever `access.admin` says.
 
 ## The policy file
 
@@ -194,7 +195,7 @@ Rules worth knowing:
 
 A **gate** answers yes or no.
 A **filter** answers yes, no, or a `where` that limits the documents.
-Only a strict `true` allows; a gate that returns anything but a boolean, or a filter that returns an empty object, throws.
+Only a strict `true` allows; a gate that returns anything but a boolean, or a filter that returns an empty object or a `where` with an `undefined` value (such as `{ owner: { equals: req.user?.id } }` when nobody is signed in), throws.
 
 Payload reads any truthy result as "allow" on `create`, on field access, on `admin` and on jobs, so those take gates only.
 A `Gate` is accepted wherever a `Filter` is, never the other way round.
@@ -339,7 +340,7 @@ The guard never adds an endpoint to a collection or a global.
 | Kind | Who gets in | Handler gets |
 | --- | --- | --- |
 | `panel` | 401 for anonymous, 403 for a foreign user, 403 for a channel not in `channels` (default `["session"]`), then the capability gate | `input`, `caller`, `system`, `principal`, `req`, `params`, `query` |
-| `machine` | `Authorization: Bearer <secret>`, compared in constant time; an empty secret leaves the endpoint unregistered | `input`, `system`, `req`, `params`, `query` |
+| `machine` | `Authorization: Bearer <secret>`, compared in constant time; an empty secret leaves the endpoint unregistered, and a secret shorter than 16 characters throws | `input`, `system`, `req`, `params`, `query` |
 | `public` | anyone | `input`, `req`, `params`, `query` |
 
 - `POST`, `PUT`, `PATCH` and `DELETE` need `Content-Type: application/json` and an `input` parser; the body is capped at `maxBodyBytes` (64 KiB by default).
@@ -414,6 +415,71 @@ const canSeeSessions = await holdsCapability(req, { plugin: "analytics", capabil
 - It answers `false` to anonymous callers, foreign users and other channels; it never throws for them.
 - It throws when the plugin or the capability does not exist, or when the config did not go through `withAccessPolicy`, because that is a mistake in the code, not an answer.
 - A capability is never enough on its own: check the user's right on the document as well, as a panel endpoint does.
+
+### MCP tools and skills
+
+A guarded plugin can give AI agents its own tools and a skill through `@payloadcms/plugin-mcp`.
+MCP access is closed by default: a tool exists only for a capability the project grants for MCP, in the plugin's policy entry.
+
+```ts
+plugins: {
+  ab: {
+    createVariant: isEditor,
+    splitTraffic: isAdmin,
+    mcp: { createVariant: isEditor },
+  },
+},
+```
+
+An agent acts for the user who owns the MCP API key and never gets more than that user has in the panel.
+`mcp` only narrows: a capability works over MCP when the panel gate admits the user and the `mcp` gate of that capability admits them too.
+A capability with no `mcp` gate is refused over MCP.
+Write `mcp: "all"` to allow every capability over MCP with the panel gates alone:
+
+```ts
+plugins: {
+  ab: { createVariant: isEditor, splitTraffic: isAdmin, mcp: "all" },
+},
+```
+
+The gates a plugin reads from `options.access` follow the same rule for a caller on the `mcp` channel.
+So a plugin hook that checks a capability also holds when an agent writes through Payload's own collection tools.
+When the project has `mcpPlugin` and the plugin's entry has `mcp`, the guard adds the plugin's skill and its granted tools to the MCP plugin's options before it runs.
+
+```ts
+import { z } from "zod";
+
+setup: ({ config, guard }) => {
+  guard.tool({
+    name: "createVariant",
+    capability: "createVariant",
+    description: "Creates an A/B test variant of a page. Read the ab skill first.",
+    parameters: { collection: z.enum(["pages"]), id: z.union([z.string(), z.number()]) },
+    input: parseCreateVariantInput(guard.slug),
+    handler: async ({ input, caller }) => await createVariant({ input, caller }),
+  });
+  guard.skill({
+    description: "A/B tests of pages: create a variant, edit it, split traffic, stop a test.",
+    body: "# A/B testing\n\nA variant is a copy of an original page...",
+  });
+  return config;
+};
+```
+
+- The tool is named `<plugin>_<name>` (`ab_createVariant`).
+  It runs only for a panel user on the `mcp` channel whom both the panel gate and the `mcp` gate admit; everyone else gets `{ "error": "Forbidden" }`, and the refusal is logged.
+- A tool whose capability has no `mcp` grant is not registered.
+  The skill is registered when the plugin's entry has `mcp`, even an empty `mcp: {}`, which suits a plugin that agents use only through collection tools.
+- `parameters` is the zod shape MCP clients see; `input` still parses and caps what arrives, as for an endpoint.
+- The handler gets `caller`, so it acts with the rights of the user the MCP API key belongs to.
+  A `GuardError` answers with its public message, a refusal from Payload with `Forbidden` (logged as a refusal), a document the user cannot see with `Not found`, and any other error with a generic message, with details only in the server log.
+- Text that people wrote and a tool returns goes through `fenceUntrusted(text)`, which strips every `<untrusted>` tag variant and wraps the text in `<untrusted>...</untrusted>`; add `untrustedText: UNTRUSTED_NOTICE` to the answer.
+  `fenceUntrustedDeep(value)` does the same for every string inside an object or array, keys and non-string values untouched; use it when a tool returns a whole result of visitor- or user-written strings.
+- The skill is short Markdown for agents: when to use the plugin, the steps, and the rules.
+  The guard adds one `getSkill` tool and one line per skill to the MCP server instructions, so an agent knows which skill to read before it uses a plugin's tools.
+- Each tool, `getSkill` included, gets a switch on every MCP API key, like any custom MCP tool.
+  Payload turns a new switch on for existing keys, and with database migrations each tool adds a column to `payload-mcp-api-keys`, so create a migration.
+- The plugin must run before `mcpPlugin`, which Payload runs with `order: 10`; otherwise building the config fails with an error that says so.
 
 ### Local API: `caller` and `system`
 
@@ -490,6 +556,7 @@ const { docs } = await site(payload).find({ collection: "pages", where: { slug: 
   A `locked` operation must be `nobody` in the policy, so nobody reaches it over REST or GraphQL and the plugin writes through `system`.
   Consumer `overrides` add fields and hooks; they cannot remove plugin fields or set access.
 - `guard.serverField(field)` closes `create` and `update` on a field, so only `system` writes it.
+  A policy `fields` entry for it can say `nobody` or set `read`, and the boot fails when it opens `create` or `update`.
 - `guard.stamp(fieldName, ({ req, operation }) => value)` is a `beforeChange` hook that overwrites the field on every write that carries a user.
 - `guard.slug(input)` returns the slug when the plugin manages it, otherwise throws `GuardError(400)`.
   Its type covers collections and globals; narrow it when the plugin manages only collections.
@@ -517,7 +584,7 @@ export const GET = route({
   gate: isEditor,
   input: (raw) => ({ path: String((raw as { path?: unknown }).path ?? "/") }),
   handler: ({ input }) => {
-    redirect(input.path.startsWith("/") ? input.path : "/");
+    redirect(/^\/(?![/\\])/u.test(input.path) ? input.path : "/");
   },
 });
 ```
@@ -546,7 +613,7 @@ export const search = action({
 | Kind | Who gets in | Handler gets |
 | --- | --- | --- |
 | `panel` | a principal of the admin user collection on a channel in `channels` (default `["session"]`) whom `gate` admits; 401 for anonymous, 403 otherwise | `input`, `caller`, `system`, `principal` |
-| `machine` | a request that presents `secret`, compared in constant time; an empty secret answers 404 | `input`, `caller` (anonymous), `system` |
+| `machine` | a request that presents `secret`, compared in constant time; an empty secret answers 404, and a secret shorter than 16 characters throws | `input`, `caller` (anonymous), `system` |
 | `public` | anyone | `input`, `caller` (with the request's rights), `system` |
 
 - `system(reason, slugs)` is the same in every kind: access off, limited to `slugs`, results branded until `project()`.
@@ -629,11 +696,14 @@ A fixed config is a new config object, and the guard checks it anew.
 - `sandboxHeaders(allow?)`: `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`, for responses that render user content.
   `allow` lifts only `scripts`, `forms`, `popups` or `modals` (`sandboxHeaders(["scripts"])` sends `sandbox allow-scripts`); the document always keeps an opaque origin, so its scripts never act as the CMS origin.
 - `publicUser(user, nameField)`: `{ id, name }`, never the email.
-- `safeFetch(url, { allowedHosts, timeoutMs, privateHosts, ...init })`: fetches only allowed hosts over http or https, refuses private, loopback and link-local addresses, and never follows redirects.
+- `safeFetch(url, { allowedHosts, timeoutMs, maxBytes, privateHosts, ...init })`: fetches only allowed hosts over http or https, refuses private, loopback, link-local, 6to4, Teredo and NAT64 addresses, and never follows redirects.
   - The connection goes only to the addresses that were checked.
     The host is resolved once, and the request never resolves it again, so a host that answers a public address for the check and a private one afterwards cannot reach the private one.
     Under the bun runtime, whose `fetch` cannot be pinned, `safeFetch` throws instead of fetching.
   - `timeoutMs` (10 seconds by default) aborts the request and the reading of its body; the call then rejects with a `TimeoutError`, and a `signal` you pass still aborts it too.
+  - `maxBytes` caps the response body.
+    A `Content-Length` above it rejects the call with a `GuardError(413)`, and a body that grows past it errors while it is read.
+    Without it the body has no limit, so set it wherever the host is not fully trusted.
   - `privateHosts: { hosts, reason }` lets listed hosts resolve to private or loopback addresses, for a service the project runs on its own network, such as a local render service.
     Each host must also be in `allowedHosts`, both lists come from the project's config, never from a request, and the reason (at least ten characters) says why, so the allowance is visible in review.
     Redirects are still not followed, so an allowed private host cannot send the request anywhere else.

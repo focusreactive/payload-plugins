@@ -4,6 +4,8 @@ import type { CollectionConfig, Plugin } from "payload";
 import { assetHandler } from "./endpoints/asset.js";
 import { frameHandler } from "./endpoints/frame.js";
 import { pageHandler } from "./endpoints/page.js";
+import { registerHtmlPreviewTools } from "./mcp/tools.js";
+import { pagePreviewUrl } from "./lib/pagePreviewUrl.js";
 import { readRenderInput, renderHandler } from "./endpoints/render.js";
 import {
   ASSET_PATH,
@@ -29,7 +31,7 @@ const withPreview = (collection: CollectionConfig, unsaved: boolean): Collection
       ...collection.admin?.livePreview,
       url: async ({ data, req }) =>
         data?.id && (await holdsCapability(req, { plugin: PLUGIN_NAME, capability: "preview" }))
-          ? `${req.payload.config.serverURL}${req.payload.config.routes.api}/${PLUGIN_NAME}${PAGE_PATH}/${collection.slug}/${data.id}?v=${encodeURIComponent(data.updatedAt ?? "")}`
+          ? pagePreviewUrl(req, collection.slug, data.id, data.updatedAt ?? "")
           : null,
     },
     components: {
@@ -74,6 +76,7 @@ export const htmlPreviewPlugin: (options: HtmlPreviewOptions) => Plugin = create
         handler: renderHandler(options),
       });
     }
+    registerHtmlPreviewTools(guard, options);
     guard.endpoint({
       kind: "public",
       method: "get",

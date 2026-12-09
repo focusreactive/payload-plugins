@@ -16,6 +16,7 @@ import {
   createUser,
   type FixturePolicy,
   isAdmin,
+  isEditor,
   isStaff,
   json,
   login,
@@ -250,6 +251,42 @@ describe("completeness", () => {
     expect(different).toContain("plugins.notes.publish: the plugin was given a different gate");
   });
 
+  it("refuses MCP grants that do not match the plugin's or name no capability", async () => {
+    const granted = await problemsOf((current) => ({
+      ...current,
+      plugins: { notes: { ...current.plugins.notes, mcp: { publish: isEditor, ghost: isEditor } } },
+    }));
+    expect(granted).toContain("plugins.notes.mcp.ghost: unknown key");
+    expect(granted).toContain("plugins.notes.mcp.publish: the plugin was given a different gate");
+  });
+
+  it("refuses an MCP grant given only in the plugin options, and accepts a matching all", async () => {
+    const withMcp =
+      (mcp: "all" | Record<string, typeof isEditor>) =>
+      (config: Config): Config => ({
+        ...config,
+        plugins: [
+          notesPlugin({ access: { ...policy.plugins.notes, mcp }, secret: MACHINE_SECRET }),
+        ],
+      });
+    const notGranted = await problemsOf(undefined, withMcp("all"));
+    expect(notGranted).toContain(
+      "plugins.notes.mcp.publish: the plugin was given a gate the policy does not grant"
+    );
+    const emptyPolicy = await problemsOf(
+      (current) => ({ ...current, plugins: { notes: { ...current.plugins.notes, mcp: {} } } }),
+      withMcp({ publish: isEditor })
+    );
+    expect(emptyPolicy).toContain(
+      "plugins.notes.mcp.publish: the plugin was given a gate the policy does not grant"
+    );
+    const config = await withAccessPolicy(
+      { ...policy, plugins: { notes: { ...policy.plugins.notes, mcp: "all" } } } as never,
+      buildFixtureConfig(temporaryDirectory(), { extend: withMcp("all") })
+    );
+    expect(config.collections.length).toBeGreaterThan(0);
+  });
+
   it("refuses a locked operation whose entry is not nobody", async () => {
     const message = await problemsOf(
       withCollections({ "notes-log": { ...policy.collections["notes-log"], create: isAdmin } })
@@ -361,6 +398,33 @@ describe("completeness", () => {
     ).toContain(
       'collections.payload-migrations: "payload-default" is not accepted; write { create: nobody, read: <a gate for admins>, update: nobody, delete: nobody }'
     );
+  });
+
+  it("refuses an allowed endpoint without a reason", async () => {
+    const withAllowed = (reason: unknown) => (current: FixturePolicy) => ({
+      ...current,
+      allowedEndpoints: [{ method: "get", path: "/health", reason }],
+    });
+    for (const reason of ["", "   ", undefined]) {
+      expect(await problemsOf(withAllowed(reason))).toContain(
+        "allowedEndpoints[0]: needs a reason that says what the endpoint checks"
+      );
+    }
+  });
+
+  it("refuses to reopen create or update on a server field, and keeps read", async () => {
+    const onPages = (fields: object) =>
+      withCollections({ pages: { ...policy.collections.pages, fields } });
+    expect(await problemsOf(onPages({ notesStamp: { update: isAdmin } }))).toContain(
+      "collections.pages.fields.notesStamp.update: closed by guard.serverField; the policy cannot open it"
+    );
+    expect(await problemsOf(onPages({ notesStamp: { create: isAdmin } }))).toContain(
+      "collections.pages.fields.notesStamp.create: closed by guard.serverField; the policy cannot open it"
+    );
+    const kept = onPages({ notesStamp: { create: nobody, update: nobody, read: isAdmin } })(policy);
+    await expect(
+      withAccessPolicy(kept as never, buildFixtureConfig(temporaryDirectory()))
+    ).resolves.toBeDefined();
   });
 
   it("refuses a plugin named like a collection, or starting with globals, naming both", async () => {

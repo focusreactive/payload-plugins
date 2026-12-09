@@ -19,6 +19,7 @@ interface FakeRequest {
 
 export function fakeGuard(managed: string[]) {
   const definitions: Definition[] = [];
+  const tools: { name: string; capability: string }[] = [];
   const slugs = [...managed, KEYPHRASES_COLLECTION_SLUG];
   const bind = (req: PayloadRequest) => ({
     caller: caller(req),
@@ -27,6 +28,7 @@ export function fakeGuard(managed: string[]) {
 
   const guard = {
     endpoint: (definition: Definition) => definitions.push(definition),
+    tool: (definition: { name: string; capability: string }) => tools.push(definition),
     slug: (input: unknown) => {
       if (typeof input === "string" && managed.includes(input)) return input;
       throw new GuardError(400, "Unknown collection");
@@ -62,5 +64,5 @@ export function fakeGuard(managed: string[]) {
     }
   };
 
-  return { guard, definitions, request };
+  return { guard, definitions, tools, request };
 }

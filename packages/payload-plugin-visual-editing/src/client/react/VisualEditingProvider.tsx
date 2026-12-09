@@ -23,10 +23,12 @@ import type {
 import type { OtherDocuments } from "../inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "../inlineEditing/shownImage.js";
 import type { RenderSources } from "../instantPreview/unsavedRender/renderSources.js";
+import type { RenderRow, RowRenderer } from "../rows/rowRenderer.js";
 import type { Session } from "../session.js";
 import type { VisualEditingMode } from "../visualEditingMode.js";
 
 import { applyAccent } from "../accent.js";
+import { listenToSaves } from "../saveEvents.js";
 import {
   listenToRenderSources,
   RENDER_SOURCES_OF_THE_PAGE_ALONE,
@@ -40,6 +42,7 @@ import {
 } from "../session.js";
 import { hearFocusedBlock } from "../focusBlock.js";
 import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
+import { useRenderedRows } from "./useRenderedRows.js";
 
 type VisualEditingContextType = Session &
   OwnerOptions & {
@@ -49,7 +52,10 @@ type VisualEditingContextType = Session &
     richTextEditor?: RichTextEditorLoader;
     buildImageUrl?: BuildImageUrl;
     otherDocuments?: OtherDocuments;
+    rowOperations?: boolean;
+    openAddedRows?: boolean;
     previewUrlOf?: PreviewUrlOf;
+    rowRenderer?: RowRenderer | null;
   };
 
 const noop = (): void => undefined;
@@ -80,9 +86,13 @@ export function VisualEditingProvider({
   adminAccentColor,
   globalAccentColor,
   onEdited,
+  onSave,
   richTextEditor,
   buildImageUrl,
   otherDocuments,
+  rowOperations,
+  openAddedRows,
+  renderRow,
   previewUrlOf,
   documentBadge,
   documentLabel,
@@ -98,9 +108,13 @@ export function VisualEditingProvider({
   adminBasePath?: string;
   payloadApi?: string;
   onEdited?: () => void;
+  onSave?: () => void;
   richTextEditor?: RichTextEditorLoader;
   buildImageUrl?: BuildImageUrl;
   otherDocuments?: OtherDocuments;
+  rowOperations?: boolean;
+  openAddedRows?: boolean;
+  renderRow?: RenderRow<React.ReactNode>;
   previewUrlOf?: PreviewUrlOf;
   documentBadge?: DocumentBadge;
   documentLabel?: DocumentLabel;
@@ -108,6 +122,7 @@ export function VisualEditingProvider({
   children: React.ReactNode;
 }) {
   const [pageStore] = useState(createPageStore);
+  const { portals, rowRenderer } = useRenderedRows(renderRow);
   const page = useSyncExternalStore(pageStore.subscribe, pageStore.read, readDetachedPage);
 
   useEffect(
@@ -117,6 +132,8 @@ export function VisualEditingProvider({
   );
 
   const latestOnEdited = useRef(onEdited);
+  const latestOnSave = useRef(onSave);
+  const hearsSaves = available && onSave !== undefined;
   const latestRichTextEditor = useRef(richTextEditor);
   const latestBuildImageUrl = useRef(buildImageUrl);
   const latestDocumentLabel = useRef(documentLabel);
@@ -129,6 +146,7 @@ export function VisualEditingProvider({
 
   useIsomorphicLayoutEffect(() => {
     latestOnEdited.current = onEdited;
+    latestOnSave.current = onSave;
     latestRichTextEditor.current = richTextEditor;
     latestBuildImageUrl.current = buildImageUrl;
     latestDocumentLabel.current = documentLabel;
@@ -165,6 +183,9 @@ export function VisualEditingProvider({
       richTextEditor: hasRichTextEditor
         ? () => latestRichTextEditor.current?.() ?? Promise.reject(new Error(NO_EDITOR))
         : undefined,
+      rowOperations,
+      openAddedRows,
+      rowRenderer,
       setMode: pageStore.setMode,
       toggleEnabled: () => pageStore.setMode(toggledMode(session.mode)),
     };
@@ -186,6 +207,9 @@ export function VisualEditingProvider({
     pageDocumentKey,
     page,
     pageStore,
+    rowOperations,
+    openAddedRows,
+    rowRenderer,
   ]);
 
   const payloadApi = payloadApiOf({ adminOrigin, payloadApi: namedPayloadApi });
@@ -216,6 +240,14 @@ export function VisualEditingProvider({
     return pageStore.hearItsFrame(window, () => latestAdminOrigin.current);
   }, [pageStore, available]);
 
+  useEffect(() => {
+    if (!hearsSaves) return;
+    return listenToSaves(
+      () => latestAdminOrigin.current,
+      () => latestOnSave.current?.()
+    );
+  }, [hearsSaves]);
+
   useIsomorphicLayoutEffect(() => {
     if (!isInstantPreviewOn || !payloadApi) return;
     const listening = listenToRenderSources({
@@ -233,6 +265,7 @@ export function VisualEditingProvider({
     <VisualEditingContext.Provider value={value}>
       <RenderSourcesContext.Provider value={renderSources}>
         {children}
+        {portals}
       </RenderSourcesContext.Provider>
     </VisualEditingContext.Provider>
   );

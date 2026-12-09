@@ -150,6 +150,7 @@ export const registerEndpoints = (guard: Guard<WorkflowsCapability>): void => {
         activity: optional(body.activity, name),
         action: name(body.action),
         params: optional(body.params, entries),
+        documentVersion: optional(body.documentVersion, name),
       };
     },
     handler: ({ input, principal, req }) =>

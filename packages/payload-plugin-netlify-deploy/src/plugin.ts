@@ -17,6 +17,7 @@ import {
   LOCKS_SLUG,
   PLUGIN_NAME,
 } from "./lib/constants.js";
+import { registerNetlifyTools } from "./mcp/tools.js";
 import type { NetlifyDeployCapability, NetlifyDeployOptions } from "./types.js";
 
 const button = (placement: "document" | "header") => ({
@@ -76,7 +77,7 @@ export const netlifyDeployPlugin: (
       method: "post",
       path: "/build",
       input: target,
-      handler: build(options),
+      handler: (args) => build(options)({ ...args, startedBy: args.principal.user.id }),
     });
     guard.endpoint({
       kind: "panel",
@@ -94,6 +95,8 @@ export const netlifyDeployPlugin: (
       input: deploy,
       handler: publish(options),
     });
+
+    registerNetlifyTools(guard, options);
 
     return {
       ...config,

@@ -100,10 +100,9 @@ export function describeTranslationRepositoryContract(
       await enqueueInto(first);
       const before = runsByLocale((await read(repository, KNOWN[0])).locales);
 
-      const refusal = await enqueueInto(second).then(
-        () => null,
-        (error: unknown) => error
-      );
+      const refusal = await enqueueInto(second)
+        .then(() => null)
+        .catch((error: unknown) => error);
 
       expect(refusal).toBeInstanceOf(ApiRequestError);
       expect(refusal).toMatchObject({ reason: "busy" });
@@ -168,10 +167,8 @@ export function describeTranslationRepositoryContract(
           target_lng: first,
           doc_id: UNKNOWN,
         })
-        .then(
-          () => null,
-          (error: unknown) => error
-        );
+        .then(() => null)
+        .catch((error: unknown) => error);
 
       expect(refusal).toBeInstanceOf(ApiRequestError);
       expect(refusal).toMatchObject({ reason: "not-found" });

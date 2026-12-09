@@ -1,6 +1,6 @@
 # Content Agent Demo
 
-Local Payload CMS app for demonstrating [`payload-content-agent`](https://github.com/focusreactive/payload-content-agent), a schema-aware AI content agent that lives in the Payload admin panel.
+Local Payload CMS app for demonstrating [`@focus-reactive/payload-plugin-content-agent`](https://www.npmjs.com/package/@focus-reactive/payload-plugin-content-agent), a schema-aware AI content agent that lives in the Payload admin panel.
 
 Private, local-only.
 Not deployed, not published, and shares no code with `apps/cms`.
@@ -21,7 +21,6 @@ Not deployed, not published, and shares no code with `apps/cms`.
 ## Prerequisites
 
 - Local Postgres 17 with `pgvector`
-- GitHub read access to the private `focusreactive/payload-content-agent` repo (the dependency is a pinned git ref)
 - An `OPENAI_API_KEY`; one key covers chat, subagents, background memory tasks and embeddings
 
 ## Setup

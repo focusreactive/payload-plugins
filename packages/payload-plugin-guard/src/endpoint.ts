@@ -16,6 +16,7 @@ import {
   readBody,
   refuse,
   reply,
+  MIN_SECRET_LENGTH,
   requireSecret,
   respond,
   bearerToken,
@@ -158,6 +159,9 @@ const validate = (owner: EndpointOwner, definition: AnyDefinition) => {
   }
   if (BODY_METHODS.has(definition.method) && typeof definition.input !== "function") {
     throw problem(`input is required for ${definition.method.toUpperCase()}`);
+  }
+  if (definition.secret && definition.secret.length < MIN_SECRET_LENGTH) {
+    throw problem(`secret must be at least ${MIN_SECRET_LENGTH} characters`);
   }
 };
 

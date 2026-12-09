@@ -136,6 +136,7 @@ describe("auditLogPlugin", () => {
     expect(quiet.custom?.[CUSTOM_CONFIG_KEY]).toEqual({
       slug: "audit-events",
       recordIpAndUserAgent: false,
+      clientIp: {},
     });
   });
 

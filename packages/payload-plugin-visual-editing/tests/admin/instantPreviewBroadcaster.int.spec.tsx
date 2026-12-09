@@ -53,7 +53,7 @@ const admin = vi.hoisted(() => {
 vi.mock("@payloadcms/ui", () => ({
   useAllFormFields: () => [admin.fields, vi.fn()],
   useConfig: () => ({
-    config: { blocksMap: {}, routes: { api: "/api" }, serverURL: "" },
+    config: { blocksMap: {}, routes: { api: "/api" }, serverURL: "https://cms.example.com" },
     getEntityConfig: ({ collectionSlug, globalSlug }: EntityLookup) =>
       ENTITIES[collectionSlug ?? globalSlug ?? ""] ?? null,
   }),

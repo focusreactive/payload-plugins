@@ -3,6 +3,7 @@ import type { SaveRefusal } from "../../shared/fieldEdit.js";
 import type { MediaApi } from "../../shared/mediaApi.js";
 import type { PlainObject } from "../../shared/plainObject.js";
 import type {
+  VeDocument,
   VeDocumentWrittenMessage,
   VeEditedField,
   VeEditorState,
@@ -15,14 +16,19 @@ import type {
   VeRichTextEditMessage,
   VeRichTextStateRequestMessage,
   VePickedMedia,
+  VeRowOperationMessage,
+  VeRowOptionsRequestMessage,
 } from "../../shared/protocol.js";
+import type { RowExecutor } from "../rows/rowExecutor.js";
 import type { VeRichTextFormats } from "../../shared/richText/formats.js";
 import type { SavedDocument } from "../saveEvents.js";
 
-import { NO_REPLY } from "../../shared/endpointCaller.js";
+import { NO_REPLY, timeLimitOfPath } from "../../shared/endpointCaller.js";
 import { readEditedField, readRichTextEdit, readSaveRefusal } from "../../shared/fieldEdit.js";
 import { readPickedMediaAnswer } from "../../shared/mediaOption.js";
 import {
+  VE_BLOCK_TEMPLATES_PATH,
+  VE_DOCUMENT_NOT_SAVED_TYPE,
   VE_DOCUMENT_SAVED_TYPE,
   VE_ENDPOINT_ANSWER_TYPE,
   VE_ENDPOINT_REQUEST_TYPE,
@@ -40,9 +46,19 @@ import {
   VE_RICH_TEXT_STATE_REFUSED_TYPE,
   VE_RICH_TEXT_STATE_TYPE,
   VE_RICH_TEXT_STRUCTURE_TYPE,
+  VE_ROW_OPERATION_ANSWER_TYPE,
+  VE_ROW_OPERATION_TYPE,
+  VE_ROW_OPTIONS_ANSWER_TYPE,
+  VE_ROW_OPTIONS_REQUEST_TYPE,
+  VE_ROW_PREPARE_TYPE,
 } from "../../shared/protocol.js";
+import {
+  readBlockTemplateOptions,
+  readRowOperationAnswer,
+  readRowOptions,
+} from "../../shared/rowOperation.js";
 import { readFormats } from "../../shared/richText/formats.js";
-import { editedFieldAddressOf } from "../../shared/veDocument.js";
+import { editedFieldAddressOf, isVeDocument, veDocumentOf } from "../../shared/veDocument.js";
 import { adminOriginOf, hearTheAdmin } from "../adminWindow.js";
 import { savedDocumentOf } from "../saveEvents.js";
 
@@ -51,6 +67,10 @@ export const MEDIA_PICK_TIME_LIMIT_MS = 60_000;
 export const RICH_TEXT_STATE_TIME_LIMIT_MS = 10_000;
 
 export const MEDIA_API_TIME_LIMIT_MS = 60_000;
+
+export const ROW_ANSWER_TIME_LIMIT_MS = 5000;
+
+export const ROW_ADD_ANSWER_TIME_LIMIT_MS = 10_000;
 
 export const CLOSED_ADMIN_CHECK_MS = 500;
 
@@ -82,9 +102,11 @@ export interface AdminEditChannel {
   mediaApiOf(adminWindow: Window): MediaApi;
   endpointOf(adminWindow: Window): EndpointCaller;
   endpointMediaApiOf(adminWindow: Window): MediaApi;
+  rowsOf(adminWindow: Window): RowExecutor;
   tell(adminWindow: Window, message: VeToldOfAnEdit): void;
   onRefusedEdit(listener: (field: VeEditedField, refusal: SaveRefusal) => void): () => void;
   onDocumentNews(listener: (news: DocumentNews) => void): () => void;
+  onNotSaved(listener: (document: VeDocument) => void): () => void;
   dispose(): void;
 }
 
@@ -106,7 +128,9 @@ type Requests<Request extends VeEditedField, Answer> = AdminRequests<Request, An
 type RequestOfTheAdmin =
   | Omit<VeMediaOptionsRequestMessage, "requestId">
   | Omit<VeMediaUploadMessage, "requestId">
-  | Omit<VeEndpointRequestMessage, "requestId">;
+  | Omit<VeEndpointRequestMessage, "requestId">
+  | Omit<VeRowOperationMessage, "requestId">
+  | Omit<VeRowOptionsRequestMessage, "requestId">;
 
 type AskedOfTheAdmin = {
   answerType: string;
@@ -118,6 +142,8 @@ const ANSWER_TYPE_OF: Record<RequestOfTheAdmin["type"], string> = {
   [VE_ENDPOINT_REQUEST_TYPE]: VE_ENDPOINT_ANSWER_TYPE,
   [VE_MEDIA_OPTIONS_REQUEST_TYPE]: VE_MEDIA_OPTIONS_ANSWER_TYPE,
   [VE_MEDIA_UPLOAD_TYPE]: VE_MEDIA_UPLOAD_ANSWER_TYPE,
+  [VE_ROW_OPERATION_TYPE]: VE_ROW_OPERATION_ANSWER_TYPE,
+  [VE_ROW_OPTIONS_REQUEST_TYPE]: VE_ROW_OPTIONS_ANSWER_TYPE,
 };
 
 const endpointReplyOf = (message: PlainObject | null): EndpointReply =>
@@ -215,6 +241,7 @@ function createRequests<Request extends VeEditedField, Answer>(
 export function createAdminEditChannel(win: Window, adminOrigin: () => string): AdminEditChannel {
   const refusedEditListeners = new Set<(field: VeEditedField, refusal: SaveRefusal) => void>();
   const newsListeners = new Set<(news: DocumentNews) => void>();
+  const notSavedListeners = new Set<(document: VeDocument) => void>();
 
   const tell = (adminWindow: Window, message: unknown) => {
     adminWindow.postMessage(message, adminOriginOf(adminOrigin(), win));
@@ -239,7 +266,11 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
     asked.resolve(answer);
   };
 
-  const askTheAdmin = (adminWindow: Window, request: RequestOfTheAdmin) =>
+  const askTheAdmin = (
+    adminWindow: Window,
+    request: RequestOfTheAdmin,
+    timeLimitMs = MEDIA_API_TIME_LIMIT_MS
+  ) =>
     new Promise<PlainObject | null>((resolve) => {
       if (isDisposed || adminWindow.closed) {
         resolve(null);
@@ -249,7 +280,7 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
       const requestId = `${requestIdPrefix}-${requestCount}`;
       const askedAt = Date.now();
       const watch = setInterval(() => {
-        const isOverdue = Date.now() - askedAt >= MEDIA_API_TIME_LIMIT_MS;
+        const isOverdue = Date.now() - askedAt >= timeLimitMs;
         if (adminWindow.closed || isOverdue) settleRequest(requestId, null);
       }, CLOSED_ADMIN_CHECK_MS);
       askedOfTheAdmin.set(requestId, {
@@ -281,7 +312,11 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
   const endpointOf = (adminWindow: Window): EndpointCaller => ({
     post: async (path, body) =>
       endpointReplyOf(
-        await askTheAdmin(adminWindow, { body, path, type: VE_ENDPOINT_REQUEST_TYPE })
+        await askTheAdmin(
+          adminWindow,
+          { body, path, type: VE_ENDPOINT_REQUEST_TYPE },
+          timeLimitOfPath(path)
+        )
       ),
   });
 
@@ -298,6 +333,38 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
       ),
   });
 
+  const rowsOf = (adminWindow: Window): RowExecutor => ({
+    operate: async (field, operation) =>
+      readRowOperationAnswer(
+        await askTheAdmin(
+          adminWindow,
+          { ...field, operation, type: VE_ROW_OPERATION_TYPE },
+          operation.type === "add" ? ROW_ADD_ANSWER_TIME_LIMIT_MS : ROW_ANSWER_TIME_LIMIT_MS
+        )
+      ),
+    async optionsOf(field, rowId) {
+      const answer = await askTheAdmin(
+        adminWindow,
+        { ...field, type: VE_ROW_OPTIONS_REQUEST_TYPE, ...(rowId !== undefined && { rowId }) },
+        ROW_ANSWER_TIME_LIMIT_MS
+      );
+      return readRowOptions(answer?.options);
+    },
+    prepare(field, row) {
+      if (!adminWindow.closed) tell(adminWindow, { ...field, ...row, type: VE_ROW_PREPARE_TYPE });
+    },
+    async templatesOf(field) {
+      const { answer, ok } = endpointReplyOf(
+        await askTheAdmin(
+          adminWindow,
+          { body: field, path: VE_BLOCK_TEMPLATES_PATH, type: VE_ENDPOINT_REQUEST_TYPE },
+          ROW_ANSWER_TIME_LIMIT_MS
+        )
+      );
+      return ok ? readBlockTemplateOptions(answer) : null;
+    },
+  });
+
   const hearRefusedEdit = (message: PlainObject) => {
     const refused = readEditedField(message);
     if (!refused) return;
@@ -309,6 +376,9 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
     richTextStates.hear(message);
     hearAnswerOfARequest(message);
     if (message.type === VE_FIELD_EDIT_REFUSED_TYPE) hearRefusedEdit(message);
+    if (message.type === VE_DOCUMENT_NOT_SAVED_TYPE && isVeDocument(message)) {
+      for (const listener of notSavedListeners) listener(veDocumentOf(message));
+    }
     if (!NEWS_OF_A_DOCUMENT.has(message.type)) return;
     const news = {
       document: savedDocumentOf(message),
@@ -324,14 +394,17 @@ export function createAdminEditChannel(win: Window, adminOrigin: () => string): 
       for (const requestId of askedOfTheAdmin.keys()) settleRequest(requestId, null);
       refusedEditListeners.clear();
       newsListeners.clear();
+      notSavedListeners.clear();
     },
     endpointMediaApiOf,
     endpointOf,
     mediaApiOf,
     mediaPicks,
     onDocumentNews: (listener) => listen(newsListeners, listener),
+    onNotSaved: (listener) => listen(notSavedListeners, listener),
     onRefusedEdit: (listener) => listen(refusedEditListeners, listener),
     richTextStates,
+    rowsOf,
     tell,
   };
 }

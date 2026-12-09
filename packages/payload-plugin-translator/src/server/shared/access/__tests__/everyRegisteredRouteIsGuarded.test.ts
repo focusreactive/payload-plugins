@@ -150,10 +150,9 @@ describe("a navigation a guard asks for is not swallowed", () => {
 
     const swallowed = [];
     for (const endpoint of routes) {
-      const outcome = await anonymously(endpoint).then(
-        (response) => `${endpoint.method} ${endpoint.path}: answered ${response.status}`,
-        () => null
-      );
+      const outcome = await anonymously(endpoint)
+        .then((response) => `${endpoint.method} ${endpoint.path}: answered ${response.status}`)
+        .catch(() => null);
       if (outcome !== null) swallowed.push(outcome);
     }
 

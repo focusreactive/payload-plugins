@@ -3,6 +3,7 @@ export type LeafType =
   | "textarea"
   | "number"
   | "date"
+  | "color"
   | "richText"
   | "upload"
   | "checkbox"
@@ -50,6 +51,7 @@ export const TYPES = [
   "textarea",
   "number",
   "date",
+  "color",
   "richText",
   "upload",
   "checkbox",

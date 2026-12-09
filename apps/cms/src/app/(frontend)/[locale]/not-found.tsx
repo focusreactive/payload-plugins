@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
-import NextLink from "next/link";
+import { NextLink } from "@/components/shared/NextLink";
 import React from "react";
 
 import { generateNotFoundMeta } from "@/lib/utils/generateNotFoundMeta";

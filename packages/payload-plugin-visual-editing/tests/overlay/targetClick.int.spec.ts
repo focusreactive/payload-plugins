@@ -1,4 +1,4 @@
-import type { MockInstance } from "vitest";
+import type { Mock, MockInstance } from "vitest";
 
 import type { Overlay, OverlayCtx } from "../../src/client/createOverlay";
 
@@ -22,7 +22,7 @@ describe("click on a highlighted target", () => {
   let main: HTMLElement;
   let anchor: HTMLAnchorElement;
   let label: HTMLSpanElement;
-  let anchorClick: ReturnType<typeof vi.fn>;
+  let anchorClick: Mock;
   let open: MockInstance<typeof window.open>;
   let dispose: () => void;
 

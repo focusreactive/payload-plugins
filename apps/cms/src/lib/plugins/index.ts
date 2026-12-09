@@ -17,6 +17,7 @@ import {
   type AskModel,
 } from "@focus-reactive/payload-plugin-translator";
 import { visualEditingPlugin } from "@focus-reactive/payload-plugin-visual-editing";
+import { contentAgentPlugin } from "@focus-reactive/payload-plugin-content-agent";
 import { nestedDocsPlugin } from "@payloadcms/plugin-nested-docs";
 import { redirectsPlugin } from "@payloadcms/plugin-redirects";
 import { vercelBlobStorage } from "@payloadcms/storage-vercel-blob";
@@ -34,6 +35,7 @@ import { Posts } from "@/collections/Posts";
 import serverExtractPostContent from "@/collections/Posts/serverExtractPostContent";
 import { Testimonials } from "@/collections/Testimonials";
 import { ADMIN_GROUPS } from "@/lib/config/adminGroups";
+import { HIDDEN_FIELD_NAME } from "@/lib/fields/section/constants";
 import { CUSTOM_PAGES_CONFIG } from "@/lib/config/customPages";
 import { resolveDocUrl } from "@/lib/contentExtraction/links";
 import { getMediaStoragePrefix } from "@/lib/storage/mediaStoragePrefix";
@@ -50,7 +52,7 @@ import { normalizeRedirectFields } from "@/lib/hooks/normalizeRedirectFields";
 import { revalidateRedirects } from "@/lib/hooks/revalidateRedirects";
 import type { Page } from "@/payload-types";
 
-import { accessPolicy, translatorAccess } from "@/access.policy";
+import { accessPolicy, canUseContentAgent, translatorAccess } from "@/access.policy";
 
 import { mcpPluginConfig } from "./mcp";
 
@@ -151,6 +153,8 @@ const askTranslationModel: AskModel = async (request) => {
 
   return await ask(request);
 };
+
+const isPreview = process.env.VERCEL_ENV === "preview";
 
 const runAfter = (earlier: Plugin, plugin: Plugin): Plugin =>
   Object.assign(plugin, { order: (earlier.order ?? 0) + 1 });
@@ -459,6 +463,7 @@ export const plugins: Plugin[] = [
     enrichment: "explicit",
     inlineEditing: true,
     instantPreview: true,
+    rowVisibilityField: HIDDEN_FIELD_NAME,
     skipCollections: [
       "users",
       "media",
@@ -475,12 +480,25 @@ export const plugins: Plugin[] = [
     skipGlobals: ["site-settings"],
   }),
 
+  auditLogPlugin({
+    access: accessPolicy.plugins["audit-log"],
+  }),
+
   mcpPluginConfig,
 
   runAfter(
     mcpPluginConfig,
-    auditLogPlugin({
-      access: accessPolicy.plugins["audit-log"],
+    contentAgentPlugin({
+      access: canUseContentAgent,
+      apiKey: process.env.ANTHROPIC_API_KEY,
+      disabled: !process.env.MCP_API_KEY,
+      mcpApiKey: process.env.MCP_API_KEY ?? "",
+      // On a preview serverURL is the production domain.
+      imageInput: !isPreview,
+      mcpUrl: isPreview ? `https://${process.env.VERCEL_URL}/api/mcp` : undefined,
+      memoryDatabaseUrl: process.env.DATABASE_URL,
+      provider: "anthropic",
+      schemaPromptMode: "auto",
     })
   ),
 ];

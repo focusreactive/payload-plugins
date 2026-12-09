@@ -122,7 +122,9 @@ const TranslateFieldControl = ({ field }: { field: LabelledField }) => {
         view={view}
         fieldLabel={fieldLabelOf(field, i18n)}
         pair={pair}
-        onTranslate={() => void translate(value)}
+        onTranslate={() => {
+          void translate(value);
+        }}
         onUndo={undo}
         onRepeat={repeat}
       />

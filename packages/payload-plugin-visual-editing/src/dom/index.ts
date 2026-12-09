@@ -14,6 +14,14 @@ export {
   type VisualEditingFieldOptions,
   visualEditingField,
 } from "../client/visualEditingField.js";
+export {
+  applyVisualEditingRow,
+  applyVisualEditingRows,
+  type VisualEditingRowOptions,
+  type VisualEditingRowsOptions,
+  visualEditingRow,
+  visualEditingRows,
+} from "../client/visualEditingRow.js";
 export { stripMarkers } from "../stripMarkers.js";
 export {
   type BuildAdminEditUrl,

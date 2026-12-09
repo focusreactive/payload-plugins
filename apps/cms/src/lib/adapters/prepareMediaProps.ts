@@ -1,8 +1,12 @@
-import { withVisualEditingPath } from "@focus-reactive/payload-plugin-visual-editing/client";
+import {
+  visualEditingImage,
+  withVisualEditingPath,
+} from "@focus-reactive/payload-plugin-visual-editing/client";
 
 import { ImageAspectRatio } from "@/components/media/types";
 import type { ImageOverrides, PreparedMedia } from "@/components/media/types";
 import { getMediaUrl } from "@/lib/utils/getMediaUrl";
+import type { EditedField } from "@/lib/visualEditing/editedRows";
 import type { Media } from "@/payload-types";
 
 export interface MediaFieldData extends Partial<Omit<ImageOverrides, "aspectRatio">> {
@@ -20,7 +24,32 @@ function resolveAspectRatio(raw: ImageAspectRatio | string | null | undefined): 
   return validRatios.includes(raw ?? "") ? (raw as ImageAspectRatio) : ImageAspectRatio.auto;
 }
 
-export function prepareMediaProps(data: MediaFieldData | null | undefined): PreparedMedia {
+const emptyImageOf = (
+  data: MediaFieldData | null | undefined,
+  { document, key, path }: EditedField
+): PreparedMedia => {
+  const aspectRatio = resolveAspectRatio(data?.aspectRatio);
+  return {
+    data: {
+      kind: "image",
+      src: "",
+      ...(data?.width !== undefined && { width: data.width }),
+      ...(data?.height !== undefined && { height: data.height }),
+    },
+    imageProps: { aspectRatio },
+    visualEditing: visualEditingImage(document, path, key === undefined ? {} : { key }),
+  };
+};
+
+const hasNoImage = (data: MediaFieldData | null | undefined): boolean =>
+  data?.image === null || data?.image === undefined;
+
+export function prepareMediaProps(
+  data: MediaFieldData | null | undefined,
+  emptyImageField?: EditedField
+): PreparedMedia {
+  if (emptyImageField && hasNoImage(data)) return emptyImageOf(data, emptyImageField);
+
   const {
     image,
     aspectRatio: aspectRatioProp,

@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
@@ -69,7 +71,7 @@ function screenOf(liveRichText: () => LiveRichText<string>) {
 
 describe("live rich text", () => {
   let renders: PendingRender[];
-  let postToAdmin: ReturnType<typeof vi.fn>;
+  let postToAdmin: Mock;
   let live: LiveRichText<string>;
   let screen: ReturnType<typeof screenOf>;
   const savedShapes = createSavedRichTextShapes();

@@ -6,18 +6,26 @@ import {
   BarChart3,
   Bell,
   Calendar,
+  ChartLine,
   Clock,
   Compass,
   FileText,
+  Funnel,
   Gauge,
   GitBranch,
   Layers,
   LayoutGrid,
+  Mail,
   Map,
+  Mic,
+  PenLine,
+  Phone,
   Plug,
   Shield,
+  Signpost,
   Sparkles,
   Target,
+  TrendingUp,
   Users,
   Wand2,
   Workflow,
@@ -29,6 +37,8 @@ import { resolveLocale } from "@/lib/utils/resolveLocale";
 import { SectionContainer } from "@/components/shared";
 import { prepareMediaProps } from "@/lib/adapters/prepareMediaProps";
 import { prepareLinkProps } from "@/lib/adapters/prepareLinkProps";
+import type { WithEditedRows } from "@/lib/visualEditing/editedRows";
+import { rowAttrsOf } from "@/lib/visualEditing/editedRows";
 import type { CardsGridBlock } from "@/payload-types";
 
 import {
@@ -69,6 +79,14 @@ const ICON_MAP: Record<CardIcon, React.ReactElement> = {
   lightbulb: <LightbulbIcon />,
   monitor: <MonitorIcon />,
   "notification-box": <NotificationBoxIcon />,
+  mic: <Mic size={32} strokeWidth={1.5} />,
+  "pen-line": <PenLine size={32} strokeWidth={1.5} />,
+  signpost: <Signpost size={32} strokeWidth={1.5} />,
+  "chart-line": <ChartLine size={32} strokeWidth={1.5} />,
+  phone: <Phone size={32} strokeWidth={1.5} />,
+  mail: <Mail size={32} strokeWidth={1.5} />,
+  funnel: <Funnel size={32} strokeWidth={1.5} />,
+  "trending-up": <TrendingUp size={32} strokeWidth={1.5} />,
 };
 
 export async function CardsGridBlockComponent({
@@ -76,8 +94,9 @@ export async function CardsGridBlockComponent({
   items,
   section,
   id,
+  editedRows,
   ...settings
-}: CardsGridBlock) {
+}: WithEditedRows<CardsGridBlock>) {
   const locale = await resolveLocale();
 
   const cards: ICardContent[] = (items ?? []).map((item) => {
@@ -89,6 +108,7 @@ export async function CardsGridBlockComponent({
       icon,
       image: prepareMediaProps(item.image ?? null),
       link: prepareLinkProps(item.link, locale),
+      rowAttrs: rowAttrsOf(editedRows, "items", item.id),
       title: item.title,
     };
   });

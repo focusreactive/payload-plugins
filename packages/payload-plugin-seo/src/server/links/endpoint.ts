@@ -1,3 +1,4 @@
+import { GuardError } from "@focus-reactive/payload-plugin-guard";
 import type { PayloadRequest } from "payload";
 import { getPluginConfig } from "../../config";
 import {
@@ -20,6 +21,7 @@ import type { UsageDoc } from "../../keyphrases/usage";
 import { resolveLinkTargets } from "./resolveLinkTargets";
 import { resolveLinkedDocs } from "./resolveLinkedDocs";
 import { findLinkSourcePages, type LinkSourceRow } from "./sourceRows";
+import { takeLinkSuggestionsSlot } from "./throttle";
 import { toLinkSources } from "./toLinkSources";
 
 interface SuggestionSearch {
@@ -133,7 +135,10 @@ export function registerLinkSuggestionsEndpoint(guard: SeoGuard, scope: Keyphras
     path: LINK_SUGGESTIONS_PATH,
     maxBodyBytes: MAX_LINK_REQUEST_BYTES,
     input: (raw) => readLinkInput(raw, scope.collections),
-    handler: async ({ input: { body, request }, req, caller, system }) => {
+    handler: async ({ input: { body, request }, req, caller, system, principal }) => {
+      if (!takeLinkSuggestionsSlot(principal.user)) {
+        throw new GuardError(429, "Too many link suggestion requests; try again in a minute");
+      }
       const ref = await readReadableDoc({ req, caller, guard, scope }, body);
       const [candidates, linked] = await Promise.all([
         findUnlinkedCandidates(system, ref, scope.collections, request),

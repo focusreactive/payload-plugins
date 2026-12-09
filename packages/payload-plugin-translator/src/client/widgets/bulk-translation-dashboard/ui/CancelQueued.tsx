@@ -77,7 +77,14 @@ export function CancelQueued({ collection, words, list }: CancelQueuedProps) {
   const cancel = useCancelTranslations();
   const { error, run } = useActionError();
 
-  if (live.isError && !live.data) return <LiveReadFailed onRetry={() => void live.refetch()} />;
+  if (live.isError && !live.data)
+    return (
+      <LiveReadFailed
+        onRetry={() => {
+          void live.refetch();
+        }}
+      />
+    );
   const hidden = !live.data || live.data.size === 0;
 
   const stop = (ids: readonly DocumentId[]) => {

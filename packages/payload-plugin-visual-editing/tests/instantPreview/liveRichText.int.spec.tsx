@@ -3,6 +3,8 @@ import type { Root } from "react-dom/client";
 
 import { act, startTransition, use, useState } from "react";
 import { createRoot } from "react-dom/client";
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LiveRichTextRender } from "../../src/client/react/useUnsavedRender";
@@ -77,7 +79,7 @@ function NeverReady(): ReactNode {
 describe("LiveRichText", () => {
   let container: HTMLDivElement;
   let root: Root;
-  let postToAdmin: ReturnType<typeof vi.fn>;
+  let postToAdmin: Mock;
   let renders: PendingRender[];
   let render: LiveRichTextRender;
 

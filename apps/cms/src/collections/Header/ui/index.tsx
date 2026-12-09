@@ -11,7 +11,13 @@ import type { IHeaderProps } from "./types";
 
 const SCROLL_THRESHOLD_PX = 8;
 
-export function Header({ brand, navItems, actions, className }: IHeaderProps) {
+export function Header({
+  brand,
+  navItems,
+  actions,
+  className,
+  staysOpenWhileEdited,
+}: IHeaderProps) {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -34,7 +40,7 @@ export function Header({ brand, navItems, actions, className }: IHeaderProps) {
         <div className="flex items-center">
           <Brand brand={brand} />
         </div>
-        <DesktopNav navItems={navItems} />
+        <DesktopNav navItems={navItems} staysOpenWhileEdited={staysOpenWhileEdited} />
         <div className="flex items-center justify-end gap-2.5">
           <div className="hidden items-center gap-2.5 min-[860px]:flex">
             <HeaderActions actions={actions} />

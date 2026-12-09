@@ -21,6 +21,15 @@ beforeAll(async () => {
       response.writeHead(302, { location: "http://169.254.169.254/" }).end();
       return;
     }
+    if (request.url === "/big") {
+      response.end("x".repeat(1000));
+      return;
+    }
+    if (request.url === "/chunked") {
+      response.write("x".repeat(600));
+      setTimeout(() => response.end("x".repeat(600)), 20);
+      return;
+    }
     response.end("local");
   });
   await new Promise<void>((resolve) => server.listen(0, LOCAL, resolve));
@@ -57,4 +66,27 @@ describe("safeFetch against a local server", () => {
     expect((error as Error).name).toBe("TimeoutError");
     expect(Date.now() - started).toBeLessThan(1500);
   });
+
+  it("refuses a response larger than maxBytes, announced or streamed", async () => {
+    const options = { allowedHosts: [LOCAL], privateHosts, maxBytes: 500 };
+    const announced = await safeFetch(`${origin}/big`, options).catch((error: unknown) => error);
+    expect(announced).toBeInstanceOf(GuardError);
+    const streaming = await safeFetch(`${origin}/chunked`, options);
+    const streamed = await streaming.text().catch((error: unknown) => error);
+    expect(streamed).toBeInstanceOf(Error);
+    const fits = await safeFetch(`${origin}/`, options);
+    expect(await fits.text()).toBe("local");
+  });
+});
+
+describe("safeFetch address ranges", () => {
+  it.each(["2002:7f00:1::1", "2001:0:4136:e378:8000:63bf:3fff:fdd2", "64:ff9b:1::1", "fec0::1"])(
+    "refuses the IPv6 literal %s",
+    async (address) => {
+      const refused = await safeFetch(`http://[${address}]/`, { allowedHosts: [address] }).catch(
+        (error: unknown) => error
+      );
+      expect(refused).toBeInstanceOf(GuardError);
+    }
+  );
 });
