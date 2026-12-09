@@ -452,6 +452,7 @@ export const plugins: Plugin[] = [
     mcpPluginConfig,
     contentAgentPlugin({
       access: canUseContentAgent,
+      apiKey: process.env.ANTHROPIC_API_KEY,
       disabled: !process.env.MCP_API_KEY,
       mcpApiKey: process.env.MCP_API_KEY ?? "",
       memoryDatabaseUrl: process.env.DATABASE_URL,
