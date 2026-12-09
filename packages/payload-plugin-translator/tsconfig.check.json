@@ -6,7 +6,15 @@
   // `.d.ts` for test files into `dist`.
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "noEmit": true
+    "noEmit": true,
+    // Resolves the package's own name to src instead of dist, so the scenarios in
+    // src/__tests__/public-surface type-check without a build first.
+    "paths": {
+      "@focus-reactive/payload-plugin-translator": ["./src/index.ts"],
+      "@focus-reactive/payload-plugin-translator/provider": ["./src/provider/index.ts"],
+      "@focus-reactive/payload-plugin-translator/runner": ["./src/runner/index.ts"],
+      "@focus-reactive/payload-plugin-translator/testing": ["./src/testing/index.ts"]
+    }
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist"]
