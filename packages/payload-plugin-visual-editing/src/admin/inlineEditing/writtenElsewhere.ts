@@ -6,18 +6,18 @@ import { watchAutosaves } from "./autosaveResponses.js";
 
 export type FormWrittenElsewhere = {
   document(): VeLiveDocument | null;
-  savedAt(): number;
+  savedAt(): number | null;
   isModified(): boolean;
   isSaving(): boolean;
-  reload(stored: PlainObject, savedAt: number): Promise<void>;
+  reload(stored: PlainObject): Promise<void>;
   tellEditsDropped(): void;
   warn(): void;
 };
 
 export type ReadStored = (document: VeLiveDocument) => Promise<PlainObject | null>;
 
-const timeOf = (stored: PlainObject): number | null => {
-  const savedAt = savedAtOf(stored);
+export const timeOf = (saved: unknown): number | null => {
+  const savedAt = savedAtOf(saved);
   const time = savedAt === undefined ? Number.NaN : Date.parse(savedAt);
   return Number.isNaN(time) ? null : time;
 };
@@ -35,16 +35,19 @@ export function watchWrittenElsewhere(
 
   const reloadedWith = async (document: VeLiveDocument): Promise<PlainObject | null> => {
     const wasModified = form.isModified();
+    const knownSavedAt = form.savedAt();
     const stored = await readStored(document);
     const savedAt = stored && timeOf(stored);
-    if (!stored || savedAt === null || savedAt <= form.savedAt()) return null;
+    if (!stored || savedAt === null || knownSavedAt === null || savedAt <= knownSavedAt) {
+      return null;
+    }
     if (wasModified) {
       if (warnedOf !== savedAt) form.warn();
       warnedOf = savedAt;
       return null;
     }
     const dropsEdits = form.isModified();
-    await form.reload(stored, savedAt);
+    await form.reload(stored);
     if (dropsEdits) form.tellEditsDropped();
     return stored;
   };

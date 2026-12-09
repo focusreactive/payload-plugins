@@ -53,7 +53,7 @@ describe("the open form of a document written in another window", () => {
     await comeBack();
 
     expect(readStored).toHaveBeenCalledWith(PAGE);
-    expect(form.reload).toHaveBeenCalledWith(stored, LOADED_AT + 5000);
+    expect(form.reload).toHaveBeenCalledWith(stored);
     expect(form.warn).not.toHaveBeenCalled();
   });
 
@@ -128,7 +128,7 @@ describe("the open form of a document written in another window", () => {
 
     expect(sent).not.toHaveBeenCalled();
     expect(await response.json()).toEqual({ doc: stored, message: "" });
-    expect(form.reload).toHaveBeenCalledWith(stored, LOADED_AT + 5000);
+    expect(form.reload).toHaveBeenCalledWith(stored);
   });
 
   it("lets an autosave started during the check go once nothing newer was stored", async () => {
@@ -170,6 +170,37 @@ describe("the open form of a document written in another window", () => {
 
     expect(form.reload).toHaveBeenCalled();
     expect(form.tellEditsDropped).toHaveBeenCalledTimes(1);
+    expect(form.warn).not.toHaveBeenCalled();
+  });
+
+  it("compares the stored document with the save the form knew when the check began", async () => {
+    let knownSavedAt = LOADED_AT;
+    let answer: (value: ReturnType<typeof storedAt>) => void = () => undefined;
+    const form = formOf({ savedAt: () => knownSavedAt });
+    stop = watchWrittenElsewhere(
+      window,
+      form,
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+    );
+
+    window.dispatchEvent(new Event("focus"));
+    knownSavedAt = LOADED_AT + 9000;
+    answer(storedAt(LOADED_AT + 5000));
+    await settle();
+
+    expect(form.reload).toHaveBeenCalled();
+  });
+
+  it("does not check a form that knows no save of its document", async () => {
+    const form = formOf({ savedAt: () => null });
+    stop = watchWrittenElsewhere(window, form, async () => storedAt(LOADED_AT + 5000));
+
+    await comeBack();
+
+    expect(form.reload).not.toHaveBeenCalled();
     expect(form.warn).not.toHaveBeenCalled();
   });
 });
