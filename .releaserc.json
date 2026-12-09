@@ -1,5 +1,5 @@
 {
-  "branches": ["main"],
+  "branches": ["main", { "name": "1.x", "range": "1.x", "channel": "1.x" }],
   "plugins": [
     [
       "@semantic-release/commit-analyzer",
