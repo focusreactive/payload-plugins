@@ -105,7 +105,19 @@ const otherRows = ({ data, field, originalDoc, path }: Args): unknown[] => {
   if (!(field.custom?.[MARKER] as Mark | undefined)?.rows) return [];
   const keys = path.map(String);
   const at = keys.findLastIndex((key) => /^\d+$/u.test(key));
-  const list = at < 0 ? undefined : dig(originalDoc, keys.slice(0, at));
+  if (at < 0) return [];
+  let stored: unknown = originalDoc;
+  for (const [index, key] of keys.slice(0, at).entries()) {
+    if (!/^\d+$/u.test(key)) {
+      stored = dig(stored, [key]);
+      continue;
+    }
+    const id = dig(data, [...keys.slice(0, index + 1), "id"]);
+    stored = Array.isArray(stored)
+      ? stored.find((row) => id !== undefined && dig(row, ["id"]) === id)
+      : undefined;
+  }
+  const list = stored;
   if (!Array.isArray(list)) return [];
   const rest = keys.slice(at + 1);
   const own = dig(data, [...keys.slice(0, at + 1), "id"]);

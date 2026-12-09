@@ -41,6 +41,8 @@ export const nodeFault = (node: TypedNode): string => {
   }
   if ("fields" in node) return "";
   if (node.required && empty(node)) return "This field is required.";
+  if (node.type === "color" && node.value && !/^#[0-9a-f]{6}$/iu.test(String(node.value)))
+    return "Pick a colour or type it as #rrggbb.";
   if (node.type === "number") {
     const held = numberOf(node.value);
     if (Number.isFinite(held)) {

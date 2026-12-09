@@ -29,6 +29,8 @@ let pageId: number | string;
 let ids: string[];
 let editor: Record<string, string>;
 
+const sendBody = (body: Node) => send(body, editor);
+
 const patch = (dates: unknown, headers: Record<string, string>) =>
   booted.request(`/pages/${pageId}?depth=0`, send({ dates }, headers));
 
@@ -127,5 +129,43 @@ describe("an editor in a row of a list", () => {
     const response = await patch(rows([changed]), editor);
 
     expect(response.status).toBe(403);
+  });
+
+  it("finds the enclosing rows by id after reordering them", async () => {
+    const page = await booted.payload.create({
+      collection: "pages",
+      data: {
+        title: "Days",
+        days: [
+          { slots: [{ settings: [structuredClone(LOGOS)] }, { settings: [] }] },
+          { slots: [{ settings: [] }, { settings: [] }] },
+        ],
+      },
+    });
+    const [first, second] = page.days as Node[];
+    const slots = (day: Node) => (day.slots as Node[]).map((slot) => ({ ...slot }));
+    const send = (attachTo: Node) => {
+      const days = [
+        { id: second.id, slots: slots(second) },
+        { id: first.id, slots: slots(first) },
+      ];
+      const day = days.find((entry) => entry.id === attachTo.id) as { slots: Node[] };
+      day.slots[1].settings = [blankLogos()];
+      return booted.request(`/pages/${page.id}?depth=0`, sendBody({ days }));
+    };
+
+    expect((await send(first)).status).toBe(200);
+    expect((await send(second)).status).toBe(403);
+  });
+});
+
+describe("a color", () => {
+  it("is refused when it is not #rrggbb", async () => {
+    await expect(
+      booted.payload.create({
+        collection: "pages",
+        data: { title: "Bad", settings: [{ name: "c", type: "color", value: "red;x" }] },
+      })
+    ).rejects.toThrow();
   });
 });

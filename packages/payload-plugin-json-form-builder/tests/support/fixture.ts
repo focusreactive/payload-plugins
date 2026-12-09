@@ -95,6 +95,11 @@ const config = (url: string) =>
           { name: "title", type: "text" },
           jsonField({ name: "settings", shares: true }),
           { name: "dates", type: "array", fields: [jsonField({ name: "settings" })] },
+          {
+            name: "days",
+            type: "array",
+            fields: [{ name: "slots", type: "array", fields: [jsonField({ name: "settings" })] }],
+          },
         ],
       },
       {
