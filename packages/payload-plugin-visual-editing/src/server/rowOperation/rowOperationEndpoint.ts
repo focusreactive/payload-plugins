@@ -1,5 +1,3 @@
-import type { RegisterEndpoint } from "../guarded.js";
-
 import type { PlainObject } from "../../shared/plainObject.js";
 import type {
   VeEditedField,
@@ -362,7 +360,7 @@ const answeredOnce = async <Answer extends object>(
   return answered;
 };
 
-export const rowOperationEndpoint = (options: RowEndpointOptions): RegisterEndpoint =>
+export const rowOperationEndpoint = (options: RowEndpointOptions) =>
   draftFieldEndpoint({
     answer: (field, asked: AskedRowOperation, req, timings) =>
       answeredOnce(asked, req, () => answerOf(field, asked, req, options, timings)),

@@ -20,7 +20,7 @@ export type SourceFingerprint =
 
 // TODO(core-deps): zod in `core` relaxes its dependency-free rule — see the task contract,
 // "Deferred — validation in core". Revisit if `@repo/translator-core` is ever extracted.
-const recordedMap = z.record(z.string().nullable());
+const recordedMap = z.record(z.string(), z.string().nullable());
 
 const asFieldMap = (stored: string): RecordedFingerprints | null => {
   try {

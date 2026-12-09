@@ -66,7 +66,8 @@
     "test": "bun run embed && vitest run"
   },
   "dependencies": {
-    "@focus-reactive/payload-plugin-guard": "0.2.0"
+    "@focus-reactive/payload-plugin-guard": "0.2.0",
+    "zod": "^3.25.0 || ^4.0.0"
   },
   "peerDependencies": {
     "@payloadcms/ui": "^3.90.0",

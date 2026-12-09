@@ -441,14 +441,11 @@ export const plugins: Plugin[] = [
     skipGlobals: ["site-settings"],
   }),
 
-  mcpPluginConfig,
+  auditLogPlugin({
+    access: accessPolicy.plugins["audit-log"],
+  }),
 
-  runAfter(
-    mcpPluginConfig,
-    auditLogPlugin({
-      access: accessPolicy.plugins["audit-log"],
-    })
-  ),
+  mcpPluginConfig,
 
   runAfter(
     mcpPluginConfig,

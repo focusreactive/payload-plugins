@@ -16,6 +16,7 @@ import {
   createUser,
   type FixturePolicy,
   isAdmin,
+  isEditor,
   isStaff,
   json,
   login,
@@ -248,6 +249,42 @@ describe("completeness", () => {
       ],
     }));
     expect(different).toContain("plugins.notes.publish: the plugin was given a different gate");
+  });
+
+  it("refuses MCP grants that do not match the plugin's or name no capability", async () => {
+    const granted = await problemsOf((current) => ({
+      ...current,
+      plugins: { notes: { ...current.plugins.notes, mcp: { publish: isEditor, ghost: isEditor } } },
+    }));
+    expect(granted).toContain("plugins.notes.mcp.ghost: unknown key");
+    expect(granted).toContain("plugins.notes.mcp.publish: the plugin was given a different gate");
+  });
+
+  it("refuses an MCP grant given only in the plugin options, and accepts a matching all", async () => {
+    const withMcp =
+      (mcp: "all" | Record<string, typeof isEditor>) =>
+      (config: Config): Config => ({
+        ...config,
+        plugins: [
+          notesPlugin({ access: { ...policy.plugins.notes, mcp }, secret: MACHINE_SECRET }),
+        ],
+      });
+    const notGranted = await problemsOf(undefined, withMcp("all"));
+    expect(notGranted).toContain(
+      "plugins.notes.mcp.publish: the plugin was given a gate the policy does not grant"
+    );
+    const emptyPolicy = await problemsOf(
+      (current) => ({ ...current, plugins: { notes: { ...current.plugins.notes, mcp: {} } } }),
+      withMcp({ publish: isEditor })
+    );
+    expect(emptyPolicy).toContain(
+      "plugins.notes.mcp.publish: the plugin was given a gate the policy does not grant"
+    );
+    const config = await withAccessPolicy(
+      { ...policy, plugins: { notes: { ...policy.plugins.notes, mcp: "all" } } } as never,
+      buildFixtureConfig(temporaryDirectory(), { extend: withMcp("all") })
+    );
+    expect(config.collections.length).toBeGreaterThan(0);
   });
 
   it("refuses a locked operation whose entry is not nobody", async () => {

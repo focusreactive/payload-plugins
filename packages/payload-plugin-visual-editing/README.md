@@ -1507,7 +1507,7 @@ import { visualEditingRows } from '@focus-reactive/payload-plugin-visual-editing
 
 `visualEditingRows(owner, path, options?)` returns `data-ve-rows*` attributes; without React, `applyVisualEditingRows(element, owner, path, options?)` from `./dom` sets them. While the field holds no row, the pointer over that element shows its frame and one **+** in its middle, which adds the first row; inside a row, **Select the parent row** next to it goes to that row. An element whose field holds rows is left alone, so it may wrap them at all times. A field with a `defaultValue` is never empty on the page: Payload fills the default into every read of a document whose value for that field is missing, which for a localized `blocks` or `array` field is what an emptied one looks like, so the removed rows are followed by the default ones, with new ids on each read. Give a new document its first rows in a `beforeValidate` hook of the field on `create` instead, and an emptied field stays empty. For a field inside a row pass `options.key`, the path with the ids of the rows around it (`layout.${block.id}.items` for `layout.2.items`), so the admin finds the list of that block after the blocks moved; without it the admin takes the path as the page rendered it. Pass the attributes only in draft mode.
 
-`rowOperations: false`, on the plugin, on `VisualEditing.Provider` or on `mountVisualEditing`, turns it off: on the plugin the admin then says it supports no rows and answers no operation, on the page no toolbar is drawn.
+`rowOperations: false`, on the plugin, on `VisualEditing.Provider` or on `mountVisualEditing`, turns it off: on the plugin the admin then says it supports no rows and answers no operation, the server registers no `row-operation` and `row-options` endpoints and no `getRows` and `changeRows` MCP tools, and on the page no toolbar is drawn.
 
 #### Showing a new row as the site renders it
 
@@ -2131,6 +2131,44 @@ The plugin reads with its own rights in two places, and never returns what it re
   The endpoint loads that user by the id the signed grant holds, to check their session and capability again.
 - An edit on the page is written into the stored draft of the top-level field, so the fields of a row the editor cannot read stay as they are.
   The plugin reads that field as it is stored, and saves the result with the editor's access.
+
+## AI agents over MCP
+
+MCP access is off until you grant it in the policy, next to the panel grants:
+
+```ts
+plugins: {
+  "visual-editing": {
+    preview: isEditor,
+    editInline: isEditor,
+    mcp: { preview: isEditor, editInline: isEditor },
+  },
+},
+```
+
+Over MCP a user never gets more than their panel grant: the `mcp` gate only narrows it, and `mcp: "all"` allows every capability with the panel gates alone.
+
+With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds these tools to its MCP server.
+Each tool acts as the user the MCP API key belongs to, whom the matching `mcp` gate must admit, and who needs the same rights as in the admin: read access to the document and, for an edit, update access to the document and the field.
+
+| Tool | Capability | What it does |
+| --- | --- | --- |
+| `visual-editing_getPreviewUrl` | `preview` | the admin link of a document and the link of its Live Preview, taken from `admin.livePreview.url` as the admin does; the link opens only for a user signed in to the admin |
+| `visual-editing_editField` | `editInline` | changes one text, textarea or upload field in the latest draft, as `POST /api/visual-editing/field-edit` does; the field is addressed by its key, with a row's `id` in place of its index; pass `base`, the value you read, and the tool refuses when the field changed since |
+| `visual-editing_getRows` | `editInline` | reads the rows of a blocks or array field, the blocks that can be added and what may be done, as `POST /api/visual-editing/row-options` does; not registered with `rowOperations: false` |
+| `visual-editing_changeRows` | `editInline` | moves, duplicates, removes, hides, adds or restores a row, as `POST /api/visual-editing/row-operation` does; not registered with `rowOperations: false` |
+
+The three `editInline` tools exist only with `instantPreview` and `inlineEditing`, like their endpoints.
+They write drafts and never publish, and they refuse a collection or global without `versions.drafts`.
+They do not edit rich text, and they do not add a row from a block template: for those, an agent uses the collection's own update tool.
+`visual-editing_getPreviewUrl` calls the project's `livePreview.url` function with the document as the editor sees it.
+
+The `visual-editing` skill gives agents short instructions: how a field is addressed, how to change a field or rows, and what the tools never do.
+The MCP server instructions tell agents to read it with `getSkill` before they use a tool.
+
+Each MCP API key has a switch for every tool and for `getSkill` in **MCP > API Keys**.
+Payload turns a new switch on for existing keys, so review the keys after you upgrade.
+With database migrations, create a migration after you upgrade: each tool adds a column to `payload-mcp-api-keys`.
 
 ## Upgrading from 2.0
 

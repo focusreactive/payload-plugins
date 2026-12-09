@@ -14,6 +14,7 @@ import {
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import {
   buildConfig,
+  type Config,
   getPayload,
   handleEndpoints,
   type Payload,
@@ -77,8 +78,26 @@ export const policy = defineAccessPolicy({
       viewKeyphrases: hasRole("admin", "editor", "viewer"),
       editKeyphrases: isEditor,
       generate: isEditor,
+      mcp: { viewKeyphrases: isStaff, editKeyphrases: isEditor, generate: isEditor },
     },
   },
+});
+
+export type McpTool = {
+  name: string;
+  handler: (
+    args: Record<string, unknown>,
+    req: PayloadRequest
+  ) => Promise<{ content: { text: string }[]; isError?: boolean }>;
+};
+
+export const mcpOptions: {
+  mcp?: { tools?: McpTool[]; serverOptions?: { instructions?: string } };
+} = {};
+
+const fakeMcpPlugin = Object.assign((incoming: Config) => incoming, {
+  slug: "@payloadcms/plugin-mcp",
+  options: mcpOptions,
 });
 
 const extractPage: ContentExtractor = async (values, _ctx, { resolveDocs, helpers }) => {
@@ -139,6 +158,7 @@ const config = (url: string) =>
         generation: { apiKey: OPENAI_KEY },
         access: policy.plugins.seo,
       }),
+      fakeMcpPlugin,
     ],
   });
 

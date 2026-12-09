@@ -24,6 +24,7 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 - [Lifecycle callbacks](#lifecycle-callbacks)
 - [Provenance and staleness](#provenance-and-staleness)
 - [HTTP endpoints you can call](#http-endpoints-you-can-call)
+- [AI agents over MCP](#ai-agents-over-mcp)
 - [Exports reference](#exports-reference)
 - [Experimental: rich text one container at a time](#experimental-rich-text-one-container-at-a-time)
 - [Migrating from 0.19](#migrating-from-019)
@@ -650,6 +651,58 @@ The field must be localized and the two locales must differ.
 > The plugin mounts further routes under `/api/translator/` to serve its own admin panels: status, cancel and staleness.
 > They are not part of the published contract and may change in any release.
 > Call the endpoints above instead.
+
+## AI agents over MCP
+
+_Since v0.21.0._
+
+MCP access is off until you grant it in the policy, next to the panel grants:
+
+```ts
+plugins: {
+  translator: {
+    translate: isEditor,
+    translateInBulk: isEditor,
+    publish: isAdmin,
+    manageJobs: isAdmin,
+    mcp: { translate: isEditor, translateInBulk: isEditor, publish: isAdmin, manageJobs: isAdmin },
+  },
+},
+```
+
+Over MCP a user never gets more than their panel grant: the `mcp` gate only narrows it, and `mcp: "all"` allows every capability with the panel gates alone.
+
+With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds the tools below and the `translator` skill to its MCP server.
+Every tool acts as the user the MCP API key belongs to, whom both the panel gate and the `mcp` gate of its capability must admit, and who needs the same document rights as in the admin panel.
+Every tool that queues a translation also needs the `mcp` grant for `translate`.
+The same pair of gates decides the extra rights inside a tool: `translateInBulk` for more than one document, `publish` for `translateAndPublish`, and `manageJobs` for jobs other users queued.
+A capability with no `mcp` gate is refused over MCP; `mcp: "all"` allows every capability with the panel gates alone.
+
+| Tool | Capability | What it does |
+| --- | --- | --- |
+| `translator_translateDocument` | `translate` | Queues one document into one or more target locales, as `POST /enqueue` does. |
+| `translator_translateInBulk` | `translateInBulk` | Queues a list of documents of one collection, up to `maxDocumentsPerRequest`. |
+| `translator_translateAndPublish` | `publish` | Queues documents and publishes each target locale when it is translated. It also needs the `translate` grant. |
+| `translator_getDocumentStatus` | `translate` | The latest job of a document for each target locale. |
+| `translator_getCollectionStatus` | `translate` | Jobs in flight and recent failures across a collection. |
+| `translator_getStaleness` | `translate` | Target locales whose translation is older than the source. |
+| `translator_dismissStaleness` | `translate` | Marks a stale locale as acknowledged. |
+| `translator_runJob` | `translate` | Runs a queued job now. |
+| `translator_cancelJobs` | `translate` | Cancels queued jobs by id: the user's own, or any with `manageJobs`. |
+| `translator_cancelCollectionJobs` | `translateInBulk` | Cancels the queued jobs of a collection that the user may cancel. |
+
+The tools take the same snake_case fields as the HTTP endpoints, with `collection_slug` limited to the collections you passed to the plugin.
+Bulk tools take `collection_ids`, a list capped at `maxDocumentsPerRequest`, and at most 50 target locales.
+`select_all` and the field translation endpoint are not offered to agents: an agent names its documents, and the field result is not saved anywhere.
+
+- The `translator` skill tells agents how to use the tools.
+  It tells them to confirm the documents, locales and strategy with the user before a bulk job or a publishing job, because every run spends provider budget.
+  The MCP server instructions tell agents to read it with `getSkill` before they use a tool.
+- A queued job later runs as the user who queued it and checks their panel capabilities again.
+- The tools are registered with the routes, so they exist only when `levels` includes `documentLevel()` or `collectionLevel()`.
+- Each MCP API key has a switch for every tool and for `getSkill` in **MCP > API Keys**.
+  Payload turns a new switch on for existing keys, so review the keys after you upgrade.
+  With database migrations, create a migration after you upgrade: each tool adds a column to `payload-mcp-api-keys`.
 
 ## Exports reference
 

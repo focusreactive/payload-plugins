@@ -195,6 +195,39 @@ jsonField({ name: 'settings', shares: true })
 In that field's builder, two groups appear under *Add section*: **Attached sections**, each with a `×`, and **Shared sections**, each with a `+`.
 In the form, an attached section carries a `global` chip.
 
+## AI agents over MCP
+
+MCP access is off until you grant it in the policy, next to the panel grant:
+
+```ts
+plugins: {
+  "json-form-builder": { build: isAdmin, mcp: { build: isAdmin } },
+},
+```
+
+Over MCP a user never gets more than their panel grant: the `mcp` gate only narrows it, and `mcp: "all"` allows every capability with the panel gates alone.
+
+With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds these tools to its MCP server.
+Each tool acts as the user the MCP API key belongs to, whom the `mcp.build` gate must admit.
+
+| Tool | Capability | What it does |
+| --- | --- | --- |
+| `json-form-builder_validateForm` | `build` | checks a form definition the way the admin builder does: unknown keys and kinds, missing names, duplicate names, empty options, and required, range and row-count problems; takes `{ "form": [...] }` with at most 200 top-level nodes, 2,000 nodes in all, 16 levels deep and 400,000 characters |
+| `json-form-builder_listShapes` | `build` | the named field sets from the `shapes` option |
+
+The plugin has no endpoints, so there is no tool that saves a form.
+An agent saves the json field with Payload's own collection or global update tools, as a user would over REST.
+Those saves keep the checks above: the server refuses a change of shape from a user who lacks `build` with 403, and cleans rich text.
+The field hook checks the `build` gate of your policy for the user behind the key, so a user who passes it can change a form's shape through those tools whenever your policy lets that key update the collection.
+Grant collection updates to MCP keys with that in mind.
+
+The `json-form-builder` skill gives agents short instructions: the node format, how to change a form, validate it and save it.
+The MCP server instructions tell agents to read it with `getSkill` before they use a tool.
+
+Each MCP API key has a switch for every tool and for `getSkill` in **MCP > API Keys**.
+Payload turns a new switch on for existing keys, so review the keys after you upgrade.
+With database migrations, create a migration after you upgrade: each tool adds a column to `payload-mcp-api-keys`.
+
 ## Migrating from 1.x
 
 Version 2.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).

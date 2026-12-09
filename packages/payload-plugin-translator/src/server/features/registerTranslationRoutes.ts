@@ -8,17 +8,19 @@ import { registerCancelByCollectionRoute } from "./cancel-by-collection/index.js
 import { registerGetDocumentStatusRoute } from "./get-document-status/index.js";
 import { registerGetCollectionStatusRoute } from "./get-collection-status/index.js";
 import { registerStalenessRoutes } from "./staleness/index.js";
+import { registerTranslationTools } from "./registerTranslationTools.js";
 
 export type TranslationRoutesDeps = Pick<
   TranslationContext,
-  "taskRunnerFactory" | "access" | "provenanceServiceFactory" | "settings"
+  "taskRunnerFactory" | "access" | "provenanceServiceFactory" | "settings" | "collections"
 >;
 
 /** The staleness endpoints register even without provenance, and then report nothing stale. */
 export function registerTranslationRoutes(
   guard: TranslatorGuard,
-  { taskRunnerFactory, access, settings, provenanceServiceFactory }: TranslationRoutesDeps
+  deps: TranslationRoutesDeps
 ): void {
+  const { taskRunnerFactory, access, settings, provenanceServiceFactory } = deps;
   const { failedWindowMs, maxDocumentsPerRequest } = settings;
   registerEnqueueRoute(guard, { access, taskRunnerFactory, maxDocumentsPerRequest });
   registerRunRoute(guard, { access, taskRunnerFactory });
@@ -27,4 +29,5 @@ export function registerTranslationRoutes(
   registerGetDocumentStatusRoute(guard, { access, taskRunnerFactory });
   registerGetCollectionStatusRoute(guard, { access, taskRunnerFactory, failedWindowMs });
   registerStalenessRoutes(guard, { provenanceServiceFactory });
+  registerTranslationTools(guard, deps);
 }

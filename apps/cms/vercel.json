@@ -1,4 +1,5 @@
 {
+  "installCommand": "rm -rf ../../packages/*/node_modules && bun install",
   "buildCommand": "cd ../.. && bunx turbo run build --filter='./packages/*' && cd apps/cms && bun run migrate && bun run build",
   "crons": [
     {

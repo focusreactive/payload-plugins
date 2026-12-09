@@ -14,6 +14,7 @@ import {
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import {
   buildConfig,
+  type Config,
   getPayload,
   handleEndpoints,
   type Payload,
@@ -72,8 +73,32 @@ export const policy = defineAccessPolicy({
       build: isEditor,
       discard: isEditor,
       publish: isAdmin,
+      mcp: {
+        viewStatus: isEditor,
+        viewLog: isEditor,
+        build: isEditor,
+        discard: isEditor,
+        publish: isAdmin,
+      },
     },
   },
+});
+
+export type McpTool = {
+  name: string;
+  handler: (
+    args: Record<string, unknown>,
+    req: PayloadRequest
+  ) => Promise<{ content: { text: string }[]; isError?: boolean }>;
+};
+
+export const mcpOptions: {
+  mcp?: { tools?: McpTool[]; serverOptions?: { instructions?: string } };
+} = {};
+
+const fakeMcpPlugin = Object.assign((config: Config) => config, {
+  slug: "@payloadcms/plugin-mcp",
+  options: mcpOptions,
 });
 
 const config = (url: string) =>
@@ -114,6 +139,7 @@ const config = (url: string) =>
         collections: ["pages"],
         access: policy.plugins["netlify-deploy"],
       }),
+      fakeMcpPlugin,
     ],
   });
 

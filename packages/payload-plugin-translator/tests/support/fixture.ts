@@ -16,6 +16,7 @@ import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import {
   buildConfig,
   type CollectionConfig,
+  type Config,
   getPayload,
   handleEndpoints,
   type Payload,
@@ -82,8 +83,26 @@ export const policy = defineAccessPolicy({
       translateInBulk: isEditor,
       publish: isAdmin,
       manageJobs: isAdmin,
+      mcp: "all",
     },
   },
+});
+
+export type McpTool = {
+  name: string;
+  handler: (
+    args: Record<string, unknown>,
+    req: PayloadRequest
+  ) => Promise<{ content: { text: string }[]; isError?: boolean }>;
+};
+
+export const mcpOptions: {
+  mcp?: { tools?: McpTool[]; serverOptions?: { instructions?: string } };
+} = {};
+
+const fakeMcpPlugin = Object.assign((config: Config) => config, {
+  slug: "@payloadcms/plugin-mcp",
+  options: mcpOptions,
 });
 
 const posts: CollectionConfig = {
@@ -164,6 +183,7 @@ export const boot = async (): Promise<Booted> => {
           maxDocumentsPerRequest: MAX_DOCUMENTS_PER_REQUEST,
           access: policy.plugins.translator,
         }),
+        fakeMcpPlugin,
       ],
     })
   );

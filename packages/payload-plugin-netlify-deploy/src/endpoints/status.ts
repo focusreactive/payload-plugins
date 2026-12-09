@@ -3,11 +3,11 @@ import type { PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 import { phaseOf, summarize } from "../lib/status.js";
 import type { DeployStatus, NetlifyDeployOptions } from "../types.js";
 import { recordsOf } from "./records.js";
-import { openSite, siteUrl, type TargetInput } from "./target.js";
+import { openSite, siteUrl, type TargetInput, type ToolArgs } from "./target.js";
 
-export const status =
+export const readStatus =
   (options: NetlifyDeployOptions) =>
-  async (args: PanelHandlerArgs<TargetInput>): Promise<Response> => {
+  async (args: ToolArgs<TargetInput>): Promise<DeployStatus> => {
     const { req, api, site, target } = await openSite(options, args);
     const deploys = await api.deploys(site.id, 8);
     const phase = phaseOf(deploys[0], site);
@@ -30,7 +30,7 @@ export const status =
           since: liveBuildStartedAt ? new Date(liveBuildStartedAt) : null,
         })
       : [];
-    const body: DeployStatus = {
+    return {
       site: {
         name: site.name,
         url: siteUrl(site),
@@ -47,5 +47,9 @@ export const status =
         .map((deploy, index) => summarize(deploy, site, records[index] ?? null)),
       changes,
     };
-    return Response.json(body, { headers: { "Cache-Control": "no-store" } });
   };
+
+export const status =
+  (options: NetlifyDeployOptions) =>
+  async (args: PanelHandlerArgs<TargetInput>): Promise<Response> =>
+    Response.json(await readStatus(options)(args), { headers: { "Cache-Control": "no-store" } });

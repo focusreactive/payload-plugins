@@ -1,13 +1,10 @@
-import { GuardError, type Guard } from "@focus-reactive/payload-plugin-guard";
+import type { Guard } from "@focus-reactive/payload-plugin-guard";
 import { z } from "zod";
 import { customBlockEndpointPath } from "../constants/endpoints";
-import { getResolvedPagesConfig } from "../config";
 import { createScopedGa4Client } from "../services/ga4DataClient/scopedClient";
-import { buildPageFilterContext } from "../services/pageFilter/buildPageFilterContext";
 import { getJourneys } from "../services/queries/getJourneys";
 import { getKpis } from "../services/queries/getKpis";
 import { getLeadActions } from "../services/queries/getLeadActions";
-import { getSessionDetail } from "../services/queries/getSessionDetail";
 import { getTopCountries } from "../services/queries/getTopCountries";
 import { getTopDevices } from "../services/queries/getTopDevices";
 import { getTopEvents } from "../services/queries/getTopEvents";
@@ -17,7 +14,9 @@ import { listSessions } from "../services/queries/listSessions";
 import type { AnalyticsCapability, AnalyticsPluginConfig } from "../types/config";
 import type { BlockDefinition, BlockId } from "../types/layout";
 import { registerAbEndpoints } from "./ab";
-import { type QueryArgs, registerQuery } from "./query";
+import { registerAnalyticsTools } from "../mcp/tools";
+import { registerQuery } from "./query";
+import { pageFilterOf, sessionOf } from "./shared";
 import {
   AnalyticsQuerySchema,
   JourneysQuerySchema,
@@ -25,11 +24,6 @@ import {
   TopCountriesQuerySchema,
   TopNQuerySchema,
 } from "./validateBody";
-
-const SESSION_ID = /^[\w.:-]{1,128}$/u;
-
-const pageFilterOf = ({ req, caller }: QueryArgs<unknown>) =>
-  buildPageFilterContext({ req, caller }, getResolvedPagesConfig());
 
 export function registerEndpoints(
   guard: Guard<AnalyticsCapability>,
@@ -68,13 +62,7 @@ export function registerEndpoints(
     path: "/sessions/:id",
     capability: "viewSessions",
     schema: AnalyticsQuerySchema,
-    run: async (args) => {
-      const sessionId = args.params.id;
-      if (!(sessionId && SESSION_ID.test(sessionId))) {
-        throw new GuardError(400, "session id is not valid");
-      }
-      return getSessionDetail(propertyId, sessionId, args.input, await pageFilterOf(args));
-    },
+    run: (args) => sessionOf(propertyId, args, args.params.id),
   });
 
   for (const [blockId, definition] of Object.entries(registry)) {
@@ -94,5 +82,6 @@ export function registerEndpoints(
     });
   }
 
+  registerAnalyticsTools(guard, propertyId);
   if (config.ab) registerAbEndpoints(guard);
 }

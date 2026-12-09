@@ -37,7 +37,7 @@ type EntityLike = {
 
 export type Capability = "preview" | "editInline";
 
-export type Capabilities = Record<Capability, Gate>;
+export type Capabilities = Record<Capability, Gate> & { mcp: Record<Capability, Gate> };
 
 const DEFAULTABLE = new Set([
   "payload-folders",
@@ -61,10 +61,13 @@ const grantedUnlessDenied = (capability: Capability) =>
     return Boolean(req.user) && !(Array.isArray(denied) && denied.includes(capability));
   });
 
-export const capabilitiesOfTheUsers = (): Capabilities => ({
-  editInline: grantedUnlessDenied("editInline"),
-  preview: grantedUnlessDenied("preview"),
-});
+export const capabilitiesOfTheUsers = (): Capabilities => {
+  const gates = {
+    editInline: grantedUnlessDenied("editInline"),
+    preview: grantedUnlessDenied("preview"),
+  };
+  return { ...gates, mcp: gates };
+};
 
 const wrapper = () => {
   const gates = new Map<AccessFunction, Gate>();

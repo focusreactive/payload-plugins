@@ -165,24 +165,45 @@ export const accessPolicy = defineAccessPolicy({
   },
   jobs: { run: isAdmin, queue: isAdmin, cancel: isAdmin },
   plugins: {
-    "presets-plugin": {},
-    "scheduled-publish": {},
-    ab: { createVariant: isAdmin, splitTraffic: isAdmin },
+    "presets-plugin": { mcp: "all" },
+    "scheduled-publish": { mcp: "all" },
+    ab: {
+      createVariant: isAdmin,
+      splitTraffic: isAdmin,
+      mcp: "all",
+    },
     analytics: {
       viewAnalytics: isPageAuthor,
       viewSessions: isPageAuthor,
       viewAbResults: isPageAuthor,
+      mcp: "all",
     },
-    "audit-log": { export: isAdmin },
-    "comments-plugin": { view: isStaff, comment: isStaff, resolve: isStaff, moderate: isAdmin },
-    seo: { viewKeyphrases: isStaff, editKeyphrases: isStaff, generate: isStaff },
+    "audit-log": { export: isAdmin, mcp: "all" },
+    "comments-plugin": {
+      view: isStaff,
+      comment: isStaff,
+      resolve: isStaff,
+      moderate: isAdmin,
+      mcp: "all",
+    },
+    seo: {
+      viewKeyphrases: isStaff,
+      editKeyphrases: isStaff,
+      generate: isStaff,
+      mcp: "all",
+    },
     translator: {
       translate: isStaff,
       translateInBulk: isSiteManager,
       publish: isAdmin,
       manageJobs: isAdmin,
+      mcp: "all",
     },
-    "visual-editing": { preview: isStaff, editInline: isStaff },
+    "visual-editing": {
+      preview: isStaff,
+      editInline: isStaff,
+      mcp: "all",
+    },
   },
   allowedEndpoints: [
     {

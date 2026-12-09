@@ -1,7 +1,8 @@
-import { type Caller, GuardError } from "@focus-reactive/payload-plugin-guard";
+import { type Caller, type Guard, GuardError } from "@focus-reactive/payload-plugin-guard";
 import type { CollectionSlug } from "payload";
 
 import { MAX_ID_LENGTH } from "../lib/constants.js";
+import type { HtmlPreviewCapability } from "../types.js";
 
 export type Target = { collection: CollectionSlug; id: string };
 
@@ -18,3 +19,10 @@ export const readableTarget = async (caller: Caller, target: Target): Promise<Ta
   await caller.findByID({ collection: target.collection, id: target.id, depth: 0, draft: true });
   return target;
 };
+
+export const readTarget =
+  (guard: Guard<HtmlPreviewCapability>) =>
+  (raw: unknown): Target => {
+    const { collection, id } = (raw ?? {}) as Record<string, unknown>;
+    return { collection: guard.slug(collection) as CollectionSlug, id: readId(id) };
+  };

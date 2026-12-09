@@ -38,7 +38,11 @@ export type DraftField = {
   saveAsStored(data: Record<string, unknown>): Promise<unknown>;
 };
 
-type Refusal = { reason: SaveRefusal; status: number };
+export type Refusal = { reason: SaveRefusal; status: number };
+
+export type Operation<Answer extends object> = RegisterEndpoint & {
+  run(req: SignedInRequest, raw: unknown): Promise<Answer | Refusal>;
+};
 
 type DraftFieldEndpoint<Asked extends VeEditedField, Answer extends object> = {
   path: string;
@@ -177,40 +181,43 @@ type SignedInEndpoint<Asked, Answer extends object> = {
   fromTheAdminAlone?: boolean;
 };
 
-export const signedInEndpoint =
-  <Asked, Answer extends object>({
-    answer,
-    fromTheAdminAlone = false,
-    maxBodyBytes,
-    path,
-    readAsked,
-    refusedAnswer,
-  }: SignedInEndpoint<Asked, Answer>): RegisterEndpoint =>
-  (guard) => {
-    const refuse = ({ reason, status }: Refusal, timings: Timings): Response =>
-      json({ ...refusedAnswer, reason }, status, timings);
+export const signedInEndpoint = <Asked, Answer extends object>({
+  answer,
+  fromTheAdminAlone = false,
+  maxBodyBytes,
+  path,
+  readAsked,
+  refusedAnswer,
+}: SignedInEndpoint<Asked, Answer>): Operation<Answer> => {
+  const refuse = ({ reason, status }: Refusal, timings: Timings): Response =>
+    json({ ...refusedAnswer, reason }, status, timings);
 
+  const run = async (
+    req: SignedInRequest,
+    raw: unknown,
+    timings: Timings = timingsOf()
+  ): Promise<Answer | Refusal> => {
+    if (fromTheAdminAlone && !isFromTheOriginOfTheServer(req)) return FROM_ANOTHER_ORIGIN;
+    const asked = readAsked(raw);
+    if (!asked) return BODY_UNREADABLE;
+    try {
+      return await answer(req, asked, timings);
+    } catch (error) {
+      const refusal = refusalOfFailure(error);
+      if (refusal.status === FAILED) {
+        req.payload.logger.error({ err: error, msg: `[visual-editing] ${path} failed` });
+      }
+      return refusal;
+    }
+  };
+
+  const register: RegisterEndpoint = (guard) =>
     guard.endpoint({
       capability: "editInline",
       handler: async ({ input, req }) => {
         const timings = timingsOf();
-        if (fromTheAdminAlone && !isFromTheOriginOfTheServer(req)) {
-          return refuse(FROM_ANOTHER_ORIGIN, timings);
-        }
-        const asked = readAsked(input);
-        if (!asked) return refuse(BODY_UNREADABLE, timings);
-        try {
-          const answered = await answer(req as SignedInRequest, asked, timings);
-          return isRefusal(answered)
-            ? refuse(answered, timings)
-            : json(answered, ANSWERED, timings);
-        } catch (error) {
-          const refusal = refusalOfFailure(error);
-          if (refusal.status === FAILED) {
-            req.payload.logger.error({ err: error, msg: `[visual-editing] ${path} failed` });
-          }
-          return refuse(refusal, timings);
-        }
+        const answered = await run(req as SignedInRequest, input, timings);
+        return isRefusal(answered) ? refuse(answered, timings) : json(answered, ANSWERED, timings);
       },
       input: (raw: unknown) => raw,
       kind: "panel",
@@ -218,7 +225,9 @@ export const signedInEndpoint =
       method: "post",
       path: pathInPlugin(path),
     });
-  };
+
+  return Object.assign(register, { run });
+};
 
 export const draftFieldEndpoint = <Asked extends VeEditedField, Answer extends object>({
   answer,
@@ -227,7 +236,7 @@ export const draftFieldEndpoint = <Asked extends VeEditedField, Answer extends o
   path,
   readAsked,
   refusedAnswer,
-}: DraftFieldEndpoint<Asked, Answer>): RegisterEndpoint => {
+}: DraftFieldEndpoint<Asked, Answer>): Operation<Answer> => {
   const answerAbout = async (
     req: SignedInRequest,
     asked: Asked,

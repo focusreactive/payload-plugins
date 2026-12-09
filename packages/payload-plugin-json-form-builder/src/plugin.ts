@@ -11,6 +11,7 @@ import { jsonFormServer } from "./field/server.js";
 import { CONFIG_KEY } from "./config.js";
 import type { JsonFormClientConfig } from "./config.js";
 import type { TypedNode } from "./field/typedJson.js";
+import { registerJsonFormTools } from "./mcp/tools.js";
 
 const FIELD = "@focus-reactive/payload-plugin-json-form-builder/rsc#JsonFormField";
 const ANCHOR_NAME = "jsonFormAnchor";
@@ -89,6 +90,7 @@ export const jsonFormPlugin: (
       uploads = "media",
     } = options;
     const config: Config = { ...incoming };
+    registerJsonFormTools(guard, options);
 
     let library: JsonFormClientConfig["library"] = null;
 

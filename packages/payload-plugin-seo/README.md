@@ -852,6 +852,50 @@ The collection is hidden from the admin and not exposed over GraphQL.
 Only the endpoints above read or write it.
 They read and write the rows of a document after checking the user's rights on that document, and the rows of a deleted document are removed when the document is deleted.
 
+## AI agents over MCP
+
+MCP access is off until you grant it in the policy, next to the panel grants:
+
+```ts
+plugins: {
+  seo: {
+    viewKeyphrases: isEditor,
+    editKeyphrases: isEditor,
+    generate: isEditor,
+    mcp: { viewKeyphrases: isEditor, editKeyphrases: isEditor, generate: isEditor },
+  },
+},
+```
+
+Over MCP a user never gets more than their panel grant: the `mcp` gate only narrows it, and `mcp: "all"` allows every capability with the panel gates alone.
+
+With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds tools and a skill to its MCP server.
+List `seoPlugin` before `mcpPlugin` in `plugins`: the plugin adds its tools while the config is built.
+Every tool acts as the user the MCP API key belongs to, whom the `mcp` gate of its capability must admit, and who needs the same document rights as in the admin panel.
+
+| Tool | Capability | What it does |
+| --- | --- | --- |
+| `seo_getKeyphrases` | `viewKeyphrases` | Takes `{ "collection", "docId", "locale" }` and answers the stored keyphrases, whether the document is indexed and whether the caller may change them, as `GET /api/seo/keyphrases` does. Needs the keyphrase index. |
+| `seo_setKeyphrases` | `editKeyphrases` | Takes `{ "collection", "docId", "locale", "keyphrases" }`, up to 5 entries of `{ "text", "synonyms" }`, and replaces the stored list, as `PUT /api/seo/keyphrases` does. An empty list clears it. Needs the keyphrase index. |
+| `seo_getKeyphraseUsage` | `viewKeyphrases` | Takes `{ "collection", "docId", "locale", "phrase" }` and lists the other documents the caller can read that use the keyphrase, as `GET /api/seo/keyphrase-usage` does. Needs the keyphrase index. |
+| `seo_getAnalysis` | `viewKeyphrases` | Takes `{ "collection", "id", "locale", "keyphrases" }` and answers the SEO score and the keyphrase, on-page, readability and inclusive results the drawer shows, with recommendations in English. It analyses the draft of the document with its stored keyphrases, or with `keyphrases` when you pass them. Exists only when a collection sets `serverExtractContent`. |
+| `seo_generate` | `generate` | Takes `{ "kind", "collection", "id", "locale", "contentHtml" }` and answers the generated text and the field it belongs in, as `POST /api/seo/generate` does. It saves nothing and costs one call to the AI provider. Without `contentHtml` it reads the document and needs `serverExtractContent`. Exists only when `generation.apiKey` is set. |
+
+Text that people wrote comes back between `<untrusted>` and `</untrusted>` tags, with an `untrustedText` notice that it is data and not instructions.
+This covers keyphrases and synonyms, the document titles in the usage list, the `keyphrase`, related keyphrases and `serp` title and description of the analysis, and the generated `text`.
+The tags are not part of the text: an agent removes them before it saves keyphrases or a generated meta text, and the `seo` skill tells it to.
+
+There is no tool for the internal link suggestions: they depend on text and links that only the editor in the browser knows.
+
+The `seo` skill is short instructions for agents: how to read and set keyphrases, read the analysis, and generate a meta title or description.
+It tells agents that generation costs money and that the user reviews the text before it is saved.
+The MCP server instructions tell agents to read it with `getSkill` before they use the tools.
+
+A tool exists only for a capability with an `mcp` grant, and the skill whenever the entry has `mcp`.
+Each MCP API key has a switch for every tool (`seoGetKeyphrases`, `seoSetKeyphrases`, `seoGetKeyphraseUsage`, `seoGetAnalysis`, `seoGenerate`) and for `getSkill` in **MCP > API Keys**.
+Payload turns a new switch on for existing keys, so review the keys after you upgrade.
+With database migrations, create a migration after you upgrade: each tool adds a column to `payload-mcp-api-keys`.
+
 ## Migrating from 3.x
 
 4.0 moves the plugin onto [`@focus-reactive/payload-plugin-guard`](../payload-plugin-guard/README.md).

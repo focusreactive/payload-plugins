@@ -31,7 +31,7 @@ export const parseCreateVariantInput =
 
 export const createVariant =
   (options: AbTestingPluginConfig) =>
-  async ({ input, caller }: PanelHandlerArgs<CreateVariantInput>) => {
+  async ({ input, caller }: Pick<PanelHandlerArgs<CreateVariantInput>, "input" | "caller">) => {
     const { collection, id } = input;
     const slugField = options.collections[collection]?.slugField ?? DEFAULT_SLUG_FIELD;
     const parent = (await caller.findByID({ collection, id, depth: 0 })) as unknown as Record<
@@ -58,8 +58,5 @@ export const createVariant =
       },
     })) as unknown as Record<string, unknown> | null;
 
-    return Response.json(
-      { id: copy?.id ?? null, slug, passPercentage: AB_INITIAL_PERCENTAGE },
-      { status: 201 }
-    );
+    return { id: copy?.id ?? null, slug, passPercentage: AB_INITIAL_PERCENTAGE };
   };

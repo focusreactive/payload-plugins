@@ -29,6 +29,7 @@ import {
   blockTemplateEndpoint,
   blockTemplatesEndpoint,
 } from "./rowTemplates/blockTemplatesEndpoint.js";
+import { registerEditingTools } from "../mcp/tools.js";
 import { idOfCollection, storedDocumentOf } from "./storedDocument.js";
 
 export type RenderHtml = (args: {
@@ -163,14 +164,19 @@ export const registerVisualEditingEndpoints = (
     blockTemplates,
     imageDescriptionField,
     inlineEditing,
+    rowOperations,
     rowVisibilityField,
     ...options
   }: UnsavedRichTextEndpointOptions & {
     imageDescriptionField: string;
     blockTemplates?: BlockTemplates;
+    rowOperations: boolean;
     rowVisibilityField?: string;
   }
 ): void => {
+  const rowOptionsOf = { blockTemplates, rowVisibilityField };
+  const rowOperation = rowOperationEndpoint(rowOptionsOf);
+  const rowOptions = rowOptionsEndpoint(rowOptionsOf);
   const endpoints: RegisterEndpoint[] = [
     grantEndpoint,
     unsavedRichTextEndpoint(options),
@@ -182,10 +188,15 @@ export const registerVisualEditingEndpoints = (
           documentInfoEndpoint,
           blockTemplatesEndpoint(blockTemplates),
           blockTemplateEndpoint(blockTemplates),
-          rowOperationEndpoint({ blockTemplates, rowVisibilityField }),
-          rowOptionsEndpoint({ blockTemplates, rowVisibilityField }),
+          ...(rowOperations ? [rowOperation, rowOptions] : []),
         ]
       : []),
   ];
   for (const register of endpoints) register(guard);
+  if (inlineEditing) {
+    registerEditingTools(guard, {
+      fieldEdit: fieldEditEndpoint,
+      ...(rowOperations && { rowOperation, rowOptions }),
+    });
+  }
 };

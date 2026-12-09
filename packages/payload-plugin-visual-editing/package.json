@@ -107,7 +107,8 @@
   },
   "dependencies": {
     "@focus-reactive/payload-plugin-guard": "0.2.0",
-    "@vercel/stega": "^1.1.0"
+    "@vercel/stega": "^1.1.0",
+    "zod": "^3.25.0 || ^4.0.0"
   },
   "devDependencies": {
     "@lexical/history": "0.50.0",

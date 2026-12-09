@@ -15,6 +15,7 @@ import type {
 
 import packageJson from "../package.json";
 import { createPresetBlockTemplates, withBlockTemplates } from "./blockTemplates.js";
+import { PRESETS_SKILL } from "./mcp/skill.js";
 
 /** Default npm package name */
 const DEFAULT_PACKAGE_NAME = packageJson.name;
@@ -477,6 +478,8 @@ export const presetsPlugin: (options: GuardedPluginOptions<PresetsPluginConfig, 
           "[presets] overrides.access is not accepted: the presets collection's access comes from the access policy"
         );
       }
+
+      guard.skill(PRESETS_SKILL);
 
       const blockMap = new Map<string, Block>();
       const userLabels: unknown[] = [];

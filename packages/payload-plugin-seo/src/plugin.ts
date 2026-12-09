@@ -8,7 +8,10 @@ import {
   PLUGIN_NAME,
   SEO_CAPABILITIES,
 } from "./constants";
+import { registerAnalysisTool } from "./server/analysis/tool";
 import { registerGenerateEndpoint } from "./server/generate/endpoint";
+import { registerGenerateTool } from "./server/generate/tool";
+import { SEO_SKILL } from "./server/mcp/skill";
 import { resolveApiKey } from "./server/generate/apiKey";
 import { withKeyphraseIndex } from "./server/keyphrases/withKeyphraseIndex";
 import type {
@@ -74,7 +77,17 @@ export const seoPlugin = createGuardedPlugin<SeoPluginConfig, SeoCapability>({
     setPluginConfig(effective, thresholds);
 
     const apiKey = resolveApiKey(effective.generation);
-    if (apiKey) registerGenerateEndpoint(guard, effective, apiKey);
+    if (apiKey) {
+      registerGenerateEndpoint(guard, effective, apiKey);
+      registerGenerateTool(guard, effective, apiKey);
+    }
+
+    const scope = {
+      collections: collections.map((c) => c.slug),
+      locales: effective.supportedLocales ?? DEFAULT_LOCALES,
+    };
+    registerAnalysisTool(guard, effective, scope, indexesKeyphrases(effective));
+    guard.skill(SEO_SKILL);
 
     const merged = mergeTranslations(
       (incoming.i18n?.translations as never) ?? {},
@@ -88,14 +101,6 @@ export const seoPlugin = createGuardedPlugin<SeoPluginConfig, SeoCapability>({
 
     if (!indexesKeyphrases(effective)) return config;
 
-    return withKeyphraseIndex(
-      config,
-      effective,
-      {
-        collections: collections.map((c) => c.slug),
-        locales: effective.supportedLocales ?? DEFAULT_LOCALES,
-      },
-      guard
-    );
+    return withKeyphraseIndex(config, effective, scope, guard);
   },
 });
