@@ -14,7 +14,7 @@
     "lint:fix": "ultracite fix",
     "format": "ultracite fix",
     "check-types": "turbo run check-types",
-    "release": "multi-semantic-release --ignore-private-packages",
+    "release": "multi-semantic-release --ignore-private-packages --ignore-packages=packages/create-ideal-cms/**,packages/payload-plugin-ab/**,packages/payload-plugin-analytics/**,packages/payload-plugin-audit-log/**,packages/payload-plugin-comments/**,packages/payload-plugin-guard/**,packages/payload-plugin-html-preview/**,packages/payload-plugin-netlify-deploy/**,packages/payload-plugin-presets/**,packages/payload-plugin-scheduling/**,packages/payload-plugin-seo/**,packages/payload-plugin-stacked-editing/**,packages/payload-plugin-translator/**,packages/payload-plugin-visual-editing/**,packages/payload-plugin-workflows/**,packages/security-check/**,packages/tailwind-config/**,packages/typescript-config/**",
     "prepare": "lefthook install"
   },
   "devDependencies": {
