@@ -10,6 +10,9 @@ import { watchWrittenElsewhere } from "./writtenElsewhere.js";
 export const CHANGED_ELSEWHERE_WARNING =
   "This document was changed in another window. Reload the page to see those changes: saving here would undo them.";
 
+export const EDITS_DROPPED_NOTICE =
+  "This document was changed in another window and now shows those changes. Type your last edit again.";
+
 export function useWrittenElsewhere(form: OpenDocumentForm): void {
   const apiUrl = useAdminApiUrl();
   const { lastUpdateTime, setLastUpdateTime } = useDocumentInfo();
@@ -34,6 +37,7 @@ export function useWrittenElsewhere(form: OpenDocumentForm): void {
             latest.current.setLastUpdateTime(savedAt);
           },
           savedAt: () => latest.current.lastUpdateTime,
+          tellEditsDropped: () => toast.info(EDITS_DROPPED_NOTICE),
           warn: () => toast.warning(CHANGED_ELSEWHERE_WARNING, { duration: Infinity }),
         },
         (document) => storedDocumentOf(apiUrl, document, fetch)

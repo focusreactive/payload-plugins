@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   type FormWrittenElsewhere,
@@ -17,6 +17,7 @@ const formOf = (changes: Partial<FormWrittenElsewhere> = {}): FormWrittenElsewhe
   isSaving: () => false,
   reload: vi.fn(async () => undefined),
   savedAt: () => LOADED_AT,
+  tellEditsDropped: vi.fn(),
   warn: vi.fn(),
   ...changes,
 });
@@ -25,8 +26,18 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("the open form of a document written in another window", () => {
   let stop: (() => void) | null = null;
+  const sent = vi.fn(async () => new Response("{}", { status: 200 }));
 
-  afterEach(() => stop?.());
+  beforeEach(() => {
+    window.fetch = sent;
+  });
+
+  afterEach(() => {
+    stop?.();
+    sent.mockClear();
+  });
+
+  const autosave = () => window.fetch("/api/pages/7?autosave=true&draft=true", { method: "PATCH" });
 
   const comeBack = async () => {
     window.dispatchEvent(new Event("focus"));
@@ -95,5 +106,70 @@ describe("the open form of a document written in another window", () => {
     await comeBack();
 
     expect(readStored).not.toHaveBeenCalled();
+  });
+
+  it("keeps an autosave started during the check from writing the rows it held before", async () => {
+    const stored = storedAt(LOADED_AT + 5000);
+    let answer: (value: typeof stored) => void = () => undefined;
+    const form = formOf();
+    stop = watchWrittenElsewhere(
+      window,
+      form,
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+    );
+
+    window.dispatchEvent(new Event("focus"));
+    const saving = autosave();
+    answer(stored);
+    const response = await saving;
+
+    expect(sent).not.toHaveBeenCalled();
+    expect(await response.json()).toEqual({ doc: stored, message: "" });
+    expect(form.reload).toHaveBeenCalledWith(stored, LOADED_AT + 5000);
+  });
+
+  it("lets an autosave started during the check go once nothing newer was stored", async () => {
+    let answer: (value: ReturnType<typeof storedAt>) => void = () => undefined;
+    stop = watchWrittenElsewhere(
+      window,
+      formOf(),
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+    );
+
+    window.dispatchEvent(new Event("focus"));
+    const saving = autosave();
+    answer(storedAt(LOADED_AT));
+    await saving;
+
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells the editor what was typed during the check was not kept", async () => {
+    let isModified = false;
+    let answer: (value: ReturnType<typeof storedAt>) => void = () => undefined;
+    const form = formOf({ isModified: () => isModified });
+    stop = watchWrittenElsewhere(
+      window,
+      form,
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+    );
+
+    window.dispatchEvent(new Event("focus"));
+    isModified = true;
+    answer(storedAt(LOADED_AT + 5000));
+    await settle();
+
+    expect(form.reload).toHaveBeenCalled();
+    expect(form.tellEditsDropped).toHaveBeenCalledTimes(1);
+    expect(form.warn).not.toHaveBeenCalled();
   });
 });

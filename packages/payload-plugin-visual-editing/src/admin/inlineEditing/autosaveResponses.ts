@@ -4,6 +4,7 @@ export type AutosaveWatch = {
   document(): VeDocument | null;
   started(): void;
   ended(isSaved: boolean): void;
+  held?(): Promise<Response | null> | null;
 };
 
 type Watched = { original: typeof fetch; watches: Set<AutosaveWatch> };
@@ -40,7 +41,9 @@ const watchedFetch =
     });
     for (const watch of watching) watch.started();
     try {
-      const response = await original.call(win, input, init);
+      const answers = await Promise.all(watching.map((watch) => watch.held?.() ?? null));
+      const answered = answers.find((answer) => answer !== null);
+      const response = answered ?? (await original.call(win, input, init));
       for (const watch of watching) watch.ended(response.ok);
       return response;
     } catch (error) {
