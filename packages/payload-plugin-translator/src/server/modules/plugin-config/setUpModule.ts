@@ -44,7 +44,7 @@ function setUpModule(
 export function setUpModules(
   chain: readonly TranslationModule[],
   builder: PluginConfigBuilder
-): void {
+): RightTable {
   const { access } = builder;
   const rights = new RightTable(
     access.translate,
@@ -54,4 +54,5 @@ export function setUpModules(
     }))
   );
   for (const member of chain) setUpModule(member, builder, rights);
+  return rights;
 }

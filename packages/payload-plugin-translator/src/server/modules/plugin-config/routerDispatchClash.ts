@@ -30,6 +30,7 @@ export function routerDispatchClashes(
     return {
       firstSegment: segment,
       routes: routes.map(({ method, path }) => ({ method, path })),
+      modules: [...new Set(routes.map((route) => route.owner.module))],
       fix:
         isHostModule && first.owner.module === segment
           ? { kind: "module", name: segment }
@@ -38,7 +39,11 @@ export function routerDispatchClashes(
   });
 }
 
-export function dispatchClashMessage(clash: DispatchClash, basePath: string): string {
+export function dispatchClashMessage(
+  clash: DispatchClash,
+  basePath: string,
+  components: string
+): string {
   const routes = clash.routes.map(({ method, path }) => `${method} ${path}`).join(", ");
   const first =
     clash.fix.kind === "module"
@@ -48,6 +53,6 @@ export function dispatchClashMessage(clash: DispatchClash, basePath: string): st
     `payload-plugin-translator: Payload's router reads "${clash.firstSegment}" as a collection or a ` +
     `globals path before it reads endpoints, so these routes are never reached: ${routes}. ` +
     `${first}, or rename the module, or rename the collection "${clash.firstSegment}"; ` +
-    "the collection may belong to another plugin."
+    `the collection may belong to another plugin.${components}`
   );
 }

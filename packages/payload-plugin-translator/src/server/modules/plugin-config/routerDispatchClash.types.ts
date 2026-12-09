@@ -7,5 +7,6 @@ export type OwnedRoute = Route & {
 export type DispatchClash = {
   readonly firstSegment: string;
   readonly routes: readonly Route[];
+  readonly modules: readonly string[];
   readonly fix: { readonly kind: "module"; readonly name: string } | { readonly kind: "basePath" };
 };

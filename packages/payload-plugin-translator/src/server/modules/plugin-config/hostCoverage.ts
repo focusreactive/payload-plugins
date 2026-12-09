@@ -69,14 +69,15 @@ const isCovered = (findings: readonly HostCoverageFinding[]): boolean => {
 export function withoutRoutesTheHostOverrides<Plugin extends Route>(
   routes: readonly Plugin[],
   hostEndpoints: readonly Route[],
-  basePath: string
+  basePath: string,
+  componentsNeeding: (route: Plugin) => string = () => ""
 ): Plugin[] {
   if (!hostEndpointsAreCompared(hostEndpoints)) return [...routes];
   return routes.filter((route) => {
     const findings = hostCoverage(route, hostEndpoints, basePath);
     for (const { kind, host } of findings) {
       console.warn(
-        `[translator] host endpoint ${host.method} ${host.path} ${kind} the plugin route ${route.method} ${route.path}`
+        `[translator] host endpoint ${host.method} ${host.path} ${kind} the plugin route ${route.method} ${route.path}${componentsNeeding(route)}`
       );
     }
     return !isCovered(findings);

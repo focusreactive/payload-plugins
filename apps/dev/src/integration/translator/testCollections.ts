@@ -34,6 +34,14 @@ export const plainCollection: CollectionConfig = {
   fields: [{ name: "title", type: "text", localized: true }],
 };
 
+export const gateLogCollection: CollectionConfig = {
+  slug: "gate-log",
+  fields: [
+    { name: "gate", type: "text" },
+    { name: "user", type: "relationship", relationTo: "users" },
+  ],
+};
+
 export function buildTestCollections(): CollectionConfig[] {
   const users: CollectionConfig = {
     slug: "users",

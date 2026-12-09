@@ -13,8 +13,7 @@ import {
   bulkTranslationDashboard,
   translateDocumentControl,
 } from "../composition/components/index.js";
-import { TranslateDocumentExport } from "../client/widgets/translate-document/index.js";
-import { BulkDocumentTranslationDashboard } from "../client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.export.js";
+import { GuardedTargetExport } from "../client/shared/ui/GuardedTarget/GuardedTarget.export.js";
 
 // `vi.mock` is hoisted; it sits below the imports only for the import/first lint rule.
 vi.mock("../core/translation-pipeline/index.js", async () => {
@@ -169,11 +168,15 @@ describe("translatorPlugin — the listed surfaces", () => {
     const { posts } = await build();
     expect(posts.admin.components.edit.beforeDocumentControls).toHaveLength(1);
     expect(posts.admin.components.edit.beforeDocumentControls[0]).toBeInstanceOf(
-      TranslateDocumentExport
+      GuardedTargetExport
+    );
+    expect(posts.admin.components.edit.beforeDocumentControls[0].serverProps.target.path).toMatch(
+      /TranslateDocument\.server$/
     );
     expect(posts.admin.components.beforeListTable).toHaveLength(1);
-    expect(posts.admin.components.beforeListTable[0]).toBeInstanceOf(
-      BulkDocumentTranslationDashboard
+    expect(posts.admin.components.beforeListTable[0]).toBeInstanceOf(GuardedTargetExport);
+    expect(posts.admin.components.beforeListTable[0].serverProps.target.path).toMatch(
+      /BulkTranslationDashboard\.server$/
     );
   });
 

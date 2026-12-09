@@ -28,6 +28,13 @@ export type TranslatorChannel = "session" | "api-key" | "mcp" | "other";
  * package naming, or depending on, where the gate came from. `req` is the whole request for the
  * same reason: a gate written against a narrower one cannot be passed a wider argument.
  *
+ * At a route `req` is Payload's request. In the panel it is a local request for the signed-in user:
+ * the full principal, the headers, the payload instance, the i18n, and the locale a route called
+ * without `?locale` gets, with `payloadAPI` `"local"` where a route has `"REST"`, and with empty
+ * route params, query and body. The two agree for routes called without `?locale`, so a control
+ * whose gate reads `req.locale` should not send one. A host auth strategy runs once more per admin
+ * page that holds a guarded target, and must be safe to repeat.
+ *
  * @since 1.0.0
  */
 export type TranslatorGate = (args: {

@@ -1,5 +1,7 @@
-import { TranslateDocumentExport } from "../../client/widgets/translate-document/index.js";
+import { clientComponentPath } from "../../client/shared/utils/componentPath.js";
+import { BUILT_IN_MODULE_NAMES } from "../../server/modules/plugin-config/builtInNames.js";
 import type { TranslationComponent } from "../../server/modules/plugin-config/index.js";
+import { TRANSLATE } from "../../server/modules/plugin-config/rights.js";
 
 /**
  * The per-document control on every managed collection's edit view. Calls `documentTranslation()`'s
@@ -9,11 +11,16 @@ import type { TranslationComponent } from "../../server/modules/plugin-config/in
  */
 export function translateDocumentControl(): TranslationComponent {
   return {
+    needs: [BUILT_IN_MODULE_NAMES.documentTranslation],
     attach(ctx) {
-      ctx.addCollectionComponent(
-        "beforeDocumentControls",
-        (collection) => new TranslateDocumentExport(collection, ctx.access)
-      );
+      ctx.addSlot({
+        slot: "beforeDocumentControls",
+        component: {
+          path: clientComponentPath("widgets/translate-document/ui/TranslateDocument.server"),
+        },
+        right: TRANSLATE,
+        props: ({ slug }) => ({ collectionSlug: slug }),
+      });
     },
   };
 }

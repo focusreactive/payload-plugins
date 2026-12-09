@@ -3,6 +3,8 @@ import type { CollectionConfig, Config, Endpoint } from "payload";
 
 import type { RawPayloadComponentExport } from "../../../../types/PayloadComponentExport.js";
 
+import type { GuardedTargetSource } from "../../../../types/GuardedTargetSource.types.js";
+import { GuardedTargetExport } from "../../../../client/shared/ui/GuardedTarget/GuardedTarget.export.js";
 import { resolveSettings } from "../../../../settings.js";
 import { RouteCutOff } from "../RouteCutOff.js";
 import { PluginConfigBuilder } from "../PluginConfigBuilder.js";
@@ -24,6 +26,7 @@ const deps = (collections: Array<{ slug: string }> = []) => ({
   schemaMap: new Map(),
   translationProvider: { translate: vi.fn() },
   walk: translationLanguages(),
+  guardedEntry: (source: GuardedTargetSource) => new GuardedTargetExport(source),
 });
 
 const ep = (method: string, path: string): Endpoint =>
@@ -62,62 +65,6 @@ describe("PluginConfigBuilder", () => {
     builder.applyTo(config);
 
     expect(config.endpoints).toHaveLength(2);
-  });
-
-  it("attaches components only to managed collections, on the right slot", () => {
-    const builder = new PluginConfigBuilder(deps([{ slug: "posts" }]));
-    const doc = component("doc");
-    const bulk = component("bulk");
-    builder.addCollectionComponent("beforeDocumentControls", () => doc);
-    builder.addCollectionComponent("beforeListTable", () => bulk);
-
-    const config = {
-      collections: [{ slug: "posts" }, { slug: "other" }],
-    } as unknown as Config;
-    builder.applyTo(config);
-
-    const posts = config.collections![0] as Record<string, any>;
-    const other = config.collections![1] as Record<string, any>;
-    expect(posts.admin.components.edit.beforeDocumentControls).toEqual([doc]);
-    expect(posts.admin.components.beforeListTable).toEqual([bulk]);
-    expect(other.admin).toBeUndefined(); // unmanaged collection untouched
-  });
-
-  it("deduplicates a collection component declared twice for the same slot + path", () => {
-    const builder = new PluginConfigBuilder(deps([{ slug: "posts" }]));
-    builder.addCollectionComponent("beforeDocumentControls", () => component("doc"));
-    builder.addCollectionComponent("beforeDocumentControls", () => component("doc"));
-
-    const config = { collections: [{ slug: "posts" }] } as unknown as Config;
-    builder.applyTo(config);
-
-    const posts = config.collections![0] as Record<string, any>;
-    expect(posts.admin.components.edit.beforeDocumentControls).toHaveLength(1); // one control, not two
-  });
-
-  it("keeps distinct components on the same slot when their paths differ", () => {
-    const builder = new PluginConfigBuilder(deps([{ slug: "posts" }]));
-    builder.addCollectionComponent("beforeDocumentControls", () => component("a"));
-    builder.addCollectionComponent("beforeDocumentControls", () => component("b"));
-
-    const config = { collections: [{ slug: "posts" }] } as unknown as Config;
-    builder.applyTo(config);
-
-    const posts = config.collections![0] as Record<string, any>;
-    expect(posts.admin.components.edit.beforeDocumentControls).toHaveLength(2);
-  });
-
-  it("dedups per (slot + path): the same path on different slots is not collapsed", () => {
-    const builder = new PluginConfigBuilder(deps([{ slug: "posts" }]));
-    builder.addCollectionComponent("beforeDocumentControls", () => component("x"));
-    builder.addCollectionComponent("beforeListTable", () => component("x"));
-
-    const config = { collections: [{ slug: "posts" }] } as unknown as Config;
-    builder.applyTo(config);
-
-    const posts = config.collections![0] as Record<string, any>;
-    expect(posts.admin.components.edit.beforeDocumentControls).toHaveLength(1);
-    expect(posts.admin.components.beforeListTable).toHaveLength(1);
   });
 
   it("registers admin providers into config.admin.components.providers", () => {

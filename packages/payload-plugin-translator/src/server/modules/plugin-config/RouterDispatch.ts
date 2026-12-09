@@ -4,10 +4,12 @@ import { TranslatorConfigError } from "../../../core/errors/index.js";
 
 import { RouteCutOff } from "./RouteCutOff.js";
 import { dispatchClashMessage, routerDispatchClashes } from "./routerDispatchClash.js";
-import type { OwnedRoute } from "./routerDispatchClash.types.js";
+import type { DispatchClash, OwnedRoute } from "./routerDispatchClash.types.js";
 
 const NOT_COMPARED =
   "payload-plugin-translator: host endpoints were not compared with the plugin's routes: Payload's path matcher could not be loaded.";
+
+export type ComponentsNeedingText = (modules: readonly string[]) => string;
 
 /**
  * Plugins listed after this one can still add a collection, so a clash the config-time check misses is caught at `onInit`.
@@ -19,8 +21,16 @@ export class RouterDispatch {
 
   private readonly basePath: string;
 
-  constructor(basePath: string) {
+  private readonly componentsNeedingText: ComponentsNeedingText;
+
+  constructor(basePath: string, componentsNeedingText: ComponentsNeedingText) {
     this.basePath = basePath;
+    this.componentsNeedingText = componentsNeedingText;
+  }
+
+  componentsNeedingRouteText(endpoint: Endpoint): string {
+    const owner = this.owners.get(endpoint);
+    return owner ? this.componentsNeedingText([owner.module]) : "";
   }
 
   own(endpoint: Endpoint, owner: OwnedRoute["owner"]): void {
@@ -29,7 +39,7 @@ export class RouterDispatch {
 
   refuseAClash(registered: readonly Endpoint[], slugs: readonly string[]): void {
     const [clash] = routerDispatchClashes(this.owned(registered), this.basePath, slugs);
-    if (clash) throw new TranslatorConfigError(dispatchClashMessage(clash, this.basePath));
+    if (clash) throw new TranslatorConfigError(this.messageOf(clash));
   }
 
   /**
@@ -47,10 +57,14 @@ export class RouterDispatch {
       );
       this.routeCutOff.record(clashes.flatMap((clash) => clash.routes));
       for (const clash of clashes) {
-        payload.logger.error(dispatchClashMessage(clash, this.basePath));
+        payload.logger.error(this.messageOf(clash));
       }
       await earlier?.(payload);
     };
+  }
+
+  private messageOf(clash: DispatchClash): string {
+    return dispatchClashMessage(clash, this.basePath, this.componentsNeedingText(clash.modules));
   }
 
   private owned(endpoints: readonly Endpoint[]): OwnedRoute[] {

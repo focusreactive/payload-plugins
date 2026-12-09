@@ -42,6 +42,10 @@
       "import": "./dist/client/app/cache/CacheProvider.server.js",
       "types": "./dist/client/app/cache/CacheProvider.server.d.ts"
     },
+    "./client/shared/ui/GuardedTarget/GuardedTarget.server": {
+      "import": "./dist/client/shared/ui/GuardedTarget/GuardedTarget.server.js",
+      "types": "./dist/client/shared/ui/GuardedTarget/GuardedTarget.server.d.ts"
+    },
     "./client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server": {
       "import": "./dist/client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server.js",
       "types": "./dist/client/widgets/bulk-translation-dashboard/ui/BulkTranslationDashboard.server.d.ts"

@@ -4,7 +4,7 @@ import type { TranslatorGate } from "../../../types/TranslatorAccess.types.js";
 
 import { channelOf } from "./channelOf.js";
 
-function isNavigationSignal(error: unknown): boolean {
+export function isNavigationSignal(error: unknown): boolean {
   return typeof error === "object" && error !== null && "digest" in error;
 }
 

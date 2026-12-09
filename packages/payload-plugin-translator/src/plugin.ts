@@ -1,6 +1,7 @@
 import type { Block, CollectionConfig, Config } from "payload";
 
 import { CacheProviderExport } from "./client/app/cache/CacheProvider.export.js";
+import { GuardedTargetExport } from "./client/shared/ui/GuardedTarget/GuardedTarget.export.js";
 import { collectionFacts } from "./client/app/cache/collectionFacts.js";
 import { configureAutoTranslate } from "./server/modules/auto-translate/index.js";
 import { configureProvenance } from "./server/modules/provenance/index.js";
@@ -304,10 +305,11 @@ export function translatorPlugin(
       schemaMap,
       translationProvider,
       walk,
+      guardedEntry: (source) => new GuardedTargetExport(source),
     });
     builder.addConfigModifier(configureStoredOnce(schemaMap));
-    setUpModules(chain, builder);
-    for (const component of components) component.attach(builder);
+    const rights = setUpModules(chain, builder);
+    builder.addComponents(components, rights, new Set(chain.map((member) => member.name)));
 
     builder.addConfigModifier(runnerConfigModifier);
     builder.addConfigModifier(autoTranslateModule.configure(collectionSlugs));

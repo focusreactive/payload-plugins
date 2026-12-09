@@ -41,7 +41,7 @@ describe("every component path a host's import map names", () => {
   const files = exportFilesIn(CLIENT);
 
   it("has export classes to check", () => {
-    expect(files.length).toBeGreaterThanOrEqual(4);
+    expect(files.length).toBeGreaterThanOrEqual(3);
   });
 
   it.each(files.map((file) => [relative(CLIENT, file), file]))(

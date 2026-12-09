@@ -7,7 +7,7 @@ import type { CollectionConfig, Config, Field } from "payload";
 
 import { translatorPlugin, type TranslatorPluginConfig } from "../../../plugin.js";
 import { CollectionFieldClashError } from "../../../server/modules/plugin-config/errors/CollectionFieldClashError.js";
-import { TranslationStatusCellExport } from "../../../client/widgets/translation-status-column/index.js";
+import { GuardedTargetExport } from "../../../client/shared/ui/GuardedTarget/GuardedTarget.export.js";
 import { documentTranslation } from "../../modules/index.js";
 import { TRANSLATION_STATUS_FIELD, translationStatusColumn } from "../translationStatusColumn.js";
 import { translateDocumentControl } from "../translateDocumentControl.js";
@@ -57,7 +57,7 @@ describe("the translation status column", () => {
     const column = columnOf(config, "pages");
     expect(column).toMatchObject({ type: "ui", label: "Translations" });
     expect(column && "admin" in column ? column.admin?.components?.Cell : undefined).toBeInstanceOf(
-      TranslationStatusCellExport
+      GuardedTargetExport
     );
     expect(columnOf(config, "users")).toBeUndefined();
   });

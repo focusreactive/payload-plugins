@@ -1,9 +1,8 @@
-import type { CollectionConfig, Field, PayloadRequest } from "payload";
+import type { CollectionConfig, PayloadRequest } from "payload";
 
 import type { TranslatorAccess } from "../../../types/TranslatorAccess.types.js";
 import type { ModuleRoute, RightReference } from "./ModuleRoute.types.js";
 import type { ConfigModifier } from "../../../types/ConfigModifier.js";
-import type { RawPayloadComponentExport } from "../../../types/PayloadComponentExport.js";
 import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import type { TranslationProvider } from "../../../core/domain/translation-providers/index.js";
 import type { LanguageTable } from "../../../traversal/index.js";
@@ -11,8 +10,6 @@ import type { TaskRunnerFactory } from "../task-runner/index.js";
 import type { RunRecordStoreFactory } from "../runs/index.js";
 import type { DocumentStalenessFactory, ProvenanceStoreFactory } from "../provenance/index.js";
 import type { TranslatorSettings } from "../../../settings.js";
-
-export type CollectionAdminSlot = "beforeDocumentControls" | "beforeListTable";
 
 export type ProvenanceAccess = {
   readonly storeFactory: ProvenanceStoreFactory;
@@ -43,30 +40,4 @@ export interface ModuleContext {
 
 export interface BuiltInInternals extends ConfigTimeContext {
   addConfigModifier(modifier: ConfigModifier): void;
-}
-
-/**
- * What an admin component may contribute: a slot or a field on each managed collection, nothing on
- * the server.
- * @internal
- */
-export interface ComponentContext extends ConfigTimeContext {
-  addCollectionComponent(
-    slot: CollectionAdminSlot,
-    make: (collection: CollectionConfig) => RawPayloadComponentExport
-  ): void;
-  /**
-   * A list column is a field. Called once per collection, because Payload writes into the field
-   * configs it sanitizes. A name the collection already has throws `CollectionFieldClashError`.
-   */
-  addCollectionField(make: () => Field): void;
-}
-
-/**
- * An admin control the plugin attaches to every managed collection.
- *
- * @since 1.0.0
- */
-export interface TranslationComponent {
-  attach(ctx: ComponentContext): void;
 }

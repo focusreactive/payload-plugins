@@ -12,6 +12,8 @@ import {
   translatorPlugin,
   withAutoTranslate,
   type TaskRunnerProvider,
+  type TranslatorAccess,
+  type TranslatorPluginConfig,
   type TranslationLifecycleCallbacks,
   type TranslationProvider,
   type TranslationRequest,
@@ -31,6 +33,9 @@ import { buildTestCollections } from "./testCollections";
 
 /** Payload's `autoRun.limit` default — these specs reproduce the cron's batching, not a run of one. */
 export const CRON_BATCH_LIMIT = 50;
+
+type TranslationComponent = TranslatorPluginConfig["components"][number];
+type TranslationModule = TranslatorPluginConfig["modules"][number];
 
 /**
  * A booted test Payload plus the throwaway resources to tear down after the suite.
@@ -103,6 +108,18 @@ export type BootOptions = {
   /** Also register the synchronous per-field surface, `POST {basePath}/field`. */
   fieldSurface?: boolean;
   laterPlugins?: Plugin[];
+  /**
+   * Replaces `[translateDocumentControl()]`.
+   */
+  components?: TranslationComponent[];
+  /**
+   * Defaults to all four gates open.
+   */
+  access?: TranslatorAccess;
+  /**
+   * Replaces `[documentTranslation()]`; `fieldSurface` is ignored when this is passed.
+   */
+  modules?: TranslationModule[];
   logger?: NonNullable<Parameters<typeof buildConfig>[0]["logger"]>;
 };
 
@@ -220,7 +237,7 @@ export async function bootTestPayload(opts?: BootOptions): Promise<TestPayload> 
     plugins: [
       translatorPlugin({
         collections: managed,
-        access: {
+        access: opts?.access ?? {
           translate: () => true,
           translateInBulk: () => true,
           publish: () => true,
@@ -228,10 +245,12 @@ export async function bootTestPayload(opts?: BootOptions): Promise<TestPayload> 
         },
         translationProvider: provider,
         runner: opts?.runner ?? createSyncRunner(),
-        modules: opts?.fieldSurface
-          ? [documentTranslation(), fieldTranslation()]
-          : [documentTranslation()],
-        components: [translateDocumentControl()],
+        modules:
+          opts?.modules ??
+          (opts?.fieldSurface
+            ? [documentTranslation(), fieldTranslation()]
+            : [documentTranslation()]),
+        components: opts?.components ?? [translateDocumentControl()],
         provenance: true,
         ...(opts?.lifecycle ? { lifecycle: opts.lifecycle } : {}),
         ...(opts?.failedWindowMs === undefined ? {} : { failedWindowMs: opts.failedWindowMs }),
