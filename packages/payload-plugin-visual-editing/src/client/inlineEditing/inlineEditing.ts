@@ -251,9 +251,11 @@ export function createInlineEditing(
     getLocale: () => getCtx().locale,
     notify: (notice) => saveStatus?.notify(notice),
     openRow(rowsDocument, row) {
-      const { href, open } = rowInTheAdmin(rowsDocument, row);
-      if (!routes.currentAdmin()) return window.open(href, "_blank") !== null;
-      open(new MouseEvent("click"));
+      const ofTheForm = routes.currentAdmin() ? adminForms.takesEdits() : null;
+      if (!ofTheForm || documentAddressOf(ofTheForm) !== documentAddressOf(rowsDocument)) {
+        return false;
+      }
+      rowInTheAdmin(rowsDocument, row).open(new MouseEvent("click"));
       return true;
     },
     rowInTheAdminOf: (rowsDocument, row) => ({

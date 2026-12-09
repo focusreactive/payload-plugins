@@ -408,7 +408,7 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
     ]);
   });
 
-  it("opens a plain new row in the admin to be filled in: in the admin next to the page, or in a new tab of the admin", async () => {
+  it("offers a link to fill in a plain new row instead of opening the admin on its own", async () => {
     await start();
     await pointAtARow(links);
     operationReply = () => done({ newRowId: "fresh", rowsLeft: ["promo", "links", "fresh"] });
@@ -422,12 +422,11 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
     expect(ctx.buildAdminEditUrl).toHaveBeenLastCalledWith(
       expect.objectContaining({ ...HEADER, key: "sections.fresh", path: "sections.2" })
     );
-    if (isNextToAnAdmin) {
-      expect(toldToAdmin(VE_MESSAGE_TYPE)).toMatchObject([{ ...HEADER, path: "sections.2" }]);
-      expect(open).not.toHaveBeenCalled();
-    } else {
-      expect(open).toHaveBeenCalledWith(expect.stringContaining("/admin"), "_blank");
-    }
+    expect(open).not.toHaveBeenCalled();
+    expect(toldToAdmin(VE_MESSAGE_TYPE)).toEqual([]);
+    expect(statusLabel()).toBe("Added — fill it in");
+    expect(statusLink()?.textContent).toBe("Open");
+    expect(undo()).toBeDefined();
   });
 
   it("frees the toolbar and takes the next operation when the address of the admin the site builds throws", async () => {
@@ -448,22 +447,6 @@ describe.each(MODES)("row operations saved by the endpoint, %s", (mode) => {
     await pointAtARow(links);
     await press(ROW_ACTIONS.up);
     expect(operations()).toHaveLength(2);
-  });
-
-  it("offers a link to fill in the new row when the browser blocks the new tab", async () => {
-    if (isNextToAnAdmin) return;
-    await start();
-    await pointAtARow(links);
-    operationReply = () => done({ newRowId: "fresh", rowsLeft: ["promo", "links", "fresh"] });
-
-    await press(ROW_ACTIONS.addAfter);
-    pickerCards()[0]?.click();
-    await settle();
-    await settle();
-
-    expect(statusLabel()).toBe("Added — fill it in");
-    expect(statusLink()?.textContent).toBe("Open");
-    expect(undo()).toBeDefined();
   });
 
   it("adds a row from a template the endpoint offers, and removes it again on Undo", async () => {
