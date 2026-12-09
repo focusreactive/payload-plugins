@@ -150,9 +150,9 @@ export class PayloadProvenanceStore implements ProvenanceStore {
     return (result.docs as ProvenanceDoc[]).map(toRecord);
   }
 
-  async rebaseSourceFingerprint(
+  async rebaseSource(
     key: ProvenanceKey,
-    sourceFingerprint: RecordedFingerprints
+    source: { sourceLocale: string; sourceFingerprint: RecordedFingerprints }
   ): Promise<void> {
     const existing = await this.findDoc(key);
     if (existing === null) return;
@@ -161,7 +161,10 @@ export class PayloadProvenanceStore implements ProvenanceStore {
       req: this.req(),
       collection: this.collection,
       id: existing.id,
-      data: { sourceFingerprint: serializeSourceFingerprint(sourceFingerprint) },
+      data: {
+        sourceLocale: source.sourceLocale,
+        sourceFingerprint: serializeSourceFingerprint(source.sourceFingerprint),
+      },
     });
   }
 

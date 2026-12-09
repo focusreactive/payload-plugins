@@ -4,7 +4,7 @@ import type {
   AnsweredSegment,
 } from "../../../../core/kernel/lexical/checkSegments.js";
 import { checkSegments } from "../../../../core/kernel/lexical/checkSegments.js";
-import { decodeSegments, encodeSegments } from "../inlineMarks.js";
+import { decodeSegments, encodeSegments, markTokensOf } from "../inlineMarks.js";
 
 const fragment = (id: number, text: string | null): SentSegment => ({ id, text });
 
@@ -387,5 +387,34 @@ describe("the plugin's check, on its own", () => {
     );
 
     expect(acceptedFragments(result).map((each) => each.text)).toEqual(["une", "voiture", "rouge"]);
+  });
+});
+
+describe("markTokensOf", () => {
+  it("lists every mark token as written, in order, opening, closing and self-closing alike", () => {
+    expect(markTokensOf("Type <2/> then < 1 >bold</1> and <10>x</ 10 >.")).toEqual([
+      "<2/>",
+      "< 1 >",
+      "</1>",
+      "<10>",
+      "</ 10 >",
+    ]);
+  });
+
+  it("accepts whitespace and leading zeros inside a mark, because models write both", () => {
+    expect(markTokensOf("< 1 >a</ 01 ><02/>")).toEqual(["< 1 >", "</ 01 >", "<02/>"]);
+  });
+
+  it("gives the same tokens on every call, so one call never shifts the next", () => {
+    const value = "<1>a</1>";
+
+    expect([markTokensOf(value), markTokensOf(value)]).toEqual([
+      ["<1>", "</1>"],
+      ["<1>", "</1>"],
+    ]);
+  });
+
+  it("finds none in text without marks, angle brackets that hold no number included", () => {
+    expect(markTokensOf("a <b> c < > 3 < 4")).toEqual([]);
   });
 });

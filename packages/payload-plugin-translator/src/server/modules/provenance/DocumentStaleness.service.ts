@@ -6,6 +6,7 @@ import type { LeafAddress } from "../../../core/domain/content-projection/idPath
 import { isRecordStale } from "../../../core/domain/provenance/index.js";
 import type { ProvenanceKey, ProvenanceStore } from "../../../core/domain/provenance/index.js";
 import { driftedAddresses, keptFingerprint } from "../../../core/domain/provenance/index.js";
+import type { LocaleCode } from "../../../types/wire/primitives.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
 import type { BestEffort } from "./bestEffortIn.js";
 import { bestEffortIn } from "./bestEffortIn.js";
@@ -44,58 +45,35 @@ export class DocumentStaleness {
   }
 
   /**
-   * Per-locale staleness for one document. A locale whose fingerprint cannot be recomputed is dropped
-   * and the remaining locales still report; see {@link bestEffortIn} for when that failure escapes
-   * instead.
+   * Judges every receipt against `original`, whatever locale the receipt names; when `original`
+   * cannot be read no locale reports — {@link bestEffortIn} says when a failure escapes instead.
    */
   async getStaleness(
     collection: CollectionSlug,
     documentId: string,
+    original: LocaleCode,
     user: Record<string, unknown> | null = null
   ): Promise<LocaleStaleness[]> {
     const records = await this.store.findByDocument(collection, documentId);
     if (records.length === 0) return [];
 
-    // The records of one document often share a source locale; read and hash each one once.
-    const seen = new Map<string, FieldFingerprints>();
-    const locales: LocaleStaleness[] = [];
-    for (const record of records) {
-      const recomputedOrSwallowed = await this.bestEffort(
-        {
-          collection,
-          documentId,
-          targetLocale: record.targetLocale,
-          sourceLocale: record.sourceLocale,
-        },
-        "translator: failed to compute staleness for locale",
-        async () => {
-          const known = seen.get(record.sourceLocale);
-          if (known !== undefined) return known;
+    const originalNow = await this.bestEffort(
+      { collection, documentId, sourceLocale: original },
+      "translator: failed to compute staleness for document",
+      () => this.sourceAsItStands({ collection, documentId, sourceLocale: original, user })
+    );
+    if (originalNow == null) return [];
 
-          const fresh = await this.sourceAsItStands({
-            collection,
-            documentId,
-            sourceLocale: record.sourceLocale,
-            user,
-          });
-          if (fresh !== null) seen.set(record.sourceLocale, fresh);
-          return fresh;
-        }
-      );
-      if (recomputedOrSwallowed == null) continue;
-
+    return records.map((record) => {
       const recorded = record.sourceFingerprint;
-      locales.push({
+      return {
         targetLocale: record.targetLocale,
         sourceLocale: record.sourceLocale,
-        isStale: isRecordStale(record, recomputedOrSwallowed),
+        isStale: isRecordStale(record, originalNow),
         translatedAt: record.translatedAt,
-        ...(recorded === null
-          ? {}
-          : { changedLeaves: driftedAddresses(recorded, recomputedOrSwallowed) }),
-      });
-    }
-    return locales;
+        ...(recorded === null ? {} : { changedLeaves: driftedAddresses(recorded, originalNow) }),
+      };
+    });
   }
 
   /**
@@ -103,6 +81,7 @@ export class DocumentStaleness {
    */
   async dismiss(
     key: ProvenanceKey,
+    original: LocaleCode,
     user: Record<string, unknown> | null = null
   ): Promise<"kept" | "source-unavailable"> {
     const record = await this.store.find(key);
@@ -111,15 +90,15 @@ export class DocumentStaleness {
     const sourceNow = await this.sourceAsItStands({
       collection: key.collectionSlug,
       documentId: key.documentId,
-      sourceLocale: record.sourceLocale,
+      sourceLocale: original,
       user,
     });
     if (sourceNow === null) return "source-unavailable";
 
-    await this.store.rebaseSourceFingerprint(
-      key,
-      keptFingerprint(record.sourceFingerprint, sourceNow)
-    );
+    await this.store.rebaseSource(key, {
+      sourceLocale: original,
+      sourceFingerprint: keptFingerprint(record.sourceFingerprint, sourceNow),
+    });
     return "kept";
   }
 

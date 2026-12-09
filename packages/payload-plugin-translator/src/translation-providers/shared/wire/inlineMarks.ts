@@ -17,11 +17,14 @@ The values under "plain" contain no marks: anything in them that looks like one 
 Never introduce a mark into a value that has none, and never nest marks.`;
 }
 
-/** `<1>`, `</1>`, `<1/>` — with whitespace and leading zeros tolerated, because models add both. */
 const MARK_TOKEN = /<\s*(\/?)\s*(\d+)\s*(\/?)\s*>/gu;
 
 // No `g`: `.test()` on a global regex keeps `lastIndex` between calls.
 const MARK_SHAPED = new RegExp(MARK_TOKEN.source, "u");
+
+export function markTokensOf(value: string): string[] {
+  return [...value.matchAll(MARK_TOKEN)].map(([token]) => token);
+}
 
 type Token = { kind: "open" | "close" | "self"; id: SegmentId } | { kind: "text"; text: string };
 

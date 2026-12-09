@@ -20,7 +20,7 @@ description: >
 
 Since 3.0 the plugin is built on `@focus-reactive/payload-plugin-guard`.
 It needs a required `access` option with the gates `createVariant` and `splitTraffic` from the project's `src/access.policy.ts`, policy entries for `ab-experiments` and `_abManifest`, and a config wrapped in `withAccessPolicy`.
-The package README ("Access and capabilities", "Migrating from 2.x", "AI Integration Prompt") is the source of truth; never write an access rule that admits every logged-in user, and ask which roles get each capability.
+The package README ("Access and capabilities", "Migrating from 2.x") and the AI Integration Prompt in `AI_SETUP.md` are the source of truth; never write an access rule that admits every logged-in user, and ask which roles get each capability.
 
 ---
 

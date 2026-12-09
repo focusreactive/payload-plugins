@@ -210,7 +210,7 @@ describe("what a run records and what the panel recomputes", () => {
 
     return {
       written: written.sourceFingerprint as Record<string, string>,
-      staleness: await staleness.getStaleness(COLLECTION, DOCUMENT),
+      staleness: await staleness.getStaleness(COLLECTION, DOCUMENT, "en"),
     };
   };
 
@@ -273,12 +273,11 @@ describe("every reader of an address agrees on the set", () => {
 
     const field = schema.filter((one) => "name" in one && one.name === "body");
 
-    await staleness.dismiss({
-      collectionSlug: COLLECTION,
-      documentId: DOCUMENT,
-      targetLocale: "de",
-    });
-    const panel = store.rebaseSourceFingerprint.mock.calls[0]?.[1] as Record<string, string>;
+    await staleness.dismiss(
+      { collectionSlug: COLLECTION, documentId: DOCUMENT, targetLocale: "de" },
+      "en"
+    );
+    const panel = store.rebaseSource.mock.calls[0]?.[1].sourceFingerprint as Record<string, string>;
 
     return {
       documentRunSelection: sorted(

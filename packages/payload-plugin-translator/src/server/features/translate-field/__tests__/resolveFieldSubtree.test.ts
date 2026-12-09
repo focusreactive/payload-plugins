@@ -225,6 +225,34 @@ describe("resolveFieldSubtree", () => {
     ).toBe("not-localized");
   });
 
+  it("refuses a leaf stored once for every locale although it was declared localized, saying why (stored once)", () => {
+    const reused: Field[] = [
+      f({
+        name: "sharedSections",
+        type: "blocks",
+        blocks: [{ slug: "quote", fields: [f({ name: "text", type: "text", storedOnce: true })] }],
+      }),
+    ];
+    const doc = { sharedSections: [{ blockType: "quote", text: "Hi" }] };
+
+    expect(resolveFieldSubtree(reused, "sharedSections.0.text", "Hi", doc).status).toBe(
+      "stored-once"
+    );
+  });
+
+  it("still says excluded for an opted-out leaf that is also stored once", () => {
+    const both: Field[] = [
+      f({
+        name: "sku",
+        type: "text",
+        storedOnce: true,
+        custom: { translateKit: { exclude: true } },
+      }),
+    ];
+
+    expect(resolveFieldSubtree(both, "sku", "ABC-123").status).toBe("excluded");
+  });
+
   it("says excluded rather than not-localized when the author opted the field out", () => {
     const both: Field[] = [
       f({ name: "sku", type: "text", custom: { translateKit: { exclude: true } } }),

@@ -168,13 +168,13 @@ describe("PayloadProvenanceStore", () => {
     });
   });
 
-  describe("rebaseSourceFingerprint", () => {
+  describe("rebaseSource", () => {
     const key = { collectionSlug: "posts", documentId: "doc-1", targetLocale: "de" };
-    const accepted = ACCEPTED_HASHES;
+    const accepted = { sourceLocale: "de", sourceFingerprint: ACCEPTED_HASHES };
 
-    it("writes the fingerprint and nothing else", async () => {
+    it("writes the source locale and its fingerprint and nothing else", async () => {
       setFound([{ id: 7, ...row }]);
-      await store.rebaseSourceFingerprint(key, accepted);
+      await store.rebaseSource(key, accepted);
       expect(
         payload.update,
         "a run finishing mid-dismissal keeps its own translatedAt and its own claims"
@@ -182,14 +182,14 @@ describe("PayloadProvenanceStore", () => {
         expect.objectContaining({
           collection: SLUG,
           id: 7,
-          data: { sourceFingerprint: JSON.stringify(ACCEPTED_HASHES) },
+          data: { sourceLocale: "de", sourceFingerprint: JSON.stringify(ACCEPTED_HASHES) },
         })
       );
     });
 
     it("matches the record by the composite key", async () => {
       setFound([{ id: 7, ...row }]);
-      await store.rebaseSourceFingerprint(key, accepted);
+      await store.rebaseSource(key, accepted);
       expect(payload.find).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
@@ -205,7 +205,7 @@ describe("PayloadProvenanceStore", () => {
 
     it("creates nothing when no record exists for the key", async () => {
       setFound([]);
-      await store.rebaseSourceFingerprint(key, accepted);
+      await store.rebaseSource(key, accepted);
       expect(payload.update).not.toHaveBeenCalled();
       expect(
         payload.create,

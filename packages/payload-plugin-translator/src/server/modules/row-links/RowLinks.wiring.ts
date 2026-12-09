@@ -4,6 +4,7 @@ import { ROW_LINK_FIELD } from "../../../core/domain/row-pairing/index.js";
 import {
   type BlockLike,
   type FieldLike,
+  referencedBlocks,
   walkSchema,
 } from "../../../core/kernel/field-traversal/index.js";
 import type { ConfigModifier } from "../../../types/ConfigModifier.js";
@@ -43,18 +44,11 @@ const keyOf = (path: readonly string[]): string => {
 };
 
 function linkRows(collection: string, fields: FieldLike[], blocks: readonly BlockLike[]): void {
-  const definitions = new Map(blocks.map((block) => [block.slug, block]));
   const perLocale = new Set<string>();
   const linkedRows = new Set<string>();
 
   walkSchema(fields, {
-    blocksOf: (field) => {
-      return (field.blockReferences ?? field.blocks ?? []).flatMap((block) => {
-        if (typeof block !== "string") return [block];
-        const definition = definitions.get(block);
-        return definition ? [definition] : [];
-      });
-    },
+    blocksOf: referencedBlocks(blocks),
     visit: (node) => {
       const parent = keyOf(node.path.slice(0, -1));
       const here = keyOf(node.path);

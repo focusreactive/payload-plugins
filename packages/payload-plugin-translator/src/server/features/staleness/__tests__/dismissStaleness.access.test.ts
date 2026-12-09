@@ -22,7 +22,7 @@ const schema = [{ name: "title", type: "text", localized: true }] as FieldLike[]
 
 describe("POST /stale/dismiss — it asks before it re-bases", () => {
   let payload: Payload;
-  let rebaseSourceFingerprint: ReturnType<typeof vi.fn>;
+  let rebaseSource: ReturnType<typeof vi.fn>;
   let store: ProvenanceStore;
 
   const config = (): StalenessConfig =>
@@ -48,13 +48,13 @@ describe("POST /stale/dismiss — it asks before it re-bases", () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    rebaseSourceFingerprint = vi.fn().mockResolvedValue(undefined);
+    rebaseSource = vi.fn().mockResolvedValue(undefined);
     store = {
       find: vi.fn().mockResolvedValue({ sourceLocale: "en", sourceFingerprint: {} }),
-      rebaseSourceFingerprint,
+      rebaseSource,
     } as unknown as ProvenanceStore;
     payload = {
-      config: { localization: { locales: ["en", "de"] } },
+      config: { localization: { defaultLocale: "en", locales: ["en", "de"] } },
       collections: {},
       findByID: vi.fn().mockResolvedValue({ id: "1", title: "Saved" }),
       logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
@@ -75,7 +75,7 @@ describe("POST /stale/dismiss — it asks before it re-bases", () => {
 
     await new DismissStalenessHandler(config()).handle(request());
 
-    expect(rebaseSourceFingerprint).not.toHaveBeenCalled();
+    expect(rebaseSource).not.toHaveBeenCalled();
   });
 
   it("asks about the document the request named, as the caller", async () => {
@@ -90,6 +90,6 @@ describe("POST /stale/dismiss — it asks before it re-bases", () => {
     const response = await new DismissStalenessHandler(config()).handle(request());
 
     expect(response.status).toBe(200);
-    expect(rebaseSourceFingerprint).toHaveBeenCalled();
+    expect(rebaseSource).toHaveBeenCalled();
   });
 });

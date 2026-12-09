@@ -12,7 +12,9 @@ describe("DismissStalenessHandler with a target_lng outside the configured local
       stalenessFactory: () => ({ dismiss }),
     } as unknown as StalenessConfig;
     const req = {
-      payload: { config: { localization: { locales: ["en", "de"] } } } as unknown as Payload,
+      payload: {
+        config: { localization: { defaultLocale: "en", locales: ["en", "de"] } },
+      } as unknown as Payload,
       user: { id: "anna", collection: "users" },
       json: async () => ({ collection_slug: "posts", collection_id: "1", target_lng: "xx" }),
     } as unknown as PayloadRequest;

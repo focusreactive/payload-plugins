@@ -67,7 +67,7 @@ describe("DocumentStaleness", () => {
       storeOf(),
       {},
       makeIo(async () => sourceDoc)
-    ).getStaleness(COLLECTION, "1");
+    ).getStaleness(COLLECTION, "1", "en");
     expect(unchanged).toEqual([
       {
         targetLocale: "de",
@@ -82,7 +82,7 @@ describe("DocumentStaleness", () => {
       storeOf(),
       {},
       makeIo(async () => ({ id: "1", title: "Changed" }))
-    ).getStaleness(COLLECTION, "1");
+    ).getStaleness(COLLECTION, "1", "en");
     expect(drifted[0].isStale).toBe(true);
   });
 
@@ -98,7 +98,9 @@ describe("DocumentStaleness", () => {
       makeIo(async () => ({ id: "1", title: "Moved on" }))
     );
 
-    expect((await staleness.getStaleness(COLLECTION, "1"))[0].changedLeaves).toEqual(["title"]);
+    expect((await staleness.getStaleness(COLLECTION, "1", "en"))[0].changedLeaves).toEqual([
+      "title",
+    ]);
   });
 
   it("names no leaves when nothing can be read from the receipt", async () => {
@@ -111,13 +113,13 @@ describe("DocumentStaleness", () => {
       makeIo(async () => sourceDoc)
     );
 
-    const [locale] = await staleness.getStaleness(COLLECTION, "1");
+    const [locale] = await staleness.getStaleness(COLLECTION, "1", "en");
 
     expect(locale.isStale, "a digest still says the document moved").toBe(true);
     expect(locale.changedLeaves, "but not where").toBeUndefined();
   });
 
-  it("drops a locale it cannot recompute and keeps going", async () => {
+  it("current original: reports no locale, and logs, when it cannot be read", async () => {
     const store = makeStore({
       findByDocument: vi
         .fn()
@@ -131,13 +133,60 @@ describe("DocumentStaleness", () => {
     );
     const staleness = new DocumentStaleness(store, {}, io);
 
-    const locales = await staleness.getStaleness(COLLECTION, "1");
+    const locales = await staleness.getStaleness(COLLECTION, "1", "en");
 
-    expect(
-      locales.map((l) => l.targetLocale),
-      "no transaction carried this read, so one unreadable locale must not cost the others"
-    ).toEqual(["fr"]);
+    expect(locales, "every receipt is judged against the one original").toEqual([]);
+    expect(io.readSource).toHaveBeenCalledOnce();
     expect(io.logger.error).toHaveBeenCalled();
+  });
+
+  it("current original: judges every receipt against it, read once, naming the receipt's own locale", async () => {
+    const english = { id: "1", title: "Hello" };
+    const german = { id: "1", title: "Hallo" };
+    const hashes = fingerprintsOf(schemaMap);
+    const store = makeStore({
+      findByDocument: vi.fn().mockResolvedValue([
+        record({
+          targetLocale: "fr",
+          sourceLocale: "en",
+          sourceFingerprint: hashes(COLLECTION, english)!,
+        }),
+        record({
+          targetLocale: "it",
+          sourceLocale: "de",
+          sourceFingerprint: hashes(COLLECTION, german)!,
+        }),
+      ]),
+    });
+    const io = makeIo(async ({ locale }) => (locale === "de" ? german : english));
+
+    const locales = await new DocumentStaleness(store, {}, io).getStaleness(COLLECTION, "1", "de");
+
+    expect(io.readSource).toHaveBeenCalledOnce();
+    expect(io.readSource).toHaveBeenCalledWith(expect.objectContaining({ locale: "de" }));
+    expect(locales).toEqual([
+      expect.objectContaining({
+        targetLocale: "fr",
+        sourceLocale: "en",
+        isStale: true,
+        changedLeaves: ["title"],
+      }),
+      expect.objectContaining({
+        targetLocale: "it",
+        sourceLocale: "de",
+        isStale: false,
+        changedLeaves: [],
+      }),
+    ]);
+  });
+
+  it("current original: reads nothing for a document with no receipts", async () => {
+    const io = makeIo(async () => sourceDoc);
+
+    await expect(
+      new DocumentStaleness(makeStore(), {}, io).getStaleness(COLLECTION, "1", "de")
+    ).resolves.toEqual([]);
+    expect(io.readSource).not.toHaveBeenCalled();
   });
 
   it("lets a foreign failure out when the caller is in a transaction", async () => {
@@ -149,7 +198,7 @@ describe("DocumentStaleness", () => {
     const staleness = new DocumentStaleness(store, { transactionID: "tx-1" }, io);
 
     await expect(
-      staleness.getStaleness(COLLECTION, "1"),
+      staleness.getStaleness(COLLECTION, "1", "en"),
       "the read ran inside the caller's transaction, which Payload has now rolled back"
     ).rejects.toBe(fromPayload);
   });
@@ -161,15 +210,15 @@ describe("DocumentStaleness", () => {
     });
     const staleness = new DocumentStaleness(store, { transactionID: "tx-1" }, io);
 
-    await expect(staleness.getStaleness(COLLECTION, "1")).resolves.toEqual([]);
+    await expect(staleness.getStaleness(COLLECTION, "1", "en")).resolves.toEqual([]);
   });
 
   it("dismiss re-bases the receipt, touching nothing a run may have just written", async () => {
-    const rebaseSourceFingerprint = vi.fn().mockResolvedValue(undefined);
+    const rebaseSource = vi.fn().mockResolvedValue(undefined);
     const upsert = vi.fn();
     const store = makeStore({
       find: vi.fn().mockResolvedValue(record()),
-      rebaseSourceFingerprint,
+      rebaseSource,
       upsert,
     });
     const staleness = new DocumentStaleness(
@@ -178,15 +227,38 @@ describe("DocumentStaleness", () => {
       makeIo(async () => sourceDoc)
     );
 
-    await staleness.dismiss({ collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" });
-
-    expect(rebaseSourceFingerprint).toHaveBeenCalledWith(
+    await staleness.dismiss(
       { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" },
-      fingerprintsOf(schemaMap)(COLLECTION, sourceDoc)
+      "en"
+    );
+
+    expect(rebaseSource).toHaveBeenCalledWith(
+      { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" },
+      { sourceLocale: "en", sourceFingerprint: fingerprintsOf(schemaMap)(COLLECTION, sourceDoc) }
     );
     expect(
       upsert,
       "replacing the row would undo a run that finished mid-dismissal"
     ).not.toHaveBeenCalled();
+  });
+
+  it("dismiss of a receipt from a former original re-bases it on the current original, naming it", async () => {
+    const german = { id: "1", title: "Hallo" };
+    const rebaseSource = vi.fn().mockResolvedValue(undefined);
+    const store = makeStore({
+      find: vi.fn().mockResolvedValue(record({ targetLocale: "fr", sourceLocale: "en" })),
+      rebaseSource,
+    });
+    const io = makeIo(async ({ locale }) => (locale === "de" ? german : sourceDoc));
+    const key = { collectionSlug: COLLECTION, documentId: "1", targetLocale: "fr" };
+
+    await new DocumentStaleness(store, {}, io).dismiss(key, "de");
+
+    expect(io.readSource).toHaveBeenCalledOnce();
+    expect(io.readSource).toHaveBeenCalledWith(expect.objectContaining({ locale: "de" }));
+    expect(rebaseSource).toHaveBeenCalledWith(key, {
+      sourceLocale: "de",
+      sourceFingerprint: fingerprintsOf(schemaMap)(COLLECTION, german),
+    });
   });
 });

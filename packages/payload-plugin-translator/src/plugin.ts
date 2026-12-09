@@ -21,6 +21,7 @@ import {
 } from "./server/modules/plugin-config/index.js";
 import { PluginConfigBuilder } from "./server/modules/plugin-config/PluginConfigBuilder.js";
 import { configureRowLinks } from "./server/modules/row-links/index.js";
+import { configureStoredOnce } from "./server/modules/stored-once/index.js";
 import { TranslatorConfigError } from "./core/errors/index.js";
 import { EVERY_CAPABILITY } from "./server/shared/access/capabilities.js";
 import {
@@ -257,15 +258,9 @@ const schemaMapOf = (
 };
 
 const provenanceSection = (parts: ReturnType<typeof configureProvenance>) => {
-  if (!parts) {
-    return {};
-  }
-  return {
-    provenance: {
-      storeFactory: parts.storeFactory,
-      stalenessFactory: parts.stalenessFactory,
-    },
-  };
+  return parts
+    ? { provenance: { storeFactory: parts.storeFactory, stalenessFactory: parts.stalenessFactory } }
+    : {};
 };
 
 export function translatorPlugin(
@@ -325,6 +320,7 @@ export function translatorPlugin(
       translationProvider,
       walk,
     });
+    builder.addConfigModifier(configureStoredOnce(schemaMap));
     for (const member of chain) member.setup?.(builder);
     for (const component of components) component.attach(builder);
 

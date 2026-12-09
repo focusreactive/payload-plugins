@@ -1,6 +1,6 @@
 import { TranslatorBug } from "../../errors/index.js";
 import { classifyField, tabScopes } from "./kernel.js";
-import type { BlockLike, FieldLike, TabLike } from "./types.js";
+import type { BlockLike, FieldLike, LeafFieldLike, TabLike } from "./types.js";
 
 export const ARRAY_ELEMENT = "#item";
 
@@ -39,7 +39,7 @@ type SchemaNode<F extends SchemaField<F>> =
   | { kind: "list"; field: F; name: string; path: SchemaPath }
   /** What to call this position: the block's slug where there is one, else the list's own name. */
   | { kind: "element"; field: F; block: BlockOf<F> | null; name: string; path: SchemaPath }
-  | { kind: "leaf"; field: F; name: string; path: SchemaPath };
+  | { kind: "leaf"; field: F; leaf: LeafFieldLike; name: string; path: SchemaPath };
 
 type SchemaWalk<F extends SchemaField<F>> = {
   /**
@@ -94,6 +94,7 @@ class SchemaSweep<F extends SchemaField<F>> {
           this.walk.visit({
             kind: "leaf",
             field,
+            leaf: structure.field,
             name: structure.name,
             path: [...path, structure.name],
           });

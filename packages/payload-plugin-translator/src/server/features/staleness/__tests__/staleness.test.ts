@@ -47,7 +47,7 @@ beforeEach(() => {
     collections: {},
     findByID: vi.fn().mockResolvedValue(sourceDoc),
     logger,
-    config: { localization: { locales: ["en", "de"] } },
+    config: { localization: { defaultLocale: "en", locales: ["en", "de", "fr", "it"] } },
   } as unknown as Payload;
 });
 
@@ -119,7 +119,7 @@ describe("GetDocumentStalenessHandler", () => {
     expect(logger.error).toHaveBeenCalled();
   });
 
-  it("fetches the source once for multiple target locales sharing a source", async () => {
+  it("fetches the current original once for multiple target locales", async () => {
     const store = makeStore({
       findByDocument: vi.fn().mockResolvedValue([makeRecord(), makeRecord({ targetLocale: "fr" })]),
     });
@@ -127,7 +127,7 @@ describe("GetDocumentStalenessHandler", () => {
     expect(payload.findByID).toHaveBeenCalledTimes(1);
   });
 
-  it("skips only the locale whose source fetch fails, keeping the rest", async () => {
+  it("current original: judges a receipt from a former original against it, naming the receipt's locale", async () => {
     const store = makeStore({
       findByDocument: vi
         .fn()
@@ -135,21 +135,43 @@ describe("GetDocumentStalenessHandler", () => {
     });
     (payload.findByID as ReturnType<typeof vi.fn>).mockImplementation(
       ({ locale }: { locale: string }) =>
-        locale === "fr"
-          ? Promise.reject(new Error("locale no longer configured"))
-          : Promise.resolve(sourceDoc)
+        Promise.resolve(locale === "en" ? sourceDoc : { id: "1", title: "Bonjour" })
     );
     const res = await new GetDocumentStalenessHandler(makeConfig(store)).handle(readReq());
     expect((await bodyOf(res)).locales).toEqual([
-      {
-        target_lng: "de",
-        source_lng: "en",
-        is_stale: false,
-        translated_at: "2026-07-07T00:00:00.000Z",
-        changed_leaves: [],
-      },
+      expect.objectContaining({ target_lng: "de", source_lng: "en", is_stale: false }),
+      expect.objectContaining({ target_lng: "it", source_lng: "fr", is_stale: false }),
     ]);
-    expect(logger.error).toHaveBeenCalled();
+    expect(payload.findByID).toHaveBeenCalledOnce();
+  });
+
+  it("no longer configured: reports a receipt naming a removed locale without reading it", async () => {
+    const store = makeStore({
+      findByDocument: vi.fn().mockResolvedValue([makeRecord({ sourceLocale: "xx" })]),
+    });
+    const res = await new GetDocumentStalenessHandler(makeConfig(store)).handle(readReq());
+    expect(res.status).toBe(200);
+    expect((await bodyOf(res)).locales).toEqual([
+      expect.objectContaining({ target_lng: "de", source_lng: "xx", is_stale: false }),
+    ]);
+    expect(payload.findByID).not.toHaveBeenCalledWith(expect.objectContaining({ locale: "xx" }));
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it("without localization answers as before: an empty list, nothing read", async () => {
+    const store = makeStore({ findByDocument: vi.fn().mockResolvedValue([makeRecord()]) });
+    const config = makeConfig(store);
+    const stalenessFactory = vi.fn(config.stalenessFactory);
+    payload.config.localization = false;
+    const res = await new GetDocumentStalenessHandler({ ...config, stalenessFactory }).handle(
+      readReq()
+    );
+    expect(res.status).toBe(200);
+    expect((await bodyOf(res)).locales).toEqual([]);
+    expect(stalenessFactory).not.toHaveBeenCalled();
+    expect(store.findByDocument).not.toHaveBeenCalled();
+    expect(payload.findByID).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
   });
 
   it("rejects a collection that is not managed", async () => {
@@ -162,36 +184,67 @@ describe("GetDocumentStalenessHandler", () => {
 describe("DismissStalenessHandler", () => {
   const body = { collection_slug: COLLECTION, collection_id: "1", target_lng: "de" };
 
-  it("re-bases the receipt on the source as it stands", async () => {
-    const rebaseSourceFingerprint = vi.fn().mockResolvedValue(undefined);
+  it("dismiss re-bases the receipt on the current original as it stands", async () => {
+    const rebaseSource = vi.fn().mockResolvedValue(undefined);
     const drifted = makeRecord({
       sourceFingerprint: hashesOf(COLLECTION, { title: "Gone" }),
     });
     const store = makeStore({
       find: vi.fn().mockResolvedValue(drifted),
-      rebaseSourceFingerprint,
+      rebaseSource,
     });
     const res = await new DismissStalenessHandler(makeConfig(store)).handle(dismissReq(body));
     expect(res.status).toBe(200);
-    expect(rebaseSourceFingerprint).toHaveBeenCalledWith(
+    expect(rebaseSource).toHaveBeenCalledWith(
       { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" },
-      recordedFingerprint
+      { sourceLocale: "en", sourceFingerprint: recordedFingerprint }
     );
   });
 
-  it("is a no-op when the locale has no record", async () => {
-    const rebaseSourceFingerprint = vi.fn();
-    const store = makeStore({ find: vi.fn().mockResolvedValue(null), rebaseSourceFingerprint });
+  it("dismiss of a receipt from a former original answers 200 and names the current original", async () => {
+    const rebaseSource = vi.fn().mockResolvedValue(undefined);
+    const store = makeStore({
+      find: vi.fn().mockResolvedValue(makeRecord({ sourceLocale: "fr" })),
+      rebaseSource,
+    });
     const res = await new DismissStalenessHandler(makeConfig(store)).handle(dismissReq(body));
     expect(res.status).toBe(200);
-    expect(rebaseSourceFingerprint).not.toHaveBeenCalled();
+    expect(payload.findByID).toHaveBeenCalledOnce();
+    expect(payload.findByID).toHaveBeenCalledWith(expect.objectContaining({ locale: "en" }));
+    expect(rebaseSource).toHaveBeenCalledWith(
+      { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" },
+      { sourceLocale: "en", sourceFingerprint: recordedFingerprint }
+    );
+  });
+
+  it("no longer configured: dismiss of a receipt naming a removed locale re-bases it without reading it", async () => {
+    const rebaseSource = vi.fn().mockResolvedValue(undefined);
+    const store = makeStore({
+      find: vi.fn().mockResolvedValue(makeRecord({ sourceLocale: "xx" })),
+      rebaseSource,
+    });
+    const res = await new DismissStalenessHandler(makeConfig(store)).handle(dismissReq(body));
+    expect(res.status).toBe(200);
+    expect(payload.findByID).not.toHaveBeenCalledWith(expect.objectContaining({ locale: "xx" }));
+    expect(rebaseSource).toHaveBeenCalledWith(
+      { collectionSlug: COLLECTION, documentId: "1", targetLocale: "de" },
+      { sourceLocale: "en", sourceFingerprint: recordedFingerprint }
+    );
+  });
+
+  it("dismiss is a no-op when the locale has no record", async () => {
+    const rebaseSource = vi.fn();
+    const store = makeStore({ find: vi.fn().mockResolvedValue(null), rebaseSource });
+    const res = await new DismissStalenessHandler(makeConfig(store)).handle(dismissReq(body));
+    expect(res.status).toBe(200);
+    expect(rebaseSource).not.toHaveBeenCalled();
   });
 
   it("answers 404, and writes nothing, when the source cannot be read", async () => {
-    const rebaseSourceFingerprint = vi.fn();
+    const rebaseSource = vi.fn();
     const store = makeStore({
       find: vi.fn().mockResolvedValue(makeRecord()),
-      rebaseSourceFingerprint,
+      rebaseSource,
     });
     (payload.findByID as ReturnType<typeof vi.fn>).mockResolvedValue(null);
 
@@ -199,7 +252,7 @@ describe("DismissStalenessHandler", () => {
 
     expect(res.status).toBe(404);
     expect((await res.json()).message).toBe(NOT_FOUND);
-    expect(rebaseSourceFingerprint).not.toHaveBeenCalled();
+    expect(rebaseSource).not.toHaveBeenCalled();
   });
 
   it("rejects an invalid body", async () => {

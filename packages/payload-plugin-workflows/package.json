@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-workflows",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "private": false,
   "description": "Editorial workflows for Payload CMS: stages, actions, transitions, guards and effects defined in code, run by people and agents alike",
   "license": "MIT",
@@ -35,14 +35,25 @@
   ],
   "keywords": [
     "payload",
+    "payloadcms",
     "payload-cms",
     "payload-plugin",
+    "headless-cms",
+    "cms",
     "workflow",
+    "workflows",
     "editorial-workflow",
-    "review",
     "approval",
+    "approval-workflow",
+    "review",
+    "content-review",
+    "publishing-workflow",
+    "state-machine",
+    "mcp",
+    "ai-agents",
     "agents"
   ],
+  "homepage": "https://focusreactive.com/ideal-cms/",
   "repository": {
     "type": "git",
     "url": "https://github.com/focusreactive/payload-plugins",
@@ -51,7 +62,6 @@
   "bugs": {
     "url": "https://github.com/focusreactive/payload-plugins/issues"
   },
-  "homepage": "https://github.com/focusreactive/payload-plugins/tree/main/packages/payload-plugin-workflows",
   "scripts": {
     "build": "bun run build:swc && bun run build:types && bun run copyfiles",
     "build:swc": "swc ./src -d ./dist --config-file .swcrc --strip-leading-paths",
@@ -67,7 +77,7 @@
     "copyfiles": "copyfiles -u 1 \"src/**/*.css\" dist"
   },
   "dependencies": {
-    "@focus-reactive/payload-plugin-guard": "0.1.1"
+    "@focus-reactive/payload-plugin-guard": "0.1.2"
   },
   "peerDependencies": {
     "@payloadcms/ui": "^3.90.0",
