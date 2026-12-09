@@ -56,7 +56,7 @@ export const JsonFormClient = ({
   const rowSections = useRowSections(path, rows);
   const reshape = (next: unknown) => {
     setValue(next);
-    if (isTyped(next)) rowSections.spread(next);
+    if (mayBuild && !props.readOnly && isTyped(next)) rowSections.spread(next);
   };
   const { openModal } = useModal();
   const builderSlug = useDrawerSlug("json-builder");
