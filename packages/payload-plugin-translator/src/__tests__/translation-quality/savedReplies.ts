@@ -27,7 +27,7 @@ const savedReplies: z.ZodType<SavedReply[]> = z.array(
     model: z.string(),
     language: z.string(),
     document: z.number().int().positive(),
-    verdicts: z.record(z.array(failure)),
+    verdicts: z.record(z.string(), z.array(failure)),
     answer: z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("reply"), text: z.string() }).strict(),
       z.object({ kind: z.literal("error"), message: z.string() }).strict(),

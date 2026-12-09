@@ -30,7 +30,10 @@ const storedHash = z
  * value outside the schema degrades the whole map ({@link parseSourceFingerprint}).
  */
 const legacyDecline = z.null().transform(() => UNANSWERED);
-const recordedMap = z.record(z.union([storedHash, z.literal(UNANSWERED), legacyDecline]));
+const recordedMap = z.record(
+  z.string(),
+  z.union([storedHash, z.literal(UNANSWERED), legacyDecline])
+);
 
 const asFieldMap = (stored: string): RecordedFingerprints | null => {
   try {
