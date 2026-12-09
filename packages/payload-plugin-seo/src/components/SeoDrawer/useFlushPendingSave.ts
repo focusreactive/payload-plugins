@@ -7,7 +7,9 @@ export function useFlushPendingSave(saver: RemoteSaver | null): void {
   useEffect(() => {
     if (!saver) return;
 
-    const flush = () => void saver.flush();
+    const flush = () => {
+      void saver.flush();
+    };
     const flushWhenHidden = () => {
       if (document.visibilityState === "hidden") flush();
     };

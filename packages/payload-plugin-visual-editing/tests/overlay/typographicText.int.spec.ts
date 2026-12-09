@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FieldMatch, FieldTracker } from "../../src/client/overlay/fieldTracker";
@@ -22,7 +24,7 @@ const settle = async () => {
   await flushMutations();
 };
 
-const pathsOf = (onFields: ReturnType<typeof vi.fn>) =>
+const pathsOf = (onFields: Mock) =>
   onFields.mock.calls.flatMap(([, matches]) => (matches as FieldMatch[]).map(({ path }) => path));
 
 describe.each(TYPOGRAPHIC_TEXTS)("the field tracker on a page with %s", (_name, text) => {

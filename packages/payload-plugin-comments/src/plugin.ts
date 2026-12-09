@@ -13,6 +13,7 @@ import {
 } from "./collection/hooks/cascadeDeletes";
 import { COMMENT_READS_COLLECTION_SLUG, DEFAULT_COLLECTION_SLUG, GUARD_NAME } from "./constants";
 import { registerEndpoints } from "./endpoints";
+import { registerTools } from "./mcp/tools";
 import { type CommentsServer, commentsServer } from "./services/context";
 import type { CommentsCapability, CommentsPluginConfig } from "./types";
 import { getComponentPath } from "./utils/path/getComponentPath";
@@ -117,6 +118,7 @@ export const commentsPlugin: (options: Options) => Plugin = createGuardedPlugin<
     }
     checkTargets(config, server);
     registerEndpoints(guard, server);
+    registerTools(guard, server);
 
     return {
       ...config,

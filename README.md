@@ -89,6 +89,8 @@ bun add @focus-reactive/payload-plugin-seo
 
 ## Presets Plugin for Payload CMS
 
+[presets demo](https://github.com/user-attachments/assets/949530c8-8382-482f-af3e-77ee6490cc18)
+
 Multiple pre-configured block configurations you can use to build up your pages. It's like having multiple versions of default values — because content teams prefer editing over creating from scratch.
 
 ```bash
@@ -176,6 +178,8 @@ bun add @focus-reactive/payload-plugin-netlify-deploy
 - [![npm](https://img.shields.io/npm/v/@focus-reactive/payload-plugin-netlify-deploy)](https://www.npmjs.com/package/@focus-reactive/payload-plugin-netlify-deploy)
 
 ## Visual Editing Plugin for Payload CMS
+
+[visual editing demo](https://github.com/user-attachments/assets/f2ba7c85-572a-4de4-8c9a-5cd86561dc91)
 
 Click-to-edit for React/Next.js frontends. Draft content read through the Local API carries invisible field-path markers (Vercel stega); a frontend overlay turns them into Edit badges, and a click opens the exact document and field in the admin — tabs, collapsibles and array rows expanded, the input scrolled into view and focused. Works in Live Preview and in a separate tab. Optional instant preview shows text typed in the admin before it is saved, and editing on the page lets editors change text, rich text and images right in the preview. The package README has an AI prompt that wires it into an existing project.
 

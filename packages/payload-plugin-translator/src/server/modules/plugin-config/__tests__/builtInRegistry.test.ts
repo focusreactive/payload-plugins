@@ -76,7 +76,14 @@ describe("what a hand-written module's setup receives", () => {
     let seen: ModuleContext | undefined;
     await boot({
       ...(basePath === undefined ? {} : { basePath }),
-      modules: [{ name: "audit", setup: (ctx) => void (seen = ctx) }],
+      modules: [
+        {
+          name: "audit",
+          setup: (ctx) => {
+            seen = ctx;
+          },
+        },
+      ],
     });
     return seen!;
   };

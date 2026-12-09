@@ -25,9 +25,9 @@ const targetKey = (target: ComponentTarget): string => {
  * read.
  */
 function addToImportMap(config: Config, target: ComponentTarget): void {
-  const admin = (config.admin ??= {});
-  const dependencies = (admin.dependencies ??= {});
-  dependencies[`translator-target:${targetKey(target)}`] = {
+  config.admin ??= {};
+  config.admin.dependencies ??= {};
+  config.admin.dependencies[`translator-target:${targetKey(target)}`] = {
     type: "component",
     path: target.exportName ? `${target.path}#${target.exportName}` : target.path,
   };
@@ -38,11 +38,12 @@ function put(
   slot: ComponentSlotName,
   entry: RawPayloadComponentExport
 ) {
-  const admin = (collection.admin ??= {});
-  const components = (admin.components ??= {});
+  collection.admin ??= {};
+  collection.admin.components ??= {};
+  const { components } = collection.admin;
   if (slot === "beforeDocumentControls") {
-    const edit = (components.edit ??= {});
-    (edit.beforeDocumentControls ??= []).push(entry);
+    components.edit ??= {};
+    (components.edit.beforeDocumentControls ??= []).push(entry);
     return;
   }
   (components.beforeListTable ??= []).push(entry);

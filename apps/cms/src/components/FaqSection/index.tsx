@@ -10,6 +10,7 @@ export interface FaqSectionItem {
   question: string;
   answer: SerializedEditorState;
   id?: string | null;
+  rowAttrs?: Record<string, string>;
 }
 
 interface FaqSectionProps {
@@ -21,6 +22,7 @@ export function FaqSection({ heading, items }: FaqSectionProps) {
   const accordionItems: AccordionItemData[] = (items ?? []).map((item, index) => ({
     content: <RichText content={item.answer} />,
     id: item.id ?? String(index),
+    rowAttrs: item.rowAttrs,
     trigger: item.question,
   }));
 

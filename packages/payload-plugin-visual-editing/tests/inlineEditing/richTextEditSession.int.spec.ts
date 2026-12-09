@@ -20,6 +20,8 @@ import {
 } from "lexical";
 import { $createListItemNode, $createListNode } from "@lexical/list";
 import { $createHeadingNode, $createQuoteNode } from "@lexical/rich-text";
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
@@ -187,8 +189,8 @@ describe("one edit of rich text", () => {
   let twin: HTMLElement;
   let session: EditSession | null;
   let changes: State[];
-  let onCancel: ReturnType<typeof vi.fn>;
-  let onCommit: ReturnType<typeof vi.fn>;
+  let onCancel: Mock;
+  let onCommit: Mock;
 
   const start = (
     state: State,

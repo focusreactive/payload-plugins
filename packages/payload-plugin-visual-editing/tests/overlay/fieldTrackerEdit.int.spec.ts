@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FieldMatch, FieldTracker } from "../../src/client/overlay/fieldTracker";
@@ -23,10 +25,10 @@ describe("a field the editor types into", () => {
   let main: HTMLElement;
   let heading: HTMLElement;
   let tracker: FieldTracker;
-  let listener: { onFields: ReturnType<typeof vi.fn>; onNodesReleased: ReturnType<typeof vi.fn> };
+  let listener: { onFields: Mock; onNodesReleased: Mock };
   let match: FieldMatch;
   let shown: string;
-  let onShownAgain: ReturnType<typeof vi.fn>;
+  let onShownAgain: Mock;
 
   const textNode = () => match.textNode;
 

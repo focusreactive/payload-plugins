@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/components/utils";
-import { Media } from "@/components/media";
+import { holdsMediaOrItsPlace, Media } from "@/components/media";
 import { RichText } from "@/components/richText";
 import { SliderNav } from "@/components/SliderNav";
 import type { ICarouselProps } from "./types";
@@ -117,7 +117,7 @@ export function Carousel({ slides, effect }: ICarouselProps) {
                     : "transition-[transform] duration-[600ms] ease-out"
                 )}
               >
-                {image?.data?.src ? (
+                {holdsMediaOrItsPlace(image) ? (
                   <Media
                     {...image.data}
                     className="absolute inset-0"

@@ -16,7 +16,7 @@ import type { TranslatableTextPresence } from "../../../core/domain/content-proj
 import type { CollectionCanHoldText } from "../_lib/index.js";
 
 const declaredToBeRefused = (message: string) => {
-  return z.never({ invalid_type_error: message }).optional();
+  return z.never({ error: message }).optional();
 };
 
 export const wholeDocumentOnly = (locales: readonly string[]): string =>

@@ -19,7 +19,7 @@ const defaultHeroLinkItem = (label: string, appearance: LinkAppearances) => ({
 
 export const heroFields: Field[] = [
   sectionHeadingField({
-    eyebrow: { en: "New · Cadence 3.0", es: "Nuevo · Cadence 3.0" },
+    eyebrow: { en: "New", es: "Nuevo" },
     title: DEFAULT_VALUES.blocks.hero.title,
     description: DEFAULT_VALUES.blocks.hero.description,
   }),

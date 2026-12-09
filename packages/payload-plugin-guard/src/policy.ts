@@ -10,7 +10,7 @@ import {
   fieldsByPath,
 } from "./fields";
 import { type Filter, forVersions, type Gate, isForVersions, kindOf, nobody } from "./predicates";
-import { descriptorsOf, type PluginDescriptor } from "./descriptor";
+import { descriptorsOf, MCP_ALL, MCP_KEY, type PluginDescriptor } from "./descriptor";
 import { principalOf } from "./principal";
 import type { RefusalListener } from "./log";
 import { type AppliedPolicy, registry } from "./registry";
@@ -69,10 +69,14 @@ type GlobalsPolicy<C extends GeneratedShape> = {
   [S in keyof C["globals"] & string]: GlobalEntry;
 };
 
+export interface PluginGrants {
+  readonly [capability: string]: Gate | Readonly<Record<string, Gate>> | typeof MCP_ALL;
+}
+
 export type AccessPolicy<C extends GeneratedShape> = {
   collections: { [S in keyof C["collections"] & string]: CollectionPolicy<C, S> };
   jobs: JobsEntry;
-  plugins: Record<string, Record<string, Gate>>;
+  plugins: Record<string, PluginGrants>;
   allowedEndpoints?: readonly AllowedEndpoint[];
 } & ([keyof C["globals"] & string] extends [never]
   ? { globals?: GlobalsPolicy<C> }
@@ -82,7 +86,7 @@ interface PolicyShape {
   collections: Record<string, CollectionEntry<boolean> | "payload-default">;
   globals?: Record<string, GlobalEntry>;
   jobs: JobsEntry;
-  plugins: Record<string, Record<string, Gate>>;
+  plugins: Record<string, PluginGrants>;
   allowedEndpoints?: readonly AllowedEndpoint[];
 }
 
@@ -112,6 +116,7 @@ const COLLECTION_OPERATIONS = [
 ] as const;
 const GLOBAL_OPERATIONS = ["read", "update", "readVersions"] as const;
 const FIELD_OPERATIONS: readonly FieldOperation[] = ["create", "read", "update"];
+const CLOSED_OPERATIONS = new Set(["create", "update"]);
 const GATE_KEYS = new Set(["create", "admin"]);
 
 type Access = Record<string, unknown>;
@@ -301,9 +306,20 @@ class PolicyCheck {
         continue;
       }
       this.unknownKeys(`${where}.fields.${path}`, rules, FIELD_OPERATIONS);
-      const valid = Object.entries(rules).filter(([operation, value]) =>
-        this.predicate(`${where}.fields.${path}.${operation}`, value, "gate", false)
-      );
+      const valid = Object.entries(rules).filter(([operation, value]) => {
+        const label = `${where}.fields.${path}.${operation}`;
+        if (!this.predicate(label, value, "gate", false)) {
+          return false;
+        }
+        const closed =
+          CLOSED_OPERATIONS.has(operation) &&
+          value !== nobody &&
+          [...objects].some((field) => field.access?.[operation as FieldOperation] === nobody);
+        if (closed) {
+          this.problem(`${label}: closed by guard.serverField; the policy cannot open it`);
+        }
+        return !closed;
+      });
       const existing = [...objects].find((field) => field.access)?.access;
       const exclusive = existing && pathsOfAccess.get(existing)?.size === 1;
       const access = (exclusive ? existing : { ...existing }) as Access;
@@ -409,6 +425,9 @@ const applyCollections = (check: PolicyCheck, config: SanitizedConfig, policy: P
         check.assign(collection.access as Access, operation, forOperation);
       }
     }
+    if (collection.auth && entry.unlock === undefined) {
+      check.assign(collection.access as Access, "unlock", nobody);
+    }
     check.fields(where, collection, entry.fields);
     check.audit(where, collection, COLLECTION_OPERATIONS, !internal.has(collection.slug));
   }
@@ -487,6 +506,35 @@ const checkLocked = (check: PolicyCheck, plugin: PluginDescriptor, policy: Polic
   }
 };
 
+interface Grants {
+  capabilities: readonly string[];
+  entry: Readonly<Record<string, unknown>>;
+  given: Record<string, Gate>;
+  required: boolean;
+}
+
+const checkGrants = (
+  check: PolicyCheck,
+  where: string,
+  { capabilities, entry, given, required }: Grants
+) => {
+  for (const capability of capabilities) {
+    if (!check.predicate(`${where}.${capability}`, entry[capability], "gate", required)) {
+      if (!required && entry[capability] === undefined && given[capability] !== undefined) {
+        check.problem(
+          `${where}.${capability}: the plugin was given a gate the policy does not grant; pass accessPolicy.${where}`
+        );
+      }
+      continue;
+    }
+    if (entry[capability] !== given[capability]) {
+      check.problem(
+        `${where}.${capability}: the plugin was given a different gate; pass accessPolicy.${where}`
+      );
+    }
+  }
+};
+
 const checkPlugins = (check: PolicyCheck, config: SanitizedConfig, policy: PolicyShape) => {
   const plugins = policy.plugins ?? {};
   const descriptors = descriptorsOf(config);
@@ -511,16 +559,24 @@ const checkPlugins = (check: PolicyCheck, config: SanitizedConfig, policy: Polic
       check.problem(`${where}: no entry in the policy`);
       continue;
     }
-    check.unknownKeys(where, entry, plugin.capabilities);
-    for (const capability of plugin.capabilities) {
-      if (!check.predicate(`${where}.${capability}`, entry[capability], "gate", true)) {
-        continue;
-      }
-      if (entry[capability] !== plugin.access[capability]) {
-        check.problem(
-          `${where}.${capability}: the plugin was given a different gate; pass accessPolicy.plugins.${plugin.name}`
-        );
-      }
+    check.unknownKeys(where, entry, [...plugin.capabilities, MCP_KEY]);
+    checkGrants(check, where, {
+      capabilities: plugin.capabilities,
+      entry,
+      given: plugin.access,
+      required: true,
+    });
+    const mcp = entry[MCP_KEY] === MCP_ALL ? plugin.access : (entry[MCP_KEY] ?? {});
+    if (typeof mcp === "object" && mcp !== null) {
+      check.unknownKeys(`${where}.${MCP_KEY}`, mcp, plugin.capabilities);
+      checkGrants(check, `${where}.${MCP_KEY}`, {
+        capabilities: plugin.capabilities,
+        entry: mcp,
+        given: plugin.mcp,
+        required: false,
+      });
+    } else if (mcp !== undefined) {
+      check.problem(`${where}.${MCP_KEY}: must be "${MCP_ALL}" or an object of gates`);
     }
   }
   const names = new Set(descriptors.map((plugin) => plugin.name));
@@ -530,6 +586,13 @@ const checkPlugins = (check: PolicyCheck, config: SanitizedConfig, policy: Polic
     }
   }
 };
+
+const reasonProblems = (allowed: readonly AllowedEndpoint[]) =>
+  allowed.flatMap((entry, index) =>
+    typeof entry.reason === "string" && entry.reason.trim() !== ""
+      ? []
+      : [`allowedEndpoints[${index}]: needs a reason that says what the endpoint checks`]
+  );
 
 const censusProblems = (config: SanitizedConfig, allowed: readonly AllowedEndpoint[]) =>
   censusOf(config).endpoints.flatMap((endpoint) => {
@@ -617,6 +680,9 @@ export const withAccessPolicy = async (
   check.sharedFields();
   applyJobs(check, config, policy);
   checkPlugins(check, config, policy);
+  for (const problem of reasonProblems(policy.allowedEndpoints ?? [])) {
+    check.problem(problem);
+  }
   failWith(config, "the access policy does not match the config", check.problems);
 
   const allowedEndpoints = policy.allowedEndpoints ?? [];

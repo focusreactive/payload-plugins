@@ -22,10 +22,9 @@ let ctx: TestPayload;
 let id: string;
 
 const outcomeOf = async (write: Promise<unknown>): Promise<string> =>
-  await write.then(
-    () => "accepted",
-    (e: unknown) => (e instanceof Error ? e.message : String(e))
-  );
+  await write
+    .then(() => "accepted")
+    .catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
 
 beforeAll(async () => {
   ctx = await bootTestPayload({ collections: [docs] });

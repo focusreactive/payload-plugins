@@ -17,28 +17,75 @@ export type HtmlNode = { tag?: string; attrs?: string; text?: string; children?:
 
 const VOID = new Set(["br", "img", "hr", "input", "meta", "link", "source", "wbr", "col", "area"]);
 
+const MAX_DEPTH = 100;
+const NAME = /[a-zA-Z0-9]+/uy;
+const CLOSING = /\s*>/uy;
+
 export const parseHtml = (html: string): HtmlNode[] => {
   const root: HtmlNode = { children: [] };
   const stack: HtmlNode[] = [root];
-  const re = /<\/([a-zA-Z0-9]+)\s*>|<([a-zA-Z0-9]+)([^>]*?)\/?>|([^<]+)/g;
-  let m: RegExpExecArray | null;
+  const open = new Map<string, number>();
+  let gt = -2;
 
-  while ((m = re.exec(html))) {
-    const top = stack[stack.length - 1];
-    if (m[1]) {
-      for (let i = stack.length - 1; i > 0; i--) {
-        if (stack[i].tag === m[1].toLowerCase()) {
-          stack.length = i;
-          break;
-        }
+  const closeAt = (from: number) => {
+    if (gt !== -1 && gt < from) gt = html.indexOf(">", from);
+    return gt;
+  };
+
+  const close = (tag: string) => {
+    if (!open.get(tag)) return;
+    let node: HtmlNode;
+    do {
+      node = stack.pop() as HtmlNode;
+      open.set(node.tag as string, (open.get(node.tag as string) as number) - 1);
+    } while (node.tag !== tag);
+  };
+
+  let i = 0;
+  while (i < html.length) {
+    if (html[i] !== "<") {
+      const end = html.indexOf("<", i);
+      const stop = end === -1 ? html.length : end;
+      stack[stack.length - 1].children!.push({ text: decode(html.slice(i, stop)) });
+      i = stop;
+      continue;
+    }
+
+    const closing = html[i + 1] === "/";
+    NAME.lastIndex = i + (closing ? 2 : 1);
+    const name = NAME.exec(html)?.[0];
+    if (!name) {
+      i++;
+      continue;
+    }
+    const nameEnd = NAME.lastIndex;
+    const tag = name.toLowerCase();
+
+    if (closing) {
+      CLOSING.lastIndex = nameEnd;
+      if (!CLOSING.test(html)) {
+        i++;
+        continue;
       }
-    } else if (m[2]) {
-      const tag = m[2].toLowerCase();
-      const node: HtmlNode = { tag, attrs: m[3] || "", children: [] };
-      top.children!.push(node);
-      if (!VOID.has(tag)) stack.push(node);
-    } else if (m[4]) {
-      top.children!.push({ text: decode(m[4]) });
+      close(tag);
+      i = CLOSING.lastIndex;
+      continue;
+    }
+
+    const end = closeAt(nameEnd);
+    if (end === -1) {
+      i++;
+      continue;
+    }
+    i = end + 1;
+    if (stack.length > MAX_DEPTH) continue;
+
+    const raw = html.slice(nameEnd, end);
+    const node: HtmlNode = { tag, attrs: raw.endsWith("/") ? raw.slice(0, -1) : raw, children: [] };
+    stack[stack.length - 1].children!.push(node);
+    if (!VOID.has(tag)) {
+      stack.push(node);
+      open.set(tag, (open.get(tag) ?? 0) + 1);
     }
   }
   return root.children!;

@@ -4,7 +4,7 @@ import type { AbCookieConfig } from "../cookie/types";
 export interface ResolveAbRewriteCookieConfig extends AbCookieConfig {
   /**
    * Prefix for the per-path bucket-assignment cookie.
-   * Full name: `{prefix}_{encodeURIComponent(visiblePathname)}`.
+   * Full name: `{prefix}_{manifest key without the leading slash, each segment encoded with encodeURIComponent, joined with '_'}`.
    * Default: 'payload-ab-bucket'.
    */
   bucketCookiePrefix?: string;

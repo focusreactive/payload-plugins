@@ -4,7 +4,7 @@ import { CUSTOM_CONFIG_KEY } from "../constants";
 import { auditSystemOf } from "./auditSystem";
 import type { AuditAction, AuditEvent, AuditTarget } from "../types";
 import { logError } from "../utils/logError";
-import { clientInfoOf } from "./clientInfo";
+import { type ClientIpSource, clientInfoOf } from "./clientInfo";
 import { failOpenInsert } from "./failOpenInsert";
 import { getRequestId } from "./requestState";
 import type { ReqLike, ResolvedActor } from "./resolveActor";
@@ -25,7 +25,11 @@ export type LogAuditEventArgs = AuditEventArgs & { req?: PayloadRequest; headers
 
 export type OperationEventArgs = AuditEventArgs & { occurredAt?: string };
 
-export type EventSettings = { slug: string; recordIpAndUserAgent: boolean };
+export type EventSettings = {
+  slug: string;
+  recordIpAndUserAgent: boolean;
+  clientIp?: ClientIpSource;
+};
 
 export const standaloneLocalReq = (): ReqLike => ({ context: {}, payloadAPI: "local" });
 
@@ -64,7 +68,7 @@ function buildEventOrLog(
   try {
     const event = buildEvent(req, args);
     if (!settings.recordIpAndUserAgent) return event;
-    return { ...event, ...clientInfoOf(headers ?? req.headers) };
+    return { ...event, ...clientInfoOf(headers ?? req.headers, settings.clientIp) };
   } catch (err) {
     logError(payload, "could not build the audit event", err);
     return undefined;

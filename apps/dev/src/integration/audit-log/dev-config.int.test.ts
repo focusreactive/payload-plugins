@@ -16,6 +16,7 @@ describe("apps/dev config", () => {
     expect(ctx.payload.config.custom.auditLog).toEqual({
       slug: AUDIT_SLUG,
       recordIpAndUserAgent: true,
+      clientIp: {},
     });
     expect(ctx.payload.collections[AUDIT_SLUG as never]).toBeDefined();
   });

@@ -82,6 +82,8 @@ export const bearerToken = (headers: Headers) => {
   return header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
 };
 
+export const MIN_SECRET_LENGTH = 16;
+
 export const requireSecret = (presented: string | null | undefined, secret: string) => {
   if (!safeEqual(presented ?? "", secret)) {
     refuse(401, "secret");

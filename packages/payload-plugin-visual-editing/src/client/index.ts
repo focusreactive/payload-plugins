@@ -26,7 +26,17 @@ export type { PreviewUrlOf } from "./overlay/linkGuard.js";
 export type { VeDocumentInfo as DocumentInfo } from "../shared/protocol.js";
 export { useVisualEditing } from "./react/VisualEditingProvider.js";
 export { withVisualEditingPath } from "./withVisualEditingPath.js";
-export { type VisualEditingFieldOptions, visualEditingField } from "./visualEditingField.js";
+export {
+  type VisualEditingFieldOptions,
+  visualEditingField,
+  visualEditingImage,
+} from "./visualEditingField.js";
+export {
+  type VisualEditingRowOptions,
+  type VisualEditingRowsOptions,
+  visualEditingRow,
+  visualEditingRows,
+} from "./visualEditingRow.js";
 
 export const VisualEditing = {
   Provider: VisualEditingProvider,

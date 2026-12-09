@@ -75,7 +75,7 @@ export default withAccessPolicy(
 - On Postgres / SQLite run `payload migrate:create` and `payload migrate` after installing and after upgrades that change select options.
 - Run `payload generate:importmap` for the export buttons.
 - Place the plugin after plugins that add collections or globals.
-  `@payloadcms/plugin-mcp` has `order: 10`, so give the audit plugin a higher `order` to audit its API keys.
+  It audits the API keys of `@payloadcms/plugin-mcp` wherever it is placed.
 - With `retention`, Payload adds its jobs collection and the `payload-jobs-stats` global, so the policy also needs `"payload-jobs": "payload-default"` and `globals: { "payload-jobs-stats": { read: nobody, update: nobody } }`.
 
 ## Events
@@ -116,6 +116,8 @@ export default withAccessPolicy(
   The hash is HMAC-SHA256 with the Payload secret, of the trimmed and lowercased identifier.
   The actor is `anonymous`, without a label.
 - At most 30 failed logins a minute are recorded per server process.
+  20 of the 30 go to the first attempts that arrive.
+  The other 10 are kept for identifiers that failed at least 3 times in the same minute, so a flood of different identifiers cannot hide repeated attempts on one account.
   The first one recorded after a pause carries `metadata.notRecordedBefore` with the number that were left out.
 - GraphQL login mutations are recorded whether they are sent under their own name or an alias, with the identifier inline or as a variable.
 
@@ -153,6 +155,28 @@ await withAuditActor({ type: "system", label: "initial content" }, async () => {
 `logAuditEvent(payload, { action, target, status?, changes?, overrideAccess?, metadata?, actorOverride?, req?, headers? })` writes a custom event, such as an SSO login.
 It does nothing when the plugin is not installed or disabled.
 
+## Client IP
+
+By default `ip` is the first entry of `x-forwarded-for`, or `x-real-ip` when that header is missing.
+A proxy that appends to `x-forwarded-for` instead of replacing it keeps whatever the client sent as the first entry, so the stored `ip` is then chosen by the client.
+
+Set `clientIp` to the shape of your deployment:
+
+```ts
+auditLogPlugin({
+  access,
+  clientIp: { trustedProxies: 1 },
+});
+```
+
+- `trustedProxies`: the number of proxies in front of the server that each append the address they saw to the header.
+  The plugin takes the entry that many places from the right, so entries added by the client are ignored.
+  Without it the first entry is used.
+- `header`: a header that only your edge sets, for example `cf-connecting-ip`.
+  `trustedProxies` applies to it as well, and `x-real-ip` is not consulted when `header` is set.
+
+Pick the values for your own proxy chain; the plugin cannot tell how many proxies there are.
+
 ## Options
 
 | Option | Default | Meaning |
@@ -164,6 +188,7 @@ It does nothing when the plugin is not installed or disabled.
 | `excludeGlobals` | `[]` | Globals not to log |
 | `retention` | not set | `{ days, queue?, cron? }`: delete events older than `days` (1-36500) |
 | `recordIpAndUserAgent` | `true` | Store `ip` and `userAgent` from request headers |
+| `clientIp` | `{}` | `{ header?, trustedProxies? }`: which header carries the client address and how many proxies in front of the server append to it, see [Client IP](#client-ip) |
 | `maxChangedPaths` | `200` | Maximum entries in `changes`; a longer list ends with `…` |
 
 Invalid `retention.days` or `maxChangedPaths` throws when the config is built.
@@ -193,6 +218,38 @@ The policy entry is required, and the guard refuses to boot without it.
 - An export holds at most 100,000 rows per request.
   Each export writes an `audit.export` event.
 - A collection of your own with the slug `audit-log` would hide the endpoints, so the guard refuses such a config at boot.
+
+## AI agents over MCP
+
+MCP access is off until you grant it in the policy, next to the panel grants:
+
+```ts
+plugins: {
+  "audit-log": { export: isAdmin, mcp: { export: isAdmin } },
+},
+```
+
+Over MCP a user never gets more than their panel grant: the `mcp` gate only narrows it, and `mcp: "all"` allows every capability with the panel gates alone.
+
+With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds two things to its MCP server:
+
+- The `audit-log_queryEvents` tool, capability `export`.
+  It lists events newest first, through the same read path as the export, so the `read` rule of the log applies to each event.
+  Arguments, all optional: `from` and `to` (ISO dates; the range is at most 31 days and defaults to the last 7), `collection` (the target slug), `userId` (the actor's id), `action` (one of the actions in [Events](#events)), `limit` (1 to 100, default 50) and `cursor` (the `nextCursor` of the previous answer).
+  It answers `{ untrustedText, from, to, nextCursor, events }`; `nextCursor` is present when more events match.
+  Each event has `id`, `occurredAt`, `action`, `status`, `via`, `actor`, `target` and up to 50 `changes`; it never returns IP addresses, user agents or metadata.
+  Labels are wrapped in `<untrusted>` tags, because people using the CMS wrote them.
+  Each query writes an `audit.export` event with `metadata.format: "mcp"`.
+- The `audit-log` skill, short instructions for agents.
+  The MCP server instructions tell agents to read it with `getSkill` before they use the tool.
+
+Each MCP API key has a switch for `audit-log_queryEvents` and for `getSkill` in **MCP > API Keys**.
+Payload turns a new switch on for existing keys, so review the keys after you upgrade.
+With database migrations, create a migration after you upgrade: each tool adds a column to `payload-mcp-api-keys`.
+
+The audit plugin must run before `@payloadcms/plugin-mcp` to add the tool, which is the default.
+It still audits the MCP API keys, through the MCP plugin's `overrideApiKeyCollection`.
+With an `order` above 10 the plugin logs a warning and adds no tool.
 
 ## Retention
 
@@ -224,7 +281,8 @@ Without retention, events are kept forever.
 - Fields cleared by the database (`ON DELETE SET NULL`) are not recorded.
 - Failed logins through the Local API are not recorded.
 - The failed-login limit counts per server process, so several instances record up to 30 a minute each.
-- `ip` and `userAgent` come from client headers; trust `ip` only behind a proxy that sets `x-forwarded-for`.
+  The repeated-attempt share only tracks the first 10000 identifiers of a minute.
+- `ip` and `userAgent` come from client headers; set `clientIp` to match your proxy chain, or `ip` can be written by the client, see [Client IP](#client-ip).
 - `job` in `via` is never detected; label task handlers to get it.
 - A successful REST login of a user of the admin user collection is `via: "admin"` whichever client sent it, because a login carries no session yet.
 
@@ -256,7 +314,7 @@ See [Access and capabilities](#access-and-capabilities) and [Limitations](#limit
 ### Are changes made by AI agents through MCP logged?
 
 Yes, with the actor `agent` and `via: "mcp"`.
-Give the audit plugin a higher `order` than `@payloadcms/plugin-mcp` so it also audits the MCP API keys.
+The MCP API keys are audited too, and agents can read the log through the [query tool](#ai-agents-over-mcp).
 See [Quick start](#quick-start).
 
 ### How long are events kept?

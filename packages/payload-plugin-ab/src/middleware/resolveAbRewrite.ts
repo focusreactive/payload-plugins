@@ -13,6 +13,14 @@ const DEFAULT_BUCKET_COOKIE_PREFIX = "payload_ab_bucket";
 const DEFAULT_VISITOR_MAX_AGE = 60 * 60 * 24 * 365;
 const DEFAULT_EXP_MAX_AGE = 60 * 60 * 24 * 90;
 
+const RESERVED_NAME_CHARS = /[!'()*]/gu;
+
+const cookieSafe = (segment: string) =>
+  encodeURIComponent(segment).replace(
+    RESERVED_NAME_CHARS,
+    (char) => `%${(char.codePointAt(0) ?? 0).toString(16).toUpperCase()}`
+  );
+
 const bucketOf = (variant: { bucket: string }) => variant.bucket;
 const shareOf = (variant: { passPercentage?: number }) => variant.passPercentage ?? 0;
 
@@ -57,7 +65,13 @@ export function createResolveAbRewrite<TVariantData extends object>(
     });
     if (variants.length === 0) return null;
 
-    const bucketCookieName = `${bucketCookiePrefix}_${manifestKey.replace(/^\//, "").replace(/\//g, "_")}`;
+    const bucketCookieName = `${bucketCookiePrefix}_${manifestKey.replace(/^\//, "").split("/").map(cookieSafe).join("_")}`;
+    const cookieOptions = (maxAge: number) => ({
+      path: "/",
+      sameSite: "lax" as const,
+      secure: request.nextUrl.protocol === "https:",
+      maxAge,
+    });
     const existingBucket = request.cookies.get(bucketCookieName)?.value;
 
     const existingVisitorId = request.cookies.get(visitorIdCookieName)?.value;
@@ -85,27 +99,15 @@ export function createResolveAbRewrite<TVariantData extends object>(
     const res = NextResponse.rewrite(url);
 
     if (existingBucket !== bucket) {
-      res.cookies.set(bucketCookieName, bucket, {
-        path: "/",
-        sameSite: "lax",
-        maxAge: bucketCookieMaxAge,
-      });
+      res.cookies.set(bucketCookieName, bucket, cookieOptions(bucketCookieMaxAge));
     }
 
     if (!existingVisitorId) {
-      res.cookies.set(visitorIdCookieName, visitorId, {
-        path: "/",
-        sameSite: "lax",
-        maxAge: visitorIdMaxAge,
-      });
+      res.cookies.set(visitorIdCookieName, visitorId, cookieOptions(visitorIdMaxAge));
     }
 
     if (!savedBucket) {
-      res.cookies.set(expCookieName, bucket, {
-        path: "/",
-        sameSite: "lax",
-        maxAge: expCookieMaxAge,
-      });
+      res.cookies.set(expCookieName, bucket, cookieOptions(expCookieMaxAge));
     }
 
     return res;

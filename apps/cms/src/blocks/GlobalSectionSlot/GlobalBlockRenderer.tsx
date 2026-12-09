@@ -3,14 +3,31 @@ import { isPublishedGlobalBlock } from "@/collections/GlobalBlock/slots";
 import { getSite, getSiteReader, PAGE_RENDER_DEPTH } from "@/dal";
 import { filterHiddenBlocks } from "@/lib/fields/section/filterHiddenBlocks";
 import type { Locale } from "@/lib/types";
+import type { EditedRows } from "@/lib/visualEditing/editedRows";
 import { resolveLocale } from "@/lib/utils/resolveLocale";
 import type { GlobalBlock } from "@/payload-types";
 
-export const GlobalBlockContent = ({ globalBlock }: { globalBlock: GlobalBlock }) => {
+const BLOCK_FIELD = "block";
+
+export const GlobalBlockContent = ({
+  editable = false,
+  globalBlock,
+}: {
+  editable?: boolean;
+  globalBlock: GlobalBlock;
+}) => {
   const [inner] = filterHiddenBlocks(globalBlock.block);
   if (!inner) return null;
 
-  return renderContentBlock(inner, inner.id ?? "global-section-inner");
+  const editedRows: EditedRows | undefined = editable
+    ? {
+        document: { collection: "globalBlock", id: globalBlock.id },
+        ...(inner.id && { key: `${BLOCK_FIELD}.${inner.id}` }),
+        path: `${BLOCK_FIELD}.${globalBlock.block.indexOf(inner)}`,
+      }
+    : undefined;
+
+  return renderContentBlock(inner, inner.id ?? "global-section-inner", undefined, editedRows);
 };
 
 // Re-fetched because the page query spends one depth level on the slot, and inner blocks need the full depth.
@@ -38,5 +55,5 @@ export const GlobalBlockRenderer = async ({
   if (!globalBlock) return null;
   if (!draft && !isPublishedGlobalBlock(globalBlock)) return null;
 
-  return <GlobalBlockContent globalBlock={globalBlock} />;
+  return <GlobalBlockContent editable={draft} globalBlock={globalBlock} />;
 };

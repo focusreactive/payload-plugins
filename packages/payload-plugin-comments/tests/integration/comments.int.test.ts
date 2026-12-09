@@ -1,7 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MAX_COMMENT_LENGTH, MAX_MENTIONS } from "../../src/constants";
-import { type Booted, boot, call, createStaff, SERVER_URL } from "../support/fixture";
+import {
+  MAX_COMMENT_LENGTH,
+  MAX_COMMENTS_PER_WINDOW,
+  MAX_MENTION_EMAILS_PER_WINDOW,
+  MAX_MENTIONS,
+} from "../../src/constants";
+import { type Booted, boot, call, createStaff, login, SERVER_URL } from "../support/fixture";
 import { type Seed, seedTenants } from "../support/seed";
 
 const { send } = vi.hoisted(() => ({
@@ -299,6 +304,17 @@ describe("mention emails", () => {
     expect((await stored(comment.id)).mentions.map((mention) => mention.user)).toEqual([viewer.id]);
   });
 
+  it("mails only the mentioned users who can read the document", async () => {
+    const { viewer, noRole } = seed.staff;
+    const text = `@(${viewer.id}) @(${noRole.id})`;
+    const comment = await create(
+      { collectionSlug: "pages", documentId: seed.pages.hidden, text },
+      seed.headers.admin
+    );
+    expect(send).not.toHaveBeenCalled();
+    expect((await stored(comment.id)).mentions).toHaveLength(2);
+  });
+
   it(`refuses more than ${MAX_MENTIONS} mentions`, async () => {
     const text = Array.from({ length: MAX_MENTIONS + 1 }, (_, index) => `@(${index + 1})`).join(
       " "
@@ -379,5 +395,49 @@ describe("cascades", () => {
       overrideAccess: true,
     });
     expect(totalDocs).toBe(0);
+  });
+});
+
+describe("rate limits", () => {
+  const commenter = async (email: string) => {
+    await createStaff(booted.payload, "users", {
+      email,
+      name: email,
+      roles: ["editor"],
+      tenants: [seed.tenantA],
+    });
+    return await login(booted, "users", email);
+  };
+
+  it("refuses a user's comments past the per-window limit and leaves other users alone", async () => {
+    const limited = await commenter("limited@test.local");
+    for (let index = 0; index < MAX_COMMENTS_PER_WINDOW; index += 1) {
+      await create(onPageA(`note ${index}`), limited);
+    }
+    expect((await call(booted, "/create", onPageA("one too many"), limited)).status).toBe(429);
+    await create(onPageA("still fine"), seed.headers.admin);
+  });
+
+  it("stops mailing for a user past the per-window mention email limit and still stores the comment", async () => {
+    const mailer = await commenter("mailer@test.local");
+    const recipients = [seed.staff.viewer];
+    for (let index = 0; index < 5; index += 1) {
+      recipients.push(
+        await createStaff(booted.payload, "users", {
+          email: `recipient${index}@test.local`,
+          name: `Recipient ${index}`,
+          roles: ["viewer"],
+          tenants: [seed.tenantA],
+        })
+      );
+    }
+    const text = recipients.map(({ id }) => `@(${id})`).join(" ");
+    send.mockClear();
+    const rounds = Math.ceil(MAX_MENTION_EMAILS_PER_WINDOW / recipients.length) + 1;
+    for (let index = 0; index < rounds; index += 1) {
+      const comment = await create(onPageA(`${text} ${index}`), mailer);
+      expect((await stored(comment.id)).mentions).toHaveLength(recipients.length);
+    }
+    expect(send).toHaveBeenCalledTimes(MAX_MENTION_EMAILS_PER_WINDOW);
   });
 });

@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-stacked-editing",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "private": false,
   "description": "Stacked, breadcrumb-navigated editing panels for nested Payload CMS blocks and arrays, built on Payload's own drawers and fields",
   "license": "MIT",
@@ -71,13 +71,13 @@
   },
   "devDependencies": {
     "@payloadcms/ui": "3.90.1",
-    "@swc/cli": "0.4.0",
-    "@swc/core": "1.7.0",
+    "@swc/cli": "0.8.2",
+    "@swc/core": "1.16.30",
     "@types/react": "19.2.9",
     "jsdom": "^25.0.0",
     "payload": "3.90.1",
     "react": "19.2.1",
     "typescript": "5.9.2",
-    "vitest": "^2.1.0"
+    "vitest": "^5.1.2"
   }
 }

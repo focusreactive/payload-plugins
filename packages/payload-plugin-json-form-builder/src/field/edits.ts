@@ -1,4 +1,4 @@
-import { HIDDEN, holdsFields } from "./typedJson.js";
+import { blankRow, HIDDEN, holdsFields } from "./typedJson.js";
 import type { ArrayNode, Container, Leaf, TypedNode, TypedRoot } from "./typedJson.js";
 
 export type Spot = { section: string; at: number[] };
@@ -25,7 +25,8 @@ export const dressed = (shape: TypedNode[], row: TypedNode[]): TypedNode[] => {
 // the other half of the pair — there row one *is* the shape, because it is the edit it came from.
 export const valued = (shape: TypedNode, own: TypedNode | undefined): TypedNode => {
   if (!own) return shape;
-  const head = { ...shape, hidden: own.hidden };
+  const { hidden: _hidden, ...bare } = shape;
+  const head = own.hidden === undefined ? bare : { ...bare, hidden: own.hidden };
 
   // A list carries rows, a container carries fields and a leaf carries a value, so a kind that
   // turned into another kind has nothing to hand over — except between the containers, which hold
@@ -33,10 +34,9 @@ export const valued = (shape: TypedNode, own: TypedNode | undefined): TypedNode 
   if (shape.type === "array") {
     if (own.type !== "array") return shape;
     const { fields: _shape, ...rest } = head as ArrayNode;
-    return {
-      ...rest,
-      rows: ((own as ArrayNode).rows ?? []).map((row) => dressed(shapeOf(shape), row)),
-    } as TypedNode;
+    const rows = ((own as ArrayNode).rows ?? []).map((row) => dressed(shapeOf(shape), row));
+    const blank = blankRow(shapeOf(shape)).filter((field) => field.name !== HIDDEN);
+    return (rows.length ? { ...rest, rows } : { ...rest, fields: blank, rows }) as TypedNode;
   }
 
   if (holdsFields(shape)) {
@@ -62,6 +62,14 @@ export const withShape = (node: TypedNode, shape: TypedNode[]): TypedNode => {
     rows: rows.map((row, index) => (index ? dressed(shape, row) : shape)),
   } as TypedNode;
 };
+
+export const blankSection = (section: TypedNode): TypedNode => blankRow([section])[0];
+
+export const reworn = (sections: TypedRoot, own: TypedRoot): TypedRoot =>
+  own.map((section) => {
+    const shape = sections.find((entry) => entry.name === section.name);
+    return shape ? valued(blankSection(shape), section) : section;
+  });
 
 const childrenOf = (node: TypedNode) => (holdsFields(node) ? shapeOf(node) : undefined);
 

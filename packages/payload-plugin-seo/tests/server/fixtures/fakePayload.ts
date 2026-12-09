@@ -39,9 +39,9 @@ export function fakeIndexPayload({
       },
     },
     count: vi.fn(async () => ({ totalDocs: 1 })),
-    findByID: vi.fn(
-      async ({ id }: { id: string }): Promise<{ id: string | number } | null> => ({ id })
-    ),
+    findByID: vi.fn(async ({ id }: { id: string }): Promise<{ id: string | number } | null> => ({
+      id,
+    })),
     find: vi.fn(async ({ collection, where, page, limit }: FindArgs) => {
       if (collection !== KEYPHRASES_COLLECTION_SLUG) return { docs: findDocs(where) };
 

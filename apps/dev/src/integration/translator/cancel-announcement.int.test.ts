@@ -57,8 +57,9 @@ describe("cancelling announces what it stopped, to a host that registered nothin
         publish_on_translation: false,
       },
     });
-    const handle = ((res.data as { data: { assignments?: Assignment[] } }).data.assignments ??
-      [])[0]?.handle;
+    const handle = (
+      (res.data as { data: { assignments?: Assignment[] } }).data.assignments ?? []
+    )[0]?.handle;
     await ctx.payload.jobs.run({ queue: "translations" });
 
     await callEndpoint(ctx.payload, "delete", "/translator/cancel", {

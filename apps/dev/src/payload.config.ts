@@ -210,8 +210,7 @@ export default withAccessPolicy(
         collections: { pages: { enabled: { find: true } } },
         mcp: { tools: workflowMcpTools() },
       }),
-      // plugin-mcp has order 10; run after it so MCP keys and agents are audited.
-      Object.assign(auditLogPlugin({ access: accessPolicy.plugins["audit-log"] }), { order: 11 }),
+      auditLogPlugin({ access: accessPolicy.plugins["audit-log"] }),
     ],
     secret: process.env.PAYLOAD_SECRET || "",
     serverURL: process.env.NEXT_PUBLIC_SERVER_URL ?? "http://localhost:4040",

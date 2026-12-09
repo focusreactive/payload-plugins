@@ -11,7 +11,10 @@ import { VE_MESSAGE_TYPE } from "../../src/shared/protocol";
 import type { VeOpenFieldMessage } from "../../src/shared/protocol";
 
 vi.mock("@payloadcms/ui", () => ({
-  useConfig: () => ({ getEntityConfig: () => null }),
+  useConfig: () => ({
+    config: { routes: { api: "/api" }, serverURL: "" },
+    getEntityConfig: () => null,
+  }),
 }));
 
 const originalLocation = window.location;

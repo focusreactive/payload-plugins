@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MediaLibrary, UploadAnswer } from "../../src/client/inlineEditing/mediaLibrary";
@@ -125,11 +127,11 @@ const siteWidgetInAStackingContext = () => {
 };
 
 describe("the media picker of a page of its own", () => {
-  let list: ReturnType<typeof vi.fn<MediaLibrary["list"]>>;
-  let upload: ReturnType<typeof vi.fn<MediaLibrary["upload"]>>;
+  let list: Mock<MediaLibrary["list"]>;
+  let upload: Mock<MediaLibrary["upload"]>;
   let picker: MediaPicker;
-  let onUse: ReturnType<typeof vi.fn>;
-  let onRefused: ReturnType<typeof vi.fn>;
+  let onUse: Mock;
+  let onRefused: Mock;
 
   const open = async () => {
     picker.open(FIELD, onUse, onRefused);
@@ -241,6 +243,19 @@ describe("the media picker of a page of its own", () => {
     press("Escape");
 
     expect(document.activeElement).toBe(opener);
+  });
+
+  it("gives the focus back to a control inside a shadow root, such as a button of an overlay", async () => {
+    const shadowHost = document.createElement("div");
+    const opener = document.createElement("button");
+    shadowHost.attachShadow({ mode: "open" }).append(opener);
+    document.body.append(shadowHost);
+    opener.focus();
+    await open();
+
+    press("Escape");
+
+    expect(shadowHost.shadowRoot?.activeElement).toBe(opener);
   });
 
   it("keeps the focus inside the dialog on Tab", async () => {

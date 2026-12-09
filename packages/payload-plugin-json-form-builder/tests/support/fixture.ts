@@ -12,6 +12,7 @@ import {
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import {
   buildConfig,
+  type Config,
   getPayload,
   handleEndpoints,
   type Payload,
@@ -19,6 +20,7 @@ import {
 } from "payload";
 
 import { jsonField } from "../../src/field/index";
+import { text } from "../../src/field/shapes";
 import { jsonFormPlugin } from "../../src/plugin";
 
 export type Role = "admin" | "editor" | "viewer";
@@ -45,6 +47,7 @@ export const policy = defineAccessPolicy({
     },
     customers: { create: nobody, read: nobody, update: nobody, delete: nobody, admin: nobody },
     pages: { create: isEditor, read: anyone, update: isEditor, delete: isAdmin },
+    "open-pages": { create: anyone, read: anyone, update: nobody, delete: nobody },
     media: { create: isAdmin, read: isStaff, update: isAdmin, delete: isAdmin },
     "payload-kv": "payload-default",
     "payload-locked-documents": "payload-default",
@@ -56,8 +59,25 @@ export const policy = defineAccessPolicy({
   },
   jobs: { run: isAdmin, queue: isAdmin, cancel: isAdmin },
   plugins: {
-    "json-form-builder": { build: isAdmin },
+    "json-form-builder": { build: isAdmin, mcp: { build: isAdmin } },
   },
+});
+
+export type McpTool = {
+  name: string;
+  handler: (
+    args: Record<string, unknown>,
+    req: PayloadRequest
+  ) => Promise<{ content: { text: string }[]; isError?: boolean }>;
+};
+
+export const mcpOptions: {
+  mcp?: { tools?: McpTool[]; serverOptions?: { instructions?: string } };
+} = {};
+
+const fakeMcpPlugin = Object.assign((config: Config) => config, {
+  slug: "@payloadcms/plugin-mcp",
+  options: mcpOptions,
 });
 
 const config = (url: string) =>
@@ -90,7 +110,20 @@ const config = (url: string) =>
       },
       {
         slug: "pages",
-        fields: [{ name: "title", type: "text" }, jsonField({ name: "settings", shares: true })],
+        fields: [
+          { name: "title", type: "text" },
+          jsonField({ name: "settings", shares: true }),
+          { name: "dates", type: "array", fields: [jsonField({ name: "settings" })] },
+          {
+            name: "days",
+            type: "array",
+            fields: [{ name: "slots", type: "array", fields: [jsonField({ name: "settings" })] }],
+          },
+        ],
+      },
+      {
+        slug: "open-pages",
+        fields: [jsonField({ name: "settings" })],
       },
     ],
     plugins: [
@@ -98,7 +131,9 @@ const config = (url: string) =>
         library: true,
         uploads: "media",
         access: policy.plugins["json-form-builder"],
+        shapes: { address: [text("street")] },
       }),
+      fakeMcpPlugin,
     ],
   });
 

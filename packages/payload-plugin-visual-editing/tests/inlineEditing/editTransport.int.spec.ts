@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminEditChannel } from "../../src/client/inlineEditing/adminEditChannel";
@@ -97,9 +99,9 @@ const savedResponse = () =>
   ({ json: () => Promise.resolve({ saved: true }), ok: true }) as Response;
 
 type PageImage = ShownImage & {
-  show: ReturnType<typeof vi.fn>;
-  openField: ReturnType<typeof vi.fn>;
-  putBack: ReturnType<typeof vi.fn>;
+  show: Mock;
+  openField: Mock;
+  putBack: Mock;
 };
 
 const pageImage = (shownMediaId: string | null = null): PageImage => {
@@ -1411,7 +1413,7 @@ describe("the transport of an edit", () => {
   });
 
   describe("of a page on its own, through the fetch of the page", () => {
-    let fetchEndpoint: ReturnType<typeof vi.fn>;
+    let fetchEndpoint: Mock;
 
     beforeEach(() => {
       fetchEndpoint = vi.fn(() => Promise.resolve(savedResponse()));

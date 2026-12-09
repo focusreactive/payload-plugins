@@ -97,27 +97,27 @@ class PayloadJobsRunnerProvider implements TaskRunnerProvider {
     const did = new WhatOurHandlerDid();
 
     return (config) => {
-      const jobs = (config.jobs ??= {});
+      config.jobs ??= {};
       const ourTask = this.translateOneLocale(context, did);
 
-      jobs.tasks = contribute(jobs.tasks, [ourTask], (registered) => registered.slug);
+      config.jobs.tasks = contribute(config.jobs.tasks, [ourTask], (registered) => registered.slug);
 
       /*
        * The workflow reads a mark only this task writes, so registering it beside somebody else's
        * task under the same slug would leave every locale unanswered. The boot sweep hangs off the
        * same answer, because a plugin applied twice would otherwise sweep twice.
        */
-      const oursRuns = jobs.tasks.includes(ourTask);
+      const oursRuns = config.jobs.tasks.includes(ourTask);
       if (!oursRuns) return config;
 
-      jobs.workflows = contribute(
-        jobs.workflows,
+      config.jobs.workflows = contribute(
+        config.jobs.workflows,
         [this.walkTheRunsLocales(context, did)],
         (registered) => registered.slug
       );
       if (autoRun) {
-        jobs.autoRun = contribute(
-          jobs.autoRun,
+        config.jobs.autoRun = contribute(
+          config.jobs.autoRun,
           [{ queue: queueName, cron: autoRun.cron, limit: autoRun.limit }],
           (schedule) => `${schedule.queue}@${schedule.cron}`
         );

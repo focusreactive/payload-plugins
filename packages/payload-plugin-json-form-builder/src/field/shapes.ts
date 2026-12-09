@@ -12,6 +12,7 @@ export const richText = leaf("richText", "");
 export const upload = leaf("upload", "");
 export const number = leaf("number", null);
 export const date = leaf("date", null);
+export const color = leaf("color", "");
 export const checkbox = leaf("checkbox", false);
 
 const chosen =

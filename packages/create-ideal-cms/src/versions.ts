@@ -24,30 +24,19 @@ export async function readTemplatePackages(
   );
 }
 
-async function fetchPublishedVersion(
-  name: string,
-  versionOrTag: string
-): Promise<string | undefined> {
-  // security-allow server-fetch: a fixed npm registry host; only the package name and a version or tag vary
-  const res = await fetch(`${NPM_REGISTRY}/${name}/${versionOrTag}`, {
-    signal: AbortSignal.timeout(REGISTRY_TIMEOUT_MS),
-  });
-  if (!res.ok) return undefined;
-  const { version } = (await res.json()) as Manifest;
-  return version;
-}
-
 export async function resolvePublishedVersion(
   name: string,
   templateVersion: string
 ): Promise<string> {
-  try {
-    return (
-      (await fetchPublishedVersion(name, templateVersion)) ??
-      (await fetchPublishedVersion(name, "latest")) ??
-      templateVersion
+  // security-allow server-fetch: a fixed npm registry host; only the package name and an exact version vary
+  const res = await fetch(`${NPM_REGISTRY}/${name}/${templateVersion}`, {
+    signal: AbortSignal.timeout(REGISTRY_TIMEOUT_MS),
+  });
+  if (!res.ok) {
+    throw new Error(
+      `${name}@${templateVersion} is not published on npm (HTTP ${res.status}), so this template cannot be scaffolded yet`
     );
-  } catch {
-    return templateVersion;
   }
+  const { version } = (await res.json()) as Manifest;
+  return version;
 }

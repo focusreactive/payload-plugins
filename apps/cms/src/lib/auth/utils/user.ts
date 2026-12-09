@@ -7,11 +7,14 @@ import type { User } from "@/payload-types";
 export interface SSOUserInput {
   email: string;
   displayName: string;
+  subject: string;
 }
+
+export class SsoSubjectMismatchError extends Error {}
 
 export async function findOrCreateSsoUser(
   req: PayloadRequest,
-  { email, displayName }: SSOUserInput,
+  { email, displayName, subject }: SSOUserInput,
   role: ProvisionedRole
 ): Promise<User> {
   const users = system(
@@ -19,18 +22,41 @@ export async function findOrCreateSsoUser(
     "SSO sign-in of a verified, allow-listed identity, which has no user to act as yet",
     ["users"]
   );
-  const { docs } = await users.find({
+  const bySubject = await users.find({
+    collection: "users",
+    limit: 1,
+    where: { ssoSubject: { equals: subject } },
+  });
+  if (bySubject.docs[0]) {
+    return bySubject.docs[0];
+  }
+
+  const byEmail = await users.find({
     collection: "users",
     limit: 1,
     where: { email: { equals: email } },
   });
-  if (docs[0]) {
-    return docs[0];
+  const existing = byEmail.docs[0];
+  if (existing?.ssoSubject) {
+    throw new SsoSubjectMismatchError(`Account ${email} is linked to another identity`);
+  }
+  if (existing) {
+    return await users.update({
+      collection: "users",
+      data: { ssoSubject: subject },
+      id: existing.id,
+    });
   }
 
   const user = await users.create({
     collection: "users",
-    data: { email, name: displayName, password: crypto.randomUUID() + crypto.randomUUID(), role },
+    data: {
+      email,
+      name: displayName,
+      password: crypto.randomUUID() + crypto.randomUUID(),
+      role,
+      ssoSubject: subject,
+    },
   });
   req.payload.logger.info(`New ${role} account created via SSO: ${email}`);
   return user;

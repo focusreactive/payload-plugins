@@ -44,11 +44,23 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const IGNORE_FILE = "scripts/audit-ignore.json";
 const SEVERITIES: Severity[] = ["critical", "high", "moderate", "low"];
 const MIN_REASON_LENGTH = 20;
+const MAX_IGNORE_DAYS = 180;
+const DAY_MS = 86_400_000;
 const GHSA_ID = /^GHSA(-[23456789cfghjmpqrvwx]{4}){3}$/u;
 
 const lock = Bun.JSONC.parse(readFileSync(join(ROOT, "bun.lock"), "utf-8")) as Lock;
 const ignoreList = JSON.parse(readFileSync(join(ROOT, IGNORE_FILE), "utf-8")) as IgnoreEntry[];
 const today = new Date().toISOString().slice(0, 10);
+const latestExpiry = new Date(Date.now() + MAX_IGNORE_DAYS * DAY_MS).toISOString().slice(0, 10);
+
+const isCalendarDate = (value: string) => {
+  const date = new Date(`${value}T00:00:00Z`);
+  return (
+    /^\d{4}-\d{2}-\d{2}$/u.test(value) &&
+    !Number.isNaN(date.getTime()) &&
+    date.toISOString().startsWith(value)
+  );
+};
 
 const nameAndVersion = (spec: string) => {
   const at = spec.lastIndexOf("@");
@@ -142,11 +154,12 @@ const invalidEntries = ignoreList.filter(
     entry.advisories.length === 0 ||
     !entry.advisories.every((id) => GHSA_ID.test(id)) ||
     (entry.reason?.trim().length ?? 0) < MIN_REASON_LENGTH ||
-    !/^\d{4}-\d{2}-\d{2}$/u.test(entry.expires)
+    !isCalendarDate(entry.expires) ||
+    entry.expires > latestExpiry
 );
 if (invalidEntries.length > 0) {
   process.stderr.write(
-    `${IGNORE_FILE}: every entry needs the package, its GHSA ids, a reason of at least ${MIN_REASON_LENGTH} characters and an expires date (YYYY-MM-DD):\n${JSON.stringify(invalidEntries, null, 2)}\n`
+    `${IGNORE_FILE}: every entry needs the package, its GHSA ids, a reason of at least ${MIN_REASON_LENGTH} characters and an expires date (YYYY-MM-DD, at most ${MAX_IGNORE_DAYS} days ahead):\n${JSON.stringify(invalidEntries, null, 2)}\n`
   );
   process.exit(2);
 }

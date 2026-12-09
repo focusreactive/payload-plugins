@@ -4,6 +4,7 @@ import type { Block, Field } from "payload";
 import { getBlockPreviewImage } from "@/lib/utils/blockPreviewImage";
 import { createLocalizedDefault } from "@/lib/utils/createLocalizedDefault";
 import { injectSection } from "@/lib/fields/section/injectSection";
+import { SECTION_LABELS } from "@/blocks/sectionLabels";
 
 const fields: Field[] = [
   {
@@ -69,7 +70,7 @@ export const StatsBlock: Block = injectSection({
   ...getBlockPreviewImage("Stats"),
   labels: {
     plural: { en: "Key numbers", es: "Cifras clave" },
-    singular: { en: "Key numbers", es: "Cifras clave" },
+    singular: SECTION_LABELS.stats,
   },
   fields,
 });

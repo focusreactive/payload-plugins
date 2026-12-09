@@ -7,6 +7,8 @@ import {
 } from "../../src/admin/inlineEditing/endpointProxy";
 import { endpointRequestOf } from "../../src/admin/inlineEditing/pageMessages";
 import {
+  VE_BLOCK_TEMPLATE_PATH,
+  VE_BLOCK_TEMPLATES_PATH,
   VE_DOCUMENTS_PATH,
   VE_ENDPOINT_ANSWER_TYPE,
   VE_ENDPOINT_REQUEST_TYPE,
@@ -15,6 +17,8 @@ import {
   VE_MEDIA_UPLOAD_THROUGH_THE_ADMIN,
   VE_PREVIEW_GRANT_PATH,
   VE_RICH_TEXT_VALUE_PATH,
+  VE_ROW_OPERATION_PATH,
+  VE_ROW_OPTIONS_PATH,
 } from "../../src/shared/protocol";
 
 const API = "https://cms.example.com/api";
@@ -45,16 +49,25 @@ const answered = (answer: unknown, ok = true) =>
 const tellOf = () => vi.fn<(message: unknown) => void>();
 
 describe("the endpoints the admin calls for the preview page", () => {
-  it.each([VE_FIELD_EDIT_PATH, VE_RICH_TEXT_VALUE_PATH, VE_MEDIA_OPTIONS_PATH, VE_DOCUMENTS_PATH])(
-    "takes a request for %s",
-    (path) => {
-      expect(endpointRequestOf(requestOf(path))).toEqual({
-        body: HEADER_LABEL,
-        path,
-        requestId: "r-1",
-      });
-    }
-  );
+  it.each([
+    VE_FIELD_EDIT_PATH,
+    VE_RICH_TEXT_VALUE_PATH,
+    VE_MEDIA_OPTIONS_PATH,
+    VE_DOCUMENTS_PATH,
+    VE_BLOCK_TEMPLATES_PATH,
+    VE_ROW_OPERATION_PATH,
+    VE_ROW_OPTIONS_PATH,
+  ])("takes a request for %s", (path) => {
+    expect(endpointRequestOf(requestOf(path))).toEqual({
+      body: HEADER_LABEL,
+      path,
+      requestId: "r-1",
+    });
+  });
+
+  it("takes no request of the page for what a template holds", () => {
+    expect(endpointRequestOf(requestOf(VE_BLOCK_TEMPLATE_PATH))).toBeNull();
+  });
 
   it("takes no request for another path, for a URL or without an id", () => {
     expect(endpointRequestOf(requestOf(VE_PREVIEW_GRANT_PATH))).toBeNull();

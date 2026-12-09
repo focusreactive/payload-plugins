@@ -3,6 +3,7 @@ import {
   abortWorkflow,
   defineWorkflow,
   fireWorkflowAction,
+  getWorkflowHistory,
   getWorkflowState,
   listWorkflowInstances,
   startWorkflow,
@@ -507,6 +508,28 @@ describe("effects and transactions", () => {
     expect((await runsOf(saved.id, "on-save"))[0]?.status).toBe("completed");
   });
 
+  it("records a failed effect as its kind and the start of its message", async () => {
+    const page = await createPage("Flaky history");
+    const run = await startWorkflow(payload, {
+      workflow: "flaky",
+      collection: "pages",
+      id: page.id,
+      user: author,
+    });
+    await fireWorkflowAction(payload, {
+      instanceId: run.id as string,
+      activity: "x",
+      action: "go",
+      user: author,
+    });
+    await payload.jobs.run({ queue: "workflows-plugin", sequential: true });
+    const failed = (await historyOf(payload, run.id as string)).find(
+      (entry) => entry.type === "effect" && entry.status === "failed"
+    );
+    expect(failed?.error).toMatch(/^Error: handler boom x+$/u);
+    expect(failed?.error?.length).toBeLessThanOrEqual("Error: ".length + 200);
+  });
+
   it("a failure recording the failure does not hide the handler's error", async () => {
     const page = await createPage("Flaky");
     const run = await startWorkflow(payload, {
@@ -546,6 +569,12 @@ describe("effects and transactions", () => {
 });
 
 describe("smaller", () => {
+  it("a history request for an id that cannot be a run's is unknown-instance", async () => {
+    expect(
+      await codeOf(getWorkflowHistory(payload, { instanceId: "not-an-id", user: author }))
+    ).toBe("unknown-instance");
+  });
+
   it("state and start on a collection no workflow covers is unknown-subject", async () => {
     const post = await payload.create({
       collection: "posts",

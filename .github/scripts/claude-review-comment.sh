@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# The review text is model output that may quote untrusted pull request content. Break @mentions,
+# links, images, remote-loading HTML and token-shaped strings before it is posted.
+inert='
+  gsub("@(?=[A-Za-z0-9_])"; "@\u200b")
+  | gsub("\\]\\("; "]\u200b(")
+  | gsub("(?<![^\n])(?<head> {0,3}\\[[^\\]]+\\]):"; "\(.head)\u200b:")
+  | gsub("(?<scheme>[A-Za-z][A-Za-z0-9+.-]*):(?=//)"; "\(.scheme):\u200b")
+  | gsub("(?<![A-Za-z0-9.])(?<www>www)\\."; "\(.www)\u200b.")
+  | gsub("<(?=/?(?:a|audio|embed|form|iframe|img|input|link|object|picture|script|source|style|svg|video)\\b)"; "&lt;"; "i")
+  | gsub("sk-ant-[A-Za-z0-9_-]+|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}"; "[redacted]")
+'
+
 execution_file="${1:-}"
 marker="<!-- claude-code-review -->"
 body_file="$(mktemp)"
@@ -25,7 +37,7 @@ fi
 {
   echo "$marker"
   if [ "$reviewed" = "true" ]; then
-    jq -r '.result' <<<"$result"
+    jq -r ".result | $inert" <<<"$result"
   else
     echo "## Claude review: did not finish"
     echo "The review of commit \`$commit\` ended without a result, so this pull request is not reviewed. Rerun the job or read the [run]($RUN_URL)."

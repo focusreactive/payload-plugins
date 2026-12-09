@@ -201,7 +201,7 @@ describe("document controls", () => {
 
 describe("inline editing", () => {
   const RECEIVER = {
-    clientProps: { excludeFieldNames: ["tenant"] },
+    clientProps: { excludeFieldNames: ["tenant"], rowOperations: true },
     path: "@focus-reactive/payload-plugin-visual-editing/admin#InlineEditReceiver",
   };
   const MEDIA_PICK_RECEIVER = {
@@ -216,8 +216,12 @@ describe("inline editing", () => {
   const FIELD_EDIT_PATH = "/visual-editing/field-edit";
   const MEDIA_OPTIONS_PATH = "/visual-editing/media-options";
 
-  const buildWith = (options: { inlineEditing?: boolean; instantPreview?: boolean }) =>
-    withVisualEditing(baseConfig, { excludeFieldNames: ["tenant"], ...options });
+  const buildWith = (options: {
+    inlineEditing?: boolean;
+    instantPreview?: boolean;
+    rowOperations?: boolean;
+    rowVisibilityField?: string;
+  }) => withVisualEditing(baseConfig, { excludeFieldNames: ["tenant"], ...options });
 
   const hasFieldEditEndpoint = (config: Config) =>
     (config.endpoints ?? []).some(({ path }) => path === FIELD_EDIT_PATH);
@@ -242,6 +246,32 @@ describe("inline editing", () => {
     ]);
     expect(collectionControls(config, "category")).toEqual([OPEN_FORM_ANNOUNCER]);
     expect(hasFieldEditEndpoint(config)).toBe(true);
+  });
+
+  it("tells the receiver of edits to leave the rows alone when the project turns row operations off", async () => {
+    const config = await buildWith({
+      inlineEditing: true,
+      instantPreview: true,
+      rowOperations: false,
+    });
+
+    expect(collectionControls(config, "page")).toContainEqual({
+      ...RECEIVER,
+      clientProps: { ...RECEIVER.clientProps, rowOperations: false },
+    });
+  });
+
+  it("tells the receiver of edits the field that hides a row, when the project names one", async () => {
+    const config = await buildWith({
+      inlineEditing: true,
+      instantPreview: true,
+      rowVisibilityField: "_hidden",
+    });
+
+    expect(collectionControls(config, "page")).toContainEqual({
+      ...RECEIVER,
+      clientProps: { ...RECEIVER.clientProps, rowVisibilityField: "_hidden" },
+    });
   });
 
   it("adds the endpoint that lists the media an upload field can take", async () => {

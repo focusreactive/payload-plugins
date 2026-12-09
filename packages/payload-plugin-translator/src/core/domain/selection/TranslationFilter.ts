@@ -20,10 +20,8 @@ export const DocumentIndependentFilterSchema = z.discriminatedUnion(
   "kind",
   KINDS_ANSWERED_PER_DOCUMENT,
   {
-    errorMap: () => ({
-      message:
-        "A list of documents is narrowed by a rule only: a leaf address names the one document it was read from, so it travels on the single-document route instead.",
-    }),
+    error:
+      "A list of documents is narrowed by a rule only: a leaf address names the one document it was read from, so it travels on the single-document route instead.",
   }
 );
 

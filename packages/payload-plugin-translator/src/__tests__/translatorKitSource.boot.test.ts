@@ -28,10 +28,9 @@ const pages = (fields: Field[]): CollectionConfig => {
 };
 
 const failure = async (managed: CollectionConfig[], blocks?: Block[]) => {
-  return await boot(managed, blocks).then(
-    () => null,
-    (error: unknown) => error
-  );
+  return await boot(managed, blocks)
+    .then(() => null)
+    .catch((error: unknown) => error);
 };
 
 describe("translatorKitSource — the boot refuses a host field in the link's column", () => {

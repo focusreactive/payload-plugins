@@ -17,7 +17,6 @@ beforeAll(() => {
     key: "fixtures/workspace",
     dir,
     scope: { localApi: true, rawEndpoint: true },
-    skip: undefined,
   });
 });
 
@@ -56,10 +55,11 @@ describe("rules", () => {
     expect(codes.some((code) => code.includes("notPayload.find"))).toBe(false);
   });
 
-  it("catches payload.db, also destructured, but not another object's db", () => {
+  it("catches payload.db, also destructured or by bracket, but not another object's db", () => {
     expect(summary("payload-db", "db.ts")).toEqual([
       "caught",
       "caughtDestructured",
+      "caughtBracket",
       "allowed accepted",
       "rejected refused",
     ]);
@@ -120,7 +120,6 @@ describe("rules", () => {
         key: "crlf",
         dir: workspace,
         scope: { localApi: true, rawEndpoint: true },
-        skip: undefined,
       });
       expect(found).toMatchObject([
         { line: 5, allow: { reason: "renders escaped text only", accepted: true } },
@@ -138,6 +137,64 @@ describe("rules", () => {
       "rejected refused",
     ]);
     expect(summary("server-fetch", "clientFetch.ts")).toEqual([]);
+  });
+
+  it("catches Local API methods that are destructured, aliased, bound or reached by bracket", () => {
+    expect(summary("local-api", "localApiAliases.ts")).toEqual([
+      "destructured",
+      "destructuredRenamed",
+      "destructuredParameter",
+      "destructuredAssignment",
+      "aliased",
+      "bound",
+      "bracket",
+      "optionalCall",
+      "dynamicKey",
+    ]);
+  });
+
+  it("judges an untyped receiver in JavaScript by the name payload", () => {
+    expect(summary("local-api", "localApiUntyped.js")).toEqual([
+      "caught",
+      "caughtThroughRequest",
+      "caughtDestructured",
+    ]);
+  });
+
+  it("scans .jsx and .mjs files", () => {
+    expect(summary("raw-html", "htmlSinks.jsx")).toEqual(["caught"]);
+    expect(summary("raw-html", "rawHtmlBracket.mjs")).toEqual(["caughtBracket", "caughtInsert"]);
+  });
+
+  it("catches HTTP clients and aliased fetch with a computed URL, not a fixed origin", () => {
+    expect(summary("server-fetch", "httpClients.ts")).toEqual([
+      "axiosCaught",
+      "axiosCreateCaught",
+      "gotCaught",
+      "httpsCaught",
+      "namespaceCaught",
+      "requireCaught",
+      "dynamicImportCaught",
+      "xhrCaught",
+      "socketCaught",
+      "fetchAliasCaught",
+      "fetchBracketCaught",
+      "fetchHostFromInput",
+      "fetchProtocolRelative",
+      "axiosAllowed accepted",
+    ]);
+  });
+
+  it("exempts client code only while no server code imports it", () => {
+    expect(summary("server-fetch", "clientImportedByServer.ts")).toEqual(["load"]);
+    expect(summary("server-fetch", "clientViaHook.ts")).toEqual([]);
+    expect(summary("server-fetch", "clientHook.ts")).toEqual([]);
+    expect(summary("server-fetch", "clientBehindBarrel.ts")).toEqual([]);
+  });
+
+  it("leaves test support files and operator scripts alone", () => {
+    expect(occurrences.some(({ file }) => file.includes("supportOnly"))).toBe(false);
+    expect(occurrences.some(({ file }) => file.startsWith("scripts/"))).toBe(false);
   });
 
   it("catches endpoint object literals but not an endpoint passed in", () => {

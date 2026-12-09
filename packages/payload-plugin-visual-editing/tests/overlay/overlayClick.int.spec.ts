@@ -92,6 +92,37 @@ describe("overlay click handler", () => {
     expect(open).toHaveBeenCalledWith(`http://localhost:3000${ctx.href}`, "_blank");
   });
 
+  it("cuts the admin tab off from the page it was opened from", () => {
+    const opened = { opener: "the page" as unknown };
+    const open = vi.fn(() => opened);
+    const win = { opener: null, open, location: { origin: "http://localhost:3000" } };
+    Object.assign(win, { parent: win });
+
+    buildOverlayClickHandler(
+      ctx,
+      win as unknown as Window
+    )({
+      preventDefault: vi.fn(),
+    } as unknown as MouseEvent);
+    expect(opened.opener).toBeNull();
+  });
+
+  it("cuts the admin tab of a link that opens in a new tab off from the page", () => {
+    const opened = { opener: "the page" as unknown };
+    const win = {
+      opener: null,
+      open: vi.fn(() => opened),
+      location: { origin: "http://localhost:3000" },
+    };
+    Object.assign(win, { parent: win });
+
+    buildOverlayClickHandler(
+      { ...ctx, opensInANewTab: () => true },
+      win as unknown as Window
+    )({ preventDefault: vi.fn() } as unknown as MouseEvent);
+    expect(opened.opener).toBeNull();
+  });
+
   const openedWithoutAdminWindow = (context: OverlayClickContext) => {
     const open = vi.fn();
     const win = { opener: null, open, location: { origin: "https://site.example" } };

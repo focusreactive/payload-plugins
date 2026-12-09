@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { TooltipProps } from "recharts";
+import type { TooltipContentProps } from "recharts";
 
 import { cn } from "@/components/utils";
 
@@ -30,7 +30,7 @@ export interface ChartProps {
   ranges: ChartRange[];
 }
 
-function ChartTooltip({ active, payload, label }: TooltipProps<number, string>) {
+function ChartTooltip({ active, payload, label }: TooltipContentProps) {
   if (!(active && payload?.length)) return null;
 
   const value = payload[0]?.value;
@@ -134,7 +134,7 @@ export function Chart({ title, subtitle, ranges }: ChartProps) {
               <YAxis hide domain={["auto", "auto"]} />
 
               <Tooltip
-                content={<ChartTooltip />}
+                content={ChartTooltip}
                 cursor={{
                   stroke: "var(--color-border-strong)",
                   strokeWidth: 1,

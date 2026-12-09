@@ -36,6 +36,8 @@ const isPageAuthor = hasRole("admin", "user", "author");
 // Every role of the template. A role added to the users collection gets nothing until it is listed here.
 const isStaff = hasRole("admin", "user", "author", "editor");
 
+export const canUseContentAgent = isAdmin;
+
 const ownAccount = filter(({ req }) =>
   req.user?.collection === "users" ? { id: { equals: req.user.id } } : false
 );
@@ -70,6 +72,12 @@ export const documentTranslationAccess: Parameters<typeof documentTranslation>[0
   manageJobs: fromThePanel(isAdmin),
 };
 
+const contentAgentEndpoint = (method: string, path: string) => ({
+  method,
+  path: `/content-agent/${path}`,
+  reason: "content agent route; the plugin refuses callers that canUseContentAgent refuses",
+});
+
 export const accessPolicy = defineAccessPolicy({
   collections: {
     users: {
@@ -79,7 +87,10 @@ export const accessPolicy = defineAccessPolicy({
       delete: and(isAdmin, otherAccounts),
       unlock: isAdmin,
       admin: isStaff,
-      fields: { role: { create: isAdmin, update: isAdmin } },
+      fields: {
+        role: { create: isAdmin, update: isAdmin },
+        ssoSubject: { create: nobody, read: nobody, update: nobody },
+      },
     },
     // File URLs are public and served straight from storage, so the records are too.
     media: { create: isStaff, read: anyone, update: isStaff, delete: isPageAuthor },
@@ -176,18 +187,38 @@ export const accessPolicy = defineAccessPolicy({
   },
   jobs: { run: isAdmin, queue: isAdmin, cancel: isAdmin },
   plugins: {
-    "presets-plugin": {},
-    "scheduled-publish": {},
-    ab: { createVariant: isAdmin, splitTraffic: isAdmin },
+    "presets-plugin": { mcp: "all" },
+    "scheduled-publish": { mcp: "all" },
+    ab: {
+      createVariant: isAdmin,
+      splitTraffic: isAdmin,
+      mcp: "all",
+    },
     analytics: {
       viewAnalytics: isPageAuthor,
       viewSessions: isPageAuthor,
       viewAbResults: isPageAuthor,
+      mcp: "all",
     },
-    "audit-log": { export: isAdmin },
-    "comments-plugin": { view: isStaff, comment: isStaff, resolve: isStaff, moderate: isAdmin },
-    seo: { viewKeyphrases: isStaff, editKeyphrases: isStaff, generate: isStaff },
-    "visual-editing": { preview: isStaff, editInline: isStaff },
+    "audit-log": { export: isAdmin, mcp: "all" },
+    "comments-plugin": {
+      view: isStaff,
+      comment: isStaff,
+      resolve: isStaff,
+      moderate: isAdmin,
+      mcp: "all",
+    },
+    seo: {
+      viewKeyphrases: isStaff,
+      editKeyphrases: isStaff,
+      generate: isStaff,
+      mcp: "all",
+    },
+    "visual-editing": {
+      preview: isStaff,
+      editInline: isStaff,
+      mcp: "all",
+    },
   },
   allowedEndpoints: [
     {
@@ -278,5 +309,14 @@ export const accessPolicy = defineAccessPolicy({
       reason:
         "Vercel Blob client uploads; the storage plugin requires a signed-in user with create or update access to the upload collection",
     },
+    contentAgentEndpoint("post", "chat"),
+    contentAgentEndpoint("get", "conversations"),
+    contentAgentEndpoint("get", "messages"),
+    contentAgentEndpoint("get", "init"),
+    contentAgentEndpoint("post", "init"),
+    contentAgentEndpoint("get", "diff"),
+    contentAgentEndpoint("post", "publish"),
+    contentAgentEndpoint("get", "changes"),
+    contentAgentEndpoint("post", "discard"),
   ],
 }) satisfies AccessPolicy<Config>;

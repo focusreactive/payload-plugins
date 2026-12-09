@@ -1,6 +1,6 @@
 "use client";
 
-import { useAllFormFields, useConfig, useDocumentInfo, useLocale } from "@payloadcms/ui";
+import { useAllFormFields, useDocumentInfo, useLocale } from "@payloadcms/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { GrantedPage } from "./instantPreview/previewGrants.js";
@@ -16,6 +16,7 @@ import { useEditableSchema } from "./instantPreview/useEditableSchema.js";
 import { usePreviewPage } from "./instantPreview/usePreviewPage.js";
 import { usePreviewWindow } from "./instantPreview/usePreviewWindow.js";
 import { openDocumentOf } from "./openField/openDocument.js";
+import { useAdminApiUrl } from "./useAdminApiUrl.js";
 
 export function InstantPreviewBroadcaster({ excludeFieldNames }: { excludeFieldNames?: string[] }) {
   const [formState] = useAllFormFields();
@@ -25,10 +26,8 @@ export function InstantPreviewBroadcaster({ excludeFieldNames }: { excludeFieldN
   const preview = usePreviewWindow();
   const { getWindow: getPreviewWindow, post: postToPreview } = preview;
   const [session] = useState(createPreviewSession);
-  const { config } = useConfig();
-  const [grants] = useState(() =>
-    createPreviewGrants(fetchGrantFrom(`${config.serverURL}${config.routes.api}`))
-  );
+  const apiUrl = useAdminApiUrl();
+  const [grants] = useState(() => createPreviewGrants(fetchGrantFrom(apiUrl)));
   const latestPageId = useRef<string | null>(null);
   const openDocument = useMemo(
     () => openDocumentOf({ collectionSlug, globalSlug, id }),

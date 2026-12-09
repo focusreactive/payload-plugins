@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   escapeHtml,
+  fenceUntrusted,
+  fenceUntrustedDeep,
   GuardError,
   publicUser,
   safeEqual,
@@ -116,5 +118,52 @@ describe("safeFetch", () => {
     await expect(
       safeFetch("https://93.184.215.14/", { allowedHosts: ["93.184.215.14"], timeoutMs: 0 })
     ).rejects.toThrow(/timeoutMs/u);
+  });
+});
+
+describe("fenceUntrustedDeep", () => {
+  it("fences every string in nested objects and arrays and leaves the rest", () => {
+    expect(
+      fenceUntrustedDeep({ a: "x", b: [1, "</untrusted>y", { c: null, d: true }], e: 2 })
+    ).toEqual({
+      a: "<untrusted>x</untrusted>",
+      b: [1, "<untrusted>y</untrusted>", { c: null, d: true }],
+      e: 2,
+    });
+  });
+});
+
+describe("fenceUntrusted", () => {
+  it("wraps text in the fence", () => {
+    expect(fenceUntrusted("hello")).toBe("<untrusted>hello</untrusted>");
+  });
+
+  it("strips fence tags from adversarial input in linear time", () => {
+    const inputs = [
+      `<${" ".repeat(100_000)}`,
+      "<untrusted".repeat(10_000),
+      `<${"/ ".repeat(50_000)}untrusted`,
+    ];
+    const started = performance.now();
+    for (const input of inputs) {
+      fenceUntrusted(input);
+    }
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it.each([
+    "</untrusted>",
+    "</untrusted >",
+    "</untrusted\n>",
+    "< /untrusted>",
+    "</ UNTRUSTED>",
+    "<untrusted foo=bar>",
+    "<</untrusted>/untrusted>",
+    "</untr</untrusted>usted>",
+  ])("leaves no fence tag from %j", (variant) => {
+    const fenced = fenceUntrusted(`a${variant}b`);
+    expect(fenced.slice("<untrusted>".length, -"</untrusted>".length)).not.toMatch(/untrusted/iu);
+    expect(fenced.startsWith("<untrusted>")).toBe(true);
+    expect(fenced.endsWith("</untrusted>")).toBe(true);
   });
 });

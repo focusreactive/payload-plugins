@@ -4,6 +4,7 @@ import type { OwnerOptions } from "../client/documents/owners.js";
 import type { OtherDocuments } from "../client/inlineEditing/pageFields.js";
 import type { BuildImageUrl } from "../client/inlineEditing/shownImage.js";
 import type { PreviewUrlOf } from "../client/overlay/linkGuard.js";
+import type { RenderRow } from "../client/rows/rowRenderer.js";
 import type { OverlayScope } from "../client/overlayScope.js";
 import type { SessionOptions } from "../client/session.js";
 import type { RenderRichTextHtml, RenderRichTextValue } from "./liveRichTextElements.js";
@@ -13,10 +14,18 @@ import { hearFocusedBlock } from "../client/focusBlock.js";
 import { hearNothing } from "../client/frameSettings.js";
 import { listenToRenderSources } from "../client/instantPreview/unsavedRender/renderSources.js";
 import { savedShapesWithin } from "../client/overlayScope.js";
+import { createRowRenderer } from "../client/rows/rowRenderer.js";
 import { listenToSaves } from "../client/saveEvents.js";
 import { createPageStore, payloadApiOf, sessionOf } from "../client/session.js";
 import { startSessionOverlay, startSessionToggle } from "../client/sessionOverlay.js";
 import { startLiveRichTextElements } from "./liveRichTextElements.js";
+
+const showRowHtml = (into: HTMLElement, html: string, shown: () => void) => {
+  // security-allow raw-html: the markup the site's own row renderer produced for a row the editor is adding
+  into.innerHTML = html;
+  shown();
+  return () => into.replaceChildren();
+};
 
 export type MountVisualEditingOptions = SessionOptions &
   AccentOptions &
@@ -33,6 +42,9 @@ export type MountVisualEditingOptions = SessionOptions &
     richTextEditor?: RichTextEditorLoader;
     buildImageUrl?: BuildImageUrl;
     otherDocuments?: OtherDocuments;
+    rowOperations?: boolean;
+    openAddedRows?: boolean;
+    renderRowHtml?: RenderRow<string>;
     previewUrlOf?: PreviewUrlOf;
   };
 
@@ -74,6 +86,9 @@ export function mountVisualEditing({
   richTextEditor,
   buildImageUrl,
   otherDocuments,
+  rowOperations,
+  openAddedRows,
+  renderRowHtml,
   previewUrlOf,
   documentBadge,
   documentLabel,
@@ -142,6 +157,9 @@ export function mountVisualEditing({
     otherDocuments,
     previewUrlOf,
     richTextEditor,
+    rowOperations,
+    openAddedRows,
+    rowRenderer: renderRowHtml ? createRowRenderer(renderRowHtml, showRowHtml) : null,
   };
   const overlay = startSessionOverlay(
     root,

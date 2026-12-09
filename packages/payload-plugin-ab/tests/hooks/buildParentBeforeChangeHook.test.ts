@@ -140,4 +140,17 @@ describe("buildParentBeforeChangeHook", () => {
       data: { errors: [{ message: expect.stringMatching(/49%/) }] },
     });
   });
+
+  it("counts the stored share of a variant that moves to another original without sending a share", async () => {
+    const { req, system } = makeReq([[variant("v2", 60)]]);
+    await expect(
+      run({
+        data: { _abVariantOf: "p2" },
+        originalDoc: { id: "v1", _abVariantOf: "p1", _abPassPercentage: 50 },
+        req,
+        system,
+        operation: "update",
+      })
+    ).rejects.toThrow();
+  });
 });

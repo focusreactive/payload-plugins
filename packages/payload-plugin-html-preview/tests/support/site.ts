@@ -22,6 +22,21 @@ export const fakeSite = () => {
     if (url.pathname === "/moved" || url.pathname === "/pages/moved") {
       return new Response(null, { status: 302, headers: { location: "http://127.0.0.1/admin" } });
     }
+    if (url.pathname === "/big") {
+      let sent = 0;
+      return new Response(
+        new ReadableStream({
+          pull(controller) {
+            sent += 1;
+            controller.enqueue(new Uint8Array(1024 * 1024));
+            if (sent >= 200) {
+              controller.close();
+            }
+          },
+        }),
+        { headers: { "content-type": "application/octet-stream" } }
+      );
+    }
     if (url.pathname.startsWith("/pages/")) {
       const doc = init.body
         ? (JSON.parse(String(init.body)) as { doc: { title?: string } }).doc

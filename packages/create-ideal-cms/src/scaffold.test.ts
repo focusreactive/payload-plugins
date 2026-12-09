@@ -16,6 +16,8 @@ const { version } = JSON.parse(
   readFileSync(new URL("../package.json", import.meta.url), "utf-8")
 ) as { version: string };
 
+const COMMIT = "0123456789abcdef0123456789abcdef01234567";
+
 const work = await mkdtemp(join(tmpdir(), "create-ideal-cms-"));
 const template = join(work, "template");
 
@@ -27,6 +29,10 @@ const expectPrunedProject = async (dir: string) => {
   ]);
   expect(existsSync(join(dir, "apps/dev"))).toBe(false);
   expect(existsSync(join(dir, ".releaserc.json"))).toBe(false);
+  expect(await readdir(join(dir, ".github"))).toEqual(["workflows"]);
+  expect(await readdir(join(dir, ".github/workflows"))).toEqual([
+    "cleanup-neon-preview-branch.yml",
+  ]);
   expect(existsSync(join(dir, "apps/cms/.env"))).toBe(false);
   expect(await readFile(join(dir, "apps/cms/src/access.policy.ts"), "utf-8")).toContain(
     "defineAccessPolicy"
@@ -78,7 +84,11 @@ describe("fetchTemplate from GitHub", () => {
 
     server = createServer((req, res) => {
       requested.push(`${req.method} ${req.url}`);
-      if (req.method === "GET") {
+      if (req.url?.endsWith("/commits/missing")) {
+        res.writeHead(404, { "content-type": "application/json" }).end("{}");
+      } else if (req.url?.includes("/commits/")) {
+        res.writeHead(200, { "content-type": "text/plain" }).end(COMMIT);
+      } else if (req.method === "GET") {
         res.writeHead(200, { "content-type": "application/x-gzip" });
         createReadStream(tarball).pipe(res);
       } else {
@@ -96,13 +106,23 @@ describe("fetchTemplate from GitHub", () => {
     await new Promise((resolve) => server.close(resolve));
   });
 
-  it("downloads this CLI's release tag by default and prunes it like a local checkout", async () => {
+  it("downloads the commit that this CLI's release tag points to and prunes it like a local checkout", async () => {
     const target = join(work, "github-project");
     await fetchTemplate(target, templateSource({}));
 
     expect(requested).toContain(
-      `GET /repos/focusreactive/payload-plugins/tarball/create-ideal-cms@${version}`
+      `GET /repos/focusreactive/payload-plugins/commits/create-ideal-cms%40${version}`
     );
+    expect(requested).toContain(`GET /repos/focusreactive/payload-plugins/tarball/${COMMIT}`);
+    expect(requested.some((entry) => entry.includes(`/tarball/create-ideal-cms@`))).toBe(false);
     await expectPrunedProject(target);
+  });
+
+  it("fails without downloading when the ref does not resolve to a commit", async () => {
+    requested.length = 0;
+    await expect(
+      fetchTemplate(join(work, "unresolved-project"), { kind: "github", ref: "missing" })
+    ).rejects.toThrow(/Could not resolve/u);
+    expect(requested.some((entry) => entry.includes("/tarball/"))).toBe(false);
   });
 });

@@ -57,7 +57,9 @@ describe("the request a gate call gets in the panel", () => {
     } as never;
     Object.defineProperty(req, "locale", {
       get: () => "en",
-      set: () => order.push("assigned"),
+      set: () => {
+        order.push("assigned");
+      },
       configurable: true,
     });
 

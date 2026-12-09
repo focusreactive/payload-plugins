@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { NextLink as Link } from "@/components/shared/NextLink";
 
 import { search } from "@/lib/search/search";
 

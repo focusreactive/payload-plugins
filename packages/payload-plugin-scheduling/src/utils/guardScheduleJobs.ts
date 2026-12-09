@@ -36,8 +36,13 @@ const namesNoTarget = (input: unknown) => {
 
 const runAsTheSchedulerOnly = (payload: Payload, system: SchedulingSystem) => {
   const task = payload.config.jobs.tasks?.find(({ slug }) => slug === SCHEDULE_PUBLISH_TASK);
-  if (!task || typeof task.handler !== "function") {
+  if (!task) {
     return;
+  }
+  if (typeof task.handler !== "function") {
+    throw new TypeError(
+      `[scheduling] the ${SCHEDULE_PUBLISH_TASK} task has no handler function to guard, so schedules would run without the access re-check`
+    );
   }
   const publish = task.handler as TaskHandler;
   task.handler = (async (args: Parameters<TaskHandler>[0]) => {

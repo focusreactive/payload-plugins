@@ -84,8 +84,8 @@ export interface Config {
     'translator-runs': TranslatorRun;
     'workflow-instances': WorkflowInstance;
     'workflow-events': WorkflowEvent;
-    'payload-mcp-api-keys': PayloadMcpApiKey;
     'audit-events': AuditEvent;
+    'payload-mcp-api-keys': PayloadMcpApiKey;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
@@ -109,8 +109,8 @@ export interface Config {
     'translator-runs': TranslatorRunsSelect<false> | TranslatorRunsSelect<true>;
     'workflow-instances': WorkflowInstancesSelect<false> | WorkflowInstancesSelect<true>;
     'workflow-events': WorkflowEventsSelect<false> | WorkflowEventsSelect<true>;
-    'payload-mcp-api-keys': PayloadMcpApiKeysSelect<false> | PayloadMcpApiKeysSelect<true>;
     'audit-events': AuditEventsSelect<false> | AuditEventsSelect<true>;
+    'payload-mcp-api-keys': PayloadMcpApiKeysSelect<false> | PayloadMcpApiKeysSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -1056,62 +1056,6 @@ export interface WorkflowEvent {
     | null;
 }
 /**
- * API keys control which collections, resources, tools, and prompts MCP clients can access
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "payload-mcp-api-keys".
- */
-export interface PayloadMcpApiKey {
-  id: number;
-  /**
-   * The user that the API key is associated with.
-   */
-  user: number | User;
-  /**
-   * A useful label for the API key.
-   */
-  label?: string | null;
-  /**
-   * The purpose of the API key.
-   */
-  description?: string | null;
-  pages?: {
-    /**
-     * Allow clients to find pages.
-     */
-    find?: boolean | null;
-  };
-  'payload-mcp-tool'?: {
-    /**
-     * List the editorial workflows configured in this CMS: their names, the collections they run on and their stages.
-     */
-    workflowsListDefinitions?: boolean | null;
-    /**
-     * List workflow runs. scope 'mine' returns runs waiting on the current user; 'all' returns every run. Filter by workflow name and status.
-     */
-    workflowsListInstances?: boolean | null;
-    /**
-     * Get the workflow runs on one document: current stage, activities, the actions you may fire (with reasons when you may not and the params they take), holding guards and history. Also lists workflows that can be started on it, and, when a workflow is required before publishing (`requiredToPublish`), whether the document may be published now (`publish.clear`, else `publish.reason`).
-     */
-    workflowsGetState?: boolean | null;
-    /**
-     * Start a workflow on a document. Fails if it is already running there. `fields` may only set the workflow's input fields (declared with `input: true`); any other field is refused with code invalid-patch.
-     */
-    workflowsStart?: boolean | null;
-    /**
-     * Fire an action in a workflow run, exactly as a person clicking its button. Use workflows_get_state first to see which actions are allowed and what params they need. Name the activity only when the current stage has several.
-     */
-    workflowsFireAction?: boolean | null;
-  };
-  updatedAt: string;
-  createdAt: string;
-  enableAPIKey?: boolean | null;
-  apiKey?: string | null;
-  apiKeyIndex?: string | null;
-  hasAPIKey?: boolean | null;
-  collection: 'payload-mcp-api-keys';
-}
-/**
  * Read-only journal of who changed what and when.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1170,6 +1114,186 @@ export interface AuditEvent {
     | number
     | boolean
     | null;
+}
+/**
+ * API keys control which collections, resources, tools, and prompts MCP clients can access
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-mcp-api-keys".
+ */
+export interface PayloadMcpApiKey {
+  id: number;
+  /**
+   * The user that the API key is associated with.
+   */
+  user: number | User;
+  /**
+   * A useful label for the API key.
+   */
+  label?: string | null;
+  /**
+   * The purpose of the API key.
+   */
+  description?: string | null;
+  pages?: {
+    /**
+     * Allow clients to find pages.
+     */
+    find?: boolean | null;
+  };
+  'payload-mcp-tool'?: {
+    /**
+     * List the editorial workflows configured in this CMS: their names, the collections they run on and their stages.
+     */
+    workflowsListDefinitions?: boolean | null;
+    /**
+     * List workflow runs. scope 'mine' returns runs waiting on the current user; 'all' returns every run. Filter by workflow name and status.
+     */
+    workflowsListInstances?: boolean | null;
+    /**
+     * Get the workflow runs on one document: current stage, activities, the actions you may fire (with reasons when you may not and the params they take), holding guards and history. Also lists workflows that can be started on it, and, when a workflow is required before publishing (`requiredToPublish`), whether the document may be published now (`publish.clear`, else `publish.reason`).
+     */
+    workflowsGetState?: boolean | null;
+    /**
+     * Start a workflow on a document. Fails if it is already running there. `fields` may only set the workflow's input fields (declared with `input: true`); any other field is refused with code invalid-patch.
+     */
+    workflowsStart?: boolean | null;
+    /**
+     * Fire an action in a workflow run, exactly as a person clicking its button. Use workflows_get_state first to see which actions are allowed and what params they need. Name the activity only when the current stage has several. Pass `documentVersion` from workflows_get_state when it gave one: the action is then refused (code conflict) if the document changed since you read it.
+     */
+    workflowsFireAction?: boolean | null;
+    /**
+     * Creates an A/B test variant of a page: a copy that takes 1% of the page's traffic. Read the ab skill first.
+     */
+    abCreateVariant?: boolean | null;
+    /**
+     * Reads the A/B test of a page: its variants with their ids, slugs and shares of traffic, and the share the original keeps.
+     */
+    abGetTest?: boolean | null;
+    /**
+     * Sets the shares of traffic of a page's variants and saves them as a draft of the original page. The split goes live when the original is published. Read the ab skill first.
+     */
+    abSplitTraffic?: boolean | null;
+    /**
+     * Returns the instructions for one plugin of this CMS. Call it before you use that plugin's tools.
+     */
+    getSkill?: boolean | null;
+    /**
+     * Lists the comments on one document or global, newest first, or on every document the user can read when no target is given. Read the comments-plugin skill first.
+     */
+    commentsPluginListComments?: boolean | null;
+    /**
+     * Counts the unresolved comments that mention the user and that the user has not read yet.
+     */
+    commentsPluginUnreadMentions?: boolean | null;
+    /**
+     * Adds a comment to a document or global, optionally on one field. Mention a user with @(<user id>) in the text. Read the comments-plugin skill first.
+     */
+    commentsPluginAddComment?: boolean | null;
+    /**
+     * Resolves a comment, or reopens a resolved one.
+     */
+    commentsPluginResolveComment?: boolean | null;
+    /**
+     * Deletes a comment for good. Needs the moderate right.
+     */
+    commentsPluginDeleteComment?: boolean | null;
+    /**
+     * Lists the users a comment may mention, with the ids to write as @(<user id>).
+     */
+    commentsPluginMentionableUsers?: boolean | null;
+    /**
+     * Queues the translation of one document from its source locale into target locales. It costs provider money. Read the translator skill first.
+     */
+    translatorTranslateDocument?: boolean | null;
+    /**
+     * Queues the translation of several documents of one collection into target locales. It costs provider money in proportion to documents times locales: confirm the scope with the user first. Read the translator skill first.
+     */
+    translatorTranslateInBulk?: boolean | null;
+    /**
+     * Queues translations and publishes each target locale when its translation is done, so site visitors see it. Confirm with the user first. Read the translator skill first.
+     */
+    translatorTranslateAndPublish?: boolean | null;
+    /**
+     * Returns the latest translation job of a document for each target locale.
+     */
+    translatorGetDocumentStatus?: boolean | null;
+    /**
+     * Returns the translation jobs in flight and the recent failures across a collection.
+     */
+    translatorGetCollectionStatus?: boolean | null;
+    /**
+     * Returns the target locales of a document whose translation is older than its source.
+     */
+    translatorGetStaleness?: boolean | null;
+    /**
+     * Marks the stale translation of one target locale as acknowledged. Use it only when the user says the old translation is fine.
+     */
+    translatorDismissStaleness?: boolean | null;
+    /**
+     * Runs a queued translation job now instead of waiting for the queue. It costs provider money.
+     */
+    translatorRunJob?: boolean | null;
+    /**
+     * Cancels queued translation jobs by id. The user's own jobs, or any job for a holder of manage-jobs. A running job is not stopped.
+     */
+    translatorCancelJobs?: boolean | null;
+    /**
+     * Cancels every queued translation job of a collection that the user may cancel. Confirm with the user first.
+     */
+    translatorCancelCollectionJobs?: boolean | null;
+    /**
+     * Site totals for a date range: users, sessions, pageviews, bounce rate, engagement, conversions. Read the analytics skill first.
+     */
+    analyticsGetKpis?: boolean | null;
+    /**
+     * Lead actions (calls, emails, form submits) for a date range, by type and page.
+     */
+    analyticsGetLeadActions?: boolean | null;
+    /**
+     * The most common visitor paths through the site for a date range.
+     */
+    analyticsGetJourneys?: boolean | null;
+    /**
+     * Lists visitor sessions for a date range, newest first, with optional filters. Pass the answer's cursor to read the next page.
+     */
+    analyticsListSessions?: boolean | null;
+    /**
+     * Top pages, events, traffic sources, devices, countries or cities for a date range.
+     */
+    analyticsGetTop?: boolean | null;
+    /**
+     * One visitor session as a timeline of its pages and events.
+     */
+    analyticsGetSession?: boolean | null;
+    /**
+     * Totals over all A/B experiments for a date range: active, live variants, exposed sessions, conversions, needing attention.
+     */
+    analyticsGetAbKpis?: boolean | null;
+    /**
+     * Lists A/B experiments with their results for a date range.
+     */
+    analyticsListAbExperiments?: boolean | null;
+    /**
+     * One panel of one A/B experiment's results: header, exposure, outcome, timeseries or lead-breakdown.
+     */
+    analyticsGetAbExperiment?: boolean | null;
+    /**
+     * Writes a meta title or meta description with an external AI provider. It costs money on every call and saves nothing: show the text to the user and save it only after they agree. Read the seo skill first.
+     */
+    seoGenerate?: boolean | null;
+    /**
+     * Lists audit log events: who changed what, newest first, for a time range of at most 31 days. Read the audit-log skill first.
+     */
+    auditLogQueryEvents?: boolean | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+  enableAPIKey?: boolean | null;
+  apiKey?: string | null;
+  apiKeyIndex?: string | null;
+  hasAPIKey?: boolean | null;
+  collection: 'payload-mcp-api-keys';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1960,35 +2084,6 @@ export interface WorkflowEventsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "payload-mcp-api-keys_select".
- */
-export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
-  user?: T;
-  label?: T;
-  description?: T;
-  pages?:
-    | T
-    | {
-        find?: T;
-      };
-  'payload-mcp-tool'?:
-    | T
-    | {
-        workflowsListDefinitions?: T;
-        workflowsListInstances?: T;
-        workflowsGetState?: T;
-        workflowsStart?: T;
-        workflowsFireAction?: T;
-      };
-  updatedAt?: T;
-  createdAt?: T;
-  enableAPIKey?: T;
-  apiKey?: T;
-  apiKeyIndex?: T;
-  hasAPIKey?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "audit-events_select".
  */
 export interface AuditEventsSelect<T extends boolean = true> {
@@ -2035,6 +2130,66 @@ export interface AuditEventsSelect<T extends boolean = true> {
   ip?: T;
   userAgent?: T;
   metadata?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-mcp-api-keys_select".
+ */
+export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
+  user?: T;
+  label?: T;
+  description?: T;
+  pages?:
+    | T
+    | {
+        find?: T;
+      };
+  'payload-mcp-tool'?:
+    | T
+    | {
+        workflowsListDefinitions?: T;
+        workflowsListInstances?: T;
+        workflowsGetState?: T;
+        workflowsStart?: T;
+        workflowsFireAction?: T;
+        abCreateVariant?: T;
+        abGetTest?: T;
+        abSplitTraffic?: T;
+        getSkill?: T;
+        commentsPluginListComments?: T;
+        commentsPluginUnreadMentions?: T;
+        commentsPluginAddComment?: T;
+        commentsPluginResolveComment?: T;
+        commentsPluginDeleteComment?: T;
+        commentsPluginMentionableUsers?: T;
+        translatorTranslateDocument?: T;
+        translatorTranslateInBulk?: T;
+        translatorTranslateAndPublish?: T;
+        translatorGetDocumentStatus?: T;
+        translatorGetCollectionStatus?: T;
+        translatorGetStaleness?: T;
+        translatorDismissStaleness?: T;
+        translatorRunJob?: T;
+        translatorCancelJobs?: T;
+        translatorCancelCollectionJobs?: T;
+        analyticsGetKpis?: T;
+        analyticsGetLeadActions?: T;
+        analyticsGetJourneys?: T;
+        analyticsListSessions?: T;
+        analyticsGetTop?: T;
+        analyticsGetSession?: T;
+        analyticsGetAbKpis?: T;
+        analyticsListAbExperiments?: T;
+        analyticsGetAbExperiment?: T;
+        seoGenerate?: T;
+        auditLogQueryEvents?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  enableAPIKey?: T;
+  apiKey?: T;
+  apiKeyIndex?: T;
+  hasAPIKey?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

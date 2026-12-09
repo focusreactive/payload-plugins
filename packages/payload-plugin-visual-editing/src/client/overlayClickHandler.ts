@@ -13,11 +13,17 @@ export type OverlayClickContext = VeIdentity & {
   opensInANewTab?: () => boolean;
 };
 
+const openInANewTab = (win: Window, url: string) => {
+  const opened = win.open(url, "_blank");
+  if (opened) opened.opener = null;
+  return opened;
+};
+
 export const buildOverlayClickHandler =
   (ctx: OverlayClickContext, win: Window = window) =>
   (event: MouseEvent) => {
     if (ctx.opensInANewTab?.()) {
-      const opened = win.open(adminUrlIn(ctx.adminOrigin, ctx.href), "_blank");
+      const opened = openInANewTab(win, adminUrlIn(ctx.adminOrigin, ctx.href));
       if (opened) event.preventDefault?.();
       return;
     }
@@ -34,5 +40,5 @@ export const buildOverlayClickHandler =
       return;
     }
 
-    win.open(adminUrlIn(ctx.adminOrigin, ctx.href), "_blank");
+    openInANewTab(win, adminUrlIn(ctx.adminOrigin, ctx.href));
   };

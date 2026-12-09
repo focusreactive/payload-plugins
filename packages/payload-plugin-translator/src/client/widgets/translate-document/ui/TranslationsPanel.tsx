@@ -94,7 +94,9 @@ function Body({
         <button
           type="button"
           className={`${styles.action} ${hit.hitArea}`}
-          onClick={() => void read.refetch()}
+          onClick={() => {
+            void read.refetch();
+          }}
         >
           Try again
         </button>

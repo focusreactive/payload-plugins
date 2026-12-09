@@ -51,13 +51,11 @@ const endpointAnswering = (
   });
 
 const answeringWhatItWasGiven = () =>
-  endpointAnswering(
-    async ({ autosave, shown }, asked): Promise<Answered> => ({
-      asked,
-      autosave,
-      shown,
-    })
-  );
+  endpointAnswering(async ({ autosave, shown }, asked): Promise<Answered> => ({
+    asked,
+    autosave,
+    shown,
+  }));
 
 const handled = async (register: ReturnType<typeof endpointAnswering>, req: PayloadRequest) => {
   const endpoint = await endpointOf(register);
@@ -254,7 +252,7 @@ describe("an endpoint of a draft field", () => {
     expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
 
-  it("reads the shown draft of the top-level field as the editor sees it", async () => {
+  it("reads the shown draft as the editor sees it, whole, since a selected read leaves out what Payload stores beside a row", async () => {
     const findByID = vi.spyOn(site.payload, "findByID");
     const edited = { ...PAGE, key: "title.0.text", locale: "en" };
 
@@ -268,10 +266,10 @@ describe("an endpoint of a draft field", () => {
         id: Number(site.pageId),
         locale: "en",
         overrideAccess: false,
-        select: { title: true },
         user: site.editor,
       })
     );
+    for (const [read] of findByID.mock.calls) expect(read).not.toHaveProperty("select");
     expect(findByID).not.toHaveBeenCalledWith(expect.objectContaining({ overrideAccess: true }));
   });
 
@@ -317,7 +315,7 @@ describe("an endpoint of a draft field", () => {
     expect({ fallbackLocale, locale, select, showHiddenFields }).toEqual({
       fallbackLocale: false,
       locale: "en",
-      select: { title: true },
+      select: undefined,
       showHiddenFields: true,
     });
     const saved = update.mock.lastCall![0] as Record<string, unknown>;

@@ -61,7 +61,7 @@ export const Page: CollectionConfig<"page"> = {
       required: true,
       type: "text",
     },
-    ...createBasePageFields({ withBlocksDefaultValue: true }),
+    ...createBasePageFields({ startsWithSections: true }),
     createSharedSlugField("page"),
     publicUrlField(),
     createParentField("page", {
