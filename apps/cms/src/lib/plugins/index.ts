@@ -12,6 +12,7 @@ import {
   createSyncRunner,
 } from "@focus-reactive/payload-plugin-translator";
 import { visualEditingPlugin } from "@focus-reactive/payload-plugin-visual-editing";
+import { contentAgentPlugin } from "@focus-reactive/payload-plugin-content-agent";
 import { nestedDocsPlugin } from "@payloadcms/plugin-nested-docs";
 import { redirectsPlugin } from "@payloadcms/plugin-redirects";
 import { vercelBlobStorage } from "@payloadcms/storage-vercel-blob";
@@ -45,7 +46,7 @@ import { normalizeRedirectFields } from "@/lib/hooks/normalizeRedirectFields";
 import { revalidateRedirects } from "@/lib/hooks/revalidateRedirects";
 import type { Page } from "@/payload-types";
 
-import { accessPolicy } from "@/access.policy";
+import { accessPolicy, canUseContentAgent } from "@/access.policy";
 
 import { mcpPluginConfig } from "./mcp";
 
@@ -113,6 +114,8 @@ const resolveAnalyticsPagePath = async (ref: string, req: PayloadRequest): Promi
 };
 
 const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365;
+
+const isPreview = process.env.VERCEL_ENV === "preview";
 
 const runAfter = (earlier: Plugin, plugin: Plugin): Plugin =>
   Object.assign(plugin, { order: (earlier.order ?? 0) + 1 });
@@ -444,6 +447,22 @@ export const plugins: Plugin[] = [
     mcpPluginConfig,
     auditLogPlugin({
       access: accessPolicy.plugins["audit-log"],
+    })
+  ),
+
+  runAfter(
+    mcpPluginConfig,
+    contentAgentPlugin({
+      access: canUseContentAgent,
+      apiKey: process.env.ANTHROPIC_API_KEY,
+      disabled: !process.env.MCP_API_KEY,
+      mcpApiKey: process.env.MCP_API_KEY ?? "",
+      // On a preview serverURL is the production domain.
+      imageInput: !isPreview,
+      mcpUrl: isPreview ? `https://${process.env.VERCEL_URL}/api/mcp` : undefined,
+      memoryDatabaseUrl: process.env.DATABASE_URL,
+      provider: "anthropic",
+      schemaPromptMode: "auto",
     })
   ),
 ];

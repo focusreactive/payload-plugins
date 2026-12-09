@@ -28,8 +28,6 @@ updates:
       - dependency-name: "@types/react"
       - dependency-name: "@types/react-dom"
       - dependency-name: "@modelcontextprotocol/sdk"
-      # A git dependency on a private repository, pinned to a commit.
-      - dependency-name: payload-content-agent
     groups:
       dev-dependencies:
         dependency-type: development

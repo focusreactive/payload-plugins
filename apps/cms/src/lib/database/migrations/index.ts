@@ -49,6 +49,7 @@ import * as migration_20261125_180200_standard_link_field from './20261125_18020
 import * as migration_20261125_180300_post_sections from './20261125_180300_post_sections';
 import * as migration_20261203_093230_guard_policy from './20261203_093230_guard_policy';
 import * as migration_20261207_120000_users_sso_subject from './20261207_120000_users_sso_subject';
+import * as migration_20261209_094307_northline_card_icons from './20261209_094307_northline_card_icons';
 
 export const migrations = [
   {
@@ -299,11 +300,16 @@ export const migrations = [
   {
     up: migration_20261203_093230_guard_policy.up,
     down: migration_20261203_093230_guard_policy.down,
-    name: '20261203_093230_guard_policy'
+    name: '20261203_093230_guard_policy',
   },
   {
     up: migration_20261207_120000_users_sso_subject.up,
     down: migration_20261207_120000_users_sso_subject.down,
     name: '20261207_120000_users_sso_subject',
+  },
+  {
+    up: migration_20261209_094307_northline_card_icons.up,
+    down: migration_20261209_094307_northline_card_icons.down,
+    name: '20261209_094307_northline_card_icons'
   },
 ];
