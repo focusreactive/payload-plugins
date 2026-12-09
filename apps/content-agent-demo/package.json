@@ -54,7 +54,7 @@
     "@types/react-dom": "19.2.3",
     "pg": "8.20.0",
     "typescript": "5.9.2",
-    "vitest": "^4.1.8"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": "^18.20.2 || >=20.9.0"

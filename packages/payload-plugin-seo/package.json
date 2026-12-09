@@ -126,7 +126,7 @@
     "tailwindcss": "^4.0.0",
     "tsup": "8.0.0",
     "typescript": "5.7.3",
-    "vitest": "^2.1.8"
+    "vitest": "^5.1.2"
   },
   "description": "Live SEO analysis for Payload CMS powered by Yoast: keyphrase optimization, readability, on-page checks and a Google SERP preview in the document editor"
 }

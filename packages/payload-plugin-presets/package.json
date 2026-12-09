@@ -87,7 +87,7 @@
     "react": "19.0.0",
     "react-dom": "19.0.0",
     "typescript": "5.5.2",
-    "vitest": "^2.1.8"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@focus-reactive/payload-plugin-guard": "1.0.0",
