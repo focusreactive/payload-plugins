@@ -8,7 +8,6 @@ type Refused = "none" | "editor";
 
 const DOCUMENT = { collection: "pages", id: 1 };
 const RANGE = { dateRange: { preset: "last-7d" } };
-const TRANSLATION = { collection_slug: "pages", source_lng: "en", target_lng: ["de"] };
 
 const ANALYTICS = "viewAnalytics";
 const AB_RESULTS = "viewAbResults";
@@ -28,14 +27,6 @@ const REFUSALS: [
   ["comments-plugin_resolveComment", "resolve", "none", { id: 1, resolved: true }],
   ["comments-plugin_deleteComment", "view", "none", { id: 1 }],
   ["comments-plugin_mentionableUsers", "comment", "none", {}],
-  [
-    "translator_translateInBulk",
-    "translateInBulk",
-    "none",
-    { ...TRANSLATION, collection_ids: [1] },
-  ],
-  ["translator_translateAndPublish", "publish", "none", { ...TRANSLATION, collection_ids: [1] }],
-  ["translator_cancelCollectionJobs", "translateInBulk", "none", { collection_slug: "pages" }],
   ["analytics_getKpis", ANALYTICS, "none", RANGE],
   ["analytics_getLeadActions", ANALYTICS, "none", RANGE],
   ["analytics_getJourneys", ANALYTICS, "none", RANGE],
@@ -52,16 +43,6 @@ const REFUSALS: [
   ["analytics_getSession", "viewSessions", "editor", { ...RANGE, sessionId: "session-1" }],
   ["seo_generate", "generate", "none", { kind: "title", collection: "pages" }],
   ["audit-log_queryEvents", "export", "editor", {}],
-];
-
-const STAFF_ONLY = [
-  "translator_translateDocument",
-  "translator_getDocumentStatus",
-  "translator_getCollectionStatus",
-  "translator_getStaleness",
-  "translator_dismissStaleness",
-  "translator_runJob",
-  "translator_cancelJobs",
 ];
 
 const isPluginTool = (name: string) => name.includes("_") && !name.startsWith("workflows_");
@@ -110,7 +91,7 @@ afterAll(async () => {
 describe("plugin MCP tools refuse a user without the capability", () => {
   it("covers every plugin tool the server lists", async () => {
     const listed = (await mcp.toolNames(keys.admin!)).filter(isPluginTool).sort();
-    const covered = [...REFUSALS.map(([tool]) => tool), ...STAFF_ONLY].sort();
+    const covered = REFUSALS.map(([tool]) => tool).sort();
     expect(covered).toEqual(listed);
   });
 
