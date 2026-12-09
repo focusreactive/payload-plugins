@@ -135,6 +135,10 @@ the single source of truth — code annotations link here by anchor instead of d
   - `src/server/features/createTranslationRoutes.ts` (registration by capability)
   - `src/testing/TaskRunner.invariants.ts`
 
+- **Since 2026-12-09:** `RunnerCapabilities` is `{ stop?, run? }` and absent means no, and
+  `assertTaskRunnerContract` takes the provider as its third argument, not the capabilities. See
+  [the-runner-takes-authorised-work](#the-runner-takes-authorised-work).
+
 ### translate-positional-languages
 
 - **What:** `TranslationProvider.translate(input, sourceLng, targetLng, options?)` — the two language
@@ -727,6 +731,9 @@ keeps flagging until the source has text again.
   - `src/server/modules/provenance/DocumentStaleness.service.ts` (`dismiss`)
   - `src/server/modules/provenance/Provenance.collection.ts`
 
+- **Since 2026-12-09:** `TranslationProvenanceRecord` is no longer exported either. See
+  [eleven-names-leave-the-published-set](#eleven-names-leave-the-published-set).
+
 ## 2026-10-25 — the receipt holds one shape
 
 ### the-document-wide-digest-stops-being-read
@@ -1122,3 +1129,218 @@ generated import map:
 sites to each other, in both directions. Neither `check-types` nor `oxlint` can: the address is
 a string literal, and the defect the narrowing makes possible is an export that is missing rather
 than an import that is wrong.
+
+- **Since 2026-12-09:** `./client/app/cache/CacheProvider` is `./client/app/cache/CacheProvider.server`,
+  and one path is added. See [two-admin-component-paths-change](#two-admin-component-paths-change).
+
+## 2026-12-09 — the public surface is sized by its readers
+
+The root entry point named everything a host, a provider author and a runner author might touch, so
+every internal rename was a breaking change and a host could not tell its own half from the other two.
+It now names what a host that only calls `translatorPlugin` needs. A provider author imports the rest
+from `/provider`, a runner author from `/runner`, and a test of a runner from `/testing`. These
+entries are against the last release, `1.0.0-next.25`. The pull request number is not known yet and
+is added here when the pull request is opened.
+
+In the tables, `root` is `@focus-reactive/payload-plugin-translator`. Anything not listed here
+resolves as before.
+
+### the-entry-points-are-named-by-who-reads-them
+
+- **What:** the root entry point loses seven names to `/provider` and four to `/runner`; `/runner`
+  also publishes six names for the first time. `/module` exists and publishes nothing yet, because
+  the context a module or a component receives is not designed.
+- **Status:** removed (from root); added (the entry points)
+- **Removed:** 2026-12-09
+- **Replacement:** import from the entry point in the last column. `/testing` is unchanged, and
+  `assertTaskRunnerContract` changed its signature
+  ([below](#the-runner-takes-authorised-work)).
+- **Who this breaks:** a host or a provider that imports one of the eleven moved names from root fails
+  to type-check, with `has no exported member`. At run time the names that were types only vanish
+  silently; `encodeSegments`, `decodeSegments` and `canEncodeSegments` are values and fail to import.
+- **Migration:** change the import path. Nothing else about these names changed.
+
+| Name | Was | Now |
+| --- | --- | --- |
+| `encodeSegments` | `root` | `@focus-reactive/payload-plugin-translator/provider` |
+| `decodeSegments` | `root` | `@focus-reactive/payload-plugin-translator/provider` |
+| `canEncodeSegments` | `root` | `@focus-reactive/payload-plugin-translator/provider` |
+| `TranslationInput` | `root` | `@focus-reactive/payload-plugin-translator/provider` |
+| `TranslationOutput` | `root` | `@focus-reactive/payload-plugin-translator/provider` |
+| `TranslationRequest` | `root` | `@focus-reactive/payload-plugin-translator/provider` |
+| `TranslationFailureCode` | `root` | `@focus-reactive/payload-plugin-translator/provider` |
+| `TaskRunner` | `root` | `@focus-reactive/payload-plugin-translator/runner` |
+| `TaskRunnerContext` | `root` | `@focus-reactive/payload-plugin-translator/runner` |
+| `RunnerCapabilities` | `root` | `@focus-reactive/payload-plugin-translator/runner` |
+| `RequestScope` | `root` | `@focus-reactive/payload-plugin-translator/runner` |
+| `AuthorisedWork` | not published | `@focus-reactive/payload-plugin-translator/runner` |
+| `AuthorisedHandle` | not published | `@focus-reactive/payload-plugin-translator/runner` |
+| `EnqueueAssignment` | not published | `@focus-reactive/payload-plugin-translator/runner` |
+| `RunResult` | not published | `@focus-reactive/payload-plugin-translator/runner` |
+| `RunRef` | not published | `@focus-reactive/payload-plugin-translator/runner` |
+| `TaskEvent` | not published | `@focus-reactive/payload-plugin-translator/runner` |
+
+- **Code refs:**
+  - `src/index.ts`, `src/provider/index.ts`, `src/runner/index.ts`, `src/module/index.ts`
+  - `package.json` (`exports`)
+  - `src/__tests__/public-surface/` (the published set, held to the entry points)
+
+### eleven-names-leave-the-published-set
+
+- **What:** eleven names that were exported from root are published nowhere.
+- **Status:** removed
+- **Removed:** 2026-12-09
+- **Replacement:** in the table. For each of them the replacement compiles against this release.
+- **Why:** a name nobody outside the package needs to write is a commitment with no reader. Each one
+  is either the shape of an argument that a call site already types, a class a host never needed to
+  match on, or a detail of a wire format a hand-written provider never sees.
+- **Who this breaks:** a host that named one of these in a type position, or matched an error with
+  `instanceof`.
+- **Migration:** see each row. The error classes are the one case with a rule rather than a type:
+  the error that reaches `onFailed` carries a `code` when a provider failed, so match on `code`, never
+  on a class. A provider you write throws any `Error`, or one that carries a `code` from
+  `TranslationFailureCode`.
+
+| Name | Use instead |
+| --- | --- |
+| `FieldTranslationConfig` | write `{ exclude: true }` in the call to `withFieldTranslation`; the type was that argument's shape |
+| `JsonSchemaObject` | `ModelRequest["responseSchema"]` |
+| `Requester` | nothing; a runner no longer receives one ([below](#the-runner-takes-authorised-work)) |
+| `TranslationProvenanceRecord` | the type Payload generates for the provenance collection, in the host's `payload-types.ts` |
+| `TranslationProviderError` | read `code` on the error, as above |
+| `NoContentError` | `code` equal to `"no-content"` |
+| `UnparseableReplyError` | `code` equal to `"unparseable-reply"` |
+| `KeySetMismatchError` | `code` equal to `"key-set-mismatch"` |
+| `TransportError` | `code` equal to `"transport"` |
+| `ProviderConfigurationError` | `code` equal to `"config"` |
+| `inlineMarksInstruction` | nothing; it names sections of a wire format that a hand-written provider never sees |
+
+- **Code refs:**
+  - `src/index.ts`
+  - `src/translation-providers/shared/errors/` (the classes remain inside the package)
+
+### the-runner-takes-authorised-work
+
+- **What:** the shapes a runner author writes against.
+- **Status:** changed
+- **Changed:** 2026-12-09
+- **Replacement:** in the list.
+- **Why:** a runner used to receive the four values it needed and the request's own options, and could
+  widen a run or leave it without an owner. It now receives work the permission rules were asked
+  about, and the plugin keeps what the request asked for and who asked, where only the plugin reads it.
+- **Who this breaks:** an author of a `TaskRunnerProvider`, and a host that passes `jobsCollection`.
+- **Migration:**
+  - `EnqueueAssignment` is `{ work, handle }`. It carried `collectionSlug`, `collectionId`,
+    `sourceLng`, `targetLng` and `handle`; read the first four from `work`, and forward `work` to
+    `report` unchanged.
+  - `AuthorisedWork` exposes four readonly fields: `collectionSlug`, `collectionId`, `sourceLng`,
+    `targetLng`. A runner cannot construct one.
+  - `RequestScope` is `{ transactionID? }`. `requester` is gone, and `Requester` with it
+    ([above](#eleven-names-leave-the-published-set)).
+  - `RunnerCapabilities` fields `stop` and `run` are optional; absent means no. A provider that
+    declared `{ stop: false, run: false }` may declare `{}`.
+  - `PayloadJobsRunnerOptions.jobsCollection` is removed: Payload hard-codes the jobs collection
+    to `payload-jobs`, so the runner always uses that one. Delete the option.
+  - `assertTaskRunnerContract(name, make, provider)` takes the provider, where it took
+    `RunnerCapabilities`. Pass the provider; the suite reads its `capabilities` and checks the
+    runner implements what the provider declares.
+- **Code refs:**
+  - `src/server/modules/task-runner/types.ts` (`EnqueueAssignment`, `RunRef`, `RunResult`, `TaskEvent`)
+  - `src/server/shared/access/authorised.ts` (`AuthorisedWork`, `AuthorisedHandle`)
+  - `src/server/modules/task-runner/RunnerCapabilities.ts`
+  - `src/server/shared/payload/RequestScope.shapes.ts`
+  - `src/testing/TaskRunner.invariants.ts`
+
+### the-provider-and-lifecycle-shapes-change
+
+- **What:** three shapes that keep their name.
+- **Status:** changed
+- **Changed:** 2026-12-09
+- **Replacement:** in the list.
+- **Who this breaks:** a provider with a custom `systemPrompt`; a host that read `task.handle` as
+  possibly missing; a host that relied on the call budget of the `json_object` structured output.
+- **Migration:**
+  - `SystemPromptContext.sourceLang` and `targetLang` are `sourceLng` and `targetLng`, as every other
+    place in the package spells a language.
+  - `TranslationTask.handle` is required, not optional, and every lifecycle callback carries it.
+    Delete a check that it exists.
+  - `OPENAI_CALL_BUDGET.json_object.maxEntries` is 22 000, where it was 100 000. It now equals
+    `maxCharacters`, since a call cannot hold more entries than characters. A host that read the
+    constant sees the new number; `assertCallBudgetIsHonest` checks a budget against the model you
+    ship.
+- **Code refs:**
+  - `src/translation-providers/shared/buildSystemPrompt.ts`
+  - `src/server/modules/lifecycle/types.ts`
+  - `src/translation-providers/openai/OpenAICallBudget.ts`
+
+### the-plugin-answers-translate-and-the-module-answers-the-rest
+
+- **What:** `translatorPlugin({ access })` answers one right, `translate`. The other three,
+  `translateInBulk`, `publish` and `manageJobs`, are answered at `documentTranslation({ access })`,
+  and the module refuses to be listed without them.
+- **Status:** changed
+- **Changed:** 2026-12-09
+- **Replacement:** move three keys from one call to the other, as below.
+- **Why:** three of the four rights are asked only by the document-translation module. Answered at
+  the plugin, a host that never listed the module still had to name them, and a module added later
+  silently inherited whatever they said.
+- **Who this breaks:** every host. `documentTranslation()` with no argument now throws at the call and
+  names the unanswered rights. `TranslatorAccess` is `{ translate }`, so an object literal with four
+  keys no longer type-checks at `translatorPlugin`. A variable holding all four keys, passed to both
+  places, still works: extra keys are ignored at run time.
+- **Migration:**
+
+```ts
+// before
+translatorPlugin({
+  access: { translate, translateInBulk, publish, manageJobs },
+  modules: [documentTranslation()],
+});
+
+// after
+translatorPlugin({
+  access: { translate },
+  modules: [documentTranslation({ access: { translateInBulk, publish, manageJobs } })],
+});
+```
+
+- **What a person will notice:** nothing, when each gate is moved unchanged. A right is asked when the
+  request is made, not when queued work runs.
+- **Code refs:**
+  - `src/types/TranslatorAccess.types.ts`, `src/types/DocumentTranslationAccess.types.ts`
+  - `src/composition/modules/documentTranslation.ts` (the refusal)
+  - `src/plugin.ts` (`refuseAnUnusableConfig`)
+
+### two-admin-component-paths-change
+
+- **What:** `exports` gains `./client/shared/ui/GuardedTarget/GuardedTarget.server`, and
+  `./client/app/cache/CacheProvider` becomes `./client/app/cache/CacheProvider.server`.
+- **Status:** changed
+- **Changed:** 2026-12-09
+- **Replacement:** regenerate the host's import map. The entry
+  [the-client-pattern-becomes-named-paths](#the-client-pattern-becomes-named-paths) lists the old path.
+- **Why:** every control the plugin draws in the admin is now guarded through one wrapper
+  (`GuardedTarget.server`), and the provider that carries the admin's configuration is registered
+  as a server component (`CacheProvider.server`).
+- **Who this breaks:** a host whose generated `importMap.js` is committed and not regenerated. Payload
+  writes both strings itself from the `path` on each registered component, so a host that regenerates
+  needs no edit.
+- **Migration:** run `payload generate:importmap`, and commit the result.
+
+### a-route-payload-would-answer-elsewhere-is-refused
+
+- **What:** a plugin route whose first path segment Payload's router reads as a collection, or as a
+  path starting with `globals`, is never reached, because Payload reads those before it reads
+  endpoints. The plugin now says so: it refuses to start when the clash is with a collection in the
+  config, and logs an error and records the route as cut off when the collection only exists at
+  start-up, as another plugin's.
+- **Status:** added
+- **Changed:** 2026-12-09
+- **Replacement:** none; the message names what to change: the `basePath`, the name of the module, or
+  the collection.
+- **Who this breaks:** a host whose `basePath` (default `/translator`) begins with the slug of one of
+  its collections or with `globals`, and a host with `basePath` `""` and a module or collection named
+  like a route's first segment. Before, Payload answered that route itself and nothing said why.
+- **Code refs:**
+  - `src/server/modules/plugin-config/routerDispatchClash.ts`
+  - `src/server/modules/plugin-config/RouterDispatch.ts`
