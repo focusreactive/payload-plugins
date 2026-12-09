@@ -44,7 +44,7 @@ const urlOf = (apiUrl: string, { collectionSlug, docId, kind, locale }: VeLiveDo
   return `${apiUrl}/${path}?${AS_THE_DRAFT}${inLocale}`;
 };
 
-export const storedDocumentOf = async (
+const storedDocumentOf = async (
   apiUrl: string,
   written: VeLiveDocument,
   fetchOf: Fetch

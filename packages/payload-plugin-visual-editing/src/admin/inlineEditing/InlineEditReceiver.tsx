@@ -26,7 +26,6 @@ import { answerRowsRequest, takeBackUnsavedRows } from "./rowsRequest.js";
 import { createUnsavedRowOperations } from "./unsavedRowOperations.js";
 import { useFailedAutosaves } from "./useFailedAutosaves.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
-import { useWrittenElsewhere } from "./useWrittenElsewhere.js";
 import { useRowTemplates } from "./useRowTemplates.js";
 
 const NO_CAPABILITIES: readonly VeAdminCapability[] = [];
@@ -103,7 +102,6 @@ export function InlineEditReceiver({
   useFailedAutosaves(form, unsavedRows, (operations) =>
     takeBackUnsavedRows(operations, form, rowTemplates)
   );
-  useWrittenElsewhere(form);
 
   const documentKey = document && JSON.stringify(document);
 
