@@ -4,7 +4,7 @@ import "./jsonForm.scss";
 
 import { clsx as cn } from "clsx";
 import type { ComponentProps } from "react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Button,
   ConfirmationModal,
@@ -28,23 +28,41 @@ import { JsonCode } from "./JsonCode.js";
 import { hideItem, JsonNode, labelOf } from "./JsonNode.js";
 import { followed } from "../library/reconcileSection.js";
 import { useJsonFormConfig } from "../useJsonFormConfig.js";
+import { holdsNothing, useRowShape } from "../useRowShape.js";
 import { faults, jsonErrors, schemaErrors } from "../field/checks.js";
-import { isObject, isTyped, visible } from "../field/typedJson.js";
+import { blankRow, isObject, isTyped, visible } from "../field/typedJson.js";
 import type { TypedNode, TypedRoot } from "../field/typedJson.js";
 
 type Props = ComponentProps<JSONFieldClientComponent> & {
   library?: boolean;
   mayBuild: boolean;
+  rows?: boolean;
   shares?: boolean;
 };
 
-export const JsonFormClient = ({ library, mayBuild, shares: offered, ...props }: Props) => {
+export const JsonFormClient = ({
+  library,
+  mayBuild,
+  rows = false,
+  shares: offered,
+  ...props
+}: Props) => {
   const { path, field } = props;
   const validate = useCallback(
     (next: unknown, options: { required?: boolean }) => jsonErrors(next, options?.required),
     []
   );
   const { setValue, showError, value } = useField<unknown>({ path, validate });
+  const { neighbour, spread } = useRowShape(path, rows);
+  const reshape = (next: TypedRoot) => {
+    setValue(next);
+    spread(next);
+  };
+  useEffect(() => {
+    if (!holdsNothing(value)) return;
+    const shape = neighbour();
+    if (shape) setValue(blankRow(shape), true);
+  }, []);
   const { openModal } = useModal();
   const builderSlug = useDrawerSlug("json-builder");
   const { isWithinCollapsible } = useCollapsible();
@@ -61,7 +79,7 @@ export const JsonFormClient = ({ library, mayBuild, shares: offered, ...props }:
   const shares = Boolean(offered) && Boolean(useJsonFormConfig().library) && !library;
   const set = (name: string, node: TypedNode) =>
     setValue(root.map((entry) => (entry.name === name ? node : entry)));
-  const drop = (name: string) => setValue(root.filter((entry) => entry.name !== name));
+  const drop = (name: string) => reshape(root.filter((entry) => entry.name !== name));
   const untyped = Boolean(value) && !isTyped(value) && Object.keys(value as object).length > 0;
   const sections = root.filter((node) => visible(node, root));
   const bare = !sections.length && !untyped && !asCode;
@@ -174,7 +192,7 @@ export const JsonFormClient = ({ library, mayBuild, shares: offered, ...props }:
                     );
                     const to = root.findIndex((node) => node.name === sections[moveToIndex]?.name);
                     if (from < 0 || to < 0) return;
-                    setValue(root.toSpliced(from, 1).toSpliced(to, 0, root[from]));
+                    reshape(root.toSpliced(from, 1).toSpliced(to, 0, root[from]));
                   }}
                 >
                   {sections.map((node, at) => {
@@ -280,7 +298,7 @@ export const JsonFormClient = ({ library, mayBuild, shares: offered, ...props }:
           <JsonBuilder
             library={library}
             shares={shares}
-            onChange={setValue}
+            onChange={reshape}
             root={root}
             slug={builderSlug}
           />

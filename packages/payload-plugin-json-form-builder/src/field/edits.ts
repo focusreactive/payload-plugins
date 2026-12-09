@@ -1,4 +1,4 @@
-import { HIDDEN, holdsFields } from "./typedJson.js";
+import { blankRow, HIDDEN, holdsFields } from "./typedJson.js";
 import type { ArrayNode, Container, Leaf, TypedNode, TypedRoot } from "./typedJson.js";
 
 export type Spot = { section: string; at: number[] };
@@ -33,10 +33,10 @@ export const valued = (shape: TypedNode, own: TypedNode | undefined): TypedNode 
   if (shape.type === "array") {
     if (own.type !== "array") return shape;
     const { fields: _shape, ...rest } = head as ArrayNode;
-    return {
-      ...rest,
-      rows: ((own as ArrayNode).rows ?? []).map((row) => dressed(shapeOf(shape), row)),
-    } as TypedNode;
+    const rows = ((own as ArrayNode).rows ?? []).map((row) => dressed(shapeOf(shape), row));
+    return (
+      rows.length ? { ...rest, rows } : { ...rest, fields: shapeOf(shape), rows }
+    ) as TypedNode;
   }
 
   if (holdsFields(shape)) {
@@ -62,6 +62,9 @@ export const withShape = (node: TypedNode, shape: TypedNode[]): TypedNode => {
     rows: rows.map((row, index) => (index ? dressed(shape, row) : shape)),
   } as TypedNode;
 };
+
+export const conformed = (shape: TypedRoot, own: TypedRoot): TypedRoot =>
+  dressed(blankRow(shape), own);
 
 const childrenOf = (node: TypedNode) => (holdsFields(node) ? shapeOf(node) : undefined);
 

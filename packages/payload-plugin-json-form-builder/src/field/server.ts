@@ -5,10 +5,14 @@ import type { CollectionSlug, FieldHook, GlobalSlug, PayloadRequest } from "payl
 import { CONFIG_KEY } from "../config.js";
 import type { JsonFormClientConfig, JsonFormServer } from "../config.js";
 import { follows, reconcile } from "../library/reconcileSection.js";
+import { conformed } from "./edits.js";
 import { changesOnlyContent } from "./form.js";
+import { MARKER } from "./index.js";
+import type { Mark } from "./index.js";
 import { sanitizeRichText } from "./sanitize.js";
 import { isShaped, shaped } from "./shaped.js";
-import { flatten, uploadUrls } from "./typedJson.js";
+import { flatten, isTyped, uploadUrls } from "./typedJson.js";
+import type { TypedRoot } from "./typedJson.js";
 
 const RICH_TEXT_LIMIT = 100_000;
 
@@ -93,9 +97,29 @@ const remember = ({ req, overrideAccess }: Args) => {
 
 const trusted = ({ req, overrideAccess }: Args) => overrideAccess ?? overrides.get(req) ?? false;
 
+const inRows = (field: Args["field"]) =>
+  Boolean((field.custom?.[MARKER] as Mark | undefined)?.rows);
+
+const at = (data: unknown, path: (number | string)[]) =>
+  path.reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], data);
+
+const firstRowShape = ({ data, path }: Args): TypedRoot | undefined => {
+  const row = path.findLastIndex((key) => /^\d+$/u.test(String(key)));
+  if (row < 0 || Number(path[row]) === 0) return undefined;
+  const first = at(data, [...path.slice(0, row), 0, ...path.slice(row + 1)]);
+  return isTyped(first) ? first : undefined;
+};
+
+const inShape = (args: Args, value: unknown) => {
+  const empty = value == null || (Array.isArray(value) && value.length === 0);
+  if (!inRows(args.field) || !(empty || isTyped(value))) return value;
+  const shape = firstRowShape(args);
+  return shape ? conformed(shape, (value ?? []) as TypedRoot) : value;
+};
+
 const change = (build: Gate) => async (args: Args) => {
   const { req, value, previousValue, field } = args;
-  if (value === undefined) return value;
+  if (value === undefined) return inShape(args, value);
   if (!trusted(args) && !(await build({ req }))) {
     const before =
       previousValue === undefined && field.defaultValue !== undefined
@@ -110,7 +134,7 @@ const change = (build: Gate) => async (args: Args) => {
       throw new GuardError(403, "Only a user who may build forms can change this form");
     }
   }
-  return sanitizeRichText(value, RICH_TEXT_LIMIT);
+  return sanitizeRichText(inShape(args, value), RICH_TEXT_LIMIT);
 };
 
 export const jsonFormServer = (guard: Guard<"build">, build: Gate): JsonFormServer => ({

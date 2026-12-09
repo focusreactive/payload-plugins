@@ -10,7 +10,7 @@ export type JsonFieldOptions = {
   shares?: boolean;
 };
 
-export type Mark = { library?: boolean; shares?: boolean };
+export type Mark = { library?: boolean; shares?: boolean; rows?: boolean };
 
 export const serverOf = (req: PayloadRequest): JsonFormServer => {
   const server = req.payload.config.custom?.[CONFIG_KEY] as JsonFormServer | undefined;

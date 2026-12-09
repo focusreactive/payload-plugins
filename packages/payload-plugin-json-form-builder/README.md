@@ -261,6 +261,14 @@ See [How it works](#how-it-works).
 Yes.
 The shape is stored in each document's value, and a field with `shares: true` can also point at shared sections from the library.
 
+### What about a json field in the rows of an array?
+
+Every row of one array has the same form.
+Add, remove or reorder a section in one row's builder, and the other rows get the change: new fields come in empty, and each row keeps the values it holds.
+A new row starts with the form of the rows beside it.
+On save, every row is put in the form of the first row, so a row written by the API cannot drift either.
+Blocks are not rows: each block keeps a form of its own.
+
 ### Can editors change the form, or only fill it in?
 
 Editors who may update the document fill in values, hide, reorder and delete sections, and edit list rows.
