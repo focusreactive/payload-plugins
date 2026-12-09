@@ -89,6 +89,8 @@ bun add @focus-reactive/payload-plugin-seo
 
 ## Presets Plugin for Payload CMS
 
+[presets demo](VIDEO_URL)
+
 Multiple pre-configured block configurations you can use to build up your pages. It's like having multiple versions of default values — because content teams prefer editing over creating from scratch.
 
 ```bash
