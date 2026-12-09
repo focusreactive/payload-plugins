@@ -253,7 +253,7 @@ const createGuard = <TCaps extends string>(
     [...owned.collections, ...owned.globals, ...managed],
     readsOf
   );
-  const owner = { ...descriptor, system: boundSystem };
+  const owner = { ...descriptor, access: descriptor.gates, system: boundSystem };
   const endpoints: Endpoint[] =
     descriptor.capabilities.length > 0 ? [buildCapabilitiesEndpoint(owner)] : [];
   const tools: ReturnType<typeof buildTool>[] = [];
@@ -279,10 +279,8 @@ const createGuard = <TCaps extends string>(
     }),
     tool: during("tool", (definition) => {
       const { capability } = definition;
-      const mcp = descriptor.mcp[capability];
-      const panel = descriptor.access[capability];
-      if (mcp && panel) {
-        tools.push(buildTool(descriptor.name, definition, overMcp(panel, mcp)));
+      if (descriptor.mcp[capability] && descriptor.access[capability]) {
+        tools.push(buildTool(descriptor.name, definition, descriptor.gates[capability] as Gate));
       }
     }),
     skill: during("skill", (definition) => {
@@ -379,16 +377,6 @@ const byChannel = (panel: Gate, mcp: Gate | undefined): Gate =>
     return via ? (await via({ req })) === true : false;
   });
 
-const channelAwareAccess = (access: Record<string, Gate>, mcp: Record<string, Gate>) => ({
-  ...Object.fromEntries(
-    Object.entries(access).map(([capability, panel]) => [
-      capability,
-      byChannel(panel, mcp[capability]),
-    ])
-  ),
-  [MCP_KEY]: mcp,
-});
-
 const PLUGIN_NAME = /^[a-z][a-z0-9-]*$/u;
 
 export const createGuardedPlugin =
@@ -413,11 +401,19 @@ export const createGuardedPlugin =
       throw new Error(`[guard] the plugin "${name}" is installed twice`);
     }
     const owns = definition.owns?.(options) ?? {};
+    const panelGates = access as Record<string, Gate>;
+    const mcpGates = (mcp === MCP_ALL ? access : mcp) as Record<string, Gate>;
     const descriptor: PluginDescriptor = {
       name,
       capabilities,
-      access: access as Record<string, Gate>,
-      mcp: (mcp === MCP_ALL ? access : mcp) as Record<string, Gate>,
+      access: panelGates,
+      mcp: mcpGates,
+      gates: Object.fromEntries(
+        Object.entries(panelGates).map(([capability, panel]) => [
+          capability,
+          byChannel(panel, mcpGates[capability]),
+        ])
+      ),
       locked: { collections: {}, globals: {} },
     };
     const { guard, close } = createGuard<TCaps>(
@@ -430,7 +426,7 @@ export const createGuardedPlugin =
       config: incoming,
       options: {
         ...options,
-        access: channelAwareAccess(descriptor.access, descriptor.mcp) as never,
+        access: { ...descriptor.gates, [MCP_KEY]: descriptor.mcp } as never,
       },
       guard,
     });

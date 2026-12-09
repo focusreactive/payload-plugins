@@ -13,6 +13,7 @@ export interface PluginDescriptor {
   capabilities: readonly string[];
   access: Record<string, Gate>;
   mcp: Record<string, Gate>;
+  gates: Record<string, Gate>;
   locked: {
     collections: Record<string, readonly CollectionOperation[]>;
     globals: Record<string, readonly GlobalOperation[]>;

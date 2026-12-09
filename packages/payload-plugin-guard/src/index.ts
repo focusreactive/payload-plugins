@@ -5,6 +5,7 @@ export { GuardError } from "./errors";
 export {
   escapeHtml,
   fenceUntrusted,
+  fenceUntrustedDeep,
   publicUser,
   safeEqual,
   type SandboxAllowance,

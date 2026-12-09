@@ -1,5 +1,10 @@
 import { APIError, type PayloadRequest } from "payload";
-import { type Caller, type Guard, GuardError } from "@focus-reactive/payload-plugin-guard";
+import {
+  type Caller,
+  fenceUntrustedDeep,
+  type Guard,
+  GuardError,
+} from "@focus-reactive/payload-plugin-guard";
 import type { z } from "zod";
 import { UNTRUSTED_NOTICE } from "../mcp/skill";
 import { throttle } from "../services/throttle";
@@ -41,6 +46,18 @@ const parse =
     return parsed.data;
   };
 
+const FENCED = /^<untrusted>([\s\S]*)<\/untrusted>$/u;
+
+const unfenced = (raw: unknown) =>
+  raw && typeof raw === "object"
+    ? Object.fromEntries(
+        Object.entries(raw).map(([key, value]) => [
+          key,
+          typeof value === "string" ? (FENCED.exec(value)?.[1] ?? value) : value,
+        ])
+      )
+    : raw;
+
 const failure = (req: PayloadRequest, error: unknown): Response => {
   if (error instanceof APIError) throw error;
   const mapped = mapGa4Error(error);
@@ -62,13 +79,13 @@ export function registerQueryTool<I>(
   guard.tool<I>({
     ...endpoint.tool,
     capability: endpoint.capability,
-    input: parse(endpoint.schema),
+    input: (raw) => parse(endpoint.schema)(unfenced(raw)),
     handler: async ({ input, req, caller }) => {
       throttle(userKeyOf(req));
       try {
         return {
           untrustedText: UNTRUSTED_NOTICE,
-          result: await endpoint.run({ input, req, caller, params: {} }),
+          result: fenceUntrustedDeep(await endpoint.run({ input, req, caller, params: {} })),
         };
       } catch (error) {
         return toolFailure(req, error);

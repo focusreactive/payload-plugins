@@ -474,6 +474,7 @@ setup: ({ config, guard }) => {
 - The handler gets `caller`, so it acts with the rights of the user the MCP API key belongs to.
   A `GuardError` answers with its public message, a refusal from Payload with `Forbidden` (logged as a refusal), a document the user cannot see with `Not found`, and any other error with a generic message, with details only in the server log.
 - Text that people wrote and a tool returns goes through `fenceUntrusted(text)`, which strips every `<untrusted>` tag variant and wraps the text in `<untrusted>...</untrusted>`; add `untrustedText: UNTRUSTED_NOTICE` to the answer.
+  `fenceUntrustedDeep(value)` does the same for every string inside an object or array, keys and non-string values untouched; use it when a tool returns a whole result of visitor- or user-written strings.
 - The skill is short Markdown for agents: when to use the plugin, the steps, and the rules.
   The guard adds one `getSkill` tool and one line per skill to the MCP server instructions, so an agent knows which skill to read before it uses a plugin's tools.
 - Each tool, `getSkill` included, gets a switch on every MCP API key, like any custom MCP tool.

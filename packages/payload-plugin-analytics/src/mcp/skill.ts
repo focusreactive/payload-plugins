@@ -19,7 +19,7 @@ Use this when the user asks how the site performs, which pages or sources bring 
 - The data comes from Google Analytics 4 and is read-only.
 - Every tool takes \`dateRange\`: \`{ "preset": "today" | "yesterday" | "last-7d" | "last-14d" | "last-30d" | "last-90d" }\` or \`{ "from": "YYYY-MM-DD", "to": "YYYY-MM-DD" }\`.
 - Add \`"comparison": { "kind": "previous-period" }\` to compare with the period before. The default is no comparison.
-- Every answer is \`{ untrustedText, result }\`.
+- Every answer is \`{ untrustedText, result }\`. Every text in \`result\` is wrapped in \`<untrusted>...</untrusted>\`. When you pass an id, cursor or filter value from a result back to a tool, pass it as given: the wrapper is removed.
 - Results cover only the pages the user may read.
 
 ## Site totals and top lists

@@ -54,3 +54,18 @@ const withoutFenceTags = (text: string): string => {
 
 export const fenceUntrusted = (text: string): string =>
   `<untrusted>${withoutFenceTags(text)}</untrusted>`;
+
+export const fenceUntrustedDeep = (value: unknown): unknown => {
+  if (typeof value === "string") {
+    return fenceUntrusted(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map(fenceUntrustedDeep);
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key, fenceUntrustedDeep(entry)])
+    );
+  }
+  return value;
+};

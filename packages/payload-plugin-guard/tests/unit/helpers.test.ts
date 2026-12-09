@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   escapeHtml,
   fenceUntrusted,
+  fenceUntrustedDeep,
   GuardError,
   publicUser,
   safeEqual,
@@ -117,6 +118,18 @@ describe("safeFetch", () => {
     await expect(
       safeFetch("https://93.184.215.14/", { allowedHosts: ["93.184.215.14"], timeoutMs: 0 })
     ).rejects.toThrow(/timeoutMs/u);
+  });
+});
+
+describe("fenceUntrustedDeep", () => {
+  it("fences every string in nested objects and arrays and leaves the rest", () => {
+    expect(
+      fenceUntrustedDeep({ a: "x", b: [1, "</untrusted>y", { c: null, d: true }], e: 2 })
+    ).toEqual({
+      a: "<untrusted>x</untrusted>",
+      b: [1, "<untrusted>y</untrusted>", { c: null, d: true }],
+      e: 2,
+    });
   });
 });
 

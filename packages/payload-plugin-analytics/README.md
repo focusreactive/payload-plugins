@@ -788,6 +788,8 @@ With `@payloadcms/plugin-mcp` in the project, the plugin adds these tools and a 
 Each tool acts as the user the MCP API key belongs to, whom the `mcp.<capability>` gate must admit.
 It runs the same query as the matching endpoint, so page reports follow that user's read rights and the endpoints' limits apply.
 All tools are read-only and answer `{ untrustedText, result }`.
+Every text in `result` is fenced with `<untrusted>...</untrusted>`, and a fenced id, cursor or filter value passed back to a tool is unwrapped.
+The REST endpoints used by the admin UI return plain values.
 
 | Tool | Capability | What it does |
 | --- | --- | --- |
