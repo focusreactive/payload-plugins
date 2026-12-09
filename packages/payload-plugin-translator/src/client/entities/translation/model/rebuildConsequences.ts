@@ -2,14 +2,20 @@ import { andList } from "../../../shared/lib/text/andList.js";
 import { plural } from "../../../shared/lib/text/plural.js";
 import { replacesFailedRun } from "./failedRunText.js";
 import type { LocaleRow } from "./localeRow.js";
-import type { RebuildTarget, RebuildWords } from "./RebuildWords.types.js";
+import type { BatchRebuildWords, RebuildTarget, RebuildWords } from "./RebuildWords.types.js";
 
 type Loss = "edits" | "by-hand" | "nothing";
 
 const NO_TARGET = "Tick a locale to rebuild";
 
-export function rebuildConsequences(owner: string): string {
-  return `Every text is translated again, and blocks that exist only in ${owner} are removed; fields that are not translated keep their values.`;
+export const BATCH_REBUILD_ITEM = "Rebuild from the source…";
+
+export function batchRebuildWords(counted: string, original: string): BatchRebuildWords {
+  return {
+    question: `Rebuild ${counted} from ${original}?`,
+    consequence: `Every field of each document is translated anew, even where only some are behind, and its blocks are replaced by the ${original} blocks. Edits made in the translations are lost.`,
+    confirm: `Rebuild ${counted}`,
+  };
 }
 
 function lossOf(row: LocaleRow["kind"]): Loss {

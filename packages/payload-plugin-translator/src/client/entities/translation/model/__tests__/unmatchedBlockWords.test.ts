@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   ANSWER_LABEL,
+  KEEP_LABEL,
   UNMATCHED_LEGEND,
+  batchConsequenceOf,
   consequenceOf,
   unansweredReason,
   unmatchedMeaning,
@@ -57,6 +59,37 @@ describe("the answers and their consequence", () => {
   it("says why Translate waits", () => {
     expect(unansweredReason("Nederlands")).toBe(
       "Choose what to do with the blocks that don't match in Nederlands."
+    );
+  });
+});
+
+describe("the answers for a batch of documents", () => {
+  const scope = {
+    pages: 2,
+    picked: 3,
+    original: "English",
+    counted: (count: number) => (count === 1 ? "1 page" : `${count} pages`),
+  };
+
+  it("names the keeping answer", () => {
+    expect(KEEP_LABEL).toBe("Keep them as they are");
+  });
+
+  it("says that keeping leaves such blocks alone, and how many documents hold them", () => {
+    expect(batchConsequenceOf("skip", scope)).toBe(
+      "Such blocks are in 2 of 3 pages. They stay as they are, and translation skips them."
+    );
+  });
+
+  it("says that adding translates the original's blocks after them, with repeats", () => {
+    expect(batchConsequenceOf("append", scope)).toBe(
+      "Such blocks are in 2 of 3 pages. The English blocks are translated and added after them. Expect repeats."
+    );
+  });
+
+  it("says that replacing swaps them for the translated original's blocks and loses theirs", () => {
+    expect(batchConsequenceOf("replace", { ...scope, pages: 1, picked: 1 })).toBe(
+      "Such blocks are in 1 of 1 page. They are replaced by the translated English blocks. Blocks made by hand are lost."
     );
   });
 });

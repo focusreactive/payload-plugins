@@ -1,8 +1,7 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
 
-import type { DocumentId } from "../../../../types/wire/primitives.js";
+import type { CollectionSlug, DocumentId } from "../../../../types/wire/primitives.js";
 import { useTranslationRepository } from "../api/TranslationRepositoryContext.js";
-import type { CollectionSlug } from "../model/TranslationRepository.js";
 import { pollWhileRunning } from "./polling.js";
 import { translationKeys } from "./translationKeys.js";
 

@@ -1,59 +1,61 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import type { DocumentId } from "../../../../types/wire/primitives.js";
-import { CloseIcon } from "../../../shared/lib/assets/icons/CloseIcon.js";
-import type { ListRow } from "../../../shared/lib/payload/hooks/useListView.js";
+import Button from "../../../shared/ui/Button/index.js";
+import { ReasonedButton } from "../../../shared/ui/ReasonedButton/index.js";
+import type { DocumentRowData } from "../model/DocumentRows.types.js";
+import { DocumentRow } from "./DocumentRow.js";
 
 import styles from "./styles.module.scss";
 
 type DocumentsSectionProps = {
-  documents: readonly DocumentId[] | undefined;
-  rows: readonly ListRow[];
-  removed: ReadonlySet<DocumentId>;
-  skipped: ReadonlySet<DocumentId>;
+  rows: readonly DocumentRowData[];
+  addAll: { label: string; reason: string | null; busy: boolean; onClick: () => void };
+  notices: ReactNode;
   onRemove: (id: DocumentId) => void;
+  onClear: () => void;
 };
 
 export function DocumentsSection({
-  documents,
   rows,
-  removed,
-  skipped,
+  addAll,
+  notices,
   onRemove,
+  onClear,
 }: DocumentsSectionProps) {
-  if (rows.length === 0) {
-    return (
-      <section className={styles.section}>
-        <p className={styles.text}>
-          {documents
-            ? `All ${documents.length} documents this view shows — the current search and filters.`
-            : "Counting the documents this view shows…"}
-        </p>
-      </section>
-    );
-  }
+  const onPage = rows.filter(({ onThisPage }) => onThisPage).length;
   return (
     <section className={styles.section}>
-      <h3 className={styles.eyebrow}>Selected in the list</h3>
+      <h3 className={styles.eyebrow}>Documents</h3>
+      {rows.length === 0 ? (
+        <p className={styles.text}>Tick rows in the list, or add everything the list shows.</p>
+      ) : (
+        <p className={styles.text}>
+          {rows.length} selected — {onPage} on this page
+        </p>
+      )}
+      {notices}
+      <div className={styles.addRow}>
+        <ReasonedButton
+          $variant="outlined"
+          reason={addAll.reason}
+          busy={addAll.busy}
+          onClick={addAll.onClick}
+        >
+          {addAll.label}
+        </ReasonedButton>
+        {rows.length > 0 && (
+          <Button type="button" $variant="outlined-light" onClick={onClear}>
+            Clear selection
+          </Button>
+        )}
+      </div>
       <ul className={styles.documents}>
-        {rows
-          .filter(({ id }) => (documents ?? []).includes(id) && !removed.has(id))
-          .map(({ id, title }) => (
-            <li key={id} className={styles.document}>
-              <span className={styles.title}>{title}</span>
-              {skipped.has(id) && (
-                <span className={styles.skipped}>queued or translating — skipped</span>
-              )}
-              <button
-                type="button"
-                className={styles.remove}
-                aria-label={`Remove ${title} from the selection`}
-                onClick={() => onRemove(id)}
-              >
-                <CloseIcon />
-              </button>
-            </li>
-          ))}
+        {rows.map((row) => (
+          <DocumentRow key={row.id} row={row} onRemove={() => onRemove(row.id)} />
+        ))}
       </ul>
     </section>
   );

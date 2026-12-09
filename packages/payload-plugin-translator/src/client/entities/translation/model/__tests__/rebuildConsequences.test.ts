@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { rebuildConsequences, rebuildWords } from "../rebuildConsequences.js";
+import { BATCH_REBUILD_ITEM, batchRebuildWords, rebuildWords } from "../rebuildConsequences.js";
 
 const ANEW =
   "The whole document is translated anew, even where only some fields are ticked, and its blocks are replaced by the English blocks.";
@@ -94,9 +94,23 @@ describe("the words of a rebuild from the bar", () => {
     }
   });
 
-  it("keeps the bulk panel's words", () => {
-    expect(rebuildConsequences("Deutsch")).toBe(
-      "Every text is translated again, and blocks that exist only in Deutsch are removed; fields that are not translated keep their values."
-    );
+  it("asks about the picked documents, names the original and says what is lost", () => {
+    const words = batchRebuildWords("3 pages", "English");
+
+    expect(words).toEqual({
+      question: "Rebuild 3 pages from English?",
+      consequence:
+        "Every field of each document is translated anew, even where only some are behind, and its blocks are replaced by the English blocks. Edits made in the translations are lost.",
+      confirm: "Rebuild 3 pages",
+    });
+    expect(BATCH_REBUILD_ITEM).toBe("Rebuild from the source…");
+  });
+
+  it("keeps the batch words free of the engine's terms", () => {
+    const { question, consequence, confirm } = batchRebuildWords("1 page", "English");
+
+    for (const text of [question, consequence, confirm, BATCH_REBUILD_ITEM]) {
+      expect(text).not.toMatch(SWEEP);
+    }
   });
 });

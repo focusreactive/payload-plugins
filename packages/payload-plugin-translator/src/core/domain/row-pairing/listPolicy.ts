@@ -8,7 +8,7 @@ export const DEFAULT_LIST_POLICY: ListPolicy = {
   answers: {},
 };
 
-export const UnlinkedListsAnswerSchema = z.enum(["skip", "append", "rebuild"]);
+export const UnlinkedListsAnswerSchema = z.enum(["skip", "append", "replace", "rebuild"]);
 
 export const ListAnswersSchema = z.record(z.string().min(1), z.enum(["append", "replace"]));
 

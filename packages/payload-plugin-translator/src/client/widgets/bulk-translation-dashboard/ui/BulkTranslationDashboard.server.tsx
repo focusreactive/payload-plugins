@@ -5,6 +5,7 @@ import type { TranslatorAccess } from "../../../../types/TranslatorAccess.types.
 import { askFromThePanel } from "../../../../server/shared/access/askFromThePanel.js";
 import { localeChoicesOf } from "../../../entities/translation/model/localeChoices.js";
 
+import { labelText } from "../model/labelText.js";
 import BulkTranslationDashboard from "./BulkTranslationDashboard.js";
 
 type BulkTranslationDashboardServerProps = BeforeListTableServerProps & {
@@ -12,6 +13,8 @@ type BulkTranslationDashboardServerProps = BeforeListTableServerProps & {
 };
 
 const BulkTranslationDashboardServer = async (props: BulkTranslationDashboardServerProps) => {
+  if (props.params?.segments?.[2] === "trash") return null;
+
   const headers = await getHeaders();
   const mayEnqueue = await askFromThePanel(props.access, "enqueue-list", {
     payload: props.payload,
@@ -23,9 +26,14 @@ const BulkTranslationDashboardServer = async (props: BulkTranslationDashboardSer
   if (!props.collectionSlug) return null;
 
   const { localization } = props.payload.config;
+  const labels = props.payload.collections[props.collectionSlug]?.config.labels;
   return (
     <BulkTranslationDashboard
       collection={props.collectionSlug}
+      labels={{
+        singular: labelText(labels?.singular, props.i18n),
+        plural: labelText(labels?.plural, props.i18n),
+      }}
       locales={localization ? localeChoicesOf(localization.locales) : []}
       defaultLocale={localization ? localization.defaultLocale : undefined}
     />

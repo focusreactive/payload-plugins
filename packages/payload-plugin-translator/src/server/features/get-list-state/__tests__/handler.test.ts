@@ -2,10 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import type { CollectionSlug, PayloadRequest } from "payload";
 
 import type { ProvenanceReceipt } from "../../../../core/domain/provenance/index.js";
-import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
+import type { FieldLike } from "../../../../core/kernel/field-traversal/index.js";
+import {
+  MOST_IDS_A_PAGE_MAY_ASK_ABOUT,
+  type ListTranslationState,
+} from "../../../../types/wire/ListTranslationState.js";
+import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
 import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 import { GetListStateHandler } from "../handler.js";
-import { MOST_IDS_A_PAGE_MAY_ASK_ABOUT } from "../model.js";
 
 const AT = "2026-11-01T09:00:00.000Z";
 
@@ -18,8 +22,27 @@ const receipt = (documentId: string, targetLocale: string): ProvenanceReceipt =>
   translatedAt: AT,
 });
 
+const LINK = "translatorKitSource";
+
+const schema: FieldLike[] = [
+  { type: "text", name: "title", localized: true },
+  {
+    type: "blocks",
+    name: "sections",
+    localized: true,
+    blocks: [{ slug: "hero", fields: [{ type: "text", name: "heading", localized: true }] }],
+  },
+];
+
+const SOURCE_SECTIONS = [{ id: "a1", blockType: "hero", heading: "Alpha" }];
+const UNLINKED = [{ id: "x1", blockType: "hero", heading: "Eigener Held" }];
+const LINKED = [{ id: "x1", blockType: "hero", heading: "de:Alpha", [LINK]: "a1" }];
+
 type World = {
   ids?: string;
+  asksForUnmatched?: boolean;
+  drafts?: Record<LocaleCode, Record<DocumentId, Record<string, unknown>>>;
+  throwsReadingDrafts?: boolean;
   visible?: string[];
   holding?: Record<string, string[]>;
   receipts?: ProvenanceReceipt[];
@@ -31,6 +54,7 @@ const requestFor = (world: World): PayloadRequest => {
   const visible = world.visible ?? ["doc-1", "doc-2"];
   const payload = {
     collections: {},
+    logger: { warn: vi.fn() },
     config: {
       localization:
         world.localization === undefined
@@ -44,16 +68,40 @@ const requestFor = (world: World): PayloadRequest => {
       ],
       blocks: [],
     },
-    find: vi.fn(async ({ locale, select }: { locale?: string; select?: unknown }) => {
-      if (select && locale === undefined) return { docs: visible.map((id) => ({ id })) };
-      return { docs: (world.holding?.[locale ?? ""] ?? []).map((id) => ({ id })) };
-    }),
+    find: vi.fn(
+      async ({
+        locale,
+        select,
+        draft,
+        where,
+        disableErrors,
+      }: {
+        locale?: string;
+        select?: unknown;
+        draft?: boolean;
+        where?: { id?: { in?: string[] } };
+        disableErrors?: boolean;
+      }) => {
+        if (select && locale === undefined) return { docs: visible.map((id) => ({ id })) };
+        if (world.drafts && draft === true && disableErrors === true) {
+          if (world.throwsReadingDrafts) throw new Error("the read failed");
+          const asked = where?.id?.in ?? [];
+          const read = world.drafts[locale ?? ""] ?? {};
+          return {
+            docs: asked.flatMap((id) => (read[id] ? [{ id, ...read[id] }] : [])),
+          };
+        }
+        return { docs: (world.holding?.[locale ?? ""] ?? []).map((id) => ({ id })) };
+      }
+    ),
   };
   return {
     payload,
     user: null,
     routeParams: { collection_slug: "posts" },
-    searchParams: new URLSearchParams(world.ids === undefined ? "ids=doc-1,doc-2" : world.ids),
+    searchParams: new URLSearchParams(
+      `${world.ids === undefined ? "ids=doc-1,doc-2" : world.ids}${world.asksForUnmatched ? "&unmatched=1" : ""}`
+    ),
   } as unknown as PayloadRequest;
 };
 
@@ -63,6 +111,7 @@ const handlerFor = (world: World, keepsRecords = true) =>
       availableCollections: new Set(["posts"] as CollectionSlug[]),
       holdsText: () => true,
       failedWindowMs: 60_000,
+      schemaMap: new Map([["posts" as CollectionSlug, schema]]),
       ...(keepsRecords
         ? {
             provenance: {
@@ -88,9 +137,17 @@ const handlerFor = (world: World, keepsRecords = true) =>
   );
 
 const answer = async (world: World, keepsRecords = true) => {
-  const response = await handlerFor(world, keepsRecords).handle(requestFor(world));
+  const request = requestFor(world);
+  const response = await handlerFor(world, keepsRecords).handle(request);
   const body = (await response.json()) as { data: ListTranslationState; message?: string };
-  return { status: response.status, body: body.data, message: body.message };
+  return {
+    status: response.status,
+    body: body.data,
+    message: body.message,
+    finds: (request.payload.find as ReturnType<typeof vi.fn>).mock.calls.map(
+      ([args]) => args as Record<string, unknown>
+    ),
+  };
 };
 
 describe("which rows a list answers about", () => {
@@ -140,7 +197,12 @@ describe("which rows a list answers about", () => {
 
   it("refuses a collection it does not manage, and a host with no localization", async () => {
     const unmanaged = new GetListStateHandler(
-      { availableCollections: new Set(), holdsText: () => true, failedWindowMs: 0 },
+      {
+        availableCollections: new Set(),
+        holdsText: () => true,
+        failedWindowMs: 0,
+        schemaMap: new Map(),
+      },
       () => storeDouble()
     );
 
@@ -222,5 +284,105 @@ describe("what a row says about a locale", () => {
     });
 
     expect(body.docs[1]?.locales[0]?.run).toBeNull();
+  });
+});
+
+const unmatchedOf = (body: ListTranslationState, id: string, locale: string) => {
+  const found = body.docs
+    .find((doc) => doc.id === id)
+    ?.locales.find((one) => one.locale === locale);
+  return found && "unmatchedListCount" in found ? found.unmatchedListCount : undefined;
+};
+
+const unmatchedReads = (finds: Record<string, unknown>[]) => {
+  return finds.filter(
+    (args) => args.disableErrors === true && args.where !== undefined && args.select === undefined
+  );
+};
+
+const sourceAndTarget = (target: Record<string, unknown>[], draftOnlyTarget = false) => ({
+  asksForUnmatched: true,
+  ids: "ids=doc-1",
+  holding: { de: ["doc-1"] },
+  drafts: {
+    en: { "doc-1": { title: "Doc", sections: SOURCE_SECTIONS } },
+    de: { "doc-1": { title: draftOnlyTarget ? "Entwurf" : "Titel", sections: target } },
+  },
+});
+
+describe("how many lists a document holds that don't match the original", () => {
+  it("counts a list the target holds with no link to the original", async () => {
+    const { body } = await answer(sourceAndTarget(UNLINKED));
+
+    expect(unmatchedOf(body, "doc-1", "de")).toBe(1);
+  });
+
+  it("counts zero for a document whose lists are all linked", async () => {
+    const { body } = await answer(sourceAndTarget(LINKED));
+
+    expect(unmatchedOf(body, "doc-1", "de")).toBe(0);
+  });
+
+  it("gives no number when the count was not asked for", async () => {
+    const { body } = await answer({ ...sourceAndTarget(UNLINKED), asksForUnmatched: false });
+
+    expect(body.docs[0]?.locales.every((one) => !("unmatchedListCount" in one))).toBe(true);
+  });
+
+  it("gives no number for a locale that holds nothing, and says it is empty", async () => {
+    const { body } = await answer({ ...sourceAndTarget(UNLINKED), holding: { de: [] } });
+
+    const de = body.docs[0]?.locales.find((one) => one.locale === "de");
+    expect(de?.content).toEqual({ kind: "empty" });
+    expect(de && "unmatchedListCount" in de).toBe(false);
+  });
+
+  it("counts what the latest version holds, and reads it as the caller", async () => {
+    const { body, finds } = await answer(sourceAndTarget(UNLINKED, true));
+
+    expect(unmatchedOf(body, "doc-1", "de")).toBe(1);
+    const reads = unmatchedReads(finds);
+    expect([...reads.map((args) => args.locale)].sort()).toEqual(["de", "en"]);
+    expect(reads.every((args) => args.fallbackLocale === false)).toBe(true);
+    expect(reads.every((args) => args.disableErrors === true)).toBe(true);
+  });
+
+  it("reads only the documents the caller may see", async () => {
+    const { body, finds } = await answer({
+      ...sourceAndTarget(UNLINKED),
+      ids: "ids=doc-1,doc-2",
+      visible: ["doc-1"],
+    });
+
+    expect(body.docs.map((doc) => doc.id)).toEqual(["doc-1"]);
+    const counted = unmatchedReads(finds);
+    expect(counted).toHaveLength(2);
+    expect(counted.map((args) => (args.where as { id: { in: string[] } }).id.in)).toEqual([
+      ["doc-1"],
+      ["doc-1"],
+    ]);
+  });
+
+  it("drops only the number when the count throws, keeping the rows", async () => {
+    const { status, body } = await answer({
+      ...sourceAndTarget(UNLINKED),
+      throwsReadingDrafts: true,
+    });
+
+    expect(status).toBe(200);
+    const de = body.docs[0]?.locales.find((one) => one.locale === "de");
+    expect(de?.content.kind).toBe("filled");
+    expect(de && "unmatchedListCount" in de).toBe(false);
+  });
+
+  it("asks one read for the source and one for each target that holds content, whatever the number of documents", async () => {
+    const { finds } = await answer({
+      ...sourceAndTarget(UNLINKED),
+      ids: "ids=doc-1,doc-2",
+      visible: ["doc-1", "doc-2"],
+      localization: { defaultLocale: "en", locales: ["en", "de", "fr"] },
+    });
+
+    expect(unmatchedReads(finds)).toHaveLength(2);
   });
 });

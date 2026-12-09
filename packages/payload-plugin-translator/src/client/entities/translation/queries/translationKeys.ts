@@ -15,11 +15,8 @@ export const translationKeys = {
     [...all, "document", collection, id] as const,
   list: (collection: CollectionSlug, idsKey: IdsKey) =>
     [...all, "list", collection, idsKey] as const,
+  listCounted: (collection: CollectionSlug, idsKey: IdsKey) =>
+    [...all, "list", collection, idsKey, "unmatched"] as const,
   collection: (collection: CollectionSlug) => [...all, "collection", collection] as const,
+  enqueueList: [...all, "enqueue-list"] as const,
 };
-
-/**
- * Payload's ids for a list query; outside `all`, so a translation refresh does not read them again.
- */
-export const viewIdsKey = (collection: CollectionSlug, locale: string, whereKey: string) =>
-  ["payload", "view-ids", collection, locale, whereKey] as const;

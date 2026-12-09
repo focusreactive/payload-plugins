@@ -73,7 +73,7 @@ describe("translatorPlugin — the listed surfaces", () => {
     expect(paths).toContain("/translator/enqueue");
     expect(paths).not.toContain(STALENESS_PATH);
     expect(paths).not.toContain(DISMISS_PATH);
-    expect(result.endpoints).toHaveLength(8);
+    expect(result.endpoints).toHaveLength(9);
   });
 
   it("registers the staleness routes once provenance is switched on", async () => {
@@ -82,7 +82,7 @@ describe("translatorPlugin — the listed surfaces", () => {
 
     expect(paths).toContain(STALENESS_PATH);
     expect(paths).toContain(DISMISS_PATH);
-    expect(result.endpoints).toHaveLength(10);
+    expect(result.endpoints).toHaveLength(11);
   });
 
   it("refuses to start when the surfaces are not listed at all", async () => {
@@ -123,7 +123,7 @@ describe("translatorPlugin — the listed surfaces", () => {
   it("boots a chain whose modules all differ", async () => {
     const { result } = await build({ modules: [documentTranslation(), fieldTranslation()] });
 
-    expect(result.endpoints).toHaveLength(9);
+    expect(result.endpoints).toHaveLength(10);
   });
 
   it("names the replacement for each level it removed", async () => {
@@ -154,7 +154,7 @@ describe("translatorPlugin — the listed surfaces", () => {
     } as unknown as Config);
     const twice = await translatorPlugin(pluginConfig)(once);
 
-    expect(twice.endpoints).toHaveLength(8);
+    expect(twice.endpoints).toHaveLength(9);
   });
 
   it("adds the cache provider and configures the runner once", async () => {
@@ -187,7 +187,7 @@ describe("translatorPlugin — listing the surfaces one at a time", () => {
       modules: [documentTranslation()],
       components: [translateDocumentControl()],
     });
-    expect(result.endpoints).toHaveLength(8);
+    expect(result.endpoints).toHaveLength(9);
     expect(posts.admin.components.edit.beforeDocumentControls).toHaveLength(1);
     expect(posts.admin.components.beforeListTable).toBeUndefined();
   });

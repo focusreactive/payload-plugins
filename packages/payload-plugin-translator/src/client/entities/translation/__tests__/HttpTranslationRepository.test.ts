@@ -89,6 +89,16 @@ describe("HttpTranslationRepository", () => {
     );
   });
 
+  it("resolves a run-now the server answers with an empty 204", async () => {
+    const fetch = vi.fn(async () => new Response(null, { status: 204 }));
+    const repository = new HttpTranslationRepository(
+      createRequest({ baseURL: "/api/translator", fetch })
+    );
+
+    await expect(repository.runNow({ collection: "pages", id: "1" })).resolves.toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("waits longer for a field translation than for any other request", async () => {
     vi.useFakeTimers();
     const repository = new HttpTranslationRepository(

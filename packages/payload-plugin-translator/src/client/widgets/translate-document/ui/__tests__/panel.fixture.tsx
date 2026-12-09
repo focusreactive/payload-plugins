@@ -123,7 +123,12 @@ export function show({
   const tree = (): ReactNode => {
     return (
       <TranslateKitConfigProvider
-        config={{ basePath: "/translator", abilities, collections: { pages: { autoTranslate } } }}
+        config={{
+          basePath: "/translator",
+          maxDocumentsPerRequest: 500,
+          abilities,
+          collections: { pages: { autoTranslate } },
+        }}
       >
         <TranslationRepositoryProvider repository={repository}>
           <QueryClientProvider client={client}>

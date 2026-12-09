@@ -74,6 +74,15 @@ export function runStateOf({ runs, locale, configuredLocales }: RunStateQuestion
   return { status: "not-started", ...covers, failedLocale: blamed.row.targetLng };
 }
 
+export function documentRunStatusOf(
+  rows: readonly ReportedRun[]
+): DocumentRunState["status"] | null {
+  if (rows.some((run) => run.status === "running")) return "running";
+  if (rows.some((run) => run.status === "pending")) return "queued";
+  if (rows.some((run) => run.status !== "completed")) return "failed";
+  return null;
+}
+
 type DocumentRunQuestion = {
   newestRun: readonly ReportedRun[];
   runsInWindow: readonly ReportedRun[];
@@ -96,9 +105,12 @@ export function documentRunStateOf({
   const undelivered = locales.filter((locale) => owed.some((run) => run.row.targetLng === locale));
   const covers = { locales, queuedAt: first.row.queuedAt, undelivered };
 
-  const running = rows.find((run) => run.status === "running");
-  if (running) return { status: "running", ...covers, current: running.row.targetLng };
-  if (rows.some((run) => run.status === "pending")) return { status: "queued", ...covers };
+  const status = documentRunStatusOf(rows);
+  if (status === "running") {
+    const running = rows.find((run) => run.status === "running");
+    if (running) return { status, ...covers, current: running.row.targetLng };
+  }
+  if (status === "queued") return { status, ...covers };
 
   const blamed = firstToFail(rows) ?? owed.find((run) => run.row.targetLng === undelivered[0]);
   if (!blamed) return null;

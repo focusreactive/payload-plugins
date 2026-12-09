@@ -9,7 +9,7 @@ type EnqueueCommon = {
   collection_slug: string;
   publish_on_translation?: boolean;
   rebuild?: boolean;
-  unlinked_lists?: "skip" | "append" | "rebuild";
+  unlinked_lists?: "skip" | "append" | "replace" | "rebuild";
 };
 
 type ListAnswersBody = Record<LeafAddress, "append" | "replace">;

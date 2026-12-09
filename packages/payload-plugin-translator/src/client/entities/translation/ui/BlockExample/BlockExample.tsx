@@ -4,8 +4,8 @@ import type { ListAnswer } from "../../model/DocumentEnqueue.types.js";
 
 import styles from "./styles.module.scss";
 
-const ORIGINAL = ["A", "B", "C"];
-const BY_HAND = ["1", "2"];
+const ORIGINAL = ["Hero", "Features", "CTA"];
+const BY_HAND = ["Quote", "FAQ"];
 
 function Block({ name, look }: { name: string; look: "original" | "copy" | "hand" | "gone" }) {
   const hand = look === "hand" || look === "gone";

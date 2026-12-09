@@ -16,6 +16,7 @@ const wrapper = ({ children }: PropsWithChildren) => (
   <TranslateKitConfigProvider
     config={{
       basePath: "/custom-translate",
+      maxDocumentsPerRequest: 500,
       abilities: {
         translate: true,
         cancel: true,

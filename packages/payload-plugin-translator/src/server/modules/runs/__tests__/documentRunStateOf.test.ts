@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { GENERIC_TRANSLATION_ERROR } from "../../../shared/http/index.js";
 import { reportedRuns } from "../runStatus.js";
-import { documentRunStateOf } from "../runStateOf.js";
+import { documentRunStateOf, documentRunStatusOf } from "../runStateOf.js";
 
 import { runRow } from "./fixtures/runRecordStore.js";
 
@@ -120,5 +120,56 @@ describe("the document's run", () => {
       failedLocale: "fr",
       message: GENERIC_TRANSLATION_ERROR,
     });
+  });
+});
+
+describe("the status a run's rows show", () => {
+  const statusOf = (rows: Rows) => documentRunStatusOf(reportedRuns(rows));
+
+  it("is running when any row runs, even beside a pending one", () => {
+    expect(
+      statusOf([runRow({ targetLng: "de", startedAt: STARTED_AT }), runRow({ targetLng: "fr" })])
+    ).toBe("running");
+  });
+
+  it("is queued when a row is pending, even beside a failed one", () => {
+    expect(
+      statusOf([
+        runRow({ targetLng: "de", outcome: "failed", settledAt: FIRST_SETTLED }),
+        runRow({ targetLng: "fr" }),
+      ])
+    ).toBe("queued");
+  });
+
+  it("is failed when a row is not delivered and none is pending or running", () => {
+    expect(
+      statusOf([
+        runRow({ targetLng: "de", ...delivered }),
+        runRow({ targetLng: "fr", outcome: "failed", settledAt: FIRST_SETTLED }),
+      ])
+    ).toBe("failed");
+  });
+
+  it("is failed for an abandoned row", () => {
+    expect(statusOf([runRow({ outcome: "abandoned", settledAt: FIRST_SETTLED })])).toBe("failed");
+  });
+
+  it("is none when every row is delivered, every row is cancelled, or there is no row", () => {
+    expect(statusOf([runRow(delivered)])).toBeNull();
+    expect(statusOf([runRow({ outcome: "cancelled", settledAt: FIRST_SETTLED })])).toBeNull();
+    expect(statusOf([])).toBeNull();
+  });
+
+  it("agrees with the document's run state for every case the document read has", () => {
+    const cases: Rows[] = [
+      [runRow({ targetLng: "de", startedAt: STARTED_AT })],
+      [runRow({ targetLng: "de" })],
+      [runRow({ targetLng: "de", outcome: "failed", settledAt: FIRST_SETTLED })],
+      [runRow({ targetLng: "de", outcome: "abandoned", settledAt: FIRST_SETTLED })],
+      [runRow({ targetLng: "de", ...delivered })],
+    ];
+    for (const rows of cases) {
+      expect(statusOf(rows)).toBe(stateOf(rows)?.status ?? null);
+    }
   });
 });

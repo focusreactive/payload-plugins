@@ -54,3 +54,20 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.selected {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 17px;
+  color: var(--theme-elevation-800);
+}

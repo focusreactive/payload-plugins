@@ -9,6 +9,8 @@ import type {
 } from "../../../server/features/enqueue-translation/model.js";
 import type { DismissStalenessInputSchema } from "../../../server/features/staleness/model.js";
 import type { FieldTranslationInputSchema } from "../../../server/features/translate-field/model.js";
+import type { UnlinkedListsAnswerSchema } from "../../../core/domain/row-pairing/listPolicy.js";
+import type { UnlinkedListsAnswer } from "../../../core/domain/row-pairing/ListPolicy.types.js";
 import type { DocumentId } from "../primitives.js";
 import type {
   CancelRequest,
@@ -60,5 +62,13 @@ describe("the action bodies the admin sends are the ones the routes accept", () 
 
   it("an enqueue assignment reads back as the route writes it", () => {
     expectTypeOf<EnqueueAssignmentOutput>().toExtend<EnqueueAssignmentBody>();
+  });
+
+  it("the answers for lists that don't match are spelled the same in the wire, the schema and the policy", () => {
+    type OnTheWire = NonNullable<EnqueueListRequest["unlinked_lists"]>;
+
+    expectTypeOf<OnTheWire>().toEqualTypeOf<z.infer<typeof UnlinkedListsAnswerSchema>>();
+    expectTypeOf<OnTheWire>().toEqualTypeOf<UnlinkedListsAnswer>();
+    expectTypeOf<"replace">().toExtend<OnTheWire>();
   });
 });

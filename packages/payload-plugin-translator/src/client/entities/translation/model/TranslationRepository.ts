@@ -10,13 +10,15 @@ import type { CollectionStatus } from "../../../../types/wire/CollectionStatus.j
 import type { DocumentTranslationState } from "../../../../types/wire/DocumentTranslationState.js";
 import type { FieldTranslationResult } from "../../../../types/wire/field-translation.js";
 import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
-import type { DocumentId } from "../../../../types/wire/primitives.js";
-
-export type CollectionSlug = string;
+import type { CollectionSlug, DocumentId } from "../../../../types/wire/primitives.js";
 
 export type DocumentAddress = { collection: CollectionSlug; id: DocumentId };
 
-export type ListStateRequest = { collection: CollectionSlug; ids: readonly DocumentId[] };
+export type ListStateRequest = {
+  collection: CollectionSlug;
+  ids: readonly DocumentId[];
+  countUnmatched?: boolean;
+};
 
 export type CancelDocumentsRequest = {
   collection: CollectionSlug;

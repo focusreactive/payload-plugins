@@ -28,10 +28,14 @@ describe("the example diagram", () => {
   it("shows the original's blocks and the hand-made ones whatever the answer", () => {
     for (const answer of ["append", "replace"] as const) {
       const { container } = render(<BlockExample answer={answer} />);
-      expect(rowText(container, "Original").map(({ text }) => text)).toEqual(["A", "B", "C"]);
+      expect(rowText(container, "Original").map(({ text }) => text)).toEqual([
+        "Hero",
+        "Features",
+        "CTA",
+      ]);
       expect(rowText(container, "Translation now")).toEqual([
-        { text: "1", hand: true, gone: false },
-        { text: "2", hand: true, gone: false },
+        { text: "Quote", hand: true, gone: false },
+        { text: "FAQ", hand: true, gone: false },
       ]);
       cleanup();
     }
@@ -41,11 +45,11 @@ describe("the example diagram", () => {
     const { container } = render(<BlockExample answer="append" />);
 
     expect(rowText(container, "After")).toEqual([
-      { text: "1", hand: true, gone: false },
-      { text: "2", hand: true, gone: false },
-      { text: "A", hand: false, gone: false },
-      { text: "B", hand: false, gone: false },
-      { text: "C", hand: false, gone: false },
+      { text: "Quote", hand: true, gone: false },
+      { text: "FAQ", hand: true, gone: false },
+      { text: "Hero", hand: false, gone: false },
+      { text: "Features", hand: false, gone: false },
+      { text: "CTA", hand: false, gone: false },
     ]);
   });
 
@@ -53,11 +57,11 @@ describe("the example diagram", () => {
     const { container } = render(<BlockExample answer="replace" />);
 
     expect(rowText(container, "After")).toEqual([
-      { text: "1", hand: true, gone: true },
-      { text: "2", hand: true, gone: true },
-      { text: "A", hand: false, gone: false },
-      { text: "B", hand: false, gone: false },
-      { text: "C", hand: false, gone: false },
+      { text: "Quote", hand: true, gone: true },
+      { text: "FAQ", hand: true, gone: true },
+      { text: "Hero", hand: false, gone: false },
+      { text: "Features", hand: false, gone: false },
+      { text: "CTA", hand: false, gone: false },
     ]);
   });
 });

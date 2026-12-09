@@ -1,106 +1,96 @@
 "use client";
 
-import type { ListTranslationState } from "../../../../types/wire/ListTranslationState.js";
-import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
-import {
-  type LocaleChoice,
-  batchSummary,
-  useQueueListTranslation,
-} from "../../../entities/translation/index.js";
-import { CloseIcon } from "../../../shared/lib/assets/icons/CloseIcon.js";
-import type { ListRow } from "../../../shared/lib/payload/hooks/useListView.js";
-import { useActionError } from "../../../shared/lib/utils/react/useActionError.js";
-import { ErrorLine } from "../../../shared/ui/ErrorLine/index.js";
-import { plural } from "../../../shared/lib/text/plural.js";
-
-import { rebuildWarning } from "./batchOptions.js";
-import { DocumentsSection } from "./DocumentsSection.js";
+import type { LocaleCode } from "../../../../types/wire/primitives.js";
+import type { LocaleChoice } from "../../../entities/translation/index.js";
+import type { CollectionWords } from "../model/CollectionWords.types.js";
+import { CollectionRunBar } from "./CollectionRunBar.js";
 import { IntoSection } from "./IntoSection.js";
-import { PanelActions } from "./PanelActions.js";
+import { PanelHeader } from "./PanelHeader.js";
+import { SelectedDocuments } from "./SelectedDocuments.js";
 import styles from "./styles.module.scss";
-import { UnlinkedSection } from "./UnlinkedSection.js";
+import { UnmatchedAnswersSection } from "./UnmatchedAnswersSection.js";
+import { useAddAll } from "./useAddAll.js";
 import { useCollectionBatch } from "./useCollectionBatch.js";
+import type { FreezeView } from "./useFreezeView.js";
+import { useCollectionRunBar } from "./useCollectionRunBar.js";
+import { usePanelSelection } from "./usePanelSelection.js";
 
 type CollectionPanelProps = {
   headingId: string;
   collection: string;
+  words: CollectionWords;
   locales: readonly LocaleChoice[];
   defaultLocale: LocaleCode | undefined;
-  documents: readonly DocumentId[] | undefined;
-  /** The rows to list by title; empty when the documents are the whole view. */
-  rows: readonly ListRow[];
-  list: ListTranslationState | undefined;
+  freeze: FreezeView;
+  onAside: () => void;
   onDone: () => void;
   onClose: () => void;
 };
 
 export function CollectionPanel(props: CollectionPanelProps) {
-  const { headingId, locales, defaultLocale, documents, rows, onDone, onClose } = props;
-  const queue = useQueueListTranslation();
-  const { error, run } = useActionError();
-  const choice = useCollectionBatch(props);
-  const { batch, body } = choice;
-
+  const { headingId, collection, words, locales, defaultLocale, freeze } = props;
+  const selection = usePanelSelection(collection, defaultLocale);
+  const choice = useCollectionBatch({
+    collection,
+    locales,
+    defaultLocale,
+    documents: selection.ids,
+    unavailable: selection.unavailable,
+    list: selection.read.state,
+  });
+  const addAll = useAddAll(freeze);
+  const { batch } = choice;
   const source = locales.find(({ code }) => code === defaultLocale);
+  const original = source?.label ?? "the original";
   const kept = batch.queue.length + batch.skipped.length;
-
-  const translate = () => {
-    if (!body) return;
-    run(async () => {
-      await queue.mutateAsync(body);
-      onDone();
-    });
-  };
+  const { notice, bar } = useCollectionRunBar({
+    words,
+    original,
+    choice,
+    selection,
+    adding: freeze.pending,
+    onDone: props.onDone,
+  });
 
   return (
     <>
-      <header className={styles.head}>
-        <h2 id={headingId} className={styles.heading}>
-          {documents ? `Translate ${plural(kept, "document", "documents")}` : "Translate"}
-        </h2>
-        {source && <span className={styles.from}>From {source.label}</span>}
-        <button type="button" className={styles.close} aria-label="Close panel" onClick={onClose}>
-          <CloseIcon />
-        </button>
-      </header>
+      <PanelHeader
+        headingId={headingId}
+        title={kept > 0 ? words.countedHeading(kept) : words.heading}
+        sourceLabel={source?.label}
+        onAside={props.onAside}
+        onClose={props.onClose}
+      />
+
+      <div className={styles.barSlot}>
+        {notice !== null && (
+          <p role="status" className={styles.note}>
+            {notice}
+          </p>
+        )}
+        <CollectionRunBar {...bar} />
+      </div>
 
       <div className={styles.body}>
         <IntoSection
           candidates={choice.candidates}
           unticked={choice.unticked}
           onToggleLocale={choice.toggleLocale}
-          options={choice.options}
-          onOptions={choice.changeOptions}
         />
-        {!choice.options.anew && (
-          <UnlinkedSection
-            name={`${headingId}-unlinked`}
-            answer={choice.options.unlinked}
-            onAnswer={(unlinked) => choice.changeOptions({ unlinked })}
-          />
-        )}
-        <DocumentsSection
-          documents={documents}
-          rows={rows}
-          removed={choice.removed}
-          skipped={new Set(batch.skipped)}
-          onRemove={choice.toggleDocument}
+        <UnmatchedAnswersSection
+          name={`${headingId}-unmatched`}
+          summary={choice.unmatched}
+          checking={selection.asksCounts && selection.read.pending}
+          answer={choice.answer}
+          original={original}
+          counted={words.counted}
+          onAnswer={choice.setAnswer}
         />
+        <SelectedDocuments selection={selection} live={choice.live} addAll={addAll} />
       </div>
 
       <footer className={styles.foot}>
-        <span className={styles.summary}>
-          {batchSummary(batch.queue.length, choice.targets.length)}
-          {batch.skipped.length > 0 && " A document already queued or translating is skipped."}{" "}
-          Saved as drafts.
-        </span>
-        <ErrorLine error={error} />
-        <PanelActions
-          warning={rebuildWarning(choice.options)}
-          disabled={!body || queue.isPending}
-          onTranslate={translate}
-          onClose={onClose}
-        />
+        <p className={styles.summary}>Saved as drafts — publish with Payload’s Publish.</p>
       </footer>
     </>
   );

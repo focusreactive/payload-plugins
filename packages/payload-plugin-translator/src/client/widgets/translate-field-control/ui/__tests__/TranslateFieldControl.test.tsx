@@ -75,7 +75,9 @@ function show({ abilities = EVERY_ABILITY }: { abilities?: Abilities } = {}) {
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = () => (
-    <TranslateKitConfigProvider config={{ basePath: "/translator", abilities, collections: {} }}>
+    <TranslateKitConfigProvider
+      config={{ basePath: "/translator", maxDocumentsPerRequest: 500, abilities, collections: {} }}
+    >
       <TranslationRepositoryProvider repository={repository}>
         <QueryClientProvider client={client}>
           <TranslateFieldControl field={{ name: "title", label: "Title" }} />

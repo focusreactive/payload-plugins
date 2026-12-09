@@ -6,11 +6,13 @@ export {
   useQueueDocumentTranslation,
   useQueueListTranslation,
 } from "./mutations/useQueueDocumentTranslation.js";
+export { useIsQueueingList } from "./mutations/useIsQueueingList.js";
 export { useRunDocumentTranslation } from "./mutations/useRunDocumentTranslation.js";
 export { useTranslateField } from "./mutations/useTranslateField.js";
 export { useCollectionLiveDocuments } from "./queries/useCollectionLiveDocuments.js";
 export { useDocumentTranslationState } from "./queries/useDocumentTranslationState.js";
 export { useListTranslationState } from "./queries/useListTranslationState.js";
+export { useSelectionListState } from "./queries/useSelectionListState.js";
 
 export { describePanelStatus } from "./model/panelStatus.js";
 export { PanelStatusMarker } from "./ui/PanelStatusMarker/index.js";
@@ -41,13 +43,23 @@ export type { ListAnswer } from "./model/DocumentEnqueue.types.js";
 export { allAddresses, filterTree } from "./model/fieldTree.js";
 export { selectedInTreeOrder, toggleNode } from "./model/fieldSelection.js";
 export { lockedAddresses, reachedNodes, withWholeParts } from "./model/wholeParts.js";
-export { rebuildConsequences, rebuildWords } from "./model/rebuildConsequences.js";
-export type { RebuildTarget } from "./model/RebuildWords.types.js";
+export {
+  BATCH_REBUILD_ITEM,
+  batchRebuildWords,
+  rebuildWords,
+} from "./model/rebuildConsequences.js";
+export type { BatchRebuildWords, RebuildTarget } from "./model/RebuildWords.types.js";
 export { listAnswersFor } from "./model/listAnswers.js";
 export { LocaleStatus } from "./ui/LocaleStatus/index.js";
 export { FieldTree } from "./ui/FieldTree/index.js";
 export { UnmatchedTag } from "./ui/UnmatchedTag/index.js";
-export { PICKING_HINT } from "./model/unmatchedBlockWords.js";
+export { BlockExample } from "./ui/BlockExample/index.js";
+export {
+  ANSWER_LABEL,
+  KEEP_LABEL,
+  PICKING_HINT,
+  batchConsequenceOf,
+} from "./model/unmatchedBlockWords.js";
 export { TagLegend } from "./ui/TagLegend/index.js";
 export { localeChoicesOf } from "./model/localeChoices.js";
 export type { LocaleChoice } from "./model/localeChoices.js";
@@ -55,9 +67,9 @@ export { listChipOf } from "./model/listChip.js";
 export type { ListChip } from "./model/listChip.js";
 export {
   batchOf,
-  batchSummary,
   collectionEnqueue,
   liveDocumentsOf,
+  liveKindsOf,
 } from "./model/collectionBatch.js";
+export type { LiveKind } from "./model/collectionBatch.js";
 export type { UnlinkedListsAnswer } from "./model/CollectionEnqueue.types.js";
-export { viewIdsKey } from "./queries/translationKeys.js";

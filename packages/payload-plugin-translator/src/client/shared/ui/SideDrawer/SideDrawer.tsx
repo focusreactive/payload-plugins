@@ -1,25 +1,23 @@
 "use client";
 
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import classNames from "classnames";
 import { createPortal } from "react-dom";
 
 import { DrawerOverlayContext } from "./DrawerOverlayContext.js";
+import type { SideDrawerProps } from "./SideDrawer.types.js";
+import { useTuckOnOutside } from "./useTuckOnOutside.js";
 
 import styles from "./styles.module.scss";
 
-type SideDrawerProps = {
-  open: boolean;
-  onClose: () => void;
-  /** The id of the element that names the drawer, usually its heading. */
-  labelledBy: string;
-  children: ReactNode;
-};
-
-/**
- * Sits outside Payload's document form wherever its trigger lives.
- */
-export default function SideDrawer({ open, onClose, labelledBy, children }: SideDrawerProps) {
+export default function SideDrawer(props: SideDrawerProps) {
+  const { open, onClose, labelledBy, children } = props;
+  const side = props.variant === "side" ? props : null;
+  const modeless = side !== null;
+  const tucked = side?.tucked ?? false;
   const panel = useRef<HTMLDivElement>(null);
+  const restore = useRef<HTMLButtonElement>(null);
+  const wasTucked = useRef(false);
   const [overlay, setOverlay] = useState<HTMLElement | null>(null);
   const close = useRef(onClose);
 
@@ -27,33 +25,54 @@ export default function SideDrawer({ open, onClose, labelledBy, children }: Side
     close.current = onClose;
   });
 
+  const markInside = useTuckOnOutside(side && open && !tucked ? side : null);
+
   useEffect(() => {
     if (open) panel.current?.focus();
   }, [open]);
 
+  useLayoutEffect(() => {
+    if (tucked && panel.current?.contains(document.activeElement)) restore.current?.focus();
+    if (!tucked && wasTucked.current) panel.current?.focus();
+    wasTucked.current = tucked;
+  }, [tucked]);
+
   useEffect(() => {
     if (!open) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) close.current();
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const inPanel = event.target instanceof Node && panel.current?.contains(event.target);
+      if (modeless && !inPanel) return;
+      close.current();
     };
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [open]);
+  }, [open, modeless]);
 
   if (!open) return null;
 
   return createPortal(
-    <div className={styles.root}>
-      <div className={styles.backdrop} onClick={onClose} aria-hidden="true" />
+    <div className={classNames(styles.root, modeless && styles.side)}>
+      {!modeless && <div className={styles.backdrop} onClick={onClose} aria-hidden="true" />}
       <div
         ref={panel}
-        className={styles.panel}
+        className={classNames(styles.panel, modeless && styles.sidePanel, tucked && styles.tucked)}
         role="dialog"
-        aria-modal="true"
+        aria-modal={modeless ? undefined : "true"}
         aria-labelledby={labelledBy}
         tabIndex={-1}
+        {...markInside}
       >
-        <DrawerOverlayContext.Provider value={overlay}>{children}</DrawerOverlayContext.Provider>
+        <DrawerOverlayContext.Provider value={overlay}>
+          <div className={styles.content} inert={tucked}>
+            {children}
+          </div>
+        </DrawerOverlayContext.Provider>
+        {side && tucked && (
+          <button ref={restore} type="button" className={styles.restore} onClick={side.onRestore}>
+            <span className={styles.restoreLabel}>{side.restoreLabel}</span>
+          </button>
+        )}
         <div ref={setOverlay} />
       </div>
     </div>,

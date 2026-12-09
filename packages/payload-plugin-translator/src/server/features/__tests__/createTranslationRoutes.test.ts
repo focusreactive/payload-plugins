@@ -38,6 +38,7 @@ describe("createTranslationRoutes (bundle contract)", () => {
       "get /translate/document-state/:collection_slug/:collection_id",
       "get /translate/collection/:collection_slug",
       "get /translate/list-state/:collection_slug",
+      "post /translate/view-documents/:collection_slug",
     ]);
   });
 

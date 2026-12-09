@@ -1,5 +1,6 @@
 import type { UnlinkedList } from "../../../../types/wire/DocumentTranslationState.js";
 import { plural } from "../../../shared/lib/text/plural.js";
+import type { UnlinkedListsAnswer } from "./CollectionEnqueue.types.js";
 import type { ListAnswer } from "./DocumentEnqueue.types.js";
 
 const SKIPPED_UNTIL_CHOSEN =
@@ -43,4 +44,28 @@ export function consequenceOf(
   const these = targetRows === 1 ? "This block is" : `These ${targetRows} blocks are`;
   const by = plural(sourceRows, `translated ${original} block`, `translated ${original} blocks`);
   return `${these} replaced by the ${by}. Blocks made by hand are lost.`;
+}
+
+export const KEEP_LABEL = "Keep them as they are";
+
+type BatchScope = {
+  pages: number;
+  picked: number;
+  original: string;
+  counted: (count: number) => string;
+};
+
+const BATCH_RESULT: Readonly<Record<UnlinkedListsAnswer, (original: string) => string>> = {
+  skip: () => "They stay as they are, and translation skips them.",
+  append: (original) =>
+    `The ${original} blocks are translated and added after them. Expect repeats.`,
+  replace: (original) =>
+    `They are replaced by the translated ${original} blocks. Blocks made by hand are lost.`,
+};
+
+export function batchConsequenceOf(
+  answer: UnlinkedListsAnswer,
+  { pages, picked, original, counted }: BatchScope
+): string {
+  return `Such blocks are in ${pages} of ${counted(picked)}. ${BATCH_RESULT[answer](original)}`;
 }

@@ -338,6 +338,7 @@ export function translatorPlugin(
       ({ config, endpoints }) =>
         new CacheProviderExport({
           basePath: settings.basePath,
+          maxDocumentsPerRequest: settings.maxDocumentsPerRequest,
           abilities: deriveAbilities(endpoints, settings.basePath),
           collections: collectionFacts(
             (config.collections ?? []).filter((collection) => collectionSlugs.has(collection.slug)),

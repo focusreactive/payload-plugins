@@ -11,3 +11,9 @@ export type RebuildWords = {
   readonly confirm: string;
   readonly item: { readonly label: string; readonly reason: string | null };
 };
+
+export type BatchRebuildWords = {
+  readonly question: string;
+  readonly consequence: string;
+  readonly confirm: string;
+};

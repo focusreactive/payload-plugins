@@ -1,0 +1,60 @@
+"use client";
+
+import { batchRebuildWords } from "../../../entities/translation/index.js";
+import { useTranslateKitConfig } from "../../../shared/config/index.js";
+import { plural } from "../../../shared/lib/text/plural.js";
+import { barNotes } from "../model/barNotes.js";
+import type { CollectionWords } from "../model/CollectionWords.types.js";
+import { notQueuedLine } from "../model/queuedDocuments.js";
+import { translateReason } from "../model/translateReason.js";
+import type { CollectionRunBarProps } from "./CollectionRunBar.types.js";
+import type { useCollectionBatch } from "./useCollectionBatch.js";
+import type { usePanelSelection } from "./usePanelSelection.js";
+import { useQueueSelection } from "./useQueueSelection.js";
+
+type RunBarSources = {
+  words: CollectionWords;
+  original: string;
+  choice: ReturnType<typeof useCollectionBatch>;
+  selection: Pick<ReturnType<typeof usePanelSelection>, "read" | "writes">;
+  adding: boolean;
+  onDone: () => void;
+};
+
+export function useCollectionRunBar({
+  words,
+  original,
+  choice,
+  selection,
+  adding,
+  onDone,
+}: RunBarSources): { notice: string | null; bar: CollectionRunBarProps } {
+  const { abilities, maxDocumentsPerRequest } = useTranslateKitConfig();
+  const { batch, targets } = choice;
+  const queue = useQueueSelection({
+    sent: batch.queue,
+    leave: selection.writes.remove,
+    onAllQueued: onDone,
+  });
+  return {
+    notice: notQueuedLine(queue.notQueued, words.counted),
+    bar: {
+      line: `${words.counted(batch.queue.length)} · ${plural(targets.length, "locale", "locales")}`,
+      notes: barNotes(abilities.staleness, batch.skipped.length),
+      pairs: batch.queue.length * targets.length,
+      reason: translateReason({
+        locales: targets.length,
+        documents: batch.queue.length,
+        limit: maxDocumentsPerRequest,
+        adding,
+        reading: selection.read.pending,
+        unreadable: selection.read.failedIdCount,
+      }),
+      pending: queue.pending,
+      error: queue.error,
+      rebuild: batchRebuildWords(words.counted(batch.queue.length), original),
+      onTranslate: () => queue.send(choice.body),
+      onRebuild: () => queue.send(choice.rebuildBody),
+    },
+  };
+}

@@ -7,6 +7,7 @@
 export const ENDPOINTS = {
   documentState: { method: "get", path: "/document-state/:collection_slug/:collection_id" },
   listState: { method: "get", path: "/list-state/:collection_slug" },
+  viewDocuments: { method: "post", path: "/view-documents/:collection_slug" },
   collectionStatus: { method: "get", path: "/collection/:collection_slug" },
   enqueue: { method: "post", path: "/enqueue" },
   enqueueList: { method: "post", path: "/enqueue-list" },

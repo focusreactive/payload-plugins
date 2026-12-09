@@ -1,10 +1,10 @@
 import { z } from "zod";
 import type { CollectionSlug } from "payload";
 
+import { MOST_IDS_A_PAGE_MAY_ASK_ABOUT } from "../../../types/wire/ListTranslationState.js";
+import type { CollectionSchemaMap } from "../../../types/CollectionSchemaMap.js";
 import type { ProvenanceAccess } from "../../modules/plugin-config/index.js";
 import type { TranslatableTextPresence } from "../../../core/domain/content-projection/holdsTranslatableText.js";
-
-export const MOST_IDS_A_PAGE_MAY_ASK_ABOUT = 100;
 
 export const GetListStateInputSchema = z.object({
   collection_slug: z.string().nonempty(),
@@ -28,8 +28,14 @@ export const AskedIdsSchema = z
     message: `A list read answers about at most ${MOST_IDS_A_PAGE_MAY_ASK_ABOUT} documents; ask for one page at a time.`,
   });
 
+export const AskedUnmatchedSchema = z
+  .string()
+  .optional()
+  .transform((raw) => raw === "1");
+
 export type GetListStateConfig = {
   availableCollections: Set<CollectionSlug>;
+  schemaMap: CollectionSchemaMap;
   holdsText: TranslatableTextPresence;
   failedWindowMs: number;
   provenance?: ProvenanceAccess;

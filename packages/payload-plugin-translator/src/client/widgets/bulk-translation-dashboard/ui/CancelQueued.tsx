@@ -15,12 +15,14 @@ import {
 import { plural } from "../../../shared/lib/text/plural.js";
 import { useActionError } from "../../../shared/lib/utils/react/useActionError.js";
 import { ReasonedButton } from "../../../shared/ui/ReasonedButton/index.js";
+import type { CollectionWords } from "../model/CollectionWords.types.js";
 import { CancelViewStep } from "./CancelViewStep.js";
 
 import styles from "./styles.module.scss";
 
 type CancelQueuedProps = {
   collection: string;
+  words: CollectionWords;
   list: Pick<UseQueryResult<ListTranslationState>, "data" | "isPending" | "isError">;
 };
 
@@ -68,7 +70,7 @@ function CancelProblem({ error, refused }: { error: Error | null; refused: numbe
   );
 }
 
-export function CancelQueued({ collection, list }: CancelQueuedProps) {
+export function CancelQueued({ collection, words, list }: CancelQueuedProps) {
   const live = useCollectionLiveDocuments(collection);
   const selection = useSelection();
   const [open, setOpen] = useState(false);
@@ -110,6 +112,7 @@ export function CancelQueued({ collection, list }: CancelQueuedProps) {
       )}
       <CancelViewStep
         collection={collection}
+        words={words}
         live={live}
         open={open}
         onClose={() => setOpen(false)}

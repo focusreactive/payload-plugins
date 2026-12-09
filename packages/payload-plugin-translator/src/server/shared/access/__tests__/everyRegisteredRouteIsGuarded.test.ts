@@ -81,6 +81,7 @@ describe("every route the plugin registers is behind the guard", () => {
       "/translator/run/:collection_slug/:collection_id",
       "/translator/stale/:collection_slug/:collection_id",
       "/translator/stale/dismiss",
+      "/translator/view-documents/:collection_slug",
     ]);
   });
 
@@ -100,6 +101,7 @@ describe("every route the plugin registers is behind the guard", () => {
       "/translator/list-state/:collection_slug",
       "/translator/stale/:collection_slug/:collection_id",
       "/translator/stale/dismiss",
+      "/translator/view-documents/:collection_slug",
     ]);
   });
 

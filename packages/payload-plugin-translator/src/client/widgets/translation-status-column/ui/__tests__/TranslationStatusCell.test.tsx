@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import type { DefaultCellComponentProps } from "payload";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -10,10 +10,14 @@ import type {
 } from "../../../../entities/translation/__tests__/stub-world/model/index.js";
 import { SCENARIOS } from "../../../../entities/translation/__tests__/stub-world/scenarios/index.js";
 import type { Abilities } from "../../../../../types/wire/TranslateKitConfig.js";
+import { InMemoryBulkSelectionRepository } from "../../../../entities/bulk-selection/__tests__/InMemoryBulkSelectionRepository.fixture.js";
+import { BulkSelectionProvider } from "../../../../entities/bulk-selection/index.js";
+import { bulkSelectionKeys } from "../../../../entities/bulk-selection/queries/bulkSelectionKeys.js";
 import { InMemoryTranslationRepository } from "../../../../entities/translation/__tests__/InMemoryTranslationRepository.fixture.js";
 import { TranslationRepositoryProvider } from "../../../../entities/translation/index.js";
 import { TranslateKitConfigProvider } from "../../../../shared/config/index.js";
 
+const DRAWER = vi.hoisted(() => ({ context: {} as { isInDrawer?: boolean } }));
 const LIST = vi.hoisted(() => ({
   data: {
     docs: [
@@ -25,9 +29,9 @@ const LIST = vi.hoisted(() => ({
   query: {},
 }));
 
-// `@payloadcms/ui` ships CSS imports Vitest cannot load; the cell reads only the list it sits in.
 vi.mock("@payloadcms/ui", () => ({
   useListQuery: () => ({ collectionSlug: "pages", data: LIST.data, query: LIST.query }),
+  useListDrawerContext: () => DRAWER.context,
   useConfig: () => ({ getEntityConfig: () => ({ slug: "pages", admin: { useAsTitle: "title" } }) }),
 }));
 
@@ -57,37 +61,51 @@ const rules: WorldRules = {
   seed: ({ id }) => SEEDS[id] ?? { contents: {}, run: null },
 };
 
-function showCells() {
+const letPendingQueriesSettle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+function showCells(selected: string[] = []) {
   const repository = new InMemoryTranslationRepository(DOCUMENTS, LOCALES, rules);
   const getListState = vi.spyOn(repository, "getListState");
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const selection = new InMemoryBulkSelectionRepository("u1");
+  selection.add(
+    "pages",
+    selected.map((id) => ({ id, title: null }))
+  );
   render(
     <TranslateKitConfigProvider
-      config={{ basePath: "/translator", abilities: ABILITIES, collections: {} }}
+      config={{
+        basePath: "/translator",
+        maxDocumentsPerRequest: 500,
+        abilities: ABILITIES,
+        collections: {},
+      }}
     >
       <TranslationRepositoryProvider repository={repository}>
         <QueryClientProvider client={client}>
-          <table>
-            <tbody>
-              {LIST.data.docs.map((doc) => (
-                <tr key={doc.id} data-testid={`row-${doc.id}`}>
-                  <td>
-                    <TranslationStatusCell
-                      {...({
-                        rowData: doc,
-                        collectionSlug: "pages",
-                      } as unknown as DefaultCellComponentProps)}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <BulkSelectionProvider repository={selection} userId="u1">
+            <table>
+              <tbody>
+                {LIST.data.docs.map((doc) => (
+                  <tr key={doc.id} data-testid={`row-${doc.id}`}>
+                    <td>
+                      <TranslationStatusCell
+                        {...({
+                          rowData: doc,
+                          collectionSlug: "pages",
+                        } as unknown as DefaultCellComponentProps)}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </BulkSelectionProvider>
         </QueryClientProvider>
       </TranslationRepositoryProvider>
     </TranslateKitConfigProvider>
   );
-  return { getListState };
+  return { getListState, client };
 }
 
 const chipsOf = async (id: string) => {
@@ -95,7 +113,10 @@ const chipsOf = async (id: string) => {
   return (await row.findAllByRole("listitem")).map((chip) => chip.textContent);
 };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  DRAWER.context = {};
+});
 
 describe("the translation status column", () => {
   it("marks each locale of its own row", async () => {
@@ -118,5 +139,36 @@ describe("the translation status column", () => {
 
     await waitFor(() => expect(getListState).toHaveBeenCalledTimes(1));
     expect(getListState).toHaveBeenCalledWith({ collection: "pages", ids: ["1", "2", "3"] });
+  });
+
+  it("marks a row that is in the bulk selection with the word Selected and a check, and no other row", async () => {
+    showCells(["2"]);
+
+    const row = within(screen.getByTestId("row-2"));
+    expect(row.queryByText("Selected")).toBeNull();
+    expect(await row.findByText("Selected")).not.toBeNull();
+    expect(row.getByText("Selected").querySelector("svg")).not.toBeNull();
+    expect(within(screen.getByTestId("row-1")).queryByText("Selected")).toBeNull();
+  });
+
+  it("loses the mark when the document leaves the selection", async () => {
+    const { client } = showCells(["2"]);
+    await within(screen.getByTestId("row-2")).findByText("Selected");
+
+    act(() => client.setQueryData(bulkSelectionKeys.of("u1", "pages"), []));
+
+    await waitFor(() =>
+      expect(within(screen.getByTestId("row-2")).queryByText("Selected")).toBeNull()
+    );
+  });
+
+  it("draws no mark in a relationship's list drawer, where a tick means relate", async () => {
+    DRAWER.context = { isInDrawer: true };
+    showCells(["2"]);
+
+    await chipsOf("2");
+    await letPendingQueriesSettle();
+
+    expect(within(screen.getByTestId("row-2")).queryByText("Selected")).toBeNull();
   });
 });

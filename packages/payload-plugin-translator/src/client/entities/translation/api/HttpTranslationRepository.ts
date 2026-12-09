@@ -1,3 +1,4 @@
+import type { CollectionSlug } from "../../../../types/wire/primitives.js";
 import type {
   CancelRequest,
   CancelResponse,
@@ -18,7 +19,6 @@ import type { ApiRequest } from "../../../shared/api/createRequest.js";
 import { rejectBusyEnqueue } from "../model/rejectBusyEnqueue.js";
 import type {
   CancelDocumentsRequest,
-  CollectionSlug,
   DocumentAddress,
   ListStateRequest,
   TranslationRepository,
@@ -63,11 +63,15 @@ export class HttpTranslationRepository implements TranslationRepository {
     return answer.data;
   }
 
-  async getListState({ collection, ids }: ListStateRequest): Promise<ListTranslationState> {
+  async getListState({
+    collection,
+    ids,
+    countUnmatched,
+  }: ListStateRequest): Promise<ListTranslationState> {
     const { method, path } = route("listState", { collection_slug: collection });
     const answer = await this.request<WireEnvelope<ListTranslationState>>(path, {
       method,
-      query: { ids: ids.join(",") },
+      query: { ids: ids.join(","), ...(countUnmatched ? { unmatched: "1" } : {}) },
     });
     return answer.data;
   }

@@ -83,7 +83,7 @@ describe("the list options (rebuild, unlinked_lists)", () => {
     });
   });
 
-  it.each(["skip", "append", "rebuild"])("accept unlinked_lists %s", (answer) => {
+  it.each(["skip", "append", "replace", "rebuild"])("accept unlinked_lists %s", (answer) => {
     const r = asked({ unlinked_lists: answer });
 
     expect(r.success && r.data.unlinked_lists).toBe(answer);
@@ -106,9 +106,11 @@ describe("the list options (rebuild, unlinked_lists)", () => {
 
     const rebuilt = list({ rebuild: true });
     const appended = list({ unlinked_lists: "append" });
+    const replaced = list({ unlinked_lists: "replace" });
 
     expect(rebuilt.success && rebuilt.data.rebuild).toBe(true);
     expect(appended.success && appended.data.unlinked_lists).toBe("append");
+    expect(replaced.success && replaced.data.unlinked_lists).toBe("replace");
   });
 });
 
@@ -117,6 +119,7 @@ describe("a rebuild takes the whole document, so nothing beside it can narrow it
     ["filters", [{ kind: "rule", name: "stale" }]],
     ["unlinked_lists", "skip"],
     ["unlinked_lists", "append"],
+    ["unlinked_lists", "replace"],
     ["unlinked_list_answers", {}],
     ["unlinked_list_answers", { sections: "replace" }],
   ])("refuses %s %j sent with it", (member, value) => {
@@ -129,6 +132,7 @@ describe("a rebuild takes the whole document, so nothing beside it can narrow it
   it.each([
     ["filters", [{ kind: "rule", name: "stale" }]],
     ["unlinked_lists", "rebuild"],
+    ["unlinked_lists", "replace"],
   ])("is refused with %s on the list route too", (member, value) => {
     const r = EnqueueListInputSchema.safeParse({
       ...base,

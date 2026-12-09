@@ -1,9 +1,9 @@
 .toolbar {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+  justify-content: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
 .error {
@@ -32,21 +32,6 @@
   color: var(--theme-elevation-600);
 }
 
-.close,
-.remove {
-  padding: 0.25rem;
-  border: 0;
-  background: transparent;
-  color: var(--theme-elevation-600);
-  font-size: 1rem;
-  line-height: 0;
-  cursor: pointer;
-}
-
-.remove {
-  font-size: 0.8125rem;
-}
-
 .body {
   flex-grow: 1;
   overflow: auto;
@@ -64,6 +49,13 @@
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--theme-elevation-600);
+}
+
+.eyebrowWithTag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .picks {
@@ -114,6 +106,28 @@
   color: var(--theme-elevation-500);
 }
 
+.live {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--theme-elevation-500);
+}
+
+.muted {
+  opacity: 0.6;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .lead,
 .text {
   margin: 0;
@@ -152,6 +166,12 @@
   cursor: pointer;
 }
 
+.barSlot {
+  padding: 0.625rem 1.5rem;
+  border-bottom: 1px solid var(--theme-elevation-150);
+  background: var(--theme-elevation-50);
+}
+
 .foot {
   display: flex;
   flex-direction: column;
@@ -169,4 +189,40 @@
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
+}
+
+.note,
+.problem {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--theme-elevation-600);
+}
+
+.problem {
+  color: var(--theme-error-650, var(--theme-error-600));
+}
+
+.addRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.pill {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-s);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--theme-elevation-600);
+}
+
+.runBar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  height: 32px;
 }

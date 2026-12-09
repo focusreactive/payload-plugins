@@ -1,3 +1,4 @@
+import type { CollectionSlug } from "../../../../types/wire/primitives.js";
 import { StubWorld } from "./stub-world/model/index.js";
 import type { WorldLocales, WorldRules } from "./stub-world/model/index.js";
 import { SCENARIOS } from "./stub-world/scenarios/index.js";
@@ -17,7 +18,6 @@ import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError.js";
 import { rejectBusyEnqueue } from "../model/rejectBusyEnqueue.js";
 import type {
   CancelDocumentsRequest,
-  CollectionSlug,
   DocumentAddress,
   ListStateRequest,
   TranslationRepository,
@@ -30,6 +30,7 @@ export class InMemoryTranslationRepository implements TranslationRepository {
   private readonly documents: readonly DocumentAddress[];
   private readonly known: ReadonlySet<string>;
   private readonly locales: WorldLocales;
+  unmatchedCountFails = false;
 
   constructor(
     documents: readonly DocumentAddress[],
@@ -47,9 +48,18 @@ export class InMemoryTranslationRepository implements TranslationRepository {
     return this.world.documentState(document, this.locales);
   }
 
-  async getListState({ collection, ids }: ListStateRequest): Promise<ListTranslationState> {
+  async getListState({
+    collection,
+    ids,
+    countUnmatched = false,
+  }: ListStateRequest): Promise<ListTranslationState> {
     const knownIds = ids.filter((id) => this.known.has(keyOf({ collection, id })));
-    return this.world.listState(collection, knownIds, this.locales);
+    return this.world.listState(
+      collection,
+      knownIds,
+      this.locales,
+      countUnmatched && !this.unmatchedCountFails
+    );
   }
 
   async getCollectionStatus(collection: CollectionSlug): Promise<CollectionStatus> {

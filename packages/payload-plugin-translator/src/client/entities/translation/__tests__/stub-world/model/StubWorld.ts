@@ -147,17 +147,21 @@ export class StubWorld {
   listState(
     collection: string,
     ids: readonly DocumentId[],
-    locales: WorldLocales
+    locales: WorldLocales,
+    countsUnmatched = false
   ): ListTranslationState {
     const docs = ids.map((id) => {
       const document = { collection, id };
       const row = {
         id,
         locales: this.localeStates(document, locales).map(
-          ({ locale, content, run }): ListLocaleState => ({
+          ({ locale, content, run, rows }): ListLocaleState => ({
             locale,
             content: listContentOf(content),
             run,
+            ...(countsUnmatched && listContentOf(content).kind === "filled"
+              ? { unmatchedListCount: rows.unlinkedLists.length }
+              : {}),
           })
         ),
       };

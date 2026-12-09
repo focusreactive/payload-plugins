@@ -8,6 +8,7 @@ import type {
 import type { DocumentId } from "../../../../types/wire/primitives.js";
 import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError.js";
 import { useTranslationRepository } from "../api/TranslationRepositoryContext.js";
+import { translationKeys } from "../queries/translationKeys.js";
 import { useRefreshTranslation } from "../queries/useRefreshTranslation.js";
 
 type AnyIds = ReadonlyArray<string | number>;
@@ -50,6 +51,7 @@ export function useQueueListTranslation() {
   const refresh = useRefreshTranslation();
 
   return useMutation({
+    mutationKey: translationKeys.enqueueList,
     mutationFn: ({ collection_id, ...request }: ListVariables): Promise<EnqueueResponse> =>
       repository.enqueueList({ ...request, collection_id: documentIdsOf(collection_id) }),
     onSettled: () => refresh(),

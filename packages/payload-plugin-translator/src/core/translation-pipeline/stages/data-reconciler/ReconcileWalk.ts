@@ -64,11 +64,17 @@ export class ReconcileWalk implements Walker {
     return list.children;
   }
 
+  private answerFor(address: IdPath): "append" | "replace" | undefined {
+    const own = this.run.answers[address];
+    if (own !== undefined) return own;
+    return this.run.unlinkedLists === "replace" ? "replace" : undefined;
+  }
+
   private planPerLocale(list: ListPlan, insideInsertedRow: boolean): void {
     const { address } = list;
     const addable = list.source.filter((item) => list.isAddable(item)).length;
     const unlinked = addable > 0 && isUnlinkedList(list.target);
-    const answer = unlinked ? this.run.answers[address] : undefined;
+    const answer = unlinked ? this.answerFor(address) : undefined;
 
     if (this.run.mode === "rebuild") return list.mirror();
     if (answer === "replace") {

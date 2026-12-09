@@ -18,6 +18,7 @@ import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
 import { NOT_MANAGED, NO_LOCALIZATION } from "../../shared/http/readRefusals.js";
 import {
   isCollectionAvailable,
+  localeRowsOf,
   readLocales,
   readSourceFields,
   readState,
@@ -29,7 +30,6 @@ import { collectionPresentation } from "./collectionPresentation.js";
 import { documentTree } from "./documentTree.js";
 import { excludedLabels } from "./excludedLabels.js";
 import { localeContentOf, type SourcesAsTheyStand } from "./localeContent.js";
-import { localeRowsOf } from "./localeRows.js";
 import { GetDocumentStateInputSchema, type GetDocumentStateConfig } from "./model.js";
 
 type LocaleRead = (locale: LocaleCode) => Promise<Record<string, unknown> | null>;

@@ -26,15 +26,9 @@ const pathsMatching = (pattern: RegExp, among = code) =>
 
 const outside = (folder: string) => (path: string) => !path.startsWith(folder);
 
-const BULK_PANEL_ICON_IMPORTS_TO_MIGRATE = [
-  "widgets/bulk-translation-dashboard/ui/CollectionPanel.tsx",
-  "widgets/bulk-translation-dashboard/ui/DocumentsSection.tsx",
-  "widgets/bulk-translation-dashboard/ui/NothingSelected.tsx",
-];
-const BULK_PANEL_BUTTON_RULES_TO_MIGRATE = [
-  "widgets/bulk-translation-dashboard/ui/styles.module.scss",
-];
-const BULK_PANEL_RADIOS_TO_MIGRATE = ["widgets/bulk-translation-dashboard/ui/UnlinkedSection.tsx"];
+const BULK_PANEL_ICON_IMPORTS_TO_MIGRATE: string[] = [];
+const BULK_PANEL_BUTTON_RULES_TO_MIGRATE: string[] = [];
+const BULK_PANEL_RADIOS_TO_MIGRATE: string[] = [];
 
 describe("the design system's parts are drawn once", () => {
   it("has client files to scan", () => {
@@ -152,9 +146,21 @@ describe("the drawer stays the plugin's own", () => {
     ).toEqual([]);
   });
 
-  it("leaves the inline Confirm to the bulk panel alone", () => {
-    expect(pathsMatching(/ui\/Confirm\/index\.js/u)).toEqual([
-      "widgets/bulk-translation-dashboard/ui/PanelActions.tsx",
-    ]);
+  it("has no inline confirmation beside the dialog", () => {
+    expect(pathsMatching(/ui\/Confirm\/index\.js/u)).toEqual([]);
+    expect(files.filter(({ path }) => path.startsWith("shared/ui/Confirm/"))).toEqual([]);
+  });
+});
+
+describe("what a list matches is read in one place", () => {
+  it("has no read of Payload's REST for ids beside the collection-documents entity", () => {
+    expect(pathsMatching(/\bfindMatchingIds\b/u)).toEqual([]);
+    expect(pathsMatching(/select\[id\]/u)).toEqual([]);
+  });
+});
+
+describe("Payload's list selection is read, never written", () => {
+  it("calls neither setSelection nor toggleAll anywhere in the client", () => {
+    expect(pathsMatching(/\b(setSelection|toggleAll)\(/u)).toEqual([]);
   });
 });

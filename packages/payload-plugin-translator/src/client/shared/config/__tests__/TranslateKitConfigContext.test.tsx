@@ -12,6 +12,7 @@ import {
 
 const config: TranslateKitConfig = {
   basePath: "/custom-translate",
+  maxDocumentsPerRequest: 500,
   abilities: {
     translate: true,
     cancel: false,
