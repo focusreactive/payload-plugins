@@ -6,20 +6,20 @@ import type { ListTranslationState } from "../../../../types/wire/ListTranslatio
 import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
 import {
   type LocaleChoice,
+  type UnlinkedListsAnswer,
   batchOf,
   collectionEnqueue,
-  liveDocumentsOf,
+  liveKindsOf,
 } from "../../../entities/translation/index.js";
 import { useTranslateKitConfig } from "../../../shared/config/index.js";
-
-import { FIRST_OPTIONS } from "./batchOptions.js";
-import type { ChangeOptions } from "./CollectionPanel.types.js";
+import { unmatchedSummary } from "../model/unmatchedSummary.js";
 
 type BatchSource = {
   collection: string;
   locales: readonly LocaleChoice[];
   defaultLocale: LocaleCode | undefined;
-  documents: readonly DocumentId[] | undefined;
+  documents: readonly DocumentId[];
+  unavailable: ReadonlySet<DocumentId>;
   list: ListTranslationState | undefined;
 };
 
@@ -35,36 +35,38 @@ export function useCollectionBatch({
   locales,
   defaultLocale,
   documents,
+  unavailable,
   list,
 }: BatchSource) {
   const { abilities } = useTranslateKitConfig();
   const [unticked, setUnticked] = useState<ReadonlySet<LocaleCode>>(new Set());
-  const [removed, setRemoved] = useState<ReadonlySet<DocumentId>>(new Set());
-  const [options, setOptions] = useState(FIRST_OPTIONS);
-  const changeOptions: ChangeOptions = (change) => {
-    setOptions((current) => ({ ...current, ...change }));
-  };
+  const [chosen, setChosen] = useState<UnlinkedListsAnswer>("skip");
 
-  const batch = batchOf(documents ?? [], removed, liveDocumentsOf(list));
+  const live = liveKindsOf(list);
+  const batch = batchOf(documents, unavailable, new Set(live.keys()));
   const candidates = locales.filter(({ code }) => code !== defaultLocale);
   const targets = candidates.map(({ code }) => code).filter((code) => !unticked.has(code));
-  return {
-    batch,
-    candidates,
-    targets,
-    unticked,
-    removed,
-    options,
-    changeOptions,
-    toggleLocale: (code: LocaleCode) => setUnticked((current) => toggled(current, code)),
-    toggleDocument: (id: DocumentId) => setRemoved((current) => toggled(current, id)),
-    body: collectionEnqueue({
+  const unmatched = unmatchedSummary({ documents: batch.queue, list, targets });
+  const enqueue = (rebuild: boolean) =>
+    collectionEnqueue({
       collection,
       targets,
       documents: batch.queue,
-      onlyBehind: abilities.staleness && options.onlyBehind,
-      rebuild: options.anew,
-      unlinkedListsAnswer: options.unlinked,
-    }),
+      onlyBehind: abilities.staleness,
+      rebuild,
+      unlinkedListsAnswer: unmatched.asks ? chosen : "skip",
+    });
+  return {
+    batch,
+    live,
+    candidates,
+    targets,
+    unticked,
+    unmatched,
+    answer: chosen,
+    setAnswer: setChosen,
+    toggleLocale: (code: LocaleCode) => setUnticked((current) => toggled(current, code)),
+    body: enqueue(false),
+    rebuildBody: enqueue(true),
   };
 }

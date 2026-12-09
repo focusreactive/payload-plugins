@@ -1,3 +1,23 @@
+# @focus-reactive/payload-plugin-translator [1.0.0-next.24](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.23...@focus-reactive/payload-plugin-translator@1.0.0-next.24) (2026-12-09)
+
+
+### Bug Fixes
+
+* **translator:** the answers for blocks that don't match fit one line ([b7e72fe](https://github.com/focusreactive/payload-plugins/commit/b7e72fe2c598239a2a297815e60e26e56ad030fc))
+
+
+### Features
+
+* **translator:** a list whose blocks are not linked to the source gets its own tag ([ed8c1a0](https://github.com/focusreactive/payload-plugins/commit/ed8c1a02364690f9b5173572c0d8cb8ef955bc04))
+* **translator:** a locale's checkbox is the parent of its fields ([44813d9](https://github.com/focusreactive/payload-plugins/commit/44813d90c88fdeda91390c3ffd69a1e574316181))
+* **translator:** a locale's translate actions share one split button, and the panel explains what waits ([68bd6cd](https://github.com/focusreactive/payload-plugins/commit/68bd6cd4954888b0816ba81be4961e083638026d))
+* **translator:** keeping the current translation accepts only the fields whose source changed ([4043835](https://github.com/focusreactive/payload-plugins/commit/4043835110e4efa4cdab64394ee767eb8ff889ad))
+* **translator:** one bar under the panel's header starts and steers the document's run ([790e09c](https://github.com/focusreactive/payload-plugins/commit/790e09cb70c312240b0914e7219035d3baf19a0f))
+* **translator:** the bulk panel works on the list's own selection ([3eb157d](https://github.com/focusreactive/payload-plugins/commit/3eb157dfab9638a5cc215992e6aaa6df94a4280e))
+* **translator:** the document panel holds at a narrow width and its small controls can be hit ([7e58e56](https://github.com/focusreactive/payload-plugins/commit/7e58e56c1163fe26c29a5f25e414b9877342c1cb))
+* **translator:** the list's Cancel stops what is ticked, or the view after it names the count ([dc06de5](https://github.com/focusreactive/payload-plugins/commit/dc06de5ce32a5f9738dfcaca90e09c4ba6957558))
+* **translator:** the panel and field control share one set of parts ([231270a](https://github.com/focusreactive/payload-plugins/commit/231270acb3dfbbc60e0f60c78b79ec61ec5e293e))
+
 # @focus-reactive/payload-plugin-translator [1.0.0-next.23](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-translator@1.0.0-next.22...@focus-reactive/payload-plugin-translator@1.0.0-next.23) (2026-12-07)
 
 

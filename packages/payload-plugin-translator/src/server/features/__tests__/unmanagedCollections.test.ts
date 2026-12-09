@@ -124,6 +124,11 @@ const attempts: Record<string, Attempt> = {
       routeParams: { collection_slug: slug },
       searchParams: new URLSearchParams("ids=1"),
     }),
+  "view documents": (call, slug) =>
+    call("post", "/view-documents/:collection_slug", {
+      ...body({ locale: "en" }),
+      routeParams: { collection_slug: slug },
+    }),
   "document status": (call, slug) =>
     call("get", "/document/:collection_slug/:collection_id", {
       routeParams: { collection_slug: slug, collection_id: "1" },

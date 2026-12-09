@@ -5,5 +5,8 @@ export default defineConfig({
     globals: true,
     environment: "node",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    server: {
+      deps: { inline: [/@payloadcms\/ui\/dist\/providers\/(Selection|Auth|ListQuery|Locale)\//u] },
+    },
   },
 });

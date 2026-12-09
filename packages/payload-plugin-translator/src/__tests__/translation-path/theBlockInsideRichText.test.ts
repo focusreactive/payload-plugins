@@ -265,7 +265,7 @@ describe("every reader of an address agrees on the set", () => {
         documentId: DOCUMENT,
         targetLocale: "de",
         sourceLocale: "en",
-        sourceFingerprint: {},
+        sourceFingerprint: null,
         translatedAt: "2026-11-09T00:00:00.000Z",
       }),
     });

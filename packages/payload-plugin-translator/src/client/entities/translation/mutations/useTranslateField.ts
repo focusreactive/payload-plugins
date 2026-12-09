@@ -1,9 +1,8 @@
 import { useMutation } from "@tanstack/react-query";
 
 import type { FieldTranslationResult } from "../../../../types/wire/field-translation.js";
-import type { LocaleCode } from "../../../../types/wire/primitives.js";
+import type { CollectionSlug, LocaleCode } from "../../../../types/wire/primitives.js";
 import { useTranslationRepository } from "../api/TranslationRepositoryContext.js";
-import type { CollectionSlug } from "../model/TranslationRepository.js";
 import { useRefreshTranslation } from "../queries/useRefreshTranslation.js";
 
 type Variables = {

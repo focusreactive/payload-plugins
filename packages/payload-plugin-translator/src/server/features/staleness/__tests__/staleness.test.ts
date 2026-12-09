@@ -12,6 +12,7 @@ import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.
 import { GetDocumentStalenessHandler } from "../getDocumentStaleness.handler.js";
 import { DismissStalenessHandler } from "../dismissStaleness.handler.js";
 import type { StalenessConfig } from "../model.js";
+import { NOT_FOUND } from "../../../shared/http/readRefusals.js";
 import { storeDouble } from "../../../../core/domain/provenance/__tests__/fixtures/provenanceStore.js";
 import { fingerprintsOf } from "../../../modules/provenance/__tests__/fixtures/fingerprinter.js";
 
@@ -236,6 +237,21 @@ describe("DismissStalenessHandler", () => {
     const store = makeStore({ find: vi.fn().mockResolvedValue(null), rebaseSource });
     const res = await new DismissStalenessHandler(makeConfig(store)).handle(dismissReq(body));
     expect(res.status).toBe(200);
+    expect(rebaseSource).not.toHaveBeenCalled();
+  });
+
+  it("answers 404, and writes nothing, when the source cannot be read", async () => {
+    const rebaseSource = vi.fn();
+    const store = makeStore({
+      find: vi.fn().mockResolvedValue(makeRecord()),
+      rebaseSource,
+    });
+    (payload.findByID as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+
+    const res = await new DismissStalenessHandler(makeConfig(store)).handle(dismissReq(body));
+
+    expect(res.status).toBe(404);
+    expect((await res.json()).message).toBe(NOT_FOUND);
     expect(rebaseSource).not.toHaveBeenCalled();
   });
 

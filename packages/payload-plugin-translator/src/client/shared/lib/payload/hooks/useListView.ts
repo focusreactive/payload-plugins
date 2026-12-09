@@ -1,43 +1,43 @@
 import { useConfig, useListQuery } from "@payloadcms/ui";
-import type { Where } from "payload";
-import { mergeListSearchAndWhere } from "payload/shared";
 import { useMemo } from "react";
 
-import type { DocumentId } from "../../../../../types/wire/primitives.js";
+import type { ViewDocument, ViewDocumentsQuery } from "../../../../../types/wire/ViewDocuments.js";
+import { idOf } from "../../../utils/idOf.js";
+import { titleOf } from "../../../utils/titleOf.js";
 
-export type ListRow = { id: DocumentId; title: string };
+export type ListRow = ViewDocument;
 
 type ListView = {
   collection: string;
-  /** The rows of the page on screen, in their order. */
   rows: readonly ListRow[];
-  /** The search and the filters on screen, as one `where` over the whole collection. */
-  where: Where;
+  query: Omit<ViewDocumentsQuery, "locale">;
 };
 
-const titleOf = (doc: Record<string, unknown>, field: string | undefined, id: DocumentId) => {
-  const value = field ? doc[field] : undefined;
-  return typeof value === "string" && value.length > 0 ? value : id;
-};
+/**
+ * Skips the id-less `{}` Payload puts in `data.docs` per group when the list is grouped (`@payloadcms/next` 3.90 `handleGroupBy`).
+ */
+function rowsOf(
+  docs: readonly Record<string, unknown>[],
+  useAsTitle: string | undefined
+): ListRow[] {
+  return docs.flatMap((doc) => {
+    const id = idOf(doc.id);
+    return id === null ? [] : [{ id, title: titleOf(doc, useAsTitle) }];
+  });
+}
 
-/** The collection list Payload is showing, from inside it (a cell, or a slot above the table). */
 export function useListView(): ListView {
   const { collectionSlug, data, query } = useListQuery();
   const { getEntityConfig } = useConfig();
-  const collectionConfig = getEntityConfig({ collectionSlug });
-  const useAsTitle = collectionConfig.admin.useAsTitle;
+  const useAsTitle = getEntityConfig({ collectionSlug }).admin.useAsTitle;
+  const { where, search, sort, page, limit } = query;
+  const sortText = Array.isArray(sort) ? sort.join(",") : sort;
 
   return useMemo(() => {
-    const docs: readonly Record<string, unknown>[] = data?.docs ?? [];
-    const rows = docs.map((doc) => {
-      const id = String(doc.id);
-      return { id, title: titleOf(doc, useAsTitle, id) };
-    });
-    const where = mergeListSearchAndWhere({
-      collectionConfig,
-      search: query.search ?? "",
-      where: query.where,
-    });
-    return { collection: collectionSlug, rows, where };
-  }, [collectionSlug, collectionConfig, data, query.search, query.where, useAsTitle]);
+    return {
+      collection: collectionSlug,
+      rows: rowsOf(data?.docs ?? [], useAsTitle),
+      query: { where, search, sort: sortText, page, limit },
+    };
+  }, [collectionSlug, data, useAsTitle, where, search, sortText, page, limit]);
 }

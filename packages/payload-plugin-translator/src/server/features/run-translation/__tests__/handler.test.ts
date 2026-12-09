@@ -155,34 +155,6 @@ describe("RunTranslationHandler", () => {
   });
 
   describe("error responses", () => {
-    it("returns 404 when task not found", async () => {
-      (mockTaskRunner.run as ReturnType<typeof vi.fn>).mockResolvedValue({
-        success: false,
-        error: "not_found",
-      });
-
-      const req = createMockRequest({ collection_slug: "posts", collection_id: "42" });
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(404);
-      const body = await response.json();
-      expect(body.message).toBe("No run found for this document");
-    });
-
-    it("returns 404 when task already completed", async () => {
-      (mockTaskRunner.run as ReturnType<typeof vi.fn>).mockResolvedValue({
-        success: false,
-        error: "already_completed",
-      });
-
-      const req = createMockRequest({ collection_slug: "posts", collection_id: "42" });
-      const response = await handler.handle(req);
-
-      expect(response.status).toBe(404);
-      const body = await response.json();
-      expect(body.message).toBe("No run found for this document");
-    });
-
     it("returns 429 when task is already running", async () => {
       (mockTaskRunner.run as ReturnType<typeof vi.fn>).mockResolvedValue({
         success: false,
@@ -197,6 +169,137 @@ describe("RunTranslationHandler", () => {
       expect(body.message).toBe("Translation task is already in progress");
     });
   });
+
+  describe("when the runner finds no job to run", () => {
+    const LOST_JOB = "This run has lost its job — cancel it, then start the translation again.";
+    const NO_RETRY = "This run can no longer be retried — start the translation again.";
+    const row = (over: Parameters<typeof runRow>[0] = {}) =>
+      runRow({
+        handle: "task-456",
+        collectionSlug: "posts",
+        collectionId: "42",
+        requesterId: "anna",
+        requesterCollection: "users",
+        ...over,
+      });
+    const settled = { settledAt: "2026-10-27T10:02:00.000Z" };
+    const delivered = {
+      outcome: "delivered" as const,
+      startedAt: "2026-10-27T10:01:00.000Z",
+      ...settled,
+    };
+    const failed = { outcome: "failed" as const, ...settled };
+    const running = { startedAt: "2026-10-27T10:01:00.000Z" };
+
+    type Case = {
+      name: string;
+      error: "not_found" | "already_completed";
+      before: object[];
+      after: object[];
+      status: number;
+      message?: string;
+    };
+    const cases: Case[] = [
+      { name: "one running", error: "not_found", before: [{}], after: [running], status: 204 },
+      {
+        name: "all delivered",
+        error: "already_completed",
+        before: [delivered],
+        after: [delivered],
+        status: 204,
+      },
+      {
+        name: "pending before, delivered after (the race)",
+        error: "not_found",
+        before: [{}],
+        after: [delivered],
+        status: 204,
+      },
+      {
+        name: "all pending (the job is deleted)",
+        error: "not_found",
+        before: [{}, { targetLng: "fr" }],
+        after: [{}, { targetLng: "fr" }],
+        status: 409,
+        message: LOST_JOB,
+      },
+      {
+        name: "failed and pending",
+        error: "not_found",
+        before: [{}],
+        after: [failed, { targetLng: "fr" }],
+        status: 409,
+        message: LOST_JOB,
+      },
+      {
+        name: "one failed, one delivered",
+        error: "not_found",
+        before: [{}],
+        after: [failed, { targetLng: "fr", ...delivered }],
+        status: 409,
+        message: NO_RETRY,
+      },
+      {
+        name: "two failed",
+        error: "not_found",
+        before: [{}],
+        after: [failed, { targetLng: "fr", ...failed }],
+        status: 409,
+        message: NO_RETRY,
+      },
+      {
+        name: "all cancelled",
+        error: "not_found",
+        before: [{}],
+        after: [{ outcome: "cancelled" as const, ...settled }],
+        status: 204,
+      },
+    ];
+
+    it.each(cases)("with rows after: $name, answers the status the stored run shows", async (c) => {
+      (mockTaskRunner.run as ReturnType<typeof vi.fn>).mockResolvedValue({
+        success: false,
+        error: c.error,
+      });
+      runs.findByDocument
+        .mockResolvedValueOnce(c.before.map((over) => row(over)))
+        .mockResolvedValueOnce(c.after.map((over) => row(over)));
+
+      const response = await handler.handle(
+        createMockRequest({ collection_slug: "posts", collection_id: "42" })
+      );
+
+      expect(response.status).toBe(c.status);
+      if (c.message) expect((await response.json()).message).toBe(c.message);
+    });
+
+    it("keeps only the rows of the run it asked the runner about", async () => {
+      (mockTaskRunner.run as ReturnType<typeof vi.fn>).mockResolvedValue({
+        success: false,
+        error: "not_found",
+      });
+      runs.findByDocument
+        .mockResolvedValueOnce([row()])
+        .mockResolvedValueOnce([row({ handle: "newer", ...failed }), row({ ...delivered })]);
+
+      const response = await handler.handle(
+        createMockRequest({ collection_slug: "posts", collection_id: "42" })
+      );
+
+      expect(response.status).toBe(204);
+    });
+
+    it("answers 404 when the document has no run row", async () => {
+      runs.findByDocument.mockResolvedValue([]);
+
+      const response = await handler.handle(
+        createMockRequest({ collection_slug: "posts", collection_id: "42" })
+      );
+
+      expect(response.status).toBe(404);
+    });
+  });
+
   describe("a runner that cannot start a run on demand", () => {
     it("is answered rather than called, although this route is not registered for one", async () => {
       const cannotRun = { enqueue: vi.fn() } as unknown as TaskRunner;

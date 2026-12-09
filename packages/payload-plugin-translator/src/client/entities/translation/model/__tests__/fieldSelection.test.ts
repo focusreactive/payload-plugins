@@ -7,7 +7,7 @@ import {
   selectedInTreeOrder,
   toggleNode,
 } from "../fieldSelection.js";
-import { addressesOf, filterTree, labelAt } from "../fieldTree.js";
+import { addressesOf, filterTree } from "../fieldTree.js";
 import { lockedAddresses, reachedNodes, withWholeParts } from "../wholeParts.js";
 
 const title: TreeNode = { kind: "leaf", label: "Title", address: "title", required: true };
@@ -195,19 +195,5 @@ describe("the lists with no links a pick reaches", () => {
     const flat = [leafAt("s.b1.lead")];
 
     expect(reachedNodes(new Set(["s.b1.lead"]), flat, ["s"])).toEqual([]);
-  });
-});
-
-describe("a node's label by its address", () => {
-  it("finds a list, a row or a leaf at any depth", () => {
-    expect(labelAt(TREE, "s")).toBe("Sections");
-    expect(labelAt(TREE, "s.b1")).toBe("Hero");
-    expect(labelAt(TREE, "s.b1.lead")).toBe("Lead");
-    expect(labelAt(TREE, "side")).toBe("Sidebar");
-    expect(labelAt(TREE, "side.s2")).toBe("Note 2");
-  });
-
-  it("answers the address itself when the tree has no node there", () => {
-    expect(labelAt(TREE, "gone")).toBe("gone");
   });
 });

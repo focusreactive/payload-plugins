@@ -1,12 +1,9 @@
 "use client";
 
-import type { TreeNode, UnlinkedList } from "../../../../../types/wire/DocumentTranslationState.js";
-import InfoPopover from "../../../../shared/ui/InfoPopover/index.js";
-import type { ListAnswer } from "../../model/DocumentEnqueue.types.js";
-import { driftOf } from "../../model/drift.js";
+import type { TreeNode } from "../../../../../types/wire/DocumentTranslationState.js";
 import type { TreeMode } from "../../model/localeRow.js";
-import { DriftLegend } from "../DriftTag/index.js";
 import { plural } from "../../../../shared/lib/text/plural.js";
+import hit from "../../../../shared/ui/HitArea/styles.module.scss";
 
 import type { Hints, Picking } from "./FieldTree.types.js";
 import styles from "./styles.module.scss";
@@ -19,40 +16,16 @@ type FieldTreeProps = {
   sourceLabel: string;
 } & ({ mode: Extract<TreeMode, "whole"> } | { mode: Extract<TreeMode, "pick">; picking: Picking });
 
-function answeredHint(
-  answer: ListAnswer,
-  { sourceRows, targetRows }: UnlinkedList,
-  sourceLabel: string
-): string {
-  const original = plural(sourceRows, `${sourceLabel} block`, `${sourceLabel} blocks`);
-  if (answer === "append") {
-    return `${original} ${sourceRows === 1 ? "is" : "are"} added after these ${targetRows}.`;
-  }
-  const these =
-    targetRows === 1 ? "This block is" : `These ${plural(targetRows, "block", "blocks")} are`;
-  return `${these} replaced by ${original}.`;
-}
-
 export function FieldTree(props: FieldTreeProps) {
   const picking = props.mode === "pick" ? props.picking : null;
   const hint: Hints = {
     localeLabel: props.localeLabel,
-    list: `${props.localeLabel} has its own blocks here. Translating updates translated blocks, adds missing ones and keeps ${props.localeLabel}-only blocks.`,
+    list: `Translating updates and adds blocks here, and keeps the ones only ${props.localeLabel} has.`,
     addedWhole: `Not in ${props.localeLabel} yet — it will be added with all fields translated.`,
-    unlinked: `These ${props.localeLabel} blocks aren't linked to the ${props.sourceLabel} ones. Add beside: ${props.sourceLabel} blocks are added after them. Replace the list: they are replaced by the ${props.sourceLabel} blocks.`,
-    answered: (answer, list) => answeredHint(answer, list, props.sourceLabel),
+    sourceLabel: props.sourceLabel,
   };
-  const tagged =
-    picking !== null &&
-    Object.values(picking.verdicts).some((verdict) => driftOf(verdict) !== null);
   return (
-    <div className={styles.tree}>
-      {tagged && (
-        <p className={styles.legend}>
-          Why fields are tagged
-          <InfoPopover label="What the tags mean" content={<DriftLegend />} />
-        </p>
-      )}
+    <div className={picking ? `${styles.tree} ${styles.picking}` : styles.tree}>
       <ul className={styles.list}>
         {props.tree.map((node, index) => (
           <TreeItem key={`${node.label}-${index}`} node={node} hint={hint} picking={picking} />
@@ -60,7 +33,7 @@ export function FieldTree(props: FieldTreeProps) {
       </ul>
       {props.excluded.length > 0 && (
         <details className={styles.excluded}>
-          <summary>
+          <summary className={hit.hitArea}>
             {plural(props.excluded.length, "field", "fields")} excluded from translation
           </summary>
           <ul className={styles.list}>

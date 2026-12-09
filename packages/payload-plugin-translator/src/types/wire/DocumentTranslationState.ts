@@ -1,4 +1,5 @@
 import type { DocumentId, IsoDateTime, LeafAddress, LocaleCode } from "./primitives.js";
+import type { DocumentRunState } from "./DocumentRunState.js";
 import type { RunState } from "./RunState.js";
 
 /**
@@ -53,4 +54,9 @@ export type DocumentTranslationState = {
   tree: readonly TreeNode[];
   excluded: readonly string[];
   locales: readonly LocaleState[];
+  /**
+   * `null` once the newest run delivered or was cancelled, or its failure is older than the window
+   * a locale's own `run` shows it for.
+   */
+  run: DocumentRunState | null;
 };

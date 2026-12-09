@@ -61,11 +61,18 @@ const adminConfigOf = (config: Config): TranslateKitConfig => {
     (entry): entry is CacheProviderExport => entry instanceof CacheProviderExport
   );
   expect(exports).toHaveLength(1);
-  const { basePath, collections, registered } = exports[0].serverProps;
-  return { basePath, collections, abilities: deriveAbilities(registered, basePath) };
+  const { basePath, maxDocumentsPerRequest, collections, registered } = exports[0].serverProps;
+  return {
+    basePath,
+    maxDocumentsPerRequest,
+    collections,
+    abilities: deriveAbilities(registered, basePath),
+  };
 };
 
 const ACTIONS = [
+  "collectionStatus",
+  "viewDocuments",
   "enqueue",
   "cancel",
   "runNow",
@@ -137,6 +144,18 @@ describe("the admin is told what this installation can do", () => {
 
     expect(config.basePath).toBe("/i18n");
     expect(config.abilities.translate).toBe(true);
+  });
+});
+
+describe("the admin is told how many documents one request may name", () => {
+  it("carries the default limit when the host sets none", async () => {
+    expect(adminConfigOf(await boot()).maxDocumentsPerRequest).toBe(500);
+  });
+
+  it("carries the host's own limit", async () => {
+    expect(adminConfigOf(await boot({ maxDocumentsPerRequest: 25 })).maxDocumentsPerRequest).toBe(
+      25
+    );
   });
 });
 

@@ -6,15 +6,15 @@ import type { PanelStatus } from "./panelStatus.js";
 
 type RunCarrier = { run: RunState | null };
 
-const isLive = (run: RunState | null): boolean =>
-  run?.status === "queued" || run?.status === "running";
+export function isLiveRun(run: Pick<RunState, "status"> | null): boolean {
+  return run?.status === "queued" || run?.status === "running";
+}
 
 /** Any locale's run queued or running. */
 export function hasLiveRun(locales: readonly RunCarrier[]): boolean {
-  return locales.some(({ run }) => isLive(run));
+  return locales.some(({ run }) => isLiveRun(run));
 }
 
-/** The one dot on the document's trigger: failed, then in flight, then behind, then translated. */
 export function documentPanelStatus(
   locales: readonly Pick<LocaleState, "locale" | "content" | "run">[]
 ): PanelStatus {

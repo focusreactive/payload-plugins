@@ -5,7 +5,7 @@ import type { SourceFingerprinter } from "../../../core/domain/content-projectio
 import type { LeafAddress } from "../../../core/domain/content-projection/idPath.js";
 import { isRecordStale } from "../../../core/domain/provenance/index.js";
 import type { ProvenanceKey, ProvenanceStore } from "../../../core/domain/provenance/index.js";
-import { driftedAddresses } from "../../../core/domain/provenance/index.js";
+import { driftedAddresses, keptFingerprint } from "../../../core/domain/provenance/index.js";
 import type { LocaleCode } from "../../../types/wire/primitives.js";
 import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
 import type { BestEffort } from "./bestEffortIn.js";
@@ -77,26 +77,29 @@ export class DocumentStaleness {
   }
 
   /**
-   * Every leaf is re-based, `UNANSWERED` ones too: the person speaks for the whole locale.
-   * Not best-effort: a store failure reaches the person who pressed the button, not a log line.
+   * Unlike the reads, not best-effort: a store failure reaches the person who pressed keep.
    */
   async dismiss(
     key: ProvenanceKey,
     original: LocaleCode,
     user: Record<string, unknown> | null = null
-  ): Promise<void> {
+  ): Promise<"kept" | "source-unavailable"> {
     const record = await this.store.find(key);
-    if (!record) return;
+    if (!record) return "kept";
 
-    const fingerprint = await this.sourceAsItStands({
+    const sourceNow = await this.sourceAsItStands({
       collection: key.collectionSlug,
       documentId: key.documentId,
       sourceLocale: original,
       user,
     });
-    if (fingerprint === null) return;
+    if (sourceNow === null) return "source-unavailable";
 
-    await this.store.rebaseSource(key, { sourceLocale: original, sourceFingerprint: fingerprint });
+    await this.store.rebaseSource(key, {
+      sourceLocale: original,
+      sourceFingerprint: keptFingerprint(record.sourceFingerprint, sourceNow),
+    });
+    return "kept";
   }
 
   private async sourceAsItStands(where: {

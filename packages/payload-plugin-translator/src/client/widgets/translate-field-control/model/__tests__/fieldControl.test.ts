@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { FieldTranslationNotice } from "../../../../../types/wire/field-translation.js";
-import { fieldControlView, originalFor, outcomeOf } from "../fieldControl.js";
-import type { ControlOutcome } from "../FieldControl.types.js";
+import { fieldControlView, localePairOf, outcomeOf } from "../fieldControl.js";
+import type { ControlOutcome, FieldControlView } from "../FieldControl.types.js";
 
 const LOCALES = [
   { code: "en", label: "English" },
@@ -21,49 +21,67 @@ const notice = (reason: FieldTranslationNotice["reason"]): FieldTranslationNotic
   };
 };
 
-const view = (outcome: ControlOutcome, overrides: { allowed?: boolean; saved?: boolean } = {}) => {
+const SPANISH = { code: "es", label: "Español" };
+
+const view = (
+  outcome: ControlOutcome,
+  overrides: { allowed?: boolean; saved?: boolean; target?: string } = {}
+) => {
   return fieldControlView({
     allowed: overrides.allowed ?? true,
     saved: overrides.saved ?? true,
-    original: ENGLISH,
+    pair: { original: ENGLISH, target: { ...SPANISH, code: overrides.target ?? "es" } },
     outcome,
   });
 };
 
 const failure = new Error("provider down");
 
-describe("the original a field is pulled from", () => {
-  it("is the project's default locale", () => {
-    expect(originalFor({ locales: LOCALES, defaultLocale: "fr", target: "es" })).toEqual({
-      code: "fr",
-      label: "Français",
+describe("the locales a field is translated between", () => {
+  it("is the project's default locale into the edited one, each with its label", () => {
+    expect(localePairOf({ locales: LOCALES, defaultLocale: "fr", target: "es" })).toEqual({
+      original: { code: "fr", label: "Français" },
+      target: { code: "es", label: "Español" },
+    });
+  });
+
+  it("names a locale missing from the config by its code", () => {
+    expect(localePairOf({ locales: LOCALES, defaultLocale: "en", target: "pt" })?.target).toEqual({
+      code: "pt",
+      label: "pt",
     });
   });
 
   it("is none when the editor stands in the original", () => {
-    expect(originalFor({ locales: LOCALES, defaultLocale: "en", target: "en" })).toBeNull();
+    expect(localePairOf({ locales: LOCALES, defaultLocale: "en", target: "en" })).toBeNull();
   });
 
   it("is none without a default locale", () => {
-    expect(originalFor({ locales: LOCALES, defaultLocale: undefined, target: "es" })).toBeNull();
+    expect(localePairOf({ locales: LOCALES, defaultLocale: undefined, target: "es" })).toBeNull();
   });
 });
 
 describe("the field control's state", () => {
   it("is hidden without the ability, whatever else holds", () => {
-    expect(view({ kind: "translated", previous: "x" }, { allowed: false })).toEqual({
+    expect(view({ kind: "translated", previous: "x", target: "es" }, { allowed: false })).toEqual({
       kind: "hidden",
     });
   });
 
   it("is hidden with no original to pull from", () => {
     expect(
-      fieldControlView({ allowed: true, saved: true, original: null, outcome: { kind: "idle" } })
+      fieldControlView({ allowed: true, saved: true, pair: null, outcome: { kind: "idle" } })
     ).toEqual({ kind: "hidden" });
   });
 
-  it("is unsaved before the document is saved", () => {
-    expect(view({ kind: "idle" }, { saved: false })).toEqual({ kind: "unsaved" });
+  it("is hidden before the document is first saved", () => {
+    expect(view({ kind: "idle" }, { saved: false })).toEqual({ kind: "hidden" });
+  });
+
+  it("has no view of its own for an unsaved document", () => {
+    // @ts-expect-error a never-saved document hides the control
+    const unsaved: FieldControlView = { kind: "unsaved" };
+    expect(unsaved.kind).toBe("unsaved");
   });
 
   it("is ready with no notice when nothing was pressed", () => {
@@ -71,26 +89,26 @@ describe("the field control's state", () => {
   });
 
   it("is translating while the provider is asked", () => {
-    expect(view({ kind: "translating", previous: "x" })).toEqual({
+    expect(view({ kind: "translating", previous: "x", target: "es" })).toEqual({
       kind: "translating",
     });
   });
 
   it("is translated after a value came back", () => {
-    expect(view({ kind: "translated", previous: "x" })).toEqual({
+    expect(view({ kind: "translated", previous: "x", target: "es" })).toEqual({
       kind: "translated",
     });
   });
 
   it("is failed with the error after a failure", () => {
-    expect(view({ kind: "failed", previous: "x", error: failure })).toEqual({
+    expect(view({ kind: "failed", previous: "x", target: "es", error: failure })).toEqual({
       kind: "failed",
       error: failure,
     });
   });
 
   it("is ready with the notice after a noop answer", () => {
-    expect(view({ kind: "noted", notice: notice("not-translatable") })).toEqual({
+    expect(view({ kind: "noted", notice: notice("not-translatable"), target: "es" })).toEqual({
       kind: "ready",
       notice: notice("not-translatable"),
     });
@@ -98,21 +116,47 @@ describe("the field control's state", () => {
 
   it("is unpaired, with the server's message, after it refuses a block with no pair", () => {
     const refused = { level: "warning" as const, reason: "unpaired-row" as const, message: "Copy" };
-    expect(view({ kind: "noted", notice: refused })).toEqual({ kind: "unpaired", hint: "Copy" });
+    expect(view({ kind: "noted", notice: refused, target: "es" })).toEqual({
+      kind: "unpaired",
+      hint: "Copy",
+    });
+  });
+});
+
+describe("an outcome made for another locale", () => {
+  const made = [
+    { kind: "translating", previous: "x", target: "es" },
+    { kind: "translated", previous: "x", target: "es" },
+    { kind: "failed", previous: "x", target: "es", error: failure },
+  ] as const;
+
+  it("shows ready with no notice once the editor switched after a notice", () => {
+    const refused = { level: "warning" as const, reason: "unpaired-row" as const, message: "Copy" };
+    expect(view({ kind: "noted", notice: refused, target: "es" }, { target: "de" })).toEqual({
+      kind: "ready",
+      notice: null,
+    });
+  });
+
+  it.each(made)("shows ready with no notice once the editor switched ($kind)", (outcome) => {
+    expect(view(outcome, { target: "de" })).toEqual({ kind: "ready", notice: null });
+  });
+
+  it.each(made)("shows as made in the locale it was made for ($kind)", (outcome) => {
+    expect(view(outcome).kind).toBe(outcome.kind);
   });
 });
 
 describe("an answer's outcome", () => {
   it("keeps the earlier value when a value came back", () => {
-    expect(outcomeOf({ status: "translated", value: "Hallo" }, { previous: "Hello" })).toEqual({
-      kind: "translated",
-      previous: "Hello",
-    });
+    expect(
+      outcomeOf({ status: "translated", value: "Hallo" }, { previous: "Hello", target: "de" })
+    ).toEqual({ kind: "translated", previous: "Hello", target: "de" });
   });
 
   it("carries the notice of a noop answer", () => {
     expect(
-      outcomeOf({ status: "noop", notice: notice("excluded") }, { previous: "Hello" })
-    ).toEqual({ kind: "noted", notice: notice("excluded") });
+      outcomeOf({ status: "noop", notice: notice("excluded") }, { previous: "Hello", target: "de" })
+    ).toEqual({ kind: "noted", notice: notice("excluded"), target: "de" });
   });
 });

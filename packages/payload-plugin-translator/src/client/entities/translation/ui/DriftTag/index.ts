@@ -1,1 +1,1 @@
-export { DriftLegend, DriftSummary, DriftTag } from "./DriftTag.js";
+export { DRIFT_MEANING, DRIFT_ORDER, DriftSummary, DriftTag } from "./DriftTag.js";

@@ -9,14 +9,11 @@ import {
   PanelStatusMarker,
   useDocumentTranslationState,
 } from "../../../entities/translation/index.js";
-import { LanguageTranslateIcon } from "../../../shared/lib/assets/icons/LanguageTranslateIcon.js";
-import Button from "../../../shared/ui/Button/index.js";
 import SideDrawer from "../../../shared/ui/SideDrawer/index.js";
+import { TranslateButton } from "../../../shared/ui/TranslateButton/index.js";
 import type { LocaleChoice } from "../../../entities/translation/index.js";
 import { TranslationsPanel } from "./TranslationsPanel.js";
 import { useRefetchOnSave } from "./useRefetchOnSave.js";
-
-import styles from "./styles.module.scss";
 
 type TranslateDocumentProps = {
   collection: string;
@@ -39,22 +36,18 @@ const TranslateDocument = ({ collection, id, locales }: TranslateDocumentProps) 
 
   return (
     <>
-      <Button
-        // Explicit: the trigger sits inside Payload's document form, where a bare button submits.
-        type="button"
-        $size="md"
+      <TranslateButton
+        size="md"
+        iconOnly
+        reason={null}
         $variant="outlined-light"
-        $isIconButton
-        className={styles.trigger}
         aria-label={`Open translations — ${title}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         title={title}
+        adornment={<PanelStatusMarker tone={tone} />}
         onClick={() => setOpen(true)}
-      >
-        <LanguageTranslateIcon />
-        <PanelStatusMarker tone={tone} />
-      </Button>
+      />
       <SideDrawer open={open} onClose={() => setOpen(false)} labelledBy={headingId}>
         <TranslationsPanel
           headingId={headingId}

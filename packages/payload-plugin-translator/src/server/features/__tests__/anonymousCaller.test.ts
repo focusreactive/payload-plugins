@@ -94,7 +94,7 @@ const routeNames = buildEndpoints().endpoints.map(({ method, path }) => `${metho
 
 describe("every translator endpoint refuses a caller with no session", () => {
   it("builds every endpoint", () => {
-    expect(routeNames).toHaveLength(11);
+    expect(routeNames).toHaveLength(12);
   });
 
   it.each(routeNames.map((name, index) => [name, index] as const))(

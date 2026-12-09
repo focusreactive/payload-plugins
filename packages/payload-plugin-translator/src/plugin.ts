@@ -319,6 +319,7 @@ export function translatorPlugin(
       ({ config, endpoints, routeCutOff }) =>
         new CacheProviderExport({
           basePath: settings.basePath,
+          maxDocumentsPerRequest: settings.maxDocumentsPerRequest,
           registered: endpoints.map(({ method, path }) => ({ method, path })),
           routeCutOff,
           collections: collectionFacts(

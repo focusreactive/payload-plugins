@@ -17,6 +17,7 @@ export const FIRST_SEGMENTS_IN_USE = [
   "list-state",
   "run",
   "stale",
+  "view-documents",
 ] as const;
 
 /**

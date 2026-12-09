@@ -1,16 +1,23 @@
 // @vitest-environment jsdom
 import { useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { TranslateKitConfig } from "../../../../types/wire/TranslateKitConfig.js";
+import { useBulkSelectionContext } from "../../../entities/bulk-selection/index.js";
 import { CacheProvider } from "../CacheProvider.js";
 
-vi.mock("@payloadcms/ui", () => ({ useConfig: () => ({ config: { routes: { api: "/api" } } }) }));
+const AUTH = vi.hoisted(() => ({ user: null as { id: number; collection?: string } | null }));
+
+vi.mock("@payloadcms/ui", () => ({
+  useConfig: () => ({ config: { routes: { api: "/api" } } }),
+  useAuth: () => ({ user: AUTH.user }),
+}));
 
 const config: TranslateKitConfig = {
   basePath: "/translator",
+  maxDocumentsPerRequest: 500,
   abilities: {
     translate: true,
     cancel: true,
@@ -42,5 +49,44 @@ describe("the admin's composition root", () => {
     );
 
     expect(new Set(seen).size).toBe(2);
+  });
+
+  describe("the selection's owner", () => {
+    afterEach(() => {
+      cleanup();
+      sessionStorage.clear();
+      AUTH.user = null;
+    });
+
+    const selectionSeenBy = (user: { id: number; collection?: string }) => {
+      AUTH.user = user;
+      let seen: readonly { id: string }[] = [];
+      function ReadsSelection() {
+        seen = useBulkSelectionContext().repository.read("pages");
+        return null;
+      }
+      render(
+        <CacheProvider {...config}>
+          <ReadsSelection />
+        </CacheProvider>
+      );
+      return seen;
+    };
+
+    it("keeps two users with equal ids in different auth collections apart", () => {
+      AUTH.user = { id: 1, collection: "users" };
+      function Picks() {
+        useBulkSelectionContext().repository.add("pages", [{ id: "9", title: "Nine" }]);
+        return null;
+      }
+      render(
+        <CacheProvider {...config}>
+          <Picks />
+        </CacheProvider>
+      );
+      cleanup();
+
+      expect(selectionSeenBy({ id: 1, collection: "admins" })).toEqual([]);
+    });
   });
 });

@@ -10,7 +10,7 @@ import { FieldTree } from "../FieldTree.js";
 
 const CHANGED = "The source changed since the translation";
 const EMPTY = "The last translation came back empty";
-const ADDED = "Not in the last translation — added later, or empty then";
+const ADDED = "Added after the translation, or was empty then";
 
 const leaf = (label: string, address: string): TreeNode => {
   return {
@@ -54,13 +54,18 @@ const ALL_CURRENT: Record<string, LeafVerdict> = {
   "s.1.lead": "current",
 };
 
-type Locks = { locked?: ReadonlySet<string>; addedWhole?: ReadonlySet<string> };
+type Locks = {
+  locked?: ReadonlySet<string>;
+  addedWhole?: ReadonlySet<string>;
+  takenWhole?: ReadonlySet<string>;
+  tree?: readonly TreeNode[];
+};
 
 function showTree(verdicts: Record<string, LeafVerdict>, locks: Locks = {}) {
   return render(
     <FieldTree
       mode="pick"
-      tree={TREE}
+      tree={locks.tree ?? TREE}
       excluded={[]}
       localeLabel="Deutsch"
       sourceLabel="English"
@@ -70,6 +75,7 @@ function showTree(verdicts: Record<string, LeafVerdict>, locks: Locks = {}) {
         disabled: false,
         locked: locks.locked ?? new Set(),
         addedWhole: locks.addedWhole ?? new Set(),
+        takenWhole: locks.takenWhole ?? new Set(),
         lists: { unlinked: [], answers: {}, onAnswer: () => undefined },
         onToggle: () => undefined,
       }}
@@ -127,17 +133,13 @@ describe("a picked tree names why a field is ticked", () => {
   });
 });
 
-describe("the tree's legend", () => {
-  it("explains the tags once when any field carries one", () => {
+describe("the tree's tags", () => {
+  it("leaves explaining the tags to the panel, even when fields carry them", () => {
     showTree({ ...ALL_CURRENT, title: "drifted", summary: "unanswered" });
 
-    expect(screen.getAllByRole("button", { name: "What the tags mean" })).toHaveLength(1);
-  });
-
-  it("explains the tags nowhere when every field is current", () => {
-    showTree(ALL_CURRENT);
-
+    expect(screen.getAllByRole("img").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "What the tags mean" })).toBeNull();
+    expect(screen.queryByText("Why fields are tagged")).toBeNull();
   });
 });
 
@@ -149,19 +151,74 @@ describe("a list whose rows are the locale's own", () => {
     expect(within(itemOf("Lead")).getByRole("img", { name: CHANGED })).toBeTruthy();
     expect(within(itemOf("Heading")).queryByRole("img")).toBeNull();
     expect(screen.getAllByText("own Deutsch blocks", { exact: false })).toHaveLength(1);
+    expect(screen.queryByText("match", { exact: false })).toBeNull();
     expect(screen.queryByText("translated as a whole", { exact: false })).toBeNull();
   });
 });
 
-describe("a locked field", () => {
-  it("is disabled, and says it is added whole only inside a missing row", () => {
-    showTree(ALL_CURRENT, {
-      locked: new Set(["s.1.heading", "s.1.lead"]),
-      addedWhole: new Set(["s.1.lead"]),
-    });
+const MISSING_BLOCK: readonly TreeNode[] = [
+  leaf("Title", "title"),
+  {
+    kind: "own-rows",
+    label: "Sections",
+    address: "s",
+    children: [
+      {
+        kind: "group",
+        label: "Hero 1",
+        address: "s.1",
+        children: [
+          leaf("Heading", "s.1.heading"),
+          {
+            kind: "group",
+            label: "Points",
+            address: "s.1.points",
+            children: [
+              {
+                kind: "group",
+                label: "Point 1",
+                address: "s.1.points.p1",
+                children: [leaf("Text", "s.1.points.p1.text")],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+];
 
-    expect(screen.getByRole("checkbox", { name: "Heading" })).toHaveProperty("disabled", true);
-    expect(within(itemOf("Heading")).queryByText("added whole", { exact: false })).toBeNull();
-    expect(within(itemOf("Lead")).getByText("added whole", { exact: false })).toBeTruthy();
+describe("a block the locale is missing", () => {
+  it("is dropped only as a whole: its fields and its inner groups are disabled, the block is not", () => {
+    showTree(
+      { title: "current", "s.1.heading": "unrecorded", "s.1.points.p1.text": "unrecorded" },
+      {
+        tree: MISSING_BLOCK,
+        locked: new Set(["s.1.heading", "s.1.points.p1.text"]),
+        addedWhole: new Set(["s.1"]),
+        takenWhole: new Set(["s.1"]),
+      }
+    );
+
+    const box = (name: string) => screen.getByRole("checkbox", { name }) as HTMLInputElement;
+    expect([box("Heading").disabled, box("Text").disabled]).toEqual([true, true]);
+    expect([box("Points").disabled, box("Point 1").disabled]).toEqual([true, true]);
+    expect([box("Hero 1").disabled, box("Sections").disabled]).toEqual([false, false]);
+  });
+
+  it("says once, on the block, that it is added whole", () => {
+    showTree(
+      { title: "current", "s.1.heading": "unrecorded", "s.1.points.p1.text": "unrecorded" },
+      {
+        tree: MISSING_BLOCK,
+        locked: new Set(["s.1.heading", "s.1.points.p1.text"]),
+        addedWhole: new Set(["s.1"]),
+        takenWhole: new Set(["s.1"]),
+      }
+    );
+
+    expect(screen.getAllByText("added whole", { exact: false })).toHaveLength(1);
+    const block = screen.getByRole("checkbox", { name: "Hero 1" }).closest("label")?.parentElement;
+    expect(block?.textContent).toContain("added whole");
   });
 });

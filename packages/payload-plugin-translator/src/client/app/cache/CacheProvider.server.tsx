@@ -8,6 +8,7 @@ import CacheProvider from "./CacheProvider.js";
 
 export type CacheProviderSource = {
   basePath: string;
+  maxDocumentsPerRequest: number;
   collections: Readonly<Record<string, CollectionFacts>>;
   /**
    * The routes registered when the config was built, before the `onInit` cut-off.
@@ -24,6 +25,7 @@ export type CacheProviderSource = {
  */
 export default async function CacheProviderServer({
   basePath,
+  maxDocumentsPerRequest,
   collections,
   registered,
   routeCutOff,
@@ -34,6 +36,7 @@ export default async function CacheProviderServer({
   return (
     <CacheProvider
       basePath={basePath}
+      maxDocumentsPerRequest={maxDocumentsPerRequest}
       collections={collections}
       abilities={deriveAbilities(reachable, basePath)}
     >

@@ -6,17 +6,22 @@ import type { LocaleState, TreeNode } from "../../../../types/wire/DocumentTrans
 import type { LocaleCode } from "../../../../types/wire/primitives.js";
 import {
   type DocumentAddress,
+  type PlannedLocale,
   LocaleStatus,
-  formerOriginalOf,
   localeRowOf,
+  rowScopeText,
+  toggledLocale,
   treeModeOf,
 } from "../../../entities/translation/index.js";
-import { LocaleActions } from "../../../features/locale-actions/index.js";
-import { TranslateFields } from "../../../features/translate-fields/index.js";
+import { LocaleActions, useLocaleCommands } from "../../../features/locale-actions/index.js";
+import { Checkbox } from "../../../shared/ui/Checkbox/index.js";
+import hit from "../../../shared/ui/HitArea/styles.module.scss";
 
-import { Chevron } from "./Chevron.js";
+import { LocaleFields } from "./LocaleFields.js";
+import { LocaleNotes } from "./LocaleNotes.js";
+import { LocaleToggle } from "./LocaleToggle.js";
+import type { RunDrafting } from "./RunDraft.types.js";
 import styles from "./styles.module.scss";
-import { UnlinkedNote } from "./UnlinkedNote.js";
 
 type LocaleRowViewProps = {
   document: DocumentAddress;
@@ -25,7 +30,10 @@ type LocaleRowViewProps = {
   excluded: readonly string[];
   source: LocaleCode;
   labelOf: (locale: LocaleCode) => string;
-  startBlocked: boolean;
+  planned: PlannedLocale;
+  documentRunLive: boolean;
+  runCommandPending: boolean;
+  drafting: RunDrafting;
   now: Date;
 };
 
@@ -36,7 +44,10 @@ export function LocaleRowView({
   excluded,
   source,
   labelOf,
-  startBlocked,
+  planned,
+  documentRunLive,
+  runCommandPending,
+  drafting,
   now,
 }: LocaleRowViewProps) {
   const [expanded, setExpanded] = useState(false);
@@ -44,54 +55,66 @@ export function LocaleRowView({
   const mode = treeModeOf(row);
   const label = labelOf(state.locale);
   const isOpen = expanded && mode !== null;
-  const formerOriginal = formerOriginalOf(state.content, source);
-  const unlinked = state.rows?.unlinkedLists ?? [];
-
-  const common = {
-    document,
-    locale: state.locale,
-    localeLabel: label,
-    sourceLabel: labelOf(source),
-    tree,
-    excluded,
-    startBlocked,
-  };
+  const commands = useLocaleCommands(document, state.locale);
+  const { offered } = planned;
+  const muted = documentRunLive && row.kind !== "queued" && row.kind !== "translating";
 
   return (
-    <li className={isOpen ? `${styles.locale} ${styles.open}` : styles.locale}>
+    <li
+      className={isOpen ? `${styles.locale} ${styles.open}` : styles.locale}
+      data-muted={muted || undefined}
+    >
       <div className={styles.row}>
-        <Chevron
+        {offered ? (
+          <label className={`${styles.include} ${hit.hitArea}`}>
+            <Checkbox
+              aria-label={`Include ${label} in the run`}
+              checked={planned.check === "checked"}
+              mixed={planned.check === "mixed"}
+              disabled={runCommandPending}
+              onChange={() => drafting.set(state.locale, toggledLocale(planned, tree))}
+            />
+          </label>
+        ) : (
+          <span className={styles.include} aria-hidden="true" />
+        )}
+        <LocaleToggle
           expandable={mode !== null}
           open={isOpen}
           label={label}
           onToggle={() => setExpanded(!isOpen)}
         />
-        <span className={styles.name}>{label}</span>
-        <LocaleStatus row={row} labelOf={labelOf} now={now} />
-        {formerOriginal && (
-          <span className={styles.formerOriginal}>
-            from {labelOf(formerOriginal)} — former original
+        <span className={styles.status}>
+          <span className={styles.statusLine}>
+            <LocaleStatus row={row} labelOf={labelOf} now={now} />
+            <LocaleNotes state={state} source={source} labelOf={labelOf} />
           </span>
-        )}
-        <UnlinkedNote lists={unlinked} tree={tree} />
+          {offered && <span className={styles.scope}>{rowScopeText(planned)}</span>}
+        </span>
         <LocaleActions
-          document={document}
-          locale={state.locale}
           localeLabel={label}
           row={row}
-          startBlocked={startBlocked}
+          run={state.run}
+          blocked={documentRunLive || runCommandPending}
+          commands={commands}
         />
       </div>
-      {isOpen && mode === "pick" && (
-        <TranslateFields
-          {...common}
-          mode="pick"
-          verdicts={state.content.kind === "tracked" ? state.content.verdicts : {}}
-          missingRows={state.rows?.missingRows ?? []}
-          unlinkedLists={unlinked}
+      {isOpen && (
+        <LocaleFields
+          mode={mode}
+          state={state}
+          pick={planned.pick}
+          onPick={
+            offered && !runCommandPending
+              ? (pick) => drafting.set(state.locale, { kind: "fields", pick })
+              : null
+          }
+          localeLabel={label}
+          sourceLabel={labelOf(source)}
+          tree={tree}
+          excluded={excluded}
         />
       )}
-      {isOpen && mode === "whole" && <TranslateFields {...common} mode="whole" />}
     </li>
   );
 }

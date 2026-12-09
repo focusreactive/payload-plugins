@@ -75,6 +75,7 @@ const MIXED: StubScenario = {
   fixture: FIXTURE_DOCUMENT,
   seed: spread(EVERY_CONTENT, SOME_RUNS),
   runsFail: false,
+  failureMessage: "The stub's scenario fails every run.",
   keepsRecords: true,
   latencyMs: 0,
   servesCancelAndRunNow: true,

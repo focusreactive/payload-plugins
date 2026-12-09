@@ -4,6 +4,7 @@ import type { LocaleState } from "../../../../types/wire/DocumentTranslationStat
 import type { DocumentId, LocaleCode } from "../../../../types/wire/primitives.js";
 import type { RunState } from "../../../../types/wire/RunState.js";
 import { ApiRequestError } from "../../../shared/api/errors/ApiRequestError.js";
+import { liveIdsOf } from "../model/collectionStatus.js";
 import type { TranslationRepository } from "../model/TranslationRepository.js";
 
 export type ContractLocales = { source: LocaleCode; targets: readonly LocaleCode[] };
@@ -122,11 +123,26 @@ export function describeTranslationRepositoryContract(
       const queued = runsByLocale((await read(repository, KNOWN[0])).locales)[first];
       if (!queued) throw new Error("the enqueued run is not visible to a read");
 
-      await repository.cancel({ collection: COLLECTION, id: KNOWN[0] });
+      await repository.cancel({ collection: COLLECTION, ids: [KNOWN[0]] });
 
       const runs = runsByLocale((await read(repository, KNOWN[0])).locales);
       expect(runs[first]).toBeNull();
       expect(runs[second]).toBeNull();
+    });
+
+    it("names in the collection's status exactly the documents with a queued run, until it is cancelled", async () => {
+      const { repository, first, second } = await setUp();
+      expect(liveIdsOf(await repository.getCollectionStatus(COLLECTION)).size).toBe(0);
+
+      await repository.enqueueDocument({
+        target_lng: [first, second],
+        collection_slug: COLLECTION,
+        collection_id: [KNOWN[0]],
+      });
+
+      expect([...liveIdsOf(await repository.getCollectionStatus(COLLECTION))]).toEqual([KNOWN[0]]);
+      await repository.cancel({ collection: COLLECTION, ids: [KNOWN[0]] });
+      expect(liveIdsOf(await repository.getCollectionStatus(COLLECTION)).size).toBe(0);
     });
 
     it("lists one entry per requested known id and leaves out an unknown one", async () => {

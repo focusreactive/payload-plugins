@@ -1,14 +1,22 @@
-import type { PayloadRequest } from "payload";
+import type { CollectionSlug, PayloadRequest } from "payload";
 
 import { ServerResponse } from "../../shared/index.js";
 import { authorisedHandles } from "../../shared/access/authorisedHandles.js";
-import { assignmentsFromRows, type RunRecordStoreFactory } from "../../modules/runs/index.js";
+import {
+  assignmentsFromRows,
+  documentRunStatusOf,
+  newestRun,
+  reportedRuns,
+  type RunRecordStoreFactory,
+} from "../../modules/runs/index.js";
 import type { TaskRunnerFactory } from "../../modules/task-runner/index.js";
 import { isCollectionAvailable } from "../_lib/collection-utils.js";
 
 import { RunInputSchema, type RunConfig } from "./model.js";
 
-/** Runs a document's queued translation now, for hosts whose queue moves only when asked. */
+const LOST_JOB = "This run has lost its job — cancel it, then start the translation again.";
+const NO_RETRY = "This run can no longer be retried — start the translation again.";
+
 export class RunTranslationHandler {
   private readonly config: RunConfig;
   private readonly taskRunnerFactory: TaskRunnerFactory;
@@ -40,7 +48,7 @@ export class RunTranslationHandler {
       collectionSlug,
       collectionId: collection_id,
     });
-    const [run] = assignmentsFromRows(rows);
+    const [run] = assignmentsFromRows(newestRun(rows));
     if (!run) return ServerResponse.notFound("No run found for this document");
     if (!run.startedBy) return ServerResponse.forbidden();
 
@@ -60,7 +68,7 @@ export class RunTranslationHandler {
     const result = await runner.run(handle);
     if (!result.success) {
       if (result.error === "not_found" || result.error === "already_completed") {
-        return ServerResponse.notFound("No run found for this document");
+        return this.answerForRunWithNoJob(req, collectionSlug, collection_id, handle);
       }
       if (result.error === "already_running") {
         return ServerResponse.tooManyRequests("Translation task is already in progress");
@@ -68,5 +76,24 @@ export class RunTranslationHandler {
     }
 
     return ServerResponse.noContent();
+  }
+
+  private async answerForRunWithNoJob(
+    req: PayloadRequest,
+    collectionSlug: CollectionSlug,
+    collectionId: string,
+    handle: string
+  ): Promise<Response> {
+    const rows = await this.runRecordStoreFactory(req.payload).findByDocument({
+      collectionSlug,
+      collectionId,
+    });
+    const mine = rows.filter((row) => row.handle === handle);
+    if (mine.length === 0) return ServerResponse.notFound("No run found for this document");
+
+    const status = documentRunStatusOf(reportedRuns(mine));
+    if (status === "queued") return ServerResponse.conflict(LOST_JOB);
+    if (status === "running" || status === null) return ServerResponse.noContent();
+    return ServerResponse.conflict(NO_RETRY);
   }
 }

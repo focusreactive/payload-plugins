@@ -22,6 +22,7 @@ const DOCUMENT_TRANSLATION: Pinned = {
   "get /translator/document-state/:collection_slug/:collection_id": "translate",
   "get /translator/collection/:collection_slug": "translate",
   "get /translator/list-state/:collection_slug": "translate",
+  "post /translator/view-documents/:collection_slug": "translate",
 };
 const FIELD_TRANSLATION: Pinned = { "post /translator/field": "translate" };
 const PROVENANCE: Pinned = {

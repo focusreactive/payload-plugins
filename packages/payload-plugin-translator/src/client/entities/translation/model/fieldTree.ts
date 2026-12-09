@@ -20,10 +20,6 @@ export function nodeAt(tree: readonly TreeNode[], address: LeafAddress): TreeNod
   return undefined;
 }
 
-export function labelAt(tree: readonly TreeNode[], address: LeafAddress): string {
-  return nodeAt(tree, address)?.label ?? address;
-}
-
 function matching(node: TreeNode, query: string): TreeNode | null {
   if (node.label.toLowerCase().includes(query)) return node;
   if (node.kind === "leaf") return null;

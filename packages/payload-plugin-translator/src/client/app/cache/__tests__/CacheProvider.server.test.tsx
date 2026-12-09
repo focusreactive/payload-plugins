@@ -7,7 +7,10 @@ import { RouteCutOff } from "../../../../server/modules/plugin-config/RouteCutOf
 
 import CacheProviderServer from "../CacheProvider.server.js";
 
-vi.mock("@payloadcms/ui", () => ({ useConfig: () => ({ config: { routes: { api: "/api" } } }) }));
+vi.mock("@payloadcms/ui", () => ({
+  useAuth: () => ({ user: null }),
+  useConfig: () => ({ config: { routes: { api: "/api" } } }),
+}));
 
 const registered = [
   { method: "post", path: "/translator/enqueue" },
@@ -24,6 +27,7 @@ async function abilitiesFor(cutOff: RouteCutOff) {
   let abilities: unknown;
   const element = await CacheProviderServer({
     basePath: "/translator",
+    maxDocumentsPerRequest: 500,
     collections: {},
     registered: [...registered],
     routeCutOff: cutOff,

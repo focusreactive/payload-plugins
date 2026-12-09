@@ -15,8 +15,9 @@ import type { DocumentsHoldingContent } from "../../shared/payload/localesHoldin
 import { isCollectionAvailable, readLocales, readState } from "../_lib/index.js";
 import type { ReadLocales } from "../_lib/index.js";
 
-import { AskedIdsSchema, GetListStateInputSchema } from "./model.js";
+import { AskedIdsSchema, AskedUnmatchedSchema, GetListStateInputSchema } from "./model.js";
 import type { GetListStateConfig } from "./model.js";
+import { unmatchedCounts, type UnmatchedCounts } from "./unmatchedCounts.js";
 
 function contentOf(cell: {
   id: DocumentId;
@@ -47,6 +48,8 @@ export class GetListStateHandler {
     const asked = AskedIdsSchema.safeParse(req.searchParams.get("ids") ?? undefined);
     if (asked.error) return ServerResponse.validationError(asked.error.issues);
 
+    const unmatched = AskedUnmatchedSchema.parse(req.searchParams.get("unmatched") ?? undefined);
+
     const collection = isCollectionAvailable(
       parsed.data.collection_slug,
       this.config.availableCollections
@@ -61,7 +64,7 @@ export class GetListStateHandler {
 
     const state: ListTranslationState = {
       collection,
-      docs: await this.rowsOf({ req, collection, ids: kept, locales }),
+      docs: await this.rowsOf({ req, collection, ids: kept, locales, unmatched }),
     };
     return ServerResponse.success(state);
   }
@@ -71,6 +74,7 @@ export class GetListStateHandler {
     collection: CollectionSlug;
     ids: readonly DocumentId[];
     locales: ReadLocales;
+    unmatched: boolean;
   }): Promise<ListDocumentState[]> {
     const { req, collection, ids, locales } = read;
     if (ids.length === 0) return [];
@@ -85,17 +89,50 @@ export class GetListStateHandler {
       failedWindowMs: this.config.failedWindowMs,
     });
 
+    const counts = read.unmatched
+      ? await this.countsOf({ req, collection, ids, locales, holding })
+      : undefined;
+
     return ids.map((id) => ({
       id,
-      locales: locales.targets.map((locale) => ({
-        locale,
-        content: contentOf({ id, locale, holding, receipts }),
-        run: runStateOf({
-          runs: runs.filter(({ row }) => row.collectionId === id),
+      locales: locales.targets.map((locale) => {
+        const unmatchedListCount = counts?.get(id)?.get(locale);
+        return {
           locale,
-          configuredLocales: locales.configured,
-        }),
-      })),
+          content: contentOf({ id, locale, holding, receipts }),
+          run: runStateOf({
+            runs: runs.filter(({ row }) => row.collectionId === id),
+            locale,
+            configuredLocales: locales.configured,
+          }),
+          ...(unmatchedListCount === undefined ? {} : { unmatchedListCount }),
+        };
+      }),
     }));
+  }
+
+  private async countsOf(read: {
+    req: PayloadRequest;
+    collection: CollectionSlug;
+    ids: readonly DocumentId[];
+    locales: ReadLocales;
+    holding: DocumentsHoldingContent;
+  }): Promise<UnmatchedCounts | undefined> {
+    const { req, collection, ids, locales, holding } = read;
+    try {
+      return await unmatchedCounts({
+        payload: req.payload,
+        collection,
+        user: req.user,
+        ids,
+        source: locales.source,
+        targets: locales.targets,
+        holding,
+        schema: this.config.schemaMap.get(collection) ?? [],
+      });
+    } catch (error) {
+      req.payload.logger.warn({ err: error, msg: "the count of unmatched lists failed" });
+      return undefined;
+    }
   }
 }

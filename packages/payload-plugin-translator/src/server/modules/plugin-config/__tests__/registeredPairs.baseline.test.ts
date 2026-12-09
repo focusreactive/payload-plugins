@@ -15,6 +15,7 @@ const BASELINE = [
   "post /translator/field",
   "post /translator/run/:collection_slug/:collection_id",
   "post /translator/stale/dismiss",
+  "post /translator/view-documents/:collection_slug",
 ];
 
 describe("the registered method and path pairs", () => {

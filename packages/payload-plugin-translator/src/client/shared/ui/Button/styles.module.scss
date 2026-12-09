@@ -38,13 +38,14 @@
   color: var(--theme-text);
   border: 1px solid var(--theme-elevation-800);
 
-  &:hover:not(:disabled),
+  &:hover:not(:disabled, [aria-disabled="true"]),
   &:focus {
     color: var(--theme-elevation-600);
     border-color: var(--theme-elevation-400);
   }
 
-  &:disabled {
+  &:disabled,
+  &[aria-disabled="true"] {
     cursor: not-allowed;
     color: var(--theme-elevation-200);
     border-color: var(--theme-elevation-200);
@@ -58,12 +59,13 @@
   color: var(--theme-text);
   border: 1px solid var(--theme-elevation-200);
 
-  &:hover:not(:disabled),
+  &:hover:not(:disabled, [aria-disabled="true"]),
   &:focus {
     border-color: var(--theme-elevation-300);
   }
 
-  &:disabled {
+  &:disabled,
+  &[aria-disabled="true"] {
     cursor: not-allowed;
     color: var(--theme-elevation-200);
     border-color: var(--theme-elevation-150);
@@ -75,11 +77,12 @@
   background-color: var(--theme-elevation-800);
 
   &:focus,
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled="true"]) {
     background-color: var(--theme-elevation-600);
   }
 
-  &:disabled {
+  &:disabled,
+  &[aria-disabled="true"] {
     cursor: not-allowed;
     background-color: var(--theme-elevation-200);
     color: var(--theme-elevation-800);
@@ -97,11 +100,12 @@
   justify-content: center;
   appearance: none;
 
-  &:disabled {
+  &:disabled,
+  &[aria-disabled="true"] {
     cursor: not-allowed;
   }
 
-  &:hover:not(:disabled),
+  &:hover:not(:disabled, [aria-disabled="true"]),
   &:focus {
     background-color: transparent;
   }
@@ -110,7 +114,7 @@
 .transparent {
   background-color: transparent;
 
-  &:hover:not(:disabled),
+  &:hover:not(:disabled, [aria-disabled="true"]),
   &:focus {
     background-color: var(--theme-elevation-50);
   }
@@ -119,12 +123,13 @@
 .light {
   background-color: var(--theme-elevation-100);
 
-  &:hover:not(:disabled),
+  &:hover:not(:disabled, [aria-disabled="true"]),
   &:focus {
     background-color: var(--theme-elevation-150);
   }
 
-  &:disabled {
+  &:disabled,
+  &[aria-disabled="true"] {
     cursor: not-allowed;
     background-color: var(--theme-elevation-50);
     color: var(--theme-elevation-400);

@@ -131,4 +131,41 @@ describe("multi-target enqueue fan-out (#46)", () => {
     expect(await titleIn(ctx, id, "de")).toBe(tr("de", "Scalar src"));
     expect(await provTargets(ctx, id)).toEqual(["de"]);
   });
+
+  it("gives each locale of one request its own scope", async () => {
+    const made = await ctx.payload.create({
+      collection: "docs",
+      locale: "en",
+      data: { _status: "published", title: "Scoped src", note: "Scoped note" },
+    });
+    const id = String(made.id);
+
+    const res = await callEndpoint(ctx.payload, "post", "/translator/enqueue", {
+      body: {
+        target_lng: ["de", "fr"],
+        collection_slug: "docs",
+        collection_id: [id],
+        locale_scopes: { de: { filters: [{ kind: "leaves", addresses: ["title"] }] }, fr: {} },
+      },
+    });
+    const read = async (locale: string) =>
+      (await ctx.payload.findByID({
+        collection: "docs",
+        id,
+        locale,
+        draft: true,
+        fallbackLocale: false,
+      })) as unknown as { title?: string; note?: string };
+
+    expect(queuedOf(res)).toBe(2);
+    const german = await read("de");
+    expect(german.title).toBe(tr("de", "Scoped src"));
+    expect(german.note, "a field outside the German scope is not translated").not.toBe(
+      tr("de", "Scoped note")
+    );
+    expect(await read("fr")).toMatchObject({
+      title: tr("fr", "Scoped src"),
+      note: tr("fr", "Scoped note"),
+    });
+  });
 });

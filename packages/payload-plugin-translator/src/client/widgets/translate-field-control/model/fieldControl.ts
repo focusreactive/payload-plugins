@@ -1,38 +1,38 @@
 import type { FieldTranslationResult } from "../../../../types/wire/field-translation.js";
 import type { LocaleCode } from "../../../../types/wire/primitives.js";
 import type { LocaleChoice } from "../../../entities/translation/index.js";
-import type { ControlOutcome, FieldControlView } from "./FieldControl.types.js";
+import type { ControlOutcome, FieldControlView, LocalePair } from "./FieldControl.types.js";
 
 type ViewInput = {
   allowed: boolean;
   saved: boolean;
-  original: LocaleChoice | null;
+  pair: LocalePair | null;
   outcome: ControlOutcome;
 };
 
-type OriginalInput = {
+type PairInput = {
   locales: readonly LocaleChoice[];
   defaultLocale: LocaleCode | undefined;
   target: LocaleCode;
 };
 
-export function originalFor({
-  locales,
-  defaultLocale,
-  target,
-}: OriginalInput): LocaleChoice | null {
+export function localePairOf({ locales, defaultLocale, target }: PairInput): LocalePair | null {
   if (target === defaultLocale) return null;
-  return locales.find((locale) => locale.code === defaultLocale) ?? null;
+  const original = locales.find((locale) => locale.code === defaultLocale);
+  if (!original) return null;
+  return {
+    original,
+    target: locales.find((locale) => locale.code === target) ?? { code: target, label: target },
+  };
 }
 
-export function fieldControlView({
-  allowed,
-  saved,
-  original,
-  outcome,
-}: ViewInput): FieldControlView {
-  if (!allowed || !original) return { kind: "hidden" };
-  if (!saved) return { kind: "unsaved" };
+function madeElsewhere(outcome: ControlOutcome, target: LocaleCode): boolean {
+  return "target" in outcome && outcome.target !== target;
+}
+
+export function fieldControlView({ allowed, saved, pair, outcome }: ViewInput): FieldControlView {
+  if (!allowed || !saved || !pair) return { kind: "hidden" };
+  if (madeElsewhere(outcome, pair.target.code)) return { kind: "ready", notice: null };
   switch (outcome.kind) {
     case "idle":
       return { kind: "ready", notice: null };
@@ -55,8 +55,8 @@ export function fieldControlView({
 
 export function outcomeOf(
   answer: FieldTranslationResult,
-  request: { previous: unknown }
+  request: { previous: unknown; target: LocaleCode }
 ): ControlOutcome {
   if (answer.status === "translated") return { kind: "translated", ...request };
-  return { kind: "noted", notice: answer.notice };
+  return { kind: "noted", notice: answer.notice, target: request.target };
 }
