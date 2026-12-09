@@ -6,6 +6,8 @@ import type {
   TaskRunnerContext,
 } from "@focus-reactive/payload-plugin-translator/runner";
 
+import { assertTaskRunnerContract } from "@focus-reactive/payload-plugin-translator/testing";
+
 import { QueueRunner, queueCapabilities } from "./own-runner.scenario.js";
 
 export class Queue implements TaskRunnerProvider {
@@ -25,3 +27,13 @@ export const asObject: TaskRunnerProvider = {
   configure: () => (config) => config,
   create: (payload, { report }) => new QueueRunner(payload, report),
 };
+
+declare const payload: Payload;
+export function conformance(): void {
+  const provider = new Queue();
+  assertTaskRunnerContract(
+    "queue",
+    (report) => provider.create(payload, { handler: async () => undefined, report }),
+    provider
+  );
+}

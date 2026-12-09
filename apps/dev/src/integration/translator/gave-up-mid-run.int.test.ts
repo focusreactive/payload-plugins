@@ -1,7 +1,4 @@
-import {
-  createPayloadJobsRunner,
-  TranslationProviderError,
-} from "@focus-reactive/payload-plugin-translator";
+import { createPayloadJobsRunner } from "@focus-reactive/payload-plugin-translator";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { bootTestPayload } from "./bootTestPayload";
@@ -67,7 +64,7 @@ describe("a run that spends its attempts across more than one locale", () => {
     ).toEqual(["de"]);
     expect(
       onFailed.mock.calls[0]?.[1],
-      "a host matches on the plugin's exported error classes; Payload's message-only copy is not one"
-    ).toBeInstanceOf(TranslationProviderError);
+      "a host matches on the failure's `code`; Payload's message-only copy carries none"
+    ).toMatchObject({ code: "transport" });
   });
 });

@@ -6,6 +6,7 @@ export const ENTRY_POINTS = [
   "index.ts",
   "provider/index.ts",
   "runner/index.ts",
+  "module/index.ts",
   "testing/index.ts",
 ] as const;
 

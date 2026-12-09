@@ -3,7 +3,8 @@ import type { Payload, CollectionSlug } from "payload";
 import { PayloadJobsTaskRunner } from "../PayloadJobsTaskRunner.js";
 import type { PayloadJobsRunnerConfig } from "../config.js";
 import type { PayloadJob } from "../store/types.js";
-import type { TaskInput } from "../../types.js";
+import { aWork } from "../../__tests__/fixtures/aWork.js";
+import { askOf } from "../../../../shared/access/authorised.js";
 import { asRequester } from "../../../../shared/payload/RequestScope.shapes.js";
 import { DEFAULT_LIST_POLICY } from "../../../../../core/domain/row-pairing/index.js";
 
@@ -63,7 +64,6 @@ describe("PayloadJobsTaskRunner", () => {
       taskName: "translate_document",
       workflowName: "translate_document_locales",
       queueName: "translations",
-      jobsCollection: "payload-jobs",
       autoRun: {
         cron: "* * * * *",
         limit: 50,
@@ -73,15 +73,7 @@ describe("PayloadJobsTaskRunner", () => {
     runner = new PayloadJobsTaskRunner(mockPayload as unknown as Payload, config, testContext);
   });
 
-  const createInput = (overrides: Partial<TaskInput> = {}): TaskInput => ({
-    lists: DEFAULT_LIST_POLICY,
-    collectionSlug: "posts" as CollectionSlug,
-    collectionId: "doc-123",
-    sourceLng: "en",
-    targetLng: "de",
-    publishOnTranslation: false,
-    ...overrides,
-  });
+  const createInput = aWork;
 
   const createLiveJob = (overrides: Partial<PayloadJob> = {}): PayloadJob =>
     createJob({
@@ -125,7 +117,7 @@ describe("PayloadJobsTaskRunner", () => {
     });
 
     it("states nothing about the run in the job row, because the record states it", async () => {
-      await runner.enqueue([createInput()], { requester: asRequester(0, "editors") });
+      await runner.enqueue([createInput({}, asRequester(0, "editors"))]);
 
       const { input } = (mockPayload.jobs.queue as ReturnType<typeof vi.fn>).mock.calls[0][0];
       expect(
@@ -134,24 +126,15 @@ describe("PayloadJobsTaskRunner", () => {
       ).toEqual(["handle", "locales"]);
     });
 
-    it("tells the plugin what the run is about, so the record can hold it", async () => {
-      await runner.enqueue([createInput()], { requester: asRequester(0, "editors") });
+    it("reports the work it was given, whole, so the record can hold what it asked", async () => {
+      const work = createInput({}, asRequester(0, "editors"));
+      await runner.enqueue([work]);
 
       expect(context.report).toHaveBeenCalledWith(
         mockPayload,
         { handle: expect.any(String), targetLng: "de" },
-        {
-          state: "queued",
-          work: {
-            collectionSlug: "posts",
-            collectionId: "doc-123",
-            sourceLng: "en",
-            filters: undefined,
-            lists: DEFAULT_LIST_POLICY,
-            publishOnTranslation: false,
-          },
-        },
-        expect.objectContaining({ requester: { userId: 0, userCollection: "editors" } })
+        { state: "queued", work },
+        {}
       );
     });
 
@@ -167,8 +150,8 @@ describe("PayloadJobsTaskRunner", () => {
           ([, key]) => key.targetLng === targetLng
         )?.[2].work;
       };
-      expect(workOf("de")?.lists).toEqual(anew);
-      expect(workOf("fr")?.lists).toEqual(DEFAULT_LIST_POLICY);
+      expect(askOf(workOf("de")).lists).toEqual(anew);
+      expect(askOf(workOf("fr")).lists).toEqual(DEFAULT_LIST_POLICY);
     });
 
     it("writes the record before the job exists, so a cron cannot outrun it", async () => {
@@ -242,9 +225,9 @@ describe("PayloadJobsTaskRunner", () => {
       await runner.enqueue([createInput({ collectionId: 5 as unknown as string })]);
 
       expect(
-        (context.report as ReturnType<typeof vi.fn>).mock.calls[0][2].work,
+        (context.report as ReturnType<typeof vi.fn>).mock.calls[0][2].work.collectionId,
         "the plugin is ID-agnostic: every document id is a string to it"
-      ).toMatchObject({ collectionSlug: "posts", collectionId: "5" });
+      ).toBe("5");
     });
   });
 

@@ -7,6 +7,7 @@ const task: TranslationTask = {
   id: "doc-1",
   sourceLng: "en",
   targetLng: "de",
+  handle: "run-1",
 };
 
 const makeLogger = () => ({ error: vi.fn() });

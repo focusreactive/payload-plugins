@@ -1,4 +1,4 @@
-import type { RequestScope, Requester } from "./RequestScope.shapes.js";
+import type { Requester } from "./RequestScope.shapes.js";
 import { asRequester } from "./RequestScope.shapes.js";
 
 /**
@@ -52,9 +52,11 @@ export function identityOf(
   return { kind: "unnameable" };
 }
 
-/** The scope an identity acts in. */
-export function scopeOf(identity: PlaceableIdentity): RequestScope {
-  return { requester: identity.kind === "named" ? identity.requester : null };
+/**
+ * Who the work runs as: nobody when the request carried no user.
+ */
+export function requesterOf(identity: PlaceableIdentity): Requester | null {
+  return identity.kind === "named" ? identity.requester : null;
 }
 
 export function authCollectionsOf(payload: {

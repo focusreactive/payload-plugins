@@ -9,6 +9,8 @@ import { makeAutoTranslateHook } from "../AutoTranslateEnqueue.hook.js";
 import { fingerprintsOf } from "../../provenance/__tests__/fixtures/fingerprinter.js";
 import { storeDouble } from "../../runs/__tests__/fixtures/runRecordStore.js";
 import { publishedHistory } from "./publishedHistory.js";
+import { asAsked } from "../../../features/enqueue-translation/__tests__/asAsked.js";
+import type { AuthorisedWork } from "../../../shared/access/authorised.js";
 
 const schemaMap: CollectionSchemaMap = new Map([
   ["posts" as CollectionSlug, [{ name: "title", type: "text", localized: true }] as Field[]],
@@ -65,8 +67,10 @@ describe("auto-translate hook — whose identity reaches the runner", () => {
 
     await hook(hookArgs({ user: { id: "anna", collection: "users" } }));
 
-    const [, scope] = enqueue.mock.calls[0] as [unknown, Record<string, unknown>];
-    expect(scope).toMatchObject({ requester: { userId: "anna", userCollection: "users" } });
+    const [work] = enqueue.mock.calls[0] as [AuthorisedWork[]];
+    expect(asAsked(work)[0]).toMatchObject({
+      requester: { userId: "anna", userCollection: "users" },
+    });
   });
 
   it("hands no identity when the save carried none", async () => {
@@ -74,8 +78,8 @@ describe("auto-translate hook — whose identity reaches the runner", () => {
 
     await hook(hookArgs({ user: null }));
 
-    const [, scope] = enqueue.mock.calls[0] as [unknown, Record<string, unknown> | undefined];
-    expect(scope?.requester ?? null).toBeNull();
+    const [work] = enqueue.mock.calls[0] as [AuthorisedWork[]];
+    expect(asAsked(work)[0]?.requester).toBeNull();
   });
 
   it("queues nothing for a saving user this project cannot name", async () => {

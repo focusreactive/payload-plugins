@@ -11,7 +11,8 @@ import type { AuthorisedHandle, AuthorisedWork } from "../../shared/access/autho
  * calls that suite once, and the suite's `describe` names are the list.
  *
  * Two it cannot assert, because they bind the caller rather than the runner:
- * - **A handle is never parsed.** Callers compare it, store it and hand it back.
+ * - **A handle is never parsed.** Callers compare it, store it and hand it back. One handle may
+ *   cover a document's locale list or one locale; the runner chooses and callers cannot tell.
  * - **Nothing promises an order.** Callers that need one sort.
  *
  * Two limits. The obligations reach handles **this runner issued**, and only while the work they
@@ -26,8 +27,9 @@ export interface TaskRunner {
   /**
    * Queues the work and answers one assignment per requested locale.
    *
-   * `scope` joins the reads and writes this makes to the caller's transaction; omit it outside one —
-   * an HTTP route — and each operation opens its own.
+   * `scope` only joins the reads and writes this makes to the caller's transaction; omit it outside
+   * one, such as an HTTP route, and each operation opens its own. It does not say who asked or what
+   * was asked: the plugin keeps both with the work.
    *
    * The plugin has already decided that each document named here is free to take new work, so a
    * runner never looks for a run of its own to merge into.

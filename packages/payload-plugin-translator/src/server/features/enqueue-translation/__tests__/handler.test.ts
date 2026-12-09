@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { asAsked } from "./asAsked.js";
 import type { Payload, PayloadRequest, CollectionSlug } from "payload";
 import { EnqueueTranslationHandler } from "../handler.js";
 import type { EnqueueConfig } from "../model.js";
@@ -45,7 +46,7 @@ describe("EnqueueTranslationHandler", () => {
       json: vi.fn().mockResolvedValue(body),
     }) as unknown as PayloadRequest;
 
-  const enqueuedTasks = () => (mockTaskRunner.enqueue as any).mock.calls[0][0];
+  const enqueuedTasks = () => asAsked((mockTaskRunner.enqueue as any).mock.calls[0][0]);
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -141,20 +142,18 @@ describe("EnqueueTranslationHandler", () => {
 
       await handler.handleDocument(req);
 
-      expect(mockTaskRunner.enqueue).toHaveBeenCalledWith(
-        [
-          {
-            collectionSlug: "posts",
-            collectionId: "doc-123",
-            sourceLng: "en",
-            targetLng: "fr",
-            filters: [],
-            publishOnTranslation: false,
-            lists: { rebuild: false, unlinkedLists: "skip", answers: {} },
-          },
-        ],
-        { requester: null }
-      );
+      expect(enqueuedTasks()).toEqual([
+        {
+          collectionSlug: "posts",
+          collectionId: "doc-123",
+          sourceLng: "en",
+          targetLng: "fr",
+          filters: [],
+          publishOnTranslation: false,
+          lists: { rebuild: false, unlinkedLists: "skip", answers: {} },
+          requester: null,
+        },
+      ]);
     });
 
     it("creates task runner with request payload", async () => {
@@ -268,6 +267,7 @@ describe("EnqueueTranslationHandler", () => {
           filters: [],
           publishOnTranslation: false,
           lists: { rebuild: false, unlinkedLists: "skip", answers: {} },
+          requester: null,
         },
       ]);
     });
@@ -355,13 +355,10 @@ describe("EnqueueTranslationHandler", () => {
 
       const asksFor = leaves("title", "content.#0.heading");
       expect(response.status).toBe(200);
-      expect(mockTaskRunner.enqueue).toHaveBeenCalledWith(
-        [
-          expect.objectContaining({ targetLng: "de", filters: asksFor }),
-          expect.objectContaining({ targetLng: "fr", filters: asksFor }),
-        ],
-        expect.anything()
-      );
+      expect(enqueuedTasks()).toEqual([
+        expect.objectContaining({ targetLng: "de", filters: asksFor }),
+        expect.objectContaining({ targetLng: "fr", filters: asksFor }),
+      ]);
     });
 
     it("refuses a body naming more than one document", async () => {
@@ -401,10 +398,7 @@ describe("EnqueueTranslationHandler", () => {
       const response = await asked({ filters: [] });
 
       expect(response.status).toBe(200);
-      expect(mockTaskRunner.enqueue).toHaveBeenCalledWith(
-        [expect.objectContaining({ filters: [] })],
-        expect.anything()
-      );
+      expect(enqueuedTasks()).toEqual([expect.objectContaining({ filters: [] })]);
     });
   });
 
@@ -526,10 +520,9 @@ describe("EnqueueTranslationHandler", () => {
       const response = await asked(["nobody-answers"]);
 
       expect(response.status).toBe(200);
-      expect(mockTaskRunner.enqueue).toHaveBeenCalledWith(
-        [expect.objectContaining({ filters: [{ kind: "rule", name: "nobody-answers" }] })],
-        expect.anything()
-      );
+      expect(enqueuedTasks()).toEqual([
+        expect.objectContaining({ filters: [{ kind: "rule", name: "nobody-answers" }] }),
+      ]);
     });
   });
 });

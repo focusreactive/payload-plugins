@@ -2,7 +2,8 @@ import type { Payload } from "payload";
 
 import type { TaskRunner } from "../TaskRunner.interface.js";
 import type { TaskRunnerContext } from "../TaskRunnerProvider.interface.js";
-import type { EnqueueAssignment, TaskInput } from "../types.js";
+import type { EnqueueAssignment } from "../types.js";
+import type { AuthorisedWork } from "../../../shared/access/authorised.js";
 import type { RequestScope } from "../../../shared/payload/RequestScope.shapes.js";
 import { swallowOrThrow } from "../../../shared/payload/swallowOrThrow.js";
 
@@ -20,7 +21,7 @@ export class SyncTaskRunner implements TaskRunner {
     this.context = context;
   }
 
-  async enqueue(inputs: TaskInput[], scope: RequestScope = {}): Promise<EnqueueAssignment[]> {
+  async enqueue(inputs: AuthorisedWork[], scope: RequestScope = {}): Promise<EnqueueAssignment[]> {
     const assigned: EnqueueAssignment[] = [];
     const served = new Set<string>();
 
@@ -30,31 +31,9 @@ export class SyncTaskRunner implements TaskRunner {
       served.add(key);
 
       const handle = crypto.randomUUID();
-      const assignment: EnqueueAssignment = {
-        collectionSlug: input.collectionSlug,
-        collectionId: input.collectionId,
-        sourceLng: input.sourceLng,
-        targetLng: input.targetLng,
-        handle,
-      };
-      assigned.push(assignment);
+      assigned.push({ work: input, handle });
       const run = { handle, targetLng: input.targetLng };
-      await this.context.report(
-        this.payload,
-        run,
-        {
-          state: "queued",
-          work: {
-            collectionSlug: input.collectionSlug,
-            collectionId: input.collectionId,
-            sourceLng: input.sourceLng,
-            filters: input.filters,
-            lists: input.lists,
-            publishOnTranslation: input.publishOnTranslation,
-          },
-        },
-        scope
-      );
+      await this.context.report(this.payload, run, { state: "queued", work: input }, scope);
 
       await swallowOrThrow(
         scope,

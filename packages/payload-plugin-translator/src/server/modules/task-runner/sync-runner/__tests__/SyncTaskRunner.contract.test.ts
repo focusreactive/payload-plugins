@@ -13,5 +13,5 @@ assertTaskRunnerContract(
       handler: vi.fn().mockResolvedValue(undefined),
       report,
     }),
-  provider.capabilities
+  provider
 );

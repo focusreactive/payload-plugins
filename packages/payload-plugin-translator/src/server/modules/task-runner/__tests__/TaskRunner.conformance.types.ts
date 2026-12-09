@@ -24,26 +24,12 @@ export const reports: TaskRunnerProvider = {
   capabilities: { stop: true, run: true },
   create: (payload, context) => ({
     enqueue: async (tasks) => {
-      const assigned = tasks.map((task) => ({
-        collectionSlug: task.collectionSlug,
-        collectionId: task.collectionId,
-        sourceLng: task.sourceLng,
-        targetLng: task.targetLng,
-        handle: "run-1",
-      }));
-      for (const a of assigned) {
+      const assigned = tasks.map((work) => ({ work, handle: "run-1" }));
+      for (const { work, handle } of assigned) {
         await context.report(
           payload,
-          { handle: a.handle, targetLng: a.targetLng },
-          {
-            state: "queued",
-            work: {
-              collectionSlug: a.collectionSlug,
-              collectionId: a.collectionId,
-              sourceLng: a.sourceLng,
-              publishOnTranslation: false,
-            },
-          }
+          { handle, targetLng: work.targetLng },
+          { state: "queued", work }
         );
       }
       return assigned;

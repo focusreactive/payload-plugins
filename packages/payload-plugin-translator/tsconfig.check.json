@@ -13,6 +13,7 @@
       "@focus-reactive/payload-plugin-translator": ["./src/index.ts"],
       "@focus-reactive/payload-plugin-translator/provider": ["./src/provider/index.ts"],
       "@focus-reactive/payload-plugin-translator/runner": ["./src/runner/index.ts"],
+      "@focus-reactive/payload-plugin-translator/module": ["./src/module/index.ts"],
       "@focus-reactive/payload-plugin-translator/testing": ["./src/testing/index.ts"]
     }
   },

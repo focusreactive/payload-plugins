@@ -40,7 +40,6 @@ const DEFAULT_STALE_JOB_TIMEOUT_MS = 5 * 60 * 1000;
 const defaultValues = {
   taskName: "translate_document",
   queueName: "translations",
-  jobsCollection: "payload-jobs",
   autoRun: defaultAutoRun,
   staleJobTimeoutMs: DEFAULT_STALE_JOB_TIMEOUT_MS,
   retries: {
@@ -83,7 +82,6 @@ class PayloadJobsRunnerProvider implements TaskRunnerProvider {
       taskName: options?.taskName ?? defaultValues.taskName,
       workflowName: `${options?.taskName ?? defaultValues.taskName}_locales`,
       queueName: options?.queueName ?? defaultValues.queueName,
-      jobsCollection: options?.jobsCollection ?? defaultValues.jobsCollection,
       autoRun,
       staleJobTimeoutMs,
       retries: options?.retries ?? defaultValues.retries,

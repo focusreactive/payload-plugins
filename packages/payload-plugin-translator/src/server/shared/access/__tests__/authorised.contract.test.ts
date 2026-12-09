@@ -12,8 +12,10 @@ describe("AuthorisedWork", () => {
     expectTypeOf<TaskInput & { __brand: "AuthorisedWork" }>().not.toExtend<AuthorisedWork>();
   });
 
-  it("is still a task, so the runner reads it as one", () => {
-    expectTypeOf<AuthorisedWork>().toExtend<TaskInput>();
+  it("shows a runner the document and the locale pair, and nothing the request asked", () => {
+    expectTypeOf<Exclude<keyof AuthorisedWork, symbol>>().toEqualTypeOf<
+      "collectionSlug" | "collectionId" | "sourceLng" | "targetLng"
+    >();
   });
 });
 

@@ -8,10 +8,10 @@ import type { OpenAIStructuredOutput } from "./askOpenAI.js";
 const MEASURED_CHARACTERS = 22_000;
 
 /**
- * `json_object` declares no schema to overflow, and a declared budget must be finite, so this
- * stands in for "no limit": high enough that characters always bind first.
+ * `json_object` declares no schema to overflow, so only characters bind. A call cannot hold more
+ * entries than characters, so this is as high as an honest entry ceiling goes.
  */
-const NO_SCHEMA_TO_OVERFLOW = 100_000;
+const NO_SCHEMA_TO_OVERFLOW = MEASURED_CHARACTERS;
 
 const UNDER_STRICT_SCHEMA_PROPERTY_CEILING = 100;
 

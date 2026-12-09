@@ -3,7 +3,7 @@
 import type { TaskRunner } from "../../../modules/task-runner/TaskRunner.interface.js";
 import type { TaskInput } from "../../../modules/task-runner/types.js";
 import type { AuthorisedHandle, AuthorisedWork } from "../authorised.js";
-import { scopeOf } from "../../payload/identityOf.js";
+import { requesterOf } from "../../payload/identityOf.js";
 import type { Identity } from "../../payload/identityOf.js";
 
 declare const runner: TaskRunner;
@@ -22,11 +22,11 @@ runner.run?.(handle);
 declare const unnameable: { kind: "unnameable" };
 declare const identity: Identity;
 
-// @ts-expect-error an actor this project cannot name has no scope to act in
-scopeOf(unnameable);
+// @ts-expect-error an actor this project cannot name has no requester to act as
+requesterOf(unnameable);
 
 // @ts-expect-error nor can one be built before the unnameable case is ruled out
-scopeOf(identity);
+requesterOf(identity);
 
 declare const asked: AuthorisedWork[];
 declare const askedHandle: AuthorisedHandle;
@@ -42,7 +42,7 @@ export const theQueueTakesWhatTheAskProduced = async (): Promise<void> => {
  * method parameters bivariantly, so declaring the wider type is not a break for an implementer.
  */
 export const aRunnerFromBefore: Pick<TaskRunner, "enqueue" | "stop" | "run"> = {
-  enqueue: async (tasks: TaskInput[]) => {
+  enqueue: async (tasks: Array<{ collectionId: string }>) => {
     void tasks;
     return [];
   },

@@ -2,10 +2,11 @@ import type { Payload, Where } from "payload";
 
 import type { TaskRunner } from "../TaskRunner.interface.js";
 import type { TaskRunnerContext } from "../TaskRunnerProvider.interface.js";
-import type { EnqueueAssignment, TaskInput, RunResult } from "../types.js";
-import type { PayloadJobsRunnerConfig } from "./config.js";
+import type { EnqueueAssignment, RunResult } from "../types.js";
+import { JOBS_COLLECTION, type PayloadJobsRunnerConfig } from "./config.js";
 import { type PayloadJob, type StoredWorkflowInput, ofHandles, pointerOf } from "./store/index.js";
 import { owedOnCancel } from "./model/index.js";
+import { askOf, type AuthorisedWork } from "../../../shared/access/authorised.js";
 import { type RequestScope, freshReq } from "../../../shared/payload/RequestScope.shapes.js";
 
 const ENQUEUE_CONCURRENCY = 10;
@@ -32,19 +33,20 @@ type RunGroup = {
   requesterCollection: string | null;
 };
 
-function runGroupOf(task: TaskInput, scope: RequestScope): RunGroup {
+function runGroupOf(work: AuthorisedWork): RunGroup {
+  const { publishOnTranslation, requester } = askOf(work);
   return {
-    collectionSlug: task.collectionSlug,
-    collectionId: String(task.collectionId),
-    sourceLng: task.sourceLng,
-    publishOnTranslation: task.publishOnTranslation,
-    requesterId: scope.requester?.userId ?? null,
-    requesterCollection: scope.requester?.userCollection ?? null,
+    collectionSlug: work.collectionSlug,
+    collectionId: String(work.collectionId),
+    sourceLng: work.sourceLng,
+    publishOnTranslation,
+    requesterId: requester?.userId ?? null,
+    requesterCollection: requester?.userCollection ?? null,
   };
 }
 
-function runGroupKey(task: TaskInput, scope: RequestScope): string {
-  return JSON.stringify(runGroupOf(task, scope));
+function runGroupKey(work: AuthorisedWork): string {
+  return JSON.stringify(runGroupOf(work));
 }
 
 export class PayloadJobsTaskRunner implements TaskRunner {
@@ -58,10 +60,10 @@ export class PayloadJobsTaskRunner implements TaskRunner {
     this.context = context;
   }
 
-  async enqueue(tasks: TaskInput[], scope: RequestScope = {}): Promise<EnqueueAssignment[]> {
-    const byRunGroup = new Map<string, TaskInput[]>();
+  async enqueue(tasks: AuthorisedWork[], scope: RequestScope = {}): Promise<EnqueueAssignment[]> {
+    const byRunGroup = new Map<string, AuthorisedWork[]>();
     for (const task of tasks) {
-      const key = runGroupKey(task, scope);
+      const key = runGroupKey(task);
       const group = byRunGroup.get(key) ?? [];
       group.push(task);
       byRunGroup.set(key, group);
@@ -85,41 +87,24 @@ export class PayloadJobsTaskRunner implements TaskRunner {
    * finds no record, translates nothing, and leaves a row that is never settled — which blocks the
    * document for good.
    */
-  private async serve(group: TaskInput[], scope: RequestScope): Promise<EnqueueAssignment[]> {
+  private async serve(group: AuthorisedWork[], scope: RequestScope): Promise<EnqueueAssignment[]> {
     const [first] = group;
-    const request = runGroupOf(first, scope);
-    const locales = [...new Set(group.map((task) => task.targetLng))];
-    const asked = new Map(group.map((task) => [task.targetLng, task]));
+    const asked = new Map(group.map((work) => [work.targetLng, work]));
+    const locales = [...asked.keys()];
     const handle = crypto.randomUUID();
 
-    for (const [targetLng, ask] of asked) {
+    for (const [targetLng, work] of asked) {
       await this.context.report(
         this.payload,
         { handle, targetLng },
-        {
-          state: "queued",
-          work: {
-            collectionSlug: first.collectionSlug,
-            collectionId: request.collectionId,
-            sourceLng: request.sourceLng,
-            filters: ask.filters,
-            lists: ask.lists,
-            publishOnTranslation: request.publishOnTranslation,
-          },
-        },
+        { state: "queued", work },
         scope
       );
     }
 
-    await this.queueWorkflow(handle, locales, first.waitUntil, scope);
+    await this.queueWorkflow(handle, locales, askOf(first).waitUntil, scope);
 
-    return locales.map((targetLng) => ({
-      collectionSlug: first.collectionSlug,
-      collectionId: request.collectionId,
-      sourceLng: request.sourceLng,
-      targetLng,
-      handle,
-    }));
+    return [...asked.values()].map((work) => ({ work, handle }));
   }
 
   private async queueWorkflow(
@@ -160,7 +145,7 @@ export class PayloadJobsTaskRunner implements TaskRunner {
     const stopped: Where = { and: [this.ownJobs(), { id: { in: ids } }] };
     await this.payload.jobs.cancel({ where: stopped, queue: this.config.queueName });
     // security-allow local-api: Payload's jobs collection, narrowed by ownJobs() to the jobs this plugin queued
-    await this.payload.delete({ collection: this.config.jobsCollection, where: stopped });
+    await this.payload.delete({ collection: JOBS_COLLECTION, where: stopped });
   }
 
   async run(handle: string): Promise<RunResult> {
@@ -193,7 +178,7 @@ export class PayloadJobsTaskRunner implements TaskRunner {
     const cutoff = new Date(Date.now() - this.config.staleJobTimeoutMs).toISOString();
     // security-allow local-api: Payload's jobs collection, narrowed by ownJobs() to the jobs this plugin queued
     const result = await this.payload.update({
-      collection: this.config.jobsCollection,
+      collection: JOBS_COLLECTION,
       depth: 0,
       where: {
         and: [
@@ -211,7 +196,7 @@ export class PayloadJobsTaskRunner implements TaskRunner {
   private async clearPickerBlockers(id: string | number): Promise<void> {
     // security-allow local-api: clears the picker's own flags on a job this runner had already found among its own by handle
     await this.payload.update({
-      collection: this.config.jobsCollection,
+      collection: JOBS_COLLECTION,
       depth: 0,
       where: { id: { equals: id } },
       data: { processing: false, hasError: false, error: null, waitUntil: null },
@@ -237,7 +222,7 @@ export class PayloadJobsTaskRunner implements TaskRunner {
     // security-allow local-api: Payload's jobs collection, narrowed by ownJobs() to the jobs this plugin queued
     const response = await this.payload.find({
       req: {},
-      collection: this.config.jobsCollection,
+      collection: JOBS_COLLECTION,
       depth: 0,
       pagination: false,
       where: { and: [this.ownJobs(), where] },

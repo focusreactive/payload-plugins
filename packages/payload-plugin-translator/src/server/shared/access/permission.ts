@@ -3,7 +3,7 @@ import { RequesterMissing } from "./RequesterMissing.js";
 import type { CollectionSlug, Payload } from "payload";
 import { createLocalReq, docAccessOperation, NotFound } from "payload";
 
-import type { RequestScope, Requester } from "../payload/RequestScope.shapes.js";
+import type { ActingScope, RequestScope, Requester } from "../payload/RequestScope.shapes.js";
 import { freshReq } from "../payload/RequestScope.shapes.js";
 
 /**
@@ -128,7 +128,7 @@ export async function mayWrite(query: {
 
 export async function rebuildRequester(
   payload: Payload,
-  scope: RequestScope
+  scope: ActingScope
 ): Promise<RebuiltRequester | null> {
   const requester = scope.requester;
   if (!requester) return null;

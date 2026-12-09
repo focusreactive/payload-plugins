@@ -4,6 +4,8 @@ import type { TaskRunnerContext } from "../server/modules/task-runner/index.js";
 import type { TaskEvent } from "../server/modules/task-runner/types.js";
 import type { TranslationLifecycleCallbacks } from "../server/modules/lifecycle/types.js";
 
+import { authorisedByTheSave } from "../server/shared/access/authorised.js";
+import { DEFAULT_LIST_POLICY } from "../core/domain/row-pairing/index.js";
 import { translatorPlugin, type TranslatorPluginConfig } from "../plugin.js";
 import { TranslatorConfigError } from "../core/errors/index.js";
 import { withAutoTranslate } from "../auto-translate-config.js";
@@ -566,12 +568,19 @@ describe("translatorPlugin — lifecycle callbacks", () => {
         "onQueued",
         {
           state: "queued",
-          work: {
-            collectionSlug: "posts" as CollectionSlug,
-            collectionId: "doc-1",
-            sourceLng: "en",
-            publishOnTranslation: false,
-          },
+          work: authorisedByTheSave(
+            [
+              {
+                collectionSlug: "posts" as CollectionSlug,
+                collectionId: "doc-1",
+                sourceLng: "en",
+                targetLng: "de",
+                lists: DEFAULT_LIST_POLICY,
+                publishOnTranslation: false,
+              },
+            ],
+            null
+          )[0],
         },
       ],
       ["delivered", "onCompleted", { state: "delivered" }],

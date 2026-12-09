@@ -8,8 +8,8 @@ type PromptAddition = string;
  * @since 0.11.0
  */
 export type SystemPromptContext = {
-  sourceLang: LanguageCode;
-  targetLang: LanguageCode;
+  sourceLng: LanguageCode;
+  targetLng: LanguageCode;
   defaultPrompt: string;
   /**
    * @since 0.18.0
@@ -51,8 +51,8 @@ Maintain any special formatting, placeholders, or variables within the values if
 
   const prompt = override
     ? await override({
-        sourceLang: sourceLng,
-        targetLang: targetLng,
+        sourceLng,
+        targetLng,
         defaultPrompt,
         document,
       })

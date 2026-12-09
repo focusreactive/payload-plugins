@@ -3,9 +3,7 @@ import type { Payload, CollectionSlug } from "payload";
 
 import { createSyncRunner } from "../SyncRunnerProvider.js";
 import type { TaskRunnerContext } from "../../TaskRunnerProvider.interface.js";
-import type { TaskInput } from "../../types.js";
-import type { AuthorisedWork } from "../../../../shared/access/authorised.js";
-import { DEFAULT_LIST_POLICY } from "../../../../../core/domain/row-pairing/index.js";
+import { aWork } from "../../__tests__/fixtures/aWork.js";
 
 const fakePayload = {} as Payload;
 
@@ -14,14 +12,7 @@ const makeContext = (handler: TaskRunnerContext["handler"]): TaskRunnerContext =
   report: vi.fn().mockResolvedValue(undefined),
 });
 
-const sampleInput: TaskInput = {
-  lists: DEFAULT_LIST_POLICY,
-  collectionSlug: "pages" as CollectionSlug,
-  collectionId: "1",
-  sourceLng: "en",
-  targetLng: "de",
-  publishOnTranslation: false,
-};
+const sampleInput = aWork({ collectionSlug: "pages" as CollectionSlug, collectionId: "1" });
 
 describe("SyncRunnerProvider", () => {
   // The decoupling guarantee (translator plan, 0c): create() takes its handler
@@ -37,7 +28,7 @@ describe("SyncRunnerProvider", () => {
     const runner = createSyncRunner();
 
     const taskRunner = runner.create(fakePayload, makeContext(handler));
-    await taskRunner.enqueue([sampleInput as AuthorisedWork]);
+    await taskRunner.enqueue([sampleInput]);
 
     expect(handler).toHaveBeenCalledTimes(1);
     expect(handler).toHaveBeenCalledWith(

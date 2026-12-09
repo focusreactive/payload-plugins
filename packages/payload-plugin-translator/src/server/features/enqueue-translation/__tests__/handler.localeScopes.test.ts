@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { asAsked } from "./asAsked.js";
 import type { CollectionSlug, PayloadRequest } from "payload";
 
 import { EnqueueTranslationHandler } from "../handler.js";
@@ -59,7 +60,7 @@ describe("one document enqueue with a scope per locale", () => {
       }),
     }) as unknown as PayloadRequest;
 
-  const enqueued = () => vi.mocked(runner.enqueue).mock.calls[0]?.[0];
+  const enqueued = () => asAsked(vi.mocked(runner.enqueue).mock.calls[0]?.[0] ?? []);
 
   beforeEach(() => {
     runner = { enqueue: vi.fn().mockResolvedValue(undefined), stop: vi.fn(), run: vi.fn() };

@@ -154,8 +154,8 @@ export type EnqueueAssignmentOutput = {
 
 export const toAssignmentOutputs = (assigned: EnqueueAssignment[]): EnqueueAssignmentOutput[] =>
   assigned.map((entry) => ({
-    collection_slug: entry.collectionSlug,
-    collection_id: entry.collectionId,
-    target_lng: entry.targetLng,
+    collection_slug: entry.work.collectionSlug,
+    collection_id: entry.work.collectionId,
+    target_lng: entry.work.targetLng,
     handle: entry.handle,
   }));

@@ -1,4 +1,4 @@
-import { decodeSegments, encodeSegments } from "@focus-reactive/payload-plugin-translator";
+import { decodeSegments, encodeSegments } from "@focus-reactive/payload-plugin-translator/provider";
 import type { AskModel } from "@focus-reactive/payload-plugin-translator";
 
 /**

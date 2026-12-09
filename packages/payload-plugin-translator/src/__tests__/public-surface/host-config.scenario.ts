@@ -43,7 +43,6 @@ export const everyLocale: AutoTranslateConfig = { targets: ["de", "fr"], debounc
 export const serverless: PayloadJobsRunnerOptions = {
   taskName: "translate_document",
   queueName: "translations",
-  jobsCollection: "payload-jobs",
   autoRun: false,
   staleJobTimeoutMs: 600_000,
   retries: { attempts: 3, backoff: { type: "exponential", delay: 5000 } },

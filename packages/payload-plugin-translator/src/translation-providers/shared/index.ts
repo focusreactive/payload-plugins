@@ -2,17 +2,11 @@ export { createTranslationProvider } from "./AskModel.provider.js";
 export type { AskModel, ModelRequest, TranslationProviderConfig } from "./AskModel.provider.js";
 
 export type { JsonSchemaObject } from "./buildResponseSchema.js";
-export {
-  inlineMarksInstruction,
-  canEncodeSegments,
-  decodeSegments,
-  encodeSegments,
-} from "./wire/index.js";
+export { canEncodeSegments, decodeSegments, encodeSegments } from "./wire/index.js";
 export type { SystemPromptBuilder, SystemPromptContext } from "./buildSystemPrompt.js";
 
 export { errorMessageLower } from "./errors/index.js";
 export {
-  TranslationProviderError,
   NoContentError,
   UnparseableReplyError,
   KeySetMismatchError,

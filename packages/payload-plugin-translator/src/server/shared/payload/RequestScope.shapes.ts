@@ -1,13 +1,18 @@
 /**
- * The caller's transaction and identity, which Payload carries nowhere ambiently: an operation joins a
- * transaction only when the id is passed under `req` on that call, and sees a user only when one is
- * passed with it.
+ * The caller's transaction, which Payload carries nowhere ambiently: an operation joins a
+ * transaction only when the id is passed under `req` on that call.
  *
  * A slice, not the whole `PayloadRequest`: Payload reuses one request object across every document of
  * a bulk update.
  */
 export type RequestScope = {
   transactionID?: string | number;
+};
+
+/**
+ * A scope that also names who the work runs as; only the plugin builds and reads one.
+ */
+export type ActingScope = RequestScope & {
   requester?: Requester | null;
 };
 

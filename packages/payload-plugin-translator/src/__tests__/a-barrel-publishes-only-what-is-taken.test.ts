@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
  * that name is public API reached through two stars. Removing what it reports breaks the package.
  *
  * So a name is kept when something outside the barrel's own directory takes it, or when a file
- * re-exports it onward and the name is wanted there in turn. The two published entry points are
+ * re-exports it onward and the name is wanted there in turn. The published entry points are
  * wanted in full: their consumers are outside the package, where no import is visible.
  *
  * The rule allows a name published for a consumer that does not exist yet, when that consumer is a
@@ -25,7 +25,13 @@ import { describe, expect, it } from "vitest";
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGE = path.join(SRC, "..");
 
-const ENTRY_POINTS = [path.join(SRC, "index.ts"), path.join(SRC, "testing", "index.ts")];
+const ENTRY_POINTS = [
+  path.join(SRC, "index.ts"),
+  path.join(SRC, "provider", "index.ts"),
+  path.join(SRC, "runner", "index.ts"),
+  path.join(SRC, "module", "index.ts"),
+  path.join(SRC, "testing", "index.ts"),
+];
 
 type EdgeKind = "takes-names" | "takes-everything" | "forwards-names" | "forwards-everything";
 

@@ -36,6 +36,9 @@ export type { AutoTranslateConfig };
  *   collections: [withAutoTranslate(Posts, { targets: ['de', 'fr'], debounceMs: 2000 })],
  *   translationProvider,
  *   runner,
+ *   access: { translate: fromThePanel(isStaff) },
+ *   modules: [],
+ *   components: [],
  * })
  * ```
  *

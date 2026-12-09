@@ -29,7 +29,6 @@ describe("PayloadJobsTaskRunner — cancel reaches only the plugin's own jobs", 
       taskName: "translate_document",
       workflowName: "translate_document_locales",
       queueName: "translations",
-      jobsCollection: "payload-jobs",
       staleJobTimeoutMs: 60_000,
     } as PayloadJobsRunnerConfig;
 

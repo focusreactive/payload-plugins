@@ -12,17 +12,6 @@ import type {
   TaskRunner,
   TaskRunnerContext,
 } from "@focus-reactive/payload-plugin-translator/runner";
-import { assertTaskRunnerContract } from "@focus-reactive/payload-plugin-translator/testing";
-
-function assignmentOf(work: AuthorisedWork, handle: string): EnqueueAssignment {
-  return {
-    collectionSlug: work.collectionSlug,
-    collectionId: work.collectionId,
-    sourceLng: work.sourceLng,
-    targetLng: work.targetLng,
-    handle,
-  };
-}
 
 const NO_LOCALE = "";
 
@@ -41,11 +30,13 @@ export class QueueRunner implements TaskRunner {
   }
 
   async enqueue(tasks: AuthorisedWork[], scope?: RequestScope): Promise<EnqueueAssignment[]> {
-    const assigned = tasks.map((work) =>
-      assignmentOf(work, `${work.collectionId}:${work.targetLng}`)
-    );
-    for (const each of assigned) {
-      const run: RunRef = { handle: each.handle, targetLng: each.targetLng };
+    const assigned: EnqueueAssignment[] = tasks.map((work) => ({
+      work,
+      handle: `${work.collectionId}:${work.targetLng}`,
+    }));
+    for (const { work, handle } of assigned) {
+      const run: RunRef = { handle, targetLng: work.targetLng };
+      await this.report(this.payload, run, { state: "queued", work }, scope);
       await this.report(this.payload, run, settled(run, null), scope);
     }
     return assigned;
@@ -65,12 +56,3 @@ export class QueueRunner implements TaskRunner {
 }
 
 export const queueCapabilities: RunnerCapabilities = { stop: true, run: true };
-
-declare const payload: Payload;
-export function conformance(): void {
-  assertTaskRunnerContract(
-    "queue",
-    (report) => new QueueRunner(payload, report),
-    queueCapabilities
-  );
-}

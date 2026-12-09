@@ -5,9 +5,13 @@ import { wireTranslateRunner } from "../wireTranslateRunner.js";
 import { runRow, storeDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 import type { RunRecordStoreDouble } from "../../../modules/runs/__tests__/fixtures/runRecordStore.js";
 import type { TaskRunnerContext, TaskRunnerProvider } from "../../../modules/task-runner/index.js";
-import type { QueuedWork } from "../../../modules/task-runner/types.js";
-import type { RequestScope } from "../../../shared/payload/RequestScope.shapes.js";
-import { asRequester } from "../../../shared/payload/RequestScope.shapes.js";
+import { authorisedByTheSave } from "../../../shared/access/authorised.js";
+import { DEFAULT_LIST_POLICY } from "../../../../core/domain/row-pairing/index.js";
+import {
+  asRequester,
+  type RequestScope,
+  type Requester,
+} from "../../../shared/payload/RequestScope.shapes.js";
 import type { CollectionSchemaMap } from "../../../../types/CollectionSchemaMap.js";
 import type { TranslationLifecycleCallbacks } from "../../../modules/lifecycle/index.js";
 import type { TranslationProvider } from "../../../../core/domain/translation-providers/index.js";
@@ -19,13 +23,23 @@ vi.mock("../translateDocument.js", () => ({ translateDocument }));
 
 const theRun = { handle: "run-7", targetLng: "de" };
 
-const work = (over: Partial<QueuedWork> = {}): QueuedWork => ({
-  collectionSlug: "posts" as CollectionSlug,
-  collectionId: "doc-1",
-  sourceLng: "en",
-  publishOnTranslation: false,
-  ...over,
-});
+const work = (over: { publishOnTranslation?: boolean; requester?: Requester } = {}) => {
+  const { requester = null, ...ask } = over;
+  return authorisedByTheSave(
+    [
+      {
+        collectionSlug: "posts" as CollectionSlug,
+        collectionId: "doc-1",
+        sourceLng: "en",
+        targetLng: "de",
+        lists: DEFAULT_LIST_POLICY,
+        publishOnTranslation: false,
+        ...ask,
+      },
+    ],
+    requester
+  )[0];
+};
 
 const idleRunner = (keep: (context: TaskRunnerContext) => void): TaskRunnerProvider => ({
   capabilities: { stop: false, run: false },
@@ -76,12 +90,10 @@ describe("the plugin's own record of a run", () => {
 
   describe("when a locale is queued", () => {
     it("writes one row carrying the work and whoever asked for it", async () => {
-      await context.report(
-        payload,
-        theRun,
-        { state: "queued", work: work({ publishOnTranslation: true }) },
-        { requester: asRequester(7, "users") }
-      );
+      await context.report(payload, theRun, {
+        state: "queued",
+        work: work({ publishOnTranslation: true, requester: asRequester(7, "users") }),
+      });
 
       expect(store.recordQueued).toHaveBeenCalledTimes(1);
       expect(store.recordQueued).toHaveBeenCalledWith(

@@ -5,8 +5,8 @@ import type { Payload, CollectionSlug } from "payload";
 import { TransportError } from "../../../../../translation-providers/shared/errors/index.js";
 import { SyncTaskRunner } from "../SyncTaskRunner.js";
 import type { TaskHandler } from "../../TaskRunnerProvider.interface.js";
-import type { RunRef, TaskEvent, TaskInput } from "../../types.js";
-import { DEFAULT_LIST_POLICY } from "../../../../../core/domain/row-pairing/index.js";
+import type { RunRef, TaskEvent } from "../../types.js";
+import { aWork } from "../../__tests__/fixtures/aWork.js";
 
 type Reported = { run: RunRef; event: TaskEvent };
 
@@ -37,15 +37,7 @@ describe("SyncTaskRunner", () => {
     using(vi.fn().mockResolvedValue(undefined));
   });
 
-  const createInput = (overrides: Partial<TaskInput> = {}): TaskInput => ({
-    lists: DEFAULT_LIST_POLICY,
-    collectionSlug: "posts" as CollectionSlug,
-    collectionId: "doc-123",
-    sourceLng: "en",
-    targetLng: "de",
-    publishOnTranslation: false,
-    ...overrides,
-  });
+  const createInput = aWork;
 
   describe("enqueue", () => {
     it("executes handler immediately", async () => {
@@ -80,7 +72,7 @@ describe("SyncTaskRunner", () => {
         createInput({ targetLng: "fr" }),
       ]);
 
-      expect(answer.map((entry) => entry.targetLng)).toEqual(["de", "fr"]);
+      expect(answer.map((entry) => entry.work.targetLng)).toEqual(["de", "fr"]);
       expect(new Set(answer.map((entry) => entry.handle)).size, "each run its own name").toBe(2);
     });
 

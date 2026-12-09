@@ -65,6 +65,7 @@ const PUBLISHED = {
       "TaskRunnerContext",
     ],
   },
+  "module/index.ts": { values: [], types: [] },
   "testing/index.ts": {
     values: ["assertCallBudgetIsHonest", "assertTaskRunnerContract"],
     types: ["BudgetProbe", "MakeTaskRunner"],

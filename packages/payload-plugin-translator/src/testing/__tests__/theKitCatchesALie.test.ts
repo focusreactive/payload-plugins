@@ -1,14 +1,11 @@
-import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const run = promisify(execFile);
+import {
+  outcomesOf as outcomesIn,
+  reportedChecks,
+  type Reported,
+} from "./fixtures/reportedChecks.js";
 
-const PACKAGE = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const CONFIG = "src/testing/__tests__/fixtures/budgetClaims.vitest.config.ts";
 
 const ENTRY_CEILING = "takes maxEntries values in one call";
@@ -16,56 +13,14 @@ const CHARACTER_CEILING = "takes maxCharacters of text in one value";
 const SEGMENT_CEILING = "takes a paragraph of maxEntries segments";
 const BOTH_CEILINGS = "takes both ceilings at once";
 
-type Outcome = "passed" | "failed";
-type Reported = { status: Outcome; fullName: string };
-
-/**
- * The kit's answer *is* a vitest run, so the only honest way to show that it fails a dishonest
- * provider is to start one and read what it reported. The fixture declares seven providers, six of
- * them lying in a different way.
- */
-const reportedChecks = async (): Promise<Reported[]> => {
-  const directory = await mkdtemp(join(tmpdir(), "budget-claims-"));
-  const outputFile = join(directory, "claims.json");
-
-  try {
-    const failure = await run(
-      "bunx",
-      ["vitest", "run", "--config", CONFIG, "--reporter=json", "--outputFile", outputFile],
-      {
-        cwd: PACKAGE,
-      }
-    ).catch((thrown: unknown) => thrown);
-
-    const report = await readFile(outputFile, "utf-8").catch((unreadable: unknown) => {
-      throw new Error(
-        `the fixture run wrote no report: ${String(unreadable)}\n${String((failure as { stderr?: string } | undefined)?.stderr ?? "")}`
-      );
-    });
-
-    const files = (JSON.parse(report) as { testResults: { assertionResults: Reported[] }[] })
-      .testResults;
-    return files.flatMap((file) => file.assertionResults);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-};
-
 describe("assertCallBudgetIsHonest, run against providers that lie", () => {
   let checks: Reported[] = [];
 
   beforeAll(async () => {
-    checks = await reportedChecks();
+    checks = await reportedChecks(CONFIG);
   }, 120_000);
 
-  /** Keyed by the check's own title, so reordering the kit's checks does not rewrite this test. */
-  const outcomesOf = (provider: string): Record<string, Outcome> => {
-    const mine = checks.filter((check) => check.fullName.startsWith(`${provider} `));
-    expect(mine.length, `the fixture reported nothing for "${provider}"`).toBeGreaterThan(0);
-    return Object.fromEntries(
-      mine.map((check) => [check.fullName.slice(provider.length + 1), check.status])
-    );
-  };
+  const outcomesOf = (provider: string) => outcomesIn(checks, provider);
 
   it("passes every check for a provider that survives what it declared", () => {
     expect(Object.values(outcomesOf("an honest provider"))).not.toContain("failed");

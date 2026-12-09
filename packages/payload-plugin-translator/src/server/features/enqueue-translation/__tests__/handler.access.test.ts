@@ -192,9 +192,6 @@ describe("a document the caller may not read, where the write is live", () => {
 
     expect(response.status).toBe(200);
     expect((await response.json()).data.refused).toEqual(["theirs"]);
-    expect(runner.enqueue, "nothing was authorised, so nothing is queued").toHaveBeenCalledWith(
-      [],
-      expect.anything()
-    );
+    expect(runner.enqueue, "nothing was authorised, so nothing is queued").toHaveBeenCalledWith([]);
   });
 });

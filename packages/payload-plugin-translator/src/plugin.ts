@@ -187,6 +187,21 @@ function refuseAWorldWeCannotServe(
   }
 }
 
+const schemaMapOf = (
+  collections: CollectionConfig[],
+  blocks: Config["blocks"]
+): CollectionSchemaMap => {
+  return new Map(
+    collections.map((col) => [col.slug, projectFieldsToFieldLike(col.fields, blocks)])
+  );
+};
+
+const provenanceSection = (parts: ReturnType<typeof configureProvenance>) => {
+  return parts
+    ? { provenance: { storeFactory: parts.storeFactory, stalenessFactory: parts.stalenessFactory } }
+    : {};
+};
+
 /**
  * Creates a translation plugin for Payload CMS collections.
  *
@@ -202,6 +217,8 @@ function refuseAWorldWeCannotServe(
  *           client: new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 60_000 }),
  *           params: { model: 'gpt-5.4-mini' },
  *         }),
+ *         // What one call may carry; without it every call is unlimited.
+ *         capabilities: { callBudget: OPENAI_CALL_BUDGET.json_schema },
  *       }),
  *       runner: createPayloadJobsRunner(),
  *       // Each right is yours to decide; see Access control in the README.
@@ -221,21 +238,6 @@ function refuseAWorldWeCannotServe(
  * })
  * ```
  */
-const schemaMapOf = (
-  collections: CollectionConfig[],
-  blocks: Config["blocks"]
-): CollectionSchemaMap => {
-  return new Map(
-    collections.map((col) => [col.slug, projectFieldsToFieldLike(col.fields, blocks)])
-  );
-};
-
-const provenanceSection = (parts: ReturnType<typeof configureProvenance>) => {
-  return parts
-    ? { provenance: { storeFactory: parts.storeFactory, stalenessFactory: parts.stalenessFactory } }
-    : {};
-};
-
 export function translatorPlugin(
   pluginConfig: TranslatorPluginConfig
 ): (config: Config) => Promise<Config> {

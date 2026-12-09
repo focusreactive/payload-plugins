@@ -4,6 +4,10 @@ import type { PayloadRequest } from "payload";
  * How the caller signed in. Each value is a strategy this package recognises by name; `other` is
  * every strategy it does not, including one a host or a future release adds.
  *
+ * `session` does not mean the panel: Payload's one cookie strategy serves every auth collection, so
+ * a signed-in site customer is `session` too. Pair it with a collection or role check. `mcp` does
+ * not reach the plugin's routes today, because Payload does not authenticate MCP keys on REST.
+ *
  * `other` rather than `session` for the unknown case, because a host writes `channel === "session"`
  * to mean "from the panel only" — and an unrecognised strategy passing that test would widen the
  * grant it was written to narrow.

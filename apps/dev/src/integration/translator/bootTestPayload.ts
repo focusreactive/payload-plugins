@@ -16,8 +16,8 @@ import {
   type TranslatorPluginConfig,
   type TranslationLifecycleCallbacks,
   type TranslationProvider,
-  type TranslationRequest,
 } from "@focus-reactive/payload-plugin-translator";
+import type { TranslationRequest } from "@focus-reactive/payload-plugin-translator/provider";
 import {
   buildConfig,
   getPayload,

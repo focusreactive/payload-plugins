@@ -5,10 +5,10 @@ import {
   NoContentError,
   ProviderConfigurationError,
   TransportError,
-  TranslationProviderError,
   UnparseableReplyError,
   asTranslatorError,
 } from "../index.js";
+import { TranslationProviderError } from "../TranslationProviderError.js";
 
 describe("the failure taxonomy", () => {
   it("gives every leaf its own code", () => {

@@ -63,7 +63,14 @@ export type TranslatedValue =
 export type TranslationOutput = Record<TranslationIndex, TranslatedValue>;
 
 /**
- * Failure causes a translation provider can report.
+ * Failure causes a translation provider can report, and what each does to the run.
+ *
+ * - `no-content`: the reply held nothing to read; the call fails and the run stops.
+ * - `unparseable-reply`: the reply was not the JSON asked for; the call fails and the run stops.
+ * - `key-set-mismatch`: the reply's keys differ from the call's; the call's values stay in the
+ *   source language, and the run goes on while at least one other call of it was answered.
+ * - `transport`: the model or the network could not be reached; the call fails and the run stops.
+ * - `config`: the provider is set up wrongly; the call fails and the run stops.
  *
  * @since 0.11.0
  */
@@ -102,8 +109,9 @@ export type TranslationRequest = {
 };
 
 /**
- * A thrown error that is not one of this package's provider errors is re-wrapped and its `code`
- * replaced, so only those classes carry a {@link TranslationFailureCode} through.
+ * A provider fails by throwing. The contract of a failure is its `code`: throw any `Error`, or one
+ * carrying a {@link TranslationFailureCode} in `code` to say what went wrong. An error with no code
+ * stops the run as it is. Match on `code`, never on a class.
  */
 export interface TranslationProvider {
   translate(input: TranslationInput, request: TranslationRequest): Promise<TranslationOutput>;

@@ -2,7 +2,7 @@ import type { Payload } from "payload";
 
 import { AUTO_TRANSLATE_SKIP_CONTEXT_KEY } from "../../../types/AutoTranslateContext.js";
 import type { RunTarget } from "../../modules/translation-run/index.js";
-import type { RequestScope } from "../../shared/payload/RequestScope.shapes.js";
+import type { ActingScope } from "../../shared/payload/RequestScope.shapes.js";
 import { freshReq } from "../../shared/payload/RequestScope.shapes.js";
 import { fetchDocumentLocale } from "../../shared/payload/documentLocale.js";
 import { SourceUnreadable } from "./SourceUnreadable.js";
@@ -76,7 +76,7 @@ export type TargetDocument = {
 export async function openTargetDocument(args: {
   payload: Payload;
   target: RunTarget;
-  scope: RequestScope;
+  scope: ActingScope;
 }): Promise<TargetDocument> {
   const { payload, target, scope } = args;
   const { collection, documentId, sourceLocale, targetLocale } = target;
