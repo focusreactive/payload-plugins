@@ -1,3 +1,10 @@
+# @focus-reactive/payload-plugin-json-form-builder [2.2.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-json-form-builder@2.1.0...@focus-reactive/payload-plugin-json-form-builder@2.2.0) (2026-12-09)
+
+
+### Features
+
+* **json-form-builder:** row sections and a color kind ([#323](https://github.com/focusreactive/payload-plugins/issues/323)) ([390e6c3](https://github.com/focusreactive/payload-plugins/commit/390e6c347569cb3a296b920ae886f0f090e0d644))
+
 # @focus-reactive/payload-plugin-json-form-builder [2.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-json-form-builder@2.0.2...@focus-reactive/payload-plugin-json-form-builder@2.1.0) (2026-12-08)
 
 
