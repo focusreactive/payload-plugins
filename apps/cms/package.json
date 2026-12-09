@@ -79,6 +79,7 @@
     "next": "16.4.6",
     "next-intl": "4.12.0",
     "payload": "3.90.1",
+    "payload-content-agent": "git+https://www.github.com/focusreactive/payload-content-agent.git#6562e94fbbdf",
     "pg": "8.20.0",
     "react": "19.2.1",
     "react-day-picker": "9.14.0",

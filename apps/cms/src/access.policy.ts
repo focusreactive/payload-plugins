@@ -30,6 +30,9 @@ const isPageAuthor = hasRole("admin", "user", "author");
 // Every role of the template. A role added to the users collection gets nothing until it is listed here.
 const isStaff = hasRole("admin", "user", "author", "editor");
 
+// The agent's MCP transport acts with the shared MCP key's grants, whoever is chatting.
+export const canUseContentAgent = isAdmin;
+
 const ownAccount = filter(({ req }) =>
   req.user?.collection === "users" ? { id: { equals: req.user.id } } : false
 );
@@ -48,6 +51,12 @@ const pluginOwned = { create: nobody, read: nobody, update: nobody, delete: nobo
 const adminOnly = { create: isAdmin, read: isAdmin, update: isAdmin, delete: isAdmin } as const;
 // Custom HTML runs as script on the site origin, which is also the admin origin.
 const scriptOnlyByAdmins = { create: isAdmin, update: isAdmin } as const;
+
+const contentAgentEndpoint = (method: string, path: string) => ({
+  method,
+  path: `/content-agent/${path}`,
+  reason: "payload-content-agent route; the plugin refuses callers that canUseContentAgent refuses",
+});
 
 export const accessPolicy = defineAccessPolicy({
   collections: {
@@ -193,5 +202,15 @@ export const accessPolicy = defineAccessPolicy({
       reason:
         "Vercel Blob client uploads; the storage plugin requires a signed-in user with create or update access to the upload collection",
     },
+    contentAgentEndpoint("post", "chat"),
+    contentAgentEndpoint("get", "conversations"),
+    contentAgentEndpoint("get", "messages"),
+    contentAgentEndpoint("get", "init"),
+    contentAgentEndpoint("post", "init"),
+    contentAgentEndpoint("get", "diff"),
+    contentAgentEndpoint("post", "publish"),
+    contentAgentEndpoint("get", "changes"),
+    contentAgentEndpoint("get", "rating"),
+    contentAgentEndpoint("post", "rating"),
   ],
 }) satisfies AccessPolicy<Config>;
