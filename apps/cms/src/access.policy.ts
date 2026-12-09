@@ -30,7 +30,6 @@ const isPageAuthor = hasRole("admin", "user", "author");
 // Every role of the template. A role added to the users collection gets nothing until it is listed here.
 const isStaff = hasRole("admin", "user", "author", "editor");
 
-// The agent's MCP transport acts with the shared MCP key's grants, whoever is chatting.
 export const canUseContentAgent = isAdmin;
 
 const ownAccount = filter(({ req }) =>

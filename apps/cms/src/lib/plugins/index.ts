@@ -457,8 +457,7 @@ export const plugins: Plugin[] = [
       apiKey: process.env.ANTHROPIC_API_KEY,
       disabled: !process.env.MCP_API_KEY,
       mcpApiKey: process.env.MCP_API_KEY ?? "",
-      // serverURL falls back to the production domain on a preview: the agent would drive
-      // production's MCP and send the admin's cookie there when it loads an image.
+      // On a preview serverURL is the production domain.
       imageInput: !isPreview,
       mcpUrl: isPreview ? `https://${process.env.VERCEL_URL}/api/mcp` : undefined,
       memoryDatabaseUrl: process.env.DATABASE_URL,
