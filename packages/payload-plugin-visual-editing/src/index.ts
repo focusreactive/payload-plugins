@@ -14,7 +14,10 @@ import {
   createUnsavedRichTextHook,
 } from "./server/unsavedRichText/hooks.js";
 import { createSchemaCache, withSchemaCache } from "./server/schemaCache.js";
-import { createStaleSaveHook } from "./server/hooks/staleSaveHook.js";
+import {
+  createCollectionStaleSaveHook,
+  createGlobalStaleSaveHook,
+} from "./server/hooks/staleSaveHook.js";
 import { createStripStegaHook } from "./server/hooks/stripStegaHook.js";
 import { withStoredValuesKept } from "./server/hooks/storedValuesHook.js";
 import { registerVisualEditingEndpoints } from "./server/endpoints.js";
@@ -141,7 +144,8 @@ export const visualEditingPlugin = createGuardedPlugin<
       unmarkedCollections: skipCols,
     });
     const stripStega = createStripStegaHook();
-    const refuseStaleSaves = inlineEditing ? [createStaleSaveHook()] : [];
+    const refuseStaleSaves = inlineEditing ? [createCollectionStaleSaveHook()] : [];
+    const refuseStaleGlobalSaves = inlineEditing ? [createGlobalStaleSaveHook()] : [];
     const unsavedRichText = instantPreview ? [createUnsavedRichTextHook(schemaCache)] : [];
     const globalUnsavedRichText = instantPreview
       ? [createGlobalUnsavedRichTextHook(schemaCache)]
@@ -189,7 +193,11 @@ export const visualEditingPlugin = createGuardedPlugin<
             ...global.hooks,
             beforeOperation: [...(global.hooks?.beforeOperation ?? []), globalBeforeOperation],
             beforeRead: [...(global.hooks?.beforeRead ?? []), ...globalUnsavedRichText],
-            beforeChange: [...refuseStaleSaves, ...(global.hooks?.beforeChange ?? []), stripStega],
+            beforeChange: [
+              ...refuseStaleGlobalSaves,
+              ...(global.hooks?.beforeChange ?? []),
+              stripStega,
+            ],
             afterRead: [...(global.hooks?.afterRead ?? []), globalAfterRead],
           },
         };

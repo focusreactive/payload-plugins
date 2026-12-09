@@ -6,6 +6,8 @@ import type { Rest } from "../support/restRequests";
 import type { Site } from "../support/realPayload";
 
 import { STALE_SAVE_MESSAGE, STALE_SAVE_STATUS } from "../../src/server/hooks/staleSaveHook";
+import { rememberPageWrite } from "../../src/server/pageWrites";
+import { storedDocumentOf } from "../../src/server/storedDocument";
 import { withoutMarker } from "../../src/shared/stegaText";
 import { START_TIMEOUT_MS, seedSite, startRealPayload } from "../support/realPayload";
 import { restOf } from "../support/restRequests";
@@ -37,8 +39,13 @@ describe("a save from a form that holds an older version of its document", () =>
 
   const storedTitle = async () => withoutMarker(String((await storedPage()).title));
 
+  const HOME = () => ({ collectionSlug: "pages", docId: site.home, kind: "collection" as const });
+
   const writtenElsewhere = (title: string) =>
     payload.update({ collection: "pages", data: { title }, draft: true, id: site.home });
+
+  const writtenOnThePage = async (title: string) =>
+    rememberPageWrite(payload, HOME(), await writtenElsewhere(title));
 
   beforeAll(async () => {
     payload = await startRealPayload({
@@ -53,9 +60,9 @@ describe("a save from a form that holds an older version of its document", () =>
 
   afterAll(() => payload.destroy());
 
-  it("is refused, and leaves what was written in another window as it is", async () => {
+  it("is refused when the page wrote the stored version, and leaves what it wrote as it is", async () => {
     const { updatedAt: heldByTheForm } = await storedPage();
-    await writtenElsewhere("Written in another window");
+    await writtenOnThePage("Written in another window");
 
     const saved = await autosave(pagePath(), { title: "Stale", updatedAt: heldByTheForm });
 
@@ -77,8 +84,18 @@ describe("a save from a form that holds an older version of its document", () =>
     expect((await storedPage()).updatedAt).toBe(heldByTheForm);
   });
 
+  it("goes through when an earlier save of a form wrote the stored version, as two autosaves of one form in a row do", async () => {
+    const { updatedAt: heldByTheForm } = await storedPage();
+    await autosave(pagePath(), { title: "Typed", updatedAt: heldByTheForm });
+
+    const saved = await autosave(pagePath(), { title: "Typed on", updatedAt: heldByTheForm });
+
+    expect(saved.status).toBe(200);
+    expect(await storedTitle()).toBe("Typed on");
+  });
+
   it("goes through when it names no version", async () => {
-    await writtenElsewhere("Written again");
+    await writtenOnThePage("Written again");
 
     const saved = await autosave(pagePath(), { title: "Unversioned" });
 
@@ -87,7 +104,7 @@ describe("a save from a form that holds an older version of its document", () =>
 
   it("is not checked for a write of the Local API", async () => {
     const { updatedAt } = await storedPage();
-    await writtenElsewhere("Newer");
+    await writtenOnThePage("Newer");
 
     await payload.update({
       collection: "pages",
@@ -101,7 +118,11 @@ describe("a save from a form that holds an older version of its document", () =>
 
   it("is refused for a global as well", async () => {
     const { updatedAt: heldByTheForm } = await payload.findGlobal({ depth: 0, slug: "settings" });
-    await payload.updateGlobal({ data: { siteName: "Renamed elsewhere" }, slug: "settings" });
+    await rememberPageWrite(
+      payload,
+      { collectionSlug: "settings", kind: "global" },
+      await payload.updateGlobal({ data: { siteName: "Renamed elsewhere" }, slug: "settings" })
+    );
 
     const saved = await autosave(
       "/globals/settings?depth=0",
@@ -112,5 +133,22 @@ describe("a save from a form that holds an older version of its document", () =>
     expect(saved.status).toBe(STALE_SAVE_STATUS);
     const stored = await payload.findGlobal({ depth: 0, slug: "settings" });
     expect(withoutMarker(String(stored.siteName))).toBe("Renamed elsewhere");
+  });
+
+  it("is refused after a draft the plugin saved for the page", async () => {
+    const { updatedAt: heldByTheForm } = await storedPage();
+    const { user } = await payload.auth({ headers: editor });
+    await storedDocumentOf(payload, HOME())?.saveDraftAsStored({
+      autosave: true,
+      data: { title: "Saved by the plugin" },
+      key: "title",
+      locale: undefined,
+      user: user!,
+    });
+
+    const saved = await autosave(pagePath(), { title: "Stale", updatedAt: heldByTheForm });
+
+    expect(saved.status).toBe(STALE_SAVE_STATUS);
+    expect(await storedTitle()).toBe("Saved by the plugin");
   });
 });
