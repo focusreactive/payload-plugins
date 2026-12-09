@@ -1,7 +1,16 @@
 import { downloadTemplate } from "giget";
-import { readFileSync } from "node:fs";
-import { copyFile, mkdir, readdir, readlink, rm, symlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import {
+  copyFile,
+  mkdir,
+  readdir,
+  readFile,
+  readlink,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { readTemplatePackages } from "./versions.js";
 
 export type TemplateSource = { kind: "github"; ref: string } | { kind: "local"; path: string };
@@ -38,6 +47,8 @@ const PRUNE_PATHS = [
   "apps/cms/.env",
   "apps/cms/test.env",
 ] as const;
+
+const KEEP_PATHS = [".github/workflows/cleanup-neon-preview-branch.yml"] as const;
 
 // When copying from a local source repo we skip these at any depth to avoid
 // dragging huge generated trees and the upstream .git history. `.test-output`
@@ -131,10 +142,22 @@ export async function fetchTemplate(
   // Published packages (the plugins and this CLI) reach the project from npm, so their source goes.
   const published = packages.filter((pkg) => !pkg.private);
 
+  const kept = await Promise.all(
+    KEEP_PATHS.filter((path) => existsSync(join(targetDir, path))).map(async (path) => ({
+      path,
+      content: await readFile(join(targetDir, path)),
+    }))
+  );
   await Promise.all(
     [...PRUNE_PATHS, ...published.map((pkg) => pkg.dir)].map((path) =>
       rm(join(targetDir, path), { recursive: true, force: true })
     )
+  );
+  await Promise.all(
+    kept.map(async ({ path, content }) => {
+      await mkdir(dirname(join(targetDir, path)), { recursive: true });
+      await writeFile(join(targetDir, path), content);
+    })
   );
 
   await resetMigrations(targetDir);

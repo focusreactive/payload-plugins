@@ -29,6 +29,10 @@ const expectPrunedProject = async (dir: string) => {
   ]);
   expect(existsSync(join(dir, "apps/dev"))).toBe(false);
   expect(existsSync(join(dir, ".releaserc.json"))).toBe(false);
+  expect(await readdir(join(dir, ".github"))).toEqual(["workflows"]);
+  expect(await readdir(join(dir, ".github/workflows"))).toEqual([
+    "cleanup-neon-preview-branch.yml",
+  ]);
   expect(existsSync(join(dir, "apps/cms/.env"))).toBe(false);
   expect(await readFile(join(dir, "apps/cms/src/access.policy.ts"), "utf-8")).toContain(
     "defineAccessPolicy"
