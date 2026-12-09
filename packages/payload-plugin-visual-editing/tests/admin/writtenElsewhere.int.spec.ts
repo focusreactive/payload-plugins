@@ -24,6 +24,16 @@ const formOf = (changes: Partial<FormWrittenElsewhere> = {}): FormWrittenElsewhe
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+const autosave = () => window.fetch("/api/pages/7?autosave=true&draft=true", { method: "PATCH" });
+
+const storedLater = () => {
+  let answer: ((stored: ReturnType<typeof storedAt>) => void) | null = null;
+  const promise = new Promise<ReturnType<typeof storedAt>>((resolve) => {
+    answer = resolve;
+  });
+  return { answer: (stored: ReturnType<typeof storedAt>) => answer?.(stored), read: () => promise };
+};
+
 describe("the open form of a document written in another window", () => {
   let stop: (() => void) | null = null;
   const sent = vi.fn(async () => new Response("{}", { status: 200 }));
@@ -36,8 +46,6 @@ describe("the open form of a document written in another window", () => {
     stop?.();
     sent.mockClear();
   });
-
-  const autosave = () => window.fetch("/api/pages/7?autosave=true&draft=true", { method: "PATCH" });
 
   const comeBack = async () => {
     window.dispatchEvent(new Event("focus"));
@@ -110,16 +118,9 @@ describe("the open form of a document written in another window", () => {
 
   it("keeps an autosave started during the check from writing the rows it held before", async () => {
     const stored = storedAt(LOADED_AT + 5000);
-    let answer: (value: typeof stored) => void = () => undefined;
+    const { answer, read } = storedLater();
     const form = formOf();
-    stop = watchWrittenElsewhere(
-      window,
-      form,
-      () =>
-        new Promise((resolve) => {
-          answer = resolve;
-        })
-    );
+    stop = watchWrittenElsewhere(window, form, read);
 
     window.dispatchEvent(new Event("focus"));
     const saving = autosave();
@@ -132,15 +133,8 @@ describe("the open form of a document written in another window", () => {
   });
 
   it("lets an autosave started during the check go once nothing newer was stored", async () => {
-    let answer: (value: ReturnType<typeof storedAt>) => void = () => undefined;
-    stop = watchWrittenElsewhere(
-      window,
-      formOf(),
-      () =>
-        new Promise((resolve) => {
-          answer = resolve;
-        })
-    );
+    const { answer, read } = storedLater();
+    stop = watchWrittenElsewhere(window, formOf(), read);
 
     window.dispatchEvent(new Event("focus"));
     const saving = autosave();
@@ -152,16 +146,9 @@ describe("the open form of a document written in another window", () => {
 
   it("tells the editor what was typed during the check was not kept", async () => {
     let isModified = false;
-    let answer: (value: ReturnType<typeof storedAt>) => void = () => undefined;
+    const { answer, read } = storedLater();
     const form = formOf({ isModified: () => isModified });
-    stop = watchWrittenElsewhere(
-      window,
-      form,
-      () =>
-        new Promise((resolve) => {
-          answer = resolve;
-        })
-    );
+    stop = watchWrittenElsewhere(window, form, read);
 
     window.dispatchEvent(new Event("focus"));
     isModified = true;
@@ -175,16 +162,9 @@ describe("the open form of a document written in another window", () => {
 
   it("compares the stored document with the save the form knew when the check began", async () => {
     let knownSavedAt = LOADED_AT;
-    let answer: (value: ReturnType<typeof storedAt>) => void = () => undefined;
+    const { answer, read } = storedLater();
     const form = formOf({ savedAt: () => knownSavedAt });
-    stop = watchWrittenElsewhere(
-      window,
-      form,
-      () =>
-        new Promise((resolve) => {
-          answer = resolve;
-        })
-    );
+    stop = watchWrittenElsewhere(window, form, read);
 
     window.dispatchEvent(new Event("focus"));
     knownSavedAt = LOADED_AT + 9000;
