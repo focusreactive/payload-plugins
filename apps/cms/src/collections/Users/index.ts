@@ -75,6 +75,13 @@ export const Users: CollectionConfig<"users"> = {
       saveToJWT: true,
       type: "select",
     },
+    {
+      admin: { hidden: true },
+      index: true,
+      name: "ssoSubject",
+      type: "text",
+      unique: true,
+    },
   ],
   labels: {
     plural: {

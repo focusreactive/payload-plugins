@@ -49,7 +49,12 @@ let adminUrl: URL;
 let payload: Payload;
 let config: SanitizedConfig;
 let handleEndpoints: typeof import("payload").handleEndpoints;
-const tokens: Record<"admin" | "author" | "editor", string> = { admin: "", author: "", editor: "" };
+const tokens: Record<"admin" | "author" | "editor" | "user", string> = {
+  admin: "",
+  author: "",
+  editor: "",
+  user: "",
+};
 
 const localDatabaseUrl = () => {
   const url = new URL(process.env.DATABASE_URL ?? "");
@@ -107,6 +112,7 @@ beforeAll(async () => {
   process.env.GA4_MEASUREMENT_ID = "G-TEST0000";
   process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID = "G-TEST0000";
   process.env.GA4_PROPERTY_ID = "000000000";
+  process.env.MCP_API_KEY = "local-content-agent-key";
 
   ({ handleEndpoints } = await import("payload"));
   config = await (await import("@/payload.config")).default;
@@ -117,6 +123,7 @@ beforeAll(async () => {
   await signIn("admin");
   await signIn("author");
   await signIn("editor");
+  await signIn("user");
 }, 120_000);
 
 afterAll(async () => {
@@ -137,6 +144,18 @@ const ADMIN_ONLY_PLUGIN_ENDPOINTS = [
     "/translator/enqueue-list",
     { collection_slug: "page", collection_id: ["1"], target_lng: "es" },
   ],
+] as const;
+
+const CONTENT_AGENT_ENDPOINTS = [
+  ["POST", "/content-agent/chat"],
+  ["GET", "/content-agent/conversations"],
+  ["GET", "/content-agent/messages"],
+  ["GET", "/content-agent/init"],
+  ["POST", "/content-agent/init"],
+  ["GET", "/content-agent/diff"],
+  ["POST", "/content-agent/publish"],
+  ["GET", "/content-agent/changes"],
+  ["POST", "/content-agent/discard"],
 ] as const;
 
 const publishPage = async (slug: string) => {
@@ -181,6 +200,18 @@ describe("access policy of the CMS template", () => {
     for (const [method, path, body] of ADMIN_ONLY_PLUGIN_ENDPOINTS) {
       const { status } = await request(path, { as: "editor", body, method });
       expect(status, `${method} ${path}`).toBe(403);
+    }
+  });
+
+  it("refuses the content agent to anonymous callers and non-admins", async () => {
+    expect((await request("/content-agent/init", { as: "admin" })).status).toBe(200);
+    for (const [method, path] of CONTENT_AGENT_ENDPOINTS) {
+      const body = method === "GET" ? undefined : {};
+      expect((await request(path, { body, method })).status, `${method} ${path}`).toBe(401);
+      for (const role of ["user", "editor", "author"] as const) {
+        const { status } = await request(path, { as: role, body, method });
+        expect(status, `${role} ${method} ${path}`).toBe(403);
+      }
     }
   });
 
@@ -477,7 +508,7 @@ describe("route handlers and server actions of the CMS template", () => {
     expect(`${location.origin}${location.pathname}`).toBe("https://idp.example.com/authorize");
     expect(location.searchParams.get("code_challenge_method")).toBe("S256");
     const cookies = response.headers.getSetCookie().map((cookie) => cookie.split("=")[0]);
-    expect(cookies.toSorted()).toEqual(["oidc_code_verifier", "oidc_state"]);
+    expect(cookies.toSorted()).toEqual(["oidc_code_verifier", "oidc_nonce", "oidc_state"]);
   });
 
   it("sends a refused or failed sign-in back to the login page", async () => {
@@ -519,7 +550,11 @@ describe("route handlers and server actions of the CMS template", () => {
 
       const user = await findOrCreateSsoUser(
         await createLocalReq({}, payload),
-        { displayName: "SSO", email: "sso-new@example.com" },
+        {
+          displayName: "SSO",
+          email: "sso-new@example.com",
+          subject: "https://idp.example.com#new",
+        },
         oidc.defaultRole
       );
       expect(user.role).toBe("editor");

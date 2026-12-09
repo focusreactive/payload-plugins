@@ -3,30 +3,43 @@ import { join, relative, sep } from "node:path";
 
 import ts from "typescript";
 
-import { type Occurrence, type RuleScope, scanFile } from "./rules";
+import { hasClientDirective, type Occurrence, type RuleScope, scanFile } from "./rules";
 
-const SOURCE = /\.(?:ts|tsx|mts|cts)$/u;
-const SKIPPED = /(?:\.d\.ts$|\.(?:test|spec)\.tsx?$|\/__(?:tests|mocks|fixtures)__\/)/u;
+const SOURCE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/u;
+const DECLARATION_OR_CONFIG = /(?:\.d\.[cm]?ts$|\.config\.[cm]?[jt]s$)/u;
+const TEST_FILE = /(?:\.(?:test|spec)\.[cm]?[jt]sx?$|\/__(?:tests|mocks|fixtures)__\/)/u;
+const TEST_DIRECTORIES = new Set(["e2e", "test", "tests"]);
+const NOT_SHIPPED_DIRECTORIES = new Set(["node_modules", "dist", "build", "coverage", "scripts"]);
 
 export interface Workspace {
   key: string;
   dir: string;
   scope: RuleScope;
-  skip: RegExp | undefined;
 }
 
-const sourceFiles = (dir: string, skip: RegExp | undefined): string[] =>
-  readdirSync(dir).flatMap((name) => {
+interface Files {
+  sources: string[];
+  tests: string[];
+}
+
+const collectFiles = (dir: string, inTests = false): Files => {
+  const files: Files = { sources: [], tests: [] };
+  for (const name of readdirSync(dir)) {
     const path = join(dir, name);
-    if (name === "node_modules") {
-      return [];
-    }
     if (statSync(path).isDirectory()) {
-      return sourceFiles(path, skip);
+      if (NOT_SHIPPED_DIRECTORIES.has(name) || name.startsWith(".")) {
+        continue;
+      }
+      const nested = collectFiles(path, inTests || TEST_DIRECTORIES.has(name));
+      files.sources.push(...nested.sources);
+      files.tests.push(...nested.tests);
+    } else if (SOURCE.test(name) && !DECLARATION_OR_CONFIG.test(name)) {
+      const isTest = inTests || TEST_FILE.test(path.split(sep).join("/"));
+      (isTest ? files.tests : files.sources).push(path);
     }
-    const normalized = path.split(sep).join("/");
-    return SOURCE.test(name) && !SKIPPED.test(normalized) && !skip?.test(normalized) ? [path] : [];
-  });
+  }
+  return files;
+};
 
 // Programs of different workspaces share the parsed and bound declaration files of node_modules; the TypeScript language service does the same.
 const cachingHost = (cache: Map<string, ts.SourceFile>) => (options: ts.CompilerOptions) => {
@@ -52,10 +65,142 @@ const cachingHost = (cache: Map<string, ts.SourceFile>) => (options: ts.Compiler
   return host;
 };
 
+type Edges = Map<string, string[]>;
+
+const importedSpecifiers = (sourceFile: ts.SourceFile, withTypes: boolean) =>
+  sourceFile.statements.flatMap((statement) => {
+    const specifier =
+      ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)
+        ? statement.moduleSpecifier
+        : undefined;
+    const typeOnly =
+      (ts.isImportDeclaration(statement) && statement.importClause?.isTypeOnly) ||
+      (ts.isExportDeclaration(statement) && statement.isTypeOnly);
+    return specifier && ts.isStringLiteral(specifier) && (withTypes || !typeOnly)
+      ? [specifier.text]
+      : [];
+  });
+
+const isReExportOnly = (sourceFile: ts.SourceFile) =>
+  sourceFile.statements.every(
+    (statement) =>
+      ts.isImportDeclaration(statement) ||
+      ts.isInterfaceDeclaration(statement) ||
+      ts.isTypeAliasDeclaration(statement) ||
+      (ts.isExportDeclaration(statement) && statement.moduleSpecifier !== undefined)
+  );
+
+const importEdges = (
+  program: ts.Program,
+  options: ts.CompilerOptions,
+  host: ts.ModuleResolutionHost,
+  withTypes: boolean
+): Edges => {
+  const edges: Edges = new Map();
+  for (const sourceFile of program.getSourceFiles()) {
+    if (sourceFile.isDeclarationFile || sourceFile.fileName.includes("/node_modules/")) {
+      continue;
+    }
+    edges.set(
+      sourceFile.fileName,
+      importedSpecifiers(sourceFile, withTypes).flatMap((specifier) => {
+        const target = ts.resolveModuleName(specifier, sourceFile.fileName, options, host)
+          .resolvedModule?.resolvedFileName;
+        return target ? [target] : [];
+      })
+    );
+  }
+  return edges;
+};
+
+const reachableFrom = (roots: Iterable<string>, edges: Edges) => {
+  const reached = new Set<string>(roots);
+  for (const file of reached) {
+    for (const target of edges.get(file) ?? []) {
+      reached.add(target);
+    }
+  }
+  return reached;
+};
+
+// A file that only tests import is test support, whatever its name.
+const testSupport = (edges: Edges, tests: string[]) => {
+  const importers = new Map<string, string[]>();
+  for (const [file, targets] of edges) {
+    for (const target of targets) {
+      importers.set(target, [...(importers.get(target) ?? []), file]);
+    }
+  }
+  const testOnly = new Set(importers.keys());
+  const known = new Set(tests);
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const file of testOnly) {
+      const outsider = importers
+        .get(file)
+        ?.some((importer) => !(known.has(importer) || testOnly.has(importer)));
+      if (outsider) {
+        testOnly.delete(file);
+        changed = true;
+      }
+    }
+  }
+  return testOnly;
+};
+
+// Payload generates this file to hand admin components to the browser bundle.
+const PAYLOAD_IMPORT_MAP = "/admin/importMap.js";
+
+// Code that only a "use client" module reaches runs in the browser; a client module that server code imports also renders on the server.
+const clientCode = (
+  program: ts.Program,
+  options: ts.CompilerOptions,
+  host: ts.ModuleResolutionHost,
+  tests: Set<string>
+) => {
+  const edges = importEdges(program, options, host, false);
+  const directive = program
+    .getSourceFiles()
+    .filter((file) => !file.isDeclarationFile && hasClientDirective(file));
+  const isBarrel = new Map(
+    program.getSourceFiles().map((file) => [file.fileName, isReExportOnly(file)])
+  );
+  const client = reachableFrom(
+    directive.map((file) => file.fileName),
+    edges
+  );
+  const importedByServer = new Set<string>();
+  const through = (target: string, seen = new Set<string>()) => {
+    if (seen.has(target)) {
+      return;
+    }
+    seen.add(target);
+    importedByServer.add(target);
+    if (isBarrel.get(target)) {
+      for (const next of edges.get(target) ?? []) {
+        through(next, seen);
+      }
+    }
+  };
+  for (const [file, targets] of edges) {
+    if (
+      client.has(file) ||
+      isBarrel.get(file) ||
+      tests.has(file) ||
+      file.endsWith(PAYLOAD_IMPORT_MAP)
+    ) {
+      continue;
+    }
+    for (const target of targets) {
+      through(target);
+    }
+  }
+  return new Set([...client].filter((file) => !importedByServer.has(file)));
+};
+
 export const createScanner = () => {
   const hostFor = cachingHost(new Map());
   return (workspace: Workspace): Occurrence[] => {
-    const srcDir = join(workspace.dir, "src");
     const configPath = join(workspace.dir, "tsconfig.json");
     const parsed = existsSync(configPath)
       ? ts.getParsedCommandLineOfConfigFile(
@@ -64,17 +209,27 @@ export const createScanner = () => {
           { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => undefined }
         )
       : undefined;
-    const options: ts.CompilerOptions = { ...parsed?.options, noEmit: true, allowJs: false };
-    const files = sourceFiles(srcDir, workspace.skip);
-    const program = ts.createProgram({ rootNames: files, options, host: hostFor(options) });
+    const options: ts.CompilerOptions = {
+      ...parsed?.options,
+      noEmit: true,
+      allowJs: true,
+      checkJs: false,
+    };
+    const { sources, tests } = collectFiles(workspace.dir);
+    const host = hostFor(options);
+    const program = ts.createProgram({ rootNames: [...sources, ...tests], options, host });
     const checker = program.getTypeChecker();
-    return files.flatMap((file) => {
+    const client = clientCode(program, options, host, new Set(tests));
+    const support = testSupport(importEdges(program, options, host, true), tests);
+    return sources.flatMap((file) => {
       const sourceFile = program.getSourceFile(file);
-      return sourceFile
-        ? scanFile(checker, sourceFile, workspace.scope).map((occurrence) => ({
-            ...occurrence,
-            file: relative(workspace.dir, occurrence.file).split(sep).join("/"),
-          }))
+      return sourceFile && !support.has(sourceFile.fileName)
+        ? scanFile(checker, sourceFile, workspace.scope, client.has(sourceFile.fileName)).map(
+            (occurrence) => ({
+              ...occurrence,
+              file: relative(workspace.dir, occurrence.file).split(sep).join("/"),
+            })
+          )
         : [];
     });
   };

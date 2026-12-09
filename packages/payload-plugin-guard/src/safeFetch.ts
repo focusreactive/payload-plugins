@@ -25,10 +25,14 @@ const PRIVATE_IPV4 = [
 const PRIVATE_IPV6 = [
   "::/96",
   "64:ff9b::/96",
+  "64:ff9b:1::/48",
   "100::/64",
+  "2001::/32",
   "2001:db8::/32",
+  "2002::/16",
   "fc00::/7",
   "fe80::/10",
+  "fec0::/10",
   "ff00::/8",
 ];
 
@@ -59,6 +63,7 @@ export interface SafeFetchInit extends RequestInit {
   allowedHosts: readonly string[];
   privateHosts?: PrivateHosts;
   timeoutMs?: number;
+  maxBytes?: number;
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -128,9 +133,43 @@ const assertPinnable = () => {
   }
 };
 
+const limitBody = (response: Response, maxBytes: number) => {
+  const tooLarge = () => new GuardError(413, "The response is too large");
+  if (Number(response.headers.get("content-length")) > maxBytes) {
+    void response.body?.cancel();
+    throw tooLarge();
+  }
+  if (!response.body) {
+    return response;
+  }
+  let received = 0;
+  const counter = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      received += chunk.byteLength;
+      if (received > maxBytes) {
+        controller.error(tooLarge());
+        return;
+      }
+      controller.enqueue(chunk);
+    },
+  });
+  return new Response(response.body.pipeThrough(counter), {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+};
+
 export const safeFetch = async (
   url: string | URL,
-  { allowedHosts, privateHosts, timeoutMs = DEFAULT_TIMEOUT_MS, signal, ...init }: SafeFetchInit
+  {
+    allowedHosts,
+    privateHosts,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    maxBytes,
+    signal,
+    ...init
+  }: SafeFetchInit
 ): Promise<Response> => {
   assertPinnable();
   const mayBePrivate = checkPrivateHosts(allowedHosts, privateHosts);
@@ -155,7 +194,8 @@ export const safeFetch = async (
   };
   try {
     // security-allow server-fetch: this is safeFetch itself, connecting only to the addresses checked above
-    return await fetch(target, pinnedInit);
+    const response = await fetch(target, pinnedInit);
+    return maxBytes === undefined ? response : limitBody(response, maxBytes);
   } finally {
     void pinned.close();
   }

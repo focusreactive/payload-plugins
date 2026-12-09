@@ -102,15 +102,15 @@ const inDefaultLocale = (collection: SanitizedCollectionConfig, base: Doc, data:
   };
 };
 
-/** The saved document as conditions see it: `doc` itself, or read again in the default locale. */
+/**
+ * The saved document as conditions see it: read again in the default locale with full access,
+ * as Payload hands the hook a copy limited to what the saver may read.
+ */
 const savedForEvaluation = async (
   req: PayloadRequest,
   collection: string,
   doc: Doc
-): Promise<Doc> =>
-  inOtherLocale(req)
-    ? ((await loadSubject(req, { collection, id: String(doc.id) }, "system")) ?? doc)
-    : doc;
+): Promise<Doc> => (await loadSubject(req, { collection, id: String(doc.id) }, "system")) ?? doc;
 
 // ---- Failures ---------------------------------------------------------------------------------
 

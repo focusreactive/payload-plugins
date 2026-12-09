@@ -2,11 +2,12 @@ import { mkdtemp, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { parse } from "dotenv";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Answers } from "./prompts.js";
 import { writeTemplateFixture } from "./templateFixture.js";
-import { applyTransforms } from "./transforms.js";
+import { applyTransforms, escapeEnvValue } from "./transforms.js";
 
 const SECRETS = ["PAYLOAD_SECRET", "CRON_SECRET"] as const;
 
@@ -61,5 +62,28 @@ describe("the generated apps/cms/.env", () => {
   it("is readable by its owner only", async () => {
     const { envFile } = await scaffold();
     expect((await stat(envFile)).mode & 0o777).toBe(0o600);
+  });
+});
+
+describe("escapeEnvValue", () => {
+  it.each([
+    "postgres://user:p@ss#w0rd@127.0.0.1:5432/acme",
+    "it's",
+    'say "hi"',
+    "back`tick",
+    'it\'s "quoted"',
+    "ends with a backslash\\",
+    "literal \\n sequence",
+    "  padded  ",
+    "key=value # not a comment",
+    "",
+  ])("round-trips %j through dotenv", (value) => {
+    const parsed = parse(`KEY=${escapeEnvValue(value)}\nNEXT=after\n`);
+
+    expect(parsed).toEqual({ KEY: value, NEXT: "after" });
+  });
+
+  it("refuses a value that no dotenv quote can hold", () => {
+    expect(() => escapeEnvValue("a'b\"c`d")).toThrow(/cannot contain/u);
   });
 });

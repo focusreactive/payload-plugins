@@ -189,8 +189,7 @@ export async function mayInitiate(
   if (!user) return true;
 
   const req = await buildLocalRequest({ user, req: freshReq({}), locale: targetLocale }, payload);
-  return evaluate({ id, collection: payload.collections[collection], data: {}, req }).then(
-    (permissions) => isGranted(permissions.read) && isGranted(permissions.update),
-    absenceIsNotARefusal
-  );
+  return evaluate({ id, collection: payload.collections[collection], data: {}, req })
+    .then((permissions) => isGranted(permissions.read) && isGranted(permissions.update))
+    .catch(absenceIsNotARefusal);
 }

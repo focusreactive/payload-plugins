@@ -26,6 +26,7 @@ import {
   readBody,
   refuse,
   reply,
+  MIN_SECRET_LENGTH,
   requireSecret,
   respond,
   statusText,
@@ -117,6 +118,9 @@ const validate = (label: string, definition: AnyDefinition, needsInput: boolean)
   }
   if (needsInput && typeof definition.input !== "function") {
     throw problem("input is required");
+  }
+  if (definition.secret && definition.secret.length < MIN_SECRET_LENGTH) {
+    throw problem(`secret must be at least ${MIN_SECRET_LENGTH} characters`);
   }
 };
 

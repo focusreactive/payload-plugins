@@ -13,7 +13,7 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 ## Features
 
 - `jsonField()` draws a `json` field as Payload components that editors fill in, hide, drag and delete like ordinary fields.
-- A builder drawer in the admin adds, renames and reorders fields, with 13 kinds: text, textarea, rich text, number, date, checkbox, select, radio, upload, group, collapsible, tabs and array, nested to any depth.
+- A builder drawer in the admin adds, renames and reorders fields, with 14 kinds: text, textarea, rich text, number, date, color, checkbox, select, radio, upload, group, collapsible, tabs and array, nested to any depth.
 - The shape lives in the field value, so the database keeps one `json` column however many fields you add.
 - The site receives plain values by key, without the shape.
 - The `build` capability in your access policy decides who may change a form's shape.
@@ -21,6 +21,7 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 - Rich text is stored and returned as sanitized HTML.
 - An optional library holds shared sections.
   A json field that points at a section keeps its own values and takes its form from the library.
+- In a json field inside an array, every row offers the sections the other rows already have, and a change to a section's fields in the builder reaches every row that holds it.
 
 ## Requirements
 
@@ -137,14 +138,15 @@ Without `build`, a user who may update the document can do what the form itself 
 
 - fill in values of fields that are not read-only;
 - hide, reorder and delete sections that are not read-only;
-- add, duplicate, hide, reorder and delete list rows, where a new row is a blank or exact copy of an existing one.
+- add, duplicate, hide, reorder and delete list rows, where a new row is a blank or exact copy of an existing one;
+- in a json field inside an array, attach a section that another row of that array already has, blank or as a copy, under *Add section*.
 
 On a document the user may not update, or one locked by another user, the form is read-only for everyone.
 Inputs cannot be edited, sections and rows have no menu, and the gear, *Add field* and the builder drawer are not offered.
 A user with `build` can still switch between the Fields and JSON views there, and the JSON is read-only.
 
 The server refuses anything else in the request with 403, whether it comes from the admin, REST, GraphQL or the Local API with a user.
-The Local API without a user, or with `overrideAccess: true` on an update, is trusted and not checked.
+The Local API with `overrideAccess: true`, which is its default, is trusted and not checked; with `overrideAccess: false` it is checked even when no user is passed.
 A new document may only carry the field's `defaultValue`, and restoring a version with another shape needs `build`.
 
 Reads:
@@ -152,6 +154,7 @@ Reads:
 - A user of the admin user collection gets the typed form; anyone else, including users of other auth collections, gets plain values without hidden fields and rows.
 - Rich text values are stored and returned as sanitized HTML.
   The plugin keeps only formatting, headings, lists, quotes, rules and links with `http`, `https`, `mailto`, `tel` or relative addresses, so your site can render them as HTML.
+- A rich text value longer than 100,000 characters is refused with 400 when it is saved.
 - An upload value is resolved to the file's document only when the reader may read that document; otherwise it stays its url.
 - A section that follows the library takes the library's shape only for a reader who may read the library's global; anyone else gets the copy the document holds.
 
@@ -191,6 +194,39 @@ jsonField({ name: 'settings', shares: true })
 
 In that field's builder, two groups appear under *Add section*: **Attached sections**, each with a `×`, and **Shared sections**, each with a `+`.
 In the form, an attached section carries a `global` chip.
+
+## AI agents over MCP
+
+MCP access is off until you grant it in the policy, next to the panel grant:
+
+```ts
+plugins: {
+  "json-form-builder": { build: isAdmin, mcp: { build: isAdmin } },
+},
+```
+
+Over MCP a user never gets more than their panel grant: the `mcp` gate only narrows it, and `mcp: "all"` allows every capability with the panel gates alone.
+
+With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds these tools to its MCP server.
+Each tool acts as the user the MCP API key belongs to, whom the `mcp.build` gate must admit.
+
+| Tool | Capability | What it does |
+| --- | --- | --- |
+| `json-form-builder_validateForm` | `build` | checks a form definition the way the admin builder does: unknown keys and kinds, missing names, duplicate names, empty options, and required, range and row-count problems; takes `{ "form": [...] }` with at most 200 top-level nodes, 2,000 nodes in all, 16 levels deep and 400,000 characters |
+| `json-form-builder_listShapes` | `build` | the named field sets from the `shapes` option |
+
+The plugin has no endpoints, so there is no tool that saves a form.
+An agent saves the json field with Payload's own collection or global update tools, as a user would over REST.
+Those saves keep the checks above: the server refuses a change of shape from a user who lacks `build` with 403, and cleans rich text.
+The field hook checks the `build` gate of your policy for the user behind the key, so a user who passes it can change a form's shape through those tools whenever your policy lets that key update the collection.
+Grant collection updates to MCP keys with that in mind.
+
+The `json-form-builder` skill gives agents short instructions: the node format, how to change a form, validate it and save it.
+The MCP server instructions tell agents to read it with `getSkill` before they use a tool.
+
+Each MCP API key has a switch for every tool and for `getSkill` in **MCP > API Keys**.
+Payload turns a new switch on for existing keys, so review the keys after you upgrade.
+With database migrations, create a migration after you upgrade: each tool adds a column to `payload-mcp-api-keys`.
 
 ## Migrating from 1.x
 

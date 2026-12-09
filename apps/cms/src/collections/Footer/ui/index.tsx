@@ -1,4 +1,4 @@
-import NextLink from "next/link";
+import { NextLink } from "@/components/shared/NextLink";
 
 import { Media } from "@/components/media";
 import type { MediaProps, PreparedMedia } from "@/components/media";
@@ -27,6 +27,7 @@ function FooterAnchor({ link, className }: { link: FooterLink; className?: strin
       target={link.newTab ? "_blank" : undefined}
       rel={link.newTab ? "noopener noreferrer" : undefined}
       className={cn(linkClassName, className)}
+      {...link.labelAttrs}
     >
       {link.label}
     </NextLink>
@@ -90,11 +91,16 @@ export function Footer({
           )}
         >
           {linkGroups.map((group, groupIndex) => (
-            <nav aria-label={group.label} key={groupIndex} className="flex flex-col gap-6">
+            <nav
+              aria-label={group.label}
+              key={groupIndex}
+              className="flex flex-col gap-6"
+              {...group.rowAttrs}
+            >
               <h5 className="text-overline text-subtle-foreground">{group.label}</h5>
               <ul className="flex flex-col gap-3">
                 {group.links.map((link, linkIndex) => (
-                  <li key={linkIndex}>
+                  <li key={linkIndex} {...link.rowAttrs}>
                     <FooterAnchor link={link} />
                   </li>
                 ))}
@@ -109,7 +115,9 @@ export function Footer({
                 columnsClassName[columnCount]
               )}
             >
-              <div>{firstLegalLink ? <FooterAnchor link={firstLegalLink} /> : null}</div>
+              <div {...firstLegalLink?.rowAttrs}>
+                {firstLegalLink ? <FooterAnchor link={firstLegalLink} /> : null}
+              </div>
 
               {columnCount > 2 || restLegalLinks.length > 0 ? (
                 <ul
@@ -119,7 +127,7 @@ export function Footer({
                   )}
                 >
                   {restLegalLinks.map((link, index) => (
-                    <li key={index}>
+                    <li key={index} {...link.rowAttrs}>
                       <FooterAnchor link={link} />
                     </li>
                   ))}
@@ -129,7 +137,7 @@ export function Footer({
               {socialLinks.length > 0 ? (
                 <ul className="col-span-full flex flex-wrap items-center gap-3 sm:col-span-1">
                   {socialLinks.map((social, index) => (
-                    <li key={index}>
+                    <li key={index} {...social.rowAttrs}>
                       <a
                         href={social.href}
                         {...(social.newTab ? { rel: "noopener noreferrer", target: "_blank" } : {})}

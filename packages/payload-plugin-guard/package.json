@@ -1,6 +1,6 @@
 {
   "name": "@focus-reactive/payload-plugin-guard",
-  "version": "0.1.2",
+  "version": "1.0.0",
   "description": "One guarded door for Payload CMS plugins: an access policy file, typed predicates, guarded endpoints and Local API wrappers",
   "keywords": [
     "payload",
@@ -58,7 +58,8 @@
     "check-types": "tsgo --noEmit && tsgo --noEmit -p tests/tsconfig.json && tsgo --noEmit -p tests/untyped/tsconfig.json && tsgo --noEmit -p tests/large/tsconfig.json"
   },
   "dependencies": {
-    "undici": "^7.24.4"
+    "undici": "^7.24.4",
+    "zod": "^3.25.0 || ^4.0.0"
   },
   "peerDependencies": {
     "payload": "^3.90.0"
@@ -70,6 +71,6 @@
     "payload": "3.90.1",
     "tsup": "8.0.0",
     "typescript": "5.9.2",
-    "vitest": "^2.1.8"
+    "vitest": "^5.1.2"
   }
 }

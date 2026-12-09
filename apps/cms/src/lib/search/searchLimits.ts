@@ -10,9 +10,15 @@ const windows = new Map<string, { count: number; resetAt: number }>();
 export const capSearchQuery = (raw: string | undefined): string | undefined =>
   raw?.trim().slice(0, MAX_QUERY_LENGTH) || undefined;
 
+// The platform header is set by the edge; the last forwarded entry is the one the nearest proxy appended, so a caller cannot choose it.
+const clientOf = (requestHeaders: Headers): string =>
+  requestHeaders.get("x-vercel-forwarded-for")?.trim() ||
+  requestHeaders.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
+  "unknown";
+
 /** Each search spends a paid embedding call, so one client gets a few per minute on each server instance. */
 export async function isSearchRateLimited(): Promise<boolean> {
-  const client = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const client = clientOf(await headers());
   const now = Date.now();
   const current = windows.get(client);
 

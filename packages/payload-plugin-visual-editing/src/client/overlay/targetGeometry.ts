@@ -155,7 +155,7 @@ const isDrawnText = (
   if (!parent || !textNode.ownerDocument.defaultView) return true;
   if (hidesItsText(styleOf(parent))) return false;
   let isInsideTarget = true;
-  for (let element: Element | null = parent; element && boundary.contains(element); ) {
+  for (let element: Element | null = parent; element && boundary.contains(element);) {
     if (hidesItsContent(styleOf(element))) return false;
     if (isInsideTarget && squeezesItsContent(element, measure)) return false;
     if (element === target) isInsideTarget = false;
@@ -426,7 +426,7 @@ const createsStackingContext = (style: CSSStyleDeclaration, parent: CSSStyleDecl
 const stackingOf = (element: Element, below: Element | null, measure: Measure): Stacking => {
   if (!element.ownerDocument.defaultView) return [0, 0];
   let stacking: Stacking = [0, 0];
-  for (let current: Element | null = element; current && current !== below; ) {
+  for (let current: Element | null = element; current && current !== below;) {
     const style = measure.styleOf(current) as CSSStyleDeclaration;
     const parent = current.parentElement ? measure.styleOf(current.parentElement) : null;
     if (createsStackingContext(style, parent)) {

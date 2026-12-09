@@ -36,7 +36,7 @@ export function buildParentBeforeChangeHook(parentCollectionSlug: string) {
     const read = () => system("check the traffic split of a page's variants");
 
     if (parentId) {
-      const passPercentage = shareOf(data);
+      const passPercentage = shareOf(AB_PASS_PERCENTAGE_FIELD in data ? data : (originalDoc ?? {}));
 
       const conditions: Where[] = [{ [AB_VARIANT_OF_FIELD]: { equals: parentId } }];
       if (operation === "update" && originalDoc?.id) {

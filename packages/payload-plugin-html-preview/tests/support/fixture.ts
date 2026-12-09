@@ -14,6 +14,7 @@ import {
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import {
   buildConfig,
+  type Config,
   getPayload,
   handleEndpoints,
   type Payload,
@@ -64,7 +65,24 @@ export const policy = defineAccessPolicy({
   },
   globals: {},
   jobs: { run: isAdmin, queue: isAdmin, cancel: isAdmin },
-  plugins: { "html-preview": { preview: isEditor } },
+  plugins: { "html-preview": { preview: isEditor, mcp: { preview: isEditor } } },
+});
+
+export type McpTool = {
+  name: string;
+  handler: (
+    args: Record<string, unknown>,
+    req: PayloadRequest
+  ) => Promise<{ content: { text: string }[]; isError?: boolean }>;
+};
+
+export const mcpOptions: {
+  mcp?: { tools?: McpTool[]; serverOptions?: { instructions?: string } };
+} = {};
+
+const fakeMcpPlugin = Object.assign((config: Config) => config, {
+  slug: "@payloadcms/plugin-mcp",
+  options: mcpOptions,
 });
 
 export const siteUrls = new Map<string, string>();
@@ -101,11 +119,13 @@ export const config = (url: string, overrides: Partial<HtmlPreviewConfig> = {}) 
         fields: [
           { name: "title", type: "text" },
           { name: "owner", type: "number" },
+          { name: "related", type: "relationship", relationTo: "pages", hasMany: true },
         ],
       },
     ],
     plugins: [
       htmlPreviewPlugin({ ...previewOptions(overrides), access: policy.plugins["html-preview"] }),
+      fakeMcpPlugin,
     ],
   });
 

@@ -1,13 +1,13 @@
 "use client";
 
-import { useAuth, useConfig } from "@payloadcms/ui";
+import { useAuth } from "@payloadcms/ui";
 import { useEffect, useRef } from "react";
 
 import type { VeEditedField } from "../../shared/protocol.js";
 import type { PostedRichTextEdit } from "./pageMessages.js";
 import type { OpenDocumentForm } from "./useOpenDocumentForm.js";
 
-import { NOT_EDITABLE } from "../../shared/fieldEdit.js";
+import { NOT_EDITABLE, SAVE_FAILED } from "../../shared/fieldEdit.js";
 import { VE_RICH_TEXT_STATE_REFUSED_TYPE, VE_RICH_TEXT_STATE_TYPE } from "../../shared/protocol.js";
 import { documentAddressOf } from "../../shared/veDocument.js";
 import { allowedFormatsOf } from "../../shared/richText/formats.js";
@@ -23,16 +23,14 @@ import {
   richTextOfForm,
   stateForThePage,
 } from "./richTextFormEdit.js";
+import { useAdminApiUrl } from "../useAdminApiUrl.js";
 import { useOpenDocumentForm } from "./useOpenDocumentForm.js";
 
 export function RichTextEditReceiver({ excludeFieldNames }: { excludeFieldNames?: string[] }) {
   const runningEdits = useRef(createRunningEdits()).current;
-  const { config } = useConfig();
+  const apiUrl = useAdminApiUrl();
   const { user } = useAuth();
-  const editorFormatsOf = fetchEditorFormatsFrom(
-    `${config.serverURL}${config.routes.api}`,
-    user?.id
-  );
+  const editorFormatsOf = fetchEditorFormatsFrom(apiUrl, user?.id);
 
   const heldInForm = (form: OpenDocumentForm, field: VeEditedField) =>
     form.held((open) => richTextOfForm(field, open));
@@ -53,14 +51,17 @@ export function RichTextEditReceiver({ excludeFieldNames }: { excludeFieldNames?
   };
 
   const writeEditIntoForm = (form: OpenDocumentForm, edit: PostedRichTextEdit) => {
-    const formEdit = form.held((open) =>
-      richTextFormEditOf(edit, open, runningEdits.beginningOf(edit.field))
+    form.writeInTurn(
+      () => {
+        const formEdit = form.held((open) =>
+          richTextFormEditOf(edit, open, runningEdits.beginningOf(edit.field))
+        );
+        if (formEdit) form.write({ initialValue: formEdit.value, ...formEdit });
+        else form.refuse(edit.field, NOT_EDITABLE);
+        return formEdit !== null;
+      },
+      () => form.refuse(edit.field, SAVE_FAILED)
     );
-    if (!formEdit) {
-      form.refuse(edit.field, NOT_EDITABLE);
-      return;
-    }
-    form.write({ initialValue: formEdit.value, ...formEdit });
   };
 
   const { document } = useOpenDocumentForm(excludeFieldNames, (message, open, form) => {

@@ -29,10 +29,9 @@ const runTheWorkflow = async (runTask: () => Promise<never>) => {
     req: { payload: { logger: { warn: vi.fn() } } as unknown as Payload },
     tasks: { translate_document: runTask },
   };
-  const raised = await (workflow.handler as (a: unknown) => Promise<unknown>)(args).then(
-    () => null,
-    (error: unknown) => error
-  );
+  const raised = await (workflow.handler as (a: unknown) => Promise<unknown>)(args)
+    .then(() => null)
+    .catch((error: unknown) => error);
   return { raised, report };
 };
 

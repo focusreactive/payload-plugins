@@ -2,6 +2,8 @@
 
 `@focus-reactive/payload-plugin-presets`
 
+[presets demo](https://github.com/user-attachments/assets/949530c8-8382-482f-af3e-77ee6490cc18)
+
 Editors save a configured block as a preset and insert it again from the blocks drawer in any document of a Payload CMS v3 admin.
 The plugin stores presets in a `presets` collection and finds blocks fields on its own, so your blocks and collections stay unchanged.
 
@@ -116,6 +118,20 @@ presetsPlugin({
 });
 ```
 
+## Visual editing
+
+With [`@focus-reactive/payload-plugin-visual-editing`](https://www.npmjs.com/package/@focus-reactive/payload-plugin-visual-editing) installed and its `inlineEditing` on, the picker that adds a block on the preview page gets a **Presets** tab with the presets of the blocks the field takes. Nothing has to be configured, and the order of the two plugins does not matter.
+
+`presetsPlugin()` registers a function at `config.custom.visualEditing.blockTemplates`, the key that plugin reads. A function another plugin or the project already registered under that key is kept. Without visual editing the key is never read.
+
+The presets are found as the drawer of the admin finds them:
+
+- with the access of the signed-in editor (`overrideAccess: false`), only those of the blocks the field takes, at most 100;
+- in the locale of the page with no fallback to another locale, and without the presets that have no name in that locale;
+- in a project whose presets have a `tenant` field, only those of the tenant of the document being edited, else of the tenant of the user (`user.tenant`), as the drawer filters.
+
+Each preset is given as a template: its name, its block type, the URL and `alt` of its preview image when the editor may read that media document, and the values of its block as stored (`depth: 0`: an upload or a relationship is an id), without `id` and `blockName` at any depth. A block inside the block keeps its `blockType`, which says what that row is.
+
 ## API reference
 
 ### `presetsPlugin(options)`
@@ -159,6 +175,10 @@ Applying a preset changes only the form of the document being edited; saving tha
 The collection is created through the guard, so it takes no `access` from the plugin or from `overrides`, and the boot fails while the policy has no entry for it.
 `access` is a required option; pass `accessPolicy.plugins["presets-plugin"]`, which is an empty object.
 
+A preset stores a copy of a block, so a field-level policy on a field of your page collection does not cover the stored copy by itself.
+For every gated block field, such as `"block.rawHtml.html"` on the pages collection, add the matching `"presetBlock.rawHtml.html"` entry to the `fields` of the `presets` collection.
+Mirror every gated field this way, including one inside a named group or array in a block, using its full path.
+
 ### What the plugin owns
 
 | Slug | Kind | Written by | Read by |
@@ -166,6 +186,31 @@ The collection is created through the guard, so it takes no `access` from the pl
 | `presets` (or `slug`) | collection | your policy's `create`, `update` and `delete` | your policy's `read` |
 
 With `enabled: false` the collection is left out, and so is its policy entry.
+
+## AI agents over MCP
+
+Presets need no tool of their own: agents save, find and apply them with Payload's collection tools.
+Grant the skill in the policy, and enable the collections in `mcpPlugin`:
+
+```ts
+// access.policy.ts
+plugins: { "presets-plugin": { mcp: {} } },
+
+// payload.config.ts
+mcpPlugin({
+  collections: {
+    presets: { enabled: { find: true, create: true } },
+    pages: { enabled: { find: true, update: true } },
+  },
+});
+```
+
+- The `presets-plugin` skill teaches agents to find presets by block type, put one on a page, and save a page's block as a preset.
+  The MCP server instructions tell agents to read it with `getSkill`.
+  It is registered when the policy entry has `mcp`, even an empty one.
+- The plugin adds no tool, so a key needs only the switch of `getSkill` and of the collection tools you enabled.
+  Payload's per-key switches default to on for new keys.
+- Agents act as the API key's user, with that user's rights on `presets` and on the page collection.
 
 ## Translations
 

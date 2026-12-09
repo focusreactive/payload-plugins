@@ -6,7 +6,7 @@ import { postgresAdapter } from "@payloadcms/db-postgres";
 import { mcpPlugin } from "@payloadcms/plugin-mcp";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import { buildConfig } from "payload";
-import { contentAgentPlugin } from "payload-content-agent";
+import { contentAgentPlugin } from "@focus-reactive/payload-plugin-content-agent";
 
 import { accessPolicy, canUseContentAgent } from "./access.policy";
 import { Authors } from "./collections/Authors";

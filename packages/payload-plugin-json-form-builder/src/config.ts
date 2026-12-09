@@ -14,6 +14,7 @@ export type JsonFormClientConfig = {
 
 export type JsonFormServer = {
   mayBuild: (req: PayloadRequest) => Promise<boolean>;
+  beforeValidate: FieldHook;
   beforeChange: FieldHook;
   afterRead: FieldHook;
 };

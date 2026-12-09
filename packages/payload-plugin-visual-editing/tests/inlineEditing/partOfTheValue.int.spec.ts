@@ -1,4 +1,4 @@
-import type { MockInstance } from "vitest";
+import type { Mock, MockInstance } from "vitest";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -70,7 +70,7 @@ describe("a value the page shows only part of in the element clicked", () => {
   let main: HTMLElement;
   let overlay: Overlay | undefined;
   let open: MockInstance<typeof window.open>;
-  let fetchEndpoint: ReturnType<typeof vi.fn>;
+  let fetchEndpoint: Mock;
 
   const sentToEndpoint = () =>
     fetchEndpoint.mock.calls.filter(([url]) => String(url).endsWith(VE_FIELD_EDIT_PATH));

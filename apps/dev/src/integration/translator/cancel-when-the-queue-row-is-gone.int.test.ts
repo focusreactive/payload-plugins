@@ -1,5 +1,5 @@
 import { createPayloadJobsRunner } from "@focus-reactive/payload-plugin-translator";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { bootTestPayload } from "./bootTestPayload";
 import type { TestPayload } from "./bootTestPayload";
@@ -12,7 +12,10 @@ import { callEndpoint } from "./callEndpoint";
  */
 type Seen = { targetLng: string };
 
-const onCancelled = vi.fn<(task: Seen) => void>();
+const cancelled: string[] = [];
+const onCancelled = (task: Seen): void => {
+  cancelled.push(task.targetLng);
+};
 
 let ctx: TestPayload;
 
@@ -85,6 +88,6 @@ describe("cancelling a run whose queue row is already gone", () => {
   });
 
   it("tells the host what became of each locale", async () => {
-    expect(onCancelled.mock.calls.map(([task]) => task.targetLng).sort()).toEqual(["de", "fr"]);
+    expect([...cancelled].sort()).toEqual(["de", "fr"]);
   });
 });

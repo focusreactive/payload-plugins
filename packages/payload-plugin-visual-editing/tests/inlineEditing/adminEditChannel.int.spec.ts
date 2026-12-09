@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
@@ -16,9 +18,11 @@ import {
   MEDIA_API_TIME_LIMIT_MS,
   MEDIA_PICK_TIME_LIMIT_MS,
   RICH_TEXT_STATE_TIME_LIMIT_MS,
+  ROW_ANSWER_TIME_LIMIT_MS,
 } from "../../src/client/inlineEditing/adminEditChannel";
 import {
   VE_DOCUMENT_SAVED_TYPE,
+  VE_BLOCK_TEMPLATES_PATH,
   VE_ENDPOINT_ANSWER_TYPE,
   VE_ENDPOINT_REQUEST_TYPE,
   VE_FIELD_EDIT_PATH,
@@ -37,6 +41,10 @@ import {
   VE_RICH_TEXT_STATE_REFUSED_TYPE,
   VE_RICH_TEXT_STATE_REQUEST_TYPE,
   VE_RICH_TEXT_STATE_TYPE,
+  VE_ROW_OPERATION_ANSWER_TYPE,
+  VE_ROW_OPERATION_TYPE,
+  VE_ROW_OPTIONS_ANSWER_TYPE,
+  VE_ROW_OPTIONS_REQUEST_TYPE,
 } from "../../src/shared/protocol";
 
 import { editorState, paragraph, textNode } from "../support/editorState";
@@ -62,7 +70,7 @@ const STATE = editorState(paragraph(textNode("Hello")));
 
 const FORMATS = { hasLinks: false, hasQuotes: false, headings: [], lists: [], textFormats: 1 };
 
-type AdminWindow = { closed: boolean; postMessage: ReturnType<typeof vi.fn> };
+type AdminWindow = { closed: boolean; postMessage: Mock };
 
 const answersOf = <Answer>() => ({
   answered: vi.fn<(answer: Answer) => void>(),
@@ -550,6 +558,243 @@ describe("the channel of the page to the admin for edits", () => {
           type: VE_ENDPOINT_REQUEST_TYPE,
         }),
       ]);
+    });
+  });
+
+  describe("the rows of a document asked of the form of the admin", () => {
+    const LAYOUT = {
+      collectionSlug: "page",
+      docId: "1",
+      kind: "collection",
+      path: "layout",
+    } as const;
+    const OPTIONS = {
+      addsRows: true,
+      blocks: [{ imageURL: "https://cms.example.com/hero.png", label: "Hero", slug: "hero" }],
+      canUpdate: true,
+      hidableRowIds: [],
+      hiddenRowIds: [],
+      isSortable: true,
+      kind: "blocks",
+      maxRows: null,
+      minRows: 0,
+      readOnly: false,
+      rowIds: ["a", "b"],
+    };
+
+    const sent = () => admin.postMessage.mock.calls.map(([message]) => message);
+
+    const requestId = () => (sent().at(-1) as { requestId: string }).requestId;
+
+    it("posts an operation with the field and takes the answer to that request", async () => {
+      const answered = channel
+        .rowsOf(adminWindow())
+        .operate(LAYOUT, { by: 1, rowId: "a", type: "move" });
+
+      expect(sent()).toEqual([
+        {
+          ...LAYOUT,
+          operation: { by: 1, rowId: "a", type: "move" },
+          requestId: expect.any(String),
+          type: VE_ROW_OPERATION_TYPE,
+        },
+      ]);
+      expect(admin.postMessage).toHaveBeenCalledWith(expect.anything(), ADMIN_ORIGIN);
+
+      postFromAdmin({
+        newRowId: "copy",
+        ok: true,
+        requestId: requestId(),
+        type: VE_ROW_OPERATION_ANSWER_TYPE,
+      });
+
+      await expect(answered).resolves.toEqual({ newRowId: "copy", ok: true });
+    });
+
+    it("takes the token of a removed row and nothing else an answer carries", async () => {
+      const answered = channel
+        .rowsOf(adminWindow())
+        .operate(LAYOUT, { rowId: "a", type: "remove" });
+
+      postFromAdmin({
+        ok: true,
+        removed: { row: { state: {} } },
+        requestId: requestId(),
+        restoreToken: "t-1",
+        type: VE_ROW_OPERATION_ANSWER_TYPE,
+      });
+
+      await expect(answered).resolves.toEqual({ ok: true, restoreToken: "t-1" });
+    });
+
+    it("takes a refusal with its reason, and one it does not know as failed", async () => {
+      const rows = channel.rowsOf(adminWindow());
+      const changed = rows.operate(LAYOUT, { rowId: "a", type: "remove" });
+      postFromAdmin({
+        ok: false,
+        refusal: "changed",
+        requestId: requestId(),
+        type: VE_ROW_OPERATION_ANSWER_TYPE,
+      });
+      const unknown = rows.operate(LAYOUT, { rowId: "a", type: "remove" });
+      postFromAdmin({
+        ok: false,
+        refusal: "whatever",
+        requestId: requestId(),
+        type: VE_ROW_OPERATION_ANSWER_TYPE,
+      });
+
+      await expect(changed).resolves.toEqual({ ok: false, refusal: "changed" });
+      await expect(unknown).resolves.toEqual({ ok: false, refusal: "failed" });
+    });
+
+    it("says an operation failed when the admin does not answer in time", async () => {
+      const answered = channel
+        .rowsOf(adminWindow())
+        .operate(LAYOUT, { rowId: "a", type: "remove" });
+
+      await vi.advanceTimersByTimeAsync(ROW_ANSWER_TIME_LIMIT_MS + CLOSED_ADMIN_CHECK_MS);
+
+      await expect(answered).resolves.toEqual({ ok: false, refusal: "failed" });
+      expect(ROW_ANSWER_TIME_LIMIT_MS).toBeLessThan(MEDIA_API_TIME_LIMIT_MS);
+    });
+
+    it("asks the options of a field for a row and reads the answer", async () => {
+      const answered = channel.rowsOf(adminWindow()).optionsOf(LAYOUT, "a");
+
+      expect(sent()).toEqual([
+        {
+          ...LAYOUT,
+          requestId: expect.any(String),
+          rowId: "a",
+          type: VE_ROW_OPTIONS_REQUEST_TYPE,
+        },
+      ]);
+
+      postFromAdmin({ options: OPTIONS, requestId: requestId(), type: VE_ROW_OPTIONS_ANSWER_TYPE });
+
+      await expect(answered).resolves.toEqual(OPTIONS);
+    });
+
+    it("reads the options of an admin that adds no rows yet as offering none", async () => {
+      const { addsRows: _addsRows, blocks: _blocks, ...ofAnEarlierAdmin } = OPTIONS;
+      const answered = channel.rowsOf(adminWindow()).optionsOf(LAYOUT, "a");
+
+      postFromAdmin({
+        options: ofAnEarlierAdmin,
+        requestId: requestId(),
+        type: VE_ROW_OPTIONS_ANSWER_TYPE,
+      });
+
+      await expect(answered).resolves.toMatchObject({ addsRows: false, blocks: [] });
+    });
+
+    it("names a block without a label by its slug and drops what is no block", async () => {
+      const answered = channel.rowsOf(adminWindow()).optionsOf(LAYOUT, "a");
+
+      postFromAdmin({
+        options: { ...OPTIONS, blocks: [{ label: 3, slug: "cta" }, "hero", { label: "No slug" }] },
+        requestId: requestId(),
+        type: VE_ROW_OPTIONS_ANSWER_TYPE,
+      });
+
+      await expect(answered).resolves.toMatchObject({ blocks: [{ label: "cta", slug: "cta" }] });
+    });
+
+    it("asks the options of an empty field by its path and the key of its parent rows", async () => {
+      void channel.rowsOf(adminWindow()).optionsOf({ ...LAYOUT, key: "layout" });
+
+      expect(sent()).toEqual([
+        {
+          ...LAYOUT,
+          key: "layout",
+          requestId: expect.any(String),
+          type: VE_ROW_OPTIONS_REQUEST_TYPE,
+        },
+      ]);
+    });
+
+    it("asks the admin to call the templates endpoint for a field, and reads them without what a template holds", async () => {
+      const answered = channel.rowsOf(adminWindow()).templatesOf(LAYOUT);
+
+      expect(sent()).toEqual([
+        {
+          body: LAYOUT,
+          path: VE_BLOCK_TEMPLATES_PATH,
+          requestId: expect.any(String),
+          type: VE_ENDPOINT_REQUEST_TYPE,
+        },
+      ]);
+
+      postFromAdmin({
+        answer: {
+          templates: [
+            {
+              blockType: "hero",
+              data: { title: "Launch" },
+              id: "t-1",
+              imageAltText: "A launch",
+              imageURL: "/launch.png",
+              label: "Launch hero",
+            },
+            { blockType: "hero", id: "t-2", label: "" },
+            { blockType: "hero", label: "No id" },
+            { id: "t-3", label: "No block" },
+            "t-4",
+          ],
+        },
+        ok: true,
+        requestId: requestId(),
+        type: VE_ENDPOINT_ANSWER_TYPE,
+      });
+
+      await expect(answered).resolves.toEqual([
+        {
+          blockType: "hero",
+          id: "t-1",
+          imageAltText: "A launch",
+          imageURL: "/launch.png",
+          label: "Launch hero",
+        },
+        { blockType: "hero", id: "t-2", label: "t-2" },
+      ]);
+    });
+
+    it("knows no templates when the endpoint refuses, and none for an answer that lists something else", async () => {
+      const rows = channel.rowsOf(adminWindow());
+      const refused = rows.templatesOf(LAYOUT);
+      postFromAdmin({
+        answer: { templates: [{ blockType: "hero", id: "t-1", label: "Launch hero" }] },
+        ok: false,
+        requestId: requestId(),
+        type: VE_ENDPOINT_ANSWER_TYPE,
+      });
+      const unreadable = rows.templatesOf(LAYOUT);
+      postFromAdmin({
+        answer: { templates: "t-1" },
+        ok: true,
+        requestId: requestId(),
+        type: VE_ENDPOINT_ANSWER_TYPE,
+      });
+
+      await expect(refused).resolves.toBeNull();
+      await expect(unreadable).resolves.toEqual([]);
+    });
+
+    it("answers no options for an answer it cannot read or one of another kind", async () => {
+      const rows = channel.rowsOf(adminWindow());
+      const unreadable = rows.optionsOf(LAYOUT, "a");
+      postFromAdmin({
+        options: { ...OPTIONS, rowIds: "a" },
+        requestId: requestId(),
+        type: VE_ROW_OPTIONS_ANSWER_TYPE,
+      });
+      const ofAnotherKind = rows.optionsOf(LAYOUT, "a");
+      postFromAdmin({ ok: true, requestId: requestId(), type: VE_ROW_OPERATION_ANSWER_TYPE });
+      await vi.advanceTimersByTimeAsync(ROW_ANSWER_TIME_LIMIT_MS + CLOSED_ADMIN_CHECK_MS);
+
+      await expect(unreadable).resolves.toBeNull();
+      await expect(ofAnotherKind).resolves.toBeNull();
     });
   });
 });

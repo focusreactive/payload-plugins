@@ -1,3 +1,10 @@
+# @focus-reactive/payload-plugin-stacked-editing [2.1.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-stacked-editing@2.0.1...@focus-reactive/payload-plugin-stacked-editing@2.1.0) (2026-12-08)
+
+
+### Features
+
+* **visual-editing:** move, add, duplicate, delete and hide blocks right on the page ([#273](https://github.com/focusreactive/payload-plugins/issues/273)) ([0b9af3d](https://github.com/focusreactive/payload-plugins/commit/0b9af3db1fbb32af2fe1aaf849cf5d2d9ed0987a))
+
 ## @focus-reactive/payload-plugin-stacked-editing [2.0.1](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-stacked-editing@2.0.0...@focus-reactive/payload-plugin-stacked-editing@2.0.1) (2026-12-07)
 
 # @focus-reactive/payload-plugin-stacked-editing [2.0.0](https://github.com/focusreactive/payload-plugins/compare/@focus-reactive/payload-plugin-stacked-editing@1.0.2...@focus-reactive/payload-plugin-stacked-editing@2.0.0) (2026-12-04)

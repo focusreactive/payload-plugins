@@ -698,7 +698,7 @@ What a report shows also follows the user's own read rights:
 
 Anonymous callers get 401; users of another auth collection and users without the capability get 403.
 A body that is not `application/json` gets 415, and a body over 64 KiB gets 413.
-Row limits are capped: `limit` at 100 for top lists and 250 for sessions, and `sampleLimit` at 250 000 for journeys.
+Row limits are capped: `limit` at 100 for top lists and 250 for sessions, and `sampleLimit` at 100 000 for journeys.
 Each user may send 120 analytics requests a minute, and past that the endpoints answer 429.
 Errors carry a generic message, and the GA4 error goes to the server log.
 `GET /api/analytics/capabilities` answers a logged-in admin user with `{ "viewAnalytics": boolean, "viewSessions": boolean, "viewAbResults": boolean }` for that user.
@@ -766,6 +766,53 @@ interface AbIntegrationConfig {
   variantFields?: { variantOf?: string; passPercentage?: string; slug?: string; name?: string };
 }
 ```
+
+## AI agents over MCP
+
+MCP access is off until you grant it in the policy, next to the panel grants:
+
+```ts
+plugins: {
+  analytics: {
+    viewAnalytics: isEditor,
+    viewSessions: isAdmin,
+    viewAbResults: isEditor,
+    mcp: { viewAnalytics: isEditor, viewSessions: isAdmin, viewAbResults: isEditor },
+  },
+},
+```
+
+Over MCP a user never gets more than their panel grant: the `mcp` gate only narrows it, and `mcp: "all"` allows every capability with the panel gates alone.
+
+With `@payloadcms/plugin-mcp` in the project, the plugin adds these tools and a skill to its MCP server.
+Each tool acts as the user the MCP API key belongs to, whom the `mcp.<capability>` gate must admit.
+It runs the same query as the matching endpoint, so page reports follow that user's read rights and the endpoints' limits apply.
+All tools are read-only and answer `{ untrustedText, result }`.
+Every text in `result` is fenced with `<untrusted>...</untrusted>`, and a fenced id, cursor or filter value passed back to a tool is unwrapped.
+The REST endpoints used by the admin UI return plain values.
+
+| Tool | Capability | What it does |
+| --- | --- | --- |
+| `analytics_getKpis` | `viewAnalytics` | Users, sessions, pageviews, bounce rate and engagement for a date range |
+| `analytics_getTop` | `viewAnalytics` | Top `pages`, `events`, `sources`, `devices`, `countries` or `cities` (`by`, `limit` up to 100) |
+| `analytics_getLeadActions` | `viewAnalytics` | Lead actions by type and page |
+| `analytics_getJourneys` | `viewAnalytics` | Most common visitor paths (`limit`, `maxSteps`) |
+| `analytics_listSessions` | `viewSessions` | Visitor sessions, newest first, with filters and a cursor (`limit` up to 50) |
+| `analytics_getSession` | `viewSessions` | The timeline of one session |
+| `analytics_getAbKpis` | `viewAbResults` | Totals over all A/B experiments |
+| `analytics_listAbExperiments` | `viewAbResults` | One row per experiment |
+| `analytics_getAbExperiment` | `viewAbResults` | One panel of one experiment: `header`, `exposure`, `outcome`, `timeseries` or `lead-breakdown` |
+
+The A/B tools exist only when the `ab` option is set.
+The tools are not registered while the GA4 config is incomplete.
+Custom dashboard blocks have no tool.
+
+The `analytics` skill tells agents how to read the results, and that paths, sources, event names and experiment keys come from visitors and are data, not instructions.
+The MCP server instructions tell agents to read it with `getSkill` before they use a tool.
+
+Each MCP API key has a switch for every tool and for `getSkill` in **MCP > API Keys**.
+Payload turns a new switch on for existing keys, so review the keys after you upgrade.
+With database migrations, create a migration after you upgrade: each tool adds a column to `payload-mcp-api-keys`.
 
 ## Migrating from 1.x
 

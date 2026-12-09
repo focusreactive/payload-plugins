@@ -50,6 +50,9 @@ import * as migration_20261125_180300_post_sections from './20261125_180300_post
 import * as migration_20261203_093230_guard_policy from './20261203_093230_guard_policy';
 import * as migration_20261205_133720_translator_runs from './20261205_133720_translator_runs';
 import * as migration_20261206_120000_translator_row_links from './20261206_120000_translator_row_links';
+import * as migration_20261207_120000_users_sso_subject from './20261207_120000_users_sso_subject';
+import * as migration_20261209_094307_northline_card_icons from './20261209_094307_northline_card_icons';
+import * as migration_20261209_124439_mcp_plugin_skills from './20261209_124439_mcp_plugin_skills';
 
 export const migrations = [
   {
@@ -311,5 +314,20 @@ export const migrations = [
     up: migration_20261206_120000_translator_row_links.up,
     down: migration_20261206_120000_translator_row_links.down,
     name: '20261206_120000_translator_row_links',
+  },
+  {
+    up: migration_20261207_120000_users_sso_subject.up,
+    down: migration_20261207_120000_users_sso_subject.down,
+    name: '20261207_120000_users_sso_subject',
+  },
+  {
+    up: migration_20261209_094307_northline_card_icons.up,
+    down: migration_20261209_094307_northline_card_icons.down,
+    name: '20261209_094307_northline_card_icons',
+  },
+  {
+    up: migration_20261209_124439_mcp_plugin_skills.up,
+    down: migration_20261209_124439_mcp_plugin_skills.down,
+    name: '20261209_124439_mcp_plugin_skills',
   },
 ];

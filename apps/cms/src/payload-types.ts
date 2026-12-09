@@ -86,8 +86,8 @@ export interface Config {
     'comment-reads': CommentRead;
     'translator-runs': TranslatorRun;
     'ab-experiments': AbExperiment;
-    'payload-mcp-api-keys': PayloadMcpApiKey;
     'audit-events': AuditEvent;
+    'payload-mcp-api-keys': PayloadMcpApiKey;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-folders': FolderInterface;
@@ -119,8 +119,8 @@ export interface Config {
     'comment-reads': CommentReadsSelect<false> | CommentReadsSelect<true>;
     'translator-runs': TranslatorRunsSelect<false> | TranslatorRunsSelect<true>;
     'ab-experiments': AbExperimentsSelect<false> | AbExperimentsSelect<true>;
-    'payload-mcp-api-keys': PayloadMcpApiKeysSelect<false> | PayloadMcpApiKeysSelect<true>;
     'audit-events': AuditEventsSelect<false> | AuditEventsSelect<true>;
+    'payload-mcp-api-keys': PayloadMcpApiKeysSelect<false> | PayloadMcpApiKeysSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-folders': PayloadFoldersSelect<false> | PayloadFoldersSelect<true>;
@@ -200,6 +200,7 @@ export interface User {
   id: number;
   name: string;
   role: 'admin' | 'author' | 'editor' | 'user';
+  ssoSubject?: string | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -794,6 +795,14 @@ export interface CardsGridBlock {
           | 'lightbulb'
           | 'monitor'
           | 'notification-box'
+          | 'mic'
+          | 'pen-line'
+          | 'signpost'
+          | 'chart-line'
+          | 'phone'
+          | 'mail'
+          | 'funnel'
+          | 'trending-up'
         )
       | null;
     description?: string | null;
@@ -1619,6 +1628,14 @@ export interface Preset {
                 | 'lightbulb'
                 | 'monitor'
                 | 'notification-box'
+                | 'mic'
+                | 'pen-line'
+                | 'signpost'
+                | 'chart-line'
+                | 'phone'
+                | 'mail'
+                | 'funnel'
+                | 'trending-up'
               )
             | null;
           description?: string | null;
@@ -2024,6 +2041,66 @@ export interface AbExperiment {
   createdAt: string;
 }
 /**
+ * Read-only journal of who changed what and when.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "audit-events".
+ */
+export interface AuditEvent {
+  id: number;
+  occurredAt: string;
+  action: string;
+  status?: ('success' | 'failure') | null;
+  actor: {
+    type: 'user' | 'api_key' | 'agent' | 'system' | 'anonymous';
+    docId?: string | null;
+    collection?: string | null;
+    label?: string | null;
+    source?: ('context' | 'als' | 'auth' | 'inferred' | 'plugin') | null;
+  };
+  onBehalfOf?: {
+    collection?: string | null;
+    docId?: string | null;
+    label?: string | null;
+  };
+  agent?: {
+    keyId?: string | null;
+    name?: string | null;
+    model?: string | null;
+    tool?: string | null;
+  };
+  via?: ('admin' | 'rest' | 'graphql' | 'local' | 'mcp' | 'job') | null;
+  target?: {
+    kind?: ('collection' | 'global' | 'auth' | 'audit' | 'system') | null;
+    slug?: string | null;
+    docId?: string | null;
+    label?: string | null;
+    locale?: string | null;
+  };
+  changes?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  overrideAccess?: boolean | null;
+  requestId?: string | null;
+  ip?: string | null;
+  userAgent?: string | null;
+  metadata?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+}
+/**
  * API keys control which collections, resources, tools, and prompts MCP clients can access
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2196,6 +2273,162 @@ export interface PayloadMcpApiKey {
      * Upload one or more images to the media library from http(s) URLs on the hosts the server allows (MCP_UPLOAD_ALLOWED_HOSTS). Call this tool BEFORE any create/update operation that requires a media relationship field. Pass the returned `id` values as the value of those fields in subsequent create/update calls. Always derive `alt` from the visible or described image content — never copy the filename. Uploads are processed concurrently (up to 3 at a time). Partial failures are tolerated — check the `failed` array in the response.
      */
     uploadImage?: boolean | null;
+    /**
+     * Writes a meta title or meta description with an external AI provider. It costs money on every call and saves nothing: show the text to the user and save it only after they agree. Read the seo skill first.
+     */
+    seoGenerate?: boolean | null;
+    /**
+     * Runs the SEO analysis the editor panel shows on the saved or draft document: score, keyphrase, on-page, readability and inclusive checks with recommendations. Read the seo skill first.
+     */
+    seoGetAnalysis?: boolean | null;
+    /**
+     * Reads the focus keyphrases stored for a document, and whether the caller may change them. Read the seo skill first.
+     */
+    seoGetKeyphrases?: boolean | null;
+    /**
+     * Replaces the focus keyphrases of a document: the first is the main one, the others are related. An empty list clears them. Read the seo skill first.
+     */
+    seoSetKeyphrases?: boolean | null;
+    /**
+     * Lists the other documents, in the same locale, that already use a keyphrase. Read the seo skill first.
+     */
+    seoGetKeyphraseUsage?: boolean | null;
+    /**
+     * Returns the instructions for one plugin of this CMS. Call it before you use that plugin's tools.
+     */
+    getSkill?: boolean | null;
+    /**
+     * Lists the comments on one document or global, newest first, or on every document the user can read when no target is given. Read the comments-plugin skill first.
+     */
+    commentsPluginListComments?: boolean | null;
+    /**
+     * Counts the unresolved comments that mention the user and that the user has not read yet.
+     */
+    commentsPluginUnreadMentions?: boolean | null;
+    /**
+     * Adds a comment to a document or global, optionally on one field. Mention a user with @(<user id>) in the text. Read the comments-plugin skill first.
+     */
+    commentsPluginAddComment?: boolean | null;
+    /**
+     * Resolves a comment, or reopens a resolved one.
+     */
+    commentsPluginResolveComment?: boolean | null;
+    /**
+     * Deletes a comment for good. The user may delete their own comments, and other users' comments only with the moderate right.
+     */
+    commentsPluginDeleteComment?: boolean | null;
+    /**
+     * Lists the users a comment may mention, with the ids to write as @(<user id>).
+     */
+    commentsPluginMentionableUsers?: boolean | null;
+    /**
+     * Queues the translation of one document from its source locale into target locales. It costs provider money. Read the translator skill first.
+     */
+    translatorTranslateDocument?: boolean | null;
+    /**
+     * Queues the translation of several documents of one collection into target locales. It costs provider money in proportion to documents times locales: confirm the scope with the user first. Read the translator skill first.
+     */
+    translatorTranslateInBulk?: boolean | null;
+    /**
+     * Queues translations and publishes each target locale when its translation is done, so site visitors see it. Confirm with the user first. Read the translator skill first.
+     */
+    translatorTranslateAndPublish?: boolean | null;
+    /**
+     * Returns the latest translation job of a document for each target locale.
+     */
+    translatorGetDocumentStatus?: boolean | null;
+    /**
+     * Returns the translation jobs in flight and the recent failures across a collection.
+     */
+    translatorGetCollectionStatus?: boolean | null;
+    /**
+     * Returns the target locales of a document whose translation is older than its source.
+     */
+    translatorGetStaleness?: boolean | null;
+    /**
+     * Marks the stale translation of one target locale as acknowledged. Use it only when the user says the old translation is fine.
+     */
+    translatorDismissStaleness?: boolean | null;
+    /**
+     * Runs a queued translation job now instead of waiting for the queue. It costs provider money.
+     */
+    translatorRunJob?: boolean | null;
+    /**
+     * Cancels queued translation jobs by id. The user's own jobs, or any job for a holder of manage-jobs. A running job is not stopped.
+     */
+    translatorCancelJobs?: boolean | null;
+    /**
+     * Cancels every queued translation job of a collection that the user may cancel. Confirm with the user first.
+     */
+    translatorCancelCollectionJobs?: boolean | null;
+    /**
+     * Creates an A/B test variant of a page: a copy that takes 1% of the page's traffic. Read the ab skill first.
+     */
+    abCreateVariant?: boolean | null;
+    /**
+     * Reads the A/B test of a page: its variants with their ids, slugs and shares of traffic, and the share the original keeps.
+     */
+    abGetTest?: boolean | null;
+    /**
+     * Sets the shares of traffic of a page's variants and saves them as a draft of the original page. The split goes live when the original is published. Read the ab skill first.
+     */
+    abSplitTraffic?: boolean | null;
+    /**
+     * Site totals for a date range: users, sessions, pageviews, bounce rate, engagement, conversions. Read the analytics skill first.
+     */
+    analyticsGetKpis?: boolean | null;
+    /**
+     * Lead actions (calls, emails, form submits) for a date range, by type and page.
+     */
+    analyticsGetLeadActions?: boolean | null;
+    /**
+     * The most common visitor paths through the site for a date range.
+     */
+    analyticsGetJourneys?: boolean | null;
+    /**
+     * Lists visitor sessions for a date range, newest first, with optional filters. Pass the answer's cursor to read the next page.
+     */
+    analyticsListSessions?: boolean | null;
+    /**
+     * Top pages, events, traffic sources, devices, countries or cities for a date range.
+     */
+    analyticsGetTop?: boolean | null;
+    /**
+     * One visitor session as a timeline of its pages and events.
+     */
+    analyticsGetSession?: boolean | null;
+    /**
+     * Totals over all A/B experiments for a date range: active, live variants, exposed sessions, conversions, needing attention.
+     */
+    analyticsGetAbKpis?: boolean | null;
+    /**
+     * Lists A/B experiments with their results for a date range.
+     */
+    analyticsListAbExperiments?: boolean | null;
+    /**
+     * One panel of one A/B experiment's results: header, exposure, outcome, timeseries or lead-breakdown.
+     */
+    analyticsGetAbExperiment?: boolean | null;
+    /**
+     * Returns the admin link of a document and the link of its live preview, for a user signed in to the admin. Read the visual-editing skill first.
+     */
+    visualEditingGetPreviewUrl?: boolean | null;
+    /**
+     * Changes one text, textarea or upload field of a document in its latest draft, the way editing on the page does. It never publishes. Read the visual-editing skill first.
+     */
+    visualEditingEditField?: boolean | null;
+    /**
+     * Reads the rows of a blocks or array field: their ids, the blocks that can be added, and what may be done. Read the visual-editing skill first.
+     */
+    visualEditingGetRows?: boolean | null;
+    /**
+     * Moves, duplicates, removes, hides or adds a row of a blocks or array field in the latest draft, or restores a removed row. It never publishes. Read the visual-editing skill first.
+     */
+    visualEditingChangeRows?: boolean | null;
+    /**
+     * Lists audit log events: who changed what, newest first, for a time range of at most 31 days. Read the audit-log skill first.
+     */
+    auditLogQueryEvents?: boolean | null;
   };
   updatedAt: string;
   createdAt: string;
@@ -2204,66 +2437,6 @@ export interface PayloadMcpApiKey {
   apiKeyIndex?: string | null;
   hasAPIKey?: boolean | null;
   collection: 'payload-mcp-api-keys';
-}
-/**
- * Read-only journal of who changed what and when.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "audit-events".
- */
-export interface AuditEvent {
-  id: number;
-  occurredAt: string;
-  action: string;
-  status?: ('success' | 'failure') | null;
-  actor: {
-    type: 'user' | 'api_key' | 'agent' | 'system' | 'anonymous';
-    docId?: string | null;
-    collection?: string | null;
-    label?: string | null;
-    source?: ('context' | 'als' | 'auth' | 'inferred' | 'plugin') | null;
-  };
-  onBehalfOf?: {
-    collection?: string | null;
-    docId?: string | null;
-    label?: string | null;
-  };
-  agent?: {
-    keyId?: string | null;
-    name?: string | null;
-    model?: string | null;
-    tool?: string | null;
-  };
-  via?: ('admin' | 'rest' | 'graphql' | 'local' | 'mcp' | 'job') | null;
-  target?: {
-    kind?: ('collection' | 'global' | 'auth' | 'audit' | 'system') | null;
-    slug?: string | null;
-    docId?: string | null;
-    label?: string | null;
-    locale?: string | null;
-  };
-  changes?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  overrideAccess?: boolean | null;
-  requestId?: string | null;
-  ip?: string | null;
-  userAgent?: string | null;
-  metadata?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2520,6 +2693,7 @@ export interface PayloadMigration {
 export interface UsersSelect<T extends boolean = true> {
   name?: T;
   role?: T;
+  ssoSubject?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -4023,6 +4197,55 @@ export interface AbExperimentsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "audit-events_select".
+ */
+export interface AuditEventsSelect<T extends boolean = true> {
+  occurredAt?: T;
+  action?: T;
+  status?: T;
+  actor?:
+    | T
+    | {
+        type?: T;
+        docId?: T;
+        collection?: T;
+        label?: T;
+        source?: T;
+      };
+  onBehalfOf?:
+    | T
+    | {
+        collection?: T;
+        docId?: T;
+        label?: T;
+      };
+  agent?:
+    | T
+    | {
+        keyId?: T;
+        name?: T;
+        model?: T;
+        tool?: T;
+      };
+  via?: T;
+  target?:
+    | T
+    | {
+        kind?: T;
+        slug?: T;
+        docId?: T;
+        label?: T;
+        locale?: T;
+      };
+  changes?: T;
+  overrideAccess?: T;
+  requestId?: T;
+  ip?: T;
+  userAgent?: T;
+  metadata?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-mcp-api-keys_select".
  */
 export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
@@ -4105,6 +4328,45 @@ export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
         getGlobalDocument?: T;
         getField?: T;
         uploadImage?: T;
+        seoGenerate?: T;
+        seoGetAnalysis?: T;
+        seoGetKeyphrases?: T;
+        seoSetKeyphrases?: T;
+        seoGetKeyphraseUsage?: T;
+        getSkill?: T;
+        commentsPluginListComments?: T;
+        commentsPluginUnreadMentions?: T;
+        commentsPluginAddComment?: T;
+        commentsPluginResolveComment?: T;
+        commentsPluginDeleteComment?: T;
+        commentsPluginMentionableUsers?: T;
+        translatorTranslateDocument?: T;
+        translatorTranslateInBulk?: T;
+        translatorTranslateAndPublish?: T;
+        translatorGetDocumentStatus?: T;
+        translatorGetCollectionStatus?: T;
+        translatorGetStaleness?: T;
+        translatorDismissStaleness?: T;
+        translatorRunJob?: T;
+        translatorCancelJobs?: T;
+        translatorCancelCollectionJobs?: T;
+        abCreateVariant?: T;
+        abGetTest?: T;
+        abSplitTraffic?: T;
+        analyticsGetKpis?: T;
+        analyticsGetLeadActions?: T;
+        analyticsGetJourneys?: T;
+        analyticsListSessions?: T;
+        analyticsGetTop?: T;
+        analyticsGetSession?: T;
+        analyticsGetAbKpis?: T;
+        analyticsListAbExperiments?: T;
+        analyticsGetAbExperiment?: T;
+        visualEditingGetPreviewUrl?: T;
+        visualEditingEditField?: T;
+        visualEditingGetRows?: T;
+        visualEditingChangeRows?: T;
+        auditLogQueryEvents?: T;
       };
   updatedAt?: T;
   createdAt?: T;
@@ -4112,55 +4374,6 @@ export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
   apiKey?: T;
   apiKeyIndex?: T;
   hasAPIKey?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "audit-events_select".
- */
-export interface AuditEventsSelect<T extends boolean = true> {
-  occurredAt?: T;
-  action?: T;
-  status?: T;
-  actor?:
-    | T
-    | {
-        type?: T;
-        docId?: T;
-        collection?: T;
-        label?: T;
-        source?: T;
-      };
-  onBehalfOf?:
-    | T
-    | {
-        collection?: T;
-        docId?: T;
-        label?: T;
-      };
-  agent?:
-    | T
-    | {
-        keyId?: T;
-        name?: T;
-        model?: T;
-        tool?: T;
-      };
-  via?: T;
-  target?:
-    | T
-    | {
-        kind?: T;
-        slug?: T;
-        docId?: T;
-        label?: T;
-        locale?: T;
-      };
-  changes?: T;
-  overrideAccess?: T;
-  requestId?: T;
-  ip?: T;
-  userAgent?: T;
-  metadata?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -4488,6 +4701,14 @@ export interface CardsGridInlineBlock {
           | 'lightbulb'
           | 'monitor'
           | 'notification-box'
+          | 'mic'
+          | 'pen-line'
+          | 'signpost'
+          | 'chart-line'
+          | 'phone'
+          | 'mail'
+          | 'funnel'
+          | 'trending-up'
         )
       | null;
     description?: string | null;

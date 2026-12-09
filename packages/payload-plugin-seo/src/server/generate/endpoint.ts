@@ -36,18 +36,28 @@ function readOptionalId(value: unknown): string | undefined {
   return value === undefined || value === null ? undefined : (readDocId(value) ?? invalidRequest());
 }
 
-function readGenerateInput(raw: unknown, guard: SeoGuard) {
-  const body = readObject(raw);
-  const { kind, contentHtml, locale } = body;
-  if (!(isKind(kind) && typeof contentHtml === "string")) return invalidRequest();
+export function readGenerateTarget(body: Record<string, unknown>, guard: SeoGuard) {
+  const { kind, locale } = body;
+  if (!isKind(kind)) return invalidRequest();
   if (!(locale === undefined || typeof locale === "string")) return invalidRequest();
 
   return {
     kind,
-    contentHtml,
     locale,
     collection: guard.slug(body.collection),
     id: readOptionalId(body.id),
+  };
+}
+
+export type GenerateTarget = ReturnType<typeof readGenerateTarget>;
+
+function readGenerateInput(raw: unknown, guard: SeoGuard) {
+  const body = readObject(raw);
+  if (typeof body.contentHtml !== "string") return invalidRequest();
+
+  return {
+    ...readGenerateTarget(body, guard),
+    contentHtml: body.contentHtml,
     range: readRange(body.range),
   };
 }
@@ -64,6 +74,41 @@ function mayWriteDoc(caller: Caller, { collection, id }: { collection: string; i
     : caller.can("update", { collection, id });
 }
 
+export interface GenerationContext {
+  req: PayloadRequest;
+  caller: Caller;
+  options: SeoPluginOptions;
+  apiKey: string;
+}
+
+export async function authorizeGeneration(
+  { req, caller, options }: GenerationContext,
+  target: GenerateTarget
+): Promise<void> {
+  if (target.locale !== undefined && !allowedLocales(req, options).includes(target.locale)) {
+    return invalidRequest();
+  }
+  if (!(await mayWriteDoc(caller, target))) throw new GuardError(403, "Forbidden");
+}
+
+export async function generateText(
+  { req, options, apiKey }: GenerationContext,
+  input: GenerateTarget & { contentHtml: string; range: ReturnType<typeof readRange> }
+): Promise<{ text: string }> {
+  if (!(req.user && takeGenerationSlot(req.user))) {
+    throw new GuardError(429, "Too many generation requests; try again in a minute");
+  }
+
+  try {
+    return {
+      text: await generateForField({ ...input, config: options.generation ?? {}, apiKey }),
+    };
+  } catch (err) {
+    req.payload.logger.error(`[${PLUGIN_NAME}] generation failed: ${(err as Error).message}`);
+    throw new GuardError(502, "Generation failed");
+  }
+}
+
 export function registerGenerateEndpoint(
   guard: SeoGuard,
   options: SeoPluginOptions,
@@ -76,23 +121,11 @@ export function registerGenerateEndpoint(
     path: GENERATE_PATH,
     maxBodyBytes: MAX_GENERATE_REQUEST_BYTES,
     input: (raw) => readGenerateInput(raw, guard),
-    handler: async ({ input, req, caller, principal }) => {
-      if (input.locale !== undefined && !allowedLocales(req, options).includes(input.locale)) {
-        return invalidRequest();
-      }
-      if (!(await mayWriteDoc(caller, input))) throw new GuardError(403, "Forbidden");
-      if (!takeGenerationSlot(principal.user)) {
-        throw new GuardError(429, "Too many generation requests; try again in a minute");
-      }
+    handler: async ({ input, req, caller }) => {
+      const context = { req, caller, options, apiKey };
+      await authorizeGeneration(context, input);
 
-      try {
-        return {
-          text: await generateForField({ ...input, config: options.generation ?? {}, apiKey }),
-        };
-      } catch (err) {
-        req.payload.logger.error(`[${PLUGIN_NAME}] generation failed: ${(err as Error).message}`);
-        throw new GuardError(502, "Generation failed");
-      }
+      return generateText(context, input);
     },
   });
 }

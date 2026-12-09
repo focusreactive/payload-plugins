@@ -62,9 +62,9 @@ describe("buildAnalysisInput", () => {
   });
 
   it("serializes the extractor's IR into contentHtml and sets has.content", async () => {
-    const extractor: ContentExtractor = vi.fn(
-      async (): Promise<ContentNode[]> => [{ type: "heading", level: 1, text: "Reg" }]
-    );
+    const extractor: ContentExtractor = vi.fn(async (): Promise<ContentNode[]> => [
+      { type: "heading", level: 1, text: "Reg" },
+    ]);
     const out = await buildAnalysisInput({
       values: {},
       locale: "en",

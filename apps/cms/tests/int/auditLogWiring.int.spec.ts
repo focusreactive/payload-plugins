@@ -145,7 +145,11 @@ describe("OIDC login", () => {
 
 describe("OIDC sign-in", () => {
   const ssoUser = { email: "sso@example.com", id: 8 };
-  const claims = { displayName: "SSO", email: "sso@example.com" };
+  const claims = {
+    displayName: "SSO",
+    email: "sso@example.com",
+    subject: "https://idp.example.com#sso",
+  };
 
   beforeEach(() => {
     steps.length = 0;

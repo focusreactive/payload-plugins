@@ -70,6 +70,9 @@ The plugins take `next` and `payload` as peer deps, and the isolated linker inst
 Root `package.json` `overrides` pin `payload`, `@payloadcms/*`, `next`, `react`, `react-dom` and `@types/react*` to one version each.
 Bump them together there, never in a single workspace.
 
+Dependabot opens npm PRs only for security advisories, and weekly PRs for GitHub Actions.
+Bump the other npm dependencies by hand about once a month, in one PR with every check passing.
+
 ## Releases
 
 On every push to `main`, `.github/workflows/release.yml` runs `multi-semantic-release --ignore-private-packages`.

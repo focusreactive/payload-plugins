@@ -10,6 +10,34 @@ export const DATA_VE_VALUE_ID_ATTR = "data-ve-value-id";
 export const DATA_VE_OPENS_ATTR = "data-ve-opens";
 export const VE_OPENS_IN_ADMIN = "admin";
 
+export const DATA_VE_ROW_ATTR = "data-ve-row";
+export const DATA_VE_ROW_PATH_ATTR = "data-ve-row-path";
+export const DATA_VE_ROW_DOC_ID_ATTR = "data-ve-row-doc-id";
+export const DATA_VE_ROW_COLLECTION_ATTR = "data-ve-row-collection";
+export const DATA_VE_ROW_KIND_ATTR = "data-ve-row-kind";
+export const DATA_VE_ROW_LOCALE_ATTR = "data-ve-row-locale";
+export const DATA_VE_ROW_HIDDEN_ATTR = "data-ve-row-hidden";
+export const DATA_VE_ROW_KEY_ATTR = "data-ve-row-key";
+export const DATA_VE_ROW_ACTIVE_ATTR = "data-ve-row-active";
+
+export const DATA_VE_ROWS_ATTR = "data-ve-rows";
+export const DATA_VE_ROWS_KEY_ATTR = "data-ve-rows-key";
+export const DATA_VE_ROWS_DOC_ID_ATTR = "data-ve-rows-doc-id";
+export const DATA_VE_ROWS_COLLECTION_ATTR = "data-ve-rows-collection";
+export const DATA_VE_ROWS_KIND_ATTR = "data-ve-rows-kind";
+export const DATA_VE_ROWS_LOCALE_ATTR = "data-ve-rows-locale";
+
+export const VE_ROW_ATTRS: readonly string[] = [
+  DATA_VE_ROW_ATTR,
+  DATA_VE_ROW_PATH_ATTR,
+  DATA_VE_ROW_DOC_ID_ATTR,
+  DATA_VE_ROW_COLLECTION_ATTR,
+  DATA_VE_ROW_KIND_ATTR,
+  DATA_VE_ROW_LOCALE_ATTR,
+  DATA_VE_ROW_HIDDEN_ATTR,
+  DATA_VE_ROW_KEY_ATTR,
+];
+
 export const VE_IDENTITY_ATTRS: readonly string[] = [
   DATA_VE_PATH_ATTR,
   DATA_VE_DOC_ID_ATTR,
@@ -131,6 +159,12 @@ export const VE_DOCUMENT_SAVED_TYPE = "ve:document-saved";
 
 export type VeDocumentSavedMessage = Partial<VeLiveDocument> & {
   type: typeof VE_DOCUMENT_SAVED_TYPE;
+};
+
+export const VE_DOCUMENT_NOT_SAVED_TYPE = "ve:document-not-saved";
+
+export type VeDocumentNotSavedMessage = VeLiveDocument & {
+  type: typeof VE_DOCUMENT_NOT_SAVED_TYPE;
 };
 
 export const VE_FIELD_SNAPSHOT_TYPE = "ve:field-snapshot";
@@ -372,10 +406,21 @@ export type VeOpenFormsRequestMessage = {
   type: typeof VE_OPEN_FORMS_REQUEST_TYPE;
 };
 
+export const VE_ADMIN_UNLOADED_TYPE = "ve:admin-unloaded";
+
+export type VeAdminUnloadedMessage = {
+  type: typeof VE_ADMIN_UNLOADED_TYPE;
+};
+
+export const VE_ADMIN_CAPABILITIES = ["rows", "templates", "row-endpoints"] as const;
+
+export type VeAdminCapability = (typeof VE_ADMIN_CAPABILITIES)[number];
+
 export type VeOpenFormsMessage = {
   type: typeof VE_OPEN_FORMS_TYPE;
   takesEdits: VeLiveDocument | null;
   open: VeDocument[];
+  supports?: VeAdminCapability[];
 };
 
 export const VE_ENDPOINT_REQUEST_TYPE = "ve:endpoint-request";
@@ -403,4 +448,130 @@ export const VE_DOCUMENT_WRITTEN_TYPE = "ve:document-written";
 
 export type VeDocumentWrittenMessage = VeLiveDocument & {
   type: typeof VE_DOCUMENT_WRITTEN_TYPE;
+};
+
+export type VeRowsField = VeLiveDocument & {
+  path: string;
+  key?: string;
+};
+
+export type VeBlockOption = {
+  slug: string;
+  label: string;
+  imageURL?: string;
+  imageAltText?: string;
+  group?: string;
+};
+
+export type VeRowSide = "before" | "after";
+
+export type VeRowPlace = {
+  beside: string | null;
+  side: VeRowSide;
+};
+
+export type VeRowOperation =
+  | { type: "move"; rowId: string; by: -1 | 1 }
+  | (VeRowPlace & { type: "add"; blockType?: string; templateId?: string })
+  | { type: "restore"; token: string }
+  | { type: "duplicate"; rowId: string }
+  | { type: "remove"; rowId: string }
+  | { type: "setVisibility"; rowId: string; hidden: boolean };
+
+export const VE_ROW_REFUSALS = [
+  "changed",
+  "edge",
+  "limit",
+  "not-editable",
+  "busy",
+  "failed",
+] as const;
+
+export type VeRowRefusal = (typeof VE_ROW_REFUSALS)[number];
+
+export type VeRowOperationAnswer = {
+  ok: boolean;
+  refusal?: VeRowRefusal;
+  newRowId?: string;
+  restoreToken?: string;
+  cannotBeUndone?: boolean;
+  inOneLocaleOnly?: boolean;
+};
+
+export const VE_ROW_OPERATION_TYPE = "ve:row-operation";
+
+export type VeRowOperationMessage = VeRowsField & {
+  type: typeof VE_ROW_OPERATION_TYPE;
+  requestId: string;
+  operation: VeRowOperation;
+};
+
+export const VE_ROW_OPERATION_ANSWER_TYPE = "ve:row-operation-answer";
+
+export type VeRowOperationAnswerMessage = VeRowOperationAnswer & {
+  type: typeof VE_ROW_OPERATION_ANSWER_TYPE;
+  requestId: string;
+};
+
+export type VeRowsKind = "blocks" | "array";
+
+export type VeRowOptions = {
+  kind: VeRowsKind;
+  rowIds: string[];
+  minRows: number;
+  maxRows: number | null;
+  canUpdate: boolean;
+  readOnly: boolean;
+  isSortable: boolean;
+  addsRows: boolean;
+  blocks: VeBlockOption[];
+  hidableRowIds: string[];
+  hiddenRowIds: string[];
+};
+
+export const VE_ROW_OPTIONS_REQUEST_TYPE = "ve:row-options-request";
+
+export type VeRowOptionsRequestMessage = VeRowsField & {
+  type: typeof VE_ROW_OPTIONS_REQUEST_TYPE;
+  requestId: string;
+  rowId?: string;
+};
+
+export const VE_ROW_PREPARE_TYPE = "ve:row-prepare";
+
+export type VeNewRow = { blockType?: string; templateId?: string };
+
+export type VeRowPrepareMessage = VeRowsField &
+  VeNewRow & {
+    type: typeof VE_ROW_PREPARE_TYPE;
+  };
+
+export const VE_ROW_OPTIONS_ANSWER_TYPE = "ve:row-options-answer";
+
+export type VeRowOptionsAnswerMessage = {
+  type: typeof VE_ROW_OPTIONS_ANSWER_TYPE;
+  requestId: string;
+  options: VeRowOptions | null;
+};
+
+export const VE_BLOCK_TEMPLATES_PATH = "/visual-editing/block-templates";
+
+export const VE_BLOCK_TEMPLATE_PATH = "/visual-editing/block-template";
+
+export const VE_ROW_OPERATION_PATH = "/visual-editing/row-operation";
+
+export const VE_ROW_OPTIONS_PATH = "/visual-editing/row-options";
+
+export type VeBlockTemplateOption = {
+  id: string;
+  label: string;
+  blockType: string;
+  imageURL?: string;
+  imageAltText?: string;
+};
+
+export type VeBlockTemplateData = {
+  id: string;
+  blockType: string;
+  data: Record<string, unknown>;
 };

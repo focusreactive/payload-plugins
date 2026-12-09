@@ -70,6 +70,7 @@ vi.mock("@payloadcms/ui", () => ({
   useConfig: () => ({ config: { admin: { custom: { jsonFormBuilder: {} } } } }),
   useDrawerSlug: (slug: string) => slug,
   useField: () => ({ setValue: vi.fn(), showError: false, value: ROOT }),
+  useForm: () => ({ dispatchFields: vi.fn(), getDataByPath: vi.fn(), setModified: vi.fn() }),
   useModal: () => ({ openModal: vi.fn() }),
   useTranslation: () => ({ t: (key: string) => key }),
 }));

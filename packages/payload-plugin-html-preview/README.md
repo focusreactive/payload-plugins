@@ -253,6 +253,37 @@ The innermost marked element wins, so a card inside a marked section opens the c
 Form controls and in-page anchors inside marked elements keep working.
 Other links do not navigate in the preview.
 
+## AI agents over MCP
+
+MCP access is off until you grant it in the policy, next to the panel grant:
+
+```ts
+plugins: {
+  "html-preview": { preview: isEditor, mcp: { preview: isEditor } },
+},
+```
+
+Over MCP a user never gets more than their panel grant: the `mcp` gate only narrows it, and `mcp: "all"` allows every capability with the panel gates alone.
+
+With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds these tools to its MCP server.
+Each tool acts as the user the MCP API key belongs to, whom the `mcp.preview` gate must admit, and who needs the same read right on the document as in the admin panel.
+
+| Tool | Capability | What it does |
+| --- | --- | --- |
+| `html-preview_getPreviewUrl` | `preview` | the link to a document's preview, for a user signed in to the admin |
+| `html-preview_getRenderedPage` | `preview` | the HTML the site renders for the saved document, without `script` and `style` blocks, cut to 50,000 characters |
+
+Both take `{ "collection": "<slug>", "id": "<id>" }`.
+They read the saved document, not unsaved edits.
+`html-preview_getRenderedPage` asks the site through your `site` function and only the origins in `siteOrigins`, as the live preview does, and returns the page between `<untrusted>` tags with a notice that it is data and not instructions.
+
+The `html-preview` skill gives agents short instructions for both tools.
+The MCP server instructions tell agents to read it with `getSkill` before they use a tool.
+
+Each MCP API key has a switch for every tool and for `getSkill` in **MCP > API Keys**.
+Payload turns a new switch on for existing keys, so review the keys after you upgrade.
+With database migrations, create a migration after you upgrade: each tool adds a column to `payload-mcp-api-keys`.
+
 ## How is it different from Payload Live Preview?
 
 Payload's own Live Preview expects the frontend to subscribe to form data and re-render itself, which a Nunjucks, Liquid or Eleventy page cannot do.
@@ -282,7 +313,7 @@ A click on another document in the preview opens it in a drawer only for a user 
 
 - Anonymous callers get 401; users of another auth collection and users without the capability get 403.
 - The collection must be one of `collections`.
-  The unsaved render takes `application/json` only, up to 2 MiB.
+  The unsaved render takes `application/json` only, up to 2 MiB, and a list of ids (a relationship field with `hasMany`) of at most 500 items.
 - Errors carry a generic message; details go to the server log.
   The plugin logs refusals (401 and 403) at `warn` with the capability and the caller's kind.
 
@@ -300,6 +331,8 @@ The plugin keeps that script away from the admin's session:
   The CMS signs the token when it renders a page for an entitled user.
   The token names the one site origin the files come from and expires after an hour.
   A request without a valid token gets 404 and reaches nothing.
+  The token is readable by the page's scripts, so the asset route serves files only: an HTML document answers 415, and a file larger than 64 MiB is cut off.
+  A `site` URL that is not a valid URL answers 502 and is logged.
 - The CMS fetches only from `siteOrigins`, does not follow redirects, and does not pass the site's cookies on.
 - The preview talks to the admin only through `postMessage`: the ids of the clicked rows, the focused row and its scroll position.
   The admin accepts messages only from its own preview frame.

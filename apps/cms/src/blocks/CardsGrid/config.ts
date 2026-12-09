@@ -5,6 +5,7 @@ import { injectSection } from "@/lib/fields/section/injectSection";
 import { sectionHeadingField } from "@/lib/fields/sectionHeadingField";
 
 import { cardsGridItemsField, cardsGridLookFields } from "./fields";
+import { SECTION_LABELS } from "@/blocks/sectionLabels";
 
 export const CardsGridBlock: Block = injectSection(
   {
@@ -13,7 +14,7 @@ export const CardsGridBlock: Block = injectSection(
     ...getBlockPreviewImage("Cards Grid"),
     labels: {
       plural: { en: "Cards", es: "Tarjetas" },
-      singular: { en: "Cards", es: "Tarjetas" },
+      singular: SECTION_LABELS.cardsGrid,
     },
     fields: [sectionHeadingField(), cardsGridItemsField],
   },

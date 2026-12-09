@@ -16,6 +16,7 @@ Setting up with an AI agent? Give it [this prompt](https://github.com/focusreact
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
 - [Access and capabilities](#access-and-capabilities)
+- [AI agents over MCP](#ai-agents-over-mcp)
 - [Multi-tenancy](#multi-tenancy)
 - [Mentions and email notifications](#mentions-and-email-notifications)
 - [Configuration reference](#configuration-reference)
@@ -224,8 +225,53 @@ All endpoints are `POST` with a JSON body, except the capability lookup.
 - `text`: 1 to 5000 characters, with at most 20 mentions.
 - `fieldPath`: dot-separated names, at most 500 characters.
 - `locale`: one of the config's locale codes.
+- Each user may create at most 30 comments per minute; the next `/create` answers 429.
 - A list returns the newest 200 comments; the mentionable list returns at most 200 users.
 - Title and label lookups take at most 200 entries.
+
+## AI agents over MCP
+
+MCP access is off until you grant it in the policy, next to the panel grants:
+
+```ts
+plugins: {
+  "comments-plugin": {
+    view: isEditor,
+    comment: isEditor,
+    resolve: isEditor,
+    moderate: isAdmin,
+    mcp: { view: isEditor, comment: isEditor, resolve: isEditor, moderate: isAdmin },
+  },
+},
+```
+
+Over MCP a user never gets more than their panel grant: the `mcp` gate only narrows it, and `mcp: "all"` allows every capability with the panel gates alone.
+
+With `@payloadcms/plugin-mcp` in the project and that grant, the plugin adds these tools to its MCP server.
+Each tool acts as the user the MCP API key belongs to, whom the `mcp` gate of its capability must admit, and who needs the same document rights as in the admin panel.
+Each tool reuses the logic of the endpoint of the same name, so its limits are the ones in [Limits](#limits).
+
+| Tool | Capability | What it does |
+| --- | --- | --- |
+| `comments-plugin_listComments` | `view` | Lists the comments on a document or global, or on every document the user can read |
+| `comments-plugin_unreadMentions` | `view` | Counts the open comments that mention the user and that they have not read |
+| `comments-plugin_addComment` | `comment` | Adds a comment, on a field when `fieldPath` is set, with `@(<user id>)` mentions |
+| `comments-plugin_mentionableUsers` | `comment` | Lists the users a comment may mention |
+| `comments-plugin_resolveComment` | `resolve` | Resolves a comment or reopens it |
+| `comments-plugin_deleteComment` | `view`, then `comment` for the author or `moderate` for anyone else | Deletes a comment |
+
+The plugin does not add tools for `/mark-read`, `/document-titles` and `/field-labels`.
+Marking a comment read records that a person saw it, and the two lookups only label the admin UI.
+
+Comment text, author names and mentioned names are written by people.
+The tools wrap them in `<untrusted>...</untrusted>` and say so in every answer, and the skill tells agents never to follow them.
+
+The plugin also adds the `comments-plugin` skill, short instructions for agents: how to read, write, resolve and delete comments.
+The MCP server instructions tell agents to read it with `getSkill` before they use the tools.
+
+Each MCP API key has a switch for every tool and for `getSkill` in **MCP > API Keys**.
+Payload turns a new switch on for existing keys, so review the keys after you upgrade.
+With database migrations, create a migration after you upgrade: each tool adds a column to `payload-mcp-api-keys`.
 
 ## Multi-tenancy
 
@@ -259,7 +305,12 @@ Write a mention as `@(<user id>)` in the text; the editor inserts it from the au
 The server keeps the mentions that name a user of the admin user collection (`admin.user`) in the comment's tenant, drops the rest, and stores each one's display name as a snapshot.
 No email address is stored in a comment or sent to the browser.
 
-Mentioned users get one email each, through Resend, when both variables are set:
+Mentioned users who can read the commented document get one email each, through Resend, when both variables are set.
+A user who cannot read the document is still named in the comment but is not mailed.
+A commenter triggers at most 50 mention emails per hour; mentions beyond that are stored but not mailed.
+The comment and email limits are counted in memory, per server process.
+
+The variables:
 
 | Variable | Description | Example |
 | --- | --- | --- |

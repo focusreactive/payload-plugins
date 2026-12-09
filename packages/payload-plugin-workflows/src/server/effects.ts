@@ -21,8 +21,15 @@ interface EffectInput {
   visit: string;
 }
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+const FAILURE_MAX_LENGTH = 200;
+
+// Every viewer of the run reads this in its history: a handler's error may name hosts or tokens,
+// so only its kind and the start of its message are kept; the job's log holds the whole error.
+const failureOf = (error: unknown): string => {
+  const kind = isWorkflowError(error) ? error.code : error instanceof Error ? error.name : "Error";
+  const message = (error instanceof Error ? error.message : String(error)).replaceAll(/\s+/gu, " ");
+  return `${kind}: ${message.slice(0, FAILURE_MAX_LENGTH)}`;
+};
 
 /**
  * Attempts at recording an outcome. Effects of one run that finish together all write that run,
@@ -101,7 +108,7 @@ const runEffect = async (
     });
   } catch (error) {
     try {
-      await record(req, def, input, { status: "failed", error: messageOf(error) }, subject);
+      await record(req, def, input, { status: "failed", error: failureOf(error) }, subject);
     } catch (recordError) {
       // Never hide the handler's error behind ours: it is what the job's log must show.
       unrecorded(recordError, "the failure");
@@ -127,7 +134,7 @@ const runEffect = async (
       msg: `workflows: effect "${input.effect}" could not apply its result`,
     });
     try {
-      await record(req, def, input, { status: "failed", error: messageOf(error) }, subject);
+      await record(req, def, input, { status: "failed", error: failureOf(error) }, subject);
     } catch (recordError) {
       unrecorded(recordError, "the failure");
     }

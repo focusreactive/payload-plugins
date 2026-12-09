@@ -5,7 +5,7 @@ import { runAnalysis } from "../../engine/runAnalysis";
 import type { AnalysisInput, AnalysisResult } from "../../engine/types/analysis";
 import type { SeoThresholds } from "../../types/config";
 import { decideAutoAction } from "./analysisDecision";
-import { ensureLanguagePack } from "./languagePacks";
+import { ensureLanguagePack } from "../../engine/languagePacks";
 
 export interface UseAnalysisArgs {
   getInput: (opts?: { live?: boolean }) => Promise<AnalysisInput>;

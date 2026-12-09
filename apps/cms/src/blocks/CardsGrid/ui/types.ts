@@ -18,6 +18,7 @@ export interface ICardContent {
   image: PreparedMedia;
   link: LinkProps;
   icon?: React.ReactNode | null;
+  rowAttrs?: Record<string, string>;
 }
 
 export interface IDefaultCardProps extends ICardContent, ICardStyle {}

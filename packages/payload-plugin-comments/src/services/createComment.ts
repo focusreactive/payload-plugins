@@ -1,4 +1,4 @@
-import { GuardError, type PanelHandlerArgs, project } from "@focus-reactive/payload-plugin-guard";
+import { GuardError, project } from "@focus-reactive/payload-plugin-guard";
 import type { PayloadRequest } from "payload";
 import {
   DEFAULT_COLLECTION_SLUG,
@@ -11,12 +11,13 @@ import type { Comment, User } from "../types";
 import { parseMentionIds } from "../utils/mention/parseMentionIds";
 import { resolvePublicName } from "../utils/user/publicUser";
 import { toClientComments } from "./comments";
-import type { CommentsServer } from "./context";
+import type { CommentsServer, PanelCall } from "./context";
 import { optionalString, recordOf } from "./input";
 import { sendMentionEmails } from "./sendMentionEmails";
 import { parseTarget, readTarget, type Target } from "./target";
 import { inScope, scopeOf } from "./tenancy";
-import { mentionRecipients } from "./users";
+import { commentThrottle, mentionEmailThrottle } from "./throttle";
+import { mentionRecipients, recipientsWhoCanRead } from "./users";
 
 export interface CreateCommentArgs {
   documentId?: number | null;
@@ -74,7 +75,7 @@ const targetFields = (target: Target) =>
 
 export const createComment =
   (server: CommentsServer) =>
-  async ({ input, caller, system, req, principal }: PanelHandlerArgs<CreateInput>) => {
+  async ({ input, caller, system, req, principal }: PanelCall<CreateInput>) => {
     const { user } = principal;
     if (input.locale !== null && !localesOf(req).includes(input.locale)) {
       throw new GuardError(400, "Unknown locale");
@@ -82,6 +83,10 @@ export const createComment =
     const tenant = await readTarget(server, caller, input.target);
     if (server.tenancy && !inScope(scopeOf(server, user), tenant)) {
       throw new GuardError(403, "Forbidden");
+    }
+    const userKey = `${user.collection}:${user.id}`;
+    if (commentThrottle.take(userKey) === 0) {
+      throw new GuardError(429, "Too many comments; try again in a minute");
     }
     const recipients = await mentionRecipients(
       req,
@@ -112,8 +117,10 @@ export const createComment =
       })
       .then((doc) => project(doc, (value) => value as unknown as Comment));
 
+    const readers = await recipientsWhoCanRead(req, server, recipients, input.target);
+    const mailed = readers.slice(0, mentionEmailThrottle.take(userKey, readers.length));
     await sendMentionEmails(req, {
-      recipients,
+      recipients: mailed,
       authorName:
         resolvePublicName(user as unknown as User, server.usernameFieldPath) ?? FALLBACK_USERNAME,
       text: input.text,
@@ -121,5 +128,5 @@ export const createComment =
     });
 
     const [comment] = await toClientComments(server, { system, req }, [created]);
-    return Response.json(comment, { status: 201 });
+    return comment;
   };

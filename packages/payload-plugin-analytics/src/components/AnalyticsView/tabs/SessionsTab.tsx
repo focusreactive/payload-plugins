@@ -50,7 +50,9 @@ export function SessionsTab({ dateRange, filters, onFiltersChange }: SessionsTab
       missing={firstPage?.missing}
       hasNextPage={sessions.hasNextPage ?? false}
       isFetchingNextPage={sessions.isFetchingNextPage}
-      onLoadMore={() => void sessions.fetchNextPage()}
+      onLoadMore={() => {
+        void sessions.fetchNextPage();
+      }}
       loading={sessions.isLoading}
       refreshing={sessions.isPlaceholderData}
       error={sessions.error ?? undefined}

@@ -116,6 +116,7 @@ export const useWorkflowState = (collection: string, id: string, refreshKey: unk
           activity: activity.name,
           action: action.name,
           ...(params ? { params } : {}),
+          ...(state?.documentVersion ? { documentVersion: state.documentVersion } : {}),
         },
         (next) => actionToast(action.title, view, find(next, view), t)
       ),

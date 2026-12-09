@@ -28,10 +28,9 @@ let ctx: TestPayload;
 let id: string;
 
 const refusalOf = async (write: Promise<unknown>): Promise<string> =>
-  await write.then(
-    () => "accepted",
-    (error: unknown) => (error instanceof Error ? error.message : String(error))
-  );
+  await write
+    .then(() => "accepted")
+    .catch((error: unknown) => (error instanceof Error ? error.message : String(error)));
 
 const germanNote = async (): Promise<unknown> => {
   const de = await ctx.payload.findByID({

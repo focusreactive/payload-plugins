@@ -16,7 +16,7 @@ export const holdsCapability = async (
 ): Promise<boolean> => {
   const { config } = req.payload;
   assertBooted(config, "holdsCapability()");
-  const gate = descriptorsOf(config).find((descriptor) => descriptor.name === plugin)?.access[
+  const gate = descriptorsOf(config).find((descriptor) => descriptor.name === plugin)?.gates[
     capability
   ];
   if (!gate) {

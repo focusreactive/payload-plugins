@@ -7,6 +7,7 @@ import {
   JOBS_COLLECTION,
   PLUGIN_NAME,
 } from "./constants";
+import { SCHEDULING_SKILL } from "./mcp/skill";
 import { nextDueOf } from "./nextDue";
 import { runDueSchedules } from "./runDueSchedules";
 import { assertCacheLifetime, withRunSettings } from "./runSettings";
@@ -50,6 +51,8 @@ export const schedulePublicationPlugin = createGuardedPlugin<
         `${PREFIX} The "secret" option is empty (likely CRON_SECRET is not set), so GET /api/${PLUGIN_NAME}/run is not registered.`
       );
     }
+
+    guard.skill(SCHEDULING_SKILL);
 
     warnUnknownSlugs(collections, config.collections, "collection");
     warnUnknownSlugs(globals, config.globals, "global");

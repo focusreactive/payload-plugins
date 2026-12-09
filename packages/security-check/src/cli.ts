@@ -25,7 +25,6 @@ interface Result {
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const BASELINE_DIR = fileURLToPath(new URL("../baseline", import.meta.url));
 const GUARD = "packages/payload-plugin-guard";
-const APP_TEST_HARNESS = /\/src\/integration\//u;
 
 const workspaces = (): Workspace[] =>
   ["packages", "apps"].flatMap((parent) =>
@@ -38,7 +37,6 @@ const workspaces = (): Workspace[] =>
           key,
           dir: join(ROOT, key),
           scope: { localApi: key !== GUARD, rawEndpoint: parent === "packages" && key !== GUARD },
-          skip: parent === "apps" ? APP_TEST_HARNESS : undefined,
         };
       })
   );

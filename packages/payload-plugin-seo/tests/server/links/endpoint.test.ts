@@ -9,6 +9,7 @@ import {
   MAX_LINKED_DOCS,
   MAX_LINKED_HREFS,
   MAX_LINKED_HREF_LENGTH,
+  MAX_LINK_SUGGESTION_REQUESTS_PER_WINDOW,
   MAX_LINK_TEXT_CHARS,
 } from "../../../src/constants";
 import { registerLinkSuggestionsEndpoint } from "../../../src/server/links/endpoint";
@@ -107,6 +108,19 @@ describe("POST /seo/link-suggestions", () => {
     const res = await handler(fakeRequest(body({ text: topic(2), linkedHrefs: undefined })));
     expect(res.status).toBe(200);
     expect(await suggestionIds(res)).toEqual(["2"]);
+  });
+
+  it("answers 429 to a user past the per-window request limit and keeps serving other users", async () => {
+    const heavy = { id: 900, collection: "users" };
+    const limited = () => handler(fakeRequest(body({ text: topic(2) }), { user: heavy }));
+    for (let n = 0; n < MAX_LINK_SUGGESTION_REQUESTS_PER_WINDOW; n += 1) {
+      expect((await limited()).status).toBe(200);
+    }
+    expect((await limited()).status).toBe(429);
+    const other = { id: 901, collection: "users" };
+    expect((await handler(fakeRequest(body({ text: topic(2) }), { user: other }))).status).toBe(
+      200
+    );
   });
 
   it("returns 404 for an unreadable document", async () => {

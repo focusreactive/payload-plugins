@@ -59,7 +59,10 @@ const sorted = (keys: Iterable<string>) => [...keys].sort();
 
 beforeAll(async () => {
   vi.stubGlobal("fetch", (url: string | URL) => {
-    throw new Error(`Unexpected request to ${url.toString()}`);
+    const [, name, version] =
+      url.toString().match(/^https:\/\/registry\.npmjs\.org\/(.+)\/([^/]+)$/u) ?? [];
+    if (!(name && version)) throw new Error(`Unexpected request to ${url.toString()}`);
+    return Response.json({ version });
   });
   project = join(await mkdtemp(join(tmpdir(), "create-ideal-cms-repo-")), "acme");
   const answers: Answers = {

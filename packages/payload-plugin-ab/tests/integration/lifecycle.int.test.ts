@@ -122,6 +122,20 @@ describe("the manifest follows what is published", () => {
     expect((await entry("/en/second"))?.[0]?.bucket).toBe("moving");
   });
 
+  it("keeps the entry of the first page that owns a path when another page maps to the same path", async () => {
+    const first = await create({ slug: "shared~one" });
+    await create({ slug: "shared--a", _abVariantOf: first.id, _abPassPercentage: 10 });
+    const second = await create({ slug: "shared~two" });
+    await create({ slug: "shared--b", _abVariantOf: second.id, _abPassPercentage: 20 });
+    expect((await entry("/en/shared"))?.map((variant) => variant.bucket)).toEqual(["shared--a"]);
+
+    await payload.delete({ collection: "pages" as never, id: second.id, overrideAccess: true });
+    expect((await entry("/en/shared"))?.map((variant) => variant.bucket)).toEqual(["shared--a"]);
+
+    await payload.delete({ collection: "pages" as never, id: first.id, overrideAccess: true });
+    expect(await entry("/en/shared")).toBeUndefined();
+  });
+
   it("moves the entry when the original page's path changes", async () => {
     const parent = await create({ slug: "old-path" });
     await create({ slug: "old-path--a", _abVariantOf: parent.id, _abPassPercentage: 10 });

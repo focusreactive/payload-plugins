@@ -1,7 +1,7 @@
-import type { Guard } from "@focus-reactive/payload-plugin-guard";
+import type { Guard, PanelHandlerArgs } from "@focus-reactive/payload-plugin-guard";
 import { COMMENTS_ENDPOINT_PATHS as PATHS } from "../constants";
 import { countUnreadMentions, parseCountInput } from "../services/countUnreadMentions";
-import { createComment, parseCreateInput } from "../services/createComment";
+import { type CreateInput, createComment, parseCreateInput } from "../services/createComment";
 import type { CommentsServer } from "../services/context";
 import { deleteComment, parseDeleteInput } from "../services/deleteComment";
 import { fetchMentionableUsers } from "../services/fetchMentionableUsers";
@@ -61,7 +61,8 @@ export const registerEndpoints = (guard: Guard<CommentsCapability>, server: Comm
     capability: "comment",
     path: PATHS.create,
     input: parseCreateInput(server, guard.slug),
-    handler: createComment(server),
+    handler: async (args: PanelHandlerArgs<CreateInput>) =>
+      Response.json(await createComment(server)(args), { status: 201 }),
   });
   guard.endpoint({
     ...panel,

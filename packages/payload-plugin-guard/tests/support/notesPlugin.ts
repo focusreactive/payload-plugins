@@ -52,6 +52,16 @@ export const notesPlugin = createGuardedPlugin<NotesOptions, "publish" | "read">
       path: "/whoami",
       handler: ({ principal }) => ({ kind: principal.kind, channel: principal.channel }),
     });
+    for (const capability of ["publish", "read"] as const) {
+      guard.endpoint({
+        kind: "panel",
+        capability,
+        channels: ["session", "mcp"],
+        method: "get",
+        path: `/mcp-${capability}`,
+        handler: ({ principal }) => ({ channel: principal.channel }),
+      });
+    }
     guard.endpoint({
       kind: "panel",
       capability: "read",

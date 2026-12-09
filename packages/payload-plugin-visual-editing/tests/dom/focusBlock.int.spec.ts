@@ -1,3 +1,5 @@
+import type { Mock } from "vitest";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { VisualEditingMode } from "../../src/client/visualEditingMode";
@@ -13,7 +15,7 @@ const frames = () =>
 describe("the page follows the block the editor works on in the form", () => {
   let mode: VisualEditingMode;
   let stop: () => void;
-  let scrollTo: ReturnType<typeof vi.fn>;
+  let scrollTo: Mock;
   let reduced: boolean;
   let rects: Map<Element, DOMRect>;
   let pinnedToWindow: Set<Element>;
@@ -68,11 +70,11 @@ describe("the page follows the block the editor works on in the form", () => {
     stubAdminWindow(admin);
     Object.assign(window, { innerHeight: 600, scrollTo, scrollY: 1000 });
     window.matchMedia = vi.fn(() => ({ matches: reduced })) as never;
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
-      function (this: Element) {
-        return rects.get(this) ?? new DOMRect(0, 0, 0, 0);
-      }
-    );
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element
+    ) {
+      return rects.get(this) ?? new DOMRect(0, 0, 0, 0);
+    });
     stop = hearFocusedBlock(
       window,
       () => ADMIN_ORIGIN,

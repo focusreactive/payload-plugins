@@ -155,7 +155,7 @@ export async function loadedPanel() {
 
 export const rowOf = (dialog: HTMLElement, label: string) => {
   const row = within(dialog).getByText(label, { selector: "span" }).closest("li");
-  if (!(row instanceof HTMLElement)) throw new Error(`no row for ${label}`);
+  if (!(row instanceof HTMLElement)) throw new TypeError(`no row for ${label}`);
   return within(row);
 };
 

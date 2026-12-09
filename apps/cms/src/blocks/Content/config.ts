@@ -8,6 +8,7 @@ import { getDefaultMediaId } from "@/dal/getDefaultMediaId";
 import { buttonsField } from "@/lib/fields/link";
 import { injectSection } from "@/lib/fields/section/injectSection";
 import { sectionHeadingField } from "@/lib/fields/sectionHeadingField";
+import { SECTION_LABELS } from "@/blocks/sectionLabels";
 
 const fields: Field[] = [
   sectionHeadingField({ title: DEFAULT_VALUES.blocks.content.heading }),
@@ -84,10 +85,7 @@ export const ContentBlock: Block = injectSection(
         en: "Text and image",
         es: "Texto e imagen",
       },
-      singular: {
-        en: "Text and image",
-        es: "Texto e imagen",
-      },
+      singular: SECTION_LABELS.content,
     },
     fields,
   },
