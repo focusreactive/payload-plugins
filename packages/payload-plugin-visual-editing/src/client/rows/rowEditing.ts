@@ -467,11 +467,22 @@ export function createRowEditing(
   };
 
   let placing: ReturnType<typeof setTimeout> | null = null;
+  let rowUnderThePointer: { address: string; top: number } | null = null;
+
+  const keepTheMovedRowUnderThePointer = () => {
+    const kept = rowUnderThePointer;
+    rowUnderThePointer = null;
+    const row = kept && targets.rowAt(kept.address);
+    if (!kept || !row) return;
+    const shift = row.root.getBoundingClientRect().top - kept.top;
+    if (Math.abs(shift) >= 1) window.scrollBy({ behavior: "instant", top: shift });
+  };
 
   const placeOnceShifted = () => {
     if (placing !== null) clearTimeout(placing);
     placing = setTimeout(() => {
       placing = null;
+      keepTheMovedRowUnderThePointer();
       toolbar.placeAgain();
     }, FORESEEN_MOVE_MS);
   };
@@ -499,6 +510,12 @@ export function createRowEditing(
       ...(label !== undefined && { label }),
     });
     optionsOfFields.set(rowsFieldAddressOf(target), expected);
+    if (operation.type === "move" && isPointerOnTheToolbar && "rowId" in target) {
+      rowUnderThePointer ??= {
+        address: addressOf(target),
+        top: target.root.getBoundingClientRect().top,
+      };
+    }
     placeOnceShifted();
     waitingOperations += 1;
     focusesTheNewRow = operation.type === "add" && toolbar.holdsFocus();
@@ -798,7 +815,10 @@ export function createRowEditing(
   };
 
   const leaveTheWayOnAPressElsewhere = ({ target }: Event) => {
-    if (toolbar.holds(target)) return;
+    if (toolbar.holds(target)) {
+      if (whereThePointerIs !== ELSEWHERE) hasThePointerComeToTheToolbar = true;
+      return;
+    }
     const isOnTheActiveRow = target instanceof Node && activeRoot?.contains(target) === true;
     if (isOnTheActiveRow) return;
     whereThePointerIs = ELSEWHERE;
